@@ -6,6 +6,7 @@ import { vatPackFor } from '../vat-periods/pack.js';
 import { clientRecordFieldsOf, type ClientRecordFields } from '../client-records/desk.js';
 import { effectiveRanges } from '../client-records/numbering.js';
 import { deskOfPerson } from '../client-records/service.js';
+import { deskGrantsOf } from './office.js';
 import { defaultPack } from '../jurisdictions/index.js';
 import { serializeWithoutCurrencies } from '../routes/without-bucket.js';
 import type { AccountantGrantRecord, AuditEventInput, ClientActivity, ClientActivityWindow, ClientDeskCounts, LedgerStore, Organization, VatPeriodRecord } from '../repositories/ports.js';
@@ -245,7 +246,7 @@ export interface ClientBooks<R> {
  * two queries in all (/v1/clients). Ended rows carry null stats. MUT-565: `cap` (clientCapOf; null = no cap) marks the
  * rows past the readable ones `needsPlan`, and those carry null stats too: a locked client is never read.
  */
-export async function clientBooksOf(store: LedgerStore, userId: string, cap?: number | null): Promise<ClientBooks<AccountantClientRow>>;
+export async function clientBooksOf(store: LedgerStore, userId: string, cap?: number | null, activityAt?: undefined, partnerLinkReferees?: undefined, clientIdentity?: boolean, accountantOffice?: boolean): Promise<ClientBooks<AccountantClientRow>>;
 export async function clientBooksOf(
   store: LedgerStore,
   userId: string,
@@ -256,7 +257,8 @@ export async function clientBooksOf(
   accountantOffice?: boolean,
 ): Promise<ClientBooks<AccountantClientRow & { entriesThisMonth: number | null; lastActivityAt: string | null } & DeskFields & { viaPartnerLink: boolean } & Partial<ClientRecordFields>>>;
 export async function clientBooksOf(store: LedgerStore, userId: string, cap: number | null = null, activityAt?: Date, partnerLinkReferees?: PartnerLinkReferees, clientIdentity = false, accountantOffice = false) {
-  const grants = await store.accountantGrants.listForAccountant(userId);
+  // MUT-1548: the office's books while ACCOUNTANT_OFFICE is on (accountants/office.ts).
+  const grants = await deskGrantsOf(store, userId, accountantOffice);
   const profiles = await profileFactsOf(store, grants);
   // MUT-565 review: a client shown as ended (owner closing, or the profile gone) takes no place, as in the store's count.
   const active = grants.filter((g) => g.status === 'ACTIVE' && profiles.has(g.organizationId) && profiles.get(g.organizationId)!.closingSince === null);

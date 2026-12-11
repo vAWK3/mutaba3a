@@ -386,6 +386,7 @@ import { blocksCancel, paymentRequestFacts, referringToRequest, type PaymentRequ
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference, type DueReceivableInput } from '../issuing/documents-due.js';
 import { numberGaps } from '../issuing/gaps.js';
 import { DOC_TYPE_RANK, SIGN_IMAGE_SLOT, type DealerType } from '../issuing/types.js';
+import { pickOffice } from '../accountants/office.js';
 
 /**
  * Bumped whenever a field below changes shape; the portal's local-mode migrations (Phase B) key off it.
@@ -1456,6 +1457,24 @@ export class MemoryLedgerStore implements LedgerStore {
       this.clientRecords.adoptOffice(accountantUserId, organizationId);
       return true;
     },
+    findActiveViaOffice: async (userId, organizationId) => {
+      const held = [...this.accountantGrantMap.values()]
+        .filter((g) => g.status === 'ACTIVE' && g.organizationId === organizationId && g.officeOrganizationId !== null && this.members.has(membershipKey(userId, g.officeOrganizationId)))
+        .sort((a, b) => (a.acceptedAt?.getTime() ?? 0) - (b.acceptedAt?.getTime() ?? 0) || a.id.localeCompare(b.id));
+      const grant = held[0];
+      return grant ? { grant: { ...grant }, role: this.members.get(membershipKey(userId, grant.officeOrganizationId!))!.role } : null;
+    },
+    listForOffice: async (officeOrganizationId) =>
+      [...this.accountantGrantMap.values()]
+        .filter((g) => g.officeOrganizationId === officeOrganizationId && (g.status === 'ACTIVE' || (g.status === 'REVOKED' && g.dismissedAt === null)))
+        .sort((a, b) => (a.acceptedAt?.getTime() ?? 0) - (b.acceptedAt?.getTime() ?? 0) || a.id.localeCompare(b.id))
+        .map((g) => ({ ...g })),
+    officeMembershipOf: async (userId) =>
+      pickOffice(
+        [...this.members.values()]
+          .filter((m) => m.userId === userId && this.orgs.get(m.organizationId)?.accountantOfficeAt)
+          .map((m) => ({ officeId: m.organizationId, role: m.role, at: this.orgs.get(m.organizationId)!.accountantOfficeAt! })),
+      ),
   };
 
   /** MUT-1547 (ADR-512): the Business profile the accountant created that is marked their office (the oldest). */

@@ -6,8 +6,9 @@ import type { PostingActor } from '../agreements/posting.js';
 import { accountantPlanRequired, ApiError, ownedProfileConflict } from '../errors.js';
 import { profileOwnerOf } from '../personal-profile.js';
 import type { RateLimiter } from '../rate-limit.js';
-import type { AccountantGrantRecord, ApiKeyRecord, LedgerStore, MembershipRecord, MembershipRole, OAuthGrantRecord, Organization, SessionRecord, UserRecord } from '../repositories/ports.js';
+import type { AccountantGrantRecord, ApiKeyRecord, AuditEventInput, LedgerStore, MembershipRecord, MembershipRole, OAuthGrantRecord, Organization, SessionRecord, UserRecord } from '../repositories/ports.js';
 import { grantAudit } from '../accountants/grants.js';
+import { officeClientGrant } from '../accountants/office.js';
 import { ownerIsClosing } from '../access/owner-closing.js';
 import { viewTouch } from '../access/view-touch.js';
 import { isOAuthToken } from '../oauth/tokens.js';
@@ -438,6 +439,19 @@ export async function assertClientReadable(store: LedgerStore, config: Accountan
 }
 
 /**
+ * MUT-1548 (ADR-512 d4, design §15.4): with ACCOUNTANT_OFFICE on and an office on the grant, the client's audit names
+ * the office, never the person; the office's own audit keeps who it was. Otherwise the person, as before.
+ */
+function viewAudit(grant: AccountantGrantRecord, userId: string, requestId: string | null, officeOn: boolean): AuditEventInput[] {
+  const own = grantAudit(grant, 'accountant.viewed', userId, requestId);
+  if (!officeOn || !grant.officeOrganizationId) return [own];
+  return [
+    { ...own, actorId: null, metadata: { officeOrganizationId: grant.officeOrganizationId } },
+    { ...own, organizationId: grant.officeOrganizationId, metadata: { clientProfileId: grant.organizationId } },
+  ];
+}
+
+/**
  * MUT-559: `lastViewedAt` at most once an hour per grant, and an `accountant.viewed` audit row the first time each UTC
  * day, on the store beneath the guard (the base store authenticate() holds), like the session touch.
  */
@@ -445,7 +459,7 @@ async function touchAccountantView(c: Context<AppEnv>, store: LedgerStore, grant
   const now = c.get('now')();
   const { touch, firstOfDay } = viewTouch(grant.lastViewedAt, now);
   if (!touch) return;
-  await store.accountantGrants.touchViewed({ grantId: grant.id, at: now, audit: firstOfDay ? [grantAudit(grant, 'accountant.viewed', userId, c.get('requestId'))] : [] });
+  await store.accountantGrants.touchViewed({ grantId: grant.id, at: now, audit: firstOfDay ? viewAudit(grant, userId, c.get('requestId'), c.get('accountantOffice') ?? false) : [] });
 }
 
 /**
@@ -613,7 +627,7 @@ async function selectProfile(c: Context<AppEnv>, identity: SessionIdentity, opti
  */
 async function namedClient(c: Context<AppEnv>, identity: SessionIdentity, store: LedgerStore): Promise<{ organization: Organization; grant: AccountantGrantRecord } | null> {
   const requested = c.req.header('x-mutaba3a-profile');
-  return requested && UUID_RE.test(requested) ? clientAccess(store, identity.user.id, requested) : null;
+  return requested && UUID_RE.test(requested) ? clientAccess(store, identity.user.id, requested, c.get('accountantOffice') ?? false) : null;
 }
 
 async function namedMembership(c: Context<AppEnv>, identity: SessionIdentity, store: LedgerStore): Promise<{ organization: Organization; membership: MembershipRecord } | null> {
@@ -631,8 +645,9 @@ async function memberAccess(store: LedgerStore, userId: string, organizationId: 
  * An ACTIVE grant on the profile, and (MUT-575, ADR-249) its owner not closing their account. Here, not in
  * namedClient, so every request and the period download's mint and stream re-check (MUT-314) apply the same rule.
  */
-async function clientAccess(store: LedgerStore, userId: string, organizationId: string): Promise<{ organization: Organization; grant: AccountantGrantRecord } | null> {
-  const grant = await store.accountantGrants.findActive(userId, organizationId);
+async function clientAccess(store: LedgerStore, userId: string, organizationId: string, officeOn: boolean): Promise<{ organization: Organization; grant: AccountantGrantRecord } | null> {
+  // MUT-1548 (ADR-512 d4): with ACCOUNTANT_OFFICE on, through the office the person works in (accountants/office.ts).
+  const grant = officeOn ? await officeClientGrant(store, userId, organizationId) : await store.accountantGrants.findActive(userId, organizationId);
   const organization = grant ? await store.organizations.getById(grant.organizationId) : null;
   if (!organization || !grant || (await ownerIsClosing(store, organization))) return null;
   return { organization, grant };
@@ -648,11 +663,11 @@ export type ProfileAccess =
  * on) an ACTIVE grant; null when neither. Every profile-scoped request and the period download's stream re-check
  * share it, so a revoke between a download's mint and its stream wins (D5).
  */
-export async function resolveProfileAccess(store: LedgerStore, userId: string, organizationId: string, options: { accountantAccess?: boolean }): Promise<ProfileAccess | null> {
+export async function resolveProfileAccess(store: LedgerStore, userId: string, organizationId: string, options: { accountantAccess?: boolean; accountantOffice?: boolean }): Promise<ProfileAccess | null> {
   if (!UUID_RE.test(organizationId)) return null;
   const member = await memberAccess(store, userId, organizationId);
   if (member) return { access: 'member', ...member };
-  const client = options.accountantAccess ? await clientAccess(store, userId, organizationId) : null;
+  const client = options.accountantAccess ? await clientAccess(store, userId, organizationId, options.accountantOffice ?? false) : null;
   return client ? { access: 'accountant', ...client } : null;
 }
 

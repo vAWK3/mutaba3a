@@ -54745,6 +54745,85 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/accountant-office": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set up your office
+         * @description Name one of your own Business profiles as your office (`profileId`), or a new one (`name`, `defaultCurrency`, `timezone`, and the tax identity's `taxIdentity` while CLIENT_IDENTITY is on). Your client books, numbers and notes move to the office; its partners (owners) and staff (members) work the desk. Repeating it with your office is 200 and changes nothing. One office per person: another one is 409 CONFLICT, details.reason OFFICE_EXISTS. A profile that is not your own Business profile is 422 VALIDATION_FAILED, details.reason NOT_OWNED_BUSINESS. 403 ACCOUNTANT_NOT_APPROVED when you hold no client books and the operator has not approved you. A new profile counts toward your profiles (409 PROFILE_LIMIT). MUT-1548 (ADR-512). Additive since 1.386.0-mut1548.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetUpOfficeRequest"];
+                };
+            };
+            responses: {
+                /** @description Your office */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AccountantOfficeView"];
+                    };
+                };
+                /** @description ACCOUNTANT_NOT_APPROVED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Off on this server (ACCOUNTANT_OFFICE) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT: OFFICE_EXISTS or PROFILE_LIMIT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: NOT_OWNED_BUSINESS */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/clients/{profileId}/tax-identity": {
         parameters: {
             query?: never;
@@ -55381,6 +55460,12 @@ export interface components {
                 profileId: string;
                 count: number;
             }[];
+            office?: {
+                /** Format: uuid */
+                profileId: string;
+                /** @enum {string} */
+                role: "OWNER" | "BOOKKEEPER" | "SUBMITTER";
+            } | null;
             securityAlerts?: components["schemas"]["SecurityAlert"][];
             consents?: components["schemas"]["ConsentState"][];
         };
@@ -55478,6 +55563,7 @@ export interface components {
             billTermDays: number;
             customersPayByTransfer?: boolean | null;
             offerSendAfterIssue?: boolean;
+            accountantOffice?: boolean;
             taxIdentityState?: components["schemas"]["TaxIdentityState"];
             billing?: {
                 /** @enum {string} */
@@ -56175,6 +56261,9 @@ export interface components {
             lastViewedAt: string | null;
             /** Format: date-time */
             leftAt?: string | null;
+            office?: {
+                name: string;
+            };
         };
         InviteAccountantRequest: {
             /** Format: email */
@@ -68612,6 +68701,26 @@ export interface components {
             clientNumber?: number | null;
             /** @description Your private notes (at most 2,000 characters). Null or empty clears them; absent keeps them. */
             notes?: string | null;
+        };
+        AccountantOfficeView: {
+            office: {
+                /** Format: uuid */
+                profileId: string;
+                /** @enum {string} */
+                role: "OWNER" | "BOOKKEEPER" | "SUBMITTER";
+            };
+        };
+        SetUpOfficeRequest: {
+            /** Format: uuid */
+            profileId: string;
+        } | {
+            name: string;
+            defaultCurrency: components["schemas"]["Currency"];
+            timezone: string;
+            taxIdentity?: {
+                businessType: components["schemas"]["BusinessType"];
+                incomeTaxTrack?: components["schemas"]["IncomeTaxTrack"];
+            };
         };
         ClientTaxIdentity: components["schemas"]["TaxIdentity"] & {
             /** @description Registration fields the client changed since you last opened this client (POST …/seen clears them), else since you took the client on. The trade name never marks; your own edits never do. */

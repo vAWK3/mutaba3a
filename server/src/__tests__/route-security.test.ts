@@ -407,6 +407,8 @@ const ACCOUNTANT_OPERATIONS = [
   'PUT /v1/clients/numbering',
   'GET /v1/clients/{profileId}/next-number',
   'PUT /v1/clients/{profileId}/record',
+  // MUT-1548: an accountant sets up their office (session-only, no profile header).
+  'PUT /v1/accountant-office',
   // MUT-1410: the accountant's door to a client's tax identity (session-only, the client named in the path).
   'GET /v1/clients/{profileId}/tax-identity',
   'PUT /v1/clients/{profileId}/tax-identity',
@@ -859,6 +861,7 @@ beforeAll(async () => {
     payroll: { vault: new IdNumberVault('route-security-payroll-key-32-characters!', 'route-security-pepper-32-characters-long') },
     // MUT-1406: and the tax identity (CLIENT_IDENTITY), whose routes otherwise answer 404 first.
     clientIdentity: { vault: profileIdVault('route-security-profile-key-32-characters!', 'route-security-pepper-32-characters-long') },
+    accountantOffice: true,
     // MUT-1060: the books check, so its doors are tested like the rest.
     booksCheck: { fx: null },
     // MUT-1489: To review's two reads.

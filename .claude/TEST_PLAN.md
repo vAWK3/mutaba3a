@@ -6307,3 +6307,9 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `store-contract-client-records.ts` (memory and Prisma): every call by `DeskKey`; "the office key": adopt, refusal of a second office, dual-key writes, number unique per office.
 - `routes-client-records.test.ts` "the office (MUT-1547)": flag on reads by the office, flag off by the person, both keys written.
 - Release-QA: `portal.client-books.office-migration` (manual).
+
+## MUT-1548 — office members work the desk (2026-12-11)
+- `server/src/__tests__/routes-accountant-office.test.ts`: set-up (new office, pick, repeat 200, 409 OFFICE_EXISTS, 422 NOT_OWNED_BUSINESS, 403, flag off 404 and no `office` in Me); access truth table (partner opens and lists; off = no partner access; co-owner loses it without the owner's team access; BOOKKEEPER and stranger 404; a partner who left 404); Sharing names the office; the view audit names the office on the client and the person on the office.
+- `store-contract-accountant-grants.ts` (memory and Prisma): `findActiveViaOffice`, `listForOffice`, `officeMembershipOf` (OWNER seat first, plain Business profiles are not offices).
+- `route-security.test.ts`: `PUT /v1/accountant-office` session-only.
+- Release-QA: `portal.accountant-desk.office-partner-opens-desk` (manual until the portal's office pages).

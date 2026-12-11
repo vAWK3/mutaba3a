@@ -382,6 +382,7 @@ import { DOC_TYPE_RANK, SIGN_IMAGE_SLOT, type IssuedDocType, type SignImageKind 
 import { subscriptionChangeAudit, subscriptionChanged } from './billing-audit.js';
 import { withReadRetry } from './prisma-read-retry.js';
 import { createdAtCursorOf, mergeByMoneyDate, mergeNewestFirst, moneyDateCursorOf, moneyDateKeyOf } from '../entries/merge.js';
+import { pickOffice } from '../accountants/office.js';
 
 /** MUT-571 */
 const TAX_CONNECTION_SELECT = { organizationId: true, environment: true, accessTokenSealed: true, accessExpiresAt: true, refreshTokenSealed: true, refreshExpiresAt: true, connectedByUserId: true, connectedAt: true, version: true } as const;
@@ -1309,6 +1310,29 @@ export class PrismaLedgerStore implements LedgerStore {
         await tx.accountantNumberingRange.updateMany({ where: { accountantUserId, officeOrganizationId: null }, data: office });
         return true;
       }),
+    findActiveViaOffice: async (userId, organizationId) => {
+      const grant = await this.prisma.accountantGrant.findFirst({
+        where: { organizationId, status: 'ACTIVE', office: { memberships: { some: { userId } } } },
+        orderBy: [{ acceptedAt: 'asc' }, { id: 'asc' }],
+      });
+      if (!grant?.officeOrganizationId) return null;
+      const membership = await this.prisma.membership.findUnique({ where: { userId_organizationId: { userId, organizationId: grant.officeOrganizationId } }, select: { role: true } });
+      return membership ? { grant: toAccountantGrant(grant), role: membership.role } : null;
+    },
+    listForOffice: async (officeOrganizationId) =>
+      (
+        await this.prisma.accountantGrant.findMany({
+          where: { officeOrganizationId, OR: [{ status: 'ACTIVE' }, { status: 'REVOKED', dismissedAt: null }] },
+          orderBy: [{ acceptedAt: 'asc' }, { id: 'asc' }],
+        })
+      ).map(toAccountantGrant),
+    officeMembershipOf: async (userId) => {
+      const rows = await this.prisma.membership.findMany({
+        where: { userId, organization: { accountantOfficeAt: { not: null } } },
+        select: { organizationId: true, role: true, organization: { select: { accountantOfficeAt: true } } },
+      });
+      return pickOffice(rows.map((r) => ({ officeId: r.organizationId, role: r.role, at: r.organization.accountantOfficeAt! })));
+    },
   };
 
   /**
@@ -10347,3 +10371,4 @@ function chequesByOwner(rows: readonly ChequeRecord[], key: 'paymentId' | 'billP
   }
   return out;
 }
+

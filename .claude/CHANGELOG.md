@@ -3,6 +3,15 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — Office members work the desk; an accountant sets up their office (MUT-1548, epic MUT-1368, ADR-512)
+- API 1.386.0-mut1548 (additive; collides by number with the billing line's 1.385.0-mut1724 at merge). Dark behind `ACCOUNTANT_OFFICE` (MUT-1547's flag); off = exactly as before.
+- `selectProfile` / `resolveProfileAccess` / `clientDoor` (client records, tax identity, payroll) / the period download's re-check: with the flag on, a client opens through the office the person works in (`accountants/office.ts` `officeClientGrant`): partners (OWNER members; co-owners while the office owner holds `team_access`) open every client the office holds; staff (BOOKKEEPER) wait for MUT-1549; SUBMITTER never; a grant whose office the person left admits nothing; a grant with no office yet stays its acceptor's.
+- `/v1/clients` and `/v1/me.clients` list the office's books (`deskGrantsOf`); `/v1/me.office {profileId, role}`; `HostedProfile.accountantOffice` on Me.
+- `PUT /v1/accountant-office`: pick an owned Business profile, or name a new one (with its tax identity); one office per person (409 OFFICE_EXISTS); 403 ACCOUNTANT_NOT_APPROVED for someone with no client books and no operator approval.
+- The client owner's Sharing list carries `office {name}`; the client's `accountant.viewed` audit names the office (actor null), the office's own audit keeps the person.
+- Store: `accountantGrants.findActiveViaOffice`, `listForOffice`, `officeMembershipOf` (memory + Prisma, contract-tested).
+- Not here: staff by managed client (MUT-1549), the daily staff count (follow-up ticket), the Accountant plan's members limit (billing line, MUT-1724); messages and threads still list the person's own grants (MUT-1550 decides who a client's thread reaches).
+
 ## 2026-12-11 — The office key: an accountant's desk is keyed by their office profile, dark behind ACCOUNTANT_OFFICE (MUT-1547, epic MUT-1368, ADR-512)
 - Migration `20261211230000_mut1547_accountant_office` (expand): `organizations.accountantOfficeAt`; `officeOrganizationId` (SET NULL) on `accountant_grants`, `accountant_client_records` (unique per office + client; client number unique per office) and `accountant_numbering_ranges` (unique per office + category). Backfill, idempotent: every accountant with an ACTIVE grant or an unexpired PENDING invite gets an office: their oldest owned Business profile (not Malafat-synced), else a new Business profile named from the desk's office name, else their display name (OWNER membership, audit `organization.created` source `migration:mut1547`). Grants, records and ranges get the office. Old keys stay until the next release.
 - Records and ranges take a `DeskKey` (`deskKey(userId, officeId, on)`); writes fill both keys; with `ACCOUNTANT_OFFICE` on (app-shell var `accountantOffice`, Terraform `accountant_office`, default false) reads key by the office. Off reads exactly as before.

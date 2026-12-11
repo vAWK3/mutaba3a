@@ -316,3 +316,21 @@ features:
     expect:
       - No Invoices, Receipts, Contact or Last filed column; the matching cell is lit and no hint repeats it under the name
       - The client drawer shows the line of business
+  - id: office-partner-opens-desk
+    title: A partner of an accountant's office opens every client the office holds; staff and strangers do not (MUT-1548)
+    tier: secondary
+    tickets: [MUT-1548]
+    # Server only in MUT-1548 (PUT /v1/accountant-office, /v1/me.office, the office path in selectProfile); the portal's
+    # office set-up and Team pages come with the portal tickets, which automate this. Proven on the API by
+    # server/src/__tests__/routes-accountant-office.test.ts.
+    manual: true
+    steps:
+      - With ACCOUNTANT_OFFICE on, sign in as an accountant with a client and set up the office (name a new one)
+      - As the office owner with team access, add a partner (co-owner) and a staff member (bookkeeper) to the office
+      - Sign in as the partner and open Client books, then the client's book
+      - Sign in as the staff member and as a stranger and try the same client's book
+      - As the client's owner, open Sharing
+    expect:
+      - The partner sees the client in Client books and opens its book
+      - The staff member and the stranger get the profile's not-found
+      - The client's owner sees the office's name, never the partner's or staff member's

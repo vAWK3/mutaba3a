@@ -4670,6 +4670,15 @@ export interface AccountantGrantRepository {
    * have another office.
    */
   adoptOffice(input: { accountantUserId: string; organizationId: string; at: Date }): Promise<boolean>;
+  /**
+   * MUT-1548 (ADR-512 d4): an ACTIVE grant on the profile held by an office the person is a member of, and their role
+   * in that office. The oldest grant when two offices hold one. Null when none.
+   */
+  findActiveViaOffice(userId: string, organizationId: string): Promise<{ grant: AccountantGrantRecord; role: MembershipRole } | null>;
+  /** MUT-1548: the office's client books, ACTIVE and undismissed REVOKED, oldest accepted first (as listForAccountant). */
+  listForOffice(officeOrganizationId: string): Promise<AccountantGrantRecord[]>;
+  /** MUT-1548: the office the person works in (a profile marked `accountantOfficeAt` they are a member of): OWNER before staff, then the oldest office. */
+  officeMembershipOf(userId: string): Promise<{ officeId: string; role: MembershipRole } | null>;
 }
 
 // ---- MUT-1098 (ADR-387): owner invites (co-owners; HANDOVER reserved for MUT-834) ------------------------------------
