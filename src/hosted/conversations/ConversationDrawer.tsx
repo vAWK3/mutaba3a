@@ -128,7 +128,8 @@ function Bubble({ message, fresh }: { message: ConversationMessage; fresh: boole
   const t = useT();
   const { language } = useLanguage();
   const quiet = quietByMessage.get(message.id);
-  const waiting = message.mine && quiet && new Date(quiet).getTime() > Date.now();
+  const [now] = useState(() => Date.now());
+  const waiting = message.mine && quiet && new Date(quiet).getTime() > now;
   const classes = ['hp-support-bubble', message.mine ? 'hp-support-bubble--you' : 'hp-support-bubble--team', fresh ? 'hp-support-bubble--new' : null].filter(Boolean).join(' ');
   return (
     <>
