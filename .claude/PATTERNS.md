@@ -3145,3 +3145,9 @@ When a person chooses how a printed document looks, draw the server's own PDF fo
 
 ## Visual baselines for PDFs (MUT-1616)
 A look that must not drift is rendered to PNG with pdfjs-dist and @napi-rs/canvas and compared with a committed baseline (`visual-diff.ts`, 24 per channel, 0.1% of pixels). Change a baseline only with `UPDATE_VISUAL=1` and look at the PNG in the diff before committing. No pixelmatch.
+
+## Thread kind policy (MUT-1711, ADR-508)
+A thread's kind decides who reads and writes it through one policy object (`server/src/support/kinds/policy.ts`, `ThreadKindPolicy.access(deps, thread, userId, now)` → `{ side, write: 'open' | 'ended' } | null`). A route never compares roles or ids itself: `null` is the same 404 as a missing thread, `ended` is 409 THREAD_ENDED on a write. A new kind (document inquiry MUT-1561, access request MUT-1426) adds its policy file and its routes call it. The desk's own queries stay behind `deskWhere` (kind = support), so a new kind can never leak into the queue, the Help list, the nudges, the numbers or the purge (`store-contract-accountant-threads.ts` seeds one of each).
+
+## Expand with a re-runnable backfill function (MUT-1711)
+When release A writes old and new shapes side by side behind a switch, the data move is a plpgsql function the migration creates and runs (`mut1711_backfill_accountant_threads(p_send)`): idempotent (`ON CONFLICT DO NOTHING` on preserved ids, reads only move forward), one advisory lock, scoped by an optional key. The server calls it per write while the switch is on (write-through) and once per process for what was written while it was off, so turning the switch on needs no manual step. The memory store implements the same steps (`MemoryAccountantMessages.toThreads`) for the route tests; a test:db test runs the real SQL twice.

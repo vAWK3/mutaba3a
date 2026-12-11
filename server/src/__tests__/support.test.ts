@@ -488,3 +488,29 @@ describe('Support desk: step-up, audit, events (MUT-1240 AC 8, 9, 12)', () => {
     for (const secret of ['secret words', 'reply words', 'example.test', p.email]) expect(text).not.toContain(secret);
   });
 });
+
+describe('Support desk: conversations are not the desk’s (MUT-1711, ADR-508, AC2)', () => {
+  it('an accountant thread, an inquiry and an access request on the same tables: the queue lists none, and every operator route on one is 404', async () => {
+    const h = harness(ON);
+    const p = await signedIn(h);
+    const owned = await ownedProfilesOf(h.store, p.id);
+    const org = owned[0]!.id;
+    const at = h.clock.now;
+    const kinds = [
+      (await h.store.support.pairThread({ organizationId: org, counterpartyUserId: p.id, locale: 'ar', channel: 'web', at })).thread,
+      await h.store.support.createConversation({ kind: 'document_inquiry', organizationId: org, counterpartyUserId: p.id, locale: 'ar', channel: 'web', at }),
+      await h.store.support.createConversation({ kind: 'access_request', organizationId: org, counterpartyUserId: p.id, locale: 'ar', channel: 'web', at }),
+    ];
+    for (const t of kinds) await h.store.support.appendConversationMessage({ threadId: t.id, message: { authorKind: 'accountant', authorUserId: p.id, kind: 'message', body: 'Hi', draftUsed: false, createdAt: at }, writerUserId: null });
+    const op = await operator(h);
+    expect((await read(await get(h, '/v1/operator/support/threads', op.token))).threads).toHaveLength(0);
+    for (const t of kinds) {
+      expect((await get(h, `/v1/operator/support/threads/${t.id}`, op.token)).status).toBe(404);
+      expect((await staff(h, op.token, t.id, { kind: 'reply', body: 'x' })).status).toBe(404);
+      expect((await status(h, op.token, t.id, { status: 'closed', outcome: 'answer' })).status).toBe(404);
+      // Nor the person's own Help door.
+      expect((await get(h, `/v1/support/threads/${t.id}`, p.token)).status).toBe(404);
+    }
+    expect((await read(await get(h, '/v1/support/threads', p.token))).threads).toHaveLength(0);
+  });
+});
