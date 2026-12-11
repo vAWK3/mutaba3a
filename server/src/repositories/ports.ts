@@ -30,7 +30,7 @@ import type { LimitedPlan, LimitField, LimitsTable, NewPlanLimitChange, PlanLimi
 import type { PlanName } from '../billing/plans.js';
 import type { DocumentsDueInput, DocumentsPreference } from '../issuing/documents-due.js';
 import type { PaymentRequestFacts } from '../issuing/payment-request.js';
-import type { IssuedDocumentCounts, StatusFilter } from '../issuing/document-states.js';
+import type { IssuedDocumentCounts, IssuedMonthCount, StatusFilter } from '../issuing/document-states.js';
 import type { IssuedSort } from '../issuing/list-filter.js';
 import type { DocumentEvent } from '../issuing/document-events.js';
 import type { UsageDoor, UsageKind, UsageMeter, UsagePlan } from '../usage/kinds.js';
@@ -8015,6 +8015,8 @@ export interface IssuingRepository {
    * chip; `withNotSent` false (sending off) leaves the toggle out and the count null. Equal to the list's totals.
    */
   counts(organizationId: string, filter: Omit<IssuedDocumentFilter, 'status'>, options: { today: IsoDate; notSent?: boolean; withNotSent: boolean }): Promise<IssuedDocumentCounts>;
+  /** MUT-1700: the months that have a document under the list's other filters (never the month itself or a chip), newest first; `notSent` keeps only documents not sent. */
+  months(organizationId: string, filter: Omit<IssuedDocumentFilter, 'status' | 'from' | 'to'>, options: { today: IsoDate; notSent: boolean }): Promise<IssuedMonthCount[]>;
   /** MUT-1641 (M5): the document's log (`documentEventsOf`), oldest first; null for an unknown document. */
   documentEvents(organizationId: string, documentId: string): Promise<DocumentEvent[] | null>;
 }

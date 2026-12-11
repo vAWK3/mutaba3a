@@ -1233,8 +1233,17 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const organization = await issuingProfile(c, 'read');
       const q = c.req.valid('query');
       const withNotSent = c.get('documentSend');
-      const counts = await store.issuing.counts(organization.id, listFilterOf(q), { today: todayFor(organization, c.get('now')()), notSent: q.notSent === 'true', withNotSent });
-      return c.json(counts, 200);
+      const today = todayFor(organization, c.get('now')());
+      const filter = listFilterOf(q);
+      // MUT-1700: the month menu's months take every filter but the month itself (from/to) and the chip.
+      const { from, to, ...withoutMonth } = filter;
+      void from;
+      void to;
+      const [counts, months] = await Promise.all([
+        store.issuing.counts(organization.id, filter, { today, notSent: q.notSent === 'true', withNotSent }),
+        store.issuing.months(organization.id, withoutMonth, { today, notSent: withNotSent && q.notSent === 'true' }),
+      ]);
+      return c.json({ ...counts, months }, 200);
     },
   );
 

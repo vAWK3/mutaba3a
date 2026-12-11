@@ -369,7 +369,7 @@ import { planRelease, splitCredit, type LiveAllocation } from '../issuing/credit
 import type { DeliveryCopy } from '../issuing/delivery.js';
 import { documentEventsOf } from '../issuing/document-events.js';
 import { cursorKeyOf, cursorRow, DEFAULT_ISSUED_SORT, isAmountSort, parseSearch, type IssuedSort } from '../issuing/list-filter.js';
-import type { IssuedDocumentCounts } from '../issuing/document-states.js';
+import type { IssuedDocumentCounts, IssuedMonthCount } from '../issuing/document-states.js';
 import { blocksCancel, paymentRequestFacts, referringToRequest, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference, type DuePaymentInput, type DueReceivableInput } from '../issuing/documents-due.js';
 import { numberGaps } from '../issuing/gaps.js';
@@ -2582,6 +2582,14 @@ export class PrismaLedgerStore implements LedgerStore {
         FROM "issued_document_states" s JOIN "issued_documents" d ON d."id" = s."documentId"
         WHERE ${issuedStatesWhere(organizationId, filter)} ${notSent}`;
       return { ...row!, notSent: options.withNotSent ? row!.notSent : null };
+    },
+    months: async (organizationId, filter, options) => {
+      const notSent = options.notSent ? Prisma.sql`AND s."deliveryState" = 'NOT_SENT'` : Prisma.empty;
+      return this.prisma.$queryRaw<IssuedMonthCount[]>`
+        SELECT LEFT(s."documentDate"::text, 7) AS "month", COUNT(*)::int AS "count"
+        FROM "issued_document_states" s JOIN "issued_documents" d ON d."id" = s."documentId"
+        WHERE ${issuedStatesWhere(organizationId, filter)} ${notSent}
+        GROUP BY 1 ORDER BY 1 DESC`;
     },
     documentEvents: async (organizationId, documentId) => {
       const d = await this.prisma.issuedDocument.findFirst({ where: { id: documentId, organizationId }, select: { id: true, docType: true, number: true, issuedAt: true, createdByUserId: true, currency: true, receivableId: true } });

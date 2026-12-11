@@ -3,6 +3,12 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — The documents month menu lists only months with documents (MUT-1700, epic MUT-1585, API 1.376.0)
+- `GET /v1/issued-documents/counts` gains `months`: each month (`YYYY-MM` of the document date) with a document under the list's other filters (search, type, customer, Not sent), newest first, with its count. It never takes `from`/`to` or the chip, so choosing a month narrows the chips but not the menu. New store method `issuing.months` (memory: `countMonths`; Postgres: one `GROUP BY` over `issued_document_states`, the same WHERE as `counts`), registered in the store guard as an `issuing` read.
+- Portal: the month menu lists `counts.months` (`menuMonths`) instead of the last 12 months; a month in the URL with no documents stays listed. Signed out runs the same route over IndexedDB.
+- Split from MUT-1666; the other items are MUT-1701 (zip size cap, after MUT-1640), MUT-1702 (selection on filter change, Basel's call) and MUT-1703 (zip button wording). API 1.374.0 and 1.375.0 are claimed by open branches (MUT-1363/1615, MUT-1364); whichever lands later renumbers.
+- Not run locally: the Prisma contract (`test:db`, no local Postgres); CI runs it.
+- Files: `server/src/issuing/document-states.ts`, `server/src/repositories/{ports,memory,prisma}.ts`, `server/src/auth/store-guard.ts`, `server/src/routes/issuing.ts`, `server/src/schemas.ts`, `server/src/app.ts`, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`, `src/hosted/data/issuedListQuery.ts`, `src/hosted/pages/views/IssuedDocumentsTable.tsx`, tests (`document-states`, `store-contract-issued-states`, `routes-issuing-states`, `documentsListSearch`, `IssuedDocumentsList`, `IssuedBulkSend`).
 ## 2026-12-11 — MUT-1362 merged into main; analytics contract renumbered to 2.94.0
 - MUT-1663 took 2.93.0 on mac-main first, so the MUT-1363/MUT-1364 event changes ship together as contract 2.94.0 (the 2.92.0/2.93.0 numbers in the entries below were their branch numbers). 2.92.0 stays MUT-1696's.
 - Files: `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`.

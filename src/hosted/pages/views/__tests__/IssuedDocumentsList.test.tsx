@@ -14,7 +14,7 @@ const doc = (n: number, o: Record<string, unknown> = {}) => ({
   customer: { name: `Client ${n}` }, lines: [], gross: '1250.00', subtotal: '1250.00', vat: '0.00', net: '1250.00', discount: '0.00', receivableId: null, allocationNumber: null, paymentRequest: null, pricesIncludeVat: true,
   settled: '0.00', settlement: 'OPEN', outstanding: '1250.00', dueDate: null, overdue: false, delivery: { state: 'NOT_SENT', at: null, channel: null, to: null, emailState: null }, ...o,
 });
-const COUNTS = { all: 13, unpaid: 9, overdue: 2, paid: 3, cancelled: 1, notSent: 5 };
+const COUNTS = { all: 13, unpaid: 9, overdue: 2, paid: 3, cancelled: 1, notSent: 5, months: [{ month: '2026-11', count: 12 }, { month: '2025-03', count: 1 }] };
 
 function setup(features: string[], list: Handler, counts: Handler = () => ok(COUNTS), path = `/p/${ORG_A}/owed?view=documents`) {
   const stub = stubApi({
@@ -124,7 +124,10 @@ describe('Income > Documents list (MUT-1594)', () => {
 
   it('narrows to a month with from and to, keeps the other filters, and Clear filters keeps the sort', async () => {
     const { stub, router, user } = setup([], () => ok({ items: [], nextCursor: null }));
-    await user.selectOptions(await screen.findByTestId('issued-month'), screen.getAllByRole('option').find((o) => /20\d\d/.test(o.textContent ?? ''))!.getAttribute('value')!);
+    const menu = await screen.findByTestId('issued-month');
+    // MUT-1700: only the months that have documents, newest first, after All.
+    await waitFor(() => expect([...menu.querySelectorAll('option')].map((o) => o.getAttribute('value'))).toEqual(['', '2026-11', '2025-03']));
+    await user.selectOptions(menu, '2025-03');
     await waitFor(() => expect(locationOf(router)).toMatch(/month=\d{4}-\d{2}/));
     const last = stub.calls.filter((c) => c.url.pathname === '/v1/issued-documents').at(-1)!;
     expect(last.url.searchParams.get('from')).toMatch(/^\d{4}-\d{2}-01$/);

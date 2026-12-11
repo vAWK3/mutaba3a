@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.375.0-mut1364
+  version: 1.376.0-mut1700
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -17203,6 +17203,21 @@ components:
           type: integer
           nullable: true
           description: Null while sending documents is off (no Not sent filter).
+        months:
+          type: array
+          items:
+            type: object
+            properties:
+              month:
+                type: string
+                pattern: ^\d{4}-\d{2}$
+                example: 2026-11
+              count:
+                type: integer
+            required:
+              - month
+              - count
+          description: "MUT-1700: the months (YYYY-MM of the document date) that have a document under the same filters, never `from`/`to` or the chip, newest first; with notSent=true only documents not sent. The month menu lists these. Since 1.376.0-mut1700."
       required:
         - all
         - unpaid
@@ -17210,6 +17225,7 @@ components:
         - paid
         - cancelled
         - notSent
+        - months
       description: "MUT-1641: how many documents each status chip holds, for the same filters as the list. Counts only, never money (ADR-004). With notSent=true every count is of documents not sent. Since 1.362.0-mut1641."
     IssuedDocumentEvents:
       type: object
