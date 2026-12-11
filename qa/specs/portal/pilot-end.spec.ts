@@ -262,7 +262,7 @@ test('Seven days before the end the recap opens once as a sheet', { tag: '@porta
   await step('In Arabic at 375 px', async () => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.evaluate(() => sessionStorage.clear());
-    await sheetApi().open(page, `/p/${OFFICE_A}`, 'ar', { chooseLanguage: false });
+    await sheetApi().open(page, `/p/${OFFICE_A}`, 'ar');
     await expect(page.getByRole('dialog')).toContainText(/بقيت 6 أيام · تنتهي /);
     await expect(page.getByTestId('pilot-recap-sheet-transactions')).toContainText('حركة مسجّلة');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
