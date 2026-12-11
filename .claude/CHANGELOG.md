@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — The six pilot events carry the cohort (MUT-1663, epic MUT-751, contract 2.93.0)
+- `pilot_billing_opened`, `pilot_plans_viewed`, `pilot_contact_tapped`, `pilot_first_scan_saved`, `pilot_first_invoice_issued` and `pilot_usage_near_cap` gain `cohort` (`dec_2026` | `other`, the pilot-end events' enum), so PostHog can separate the Dec-2026 testers. The slug is still never sent; an unlisted cohort is `other`. ADR-298 D1 amended with an override log.
+- Portal: `trackPilotEvent` now requires `cohort` (`PilotEventProperties`), so no pilot event can leave without it; `PilotBilling.tsx` and `PilotMilestones.tsx` pass `pilotCohortOf(pilot.cohort)`. Phone (mutaba3a-flutter, same branch name): `pilot_billing_section.dart` and `pilot_moments.dart` pass `pilotCohortValue`, contract copy 2.93.0.
+- 2.92.0 is MUT-1696's (not yet merged); whichever lands second renumbers.
+- Files: `docs/analytics/events.json`, `src/hosted/analytics/portalAnalytics.ts`, `src/hosted/components/PilotBilling.tsx`, `src/hosted/shell/PilotMilestones.tsx`, tests (`analytics-taxonomy`, `BillingDrawer.pilot`, `PilotMilestones`), `qa/specs/portal/usage-analytics.spec.ts`, `qa/features/portal/usage-analytics.yaml`, `.claude/DECISIONS.md`, `.claude/designs/pilot-events-cohort.md`.
+- Left: the PostHog pilot dashboard (1200002) gets its `cohort = dec_2026` filters after the web release.
+
 ## 2026-12-11 — MUT-1538 closed as won't do; ADR-487 matches the built feed (epic MUT-1530)
 - The "Last saved" strip (MUT-1538) was superseded by MUT-1554's grabber design (swipe up on the bar, grabber tap, Saved chip open «ما سجّلته»). ADR-487 points 3 and 6 now describe that, with an override log; `.claude/designs/mut-1530/plan.md` and `ux.md` carry a superseded note. Docs only.
 - Files: `.claude/DECISIONS.md`, `.claude/designs/mut-1530/plan.md`, `.claude/designs/mut-1530/ux.md`.

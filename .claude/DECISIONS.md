@@ -7569,6 +7569,8 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 
 **Decision:**
 1. Contract 2.13.0 (`docs/analytics/events.json`) adds `pilot_billing_opened` (`days_left`), `pilot_plans_viewed`, `pilot_contact_tapped`, `pilot_first_scan_saved` and `pilot_first_invoice_issued` (`hours_since_start`), and `pilot_usage_near_cap` (`limit`), for portal, iOS and Android. The `pilot_` prefix is the tag. The cohort is never sent: it is free text, and the contract allows only enums, booleans, integers and currencies.
+
+   **Override (2026-12-11, MUT-1663, contract 2.93.0; brief `.claude/designs/pilot-events-cohort.md`, approved by Basel 2026-12-10):** the six events now carry `cohort` as the contract's enum (`dec_2026` | `other`, the same one ADR-388 gave the pilot-end events), through `pilotCohortOf` on the portal and `pilotCohortValue` on the phone. The free-text slug is still never sent; a cohort the contract doesn't list reads `other`. Why: the Dec-2026 pilot dashboard (PostHog 304889, dashboard 1200002) could not separate the testers from everyone else who opted in. Events sent before 2.93.0 have no `cohort`; nothing is backfilled.
 2. The server sends no event (ADR-090). It gives clients what they need to send them once and with timing: `GET /v1/billing` `pilot.startedAt` (the first pilot grant, kept across an extension) and `pilot.firstScanAt` / `firstInvoiceAt` (the first SCAN and DOCUMENT_ISSUED usage events as the payer). A client sends a "first" event when the field was null at its last read.
 3. Release-only as every event (ADR-236), behind the person's opt-in.
 

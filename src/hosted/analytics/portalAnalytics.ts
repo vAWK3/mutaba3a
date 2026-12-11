@@ -87,9 +87,10 @@ export function trackReceiptPreviewOpened(type: 'image' | 'pdf', hasThumb: boole
  */
 export type PlanEvent = 'plan_cap_reached' | 'plan_upgrade_offered' | 'plan_upgrade_chosen' | 'starter_continue_chosen' | 'plan_change_previewed' | 'plan_change_confirmed' | 'plan_change_undone' | 'plan_gift_shown' | 'plan_gift_accepted' | 'onboarding_plan_shown' | 'onboarding_plan_chosen';
 /**
- * MUT-758 (ADR-298, contract 2.13.0): the free pilot's events, tagged by the `pilot_` prefix and never carrying the
- * cohort. Billing opened (`days_left`), plans viewed, Write to us pressed, the first scan and first invoice
- * (`hours_since_start`), and a usage line at 90% (`limit`). Release-only and opt-in like every portal event.
+ * MUT-758 (ADR-298, contract 2.13.0): the free pilot's events, tagged by the `pilot_` prefix. Billing opened
+ * (`days_left`), plans viewed, Write to us pressed, the first scan and first invoice (`hours_since_start`), and a usage
+ * line at 90% (`limit`). MUT-1663 (contract 2.93.0): every one carries `cohort` (`pilotCohortOf`), never the slug.
+ * Release-only and opt-in like every portal event.
  */
 export type PilotEvent = 'pilot_billing_opened' | 'pilot_plans_viewed' | 'pilot_contact_tapped' | 'pilot_first_scan_saved' | 'pilot_first_invoice_issued' | 'pilot_usage_near_cap' | PilotEndEvent;
 /**
@@ -584,7 +585,9 @@ export function trackPlanEvent(event: PlanEvent, properties: Record<string, stri
 }
 
 /** MUT-758: counts a pilot event. Once-per-opening and once-per-account are the callers' (the panel, the milestones). */
-export function trackPilotEvent(event: PilotEvent, properties: Record<string, string | number> = {}): void {
+/** Every pilot event carries the cohort's contract value (MUT-1663, ADR-298 D1 as amended); typed so none can leave without it. */
+export type PilotEventProperties = { cohort: string } & Record<string, string | number>;
+export function trackPilotEvent(event: PilotEvent, properties: PilotEventProperties): void {
   void trackPortal(event, properties);
 }
 
