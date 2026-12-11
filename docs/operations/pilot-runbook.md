@@ -409,7 +409,11 @@ at the 4th client with no way to pay.
 3. Customer Portal configuration: cancel at period end allowed; if "switch plans" is on, the Accountant product is
    **not** offered as a switch from Freelancer, nor the reverse.
 4. Restricted key and webhook endpoint: no change (prices read, Checkout write and the existing events cover it).
-5. dev/QA `server/.env`: `ACCOUNTANT_PLAN=true` (`.env.example` has it).
+5. ~~dev/QA `server/.env`: `ACCOUNTANT_PLAN=true`~~ retired by MUT-1724: client books are never capped.
+6. MUT-1724 (pilot, ADR-512): two more monthly prices of **0** on the same product, `tax_behavior: exclusive`,
+   active: lookup keys `accountant_pilot_monthly_ils` (ILS) and `accountant_pilot_monthly_usd` (USD). Checkout
+   sells only these (no card asked, `payment_method_collection: if_required`); the `accountant_list_monthly_*`
+   prices wait for MUT-747's price.
 
 **Before every API deploy (release step, from 0.1.20 on; MUT-565 fix).** The mirror reads a subscription's plan only
 from its product's `metadata.tier`; a product in use without one stops its subscriptions mirroring (`UNKNOWN_TIER`,

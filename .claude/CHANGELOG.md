@@ -3,6 +3,15 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — The Accountant plan at 0: covers the subscriber's own businesses at Firm's limits; client books uncapped (MUT-1724, epic MUT-1368, ADR-512)
+- Tier `ACCOUNTANT` (`billing/plans.ts`): usage plan `accountant` (the MUT-959 limits row, Firm's numbers), rank 4 (above Firm), Firm's features, soft documents/scans like Firm. `currentPlanOf` can now answer `accountant`.
+- Entitlement (`billing/entitlement.ts`, `coverage.ts`): an ACCOUNTANT subscription or live grant now covers the subscriber's own **Business** profiles (`ProfileFacts.business`), never a personal one, never a client's. Only the covering step: a lapsed or paused ₪0 plan never makes books read-only; they fall to the next rule (Starter).
+- Checkout (`billing/checkout.ts`): the Accountant plan sells `accountant_pilot_monthly_{ils,usd}` (0) with `payment_method_collection: if_required` (no card). Gate: `ACCOUNTANT_ACCESS` only (the `accountantPlanOn` option is gone).
+- Client books never capped: `clientCapOf` → null; `assertClientReadable` a no-op; env `ACCOUNTANT_PLAN`, `ACCOUNTANT_FREE_CLIENTS`, `ACCOUNTANT_PLAN_MAX_CLIENTS` retired (prod had it off). Plumbing removal: tech-debt MUT-1742.
+- Wire (API 1.384.0-mut1724, additive): `BillingTier` and the entitled tier gain `ACCOUNTANT`; `currentPlan`, `usage.plan` and `/v1/me` `plan.current` gain `accountant`.
+- Portal: You › Plan (Billing drawer) shows "Accountant · ₪0.00" while the plan covers, or the offer (place `billing`) to an approved accountant without it (`AccountantPlanBilling`). An Accountant Checkout return waits for `accountantPlan` and counts `accountant_plan_subscribed {place, currency}` once (analytics 2.110.0). i18n ar/en/he: `hosted.accountantPlan.line`, `hosted.plan.name.accountant`.
+- Files: server/src/billing/{plans,entitlement,coverage,checkout,accountant-plan}.ts, usage/{kinds,caps}.ts, schemas.ts, app.ts, config.ts, index.ts, auth/middleware.ts, routes/billing.ts; src/hosted/components/{AccountantPlanOffer,BillingDrawer}.tsx, analytics/portalAnalytics.ts, i18n; docs/analytics/events.json. Tests: billing entitlement/plans/accountant-plan/checkout, routes-accountant-plan, routes-vat-periods, routes-client-tax-identity, routes-period-downloads, BillingDrawer.mut1724. QA: portal-live.billing.accountant-plan-zero.
+
 ## 2026-12-11 — Malafat covers only its connected profile, at Firm's limits (MUT-1722, epic MUT-1368, ADR-512)
 - `usage/caps.ts` `limitsPlanOf`: plan `malafat` reads the Firm row on every meter and stock (was: no caps, Business for emailed receipts only). Hard caps as Firm: AI reads, emailed receipts, accountant messages, SMS; documents and scans count, never refuse. AI reads now open on Malafat profiles, up to Firm's number.
 - The entitlement stays `MALAFAT`, `tier: null`: `currentPlanOf` never names Firm from it.

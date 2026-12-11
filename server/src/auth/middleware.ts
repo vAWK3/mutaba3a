@@ -3,7 +3,7 @@ import type { Context, MiddlewareHandler } from 'hono';
 import { getCookie } from 'hono/cookie';
 import { matchedRoutes } from 'hono/route';
 import type { PostingActor } from '../agreements/posting.js';
-import { accountantPlanRequired, ApiError, ownedProfileConflict } from '../errors.js';
+import { ApiError, ownedProfileConflict } from '../errors.js';
 import { profileOwnerOf } from '../personal-profile.js';
 import type { RateLimiter } from '../rate-limit.js';
 import type { AccountantGrantRecord, ApiKeyRecord, LedgerStore, MembershipRecord, MembershipRole, OAuthGrantRecord, Organization, SessionRecord, UserRecord } from '../repositories/ports.js';
@@ -17,7 +17,7 @@ import { hashApiKey, hashesMatch, parseApiKey, type ApiKeyEnvironment } from './
 import { gatePersonLevel, gateSelectedProfile } from './billing-gate.js';
 import { CLOSING_OPEN_ENDPOINTS, closingRefusal, isAccountGone } from '../accounts/closure.js';
 import type { Entitlement } from '../billing/entitlement.js';
-import { clientCapOf, resolveAccountantPlan, type AccountantPlanConfig } from '../billing/accountant-plan.js';
+import type { AccountantPlanConfig } from '../billing/accountant-plan.js';
 import { hasScope, isScope, type Scope } from './scopes.js';
 import { DEFAULT_DEVICE_IDLE_DAYS, isDeviceSessionToken, isSamePortalOrigin, sessionCookieName, sessionDigest } from './sessions.js';
 import { accountantStoreGuard, principalStoreGuard, unguarded, type StoreGuard } from './store-guard.js';
@@ -419,21 +419,12 @@ function assertAccountantMayCall(method: string, endpoint: string, access: Route
 }
 
 /**
- * MUT-565 (ADR-251, P4): a lapsed accountant still reads the oldest `freeClients` of their client books; the rest answer
- * 402 ACCOUNTANT_PLAN_REQUIRED here, the one door every accountant read passes (feed, summaries, receipts,
- * downloads), so no route checks it again. The grant's rank is one indexed count; only a client past the free ones
- * costs a billing read. Derived, never stored: a revoke, a leave or a new subscription changes the answer by itself.
- * After the method gate, so an accountant's write is still 403, never 402. Exported for MUT-314's stream re-check
- * (period-pack/access.ts), which applies the same rule to a ticket minted before a lapse.
+ * MUT-565 (ADR-251, P4) was the Accountant plan's door on every accountant read: past the free client books, 402
+ * ACCOUNTANT_PLAN_REQUIRED. MUT-1724 retires the cap; kept as a no-op until its callers are removed (MUT-1742).
  */
-export async function assertClientReadable(store: LedgerStore, config: AccountantPlanConfig | undefined, grant: AccountantGrantRecord, userId: string, now: Date): Promise<void> {
-  if (!config?.on || !grant.accountantUserId) return;
-  const rank = await store.accountantGrants.countActiveBefore(grant.accountantUserId, grant);
-  if (rank < config.freeClients) return;
-  const facts = await store.billing.factsFor({ ownerUserIds: [userId], organizationIds: [] });
-  const cap = clientCapOf(resolveAccountantPlan(userId, facts, now), config);
-  if (cap !== null && rank >= cap) throw accountantPlanRequired({ profileId: grant.organizationId, freeLimit: config.freeClients });
-}
+// MUT-1724 (ADR-512 §13.2, retires ADR-251 d3/d4): client books are never capped, so every client book is readable.
+// The callers' signature stays until they go (MUT-1742).
+export const assertClientReadable: (store: LedgerStore, config: AccountantPlanConfig | undefined, grant: AccountantGrantRecord, userId: string, now: Date) => Promise<void> = async () => {};
 
 /**
  * MUT-559: `lastViewedAt` at most once an hour per grant, and an `accountant.viewed` audit row the first time each UTC

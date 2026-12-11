@@ -58,6 +58,27 @@ features:
     expect:
       - /v1/me shows every profile the person owns (personal and both businesses) ACTIVE on Firm from Stripe
       - The second business shows no plan banner and offers Record expense
+  - id: accountant-plan-zero
+    title: An approved accountant takes the Accountant plan at 0; their office has Firm's limits
+    tier: secondary
+    tickets: [MUT-1724]
+    paths:
+      - server/src/billing/plans.ts
+      - server/src/billing/entitlement.ts
+      - server/src/billing/coverage.ts
+      - server/src/billing/checkout.ts
+      - server/src/billing/accountant-plan.ts
+      - src/hosted/components/AccountantPlanOffer.tsx
+    steps:
+      - Sign in as a new person the operator approved as an accountant, with a business profile (the office)
+      - Open Billing on the office
+      - Subscribe to the Accountant plan at 0 (through Stripe's API, the ₪0 pilot price)
+      - Open Billing again
+    expect:
+      - Before subscribing, Billing offers the Accountant plan with Subscribe
+      - After, Billing reads "Accountant · ₪0.00" and offers nothing more
+      - /v1/me shows the office ACTIVE on the Accountant plan from Stripe; the personal profile is not on it
+      - The office's usage reads the accountant plan with Firm's limits (1,000 documents)
   - id: subscribe-usd
     title: Subscribe to Solo yearly in dollars from the Emirates on Starter
     tier: secondary

@@ -3957,6 +3957,7 @@
     "accountantPlan": {
       "name": "Accountant plan · unlimited client books",
       "price": "{price} a month",
+      "line": "Accountant · {price}",
       "country": "Country",
       "pickCountry": "Choose your country",
       "subscribe": "Subscribe",
@@ -5238,7 +5239,8 @@
         "business": "Business",
         "firm": "Firm",
         "starter": "Starter",
-        "freelancer": "Previous plan"
+        "freelancer": "Previous plan",
+        "accountant": "Accountant"
       },
       "starter": {
         "includes": "1 business and your personal profile",

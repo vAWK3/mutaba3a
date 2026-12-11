@@ -73,7 +73,7 @@ describe('who may', () => {
     expect((await get(h, accountant, owner.personalId)).status).toBe(404);
   });
 
-  it('a client past the free client books answers 402 to every route and writes nothing', async () => {
+  it('MUT-1724: no client-books cap: a second client reads, whatever the retired config says', async () => {
     const plan = { on: false, freeClients: 1, maxClients: 100 };
     const h = harness({ accountantPlan: plan });
     const accountant = await person(h, { displayName: 'Hadi Khatib' });
@@ -86,11 +86,8 @@ describe('who may', () => {
     await shared(h, ownerB, second, accountant);
     plan.on = true;
     expect((await get(h, accountant, first)).status).toBe(200);
-    for (const res of [await get(h, accountant, second), await put(h, accountant, second, { tradeName: 'X' }), await get(h, accountant, second, '/id-number'), await seen(h, accountant, second)]) {
-      expect(res.status).toBe(402);
-      expect((await read(res)).error.code).toBe('ACCOUNTANT_PLAN_REQUIRED');
-    }
-    expect((await ownerGet(h, ownerB, second)).version).toBe(0);
+    expect((await get(h, accountant, second)).status).toBe(200);
+    expect((await get(h, accountant, second, '/id-number')).status).not.toBe(402);
   });
 });
 

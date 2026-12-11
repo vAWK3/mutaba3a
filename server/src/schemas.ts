@@ -320,17 +320,22 @@ export const AuditListSchema = z.object({ events: z.array(AuditEventSchema) }).o
  * as `nullable`, which OpenAPI 3.1 ignores. Additive since 1.136.0-mut702.
  */
 const ProfilePlanTierSchema = z.enum(['FREELANCER', 'SOLO', 'BUSINESS', 'FIRM']);
+/**
+ * MUT-1724 (ADR-512 §13.2): what can cover a profile: the profile plans plus ACCOUNTANT (the subscriber's own Business
+ * profiles only). Additive since 1.384.0-mut1724.
+ */
+const CoveringTierSchema = z.enum([...ProfilePlanTierSchema.options, 'ACCOUNTANT']);
 
 /**
  * MUT-731 (ADR-284): the tiers an entitlement can carry: the stored ones plus STARTER, the free fallback plan (never a
  * subscription's or a grant's). Inline everywhere, like ProfilePlanTierSchema. Additive since 1.145.0-mut731.
  */
-const EntitledTierSchema = z.enum([...ProfilePlanTierSchema.options, 'STARTER']);
+const EntitledTierSchema = z.enum([...CoveringTierSchema.options, 'STARTER']);
 /** MUT-731: what decides an entitlement; STARTER is the free plan (with STARTER_PLAN on). Additive since 1.145.0-mut731. */
 const EntitlementSourceSchema = z.enum(['MALAFAT', 'OPERATOR', 'STRIPE', 'TRIAL', 'STARTER', 'NONE']);
 
 /** MUT-565 (ADR-251): ACCOUNTANT is the person's Accountant plan (client books), only ever on a person, never a profile. */
-const BillingTierSchema = z.enum([...ProfilePlanTierSchema.options, 'ACCOUNTANT']).openapi('BillingTier');
+const BillingTierSchema = z.enum(CoveringTierSchema.options).openapi('BillingTier');
 
 /** An operator grant: covers a person's own profiles (`userId`) or one profile (`organizationId`), never both. */
 export const EntitlementGrantSchema = z
@@ -711,7 +716,7 @@ export const BillingUsageSchema = z
   .object({
     month: z.string().openapi({ example: '2026-12', description: 'The Asia/Jerusalem calendar month (YYYY-MM).' }),
     resetsOn: z.string().openapi({ example: '2027-01-01', description: 'The day the monthly meters start again.' }),
-    plan: z.enum(['starter', 'solo', 'business', 'firm', 'freelancer', 'malafat', 'none']).openapi({ description: 'The plan the limits are read from: the payer’s (`none` when nothing covers them).' }),
+    plan: z.enum(['starter', 'solo', 'business', 'firm', 'accountant', 'freelancer', 'malafat', 'none']).openapi({ description: 'The plan the limits are read from: the payer’s (`none` when nothing covers them). `accountant` since 1.384.0-mut1724.' }),
     meters: z.array(
       z.object({
         meter: z.enum(['documents', 'scans']),
@@ -936,7 +941,7 @@ export const BillingOverviewSchema = z
      * running trial, which is business): the highest-ranked one that covers any of them. `freelancer` is the legacy plan.
      * Null when nothing covers them (lapsed, read-only, locked, or only Malafat). Additive since 1.136.0-mut702.
      */
-    currentPlan: z.enum(['starter', 'solo', 'business', 'firm', 'freelancer']).nullable(),
+    currentPlan: z.enum(['starter', 'solo', 'business', 'firm', 'accountant', 'freelancer']).nullable(),
     /** MUT-735 (ADR-281). Additive since 1.142.0-mut735. */
     usage: BillingUsageSchema,
     /** MUT-950: changes to the person's plan since they last saw one, oldest first (empty: nothing to show). Additive since 1.226.0-mut950. */
@@ -2184,7 +2189,7 @@ export const MeSchema = z
      */
     plan: z
       .object({
-        current: z.enum(['starter', 'solo', 'business', 'firm', 'freelancer']).nullable(),
+        current: z.enum(['starter', 'solo', 'business', 'firm', 'accountant', 'freelancer']).nullable(),
         businesses: z
           .object({ cap: z.number().int(), active: z.array(z.string().uuid()), readOnly: z.array(z.string().uuid()), mustChoose: z.boolean() })
           .nullable(),
@@ -8023,7 +8028,7 @@ export const NotForInvoiceEntrySchema = z.object({ kind: DueEntryKindSchema, id:
 
 // ---- MUT-735 (ADR-281): the operator's usage reports ----------------------------------------------------------------
 
-const UsagePlanEnum = z.enum(['starter', 'solo', 'business', 'firm', 'freelancer', 'malafat', 'none']);
+const UsagePlanEnum = z.enum(['starter', 'solo', 'business', 'firm', 'accountant', 'freelancer', 'malafat', 'none']);
 const UsageMonthQuery = z
   .string()
   .regex(/^\d{4}-(0[1-9]|1[0-2])$/)

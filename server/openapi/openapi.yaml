@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.383.0-mut959
+  version: 1.384.0-mut1724
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -400,6 +400,7 @@ components:
                 - solo
                 - business
                 - firm
+                - accountant
                 - freelancer
                 - null
             businesses:
@@ -746,6 +747,7 @@ components:
                 - SOLO
                 - BUSINESS
                 - FIRM
+                - ACCOUNTANT
                 - STARTER
                 - null
             until:
@@ -19919,6 +19921,7 @@ components:
             - solo
             - business
             - firm
+            - accountant
             - freelancer
             - null
         usage:
@@ -20315,10 +20318,11 @@ components:
             - solo
             - business
             - firm
+            - accountant
             - freelancer
             - malafat
             - none
-          description: "The plan the limits are read from: the payer’s (`none` when nothing covers them)."
+          description: "The plan the limits are read from: the payer’s (`none` when nothing covers them). `accountant` since 1.384.0-mut1724."
         meters:
           type: array
           items:
@@ -26734,6 +26738,7 @@ components:
             - SOLO
             - BUSINESS
             - FIRM
+            - ACCOUNTANT
             - STARTER
             - null
         until:
@@ -26953,6 +26958,7 @@ components:
                   - solo
                   - business
                   - firm
+                  - accountant
                   - freelancer
                   - malafat
                   - none
@@ -27026,6 +27032,7 @@ components:
                   - solo
                   - business
                   - firm
+                  - accountant
                   - freelancer
                   - malafat
                   - none
@@ -27100,6 +27107,7 @@ components:
                   - solo
                   - business
                   - firm
+                  - accountant
                   - freelancer
                   - malafat
                   - none
@@ -63496,6 +63504,7 @@ paths:
               - solo
               - business
               - firm
+              - accountant
               - freelancer
               - malafat
               - none
@@ -63691,6 +63700,7 @@ paths:
               - solo
               - business
               - firm
+              - accountant
               - freelancer
               - malafat
               - none

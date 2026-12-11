@@ -1,24 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ACCOUNTANT_PLAN_OFF,
+  ACCOUNTANT_FREE_CLIENTS_DEFAULT,
   clientBooksSummaryOf,
   clientCapOf,
   planCovers,
-  readableClientIds,
   resolveAccountantPlan,
   type AccountantPlan,
-  type AccountantPlanConfig,
   type AccountantPlanFacts,
 } from '../accountant-plan.js';
 import { PERIOD_GRACE_DAYS, profileFacts, profilePlanSubscriptions, resolveEntitlement, type GrantFact, type ProfileFacts, type SubscriptionFact } from '../entitlement.js';
 
-/** MUT-565 (ADR-251): the Accountant plan of one person, the cap rule, and the filter that keeps it off their profiles. */
+/**
+ * MUT-565 (ADR-251): the Accountant plan of one person, and the filter that keeps it off their personal profile.
+ * MUT-1724 (ADR-512 §13.2): client books are never capped (ACCOUNTANT_PLAN retired); the plan reaches own businesses.
+ */
 const NOW = new Date('2026-11-08T12:00:00.000Z');
 const DAY = 24 * 60 * 60 * 1000;
 const daysFromNow = (days: number) => new Date(NOW.getTime() + days * DAY);
 const ME = 'user-accountant';
 const OTHER = 'user-other';
-const ON: AccountantPlanConfig = { on: true, freeClients: 3, maxClients: 100 };
 
 function sub(partial: Partial<SubscriptionFact & { cancelAtPeriodEnd: boolean }> = {}): SubscriptionFact & { cancelAtPeriodEnd: boolean } {
   return { userId: ME, organizationId: null, tier: 'ACCOUNTANT', status: 'active', currentPeriodEnd: daysFromNow(20), cancelAtPeriodEnd: false, ...partial };
@@ -79,7 +79,7 @@ describe('resolveAccountantPlan (T1)', () => {
   });
 });
 
-describe('the profile filter (T2): an ACCOUNTANT fact never reaches a profile', () => {
+describe('the profile filter (T2, MUT-1724): an ACCOUNTANT fact never reaches the personal profile', () => {
   const PERSONAL: ProfileFacts = { organizationId: 'org-personal', ownerUserId: ME, malafatConnected: false };
   const trialStarts = new Map([[ME, null]]);
 
@@ -110,37 +110,14 @@ describe('the profile filter (T2): an ACCOUNTANT fact never reaches a profile', 
   });
 });
 
-describe('the cap rule (T3)', () => {
-  const g = (id: string, acceptedMinute: number) => ({ id, acceptedAt: new Date(Date.UTC(2026, 10, 1, 9, acceptedMinute)) });
-
-  it('off: no cap whatever the plan', () => {
-    expect(clientCapOf(plan(), ACCOUNTANT_PLAN_OFF)).toBeNull();
-    expect(clientCapOf(plan({ state: 'ACTIVE' }), { ...ON, on: false })).toBeNull();
+describe('MUT-1724: client books are never capped', () => {
+  it('clientCapOf is null whatever the plan', () => {
+    for (const state of ['NONE', 'ACTIVE', 'GRACE', 'LAPSED'] as const) expect(clientCapOf(plan({ state }))).toBeNull();
   });
 
-  it('on: the free 3 without a covering plan, the ceiling with one', () => {
-    expect(clientCapOf(plan(), ON)).toBe(3);
-    expect(clientCapOf(plan({ state: 'LAPSED' }), ON)).toBe(3);
-    expect(clientCapOf(plan({ state: 'ACTIVE' }), ON)).toBe(100);
-    expect(clientCapOf(plan({ state: 'GRACE' }), ON)).toBe(100);
-  });
-
-  it('readable: the oldest accepted first, ties by id; null cap reads all', () => {
-    const grants = [g('d', 4), g('b', 1), g('a', 1), g('c', 3)];
-    expect([...readableClientIds(grants, 3)]).toEqual(['a', 'b', 'c']);
-    expect([...readableClientIds(grants, null)].sort()).toEqual(['a', 'b', 'c', 'd']);
-  });
-
-  it('a revoke of #2 promotes #4 by itself (derived, no state)', () => {
-    const grants = [g('one', 1), g('two', 2), g('three', 3), g('four', 4)];
-    expect(readableClientIds(grants, 3).has('four')).toBe(false);
-    expect(readableClientIds(grants.filter((x) => x.id !== 'two'), 3).has('four')).toBe(true);
-  });
-
-  it('clientBooksSummaryOf: count, free limit, cap and readable, with the plan on the wire', () => {
-    expect(clientBooksSummaryOf(5, plan(), ON)).toEqual({ count: 5, freeLimit: 3, cap: 3, readable: 3, plan: { state: 'NONE', source: null, until: null, cancelAtPeriodEnd: false } });
-    expect(clientBooksSummaryOf(2, plan(), ON).readable).toBe(2);
-    expect(clientBooksSummaryOf(5, plan(), ACCOUNTANT_PLAN_OFF)).toMatchObject({ count: 5, cap: null, readable: 5 });
-    expect(clientBooksSummaryOf(1, plan({ state: 'ACTIVE', source: 'STRIPE', until: daysFromNow(3) }), ON).plan).toEqual({ state: 'ACTIVE', source: 'STRIPE', until: daysFromNow(3).toISOString(), cancelAtPeriodEnd: false });
+  it('clientBooksSummaryOf: every client book readable, cap null, the plan on the wire', () => {
+    expect(clientBooksSummaryOf(5, plan())).toEqual({ count: 5, freeLimit: ACCOUNTANT_FREE_CLIENTS_DEFAULT, cap: null, readable: 5, plan: { state: 'NONE', source: null, until: null, cancelAtPeriodEnd: false } });
+    expect(clientBooksSummaryOf(120, plan({ state: 'LAPSED', source: 'STRIPE' }))).toMatchObject({ count: 120, cap: null, readable: 120 });
+    expect(clientBooksSummaryOf(1, plan({ state: 'ACTIVE', source: 'STRIPE', until: daysFromNow(3) })).plan).toEqual({ state: 'ACTIVE', source: 'STRIPE', until: daysFromNow(3).toISOString(), cancelAtPeriodEnd: false });
   });
 });

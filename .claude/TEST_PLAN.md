@@ -6301,3 +6301,10 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - Unit: `src/hosted/conversations/__tests__/conversationRules.test.ts` (filters, counts, door target). Server: `channels.test.ts` (a mute now skips push and email).
 - Release-QA: `qa/features/portal/accountant-threads.yaml` + `qa/specs/portal/accountant-threads.spec.ts` (reply-reaches-accountant, mute-keeps-thread, block-stops-writes, after-21-defers, old-messages-migrated, grant-ends-client-keeps; support-list-clean is manual).
 - Owed: component tests for `ConversationDrawer` states (blocked, ended, 429), `routes-accountant-threads.test.ts` cases for `lastFrom`, `blocked`, `youBlocked`, `broadcast`; the existing support thread, You row, and Settings tests must still pass.
+
+## MUT-1724: the Accountant plan at 0 (epic MUT-1368, ADR-512)
+- Server unit: `billing/__tests__/entitlement.test.ts` (ACCOUNTANT covers its subscriber's own Business profiles only: active, grace, operator grant; never personal, never a stranger's; outranks Firm; lapsed/paused/period over fall to Starter; revoked or expired grants), `plans.test.ts` (tier, rank 4, `currentPlanOf`, Firm's features, enforced caps), `accountant-plan.test.ts` (client books never capped), `checkout.test.ts` (pilot keys, `if_required`, metadata, refusals: yearly, already subscribed, covered by grant, prices not set).
+- Server routes: `routes-accountant-plan.test.ts` (no cap on accept, a lapsed plan locks nothing, `/v1/me` cap null; the office's GET /v1/billing reads `accountant`; a client's owner is not covered), and the cap tests in `routes-vat-periods`, `routes-client-tax-identity`, `routes-period-downloads` now assert no 402.
+- Portal: `BillingDrawer.mut1724.test.tsx` (line while ACTIVE/GRACE, offer to an approved accountant without it, nothing without access; the Checkout return counts `accountant_plan_subscribed` once, a profile plan's return counts nothing).
+- Release-QA: `portal-live.billing.accountant-plan-zero` (needs the ₪0 `accountant_pilot_monthly_ils` price in Stripe test).
+- Owed: the offer at the end of accountant set-up, when that set-up exists (MUT-1547); phone parsing of `accountant`.

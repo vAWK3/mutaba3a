@@ -1142,3 +1142,54 @@ test('A Firm subscriber with two businesses has both covered', { tag: '@portal-l
     await expect(page.getByRole('button', { name: 'Record expense' }).first()).toBeVisible();
   });
 });
+
+test('An approved accountant takes the Accountant plan at 0; their office has Firm\u2019s limits', { tag: '@portal-live.billing.accountant-plan-zero' }, async ({ page, step }) => {
+  const person = await provisionPerson('en', 'acct0');
+  const { apiOrigin, adminToken } = liveState();
+  await step('The operator approves the person as an accountant', async () => {
+    const res = await fetch(`${apiOrigin}/admin/v1/users/${person.userId}/accountant-provisioning`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', 'x-admin-token': adminToken },
+      body: JSON.stringify({}),
+    });
+    expect(res.ok, `accountant-provisioning ${res.status}`).toBe(true);
+  });
+  await signIn(page, person);
+  const office = await step('Add the office, a business profile', async () => {
+    const res = await page.request.post('/v1/profiles', {
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      data: { name: 'Khatib Accounting', type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' },
+    });
+    expect(res.status()).toBe(201);
+    return ((await res.json()) as { id: string }).id;
+  });
+  await step('Billing offers the Accountant plan', async () => {
+    await page.goto(`/p/${office}?billing=true`);
+    await expect(page.getByTestId('accountant-plan-offer')).toBeVisible();
+    await expect(page.getByTestId('accountant-plan-line')).toHaveCount(0);
+  });
+  await step('Subscribe to the Accountant plan at 0 (through Stripe\u2019s API)', async () => {
+    const prices = await stripeApi('GET', 'prices', { 'lookup_keys[]': 'accountant_pilot_monthly_ils' });
+    expect(prices.data.length, 'the ₪0 price accountant_pilot_monthly_ils is missing in Stripe test (before-release.md, MUT-1724)').toBe(1);
+    expect(prices.data[0].unit_amount).toBe(0);
+    const { customerId } = await customerOnClock(person);
+    await subscribeByApi(customerId, 'accountant_pilot_monthly_ils');
+  });
+  await step('The office is on the Accountant plan from Stripe; the personal profile is not', async () => {
+    await expect.poll(async () => {
+      const me = (await (await page.request.get('/v1/me')).json()) as { profiles: Array<{ id: string; billing: { state: string; source: string; tier: string | null } }> };
+      return me.profiles.find((p) => p.id === office)?.billing;
+    }, { timeout: 30_000 }).toMatchObject({ state: 'ACTIVE', source: 'STRIPE', tier: 'ACCOUNTANT' });
+    const me = (await (await page.request.get('/v1/me')).json()) as { profiles: Array<{ id: string; billing: { tier: string | null } }> };
+    expect(me.profiles.find((p) => p.id === person.personalId)?.billing.tier).not.toBe('ACCOUNTANT');
+  });
+  await step('Billing reads \u201cAccountant · ₪0.00\u201d and the office has Firm\u2019s limits', async () => {
+    await page.goto(`/p/${office}?billing=true`);
+    await expect(page.getByTestId('accountant-plan-line')).toHaveText(/Accountant · ₪\s?0\.00/);
+    await expect(page.getByTestId('accountant-plan-offer')).toHaveCount(0);
+    const billing = (await (await page.request.get('/v1/billing')).json()) as { currentPlan: string; usage: { plan: string; meters: Array<{ meter: string; limit: number }> } };
+    expect(billing.usage.plan).toBe('accountant');
+    expect(billing.usage.meters.find((m) => m.meter === 'documents')?.limit).toBe(1000);
+  });
+});
+

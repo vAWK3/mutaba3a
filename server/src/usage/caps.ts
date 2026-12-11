@@ -1,5 +1,5 @@
 import type { LimitsTable } from '../billing/plan-limits.js';
-import { HARD_CAP_PLANS, PAID_HARD_CAP_PLANS, PLAN_LIMITS, type FreePlanName, type PlanName } from '../billing/plans.js';
+import { HARD_CAP_PLANS, PAID_HARD_CAP_PLANS, PLAN_LIMITS } from '../billing/plans.js';
 import type { PlanUsageMeter, UsageMeter, UsagePlan } from './kinds.js';
 
 /**
@@ -27,7 +27,7 @@ const LIMIT_FIELD: Readonly<Record<UsageMeter, 'documentsPerMonth' | 'scansPerMo
   DOC_SMS: 'documentSmsPerMonth',
 };
 
-function hasLimits(plan: UsagePlan): plan is PlanName | FreePlanName {
+function hasLimits(plan: UsagePlan): plan is keyof typeof PLAN_LIMITS {
   return Object.hasOwn(PLAN_LIMITS, plan);
 }
 
