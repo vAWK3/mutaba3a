@@ -95,3 +95,26 @@ features:
       - '"Pilot ended · Starter on <date>" in butter, with Choose a plan and no Hide'
       - The Subscribe step on Business; Billing's headline says the same, with the recap and Choose a plan
       - «انتهت التجربة · البداية من …», right to left, no horizontal scroll
+  - id: recap-moment
+    title: Seven days before the end the recap opens once as a sheet with the person's own numbers; the creator can choose a plan, a co-owner sees who manages it
+    tier: secondary
+    tickets: [MUT-1697]
+    paths:
+      - src/hosted/shell/PilotRecapMoment.tsx
+      - src/hosted/components/usePilotNoticeText.ts
+      - src/hosted/data/pilotEnd.ts
+      - src/hosted/moments/portalMoments.ts
+      - src/hosted/moments/MomentsProvider.tsx
+      - server/src/moments/choose.ts
+    steps:
+      - A tester with 6 days left opens MTB3A
+      - Press Later, reload
+      - Open it again with Choose a plan pressed on the sheet
+      - The co-owner of the creator's Business profile opens MTB3A with 5 days left
+      - Open it in Arabic at 375 px
+    expect:
+      - A sheet titled "6 days left · ends <date>" with 137 transactions recorded, 41 allocation numbers and about 6 hours saved, the counts in large figures, Choose a plan and Later
+      - The sheet is gone and does not come back after the reload
+      - The Subscribe step opens on Business after Choose a plan
+      - The sheet says "Managed by Sima Khoury" with one Done and no Choose a plan
+      - «بقيت 6 أيام · تنتهي …» with «حركة مسجّلة», right to left, no horizontal scroll

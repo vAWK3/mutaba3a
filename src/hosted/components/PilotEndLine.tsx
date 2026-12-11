@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { useLanguage, useT } from '../../lib/i18n/core';
-import { useTp } from '../../lib/i18n/plural';
+import { useT } from '../../lib/i18n/core';
 import { isSellable } from '../data/billingView';
 import { hidePilotLine, pilotLineHidden, pilotTierOf, pilotEndNoticeOf, type PilotEndNotice } from '../data/pilotEnd';
 import { usePilot } from '../data/pilotQueries';
-import { formatInstant } from '../format/dates';
 import { useMe } from '../session/me';
+import { usePilotNoticeText } from './usePilotNoticeText';
 import { useAccountDrawers } from '../shell/AccountDrawers';
 import type { BillingOverview } from '../api/client';
 
@@ -28,20 +27,8 @@ export function PilotEndLine() {
 
 function Line({ notice, billing, onHide }: { notice: PilotEndNotice; billing: BillingOverview; onHide: () => void }) {
   const t = useT();
-  const tp = useTp();
-  const { language } = useLanguage();
   const drawers = useAccountDrawers();
-  const date = (iso: string) => formatInstant(iso, language);
-  const text =
-    notice.kind === 'grace'
-      ? t('hosted.billing.pilotEnd.line.grace', { date: date(notice.starterOn) })
-      : notice.kind === 'running' && notice.stage === 'end'
-        ? t('hosted.billing.pilotEnd.line.today')
-        : notice.kind === 'running' && notice.stage === 'd1'
-          ? t('hosted.billing.pilotEnd.line.tomorrow')
-          : notice.strong
-            ? tp('hosted.billing.pilotEnd.line.daysLeft', notice.daysLeft, { date: date(notice.endsAt) })
-            : t('hosted.billing.pilotEnd.line.ends', { date: date(notice.endsAt) });
+  const text = usePilotNoticeText()(notice);
   const tier = pilotTierOf(billing);
   const choose = () => {
     if (tier && isSellable(billing)) drawers.openUpgrade(tier);

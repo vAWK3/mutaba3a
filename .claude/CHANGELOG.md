@@ -3,12 +3,27 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — The recap sheet at 7 days (MUT-1697 M1, epic MUT-1101; behind PILOT_END)
+- Portal: `notice.pilot_recap` as a drawer over Home, once per person (the ledger, MUT-1696). Title is the Home line's sentence for the stage (`usePilotNoticeText`, extracted from `PilotEndLine`); the person's numbers in the figure type; the creator gets Choose a plan (the line's own `openUpgrade` path, answer `accept`) and Later; a co-owner gets "Managed by {name}" and Done (the shared recap, `sharedPilotRecap`). Esc, scrim and Done answer `ignored`. Entrance: the drawer's own (pilot-sheet), rows rising 50 ms apart; reduced motion shows the final pose. No new copy, all strings shipped (ar, en, he).
+- `pilot_recap_viewed` carries `place: sheet` once per opening (contract 2.95.0). Needs the `moments` feature: without the arbiter there is no ledger, so no sheet.
+- M2 (`notice.pilot_starter`) is not built: it waits for the Claude Design D2 motion.
+- Files: `src/hosted/shell/PilotRecapMoment.tsx`, `components/usePilotNoticeText.ts`, `components/PilotEndLine.tsx`, `data/pilotEnd.ts`, `moments/portalMoments.ts`, `moments/MomentsProvider.tsx`, `shell/HostedShell.tsx`, `hosted.css`, tests, `qa/features/portal/pilot.yaml` (`recap-moment`), `qa/specs/portal/pilot-end.spec.ts`, `qa/support/portalApi.ts`.
+
+## 2026-12-11 — Pilot-end moments in the catalog: recap at 7 days, now on Starter (MUT-1696, epic MUT-1101; moments catalog 1.9.0, contract 2.95.0)
+- `notice.pilot_recap` and `notice.pilot_starter` (class `service`, phone + portal, interrupting, client detectors `pilot_recap_due` and `pilot_starter_due`, goal `moment_accepted`). Detected by the clients only while PILOT_END is on; the server decides nothing new.
+- Once per person across devices: `ONCE_MOMENTS` in `choose.ts` skips either sheet (reason `done`) when the ledger holds a `shown` or `answered` row for it on any channel; a `suppressed` row does not count. Not a catalog field, so the phone's catalog parser sees no new key.
+- Analytics: both ids in the `moment` enums of `moment_shown` and `moment_answered`; `pilot_recap_viewed.place` gains `sheet`.
+- Phone catalog pin: sha256 row for 1.9.0 in `scripts/__tests__/moments-catalog.test.ts`. The portal lists the ids in `PORTAL_SURFACE_MOMENT_IDS` (not drawn until MUT-1697, so named in `exclude`).
+- Files: `server/src/moments/catalog.json`, `catalog.ts`, `choose.ts`, `docs/analytics/events.json`, `docs/moments/README.md`, `src/hosted/moments/portalMoments.ts`, `scripts/__tests__/moments-catalog.test.ts`.
+
+
 ## 2026-12-11 — Issued documents in direction B, behind DOCUMENT_LOOK_V2 (MUT-1614, epic MUT-1611)
 - The three styles are rebuilt as direction B (colour band): one accent and its tint, a heading row with the document tag, parties, a styled lines table that repeats its header, totals, transfer and payment panels, notices, and a signature row (digital mark, signature, stamp, hand line) kept with the totals on the last page. Professional has an accent footer band; Modern a full-bleed header band and figures strip; Minimal a footer band carrying the business details. Page 2+ prints a running header with "continued".
 - Behind `DOCUMENT_LOOK_V2` (default off); off prints the first look unchanged (`styles-v1.ts`). The accent comes from the snapshot (`accentOf`); BLACK ink → graphite, BLUE → blue.
 - Bidi: an en dash or Arabic comma in RTL text no longer lands on the wrong side (`isolateNeutrals`).
 - The PDF colour reader in tests now reads pdfkit's `scn` operators; before, the MUT-640 ink check read no colours at all.
 - Files: `server/src/issuing/pdf/{look.ts,styles.ts,styles-v1.ts,model.ts,labels.ts,render.ts}`, `server/src/{config.ts,app.ts,index.ts}`, `server/.env.example`, `server/infrastructure/terraform/{main.tf,variables.tf}`, `docs/operations/before-release.md`, tests `server/src/issuing/pdf/__tests__/{look.test.ts,gate-fixture.ts,gate.test.ts,pdf-inspection.ts}`, look strips and renderer in `.claude/designs/mut-1611/spike/`.
+
 
 ## 2026-12-11 — Pilot-end moments in the catalog: recap at 7 days, now on Starter (MUT-1696, epic MUT-1101; moments catalog 1.9.0, contract 2.95.0)
 - `notice.pilot_recap` and `notice.pilot_starter` (class `service`, phone + portal, interrupting, client detectors `pilot_recap_due` and `pilot_starter_due`, goal `moment_accepted`). Detected by the clients only while PILOT_END is on; the server decides nothing new.
