@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — Sign-up asks the transfer question again (MUT-1578 follow-up)
+- Why: release QA (`portal-selfservice.signup-path.*`, `signup.create`, `choose-plan.signup`) found the business step skipping "Do customers pay you by transfer?" for every real sign-up since MUT-1578. Setup sits outside the signed-in routes and read the account the sign-in answered, which `device-sessions.ts` builds with fewer feature flags than `GET /v1/me` (no `business_details`). Unit tests answered sign-in with the flag already in, so they passed.
+- `src/hosted/pages/auth/SignupBusinessStep.tsx`: reads `GET /v1/me` once (`meQuery`, staleTime 0); the cached answer stands in until it lands.
+- Tests: `SignupTransfer.test.tsx` adds the sign-in-without-the-flag case (red before, green after); the sign-up test fakes now answer `GET /v1/me` after sign-in, as the server does. Auth suites 274 passed. Server follow-up: MUT-1737.
+
 ## 2026-12-11 — An accountant's conversation opens from its address (MUT-1712 follow-up)
 - Why: release QA (`portal.accountant-threads.block-stops-writes`) found `?talk=<profileId>` (a Conversations row, a mail link) and `?talks=<profileId>` opening nothing: `AccountDrawers` mounted `SupportDrawers` only for `?ask` and `?thread`, so the accountant side of MUT-1427 could not open a conversation in the portal. Unit tests rendered `SupportDrawers` directly and missed it.
 - `src/hosted/shell/AccountDrawers.tsx`: `talk` and `talks` reach `SupportDrawers` too.
