@@ -253,7 +253,7 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
   const categories = useExpenseCategories(profile.id);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   // MUT-1358: the profiles a row may go to; the picker shows only with two or more (with one the review is as before).
-  const targets = read.targets ?? [];
+  const targets = useMemo(() => read.targets ?? [], [read.targets]);
   const showPicker = targets.length >= 2;
   const nameOf = (id: string) => targets.find((x) => x.id === id)?.name ?? '';
   const rows = useMemo(() => rowsOf(read), [read]);

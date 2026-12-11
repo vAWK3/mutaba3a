@@ -386,6 +386,8 @@ describe('a profile per row (MUT-1359)', () => {
       },
     });
     const add = await screen.findByRole('region', { name: 'To add' });
+    // The row goes to B, so its categories are B's own list, read after the review opens.
+    await within(add).findByRole('option', { name: 'Groceries' });
     await user.selectOptions(within(add).getByRole('combobox', { name: 'Category' }), CAT);
     await waitFor(() => expect(saved).toEqual({ choices: [{ rowKey: 'k1', choice: 'EXPENSE', targetProfileId: B, categoryId: CAT }] }));
   });

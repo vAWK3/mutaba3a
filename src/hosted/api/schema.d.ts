@@ -63251,7 +63251,7 @@ export interface components {
                     matches: boolean;
                 }[];
             } | null;
-            /** @description MUT-1358: the profiles a row may go to: this one and the others where the person writes expenses. Show the picker only with 2 or more. Since 1.350.0-mut1358. */
+            /** @description MUT-1358: the profiles a row may go to: this one and the others where the person writes expenses. Show the picker only with 2 or more. Since 1.379.0-mut1358. */
             targets: components["schemas"]["StatementTarget"][];
             /**
              * Format: uuid
@@ -63295,7 +63295,7 @@ export interface components {
             choice: components["schemas"]["StatementChoice"];
             /**
              * Format: uuid
-             * @description MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.350.0-mut1358.
+             * @description MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.379.0-mut1358.
              */
             suggestedProfileId: string | null;
         };
@@ -63358,7 +63358,7 @@ export interface components {
             sign: "IN" | "OUT" | null;
             /**
              * Format: uuid
-             * @description MUT-1358: the profile the row goes to; null: the upload’s. Since 1.350.0-mut1358.
+             * @description MUT-1358: the profile the row goes to; null: the upload’s. Since 1.379.0-mut1358.
              */
             targetProfileId: string | null;
             /** Format: date-time */
@@ -63390,7 +63390,7 @@ export interface components {
             choice: components["schemas"]["StatementChoice"];
             /**
              * Format: uuid
-             * @description MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.350.0-mut1358.
+             * @description MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.379.0-mut1358.
              */
             suggestedProfileId: string | null;
         };
@@ -63451,7 +63451,7 @@ export interface components {
                 choice?: "EXPENSE" | "INCOME" | "LINK" | "SKIP" | null;
                 /**
                  * Format: uuid
-                 * @description MUT-1358 (ADR-504): send the row to another profile where the person writes expenses (an owned, co-owned or bookkept one); 422 TARGET_NOT_ALLOWED otherwise. Absent or the upload’s own profile: the upload’s. The category, client and link of the choice are checked against that profile. Since 1.350.0-mut1358.
+                 * @description MUT-1358 (ADR-504): send the row to another profile where the person writes expenses (an owned, co-owned or bookkept one); 422 TARGET_NOT_ALLOWED otherwise. Absent or the upload’s own profile: the upload’s. The category, client and link of the choice are checked against that profile. Since 1.379.0-mut1358.
                  */
                 targetProfileId?: string;
                 /** Format: uuid */
@@ -63493,7 +63493,7 @@ export interface components {
             skipped: number;
             /** @description Rows skipped because an earlier statement already took them. */
             duplicates: number;
-            /** @description MUT-1358: the same counts per profile, present only when a row went to a profile other than the upload’s. Since 1.350.0-mut1358. */
+            /** @description MUT-1358: the same counts per profile, present only when a row went to a profile other than the upload’s. Since 1.379.0-mut1358. */
             profiles?: components["schemas"]["StatementProfileCounts"][];
         };
         StatementProfileCounts: {

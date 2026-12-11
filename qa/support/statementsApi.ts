@@ -1,5 +1,5 @@
 import type { Page, Request, Route } from '@playwright/test';
-import { OFFICE_A, openSignedInPortal, type StubProfile } from './portal';
+import { OFFICE_A, OFFICE_B, openSignedInPortal, type StubProfile } from './portal';
 
 /**
  * MUT-793/794 (epic MUT-790): an in-memory API for bank statements over MUT-791/792/1135's routes: the list, one read
@@ -10,6 +10,8 @@ import { OFFICE_A, openSignedInPortal, type StubProfile } from './portal';
 export const PROFILE = OFFICE_A;
 export const READ_ID = 'a0000000-0000-4000-8000-000000000001';
 export const UPLOADED_ID = 'a0000000-0000-4000-8000-000000000002';
+/** MUT-1358: the second profile the person writes expenses in (with `split`). */
+export const OTHER_PROFILE = OFFICE_B;
 const CATEGORY = 'c0000000-0000-4000-8000-00000000000a';
 const OTHER_CATEGORY = 'c0000000-0000-4000-8000-00000000000b';
 const EXPENSE = 'e0000000-0000-4000-8000-000000000001';
@@ -24,7 +26,7 @@ export interface Logged {
   body: Record<string, unknown> | null;
 }
 
-type Choice = { choice: string; categoryId: string | null; customerId: string | null; link: { kind: 'expense'; id: string } | null; description: string | null; occurredOn: string | null; sign: 'IN' | 'OUT' | null; updatedAt: string };
+type Choice = { choice: string | null; categoryId: string | null; customerId: string | null; link: { kind: 'expense'; id: string } | null; description: string | null; occurredOn: string | null; sign: 'IN' | 'OUT' | null; targetProfileId: string | null; updatedAt: string };
 
 const row = (n: number, description: string, minor: string, suggestion: Record<string, unknown>, matches: unknown[] = []) => ({
   page: 1, date: `2026-11-0${n}`, description, category: null, amountMinor: minor, currency: 'ILS', original: null, installment: null, balanceMinor: null, rowKey: `row${n}`, suggestion, matches,
@@ -39,6 +41,8 @@ export interface StatementsOptions {
   vatPeriod?: { periodKey: string; kind: 'MONTHLY' | 'BIMONTHLY' | 'YEARLY'; startDate: string; endDate: string } | null;
   /** MUT-1646: the profile is a client's, shared with the signed-in accountant (not owned, read-only). */
   shared?: boolean;
+  /** MUT-1358: a second profile to write in (`targets` has two), and SUPER-PHARM's vendor was filed only there. */
+  split?: boolean;
 }
 
 export class StatementsApi {
@@ -61,6 +65,7 @@ export class StatementsApi {
 
   async open(page: Page, path: string, language: 'en' | 'ar' = 'en') {
     const profiles: StubProfile[] = [{ id: PROFILE, name: 'Nour Studio', type: 'BUSINESS', owned: !this.options.shared, writerOfRecord: null }];
+    if (this.options.split) profiles.push({ id: OTHER_PROFILE, name: 'Nour Home', type: 'PERSONAL', owned: true, writerOfRecord: null });
     return openSignedInPortal(page, { profiles, language, path, handle: (route, request, url) => this.handle(route, request, url) });
   }
 
@@ -88,8 +93,8 @@ export class StatementsApi {
       row(1, 'SUPER-PHARM', '-4500', { choice: 'EXPENSE', reason: null, categoryId: CATEGORY }),
       row(2, 'PAPER SHOP', '-900', { choice: 'LINK', reason: 'match', link: { kind: 'expense', id: EXPENSE } }, [{ kind: 'expense', id: EXPENSE, score: 0.9, daysApart: 0, reasons: ['amount'], vendorMatch: 'similar', occurredOn: '2026-11-02', vendor: 'Paper Shop' }]),
       row(3, 'ISRACARD', '-10000', { choice: 'SKIP', reason: 'cardTotal' }),
-    ].map((t) => ({ ...t, choice: this.choiceOf(t.rowKey) }));
-    const undecided = [{ page: 2, date: '2026-11-06', description: 'TRANSFER X', amountMinor: '7000', currency: 'ILS', rowKey: 'u1', suggestion: { choice: 'SKIP', reason: 'sign' }, matches: [], choice: this.choiceOf('u1') }];
+    ].map((t) => ({ ...t, choice: this.choiceOf(t.rowKey), suggestedProfileId: this.options.split && t.rowKey === 'row1' ? OTHER_PROFILE : null }));
+    const undecided = [{ page: 2, date: '2026-11-06', description: 'TRANSFER X', amountMinor: '7000', currency: 'ILS', rowKey: 'u1', suggestion: { choice: 'SKIP', reason: 'sign' }, matches: [], choice: this.choiceOf('u1'), suggestedProfileId: null }];
     return { kind: 'card', accountTail: '4821', statementDate: '2026-12-02', currency: 'ILS', transactions, unreadable: [{ page: 2, text: '12/11 ?? ??', reason: 'amount_unreadable' }], undecided, checks: [] };
   }
 
@@ -99,6 +104,7 @@ export class StatementsApi {
     return {
       id, status: pending ? 'PENDING' : this.status, version: this.version, failReason: null, pagesTotal: 2, pagesDone: pending ? this.polls : 2,
       expiresAt: '2026-12-10T00:00:00.000Z', createdAt: STAMP, reading: pending ? null : this.reading(),
+      targets: this.options.split ? [{ id: PROFILE, name: 'Nour Studio' }, { id: OTHER_PROFILE, name: 'Nour Home' }] : [{ id: PROFILE, name: 'Nour Studio' }],
     };
   }
 
@@ -124,8 +130,10 @@ export class StatementsApi {
       if (method === 'GET' && !tail) return json(this.read(id!));
       if (method === 'PUT' && tail === '/choices') {
         for (const c of (body?.choices as Array<Record<string, unknown>>) ?? []) {
-          if (c.choice === null) this.choices.delete(String(c.rowKey));
-          else this.choices.set(String(c.rowKey), { choice: String(c.choice), categoryId: (c.categoryId as string) ?? null, customerId: (c.customerId as string) ?? null, link: (c.linkTo as Choice['link']) ?? null, description: (c.description as string) ?? null, occurredOn: (c.occurredOn as string) ?? null, sign: (c.sign as 'IN' | 'OUT') ?? null, updatedAt: STAMP });
+          const target = c.targetProfileId && c.targetProfileId !== PROFILE ? String(c.targetProfileId) : null;
+          if (c.choice === null || (c.choice === undefined && !target)) this.choices.delete(String(c.rowKey));
+          // MUT-1358: a profile alone keeps no choice of its own; the server works the row out again for that profile.
+          else this.choices.set(String(c.rowKey), { choice: c.choice === undefined ? null : String(c.choice), categoryId: (c.categoryId as string) ?? null, customerId: (c.customerId as string) ?? null, link: (c.linkTo as Choice['link']) ?? null, description: (c.description as string) ?? null, occurredOn: (c.occurredOn as string) ?? null, sign: (c.sign as 'IN' | 'OUT') ?? null, targetProfileId: target, updatedAt: STAMP });
         }
         this.status = 'REVIEW';
         this.version += 1;
@@ -135,7 +143,10 @@ export class StatementsApi {
         this.status = 'CONFIRMED';
         this.version += 1;
         this.needs = this.needs.length > 0 ? this.needs : [{ id: EXPENSE.replace(/1$/, '9'), title: 'SUPER-PHARM' }];
-        return json({ readId: id, confirmId: 'c0000000-0000-4000-8000-0000000000c1', status: 'CONFIRMED', statementMonth: '2026-11', counts: { addedExpense: 1, addedIncome: 1, linked: 1, skipped: 2, duplicates: 0 } });
+        const moved = [...this.choices.values()].some((c) => c.targetProfileId);
+        // MUT-1358: with a row moved, SUPER-PHARM's expense went to the other profile.
+        const profiles = moved ? [{ profileId: PROFILE, addedExpense: 0, addedIncome: 0, linked: 1, skipped: 2 }, { profileId: OTHER_PROFILE, addedExpense: 1, addedIncome: 0, linked: 0, skipped: 0 }] : undefined;
+        return json({ readId: id, confirmId: 'c0000000-0000-4000-8000-0000000000c1', status: 'CONFIRMED', statementMonth: '2026-11', counts: { addedExpense: 1, addedIncome: moved ? 0 : 1, linked: 1, skipped: 2, duplicates: 0, ...(profiles ? { profiles } : {}) } });
       }
       if (method === 'POST' && tail === '/confirm/undo') {
         this.status = 'REVIEW';

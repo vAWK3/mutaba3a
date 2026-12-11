@@ -6266,3 +6266,11 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `moments/__tests__/pilotStarterSheet.test.tsx`: the Starter sheet (named once the grace is over, content, report and `pilot_dropped_to_starter`, Later, Choose a plan, never while the pilot runs or in the grace).
 - `components/__tests__/PilotEnd.test.tsx` "the paid moment": playful, restrained for a firm, RTL art, none for a normal Checkout.
 - Release-QA: `portal.pilot.starter-moment`, `portal.pilot.pilot-kept` (passed once on a dev server).
+
+## MUT-1358 / MUT-1359 — statement rows to profiles (2026-12-11, ADR-504)
+- `server/src/bank-statements/__tests__/confirm.test.ts`: the confirm plan per target profile (entries, row keys, LINK marks per target; counts per profile only when a row moved).
+- `server/src/repositories/__tests__/store-contract-statement-{choices,confirm}.ts` (both stores): a choice with only a target, confirm across profiles in one transaction, undo all or nothing.
+- `server/src/__tests__/routes-bank-statement-split.test.ts`: `targets` and `suggestedProfileId` on the read, 422 `TARGET_NOT_ALLOWED` (a profile they cannot write to, an accountant's read-only book), matches and categories against the target, an old client with no target unchanged, the closed month checked per target, per-profile counts, Undo across profiles, one scan metered to the upload's profile.
+- `src/hosted/pages/__tests__/Statements.test.tsx` (MUT-1359): no picker with one target; picker and suggested move send the profile alone; bulk Move to profile; per-profile footer counts and summary; `statement_rows_moved`.
+- `scripts/__tests__/analytics-taxonomy.test.ts`: contract 2.102.0 pinned.
+- Release-QA: `portal.statements.split-profiles` (qa/specs/portal/statements.spec.ts, fake API `qa/support/statementsApi.ts` with `split`); written, not recorded (builder sprint).
