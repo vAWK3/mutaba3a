@@ -24941,6 +24941,12 @@ export interface paths {
                     /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority's codes. Clients skip types they don't know. */
                     docType?: components["schemas"]["IssuedDocType"];
                     customerId?: string;
+                    /** @description MUT-1739: the matter (project) the document is for. Since 1.391.0-mut1739. */
+                    projectId?: string;
+                    /** @description MUT-1739: Malafat's id of the matter (the project's externalReference, provider MALAFAT); one this profile has not linked returns an empty page, not 404. Combines with projectId (both must name the same matter). Since 1.391.0-mut1739. */
+                    externalProjectId?: string;
+                    /** @description MUT-1739: Malafat's id of the client (the customer's externalReference, provider MALAFAT); an unlinked one returns an empty page, not 404. Combines with customerId. Since 1.391.0-mut1739. */
+                    externalCustomerId?: string;
                     /** @description MUT-664 */
                     currency?: components["schemas"]["Currency"] & unknown;
                     /** @description MUT-664: documentDate on or after */
@@ -25129,6 +25135,12 @@ export interface paths {
                     /** @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority's codes. Clients skip types they don't know. */
                     docType?: components["schemas"]["IssuedDocType"];
                     customerId?: string;
+                    /** @description MUT-1739: the matter (project) the document is for. Since 1.391.0-mut1739. */
+                    projectId?: string;
+                    /** @description MUT-1739: Malafat's id of the matter (the project's externalReference, provider MALAFAT); one this profile has not linked returns an empty page, not 404. Combines with projectId (both must name the same matter). Since 1.391.0-mut1739. */
+                    externalProjectId?: string;
+                    /** @description MUT-1739: Malafat's id of the client (the customer's externalReference, provider MALAFAT); an unlinked one returns an empty page, not 404. Combines with customerId. Since 1.391.0-mut1739. */
+                    externalCustomerId?: string;
                     /** @description MUT-664 */
                     currency?: components["schemas"]["Currency"] & unknown;
                     /** @description MUT-664: documentDate on or after */
@@ -25666,7 +25678,7 @@ export interface paths {
         };
         /**
          * View a document as a PDF (a copy, not counted)
-         * @description D-PDF2: prints "copy" and records nothing. Downloading, emailing or sharing is POST, which counts the copy (the first is the original). MUT-641: digitally signed.
+         * @description D-PDF2: prints "copy" and records nothing. Downloading, emailing or sharing is POST, which counts the copy (the first is the original). MUT-641: digitally signed. MUT-1739 (flag MALAFAT_FIRM_ISSUING): on a delegated call (Malafat acting as the person) the answer is JSON `{url, expiresAt}`, a signed link to the same view copy that stops working after 10 minutes and records nothing; Malafat opens it and never stores it. 503 MAILER_NOT_CONFIGURED when this server has no public origin to build the link on. Since 1.391.0-mut1739.
          */
         get: {
             parameters: {
@@ -25679,13 +25691,14 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description The PDF */
+                /** @description The PDF; on a Malafat (delegated) call a signed link to it instead, valid 10 minutes */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/pdf": string;
+                        "application/json": components["schemas"]["IssuedDocumentViewLink"];
                     };
                 };
                 /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
@@ -25841,6 +25854,68 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/document-views/{organizationId}/{documentId}/{expires}/{signature}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A view copy Malafat opened: its PDF
+         * @description MUT-1739. Public; the signed path is the credential and works 10 minutes from when it was made. Prints "copy", records nothing. An unknown, forged or expired link, or one while MALAFAT_FIRM_ISSUING is off, is 404. Since 1.391.0-mut1739.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    organizationId: string;
+                    documentId: string;
+                    expires: number | null;
+                    signature: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The PDF */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/pdf": string;
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description MUT-641: nothing was sent. SIGNING_UNAVAILABLE: signing failed for now (KMS or the time-stamp authority); try again shortly (a produced original stays owed). SIGNING_NOT_CONFIGURED: this server has no signer, or its certificate needs fixing (details.reason: CERTIFICATE_NOT_VALID, KEY_MISMATCH, CHAIN_INVALID, KEY_ALGORITHM, SIGNATURE_TOO_LARGE). */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -62587,6 +62662,18 @@ export interface components {
              * @enum {string}
              */
             stamp?: "current" | "none";
+        };
+        IssuedDocumentViewLink: {
+            /**
+             * Format: uri
+             * @description A signed link to a copy of the PDF; open it, never store it.
+             */
+            url: string;
+            /**
+             * Format: date-time
+             * @description The link stops working then (10 minutes after it is made).
+             */
+            expiresAt: string;
         };
         /** @description MUT-1184: SEND records a copy handed to a recipient (a partner app on the owner's session); it needs a GIVEN consent for that contact or an inline one, else 409 DIGITAL_CONSENT_REQUIRED. */
         IssuedCopyRequest: {

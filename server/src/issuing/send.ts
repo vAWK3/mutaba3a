@@ -54,3 +54,37 @@ export function checkDocumentLink(pepper: string, parts: DocumentLinkParts, sign
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) return 'invalid';
   return parts.expiresAt * 1000 < now.getTime() ? 'expired' : 'ok';
 }
+
+/**
+ * MUT-1739 (epic MUT-713, ADR-513): a view link for Malafat acting as the person. It opens a "copy" of one document and
+ * records nothing (no copy index: copy 0 is the original), so it signs its own domain and has its own path. It works
+ * ten minutes; Malafat opens it and never stores it.
+ */
+export const DOCUMENT_VIEW_LINK_TTL_SECONDS = 10 * 60;
+
+export interface DocumentViewLinkParts {
+  organizationId: string;
+  documentId: string;
+  /** Seconds since the epoch. */
+  expiresAt: number;
+}
+
+export function documentViewLinkSignature(pepper: string, parts: DocumentViewLinkParts): string {
+  return createHmac('sha256', pepper).update(`document-view-link:${parts.organizationId}:${parts.documentId}:${parts.expiresAt}`).digest('base64url').slice(0, SIGNATURE_LENGTH);
+}
+
+export function documentViewLinkPath(pepper: string, parts: DocumentViewLinkParts): string {
+  return `/v1/document-views/${parts.organizationId}/${parts.documentId}/${parts.expiresAt}/${documentViewLinkSignature(pepper, parts)}`;
+}
+
+/** The expiry (epoch seconds) of a view link made at `now`. */
+export function viewLinkExpiryOf(now: Date): number {
+  return Math.floor(now.getTime() / 1000) + DOCUMENT_VIEW_LINK_TTL_SECONDS;
+}
+
+export function checkDocumentViewLink(pepper: string, parts: DocumentViewLinkParts, signature: string, now: Date): LinkCheck {
+  const expected = Buffer.from(documentViewLinkSignature(pepper, parts));
+  const given = Buffer.from(signature);
+  if (given.length !== expected.length || !timingSafeEqual(given, expected)) return 'invalid';
+  return parts.expiresAt * 1000 < now.getTime() ? 'expired' : 'ok';
+}

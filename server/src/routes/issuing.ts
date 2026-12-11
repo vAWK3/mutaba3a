@@ -33,7 +33,7 @@ import { deriveStates } from '../issuing/derive-states.js';
 import { resolveIssuedFilter } from '../issuing/selection.js';
 import { classifyBatch, inPool, SEND_BATCH_CONCURRENCY, SEND_BATCH_MAX, type BatchSkip } from '../issuing/send-batch.js';
 import { recordSendCopy, sendConsentKey, sendIssuedDocument, type SendActionContext } from '../issuing/send-action.js';
-import { checkDocumentLink, documentLinkPath } from '../issuing/send.js';
+import { checkDocumentLink, checkDocumentViewLink, documentLinkPath, documentViewLinkPath, viewLinkExpiryOf } from '../issuing/send.js';
 import type { Mailer } from '../email/ports.js';
 import type { RateLimiter } from '../rate-limit.js';
 import { assertIssuablePaymentMethod } from '../issuing/payment-method.js';
@@ -61,6 +61,7 @@ import {
   SentIssuedDocumentSchema,
   IssuedDocTypeParamSchema,
   IssuedDocumentIdParamSchema,
+  IssuedDocumentViewLinkSchema,
   IssuedDocumentPageSchema,
   IssuedDocumentPreviewSchema,
   IssuedDocumentSchema,
@@ -1273,7 +1274,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     }),
     async (c) => {
       const organization = await issuingProfile(c, 'read');
-      const q = c.req.valid('query');
+      const q = await withResolvedExternals(organization.id, c.req.valid('query'));
       const notSent = q.notSent === 'true' && c.get('documentSend');
       const status = q.state || notSent ? { today: todayFor(organization, c.get('now')()), ...(q.state ? { state: q.state } : {}), ...(notSent ? { notSent } : {}) } : null;
       const filter = { ...listFilterOf(q), ...(status ? { status } : {}) };
@@ -1299,7 +1300,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     }),
     async (c) => {
       const organization = await issuingProfile(c, 'read');
-      const q = c.req.valid('query');
+      const q = await withResolvedExternals(organization.id, c.req.valid('query'));
       const withNotSent = c.get('documentSend');
       const today = todayFor(organization, c.get('now')());
       const filter = listFilterOf(q);
@@ -1401,9 +1402,26 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     return (await store.issuing.paymentRequestFacts(organizationId, [document.id])).get(document.id) ?? null;
   }
 
+  /**
+   * MUT-1739: Malafat names a client and a matter by its own ids. Each is looked up through the externalReference this
+   * profile linked (provider MALAFAT) and becomes the customerId / projectId filter; a match with a filter the caller also
+   * sent must agree with it. An id this profile never linked, or two that disagree, can match nothing: the filter becomes an
+   * id no row has, so the page is empty (never 404, and never another profile's rows).
+   */
+  const NO_MATCH = '00000000-0000-0000-0000-000000000000';
+  async function withResolvedExternals<Q extends z.infer<typeof IssuedDocumentCountsQuerySchema>>(organizationId: string, q: Q): Promise<Q> {
+    if (!q.externalCustomerId && !q.externalProjectId) return q;
+    const resolve = async (entityType: 'CUSTOMER' | 'PROJECT', externalId: string | undefined, given: string | undefined): Promise<string | undefined> => {
+      if (!externalId) return given;
+      const ref = await store.externalReferences.findByExternalId(organizationId, 'MALAFAT', entityType, externalId);
+      return !ref || (given && given !== ref.entityId) ? NO_MATCH : ref.entityId;
+    };
+    return { ...q, customerId: await resolve('CUSTOMER', q.externalCustomerId, q.customerId), projectId: await resolve('PROJECT', q.externalProjectId, q.projectId) };
+  }
+
   /** The list's filters other than status (MUT-664). */
   function listFilterOf(q: z.infer<typeof IssuedDocumentCountsQuerySchema>): IssuedDocumentFilter {
-    return { ...(q.q ? { q: q.q } : {}), ...(q.docType ? { docType: q.docType } : {}), ...(q.customerId ? { customerId: q.customerId } : {}), ...(q.currency ? { currency: q.currency } : {}), ...(q.from ? { from: q.from } : {}), ...(q.to ? { to: q.to } : {}) };
+    return { ...(q.q ? { q: q.q } : {}), ...(q.docType ? { docType: q.docType } : {}), ...(q.customerId ? { customerId: q.customerId } : {}), ...(q.projectId ? { projectId: q.projectId } : {}), ...(q.currency ? { currency: q.currency } : {}), ...(q.from ? { from: q.from } : {}), ...(q.to ? { to: q.to } : {}) };
   }
 
   /**
@@ -1420,6 +1438,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     // ---- MUT-640: the PDF. Copies are produced only through POST …/pdf, so the original is always printed (review fix 7).
 
     const pdfResponse = { description: 'The PDF', content: { 'application/pdf': { schema: z.string().openapi({ format: 'binary' }) } } };
+    const pdfOrLinkResponse = { description: 'The PDF; on a Malafat (delegated) call a signed link to it instead, valid 10 minutes', content: { ...pdfResponse.content, 'application/json': { schema: IssuedDocumentViewLinkSchema } } };
     const signingResponse = {
       503: {
         description:
@@ -1615,18 +1634,52 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         path: '/v1/issued-documents/{documentId}/pdf',
         tags: ['Issuing'],
         summary: 'View a document as a PDF (a copy, not counted)',
-        description: 'D-PDF2: prints "copy" and records nothing. Downloading, emailing or sharing is POST, which counts the copy (the first is the original). MUT-641: digitally signed.',
+        description:
+          'D-PDF2: prints "copy" and records nothing. Downloading, emailing or sharing is POST, which counts the copy (the first is the original). MUT-641: digitally signed. MUT-1739 (flag MALAFAT_FIRM_ISSUING): on a delegated call (Malafat acting as the person) the answer is JSON `{url, expiresAt}`, a signed link to the same view copy that stops working after 10 minutes and records nothing; Malafat opens it and never stores it. 503 MAILER_NOT_CONFIGURED when this server has no public origin to build the link on. Since 1.391.0-mut1739.',
         security: PERSON_OR_MALAFAT,
         middleware: [requireScope('issuing:read')] as const,
         request: { params: IssuedDocumentIdParamSchema },
-        responses: { 200: pdfResponse, ...notFoundResponse, ...validationResponse, ...signingResponse, ...errorResponses },
+        responses: { 200: pdfOrLinkResponse, ...notFoundResponse, ...validationResponse, ...signingResponse, ...errorResponses },
       }),
       async (c) => {
         const organization = await issuingProfile(c, 'read');
         const doc = await store.issuing.getById(organization.id, c.req.valid('param').documentId);
         if (!doc) throw new ApiError('NOT_FOUND', 'No such document');
+        const auth = sessionAuth(c);
+        if (auth.via) {
+          // MUT-1739: Malafat gets a short-lived link, not the bytes; no copy is recorded and nothing is signed until it is opened.
+          if (!send?.linkOrigin) throw new ApiError('MAILER_NOT_CONFIGURED', 'Document links are not configured on this server');
+          const expiresAt = viewLinkExpiryOf(c.get('now')());
+          const url = `${send.linkOrigin.replace(/\/+$/, '')}${documentViewLinkPath(send.pepper, { organizationId: organization.id, documentId: doc.id, expiresAt })}`;
+          events.opened({ doc_type: doc.docType.toLowerCase() as Lowercase<IssuedDocType>, surface: surfaceOf(auth) });
+          return c.json({ url, expiresAt: new Date(expiresAt * 1000).toISOString() }, 200);
+        }
         signer();
         const bytes = await signedViewCopy(c, doc, async () => renderPdf(renderIssuedDocumentPdf, doc, { mark: 'COPY', originalNumber: await originalNumberOf(organization.id, doc), cancelledAs: await cancelledAsOf(organization.id, doc) }));
+        return pdf(c, bytes, `${doc.docType.toLowerCase()}-${doc.number}.pdf`);
+      },
+    );
+
+    // MUT-1739: the link a delegated GET …/pdf made. Public; the signed path is the credential and it works 10 minutes.
+    app.openapi(
+      createRoute({
+        method: 'get',
+        path: '/v1/document-views/{organizationId}/{documentId}/{expires}/{signature}',
+        tags: ['Issuing'],
+        summary: 'A view copy Malafat opened: its PDF',
+        description: 'MUT-1739. Public; the signed path is the credential and works 10 minutes from when it was made. Prints "copy", records nothing. An unknown, forged or expired link, or one while MALAFAT_FIRM_ISSUING is off, is 404. Since 1.391.0-mut1739.',
+        security: [],
+        request: { params: z.object({ organizationId: z.string().uuid(), documentId: z.string().uuid(), expires: z.coerce.number().int().min(0), signature: z.string().min(8).max(64) }) },
+        responses: { 200: pdfResponse, ...notFoundResponse, ...signingResponse },
+      }),
+      async (c) => {
+        const p = c.req.valid('param');
+        const gone = () => new ApiError('NOT_FOUND', 'This link is no longer active', { reason: 'DOCUMENT_LINK_UNAVAILABLE' });
+        if (!c.get('malafatFirmIssuing') || !send || checkDocumentViewLink(send.pepper, { organizationId: p.organizationId, documentId: p.documentId, expiresAt: p.expires }, p.signature, c.get('now')()) !== 'ok') throw gone();
+        const doc = await store.issuing.getById(p.organizationId, p.documentId);
+        if (!doc) throw gone();
+        signer();
+        const bytes = await signedViewCopy(c, doc, async () => renderPdf(renderIssuedDocumentPdf, doc, { mark: 'COPY', originalNumber: await originalNumberOf(doc.organizationId, doc), cancelledAs: await cancelledAsOf(doc.organizationId, doc) }));
         return pdf(c, bytes, `${doc.docType.toLowerCase()}-${doc.number}.pdf`);
       },
     );

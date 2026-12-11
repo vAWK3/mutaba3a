@@ -20,16 +20,19 @@ export type IssuingRefusalReason = (typeof COUNTED_REFUSALS)[number];
 export interface IssuingEvents {
   issued(event: { doc_type: Lowercase<IssuedDocType>; surface: IssuingSurface; managed_by: 'malafat' }): void;
   refused(event: { reason: Lowercase<IssuingRefusalReason>; surface: IssuingSurface }): void;
+  /** MUT-1739: Malafat asked for a link to open a document's PDF. */
+  opened(event: { doc_type: Lowercase<IssuedDocType>; surface: IssuingSurface }): void;
 }
 
 export function loggedIssuingEvents(logger: Pick<Logger, 'info'>): IssuingEvents {
   return {
     issued: (e) => logger.info({ event: 'firm_document_issued', ...e }, 'firm_document_issued'),
     refused: (e) => logger.info({ event: 'issuing_refused', ...e }, 'issuing_refused'),
+    opened: (e) => logger.info({ event: 'firm_document_opened', ...e }, 'firm_document_opened'),
   };
 }
 
-export const SILENT_ISSUING_EVENTS: IssuingEvents = { issued: () => {}, refused: () => {} };
+export const SILENT_ISSUING_EVENTS: IssuingEvents = { issued: () => {}, refused: () => {}, opened: () => {} };
 
 /** Which app the call came from: Malafat acting as the person, the phone's device session, else the portal. */
 export function surfaceOf(auth: { via: unknown; session: { kind: string } | null }): IssuingSurface {

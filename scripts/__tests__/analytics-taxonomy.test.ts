@@ -237,6 +237,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.110.0': '36b19d1f19877d640ccc13c7181b1c6737c36d2d2881402af4384881b6215527',
   // MUT-725 (epic MUT-713, ADR-513): `serverEvents` documents firm_document_issued (doc_type, surface, managed_by) and issuing_refused (reason, surface).
   '2.111.0': '5096f5c7e706886cf9d742641042b4e6a1cb19e3d2d7db693d9ab5a8c95bf7f3',
+  // MUT-1739 (epic MUT-713): `serverEvents` documents firm_document_opened (doc_type, surface).
+  '2.112.0': 'bf7bc6d2b316e9c2123aa267fd455a794e2d98adad66e085f0e07040037df33e',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

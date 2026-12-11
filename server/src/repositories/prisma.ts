@@ -9305,6 +9305,7 @@ function issuedStatesWhere(organizationId: string, filter: Omit<IssuedDocumentFi
   return Prisma.sql`s."organizationId" = ${organizationId}::uuid
     ${filter.docType ? Prisma.sql`AND s."docType" = ${filter.docType}::"IssuedDocType"` : Prisma.empty}
     ${filter.customerId ? Prisma.sql`AND s."customerId" = ${filter.customerId}::uuid` : Prisma.empty}
+    ${filter.projectId ? Prisma.sql`AND d."projectId" = ${filter.projectId}::uuid` : Prisma.empty}
     ${filter.currency ? Prisma.sql`AND s."currency" = ${filter.currency}` : Prisma.empty}
     ${filter.from ? Prisma.sql`AND s."documentDate" >= ${filter.from}` : Prisma.empty}
     ${filter.to ? Prisma.sql`AND s."documentDate" <= ${filter.to}` : Prisma.empty}
