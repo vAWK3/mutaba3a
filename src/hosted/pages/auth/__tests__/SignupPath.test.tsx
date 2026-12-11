@@ -26,13 +26,21 @@ const setupLink = () => ({ ...signupLink(), purpose: 'SETUP' });
 const ok200 = (body: unknown) => () => ok(body);
 
 function routes(extra: Record<string, Handler> = {}): Record<string, Handler> {
+  // As the server: signed out GET /v1/me is 401; once signed in, it answers the account the sign-in answered.
+  let signedIn: unknown = null;
+  const signIn: Handler = extra[SIGN_IN] ?? (() => ok(me()));
   return {
     ...emptyProfileRoutes(),
-    'GET /v1/me': () => fail(401, 'UNAUTHENTICATED'),
+    'GET /v1/me': () => (signedIn ? ok(signedIn) : fail(401, 'UNAUTHENTICATED')),
     [CHECK]: ok200(signupLink()),
     [REDEEM]: () => ok({ email: EMAIL }),
-    [SIGN_IN]: () => ok(me()),
     ...extra,
+    [SIGN_IN]: async (req) => {
+      const res = await signIn(req);
+      if (res.ok) signedIn = await res.clone().json();
+      return res;
+    },
+    ...(extra['GET /v1/me'] ? { 'GET /v1/me': extra['GET /v1/me'] } : {}),
   };
 }
 

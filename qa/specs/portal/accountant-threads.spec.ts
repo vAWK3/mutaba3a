@@ -27,9 +27,9 @@ test("A client's reply shows unread in Conversations and opening it clears the d
     await expect(page.getByTestId('conversation-thread')).toContainText('Please send the receipts.');
   });
 
-  await step('Write a reply and press Reply: it is in the thread at once', async () => {
+  await step('Write a reply and press Send: it is in the thread at once', async () => {
     await page.getByRole('textbox').fill('Sent today.');
-    await page.getByRole('button', { name: 'Reply' }).click();
+    await page.getByRole('button', { name: 'Send' }).click();
     await expect(page.getByTestId('conversation-bubble').filter({ hasText: 'Sent today.' })).toBeVisible();
   });
 
@@ -57,7 +57,7 @@ test('A client with an active accountant and no messages starts the conversation
 
   await step('Write a message and press Reply: it is in the thread at once', async () => {
     await page.getByRole('textbox').fill('Can you check March?');
-    await page.getByRole('button', { name: 'Reply' }).click();
+    await page.getByRole('button', { name: 'Send' }).click();
     await expect(page.getByTestId('conversation-bubble').filter({ hasText: 'Can you check March?' })).toBeVisible();
   });
 
@@ -126,7 +126,7 @@ test('A message written in quiet hours says when push and email go', { tag: '@po
   await step('Write a reply: the bubble carries the 08:30 line', async () => {
     await api.open(page, `/p/${OFFICE_A}?thread=${thread.id}`);
     await page.getByRole('textbox').fill('Tomorrow.');
-    await page.getByRole('button', { name: 'Reply' }).click();
+    await page.getByRole('button', { name: 'Send' }).click();
     await expect(page.getByTestId('conversation-quiet')).toContainText('Push and email go at 08:30');
   });
 });

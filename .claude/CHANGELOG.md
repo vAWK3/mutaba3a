@@ -27,6 +27,21 @@
 - Limits (B4): business.members 0→2, firm.partners 2→3, new `accountant` row (= Firm) last in LIMITED_PLANS; GET /v1/plans lists `PUBLIC_PLANS` (no accountant). Portal: the operator's Team switch sends `team_access_granted`.
 - Files: server/src/{firm,features,errors,serializers,schemas,app}.ts, auth/{firm-roles,middleware}.ts, billing/{plans,plan-limits}.ts, routes/{firm-members,me,profiles,plans}.ts, repositories/{prisma,memory,ports}.ts; src/hosted/i18n/*, OperatorFeaturesSection.tsx, portalAnalytics.ts; docs/analytics/events.json. Tests: team-access.test.ts, routes-firm-members.test.ts (MUT-959 block).
 
+## 2026-12-11 — The website's guide pages draw the new guides' pictures
+- Why: release QA (`web-built.help.promoted-guide-pages`) found four guides on the website with no art: add-a-client-and-read-a-statement, record-and-pay-a-bill, attach-a-receipt-on-the-portal and use-mtb3a-on-the-web (MUT-1523, MUT-1524, MUT-1455). Their scenes were drawn and generated but never added to `GuideScene`'s map, which only the portal's map had.
+- `src/pages/landing/help/GuideScene.tsx`: the 18 scenes (4 heroes, 14 steps); `guide-web-1` has one drawing for both directions.
+- Tests: `help/__tests__/guideScenes.test.tsx` renders every scene a web guide names (red before, green after).
+
+## 2026-12-11 — Sign-up asks the transfer question again (MUT-1578 follow-up)
+- Why: release QA (`portal-selfservice.signup-path.*`, `signup.create`, `choose-plan.signup`) found the business step skipping "Do customers pay you by transfer?" for every real sign-up since MUT-1578. Setup sits outside the signed-in routes and read the account the sign-in answered, which `device-sessions.ts` builds with fewer feature flags than `GET /v1/me` (no `business_details`). Unit tests answered sign-in with the flag already in, so they passed.
+- `src/hosted/pages/auth/SignupBusinessStep.tsx`: reads `GET /v1/me` once (`meQuery`, staleTime 0); the cached answer stands in until it lands.
+- Tests: `SignupTransfer.test.tsx` adds the sign-in-without-the-flag case (red before, green after); the sign-up test fakes now answer `GET /v1/me` after sign-in, as the server does. Auth suites 274 passed. Server follow-up: MUT-1737.
+
+## 2026-12-11 — An accountant's conversation opens from its address (MUT-1712 follow-up)
+- Why: release QA (`portal.accountant-threads.block-stops-writes`) found `?talk=<profileId>` (a Conversations row, a mail link) and `?talks=<profileId>` opening nothing: `AccountDrawers` mounted `SupportDrawers` only for `?ask` and `?thread`, so the accountant side of MUT-1427 could not open a conversation in the portal. Unit tests rendered `SupportDrawers` directly and missed it.
+- `src/hosted/shell/AccountDrawers.tsx`: `talk` and `talks` reach `SupportDrawers` too.
+- Tests: `conversations/__tests__/ConversationDeepLink.test.tsx` (red before, green after); conversations, support and shell suites 333 passed.
+
 ## 2026-12-11 — Help pages published after the accountant's review (MUT-695, MUT-696, MUT-697)
 - Basel confirmed the accountant approved the December review packet (`docs/help/review/2026-12-accountant-review.md`). The 13 draft pages in `src/content/help/pages/` are now `published`.
 - `src/content/help/reviews.json` records the review (2026-12-11, reviewer `accountant`) for the 10 pages that cite tax rules, so `scripts/help-review` passes and their "last reviewed" date shows.

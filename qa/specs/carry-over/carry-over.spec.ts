@@ -67,7 +67,9 @@ async function oldAddressWithPayment(page: Page, amount: string): Promise<string
   await drawer.getByLabel('Amount').fill(amount);
   await drawer.getByRole('button', { name: 'Save income' }).click();
   await expect(drawer).toBeHidden();
-  return new URL(page.url()).pathname;
+  // MUT-1413: Income is one page; Received is its `?view=received`, so the link keeps its query
+  const here = new URL(page.url());
+  return here.pathname + here.search;
 }
 
 test('A records file saved from the old web app restores on the new address with the same summary', { tag: '@carry-over.carry.records-file' }, async ({ page, step }, testInfo) => {

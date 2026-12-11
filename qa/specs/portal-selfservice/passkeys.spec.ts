@@ -256,8 +256,8 @@ test('Passkeys in Arabic on a phone: مفاتيح المرور, right to left, t
   await step('Sign out: the sign-in page offers تسجيل الدخول بمفتاح المرور', async () => {
     await authenticator.setPresence(false);
     await page.goto('/');
-    await openYou(page, 'account');
-    await page.getByRole('link', { name: /^تسجيل الخروج أو إغلاق الحساب/ }).click();
+    // On a phone a Settings group is its own page; openYouEnd goes from the list to Sign out or close account
+    await openYouEnd(page);
     await youRow(page, 'تسجيل الخروج').click();
     await expect(page.getByRole('button', { name: 'تسجيل الدخول بمفتاح المرور' })).toBeVisible();
   });
