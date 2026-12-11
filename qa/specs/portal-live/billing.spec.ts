@@ -1108,3 +1108,37 @@ test('The come-back offer at day 90 - the second mail, its own subject, still â‚
   });
 });
 
+/**
+ * MUT-962 (ADR-512): Firm is a person's plan. The subscription carries a legacy tie to the first business (as old
+ * per-profile Firm prices did); the plan still covers every profile the payer owns, the second business included.
+ */
+test('A Firm subscriber with two businesses has both covered', { tag: '@portal-live.billing.firm-covers-all' }, async ({ page, step }) => {
+  const person = await provisionPerson('en', 'ils');
+  await signIn(page, person);
+  const addBusiness = async (name: string) => {
+    const res = await page.request.post('/v1/profiles', {
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      data: { name, type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' },
+    });
+    expect(res.status()).toBe(201);
+    return ((await res.json()) as { id: string }).id;
+  };
+  const first = await step('Add a first business profile', async () => addBusiness('Nour Studio'));
+  await step('Subscribe to Firm (through Stripeâ€™s API), tied by metadata to that business only', async () => {
+    const { customerId } = await customerOnClock(person);
+    await subscribeByApi(customerId, 'firm_list_monthly_ils', undefined, undefined, { mutaba3a_organization_id: first });
+    await untilSubscriptionMirrored(page);
+  });
+  const businesses = [first, await step('Add a second business profile', async () => addBusiness('Nour Workshop'))];
+  await step('Every profile they own is on Firm, the second business too', async () => {
+    const me = (await (await page.request.get('/v1/me')).json()) as { profiles: Array<{ id: string; billing: { state: string; source: string; tier: string } }> };
+    for (const id of [person.personalId, ...businesses]) {
+      expect(me.profiles.find((p) => p.id === id)?.billing).toMatchObject({ state: 'ACTIVE', source: 'STRIPE', tier: 'FIRM' });
+    }
+  });
+  await step('Open the second business: no plan banner, and Record expense is there', async () => {
+    await page.goto(`/p/${businesses[1]}/expenses`);
+    await expect(page.getByRole('region', { name: 'Your plan' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Record expense' }).first()).toBeVisible();
+  });
+});

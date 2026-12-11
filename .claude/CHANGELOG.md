@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — The Firm plan is the person's: a Firm subscription covers every profile its payer owns (MUT-962, epic MUT-1368, ADR-512)
+- `billing/entitlement.ts` `subscriptionCovers`: the payer's own profiles, for every tier; a stored tie counts only on an owner-less operator firm (compat). Coverage of every owned profile is unchanged (the old rule already reduced to "paid by the owner" there); the truth table is in `entitlement.test.ts` (MUT-962 block).
+- `billing/stripe/mirror.ts`: the `FIRM_WITHOUT_ORG` note is gone (Firm without a profile is the normal case). `stripe/sync.ts` `reachedProfiles`: stores the tie only for an owner-less operator firm, null otherwise; `ORG_NOT_OWNED_BY_PAYER` stays for a stranger's profile.
+- Migration `20261211200000_mut962_firm_person_plan` (data only, idempotent): records each tie to an owned profile as an audit row `billing.subscription_unbound` on that profile, then clears it. Rollback SQL in the migration's header.
+- `server/scripts/firm-bindings.sh` (read-only): every stored tie with what the migration does to it and coverage before/after, and every untied Firm subscription; exit 3 while an operator firm still holds a tie.
+- No API or contract change. Files: server/src/billing/{entitlement.ts,stripe/mirror.ts,stripe/sync.ts}, server/prisma/migrations/20261211200000_mut962_firm_person_plan, server/scripts/firm-bindings.sh. Tests: entitlement.test.ts, stripe/mirror.test.ts, stripe/sync.test.ts, repositories/migration-mut962.test.ts.
+
 ## 2026-12-11 — Team access is the owner's flag; Business has 2 members, Firm 3 co-owners, an Accountant limits row (MUT-959, epic MUT-1368, ADR-512)
 - API 1.383.0-mut959, analytics contract 2.109.0. Migration `20261211180000_mut959_team_access_for_firm_owners` grants `team_access` to the owner of every profile with `firmEnabledAt` (idempotent; reopens a revoked grant).
 - `team_access` joins FEATURES (operator's per-user switch; copy `hosted.operator.features.team_access.*` ar/en/he, Arabic draft until reviewed). `firm.ts` `teamFeaturesOn` = Malafat roster, or a non-personal profile with `firmEnabledAt` (until MUT-960) or `ownerTeamAccess`. `Organization.ownerTeamAccess` is not a column: `withOwnerTeamAccess` reads the owners' grants (auth middleware once per request, /v1/me and the profile routes, the stores' locked re-checks in both stores).

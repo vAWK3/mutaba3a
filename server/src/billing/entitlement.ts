@@ -110,7 +110,7 @@ export interface ProfileFacts {
 export interface SubscriptionFact {
   /** The paying person (the subscription's BillingAccount.userId); null while the Stripe customer is unlinked. */
   userId: string | null;
-  /** The organization a Firm subscription (or a pilot firm on the Freelancer price) is tied to. */
+  /** MUT-962: only an owner-less operator firm's tie is kept (compat); every other subscription is the payer's. */
   organizationId: string | null;
   tier: BillingTier;
   /** Stripe's own status string, kept as Stripe sends it. */
@@ -328,14 +328,14 @@ function bestGrant<G extends GrantFact>(grants: readonly G[]): G | undefined {
 }
 
 /**
- * The payer's own profiles are covered by all their subscriptions (Firm includes Freelancer); a tied organization by
- * its own, but only when nobody owns it (an operator firm) or the payer does (MUT-360 D8/D9: the tie is typed by hand
- * in Stripe, so a wrong but real id must not cover a stranger's profile). Read time, so a later link needs no re-sync.
+ * MUT-962 (ADR-512, amends ADR-160's binding): every tier, Firm included, covers the profiles its payer owns, and only
+ * those. A stored organization tie never reaches a profile someone owns (MUT-360 D8/D9: it is typed by hand in Stripe).
+ * Compat, to remove once every operator firm has an owner: an owner-less operator firm stays covered by the
+ * subscription tied to it. Read time, so a later link needs no re-sync.
  */
 function subscriptionCovers(subscription: SubscriptionFact, profile: ProfileFacts): boolean {
-  const paidByOwner = subscription.userId !== null && subscription.userId === profile.ownerUserId;
-  if (subscription.organizationId === profile.organizationId) return profile.ownerUserId === null || paidByOwner;
-  return paidByOwner;
+  if (profile.ownerUserId === null) return subscription.organizationId === profile.organizationId;
+  return subscription.userId !== null && subscription.userId === profile.ownerUserId;
 }
 
 /** ACTIVE before GRACE, then the highest-ranked tier (plans.ts RANK), then the later period end. */

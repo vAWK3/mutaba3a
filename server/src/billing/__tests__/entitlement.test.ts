@@ -307,3 +307,45 @@ describe('resolveEntitlement: a pause (MUT-532 §2.3: Stripe keeps the status ac
     expect(resolveEntitlement(PERSONAL, facts({ subscriptions: [sub({ status: 'paused' })] }), NOW)).toEqual({ state: 'READ_ONLY', source: 'STRIPE', tier: 'FREELANCER', until: null });
   });
 });
+
+/**
+ * MUT-962 (ADR-512, brief Part II §13.4): Firm is a person's plan. A Firm subscription covers every profile its payer
+ * owns, like Solo and Business; a stored organization tie never widens or narrows that. The one compat branch left:
+ * an owner-less operator firm stays covered by the subscription tied to it (removed once every such firm has an owner).
+ */
+describe('MUT-962: the Firm plan is the person’s', () => {
+  const SECOND: ProfileFacts = { organizationId: 'org-business-2', ownerUserId: OWNER, malafatConnected: false };
+  const STRANGERS: ProfileFacts = { organizationId: 'org-strangers', ownerUserId: OTHER, malafatConnected: false };
+
+  it('a Firm subscriber with two businesses has both covered, and their personal profile too', () => {
+    const firm = sub({ tier: 'FIRM' });
+    for (const profile of [PERSONAL, BUSINESS, SECOND]) {
+      expect(resolveEntitlement(profile, facts({ subscriptions: [firm] }), NOW)).toMatchObject({ state: 'ACTIVE', source: 'STRIPE', tier: 'FIRM' });
+    }
+  });
+
+  it('a legacy tie to one of the payer’s businesses changes nothing: all their profiles stay covered', () => {
+    const tied = sub({ tier: 'FIRM', organizationId: BUSINESS.organizationId });
+    for (const profile of [PERSONAL, BUSINESS, SECOND]) {
+      expect(resolveEntitlement(profile, facts({ subscriptions: [tied] }), NOW)).toMatchObject({ state: 'ACTIVE', source: 'STRIPE', tier: 'FIRM' });
+    }
+  });
+
+  it('a tie never reaches a profile someone else owns, active or lapsed', () => {
+    for (const status of ['active', 'past_due', 'canceled']) {
+      const tied = sub({ tier: 'FIRM', organizationId: STRANGERS.organizationId, status });
+      expect(resolveEntitlement(STRANGERS, facts({ subscriptions: [tied] }), NOW).source).toBe('NONE');
+    }
+  });
+
+  it('compat: an owner-less operator firm stays covered by the subscription tied to it, and by nothing else', () => {
+    const tied = sub({ tier: 'FIRM', organizationId: FIRM_BY_OPERATOR.organizationId });
+    expect(resolveEntitlement(FIRM_BY_OPERATOR, facts({ subscriptions: [tied] }), NOW)).toMatchObject({ state: 'ACTIVE', source: 'STRIPE', tier: 'FIRM' });
+    expect(resolveEntitlement(FIRM_BY_OPERATOR, facts({ subscriptions: [sub({ tier: 'FIRM' })] }), NOW).source).toBe('NONE');
+  });
+
+  it('the Firm plan outranks Business across the payer’s profiles (best plan wins, as for every tier)', () => {
+    const subscriptions = [sub({ tier: 'BUSINESS' }), sub({ tier: 'FIRM', organizationId: BUSINESS.organizationId })];
+    expect(resolveEntitlement(SECOND, facts({ subscriptions }), NOW)).toMatchObject({ tier: 'FIRM' });
+  });
+});

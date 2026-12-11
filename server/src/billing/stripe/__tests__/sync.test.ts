@@ -450,6 +450,37 @@ describe('Stripe sync (MUT-360)', () => {
     expect(await h.billingOf(firm.id)).toMatchObject({ state: 'ACTIVE', source: 'STRIPE', tier: 'FIRM' });
   });
 
+  it('MUT-962: a Firm tie to the payer’s own business is not stored; the plan covers every profile they own', async () => {
+    const h = harness();
+    const payer = await h.person();
+    const first = await h.store.organizations.createOwned(payer.userId, { name: 'B1', slug: `b1-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', profileType: 'BUSINESS', at: NOW }, 6, { actorId: payer.userId, requestId: null });
+    const second = await h.store.organizations.createOwned(payer.userId, { name: 'B2', slug: `b2-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', profileType: 'BUSINESS', at: NOW }, 6, { actorId: payer.userId, requestId: null });
+    if (first.kind !== 'created' || second.kind !== 'created') throw new Error('setup');
+    h.stripe.customers.set('cus_1', stripeObjects.customer('cus_1', { mutaba3a_user_id: payer.userId }));
+    h.stripe.subscriptions.set('sub_1', stripeObjects.subscription({ id: 'sub_1', customer: 'cus_1', product: 'prod_FIRM', metadata: { mutaba3a_organization_id: first.organization.id } }));
+    expect(await h.sync.handleEvent(h.event('customer.subscription.created', { id: 'sub_1' }), null)).toMatchObject({ result: 'processed', codes: [] });
+    expect((await h.store.billing.getSubscription('sub_1'))?.organizationId).toBeNull();
+    for (const id of [payer.personalId, first.organization.id, second.organization.id]) {
+      expect(await h.billingOf(id)).toMatchObject({ state: 'ACTIVE', source: 'STRIPE', tier: 'FIRM' });
+    }
+  });
+
+  it('MUT-962 compat: a tie to an owner-less operator firm is still stored, a tie to a stranger’s profile is not', async () => {
+    const h = harness();
+    const payer = await h.person();
+    const stranger = await h.person();
+    const owned = await h.store.organizations.createOwned(stranger.userId, { name: 'S', slug: `s-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', profileType: 'BUSINESS', at: NOW }, 6, { actorId: stranger.userId, requestId: null });
+    if (owned.kind !== 'created') throw new Error('setup');
+    const firm = await h.store.organizations.create({ name: 'Firm', slug: `firm-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
+    h.stripe.customers.set('cus_1', stripeObjects.customer('cus_1', { mutaba3a_user_id: payer.userId }));
+    h.stripe.subscriptions.set('sub_1', stripeObjects.subscription({ id: 'sub_1', customer: 'cus_1', product: 'prod_FIRM', metadata: { mutaba3a_organization_id: owned.organization.id } }));
+    h.stripe.subscriptions.set('sub_2', stripeObjects.subscription({ id: 'sub_2', customer: 'cus_1', product: 'prod_FIRM', metadata: { mutaba3a_organization_id: firm.id } }));
+    await h.sync.handleEvent(h.event('customer.subscription.created', { id: 'sub_1' }), null);
+    await h.sync.handleEvent(h.event('customer.subscription.created', { id: 'sub_2' }), null);
+    expect((await h.store.billing.getSubscription('sub_1'))?.organizationId).toBeNull();
+    expect((await h.store.billing.getSubscription('sub_2'))?.organizationId).toBe(firm.id);
+  });
+
   it('an unlinked payer naming an owned profile is reported as unlinked, not as wrong metadata', async () => {
     const h = harness();
     const owner = await h.person();
