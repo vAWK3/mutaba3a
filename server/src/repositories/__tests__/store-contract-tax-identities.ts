@@ -21,7 +21,7 @@ export function describeLedgerStoreTaxIdentityContract(name: string, makeStore: 
     personal: { name: 'Personal', slug: `personal-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' },
     at: T0,
   });
-  const ISSUER = { vatIdScheme: 'IL_TAX_ID', country: 'IL', address: null, city: null, phone: null, email: null, website: null, pricesIncludeVat: false, ink: 'BLACK', documentStyle: 'PROFESSIONAL', defaultLanguage: 'he', paymentTermsDays: null, bankDetails: null, footerNote: null, offerAfterSave: true, defaultDocumentsPreference: 'ON_PAYMENT' as const };
+  const ISSUER = { vatIdScheme: 'IL_TAX_ID', country: 'IL', address: null, city: null, phone: null, email: null, website: null, pricesIncludeVat: false, ink: 'BLACK', documentStyle: 'PROFESSIONAL', defaultLanguage: 'he', paymentTermsDays: null, bankDetails: null, footerNote: null, offerAfterSave: true, offerSendAfterIssue: false, accent: null, signLine: false, signerName: null, defaultDocumentsPreference: 'ON_PAYMENT' as const };
 
   async function owner(store: LedgerStore) {
     const { user } = await store.users.create(userInput());
@@ -29,7 +29,7 @@ export function describeLedgerStoreTaxIdentityContract(name: string, makeStore: 
     if (created.kind !== 'created') throw new Error('cap');
     return { user, organization: created.organization };
   }
-  const write = (over: Partial<TaxIdentityWrite> = {}): TaxIdentityWrite => ({ legalName: null, tradeName: null, businessType: null, incomeTaxTrack: null, companyNumber: null, withholdingFileNumber: null, vatFileNumber: null, fieldChanges: {}, answered: null, ...over });
+  const write = (over: Partial<TaxIdentityWrite> = {}): TaxIdentityWrite => ({ legalName: null, tradeName: null, businessType: null, incomeTaxTrack: null, activity: 'SERVICES', companyNumber: null, withholdingFileNumber: null, vatFileNumber: null, fieldChanges: {}, answered: null, ...over });
 
   describe(`${name} LedgerStore tax identity contract (MUT-1406)`, () => {
     it('creates, versions by If-Match, keeps the first answered stamp, and replaces or keeps the ID columns', async () => {
@@ -37,11 +37,11 @@ export function describeLedgerStoreTaxIdentityContract(name: string, makeStore: 
       const { user, organization: o } = await owner(store);
       const sealed = { idNumberSealed: 'v1.sealed', idNumberDigest: 'd'.repeat(64), idNumberLast4: '6782' };
       const created = await store.taxIdentities.put(o.id, write({ businessType: 'LICENSED', sealed, answered: { at: T0, userId: user.id }, fieldChanges: { businessType: { at: T0.toISOString(), by: 'OWNER' } } }), null, T0);
-      expect(created).toMatchObject({ kind: 'created', record: { businessType: 'LICENSED', idNumberLast4: '6782', version: 1, answeredAt: T0, answeredByUserId: user.id, fieldChanges: { businessType: { by: 'OWNER' } } } });
+      expect(created).toMatchObject({ kind: 'created', record: { businessType: 'LICENSED', activity: 'SERVICES', idNumberLast4: '6782', version: 1, answeredAt: T0, answeredByUserId: user.id, fieldChanges: { businessType: { by: 'OWNER' } } } });
       expect(await store.taxIdentities.put(o.id, write(), null, plus(1))).toMatchObject({ kind: 'stale', record: { version: 1 } });
       expect(await store.taxIdentities.put(o.id, write(), 5, plus(1))).toMatchObject({ kind: 'stale' });
-      const updated = await store.taxIdentities.put(o.id, write({ businessType: 'EXEMPT', tradeName: 'Studio', answered: { at: plus(2), userId: user.id } }), 1, plus(2));
-      expect(updated).toMatchObject({ kind: 'updated', record: { businessType: 'EXEMPT', tradeName: 'Studio', idNumberLast4: '6782', version: 2, answeredAt: T0 } });
+      const updated = await store.taxIdentities.put(o.id, write({ businessType: 'EXEMPT', tradeName: 'Studio', activity: 'LIBERAL_PROFESSION', answered: { at: plus(2), userId: user.id } }), 1, plus(2));
+      expect(updated).toMatchObject({ kind: 'updated', record: { businessType: 'EXEMPT', tradeName: 'Studio', activity: 'LIBERAL_PROFESSION', idNumberLast4: '6782', version: 2, answeredAt: T0 } });
       const cleared = await store.taxIdentities.put(o.id, write({ sealed: { idNumberSealed: null, idNumberDigest: null, idNumberLast4: null } }), 2, plus(3));
       expect(cleared).toMatchObject({ kind: 'updated', record: { idNumberSealed: null, idNumberLast4: null, version: 3 } });
       const other = await owner(store);

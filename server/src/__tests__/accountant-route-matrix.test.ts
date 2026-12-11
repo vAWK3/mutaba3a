@@ -19,7 +19,7 @@ import { ADMIN, issuingHarness, businessOf, expenseOn, idem, receiptedExpenseOn,
  * looked at and added, so nothing becomes readable to an accountant by accident.
  */
 /** MUT-665: a read that is a POST only for its body; routes-statements.test.ts prints it as an accountant. */
-const ALLOWED_READ_POSTS = ['POST /v1/customers/{customerId}/statement/pdf', 'POST /v1/receipts/zip-ticket'];
+const ALLOWED_READ_POSTS = ['POST /v1/customers/{customerId}/statement/pdf', 'POST /v1/receipts/zip-ticket', 'POST /v1/issued-documents/zip-ticket'];
 
 const ALLOWED_GETS = [
   'GET /v1/attachments',
@@ -51,13 +51,21 @@ const ALLOWED_GETS = [
   // MUT-660: documents due, read under the grant when the owner holds `invoicing`.
   'GET /v1/documents-due',
   'GET /v1/documents-due/count',
+  // MUT-1651 (D9): income marked not for invoice; money, never an expense row without a receipt.
+  'GET /v1/income/without-document',
   // MUT-568: issued documents, read under the grant when the owner holds `invoicing`.
   'GET /v1/issued-documents',
   'GET /v1/issued-documents/{documentId}',
+  // MUT-1641 (ADR-496, M6): the chip counts and a document's log; recipients come back null for an accountant.
+  'GET /v1/issued-documents/counts',
+  'GET /v1/issued-documents/{documentId}/events',
   'GET /v1/issued-documents/{documentId}/pdf',
   'GET /v1/issuer',
   // MUT-646: the setup and the logo.
   'GET /v1/issuer/logo',
+  // MUT-1633: the signature and stamp images, like the logo.
+  'GET /v1/issuer/signature',
+  'GET /v1/issuer/stamp',
   'GET /v1/issuing/setup',
   'GET /v1/issuing/rules',
   // MUT-647: invoices issued elsewhere, and their files.
@@ -74,7 +82,14 @@ const ALLOWED_GETS = [
   // MUT-1472 (ADR-482): the client's cards and bank accounts (tails, to reconcile).
   'GET /v1/payment-accounts',
   'GET /v1/payment-accounts/{paymentAccountId}',
+  // MUT-1443 (ADR-493): the client's cheques (to clear, bounced); never a write.
+  'GET /v1/cheques',
+  'GET /v1/cheques/{chequeId}',
   'GET /v1/issuing/settings',
+  // MUT-1607 (due suggestion), the document-consent read, MUT-1486 (the VAT period that holds today): reads, never a write.
+  'GET /v1/issuing/due-suggestion',
+  'GET /v1/issuing/document-consents',
+  'GET /v1/expenses/vat-period',
   'GET /v1/payments',
   // MUT-314: the period download's mint, tagged expenses/payments/attachments:read (no list edit: D7).
   'GET /v1/period-downloads/ticket',
@@ -116,6 +131,7 @@ const QUERIES: Record<string, string> = {
   'GET /v1/period-downloads/ticket': '?type=report&from=2026-10&to=2026-10',
   'GET /v1/issuing/uniform-file': '?from=2026-11-01&to=2026-11-05',
   'GET /v1/books-check/counts': '?month=2026-11',
+  'GET /v1/issuing/document-consents': '?email=client@example.com',
 };
 const PLACEHOLDER = '00000000-0000-4000-8000-0000000000aa';
 const METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
@@ -153,10 +169,11 @@ const call = (op: Operation, query = '') =>
 beforeAll(async () => {
   storage = new MemoryAttachmentStorage();
   // MUT-507: the invoice inbox is mounted (INVOICE_INBOX, on the OCR reader), so its routes are walked too: never an accountant's.
-  h = issuingHarness({ booksCheck: { fx: null }, receiptsLibrary: true, attachments: storage, periodDownloads: true, receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: { enqueue: async () => undefined } }, invoiceInbox: { dispatcher: { enqueue: async () => undefined }, forAll: true }, invoiceCopies: true, taxAuthority: { client: new FakeTaxAuthority(), box: new TokenBox('matrix-secret-with-at-least-32-characters'), stateSecret: 'matrix-state', accountingSoftwareNumber: 987654321 } });
+  h = issuingHarness({ cheques: true, reviewInbox: true, booksCheck: { fx: null }, receiptsLibrary: true, attachments: storage, periodDownloads: true, receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: { enqueue: async () => undefined } }, invoiceInbox: { dispatcher: { enqueue: async () => undefined }, forAll: true }, invoiceCopies: true, taxAuthority: { client: new FakeTaxAuthority(), box: new TokenBox('matrix-secret-with-at-least-32-characters'), stateSecret: 'matrix-state', accountingSoftwareNumber: 987654321 } });
   owner = await person(h, { displayName: 'Basel Sader' });
   profileId = await businessOf(h, owner, 'Sader Studio');
   const other = await businessOf(h, owner, 'Other Studio');
+  ids.otherProfileId = other;
   await receiptedExpenseOn(h, owner, profileId, 'Shared paper');
   await expenseOn(h, owner, other, 'Private rent');
   // MUT-799: the owner's other profile is a firm with a bill of its own; the accountant has no grant there.
@@ -176,7 +193,10 @@ beforeAll(async () => {
   };
   ids.customerId = customer.id;
   ids.projectId = (await seed('/v1/projects', { customerId: customer.id, name: 'Rebrand', currency: 'ILS' })).id;
-  ids.paymentId = (await seed('/v1/income', { kind: 'received', amount: '50.00', currency: 'ILS', occurredOn: '2026-11-01', customerId: customer.id })).id;
+  // MUT-1443: paid by cheque, so the cheque reads have a row.
+  const received = await seed('/v1/income', { kind: 'received', amount: '50.00', currency: 'ILS', occurredOn: '2026-11-01', customerId: customer.id, method: 'CHEQUE', cheque: { number: '1', bankCode: '12', branch: '600', account: '123456', maturityOn: '2026-12-01' } });
+  ids.paymentId = received.id;
+  ids.chequeId = received.cheque.id;
   ids.billId = (await seed('/v1/bills', { vendor: 'Al-Quds Stationery', currency: 'ILS', amount: '117.00', vat: { treatment: 'STANDARD_RATED', rateBasisPoints: 1700 }, issueDate: '2026-11-01', dueDate: '2026-12-01', title: 'Paper' })).id;
   // MUT-1472: a card, and the bill's vendor (its last payment answers from the bill payment's expense).
   ids.paymentAccountId = (await seed('/v1/payment-accounts', { kind: 'CARD', tail: '4417' })).id;
@@ -204,9 +224,11 @@ beforeAll(async () => {
   ids.attachmentId = attachment.id;
   // MUT-568: the owner issues one tax invoice, so every issuing GET reads a real document.
   await h.store.features.grant({ userId: owner.userId, feature: 'invoicing', grantedBy: 'test', at: h.now(), audit: [] });
-  await h.app.request('/v1/issuer', json({ legalName: 'Sader Studio', vatId: '123456782', dealerType: 'COMPANY' }, owner.on(profileId), 'PUT'));
+  await h.app.request('/v1/issuer', json({ legalName: 'Sader Studio', vatId: '123456782', dealerType: 'COMPANY', address: 'Main St 1', city: 'Nazareth', phone: '0501234567' }, owner.on(profileId), 'PUT'));
   await h.app.request('/v1/issuing/numbering', json({ alreadyIssuing: false }, owner.on(profileId), 'PUT'));
   await h.store.issuing.addLogo(profileId, { contentType: 'image/png', bytes: new Uint8Array(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')), sha256: '0'.repeat(64) }, h.now());
+  // MUT-1633: a signature and a stamp, so their GETs answer 200.
+  for (const kind of ['signature', 'stamp'] as const) await h.store.issuing.addSignImage(profileId, kind, { contentType: 'image/png', bytes: new Uint8Array(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')), sha256: '0'.repeat(64) }, h.now());
   ids.documentId = (await seed('/v1/issued-documents', { docType: 'TAX_INVOICE', documentDate: '2026-11-01', currency: 'ILS', language: 'en', customerId: customer.id, lines: [{ description: 'Logo', kind: 'SERVICE', quantity: '1', unitPrice: '100.00' }] })).id;
   // MUT-647: an invoice issued elsewhere on the Owed, so its list and its file read a real one.
   const externalKey = `attachments/${profileId}/00000000-0000-4000-8000-0000000000e7`;
@@ -308,6 +330,14 @@ describe('the accountant route matrix (MUT-559)', () => {
     const res = await call(op);
     expect(res.status).toBe(403);
     expect((await read(res)).error.details).toEqual({ reason: 'ACCOUNTANT_READ_ONLY' });
+  });
+
+  it('MUT-1646: an accountant with a grant reads the client’s VAT period; on a profile without a grant it is still refused', async () => {
+    const res = await h.app.request('/v1/expenses/vat-period', { headers: accountant.on(profileId) });
+    expect(res.status).toBe(200);
+    expect(await read(res)).toHaveProperty('period');
+    const refused = await h.app.request('/v1/expenses/vat-period', { headers: accountant.on(ids.otherProfileId!) });
+    expect(refused.status).toBe(404); // a profile the accountant holds no grant on is not theirs to see
   });
 
   it('the list reads carry only the shared profile’s rows', async () => {

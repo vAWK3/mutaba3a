@@ -12,6 +12,7 @@ export interface PdfLabels {
   copy: string;
   draft: string;
   billTo: string;
+  attn: string;
   from: string;
   issuerId: Record<'LICENSED' | 'EXEMPT' | 'COMPANY' | 'NONPROFIT', string>;
   customerId: string;
@@ -39,6 +40,10 @@ export interface PdfLabels {
   /** MUT-662: a payment request's grand total. */
   totalRequested: string;
   paymentHeading: string;
+  /** MUT-1607 (drafts until the Arabic copy pass): the transfer block's heading and its parts. */
+  transfer: { heading: string; bank: string; branch: string; account: string; holder: string; iban: string };
+  /** MUT-1443 (§5(ב); drafts until the Arabic copy pass): a cheque's number and the date on it (bank, branch and account as `transfer`). */
+  cheque: { number: string; maturityOn: string };
   method: Record<PaymentMethod, string>;
   reference: string;
   receivedOn: string;
@@ -47,6 +52,12 @@ export interface PdfLabels {
   page: (n: number, of: number) => string;
   /** MUT-641: the signature panel's reason: the software signs on behalf of the business named on the document. */
   signedOnBehalf: (business: string, id: string | null) => string;
+  /** MUT-1618: the visible digital-signature mark's two states, and the sign-by-hand line's caption (Arabic is a draft until the pass). */
+  digitallySigned: string;
+  draftUnsigned: string;
+  signHere: string;
+  /** MUT-1614: page 2 onwards, after the title in the running header (Arabic is a draft until the pass). */
+  continued: string;
 }
 
 export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
@@ -56,6 +67,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     copy: 'העתק',
     draft: 'טיוטה',
     billTo: 'לכבוד',
+    attn: 'לידי',
     from: 'מאת',
     issuerId: { LICENSED: 'עוסק מורשה', EXEMPT: 'עוסק פטור', COMPANY: 'ח.פ.', NONPROFIT: 'ע״ר' },
     customerId: 'ח.פ./ע.מ.',
@@ -82,6 +94,8 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     received: 'סה״כ שהתקבל',
     totalRequested: 'סה״כ לתשלום',
     paymentHeading: 'פרטי התשלום',
+    transfer: { heading: 'פרטי העברה בנקאית', bank: 'בנק', branch: 'סניף', account: 'חשבון', holder: 'שם בעל החשבון', iban: 'IBAN' },
+    cheque: { number: 'מספר שיק', maturityOn: 'תאריך פירעון' },
     method: { CASH: 'מזומן', BANK: 'העברה בנקאית', CARD: 'כרטיס אשראי', CHEQUE: 'שיק' },
     reference: 'אסמכתא',
     receivedOn: 'תאריך התשלום',
@@ -89,6 +103,10 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     footer: 'הופק באמצעות MTB3A',
     page: (n, of) => `עמוד ${n} מתוך ${of}`,
     signedOnBehalf: (business, id) => `נחתם דיגיטלית על ידי MTB3A בשם ${business}${id ? ` (${id})` : ''}`,
+    digitallySigned: 'נחתם דיגיטלית',
+    draftUnsigned: 'טיוטה · לא נחתם',
+    signHere: 'חתימה',
+    continued: 'המשך',
   },
   ar: {
     no: 'رقم',
@@ -96,6 +114,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     copy: 'نسخة',
     draft: 'مسودة',
     billTo: 'إلى',
+    attn: 'لعناية',
     from: 'من',
     issuerId: { LICENSED: 'مشتغل مرخّص', EXEMPT: 'مشتغل معفى', COMPANY: 'رقم الشركة', NONPROFIT: 'رقم الجمعية' },
     customerId: 'رقم المشتغل',
@@ -122,6 +141,8 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     received: 'المبلغ المستلم',
     totalRequested: 'المبلغ المطلوب',
     paymentHeading: 'تفاصيل الدفع',
+    transfer: { heading: 'بيانات التحويل البنكي', bank: 'البنك', branch: 'الفرع', account: 'رقم الحساب', holder: 'اسم صاحب الحساب', iban: 'IBAN' },
+    cheque: { number: 'رقم الشيك', maturityOn: 'تاريخ الاستحقاق' },
     method: { CASH: 'نقدًا', BANK: 'تحويل بنكي', CARD: 'بطاقة ائتمان', CHEQUE: 'شيك' },
     reference: 'المرجع',
     receivedOn: 'تاريخ الدفع',
@@ -129,6 +150,10 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     footer: 'صدر عبر MTB3A',
     page: (n, of) => `صفحة ${n} من ${of}`,
     signedOnBehalf: (business, id) => `وُقّع رقميًا من MTB3A نيابةً عن ${business}${id ? ` (${id})` : ''}`,
+    digitallySigned: 'موقّع رقميًا',
+    draftUnsigned: 'مسودة · غير موقّعة',
+    signHere: 'التوقيع',
+    continued: 'تابع',
   },
   en: {
     no: 'No.',
@@ -136,6 +161,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     copy: 'Copy',
     draft: 'Draft',
     billTo: 'Bill to',
+    attn: 'Attn',
     from: 'From',
     issuerId: { LICENSED: 'Licensed dealer no.', EXEMPT: 'Exempt dealer no.', COMPANY: 'Company no.', NONPROFIT: 'Nonprofit no.' },
     customerId: 'VAT no.',
@@ -162,6 +188,8 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     received: 'Total received',
     totalRequested: 'Total requested',
     paymentHeading: 'Payment',
+    transfer: { heading: 'Transfer details', bank: 'Bank', branch: 'Branch', account: 'Account', holder: 'Account holder', iban: 'IBAN' },
+    cheque: { number: 'Cheque no.', maturityOn: 'Cheque date' },
     method: { CASH: 'Cash', BANK: 'Bank transfer', CARD: 'Credit card', CHEQUE: 'Cheque' },
     reference: 'Reference',
     receivedOn: 'Received on',
@@ -169,6 +197,10 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     footer: 'Issued with MTB3A',
     page: (n, of) => `Page ${n} of ${of}`,
     signedOnBehalf: (business, id) => `Digitally signed by MTB3A on behalf of ${business}${id ? ` (${id})` : ''}`,
+    digitallySigned: 'Digitally signed',
+    draftUnsigned: 'Draft · not signed',
+    signHere: 'Signature',
+    continued: 'continued',
   },
 };
 

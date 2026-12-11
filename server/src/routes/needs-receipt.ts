@@ -7,19 +7,27 @@ import { ApiError } from '../errors.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
 import { formatMoney, type Currency } from '../money.js';
 import type { LedgerStore, NeedsReceiptCursor, NeedsReceiptItem } from '../repositories/ports.js';
-import { ExpenseSchema } from '../schemas.js';
+import { ExpenseRowSchema, ExpenseSchema } from '../schemas.js';
 import { expenseContextOf, serializeExpense } from '../serializers.js';
+import { todayFor } from '../agreements/compose.js';
+import { currentPeriod } from '../reminders/periods.js';
+import { vatPackFor } from '../vat-periods/pack.js';
+import { effectiveKind } from './vat-periods.js';
 import { PERSON } from './security.js';
 import { conflictResponse, errorResponses, notFoundResponse, validationResponse } from './shared.js';
+import { assertProfileMatches, assertRange, decodeDateCursor, encodeDateCursor, serializeWithoutCurrencies, WithoutBucketCurrencySchema } from './without-bucket.js';
 
 /**
  * MUT-1135 (epic MUT-790): what a statement's Confirm left to finish; MUT-1448 (ADR-480): every paid expense still
  * missing its proof of payment.
  *
- *   GET  /v1/expenses/needs-receipt             paid expenses with no receipt and not marked "No receipt" (a statement's,
- *                                               a bill payment's, a direct one entered since NEEDS_RECEIPT_SINCE), by
+ *   GET  /v1/expenses/needs-receipt             expenses with no receipt and not marked "No receipt" on a business profile
+ *                                               (a statement's, a bill payment's, a direct one: no start date, MUT-1651), by
  *                                               month; where invoicing is off, also a statement's income with no invoice
  *   POST /v1/expenses/{expenseId}/receipt-waived  sets or clears "No receipt"
+ *   POST /v1/expenses/needs-receipt/waive-month  MUT-1651 (D6): "No receipt" on every listed row of one month, one call
+ *   POST /v1/expenses/needs-receipt/unwaive      MUT-1651: clears the mark on up to 500 expenses (undo, a single row)
+ *   GET  /v1/expenses/without-receipt            MUT-1651 (D7, D8): the marked ones, totals per currency and category + rows
  *
  * A receipt attached through the receipts path (MUT-436, `target {kind:'expense'}`) or matched later takes the row off
  * by the query itself. Mounted whatever BANK_STATEMENTS says (MUT-1448), before the expenses routes so `needs-receipt`
@@ -31,7 +39,16 @@ const MAX_PAGE = 100;
 const NeedsReceiptQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(MAX_PAGE).optional(),
   cursor: z.string().max(512).optional(),
+  vendorId: z.string().uuid().optional().openapi({ description: 'MUT-1486: only this supplier\'s expenses. The counts stay the profile\'s totals.' }),
+  from: z.string().optional().openapi({ description: 'MUT-1486: only expenses dated on or after this day (YYYY-MM-DD, inclusive).' }),
+  to: z.string().optional().openapi({ description: 'MUT-1486: only expenses dated on or before this day (YYYY-MM-DD, inclusive).' }),
 });
+
+const VatPeriodNowSchema = z
+  .object({
+    period: z.object({ periodKey: z.string(), kind: z.enum(['MONTHLY', 'BIMONTHLY', 'YEARLY']), startDate: z.string(), endDate: z.string() }).nullable(),
+  })
+  .openapi('VatPeriodNow');
 
 const NeedsInvoiceItemSchema = z
   .object({
@@ -48,7 +65,7 @@ const NeedsInvoiceItemSchema = z
 
 const NeedsReceiptResponseSchema = z
   .object({
-    groups: z.array(z.object({ statementMonth: z.string().openapi({ description: 'YYYY-MM: the statement\'s month for a statement\'s expense, else (since 1.330.0-mut1448) the month of the expense\'s date.' }), items: z.array(ExpenseSchema) })).openapi({
+    groups: z.array(z.object({ statementMonth: z.string().openapi({ description: 'YYYY-MM: the statement\'s month for a statement\'s expense, else (since 1.330.0-mut1448) the month of the expense\'s date.' }), items: z.array(ExpenseRowSchema) })).openapi({
       description: 'Newest month first; within one, newest date first. A month may continue on the next page.',
     }),
     needsInvoice: z.array(NeedsInvoiceItemSchema).nullable().openapi({
@@ -85,8 +102,8 @@ function decodeCursor(raw: string): NeedsReceiptCursor {
 }
 
 /** Consecutive items of one month become one group (the list is ordered by month). */
-function grouped(items: readonly NeedsReceiptItem[], serialize: (item: NeedsReceiptItem) => z.infer<typeof ExpenseSchema>) {
-  const groups: Array<{ statementMonth: string; items: Array<z.infer<typeof ExpenseSchema>> }> = [];
+function grouped(items: readonly NeedsReceiptItem[], serialize: (item: NeedsReceiptItem) => z.infer<typeof ExpenseRowSchema>) {
+  const groups: Array<{ statementMonth: string; items: Array<z.infer<typeof ExpenseRowSchema>> }> = [];
   for (const item of items) {
     const last = groups.at(-1);
     if (last && last.statementMonth === item.statementMonth) last.items.push(serialize(item));
@@ -104,12 +121,39 @@ function tallyCounts(counts: ReadonlyArray<{ currency: string; count: number }>)
   return [...merged].map(([currency, count]) => ({ currency, count })).sort((x, y) => y.count - x.count || (x.currency < y.currency ? -1 : 1));
 }
 
-export interface NeedsReceiptOptions {
-  /** MUT-1448 (NEEDS_RECEIPT_SINCE): direct expenses entered from this instant are listed; null = none are. */
-  directSince: Date | null;
-}
+/** MUT-1651 (D6): the waive and its undo are one call; the undo is capped like the other batch writes. */
+const MAX_UNWAIVE = 500;
 
-export function needsReceiptRoutes(store: LedgerStore, options: NeedsReceiptOptions = { directSince: null }): OpenAPIHono<AppEnv> {
+const WaiveMonthRequestSchema = z
+  .object({
+    profileId: z.string().uuid().optional().openapi({ description: 'The profile the request is on; 422 PROFILE_MISMATCH when it names another.' }),
+    month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).openapi({ description: 'YYYY-MM, the month group as Needs receipt lists it: a statement\u2019s month, else the month of the expense\u2019s date.' }),
+  })
+  .strict()
+  .openapi('WaiveNeedsReceiptMonthRequest');
+const WaiveMonthResponseSchema = z.object({ ids: z.array(z.string().uuid()).openapi({ description: 'The expenses it marked, for the undo.' }) }).openapi('WaiveNeedsReceiptMonthResponse');
+const UnwaiveRequestSchema = z
+  .object({ ids: z.array(z.string().uuid()).min(1).max(MAX_UNWAIVE) })
+  .strict()
+  .openapi('UnwaiveReceiptsRequest');
+const UnwaiveResponseSchema = z.object({ ids: z.array(z.string().uuid()).openapi({ description: 'The expenses that carried the mark and no longer do.' }) }).openapi('UnwaiveReceiptsResponse');
+
+const WithoutReceiptQuerySchema = z.object({
+  profileId: z.string().uuid().optional().openapi({ description: 'The profile the request is on; 422 PROFILE_MISMATCH when it names another.' }),
+  from: z.string().optional().openapi({ description: 'Only expenses dated on or after this day (YYYY-MM-DD, inclusive).' }),
+  to: z.string().optional().openapi({ description: 'Only expenses dated on or before this day (YYYY-MM-DD, inclusive).' }),
+  limit: z.coerce.number().int().min(1).max(MAX_PAGE).optional(),
+  cursor: z.string().max(512).optional(),
+});
+const WithoutReceiptResponseSchema = z
+  .object({
+    currencies: z.array(WithoutBucketCurrencySchema).openapi({ description: 'Per currency, most rows first; never summed across currencies. Empty when nothing is marked. Identical on every page.' }),
+    items: z.array(ExpenseSchema).openapi({ description: 'The marked expenses, newest date first, then id. A page of them.' }),
+    nextCursor: z.string().nullable(),
+  })
+  .openapi('WithoutReceiptBucket');
+
+export function needsReceiptRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
 
   function assertRole(c: Context<AppEnv>): void {
@@ -124,7 +168,7 @@ export function needsReceiptRoutes(store: LedgerStore, options: NeedsReceiptOpti
       tags: ['Expenses'],
       summary: 'Paid expenses that still need a receipt (MUT-1135, MUT-1448)',
       description:
-        'Paid expenses with no receipt attached and not marked No receipt, grouped by month (newest first): those a statement’s Confirm made, those a bill payment posted (the bill’s own document never counts), and (since 1.330.0-mut1448) direct expenses entered since the switch date. Rejected expenses never list. Attaching a receipt (MUT-436 `target {kind:\'expense\'}`) or a receipt matched later takes a row off. ' +
+        'Paid expenses with no receipt attached and not marked No receipt, grouped by month (newest first): those a statement’s Confirm made, those a bill payment posted (the bill’s own document never counts), and direct expenses (since 1.330.0-mut1448 those entered since a switch date; since 1.361.0-mut1651 every one, whenever it was entered). Business profiles only: a personal profile lists nothing. Rejected expenses never list. Attaching a receipt (MUT-436 `target {kind:\'expense\'}`) or a receipt matched later takes a row off. ' +
         'Where invoicing is off, or the profile issues its invoices in another system (MUT-1296), `needsInvoice` lists the statement’s income with no invoice attached. 403 ROLE_NOT_PERMITTED for a firm’s submitter.',
       security: PERSON,
       middleware: [requireScope('expenses:read')] as const,
@@ -136,19 +180,27 @@ export function needsReceiptRoutes(store: LedgerStore, options: NeedsReceiptOpti
       const { organization } = sessionAuth(c);
       const q = c.req.valid('query');
       const cursor = q.cursor ? decodeCursor(q.cursor) : null;
-      const page = await store.expenses.needsReceipt(organization.id, { limit: q.limit ?? 50, cursor }, { directSince: options.directSince });
+      for (const key of ['from', 'to'] as const) if (q[key] !== undefined && !isIsoDate(q[key]!)) throw new ApiError('VALIDATION_FAILED', `${key} is not a date (YYYY-MM-DD)`, { field: key });
+      if (q.from && q.to && q.from > q.to) throw new ApiError('VALIDATION_FAILED', 'The range ends before it starts', { reason: 'END_BEFORE_START', field: 'to' });
+      const page = await store.expenses.needsReceipt(
+        organization.id,
+        { limit: q.limit ?? 50, cursor },
+        { ...(q.vendorId ? { vendorId: q.vendorId } : {}), ...(q.from ? { from: q.from as IsoDate } : {}), ...(q.to ? { to: q.to as IsoDate } : {}) },
+      );
       const context = expenseContextOf(organization);
       const firstPage = cursor === null;
       // MUT-1296 (Q9): also while the profile issues its invoices in another system: that money needs one from there.
       const listsInvoices = organization.issuesInvoicesElsewhere === true || !(await invoicingOn(store, organization, c.get('invoicingForAll') ?? false));
       const income = firstPage && listsInvoices ? await store.payments.statementIncomeWithoutInvoice(organization.id, MAX_PAGE) : null;
-      const receiptCounts = await store.expenses.needsReceiptCounts(organization.id, { directSince: options.directSince });
+      const receiptCounts = await store.expenses.needsReceiptCounts(organization.id);
       const incomeCounts = listsInvoices ? await store.payments.statementIncomeWithoutInvoiceCounts(organization.id) : [];
       const byCurrency = tallyCounts([...receiptCounts, ...incomeCounts]);
+      // MUT-1664: the receipt each row shows (a bill-only expense shows its bill), one query for the page.
+      const firstReceipts = await store.expenseReceipts.firstReadyByExpenseIds(organization.id, page.items.map((i) => i.expense.id));
       return c.json(
         {
           counts: { receipts: sum(receiptCounts), invoices: sum(incomeCounts), byCurrency: byCurrency.map((x) => ({ currency: x.currency as Currency, count: x.count })) },
-          groups: grouped(page.items, (item) => serializeExpense(item.expense, context)),
+          groups: grouped(page.items, (item) => ({ ...serializeExpense(item.expense, context), firstReceipt: firstReceipts.get(item.expense.id) ?? null })),
           needsInvoice: income
             ? income.map(({ payment: p, statementMonth }) => ({
                 id: p.id,
@@ -165,6 +217,116 @@ export function needsReceiptRoutes(store: LedgerStore, options: NeedsReceiptOpti
         },
         200,
       );
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/expenses/needs-receipt/waive-month',
+      tags: ['Expenses'],
+      summary: 'Mark every Needs receipt row of one month No receipt (MUT-1651)',
+      description:
+        'Marks every row Needs receipt lists under `month` `receiptWaived`, in one transaction, and answers their ids so the caller can undo it with POST /v1/expenses/needs-receipt/unwaive. One audit entry for the call, not one per row. The same guard as the single mark: it changes no money, so a closed month does not refuse it. Business profiles only: a personal profile answers no ids. 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant. Since 1.361.0-mut1651.',
+      security: PERSON,
+      middleware: [requireScope('expenses:write')] as const,
+      request: { body: { required: true, content: { 'application/json': { schema: WaiveMonthRequestSchema } } } },
+      responses: { 200: { description: 'The ids it marked', content: { 'application/json': { schema: WaiveMonthResponseSchema } } }, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      assertRole(c);
+      const { organization, user } = sessionAuth(c);
+      const { month, profileId } = c.req.valid('json');
+      assertProfileMatches(profileId, organization.id);
+      const ids = await store.expenses.waiveNeedsReceiptMonth(organization.id, month, c.get('now')());
+      if (ids.length > 0) {
+        await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'expense.receipt_waived_month', entityType: 'expense', entityId: null, metadata: { month, count: ids.length }, requestId: c.get('requestId') });
+      }
+      return c.json({ ids }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/expenses/needs-receipt/unwaive',
+      tags: ['Expenses'],
+      summary: 'Clear No receipt on several expenses at once (MUT-1651)',
+      description:
+        'Clears `receiptWaived` on the live expenses of `ids` (1 to 500) that carry it: the undo of the month mark, and a single row’s Needs a receipt. An id that is not marked, not live or not this profile’s is left out of the answer. One audit entry for the call. 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant. Since 1.361.0-mut1651.',
+      security: PERSON,
+      middleware: [requireScope('expenses:write')] as const,
+      request: { body: { required: true, content: { 'application/json': { schema: UnwaiveRequestSchema } } } },
+      responses: { 200: { description: 'The ids it cleared', content: { 'application/json': { schema: UnwaiveResponseSchema } } }, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      assertRole(c);
+      const { organization, user } = sessionAuth(c);
+      const { ids } = c.req.valid('json');
+      const changed = await store.expenses.unwaiveReceipts(organization.id, ids, c.get('now')());
+      if (changed.length > 0) {
+        await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'expense.receipt_unwaived', entityType: 'expense', entityId: null, metadata: { count: changed.length }, requestId: c.get('requestId') });
+      }
+      return c.json({ ids: changed }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/expenses/without-receipt',
+      tags: ['Expenses'],
+      summary: 'The Without receipt bucket: marked No receipt, by currency and category (MUT-1651)',
+      description:
+        'Business expenses marked No receipt that still have no proof-of-payment receipt (rejected ones never count): per currency the total, the count and the category shares (largest first, uncategorised last), never summed across currencies (ADR-004), plus a page of the rows, newest date first. `from` and `to` bound the expense’s own date. A personal profile answers empty. Not offered to an accountant (ADR-258): the desk’s client row carries the totals. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.361.0-mut1651.',
+      security: PERSON,
+      middleware: [requireScope('expenses:read')] as const,
+      request: { query: WithoutReceiptQuerySchema },
+      responses: { 200: { description: 'The bucket', content: { 'application/json': { schema: WithoutReceiptResponseSchema } } }, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      assertRole(c);
+      const { organization } = sessionAuth(c);
+      const q = c.req.valid('query');
+      assertProfileMatches(q.profileId, organization.id);
+      const range = assertRange(q);
+      const cursor = q.cursor ? decodeDateCursor(q.cursor) : null;
+      const [summaries, page] = await Promise.all([
+        store.expenses.withoutReceiptSummaries([organization.id], range),
+        store.expenses.withoutReceiptItems(organization.id, { limit: q.limit ?? 50, cursor }, range),
+      ]);
+      const context = expenseContextOf(organization);
+      return c.json(
+        {
+          currencies: serializeWithoutCurrencies(summaries.get(organization.id) ?? []),
+          items: page.items.map((e) => serializeExpense(e, context)),
+          nextCursor: page.nextCursor ? encodeDateCursor(page.nextCursor) : null,
+        },
+        200,
+      );
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/expenses/vat-period',
+      tags: ['Expenses'],
+      summary: 'The VAT period the profile files for now, for the Date filter\'s VAT period preset (MUT-1486)',
+      description:
+        'The period that holds today, by the profile\'s own rhythm: what its accountant or owner chose, else its business type\'s default (Israel: monthly, 2-monthly or yearly). `period` is null while the profile files no VAT (no rhythm, or none). Before the expenses routes, so `vat-period` is never read as an expense id. 403 ROLE_NOT_PERMITTED for a firm\'s submitter.',
+      security: PERSON,
+      middleware: [requireScope('expenses:read')] as const,
+      responses: { 200: { description: 'The period', content: { 'application/json': { schema: VatPeriodNowSchema } } }, ...errorResponses },
+    }),
+    async (c) => {
+      assertRole(c);
+      const { organization } = sessionAuth(c);
+      const view = (await store.vatPeriods.viewsOf([organization.id])).get(organization.id);
+      const pack = vatPackFor(view?.country ?? null);
+      const kind = view ? effectiveKind(view) : 'NONE';
+      const period = kind === 'NONE' ? null : currentPeriod(kind, todayFor(organization, c.get('now')()), pack.vat.periods.latestEnded);
+      return c.json({ period: period ? { periodKey: period.key, kind: period.kind, startDate: period.startDate, endDate: period.endDate } : null }, 200);
     },
   );
 

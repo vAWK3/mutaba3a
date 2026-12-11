@@ -63,7 +63,9 @@ describe('generateSceneComponent: size', () => {
 
 describe('sceneFromSvg', () => {
   it('maps exactly the three art colours to the brand tokens', () => {
-    expect(Object.keys(SCENE_PALETTE).sort()).toEqual(['#51b48d', '#795dba', '#baebd4', '#e0d7ff', '#e89960', '#f4f2fb', '#f6e8b3', '#fed4b9']);
+    expect(Object.keys(SCENE_PALETTE).sort()).toEqual(['#51b48d', '#795dba', '#baebd4', '#e0d7ff', '#e89960', '#f4f2fb', '#f6e8b3', '#fed4b9', '#fffcf7']);
+    // MUT-1585: the documents-empty sheet and tray back.
+    expect(SCENE_PALETTE['#fffcf7']).toBe('var(--m-surface)');
     // MUT-1058: the books-check stack's edge and clip.
     expect(SCENE_PALETTE['#51b48d']).toBe('var(--m-mint-strong)');
     expect(SCENE_PALETTE['#f6e8b3']).toBe('var(--m-butter)');

@@ -3119,3 +3119,29 @@ Shell overlay drawers (`?guide=`, `?ask=`, `?thread=`) are opened through a smal
 
 ## A save failure the person can't fix goes in place, not in a toast, when there is someone to ask (MUT-1384)
 `support/saveFailure.ts`: `capture(error)` takes offline, 5xx and unknown failures (only while the support desk is on) and returns true, so the caller skips its toast; `SaveFailedBanner` shows «لم يُحفظ.» with Ask for help carrying `ApiError.requestId`. Field, conflict, lapse and role errors keep the form's own mapping.
+
+## A step kept across a reload: `keptStep(key, isValue, stillLive)` (MUT-1627)
+A step a person may leave mid-way (to read a code) and that a reload would lose is kept with `session/keptStep.ts`: one value per sessionStorage key, ten minutes from the last time the page was left (`useKeepWhileAway(store, value)` re-keeps on hidden/pagehide), the stored shape checked by `isValue`, and `stillLive` dropping what the server's own window has closed. The page reads it once in a `useState` initializer, keeps it in an effect keyed by its serialized value (drop when null), and drops it on every way out. Keep only what resumes the step, never what the person typed. The phone's counterpart is `CodeStepStore` (Keychain), touched from the app's background handler.
+
+
+## One rule, two runtimes, held by a parity test (MUT-1641, ADR-496)
+When a derived value must be filtered or counted in SQL but is defined in TypeScript (an issued document's state), keep
+the pure TS function as the definition and mirror it in one SQL view; a `test:db` test seeds a fixture set covering
+every branch and compares the view row by row with the TS derivation over the same rows. The memory store uses the TS
+function directly. A change to the function replaces the view in a new migration in the same commit. Prefer this over
+stored columns kept up to date on every write path.
+
+## A list cursor carries its sort (MUT-1635)
+A keyset cursor for a list with more than one order stores the sort and that sort's key (`encodeSortedCursor` / `decodeSortedCursor`); a cursor minted under another sort is refused instead of skipping or repeating rows. The order itself is one pure comparator (`compareIssued`) the memory store applies and the SQL mirrors; the store contract pages every sort and compares to the comparator.
+
+## Issued-document PDF look kit (MUT-1614)
+- Pieces live in `server/src/issuing/pdf/look.ts` (`lookKit`, panels, tables, bands); a style in `styles.ts` composes them. Colours only from `palette(accent)`.
+- RTL bidi: pass any text through the kit's `text`/`head` so `isolateNeutrals` puts an en/em dash, ellipsis, Arabic comma or semicolon in its own run; never use LRM/RLM (`fontRuns` strips them) and never `noWrap` on mixed RTL text (pdfmake garbles it).
+- Full-bleed colour goes in `background(page, size)` (bands) or a table with negative margins (Modern's header). The closing (totals, payment, transfer, notes, signature) is one `unbreakable` stack so it never splits across pages.
+- Tests read words, not phrases: mixed RTL text extracts in visual order.
+
+## A preview is the real render (MUT-1615)
+When a person chooses how a printed document looks, draw the server's own PDF for the unsaved choices (a draft, nothing stored, no number) with `PdfPages`, debounced, instead of an HTML imitation. One renderer, no drift. Gate it with the same flag on the server (404) and in `/v1/me` features.
+
+## Visual baselines for PDFs (MUT-1616)
+A look that must not drift is rendered to PNG with pdfjs-dist and @napi-rs/canvas and compared with a committed baseline (`visual-diff.ts`, 24 per channel, 0.1% of pixels). Change a baseline only with `UPDATE_VISUAL=1` and look at the PNG in the diff before committing. No pixelmatch.

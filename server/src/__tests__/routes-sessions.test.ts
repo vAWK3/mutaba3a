@@ -524,7 +524,7 @@ describe('POST /v1/me/password — change your own password (MUT-237)', () => {
     expect(events[0]).toMatchObject({ actorType: 'USER', actorId: p.id, entityId: p.id });
   });
 
-  it('works from a device session too, keeping that device session live', async () => {
+  it('works from a device session too, which continues under its new token (MUT-832)', async () => {
     const h = harness();
     const f = await firm(h);
     const p = await person(h, f.org.id);
@@ -536,11 +536,13 @@ describe('POST /v1/me/password — change your own password (MUT-237)', () => {
       headers: { 'content-type': 'application/json', ...withDevice(token) },
       body: JSON.stringify({ currentPassword: p.password, newPassword: NEW_PASSWORD }),
     });
-    expect(res.status).toBe(204);
-    expect((await h.app.request('/v1/me', { headers: withDevice(token) })).status).toBe(200);
+    expect(res.status).toBe(200);
+    const fresh = ((await res.json()) as { token: string }).token;
+    expect((await h.app.request('/v1/me', { headers: withDevice(token) })).status).toBe(401);
+    expect((await h.app.request('/v1/me', { headers: withDevice(fresh) })).status).toBe(200);
     expect((await h.app.request('/v1/me', { headers: withDevice(other.token) })).status).toBe(401);
     minutes(h, 5);
-    expect((await h.app.request('/v1/me', { headers: withDevice(token) })).status).toBe(200);
+    expect((await h.app.request('/v1/me', { headers: withDevice(fresh) })).status).toBe(200);
     expect((await h.app.request('/v1/device-sessions', json({ email: p.email, password: p.password }))).status).toBe(401);
   });
 
@@ -739,17 +741,22 @@ describe('POST /v1/me/password — change your own password (MUT-237)', () => {
       expect(events[0]?.metadata).toEqual({ tokenRotated: true });
     });
 
-    it('a device that does not ask (a build from before MUT-262) keeps its session: 204, same bearer', async () => {
+    // MUT-832 (Basel, 2026-12-10): the minimum-build floor is raised past the first rotating build at release, so the
+    // opt-in is gone: a device session always rotates, with or without `rotateToken`.
+    it('a device that does not send rotateToken rotates too: 200 { token }, the old bearer stops working (MUT-832)', async () => {
       const h = harness();
       const f = await firm(h);
       const p = await person(h, f.org.id);
       const { token } = await deviceSignIn(h, p.email, p.password);
       minutes(h, 5);
       const res = await h.app.request('/v1/me/password', deviceChange(token, { currentPassword: p.password, newPassword: NEW_PASSWORD }));
-      expect(res.status).toBe(204);
-      expect((await h.app.request('/v1/me', { headers: withDevice(token) })).status).toBe(200);
+      expect(res.status).toBe(200);
+      const body = (await read(res)) as { token: string };
+      expect(Object.keys(body)).toEqual(['token']);
+      expect((await h.app.request('/v1/me', { headers: withDevice(token) })).status).toBe(401);
+      expect((await h.app.request('/v1/me', { headers: withDevice(body.token) })).status).toBe(200);
       const events = (await h.store.audit.list(f.org.id, { entityType: 'user', action: 'user.password_changed' }, { limit: 10, cursor: null })).items;
-      expect(events[0]?.metadata).toEqual({ tokenRotated: false });
+      expect(events[0]?.metadata).toEqual({ tokenRotated: true });
     });
 
     it('refuses rotateToken: false (only true is a request)', async () => {

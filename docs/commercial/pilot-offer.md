@@ -4,7 +4,7 @@
 > **Seller:** Barmajiyat Ltd (UK).
 > **Decided 2026-10-19:**
 > - prices, currencies, the 12-month lock and yearly pricing;
-> - support by email within 2 working days;
+> - support by email within 2 working days (one working day from MUT-1239, 2026-12-10);
 > - closing an account: 30 days, then deletion;
 > - lapsed payment means read-only + export;
 > - Malafat firms pay through Malafat.
@@ -71,7 +71,7 @@ The table lists **only what has shipped** (the same rule as the /hosted copy). A
 
 ## 4. What the pilot promises
 
-- **Support:** email only, a reply within 2 working days. No WhatsApp or phone support.
+- **Support:** email, a first reply within one working day (Mon-Fri 09:00-17:00 Asia/Jerusalem; MUT-1239, from the day the shared mailbox is live, `docs/operations/support-mailbox.md`). No WhatsApp or phone support; a call is offered only by us, from a support thread (MUT-1245).
 - **Moving in:** if you used the free app, we move your records into the hosted account with you, by hand. This promise already exists on /hosted.
 - **Feedback:**
   - a 20-minute call in week 2, and a 30-minute call at the end of the pilot (the exit interview in `pilot-metrics.md` §3);

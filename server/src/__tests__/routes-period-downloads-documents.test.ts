@@ -15,7 +15,7 @@ import { linkOn, viewerOf } from './helpers/share-links.js';
  * November 2026 (the current month).
  */
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
-const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth' };
+const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' };
 const NOV: MintQuery = { type: 'documents', from: '2026-11', to: '2026-11' };
 
 function harness(overrides: Partial<AppDependencies> = {}): DownloadHarness {

@@ -1,5 +1,5 @@
 import { expect, vi } from 'vitest';
-import pino from 'pino';
+import pino, { type Logger } from 'pino';
 import { createApp } from '../../app.js';
 import type { AttachmentStorage } from '../../attachments/storage.js';
 import { s256Challenge } from '../../oauth/protocol.js';
@@ -64,6 +64,10 @@ export function harness(
     malafatSignIn?: MalafatSignInConfig;
     /** MUT-596: OAUTH_CLIENT_LOCAL_HTTP. */
     oauthClientLocalHttp?: boolean;
+    /** MUT-1390: a logger that records, to read the `mcp_tool_called` lines. */
+    logger?: Logger;
+    /** MUT-1157: WEBSITE_ORIGIN, for the public help URL. */
+    websiteOrigin?: string;
   } = {},
 ) {
   const store = new MemoryLedgerStore();
@@ -72,7 +76,7 @@ export function harness(
   const fetchMetadata = vi.fn();
   const app = createApp({
     store,
-    logger: pino({ level: 'silent' }),
+    logger: options.logger ?? pino({ level: 'silent' }),
     rateLimiter: new SlidingWindowRateLimiter(1_000_000),
     adminToken: ADMIN['x-admin-token'],
     keyEnvironment: 'test',
@@ -88,6 +92,7 @@ export function harness(
     ...(options.malafatSignIn ? { malafatSignIn: options.malafatSignIn } : {}),
     ...(options.oauthClientLocalHttp ? { oauthClientLocalHttp: true } : {}),
     ...(options.mcpInboxWrites ? { mcpInboxWrites: true } : {}),
+    ...(options.websiteOrigin ? { websiteOrigin: options.websiteOrigin } : {}),
     ...(options.receiptsLibrary ? { receiptsLibrary: true } : {}),
     ...(options.attachments ? { attachments: options.attachments } : {}),
     sessions: { pepper: 'session-pepper-with-at-least-32-chars!!', idleMinutes: 60 * 24 * 400, absoluteHours: 24 * 400, secureCookie: false, trustedProxyHops: 1, portalOrigin: ORIGIN },

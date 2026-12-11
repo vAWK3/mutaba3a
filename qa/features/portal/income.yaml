@@ -26,6 +26,47 @@ features:
       - Received is chosen and the defaults read "ILS · today · cash"
       - POST /v1/income gets {kind received, amount 1200.00, ILS, today, the client, BANK} with an Idempotency-Key
       - The drawer closes, "Saved · ₪1,200.00 received from Client 1" is announced, the payment is listed, and focus returns to + Add income
+  - id: issue-document-first
+    title: Issue a document first from Income, a tax invoice-receipt for a client, puts one Received and one Owed in the books (MUT-1414)
+    tier: secondary
+    tickets: [MUT-1414]
+    paths:
+      - src/hosted/components/IssueDocumentDrawer.tsx
+      - src/hosted/components/issueOffers.ts
+    steps:
+      - Open Income and choose Issue document
+      - Pick a tax invoice-receipt for the client, 1,180, and issue it
+    expect:
+      - POST /v1/issued-documents carries the payment and no fromEntry
+      - Received shows one row for the client and the Owed it made is paid (nothing outstanding)
+  - id: record-then-issue
+    title: Record income first, then issue its document from the offer, and the same entry carries it with nothing added (MUT-1414)
+    tier: secondary
+    tickets: [MUT-1414]
+    paths:
+      - src/hosted/components/issueOffers.ts
+      - src/hosted/pages/views/issueStartForDue.ts
+    steps:
+      - Record income Received for the client, 1,180, cash
+      - Press Issue on its row's next step and issue the receipt
+    expect:
+      - POST /v1/issued-documents carries fromEntry for the recorded Received
+      - Received still shows one row, now with its document, and the row's Issue step is gone
+  - id: received-card
+    title: Add income, Received, with Card names the bank account it settled into and lists the payment as Card (MUT-1414)
+    tier: secondary
+    tickets: [MUT-1414]
+    paths:
+      - src/hosted/components/IncomeCaptureDrawer.tsx
+      - src/hosted/components/incomeForm.ts
+    steps:
+      - Open Payments and choose + Add income
+      - Type 1,200, open More details and choose Card
+      - Save income
+    expect:
+      - The method row reads Cash, Card, Bank transfer (Cheque only with CHEQUES on) and Card shows the Into account line, Cash none
+      - POST /v1/income gets method CARD and the chosen account
+      - The payment is listed as Card
   - id: add-client
     title: Add income for a client that isn't there yet, with Add client in the picker; a Malafat-fed profile never offers it
     tier: secondary
@@ -459,3 +500,49 @@ features:
       - Each view shows the list it was before; Record income and Issue document stay in the header
       - The old addresses land on their view at /owed with the filter kept
       - The Owed row's Issue is its primary button, and it opens the issue drawer with the entry's client and amount
+  - id: to-attach
+    title: On a profile that issues its invoices elsewhere, To issue is To attach; Attach invoice takes a PDF and the item leaves; an empty To attach lists the ways (MUT-1652, MUT-1650 D9)
+    tier: secondary
+    tickets: [MUT-1652]
+    paths:
+      - src/hosted/components/documentFirst/WaysToAttach.tsx
+      - src/hosted/pages/views/DocumentsDuePage.tsx
+      - src/hosted/pages/views/incomeViews.ts
+    steps:
+      - On a profile that issues elsewhere, record money received from a client
+      - Open Income › To attach
+      - Choose Attach invoice and upload the PDF from the other system, then confirm
+      - Open To attach again
+    expect:
+      - The chip reads To attach and the item offers Attach invoice, never Issue
+      - After the upload the item is gone
+      - The empty state says Nothing attached yet and lists Scan, Photo, File or PDF and Forward by email, with the invoice-copies address when it is on
+  - id: without-document
+    title: Money received marked not for invoice is the Without document row under Documents; its drawer offers Attach invoice and Needs a document (MUT-1652, D9)
+    tier: secondary
+    tickets: [MUT-1652]
+    paths:
+      - src/hosted/components/documentFirst/WithoutDocument.tsx
+      - src/hosted/pages/income/IncomePage.tsx
+    steps:
+      - Mark a received payment Not for invoice
+      - Open Income › Documents and the Without document row
+      - Choose Needs a document
+    expect:
+      - The row shows the count and one total per currency
+      - The drawer opens at ?withoutDocument=1 with the payment
+      - Needs a document takes the mark off and the payment is back in To issue
+  - id: no-document-chip
+    title: An Owed marked not for invoice shows a neutral No document chip and Needs a document (MUT-1652, MUT-1650 D14)
+    tier: secondary
+    tickets: [MUT-1652]
+    paths:
+      - src/hosted/components/NotForInvoiceAction.tsx
+      - src/hosted/pages/views/ReceivablesList.tsx
+    steps:
+      - Mark an Owed item Not for invoice
+      - Open Income › Owed
+      - Choose Needs a document on it
+    expect:
+      - The row shows the No document chip
+      - Needs a document takes the mark off and the item is in To issue again

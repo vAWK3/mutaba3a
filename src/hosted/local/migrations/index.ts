@@ -1,5 +1,5 @@
 import { CURRENT_STORE_SNAPSHOT_VERSION, type LocalSnapshotMaps } from '../../../../server/src/repositories/memory.js';
-import type { CreditRecord, CustomerRecord, ExpenseReceiptRecord, ExpenseRecord, FeeProposalRecord, IntegrationRecord, MembershipRecord, Organization, PaymentRecord, ProjectRecord, ReceivableRecord, SupplementRecord, UserRecord, VendorRecord } from '../../../../server/src/repositories/ports.js';
+import type { CreditRecord, CustomerRecord, ExpenseReceiptRecord, ExpenseRecord, FeeProposalRecord, IntegrationRecord, MembershipRecord, Organization, PaymentAccountRecord, PaymentAccountTransferFields, PaymentRecord, ProjectRecord, ReceivableRecord, SupplementRecord, UserRecord, VendorRecord } from '../../../../server/src/repositories/ports.js';
 import { backfillReceivableNumbers } from '../../../../server/src/payments/numbering.js';
 
 /**
@@ -356,6 +356,42 @@ export function addPaymentAccounts(snapshot: StoredSnapshot): StoredSnapshot {
   return { ...snapshot, maps: { ...snapshot.maps, paymentAccounts: new Map() } };
 }
 
+/**
+ * MUT-1606 (ADR-488), 31 → 32: a bank account may carry transfer details and be the one printed on invoices; none is
+ * yet on a device: every field null, nothing printed.
+ */
+export function addTransferDetails(snapshot: StoredSnapshot): StoredSnapshot {
+  const accounts = snapshot.maps.paymentAccounts as Map<string, Omit<PaymentAccountRecord, keyof PaymentAccountTransferFields | 'onDocuments'>>;
+  return { ...snapshot, maps: { ...snapshot.maps, paymentAccounts: new Map([...accounts].map(([id, a]) => [id, { ...a, bankName: null, branchCode: null, accountNumber: null, holderName: null, iban: null, onDocuments: false }])) } };
+}
+
+/**
+}
+
+/**
+ * MUT-1621, 32 → 33: a customer gains a kind and a contact name; a device's customers are people with none.
+ */
+function addCustomerKind(snapshot: StoredSnapshot): StoredSnapshot {
+  const custs = snapshot.maps.custs as Map<string, Omit<CustomerRecord, 'kind' | 'contactName'>>;
+  return { ...snapshot, maps: { ...snapshot.maps, custs: new Map([...custs].map(([id, c]) => [id, { ...c, kind: 'PERSON', contactName: null }])) } };
+}
+
+/**
+ * MUT-1443 (ADR-493), 33 → 34: cheques, none on a device yet: an empty `cheques` map. An Owed may name the cheque it
+ * was raised for with an optional `bouncedChequeId`, absent on older records (reads none).
+ */
+export function addCheques(snapshot: StoredSnapshot): StoredSnapshot {
+  return { ...snapshot, maps: { ...snapshot.maps, cheques: new Map() } };
+}
+
+/**
+ * MUT-1639 (ADR-501), 34 → 35: a card may name its issuer; none does yet on a device: null on every account.
+ */
+export function addPaymentAccountIssuer(snapshot: StoredSnapshot): StoredSnapshot {
+  const accounts = snapshot.maps.paymentAccounts as Map<string, PaymentAccountRecord>;
+  return { ...snapshot, maps: { ...snapshot.maps, paymentAccounts: new Map([...accounts].map(([id, a]) => [id, { ...a, issuer: null }])) } };
+}
+
 /** MUT-642, 20 → 21: a customer gains a VAT/company number and an address, both unknown on a device: null. */
 function addCustomerTaxId(snapshot: StoredSnapshot): StoredSnapshot {
   const custs = snapshot.maps.custs as Map<string, Omit<CustomerRecord, 'taxId' | 'address'>>;
@@ -421,6 +457,10 @@ export const MIGRATIONS: readonly Migration[] = [
   { from: 28, to: 29, migrate: addOccurredTime },
   { from: 29, to: 30, migrate: addProjectFields },
   { from: 30, to: 31, migrate: addPaymentAccounts },
+  { from: 31, to: 32, migrate: addTransferDetails },
+  { from: 32, to: 33, migrate: addCustomerKind },
+  { from: 33, to: 34, migrate: addCheques },
+  { from: 34, to: 35, migrate: addPaymentAccountIssuer },
 ];
 
 /**

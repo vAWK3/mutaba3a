@@ -6,7 +6,7 @@ import type { IssuedDocType } from '../../issuing/types.js';
 import type { IssueDocumentInput, LedgerStore } from '../ports.js';
 import { IL_PACK } from '../../jurisdictions/il/index.js';
 
-const ISSUER_DEFAULTS = { country: 'IL', vatIdScheme: 'IL_TAX_ID', ink: 'BLACK', documentStyle: 'PROFESSIONAL', defaultLanguage: 'he', paymentTermsDays: null, bankDetails: null, footerNote: null, offerAfterSave: true, defaultDocumentsPreference: 'ON_PAYMENT' as const };
+const ISSUER_DEFAULTS = { country: 'IL', vatIdScheme: 'IL_TAX_ID', ink: 'BLACK', documentStyle: 'PROFESSIONAL', defaultLanguage: 'he', paymentTermsDays: null, bankDetails: null, footerNote: null, offerAfterSave: true, offerSendAfterIssue: false, accent: null, signLine: false, signerName: null, defaultDocumentsPreference: 'ON_PAYMENT' as const };
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 /**
@@ -88,7 +88,7 @@ export function describeLedgerStoreIssuingRetentionContract(name: string, makeSt
       await store.issuing.keepOriginalPdf(o.business.id, receipt.id, { bytes: PNG, sha256: 'b'.repeat(64), copyIndex: copy!.copyIndex }, T0);
       const customer = await store.customers.create({ organizationId: o.business.id, name: 'Acme Ltd.', email: null, phone: null, notes: null }, T0);
       const request = await issued(store, issueInput(o.business.id, o.user.id, 'PAYMENT_REQUEST', '2026-11-22', customer.id));
-      // Cancelled at 01:00 on 1 January 2027 in Israel: the request counts from 2027-01-01, so it is kept through 2034-01-01.
+      // Cancelled at 01:00 on 1 January 2027 in Israel: the request counts from 2027-01-01, so it is kept through 2034-12-31.
       const cancelled = await store.issuing.cancelPaymentRequest(o.business.id, request.id, { reason: null, requestKey: `c-${unique()}`, userId: o.user.id }, new Date('2026-12-31T23:00:00Z'));
       expect(cancelled.kind).not.toBe('not_found');
 
@@ -109,9 +109,9 @@ export function describeLedgerStoreIssuingRetentionContract(name: string, makeSt
       expect(await store.issuingRetention.listClosed({ query: label, dueBefore: '2024-03-11' }, 10)).toEqual([closed]);
 
       // The clock, the older document: the last moment of its 7th anniversary keeps it; the next day it goes, alone.
-      expect(await store.issuingRetention.sweep(o.business.id, sweepCutoff(new Date('2031-03-10T23:59:59Z')), T0)).toEqual({ kind: 'not_due', oldestDocumentDate: '2024-03-10' });
+      expect(await store.issuingRetention.sweep(o.business.id, sweepCutoff(new Date('2031-12-31T23:59:59Z')), T0)).toEqual({ kind: 'not_due', oldestDocumentDate: '2024-03-10' });
       expect(await store.issuing.getById(o.business.id, receipt.id)).not.toBeNull();
-      const firstAt = new Date('2031-03-11T00:00:00Z');
+      const firstAt = new Date('2032-01-01T00:00:00Z');
       const first = await store.issuingRetention.sweep(o.business.id, sweepCutoff(firstAt), firstAt);
       // The receipt, its line, its copy and its kept original.
       expect(first).toMatchObject({ kind: 'swept', documents: 1, cancellations: 0, rows: 4, remaining: 1, profileRows: false });
@@ -127,9 +127,9 @@ export function describeLedgerStoreIssuingRetentionContract(name: string, makeSt
       expect(await store.issuingRetention.getClosed(o.business.id)).toEqual(left);
       expect(await store.issuingRetention.sweep(o.business.id, sweepCutoff(firstAt), firstAt)).toEqual({ kind: 'not_due', oldestDocumentDate: '2027-01-01' });
 
-      // The newer one counts from its cancellation's Israel date: kept through 2034-01-01, gone on the 2nd with the profile's rows.
-      expect(await store.issuingRetention.sweep(o.business.id, sweepCutoff(new Date('2034-01-01T23:59:59Z')), T0)).toEqual({ kind: 'not_due', oldestDocumentDate: '2027-01-01' });
-      const lastAt = new Date('2034-01-02T00:00:00Z');
+      // The newer one counts from its cancellation's Israel date: kept through 2034-12-31, gone on 2035-01-01 with the profile's rows.
+      expect(await store.issuingRetention.sweep(o.business.id, sweepCutoff(new Date('2034-12-31T23:59:59Z')), T0)).toEqual({ kind: 'not_due', oldestDocumentDate: '2027-01-01' });
+      const lastAt = new Date('2035-01-01T00:00:00Z');
       const last = await store.issuingRetention.sweep(o.business.id, sweepCutoff(lastAt), lastAt);
       expect(last).toMatchObject({ kind: 'swept', documents: 1, cancellations: 1, remaining: 0, profileRows: true });
       if (last.kind !== 'swept') throw new Error('not swept');

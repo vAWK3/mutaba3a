@@ -1,4 +1,4 @@
-import type { LedgerStore, MembershipRecord, Organization, ProfileExportField, UserRecord } from '../repositories/ports.js';
+import type { LedgerStore, MembershipRecord, Organization, ProfileExportField, RecordsExportSnapshot, UserRecord } from '../repositories/ports.js';
 import { SNAPSHOT_FIELDS, type RecordsFilePage } from './codec.js';
 import { LOCAL_PERSON_EMAIL } from './local-person.js';
 
@@ -82,7 +82,20 @@ export async function* profileExportPages(
   subject: ProfileExportSubject,
   pageSize: number = EXPORT_PAGE_SIZE,
 ): AsyncGenerator<RecordsFilePage> {
-  const { person, organization, membership } = subject;
+  // MUT-908: every page from one snapshot, released however the download ends (done, cancelled, failed).
+  const snapshot = await store.recordsExport.snapshot();
+  try {
+    yield* snapshotPages(snapshot.pages, subject, pageSize);
+  } finally {
+    await snapshot.close();
+  }
+}
+
+async function* snapshotPages(
+  pages: RecordsExportSnapshot['pages'],
+  { person, organization, membership }: ProfileExportSubject,
+  pageSize: number,
+): AsyncGenerator<RecordsFilePage> {
   for (const field of SNAPSHOT_FIELDS) {
     switch (field) {
       case 'orgs':
@@ -98,10 +111,10 @@ export async function* profileExportPages(
         yield { field, entries: [[`${person.id}:${organization.id}`, localMembershipOf(membership)]] };
         break;
       case 'inbox':
-        yield* pagesOf(field, (after) => store.recordsExport.inboxPage(person.id, after, pageSize));
+        yield* pagesOf(field, (after) => pages.inboxPage(person.id, after, pageSize));
         break;
       default:
-        yield* pagesOf(field, (after) => store.recordsExport.profilePage(organization.id, field as ProfileExportField, after, pageSize));
+        yield* pagesOf(field, (after) => pages.profilePage(organization.id, field as ProfileExportField, after, pageSize));
     }
   }
 }

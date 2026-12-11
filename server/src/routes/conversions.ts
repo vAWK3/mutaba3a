@@ -8,7 +8,7 @@ import { decodeConversionCursor, encodeConversionCursor } from '../conversions/c
 import { ApiError } from '../errors.js';
 import { idempotent } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
-import type { ConversionFilter, ConversionRecord, JsonObject, LedgerStore } from '../repositories/ports.js';
+import type { AuditEventInput, ConversionFilter, ConversionRecord, JsonObject, LedgerStore } from '../repositories/ports.js';
 import {
   ConversionIdParamSchema,
   ConversionPageSchema,
@@ -35,9 +35,13 @@ const noContent = { 204: { description: 'Done' } } as const;
 export function conversionRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
 
-  function audit(c: Context<AppEnv>, action: string, entityId: string, metadata?: JsonObject) {
+  function auditRow(c: Context<AppEnv>, action: string, entityId: string, metadata?: JsonObject): AuditEventInput {
     const { organization, user } = sessionAuth(c);
-    return store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action, entityType: 'conversion', entityId, ...(metadata ? { metadata } : {}), requestId: c.get('requestId') });
+    return { organizationId: organization.id, actorType: 'USER', actorId: user.id, action, entityType: 'conversion', entityId, ...(metadata ? { metadata } : {}), requestId: c.get('requestId') };
+  }
+
+  function audit(c: Context<AppEnv>, action: string, entityId: string, metadata?: JsonObject) {
+    return store.audit.append(auditRow(c, action, entityId, metadata));
   }
 
   async function mustGet(organizationId: string, id: string): Promise<ConversionRecord> {
@@ -133,14 +137,18 @@ export function conversionRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const body = c.req.valid('json');
       const now = c.get('now')();
       const existing = await mustGet(organization.id, c.req.valid('param').conversionId);
+      // MUT-294 (ADR-096 #3, as MUT-272 on expenses): stale is a 409 before the amounts are parsed in the row's current
+      // currencies, which a newer version may have moved. The store's version check still covers a write after this read.
+      if (existing.version !== c.get('expectedVersion')) throw versionMismatch(existing.version);
       const patch = conversionPatch(existing, body);
       // Stricter than expense PATCH, consistent with create. Checked only when the date changes, so editing anything
       // else on an old row is never refused (MUT-227).
       if (patch.occurredOn !== undefined && patch.occurredOn !== existing.occurredOn) pastMoneyDate(patch.occurredOn, todayFor(organization, now), 'occurredOn');
-      const result = await store.conversions.update(organization.id, existing.id, c.get('expectedVersion'), patch, now);
+      // MUT-881: the audit row is written in the edit's own transaction.
+      const auditFor = (record: { id: string; version: number }) => [auditRow(c, 'conversion.updated', record.id, { fields: Object.keys(body), version: record.version })];
+      const result = await store.conversions.update(organization.id, existing.id, c.get('expectedVersion'), patch, now, { auditFor });
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such conversion');
       if (result.kind === 'stale') throw versionMismatch(result.record.version);
-      await audit(c, 'conversion.updated', result.record.id, { fields: Object.keys(body), version: result.record.version });
       return c.json(serializeConversion(result.record), 200);
     },
   );

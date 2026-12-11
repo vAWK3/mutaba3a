@@ -4,7 +4,8 @@ import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
 import { idempotent } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
-import { checkedBankCode, checkedLabel, checkedTail } from '../payment-accounts/rules.js';
+import { checkedBankCode, checkedIssuer, checkedLabel } from '../payment-accounts/rules.js';
+import { accountViewFor, assertBusinessDetailsOn, assertTransferWriter, carriesTransfer, checkedNewTransfer, checkedTransferPatch } from '../payment-accounts/transfer.js';
 import { UniqueViolation } from '../repositories/memory.js';
 import type { JsonObject, LedgerStore, PaymentAccountRecord, UpdatePaymentAccountPatch } from '../repositories/ports.js';
 import {
@@ -25,7 +26,8 @@ import { PERSON_OR_MALAFAT } from './security.js';
 const noContentResponse = { 204: { description: 'Archived' } } as const;
 const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
 const accountJson = { content: { 'application/json': { schema: PaymentAccountSchema } } };
-const WHO = 'Owners and bookkeepers add, change and remove accounts; accountants and firm submitters read them (403 ROLE_NOT_PERMITTED or READ_ONLY_PROFILE on a write).';
+const WHO =
+  'Owners and bookkeepers add, change and remove accounts; accountants and firm submitters read them (403 ROLE_NOT_PERMITTED or READ_ONLY_PROFILE on a write). MUT-1606 (ADR-488, BUSINESS_DETAILS): only owners and co-owners write the transfer details and the print mark, or remove the printed account (403 ROLE_NOT_PERMITTED { action: paymentAccounts.transferDetails }); owners, co-owners and bookkeepers read the full details, accountants and submitters `bankName` and `onDocuments` only. While BUSINESS_DETAILS is off those fields are absent and refused (422 FEATURE_OFF).';
 
 /**
  * MUT-1472 (epic MUT-1402, ADR-482): /v1/payment-accounts, a profile's cards and bank accounts, known only by their last
@@ -56,7 +58,8 @@ export function paymentAccountRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const { organization } = sessionAuth(c);
       const query = c.req.valid('query');
       const items = await store.paymentAccounts.list(organization.id, { includeArchived: query.includeArchived === 'true' });
-      return c.json({ items: items.filter((a) => !query.kind || a.kind === query.kind).map(serializePaymentAccount) }, 200);
+      const view = accountViewFor(c);
+      return c.json({ items: items.filter((a) => !query.kind || a.kind === query.kind).map((a) => serializePaymentAccount(a, view)) }, 200);
     },
   );
 
@@ -75,7 +78,7 @@ export function paymentAccountRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const { organization } = sessionAuth(c);
       const account = await store.paymentAccounts.getById(organization.id, c.req.valid('param').paymentAccountId);
       if (!account) throw new ApiError('NOT_FOUND', 'No such card or bank account');
-      return c.json(serializePaymentAccount(account), 200);
+      return c.json(serializePaymentAccount(account, accountViewFor(c)), 200);
     },
   );
 
@@ -94,15 +97,23 @@ export function paymentAccountRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     async (c) => {
       const { organization, user } = sessionAuth(c);
       const body = c.req.valid('json');
-      const tail = checkedTail(body.tail);
+      const carries = carriesTransfer(body);
+      assertBusinessDetailsOn(c, carries, 'accountNumber');
+      if (carries) assertTransferWriter(c);
       const label = checkedLabel(body.label);
+      const issuer = checkedIssuer(body.kind, body.issuer);
       const bankCode = checkedBankCode(body.kind, body.bankCode);
+      const { tail, transfer, onDocuments } = checkedNewTransfer(body.kind, bankCode, body.tail, body);
       const isDefault = body.isDefault ?? (await store.paymentAccounts.defaultFor(organization.id, body.kind)) === null;
       const account = await duplicateAccount(() =>
-        store.paymentAccounts.create({ organizationId: organization.id, kind: body.kind, tail, label, bankCode, currency: body.currency ?? null, isDefault, createdByUserId: user.id }, c.get('now')()),
+        store.paymentAccounts.create(
+          { organizationId: organization.id, kind: body.kind, tail, label, issuer, bankCode, currency: body.currency ?? null, isDefault, createdByUserId: user.id, ...(transfer ? { transfer } : {}), ...(onDocuments !== undefined ? { onDocuments } : {}) },
+          c.get('now')(),
+        ),
       );
-      await audit(c, 'payment_account.created', account, { isDefault: account.isDefault });
-      return c.json(serializePaymentAccount(account), 201);
+      // Field names only, never values (ADR-488 d5).
+      await audit(c, 'payment_account.created', account, { isDefault: account.isDefault, ...(transfer ? { onDocuments: account.onDocuments, fields: transferFieldNames(transfer) } : {}) });
+      return c.json(serializePaymentAccount(account, accountViewFor(c)), 201);
     },
   );
 
@@ -124,8 +135,11 @@ export function paymentAccountRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const body = c.req.valid('json');
       const existing = await store.paymentAccounts.getById(organization.id, id);
       if (!existing) throw new ApiError('NOT_FOUND', 'No such card or bank account');
+      const carries = carriesTransfer(body);
+      assertBusinessDetailsOn(c, carries, 'accountNumber');
       const patch: UpdatePaymentAccountPatch = {};
       if (body.label !== undefined) patch.label = checkedLabel(body.label);
+      if (body.issuer !== undefined) patch.issuer = checkedIssuer(existing.kind, body.issuer);
       if (body.bankCode !== undefined) patch.bankCode = checkedBankCode(existing.kind, body.bankCode);
       if (body.currency !== undefined) patch.currency = body.currency;
       if (body.isDefault !== undefined) patch.isDefault = body.isDefault;
@@ -133,11 +147,21 @@ export function paymentAccountRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (patch.isDefault === true && (patch.archived ?? existing.archivedAt !== null)) {
         throw new ApiError('VALIDATION_FAILED', 'An archived account cannot be the default', { reason: 'ACCOUNT_ARCHIVED', field: 'isDefault' });
       }
+      // MUT-1606: what is printed on invoices is the owners' (Q8): the details, the mark, the printed account's bank and its removal.
+      const archived = patch.archived ?? existing.archivedAt !== null;
+      if (carries || (existing.onDocuments && (patch.archived === true || (patch.bankCode !== undefined && patch.bankCode !== existing.bankCode)))) assertTransferWriter(c);
+      const changed = checkedTransferPatch(existing, patch.bankCode === undefined ? existing.bankCode : patch.bankCode, archived, body);
+      if (changed.transfer) patch.transfer = changed.transfer;
+      if (changed.onDocuments !== undefined) patch.onDocuments = changed.onDocuments;
+      if (patch.onDocuments === true && archived) {
+        throw new ApiError('VALIDATION_FAILED', 'An archived account is never printed', { reason: 'ACCOUNT_ARCHIVED', field: 'onDocuments' });
+      }
       const result = await duplicateAccount(() => store.paymentAccounts.update(organization.id, id, c.get('expectedVersion'), patch, c.get('now')()));
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such card or bank account');
       if (result.kind === 'stale') throw versionMismatch(result.record.version);
-      await audit(c, 'payment_account.updated', result.record, { fields: Object.keys(patch) });
-      return c.json(serializePaymentAccount(result.record), 200);
+      // Field names only, never values (ADR-488 d5).
+      await audit(c, 'payment_account.updated', result.record, { fields: [...Object.keys(patch).filter((k) => k !== 'transfer'), ...(patch.transfer ? transferFieldNames(patch.transfer) : [])] });
+      return c.json(serializePaymentAccount(result.record, accountViewFor(c)), 200);
     },
   );
 
@@ -161,6 +185,8 @@ export function paymentAccountRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         const existing = await store.paymentAccounts.getById(organization.id, id);
         if (!existing) throw new ApiError('NOT_FOUND', 'No such card or bank account');
         if (existing.archivedAt !== null) return c.body(null, 204);
+        // MUT-1606 (Q8): removing the printed account removes what invoices print: owners and co-owners only.
+        if (existing.onDocuments) assertTransferWriter(c);
         const result = await store.paymentAccounts.update(organization.id, id, existing.version, { archived: true }, c.get('now')());
         if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such card or bank account');
         if (result.kind === 'updated') {
@@ -196,6 +222,11 @@ export function paymentAccountRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
   );
 
   return app;
+}
+
+/** The names of the transfer fields a write set (audits carry names, never values). */
+function transferFieldNames(transfer: object): string[] {
+  return Object.keys(transfer).filter((key) => (transfer as Record<string, unknown>)[key] !== undefined);
 }
 
 async function duplicateAccount<T>(op: () => Promise<T>): Promise<T> {

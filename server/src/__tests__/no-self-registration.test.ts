@@ -143,6 +143,8 @@ describe('no self-registration route exists (MUT-37)', () => {
       'GET /v1/auth/malafat/callback',
       'GET /v1/auth/malafat/office',
       'GET /v1/auth/malafat/start',
+      // MUT-1435: the link in a document mail; its signature is the credential, it serves one PDF and creates no account.
+      'GET /v1/document-links/{organizationId}/{documentId}/{copyIndex}/{expires}/{signature}',
       // MUT-571 (ADR-264): the Tax Authority sends the browser back here after sign-in; it trusts only its signed state
       // and creates no account.
       'GET /v1/issuing/tax-authority/callback',
@@ -217,6 +219,8 @@ describe('no self-registration route exists (MUT-37)', () => {
       'POST /v1/sign-in-codes',
       'POST /v1/signups',
       // MUT-665 (ADR-364): a client opens a live statement with the link's token in the body; no account, no sign-in.
+      // MUT-1436: the SMS provider's delivery receipt, HMAC-signed over the raw body; moves a delivery row, creates no account.
+      'POST /v1/sms/dlr',
       'POST /v1/statement-links/pdf',
       'POST /v1/statement-links/view',
       // MUT-1240 (ADR-470): the signed-out Ask for help (Turnstile, ip limit); it opens a thread, never an account.

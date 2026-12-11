@@ -72,7 +72,7 @@ export function ClientPicker({ profileId, value, onChange, placeholder, disabled
     const lower = trimmed.toLowerCase();
     const list = Array.from(customers.values());
     const matched = lower ? list.filter((c) => c.name.toLowerCase().includes(lower)) : list;
-    const results: TypeaheadOption<Customer>[] = matched.map((c) => ({ id: c.id, label: c.name, isNew: false, item: c }));
+    const results: TypeaheadOption<Customer>[] = matched.map((c) => ({ id: c.id, label: c.name, isNew: false, item: c, ...(c.kind === 'BUSINESS' && c.contactName ? { secondary: c.contactName } : {}) }));
     if (canCreate && trimmed && !list.some((c) => c.name.toLowerCase() === lower)) {
       results.push({ id: NEW_OPTION_ID, label: trimmed, isNew: true });
     }
@@ -119,7 +119,12 @@ export function ClientPicker({ profileId, value, onChange, placeholder, disabled
       inputValue={inputValue}
       onInputChange={(next) => {
         setInputValue(next);
-        if (!next.trim()) onChange('');
+        // MUT-848: text that no longer reads as the pick drops the pick, so Save never files the earlier one under new
+        // text. The sync effect mustn't then clear the box (prevValue).
+        if (value && next !== customers?.get(value)?.name) {
+          prevValue.current = '';
+          onChange('');
+        }
       }}
       onSelect={select}
       placeholder={placeholder}

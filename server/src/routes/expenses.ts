@@ -1,3 +1,4 @@
+import { auditCheque, chequeFromBody, chequeOf, serializeCheque, type ChequeBody } from '../cheques/service.js';
 import { requestUsage } from '../usage/request.js';
 import { removeThumbnail } from '../receipts/thumbnails/keys.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
@@ -26,7 +27,7 @@ import { ownsProfile, profileTypeOf } from '../personal-profile.js';
 import { idempotent } from '../idempotency.js';
 import { formatMoney, type Currency } from '../money.js';
 import { ifMatch } from '../if-match.js';
-import type { ExpenseFilter, ExpenseRecord, JsonObject, LedgerStore, Organization } from '../repositories/ports.js';
+import type { AuditEventInput, ExpenseFilter, ExpenseRecord, JsonObject, LedgerStore, Organization } from '../repositories/ports.js';
 import { accountSummaries, resolveAccountOnChange, resolvePaymentAccount } from '../payment-accounts/compose.js';
 import {
   AttachmentDownloadSchema,
@@ -86,6 +87,24 @@ const notConfigured = { 503: { description: 'No attachments bucket is configured
  */
 export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
+
+  /**
+   * MUT-1443 (ADR-493): the cheque an expense paid directly with (paidWith CHEQUE, else 422 CHEQUE_METHOD_MISMATCH),
+   * recorded after the row is written: `cheque` on the answer only when the request carried one. A bill payment's
+   * posted expense takes none (its payment carries it); a second one is 409 CHEQUE_EXISTS (PATCH /v1/cheques/{id}).
+   */
+  async function attachExpenseCheque(c: Context<AppEnv>, organization: Organization, expense: ExpenseRecord, body: ChequeBody | undefined): Promise<{ cheque?: ReturnType<typeof serializeCheque> }> {
+    if (body === undefined) return {};
+    const { user } = sessionAuth(c);
+    const today = todayFor(organization, c.get('now')());
+    const cheque = await chequeFromBody(c, store, organization.id, expense.paidWith ?? null, body, expense.occurredOn, today);
+    if (!cheque) return {};
+    const attached = await store.cheques.attach(organization.id, { expenseId: expense.id }, cheque, user.id, c.get('now')());
+    if (attached.kind === 'exists') throw new ApiError('CONFLICT', 'This expense already has its cheque', { reason: 'CHEQUE_EXISTS', chequeId: attached.record.id });
+    if (attached.kind !== 'created') throw validationError('CHEQUE_METHOD_MISMATCH', 'Only an expense paid directly by cheque takes a cheque', { field: 'cheque' });
+    await auditCheque(store, c, organization.id, user.id, 'cheque.recorded', attached.record);
+    return { cheque: serializeCheque(attached.record) };
+  }
 
   /** MUT-1472: the expense context with the profile's payment accounts, so each row carries its account's summary. */
   async function contextWithAccounts(organization: Organization) {
@@ -157,6 +176,8 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
         ...(q.linked === 'none' ? { unlinked: true } : {}),
         // MUT-307: the To approve queue (PENDING), or one state; absent = every state.
         ...(q.approval ? { approval: q.approval } : {}),
+        // MUT-1652 (D1): the document-first list, only expenses with a receipt or bill on them.
+        ...(q.receipt === 'with' ? { withReceipt: true } : {}),
       };
       // MUT-267: a group's members (or its left-out expenses inside its window); 404 for a group this profile does not have.
       if (q.groupMembership && !q.groupId) throw validationError('GROUP_ID_REQUIRED', '`groupMembership` needs `groupId`', { field: 'groupMembership' });
@@ -168,7 +189,9 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       const cursor = await ledgerPageStart(q, decodeExpenseCursor, (id) => store.expenses.getById(organization.id, id), 'No such expense');
       const page = await store.expenses.list(organization.id, filter, { limit: q.limit, cursor });
       const context = await contextWithAccounts(organization);
-      return c.json({ items: page.items.map((e) => serializeExpense(e, context)), nextCursor: page.nextCursor ? encodeExpenseCursor(page.nextCursor) : null }, 200);
+      // MUT-1664: the receipt each row shows, one query for the page.
+      const firstReceipts = await store.expenseReceipts.firstReadyByExpenseIds(organization.id, page.items.map((e) => e.id));
+      return c.json({ items: page.items.map((e) => ({ ...serializeExpense(e, context), firstReceipt: firstReceipts.get(e.id) ?? null })), nextCursor: page.nextCursor ? encodeExpenseCursor(page.nextCursor) : null }, 200);
     },
   );
 
@@ -213,7 +236,9 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       const organization = await readerOrganization(c);
       const expense = await mustGet(organization.id, c.req.valid('param').expenseId);
       const receipts = await store.expenseReceipts.listByExpense(organization.id, expense.id);
-      return c.json({ ...serializeExpense(expense, await contextWithAccounts(organization)), receipts: receipts.map(serializeExpenseReceipt) }, 200);
+      // MUT-1443: a cheque-paid expense carries its cheque.
+      const cheque = expense.paidWith === 'CHEQUE' ? chequeOf(await store.cheques.forExpenses(organization.id, [expense.id]), expense.id) : null;
+      return c.json({ ...serializeExpense(expense, await contextWithAccounts(organization)), cheque, receipts: receipts.map(serializeExpenseReceipt) }, 200);
     },
   );
 
@@ -231,7 +256,8 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
     }),
     async (c) => {
       const { organization, user, via, membershipRole } = sessionAuth(c);
-      const body = c.req.valid('json');
+      // MUT-1443: the cheque is attached after the expense is written (its paidWith decides), never part of the row.
+      const { cheque: chequeBody, ...body } = c.req.valid('json');
       const now = c.get('now')();
       // MUT-596: what Malafat records as the person reads "(via Malafat)"; the server says so, never the caller.
       // MUT-307 (§5.1): a submitter's expense waits for approval where the firm requires it.
@@ -244,7 +270,7 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       const expense = await withCategoryForeignKey(() => store.expenses.create(input, loggedAtOf(body.capturedAt, now)));
       await touchExpenseVendor(store, expense, now, learnedFromNew(expense));
       await audit(c, 'expense.created', 'expense', expense.id, { currency: expense.currency, occurredOn: input.occurredOn, ...(body.captureSource ? { captureSource: body.captureSource } : {}) });
-      return c.json(serializeExpense(expense, await contextWithAccounts(organization)), 201);
+      return c.json({ ...serializeExpense(expense, await contextWithAccounts(organization)), ...(await attachExpenseCheque(c, organization, expense, chequeBody)) }, 201);
     },
   );
 
@@ -263,7 +289,8 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
     async (c) => {
       const { organization, user, membershipRole } = sessionAuth(c);
       const role = firmRoleOf(organization, membershipRole);
-      const body = c.req.valid('json');
+      // MUT-1443: the cheque is attached after the expense is written (its paidWith decides), never part of the row.
+      const { cheque: chequeBody, ...body } = c.req.valid('json');
       const existing = await mustGet(organization.id, c.req.valid('param').expenseId);
       // MUT-308 (D7): a bill payment's expense changes only through its payment.
       assertNotPostedByBill(existing);
@@ -274,6 +301,8 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       // stale "13.456" look like a bad amount). The store's version check below still covers a write after this read.
       if (existing.version !== c.get('expectedVersion')) throw versionMismatch(existing.version);
       const now = c.get('now')();
+      // MUT-1443: the cheque alone ("Add cheque details") changes nothing on the row.
+      if (Object.keys(body).length === 0) return c.json({ ...serializeExpense(existing, await contextWithAccounts(organization)), ...(await attachExpenseCheque(c, organization, existing, chequeBody)) }, 200);
       // MUT-1472: the account the row ends with (a method change with none named moves to the new kind's default).
       const account = await resolveAccountOnChange(store, organization.id, 'expense', { method: existing.paidWith ?? null, paymentAccountId: existing.paymentAccountId ?? null }, { method: body.paidWith, paymentAccountId: body.paymentAccountId });
       // MUT-1468: a payment answer alone changes no money, so it is taken in a closed month too (from-expense.ts);
@@ -285,7 +314,7 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
         if (answered.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such expense');
         if (answered.kind === 'stale') throw versionMismatch(answered.record.version);
         await audit(c, 'expense.updated', 'expense', answered.record.id, { fields: account === undefined ? ['paidWith'] : ['paidWith', 'paymentAccountId'], version: answered.record.version, paidWith: answered.record.paidWith ?? null });
-        return c.json(serializeExpense(answered.record, await contextWithAccounts(organization)), 200);
+        return c.json({ ...serializeExpense(answered.record, await contextWithAccounts(organization)), ...(await attachExpenseCheque(c, organization, answered.record, chequeBody)) }, 200);
       }
       const checked = expensePatch(existing, todayFor(organization, now), body);
       if (account !== undefined) checked.paymentAccountId = account;
@@ -302,13 +331,16 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
         patch.currency !== undefined && patch.currency !== existing.currency
           ? { currency: { from: existing.currency, to: patch.currency }, amount: { from: money(existing.amountMinor, existing.currency), to: money(patch.amountMinor!, patch.currency) } }
           : {};
-      const result = await withCategoryForeignKey(() => store.expenses.update(organization.id, existing.id, c.get('expectedVersion'), patch, now));
+      // MUT-881 (ADR-096): the row that keeps a currency move's old amount commits with the edit, or neither does.
+      const auditFor = (record: ExpenseRecord): AuditEventInput[] => [
+        { organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'expense.updated', entityType: 'expense', entityId: record.id, metadata: { fields: Object.keys(body), version: record.version, ...currencyMove, ...(patch.approval ? { resubmitted: true } : {}) }, requestId: c.get('requestId') },
+      ];
+      const result = await withCategoryForeignKey(() => store.expenses.update(organization.id, existing.id, c.get('expectedVersion'), patch, now, undefined, { auditFor }));
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such expense');
       if (result.kind === 'stale') throw versionMismatch(result.record.version);
       const learning = learnedFromPatch(existing, result.record, body);
       if (body.vendor !== undefined || body.categoryId !== undefined || learning.currency || learning.vat) await touchExpenseVendor(store, result.record, now, learning);
-      await audit(c, 'expense.updated', 'expense', result.record.id, { fields: Object.keys(body), version: result.record.version, ...currencyMove, ...(patch.approval ? { resubmitted: true } : {}) });
-      return c.json(serializeExpense(result.record, await contextWithAccounts(organization)), 200);
+      return c.json({ ...serializeExpense(result.record, await contextWithAccounts(organization)), ...(await attachExpenseCheque(c, organization, result.record, chequeBody)) }, 200);
     },
   );
 

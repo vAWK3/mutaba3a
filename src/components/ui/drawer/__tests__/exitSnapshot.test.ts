@@ -56,6 +56,14 @@ describe('captureExitSnapshot', () => {
     expect(panel.querySelector('#amount')).not.toBeNull();
   });
 
+  it('strips test ids from the clone, so a leaving drawer is never found as a live one (MUT-1526)', () => {
+    const { overlay, panel } = renderDrawerDom();
+    panel.querySelector('#amount')!.setAttribute('data-testid', 'issue-submit');
+    const snapshot = captureExitSnapshot(overlay, panel);
+    expect(snapshot.panel.querySelectorAll('[data-testid]')).toHaveLength(0);
+    expect(panel.querySelectorAll('[data-testid]')).toHaveLength(1);
+  });
+
   it('is hidden from assistive technology and from the pointer', () => {
     const { overlay, panel } = renderDrawerDom();
     const snapshot = captureExitSnapshot(overlay, panel);

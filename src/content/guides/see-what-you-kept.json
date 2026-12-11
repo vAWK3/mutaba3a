@@ -5,6 +5,10 @@
     "portal",
     "web"
   ],
+  "features": [
+    "statements",
+    "needs-receipt"
+  ],
   "title": {
     "ar": "اعرف كم تبقّى لك",
     "en": "See what you kept",

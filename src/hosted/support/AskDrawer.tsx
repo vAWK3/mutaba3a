@@ -2,6 +2,7 @@ import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 're
 import { useLocation, useNavigate, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/ui/Button';
+import type { HelpFeature } from '../../content/guides/features';
 import { BackIcon, ErrorIcon, OfflineIcon } from '../../components/icons/generated';
 import { APP_VERSION } from '../../lib/appVersion';
 import { getLocale, useLanguage, useT } from '../../lib/i18n/core';
@@ -14,7 +15,7 @@ import { useTurnstile } from '../components/turnstile/useTurnstile';
 import { CLOCK_24H } from '../format/dates';
 import { lastReportedEventId } from '../observability/errorReporting';
 import { useMeOrNull } from '../session/me';
-import { parseYouSearch, sectionPath, youPath } from '../shell/youRoutes';
+import { isYouPath, parseYouSearch, sectionPath, youPath } from '../shell/youRoutes';
 import { SUPPORT_BODY_MAX, SUPPORT_CATEGORIES, type SupportCategory, type SupportDoor } from './categories';
 import { buildContextPack, type SupportContextPack } from './contextPack';
 import { clearDraft, readDraft, saveDraft } from './draft';
@@ -34,8 +35,11 @@ import './support.css';
 export interface AskDrawerProps {
   door: SupportDoor;
   guideId?: string;
+  feature?: HelpFeature;
   errorRequestId?: string;
   category?: SupportCategory;
+  /** MUT-1657: the question starts with this subject written, its topic Something else. */
+  subject?: 'owners';
   signedOut?: boolean;
   onClose: () => void;
   /** The guide door's › : back to the guide it came from. */
@@ -53,7 +57,8 @@ function useAskedFrom(): { pathname: string; profileId: string | null } {
   const pathname = useLocation({ select: (location) => location.pathname });
   const you = useSearch({ strict: false, select: (search) => parseYouSearch(search as Record<string, unknown>) });
   const profileId = PROFILE_PATH.exec(pathname)?.[1] ?? null;
-  const onYou = /(^|\/)you(\/|$)/.test(pathname);
+  // MUT-1577: Settings is where the You page was
+  const onYou = isYouPath(pathname);
   if (!onYou || !profileId) return { pathname, profileId };
   return { pathname: you.back ?? sectionPath(profileId, you.from), profileId };
 }
@@ -65,7 +70,7 @@ function failureOf(error: unknown): Failure {
   return { kind: 'send' };
 }
 
-export function AskDrawer({ door, guideId, errorRequestId, category: chosen, signedOut = false, onClose, onBack }: AskDrawerProps) {
+export function AskDrawer({ door, guideId, feature, errorRequestId, category: chosen, subject, signedOut = false, onClose, onBack }: AskDrawerProps) {
   const t = useT();
   const { language } = useLanguage();
   const me = useMeOrNull();
@@ -73,8 +78,8 @@ export function AskDrawer({ door, guideId, errorRequestId, category: chosen, sig
   const queryClient = useQueryClient();
   const from = useAskedFrom();
   const [draft] = useState(readDraft);
-  const [category, setCategory] = useState<SupportCategory | null>(chosen ?? draft?.category ?? null);
-  const [body, setBody] = useState(draft?.body ?? '');
+  const [category, setCategory] = useState<SupportCategory | null>(chosen ?? (subject ? 'other' : null) ?? draft?.category ?? null);
+  const [body, setBody] = useState(() => (subject ? t(`hosted.profilePage.askSubject.${subject}`) : (draft?.body ?? '')));
   const [email, setEmail] = useState('');
   const [attached, setAttached] = useState(true);
   const [details, setDetails] = useState(false);
@@ -85,7 +90,7 @@ export function AskDrawer({ door, guideId, errorRequestId, category: chosen, sig
   const [sent, setSent] = useState<Sent | null>(null);
   const key = useRef<string | null>(null);
   const [pack] = useState<SupportContextPack>(() =>
-    buildContextPack({ appVersion: APP_VERSION, pathname: from.pathname, requestIds: recentRequestIds(), lastErrorId: lastReportedEventId(), guideId, errorRequestId }),
+    buildContextPack({ appVersion: APP_VERSION, pathname: from.pathname, requestIds: recentRequestIds(), lastErrorId: lastReportedEventId(), guideId, feature, errorRequestId }),
   );
   // Signed out only: the check's token, and a count that asks the check for a new one after each answer (single use).
   const [token, setToken] = useState<string | null>(null);
@@ -340,6 +345,7 @@ function ContextLine({ door, signedOut, attached, details, pack, plan, errorRequ
       ]
     : [
         ...(pack.guideId ? ([['guide', pack.guideId]] as [string, string][]) : []),
+        ...(pack.feature ? ([['feature', pack.feature]] as [string, string][]) : []),
         ['screen', pack.screen],
         ...(plan ? ([['plan', t(`hosted.plan.name.${plan}`)]] as [string, string][]) : []),
         ['version', pack.appVersion],

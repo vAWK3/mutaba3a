@@ -1,5 +1,5 @@
 import type { DealerType } from '../issuing/types.js';
-import { dealerTypeOf, type BusinessType } from '../tax-identity/business-type.js';
+import { DEFAULT_ACTIVITY, dealerTypeOf, type BusinessType } from '../tax-identity/business-type.js';
 import type { TaxIdentityRecord, TaxIdentityRepository, TaxIdentityState } from '../tax-identity/records.js';
 import { identityFromIssuer } from '../tax-identity/sync.js';
 import type { SealedIdNumber } from './ports.js';
@@ -23,7 +23,7 @@ export class MemoryTaxIdentities implements TaxIdentityRepository {
   #copy = (r: TaxIdentityRecord): TaxIdentityRecord => ({ ...r, fieldChanges: structuredClone(r.fieldChanges) });
 
   #blank(organizationId: string, at: Date): TaxIdentityRecord {
-    return { organizationId, legalName: null, tradeName: null, businessType: null, incomeTaxTrack: null, companyNumber: null, withholdingFileNumber: null, vatFileNumber: null, ...NO_ID, fieldChanges: {}, answeredAt: null, answeredByUserId: null, laterAt: null, ownerSeenAt: null, version: 1, createdAt: at, updatedAt: at };
+    return { organizationId, legalName: null, tradeName: null, businessType: null, incomeTaxTrack: null, activity: DEFAULT_ACTIVITY, companyNumber: null, withholdingFileNumber: null, vatFileNumber: null, ...NO_ID, fieldChanges: {}, answeredAt: null, answeredByUserId: null, laterAt: null, ownerSeenAt: null, version: 1, createdAt: at, updatedAt: at };
   }
 
   get: TaxIdentityRepository['get'] = async (organizationId) => {

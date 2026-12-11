@@ -13,6 +13,103 @@
     "loadingSlow": "עדיין נטען…"
   },
   "hosted": {
+    "profilePage": {
+      "sections": {
+        "details": "פרטים",
+        "business": "פרטי העסק",
+        "owners": "בעלים",
+        "accountant": "רואה החשבון",
+        "invoicing": "הפקת מסמכים",
+        "employees": "עובדים",
+        "categories": "קטגוריות",
+        "members": "חברים",
+        "firm": "משרד"
+      },
+      "ownersCount": {
+        "one": "רק את/ה",
+        "two": "שני בעלים",
+        "other": "{count} בעלים"
+      },
+      "back": "חזרה",
+      "managedByFirm": "מנוהל על ידי המשרד",
+      "gone": "הפרופיל הזה כבר לא שלך",
+      "offline": "לא מחובר",
+      "editCategories": "עריכת קטגוריות",
+      "settingsOf": "הגדרות {name}",
+      "ownersAsk": "להוספת שותף, כתבו לנו",
+      "askSubject": {
+        "owners": "הוספת בעלים: "
+      }
+    },
+    "documentFirst": {
+      "withoutReceipt": "ללא קבלה",
+      "withoutDocument": "ללא מסמך",
+      "expensesCount": {
+        "one": "הוצאה אחת",
+        "two": "{count} הוצאות",
+        "other": "{count} הוצאות"
+      },
+      "paymentsCount": {
+        "one": "תשלום אחד",
+        "two": "{count} תשלומים",
+        "other": "{count} תשלומים"
+      },
+      "currency": "מטבע",
+      "byCategory": "לפי קטגוריה",
+      "expenses": "הוצאות",
+      "payments": "תשלומים",
+      "noCategory": "ללא קטגוריה",
+      "attachReceipt": "צירוף קבלה",
+      "needsReceipt": "חסרה קבלה",
+      "attachInvoice": "צירוף חשבונית",
+      "needsDocument": "חסר מסמך",
+      "noDocument": "ללא מסמך",
+      "monthNoReceipt": "כל החודש ללא קבלה",
+      "monthMarked": {
+        "one": "{count} סומנה ללא קבלה",
+        "two": "{count} סומנו ללא קבלה",
+        "other": "{count} סומנו ללא קבלה"
+      },
+      "undo": "ביטול",
+      "backInNeeds": "חזרה לחסרה קבלה",
+      "failed": "השמירה נכשלה. נסו שוב.",
+      "showMore": "עוד",
+      "ways": {
+        "label": "דרכים לצירוף",
+        "scan": "סריקה",
+        "photo": "תמונה",
+        "file": "קובץ או PDF",
+        "email": "העברה במייל"
+      },
+      "emptyAttach": "עוד לא צורף דבר",
+      "nothingToAttach": "אין מה לצרף",
+      "deskNeeds": "חסרה קבלה · {count}"
+    },
+    "settings": {
+      "title": "הגדרות",
+      "language": "שפה",
+      "group": {
+        "security": "כניסה ואבטחה",
+        "plan": "מינוי",
+        "notifications": "התראות",
+        "privacy": "פרטיות ונתונים",
+        "ways": "דרכים לרישום",
+        "about": "אודות MTB3A"
+      },
+      "help": "עזרה",
+      "end": "יציאה או סגירת החשבון",
+      "getStarted": "להתחיל",
+      "info": {
+        "a11y": "מה זה אומר?",
+        "usage": "ספירות אנונימיות של מה שאתה משתמש בו, בלי שמות או סכומים.",
+        "receiptAi": "כשהקריאה הרגילה מפספסת שדה, הבינה המלאכותית משלימה אותו.",
+        "tips": "כמה טיפים יוצגו לך.",
+        "quietDays": "תזכורת אחרי ימים בלי רישום."
+      },
+      "back": "הגדרות",
+      "signIn": "כניסה",
+      "version": "גרסה"
+    },
     "brand": "MTB3A",
     "crash": {
       "title": "הדף הפסיק לעבוד",
@@ -132,7 +229,7 @@
       "staysHeading": "נשאר",
       "passesOn": "{profile} עובר אל {people} יחד עם כל מה שבו.",
       "leaves": "{profile} שומר את הרשומות שנוספו, בלי השם שלכם. רק הגישה מסתיימת.",
-      "keepsIssued": "חשבוניות וקבלות שהונפקו נשמרות 7 שנים, כנדרש בחוק המס.",
+      "keepsIssued": "חשבוניות וקבלות שהונפקו נשמרות 7 שנות מס מלאות אחרי שנת ההנפקה, כנדרש בחוק המס.",
       "downloadLead": "רוצים עותק קודם? הורידו את הרשומות לפני הסגירה.",
       "download": "הורדת הרשומות שלי",
       "grace": "במשך 30 יום אפשר להתחבר ולהמשיך להשתמש בחשבון. לאחר מכן לא ניתן לשחזרו.",
@@ -241,15 +338,14 @@
       "switcher": {
         "sourceMalafat": "ההכנסות נרשמות ב-Malafat",
         "sourceExpensesOnly": "הוצאות בלבד",
-        "newProfile": "+ פרופיל חדש",
-        "manage": "ניהול פרופילים"
+        "newProfile": "+ פרופיל חדש"
       },
       "language": "שפה",
       "chip": {
         "label": "פרופיל: {name}",
         "sheet": "פרופילים",
         "allProfiles": "כל הפרופילים",
-        "thisProfile": "הפרופיל הזה",
+        "settingsOf": "הגדרות {name}",
         "mark": {
           "yours": "שלך",
           "coOwned": "משותף",
@@ -419,10 +515,10 @@
       },
       "noMatters": "אין עדיין תיקים עם שכר טרחה ללקוח זה.",
       "business": {
-        "title": "פרטי העסק",
-        "add": "הוספת פרטי העסק",
+        "title": "פרטים",
+        "add": "הוספת פרטים",
         "edit": "עריכה",
-        "taxId": "מספר עוסק מע״מ או מספר תאגיד",
+        "taxId": "מספר עוסק או ח.פ.",
         "taxIdHint": "9 ספרות.",
         "address": "כתובת",
         "invalid": "המספר אינו תקין. בדקו את הספרות.",
@@ -434,7 +530,19 @@
         "registryDown": "הרשם לא ענה. הזינו את הפרטים ידנית או נסו שוב מאוחר יותר.",
         "saveFailed": "הפרטים לא נשמרו. נסו שוב.",
         "useName": "שינוי שם הלקוח לשם הרשום, “{name}”",
-        "changedElsewhere": "הלקוח שונה במקום אחר. נטענה הגרסה האחרונה; בדקו אותה וחזרו על השמירה."
+        "changedElsewhere": "הלקוח שונה במקום אחר. נטענה הגרסה האחרונה; בדקו אותה וחזרו על השמירה.",
+        "name": "שם",
+        "email": "דוא״ל",
+        "phone": "טלפון",
+        "noEmail": "אין דוא״ל עדיין",
+        "kind": "סוג",
+        "person": "אדם",
+        "business": "עסק",
+        "businessName": "שם העסק",
+        "contactName": "איש קשר",
+        "contact": "איש קשר: {name}",
+        "idOrVat": "ת.ז. או מספר עוסק",
+        "nameRequired": "הזינו שם."
       },
       "documents": {
         "label": "מסמכים",
@@ -463,9 +571,9 @@
         "status": "מצב",
         "settledOf": "שולם {settled} מתוך {gross}",
         "settlement": {
-          "OPEN": "פתוח",
+          "OPEN": "לא שולם",
           "PARTLY_PAID": "שולם חלקית",
-          "PAID": "מסולק",
+          "PAID": "שולם",
           "CANCELLED": "בוטל בחשבונית זיכוי"
         }
       }
@@ -844,7 +952,8 @@
         "TAX_INVOICE_RECEIPT": "הפקת חשבונית מס קבלה לתשלום הזה",
         "issued": "המסמך {number} הופק.",
         "held": "המסמך טרם הופק. הוא ממתין ב«להפקה».",
-        "failed": "לא ניתן היה להפיק את המסמך, לכן הוא ממתין ב«להפקה»."
+        "failed": "לא ניתן היה להפיק את המסמך, לכן הוא ממתין ב«להפקה».",
+        "show": "הצגה"
       }
     },
     "settleClient": {
@@ -1024,10 +1133,6 @@
         "title": "בעלים",
         "you": "אני",
         "creator": "יוצר הפרופיל",
-        "addPartnerLead": "להוספת שותף,",
-        "addPartnerLink": "כתבו לנו",
-        "mailSubject": "הוספת שותף ל-{profile}",
-        "mailBody": "נא להוסיף את השותף שלי ל-{profile}.\n\nשם:\nדוא״ל:",
         "remove": "הסרה",
         "removeAria": "הסרת {name}",
         "leave": "עזיבה",
@@ -1353,14 +1458,24 @@
       "exact": "מדויקת",
       "possible": "אפשרית",
       "g": {
+        "billproof": "קבלה חסרה",
+        "billdue": "חשבונות שעבר מועדם",
+        "paywith": "איך שולם?",
+        "cheque": "צ׳קים ללא תמונה",
         "copy": "כפילויות",
+        "profiles": "בשני פרופילים",
         "match": "קבלות להוצאות קיימות",
         "unfiled": "קבלה ללא הוצאה",
         "noreceipt": "הוצאה ללא קבלה",
         "detail": "פרטים לתיקון"
       },
       "cause": {
+        "R10": "אין תשובה",
+        "R11": "לתשלום עד {date}",
+        "R12": "שולם {date}, ללא קבלה",
         "R1": "אותו קובץ",
+        "R8r": "אותו קובץ",
+        "R8e": "אותו סכום, תאריכים קרובים",
         "R2": "אותו מספר · {no}",
         "R5x": "לפי החלפת המטבע שנרשמה",
         "R5s": "לפי שער משוער",
@@ -1376,6 +1491,9 @@
         "R9": "סוג העסק לא הוגדר"
       },
       "act": {
+        "R10": "מענה",
+        "R11": "תשלום",
+        "R12": "הוספת קבלה",
         "R1": "מחיקת העותק",
         "R2": "רישום כהוצאה אחת",
         "R3": "אישור",
@@ -1387,6 +1505,16 @@
         "R7v": "בחירת ספק",
         "R7vat": "הוספת מע״מ",
         "R9": "הגדרה"
+      },
+      "r8": {
+        "here": "הפרופיל הזה",
+        "other": "הפרופיל השני",
+        "another": "פרופיל אחר",
+        "keepIn": "להשאיר ב{p}",
+        "keepHere": "להשאיר כאן",
+        "both": "שניהם נכונים",
+        "toastKept": "העותק ב{p} נמחק",
+        "stale": "כבר לא רלוונטי"
       },
       "dismiss": "התעלמות",
       "notMatch": "אין התאמה",
@@ -1454,6 +1582,15 @@
       }
     },
     "receipts": {
+      "kind": {
+          "label": "סוג",
+          "RECEIPT": "קבלה",
+          "BILL": "חשבון עסקה",
+          "TAX_INVOICE": "חשבונית מס",
+          "TAX_INVOICE_RECEIPT": "חשבונית מס קבלה",
+          "CARD_SLIP": "שובר אשראי",
+          "OTHER": "אחר"
+        },
       "listLabel": "קבלות",
       "upload": "העלאת קבלה",
       "uploading": "מתבצעת העלאה…",
@@ -3418,6 +3555,39 @@
         "note": "הערה",
         "write": "כתיבה",
         "reply": "תשובה",
+        "call": {
+          "title": "שיחות",
+          "kindLabel": "סוג",
+          "kind": {
+            "callback": "חזרה טלפונית",
+            "online": "שיחה מקוונת",
+            "onsite": "הצעת מחיר לביקור"
+          },
+          "status": {
+            "offered": "הוצעה",
+            "booked": "נקבעה",
+            "held": "התקיימה",
+            "no_show": "לא הגיע",
+            "cancelled": "בוטלה"
+          },
+          "slot": "מועד {n}",
+          "link": "קישור לקביעה",
+          "quote": "הצעת מחיר",
+          "currency": "מטבע",
+          "note": "הערה",
+          "exception": "חריגה",
+          "exceptionTag": "חריגה",
+          "offer": "הצעה",
+          "addQuote": "הוספת הצעה",
+          "refused": "לא כלול במסלול.",
+          "sendRefusal": "שליחת תשובה",
+          "bookedFor": "נקבעה ל",
+          "recordBooked": "שמירה",
+          "outcome": "תוצאה",
+          "recordOutcome": "שמירה",
+          "allowance": "{plan} · {allowance} ברבעון · נוצלו {used}",
+          "allowanceNone": "{plan} · בחריגה בלבד · נוצלו {used}"
+        },
         "savedReplies": "תשובות שמורות",
         "message": "ההודעה",
         "send": "שליחה",
@@ -3469,6 +3639,8 @@
             "full_name": "שם מלא"
           },
           "cost": "עלות לשעה (₪)",
+          "calls": "שיחות ברבעון",
+          "callsException": "בחריגה בלבד",
           "save": "שמירה",
           "saved": "נשמר"
         },
@@ -3626,6 +3798,42 @@
       },
       "free": "{readable} מתוך {freeLimit} כרטסות לקוחות חינמיות",
       "needsPlan": "דורש מסלול רואה חשבון",
+      "gallery": {
+        "layout": {
+          "label": "תצוגה",
+          "table": "טבלה",
+          "gallery": "גלריה"
+        },
+        "side": {
+          "label": "מסמכים",
+          "all": "הכל",
+          "income": "הכנסות",
+          "expenses": "הוצאות"
+        },
+        "count": {
+          "one": "מסמך אחד",
+          "two": "שני מסמכים",
+          "other": "{count} מסמכים"
+        },
+        "countAll": {
+          "one": "מסמך אחד · {income} הכנסות · {expenses} הוצאות",
+          "two": "שני מסמכים · {income} הכנסות · {expenses} הוצאות",
+          "other": "{count} מסמכים · {income} הכנסות · {expenses} הוצאות"
+        },
+        "empty": "אין מסמכים בתקופה הזו.",
+        "emptyIncome": "אין מסמכי הכנסה בתקופה הזו.",
+        "emptyExpenses": "אין קבלות הוצאה בתקופה הזו.",
+        "elsewhere": "הופק במקום אחר",
+        "listLabel": "מסמכים",
+        "title": "מסמך",
+        "close": "סגירה",
+        "download": "הורדה",
+        "downloading": "מכין…",
+        "position": "{index} מתוך {count}",
+        "previous": "הקודם",
+        "next": "הבא",
+        "failed": "לא ניתן לטעון את הקובץ."
+      },
       "needsPlanTitle": "{profile} דורש מסלול רואה חשבון",
       "subscribeAria": "הירשמו למסלול רואה חשבון כדי לקרוא את {profile}",
       "planPrompt": "קריאה של עד {count} כרטסות לקוחות היא חינם. הירשמו למסלול רואה חשבון כדי לקרוא יותר.",
@@ -4234,6 +4442,9 @@
         "city": "עיר",
         "phone": "טלפון",
         "email": "דוא״ל",
+        "required": "חובה",
+        "phoneOrEmail": "טלפון או אימייל",
+        "website": "אתר",
         "emailInvalid": "הזינו כתובת דוא״ל תקינה.",
         "country": "מדינה",
         "countryPlaceholder": "בחרו מדינה",
@@ -4277,7 +4488,42 @@
         "bankDetails": "פרטי בנק",
         "footerNote": "הערה לתחתית המסמך",
         "offerAfterSave": "הצעה להפקת מסמך לאחר שמירת הכנסה",
+        "offerSendAfterIssue": "להציע שליחה במייל אחרי הפקה",
         "documentsPreference": "מסמכים ללקוחות ללא העדפה"
+      },
+      "design": {
+        "colour": "צבע",
+        "colours": {
+          "blue": "כחול",
+          "graphite": "גרפיט",
+          "green": "ירוק",
+          "violet": "סגול",
+          "wine": "בורדו",
+          "copper": "נחושת"
+        },
+        "default": "ברירת מחדל",
+        "signature": "חתימה",
+        "signatureImage": "תמונת חתימה",
+        "signerName": "שם החותם",
+        "signByHand": "שורה לחתימה ידנית",
+        "stampImage": "תמונת חותמת",
+        "choose": "בחירת קובץ",
+        "replace": "החלפה",
+        "remove": "הסרה",
+        "stampRemove": "הסרת החותמת",
+        "uploading": "בהעלאה…",
+        "preview": "תצוגה מקדימה",
+        "previewLabel": "תצוגה מקדימה, {style}, {colour}, {sample}",
+        "previewError": "התצוגה המקדימה לא נטענה",
+        "offline": "אין חיבור",
+        "retry": "לנסות שוב",
+        "sample": {
+          "inv": "חשבונית מס",
+          "rcpt": "קבלה",
+          "req": "דרישת תשלום"
+        },
+        "open": "פתיחת התצוגה המקדימה",
+        "close": "סגירה"
       },
       "numbering": {
         "question": "האם כבר מפיקים מסמכים ממערכת אחרת?",
@@ -4297,7 +4543,11 @@
       },
       "taxAuthority": {
         "status": "לפי הצורך",
-        "connectBody": "חברו את הפרופיל הזה כדי לקבל מספרי הקצאה.",
+        "steps": {
+          "connect": "חברו את הפרופיל",
+          "signIn": "היכנסו באתר רשות המסים",
+          "back": "חזרו לכאן"
+        },
         "connect": "חיבור לרשות המסים",
         "connected": "מחובר לרשות המסים עד {until}.",
         "expired": "החיבור לרשות המסים הסתיים. חברו מחדש כדי להמשיך לקבל מספרי הקצאה.",
@@ -4324,11 +4574,116 @@
       },
       "elsewhere": {
         "section": "חשבוניות",
-        "toggle": "אנחנו מפיקים חשבוניות במערכת אחרת",
-        "failed": "השמירה נכשלה. נסו שוב."
+        "toggle": "החשבוניות שלי מופקות בתוכנה אחרת",
+        "failed": "השמירה נכשלה. נסו שוב.",
+        "info": "MTB3A מסתיר את הפקת החשבוניות; כאן רושמים את מה שהתוכנה האחרת מפיקה.",
+        "infoLabel": "מה זה אומר?"
       }
     },
     "issue": {
+      "list": {
+        "chip": {
+          "all": "הכל",
+          "unpaid": "לא שולם",
+          "overdue": "באיחור",
+          "paid": "שולם",
+          "cancelled": "בוטל",
+          "notSent": "לא נשלח",
+          "group": "סינון מסמכים"
+        },
+        "search": "חיפוש",
+        "searchLabel": "חיפוש במסמכים",
+        "sort": {
+          "label": "מיון",
+          "date_desc": "החדשים קודם",
+          "date_asc": "הישנים קודם",
+          "amount_desc": "הסכום הגבוה קודם",
+          "amount_asc": "הסכום הנמוך קודם"
+        },
+        "month": {
+          "label": "חודש",
+          "all": "כל החודשים"
+        },
+        "delivery": {
+          "SENT": "נשלח",
+          "SHARED": "שותף",
+          "NOT_SENT": "לא נשלח",
+          "BOUNCED": "הוחזר"
+        },
+        "col": {
+          "delivery": "שליחה"
+        },
+        "empty": {
+          "title": "אין עדיין מסמכים",
+          "action": "הפקת מסמך"
+        },
+        "noMatch": {
+          "title": "אין מסמכים תואמים",
+          "action": "ניקוי הסינון"
+        },
+        "error": "טעינת המסמכים נכשלה.",
+        "retry": "לנסות שוב",
+        "showMore": "הצגת עוד",
+        "panel": {
+          "close": "סגירה",
+          "prev": "המסמך הקודם",
+          "next": "המסמך הבא"
+        },
+        "sel": {
+          "bar": "מסמכים שנבחרו",
+          "row": "בחירת {name}",
+          "all": "בחירת כל המסמכים",
+          "count": "נבחרו {n}",
+          "selectAll": "בחירת כל ה־{n}",
+          "allDone": "כל ה־{n} נבחרו",
+          "clear": "ביטול הבחירה"
+        },
+        "send": "שליחת {n}",
+        "download": "הורדה",
+        "preparing": "מכין…",
+        "zipCap": "עד 200 מסמכים בקובץ",
+        "zipFailed": "הכנת הקובץ נכשלה.",
+        "zipTooLarge": "מעל 500MB. בחרו פחות.",
+        "bulk": {
+          "title": "שליחת {n} מסמכים",
+          "confirmSkip": "שליחת {x}, דילוג על {y}",
+          "confirm": "שליחת {x}",
+          "cancel": "ביטול",
+          "skipLine": "דילוג על {y}: {reasons}",
+          "sentOne": "המסמך {document} כבר נשלח אל {address} ב־{date}. לשלוח שוב?",
+          "sentMany": "{n} מהם כבר נשלחו. לשלוח שוב?",
+          "sentLine": "{document} · {address} · {date}",
+          "more": "ועוד {m}",
+          "sending": "נשלחים {i} מתוך {n}",
+          "sent": "נשלחו {n}",
+          "skipped": "דולגו {n}",
+          "failed": "{n} לא נשלחו",
+          "show": "הצגה",
+          "done": "סיום",
+          "cap": "עד 50 בכל שליחה · {n} נשארים בבחירה",
+          "rate": "{n} יישלחו עכשיו · השאר אחרי {time}",
+          "tryAgain": "לנסות שוב",
+          "error": "לא נשלח. נסו שוב.",
+          "reason": {
+            "NO_EMAIL": "{n} בלי אימייל",
+            "NO_CONSENT": "{n} בלי הסכמה",
+            "CANCELLED": "{n} מבוטלים",
+            "NOT_FOUND": "{n} לא נמצאו",
+            "RATE_LIMITED": "{n} אחר כך",
+            "FAILED": "{n} נכשלו"
+          },
+          "rowReason": {
+            "NO_EMAIL": "בלי אימייל",
+            "NO_CONSENT": "בלי הסכמה",
+            "CANCELLED": "בוטל",
+            "NOT_FOUND": "לא נמצא",
+            "RATE_LIMITED": "אחר כך",
+            "FAILED": "לא נשלח"
+          }
+        },
+        "chipSkipped": "דולגו · {n}",
+        "chipSkippedClear": "ביטול"
+      },
       "title": "הפקת מסמך",
       "open": "הפקת מסמך",
       "forThisClient": "הפקת מסמך ללקוח הזה",
@@ -4453,7 +4808,7 @@
         "status": {
           "UNPAID": "לא שולמה",
           "PARTLY_PAID": "שולמה חלקית",
-          "PAID": "מסולקת",
+          "PAID": "שולם",
           "CANCELLED": "בוטלה"
         },
         "covered": "{covered} מתוך {gross}",
@@ -4482,7 +4837,8 @@
         "hint": "בקשו אותו עבור חשבונית מספר {number}.",
         "invalid": "מספר הקצאה הוא בן 9 ספרות.",
         "orChange": "או",
-        "changeAmount": "שינוי הסכום"
+        "changeAmount": "שינוי הסכום",
+        "automaticSoon": "בקרוב מספרי ההקצאה יגיעו אוטומטית: אנחנו משלימים את הרישוי שלנו מול רשות המסים."
       },
       "ask": {
         "title": "איך מפיקים מסמכים ל-{client}?",
@@ -4495,6 +4851,64 @@
           "ON_PAYMENT": "חשבונית מס קבלה לכל תשלום.",
           "NO_DOCUMENT": "אין מסמכים ללקוח הזה."
         }
+      },
+      "state": {
+        "UNPAID": "לא שולם",
+        "PARTLY_PAID": "שולם חלקית",
+        "PAID": "שולם",
+        "CANCELLED": "בוטל",
+        "CANCELLED_BY_CREDIT_NOTE": "בוטל בחשבונית זיכוי",
+        "CREDIT_NOTE": "חשבונית זיכוי",
+        "overdueOne": "באיחור של {days} יום",
+        "overdueMany": "באיחור של {days} ימים",
+        "overdueTwo": "באיחור של {days} ימים",
+        "overdueFew": "באיחור של {days} ימים"
+      },
+      "line": {
+        "owed": "נותר לשלם {amount}",
+        "owedOf": "נותר לשלם {amount} מתוך {gross}",
+        "due": "לתשלום עד {date}"
+      },
+      "delivery": {
+        "SENT": "נשלח · {when} · {to}",
+        "SHARED": "שותף · {when}",
+        "NOT_SENT": "לא נשלח",
+        "DELIVERED": "נמסר · {when} · {to}",
+        "BOUNCED": "חזר"
+      },
+      "facts": {
+        "delivery": "משלוח"
+      },
+      "pdf": {
+        "label": "קובץ PDF של {document}"
+      },
+      "action": {
+        "actions": "פעולות",
+        "recordPayment": "רישום תשלום",
+        "download": "הורדה",
+        "print": "הדפסה",
+        "send": "שליחה",
+        "sendAgain": "שליחה חוזרת"
+      },
+      "send": {
+        "title": "שליחה במייל",
+        "to": "אל",
+        "go": "שליחה",
+        "consent": "הסכים לקבל מסמכים במייל",
+        "sent": "נשלח · {email}",
+        "failed": "לא נשלח. נסו שוב.",
+        "limited": "נשלחו יותר מדי. נסו שוב מאוחר יותר.",
+        "consentNeeded": "סמנו שהוא הסכים לקבל מסמכים במייל.",
+        "invalid": "הזינו כתובת מייל תקינה.",
+        "add": "הוספת מייל",
+        "saveToCustomer": "לשמור ללקוח",
+        "consentFor": "{email} הסכים/ה לקבל מסמכים במייל",
+        "goN": "שליחה ל-{n}",
+        "notSent": "לא נשלח",
+        "retry": "לנסות שוב",
+        "remove": "הסרת {email}",
+        "sentMore": "נשלח · {email} +{n}",
+        "max": "עד {n} כתובות."
       }
     },
     "home": {
@@ -5185,7 +5599,38 @@
         }
       },
       "search": "שם, מספר, ת.ז. או טלפון",
-      "lookingUp": "מחפש ת.ז.…"
+      "lookingUp": "מחפש ת.ז.…",
+      "identity": {
+        "cols": {
+          "no": "מס׳",
+          "type": "סוג",
+          "reg": "ת.ז. / ח.פ.",
+          "wh": "תיק ניכויים",
+          "phone": "טלפון"
+        },
+        "details": "פרטים",
+        "openAria": "פתיחת הפרטים של {profile}",
+        "copy": "העתקה",
+        "copied": "הועתק",
+        "copyAria": "העתקת {field}",
+        "fullDetails": "פרטים מלאים",
+        "changedByClient": "שונה ע״י הלקוח",
+        "number": "מספר לקוח",
+        "useProposed": "להשתמש ב־{n}",
+        "numberInvalid": "הזינו מספר שלם.",
+        "numberTaken": "תפוס אצל {client}",
+        "outOfRange": "מחוץ לטווח של הסוג.",
+        "notes": "הערות",
+        "onlyYou": "רק אתם",
+        "ranges": {
+          "title": "מספרי לקוחות",
+          "line": "{COMPANY} חברות · {LICENSED} מורשים · {EXEMPT} פטורים · {PARTNERSHIP} שותפויות · {NONPROFIT} עמותות · {OTHER} אחר",
+          "keep": "להשאיר",
+          "invalid": "בדקו את המספרים.",
+          "from": "מ־",
+          "to": "עד"
+        }
+      }
     },
     "accountantChannel": {
       "code": {
@@ -6752,6 +7197,7 @@
         "invoicesCount": "חשבוניות · {count}",
         "received": "התקבל",
         "toIssue": "להפקה",
+        "toAttach": "לצירוף",
         "documents": "מסמכים"
       },
       "view": {
@@ -7081,7 +7527,8 @@
           "version": "גרסה",
           "error": "שגיאה",
           "guide": "מדריך",
-          "language": "שפה"
+          "language": "שפה",
+          "feature": "תכונה"
         }
       },
       "received": {
@@ -7122,6 +7569,18 @@
         "askAgain": "לשאול שוב",
         "you": "את/ה"
       },
+      "call": {
+        "line": "שיחה · {when}",
+        "book": "קבעו מועד",
+        "pick": "בחרו מועד",
+        "phone": "מספר טלפון",
+        "confirm": "אישור",
+        "err": {
+          "phone": "הזינו את המספר עם קידומת מדינה",
+          "slot": "המועד הזה כבר אינו זמין",
+          "send": "השליחה נכשלה. נסו שוב."
+        }
+      },
       "system": {
         "attachmentDropped": "קבצים מצורפים לא נשמרים."
       },
@@ -7132,11 +7591,115 @@
     },
     "listFilters": {
       "supplier": "ספק",
+      "period": "תקופה",
+      "presets": {
+        "thisMonth": "החודש",
+        "lastMonth": "החודש שעבר",
+        "thisYear": "השנה",
+        "vatPeriod": "תקופת מע״מ"
+      },
       "from": "מתאריך",
       "to": "עד תאריך",
       "clear": "ניקוי",
       "none": "—"
     },
+    "review": {
+        "title": "לבדיקה",
+        "tab": "לבדיקה",
+        "tabCount": "לבדיקה · {count}",
+        "seeAll": "לבדיקה",
+        "views": {
+          "label": "הצג",
+          "all": "הכול",
+          "income": "הכנסות",
+          "expenses": "הוצאות"
+        },
+        "question": "הכנסה או הוצאה?",
+        "chip": {
+          "reading": "קורא…",
+          "failed": "לא ניתן לקרוא",
+          "DIRECTION": "הכנסה או הוצאה?",
+          "PROFILE": "לאיזה פרופיל?",
+          "AMOUNT": "אין סכום",
+          "DATE": "אין תאריך",
+          "NUMBER": "אין מספר",
+          "PARTY": "אין שם",
+          "PAID_HOW": "איך שולם?"
+        },
+        "source": {
+          "SCAN": "סריקה",
+          "UPLOAD": "העלאה",
+          "EMAIL": "מייל",
+          "SHARE": "שיתוף",
+          "POS": "מהמערכת שלך",
+          "STATEMENT": "מדף חשבון",
+          "CLAUDE": "מ-Claude",
+          "CAPTURE": "הוקלד בטלפון"
+        },
+        "kind": {
+          "RECEIPT": "קבלה",
+          "BILL": "חשבון ספק",
+          "TAX_INVOICE": "חשבונית מס",
+          "INVOICE_COPY": "העתק חשבונית",
+          "CHEQUE": "צ׳ק",
+          "STATEMENT": "דף חשבון",
+          "BATCH": "אצווה",
+          "ENTRY": "רשומה",
+          "UNKNOWN": "מסמך"
+        },
+        "rows": {
+          "two": "שתי שורות",
+          "one": "שורה אחת",
+          "other": "{count} שורות"
+        },
+        "expires": "עד {date}",
+        "action": {
+          "confirm": "אישור",
+          "open": "בדיקה",
+          "file": "רשום כאן",
+          "income": "הכנסה",
+          "expense": "הוצאה"
+        },
+        "select": "בחירת {name}",
+        "confirmN": {
+          "two": "אישור שניים",
+          "one": "אישור אחד",
+          "other": "אישור {count}"
+        },
+        "confirmed": {
+          "two": "שניים אושרו",
+          "one": "אחד אושר",
+          "other": "{count} אושרו"
+        },
+        "refused": {
+          "two": "שניים דורשים מבט",
+          "one": "אחד דורש מבט",
+          "other": "{count} דורשים מבט"
+        },
+        "failed": "לא ניתן לשמור. נסו שוב.",
+        "alsoIn": {
+          "chip": "קיים גם ב{p}",
+          "open": "פתח",
+          "keep": "להשאיר כאן",
+          "remove": "הסרה",
+          "removed": "הוסר"
+        },
+        "moved": "הועבר להוצאות",
+        "movedIncome": "הועבר להכנסות",
+        "empty": "אין מה לבדוק",
+        "unreachable": "לא ניתן לטעון",
+        "count": {
+          "two": "שניים לבדיקה",
+          "one": "אחד לבדיקה",
+          "other": "{count} לבדיקה"
+        },
+        "loadMore": "עוד",
+        "unnamed": "אין שם",
+        "walk": "{index} מתוך {total}",
+        "prev": "הקודם",
+        "next": "הבא",
+        "route": { "profile": "פרופיל" }
+      },
     "paidHow": {
       "question": "איך שולם?",
       "unpaid": "טרם שולם",
@@ -7179,6 +7742,41 @@
       "whichAccount": "איזה חשבון?",
       "oneOfMine": "אחד משלי"
     },
+    "businessDetails": {
+      "question": "לקוחות משלמים לך בהעברה?",
+      "yes": "כן",
+      "no": "לא",
+      "later": "אחר כך",
+      "group": "העברה בנקאית",
+      "bank": "בנק",
+      "otherBank": "בנק אחר",
+      "branch": "סניף",
+      "account": "מספר חשבון",
+      "holder": "שם בעל החשבון",
+      "iban": "IBAN",
+      "addIban": "+ IBAN",
+      "printsMark": "מודפס בחשבוניות",
+      "printHere": "להדפיס בחשבוניות",
+      "clearsOld": "מ־{bank} ••{tail} יישמרו רק 4 הספרות האחרונות.",
+      "add": "הוספת חשבון",
+      "legacyRow": "מהגדרות החשבוניות",
+      "legacyReview": "בדיקה",
+      "saveFailed": "השמירה נכשלה. נסו שוב.",
+      "errors": {
+        "bank": "בחרו בנק",
+        "branch": "3 ספרות",
+        "account": "ספרות בלבד",
+        "iban": "IBAN שגוי",
+        "tail": "צריך להסתיים ב־{tail}"
+      },
+      "transferLabel": "פרטי העברה",
+      "transferAdd": "+ פרטי העברה",
+      "notPrinted": "לא מודפס",
+      "removeOne": "לא להדפיס במסמך הזה",
+      "saveNext": "שמירה לחשבוניות הבאות",
+      "printFromNow": "להדפיס בחשבוניות הבאות",
+      "oneOff": "למסמך הזה בלבד"
+    },
     "taxIdentity": {
       "title": "פרטי העסק",
       "type": "סוג העסק",
@@ -7187,12 +7785,18 @@
       "hide": "הסתרה",
       "reload": "טעינה מחדש",
       "offline": "לא מחובר",
+      "activity": {
+        "label": "תחום פעילות",
+        "SERVICES": "מתן שירותים",
+        "LIBERAL_PROFESSION": "מקצוע חופשי"
+      },
       "types": {
         "LICENSED": "עוסק מורשה",
         "EXEMPT": "עוסק פטור",
         "COMPANY": "חברה",
         "PARTNERSHIP": "שותפות",
-        "NONPROFIT": "עמותה"
+        "NONPROFIT": "עמותה",
+        "OTHER": "אחר"
       },
       "track": {
         "title": "מסלול מס הכנסה",
@@ -7225,6 +7829,37 @@
       "prompt": {
         "choose": "בחרו אחד",
         "save": "שמירה"
+      }
+    },
+    "pdfPages": {
+      "failed": "ה-PDF לא נטען.",
+      "retry": "ניסיון חוזר"
+    },
+    "help": {
+      "title": "עזרה",
+      "open": "עזרה",
+      "search": "חיפוש במדריכים",
+      "ask": "בקשת עזרה",
+      "feature": {
+        "home": "בית",
+        "income": "הכנסות",
+        "expenses": "הוצאות",
+        "customers": "לקוחות",
+        "customer": "לקוח",
+        "reports": "דוחות",
+        "owed": "חובות",
+        "documents": "מסמכים",
+        "bills": "חשבוניות ספק",
+        "needs-receipt": "ללא קבלה",
+        "statements": "דפי חשבון",
+        "client-books": "ספרי לקוחות",
+        "projects": "פרויקטים",
+        "income-drawer": "הכנסה",
+        "expense-drawer": "הוצאה",
+        "customer-drawer": "לקוח",
+        "issue-document": "הפקת מסמך",
+        "bill-payment": "חשבונית ספק",
+        "settings": "הגדרות"
       }
     }
   }

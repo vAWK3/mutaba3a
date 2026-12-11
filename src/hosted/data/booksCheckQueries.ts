@@ -132,17 +132,29 @@ export interface ApplyInput {
   finding: BooksCheckFinding;
   /** A SUGGESTED match filed onto another of its candidates. */
   expenseId?: string;
+  /** MUT-1365 (R8): the side of the pair to keep; the copy on the other side is deleted. */
+  keepIn?: 'here' | 'other';
+}
+
+/** What an R8 delete changed in the other profile too: its report (the pair is gone there as well), receipts and expenses. */
+function refreshOtherProfile(queryClient: QueryClient, finding: BooksCheckFinding) {
+  const other = finding.otherProfile?.id;
+  if (!other) return;
+  void queryClient.invalidateQueries({ queryKey: booksCheckKey(other, 'latest') });
+  invalidateReceipts(queryClient, other);
+  invalidateExpenses(queryClient, other);
 }
 
 export function useApplyFinding(profileId: string) {
   const queryClient = useQueryClient();
   const attempts = useAttemptKeys();
   return useMutation({
-    mutationFn: ({ finding, expenseId }: ApplyInput) => api.booksCheckApply(profileId, finding.id, attempts.keyFor(`apply:${finding.id}:${expenseId ?? ''}`), expenseId ? { expenseId } : undefined),
-    onSuccess: (_applied, { finding, expenseId }) => {
-      attempts.done(`apply:${finding.id}:${expenseId ?? ''}`);
+    mutationFn: ({ finding, expenseId, keepIn }: ApplyInput) => api.booksCheckApply(profileId, finding.id, attempts.keyFor(`apply:${finding.id}:${expenseId ?? keepIn ?? ''}`), keepIn ? { keepIn } : expenseId ? { expenseId } : undefined),
+    onSuccess: (_applied, { finding, expenseId, keepIn }) => {
+      attempts.done(`apply:${finding.id}:${expenseId ?? keepIn ?? ''}`);
       dropFromReport(queryClient, profileId, [finding.id]);
       refreshAfterFix(queryClient, profileId);
+      refreshOtherProfile(queryClient, finding);
     },
   });
 }
@@ -156,6 +168,8 @@ export function useDismissFinding(profileId: string) {
       attempts.done(`dismiss:${finding.id}`);
       dropFromReport(queryClient, profileId, [finding.id]);
       void queryClient.invalidateQueries({ queryKey: booksCheckKey(profileId, 'latest') });
+      // An R8 pair is dismissed in both profiles' reports.
+      if (finding.otherProfile) void queryClient.invalidateQueries({ queryKey: booksCheckKey(finding.otherProfile.id, 'latest') });
     },
   });
 }
@@ -168,9 +182,13 @@ export function useRestoreFinding(profileId: string) {
     onSuccess: (_done, finding) => {
       attempts.done(`restore:${finding.id}`);
       void queryClient.invalidateQueries({ queryKey: booksCheckKey(profileId, 'latest') });
+      if (finding.otherProfile) void queryClient.invalidateQueries({ queryKey: booksCheckKey(finding.otherProfile.id, 'latest') });
     },
   });
 }
+
+/** A finding id; an R8 pair also names its other profile, whose report and lists change with the undo. */
+type UndoInput = string | { findingId: string; otherProfileId?: string };
 
 /**
  * Undo of one applied fix. The server marks the finding UNDONE, so the row comes back through a new check (under 3 s):
@@ -179,12 +197,22 @@ export function useRestoreFinding(profileId: string) {
 export function useUndoFinding(profileId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (findingId: string) => {
+    mutationFn: async (input: UndoInput) => {
+      const findingId = typeof input === 'string' ? input : input.findingId;
       const undone = await api.booksCheckUndo(profileId, findingId, crypto.randomUUID());
       if (undone.undone) await api.booksCheckRun(profileId);
       return undone;
     },
-    onSettled: () => refreshAfterFix(queryClient, profileId),
+    onSettled: (_undone, _error, input) => {
+      const otherProfileId = typeof input === 'string' ? undefined : input.otherProfileId;
+      refreshAfterFix(queryClient, profileId);
+      // An undone R8 delete restored a copy in the other profile: its report and lists refetch.
+      if (otherProfileId) {
+        void queryClient.invalidateQueries({ queryKey: booksCheckKey(otherProfileId, 'latest') });
+        invalidateReceipts(queryClient, otherProfileId);
+        invalidateExpenses(queryClient, otherProfileId);
+      }
+    },
   });
 }
 

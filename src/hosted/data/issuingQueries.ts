@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiError, api, type HostedProfile, type IssuerDefaultsRequest, type IssuerDetails, type IssuerDetailsRequest, type IssuingNumberingRequest, type IssuingSetup, type Me } from '../api/client';
+import { ApiError, api, type SignImageKind, type HostedProfile, type IssuerDefaultsRequest, type IssuerDetails, type IssuerDetailsRequest, type IssuingNumberingRequest, type IssuingSetup, type Me } from '../api/client';
 import { profileKey, useMeOrNull } from '../session/me';
 import { useIsLocalMode } from '../session/mode';
 
@@ -92,6 +92,44 @@ export function useIssuerLogoUrl(profileId: string, hasLogo: boolean): string | 
     staleTime: Infinity,
   });
   return hasLogo ? (query.data ?? null) : null;
+}
+
+const signImageKey = (profileId: string, kind: SignImageKind) => profileKey(profileId, 'issuing', kind);
+
+/** MUT-1615: the signature or stamp image, for its plate; null when there is none. */
+export function useIssuerSignImageUrl(profileId: string, kind: SignImageKind, has: boolean): string | null {
+  const query = useQuery({
+    queryKey: signImageKey(profileId, kind),
+    queryFn: async ({ signal }) => {
+      try {
+        return await dataUrlOf(await api.issuerSignImage(profileId, kind, signal));
+      } catch (error) {
+        if (notFound(error)) return null;
+        throw error;
+      }
+    },
+    enabled: has,
+    staleTime: Infinity,
+  });
+  return has ? (query.data ?? null) : null;
+}
+
+/** MUT-1615: upload, replace (a file) or remove (null) the signature or stamp image; each saves at once, like the logo. */
+export function useSaveIssuerSignImage(profileId: string, kind: SignImageKind) {
+  const queryClient = useQueryClient();
+  const refresh = useRefresh(profileId);
+  return useMutation({
+    mutationFn: async (file: Blob | null) => {
+      if (!file) {
+        await api.removeIssuerSignImage(profileId, kind);
+        queryClient.removeQueries({ queryKey: signImageKey(profileId, kind) });
+        return;
+      }
+      await api.saveIssuerSignImage(profileId, kind, file);
+      queryClient.setQueryData(signImageKey(profileId, kind), await dataUrlOf(file));
+    },
+    onSuccess: () => refresh(),
+  });
 }
 
 function useRefresh(profileId: string) {

@@ -38,14 +38,14 @@ afterEach(() => localStorage.clear());
 
 describe('Connected apps', () => {
   it('has no row where the server has Malafat access off (the list answers 404)', async () => {
-    portal(`/p/${ORG_A}/you/account`);
+    portal(`/p/${ORG_A}/settings/security`);
     expect(await screen.findByRole('button', { name: /^Change password/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Connected apps/ })).not.toBeInTheDocument();
   });
 
   it('lists Malafat per firm and disconnects it after an in-row confirm', async () => {
     let items = [CONNECTION];
-    const { user, api, router } = portal(`/p/${ORG_A}/you/account`, {
+    const { user, api, router } = portal(`/p/${ORG_A}/settings/security`, {
       'GET /v1/me/connected-apps': () => ok({ items }),
       [`DELETE /v1/me/connected-apps/${GRANT}`]: () => {
         items = [];
@@ -54,7 +54,7 @@ describe('Connected apps', () => {
     });
     await user.click(await screen.findByRole('button', { name: /^Connected apps/ }));
     const drawer = await screen.findByRole('dialog', { name: 'Connected apps' });
-    expect(locationOf(router)).toBe(`/p/${ORG_A}/you/account?connectedApps=true`);
+    expect(locationOf(router)).toBe(`/p/${ORG_A}/settings/security?connectedApps=true`);
     expect(within(drawer).getByText('Sader Law Office')).toBeInTheDocument();
     await user.click(within(drawer).getByRole('button', { name: 'Disconnect: Sader Law Office' }));
     expect(within(drawer).getByText(/Disconnect Malafat from Sader Law Office\?/)).toBeInTheDocument();
@@ -66,7 +66,7 @@ describe('Connected apps', () => {
   });
 
   it('Keep leaves the connection alone', async () => {
-    const { user, api } = portal(`/p/${ORG_A}/you/account?connectedApps=true`, { 'GET /v1/me/connected-apps': () => ok({ items: [CONNECTION] }) });
+    const { user, api } = portal(`/p/${ORG_A}/settings/security?connectedApps=true`, { 'GET /v1/me/connected-apps': () => ok({ items: [CONNECTION] }) });
     await user.click(await screen.findByRole('button', { name: 'Disconnect: Sader Law Office' }));
     await user.click(screen.getByRole('button', { name: 'Keep' }));
     expect(screen.getByRole('button', { name: 'Disconnect: Sader Law Office' })).toBeInTheDocument();
@@ -79,9 +79,9 @@ describe("a Malafat firm's members", () => {
   // Malafat manages it even before firm features or delegation are on (`firm` false): the list keys on managedInMalafat.
   const firm = profile({ id: FIRM, name: 'Sader Law Office', firm: false, managedInMalafat: true, role: null, owned: true, type: 'BUSINESS', writerOfRecord: 'MALAFAT' });
 
-  it('lists the seats read-only, with their Malafat role, on You › Profiles under the open firm', async () => {
+  it('lists the seats read-only, with their Malafat role, on the firm settings page, Members section', async () => {
     portal(
-      `/p/${FIRM}/you`,
+      `/p/${FIRM}/profiles/${FIRM}/members`,
       {
         'GET /v1/members': () =>
           ok({
@@ -96,7 +96,7 @@ describe("a Malafat firm's members", () => {
       },
       me([firm, profile()]),
     );
-    const section = (await screen.findByRole('heading', { name: 'Members' })).closest('section')!;
+    const section = (await screen.findByText("This office's name and members are managed in Malafat.")).closest('section')!;
     expect(within(section).getByText("This office's name and members are managed in Malafat.")).toBeInTheDocument();
     expect(within(section).getByText('Partner · owner')).toBeInTheDocument();
     expect(within(section).getByText('Associate · hasn\'t signed in yet')).toBeInTheDocument();

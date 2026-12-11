@@ -87,7 +87,7 @@ describe('STORE_ACCESS', () => {
     expect(methods.length).toBeGreaterThan(jobs.size);
     for (const [, method, access] of methods) {
       if (jobs.has(method)) expect(access, method).toBe('operator');
-      else expect(access, method).toEqual(['getById', 'list', 'counts', 'matchFacts', 'approvalClients'].includes(method) ? { read: 'payments' } : { write: 'payments' });
+      else expect(access, method).toEqual(['getById', 'list', 'counts', 'matchFacts', 'approvalClients', 'directionCounts'].includes(method) ? { read: 'payments' } : { write: 'payments' });
     }
   });
 
@@ -272,6 +272,8 @@ describe('STORE_ACCESS', () => {
       'invoiceCopies.listStuck',
       'invoiceCopies.settle',
       'invoiceCopies.startEmail',
+      // MUT-1435: the email provider's delivery webhook (sent → delivered / bounced), on the unguarded store.
+      'issuing.applyDeliveryEvent',
       // MUT-571 AC3: the re-consent reminder job reads every profile's connection end, on the unguarded store.
       'issuing.taxConnectionsEndingBetween',
       // MUT-644: closed profiles' issued documents: the hourly purge job and /admin only.
@@ -433,13 +435,18 @@ describe('STORE_ACCESS', () => {
       // MUT-1240 (ADR-470): the support queue, audited reads, saved replies, settings writes and support names: the
       // operator console's desk on the base store.
       'support.byReplyTokenHash',
+      // MUT-1245 (ADR-498): offering a call, the allowance count and the 30-minute reminder.
+      'support.callReminderCandidates',
+      'support.claimCallReminder',
       'support.claimNudge',
       'support.claimView',
+      'support.countCallsOffered',
       'support.createSavedReply',
       'support.deleteSavedReply',
       'support.externalIdSeen',
       'support.metricRows',
       'support.nudgeCandidates',
+      'support.offerCall',
       'support.operators',
       'support.purgeBefore',
       'support.queue',
@@ -545,6 +552,7 @@ describe('the MCP agent guard (MUT-435)', () => {
       'expenses.create',
       'expenses.getById',
       'expenses.list',
+      'expenses.vendorFilingsBy',
       'idempotency.claim',
       'idempotency.complete',
       'idempotency.fail',

@@ -51,7 +51,7 @@ test('switching the setup page’s language clears the terms tick, so the agreem
   });
 
   await step('Switch to Arabic: the tick is cleared and the link now opens the Arabic text', async () => {
-    await page.getByRole('button', { name: 'عربي' }).click();
+    await page.getByRole('radio', { name: 'العربية' }).click();
     const tick = page.getByRole('checkbox', { name: /شروط الخدمة/ });
     await expect(tick).not.toBeChecked();
     await expect(page.getByRole('link', { name: 'شروط الخدمة' })).toHaveAttribute('href', new RegExp(`/terms/${QA_TERMS_VERSION}\\?lang=ar$`));

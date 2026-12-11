@@ -1,4 +1,4 @@
-import { ApiError, apiErrorReason, type BusinessType, type HostedProfile, type IncomeTaxTrack, type Me, type TaxIdentity, type UpdateTaxIdentityRequest } from '../api/client';
+import { ApiError, apiErrorReason, type BusinessType, type HostedProfile, type IncomeTaxTrack, type ProfileActivity, type Me, type TaxIdentity, type UpdateTaxIdentityRequest } from '../api/client';
 
 /**
  * MUT-1409 (epic MUT-1400, ADR-474): what the portal may ask and show of a business profile's tax identity. Pure, so
@@ -9,6 +9,9 @@ import { ApiError, apiErrorReason, type BusinessType, type HostedProfile, type I
 export const BUSINESS_TYPES: readonly BusinessType[] = ['LICENSED', 'EXEMPT', 'COMPANY', 'PARTNERSHIP', 'NONPROFIT'];
 export const TRACK_CHOICES = ['REGULAR', 'SMALL_BUSINESS'] as const satisfies readonly IncomeTaxTrack[];
 export type TrackChoice = (typeof TRACK_CHOICES)[number];
+
+/** MUT-1416: the lines of business Business details offers; Services is the default and is never asked at setup. */
+export const ACTIVITY_CHOICES = ['SERVICES', 'LIBERAL_PROFESSION'] as const satisfies readonly ProfileActivity[];
 
 /** Where the answer came from, for `tax_identity_answered.at`. */
 export type AnswerPlace = 'setup' | 'prompt' | 'settings';
@@ -48,6 +51,7 @@ export interface IdentityDraft {
   tradeName: string;
   businessType: BusinessType | '';
   incomeTaxTrack: TrackChoice | '';
+  activity: ProfileActivity;
   companyNumber: string;
   idNumber: string;
   withholdingFileNumber: string;
@@ -59,6 +63,7 @@ export const draftOf = (identity: TaxIdentity, idNumber: string | null): Identit
   tradeName: identity.tradeName ?? '',
   businessType: identity.businessType ?? '',
   incomeTaxTrack: identity.incomeTaxTrack === 'REGULAR' || identity.incomeTaxTrack === 'SMALL_BUSINESS' ? identity.incomeTaxTrack : '',
+  activity: identity.activity,
   companyNumber: identity.companyNumber ?? '',
   idNumber: idNumber ?? '',
   withholdingFileNumber: identity.withholdingFileNumber ?? '',
@@ -77,6 +82,7 @@ export function patchOf(before: IdentityDraft, after: IdentityDraft, options: { 
   if (after.tradeName !== before.tradeName) patch.tradeName = clean(after.tradeName);
   if (after.businessType !== before.businessType && after.businessType !== '') patch.businessType = after.businessType;
   if (after.incomeTaxTrack !== before.incomeTaxTrack && after.incomeTaxTrack !== '') patch.incomeTaxTrack = after.incomeTaxTrack;
+  if (after.activity !== before.activity) patch.activity = after.activity;
   if (after.companyNumber !== before.companyNumber) patch.companyNumber = clean(after.companyNumber);
   if (options.idRevealed && after.idNumber !== before.idNumber) patch.idNumber = clean(after.idNumber);
   if (after.withholdingFileNumber !== before.withholdingFileNumber) patch.withholdingFileNumber = clean(after.withholdingFileNumber);
@@ -164,6 +170,9 @@ const defaultFieldOf = (reason: string): string =>
 export const changedByAccountantOf = (identity: Pick<TaxIdentity, 'changedByAccountant'>): ReadonlySet<string> => new Set(identity.changedByAccountant);
 
 /** Business details opens a profile that is a business the person owns, where the server answers the routes. */
+/** MUT-1657 (Basel 2026-12-10): the profile page's Business details section is for any role on a business profile (owner, bookkeeper, accountant), on a server with the flag on. */
+export const businessDetailsOpen = (me: Me, profile: Pick<HostedProfile, 'type'> | null | undefined): boolean => clientIdentityOn(me) && profile?.type === 'BUSINESS';
+
 export const detailsOpenable = (me: Me, profile: HostedProfile | null | undefined): profile is HostedProfile => taxIdentityApplies(me, profile);
 
 /** The Home prompt (MUT-1409 AC 3): an owned business profile on a server with the flag, still MISSING. Later and Dismiss set LATER, which ends it. */

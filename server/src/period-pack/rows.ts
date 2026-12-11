@@ -6,6 +6,7 @@ import { moneyDateOf } from '../entries/merge.js';
 import { DOC_TYPE_TITLES, documentNumberLabel } from '../issuing/labels.js';
 import type { EntryRow, ExpenseRecord, IncomeContextRecord, IssuedDocumentRecord, LedgerStore, Organization, PaymentRecord, PeriodBounds, PeriodReceiptRecord, RefundRecord } from '../repositories/ports.js';
 import { addDays } from '../dates.js';
+import type { ProfileActivity } from '../tax-identity/business-type.js';
 import type { Lang } from './columns.js';
 import type { PeriodRange } from './range.js';
 
@@ -63,6 +64,8 @@ export interface CollectOptions {
   forLink: boolean;
   /** MUT-736: the server's INVOICING_FOR_ALL; with the owner's grant, whether the Income sheet carries invoice status. */
   invoicingForAll: boolean;
+  /** MUT-1416: CLIENT_IDENTITY is on, so the Summary names the business's line of business. */
+  clientIdentity?: boolean;
 }
 
 /** MUT-643: a refund on the Income sheet (ref R-n). */
@@ -84,6 +87,8 @@ export interface PeriodRows {
   refunds?: RefundLine[];
   /** MUT-660: invoicing is on, so the Income sheet carries the invoice status. */
   invoicing?: boolean;
+  /** MUT-1416: a business profile's line of business, for the Summary (own downloads, CLIENT_IDENTITY on). */
+  activity?: ProfileActivity;
 }
 
 const RECEIPT_EXTENSIONS: Readonly<Record<string, string>> = {
@@ -138,6 +143,22 @@ export async function collectIssued(store: LedgerStore, organizationId: string, 
     const number = documentNumberLabel(document.docType, document.number);
     const name = typeof document.customer.name === 'string' ? document.customer.name : null;
     return { document, ref: `${title} ${number}`, path: `issued/${title.replace(/\s+/g, '-')}-${number}.pdf`, client: name };
+  });
+}
+
+/**
+ * MUT-1636: the files of an issued-documents selection zip, in the given order: "{type in the language} {number}.pdf"
+ * at the zip's top, unique (a repeat takes " (2)"), no folder and no index.
+ */
+export function issuedSelectionLines(documents: readonly IssuedDocumentRecord[], lang: Lang): IssuedLine[] {
+  const taken = new Set<string>();
+  return documents.map((document) => {
+    const title = DOC_TYPE_TITLES[lang][document.docType];
+    const base = `${title} ${documentNumberLabel(document.docType, document.number)}`;
+    let name = base;
+    for (let n = 2; taken.has(name); n += 1) name = `${base} (${n})`;
+    taken.add(name);
+    return { document, ref: base, path: `${name}.pdf`, client: typeof document.customer.name === 'string' ? document.customer.name : null };
   });
 }
 
@@ -207,7 +228,8 @@ export async function collectRows(store: LedgerStore, organization: Organization
   const missing = [...new Set(refundRecords.map((f) => f.customerId).filter((id) => !names.customers.has(id)))];
   const more = new Map((await Promise.all(missing.map((id) => store.customers.getById(organization.id, id)))).filter((c) => c !== null).map((c) => [c!.id, c!.name]));
   const refunds = refundRecords.map((record, i): RefundLine => ({ ref: refOf('R', i), record, client: names.customers.get(record.customerId) ?? more.get(record.customerId) ?? null }));
-  return { organization, range, asOf, lang, forLink: options.forLink, expenses: expenseLines, income: incomeLines, ...(refunds.length > 0 ? { refunds } : {}), ...(invoicing ? { invoicing: true } : {}) };
+  const identity = report && options.clientIdentity && !options.forLink ? await store.taxIdentities.get(organization.id) : null;
+  return { organization, range, asOf, lang, forLink: options.forLink, expenses: expenseLines, income: incomeLines, ...(refunds.length > 0 ? { refunds } : {}), ...(invoicing ? { invoicing: true } : {}), ...(identity?.businessType ? { activity: identity.activity } : {}) };
 }
 
 function statusOf(p: PaymentRecord, ctx: IncomeContextRecord): InvoiceStatus {

@@ -90,3 +90,35 @@ describe('two-step sign-in on /sign-in', () => {
     expect(screen.getByLabelText('Password')).toHaveValue('');
   });
 });
+
+describe('leaving the page while reading the second step (MUT-1627)', () => {
+  const LIVE = { ...APP, expiresAt: '2099-11-24T10:10:00.000Z' };
+
+  it('comes back on the second step after the tab reloads and finishes with the same challenge', async () => {
+    const first = await passwordThenSecondStep(LIVE, () => ok(signedIn, 201));
+    first.unmount();
+
+    const again = renderPortal('/sign-in');
+    await screen.findByRole('heading', { level: 1, name: 'Two-step sign-in' });
+    await again.user.type(screen.getByLabelText('Code'), '333333');
+    await again.user.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(locationOf(again.router)).not.toContain('/sign-in'));
+    expect(first.api.calls.filter((c) => c.url.pathname === '/v1/sessions/two-factor').map((c) => c.body)).toEqual([{ challengeToken: 'chal-app', code: '333333' }]);
+  });
+
+  it('a challenge whose own ten minutes are over is not brought back', async () => {
+    const first = await passwordThenSecondStep(APP, () => ok(signedIn, 201));
+    first.unmount();
+    renderPortal('/sign-in');
+    expect(await screen.findByLabelText('Email')).toBeInTheDocument();
+  });
+
+  it('"Back to sign in" forgets it', async () => {
+    const first = await passwordThenSecondStep(LIVE, () => ok(signedIn, 201));
+    await first.user.click(screen.getByRole('button', { name: 'Back to sign in' }));
+    first.unmount();
+    renderPortal('/sign-in');
+    expect(await screen.findByLabelText('Email')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1, name: 'Two-step sign-in' })).toBeNull();
+  });
+});

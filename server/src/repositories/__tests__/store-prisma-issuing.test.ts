@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { afterAll, describe, expect, it } from 'vitest';
 import { PrismaLedgerStore } from '../prisma.js';
+import { describeLedgerStoreIssuedStatesContract } from './store-contract-issued-states.js';
 import { describeLedgerStoreIssuingContract } from './store-contract-issuing.js';
 
 const url = process.env.MUTABA3A_TEST_DATABASE_URL;
@@ -17,6 +18,7 @@ if (!url) {
     await raw.$disconnect();
   });
   describeLedgerStoreIssuingContract('Prisma', async () => store);
+  describeLedgerStoreIssuedStatesContract('Prisma', async () => store);
 
   /** AC1 below the store: the database itself refuses to change or remove an issued document (MUT-568 trigger). */
   describe('Prisma issued documents are immutable in the database (MUT-568, AC1)', () => {

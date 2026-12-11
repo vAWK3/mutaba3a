@@ -147,6 +147,8 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'receipt-email-gmail-confirm': { mood: 'hello', header: 'receipts-band', chip: 'email' },
   // MUT-981: a message from the person's accountant; the existing email art only.
   'accountant-message': { mood: 'hello', header: 'spot-email', chip: 'email' },
+  // MUT-1435: a document sent to a customer; the existing email art only.
+  'issued-document': { mood: 'hello', header: 'spot-email', chip: 'email' },
   // MUT-1104: the pilot's end, on a day; the existing calendar art only (Starter's start the schedule).
   'pilot-end-d30': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   'pilot-end-d14': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
@@ -166,6 +168,9 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'support-nudge': { mood: 'trial', header: 'spot-schedule', chip: 'schedule' },
   // MUT-1246: Monday's numbers, a week on the calendar.
   'support-weekly': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
+  // MUT-1245: a call's alerts to operators; the clock and the calendar.
+  'support-call-booked': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
+  'support-call-reminder': { mood: 'trial', header: 'spot-schedule', chip: 'schedule' },
   // MUT-1212: a window on a day; the existing calendar art only.
   'move-notice': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-535: a month's summary, so the calendar.

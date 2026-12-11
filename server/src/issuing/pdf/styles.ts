@@ -1,170 +1,149 @@
-import type { PdfFontFamily } from '../../pdf/fonts.js';
 import type { DocumentLanguage } from '../labels.js';
-import { documentFrame, kit, lineRows, logoNode, type Kit, type Node } from './layout.js';
-import type { PdfViewModel } from './model.js';
 import { DOCUMENT_STYLES, type DocumentStyle } from '../types.js';
+import type { Node } from './layout.js';
+import {
+  background,
+  businessBlock,
+  customerBlock,
+  figuresStrip,
+  footerOverBand,
+  fromBlock,
+  heading,
+  imageNode,
+  linesTable,
+  lookFrame,
+  lookKit,
+  metaTable,
+  noticeBox,
+  notesBlock,
+  panel,
+  paymentPanel,
+  registrationLine,
+  runningHeader,
+  signatureArea,
+  tag,
+  totalsPanel,
+  transferPanel,
+  type LookFonts,
+  type LookKit,
+} from './look.js';
+import type { PdfViewModel } from './model.js';
+import { layoutDocumentV1 } from './styles-v1.js';
 
 export { DOCUMENT_STYLES, type DocumentStyle };
 
 /**
- * MUT-640: the document styles a business chooses (Basel, 2026-11-22; canvas https://claude.ai/artifact/EevXQWU3AyFvJxugLTGrNC).
- * Each is a layout over the same view model: they differ in layout, typeface, size and information architecture,
- * never in colour (black or blue ink on white). A new style is one entry in issuing/types plus its layout here and its
- * fixtures in the gate test.
+ * MUT-1614: the three document styles in direction B, "colour band" (Basel's pick, 2026-12-10; ux.md §8,
+ * wireframes.html alternative B). Each owns a solid band somewhere, so the three differ in structure, not only in type:
+ * Professional is a letterhead with a top band and a solid footer band; Modern a full-width header band; Minimal an
+ * airy page with every business detail in its footer band. They share the information order of ux.md §5.
+ * DOCUMENT_LOOK_V2 off prints the first look (styles-v1.ts) instead.
  */
 interface StyleDefinition {
-  fonts: Record<DocumentLanguage, readonly PdfFontFamily[]>;
-  layout: (k: Kit) => Node;
+  fonts: Record<DocumentLanguage, LookFonts>;
+  layout: (k: LookKit) => Node;
 }
 
-const cell = (padding = 4) => ({ margin: [padding, padding, padding, padding] as [number, number, number, number] });
+/** ux.md §8: numbers are IBM Plex Sans in every style (lookKit puts it first); Arabic is always Thmanyah (D-PDF6). */
+const SANS: Record<DocumentLanguage, LookFonts['body']> = { he: ['PlexHebrew', 'ThmanyahSans'], ar: ['ThmanyahSans', 'PlexHebrew'], en: ['PlexLatin', 'PlexHebrew', 'ThmanyahSans'] };
+const same = (chains: Record<DocumentLanguage, LookFonts['body']>): Record<DocumentLanguage, LookFonts> => ({ he: { head: chains.he, body: chains.he }, ar: { head: chains.ar, body: chains.ar }, en: { head: chains.en, body: chains.en } });
 
-function parties(k: Kit, opts: { boxed: boolean; nameSize: number }): Node {
-  const { vm } = k;
-  const customer = vm.customer
-    ? { stack: [k.text(vm.labels.billTo, { bold: true, fontSize: 9 }), k.text(vm.customer.name, { bold: true, fontSize: opts.nameSize }), ...(vm.customer.idLine ? [k.text(vm.customer.idLine)] : []), ...(vm.customer.address ? [k.text(vm.customer.address)] : [])] }
-    : { text: '' };
-  const meta = { stack: vm.meta.map((m) => k.pair(m.label, m.value, { margin: [0, 1, 0, 1] })) };
-  const box = (n: Node) => (opts.boxed ? { table: { widths: ['*'], body: [[{ ...n, ...cell(8) }]] }, layout: { hLineColor: () => vm.ink, vLineColor: () => vm.ink, hLineWidth: () => 1, vLineWidth: () => 1 } } : n);
-  const cols = [box(customer), box(meta)];
-  return { columns: vm.rtl ? [...cols].reverse() : cols, columnGap: 16, margin: [0, 8, 0, 8] };
+/** Spacing between the page's blocks; an absent block takes none. */
+function spaced(nodes: Array<Node | null>, gap: number): Node[] {
+  // Between blocks only: a gap after the last one can spill onto an empty page.
+  return nodes.filter((n): n is Node => n !== null).map((n, i) => (i === 0 ? n : { stack: [n], margin: [0, gap, 0, 0] }));
 }
+
+/** Notes longer than this print before the closing group, so the group still fits on one page. */
+const NOTES_IN_CLOSING_MAX = 600;
+const CLOSING_GAP = 11;
 
 /**
- * The business's details, at the start side: right-to-left text in pdfmake-rtl keeps to its start edge, so an
- * end-aligned RTL block drifts (D-PDF5: the logo takes the end side instead).
+ * What every style prints after the parties: the table, then the closing (totals, payment, transfer, notes, signature)
+ * as one block that never splits, so the signature area is always on the last page with the totals (AC5).
  */
-function issuerBlock(k: Kit, nameSize: number): Node {
-  const { vm } = k;
-  return {
-    stack: [
-      k.text(vm.issuer.name, { bold: true, fontSize: nameSize }),
-      ...(vm.issuer.idLine ? [k.text(vm.issuer.idLine)] : []),
-      ...(vm.issuer.address ? [k.text(vm.issuer.address)] : []),
-      ...vm.issuer.contact.map((c) => k.num(c, { alignment: k.start })),
-    ],
-  };
+function body(k: LookKit, look: { table: Parameters<typeof linesTable>[1]; totals: Parameters<typeof totalsPanel>[1]; panels: Parameters<typeof transferPanel>[1] }): Array<Node | null> {
+  const notes = notesBlock(k);
+  const longNotes = (k.vm.notes?.length ?? 0) > NOTES_IN_CLOSING_MAX;
+  const closing = spaced([totalsPanel(k, look.totals), paymentPanel(k, look.panels), transferPanel(k, look.panels), longNotes ? null : notes, signatureArea(k, k.vm.signature)], CLOSING_GAP);
+  return [linesTable(k, look.table), longNotes ? notes : null, { unbreakable: true, stack: closing }];
 }
 
-/** The original/copy/draft mark in a box that never wraps. */
-function markBox(k: Kit, size: number): Node {
-  return { width: 80, table: { widths: ['*'], body: [[k.text(k.vm.mark, { bold: true, fontSize: size, alignment: 'center', noWrap: true, margin: [4, 2, 4, 2] })]] }, layout: { hLineColor: () => k.vm.ink, vLineColor: () => k.vm.ink } };
-}
-
-function totalsBlock(k: Kit, opts: { boxed: boolean; grandSize: number; width: number }): Node {
-  const { vm } = k;
-  const rows = [
-    ...vm.totals.map((t) => k.pair(t.label, t.value, { margin: [0, 2, 0, 2] })),
-    { ...k.rule(opts.boxed ? 2 : 1.5, [0, 4, 0, 4], opts.width) },
-    k.pair(vm.grand.label, vm.grand.value, { bold: true, fontSize: opts.grandSize }),
-    ...(vm.pricesIncludeVat ? [k.text(vm.labels.vatIncluded, { fontSize: 8, margin: [0, 2, 0, 0] })] : []),
-  ];
-  const block = { width: opts.width, stack: rows };
-  const spacer = { width: '*', text: '' };
-  // The totals sit at the end side: right in English, left in Hebrew and Arabic.
-  return { columns: vm.rtl ? [block, spacer] : [spacer, block], margin: [0, 10, 0, 10] };
-}
-
-function closing(k: Kit, size = 9): Node[] {
-  const { vm } = k;
-  return [
-    ...(vm.payment.length ? [{ stack: vm.payment.map((p) => k.pair(p.label, p.value, { fontSize: size })), margin: [0, 6, 0, 6] }] : []),
-    ...(vm.notes ? [k.text(vm.labels.notes, { bold: true, fontSize: size }), k.text(vm.notes, { fontSize: size })] : []),
-  ];
-}
-
-function linesTable(k: Kit, opts: { widths: (string | number)[]; withUnitPrice: boolean; grid: boolean; headerRule: number; padding: number }): Node {
-  const { vm } = k;
-  const body = lineRows(k, { withUnitPrice: opts.withUnitPrice, header: { bold: true, fontSize: 9 }, cell: {} });
-  return {
-    table: { headerRows: 1, widths: opts.widths, body },
-    rtl: vm.rtl,
-    layout: {
-      hLineWidth: (i: number, node: { table: { body: unknown[] } }) => (i === 1 ? opts.headerRule : opts.grid || i === 0 || i === node.table.body.length ? 1 : 0.5),
-      vLineWidth: () => (opts.grid ? 1 : 0),
-      hLineColor: () => vm.ink,
-      vLineColor: () => vm.ink,
-      paddingTop: () => opts.padding,
-      paddingBottom: () => opts.padding,
-    },
-    margin: [0, 6, 0, 0],
-  };
-}
+const SIDE = 40;
+const BAND = 40;
 
 const PROFESSIONAL: StyleDefinition = {
-  fonts: { he: ['FrankRuhl', 'ThmanyahSerif'], en: ['FrankRuhl', 'ThmanyahSerif'], ar: ['ThmanyahSerif', 'FrankRuhl'] },
+  fonts: {
+    he: { head: ['FrankRuhl', 'ThmanyahSerif'], body: SANS.he },
+    ar: { head: ['ThmanyahSerif', 'FrankRuhl'], body: SANS.ar },
+    en: { head: ['FrankRuhl', 'ThmanyahSerif'], body: SANS.en },
+  },
   layout: (k) => {
-    const { vm } = k;
-    const logo = logoNode(k, [120, 60]);
-    const logoCol = { width: 130, stack: [logo ?? { text: '' }] };
-    const head = { columns: vm.rtl ? [logoCol, { width: '*', ...issuerBlock(k, 15) }] : [{ width: '*', ...issuerBlock(k, 15) }, logoCol], columnGap: 20 };
-    const titleRow = {
-      columns: [
-        { stack: [k.text(`${vm.title} ${vm.labels.no} `, { bold: true, fontSize: 20 }), ...(vm.legalTitle ? [k.text(vm.legalTitle, { fontSize: 11 })] : [])], width: '*' },
-        markBox(k, 11),
-      ].map((c) => c),
-      columnGap: 12,
-    };
-    const number = k.num(vm.number, { bold: true, fontSize: 20, alignment: k.start });
-    return documentFrame(k, [head, k.rule(3, [0, 10, 0, 10]), { ...titleRow, columns: vm.rtl ? [...titleRow.columns].reverse() : titleRow.columns }, number, parties(k, { boxed: true, nameSize: 12 }), linesTable(k, { widths: [18, '*', 40, 70, 75], withUnitPrice: true, grid: true, headerRule: 2, padding: 4 }), totalsBlock(k, { boxed: true, grandSize: 13, width: 230 }), ...closing(k)], [40, 44, 40, 50]);
+    const { p } = k;
+    const margins: [number, number, number, number] = [SIDE, 34, SIDE, 50];
+    const logo = imageNode(k.vm.logo, [110, 56], { alignment: k.end });
+    const letterhead = k.row([{ width: '*', ...businessBlock(k, { nameSize: 15, nameColor: p.accent }) }, ...(logo ? [{ width: 110, stack: [logo] }] : [])], 20);
+    const hairline = { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 595 - 2 * SIDE, y2: 0, lineWidth: 0.75, lineColor: p.hair }] };
+    const parties = k.row([{ width: '*', ...customerBlock(k) }, { width: 220, ...metaTable(k) }], 24);
+    return lookFrame(k, {
+      font: PROFESSIONAL.fonts[k.vm.language].body[0]!,
+      margins,
+      content: spaced([letterhead, hairline, heading(k, { size: 20, tag: tag(k, { fill: p.tint, color: p.accent }) }), noticeBox(k), parties, ...body(k, { table: { header: 'tint', rows: 'lines' }, totals: 'tint', panels: 'tint' })], 11),
+      background: background({ topBand: { height: 8, color: p.accent }, footerBand: { height: BAND, color: p.accent } }),
+      header: runningHeader(k, { side: SIDE, top: 14, color: p.ink }),
+      footer: footerOverBand(k, { bottom: margins[3], band: BAND, side: SIDE, accentColor: p.white, lines: [k.text(registrationLine(k), { fontSize: 7, color: p.white })] }),
+    });
   },
 };
 
 const MODERN: StyleDefinition = {
-  fonts: { he: ['PlexHebrew', 'ThmanyahSans'], en: ['PlexLatin', 'PlexHebrew', 'ThmanyahSans'], ar: ['ThmanyahSans', 'PlexHebrew'] },
+  fonts: same(SANS),
   layout: (k) => {
-    const { vm } = k;
-    const logo = logoNode(k, [96, 48]);
-    const logoCol = { width: '*', stack: [logo ?? { text: '' }] };
-    const top = { columns: vm.rtl ? [markBox(k, 9), logoCol] : [logoCol, markBox(k, 9)] };
-    const strip = {
-      columns: [...vm.meta, vm.grand].map((m) => ({ stack: [k.text(m.label, { fontSize: 8 }), k.num(m.value, { bold: true, fontSize: 12, alignment: k.start })] })),
-      columnGap: 12,
-      margin: [0, 6, 0, 10],
+    const { p, vm } = k;
+    const margins: [number, number, number, number] = [SIDE, 34, SIDE, 50];
+    const logo = imageNode(vm.logo, [92, 46], { alignment: 'center' });
+    const titleBlock = { width: '*', stack: [heading(k, { size: 24, color: p.white, legalColor: p.white, tag: tag(k, { fill: p.white, color: p.accent }) }), k.text(vm.issuer.name, { bold: true, color: p.white, margin: [0, 4, 0, 0] })] };
+    const plate = logo ? [{ width: 104, ...panel(k, [logo], { fill: p.white, padding: 6 }) }] : [];
+    // The band is content (page 1 only), bled past the margins: it grows with the title instead of a fixed height.
+    const band = {
+      table: { widths: ['*'], body: [[k.row([titleBlock, ...plate], 16)]] },
+      rtl: k.rtl,
+      layout: { hLineWidth: () => 0, vLineWidth: () => 0, fillColor: () => p.accent, paddingLeft: () => SIDE, paddingRight: () => SIDE, paddingTop: () => 22, paddingBottom: () => 18 },
+      margin: [-SIDE, -margins[1], -SIDE, 0],
     };
-    return documentFrame(
-      k,
-      [
-        top,
-        k.text(vm.title, { bold: true, fontSize: 28, margin: [0, 14, 0, 0] }),
-        { columns: vm.rtl ? [{ width: '*', text: '' }, { ...k.num(vm.number, { fontSize: 18 }), width: 'auto' }, { ...k.text(vm.labels.no, { fontSize: 18 }), width: 'auto' }] : [{ ...k.text(vm.labels.no, { fontSize: 18 }), width: 'auto' }, { ...k.num(vm.number, { fontSize: 18, alignment: 'left' }), width: 'auto' }, { width: '*', text: '' }], columnGap: 6 },
-        ...(vm.legalTitle ? [k.text(vm.legalTitle, { fontSize: 10 })] : []),
-        k.rule(2, [0, 10, 0, 6]),
-        { ...strip, columns: vm.rtl ? [...strip.columns].reverse() : strip.columns },
-        { columns: vm.rtl ? [vm.customer ? partiesStack(k, vm.labels.billTo, vm.customer) : { text: '' }, partiesStack(k, vm.labels.from, { name: vm.issuer.name, idLine: vm.issuer.idLine, address: vm.issuer.address })] : [partiesStack(k, vm.labels.from, { name: vm.issuer.name, idLine: vm.issuer.idLine, address: vm.issuer.address }), vm.customer ? partiesStack(k, vm.labels.billTo, vm.customer) : { text: '' }], columnGap: 24 },
-        linesTable(k, { widths: [16, '*', 40, 70, 75], withUnitPrice: true, grid: false, headerRule: 2, padding: 7 }),
-        totalsBlock(k, { boxed: false, grandSize: 18, width: 250 }),
-        ...closing(k),
-      ],
-      [40, 40, 40, 50],
-    );
+    const parties = k.row([{ width: '*', ...customerBlock(k) }, { width: '*', ...fromBlock(k) }], 24);
+    return lookFrame(k, {
+      font: SANS[vm.language][0]!,
+      margins,
+      content: spaced([band, noticeBox(k), parties, figuresStrip(k), ...body(k, { table: { header: 'solid', rows: 'zebra' }, totals: 'solid', panels: 'tint' })], 12),
+      background: background({ topBand: { height: 28, color: p.accent, laterPagesOnly: true }, footerBand: { height: BAND, color: p.tint } }),
+      header: runningHeader(k, { side: SIDE, top: 9, color: p.white }),
+      footer: footerOverBand(k, { bottom: margins[3], band: BAND, side: SIDE, accentColor: p.accent, lines: [k.text(registrationLine(k), { fontSize: 7 })] }),
+    });
   },
 };
 
-function partiesStack(k: Kit, heading: string, party: { name: string; idLine: string | null; address: string | null }): Node {
-  return { stack: [k.text(heading, { fontSize: 8, bold: true }), k.text(party.name, { bold: true, fontSize: 12 }), ...(party.idLine ? [k.text(party.idLine)] : []), ...(party.address ? [k.text(party.address)] : [])], margin: [0, 4, 0, 8] };
-}
+const MINIMAL_SIDE = 56;
 
 const MINIMAL: StyleDefinition = {
-  fonts: { he: ['Assistant', 'ThmanyahSans'], en: ['Assistant', 'ThmanyahSans'], ar: ['ThmanyahSans', 'Assistant'] },
+  fonts: same({ he: ['Assistant', 'ThmanyahSans'], ar: ['ThmanyahSans', 'Assistant'], en: ['Assistant', 'ThmanyahSans'] }),
   layout: (k) => {
-    const { vm } = k;
-    const logo = logoNode(k, [72, 36]);
-    const title = { stack: [k.text(`${vm.title}`, { bold: true, fontSize: 15 }), k.num(vm.number, { fontSize: 15, alignment: k.start }), k.text(vm.legalTitle ? `${vm.mark} · ${vm.legalTitle}` : vm.mark, { fontSize: 8 })] };
-    const issuerLine = [vm.issuer.name, vm.issuer.idLine, vm.issuer.address, ...vm.issuer.contact].filter(Boolean).join(' · ');
-    return documentFrame(
-      k,
-      [
-        { columns: vm.rtl ? [logo ?? { text: '' }, title].reverse() : [title, logo ?? { text: '' }] },
-        parties(k, { boxed: false, nameSize: 11 }),
-        linesTable(k, { widths: [14, '*', 36, 64, 70], withUnitPrice: true, grid: false, headerRule: 0.75, padding: 6 }),
-        totalsBlock(k, { boxed: false, grandSize: 14, width: 220 }),
-        ...closing(k, 8),
-        k.text(issuerLine, { fontSize: 8, margin: [0, 24, 0, 0] }),
-      ],
-      [56, 56, 56, 50],
-      7,
-    );
+    const { p, vm } = k;
+    const margins: [number, number, number, number] = [MINIMAL_SIDE, 44, MINIMAL_SIDE, 56];
+    const logo = imageNode(vm.logo, [72, 36], { alignment: k.end });
+    // Spike gap 6: the logo has its own fixed column, so the title can never run into it.
+    const top = k.row([{ width: '*', stack: [heading(k, { size: 17, tag: tag(k, { fill: p.tint, color: p.accent }) }), k.text(vm.issuer.name, { color: p.muted, margin: [0, 4, 0, 0] })] }, ...(logo ? [{ width: 72, stack: [logo] }] : [])], 20);
+    const parties = k.row([{ width: '*', ...customerBlock(k) }, { width: 200, ...metaTable(k) }], 24);
+    // Spike gap 9: every business detail, complete, in the footer band.
+    const details = [k.text([vm.issuer.name, vm.issuer.idLine, vm.issuer.address].filter(Boolean).join(' · '), { fontSize: 7, color: p.white, bold: true }), ...(vm.issuer.contact.length ? [k.text(vm.issuer.contact.join(' · '), { fontSize: 7, color: p.white })] : [])];
+    return lookFrame(k, {
+      font: MINIMAL.fonts[vm.language].body[0]!,
+      margins,
+      content: spaced([top, noticeBox(k), parties, ...body(k, { table: { header: 'tint', rows: 'airy' }, totals: 'tint', panels: 'plain' })], 14),
+      background: background({ topBand: { height: 5, color: p.accent }, footerBand: { height: BAND, color: p.accent } }),
+      header: runningHeader(k, { side: MINIMAL_SIDE, top: 18, color: p.ink }),
+      footer: footerOverBand(k, { bottom: margins[3], band: BAND, side: MINIMAL_SIDE, accentColor: p.white, lines: details }),
+    });
   },
 };
 
@@ -175,7 +154,13 @@ export function styleOf(key: string): DocumentStyle {
   return (DOCUMENT_STYLES as readonly string[]).includes(key) ? (key as DocumentStyle) : 'PROFESSIONAL';
 }
 
-export function layoutDocument(vm: PdfViewModel, style: DocumentStyle): Node {
+/** MUT-1614: which look a render uses. DOCUMENT_LOOK_V2, read at render time, so a document re-prints in the look that is on. */
+export interface LookOptions {
+  lookV2?: boolean;
+}
+
+export function layoutDocument(vm: PdfViewModel, style: DocumentStyle, look: LookOptions = {}): Node {
+  if (!look.lookV2) return layoutDocumentV1(vm, style);
   const definition = STYLES[style];
-  return definition.layout(kit(vm, definition.fonts[vm.language]));
+  return definition.layout(lookKit(vm, vm.accent, definition.fonts[vm.language]));
 }

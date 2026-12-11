@@ -10,7 +10,7 @@ paths:
   - src/hosted/pages/auth/SetupPage.tsx
   - src/hosted/pages/views/DocumentsList.tsx
   - src/hosted/pages/views/PaymentsList.tsx
-  - src/hosted/pages/you/YouApp.tsx
+  - src/hosted/pages/settings/SettingsPanes.tsx
   - src/hosted/components/ChangePasswordDrawer.tsx
   - src/hosted/components/FilterControls.tsx
   - src/hosted/components/IncomeCaptureDrawer.tsx
@@ -19,7 +19,6 @@ paths:
   - src/hosted/components/ExpenseDrawer.tsx
   - src/hosted/components/ProfileCreateDrawer.tsx
   - src/hosted/components/ProfileEditForm.tsx
-  - src/hosted/components/ProfilesManageDrawer.tsx
   - src/hosted/components/Drawer.tsx
   - src/hosted/components/Brand.tsx
   - src/hosted/components/TermsEnglishNote.tsx

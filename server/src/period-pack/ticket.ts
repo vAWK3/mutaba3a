@@ -15,6 +15,8 @@ export const DOWNLOAD_TYPES = ['report', 'receipts', 'documents'] as const;
 export type DownloadType = (typeof DOWNLOAD_TYPES)[number];
 /** MUT-1336 (ADR-248 addendum): the receipts library's selection zip. Not a period type: it has no months. */
 export const SELECTION_TYPE = 'receipts-selection';
+/** MUT-1636: the issued documents' selection zip (the documents list's Download), by id or by the list's filter. */
+export const ISSUED_SELECTION_TYPE = 'issued-selection';
 /** MUT-1336: most receipts one selection zip may hold; a ticket's `ids` never exceed it. */
 export const SELECTION_MAX_FILES = 200;
 export type DownloadKind = 'member' | 'accountant' | 'link';
@@ -34,8 +36,23 @@ const SelectionFilterSchema = z
   .strict();
 export type SelectionFilterClaim = z.infer<typeof SelectionFilterSchema>;
 
+/** MUT-1636: the documents list's filter as the zip takes it (the same keys as a bulk send's), checked at the mint. */
+const IssuedFilterSchema = z
+  .object({
+    state: z.enum(['unpaid', 'overdue', 'paid', 'cancelled']).optional(),
+    notSent: z.literal(true).optional(),
+    q: z.string().min(1).max(100).optional(),
+    from: IsoDay.optional(),
+    to: IsoDay.optional(),
+    docType: z.string().max(40).optional(),
+    customerId: z.string().uuid().optional(),
+    currency: z.string().length(3).optional(),
+  })
+  .strict();
+export type IssuedFilterClaim = z.infer<typeof IssuedFilterSchema>;
+
 const ClaimsSchema = z.object({
-  type: z.enum([...DOWNLOAD_TYPES, SELECTION_TYPE]),
+  type: z.enum([...DOWNLOAD_TYPES, SELECTION_TYPE, ISSUED_SELECTION_TYPE]),
   kind: z.enum(['member', 'accountant', 'link']),
   org: z.string().uuid(),
   /** The user id (member, accountant) or the share-link viewer id (link). */
@@ -53,13 +70,17 @@ const ClaimsSchema = z.object({
   /** MUT-1336: a `receipts-selection` ticket names its receipts by id (unique, at most 200) or by the library's filter, never both. */
   ids: z.array(z.string().uuid()).min(1).max(SELECTION_MAX_FILES).optional(),
   filter: SelectionFilterSchema.optional(),
+  /** MUT-1636: an `issued-selection` ticket names its documents by id (the `ids` above) or by this filter, never both. */
+  issuedFilter: IssuedFilterSchema.optional(),
 });
 export type TicketClaims = z.infer<typeof ClaimsSchema>;
 
-/** Only a selection ticket carries `ids` or `filter`, and it carries exactly one of them (unique ids). */
+/** Only a selection ticket carries `ids` or a filter, and it carries exactly one of them (unique ids); each type its own filter. */
 function wellFormed(claims: TicketClaims): boolean {
-  const named = (claims.ids ? 1 : 0) + (claims.filter ? 1 : 0);
-  if (claims.type !== SELECTION_TYPE) return named === 0;
+  const named = (claims.ids ? 1 : 0) + (claims.filter ? 1 : 0) + (claims.issuedFilter ? 1 : 0);
+  if (claims.type !== SELECTION_TYPE && claims.type !== ISSUED_SELECTION_TYPE) return named === 0;
+  if (claims.type === SELECTION_TYPE && claims.issuedFilter) return false;
+  if (claims.type === ISSUED_SELECTION_TYPE && claims.filter) return false;
   return named === 1 && (!claims.ids || new Set(claims.ids).size === claims.ids.length);
 }
 

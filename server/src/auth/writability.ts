@@ -204,7 +204,7 @@ export function accountantScopes(): readonly Scope[] {
  * MUT-1336: the receipts library's zip ticket is one too (the ids or filter ride in the body; a ticket is minted, nothing stored).
  * They pass the accountant's method gate, then the same scope check a GET gets, and the store guard still refuses any write.
  */
-export const ACCOUNTANT_READ_POSTS: ReadonlySet<string> = new Set(['POST /v1/customers/:customerId/statement/pdf', 'POST /v1/receipts/zip-ticket']);
+export const ACCOUNTANT_READ_POSTS: ReadonlySet<string> = new Set(['POST /v1/customers/:customerId/statement/pdf', 'POST /v1/receipts/zip-ticket', 'POST /v1/issued-documents/zip-ticket']);
 
 /**
  * MUT-507 (ADR-448 decision 2): the invoice inbox is not offered to accountants in v1; tagged payments:read, its reads
@@ -212,7 +212,7 @@ export const ACCOUNTANT_READ_POSTS: ReadonlySet<string> = new Set(['POST /v1/cus
  */
 const INVOICE_INBOX_READS = ['GET /v1/income-invoices', 'GET /v1/income-invoices/counts', 'GET /v1/income-invoices/:invoiceId', 'GET /v1/income-invoices/:invoiceId/file', 'GET /v1/invoice-copies', 'GET /v1/invoice-copies/emails'];
 
-export const ACCOUNTANT_EXCLUDED_ROUTES: ReadonlySet<string> = new Set(['GET /v1/retainers/:agreementId/charges', 'GET /v1/expenses/:expenseId/move-preview', 'GET /v1/business-lookup', ...INVOICE_INBOX_READS]);
+export const ACCOUNTANT_EXCLUDED_ROUTES: ReadonlySet<string> = new Set(['GET /v1/retainers/:agreementId/charges', 'GET /v1/expenses/:expenseId/move-preview', 'GET /v1/expenses/without-receipt', 'GET /v1/business-lookup', ...INVOICE_INBOX_READS, 'GET /v1/review', 'GET /v1/review/counts']);
 
 /**
  * MUT-559 (D1): whether an accountant may call the GET `endpoint` (`METHOD /hono/:path`) whose `requireScope` tags are

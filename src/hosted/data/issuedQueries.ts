@@ -1,6 +1,6 @@
 import { BILLING_KEY } from './billingQueries';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiError, api, type IssueDocumentRequest, type IssuedDocType, type IssuedDocument } from '../api/client';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiError, api, type IssuedDocumentsQuery, type IssueDocumentRequest, type IssuedDocType, type IssuedDocument, type SendIssuedDocumentRequest, type SentIssuedDocument } from '../api/client';
 import { profileKey } from '../session/me';
 import { issuesElsewhere, setupKey, useIssuer, useIssuingSetup } from './issuingQueries';
 import { useMeOrNull } from '../session/me';
@@ -22,6 +22,33 @@ export function useIssuedDocuments(profileId: string, filter: { customerId?: str
     queryFn: ({ signal }) => api.issuedDocuments(profileId, filter, signal),
     retry: noRetryOn404,
     enabled,
+  });
+}
+
+/**
+ * MUT-1594: every document of the list, page after page by the cursor (no 50 cap), for the chosen chip, search, sort and
+ * month. The query key carries the whole filter, so a different one is a different result.
+ */
+export function useIssuedDocumentList(profileId: string, query: Omit<IssuedDocumentsQuery, 'cursor'>, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: issuedKey(profileId, 'pages', JSON.stringify(query)),
+    queryFn: ({ pageParam, signal }) => api.issuedDocuments(profileId, { ...query, cursor: pageParam }, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor,
+    retry: noRetryOn404,
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** MUT-1594: the chips' counts, for the same filters minus the state (counts only, never money). */
+export function useIssuedDocumentCounts(profileId: string, query: Omit<IssuedDocumentsQuery, 'cursor' | 'state' | 'sort'>, enabled = true) {
+  return useQuery({
+    queryKey: issuedKey(profileId, 'counts', JSON.stringify(query)),
+    queryFn: ({ signal }) => api.issuedDocumentCounts(profileId, query, signal),
+    retry: noRetryOn404,
+    enabled,
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -51,6 +78,11 @@ export function useDocumentPreview(profileId: string, body: IssueDocumentRequest
   });
 }
 
+/** MUT-1580 (Q4): the due date a new invoice starts with: this customer's last, the profile's last, the legacy terms, or nothing. */
+export function useDueSuggestion(profileId: string, customerId: string | null, enabled = true) {
+  return useQuery({ queryKey: issuedKey(profileId, 'due-suggestion', customerId ?? ''), queryFn: ({ signal }) => api.dueSuggestion(profileId, customerId, signal), enabled, staleTime: 30_000, retry: false });
+}
+
 /** Issue. On success everything the document touched refetches: the lists, its Owed or Received, the summaries. */
 export function useIssueDocument(profileId: string) {
   const queryClient = useQueryClient();
@@ -63,6 +95,30 @@ export function useIssueDocument(profileId: string) {
       // The plan's document meter, and the pilot's first invoice (its milestone, MUT-758).
       void queryClient.invalidateQueries({ queryKey: BILLING_KEY });
     },
+  });
+}
+
+/** MUT-1411: send an issued document to a customer's email. The document refetches (its delivery line), and the customer when its email was saved. */
+export function useSendIssuedDocument(profileId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ documentId, body, key }: { documentId: string; body: SendIssuedDocumentRequest; key: string }): Promise<SentIssuedDocument> => api.sendIssuedDocument(profileId, documentId, body, key),
+    onSuccess: (_sent, { documentId }) => {
+      void queryClient.invalidateQueries({ queryKey: issuedKey(profileId, 'doc', documentId) });
+      void queryClient.invalidateQueries({ queryKey: issuedKey(profileId, 'list') });
+      void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'customer') });
+      void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'directory', 'customers') });
+    },
+  });
+}
+
+/** MUT-1411: has this address agreed to get documents by email? Asked only for a complete address. */
+export function useDigitalConsent(profileId: string, email: string | null) {
+  return useQuery({
+    queryKey: profileKey(profileId, 'document-consent', email ?? ''),
+    queryFn: () => api.documentConsents(profileId, email!),
+    enabled: email !== null,
+    staleTime: 0,
   });
 }
 
@@ -87,6 +143,44 @@ export function openPdf(blob: Blob, filename: string) {
   link.rel = 'noopener';
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/** How long a viewed PDF's blob URL outlives the tab's load, so the viewer's own print and save still reach it. */
+export const PDF_VIEW_REVOKE_MS = 60_000;
+
+/**
+ * MUT-1583: "View the PDF" in a new tab, the browser's own viewer (pages, zoom, print), downloading nothing. The tab
+ * opens inside the click (a popup blocker only allows that) and shows `loadingLabel` until the PDF has been fetched; it
+ * then holds the PDF full screen under `title`. A failed fetch closes the tab and rejects, so the caller shows its toast.
+ * The blob URL is revoked once the tab has loaded it, not before. Blocked tab: the file is saved instead.
+ */
+export async function viewPdfInTab(fetchPdf: () => Promise<Blob>, { title, loadingLabel, dir }: { title: string; loadingLabel: string; dir: 'ltr' | 'rtl' }): Promise<void> {
+  const tab = window.open('', '_blank');
+  if (tab) {
+    tab.document.title = title;
+    tab.document.documentElement.dir = dir;
+    tab.document.body.style.cssText = 'margin:0;font-family:system-ui,sans-serif;display:grid;place-items:center;height:100vh';
+    tab.document.body.textContent = loadingLabel;
+  }
+  let blob: Blob;
+  try {
+    blob = await fetchPdf();
+  } catch (error) {
+    tab?.close();
+    throw error;
+  }
+  if (!tab || tab.closed) {
+    if (!tab) openPdf(blob, `${title}.pdf`);
+    return;
+  }
+  const url = URL.createObjectURL(blob);
+  const frame = tab.document.createElement('iframe');
+  frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0';
+  frame.title = title;
+  frame.addEventListener('load', () => window.setTimeout(() => URL.revokeObjectURL(url), PDF_VIEW_REVOKE_MS), { once: true });
+  frame.src = url;
+  tab.document.body.style.cssText = 'margin:0';
+  tab.document.body.replaceChildren(frame);
 }
 
 /**
@@ -114,4 +208,40 @@ export function useIssueWithPayment(profile: HostedProfile): { canIssue: boolean
   const setup = useIssuingSetup(profile.id, eligible);
   const issuer = useIssuer(profile.id, eligible && !!setup.data?.canIssue);
   return { canIssue: eligible && !!setup.data?.canIssue, defaultPreference: issuer.data?.defaultDocumentsPreference ?? 'ON_PAYMENT' };
+}
+
+/**
+ * MUT-1590: print a PDF blob (a counted PRINT copy) through a hidden same-origin frame and the browser's print dialog.
+ * The blob URL is revoked after `afterprint` or after a minute. When the browser refuses to print the frame (some
+ * Safari versions), `fallback` runs instead (the viewer tab).
+ */
+export function printPdfBlob(blob: Blob, fallback: () => void): void {
+  const url = URL.createObjectURL(blob);
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'position:fixed;inset-inline-end:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+  frame.setAttribute('aria-hidden', 'true');
+  const cleanup = () => {
+    URL.revokeObjectURL(url);
+    frame.remove();
+  };
+  frame.addEventListener(
+    'load',
+    () => {
+      const view = frame.contentWindow;
+      try {
+        if (!view) throw new Error('no window');
+        view.addEventListener('afterprint', cleanup, { once: true });
+        view.focus();
+        view.print();
+      } catch {
+        cleanup();
+        fallback();
+        return;
+      }
+      window.setTimeout(cleanup, PDF_VIEW_REVOKE_MS);
+    },
+    { once: true },
+  );
+  frame.src = url;
+  document.body.append(frame);
 }

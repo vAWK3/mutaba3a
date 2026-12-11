@@ -13,11 +13,12 @@ import { mintTicket, SELECTION_MAX_FILES, SELECTION_TYPE, type DownloadKind, typ
  */
 export { downloadUnavailable, recheckAccess, type RecheckContext } from './access.js';
 export { monthRange, resolveAsOf, PERIOD_MAX_MONTHS, type PeriodRange } from './range.js';
-export { collectIssued, collectRows, type IssuedLine, type PeriodRows } from './rows.js';
+export { collectIssued, collectRows, issuedSelectionLines, type IssuedLine, type PeriodRows } from './rows.js';
 export { buildReport, XLSX_MIME } from './report.js';
-export { documentsZip, receiptsZip, selectionZip, ZIP_MIME, RECEIPT_IDLE_MS, type IssuedPdfFile, type SelectionFile } from './receipts-zip.js';
+export { documentsZip, issuedSelectionZip, receiptsZip, selectionZip, ZIP_MIME, RECEIPT_IDLE_MS, type IssuedPdfFile, type SelectionFile } from './receipts-zip.js';
 export { planSelection, receiptNotFound, selectionFilename, selectionIndexCells, selectionIndexHeaders, selectionPaths, selectionRows, slugOf, type SelectionPlan, type SelectionRequest, type SelectionScope } from './selection.js';
-export { DOWNLOAD_TYPES, SELECTION_MAX_FILES, SELECTION_TYPE, TICKET_TTL_MS, verifyTicket, type SelectionFilterClaim, type DownloadKind, type DownloadType, type TicketClaims, type VerifiedTicket } from './ticket.js';
+export { mintTicket } from './ticket.js';
+export { DOWNLOAD_TYPES, ISSUED_SELECTION_TYPE, SELECTION_MAX_FILES, SELECTION_TYPE, TICKET_TTL_MS, verifyTicket, type SelectionFilterClaim, type DownloadKind, type DownloadType, type TicketClaims, type VerifiedTicket } from './ticket.js';
 export { type CollectOptions } from './rows.js';
 export { refusalFragment, safeReturnTo } from './return-to.js';
 

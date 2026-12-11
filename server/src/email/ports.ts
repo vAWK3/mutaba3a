@@ -1,3 +1,4 @@
+import type { IssuedDocType } from '../issuing/types.js';
 import type { UserLocale } from '../repositories/ports.js';
 import type { RegistrationField } from '../tax-identity/business-type.js';
 import type { SupportPriorityLevel } from '../support/clock.js';
@@ -92,6 +93,11 @@ export const TEMPLATE_IDS = [
   'support-nudge',
   // MUT-1246 (ADR-478): Monday's support numbers to the operators.
   'support-weekly',
+  // MUT-1245 (ADR-500): to the operators: a person booked a callback; a booked call starts in 30 minutes.
+  'support-call-booked',
+  'support-call-reminder',
+  // MUT-1435 (epic MUT-1400): an issued document sent to a customer, as a link to its PDF.
+  'issued-document',
 ] as const;
 export type MailTemplateId = (typeof TEMPLATE_IDS)[number];
 
@@ -202,6 +208,13 @@ export interface SupportReplyBy {
   time: string;
 }
 
+/** MUT-1245: a call's alert to an operator. */
+export interface SupportCallMailVars {
+  kind: 'online' | 'callback';
+  at: SupportReplyBy;
+  link: string;
+}
+
 /** To an operator: category, priority, when the reply is due, the working minutes left (null once late) and the console link. No text. */
 export interface SupportAlertMailVars {
   category: SupportCategory;
@@ -236,6 +249,9 @@ export interface TemplateVars {
   'support-nudge': SupportAlertMailVars & { stage: 'due_soon' | 'late' };
   /** MUT-1246: last week (Monday to Sunday, Jerusalem days) against the week before. */
   'support-weekly': { from: CalendarDay; to: CalendarDay; last: SupportWeeklyNumbers; before: SupportWeeklyNumbers };
+  /** MUT-1245 (ADR-500): to an operator: the call's kind, its time (the desk's clock) and the console link. Never the phone, never a text. */
+  'support-call-booked': SupportCallMailVars;
+  'support-call-reminder': SupportCallMailVars;
   /**
    * MUT-1233 (ADR-159 §5 exception, like `accountant-message`): the issue's words, written by an operator and approved for the
    * month: `subject` is the operator's line (the template adds «פרסומת:» and the month), `headline` the Markdown's first heading
@@ -446,6 +462,12 @@ export interface TemplateVars {
    * by email (the mute token, accountant-messages/mute-token.ts). Reply-To is the accountant's own address.
    */
   'accountant-message': { accountantName: string; lines: string[]; link: string; offLink: string };
+  /**
+   * MUT-1435 (epic MUT-1400, ADR-159 §5 override log): to a customer, an issued document as a link to its PDF (no attachment). It
+   * names the business, the document's type and its display number (an identifier, never an amount or a date) and how long
+   * the link works. The mail is in the document's language; Reply-To is the issuer's own address. No amount in the subject or the body.
+   */
+  'issued-document': { businessName: string; docType: IssuedDocType; documentNumber: string; link: string; validDays: number };
   /**
    * MUT-1410 (epic MUT-1400, ADR-474 d5): to every owner of a business profile when their accountant saves a change to its
    * business details: who, which profile, and the names of the fields changed (never a value: no ID, company or file

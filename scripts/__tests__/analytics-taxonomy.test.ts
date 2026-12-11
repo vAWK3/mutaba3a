@@ -144,6 +144,74 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.58.0': '4d0ff7ec0ed5e78c72645545d2dd254d81fe4614becd656b822376827dc1b635',
   // MUT-1408 (epic MUT-1400): client_search_used (matched_field, place), portal; on top of 2.58.0 (MUT-1209/1220 and MUT-1409's 2.57.0).
   '2.59.0': '2d3913eb6121f9e84446511b220d67a40329098fdc9b92ac8836306a16e15e9f',
+  // MUT-1537 (epic MUT-1530): nav_bar_opened gains profile_kind; page_profile_switched, entries_sheet_opened, business_profile_prompt_action, invoice_inbox_opened, issue_document_started (phone); receipt_email_sheet_opened `menu` marked retired.
+  '2.60.0': '52881784a3c444e07e79f13fa6699a871964a04ab8ef88879eb0a9656f2f7046',
+  // MUT-1536: entries_sheet_opened.from gains grabber (the Capture bar's grabber opens the entries page).
+  '2.61.0': '045ee83a6178f4e2a2310fd97a17f0472061d7b1cd2b2922a5501a003576d929',
+  // MUT-1566 (epic MUT-1530/MUT-1534): expenses_place_opened (place), customer_statement_opened (phone); receipt_email_sheet_opened `strip` marked retired on the phone's Expenses page.
+  '2.62.0': '89554f651b9f27632c828fd984c8f57d637a5291a124e2bb8cb168b612d1679f',
+  // MUT-1256 (was 2.36.0 on this branch; renumbered twice as main moved on): conversion_recorded, expense_group_created, bill_created, invoicing_setup_completed, language_changed, home_view_changed, connect_approved, two_factor_enabled (portal only), before any code sends them.
+  '2.63.0': '385b4bfd52b612ae3530c634a1ff67660c6ca50352541abaa177add77b2cdfe8',
+  // MUT-1590 (epic MUT-1584): issued_document_action (portal, ios, android): action, doc_type, state, main.
+  '2.64.0': '86b8c782f88ba01b93cdb9eac3c7e62542b27ca46fe8945ca105f43be68958b9',
+  // MUT-1489 (epic MUT-1402): review_opened, review_item_opened, review_item_confirmed, review_item_rerouted, review_item_dismissed, review_undo (portal, ios, android).
+  '2.65.0': '9b179ef6dcbe0cc32d9a39acbe4e5e04029c4f373b8603aa7a1ebb94e0f44157',
+  // MUT-1578 (epic MUT-1404, plan mut-1580-1578): issues_elsewhere_info_opened, business_details_answered, payment_account_print_mark_moved (portal, ios, android).
+  '2.66.0': '47835150a1020ef9e3dcaabee6fbfea29101a4b9acf5fcdd47092993e135b8fc',
+  // MUT-1416 (epic MUT-1401): tax_identity_answered gains the optional `field` (business_type | activity), portal.
+  '2.67.0': '147578a88f1d4f24e97a5e5acb3ff8aa32a75bb74f5b7e863acbfa7777476aea',
+  // MUT-1580 (epic MUT-1404, plan mut-1580-1578): issue_document_transfer (portal, ios, android): doc_type, state, international, due_source, due_changed.
+  '2.68.0': 'bd1d754f5f18071a8238f75f783b2e5f2e9022c6a3767f9ed28a523e4c3b8ebe',
+  // MUT-1411 (epic MUT-1400): document_sent (portal, ios, android): channel.
+  '2.69.0': 'de3d2c208dad5834418ae1d7e82cce2dfc64a71842688ec50acefc46accc81b7',
+  // MUT-1414 (epic MUT-1401): income_recorded gains the optional `method` (cash | card | cheque | bank), portal.
+  '2.70.0': '0598505ff8a905b1e349a81f44568ffee9638d09d6415a4f23381a808cca2f77',
+  // MUT-1486: expense_view_opened.filter gains vat_period (the Date preset).
+  '2.71.0': 'dd3b31013272e7fe447917d52de5126f495cdc75ab48df174589d565e47f3d20',
+  // MUT-1412 (epic MUT-1400): client_drawer_opened, client_details_opened, client_number_set (source), tax_identity_edited (by), value_copied (field).
+  '2.72.0': '07bf8b4f01a268b844db89e421e7b731dae95d3cc656059b4af6dd03dc2d5bbb',
+  // MUT-1243 (epic MUT-1404): help_opened, help_topic_opened, help_search_used, help_topic_gap (portal); support_ask_opened and support_message_sent `door` gain page.
+  '2.73.0': '4c7278952b0a81a489cfdd3fee8667d38c36bc89f7b2131c8e11e068c02e6631',
+  // MUT-1621 (epic MUT-1400): client_created gains the optional `kind` (person | business).
+  '2.74.0': '2d19a3b3ebe408f8abee762bb85c7244b2aa32a8d62e7a65bbdb6e76ed092b5a',
+  // MUT-1421: receipt_kind_corrected (portal): from, to.
+  '2.75.0': 'f1c5d74f27aea7e211ccb0e1867336c88b11e77636731dca4eb709d83f77c3b3',
+  // MUT-1422: books_check_fix_opened and its twin gain the rules r10-r13 (2.76.0 is MUT-1443's).
+  '2.77.0': '8e42b7da5b453eb00a51d78393869e1dd5a90dd9da55252e0da72edd447a7264',
+  // MUT-1436 (epic MUT-1400): document_sent.channel gains sms (2.76.0 is reserved for MUT-1443).
+  '2.78.0': '94df8b62f5a629b04bd7e7402d976e036702aa15fe950cdb6511fbce3e792fa9',
+  // MUT-1443 (epic MUT-1401): cheque_recorded (place), cheque_read, cheque_state_changed, cheques_to_clear_opened (from).
+  '2.79.0': 'd5995d6d09970c44dce1a952d32c0b841d6086d03c4ffbd2b08ea73e48d1a15a',
+  // MUT-1577 / MUT-1387 (epic MUT-1404): help_opened, help_topic_opened, help_topic_gap gain the phone; language_changed gains from and source (and the phone); settings_opened, setting_info_opened (portal, ios, android).
+  '2.80.0': 'dc76bba8c16c1cbcd08b17b1ea4b05c185a2b64d739ae6168807f0ebf03690a6',
+  // MUT-1437 / MUT-1438 (epic MUT-1400): tax_identity_answered, tax_identity_later and client_search_used gain the phone (ios, android).
+  '2.82.0': 'f2e6bfa94061b2ed7aff151990f827cf4e0a0f700932360ca28642820485ca36',
+  // MUT-1451 (epic MUT-1400): client_documents_opened (layout), client_document_previewed (kind), client_documents_filtered (kind).
+  '2.83.0': 'e01e75b06e02d6e875ff042c849bbaa1c52b73c7831c3a515eb2db9775482f06',
+  // MUT-1582 (epic MUT-1400): customer_saved, send_after_issue_opened, send_after_issue_closed (portal); document_sent gains `recipients`.
+  '2.84.0': '50d5b56b09f590db738cde6ca4e99897753225ba2135268f350e05328b865757',
+  // MUT-1554: entries_sheet_opened.from gains swipe, chip and a11y_action (the feed sheet from the Capture bar, the Saved chip).
+  '2.85.0': '6518c3e304ee66ca0c91f346f8b249852b194c6e3bfe6693714955586f903555',
+  // MUT-1622 (epic MUT-1400): customer_saved, send_after_issue_opened, send_after_issue_closed gain the phone (ios, android). 2.85.0 is MUT-1554's.
+  '2.86.0': '63928492ff2a3d5775b2cec56f92dbd63e6ad5b2cb8b0fef6bf9bbcb4c1872bc',
+  // MUT-1651: needs_receipt_month_waived, needs_receipt_unwaived and no_receipt_bucket_opened (document-first money pages).
+  '2.87.0': '01be4030b1d55628e6c8f4749ddee798bd6f73e5b99f83d3804ebe3cc17a988e',
+  // MUT-1642
+  '2.88.0': '501b3a319aeda6bb2e6a0049b180553ac4b71167ad70df9678cd278c1e437440',
+  // MUT-1635 (epic MUT-1585): documents_list_filtered, document_preview_opened, documents_bulk_sent, documents_zip_downloaded, documents_zip_refused.
+  '2.89.0': '0f84c2bca0ea2d1c58f6d5f39f4428d3466353aca07b286eaa6536d1d4f403be',
+  // MUT-1657 (epic MUT-1404): profile_settings_opened (section, entry) and more_item_opened (item), portal, ios, android.
+  '2.90.0': '96469234e0fef275d82cd7a2f989b2dd3a0d32c633e1952a462e0dc938c87008',
+  // MUT-1245 (epic MUT-1238): support_call_picked (kind) and support_call_link_opened (portal and phone).
+  '2.91.0': '688b529c1742165b519a28ee6fc1d9b5ce61826c8a1264c078043b23ae1871f6',
+  // MUT-1663 (epic MUT-751): cohort on the six pilot events (billing opened, plans viewed, contact, first scan, first invoice, near cap). 2.95.0 is MUT-1696's.
+  '2.93.0': '313c890729f6c1e0be747635f73dc9c497e8d96f38934ec7b32b8ab25a5e54ee',
+  // MUT-1363/MUT-1364 (epic MUT-1362): review_also_in_opened (place); books_check_finding_applied and _dismissed gain rule r8; applied gains keep_side (here, other).
+  '2.94.0': 'fbe3ca0083cb9966b5abb48546d9f8b9d9e717108fae2b5f4f742389eadabc15',
+  // MUT-1696 (epic MUT-1101): notice_pilot_recap and notice_pilot_starter in the moment enums; pilot_recap_viewed place gains `sheet`.
+  '2.95.0': '09c1228e035736492248f8f833bd18d40a7a58ce5d09cff3dcd35f9c39589721',
+  // MUT-1615 (epic MUT-1611): letterhead_style_changed, letterhead_accent_changed, letterhead_signature_set, letterhead_preview_opened (portal).
+  '2.98.0': 'd99285c516dd90f1d5ee720b1ddd268c92b063bb6db3761b97a5d29dd7f363e4',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -332,15 +400,70 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       income_view_opened: ['portal', 'ios', 'android'],
       nav_bar_opened: ['ios', 'android'],
       special_sheet_opened: ['ios', 'android'],
+      // MUT-1537 (contract 2.60.0): the MUT-1530 navigation round.
+      page_profile_switched: ['ios', 'android'],
+      entries_sheet_opened: ['ios', 'android'],
+      business_profile_prompt_action: ['ios', 'android'],
+      invoice_inbox_opened: ['ios', 'android'],
+      issue_document_started: ['ios', 'android'],
+      issued_document_action: ['portal', 'ios', 'android'],
+      // MUT-1411 (contract 2.67.0): an issued document sent to a customer.
+      document_sent: ['portal', 'ios', 'android'],
+      // MUT-1582 (contract 2.84.0): business customers and the send after issuing.
+      customer_saved: ['portal', 'ios', 'android'],
+      send_after_issue_opened: ['portal', 'ios', 'android'],
+      send_after_issue_closed: ['portal', 'ios', 'android'],
+      // MUT-1412 (contract 2.71.0): the accountant's client drawer and Full details.
+      client_drawer_opened: ['portal', 'ios', 'android'],
+      client_details_opened: ['portal', 'ios', 'android'],
+      client_number_set: ['portal', 'ios', 'android'],
+      tax_identity_edited: ['portal', 'ios', 'android'],
+      value_copied: ['portal', 'ios', 'android'],
+      // MUT-1489 (contract 2.65.0): To review.
+      review_opened: ['portal', 'ios', 'android'],
+      review_item_opened: ['portal', 'ios', 'android'],
+      review_also_in_opened: ['portal', 'ios', 'android'],
+      review_item_confirmed: ['portal', 'ios', 'android'],
+      review_item_rerouted: ['portal', 'ios', 'android'],
+      review_item_dismissed: ['portal', 'ios', 'android'],
+      review_undo: ['portal', 'ios', 'android'],
+      // MUT-1421: a person corrected a To-review receipt's document kind.
+      receipt_kind_corrected: ['portal'],
+      needs_receipt_month_waived: ['portal', 'ios', 'android'],
+      needs_receipt_unwaived: ['portal', 'ios', 'android'],
+      no_receipt_bucket_opened: ['portal', 'ios', 'android'],
+      allocation_manual_entered: ['portal', 'ios', 'android'],
+      allocation_step_abandoned: ['portal', 'ios', 'android'],
+      documents_list_filtered: ['portal', 'ios', 'android'],
+      document_preview_opened: ['portal', 'ios', 'android'],
+      documents_bulk_sent: ['portal', 'ios', 'android'],
+      documents_zip_downloaded: ['portal', 'ios', 'android'],
+      letterhead_style_changed: ['portal'],
+      letterhead_accent_changed: ['portal'],
+      letterhead_signature_set: ['portal'],
+      letterhead_preview_opened: ['portal'],
+      documents_zip_refused: ['portal', 'ios', 'android'],
+      issues_elsewhere_info_opened: ['portal', 'ios', 'android'],
+      business_details_answered: ['portal', 'ios', 'android'],
+      payment_account_print_mark_moved: ['portal', 'ios', 'android'],
+      issue_document_transfer: ['portal', 'ios', 'android'],
+      // MUT-1566 (contract 2.62.0): the MUT-1534 clutter round.
+      expenses_place_opened: ['ios', 'android'],
+      customer_statement_opened: ['ios', 'android'],
       expense_view_opened: ['portal'],
       expense_paid_answered: ['portal', 'ios', 'android'],
       bill_term_days_changed: ['portal', 'ios', 'android'],
       payment_account_added: ['portal', 'ios', 'android'],
       payment_account_picked: ['portal', 'ios', 'android'],
-      client_search_used: ['portal'],
-      tax_identity_answered: ['portal'],
-      tax_identity_later: ['portal'],
+      client_search_used: ['portal', 'ios', 'android'],
+      tax_identity_answered: ['portal', 'ios', 'android'],
+      tax_identity_later: ['portal', 'ios', 'android'],
       bill_receipt_asked: ['portal', 'ios', 'android'],
+      // MUT-1443 (contract 2.76.0): cheques received and paid with.
+      cheque_recorded: ['portal', 'ios', 'android'],
+      cheque_read: ['portal', 'ios', 'android'],
+      cheque_state_changed: ['portal', 'ios', 'android'],
+      cheques_to_clear_opened: ['portal', 'ios', 'android'],
       bill_receipt_added: ['portal', 'ios', 'android'],
       bill_receipt_later: ['portal', 'ios', 'android'],
       empty_guide_shown: ['portal'],
@@ -382,6 +505,15 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       handover_declined: ['portal', 'ios', 'android'],
       handover_accepted: ['portal', 'ios', 'android'],
       profile_handed_over: ['portal', 'ios', 'android'],
+      // MUT-1256: features nothing else counted (portal only).
+      conversion_recorded: ['portal'],
+      expense_group_created: ['portal'],
+      bill_created: ['portal'],
+      invoicing_setup_completed: ['portal'],
+      language_changed: ['portal', 'ios', 'android'],
+      home_view_changed: ['portal'],
+      connect_approved: ['portal'],
+      two_factor_enabled: ['portal'],
       pricing_viewed: ['landing', 'portal'],
       pricing_period_switched: ['landing', 'portal'],
       pricing_plan_chosen: ['landing', 'portal'],
@@ -440,6 +572,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       daily_checkin_setting_changed: ['portal', 'ios', 'android'],
       mail_prefs_changed: ['portal'],
       receipt_preview_opened: ['portal'],
+      client_documents_opened: ['portal'],
+      client_document_previewed: ['portal'],
+      client_documents_filtered: ['portal'],
       receipts_filtered: ['portal'],
       receipts_selected_downloaded: ['portal'],
       receipts_zip_refused: ['portal'],
@@ -459,6 +594,16 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       support_ask_opened: ['portal', 'ios', 'android'],
       support_message_sent: ['portal', 'ios', 'android'],
       support_reply_seen: ['portal', 'ios', 'android'],
+      support_call_picked: ['portal', 'ios', 'android'],
+      support_call_link_opened: ['portal', 'ios', 'android'],
+      help_opened: ['portal', 'ios', 'android'],
+      help_topic_opened: ['portal', 'ios', 'android'],
+      help_search_used: ['portal'],
+      help_topic_gap: ['portal', 'ios', 'android'],
+      settings_opened: ['portal', 'ios', 'android'],
+      setting_info_opened: ['portal', 'ios', 'android'],
+      profile_settings_opened: ['portal', 'ios', 'android'],
+      more_item_opened: ['portal', 'ios', 'android'],
       receipt_email_sheet_opened: ['portal', 'ios', 'android'],
       receipt_email_address_copied: ['portal', 'ios', 'android'],
       receipt_email_sender_added: ['portal', 'ios', 'android'],
@@ -505,20 +650,22 @@ describe('docs/analytics/events.json (ADR-090)', () => {
   });
 
   it('MUT-758: the pilot events carry only counts and a closed list, never a free-text cohort', () => {
+    // MUT-1663 (2.93.0): the cohort's closed list, the same one the pilot-end events carry.
+    const COHORT = ['dec_2026', 'other'];
     const shape = (event: string) =>
       Object.fromEntries(Object.entries(contract.events?.[event]?.properties ?? {}).map(([name, p]) => [name, p.type === 'enum' ? p.values : p.type]));
-    expect(shape('pilot_billing_opened')).toEqual({ days_left: 'integer' });
-    expect(shape('pilot_plans_viewed')).toEqual({});
-    expect(shape('pilot_contact_tapped')).toEqual({});
-    expect(shape('pilot_first_scan_saved')).toEqual({ hours_since_start: 'integer' });
-    expect(shape('pilot_first_invoice_issued')).toEqual({ hours_since_start: 'integer' });
-    expect(shape('pilot_usage_near_cap')).toEqual({ limit: ['documents', 'scans', 'businesses', 'partners'] });
+    expect(shape('pilot_billing_opened')).toEqual({ days_left: 'integer', cohort: COHORT });
+    expect(shape('pilot_plans_viewed')).toEqual({ cohort: COHORT });
+    expect(shape('pilot_contact_tapped')).toEqual({ cohort: COHORT });
+    expect(shape('pilot_first_scan_saved')).toEqual({ hours_since_start: 'integer', cohort: COHORT });
+    expect(shape('pilot_first_invoice_issued')).toEqual({ hours_since_start: 'integer', cohort: COHORT });
+    expect(shape('pilot_usage_near_cap')).toEqual({ limit: ['documents', 'scans', 'businesses', 'partners'], cohort: COHORT });
     // MUT-1109 (ADR-388 amends ADR-298): the pilot-end funnel carries the cohort, but only from a closed list (an unlisted cohort is `other`).
     const stages = ['d30', 'd14', 'd7', 'd1', 'end', 'grace', 'grace_over'];
     const cohorts = ['dec_2026', 'other'];
     const offers = ['pilot', 'launch', 'none'];
     expect(shape('pilot_end_mail_opened')).toEqual({ stage: stages, cohort: cohorts });
-    expect(shape('pilot_recap_viewed')).toEqual({ place: ['banner', 'panel', 'phone'], stage: stages, cohort: cohorts });
+    expect(shape('pilot_recap_viewed')).toEqual({ place: ['banner', 'panel', 'phone', 'sheet'], stage: stages, cohort: cohorts });
     expect(shape('pilot_checkout_started')).toEqual({ plan: ['solo', 'business', 'firm'], interval: ['month', 'year'], offer: offers, stage: stages, cohort: cohorts });
     expect(shape('pilot_converted')).toEqual({ plan: ['solo', 'business', 'firm'], interval: ['month', 'year'], offer: offers, stage: stages, cohort: cohorts });
     expect(shape('pilot_dropped_to_starter')).toEqual({ cohort: cohorts });
@@ -564,6 +711,15 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     expect(shape('plan_change_undone')).toEqual({});
     expect(shape('onboarding_plan_shown')).toEqual({});
     expect(shape('onboarding_plan_chosen')).toEqual({ choice: ['solo', 'starter'] });
+  });
+
+  it('2.86.0: the document-first events carry a count bucket, a source or a direction, never an amount or a vendor (MUT-1651)', () => {
+    const shape = (event: string) =>
+      Object.fromEntries(Object.entries(contract.events?.[event]?.properties ?? {}).map(([name, p]) => [name, p.type === 'enum' ? p.values : p.type]));
+    expect(shape('needs_receipt_month_waived')).toEqual({ count_bucket: ['one', 'two_to_five', 'six_to_twenty', 'over_twenty'] });
+    expect(shape('needs_receipt_unwaived')).toEqual({ source: ['undo', 'bucket'] });
+    expect(shape('no_receipt_bucket_opened')).toEqual({ direction: ['expense', 'income'] });
+    for (const event of ['needs_receipt_month_waived', 'needs_receipt_unwaived', 'no_receipt_bucket_opened']) expect(contract.events?.[event]?.emitters).toEqual(['portal', 'ios', 'android']);
   });
 
   it('is pinned under its version, so a content change needs a version bump (R2)', () => {

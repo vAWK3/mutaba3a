@@ -1,7 +1,14 @@
+import type { AccentKey } from './letterheadAccents';
+
 /** MUT-646: the setup's five steps, in order; details and numbering are the two issuing waits for (S1-a). */
 export type SetupStep = 'details' | 'logo' | 'defaults' | 'numbering' | 'taxAuthority';
 export const SETUP_STEPS: readonly SetupStep[] = ['details', 'logo', 'defaults', 'numbering', 'taxAuthority'];
 export const REQUIRED_STEPS: ReadonlySet<SetupStep> = new Set(['details', 'numbering']);
+
+/** MUT-1579: where the Tax Authority step's Next/Later goes: a required step still to do, else null (leave setup for the profile home). */
+export function afterTaxAuthority(steps: Partial<Record<SetupStep, string>>): SetupStep | null {
+  return SETUP_STEPS.find((step) => steps[step] === 'todo' && REQUIRED_STEPS.has(step)) ?? null;
+}
 
 /** The API's ink values (black or blue on white paper, MUT-640): wire values that happen to name colours. */
 export const INKS = ['BLACK', 'BLUE'] as const;
@@ -24,6 +31,10 @@ export interface PaperModel {
   footerNote: string;
   logoUrl: string | null;
   nextNumber: number;
+  /** MUT-1615: the picker's choices, over what is saved (null accent = the style's default). */
+  accent?: AccentKey | null;
+  signLine?: boolean;
+  signerName?: string;
 }
 
 /** A typed whole number (a document number, a count of days), or null when it is anything else. */

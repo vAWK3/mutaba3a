@@ -8,7 +8,6 @@ tier: secondary
 paths:
   - src/hosted/pages/invoicing/**
   - src/hosted/data/issuingQueries.ts
-  - src/hosted/components/InvoicingEntryRow.tsx
   - src/hosted/components/IssueDocumentDrawer.tsx
   - src/hosted/data/issuedQueries.ts
   - src/hosted/pages/views/IssuedDocuments.tsx
@@ -29,7 +28,7 @@ features:
     steps:
       - Open the profile chip's sheet on Nour Studio and choose Invoicing
       - Read the three cards and choose Begin setup
-      - Type the company number; the registry fills the legal name and address; choose Next
+      - Type the company number; the registry fills the legal name and address; clear the city and phone and see Next disabled; fill them and the website; choose Next
       - Choose a PNG logo, then Next
       - Choose Modern, blue ink and English; choose Next
       - Answer that numbering continues from another system at tax invoice 1043; choose Next
@@ -37,11 +36,52 @@ features:
     expect:
       - The introduction says what can be issued, that issued documents are final (corrected by a credit note), and what allocation numbers are
       - Until the details and numbering are saved, the page says issuing opens once Business details and Numbering are complete
-      - The letterhead shows the registry's name, ח.פ. and the number, and the address as they fill, before saving; Next saves PUT /v1/issuer and region 1 is ticked
+      - The letterhead shows the registry's name, ח.פ. and the number, and the address as they fill, before saving; Next stays disabled until the address, city and a phone or an email are filled; Next saves PUT /v1/issuer with the website and region 1 is ticked
       - The logo appears in the letterhead's logo region and PUT /v1/issuer/logo carries the image
       - Style, ink and language change the letterhead at once (Modern, blue, left to right with "Tax invoice"); Next saves PUT /v1/issuer/defaults with If-Match
       - Typing 1043 shows "Tax invoice 1043" on the paper; Next saves PUT /v1/issuing/numbering and the page says the letterhead is ready, 4 of 5 complete
       - In Arabic the page reads right to left and the regions are named الخطوة 1 … 5
+  - id: letterhead-style
+    title: Choose the letterhead's style, colour, signature and stamp beside the real PDF, then save them as the defaults (MUT-1615)
+    tier: secondary
+    tickets: [MUT-1615]
+    paths:
+      - server/src/issuing/sample.ts
+    steps:
+      - Open the invoicing setup on Nour Studio (second look on) and choose the Defaults step
+      - Read the preview, then choose Modern
+      - Choose the Wine colour
+      - Turn on the line to sign by hand and type the signer name Dana Levi
+      - Choose a signature image and a stamp image, then remove the stamp
+      - Choose Next
+      - At 390 px wide open the Defaults step again, tap the preview and close it
+    expect:
+      - The left column is the real PDF of a sample tax invoice, asked of POST /v1/issuing/letterhead/preview/pdf with the unsaved choices
+      - Modern is checked and its default colour (green) is picked; the preview is asked again with style MODERN
+      - Wine is checked, the name under Colour says Wine and the preview is asked with accent wine
+      - The preview is asked with the hand line and the signer name
+      - Each image saves at once with PUT /v1/issuer/signature and /v1/issuer/stamp; Remove stamp sends DELETE /v1/issuer/stamp
+      - Next saves PUT /v1/issuer/defaults with documentStyle MODERN, accent wine, signLine true and signerName Dana Levi
+      - At phone width the tap opens the PDF full screen over the page and Close brings the step back, with no horizontal overflow
+  - id: document-look
+    title: The three document styles in their default colour, with a signature and a stamp, on a Hebrew and an Arabic tax invoice (MUT-1616)
+    tier: secondary
+    tickets: [MUT-1616]
+    paths:
+      - server/src/issuing/pdf/**
+      - src/hosted/pages/invoicing/**
+    steps:
+      - Open the invoicing setup on Nour Studio (second look on) and the Defaults step
+      - Upload a signature image and a stamp image
+      - Set the style to Professional, then Modern, then Minimal
+      - Choose Hebrew and Next
+      - Issue a tax invoice and open its PDF
+      - Choose Arabic in the setup, Next, issue a second tax invoice and open its PDF
+    expect:
+      - The preview is the real PDF; each image saves at once with PUT /v1/issuer/signature and /v1/issuer/stamp
+      - Each style is checked with its default colour (blue, green, graphite) and the preview asks for that style
+      - Next saves PUT /v1/issuer/defaults with documentStyle MODERN and defaultLanguage he, then ar
+      - Each issued tax invoice opens its PDF in a new tab (the band, heading, signature area and footer are guarded pixel by pixel by the server's visual tests)
   - id: setup-hidden
     title: Only a business profile whose owner issues documents has the way in
     tier: secondary
@@ -52,7 +92,7 @@ features:
       - Open the profile chip's sheet on a server where issuing is off for the person
       - Open the invoicing page's address directly
     expect:
-      - There is no Invoicing row, and the page's address sends the person back to the profile chip's sheet
+      - There is no Invoicing row, and the old /you/invoicing address lands on the profile's page, which has no Invoicing row
   - id: issue-invoice
     title: Issue a tax invoice, then a receipt for part of it and a credit note, each final and numbered (MUT-570)
     tier: core
@@ -63,12 +103,14 @@ features:
       - Open Documents › Issued on Nour Studio (setup done) and choose Issue a document
       - Choose Client 1, describe two lines (40 × 450, 1 × 1,300)
       - Issue the tax invoice
+      - On its page, choose View the PDF
       - On its page, Record a payment and issue a receipt for 10,000
       - Back on the tax invoice, Issue a credit note and lower it to 1,000
       - Open the list, then in Arabic
     expect:
       - The totals come from the server's preview as the lines are typed (19,300.00 before VAT, 22,774.00 with it), and the drawer says an issued document is corrected only by a credit note
       - The tax invoice takes number 1 (POST with an Idempotency-Key); its page shows the issued moment and 22,774.00 still owed
+      - View the PDF opens a new tab titled Tax invoice 1 holding the PDF, and nothing downloads (MUT-1583)
       - The receipt pays the tax invoice (appliesToDocumentId, payment) and what is still owed drops to 12,774.00
       - After the part payment, the credit note starts as one line for what is still owed (12,774.00, prices include VAT) and names its tax invoice (originalId)
       - The list shows the three documents; in Arabic it reads right to left
@@ -106,6 +148,23 @@ features:
       - The drawer says issuing opens once Business details and Numbering are complete, with a link to the setup
       - The drawer opens with Client 1 already chosen
       - There is no Issued tab
+  - id: issue-gate-details
+    title: A profile missing its phone and email is stopped at issue; the Details step flags what is missing; once filled the document can be issued (MUT-1617)
+    tier: secondary
+    tickets: [MUT-1617]
+    paths:
+      - src/hosted/pages/invoicing/InvoicingSteps.tsx
+      - src/hosted/components/IssueDocumentDrawer.tsx
+    steps:
+      - On a profile whose saved details have no phone and no email, open Documents › Issued and choose Issue a document
+      - Follow the link to the invoicing setup
+      - Fill the phone and choose Next
+      - Open Issue a document again
+    expect:
+      - The drawer says issuing opens once Business details are complete, with a link to the setup
+      - The Details step opens with the phone-or-email line flagged and Next disabled
+      - Next saves PUT /v1/issuer with the phone and the page says issuing is ready
+      - The drawer shows the issue form, not the block
   - id: attach-external
     title: Attach an invoice issued elsewhere to an Owed or a Received; read, confirmed, never numbered by MTB3A (MUT-647)
     tier: secondary
@@ -344,11 +403,12 @@ features:
   - id: manual-allocation
     title: When MTB3A can't request the allocation number, enter one requested by hand before issuing; the number is a preview, never held (MUT-711)
     tier: secondary
-    tickets: [MUT-711]
+    tickets: [MUT-711, MUT-1642]
     paths:
       - src/hosted/components/ManualAllocationPanel.tsx
     steps:
       - On a profile MTB3A can't request allocation numbers for, open Issue a document, choose Client 1 and a line of 6,000
+      - (MUT-1642, the pilot, no Tax Authority connection on the server) Change the line to 4,999, then 5,000, then back to 6,000
       - Type 12345 as the allocation number, then 123-456-789
       - Another document takes number 1 before Issue
       - Enter the number requested for invoice 2 and issue
@@ -358,6 +418,8 @@ features:
       - 12345 is refused as not 9 digits and Issue stays disabled; 123-456-789 enables it
       - The server refuses with "This invoice's number is now 2", the entered number is cleared and the panel now shows invoice number 2
       - Tax invoice 2 is issued with the number (manualAllocation for 2) and its page shows the allocation number
+      - (MUT-1642) At 4,999 there is no allocation panel; at 5,000 it shows 5,000.00, the Tax Authority link and one line that allocation numbers will come automatically soon, and no How to connect
+      - (MUT-1642) The setup's Tax Authority step shows the same line and no Connect
       - The panel reads right to left in formal Arabic
   - id: starter-manual-allocation
     title: On Starter (no Tax Authority connection) a 6,000 invoice is issued with an allocation number typed by hand (MUT-736)
@@ -455,13 +517,12 @@ features:
     expect:
       - The Country field shows Israel, disabled, with the line that the country can't be changed after the first document
   - id: issues-elsewhere-on
-    title: Turn on «We issue invoices in another system»; Home, Owed and Documents stop offering to issue, Attach stays (MUT-1296)
+    title: Turn on «I issue my invoices in another program»; Home, Owed and Documents stop offering to issue, Attach stays (MUT-1296)
     tier: secondary
     tickets: [MUT-1296]
     paths:
       - src/hosted/pages/invoicing/IssuesElsewhereSection.tsx
       - src/hosted/pages/invoicing/InvoicingSetupPage.tsx
-      - src/hosted/components/InvoicingEntryRow.tsx
       - src/hosted/data/issuingQueries.ts
       - src/hosted/pages/home/HomeTodo.tsx
       - src/hosted/pages/views/issuedTabs.ts
@@ -473,7 +534,7 @@ features:
       - server/src/routes/profiles.ts
     steps:
       - Nour Studio has invoicing set up and two Owed due a tax invoice
-      - Open the profile chip's sheet › Invoicing and turn on «We issue invoices in another system»
+      - Open the profile chip's sheet › Invoicing and turn on «I issue my invoices in another program»
       - Open Home
       - Open Owed
       - Open Documents
@@ -483,7 +544,7 @@ features:
       - The Owed rows have no Issue tax invoice and no Not for invoice; Attach invoice is still on each row
       - Documents has no To issue tab
   - id: issues-elsewhere-no-offer
-    title: Saving income while «We issue invoices in another system» is on offers no Issue and no setup hint (MUT-1296)
+    title: Saving income while «I issue my invoices in another program» is on offers no Issue and no setup hint (MUT-1296)
     tier: secondary
     tickets: [MUT-1296]
     paths:
@@ -495,7 +556,7 @@ features:
     expect:
       - The save toast says Saved, with no Issue a tax invoice and no Finish setting up invoicing
   - id: issues-elsewhere-off
-    title: Turn «We issue invoices in another system» off again; To issue and Issue tax invoice come back (MUT-1296)
+    title: Turn «I issue my invoices in another program» off again; To issue and Issue tax invoice come back (MUT-1296)
     tier: secondary
     tickets: [MUT-1296]
     paths:
@@ -511,3 +572,389 @@ features:
       - The switch turns off and PATCH carries issuesInvoicesElsewhere false
       - Home shows To issue with 2 documents
       - Issue tax invoice is back on both Owed rows
+  - id: issued-document-page
+    title: "The issued document is the page: its PDF beside a status line and facts, state before the pages (MUT-1589, epic MUT-1584)"
+    tier: secondary
+    tickets: [MUT-1589, MUT-1610]
+    # Behind the DOCUMENT_ACTIONS switch. The spec is owed until the epic's QA round (the sprint of 2026-12-09 builds first).
+    manual: true
+    paths:
+      - src/hosted/pages/views/IssuedDocumentLayout.tsx
+      - src/hosted/pages/views/issuedStatus.ts
+      - src/hosted/components/IssuedStatusLine.tsx
+      - src/hosted/components/PdfPages.tsx
+      - src/hosted/components/pdf/loadPdfjs.ts
+    steps:
+      - With document_actions on, open an unpaid tax invoice past its due date for Client 1 in dollars
+      - Click a page of the PDF
+      - Open a credit note, a paid receipt and a cancelled payment request
+      - Narrow the window to 375 px
+    expect:
+      - The status line reads Overdue with its days and Still owed in dollars, above the PDF in reading order
+      - The PDF's pages are drawn on the page and a click opens the PDF in a new tab
+      - The chips read Credit note, Paid and Cancelled, and only Sent or Shared shows under Delivery
+      - The rail comes first and the PDF below it
+  - id: issued-actions-bar
+    title: "The issued document's bar: the main button follows the state and the Actions menu holds the rest (MUT-1590, epic MUT-1584)"
+    tier: secondary
+    tickets: [MUT-1590]
+    # Behind the DOCUMENT_ACTIONS switch. The spec is owed until the epic's QA round (the sprint of 2026-12-09 builds first).
+    manual: true
+    paths:
+      - src/hosted/components/IssuedActionBar.tsx
+      - src/hosted/components/MoreActionsMenu.tsx
+      - src/hosted/pages/views/issuedActions.ts
+      - src/hosted/analytics/issuedDocumentAction.ts
+    steps:
+      - With document_actions on, open an unpaid tax invoice and then a paid one
+      - Open the Actions menu on each and choose Print, View the PDF and Download
+      - Open the unpaid one at 375 px and scroll the status line out of view
+    expect:
+      - The main button reads Record payment on the unpaid one and Download on the paid one, and the menu never repeats it
+      - Print opens the print dialog on the PDF, View the PDF opens the viewer tab, Download saves the file
+      - The bar shows the state chip and what is owed
+  - id: issued-record-payment
+    title: Record payment from the issued document opens the money pages' drawer, prefilled, and the status line updates (MUT-1591, epic MUT-1584)
+    tier: secondary
+    tickets: [MUT-1591]
+    # Behind the DOCUMENT_ACTIONS switch. The spec is owed until the epic's QA round (the sprint of 2026-12-09 builds first).
+    manual: true
+    paths:
+      - src/hosted/components/RecordPaymentDrawer.tsx
+    steps:
+      - With document_actions on, open an unpaid tax invoice and choose Record payment
+      - Record a partial amount, then the rest
+      - Open an unpaid payment request and record its payment
+    expect:
+      - The drawer opens with what is owed in the amount; saving closes it and the status line reads Partly paid, then Paid
+      - A toast names the receipt with Show, which opens it
+      - The payment request gets the invoice-receipt that refers to it
+  - id: document-send-email
+    title: Send an issued document to the customer's email in one action; the document shows it sent and then delivered (MUT-1411, MUT-1435)
+    tier: secondary
+    tickets: [MUT-1411]
+    # Behind DOCUMENT_ACTIONS and DOCUMENT_SEND. The spec is owed until the epic's QA round (the sprint of 2026-12-09 builds first).
+    manual: true
+    paths:
+      - src/hosted/components/SendDocumentDrawer.tsx
+      - src/hosted/analytics/documentSent.ts
+      - src/hosted/data/issuedQueries.ts
+    steps:
+      - With document_actions and document_send on, open an unpaid tax invoice for a customer that has an email and a consent on record
+      - Click Send, then Send in the drawer
+    expect:
+      - The drawer opens with To prefilled and no consent box; Send closes it with a toast naming the address
+      - The Delivery row reads Sent, then Delivered once the mail provider says so, and Actions holds Send again
+  - id: document-send-ask-email
+    title: A customer with no email is asked for it when sending, and it is saved on the customer (MUT-1411)
+    tier: secondary
+    tickets: [MUT-1411]
+    manual: true
+    paths:
+      - src/hosted/components/SendDocumentDrawer.tsx
+    steps:
+      - Open an unpaid tax invoice for a customer with no email and click Send
+      - Type an address, tick the consent box and click Send
+      - Open the customer's page, Details
+    expect:
+      - Send stays disabled until the address is valid
+      - The customer's Details now show that email
+  - id: document-send-consent
+    title: The consent box shows only while no consent is on record for the address, and a refusal or a failure says so (MUT-1411, MUT-1184)
+    tier: secondary
+    tickets: [MUT-1411]
+    manual: true
+    paths:
+      - src/hosted/components/SendDocumentDrawer.tsx
+      - src/hosted/data/issuedQueries.ts
+    steps:
+      - Open the Send drawer for an address with no consent and leave the box unticked
+      - Tick it and send, then send again to the same address from another document
+    expect:
+      - Send is disabled until the box is ticked
+      - The second send shows no consent box
+      - A failed send shows "Not sent. Try again." and Send again sends once
+  - id: customer-details-card
+    title: The customer's Details card shows name, number, email, phone and address and edits them in place (MUT-1411)
+    tier: secondary
+    tickets: [MUT-1411]
+    manual: true
+    paths:
+      - src/hosted/components/ClientBusinessDetails.tsx
+      - src/hosted/data/customerQueries.ts
+    steps:
+      - Open a customer's page, Details, for one with no email
+      - Click Add details, enter an email and a phone, and save
+    expect:
+      - The card reads "No email yet" before, and the email and phone after
+      - The number's label reads "VAT file or company number"
+  - id: settings-elsewhere-info
+    title: The (i) beside «I issue my invoices in another program» in Invoices settings opens one line and closes it (MUT-1578)
+    tier: secondary
+    tickets: [MUT-1578]
+    paths:
+      - src/hosted/pages/invoicing/IssuesElsewhereSection.tsx
+      - src/hosted/components/ElsewhereSwitchRow.tsx
+      - src/hosted/components/InfoToggleHint.tsx
+    steps:
+      - Open the profile chip's sheet › Invoicing
+      - Tap the (i) beside the switch
+      - Tap it again
+    expect:
+      - The line shows, then hides
+      - The switch is unchanged
+  - id: issue-transfer-prefilled
+    title: "The transfer line starts with the printed account in full (MUT-1580)"
+    tier: secondary
+    tickets: [MUT-1580]
+    paths:
+      - src/hosted/components/TransferLine.tsx
+      - src/hosted/components/IssueDocumentDrawer.tsx
+      - src/hosted/data/transferLineRules.ts
+      - src/hosted/data/issuedQueries.ts
+    steps:
+      - Open Issue a document and fill a client and a line
+      - Press Issue
+    expect:
+      - The line reads Transfer details with the printed account and its branch and number
+      - The preview and the issue send transfer with the printed account
+  - id: issue-transfer-other-once
+    title: "Change to another saved account asks its number for this invoice only (MUT-1580)"
+    tier: secondary
+    tickets: [MUT-1580]
+    paths:
+      - src/hosted/components/TransferLine.tsx
+      - src/hosted/components/IssueDocumentDrawer.tsx
+      - src/hosted/data/transferLineRules.ts
+      - src/hosted/data/issuedQueries.ts
+    steps:
+      - Press Change and choose Leumi ••4417
+      - Type branch 610 and account 554417
+      - Press Issue
+    expect:
+      - The line says This invoice only
+      - The typed details are sent and no payment account is written
+  - id: issue-transfer-other-print
+    title: "Print it on future invoices moves the mark, then issues with the account (MUT-1580)"
+    tier: secondary
+    tickets: [MUT-1580]
+    paths:
+      - src/hosted/components/TransferLine.tsx
+      - src/hosted/components/IssueDocumentDrawer.tsx
+      - src/hosted/data/transferLineRules.ts
+      - src/hosted/data/issuedQueries.ts
+    steps:
+      - Choose Leumi ••4417 and type its number
+      - Turn on Print it on future invoices
+      - Press Issue
+    expect:
+      - One line says only the last 4 digits of the old account will be kept
+      - The account is patched to printed first, then the invoice issues with its id
+  - id: issue-transfer-tail-mismatch
+    title: "A number not ending in the account’s last 4 is refused inline (MUT-1580)"
+    tier: secondary
+    tickets: [MUT-1580]
+    paths:
+      - src/hosted/components/TransferLine.tsx
+      - src/hosted/components/IssueDocumentDrawer.tsx
+      - src/hosted/data/transferLineRules.ts
+      - src/hosted/data/issuedQueries.ts
+    steps:
+      - Choose Leumi ••4417 and type 554418
+      - Press Issue
+    expect:
+      - The field reads Must end in 4417
+      - Nothing is issued
+  - id: issue-transfer-change
+    title: "Change lists the printed account, the others, Don’t print and Add (MUT-1580)"
+    tier: secondary
+    tickets: [MUT-1580]
+    paths:
+      - src/hosted/components/TransferLine.tsx
+      - src/hosted/components/IssueDocumentDrawer.tsx
+      - src/hosted/data/transferLineRules.ts
+      - src/hosted/data/issuedQueries.ts
+    steps:
+      - Press Change
+      - Choose Leumi, type a number, then choose the printed account again
+    expect:
+      - The list shows the printed account, Leumi ••4417, Don’t print on this one and + Add account
+      - The typed fields fold away and the printed account is sent
+  - id: issue-transfer-remove
+    title: "Don’t print on this one sends no transfer (MUT-1580)"
+    tier: secondary
+    tickets: [MUT-1580]
+    paths:
+      - src/hosted/components/TransferLine.tsx
+      - src/hosted/components/IssueDocumentDrawer.tsx
+      - src/hosted/data/transferLineRules.ts
+      - src/hosted/data/issuedQueries.ts
+    steps:
+      - Press Change and Don’t print on this one
+      - Press Issue
+    expect:
+      - The line reads Not printed
+      - The request carries transfer null
+  - id: issue-transfer-add-save-next
+    title: "With no account saved, + Transfer details adds one for the next invoices (MUT-1580)"
+    tier: secondary
+    tickets: [MUT-1580]
+    paths:
+      - src/hosted/components/TransferLine.tsx
+      - src/hosted/components/IssueDocumentDrawer.tsx
+      - src/hosted/data/transferLineRules.ts
+      - src/hosted/data/issuedQueries.ts
+    steps:
+      - Press + Transfer details
+      - Pick Hapoalim 12, branch 532, account 284417 and press Issue
+    expect:
+      - Save for next invoices is on
+      - The account is created as the printed one and the answer becomes Yes
+  - id: issue-due-as-last
+    title: "The due date starts from the suggestion (MUT-1580)"
+    tier: secondary
+    tickets: [MUT-1580]
+    paths:
+      - src/hosted/components/TransferLine.tsx
+      - src/hosted/components/IssueDocumentDrawer.tsx
+      - src/hosted/data/transferLineRules.ts
+      - src/hosted/data/issuedQueries.ts
+    steps:
+      - Open Issue and choose Client 1
+    expect:
+      - The due date is filled with As last time
+      - Issue sends it
+  - id: issue-transfer-bookkeeper
+    title: "A bookkeeper picks, removes or types another account’s number, with no Add or switch (MUT-1580)"
+    tier: secondary
+    tickets: [MUT-1580]
+    paths:
+      - src/hosted/components/TransferLine.tsx
+      - src/hosted/components/IssueDocumentDrawer.tsx
+      - src/hosted/data/transferLineRules.ts
+      - src/hosted/data/issuedQueries.ts
+    steps:
+      - Open Issue and press Change
+      - Choose Leumi
+    expect:
+      - No + Add account
+      - The number fields show without the print switch
+  - id: defaults-no-terms-bank
+    title: "Style and defaults asks no payment terms or bank box (MUT-1580)"
+    tier: secondary
+    tickets: [MUT-1580]
+    paths:
+      - src/hosted/components/TransferLine.tsx
+      - src/hosted/components/IssueDocumentDrawer.tsx
+      - src/hosted/data/transferLineRules.ts
+      - src/hosted/data/issuedQueries.ts
+    steps:
+      - Open Invoicing › Style and defaults
+    expect:
+      - No payment terms field
+      - No bank details field
+  - id: customer-business-form
+    title: "Add a Business customer with a company number, contact name and email; its card shows the business name and the contact (MUT-1582)"
+    tier: secondary
+    tickets: [MUT-1582]
+    # Behind DOCUMENT_SEND. The spec is owed until the epic's QA round (the sprint of 2026-12-09 builds first).
+    manual: true
+    paths:
+      - src/hosted/components/CustomerForm.tsx
+      - src/hosted/components/AddClientDrawer.tsx
+      - src/hosted/components/ClientBusinessDetails.tsx
+      - src/hosted/analytics/customerSaved.ts
+    steps:
+      - "Open Add a client, choose Business, type a company number the registry knows, a contact name and an email, and Add"
+      - "Open the client's page"
+    expect:
+      - "The registry fills the empty name and address; Switching Person and Business keeps what was typed"
+      - "The page head reads Contact: and the name; the Details card shows the business name and the contact"
+  - id: customer-number-invalid
+    title: "A number with a wrong check digit reads as not valid and Save stays off (MUT-1582)"
+    tier: secondary
+    tickets: [MUT-1582]
+    # Behind DOCUMENT_SEND. The spec is owed until the epic's QA round (the sprint of 2026-12-09 builds first).
+    manual: true
+    paths:
+      - src/hosted/components/CustomerForm.tsx
+    steps:
+      - "Open a client's Details, Edit, and type a 9-digit number with a wrong check digit"
+    expect:
+      - "The field says the number is not valid and Save is disabled"
+  - id: send-after-issue-off
+    title: "With Offer to email after issuing off, issuing leaves the issued page with its main Send and no drawer (MUT-1582)"
+    tier: secondary
+    tickets: [MUT-1582]
+    # Behind DOCUMENT_SEND. The spec is owed until the epic's QA round (the sprint of 2026-12-09 builds first).
+    manual: true
+    paths:
+      - src/hosted/pages/views/IssuedDocuments.tsx
+    steps:
+      - "With document_send on and the setting off, issue a tax invoice for a customer with an email"
+    expect:
+      - "The issued page shows the issued moment and the main button Send; no drawer opens"
+  - id: send-after-issue-email
+    title: "With the setting on, issuing opens the Send drawer by itself; Send tints the status line Sent (MUT-1582)"
+    tier: secondary
+    tickets: [MUT-1582]
+    # Behind DOCUMENT_SEND. The spec is owed until the epic's QA round (the sprint of 2026-12-09 builds first).
+    manual: true
+    paths:
+      - src/hosted/pages/views/IssuedDocuments.tsx
+      - src/hosted/components/SendDocumentDrawer.tsx
+      - src/hosted/pages/invoicing/InvoicingSteps.tsx
+    steps:
+      - "Turn Offer to email after issuing on under Invoicing, then issue a tax invoice for a customer with an email and a consent on record"
+      - "Click Send"
+    expect:
+      - "The Send drawer opens by itself with the customer's email as a chip; Send closes it and the status line reads Sent with the address and the time"
+  - id: send-after-issue-extra
+    title: "Extra addresses join as chips; one Send makes one request per address (MUT-1582)"
+    tier: secondary
+    tickets: [MUT-1582]
+    # Behind DOCUMENT_SEND. The spec is owed until the epic's QA round (the sprint of 2026-12-09 builds first).
+    manual: true
+    paths:
+      - src/hosted/components/SendDocumentDrawer.tsx
+    steps:
+      - "In the auto-opened drawer type an invalid address, then a valid second one, and click Send to 2"
+    expect:
+      - "The invalid one stays in the field with a message and makes no chip; both addresses are sent to; a failed one keeps the drawer, shows Not sent, and Try again resends only it"
+  - id: send-after-issue-no-email
+    title: "A customer with no email: type it, keep Save to customer ticked, and it is saved on the customer (MUT-1582)"
+    tier: secondary
+    tickets: [MUT-1582]
+    # Behind DOCUMENT_SEND. The spec is owed until the epic's QA round (the sprint of 2026-12-09 builds first).
+    manual: true
+    paths:
+      - src/hosted/components/SendDocumentDrawer.tsx
+    steps:
+      - "Issue for a customer without an email with the setting on; type an address and tick its consent; Send"
+      - "Open the customer's page"
+    expect:
+      - "The address is sent to and the Details card shows it"
+  - id: send-after-issue-consent
+    title: "An address with no consent on record carries its own tick and Send waits for it (MUT-1582)"
+    tier: secondary
+    tickets: [MUT-1582]
+    # Behind DOCUMENT_SEND. The spec is owed until the epic's QA round (the sprint of 2026-12-09 builds first).
+    manual: true
+    paths:
+      - src/hosted/components/SendDocumentDrawer.tsx
+    steps:
+      - "In the auto-opened drawer add an address that has not agreed to digital documents"
+    expect:
+      - "Its tick reads that it agreed to get documents by email; Send is disabled until it is ticked or the address is removed"
+  - id: send-after-issue-close
+    title: "Closing the auto-opened drawer sends nothing, keeps the main Send, and a reload does not reopen it (MUT-1582)"
+    tier: secondary
+    tickets: [MUT-1582]
+    # Behind DOCUMENT_SEND. The spec is owed until the epic's QA round (the sprint of 2026-12-09 builds first).
+    manual: true
+    paths:
+      - src/hosted/pages/views/IssuedDocuments.tsx
+    steps:
+      - "With the setting on, issue a document, close the drawer, then reload the page"
+    expect:
+      - "No request is sent; the main button is Send; the drawer does not open again"

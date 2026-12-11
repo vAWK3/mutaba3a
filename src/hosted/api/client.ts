@@ -157,11 +157,38 @@ export type IssuerDetails = Schemas['IssuerDetails'];
 export type IssuerDetailsRequest = Schemas['IssuerDetailsRequest'];
 export type IssuerDefaultsRequest = Schemas['IssuerDefaultsRequest'];
 export type IssuingSetup = Schemas['IssuingSetup'];
+/** MUT-1615: the letterhead picker's preview request, and which of the two sign images a call is about. */
+export type LetterheadPreviewRequest = Schemas['LetterheadPreviewRequest'];
+export type SignImageKind = 'signature' | 'stamp';
 export type IssuingNumberingRequest = Schemas['IssuingNumberingRequest'];
 export type IssuingSettings = Schemas['IssuingSettings'];
 export type IssuedDocument = Schemas['IssuedDocument'];
 export type IssuedDocumentPage = Schemas['IssuedDocumentPage'];
+/** MUT-1435/MUT-1411: send an issued document to a customer by email, and the consent that covers the address. */
+export type SendIssuedDocumentRequest = Schemas['SendIssuedDocumentRequest'];
+export type SentIssuedDocument = Schemas['SentIssuedDocument'];
+export type DigitalConsents = Schemas['DigitalConsents'];
 export type IssuedDocumentListItem = Schemas['IssuedDocumentListItem'];
+/** MUT-1594/1596: the list's query: the client page's filters, the chip, search, sort and the cursor. */
+export interface IssuedDocumentsQuery {
+  customerId?: string;
+  docType?: IssuedDocType;
+  currency?: string;
+  from?: string;
+  to?: string;
+  state?: 'unpaid' | 'overdue' | 'paid' | 'cancelled';
+  notSent?: 'true';
+  q?: string;
+  sort?: 'date_desc' | 'date_asc' | 'amount_desc' | 'amount_asc';
+  cursor?: string | null;
+}
+const countsQuery = (query: IssuedDocumentsQuery) => {
+  const { state, sort, cursor, ...rest } = query;
+  void state;
+  void sort;
+  void cursor;
+  return rest;
+};
 /** MUT-664: the ledger card (כרטסת). */
 export type CustomerStatement = Schemas['CustomerStatement'];
 export type StatementLine = Schemas['StatementLine'];
@@ -169,10 +196,17 @@ export type StatementDocumentTag = Schemas['StatementDocumentTag'];
 export type IssuedDocumentPreview = Schemas['IssuedDocumentPreview'];
 export type IssueDocumentRequest = Schemas['IssueDocumentRequest'];
 export type IssuedDocType = Schemas['IssuedDocType'];
+/** MUT-1607: the due date a new invoice starts with, as days after its date and where it came from. */
+export type DueSuggestion = Schemas['DueSuggestion'];
 export type IssuingStyles = Schemas['IssuingStyles'];
 // MUT-660: documents due.
 export type DocumentsDue = Schemas['DocumentsDue'];
 export type DueItem = Schemas['DueItem'];
+/** MUT-1652: the Without receipt / Without document buckets (MUT-1651, ADR-497). */
+export type WithoutBucketCurrency = Schemas['WithoutBucketCurrency'];
+export type WithoutReceiptBucket = Schemas['WithoutReceiptBucket'];
+export type WithoutDocumentBucket = Schemas['WithoutDocumentBucket'];
+export type WithoutDocumentItem = Schemas['WithoutDocumentItem'];
 export type DueKind = Schemas['DueKind'];
 export type DueReason = Schemas['DueReason'];
 export type DueEntryRef = Schemas['DueEntryRef'];
@@ -203,6 +237,11 @@ export type ItemStatus = Schemas['ItemStatus'];
 export type CustomerSummaryStatus = Schemas['CustomerSummaryStatus'];
 /** MUT-309 (ADR-360): a firm's vendor bills, their payments and what it owes. */
 export type Bill = Schemas['Bill'];
+/** MUT-1491: a To review row (MUT-1489). */
+export type ReviewItem = Schemas['ReviewItem'];
+export type ReceiptDocumentKind = NonNullable<Schemas['ReceiptDocumentKind']>;
+export type ReviewCounts = Schemas['ReviewCounts'];
+export type ReviewConfirmResult = Schemas['ReviewConfirmResult'];
 export type BillDetail = Schemas['BillDetail'];
 export type BillPayment = Schemas['BillPayment'];
 export type PaymentAccount = Schemas['PaymentAccount'];
@@ -220,6 +259,9 @@ export type PayablesSummary = Schemas['PayablesSummary'];
 export type PayablesBlock = PayablesSummary['currencies'][number];
 export type Expense = Schemas['Expense'];
 export type ExpenseDetail = Schemas['ExpenseDetail'];
+/** MUT-1664: an expense as a list row, with the receipt it shows. */
+export type ExpenseListItem = Schemas['ExpenseRow'];
+export type ExpenseFirstReceipt = NonNullable<Schemas['ExpenseFirstReceipt']>;
 export type ExpenseCategory = Schemas['ExpenseCategory'];
 export type CreateExpenseCategoryRequest = Schemas['CreateExpenseCategoryRequest'];
 export type UpdateExpenseCategoryRequest = Schemas['UpdateExpenseCategoryRequest'];
@@ -335,8 +377,16 @@ export type CreateProfileRequest = Schemas['CreateProfileRequest'];
 /** MUT-1409 (epic MUT-1400, ADR-474): a business profile's tax identity, through the owner's door. */
 export type TaxIdentity = Schemas['TaxIdentity'];
 export type UpdateTaxIdentityRequest = Schemas['UpdateTaxIdentityRequest'];
+/** MUT-1412: the accountant's door to a client's identity, the client record (number, notes) and the numbering ranges. */
+export type ClientTaxIdentity = Schemas['ClientTaxIdentity'];
+export type ClientRecord = Schemas['ClientRecord'];
+export type UpdateClientRecordRequest = Schemas['UpdateClientRecordRequest'];
+export type ClientNumbering = Schemas['ClientNumbering'];
+export type UpdateClientNumberingRequest = Schemas['UpdateClientNumberingRequest'];
+export type ClientNumberProposal = Schemas['ClientNumberProposal'];
 export type BusinessType = NonNullable<Schemas['BusinessType']>;
 export type IncomeTaxTrack = Schemas['IncomeTaxTrack'];
+export type ProfileActivity = Schemas['ProfileActivity'];
 export type TaxIdentityField = Schemas['TaxIdentityField'];
 export type UpdateProfileRequest = Schemas['UpdateProfileRequest'];
 export type UpdateProfileResponse = Schemas['UpdateProfileResponse'];
@@ -1209,6 +1259,13 @@ export const api = {
   /** A PNG or JPEG of at most 256 KB (413 beyond; 422 LOGO_NOT_AN_IMAGE when it isn't one). */
   saveIssuerLogo: (profileId: string, file: Blob) => request<void>('PUT', '/v1/issuer/logo', { profileId, file }),
   removeIssuerLogo: (profileId: string) => request<void>('DELETE', '/v1/issuer/logo', { profileId }),
+  /** MUT-1615 (MUT-1633 routes): the signature and stamp images, a PNG or JPEG of at most 256 KB like the logo. */
+  saveIssuerSignImage: (profileId: string, kind: SignImageKind, file: Blob) => request<void>('PUT', `/v1/issuer/${kind}`, { profileId, file }),
+  removeIssuerSignImage: (profileId: string, kind: SignImageKind) => request<void>('DELETE', `/v1/issuer/${kind}`, { profileId }),
+  issuerSignImage: async (profileId: string, kind: SignImageKind, signal?: AbortSignal) => (await send('GET', `/v1/issuer/${kind}`, { profileId, signal, accept: 'image/png, image/jpeg' })).blob(),
+  /** MUT-1615: a fixed sample document in the unsaved letterhead choices, as a draft PDF (404 while the second look is off). */
+  letterheadPreviewPdf: async (profileId: string, body: LetterheadPreviewRequest, signal?: AbortSignal) =>
+    (await send('POST', '/v1/issuing/letterhead/preview/pdf', { profileId, body, signal, accept: 'application/pdf' })).blob(),
   /** MUT-570: issued documents. Every call is 404 where issuing is off for the profile. */
   /** MUT-571: the profile's Tax Authority connection; 404 where this server has none configured. */
   taxAuthorityStatus: (profileId: string, signal?: AbortSignal) => request<TaxAuthorityStatus>('GET', '/v1/issuing/tax-authority', { profileId, signal }),
@@ -1223,6 +1280,9 @@ export const api = {
   /** MUT-647: invoices issued elsewhere, attached to an Owed or a Received (404 where issuing is off). */
   externalInvoices: (profileId: string, entryKind: ExternalEntryKind, entryIds: readonly string[], signal?: AbortSignal) =>
     request<Schemas['ExternalInvoiceList']>('GET', '/v1/issuing/external-invoices', { profileId, query: { entryKind, entryIds: entryIds.join(',') }, signal }),
+  /** MUT-1451: every invoice issued elsewhere dated in `from`…`to` (inclusive), newest first. */
+  externalInvoicesBetween: (profileId: string, range: { from: string; to: string }, signal?: AbortSignal) =>
+    request<Schemas['ExternalInvoiceList']>('GET', '/v1/issuing/external-invoices', { profileId, query: range, signal }),
   /** Reads a file (number, date, total) without storing it. */
   readExternalInvoice: (profileId: string, file: Blob) => request<ExternalInvoiceReading>('POST', '/v1/issuing/external-invoices/read', { profileId, file }),
   attachExternalInvoice: (profileId: string, query: { entryKind: ExternalEntryKind; entryId: string; number: string; documentDate: string; filename: string }, file: Blob) =>
@@ -1235,13 +1295,23 @@ export const api = {
   customerBalances: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/customer-balances'>>('GET', '/v1/customer-balances', { profileId, signal }),
   customerStatement: (profileId: string, customerId: string, query: Query<'/v1/customers/{customerId}/statement'>, signal?: AbortSignal) =>
     request<CustomerStatement>('GET', `/v1/customers/${encodeURIComponent(customerId)}/statement`, { profileId, query, signal }),
-  issuedDocuments: (profileId: string, query: { customerId?: string; docType?: IssuedDocType; currency?: string; from?: string; to?: string; cursor?: string | null } = {}, signal?: AbortSignal) =>
-    request<IssuedDocumentPage>('GET', '/v1/issued-documents', { profileId, query: { ...query, limit: 50 }, signal }),
+  issuedDocuments: (profileId: string, query: IssuedDocumentsQuery = {}, signal?: AbortSignal) =>
+    request<IssuedDocumentPage>('GET', '/v1/issued-documents', { profileId, query: { limit: 50, ...query }, signal }),
+  /** MUT-1635: how many documents each status chip holds, for the same filters minus the state. */
+  issuedDocumentCounts: (profileId: string, query: IssuedDocumentsQuery = {}, signal?: AbortSignal) =>
+    request<Schemas['IssuedDocumentCounts']>('GET', '/v1/issued-documents/counts', { profileId, query: countsQuery(query), signal }),
+  /** MUT-1636: send up to 50 documents; `dryRun` answers what would happen and needs no key. */
+  sendIssuedBatch: (profileId: string, body: Schemas['SendBatchRequest'], idempotencyKey: string | null, signal?: AbortSignal) =>
+    request<Schemas['SendBatchResult'] | Schemas['SendBatchDryRun']>('POST', '/v1/issued-documents/send-batch', { profileId, body, ...(idempotencyKey ? { idempotencyKey } : {}), signal }),
+  /** MUT-1636: a ticket for a zip of up to 200 documents. */
+  mintIssuedZip: (profileId: string, body: Schemas['IssuedZipTicketRequest']) => request<Schemas['IssuedZipTicket']>('POST', '/v1/issued-documents/zip-ticket', { profileId, body }),
   issuedDocument: (profileId: string, documentId: string, signal?: AbortSignal) =>
     request<IssuedDocument>('GET', `/v1/issued-documents/${encodeURIComponent(documentId)}`, { profileId, signal }),
   /** The totals a document would have; nothing is written and no number is taken. */
   previewDocument: (profileId: string, body: IssueDocumentRequest, signal?: AbortSignal) =>
     request<IssuedDocumentPreview>('POST', '/v1/issued-documents/preview', { profileId, body, signal }),
+  dueSuggestion: (profileId: string, customerId: string | null, signal?: AbortSignal) =>
+    request<DueSuggestion>('GET', `/v1/issuing/due-suggestion${customerId ? `?customerId=${encodeURIComponent(customerId)}` : ''}`, { profileId, signal }),
   /** Irreversible: the document takes the next number. A retry with the same key returns the same document. */
   issueDocument: (profileId: string, body: IssueDocumentRequest, idempotencyKey: string) =>
     request<IssuedDocument>('POST', '/v1/issued-documents', { profileId, body, idempotencyKey }),
@@ -1285,6 +1355,15 @@ export const api = {
   /** A produced copy, counted: the first is the original. The key makes a retry return the same copy. */
   producePdf: async (profileId: string, documentId: string, idempotencyKey: string) =>
     (await send('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/pdf`, { profileId, body: { channel: 'DOWNLOAD' }, idempotencyKey, accept: 'application/pdf' })).blob(),
+  /** MUT-1605: a printed copy, counted like a download (the browser's print dialog opens on it). */
+  printPdf: async (profileId: string, documentId: string, idempotencyKey: string) =>
+    (await send('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/pdf`, { profileId, body: { channel: 'PRINT' }, idempotencyKey, accept: 'application/pdf' })).blob(),
+  /** MUT-1411 (server MUT-1435): the document goes to the address as a link to its PDF; the key makes a retry send once. */
+  sendIssuedDocument: (profileId: string, documentId: string, body: SendIssuedDocumentRequest, idempotencyKey: string) =>
+    request<SentIssuedDocument>('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/send`, { profileId, body, idempotencyKey }),
+  /** MUT-1411 (server MUT-1184): whether this address agreed to get documents digitally (its latest consent row). */
+  documentConsents: (profileId: string, email: string) =>
+    request<DigitalConsents>('GET', '/v1/issuing/document-consents', { profileId, query: { email } }),
   customer: (profileId: string, customerId: string) =>
     request<Get<'/v1/customers/{customerId}'>>('GET', `/v1/customers/${encodeURIComponent(customerId)}`, { profileId }),
   projects: (profileId: string, query: Query<'/v1/projects'> = {}) =>
@@ -1432,7 +1511,7 @@ export const api = {
   booksCheckRun: (profileId: string) => request<{ run: BooksCheckRun }>('POST', '/v1/books-check/runs', { profileId }),
   booksCheckBatch: (profileId: string, batchId: string, signal?: AbortSignal) =>
     request<BooksCheckBatch>('GET', `/v1/books-check/batches/${encodeURIComponent(batchId)}`, { profileId, signal }),
-  booksCheckApply: (profileId: string, findingId: string, idempotencyKey: string, body?: { expenseId: string }) =>
+  booksCheckApply: (profileId: string, findingId: string, idempotencyKey: string, body?: { expenseId: string } | { keepIn: 'here' | 'other' }) =>
     request<BooksCheckApplied>('POST', `/v1/books-check/findings/${encodeURIComponent(findingId)}/apply`, { profileId, idempotencyKey, ...(body ? { body } : {}) }),
   booksCheckDismiss: (profileId: string, findingId: string, idempotencyKey: string) =>
     request<{ finding: BooksCheckFinding }>('POST', `/v1/books-check/findings/${encodeURIComponent(findingId)}/dismiss`, { profileId, idempotencyKey }),
@@ -1490,10 +1569,33 @@ export const api = {
     request<StatementConfirmResult>('POST', `/v1/bank-statements/reads/${encodeURIComponent(readId)}/confirm`, { profileId, idempotencyKey }),
   undoStatement: (profileId: string, readId: string) => request<StatementRead>('POST', `/v1/bank-statements/reads/${encodeURIComponent(readId)}/confirm/undo`, { profileId }),
   deleteStatement: (profileId: string, readId: string) => request<void>('DELETE', `/v1/bank-statements/reads/${encodeURIComponent(readId)}`, { profileId }),
-  needsReceipt: (profileId: string, cursor?: string) =>
-    request<NeedsReceiptPage>('GET', '/v1/expenses/needs-receipt', { profileId, query: { limit: 100, ...(cursor ? { cursor } : {}) } }),
+  needsReceipt: (profileId: string, cursor?: string, filter: { vendorId?: string; from?: string; to?: string } = {}) =>
+    request<NeedsReceiptPage>('GET', '/v1/expenses/needs-receipt', { profileId, query: { limit: 100, ...filter, ...(cursor ? { cursor } : {}) } }),
+  /** MUT-1421: what kind of document a To-review receipt is, as the person says it (If-Match: the receipt's version). */
+  setReceiptDocumentKind: (profileId: string, receiptId: string, version: number, documentKind: Schemas['ReceiptDocumentKind']) =>
+    request<Schemas['ExpenseReceipt']>('PATCH', `/v1/receipts/${encodeURIComponent(receiptId)}`, { profileId, body: { documentKind }, ifMatchVersion: String(version) }),
+  // To review (MUT-1489/1490/1491, epic MUT-1402): one list and one count over every intake source, in and out.
+  review: (profileId: string, query: Query<'/v1/review'> = {}, signal?: AbortSignal) => request<Get<'/v1/review'>>('GET', '/v1/review', { profileId, query, signal }),
+  reviewCounts: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/review/counts'>>('GET', '/v1/review/counts', { profileId, signal }),
+  reviewRoute: (profileId: string, itemId: string, version: number, body: Schemas['ReviewRouteRequest'], idempotencyKey: string) =>
+    request<Schemas['ReviewItem']>('POST', `/v1/review/${encodeURIComponent(itemId)}/route`, { profileId, body, idempotencyKey, ifMatchVersion: String(version) }),
+  reviewConfirm: (profileId: string, items: Array<{ id: string; version: number }>, idempotencyKey: string) =>
+    request<Schemas['ReviewConfirmResponse']>('POST', '/v1/review/confirm', { profileId, body: { items }, idempotencyKey }),
+  /** An unsorted entry (ADR-048) filed on this profile: money out, or money in as Received. The entry's amount, day and note travel. */
+  fileInboxEntry: (profileId: string, entryId: string, direction: 'IN' | 'OUT', idempotencyKey: string) =>
+    request<unknown>('POST', `/v1/inbox/${encodeURIComponent(entryId)}/${direction === 'OUT' ? 'file-as-expense' : 'file-as-income'}`, { profileId, body: direction === 'OUT' ? {} : { kind: 'received' }, idempotencyKey }),
+  /** MUT-1486: the VAT period the profile files for now (null: none), for the Date filter's VAT period preset. */
+  expenseVatPeriod: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/expenses/vat-period'>>('GET', '/v1/expenses/vat-period', { profileId, signal }),
   setReceiptWaived: (profileId: string, expenseId: string, waived: boolean) =>
     request<Schemas['ReceiptWaivedResponse']>('POST', `/v1/expenses/${encodeURIComponent(expenseId)}/receipt-waived`, { profileId, body: { waived } }),
+  // MUT-1652 (ADR-497): the document-first pages. A month of Needs receipt marked in one call and its undo; the two buckets.
+  waiveNeedsReceiptMonth: (profileId: string, month: string) =>
+    request<Schemas['WaiveNeedsReceiptMonthResponse']>('POST', '/v1/expenses/needs-receipt/waive-month', { profileId, body: { month } }),
+  unwaiveReceipts: (profileId: string, ids: string[]) => request<Schemas['UnwaiveReceiptsResponse']>('POST', '/v1/expenses/needs-receipt/unwaive', { profileId, body: { ids } }),
+  withoutReceipt: (profileId: string, query: Query<'/v1/expenses/without-receipt'> = {}, signal?: AbortSignal) =>
+    request<WithoutReceiptBucket>('GET', '/v1/expenses/without-receipt', { profileId, query, signal }),
+  withoutDocument: (profileId: string, query: Query<'/v1/income/without-document'> = {}, signal?: AbortSignal) =>
+    request<WithoutDocumentBucket>('GET', '/v1/income/without-document', { profileId, query, signal }),
 
   // Bills (MUT-309, ADR-360): firm profiles only, session only. Writes carry the attempt's Idempotency-Key or If-Match.
   bills: (profileId: string, query: Query<'/v1/bills'> = {}, signal?: AbortSignal) =>
@@ -1636,6 +1738,17 @@ export const api = {
   clientBooks: (signal?: AbortSignal) => request<Schemas['AccountantClientList']>('GET', '/v1/clients', { signal }),
   // MUT-1408: the readable clients whose profile holds this full ID number (8 or 9 digits; a digest match on the server, 30 a minute).
   clientBooksWithId: (idNumber: string, signal?: AbortSignal) => request<Schemas['AccountantClientList']>('GET', '/v1/clients', { signal, query: { idNumber } }),
+  // MUT-1412 (server MUT-1407, MUT-1410): a client's identity through the accountant's door, the client number and notes, the ranges.
+  clientTaxIdentity: (profileId: string, signal?: AbortSignal) => request<ClientTaxIdentity>('GET', `/v1/clients/${encodeURIComponent(profileId)}/tax-identity`, { signal }),
+  updateClientTaxIdentity: (profileId: string, body: UpdateTaxIdentityRequest, version: number) =>
+    request<ClientTaxIdentity>('PUT', `/v1/clients/${encodeURIComponent(profileId)}/tax-identity`, { body, ...(version > 0 ? { ifMatchVersion: String(version) } : {}) }),
+  clientIdNumber: (profileId: string) => request<Schemas['TaxIdentityIdNumber']>('GET', `/v1/clients/${encodeURIComponent(profileId)}/tax-identity/id-number`),
+  clientIdentitySeen: (profileId: string) => request<void>('POST', `/v1/clients/${encodeURIComponent(profileId)}/tax-identity/seen`, { body: {} }),
+  nextClientNumber: (profileId: string) => request<ClientNumberProposal>('GET', `/v1/clients/${encodeURIComponent(profileId)}/next-number`),
+  setClientRecord: (profileId: string, body: UpdateClientRecordRequest, version: number) =>
+    request<ClientRecord>('PUT', `/v1/clients/${encodeURIComponent(profileId)}/record`, { body, ...(version > 0 ? { ifMatchVersion: String(version) } : {}) }),
+  clientNumbering: (signal?: AbortSignal) => request<ClientNumbering>('GET', '/v1/clients/numbering', { signal }),
+  setClientNumbering: (body: UpdateClientNumberingRequest) => request<ClientNumbering>('PUT', '/v1/clients/numbering', { body }),
   removeClientBook: (profileId: string) => request<void>('DELETE', `/v1/clients/${encodeURIComponent(profileId)}`),
   // MUT-762 (desk v2): the accountant's own phone note for a client, and the person's own phone. Both answer 422 VALIDATION_FAILED for a bad number.
   setClientContactPhone: (profileId: string, contactPhone: string | null) =>

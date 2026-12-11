@@ -28,6 +28,7 @@ import { useAccountDrawers } from '../../shell/AccountDrawers';
 import { dayText } from '../../operator/time';
 import { closedText, useSupportClockText } from '../../operator/useSupportClockText';
 import { useMe } from '../../session/me';
+import { OperatorSupportCalls } from './OperatorSupportCalls';
 
 const SKELETON_ROWS = 5;
 type Kind = 'reply' | 'note';
@@ -66,6 +67,7 @@ function ThreadBody({ thread }: { thread: Thread }) {
       <aside className="hp-operator-support-side">
         <ContextPack thread={thread} />
         <AccountBrief thread={thread} />
+        <OperatorSupportCalls thread={thread} />
       </aside>
     </div>
   );

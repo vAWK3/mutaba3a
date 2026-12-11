@@ -977,6 +977,58 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1589 (epic MUT-1584): the issued document's new page; off = /v1/me does not name document_actions.
+        dynamic "env" {
+          for_each = var.document_actions ? { DOCUMENT_ACTIONS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1435 (epic MUT-1400): send an issued document to a customer by email; off = the send route answers 404 and /v1/me does not name document_send.
+        dynamic "env" {
+          for_each = var.document_send ? { DOCUMENT_SEND = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1436 (epic MUT-1400): the SMS channel of that send (sms.tf); off = the SMS channel answers 404 and /v1/me does not name document_sms.
+        dynamic "env" {
+          for_each = local.sms_env
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        dynamic "env" {
+          for_each = local.sms_secret_env
+          content {
+            name = env.key
+            value_source {
+              secret_key_ref {
+                secret  = env.value
+                version = "latest"
+              }
+            }
+          }
+        }
+        # MUT-1489 (epic MUT-1402): To review, one list and one count over every intake source; off = /v1/review* answers 404 and /v1/me does not name review_inbox.
+        dynamic "env" {
+          for_each = var.review_inbox ? { REVIEW_INBOX = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1422: R10's start day; unset = the rule is off.
+        dynamic "env" {
+          for_each = var.books_check && var.books_check_paid_with_since != null ? { BOOKS_CHECK_PAID_WITH_SINCE = var.books_check_paid_with_since } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1406 (ADR-474): a business profile's tax identity; off = its routes answer 404 and /v1/me says nothing of it.
         dynamic "env" {
           for_each = var.client_identity ? { CLIENT_IDENTITY = "true" } : {}
@@ -1091,6 +1143,30 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1606 (ADR-488): the business's details (transfer answer, printed account); off = those fields are refused and absent.
+        dynamic "env" {
+          for_each = var.business_details ? { BUSINESS_DETAILS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1443 (ADR-493): cheques; off = their routes answer 404 and the cheque field is refused.
+        dynamic "env" {
+          for_each = var.cheques ? { CHEQUES = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1614 (epic MUT-1611): issued-document PDFs in the second look; off = the first look.
+        dynamic "env" {
+          for_each = var.document_look_v2 ? { DOCUMENT_LOOK_V2 = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1240 (ADR-470): the support desk's person-facing routes; off = they answer 404 (the operator's desk stays on).
         dynamic "env" {
           for_each = var.support_desk ? { SUPPORT_DESK_ENABLED = "true" } : {}
@@ -1155,14 +1231,6 @@ resource "google_cloud_run_v2_service" "api" {
         # MUT-731 (Basel Q7): the one-time Solo trial in onboarding, for accounts created from this instant.
         dynamic "env" {
           for_each = var.solo_trial_offer_since != "" ? { SOLO_TRIAL_OFFER_SINCE = var.solo_trial_offer_since } : {}
-          content {
-            name  = env.key
-            value = env.value
-          }
-        }
-        # MUT-1448 (ADR-480): Needs receipt lists direct expenses entered from this instant.
-        dynamic "env" {
-          for_each = var.needs_receipt_since != "" ? { NEEDS_RECEIPT_SINCE = var.needs_receipt_since } : {}
           content {
             name  = env.key
             value = env.value

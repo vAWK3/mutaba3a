@@ -1,6 +1,11 @@
 {
   "id": "scan-a-receipt",
   "surfaces": ["phone", "web"],
+  "features": [
+    "expenses",
+    "expense-drawer",
+    "needs-receipt"
+  ],
   "title": { "ar": "مسح إيصال", "en": "Scan a receipt" },
   "lead": { "ar": "صوّر الإيصال فيقرأ «متابعة» المورّد والمجموع والعملة والتاريخ.", "en": "Photograph a receipt and MTB3A reads the vendor, total, currency and date." },
   "hero": "guide-scan-hero",

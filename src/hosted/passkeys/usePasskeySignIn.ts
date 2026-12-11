@@ -15,6 +15,14 @@ import { assertPasskey, cancelPasskeyCeremony, passkeyAutofillSupport, passkeySu
  */
 export const AUTOFILL_REARM_MS = 4.5 * 60_000;
 
+/**
+ * MUT-810: the button's challenge is fetched ahead (the server keeps one 5 minutes, single use), so the tap goes straight
+ * to the system sheet. Safari lets the sheet open only close to the tap: a slow answer in between (a cold start) could
+ * cost it the gesture, and the refusal reads as a cancel with nothing shown. One used only while well inside its life.
+ */
+const CHALLENGE_PREFETCH_FRESH_MS = 4 * 60_000;
+type PasskeyChallenge = Awaited<ReturnType<typeof api.passkeyChallenge>>;
+
 /** The platform refused for a reason other than a cancel (e.g. a security error): shown like a refused passkey. */
 export class PasskeyCeremonyError extends Error {
   /** `reason` is a browser error name (e.g. SecurityError) or Timeout: no account or credential data. */
@@ -40,6 +48,26 @@ export function usePasskeySignIn({ onSignedIn, onError }: PasskeySignInHandlers)
   /** Whether the autofill wait may run: off while the button or the password form has the floor. */
   const autofillAllowed = useRef(true);
   const [autofillRun, setAutofillRun] = useState(0);
+  const prefetched = useRef<{ at: number; challenge: Promise<PasskeyChallenge> } | null>(null);
+
+  /** The prefetched challenge when still fresh (single use, so it is taken), else a fresh one. */
+  const takeChallenge = useCallback((): Promise<PasskeyChallenge> => {
+    const ready = prefetched.current;
+    prefetched.current = null;
+    return ready && Date.now() - ready.at < CHALLENGE_PREFETCH_FRESH_MS ? ready.challenge : api.passkeyChallenge();
+  }, []);
+
+  useEffect(() => {
+    if (!supported) return;
+    if (prefetched.current && Date.now() - prefetched.current.at < CHALLENGE_PREFETCH_FRESH_MS) return;
+    const challenge = api.passkeyChallenge();
+    const entry = { at: Date.now(), challenge };
+    prefetched.current = entry;
+    // A failed fetch is forgotten: the tap fetches again.
+    challenge.catch(() => {
+      if (prefetched.current === entry) prefetched.current = null;
+    });
+  }, [supported, autofillRun]);
 
   const finish = useCallback(async (challengeId: string, response: Schemas['PasskeySignInRequest']['response']) => {
     const me = await api.signInWithPasskey({ challengeId, response });
@@ -91,7 +119,7 @@ export function usePasskeySignIn({ onSignedIn, onError }: PasskeySignInHandlers)
     autofillAllowed.current = false;
     setPending(true);
     try {
-      const challenge = await api.passkeyChallenge();
+      const challenge = await takeChallenge();
       const outcome = await assertPasskey(challenge.publicKey as PublicKeyCredentialRequestOptionsJSON);
       if (outcome.kind === 'ok') {
         await finish(challenge.challengeId, outcome.response as Schemas['PasskeySignInRequest']['response']);
@@ -110,7 +138,7 @@ export function usePasskeySignIn({ onSignedIn, onError }: PasskeySignInHandlers)
     }
     autofillAllowed.current = true;
     setAutofillRun((n) => n + 1);
-  }, [pending, finish]);
+  }, [pending, finish, takeChallenge]);
 
   /** The password form takes the floor: end the autofill wait. */
   const pause = useCallback(() => {

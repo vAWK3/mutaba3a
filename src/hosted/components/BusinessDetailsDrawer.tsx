@@ -10,6 +10,9 @@ import { useOnline } from '../data/useOnline';
 import { Drawer } from './Drawer';
 import { QueryView } from './QueryView';
 import { TaxIdentityForm } from './TaxIdentityForm';
+import { TransferGroup } from './TransferGroup';
+import { businessDetailsOn } from '../data/transferRules';
+import { useMe } from '../session/me';
 
 /**
  * MUT-1409 (epic MUT-1400, ADR-474): Business details, the profile's registration fields in a URL drawer
@@ -31,16 +34,34 @@ export function BusinessDetailsDrawer({ profileId, onClose }: { profileId: strin
   );
 }
 
-function Footer({ profileId, dirty, onClose }: { profileId: string; dirty: boolean; onClose: () => void }) {
+/** MUT-1657: the same form as a section of the profile's settings page; Save sits under it, and there is nothing to cancel to. */
+export function BusinessDetailsPane({ profileId }: { profileId: string }) {
+  const identity = useTaxIdentity(profileId);
+  const [dirty, setDirty] = useState(false);
+  return (
+    <>
+      <QueryView queries={[identity]} data={identity.data}>
+        {(data) => <Loaded profileId={profileId} identity={data} onDirty={setDirty} />}
+      </QueryView>
+      <div className="hp-page-actions">
+        <Footer profileId={profileId} dirty={dirty} />
+      </div>
+    </>
+  );
+}
+
+function Footer({ profileId, dirty, onClose }: { profileId: string; dirty: boolean; onClose?: () => void }) {
   const t = useT();
   const online = useOnline();
   const update = useUpdateTaxIdentity(profileId);
   return (
     <div className="drawer-footer-right">
       {!online && <span className="hp-muted">{t('hosted.taxIdentity.offline')}</span>}
-      <Button type="button" variant="secondary" onClick={onClose}>
-        {t('common.cancel')}
-      </Button>
+      {onClose && (
+        <Button type="button" variant="secondary" onClick={onClose}>
+          {t('common.cancel')}
+        </Button>
+      )}
       <Button type="submit" form={FORM_ID} disabled={!dirty || !online || update.isPending}>
         {update.isPending ? t('common.saving') : t('common.save')}
       </Button>
@@ -53,6 +74,8 @@ function Loaded({ profileId, identity, onDirty }: { profileId: string; identity:
   const t = useT();
   const online = useOnline();
   const update = useUpdateTaxIdentity(profileId);
+  const me = useMe();
+  const profile = me.profiles.find((p) => p.id === profileId);
   const reveal = useRevealIdNumber(profileId);
   const seen = useMarkTaxIdentitySeen(profileId);
   const [changed] = useState(() => new Set<string>(identity.changedByAccountant));
@@ -75,6 +98,7 @@ function Loaded({ profileId, identity, onDirty }: { profileId: string; identity:
         onSuccess: (saved) => {
           onDirty(false);
           if (patch.businessType && saved.businessType) void trackPortal('tax_identity_answered', { business_type: saved.businessType.toLowerCase(), at: 'settings' });
+          if (patch.activity && saved.businessType) void trackPortal('tax_identity_answered', { business_type: saved.businessType.toLowerCase(), at: 'settings', field: 'activity' });
         },
         onError: (error) => setProblem(saveProblemOf(error)),
       },
@@ -114,6 +138,7 @@ function Loaded({ profileId, identity, onDirty }: { profileId: string; identity:
         onSubmit={save}
         onDirty={onDirty}
       />
+      {profile?.type === 'BUSINESS' && businessDetailsOn(me) && <TransferGroup profile={profile} />}
     </>
   );
 }

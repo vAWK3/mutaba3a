@@ -9,7 +9,7 @@ import { ADMIN, issuingHarness, businessOf, idem, json, person, read, shared, ty
  * and a business profile (D1); issued documents are immutable; the ledger rows they post are a person's to see, not edit.
  */
 const grantInvoicing = (h: AccountantHarness, p: Person) => h.app.request(`/admin/v1/users/${p.userId}/features/invoicing`, { method: 'PUT', headers: ADMIN });
-const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth' };
+const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' };
 
 async function invoicing(h: AccountantHarness) {
   const owner = await person(h);
@@ -367,5 +367,34 @@ describe('MUT-664: the Documents tab list', () => {
     expect((await read(await h.app.request(`/v1/issued-documents?customerId=${w.customerId}&currency=USD`, { headers: w.on }))).items).toEqual([]);
     expect((await read(await h.app.request(`/v1/issued-documents?from=2026-11-06`, { headers: w.on }))).items).toEqual([]);
     expect((await read(await h.app.request(`/v1/issued-documents?from=2026-11-01&to=2026-11-05`, { headers: w.on }))).items).toHaveLength(1);
+  });
+  it('MUT-1605: the single document and the list carry the same state, delivery and outstanding', async () => {
+    const h = issuingHarness();
+    const w = await invoicing(h);
+    const doc = await read(await issue(h, w.on, invoiceBody(w.customerId, { dueDate: '2026-11-20' })));
+    const one = await read(await h.app.request(`/v1/issued-documents/${doc.id}`, { headers: w.on }));
+    const page = await read(await h.app.request(`/v1/issued-documents?customerId=${w.customerId}`, { headers: w.on }));
+    expect(one).toMatchObject({ settlement: 'OPEN', settled: '0.00', outstanding: one.gross, delivery: { state: 'NOT_SENT', at: null, channel: null, to: null } });
+    expect(page.items[0]).toMatchObject({ settlement: one.settlement, outstanding: one.outstanding, dueDate: one.dueDate, overdue: one.overdue, delivery: one.delivery });
+  });
+
+  it('MUT-1605: a share reads SHARED; a download or a print never does, and PRINT is a counted copy', async () => {
+    const h = issuingHarness();
+    const w = await invoicing(h);
+    const doc = await read(await issue(h, w.on, invoiceBody(w.customerId)));
+    const copy = (channel: string) => h.app.request(`/v1/issued-documents/${doc.id}/pdf`, json({ channel }, { ...w.on, ...idem() }));
+    const state = async () => (await read(await h.app.request(`/v1/issued-documents/${doc.id}`, { headers: w.on }))).delivery.state;
+    expect((await copy('PRINT')).status).toBe(200);
+    expect((await copy('DOWNLOAD')).status).toBe(200);
+    expect(await state()).toBe('NOT_SENT');
+    expect((await copy('SHARE')).status).toBe(200);
+    expect(await state()).toBe('SHARED');
+  });
+
+  it('MUT-1605: a payment request carries its due date and goes overdue; a receipt owes nothing', async () => {
+    const h = issuingHarness();
+    const w = await invoicing(h);
+    const pr = await read(await issue(h, w.on, invoiceBody(w.customerId, { docType: 'PAYMENT_REQUEST', dueDate: '2020-01-05' })));
+    expect(await read(await h.app.request(`/v1/issued-documents/${pr.id}`, { headers: w.on }))).toMatchObject({ dueDate: '2020-01-05', overdue: true, settlement: 'OPEN', outstanding: pr.gross });
   });
 });

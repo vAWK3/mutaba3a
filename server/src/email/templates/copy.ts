@@ -1,8 +1,10 @@
+import { DOC_TYPE_TITLES } from '../../issuing/labels.js';
+import type { IssuedDocType } from '../../issuing/types.js';
 import type { UserLocale } from '../../repositories/ports.js';
 import { categoryOptOut } from './opt-out.js';
 import { pilotEndBody } from './pilot-end-copy.js';
 import { accountantTrialBody } from './accountant-trial-copy.js';
-import { supportAlertBody, supportReceivedBody, supportReplyBody, supportWeeklyBody } from './support-copy.js';
+import { supportAlertBody, supportCallBody, supportReceivedBody, supportReplyBody, supportWeeklyBody } from './support-copy.js';
 import { formatMinor } from '../../billing/money.js';
 import { ARABIC_LOCALE, HEBREW_LOCALE } from '../../dates.js';
 import type { CalendarDay, MailMoney, MailOffer, MailSummaryProfile, MailTemplateId, TaxIdentityMailField, TemplateVars } from '../ports.js';
@@ -469,14 +471,14 @@ const trialEnded: Copy<'trial-ended'> = {
       outro: [[NOTHING_DELETED.ar]],
     } : {
       subject: 'حسابك في متابعة للقراءة فقط',
-      preheader: 'ما زال بإمكانك رؤية كل شيء وتنزيله.',
+      preheader: 'ما زال بإمكانك رؤية كل شيء وتحميله.',
       headline: 'حسابك للقراءة فقط',
       intro: [
         ['انتهت تجربتك المجانية، لذلك أصبح حسابك في متابعة للقراءة فقط.'],
         ['اشترك لتواصل إضافة سجلاتك.'],
       ],
       action: { label: 'اشترك', href: subscribeLink },
-      secondary: { label: 'نزّل سجلاتي', href: exportLink },
+      secondary: { label: 'حمّل سجلاتي', href: exportLink },
       outro: [[NOTHING_DELETED.ar]],
     }, offer, 'ar'),
   he: ({ subscribeLink, exportLink, offer, starterAfter }) =>
@@ -523,10 +525,10 @@ const trialLockingSoon: Copy<'trial-locking-soon'> = {
       preheader: 'لا يُحذف أي شيء عند الإقفال.',
       headline: `يُقفَل حسابك خلال ${arDays(daysLeft)}`,
       intro: [
-        ['بعدها لا يمكنك إلا الاشتراك أو تنزيل سجلاتك.'],
+        ['بعدها لا يمكنك إلا الاشتراك أو تحميل سجلاتك.'],
       ],
       action: { label: 'اشترك', href: subscribeLink },
-      secondary: { label: 'نزّل سجلاتي', href: exportLink },
+      secondary: { label: 'حمّل سجلاتي', href: exportLink },
       outro: [[NOTHING_DELETED.ar]],
     }, offer, 'ar'),
   he: ({ daysLeft, subscribeLink, exportLink, offer }) =>
@@ -780,7 +782,7 @@ const periodReady: Copy<'period-ready'> = {
     const label = vatPeriodLabel(period, 'ar');
     return {
       subject: `${profileName} أرسل ${label}`,
-      preheader: 'افتحها أو نزّل تقرير Excel والإيصالات.',
+      preheader: 'افتحها أو حمّل تقرير Excel والإيصالات.',
       headline: `${profileName} أرسل ${label}`,
       intro: [[`أرسل ${profileName} فترة ${label} وهي جاهزة للمراجعة.`]],
       details: [
@@ -788,7 +790,7 @@ const periodReady: Copy<'period-ready'> = {
         { label: 'بإيصال', value: String(withReceipt) },
       ],
       action: { label: 'افتح الفترة', href: link },
-      secondary: { label: 'نزّل تقرير Excel والإيصالات', href: link },
+      secondary: { label: 'حمّل تقرير Excel والإيصالات', href: link },
       optOut: categoryOptOut('ar', offLink),
     };
   },
@@ -941,6 +943,7 @@ const TAX_IDENTITY_FIELD_LABELS: Record<UserLocale, Record<TaxIdentityMailField,
     tradeName: 'الاسم التجاري',
     businessType: 'نوع المصلحة',
     incomeTaxTrack: 'مسار ضريبة الدخل',
+    activity: 'مجال العمل',
     companyNumber: 'رقم الشركة',
     idNumber: 'رقم الهوية',
     withholdingFileNumber: 'ملف الخصومات',
@@ -951,6 +954,7 @@ const TAX_IDENTITY_FIELD_LABELS: Record<UserLocale, Record<TaxIdentityMailField,
     tradeName: 'Trade name',
     businessType: 'Business type',
     incomeTaxTrack: 'Income tax track',
+    activity: 'Line of business',
     companyNumber: 'Company number',
     idNumber: 'ID number',
     withholdingFileNumber: 'Withholding file',
@@ -961,6 +965,7 @@ const TAX_IDENTITY_FIELD_LABELS: Record<UserLocale, Record<TaxIdentityMailField,
     tradeName: 'שם מסחרי',
     businessType: 'סוג העסק',
     incomeTaxTrack: 'מסלול מס הכנסה',
+    activity: 'תחום פעילות',
     companyNumber: 'מספר חברה (ח.פ.)',
     idNumber: 'מספר זהות (ת.ז.)',
     withholdingFileNumber: 'תיק ניכויים',
@@ -1371,8 +1376,8 @@ const cardFailedReminder: Copy<'card-failed-reminder'> = {
           : starterAfter
           ? `إن لم تُحدَّث، ينتهي اشتراكك خلال ${arDays(daysLeft)} على الأكثر وتنتقل إلى برنامج البداية المجاني. تبقى سجلاتك.`
           : readOnlyAfter
-          ? `إن لم تُحدَّث، ينتهي اشتراكك خلال ${arDays(daysLeft)} على الأكثر ويصبح حسابك للقراءة فقط. تبقى سجلاتك، ويمكنك تنزيلها في أي وقت.`
-          : `إن لم تُحدَّث، ينتهي اشتراكك خلال ${arDays(daysLeft)} على الأكثر. تبقى سجلاتك، ويمكنك تنزيلها في أي وقت.`,
+          ? `إن لم تُحدَّث، ينتهي اشتراكك خلال ${arDays(daysLeft)} على الأكثر ويصبح حسابك للقراءة فقط. تبقى سجلاتك، ويمكنك تحميلها في أي وقت.`
+          : `إن لم تُحدَّث، ينتهي اشتراكك خلال ${arDays(daysLeft)} على الأكثر. تبقى سجلاتك، ويمكنك تحميلها في أي وقت.`,
       ],
     ],
     action: { label: 'حدّث البطاقة', href: updateLink },
@@ -1450,7 +1455,7 @@ const comebackOffer: Copy<'comeback-offer'> = {
       preheader: `شهرك الأول عند العودة بـ ${first}، ثم ${month} شهريًا.`,
       headline: 'سجلاتك ما زالت هنا',
       intro: [
-        ['كل ما حفظته في متابعة ما زال في حسابك، ويمكنك قراءته وتنزيله في أي وقت.'],
+        ['كل ما حفظته في متابعة ما زال في حسابك، ويمكنك قراءته وتحميله في أي وقت.'],
         [`عُد${named ? ` إلى «${named}»` : ''} بـ ${first} لشهرك الأول، ثم ${month} شهريًا.${yearLine}`],
       ],
       details: [
@@ -2153,6 +2158,36 @@ const accountantMessage: Copy<'accountant-message'> = {
 };
 
 /**
+ * MUT-1435 (epic MUT-1400): an issued document sent to a customer, as a link to its PDF. DRAFT Arabic and Hebrew: both wait
+ * for the copy pass (docs/i18n/arabic-copy.md). The subject names the document and the business, never an amount. A
+ * transactional mail to a customer: no opt-out line.
+ */
+const documentTitleOf = (lang: UserLocale, docType: IssuedDocType, documentNumber: string) => `${DOC_TYPE_TITLES[lang][docType]} ${documentNumber}`;
+const issuedDocument: Copy<'issued-document'> = {
+  ar: ({ businessName, docType, documentNumber, link, validDays }) => ({
+    subject: `${documentTitleOf('ar', docType, documentNumber)} · ${businessName}`,
+    preheader: documentTitleOf('ar', docType, documentNumber),
+    headline: `${businessName} أرسل لك مستندًا`,
+    intro: [[documentTitleOf('ar', docType, documentNumber)], [`الرابط صالح لمدة ${validDays} يومًا.`]],
+    action: { label: 'فتح المستند', href: link },
+  }),
+  en: ({ businessName, docType, documentNumber, link, validDays }) => ({
+    subject: `${documentTitleOf('en', docType, documentNumber)} · ${businessName}`,
+    preheader: documentTitleOf('en', docType, documentNumber),
+    headline: `${businessName} sent you a document`,
+    intro: [[documentTitleOf('en', docType, documentNumber)], [`The link works for ${validDays} days.`]],
+    action: { label: 'Open the document', href: link },
+  }),
+  he: ({ businessName, docType, documentNumber, link, validDays }) => ({
+    subject: `${documentTitleOf('he', docType, documentNumber)} · ${businessName}`,
+    preheader: documentTitleOf('he', docType, documentNumber),
+    headline: `${businessName} שלח לך מסמך`,
+    intro: [[documentTitleOf('he', docType, documentNumber)], [`הקישור תקף ל־${validDays} ימים.`]],
+    action: { label: 'פתיחת המסמך', href: link },
+  }),
+};
+
+/**
  * MUT-1212 (ADR-433): the one notice before the me-west1 move: the day and the window, and where the data is kept
  * afterwards. A date and times, never a money date (the ADR-159 §5 exception, like account-closing's day).
  * DRAFT: Basel approves the wording (MUT-1212 AC7); until then MOVE_NOTICE_APPROVED is false and the operator command
@@ -2254,6 +2289,7 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'upgrade-confirmed': upgradeConfirmed,
   'receipt-email-gmail-confirm': receiptEmailGmailConfirm,
   'accountant-message': accountantMessage,
+  'issued-document': issuedDocument,
   // MUT-1104: one body builder for the six stages (pilot-end-copy.ts).
   'pilot-end-d30': { en: (v) => pilotEndBody('d30', v, 'en'), ar: (v) => pilotEndBody('d30', v, 'ar'), he: (v) => pilotEndBody('d30', v, 'he') },
   'pilot-end-d14': { en: (v) => pilotEndBody('d14', v, 'en'), ar: (v) => pilotEndBody('d14', v, 'ar'), he: (v) => pilotEndBody('d14', v, 'he') },
@@ -2271,6 +2307,9 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'support-alert-p1': { en: (v) => supportAlertBody('p1', v, 'en'), ar: (v) => supportAlertBody('p1', v, 'ar'), he: (v) => supportAlertBody('p1', v, 'he') },
   'support-nudge': { en: (v) => supportAlertBody(v.stage, v, 'en'), ar: (v) => supportAlertBody(v.stage, v, 'ar'), he: (v) => supportAlertBody(v.stage, v, 'he') },
   'support-weekly': { en: (v) => supportWeeklyBody(v, 'en'), ar: (v) => supportWeeklyBody(v, 'ar'), he: (v) => supportWeeklyBody(v, 'he') },
+  // MUT-1245 (ADR-500): call alerts to operators.
+  'support-call-booked': { en: (v) => supportCallBody('booked', v, 'en'), ar: (v) => supportCallBody('booked', v, 'ar'), he: (v) => supportCallBody('booked', v, 'he') },
+  'support-call-reminder': { en: (v) => supportCallBody('reminder', v, 'en'), ar: (v) => supportCallBody('reminder', v, 'ar'), he: (v) => supportCallBody('reminder', v, 'he') },
   'product-news': productNews,
   'tax-identity-changed': taxIdentityChanged,
 };

@@ -50,27 +50,6 @@
 }
 .hp-wordmark-mark { flex: none; }
 
-.hp-lang {
-  display: inline-flex;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  background: var(--surface);
-}
-.hp-lang button {
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: var(--text-label);
-  padding: var(--space-1) var(--space-2-5);
-  cursor: pointer;
-}
-.hp-lang button[lang="ar"] { font-family: var(--font-ar); }
-.hp-lang button[lang="he"] { font-family: var(--font-he); }
-.hp-lang .hp-lang-on { background: var(--surface-3); color: var(--text); font-weight: var(--weight-medium); }
-.hp-lang button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-
 /* ---------- Cards, banners, notes ---------- */
 
 .hp-card {
@@ -381,19 +360,7 @@ html:has(.hp-chrome) { scroll-padding-block: var(--hp-chrome-top) var(--hp-chrom
 }
 /* Desktop: Reports top start, the pill top centre, the island top end. The bar only groups them on a phone. */
 .hp-chrome-bar { display: contents; }
-.hp-reports {
-  position: absolute;
-  top: var(--hp-chrome-gap);
-  inset-inline-start: var(--hp-chrome-gap);
-  width: var(--hp-chrome-object);
-  height: var(--hp-chrome-object);
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-pill);
-  color: var(--text-secondary);
-}
-.hp-reports:hover { color: var(--text); }
-/* MUT-1430: the ✦ Special corner beside Reports, in butter; the Client books corner steps one slot over when both show */
+/* MUT-1430, MUT-1661: the ✦ More corner, first in the chrome (Reports is its first row), in butter; the Client books corner steps one slot over when both show */
 .hp-special {
   position: absolute;
   top: var(--hp-chrome-gap);
@@ -434,7 +401,6 @@ html:has(.hp-chrome) { scroll-padding-block: var(--hp-chrome-top) var(--hp-chrom
 .hp-special-row-icon { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--radius-pill); background: var(--warning-subtle); color: var(--warning); }
 .hp-special-row .hp-you-row-text small { color: var(--muted); font-size: var(--text-label); }
 .hp-client-books-corner.hp-corner-slot-2 { inset-inline-start: calc(var(--hp-chrome-gap) + 2 * (var(--hp-chrome-object) + var(--space-2))); }
-.hp-reports[aria-current='page'] { background: var(--text); color: var(--bg); }
 .hp-pill {
   position: absolute;
   top: var(--hp-chrome-gap);
@@ -509,7 +475,7 @@ html:has(.hp-chrome) { scroll-padding-block: var(--hp-chrome-top) var(--hp-chrom
 .hp-profile-chip-dot { flex: none; width: 10px; height: 10px; border-radius: var(--radius-pill); background: var(--border-strong); }
 .hp-profile-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hp-profile-chip-caret { flex: none; font-size: var(--text-micro); opacity: 0.7; }
-.hp-reports:focus-visible, .hp-pill a:focus-visible, .hp-island:focus-visible, .hp-profile-chip:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-pill a:focus-visible, .hp-island:focus-visible, .hp-profile-chip:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 /* The chip's sheet: a popover under the chip on a desktop (the chip's position comes inline from ProfileSheet), a bottom
    sheet on a phone. Rises from the chip and returns to it: the same spring as the popovers. Under the drawers (200), over the chrome. */
 .hp-sheet-layer { position: fixed; inset: 0; z-index: 19; }
@@ -875,9 +841,8 @@ button.hp-profile-row[aria-disabled="true"] .hp-profile-row-name { color: var(--
   }
   .hp-page { padding: var(--hp-chrome-top) var(--hp-gutter) var(--hp-chrome-bottom); }
   .hp-fade-bottom { display: block; bottom: 0; height: var(--hp-chrome-bottom); background: linear-gradient(to top, var(--bg), transparent); }
-  .hp-reports { inset-inline-start: auto; inset-inline-end: var(--hp-chrome-gap); }
   .hp-special { inset-inline-start: auto; inset-inline-end: calc(var(--hp-chrome-gap) + var(--hp-chrome-object) + var(--space-2)); }
-  .hp-special.hp-corner-first { inset-inline-end: var(--hp-chrome-gap); }
+  .hp-special.hp-corner-first { inset-inline-start: auto; inset-inline-end: var(--hp-chrome-gap); }
   .hp-chrome-bar {
     position: absolute;
     bottom: calc(var(--hp-chrome-gap) + env(safe-area-inset-bottom));
@@ -1568,7 +1533,6 @@ a.hp-glance-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .hp-owner-action { flex: none; min-height: 44px; padding-inline: var(--space-2); justify-self: start; }
 .hp-owner-confirm { margin-block: var(--space-2); }
 .hp-owner-add { margin: 0; }
-.hp-owner-address { color: var(--muted); user-select: all; }
 
 .hp-type-card-off { cursor: default; color: var(--muted); }
 /* MUT-373: the shared cue truncates with its full text in title (DR12); the cap hint sits under the count (DR2); the lost-access banner (DR3). */
@@ -1904,6 +1868,22 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-client-book-currency dd { margin: 0; text-align: end; font-weight: var(--weight-semibold); }
 .hp-client-book-main { min-width: 0; display: flex; flex-direction: column; gap: var(--space-3); align-items: stretch; }
 .hp-client-book-main > .btn { align-self: center; }
+.hp-client-docs { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.hp-client-docs > .btn { align-self: center; }
+.hp-client-docs-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+.hp-client-docs-count { margin: 0; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.hp-client-doc-tile-button { appearance: none; background: none; border: 0; font: inherit; text-align: start; cursor: pointer; width: 100%; min-height: 44px; }
+.hp-client-doc-tile-face { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--space-1); aspect-ratio: 4 / 3; padding: var(--space-3); background: var(--surface-2, var(--surface)); border-start-start-radius: inherit; border-start-end-radius: inherit; }
+.hp-client-doc-tile-type { color: var(--text-secondary); font-size: var(--text-label); }
+.hp-client-doc-tile-number { font-family: var(--font-mono); font-size: var(--text-headline); font-weight: 500; font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
+.hp-client-doc-preview { display: flex; flex-direction: column; gap: var(--space-3); touch-action: pan-y; }
+.hp-client-doc-steps { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.hp-client-doc-steps .btn { min-width: 44px; min-height: 44px; }
+.hp-client-doc-position { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.hp-client-doc-file { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.hp-client-doc-file-name { overflow-wrap: anywhere; }
+.hp-client-doc-tile-button:active { transform: scale(0.98); }
+@media (prefers-reduced-motion: reduce) { .hp-client-doc-tile-button:active { transform: none; } }
 .hp-client-gone { max-width: 520px; margin: var(--space-12) auto; text-align: center; }
 .hp-receipt-pane-line { margin: 0 0 var(--space-3); color: var(--text-secondary); }
 .hp-receipt-pane-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-4); }
@@ -2193,6 +2173,17 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-business-warning { color: var(--warning); background: var(--warning-subtle); padding: var(--space-2) var(--space-3); border-radius: var(--radius-card); }
 .hp-business-rename { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-label); }
 .hp-business-actions { display: flex; gap: var(--space-2); }
+/* MUT-1411: the Send drawer's consent box. */
+.hp-send-form { display: grid; gap: var(--space-4); }
+.hp-send-consent { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-label); }
+.hp-send-chips { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.hp-send-recipient { display: grid; gap: var(--space-1); justify-items: start; }
+.hp-send-chip { display: inline-flex; align-items: center; gap: var(--space-2); max-inline-size: 100%; padding-block: var(--space-1); padding-inline: var(--space-3) var(--space-1); border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface); font-size: var(--text-label); }
+.hp-send-recipient[data-state='failed'] .hp-send-chip, .hp-send-recipient[data-state='limited'] .hp-send-chip, .hp-send-recipient[data-state='consent'] .hp-send-chip { border-color: var(--error); }
+.hp-send-notsent { color: var(--error); font-style: normal; }
+.hp-send-chip-x { display: inline-grid; place-items: center; inline-size: 24px; block-size: 24px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--muted); cursor: pointer; }
+.hp-send-chip-x:hover { color: var(--text); }
+.hp-send-chip-x:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 @media (max-width: 480px) { .hp-business-list { grid-template-columns: 1fr; } }
 
 /* MUT-646: You › Profiles › Invoicing — the letterhead as the map of the setup (round 3, variant 2). */
@@ -2214,6 +2205,9 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-setup-form { display: grid; gap: var(--space-3); }
 .hp-setup-label { font-size: var(--text-label); font-weight: var(--weight-medium); }
 .hp-setup-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.hp-ta-steps { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; counter-reset: ta; }
+.hp-ta-steps li { display: flex; align-items: center; gap: var(--space-3); counter-increment: ta; }
+.hp-ta-steps li::before { content: counter(ta); flex: none; inline-size: 1.5rem; block-size: 1.5rem; border-radius: 50%; display: grid; place-items: center; background: var(--accent-subtle); color: var(--on-accent-subtle); font-weight: 600; }
 .hp-setup-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .hp-setup-failed { display: grid; gap: var(--space-3); justify-items: start; }
 .hp-setup-card-art { display: block; margin-block-end: var(--space-3); }
@@ -2227,6 +2221,32 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-issued { display: grid; gap: var(--space-4); }
 .hp-issued-head { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; justify-content: space-between; }
 .hp-issued-head h2 { margin: 0; font-size: var(--text-headline); }
+/* MUT-1594 (epic MUT-1585): the documents list's state chips, counts and the Not sent toggle. */
+.hp-doc-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); }
+.hp-doc-chip { display: inline-flex; align-items: center; gap: var(--space-1-5); min-height: 44px; padding-inline: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg); background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+.hp-doc-chip[aria-pressed='true'] { background: var(--accent-2-subtle); border-color: var(--accent-2); }
+.hp-doc-chip:disabled { opacity: 0.5; cursor: default; }
+.hp-doc-chip:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-doc-chip-count { color: var(--muted); font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.hp-doc-chips-divider { inline-size: 1px; block-size: 24px; background: var(--divider); margin-inline: var(--space-1); }
+.hp-issued-row-delivery { color: var(--muted); }
+.hp-issued-check { inline-size: 44px; text-align: center; }
+.hp-issued-check input { inline-size: 20px; block-size: 20px; cursor: pointer; }
+/* MUT-1593: a document beside its list: a 760 px panel from the inline end (still capped at the viewport), one column. */
+.drawer.hp-drawer-document { --drawer-width: 760px; }
+.hp-issued-doc-embedded .hp-issued-doc-layout { display: block; }
+.hp-issued-panel-nav { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); }
+.hp-issued-row[aria-selected='true'], .hp-issued-row:focus-visible { background: var(--accent-subtle); outline: none; }
+.hp-issued-row { cursor: pointer; }
+/* MUT-1596: search, sort and month; the sort menu is for narrow screens, the column headers sort on wide ones. */
+.hp-issued-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); }
+.hp-issued-toolbar select { min-height: 44px; }
+.hp-issued-sort { background: transparent; border: 0; color: inherit; font: inherit; font-weight: inherit; cursor: pointer; padding: 0; min-height: 44px; }
+.hp-issued-sort-mark { display: inline-flex; vertical-align: middle; margin-inline-start: var(--space-1); }
+.hp-issued-sort:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+/* Needs a sort-direction icon (Claude Design): until it is in the set the sorted header is only bold. */
+.hp-issued-table th[aria-sort='ascending'] .hp-issued-sort, .hp-issued-table th[aria-sort='descending'] .hp-issued-sort { font-weight: var(--weight-semibold, 600); }
+@media (min-width: 900px) { .hp-issued-sort-menu { display: none; } }
 .hp-issued-table { width: 100%; border-collapse: collapse; font-size: var(--text-label); }
 .hp-issued-table th, .hp-issued-table td { padding: var(--space-2) var(--space-3); border-block-end: 1px solid var(--divider); text-align: start; }
 .hp-issued-table .hp-num { text-align: end; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
@@ -2613,6 +2633,17 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 @keyframes hp-milestone-settle { from { scale: 1.06; } to { scale: 1; } }
 @keyframes hp-milestone-dot { from { scale: 0; } to { scale: 1; } }
 
+/* MUT-1697: the recap sheet. Numbers are the picture: each count in the figure type (Plex Mono, tabular), the sentence around it
+   in body. The drawer's own entrance stands for the pilot-sheet motion; the rows rise 14px and fade in (350ms spring) 50ms apart
+   from 180ms, the Welcome's step motion. Nothing moves after. Reduced motion: the final pose. */
+.hp-pilot-recap-sheet { display: grid; gap: var(--space-4); }
+.hp-pilot-recap-sheet-manager { margin: 0; color: var(--text-secondary); }
+.hp-pilot-figures { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
+.hp-pilot-figure-row { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: var(--space-2); font-size: var(--text-body); }
+.hp-pilot-figure { font-family: var(--font-mono); font-size: var(--text-figure); font-weight: var(--weight-medium); line-height: 1.1; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: no-preference) {
+  .hp-pilot-figure-row { animation: hp-pilot-step-rise 350ms var(--ease-spring) both; animation-delay: calc(180ms + var(--hp-row, 0) * 50ms); }
+}
 @keyframes hp-pilot-step-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes hp-pilot-nuqta-pop { from { transform: scale(0); } to { transform: scale(1); } }
 .hp-pick-business { display: grid; gap: var(--space-3); }
@@ -2944,6 +2975,12 @@ html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir
 .hp-posted-by-bill-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--surface-2); margin: var(--space-2) 0 0; }
 .hp-receipt-save-as { margin-block-end: var(--space-4); }
 
+/* MUT-1585 documents-empty (Claude Design): the sheet drops into the tray, 18 px, 600 ms, once; the nuqta stays on it. `translate`, not `transform`: the sheet keeps its tilt. */
+.hp-documents-empty .hp-scene { display: block; margin-inline: auto; margin-block-end: var(--space-3); }
+.hp-documents-empty .hp-scene--drop-in [data-part="nuqta"] { animation: none; }
+.hp-documents-empty .hp-scene--drop-in [data-part="doc"] { animation: hp-doc-drop 600ms var(--ease-spring) both; }
+@keyframes hp-doc-drop { from { opacity: 0; translate: 0 -18px; } to { opacity: 1; translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .hp-documents-empty .hp-scene--drop-in [data-part="doc"] { animation: none; } }
 /* MUT-309 art and motion (Claude Design, 2026-11-29: .claude/designs/mut-309-motion-notes.md) */
 /* 3. bills-empty: only the nuqta drops, 18 px on the spring, 600 ms, once */
 .hp-bills-empty { --scene-drop-distance: 18px; --scene-drop-duration: 600ms; --scene-drop-ease: var(--ease-spring); }
@@ -3317,6 +3354,18 @@ div.hp-msg-row-main { cursor: default; }
 .hp-type-prompt { display: block; }
 .hp-type-prompt-name { margin: 0 0 var(--space-2); font-weight: var(--weight-medium); }
 .hp-type-prompt-actions { display: flex; align-items: center; gap: var(--space-3); margin-block-start: var(--space-3); }
+.hp-changed-dot { display: inline-block; width: 8px; height: 8px; margin-inline-start: var(--space-2); border-radius: 50%; background: var(--warning); vertical-align: middle; }
+.hp-sort-header { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: start; }
+.hp-client-facts { display: grid; gap: var(--space-3); margin: 0; }
+.hp-client-fact { display: grid; grid-template-columns: minmax(8rem, 12rem) 1fr; gap: var(--space-2); align-items: baseline; }
+.hp-client-fact dt { color: var(--text-secondary); font-size: var(--text-label); }
+.hp-client-fact dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.hp-client-record, .hp-client-registration { display: grid; gap: var(--space-4); margin-block-end: var(--space-4); }
+.hp-client-number { display: flex; align-items: center; gap: var(--space-2); }
+.hp-client-numbers-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-block-end: var(--space-3); }
+.hp-client-ranges { display: grid; gap: var(--space-3); }
+.hp-client-range { display: grid; grid-template-columns: 1fr 6rem 6rem; gap: var(--space-2); align-items: center; }
+@media (max-width: 480px) { .hp-client-fact { grid-template-columns: 1fr; } }
 .hp-changed-mark { display: inline-block; margin-block-start: var(--space-1); font-size: var(--text-label); color: var(--warning); }
 .hp-id-mask { display: flex; align-items: center; gap: var(--space-2); }
 
@@ -3325,3 +3374,152 @@ div.hp-msg-row-main { cursor: default; }
 .hp-desk-hint { font-size: var(--text-label); }
 .hp-msg-number { font-family: var(--font-mono); font-variant-numeric: tabular-nums; min-inline-size: 3ch; }
 .hp-number-input { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* MUT-1610: an issued document's pages drawn on the page; the paper stays white in both themes. */
+.hp-pdf { display: grid; gap: var(--space-3); cursor: pointer; direction: ltr; }
+.hp-pdf:focus-visible { outline: 2px solid var(--focus-ring, currentColor); outline-offset: 2px; }
+.hp-pdf-page canvas { display: block; background: var(--qr-plate); border-radius: var(--radius-sm); box-shadow: var(--shadow-1); }
+.hp-pdf-skeleton { background: var(--qr-plate); border-radius: var(--radius-sm); box-shadow: var(--shadow-1); animation: hp-pdf-pulse 1.4s ease-in-out infinite; }
+.hp-pdf[data-stale] { opacity: 0.55; transition: opacity 120ms ease; }
+.hp-pdf-failed { cursor: default; justify-items: start; padding: var(--space-4); border: 1px solid var(--divider); border-radius: var(--radius-md); }
+.hp-pdf-title { margin: 0; font-weight: 600; }
+@keyframes hp-pdf-pulse { 50% { opacity: 0.6; } }
+@media (prefers-reduced-motion: reduce) { .hp-pdf-skeleton { animation: none; } }
+
+/* MUT-1589 (layout B): the issued document page, PDF first beside a sticky rail from 760 px. */
+.hp-issued-doc-b { max-width: 1100px; }
+.hp-issued-doc-layout { display: grid; gap: var(--space-4); }
+.hp-issued-doc-rail { display: grid; gap: var(--space-4); align-content: start; min-width: 0; }
+.hp-issued-doc-main { min-width: 0; }
+@media (min-width: 760px) {
+  .hp-issued-doc-layout { grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); align-items: start; }
+  .hp-issued-doc-main { order: 1; }
+  .hp-issued-doc-rail { order: 2; position: sticky; top: var(--space-4); }
+}
+.hp-issued-line { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin: 0; }
+.hp-issued-line > span + span::before { content: "·"; margin-inline-end: var(--space-2); color: var(--muted); }
+.hp-issued-line-changed { animation: saved-flash-fade 1.2s ease-out; }
+@media (prefers-reduced-motion: reduce) { .hp-issued-line-changed { animation-duration: 150ms; } }
+.hp-issued-doc-b .hp-issued-facts { grid-template-columns: 1fr; }
+
+/* MUT-1590 (layout B): the bar pinned to the bottom of the issued document's page. Solid at rest; translucent only
+   while the page scrolls under it (the status line out of view); solid again under reduced transparency or more contrast. */
+.hp-issued-bar { position: sticky; bottom: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom)); background: var(--surface); border-block-start: 1px solid var(--divider); transition: background-color 150ms linear; }
+.hp-issued-bar--scrolled { background: color-mix(in srgb, var(--surface) 80%, transparent); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { .hp-issued-bar--scrolled { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+@media (prefers-reduced-motion: reduce) { .hp-issued-bar { transition: none; } }
+.hp-issued-bar-end { display: flex; gap: var(--space-2); align-items: center; margin-inline-start: auto; min-width: 0; }
+.hp-issued-bar-menu { position: relative; }
+.hp-issued-bar .btn { min-height: 44px; }
+.hp-issued-bar-chip { display: none; align-items: center; gap: var(--space-2); min-width: 0; animation: hp-popover-in 150ms linear; }
+.hp-issued-bar-owed { display: none; }
+@media (max-width: 759px) {
+  .hp-issued-bar-chip { display: inline-flex; }
+  .hp-issued-bar-end { flex: 1; justify-content: flex-end; }
+  .hp-issued-bar-main { flex: 1; }
+}
+@media (min-width: 480px) and (max-width: 759px) { .hp-issued-bar-owed { display: inline; } }
+@media (prefers-reduced-motion: reduce) { .hp-issued-bar-chip { animation: none; } }
+.hp-menu-up { bottom: calc(100% + var(--space-2)); inset-inline-end: 0; min-width: 200px; transform-origin: bottom; }
+.hp-menu-item-danger { color: var(--error); }
+.hp-menu-item:disabled { opacity: 0.5; cursor: default; }
+
+/* MUT-1578: the (i) beside a switch, the one line it opens, and the in-place unfold (ux.md §13/§14). */
+.hp-unfold { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 220ms var(--ease-out, ease-out), opacity 220ms var(--ease-out, ease-out); }
+.hp-unfold[data-open='true'] { grid-template-rows: 1fr; opacity: 1; }
+.hp-unfold-inner { min-height: 0; overflow: hidden; }
+.hp-unfold[data-open='true'] .hp-unfold-inner { overflow: visible; }
+@media (prefers-reduced-motion: reduce) {
+  .hp-unfold { grid-template-rows: 1fr; transition: opacity 150ms linear; }
+  .hp-unfold[data-open='false'] { display: none; }
+}
+.hp-info-row { display: flex; align-items: center; }
+.hp-info-row > .hp-you-row { flex: 1; min-width: 0; }
+.hp-info-button { flex: none; inline-size: 44px; block-size: 44px; display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; padding: 0; color: var(--muted); cursor: pointer; border-radius: var(--radius-pill); }
+.hp-info-button:hover, .hp-info-button[aria-expanded='true'] { color: var(--text); }
+.hp-info-button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-info-line { margin: 0; padding: 0 var(--space-3) var(--space-3); color: var(--muted); font-size: var(--text-label); }
+.hp-info-toggle .hp-you-row + .hp-you-row { border-top: 0; }
+
+/* MUT-1578: transfer fields and Business details' Bank transfer group. */
+.hp-transfer-fields { display: grid; gap: var(--space-3); }
+.hp-transfer-row { display: grid; grid-template-columns: 1fr 2fr; gap: var(--space-3); }
+.hp-mono { font-family: var(--font-mono); }
+.hp-transfer-fixed { margin: 0; min-height: 44px; display: flex; align-items: center; }
+.hp-transfer-iban-add { justify-self: start; min-height: 44px; }
+.hp-transfer-question { display: grid; gap: var(--space-3); }
+.hp-transfer-question > h1 { margin: 0; }
+.hp-block-link { display: flex; justify-content: center; align-items: center; inline-size: 100%; min-height: 44px; }
+.hp-transfer-answer { display: flex; gap: var(--space-2); padding: var(--space-2) var(--space-3); }
+.hp-segment { flex: 1; min-height: 44px; border-radius: var(--radius-md); border: 1px solid var(--divider); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+.hp-segment[aria-pressed='true'] { background: var(--surface-2); border-color: var(--accent); font-weight: var(--weight-semibold); }
+.hp-segment:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-segment:disabled { cursor: default; }
+.hp-transfer-row-line { cursor: default; }
+.hp-transfer-mark { color: var(--success-text, var(--accent-text)); }
+.hp-transfer-action { min-height: 44px; padding-inline: var(--space-2); }
+.hp-transfer-form { display: grid; gap: var(--space-3); padding: var(--space-2) var(--space-3) var(--space-3); }
+.hp-transfer-clears { margin: 0; color: var(--muted); font-size: var(--text-label); animation: hp-transfer-fade 150ms linear; }
+@keyframes hp-transfer-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .hp-transfer-clears { animation: none; } }
+.hp-transfer-account[data-flash] { animation: hp-transfer-tint 1200ms ease-out; }
+@keyframes hp-transfer-tint { from { background: var(--surface-2); } to { background: transparent; } }
+.hp-transfer-legacy { align-items: center; }
+.hp-transfer-add > .hp-you-row--action { inline-size: 100%; }
+@media (max-width: 420px) { .hp-transfer-row { grid-template-columns: 1fr; } }
+
+/* MUT-1630: the Home pill's dot while To review has items: fades over 150 ms; reduced motion has no fade to cut. */
+.hp-tab-home { position: relative; }
+.hp-home-dot { position: absolute; inset-block-start: 0.5rem; inset-inline-end: 0.5rem; inline-size: 0.5rem; block-size: 0.5rem; border-radius: 50%; background: var(--accent); opacity: 0; transition: opacity 150ms ease; pointer-events: none; }
+.hp-home-dot[data-on='true'] { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .hp-home-dot { transition: none; } }
+/* MUT-1577: the language control (globe + endonyms, radio group) and Settings. */
+.hp-langctl { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; min-block-size: 44px; }
+.hp-langctl-icon { flex: none; color: var(--muted); }
+.hp-langctl-options { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.hp-langctl button { min-block-size: 44px; min-inline-size: 44px; padding: 0 var(--space-3); font: inherit; font-size: var(--text-body); color: var(--text-secondary); background: none; border: 0; border-radius: var(--radius-md); cursor: pointer; }
+.hp-langctl button[lang="ar"] { font-family: var(--font-ar); }
+.hp-langctl button[lang="he"] { font-family: var(--font-he); }
+.hp-langctl button[lang="en"] { font-family: var(--font-en); }
+.hp-langctl .hp-langctl-on { background: var(--accent-subtle); color: var(--on-accent-subtle); font-weight: var(--weight-semibold); }
+.hp-langctl button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+.hp-settings { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+.hp-settings-list { display: flex; flex-direction: column; gap: var(--space-4); }
+.hp-settings-pane { min-inline-size: 0; }
+.hp-settings-back { display: none; }
+.hp-settings-pane-title { font-size: var(--text-headline); font-weight: var(--weight-semibold); margin: 0 0 var(--space-4); }
+.hp-settings-lang { padding: var(--space-2) var(--space-4); }
+@media (max-width: 759px) {
+  .hp-settings { grid-template-columns: minmax(0, 1fr); }
+  .hp-settings[data-view="list"] .hp-settings-pane { display: none; }
+  .hp-settings[data-view="group"] .hp-settings-list { display: none; }
+  .hp-settings[data-view="group"] .hp-settings-back { display: inline-flex; align-items: center; min-block-size: 44px; margin-block-end: var(--space-2); }
+}
+@media (min-width: 760px) {
+  .hp-settings-pane-title { display: none; }
+}
+.hp-you-row[aria-current="page"] { background: var(--accent-subtle); color: var(--on-accent-subtle); }
+.hp-settings-person { display: flex; align-items: center; gap: var(--space-3); }
+/* MUT-1657: one profile's settings page (the Settings grid): its header names the profile; the eyebrow names it over a section on a phone. */
+.hp-profile-page-back { align-self: flex-start; display: inline-flex; align-items: center; min-block-size: 44px; }
+.hp-profile-page-head { display: flex; align-items: center; gap: var(--space-3); }
+.hp-profile-page-head .hp-you-name { font-size: var(--text-title); font-weight: var(--weight-semibold); margin: 0; overflow-wrap: anywhere; }
+.hp-profile-page-offline { color: var(--text-secondary); margin-inline-start: var(--space-2); }
+.hp-profile-page-eyebrow { display: none; margin: 0; color: var(--text-secondary); font-size: var(--text-label); }
+.hp-page-actions { display: flex; justify-content: flex-end; gap: var(--space-3); margin-block: var(--space-4); }
+.hp-page-actions--start { justify-content: flex-start; }
+@media (max-width: 759px) {
+  .hp-profile-page[data-view="group"] .hp-profile-page-eyebrow { display: block; }
+  .hp-profile-page[data-view="group"] .hp-settings-pane-title { display: block; }
+}
+
+/* MUT-1658: a profile row in the chip's sheet with its quiet gear (the gear is its own 44 px target); the sheet fades out as the page opens. */
+.hp-profile-row-gear { display: flex; align-items: center; }
+.hp-profile-row-gear + .hp-profile-row-gear, .hp-you-row + .hp-profile-row-gear, .hp-profile-row-gear + .hp-you-row { border-top: 1px solid var(--divider); }
+.hp-profile-row-gear > .hp-you-row { flex: 1; min-width: 0; border-top: 0; }
+.hp-profile-gear { flex: none; inline-size: 44px; block-size: 44px; display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; padding: 0; color: var(--ink2, var(--muted)); cursor: pointer; }
+.hp-profile-gear:hover { color: var(--text); }
+.hp-profile-gear:active { background: var(--surface-2); }
+.hp-profile-gear:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-sheet[data-leaving='true'] { opacity: 0; transition: opacity 150ms linear; pointer-events: none; }

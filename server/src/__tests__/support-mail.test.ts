@@ -288,16 +288,16 @@ describe('the sweep (AC 4, 5, 6)', () => {
     await ask(h, p.token, { category: 'how_to', body: 'How?' });
     h.outbox.clear();
     calls.length = 0;
-    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 0, purged: 0 });
+    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 0, purged: 0, callReminders: 0 });
     minutes(h, 22 * 60 + 30); // Wednesday 09:30 Jerusalem: 90 working minutes left
-    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 1, nudgedLate: 0, purged: 0 });
-    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 0, purged: 0 });
+    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 1, nudgedLate: 0, purged: 0, callReminders: 0 });
+    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 0, purged: 0, callReminders: 0 });
     for (const op of [a, b]) expect(mails(h, op.email, 'support-nudge')).toHaveLength(1);
     expect(mails(h, a.email, 'support-nudge')[0]!.subject).toMatch(/Reply due soon|الرد يقترب|המענה מתקרב/);
     expect(calls.filter((c) => c.request.kind === 'support_alert' && c.request.vars.stage === 1)).toHaveLength(2);
     minutes(h, 120); // past the reply-by
-    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 1, purged: 0 });
-    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 0, purged: 0 });
+    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 1, purged: 0, callReminders: 0 });
+    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 0, purged: 0, callReminders: 0 });
     for (const op of [a, b]) expect(mails(h, op.email, 'support-nudge')).toHaveLength(2);
   });
 
@@ -320,7 +320,7 @@ describe('the sweep (AC 4, 5, 6)', () => {
     const p = await signedIn(h);
     await ask(h, p.token, { category: 'how_to', body: 'How?' });
     minutes(h, 25 * 60);
-    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 1, purged: 0 });
+    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 1, purged: 0, callReminders: 0 });
     expect(mails(h, a.email, 'support-nudge')).toHaveLength(1);
   });
 
@@ -331,11 +331,11 @@ describe('the sweep (AC 4, 5, 6)', () => {
     const { id } = await read(await ask(h, p.token, { category: 'how_to', body: 'How?' }));
     await staff(h, a.token, id, { kind: 'reply', body: 'Try this.' });
     minutes(h, 25 * 60);
-    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 0, purged: 0 });
+    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 0, purged: 0, callReminders: 0 });
     const again = await passwordSignIn(h, p.email, p.password);
     expect((await personWrites(h, again, id, 'It still fails')).status).toBe(201);
     minutes(h, 25 * 60);
-    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 1, purged: 0 });
+    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 1, purged: 0, callReminders: 0 });
   });
 
   it('purges threads whose last message is older than the retention, and keeps one exactly at the boundary', async () => {
@@ -366,7 +366,7 @@ describe('the sweep (AC 4, 5, 6)', () => {
       thread: { userId: p.id, organizationId: null, requesterEmail: null, locale: 'en', category: 'other', priority: 'P2', channel: 'web', context: null, replyBy: at, lastMessageAt: at, incidentLink: null, createdAt: at },
       message: { authorKind: 'person', authorUserId: p.id, kind: 'message', body: 'kept', draftUsed: false, createdAt: at },
     });
-    expect(await read(await sweep(h))).toMatchObject({ purged: 0 });
+    expect(await read(await sweep(h))).toMatchObject({ purged: 0, callReminders: 0 });
     expect(await h.store.support.getThread(t.thread.id)).not.toBeNull();
   });
 
@@ -381,7 +381,7 @@ describe('the sweep (AC 4, 5, 6)', () => {
       thread: { userId: p.id, organizationId: null, requesterEmail: null, locale: 'en', category: 'other', priority: 'P2', channel: 'web', context: null, replyBy: old, lastMessageAt: old, incidentLink: null, createdAt: old },
       message: { authorKind: 'person', authorUserId: p.id, kind: 'message', body: 'old', draftUsed: false, createdAt: old },
     });
-    expect(await read(await sweep(h))).toMatchObject({ purged: 0 });
+    expect(await read(await sweep(h))).toMatchObject({ purged: 0, callReminders: 0 });
     expect(await h.store.support.getThread(t.thread.id)).not.toBeNull();
   });
 });

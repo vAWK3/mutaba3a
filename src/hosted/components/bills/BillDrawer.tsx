@@ -212,7 +212,7 @@ function BillDetails({ profile, bill, canWrite, readOnly, open, recorded, paidSp
   );
 
   return (
-    <Drawer title={bill.vendor} onClose={onClose} closeLabel={t('common.close')} readOnly={readOnly} footer={footer}>
+    <Drawer help="bill-payment" title={bill.vendor} onClose={onClose} closeLabel={t('common.close')} readOnly={readOnly} footer={footer}>
       {closedMonth && <ClosedMonthNotice month={closedMonth} profile={profile} />}
       {banner && (
         <div className="hp-banner hp-banner-error" role="alert">

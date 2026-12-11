@@ -1,8 +1,10 @@
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '../../components/ui/Button';
+import { Select } from '../../components/ui/Input';
 import { useT } from '../../lib/i18n/core';
-import type { BusinessType, TaxIdentity, UpdateTaxIdentityRequest } from '../api/client';
+import type { BusinessType, ProfileActivity, TaxIdentity, UpdateTaxIdentityRequest } from '../api/client';
 import {
+  ACTIVITY_CHOICES,
   asksTrack,
   draftOf,
   maskedId,
@@ -158,6 +160,19 @@ export function TaxIdentityForm({ formId, identity, changed, changedLabelKey, re
           {serverKey('incomeTaxTrack') && <p className="form-error">{t(serverKey('incomeTaxTrack')!)}</p>}
         </div>
       )}
+      <div className="form-group">
+        <label className="form-label" htmlFor={`${ids}-activity`}>
+          {t('hosted.taxIdentity.activity.label')}
+        </label>
+        <Select id={`${ids}-activity`} value={draft.activity} disabled={busy} onChange={(e) => set('activity', e.target.value as ProfileActivity)}>
+          {ACTIVITY_CHOICES.map((choice) => (
+            <option key={choice} value={choice}>
+              {t(`hosted.taxIdentity.activity.${choice}`)}
+            </option>
+          ))}
+        </Select>
+        {markFor('activity')}
+      </div>
       {takesCompanyNumber(draft.businessType) && (
         <>
           {number('companyNumber', t('hosted.taxIdentity.companyNumber'))}

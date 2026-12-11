@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, screen, waitFor, within } from '@testing-library/react';
-import { ORG_A, ORG_B, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, openYou, openYouEnd, type Handler, openProfileSheet } from '../../__tests__/harness';
+import { findProfilePage, ORG_A, ORG_B, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, openYou, openYouEnd, type Handler, openProfileSheet } from '../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import { LocalRecordsFileRefused, type PendingRestore } from '../localBackendContract';
 import { MODE_KEY, setMode, setUnhintedMode } from '../mode';
@@ -66,7 +66,7 @@ afterEach(() => {
 
 /** MUT-425: the account menu became You › Account; the You island opens the page (MUT-426). Returns the page. */
 async function openAccount(user: ReturnType<typeof renderPortal>['user']) {
-  await openYou(user, 'account');
+  await openYou(user, 'privacy');
   return screen.getByRole('main');
 }
 
@@ -217,7 +217,8 @@ describe('the welcome, reopened (MUT-513)', () => {
     setMode('local');
     stubApi({});
     const { user, router } = renderPortal(`/p/${ORG_A}`);
-    const page = await openAccount(user);
+    await openYou(user, 'about');
+    const page = screen.getByRole('main');
 
     await user.click(within(page).getByRole('button', { name: 'What is MTB3A?' }));
     expect(await screen.findByRole('heading', { level: 1, name: WELCOME })).toBeInTheDocument();
@@ -266,37 +267,42 @@ describe('the shell signed out', () => {
   it('shows "On this device", never the placeholder email', async () => {
     stubApi({});
     const { user } = renderPortal(`/p/${ORG_A}`);
-    await openYou(user);
-    const page = screen.getByRole('main');
-    expect(within(page).getByRole('heading', { level: 1 })).toHaveTextContent('On this device');
+    await openYou(user, 'app');
+    const page = screen.getByRole('navigation', { name: 'Settings' });
+    expect(within(page).getByText('On this device')).toBeInTheDocument();
+    expect(screen.getByRole('main')).not.toHaveTextContent('local@device.invalid');
     expect(page).not.toHaveTextContent('local@device.invalid');
   });
 
-  it('offers Sign in and Your data, and nothing that needs an account or a phone', async () => {
+  it('offers Language, Sign in, Privacy & data, About and Help, and nothing that needs an account or a phone (MUT-1577 AC8)', async () => {
     stubApi({});
     const { user } = renderPortal(`/p/${ORG_A}`);
-    const page = await openAccount(user);
-    expect(youRows(page)).toEqual(['Sign in', 'Your dataDownload my records', 'What is MTB3A?']);
-    expect(within(page).getByRole('heading', { level: 1 })).toHaveTextContent('On this device');
-    expect(within(page).queryByText(/Sign out|Change password|Billing|iPhone|Android|Malafat|local@device.invalid/)).toBeNull();
+    await openYou(user, 'app');
+    const list = screen.getByRole('navigation', { name: 'Settings' });
+    expect(within(list).getByRole('radiogroup', { name: 'Language' })).toBeInTheDocument();
+    expect(within(list).getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
+    expect(within(list).getAllByRole('link').map((link) => link.textContent?.replace('›', ''))).toEqual(['Privacy & data', 'About MTB3A', 'Help']);
+    expect(screen.getByRole('main')).not.toHaveTextContent(/Sign out|Change password|Billing|iPhone|Android|Malafat|local@device.invalid/);
+    await openYou(user, 'privacy');
+    expect(within(screen.getByRole('main')).getByRole('button', { name: /^Your data/ })).toBeInTheDocument();
+    expect(within(screen.getByRole('main')).queryByRole('switch')).toBeNull();
   });
 
-  it('You › App has Language and the terms only: no usage switch, no Malafat, no phone apps (MUT-425)', async () => {
+  it('About has the terms: no Malafat, no phone apps (MUT-425)', async () => {
     vi.stubGlobal('__TERMS_URL__', 'https://mutaba3a.example/terms');
     stubApi({});
     const { user } = renderPortal(`/p/${ORG_A}`);
-    const page = await openAccount(user);
-    await user.click(within(page).getByRole('link', { name: 'App' }));
-    await within(page).findByRole('group', { name: 'Language' });
-    expect(youRows(page)).toEqual(['LanguageعربيEN', expect.stringMatching(/^Terms of service/)]);
+    await openYou(user, 'about');
+    const page = screen.getByRole('main');
+    expect(within(page).getByRole('link', { name: /^Terms of service/ })).toBeInTheDocument();
     expect(within(page).queryByRole('switch')).toBeNull();
   });
 
   it('Sign in opens the sign-in form instead of bouncing back to the app', async () => {
     const server = stubApi({});
     const { user, router } = renderPortal(`/p/${ORG_A}`);
-    const page = await openAccount(user);
-    await user.click(within(page).getByRole('button', { name: 'Sign in' }));
+    await openAccount(user);
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(await screen.findByLabelText('Email')).toBeInTheDocument();
     expect(locationOf(router)).toBe('/sign-in');
     // No bounce (no /v1/me). Only the server's public doors are asked (MUT-368 D1): the person chose the server. You › Account
@@ -321,9 +327,9 @@ describe('the shell signed out', () => {
     const { user } = renderPortal(`/p/${ORG_A}`);
     await openProfileSheet(user);
     const sheet = await screen.findByRole('dialog', { name: 'Profiles' });
-    await within(sheet).findByRole('button', { name: /Personal/ });
+    await within(sheet).findAllByRole('button', { name: /Personal/ });
     expect(screen.queryByText('Hosted')).toBeNull();
-    expect(youRows(sheet)).toEqual(['✓PersonalPersonal', 'Categories', '+ New profile', 'Manage profiles']);
+    expect(youRows(sheet)).toEqual(['✓PersonalPersonal', 'Personal settings', '+ New profile']);
   });
 
   it('shows no Malafat suggestion even on an owned business profile (AC5)', async () => {
@@ -331,10 +337,9 @@ describe('the shell signed out', () => {
     useLocalRoutes({ 'GET /v1/me': () => ok({ ...localMe, profiles: [business] }) });
     stubApi({});
     const { user, container } = renderPortal(`/p/${ORG_A}`);
-    const page = await openAccount(user);
-    await user.click(within(page).getByRole('link', { name: 'App' }));
-    await within(page).findByRole('group', { name: 'Language' });
-    expect(within(page).queryByText(/Malafat/)).toBeNull();
+    await openYou(user, 'app');
+    await screen.findByRole('radiogroup', { name: 'Language' });
+    expect(screen.getByRole('main')).not.toHaveTextContent(/Malafat/);
     expect(container.textContent).not.toMatch(/Malafat/);
   });
 
@@ -343,7 +348,7 @@ describe('the shell signed out', () => {
     useLocalRoutes({ 'GET /v1/me': () => ok({ ...localMe, profiles: [business] }) });
     stubApi({});
     renderPortal(`/p/${ORG_A}?editProfile=${ORG_A}`);
-    const dialog = await screen.findByRole('dialog', { name: 'Studio' });
+    const dialog = await findProfilePage();
     expect(within(dialog).getByLabelText('Name')).toBeInTheDocument();
     expect(within(dialog).queryByText('Use this profile for a firm')).toBeNull();
     expect(within(dialog).queryByRole('button', { name: 'Request firm features' })).toBeNull();

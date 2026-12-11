@@ -16,10 +16,11 @@ const LINA = person({ name: 'Lina Nasser', role: 'BOOKKEEPER', you: false, userI
 const PENDING = person({ name: 'maya@ledger.co', role: 'SUBMITTER', you: false, pending: true, kind: 'invitation', userId: null, invitationId: 'i-maya', expiresAt: '2026-12-10T10:00:00.000Z' });
 const OTHER_OWNER = person({ name: 'Omar Haddad', role: 'OWNER', you: false, userId: 'u-omar' });
 
-/** MUT-1430: Firm is a row in the profile chip's sheet, not a pill item. */
+/** MUT-1430, MUT-1657: Firm is a row of the open profile's settings page, reached through the chip's door. */
 async function firmRow(user: ReturnType<typeof renderPortal>['user'], chip: RegExp, sheet: string, name: string | RegExp) {
   await user.click(await screen.findByRole('button', { name: chip }));
-  return within(await screen.findByRole('dialog', { name: sheet })).queryByRole('link', { name });
+  await user.click((await within(await screen.findByRole('dialog', { name: sheet })).findAllByRole('button')).find((button) => button.classList.contains('hp-you-row--action'))!);
+  return within(await screen.findByTestId('profile-page')).queryByRole('link', { name });
 }
 
 function portal(role: HostedProfile['role'], items: ProfileMember[], routes: Record<string, Handler> = {}) {
@@ -47,20 +48,19 @@ describe('who gets the page', () => {
   it('an owner has Firm in the profile chip and the list', async () => {
     const { user } = portal('OWNER', [person({}), SAMI]);
     expect(await screen.findByRole('heading', { level: 1, name: 'Members' })).toBeInTheDocument();
-    expect(await firmRow(user, /^Profile:/, 'Profiles', /^Firm/)).toHaveAttribute('href', `/p/${ORG_A}/firm`);
     await screen.findByText('Sami Khoury');
     expect(row('Sami Khoury')).toBeInTheDocument();
+    expect(await firmRow(user, /^Profile:/, 'Profiles', /^Firm/)).toHaveAttribute('href', `/p/${ORG_A}/firm`);
   });
 
   it('a bookkeeper reads the same list with nothing to press', async () => {
     const { user } = portal('BOOKKEEPER', [person({ you: false }), LINA]);
     await screen.findByText('Lina Nasser');
-    expect(await firmRow(user, /^Profile:/, 'Profiles', /^Firm/)).toBeInTheDocument();
-    await user.keyboard('{Escape}');
     expect(screen.queryByRole('button', { name: 'Invite' })).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
     expect(within(row('Lina Nasser')).getByText('Bookkeeper')).toBeInTheDocument();
+    expect(await firmRow(user, /^Profile:/, 'Profiles', /^Firm/)).toBeInTheDocument();
   });
 
   it('a submitter has no Firm and goes back to Expenses', async () => {
@@ -248,9 +248,8 @@ describe('Arabic, first', () => {
     localStorage.setItem(PORTAL_LANGUAGE_KEY, 'ar');
     const { user } = portal('OWNER', [person({}), LINA]);
     await screen.findByText('Lina Nasser');
-    expect(await firmRow(user, /^الملف:/, 'الملفات', /^المكتب/)).toBeInTheDocument();
-    await user.keyboard('{Escape}');
     expect(within(row('Lina Nasser')).getByRole('combobox')).toHaveDisplayValue('مسؤول الحسابات');
     expect(screen.getByRole('button', { name: 'دعوة' })).toBeInTheDocument();
+    expect(await firmRow(user, /^الملف:/, 'الملفات', /^المكتب/)).toBeInTheDocument();
   });
 });

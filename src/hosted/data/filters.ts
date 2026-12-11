@@ -4,6 +4,7 @@ import { PERIODS, type Period } from './reports';
 import { BILL_FILTERS, type BillFilter } from './billRules';
 import { backOf } from '../shell/youRoutes';
 import { GUIDE_ID_SHAPE } from '../../content/guides/guideSchema';
+import { isHelpFeature, type HelpFeature } from '../../content/guides/features';
 import { orderedRange, RECEIPT_DATE_PRESETS, type ReceiptDatePreset } from '../lib/receiptDatePresets';
 
 /**
@@ -143,9 +144,16 @@ export interface ExpenseDrawerSearch {
   expense?: string;
   newExpense?: true;
   moveExpense?: string;
+  /** MUT-1652 (MUT-1650 D8): `?withoutReceipt=1` opens the Without receipt drawer over the list. */
+  withoutReceipt?: true;
 }
 export const parseExpenseDrawer = (raw: Raw): ExpenseDrawerSearch =>
-  compact({ expense: id(raw.expense), newExpense: raw.newExpense === '1' || raw.newExpense === true ? true : undefined, moveExpense: id(raw.moveExpense) });
+  compact({
+    expense: id(raw.expense),
+    newExpense: raw.newExpense === '1' || raw.newExpense === true ? true : undefined,
+    moveExpense: id(raw.moveExpense),
+    withoutReceipt: raw.withoutReceipt === '1' || raw.withoutReceipt === true ? true : undefined,
+  });
 
 /** The /expenses route's full search: the list's own filters plus the drawer's open/edit state. */
 export type ExpensesPageSearch = ExpenseFilters & ExpenseDrawerSearch;
@@ -197,6 +205,21 @@ export interface ConversionDrawerSearch {
 }
 export const parseConversionDrawer = (raw: Raw): ConversionDrawerSearch =>
   compact({ conversion: id(raw.conversion), newConversion: raw.newConversion === '1' || raw.newConversion === true ? true : undefined });
+
+/** A To review item's id: `<source>:<uuid>` (receipt, invoice, statement or inbox). */
+const REVIEW_ITEM_ID = /^(receipt|invoice|statement|inbox):[0-9a-f-]{36}$/i;
+function reviewItemId(value: unknown): string | undefined {
+  const v = text(value);
+  return v && REVIEW_ITEM_ID.test(v) ? v : undefined;
+}
+
+/** MUT-1491: To review's own search: the view (all, income, expenses). */
+export interface ReviewPageSearch {
+  view?: 'income' | 'expenses';
+  /** MUT-1630: the open item's id (`<source>:<uuid>`), the review drawer's URL key (`review` is the shell's own key). */
+  item?: string;
+}
+export const parseReviewPage = (raw: Raw): ReviewPageSearch => compact({ view: oneOf(raw.view, ['income', 'expenses'] as const), item: reviewItemId(raw.item) });
 
 /** The /conversions route's full search: the list's own filters plus the drawer's open state. */
 export type ConversionsPageSearch = ConversionFilters & ConversionDrawerSearch;
@@ -376,6 +399,43 @@ export type PaymentsPageSearch = PaymentFilters & IncomeDrawerSearch;
 export const parsePaymentsPage = (raw: Raw): PaymentsPageSearch => ({ ...parsePayments(raw), ...parseIncomeDrawer(raw) });
 
 /**
+ * MUT-1594 / MUT-1596 / MUT-1593 (epic MUT-1585): the issued documents list's state in the URL, on Income's Documents view
+ * and on a client's Documents tab: one state chip, the Not sent toggle, the search, the sort, a month and the open document.
+ * Defaults (All, newest first, all months) carry no key, so Back, reload and a pasted link reproduce the list.
+ */
+export const DOC_STATES = ['unpaid', 'overdue', 'paid', 'cancelled'] as const;
+export type DocState = (typeof DOC_STATES)[number];
+export const DOC_SORTS = ['date_desc', 'date_asc', 'amount_desc', 'amount_asc'] as const;
+export type DocSort = (typeof DOC_SORTS)[number];
+export const DEFAULT_DOC_SORT: DocSort = 'date_desc';
+export interface DocumentsListSearch {
+  state?: DocState;
+  notSent?: true;
+  q?: string;
+  sort?: Exclude<DocSort, 'date_desc'>;
+  /** YYYY-MM */
+  month?: string;
+  /** The document open in the panel. */
+  doc?: string;
+}
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+export const parseDocumentsList = (raw: Raw): DocumentsListSearch =>
+  compact({
+    state: oneOf(raw.state, DOC_STATES),
+    notSent: flag(raw.notSent),
+    q: typeof raw.q === 'string' && raw.q.trim() ? raw.q.trim().slice(0, 100) : undefined,
+    sort: oneOf(raw.sort, DOC_SORTS.slice(1) as readonly Exclude<DocSort, 'date_desc'>[]),
+    month: typeof raw.month === 'string' && MONTH.test(raw.month) ? raw.month : undefined,
+    doc: id(raw.doc),
+  });
+/** A month's first and last day (YYYY-MM-DD): the API's `from` and `to`. */
+export function monthBounds(month: string): { from: string; to: string } {
+  const [year, m] = month.split('-').map(Number) as [number, number];
+  const last = new Date(Date.UTC(year, m, 0)).getUTCDate();
+  return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, '0')}` };
+}
+
+/**
  * MUT-1413: Income is one page at `/owed` and its views are `?view=`. Owed (the default, so it has no key) · Received ·
  * To issue · Documents. Owed and Received keep their own list filters (their `status` words differ), the other two have
  * none, and every view carries the income drawers.
@@ -385,11 +445,14 @@ export type IncomeView = (typeof INCOME_VIEWS)[number];
 export const DEFAULT_INCOME_VIEW: IncomeView = 'owed';
 
 export type IncomePageSearch = IncomeDrawerSearch & { view?: Exclude<IncomeView, 'owed'> } & Omit<ReceivableFilters, 'status'> &
-  Omit<PaymentFilters, 'status'> & { status?: ReceivableStatusFilter | PaymentStatusFilter };
+  Omit<PaymentFilters, 'status'> & { status?: ReceivableStatusFilter | PaymentStatusFilter } & {
+    /** MUT-1652 (MUT-1650 D9): `?withoutDocument=1` opens the Without document drawer over Documents. */
+    withoutDocument?: true;
+  } & DocumentsListSearch;
 export const parseIncomeView = (raw: Raw): IncomeView => oneOf(raw.view, INCOME_VIEWS) ?? DEFAULT_INCOME_VIEW;
 export function parseIncomePage(raw: Raw): IncomePageSearch {
   const view = parseIncomeView(raw);
-  const own = view === 'owed' ? parseReceivables(raw) : view === 'received' ? parsePayments(raw) : {};
+  const own = view === 'owed' ? parseReceivables(raw) : view === 'received' ? parsePayments(raw) : view === 'documents' ? { ...parseDocumentsList(raw), withoutDocument: raw.withoutDocument === '1' || raw.withoutDocument === true ? (true as const) : undefined } : {};
   return compact({ view: view === DEFAULT_INCOME_VIEW ? undefined : view, ...own, ...parseIncomeDrawer(raw) }) as IncomePageSearch;
 }
 
@@ -422,7 +485,7 @@ export type LedgerPeriod = (typeof LEDGER_PERIODS)[number];
 export type ClientDetailSearch = { tab?: ClientTab; period?: LedgerPeriod; statement?: true } & Omit<ReceivableFilters, 'customerId'> & Omit<PaymentFilters, 'customerId' | 'status'> & {
     paymentStatus?: PaymentStatusFilter;
     kind?: DocumentFilters['kind'];
-  } & IncomeDrawerSearch;
+  } & DocumentsListSearch & IncomeDrawerSearch;
 export const parseClientDetail = (raw: Raw): ClientDetailSearch =>
   compact({
     tab: clientTab(raw.tab),
@@ -437,6 +500,7 @@ export const parseClientDetail = (raw: Raw): ClientDetailSearch =>
     receivedTo: day(raw.receivedTo),
     paymentStatus: oneOf(raw.paymentStatus, PAYMENT_STATUSES),
     kind: oneOf(raw.kind, DOCUMENT_KINDS),
+    ...(clientTab(raw.tab) === 'documents' ? parseDocumentsList(raw) : {}),
     ...parseIncomeDrawer(raw),
   });
 
@@ -506,15 +570,21 @@ export interface ProfileDrawerSearch {
   pilotWelcome?: true;
   /** MUT-674: a guide in its drawer (`?guide=tax-authority`), on any page, signed in or out. The id is a guide file's name. */
   guide?: string;
+  /** MUT-1243: Help for a feature in its drawer (`?help=expenses`), opened by the "?" in a page head or a record drawer head. */
+  help?: HelpFeature;
   /**
    * MUT-1384 (alternative 2, "Ask on the page"): Ask for help in its drawer over any page (`?ask=help|guide|error`),
    * signed in where the server has support on, and signed out on the sign-in page. `askGuide` is the guide it came from,
    * `askError` the failed request's id, `askCategory` a topic chosen before it opened (a guide's How do I…, Ask again).
    */
-  ask?: 'help' | 'guide' | 'error';
+  ask?: 'help' | 'guide' | 'error' | 'page';
   askGuide?: string;
+  /** MUT-1243: the page or drawer whose "?" Help it was opened from (`?ask=page&askFeature=expenses`). */
+  askFeature?: HelpFeature;
   askError?: string;
   askCategory?: SupportCategoryKey;
+  /** MUT-1657: a question that starts with its subject written (`?askSubject=owners`: Owners' «To add a partner, message us»). */
+  askSubject?: 'owners';
   /** MUT-1384: one of the person's support threads in its drawer (`?thread=<id>`), over any page; the mail's link lands here. */
   thread?: string;
   /**
@@ -536,7 +606,7 @@ export interface ProfileDrawerSearch {
   /** MUT-1106: the pilot-end mail (or WhatsApp link) that opened the portal, `?pilot_mail=<stage>`; counted once, never acted on. */
   pilot_mail?: 'd30' | 'd14' | 'd7' | 'd1' | 'end' | 'grace_over';
 }
-export const SHELL_OVERLAY_KEYS = ['profiles', 'special', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'businessDetails', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal', 'pilot_mail', 'ask', 'askGuide', 'askError', 'askCategory', 'thread'] as const;
+export const SHELL_OVERLAY_KEYS = ['profiles', 'special', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'businessDetails', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'help', 'askFeature', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal', 'pilot_mail', 'ask', 'askGuide', 'askError', 'askCategory', 'askSubject', 'thread'] as const;
 
 /** MUT-1384: the server's support categories (server/src/support/priority.ts), for `?askCategory=`. */
 const SUPPORT_CATEGORY_KEYS = ['signin', 'money', 'tax_authority', 'security', 'how_to', 'billing', 'idea', 'other'] as const;
@@ -558,6 +628,10 @@ export interface DeskSearch {
   pane?: 'card';
   /** MUT-783: a client's VAT period drawer (the client's profile id). */
   vat?: string;
+  /** MUT-1412: a client's drawer, key facts and Full details (the client's profile id). */
+  client?: string;
+  /** MUT-1412: the accountant's client-number ranges drawer. */
+  ranges?: true;
   /** MUT-762: a client's contact drawer (the client's profile id): email, phone, the accountant's phone note. */
   contact?: string;
   /** MUT-583: the Partner tab (partners only; anyone else sees Clients). */
@@ -582,6 +656,8 @@ export const parseDeskSearch = (raw: Raw): DeskSearch => {
     pane: raw.pane === 'card' ? ('card' as const) : undefined,
     vat: id(raw.vat),
     contact: id(raw.contact),
+    client: id(raw.client),
+    ranges: flag(raw.ranges),
     view,
     tab: view === 'messages' ? tab ?? 'templates' : undefined,
     template: view === 'messages' ? (text(raw.template) === 'new' ? 'new' : id(raw.template)) : undefined,
@@ -619,10 +695,13 @@ export const parseProfileDrawer = (raw: Raw): ProfileDrawerSearch =>
     emailReceipts: flag(raw.emailReceipts),
     pilotWelcome: flag(raw.pilotWelcome),
     guide: guideId(raw.guide),
-    ask: raw.ask === 'help' || raw.ask === 'guide' || raw.ask === 'error' ? raw.ask : undefined,
+    help: isHelpFeature(raw.help) ? raw.help : undefined,
+    ask: raw.ask === 'help' || raw.ask === 'guide' || raw.ask === 'error' || raw.ask === 'page' ? raw.ask : undefined,
+    askFeature: isHelpFeature(raw.askFeature) ? raw.askFeature : undefined,
     askGuide: guideId(raw.askGuide),
     askError: requestId(raw.askError),
     askCategory: SUPPORT_CATEGORY_KEYS.find((key) => key === raw.askCategory),
+    askSubject: raw.askSubject === 'owners' ? 'owners' : undefined,
     thread: id(raw.thread),
     step: raw.step === 'subscribe' || raw.step === 'welcome' || raw.step === 'switch' || raw.step === 'cancel' || raw.step === 'change' ? raw.step : undefined,
     billingPlan: raw.billingPlan === 'starter' || raw.billingPlan === 'solo' || raw.billingPlan === 'business' || raw.billingPlan === 'firm' ? raw.billingPlan : undefined,

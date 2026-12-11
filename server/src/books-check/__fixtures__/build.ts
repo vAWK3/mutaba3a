@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
-import type { SnapConversion, SnapExpense, SnapReceipt, Snapshot, SnapVendor } from '../types.js';
+import type { IsoDate } from '../../dates.js';
+import { monthsBack, R4_FULL_MONTHS } from '../rules/r4-no-receipt.js';
+import type { SnapBill, SnapConversion, SnapExpense, SnapReceipt, Snapshot, SnapSibling, SnapVendor } from '../types.js';
 
 /** MUT-1060: builders for synthetic snapshots. Ids are readable (`r-aws-03`); the engine never reads their shape. */
 let seq = 0;
@@ -15,6 +17,7 @@ export function receipt(over: Partial<SnapReceipt> & { id?: string }): SnapRecei
     receivedOn: '2026-12-02',
     createdAt: '2026-12-02T10:00:00.000Z',
     contentSha256: null,
+    documentKind: null,
     date: null,
     time: null,
     totalMinor: null,
@@ -43,6 +46,7 @@ export function expense(over: Partial<SnapExpense> & { id?: string; occurredOn: 
     receiptWaived: false,
     receiptIds: [],
     createdAt: '2026-11-01T10:00:00.000Z',
+    paidWith: 'CARD',
     ...over,
   };
 }
@@ -51,7 +55,16 @@ export function conversion(over: Partial<SnapConversion> & { occurredOn: string;
   return { id: over.id ?? uuidish('c'), version: 1, ...over };
 }
 
-export function snapshot(parts: { receipts?: SnapReceipt[]; expenses?: SnapExpense[]; conversions?: SnapConversion[]; vendors?: SnapVendor[]; fxRates?: Map<string, number>; dismissals?: Map<string, string>; business?: boolean; taxIdentityOpen?: boolean; today?: string }): Snapshot {
+export function bill(over: Partial<SnapBill> & { id?: string }): SnapBill {
+  return { id: over.id ?? uuidish('b'), vendor: 'Ramallah Print House', currency: 'ILS', grossMinor: 58500n, dueOn: '2026-11-20', status: 'OPEN', paidOn: null, hasProof: false, ...over };
+}
+
+export function snapshot(parts: { bills?: SnapBill[]; paidWithSince?: string | null; receipts?: SnapReceipt[]; expenses?: SnapExpense[]; conversions?: SnapConversion[]; vendors?: SnapVendor[]; fxRates?: Map<string, number>; dismissals?: Map<string, string>; business?: boolean; taxIdentityOpen?: boolean; today?: string; needsReceiptIds?: Set<string>; siblings?: SnapSibling[] }): Snapshot {
+  const today = parts.today ?? '2026-12-03';
+  const expenses = parts.expenses ?? [];
+  // What the store's Needs receipt query answers for the R4 window: no receipt on it, not marked, dated in the window.
+  const from = monthsBack(today as IsoDate, R4_FULL_MONTHS);
+  const needsReceiptIds = parts.needsReceiptIds ?? new Set(expenses.filter((e) => e.receiptIds.length === 0 && !e.receiptWaived && e.occurredOn >= from && e.occurredOn <= today).map((e) => e.id));
   return {
     organizationId: 'org-1',
     business: parts.business ?? true,
@@ -61,8 +74,12 @@ export function snapshot(parts: { receipts?: SnapReceipt[]; expenses?: SnapExpen
     expenses: parts.expenses ?? [],
     conversions: parts.conversions ?? [],
     vendors: parts.vendors ?? [],
+    bills: parts.bills ?? [],
+    paidWithSince: parts.paidWithSince ?? null,
+    needsReceiptIds,
     fxRates: parts.fxRates ?? new Map(),
     dismissals: parts.dismissals ?? new Map(),
+    siblings: parts.siblings ?? [],
   };
 }
 

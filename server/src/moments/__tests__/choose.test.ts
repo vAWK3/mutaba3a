@@ -25,6 +25,13 @@ describe('chooseMoment', () => {
     expect(choose([cand('tip.bank_texts', 2), cand('tip.scan', 2)]).moment?.id).toBe('tip.scan');
   });
 
+  it('MUT-1528: after a save the invoice offer comes before an older voice card; the voice card waits for another slot', () => {
+    const candidates = [cand('tip.voice', 9), cand('tip.issue_offer', 1)];
+    expect(choose(candidates, { slot: 'after_save' }).moment?.id).toBe('tip.issue_offer');
+    expect(choose(candidates, { slot: 'idle' }).moment?.id).toBe('tip.voice');
+    expect(choose([cand('tip.voice', 9)], { slot: 'after_save' }).moment?.id).toBe('tip.voice');
+  });
+
   it('AC3: required comes with the budget spent; discovery does not; service is never refused by the week', () => {
     const events = [shown('ask.rhythm', 30), shown('ask.daily_checkin', 60)];
     expect(choose([cand('tip.scan')], { events }).moment).toBeNull();
@@ -47,6 +54,15 @@ describe('chooseMoment', () => {
     }
     expect(choose([cand('consent.usage_analytics')], { slot: 'launch' }).moment).toBeNull();
     expect(choose([cand('gate.terms')], { slot: 'launch' }).moment?.id).toBe('gate.terms');
+  });
+
+  it('MUT-1696: a pilot-end sheet shows once per person, on any device; leaving it unseen does not count', () => {
+    for (const id of ['notice.pilot_recap', 'notice.pilot_starter']) {
+      expect(choose([cand(id)]).moment?.id, id).toBe(id);
+      expect(choose([cand(id)], { events: [{ ...shown(id, 2), channel: 'portal' }] }).skipped).toContainEqual({ id, reason: 'done' });
+      expect(choose([cand(id)], { events: [{ ...shown(id, 2), kind: 'answered' }] }).moment, id).toBeNull();
+      expect(choose([cand(id)], { events: [{ ...shown(id, 2), kind: 'suppressed' }] }).moment?.id, id).toBe(id);
+    }
   });
 
   it('AC4/AC5: a switched-off moment never comes, whatever its class', () => {

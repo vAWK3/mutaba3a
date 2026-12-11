@@ -25,6 +25,7 @@ MTB3A (Arabic **متابعة**; English is always "MTB3A", ADR-173) tracks who o
 ### Non-negotiable rules
 - **Drawer-first:** no "create pages". Adding and editing happen in drawers over the page.
 - **Arabic first, right to left** (ADR-077): every surface opens in Arabic until the person chooses. All user-facing text goes through i18n keys; the portal is Arabic, English and Hebrew (ADR-354).
+- **Arabic copy goes through `docs/i18n/arabic-copy.md`**: any Arabic a person reads (landing, guides, portal, phone app, store listings, release notes, mail) is written or reviewed with the `arabic-copy-pass` skill (routes official, UI, marketing and support text to the right Arabic skills; MSA), and `/slopmonster` for the English side. Draft until Basel or a native reviewer approves.
 - **Money keeps its currency** (ADR-004): store the original amount in minor units with its currency, total per currency by default, and when converting, show the base currency and the rate's source and date.
 - **Owed** is income not yet fully paid; overdue is owed past its due date. Paying keeps the income's own date; the payment carries its own.
 - **UI work** follows `DESIGN.md` (which component, colour role and type style each portal pattern uses).
@@ -32,7 +33,7 @@ MTB3A (Arabic **متابعة**; English is always "MTB3A", ADR-173) tracks who o
 
 ### Portal routes (`src/hosted/router.tsx`)
 - Pages that need no sign-in: `/sign-in`, `/signup`, `/recover`, `/setup`, `/carry-over`, `/carry-over/receive`, `/welcome` (MUT-513; a first visit to `/` shows the same welcome), `/accountant-invite`, `/owner-invite` (MUT-1099) and `/share` (MUT-562, public; they work signed in too), `/mail-off` (MUT-535, the monthly summary's turn-it-off page).
-- Under a profile, `/p/$profileId`: `/` (home, MUT-657: Receipts & to-dos, `?view=in-out` for In & out; a bare `?currency=` redirects to Owed), `/owed` (Owed's overview), `/receivables`, `/payments`, `/clients`, `/clients/$customerId`, `/expenses` (with `/groups` and `/receipts`), `/conversions`, `/documents`, `/reports`.
+- Under a profile, `/p/$profileId`: `/` (home, MUT-657: Receipts & to-dos, `?view=in-out` for In & out; a bare `?currency=` redirects to Owed), `/owed` (Owed's overview), `/receivables`, `/payments`, `/clients`, `/clients/$customerId`, `/expenses` (with `/groups` and `/receipts`), `/conversions`, `/documents`, `/reports`, `/profiles/$editId[/$section]` (a profile's settings page, MUT-1657; `/you/sharing|invoicing|employees` redirect there).
 - Also `/reports` (the Glance across profiles, ADR-204), `/capture`, `/connect/approve`, `/client-books` and `/client-books/$profileId` (an accountant's desk, outside any profile, MUT-562).
 
 ---
@@ -333,6 +334,7 @@ Before considering ANY task complete:
 □ Clean code principles followed
 □ Env vars externalized
 □ i18n keys used
+□ Arabic copy passed `docs/i18n/arabic-copy.md` (English: /slopmonster)
 □ Component registry updated
 □ Design doc created (new features)
 □ TDD followed

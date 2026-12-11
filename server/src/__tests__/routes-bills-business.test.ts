@@ -24,8 +24,6 @@ const json = (body: unknown, headers: Record<string, string> = {}, method = 'POS
 const idem = () => ({ 'idempotency-key': `biz-bill-${++seq}-${Math.random().toString(36).slice(2, 8)}` });
 const keyOf = (url: string) => new URL(url).pathname.replace(/^\/+/, '').replace(/^upload\//, '');
 const FILE = { filename: 'kabala.pdf', mimeType: 'application/pdf', sizeBytes: 2048 };
-/** The instant Needs receipt starts listing direct expenses (NEEDS_RECEIPT_SINCE). */
-const SINCE = new Date('2026-12-01T00:00:00Z');
 
 async function setup() {
   const store = new MemoryLedgerStore();
@@ -43,7 +41,6 @@ async function setup() {
     attachmentUrlTtlSeconds: 600,
     receiptUploadLimiter: new SlidingWindowRateLimiter(1_000),
     receiptsLibrary: true,
-    needsReceiptSince: SINCE,
     sessions: { pepper: 'session-pepper-with-at-least-32-chars!!', idleMinutes: 60 * 24 * 400, absoluteHours: 24 * 400, secureCookie: true, trustedProxyHops: 1 },
   });
   const email = `biz-bills${++seq}@studio.ps`;
@@ -129,6 +126,8 @@ describe('MUT-1448: CARD and CHEQUE', () => {
 
   it('an issued receipt refuses a CHEQUE payment line until the cheque carries its details (CHEQUE_DETAILS_REQUIRED)', () => {
     expect(() => assertIssuablePaymentMethod('CHEQUE')).toThrow(expect.objectContaining({ code: 'VALIDATION_FAILED', details: expect.objectContaining({ reason: 'CHEQUE_DETAILS_REQUIRED' }) }));
+    // MUT-1443: with them it is issuable.
+    expect(() => assertIssuablePaymentMethod('CHEQUE', { number: '1', bankCode: '12', branch: '600', account: '1', maturityOn: '2026-12-08' })).not.toThrow();
     for (const method of ['CASH', 'BANK', 'CARD', null, undefined] as const) expect(() => assertIssuablePaymentMethod(method)).not.toThrow();
   });
 });
@@ -190,15 +189,14 @@ describe('MUT-1448: paying a bill asks for its receipt (קבלה)', () => {
 });
 
 describe('MUT-1448: Needs receipt widens without flooding', () => {
-  it('a direct expense entered before NEEDS_RECEIPT_SINCE never lists; one entered after does, under the month of its date', async () => {
+  it('MUT-1651 (ADR-497, D3): a direct expense lists whenever it was entered, under the month of its date: there is no start date', async () => {
     const { app, as, clock, directExpense } = await setup();
-    const old = await directExpense('Coffee before the switch');
+    const old = await directExpense('Coffee entered long ago');
     clock.now = new Date('2026-12-02T09:00:00Z');
-    const fresh = await directExpense('Taxi after the switch');
+    const fresh = await directExpense('Taxi entered lately');
     const page = await read(await app.request('/v1/expenses/needs-receipt', { headers: as }));
     const ids = (page.groups as Loose[]).flatMap((g) => g.items.map((e: Loose) => e.id));
-    expect(ids).toEqual([fresh]);
-    expect(ids).not.toContain(old);
+    expect(ids.sort()).toEqual([old, fresh].sort());
     expect(page.groups[0].statementMonth).toBe('2026-11');
   });
 
@@ -225,5 +223,77 @@ describe('MUT-1448: Needs receipt widens without flooding', () => {
     expect(first.counts).toEqual({ receipts: 3, invoices: 0, byCurrency: [{ currency: 'ILS', count: 2 }, { currency: 'USD', count: 1 }] });
     const second = await read(await app.request(`/v1/expenses/needs-receipt?limit=1&cursor=${first.nextCursor}`, { headers: as }));
     expect(second.counts).toEqual(first.counts);
+  });
+});
+
+describe('MUT-1486: Supplier and Date filters are the server\'s', () => {
+  it('Bills: from and to narrow by due date on the whole list, and a supplier by id', async () => {
+    const { app, as, addBill } = await setup();
+    const a = await addBill({ vendor: 'Alpha Print', dueDate: '2026-11-10' });
+    const b = await addBill({ vendor: 'Beta Paper', dueDate: '2026-12-10' });
+    const c = await addBill({ vendor: 'Alpha Print', dueDate: '2027-01-10' });
+    const ids = async (q: string) => (await read(await app.request(`/v1/bills?${q}`, { headers: as }))).items.map((x: Loose) => x.id).sort();
+    expect(await ids('')).toEqual([a.body.id, b.body.id, c.body.id].sort());
+    expect(await ids('from=2026-12-01&to=2026-12-31')).toEqual([b.body.id]);
+    expect(await ids('from=2026-12-01')).toEqual([b.body.id, c.body.id].sort());
+    expect(await ids('to=2026-11-10')).toEqual([a.body.id]);
+    expect(await ids(`vendorId=${a.body.vendorId}`)).toEqual([a.body.id, c.body.id].sort());
+    expect(await ids(`vendorId=${a.body.vendorId}&from=2026-12-01`)).toEqual([c.body.id]);
+    expect((await app.request('/v1/bills?from=2026-12-31&to=2026-12-01', { headers: as })).status).toBe(422);
+  });
+
+  it('Needs receipt: a supplier and a date range narrow the page, never the totals; rows beyond the first page are found', async () => {
+    const { app, as, addBill } = await setup();
+    const pay = async (billId: string, paidOn: string) =>
+      expect((await app.request('/v1/bill-payments', json({ currency: 'ILS', amount: '585.00', paidOn, method: 'BANK', allocations: [{ billId, amount: '585.00' }] }, { ...as, ...idem() }))).status).toBe(201);
+    const a = await addBill({ vendor: 'Alpha Print' });
+    const b = await addBill({ vendor: 'Beta Paper' });
+    const c = await addBill({ vendor: 'Alpha Print' });
+    await pay(a.body.id, '2026-11-02');
+    await pay(b.body.id, '2026-11-10');
+    await pay(c.body.id, '2026-11-20');
+    const get = async (q: string) => read(await app.request(`/v1/expenses/needs-receipt?${q}`, { headers: as }));
+    const days = (page: Loose) => (page.groups as Loose[]).flatMap((g) => g.items.map((e: Loose) => e.occurredOn as string)).sort();
+    const all = await get('');
+    expect(days(all)).toEqual(['2026-11-02', '2026-11-10', '2026-11-20']);
+    const alpha = await get(`vendorId=${a.body.vendorId}`);
+    expect(days(alpha)).toEqual(['2026-11-02', '2026-11-20']);
+    expect(days(await get('from=2026-11-05&to=2026-11-15'))).toEqual(['2026-11-10']);
+    expect(days(await get(`vendorId=${a.body.vendorId}&from=2026-11-05`))).toEqual(['2026-11-20']);
+    // The totals stay the profile's own, whatever the page is narrowed to.
+    expect(alpha.counts.receipts).toBe(3);
+    // A narrowed page that pages: the first row, then the cursor leads to the rest of the same narrowing.
+    const first = await get(`vendorId=${a.body.vendorId}&limit=1`);
+    expect(days(first)).toEqual(['2026-11-20']);
+    expect(days(await get(`vendorId=${a.body.vendorId}&limit=1&cursor=${first.nextCursor}`))).toEqual(['2026-11-02']);
+    expect((await app.request('/v1/expenses/needs-receipt?from=nope', { headers: as })).status).toBe(422);
+  });
+
+  it('the VAT period: none until the profile has a rhythm, then the one that holds today', async () => {
+    const { app, store, business, as, clock } = await setup();
+    const now = async () => read(await app.request('/v1/expenses/vat-period', { headers: as }));
+    expect((await now()).period).toBeNull();
+    const userId = (await store.organizations.getById(business))!.ownerUserId;
+    await store.vatPeriods.setKind({ organizationId: business, kind: 'BIMONTHLY', userId: userId!, at: clock.now });
+    expect((await now()).period).toMatchObject({ kind: 'BIMONTHLY', startDate: '2026-11-01', endDate: '2026-12-31', periodKey: '2026-B6' });
+    await store.vatPeriods.setKind({ organizationId: business, kind: 'MONTHLY', userId: userId!, at: clock.now });
+    expect((await now()).period).toMatchObject({ kind: 'MONTHLY', startDate: '2026-11-01', endDate: '2026-11-30' });
+  });
+});
+
+describe('MUT-1421: a bill\'s own document never clears Needs receipt', () => {
+  it('a receipt attached to a paid expense counts as proof, unless its kind is BILL (a חשבון עסקה)', async () => {
+    const { store, needs, addBill, pay, attach } = await setup();
+    const bill = await addBill();
+    const paid = await pay(bill.body.id, '585.00');
+    const expenseId = paid.body.allocations[0].postedExpenseId as string;
+    expect(await needs()).toContain(expenseId);
+    expect((await attach(expenseId)).status).toBe(200);
+    expect(await needs()).not.toContain(expenseId);
+    const receipts = (store as unknown as { expReceipts: Map<string, { expenseId: string | null; documentKind?: string }> }).expReceipts;
+    for (const r of receipts.values()) if (r.expenseId === expenseId) r.documentKind = 'BILL';
+    expect(await needs()).toContain(expenseId);
+    for (const r of receipts.values()) if (r.expenseId === expenseId) r.documentKind = 'RECEIPT';
+    expect(await needs()).not.toContain(expenseId);
   });
 });

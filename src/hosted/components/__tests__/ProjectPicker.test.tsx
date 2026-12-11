@@ -90,6 +90,16 @@ describe('ProjectPicker', () => {
     expect(await screen.findByDisplayValue('Lease dispute')).toBeInTheDocument();
   });
 
+  it('drops the pick when the text is typed over (MUT-848)', async () => {
+    const user = userEvent.setup();
+    const { onChange } = renderPicker({ value: 'p1', customerId: 'c1' });
+    const input = await screen.findByDisplayValue('Lease dispute');
+    await user.click(input);
+    await user.type(input, ' II');
+    expect(onChange).toHaveBeenCalledWith('');
+    expect(screen.getByDisplayValue('Lease dispute II')).toBeInTheDocument();
+  });
+
   describe('Add «name» (MUT-318)', () => {
     it('offers to add a typed name the client has no matter for, and creates it under the client in the drawer currency', async () => {
       routeFetch(() => json({ id: 'p9', name: 'Menu design', customerId: 'c1' }, 201));

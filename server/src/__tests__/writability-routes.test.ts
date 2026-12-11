@@ -67,6 +67,8 @@ function harness() {
   const { store, calls } = recording(base);
   const clock = { now: new Date('2026-10-20T09:00:00Z') };
   const app = createApp({
+    // MUT-1443: cheques mounted, so their routes are walked too.
+    cheques: true,
     store,
     logger: pino({ level: 'silent' }),
     rateLimiter: new SlidingWindowRateLimiter(1_000_000),
@@ -81,6 +83,8 @@ function harness() {
     periodDownloads: true,
     // MUT-1060: the books check's two session reads (latest, counts).
     booksCheck: { fx: null },
+    // MUT-1489: To review's two session reads (list, counts).
+    reviewInbox: true,
     // MUT-507: the invoice inbox (INVOICE_INBOX, mounted on the OCR reader): a Business profile's, so refused on these firms.
     receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: { enqueue: async () => undefined } },
     invoiceInbox: { dispatcher: { enqueue: async () => undefined }, forAll: true },
@@ -191,8 +195,8 @@ describe('every route sits inside the matrix', () => {
     // the customer statement (MUT-478), the period totals (MUT-483), one profile's feed (MUT-575) and the period
     // download's mint (MUT-314), an expense's move preview (MUT-589), and the 5 issuing reads (MUT-568) the PDF view (MUT-640), the business lookup (MUT-642),
     // the invoicing setup and its logo (MUT-646), the styles list (MUT-570), the Tax Authority connection's status (MUT-571),
-    // the invoices issued elsewhere and their files (MUT-647), and every client's balance (MUT-664), and the issuing rules read (MUT-743), and the 5 bills reads (MUT-308: bills, a bill, bill payments, a bill payment, payables), and the books check's 3 (MUT-1060: latest, counts; MUT-1061: a batch's summary), and the VAT summary's two (MUT-313), and the invoice inbox's 4 (MUT-507: list, counts, an item, its file), and the original email behind a receipt (MUT-1143), and the copies address and its recent emails (MUT-1297), and Needs receipt, mounted whatever BANK_STATEMENTS says since MUT-1448, and MUT-1472's payment accounts (list, one) and a vendor's last payment.
-    expect(SESSION_READS.length).toBe(82);
+    // the invoices issued elsewhere and their files (MUT-647), and every client's balance (MUT-664), and the issuing rules read (MUT-743), and the 5 bills reads (MUT-308: bills, a bill, bill payments, a bill payment, payables), and the books check's 3 (MUT-1060: latest, counts; MUT-1061: a batch's summary), and the VAT summary's two (MUT-313), and the invoice inbox's 4 (MUT-507: list, counts, an item, its file), and the original email behind a receipt (MUT-1143), and the copies address and its recent emails (MUT-1297), and Needs receipt, mounted whatever BANK_STATEMENTS says since MUT-1448, and MUT-1472's payment accounts (list, one) and a vendor's last payment, and To review's two (MUT-1489: list, counts), and the VAT period (MUT-1486), and MUT-1443's cheques (list, one), and the signature and stamp images (MUT-1633), and MUT-1651's Without receipt and Without document buckets.
+    expect(SESSION_READS.length).toBe(95);
   });
 
   it.each(SCOPED.map((op) => [op.key, op] as const))('%s: each scope is a matrix row, granted by every principal it declares', (_key, op) => {
@@ -248,10 +252,10 @@ describe('a session on a key-only operation (hosted-portal.md §5 layer 2)', () 
   });
 
   /** MUT-339: the streak is personal-profile only, so on this firm it is 409 NOT_PERSONAL (its 200: streak-routes.test.ts). */
-  // MUT-568: issuing is switched off (404) on a profile whose owner lacks `invoicing`, as on this operator firm (its 200: routes-issuing.test.ts).
+  // MUT-568: issuing is switched off (404) on a profile whose owner lacks `invoicing`, as on this operator firm (its 200: routes-issuing.test.ts); MUT-1651's Without document is gated the same way.
   // MUT-642: the business lookup needs ?number=, so sent bare it is a 422 before anything else.
   // MUT-507: the invoice inbox and (MUT-1297) its copies address are a Business profile's (403 PROFILE_KIND_NOT_ALLOWED on a firm; their 200: routes-income-invoices and routes-invoice-copies tests).
-  const okOn = (op: { path: string }) => (op.path === '/v1/expenses/streak' ? 409 : /^\/v1\/(issuer|issuing|issued-documents|documents-due)/.test(op.path) ? 404 : op.path === '/v1/business-lookup' ? 422 : op.path.startsWith('/v1/income-invoices') || op.path.startsWith('/v1/invoice-copies') ? 403 : 200);
+  const okOn = (op: { path: string }) => (op.path === '/v1/expenses/streak' ? 409 : /^\/v1\/(issuer|issuing|issued-documents|documents-due|income\/without-document)/.test(op.path) ? 404 : op.path === '/v1/business-lookup' ? 422 : op.path.startsWith('/v1/income-invoices') || op.path.startsWith('/v1/invoice-copies') ? 403 : 200);
 
   it.each(SESSION_READS.filter((op) => !op.path.includes(':')).map((op) => [op.key, op] as const))('%s answers 200 to a session (a read row)', async (_key, op) => {
     expect((await send(h, op, as(a.org.id))).status).toBe(okOn(op));

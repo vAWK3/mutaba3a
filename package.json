@@ -1,7 +1,7 @@
 {
   "name": "mutaba3a",
   "private": true,
-  "version": "0.13.0",
+  "version": "0.14.0",
   "type": "module",
   "scripts": {
     "dev": "SENTRY_ENABLED=${SENTRY_ENABLED:-false} POSTHOG_ENABLED=${POSTHOG_ENABLED:-false} vite",
@@ -49,6 +49,7 @@
     "@tanstack/react-router-devtools": "^1.144.0",
     "jszip": "^3.10.1",
     "motion": "13.4.4",
+    "pdfjs-dist": "6.4.299",
     "posthog-js": "1.435.5",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",

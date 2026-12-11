@@ -159,3 +159,69 @@ describe('the code step', () => {
     expect(document.documentElement.dir).toBe('rtl');
   });
 });
+
+describe('leaving the page while reading the code (MUT-1627)', () => {
+  const KEY = 'mtb3a.signIn.step';
+  const age = (by: number) => {
+    const stored = JSON.parse(sessionStorage.getItem(KEY)!) as { at: number };
+    sessionStorage.setItem(KEY, JSON.stringify({ ...stored, at: stored.at - by }));
+  };
+
+  it('comes back on the code step after the tab reloads, mails no second code, and signs in', async () => {
+    const first = page();
+    await toCodeStep(first);
+    first.unmount();
+
+    const again = page({}, DOORS, `/sign-in?next=${encodeURIComponent(`/p/${ORG_A}/expenses`)}`);
+    const field = await screen.findByLabelText('Sign-in code');
+    expect(screen.getByText('rana@studio.ps')).toBeInTheDocument();
+    expect(again.api.count(ASK)).toBe(0);
+    await again.user.type(field, '123456');
+    await again.user.click(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => expect(locationOf(again.router)).toBe(`/p/${ORG_A}/expenses`));
+    expect(again.api.calls.find((c) => c.url.pathname === '/v1/sessions/code')?.body).toEqual({ email: 'rana@studio.ps', code: '123456' });
+    expect(sessionStorage.getItem(KEY)).toBeNull();
+  });
+
+  it('keeps nothing typed: the code field comes back empty', async () => {
+    const first = page();
+    await first.user.type(await toCodeStep(first), '123');
+    expect(sessionStorage.getItem(KEY)).not.toContain('123');
+    first.unmount();
+    page();
+    expect(await screen.findByLabelText('Sign-in code')).toHaveValue('');
+  });
+
+  it('ten minutes after the page was left, the form comes back instead', async () => {
+    const first = page();
+    await toCodeStep(first);
+    first.unmount();
+    age(10 * 60_000);
+    page();
+    expect(await screen.findByLabelText('Email')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Sign-in code')).toBeNull();
+  });
+
+  it('the window counts from the moment the page is hidden', async () => {
+    const first = page();
+    await toCodeStep(first);
+    age(9 * 60_000);
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+    visibility.mockRestore();
+    first.unmount();
+    age(9 * 60_000);
+    page();
+    expect(await screen.findByLabelText('Sign-in code')).toBeInTheDocument();
+  });
+
+  it('"Use my password instead" forgets the step', async () => {
+    const first = page();
+    await toCodeStep(first);
+    await first.user.click(screen.getByRole('button', { name: 'Use my password instead' }));
+    first.unmount();
+    page();
+    expect(await screen.findByLabelText('Email')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Sign-in code')).toBeNull();
+  });
+});

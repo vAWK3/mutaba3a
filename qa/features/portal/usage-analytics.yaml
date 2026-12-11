@@ -70,20 +70,24 @@ features:
     expect:
       - income_recorded is sent with currency ILS and paid true, and nothing about the amount or the client
   - id: pilot-events
-    title: With sharing on, a pilot tester's Billing counts the pilot events, never the cohort (MUT-758)
-    tickets: [MUT-758]
+    title: With sharing on, a pilot tester's Billing counts the pilot events with the cohort's contract value, never its slug (MUT-758, MUT-1663)
+    tickets: [MUT-758, MUT-1663]
     paths:
       - src/hosted/analytics/portalAnalytics.ts
+      - src/hosted/components/PilotBilling.tsx
+      - src/hosted/shell/PilotMilestones.tsx
     steps:
-      - Turn sharing on as a pilot tester with documents at 92% of Business's limit, and open Billing
+      - Turn sharing on as a pilot tester in an unlisted cohort with documents at 92% of Business's limit, and open Billing
       - Press Write to us
+      - Open Billing again as a tester in the Dec-2026 cohort
     expect:
-      - pilot_billing_opened is sent with days_left, then pilot_plans_viewed and pilot_usage_near_cap (limit documents), once each; none carries the cohort
-      - pilot_contact_tapped is sent
+      - pilot_billing_opened is sent with days_left, then pilot_plans_viewed and pilot_usage_near_cap (limit documents), once each, each with cohort other
+      - pilot_contact_tapped is sent with cohort other
+      - The Dec-2026 tester's pilot_billing_opened carries cohort dec_2026; no pilot event ever carries the slug
   - id: opt-out-last-note
     title: Turning sharing off on You › App sends one last note, then nothing, and forgets the random ID
     paths:
-      - src/hosted/pages/you/YouApp.tsx
+      - src/hosted/pages/settings/SettingsPanes.tsx
     steps:
       - With sharing on, open You › App and turn off "Share usage counts"
       - Reload the page

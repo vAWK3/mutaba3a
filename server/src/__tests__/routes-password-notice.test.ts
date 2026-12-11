@@ -75,7 +75,7 @@ describe('password notices (MUT-359)', () => {
 
     const { token } = (await (await h.app.request('/v1/device-sessions', json({ email: p.email, password: SETUP_TEST_PASSWORD }))).json()) as Loose;
     const res = await h.app.request('/v1/me/password', json({ currentPassword: SETUP_TEST_PASSWORD, newPassword: 'another long enough passphrase' }, { authorization: `Bearer ${token}` }));
-    expect(res.status).toBe(204);
+    expect(res.status).toBe(200); // MUT-832: a device session continues under a new token in the body
 
     const subjects = transport.list({ to: p.email }).map((m) => m.subject);
     expect(subjects).toEqual(['Your MTB3A password is set', 'Your MTB3A password was changed', 'Your MTB3A password was changed']);
@@ -88,7 +88,7 @@ describe('password notices (MUT-359)', () => {
     expect((await redeem(h, p.token)).status).toBe(200);
     const { token } = (await (await h.app.request('/v1/device-sessions', json({ email: p.email, password: SETUP_TEST_PASSWORD }))).json()) as Loose;
     const res = await h.app.request('/v1/me/password', json({ currentPassword: SETUP_TEST_PASSWORD, newPassword: 'another long enough passphrase' }, { authorization: `Bearer ${token}` }));
-    expect(res.status).toBe(204);
+    expect(res.status).toBe(200); // MUT-832: a device session continues under a new token in the body
   });
 
   it('with no mailer configured, both routes answer exactly as before', async () => {
@@ -100,7 +100,7 @@ describe('password notices (MUT-359)', () => {
     expect(redeemed.status).toBe(200);
     const { token } = (await (await app.request('/v1/device-sessions', json({ email: 'plain@studio.example', password: SETUP_TEST_PASSWORD }))).json()) as Loose;
     const changed = await app.request('/v1/me/password', json({ currentPassword: SETUP_TEST_PASSWORD, newPassword: 'another long enough passphrase' }, { authorization: `Bearer ${token}` }));
-    expect(changed.status).toBe(204);
+    expect(changed.status).toBe(200); // MUT-832: a device session continues under a new token in the body
   });
 
   it('a send log that is down changes neither answer', async () => {
@@ -110,7 +110,7 @@ describe('password notices (MUT-359)', () => {
     expect((await redeem(h, p.token)).status).toBe(200);
     const { token } = (await (await h.app.request('/v1/device-sessions', json({ email: p.email, password: SETUP_TEST_PASSWORD }))).json()) as Loose;
     const res = await h.app.request('/v1/me/password', json({ currentPassword: SETUP_TEST_PASSWORD, newPassword: 'another long enough passphrase' }, { authorization: `Bearer ${token}` }));
-    expect(res.status).toBe(204);
+    expect(res.status).toBe(200); // MUT-832: a device session continues under a new token in the body
   });
 
   it('links to the portal over https when no portal origin is configured, never the plain-http request URL', () => {

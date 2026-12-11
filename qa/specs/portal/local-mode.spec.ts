@@ -109,14 +109,15 @@ test('A first visit chooses this device on the welcome and opens the app in Arab
     await expect(links).toHaveText(['الرئيسية', 'الدخل', 'المصاريف', 'الزبائن']);
   });
 
-  await step('You is this device\'s: Sign in, Your data and What is MTB3A?, then Language and the terms, nothing that needs an account', async () => {
-    await openYou(page, 'account');
-    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText('على هذا الجهاز');
-    const rows = page.getByRole('main').locator('.hp-you-row');
-    await expect(rows).toHaveText(['تسجيل الدخول', /^بياناتك/, 'ما هي متابعة؟']);
-    // MUT-324: the terms are a link in either mode; MUT-425: on You › App, beside the language
+  await step('Settings is this device\'s: the language first, Sign in, then Privacy, About and Help, nothing that needs an account (MUT-1577)', async () => {
     await openYou(page, 'app');
-    await expect(rows).toHaveText([/^اللغة/, /^شروط الخدمة/]);
+    const list = page.locator('nav.hp-settings-list');
+    await expect(list.getByRole('radiogroup')).toBeVisible();
+    await expect(list).toContainText('على هذا الجهاز');
+    await expect(list.getByRole('button', { name: 'تسجيل الدخول' })).toBeVisible();
+    await expect(list.locator('a')).toHaveCount(3);
+    for (const group of ['privacy', 'about', 'help']) await expect(list.locator(`a[href*="/settings/${group}"]`)).toBeVisible();
+    await expect(list.locator('a[href*="/settings/security"], a[href*="/settings/plan"], a[href*="/settings/end"]')).toHaveCount(0);
   });
 
   await step('Only the first-visit check reached the server', async () => {

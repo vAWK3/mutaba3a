@@ -1,0 +1,82 @@
+app: portal
+area: review
+title: To review — one list for everything that arrives untyped (MUT-1491, MUT-1630, epic MUT-1402)
+tier: secondary
+paths:
+  - src/hosted/pages/review/ReviewPage.tsx
+  - src/hosted/pages/review/ReviewRow.tsx
+  - src/hosted/pages/review/ReviewDrawer.tsx
+  - src/hosted/pages/review/ReviewLine.tsx
+  - src/hosted/pages/review/DocumentKindChip.tsx
+  - src/hosted/pages/review/review.css
+  - src/hosted/data/reviewRows.ts
+  - src/hosted/data/reviewQueries.ts
+features:
+  - id: drawer-walk
+    title: Open an item in the wide drawer, walk the list with › and J, confirm with Enter and land on the next item
+    tier: secondary
+    tickets: [MUT-1630]
+    steps:
+      - Open To review
+      - Open the first receipt
+      - Press › then K
+      - Press Enter on a clean item
+    expect:
+      - The drawer header reads «1 of 4»; › shows «2 of 4», K goes back
+      - Enter confirms and the drawer shows the next item, the confirmed one leaves the list
+      - Closing the drawer returns to the list
+  - id: route-strip
+    title: Answer Income or expense in the drawer's route strip
+    tier: secondary
+    tickets: [MUT-1630]
+    steps:
+      - Open the receipt that asks Income or expense
+      - Press Income in the route strip
+    expect:
+      - The route call carries direction IN and the question chip is gone
+  - id: home-dot
+    title: The Home pill shows a dot while items wait, on every page but Home and To review
+    tier: secondary
+    tickets: [MUT-1630]
+    paths:
+      - src/hosted/shell/HostedShell.tsx
+      - src/hosted/hosted.css
+    steps:
+      - Open To review
+      - Open Expenses
+    expect:
+      - On To review the dot is off; on Expenses it is on and Home reads «Home, 4 to review»
+  - id: income-invoices-redirect
+    title: The old Income › Invoices address opens To review filtered to Income
+    tier: secondary
+    tickets: [MUT-1630]
+    paths:
+      - src/hosted/router.tsx
+      - src/hosted/pages/views/incomeViews.ts
+    steps:
+      - Open /owed/invoices
+    expect:
+      - The address becomes /review?view=income and Income has no Invoices chip
+  - id: from-claude
+    title: What Claude logged is reviewed in the To review drawer, never on a page of its own (MUT-1648, folds MUT-1392)
+    tier: secondary
+    tickets: [MUT-1648, MUT-1392]
+    steps:
+      - Open To review with an expense Claude logged
+      - Open it
+      - Press File here
+    expect:
+      - The row and the drawer say «From Claude»; the address stays on To review
+      - File here files it as an expense and it leaves the list
+  - id: also-in-profile
+    title: A receipt already in another profile says Also in {profile}; Open, then Keep here files it once
+    tier: secondary
+    tickets: [MUT-1365]
+    steps:
+      - Open To review with a Shufersal receipt that is also in Personal
+      - Read the row, then press Open
+      - Press Keep here
+    expect:
+      - The row carries the chip Also in Personal and Open instead of Confirm
+      - The drawer says Also in Personal with Keep here and Remove
+      - Keep here confirms the row once and it leaves the list

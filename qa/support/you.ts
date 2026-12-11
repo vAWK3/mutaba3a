@@ -8,24 +8,47 @@ import type { Step } from './qa';
  * same in Arabic. Shared by the stubbed portal specs and the live ones.
  */
 
-export type YouPart = 'account' | 'notifications' | 'app' | 'help';
-const PART_INDEX: Record<YouPart, number> = { account: 0, notifications: 1, app: 2, help: 3 };
+/** MUT-1577 (ADR-49x): the You tabs are Settings groups. `app` is the list itself (Language sits there). */
+export type YouPart = 'account' | 'plan' | 'notifications' | 'app' | 'help';
+const PART_GROUP: Record<YouPart, string | null> = { account: 'security', plan: 'plan', notifications: 'notifications', app: null, help: 'help' };
 
-/** MUT-1389: the profile chip's sheet (switch profile, «This profile», New and Manage profiles). Already open: left open. */
+/** MUT-1389, MUT-1658: the profile chip's sheet (switch profile, a gear on each other profile, the open profile's settings, New profile). Already open: left open. */
 export async function openProfileSheet(page: Page): Promise<void> {
   const chip = page.locator('#hp-profile-chip');
   if ((await chip.getAttribute('aria-expanded')) !== 'true') await chip.click();
   await expect(page.getByRole('dialog').locator('.hp-you-box').first()).toBeVisible();
 }
 
+/** MUT-1661: Reports is the first row of the ✦ More menu. Opens the menu and returns that row (the menu is left open). */
+export async function openReportsRow(page: Page, language: 'en' | 'ar' | 'he' = 'en') {
+  const corner = page.locator('#hp-special');
+  if ((await corner.getAttribute('aria-expanded')) !== 'true') await corner.click();
+  const row = page.getByRole('menu').getByRole('menuitem', { name: language === 'ar' ? 'التقارير' : language === 'he' ? 'דוחות' : 'Reports' });
+  await expect(row).toBeVisible();
+  return row;
+}
+
+/** MUT-1658: the sheet's door: the open profile's settings page. */
+export async function openOpenProfileSettings(page: Page): Promise<void> {
+  await openProfileSheet(page);
+  await page.getByRole('dialog', { name: 'Profiles' }).locator('.hp-you-row--action').first().click();
+  await expect(page.getByTestId('profile-page')).toBeVisible();
+}
+
 export async function openYou(page: Page, part: YouPart = 'account'): Promise<void> {
   const island = page.locator('.hp-island');
-  // Already on You, a second press would leave the page (MUT-426 D7), so only the part tab is pressed
+  // Already on Settings, a second press would leave the page (MUT-426 D7), so only the group's row is pressed
   if ((await island.getAttribute('aria-current')) !== 'page') await island.click();
-  const tabs = page.locator('nav.hp-section-tabs--segmented');
-  await expect(tabs).toBeVisible();
-  await tabs.getByRole('link').nth(PART_INDEX[part]).click();
-  await expect(tabs.getByRole('link').nth(PART_INDEX[part])).toHaveAttribute('aria-current', 'page');
+  const list = page.locator('nav.hp-settings-list');
+  // Below 760 px an open group is its own page and hides the list: back to the list address first.
+  if ((await island.getAttribute('aria-current')) === 'page' && !(await list.isVisible())) await page.goto(page.url().replace(/\/settings\/.*$/, '/settings'));
+  await expect(list).toBeVisible();
+  const group = PART_GROUP[part];
+  if (group) {
+    const row = list.locator(`a[href*="/settings/${group}"]`);
+    await row.click();
+    await expect(row).toHaveAttribute('aria-current', 'page');
+  }
 }
 
 /**
@@ -33,22 +56,20 @@ export async function openYou(page: Page, part: YouPart = 'account'): Promise<vo
  * The row is a link, so it is found by its label, not as a button.
  */
 export async function openYouEnd(page: Page): Promise<void> {
-  await openYou(page, 'account');
-  await page.getByRole('link', { name: /^Sign out or close account/ }).click();
-  await expect(page).toHaveURL(/\/you\/account\/end/);
+  await openYou(page, 'app');
+  await page.locator('nav.hp-settings-list a[href*="/settings/end"]').click();
+  await expect(page).toHaveURL(/\/settings\/end/);
 }
 
 /** A row on the You page by its title: rows also carry a second line, so the name starts with the title. */
 export const youRow = (page: Page, title: string) => page.getByRole('button', { name: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) });
 
-/** MUT-464: switch the portal language on You › App, then go back to the page it was on (the island and the tab are two history entries). */
+/** MUT-464, MUT-1577: switch the portal language with Settings' Language row, then go back to the page it was on (the island is one history entry). */
 export async function switchLanguage(page: Page, step: Step, label: 'EN' | 'عربي', dir: 'ltr' | 'rtl') {
-  await step(`Switch the portal to ${label === 'EN' ? 'English' : 'Arabic'} on You › App, then go back`, async () => {
+  await step(`Switch the portal to ${label === 'EN' ? 'English' : 'Arabic'} in Settings, then go back`, async () => {
     await openYou(page, 'app');
-    await page.locator('.hp-lang').getByRole('button', { name: label }).click();
+    await page.locator('.hp-langctl').getByRole('radio', { name: label === 'EN' ? 'English' : 'العربية' }).click();
     await expect(page.locator('html')).toHaveAttribute('dir', dir);
-    await page.goBack();
     await page.goBack();
   });
 }
-

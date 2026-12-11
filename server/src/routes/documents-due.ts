@@ -7,7 +7,7 @@ import type { PlanLimitDetails } from '../billing/plan-limit.js';
 import { idempotent } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
 import { olderThan, type DocumentsDueInput, type DueItem } from '../issuing/documents-due.js';
-import { documentsDueOf, issuerPackOf } from '../issuing/issuer-pack.js';
+import { documentsDueOf, issuerPackOf, toIssueListOf } from '../issuing/issuer-pack.js';
 import { DEFAULT_LINE_DESCRIPTION, DOCUMENT_LANGUAGES, type DocumentLanguage } from '../issuing/labels.js';
 import { formatMoney, type Currency } from '../money.js';
 import { parseAmount, todayFor, validationError } from '../agreements/compose.js';
@@ -80,7 +80,7 @@ export function notForInvoiceItems(inputs: DocumentsDueInput): ViewItem[] {
   return [...owed, ...received].sort((a, b) => (a.customerId ?? '￿').localeCompare(b.customerId ?? '￿') || a.date.localeCompare(b.date));
 }
 
-function serializeItem(i: ViewItem) {
+function serializeItem(i: ViewItem, action: 'ISSUE' | 'ATTACH' = 'ISSUE') {
   return {
     kind: i.kind,
     entry: { kind: apiKind(i.entry.kind), id: i.entry.id, number: i.entry.number },
@@ -89,16 +89,17 @@ function serializeItem(i: ViewItem) {
     currency: i.currency as Currency,
     date: i.date,
     issuable: i.issuable,
+    action,
     reason: i.reason ?? null,
     appliesToDocumentId: i.appliesToDocumentId ?? null,
     shareOf: i.shareOf ?? null,
   };
 }
 
-function grouped(items: readonly ViewItem[]) {
+function grouped(items: readonly ViewItem[], action: 'ISSUE' | 'ATTACH' = 'ISSUE') {
   const groups = new Map<string | null, ViewItem[]>();
   for (const i of items) groups.set(i.customerId, [...(groups.get(i.customerId) ?? []), i]);
-  return [...groups.entries()].map(([customerId, list]) => ({ customerId, items: list.map(serializeItem) }));
+  return [...groups.entries()].map(([customerId, list]) => ({ customerId, items: list.map((item) => serializeItem(item, action)) }));
 }
 
 function countsOf(items: readonly ViewItem[]) {
@@ -158,9 +159,9 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
     async (c) => {
       const organization = await issuingProfile(c, 'read');
       const q = c.req.valid('query');
-      const all: ViewItem[] = q.view === 'not-for-invoice' ? notForInvoiceItems(await store.issuing.dueInputs(organization.id)) : await documentsDueOf(store, organization);
-      const items = olderThan(all, q.olderThanMonths, todayFor(organization, c.get('now')()));
-      return c.json({ view: q.view, groups: grouped(items), counts: countsOf(items) }, 200);
+      const list = q.view === 'not-for-invoice' ? { items: notForInvoiceItems(await store.issuing.dueInputs(organization.id)) as ViewItem[], action: 'ISSUE' as const } : await toIssueListOf(store, organization);
+      const items = olderThan(list.items, q.olderThanMonths, todayFor(organization, c.get('now')()));
+      return c.json({ view: q.view, groups: grouped(items, list.action), counts: countsOf(items) }, 200);
     },
   );
 
@@ -177,7 +178,7 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
     }),
     async (c) => {
       const organization = await issuingProfile(c, 'read');
-      return c.json({ total: (await documentsDueOf(store, organization)).length }, 200);
+      return c.json({ total: (await toIssueListOf(store, organization)).items.length }, 200);
     },
   );
 
@@ -261,7 +262,8 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
       language,
       customerId: owed.customerId,
       appliesToDocumentId: document.id,
-      payment: { method: body.method ?? 'CASH', receivedOn: body.paidAt ? pastMoneyDate(body.paidAt, today, 'paidAt') : today },
+      // MUT-1443: a cheque prints on the receipt (and is recorded with the payment it posts).
+      payment: { method: body.method ?? 'CASH', receivedOn: body.paidAt ? pastMoneyDate(body.paidAt, today, 'paidAt') : today, ...(body.cheque ? { cheque: { number: body.cheque.number, bankCode: body.cheque.bankCode, branch: body.cheque.branch, account: body.cheque.account, maturityOn: body.cheque.maturityOn } } : {}) },
       pricesIncludeVat: true,
       lines: [{ description: owed.title?.trim() || DEFAULT_LINE_DESCRIPTION[language], kind: 'SERVICE', quantity: '1', unitPrice: formatMoney({ minor: amountMinor, currency: base }), pricesIncludeVat: true }],
     } as IssueRequest;

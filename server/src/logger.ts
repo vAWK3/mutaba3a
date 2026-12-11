@@ -36,6 +36,12 @@ const SENSITIVE_KEYS = [
   'firstName',
   'lastName',
   'filename',
+  // MUT-1606 (ADR-488 d5): the printed account's transfer details never reach a log, whatever logs them by mistake.
+  'accountNumber',
+  'iban',
+  'holderName',
+  'branchCode',
+  'transferAccount',
 ];
 const MAX_DEPTH = 3;
 

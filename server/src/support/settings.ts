@@ -8,7 +8,8 @@
  *     «התמיכה של MTB3A») on every staff reply, never a staff member; `first_name` / `full_name` stay possible;
  *   - screenshots are kept 12 months (`screenshotRetentionMonths`; threads 24), everything goes at once on account closure;
  *   - retention: 24 months after the thread's last message (the sweep, MUT-1374, purges);
- *   - the hourly cost for the support numbers (MUT-1246): ₪60 = 6000 agorot.
+ *   - the hourly cost for the support numbers (MUT-1246): ₪60 = 6000 agorot;
+ *   - calls a quarter per plan (MUT-1245): starter 0, solo by exception, business 1, firm 4.
  */
 /**
  * M1 (security review, epic MUT-1238): the shortest retention the desk accepts, in months. The settings route refuses
@@ -18,6 +19,21 @@ export const SUPPORT_RETENTION_FLOOR_MONTHS = 6;
 
 export const SUPPORT_REPLY_NAMES = ['team', 'first_name', 'full_name'] as const;
 export type SupportReplyName = (typeof SUPPORT_REPLY_NAMES)[number];
+
+/**
+ * MUT-1245 (ADR-500): calls (online and callback) offered per calendar quarter (Asia/Jerusalem), per plan. `null` = by
+ * exception only. Data the operators change, never a plan limit: plan limits feed the person-facing plan notices and
+ * prices, and calls are never promised there. A plan not listed here (none, freelancer, malafat) is by exception only.
+ */
+export const SUPPORT_CALL_PLANS = ['starter', 'solo', 'business', 'firm'] as const;
+export type SupportCallPlan = (typeof SUPPORT_CALL_PLANS)[number];
+export type SupportCallAllowance = Record<SupportCallPlan, number | null>;
+export const DEFAULT_CALL_ALLOWANCE: Readonly<SupportCallAllowance> = Object.freeze({ starter: 0, solo: null, business: 1, firm: 4 });
+
+/** The quarter's calls a plan includes: a number, or null (by exception only). */
+export function callAllowanceOf(allowance: SupportCallAllowance, plan: string): number | null {
+  return (SUPPORT_CALL_PLANS as readonly string[]).includes(plan) ? (allowance[plan as SupportCallPlan] ?? null) : null;
+}
 
 export interface SupportSettingsRecord {
   timezone: string;
@@ -33,6 +49,8 @@ export interface SupportSettingsRecord {
   /** Months a screenshot on a thread is kept (Basel 2026-12-07: 12); the thread itself keeps `retentionMonths`. */
   screenshotRetentionMonths: number;
   hourlyCostMinor: number;
+  /** MUT-1245: calls a quarter per plan (DEFAULT_CALL_ALLOWANCE until changed). */
+  callAllowance: SupportCallAllowance;
   updatedAt: Date | null;
 }
 
@@ -46,11 +64,12 @@ export const DEFAULT_SUPPORT_SETTINGS: Readonly<SupportSettingsRecord> = Object.
   retentionMonths: 24,
   screenshotRetentionMonths: 12,
   hourlyCostMinor: 6000,
+  callAllowance: DEFAULT_CALL_ALLOWANCE,
   updatedAt: null,
 });
 
 export function defaultSupportSettings(): SupportSettingsRecord {
-  return { ...DEFAULT_SUPPORT_SETTINGS, workingDays: [...DEFAULT_SUPPORT_SETTINGS.workingDays], holidays: [...DEFAULT_SUPPORT_SETTINGS.holidays] };
+  return { ...DEFAULT_SUPPORT_SETTINGS, workingDays: [...DEFAULT_SUPPORT_SETTINGS.workingDays], holidays: [...DEFAULT_SUPPORT_SETTINGS.holidays], callAllowance: { ...DEFAULT_CALL_ALLOWANCE } };
 }
 
 /**

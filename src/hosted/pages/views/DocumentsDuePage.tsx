@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { Navigate } from '@tanstack/react-router';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { Select } from '../../../components/ui/Input';
@@ -7,6 +6,7 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import { ApiError, type Currency, type DueEntryRef, type DueItem, type HostedProfile, type IssueDueResult } from '../../api/client';
 import { AttachExternalInvoiceDrawer, type ExternalEntry } from '../../components/AttachExternalInvoiceDrawer';
+import { WaysToAttach } from '../../components/documentFirst/WaysToAttach';
 import { InPlaceConfirm } from '../../components/InPlaceConfirm';
 import { issueStartForDue } from './issueStartForDue';
 import { IssueDocumentDrawer, type IssueStart } from '../../components/IssueDocumentDrawer';
@@ -47,10 +47,11 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
   const [groupConfirm, setGroupConfirm] = useState<string | null>(null);
   const [drawer, setDrawer] = useState<IssueStart | null>(null);
   const [attach, setAttach] = useState<ExternalEntry | null>(null);
-  // MUT-1296: nothing is due while the profile issues its invoices in another system; the page then sends a bookmark to Issued.
+  // MUT-1652 (MUT-1650 D9, amends ADR-457): while the profile issues its invoices in another system this view is To attach:
+  // the same list, each item an invoice made there still to attach (`action: ATTACH`). No issuing, so no setup is read.
   const elsewhere = issuesElsewhere(profile);
   const setup = useIssuingSetup(profile.id, !elsewhere);
-  const due = useDocumentsDue(profile.id, view, olderThan, !!setup.data && !elsewhere);
+  const due = useDocumentsDue(profile.id, view, olderThan, elsewhere || !!setup.data);
   const names = useCustomerDirectory(profile.id);
   const issueAll = useIssueDue(profile.id);
   const accountDrawers = useAccountDrawers();
@@ -66,7 +67,6 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
   const shown = groups.flatMap((g) => g.items);
   const chosen = shown.filter((i) => selected.has(keyOf(i.entry)));
 
-  if (elsewhere) return <Navigate to={`/p/${profile.id}/owed`} search={{ view: 'documents' }} replace />;
   if (setup.error instanceof ApiError && setup.error.status === 404) return null;
 
   const resetSelection = () => {
@@ -194,11 +194,16 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
         </div>
       </div>
 
+      {elsewhere && view === 'to-issue' && groups.length > 0 && <WaysToAttach profile={profile} />}
       {!due.data ? (
         <Skeleton />
       ) : groups.length === 0 ? (
         <div className="hp-due-empty" data-testid="due-empty">
-          <p className="hp-due-empty-title">{view === 'to-issue' ? t('hosted.documentsDue.emptyTitle') : t('hosted.documentsDue.emptyNfiTitle')}</p>
+          <p className="hp-due-empty-title">
+            {view === 'not-for-invoice' ? t('hosted.documentsDue.emptyNfiTitle') : elsewhere ? t('hosted.documentFirst.emptyAttach') : t('hosted.documentsDue.emptyTitle')}
+          </p>
+          {/* MUT-1652 (D9): an empty To attach lists the ways to attach. */}
+          {elsewhere && view === 'to-issue' && <WaysToAttach profile={profile} />}
         </div>
       ) : (
         groups.map((g) => {
@@ -210,7 +215,7 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
               <div className="hp-due-group-head">
                 {writable && <input type="checkbox" className="hp-due-check" checked={allOn} onChange={(e) => toggleGroup(g, e.target.checked)} aria-label={t('hosted.documentsDue.selectGroup', { client: nameOf(g.customerId) })} />}
                 <h3 dir="auto">{nameOf(g.customerId)}</h3>
-                {writable && view === 'to-issue' && issuable > 0 && groupConfirm !== gKey && (
+                {writable && !elsewhere && view === 'to-issue' && issuable > 0 && groupConfirm !== gKey && (
                   <Button size="sm" onClick={() => setGroupConfirm(gKey)} data-testid={`due-issue-all-${gKey}`}>
                     {issuable < g.items.length ? `${t('hosted.documentsDue.issueAll')} · ${issuable}` : t('hosted.documentsDue.issueAll')}
                   </Button>
@@ -236,7 +241,7 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
                       <span className="hp-due-meta">
                         {t(item.entry.kind === 'owed' ? 'hosted.documentsDue.forOwed' : 'hosted.documentsDue.forReceived', { number: item.entry.number })} · {formatDay(item.date, language)}
                       </span>
-                      {view === 'to-issue' && item.reason && <span className="hp-due-why">{t(`hosted.documentsDue.reasons.${item.reason}`)}</span>}
+                      {view === 'to-issue' && item.action !== 'ATTACH' && item.reason && <span className="hp-due-why">{t(`hosted.documentsDue.reasons.${item.reason}`)}</span>}
                     </div>
                     <bdi className="hp-due-amount hp-num">{formatDecimal(item.amount, item.currency as Currency, language)}</bdi>
                     {writable && (
@@ -245,6 +250,15 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
                           <button type="button" className="hp-link-button press" onClick={() => markOne(item, false)} data-testid={`due-back-${item.entry.id}`}>
                             {t('hosted.documentsDue.back')}
                           </button>
+                        ) : item.action === 'ATTACH' ? (
+                          <>
+                            <Button size="sm" variant="secondary" onClick={() => openAttach(item)} data-testid={`due-attach-${item.entry.id}`}>
+                              {t('hosted.documentFirst.attachInvoice')}
+                            </Button>
+                            <button type="button" className="hp-link-button press" onClick={() => markOne(item, true)} data-testid={`due-nfi-${item.entry.id}`}>
+                              {t('hosted.documentsDue.notForInvoice')}
+                            </button>
+                          </>
                         ) : item.issuable ? (
                           <Button size="sm" variant="secondary" onClick={() => openIssue(item)} data-testid={`due-issue-${item.entry.id}`}>
                             {t('hosted.documentsDue.issue')}

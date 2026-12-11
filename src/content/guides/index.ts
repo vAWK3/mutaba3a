@@ -31,3 +31,13 @@ export async function loadGuide(id: string): Promise<Guide> {
   if (!result.ok) throw new GuideContentError(`guide "${id}": ${result.problems.join('; ')}`);
   return result.guide;
 }
+
+/**
+ * MUT-1243: every guide, loaded together for the Help drawer (its topic rows and its search read titles and leads). A file
+ * that cannot load or is invalid is left out of the list rather than failing the drawer: CI parses every file, so only a
+ * stale chunk after a deploy gets here.
+ */
+export async function loadAllGuides(): Promise<Guide[]> {
+  const results = await Promise.allSettled(GUIDE_IDS.map((id) => loadGuide(id)));
+  return results.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
+}

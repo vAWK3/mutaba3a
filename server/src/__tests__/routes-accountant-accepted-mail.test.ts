@@ -27,7 +27,7 @@ describe('the accepted mail (MUT-612)', () => {
     expect(mail).toMatchObject({ locale: 'en', subject: 'Sami Haddad accepted your invite' });
     expect(mail!.text).toContain('read-only');
     expect(mail!.text).toContain('remove access in Sharing');
-    expect(mail!.text).toContain(`http://localhost/p/${profileId}/you/sharing`);
+    expect(mail!.text).toContain(`http://localhost/p/${profileId}/profiles/${profileId}/accountant`);
     expect(mail!.text).toMatch(/http:\/\/localhost\/mail-off\?mail=accountant-notices#[\w.-]+/);
     expect(mail!.text).not.toMatch(/[₪$€]\s?\d|\d[\d,.]*\s?(₪|ILS|USD)/);
     expect(mail!.headers?.['List-Unsubscribe']).toContain('mail=accountant-notices');

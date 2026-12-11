@@ -19,7 +19,9 @@ import type { PricingBasis, VatTreatment } from '../vat.js';
 import type { CreditReasonCode } from '../payments/credit.js';
 import type { ShareLinkPeriod } from '../share-links/period.js';
 import type { ComposedDocument } from '../issuing/compose.js';
-import type { DealerType, IssuedDocType } from '../issuing/types.js';
+import type { DealerType, IssuedDocType, SignImageKind } from '../issuing/types.js';
+import type { ConsentContactKind, ConsentState } from '../issuing/consent.js';
+import type { DeliveryCopy } from '../issuing/delivery.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
 import type { PromptAnswer, PromptPolicy, PromptState } from '../prompts/policy.js';
 import type { ReminderPrefs, ReminderPrefsPatch } from '../reminders/prefs.js';
@@ -28,6 +30,9 @@ import type { LimitedPlan, LimitField, LimitsTable, NewPlanLimitChange, PlanLimi
 import type { PlanName } from '../billing/plans.js';
 import type { DocumentsDueInput, DocumentsPreference } from '../issuing/documents-due.js';
 import type { PaymentRequestFacts } from '../issuing/payment-request.js';
+import type { IssuedDocumentCounts, IssuedMonthCount, StatusFilter } from '../issuing/document-states.js';
+import type { IssuedSort } from '../issuing/list-filter.js';
+import type { DocumentEvent } from '../issuing/document-events.js';
 import type { UsageDoor, UsageKind, UsageMeter, UsagePlan } from '../usage/kinds.js';
 import type { StatusClass } from '../usage/route-buckets.js';
 import type { StatementReading, StatementWindow } from '../bank-statements/types.js';
@@ -96,6 +101,11 @@ export interface Organization {
    * absent reads BILL_TERM_DAYS_DEFAULT (30; an older local snapshot never carries it), so read it with `billTermDaysOf`.
    */
   billTermDays?: number;
+  /**
+   * MUT-1606 (ADR-488): customers pay this business by bank transfer; null = not asked yet (Later). Only ever set on a
+   * BUSINESS profile (CHECK). Optional: absent reads null (the memory store writes it only once answered).
+   */
+  customersPayByTransfer?: boolean | null;
   createdAt: Date;
 }
 
@@ -227,6 +237,10 @@ export interface CreateOwnedOrganizationInput {
   address?: OrganizationAddress | null;
   /** MUT-1296: "We issue invoices in another system", chosen at signup; BUSINESS only (the route refuses it elsewhere). */
   issuesInvoicesElsewhere?: boolean;
+  /** MUT-1606 (ADR-488): customers pay by transfer, answered at signup; BUSINESS only (the route refuses it elsewhere). */
+  customersPayByTransfer?: boolean | null;
+  /** MUT-1606 (ADR-488): the printed receiving account, created with the profile in its own transaction (checked by the route). */
+  transferAccount?: Omit<CreatePaymentAccountInput, 'organizationId'> | null;
   at: Date;
 }
 
@@ -262,6 +276,8 @@ export interface UpdateOwnedOrganizationPatch {
   issuesInvoicesElsewhere?: boolean;
   /** MUT-1468: 0..365 (the route checks the range), only on a profile that is (or stays) BUSINESS (`not_business` otherwise). */
   billTermDays?: number;
+  /** MUT-1606: true/false only on a profile that is (or stays) BUSINESS (`not_business` otherwise); null = not asked. A change to PERSONAL writes null. */
+  customersPayByTransfer?: boolean | null;
 }
 
 /** What a type change does to a profile's expenses and categories (MUT-182: it replaces the categories). */
@@ -329,6 +345,8 @@ export interface OrganizationRepository {
   createOwned(ownerUserId: string, input: CreateOwnedOrganizationInput, cap: number, audit: OwnedProfileAudit): Promise<CreateOwnedOrganizationResult>;
   /** Profiles the user owns: `ownerUserId`, or a MUT-120 profile the old revision wrote before post-roll stamped it (qa-reconcile D1). */
   countOwnedBy(userId: string): Promise<number>;
+  /** MUT-1363: the profiles the user created (`profileOwnerOf`), oldest first. A person owns a handful at most (MAX_OWNED_PROFILES). */
+  listOwnedBy(userId: string): Promise<Organization[]>;
   /**
    * MUT-182 (eng review D4): the one versioned write behind PATCH
    * /v1/profiles/{id}. In one transaction, holding the organization's row
@@ -646,6 +664,10 @@ export interface TwoFactorRepository {
   /** Uses one unused code; false when no unused code has this digest. Returns the codes left on success. */
   useRecoveryCode(userId: string, digest: string, at: Date): Promise<{ used: boolean; left: number }>;
   recoveryCodesLeft(userId: string): Promise<number>;
+  /** MUT-838: every stored authenticator secret, sealed, for the re-seal job (never read by a route). */
+  listTotpSecrets(): Promise<Array<{ userId: string; sealed: string }>>;
+  /** MUT-838: swaps one person's sealed secret for the same secret sealed under a newer key, only while it is still `from`. */
+  resealTotp(userId: string, from: string, to: string): Promise<boolean>;
   createChallenge(input: CreateTwoFactorChallengeInput): Promise<TwoFactorChallengeRecord>;
   /** The live challenge with this token digest, else null. */
   findChallenge(tokenDigest: string, at: Date): Promise<TwoFactorChallengeRecord | null>;
@@ -970,6 +992,8 @@ export interface UserIdempotencyRepository {
 // ---- Milestone 2: customers, projects, external references ----------------
 
 export type EntityStatus = 'ACTIVE' | 'ARCHIVED';
+/** MUT-1621: a customer is a person or a business. */
+export type CustomerKind = 'PERSON' | 'BUSINESS';
 export type ExternalEntityType = 'CUSTOMER' | 'PROJECT';
 
 /** How an external system (Malafat) names one of our entities. */
@@ -1006,6 +1030,10 @@ export interface CustomerRecord {
   address: string | null;
   /** MUT-660: which documents this client is due; null follows the profile default. */
   documentsPreference: DocumentsPreference | null;
+  /** MUT-1621: a person or a business. */
+  kind: CustomerKind;
+  /** MUT-1621: a business's contact person, printed "Attn" on issued documents; always null for a person. */
+  contactName: string | null;
   status: EntityStatus;
   archivedAt: Date | null;
   /** Optimistic-concurrency version; starts at 1, +1 per write. */
@@ -1023,6 +1051,8 @@ export interface CreateCustomerInput {
   vatTreatment?: VatTreatment | null;
   taxId?: string | null;
   address?: string | null;
+  kind?: CustomerKind;
+  contactName?: string | null;
 }
 
 /** Absent key = unchanged; null = cleared. */
@@ -1036,6 +1066,8 @@ export interface UpdateCustomerPatch {
   address?: string | null;
   /** MUT-660: set on invoicing profiles only (the route checks). */
   documentsPreference?: DocumentsPreference | null;
+  kind?: CustomerKind;
+  contactName?: string | null;
 }
 
 export interface ProjectRecord {
@@ -1121,6 +1153,8 @@ export interface ProjectEntryCounts {
 export interface PageCursor {
   createdAt: Date;
   id: string;
+  /** MUT-1635: the issued-documents list's sort key (document date, or `currency|gross`); other lists leave it out. */
+  key?: string;
 }
 
 export interface PageRequest {
@@ -1391,6 +1425,8 @@ export interface ReceivableRecord {
   number: string;
   version: number;
   createdAt: Date;
+  /** MUT-1443 (ADR-493): the bounced cheque this Owed was raised for; absent or null on every other receivable. */
+  bouncedChequeId?: string | null;
 }
 
 export interface PostingInput {
@@ -1758,8 +1794,11 @@ export interface ReceivableRepository {
   listEligible(organizationId: string, customerId: string, currency: string): Promise<ReceivableRecord[]>;
   /** OPEN receivables with outstanding > 0 on the project (archive guard). */
   countOutstandingByProject(organizationId: string, projectId: string): Promise<number>;
-  /** Appends a credit and moves credited_minor / status atomically; throws InsufficientCapacity if it exceeds the outstanding (M4). */
-  credit(organizationId: string, receivableId: string, input: CreditInput, at: Date): Promise<{ receivable: ReceivableRecord; credit: CreditRecord } | null>;
+  /**
+   * Appends a credit and moves credited_minor / status atomically; throws InsufficientCapacity if it exceeds the outstanding (M4).
+   * MUT-456: `auditFor`'s rows are written in the same transaction, so a credit never commits without its record.
+   */
+  credit(organizationId: string, receivableId: string, input: CreditInput, at: Date, options?: { auditFor?: (result: { receivable: ReceivableRecord; credit: CreditRecord }) => AuditEventInput[] }): Promise<{ receivable: ReceivableRecord; credit: CreditRecord } | null>;
   listCredits(organizationId: string, receivableId: string): Promise<CreditRecord[]>;
   /**
    * MUT-1199: the credits whose `effectiveDate` falls in [from, to] on this profile's live receivables, with the VAT
@@ -1903,6 +1942,8 @@ export interface CreatePaymentInput {
   statementConfirmId?: string | null;
   /** MUT-1472: the bank account it went into (rules.ts: income names a BANK account); absent or null = none. */
   paymentAccountId?: string | null;
+  /** MUT-1443 (ADR-493): method CHEQUE only: its cheque, written in the same transaction (direction RECEIVED). */
+  cheque?: NewCheque | null;
 }
 
 /**
@@ -1929,6 +1970,8 @@ export interface CaptureReceivedInput {
   statementConfirmId?: string | null;
   /** MUT-1472: the bank account it went into (rules.ts: income names a BANK account); absent or null = none. */
   paymentAccountId?: string | null;
+  /** MUT-1443 (ADR-493): method CHEQUE only: its cheque, written in the same transaction. */
+  cheque?: NewCheque | null;
 }
 
 /** The reversal reason `payments.undoCapture` records (and the route audits). */
@@ -2022,6 +2065,11 @@ export interface PaymentRepository {
    * Throws InsufficientCapacity when a receivable can no longer absorb its allocation (a race the preview token did not catch).
    */
   create(input: CreatePaymentInput, at: Date): Promise<{ payment: PaymentRecord; allocations: AllocationRecord[] }>;
+  /**
+   * MUT-1443 (ADR-493): a bundle of cheques: several payments, each with its allocations and its cheque, in one
+   * transaction, in the order given (each stamped 1 ms after the one before). All or nothing, with `create`'s throws.
+   */
+  createMany(inputs: readonly CreatePaymentInput[], at: Date): Promise<Array<{ payment: PaymentRecord; allocations: AllocationRecord[] }>>;
   getById(organizationId: string, id: string): Promise<PaymentRecord | null>;
   list(organizationId: string, filter: PaymentFilter, page: PageRequest): Promise<Page<PaymentRecord>>;
   listAllocations(organizationId: string, paymentId: string): Promise<AllocationRecord[]>;
@@ -2036,8 +2084,12 @@ export interface PaymentRepository {
   allocate(organizationId: string, paymentId: string, allocations: AllocationInput[], at: Date, clientRequestKey?: string | null): Promise<{ payment: PaymentRecord; allocations: AllocationRecord[] } | null>;
   /** MUT-1015 (ADR-373): the rows an earlier attempt of the same apply wrote (its `clientRequestKey`), oldest first. */
   allocationsByRequestKey(organizationId: string, clientRequestKey: string): Promise<AllocationRecord[]>;
-  /** Undoes every allocation, zeroes allocated_minor, marks REVERSED. `changed` is false when it already was. */
-  reverse(organizationId: string, paymentId: string, reason: string, at: Date): Promise<{ payment: PaymentRecord; changed: boolean } | null>;
+  /**
+   * Undoes every allocation, zeroes allocated_minor, marks REVERSED. `changed` is false when it already was.
+   * MUT-456: `allocationsUndone` is counted inside the reversal's transaction, and `auditFor`'s rows are written in it
+   * (only when something changed), so a reversal never commits without its record.
+   */
+  reverse(organizationId: string, paymentId: string, reason: string, at: Date, options?: { auditFor?: (result: { payment: PaymentRecord; allocationsUndone: number }) => AuditEventInput[] }): Promise<{ payment: PaymentRecord; changed: boolean; allocationsUndone: number } | null>;
   /**
    * MUT-443 (ADR-225): reverses a POSTED payment and records its replacement in one transaction, or writes nothing.
    * The replacement may re-pay what the original paid (its capacity counts what the reversal releases). It is stamped
@@ -3822,6 +3874,8 @@ export interface LedgerStore {
   expenseCategories: ExpenseCategoryRepository;
   /** MUT-1472 (ADR-482): the profile's cards and bank accounts, by their last 4 digits. Domain `expenses`. */
   paymentAccounts: PaymentAccountRepository;
+  /** MUT-1443 (ADR-493): cheques received and paid with, on their payments. Domain `payments`. */
+  cheques: ChequeRepository;
   expenseReceipts: ExpenseReceiptRepository;
   /** MUT-1073 (epic MUT-1067): emails forwarded to receipts@mtb3a.cloud by verified senders. */
   inboundEmails: InboundEmailRepository;
@@ -5866,13 +5920,20 @@ export type MoveExpenseResult =
   | { kind: 'receipts_changed'; currentVersion: number }
   | { kind: 'receipt_not_ready' };
 
+/** MUT-1390: one profile a person filed a vendor in, the vendor named by its comparison key. */
+export interface VendorFiling {
+  profileId: string;
+  vendorKey: string;
+}
+
 export interface ExpenseRepository {
   create(input: CreateExpenseInput, at: Date): Promise<ExpenseRecord>;
   /** Live expenses only; a deleted one reads null, and so does one without a READY receipt under `withReceipt`, or (MUT-305) another person's under `createdByUserId`. */
   getById(organizationId: string, id: string, options?: { withReceipt?: boolean } & OwnRows): Promise<ExpenseRecord | null>;
   list(organizationId: string, filter: ExpenseFilter, page: { limit: number; cursor: ExpenseCursor | null }): Promise<ExpensePage>;
   /** MUT-305: under `own`, another person's expense is `not_found` and nothing changes. */
-  update(organizationId: string, id: string, expectedVersion: number, patch: UpdateExpensePatch, at: Date, own?: OwnRows): Promise<UpdateResult<ExpenseRecord>>;
+  /** MUT-881: `auditFor`'s rows are written in the update's transaction, only when it updated. */
+  update(organizationId: string, id: string, expectedVersion: number, patch: UpdateExpensePatch, at: Date, own?: OwnRows, options?: { auditFor?: (record: ExpenseRecord) => AuditEventInput[] }): Promise<UpdateResult<ExpenseRecord>>;
   /**
    * Null for an id the organization never had; `changed: false` when it was already deleted.
    * In the same transaction, the expense's receipts (MUT-255): with `'unlink'` (where the receipts library is on:
@@ -5887,6 +5948,12 @@ export interface ExpenseRepository {
   /** MUT-964: live expenses matching `filter` per category id (categories with none are absent; uncategorized expenses are not counted). */
   countsByCategory(organizationId: string, filter: ExpenseFilter): Promise<Record<string, number>>;
   /**
+   * MUT-1390 (profile suggestion): the distinct (profile, vendor name key) pairs among the expenses `userId` created in
+   * `profileIds` on or after `since` whose vendor has one of `vendorKeys` among its names (vendors/keys.ts vendorNameKey).
+   * Only that person's own filings: another co-owner's expenses never count. No rows, no amounts.
+   */
+  vendorFilingsBy(params: { userId: string; profileIds: readonly string[]; vendorKeys: readonly string[]; since: IsoDate }): Promise<VendorFiling[]>;
+  /**
    * MUT-589 (ADR-255): re-home a live expense and every receipt on it to `targetOrganizationId`, in one transaction.
    * Locks the expense, then its receipts (the order a delete and a completion take). Refuses, writing nothing, when the
    * expense is gone (`not_found`), its version is not `expectedVersion` (`stale`), a receipt on it is unfinished
@@ -5898,16 +5965,38 @@ export interface ExpenseRepository {
    */
   moveToProfile(params: MoveExpenseParams): Promise<MoveExpenseResult>;
   /**
-   * MUT-1135 (epic MUT-790), widened by MUT-1448 (ADR-480): Needs receipt. Live, not rejected expenses with no live
-   * READY receipt and not marked "No receipt" that are paid money a receipt is expected for: made by a statement
-   * Confirm, posted by a bill payment, or (a direct expense) entered at or after `rule.directSince` (null = no direct
-   * expense counts, so old cash expenses never flood it). A bill's own document sits on the bill, so it never counts.
+   * MUT-1135 (epic MUT-790), widened by MUT-1448 (ADR-480) and MUT-1651 (ADR-497, D3): Needs receipt. On a business
+   * profile only (never a personal one, D5): live, not rejected expenses with no live READY proof-of-payment receipt
+   * and not marked "No receipt": every one, whoever made it (a statement Confirm, a bill payment, or by hand, whenever
+   * it was entered: there is no start date). A bill's own document sits on the bill, so it never counts.
    * By month (the statement's month, else the month of the expense's date; newest first), then date (newest first),
-   * then id. A receipt attached or matched later takes the row off by this query alone.
+   * then id. A receipt attached or matched later takes the row off by this query alone. This is the one rule body:
+   * the counts, the month waive, the Books check's R4 and the desk's count all read it.
    */
-  needsReceipt(organizationId: string, page: { limit: number; cursor: NeedsReceiptCursor | null }, rule?: NeedsReceiptRule): Promise<{ items: NeedsReceiptItem[]; nextCursor: NeedsReceiptCursor | null }>;
+  needsReceipt(organizationId: string, page: { limit: number; cursor: NeedsReceiptCursor | null }, filter?: NeedsReceiptFilter): Promise<{ items: NeedsReceiptItem[]; nextCursor: NeedsReceiptCursor | null }>;
   /** MUT-1402: the same rows `needsReceipt` lists, counted per currency over all of them, not one page: most first, ties by currency code. */
-  needsReceiptCounts(organizationId: string, rule?: NeedsReceiptRule): Promise<Array<{ currency: string; count: number }>>;
+  needsReceiptCounts(organizationId: string): Promise<Array<{ currency: string; count: number }>>;
+  /** MUT-1651 (D10, D2): the ids of every row `needsReceipt` lists whose own date is in the filter's range, unpaged: Books check R4 reads this. */
+  needsReceiptIds(organizationId: string, filter?: NeedsReceiptFilter): Promise<string[]>;
+  /** MUT-1651 (D10): per profile, how many rows `needsReceipt` lists. A profile with none is absent. One query whatever the number of profiles. */
+  needsReceiptTotals(organizationIds: readonly string[]): Promise<Map<string, number>>;
+  /**
+   * MUT-1651 (D6): marks every row `needsReceipt` lists under `month` (YYYY-MM: the statement's month, else the month of
+   * the expense's date) "No receipt", in one transaction, each version + 1. Returns their ids (empty when none, and on a
+   * personal profile). No month-close check: like the single mark it changes no money.
+   */
+  waiveNeedsReceiptMonth(organizationId: string, month: string, at: Date): Promise<string[]>;
+  /** MUT-1651 (D6): clears "No receipt" on the live expenses of `ids` that carry it (at most 500), each version + 1. Returns the ids it changed. */
+  unwaiveReceipts(organizationId: string, ids: readonly string[], at: Date): Promise<string[]>;
+  /**
+   * MUT-1651 (D7, D8): the Without receipt bucket of each profile: business, live, not rejected, marked "No receipt", and
+   * no live READY proof-of-payment receipt. Per currency (ADR-004: never summed across currencies) the total, the count,
+   * and the categories (largest first, uncategorised last; ties by category id). A profile with none is absent. Currencies
+   * most rows first, ties by code. One query whatever the number of profiles; `from`/`to` bound the expense's own date.
+   */
+  withoutReceiptSummaries(organizationIds: readonly string[], filter?: WithoutReceiptFilter): Promise<Map<string, WithoutReceiptCurrency[]>>;
+  /** MUT-1651: the rows of that bucket, newest date first then id (the Without receipt drawer). */
+  withoutReceiptItems(organizationId: string, page: { limit: number; cursor: ExpenseCursor | null }, filter?: WithoutReceiptFilter): Promise<{ items: ExpenseRecord[]; nextCursor: ExpenseCursor | null }>;
   /**
    * MUT-1468: sets how it was paid (null clears it) on a live expense at `expectedVersion`, outside the month close: it
    * changes no money (inbox decision mut-1420-1208135934-2; from-expense.ts `PAID_ANSWER_IN_CLOSED_MONTH`). The version
@@ -5923,10 +6012,26 @@ export interface ExpenseRepository {
   setReceiptWaived(organizationId: string, id: string, waived: boolean, at: Date): Promise<{ record: ExpenseRecord; changed: boolean } | null>;
 }
 
-/** MUT-1448: which direct expenses (not a statement's, not a bill payment's) Needs receipt lists. */
-export interface NeedsReceiptRule {
-  /** Entered at or after this instant (NEEDS_RECEIPT_SINCE); null or absent = none. */
-  directSince: Date | null;
+/** MUT-1651: the expense's own date between `from` and `to` inclusive, for the Without receipt bucket. */
+export interface WithoutReceiptFilter {
+  from?: IsoDate;
+  to?: IsoDate;
+}
+
+/** MUT-1651: one currency of the Without receipt bucket. */
+export interface WithoutReceiptCurrency {
+  currency: string;
+  totalMinor: bigint;
+  count: number;
+  /** Largest first, uncategorised (`categoryId` null) last. */
+  categories: Array<{ categoryId: string | null; totalMinor: bigint; count: number }>;
+}
+
+/** MUT-1486: narrows the listed page only (never the counts, which stay the profile's totals): this supplier, the expense's own date between `from` and `to` inclusive. */
+export interface NeedsReceiptFilter {
+  vendorId?: string;
+  from?: IsoDate;
+  to?: IsoDate;
 }
 
 /** MUT-1135: where a Needs receipt page ends. */
@@ -6070,7 +6175,8 @@ export interface ConversionRepository {
   /** Live conversions only; a deleted one reads null. */
   getById(organizationId: string, id: string): Promise<ConversionRecord | null>;
   list(organizationId: string, filter: ConversionFilter, page: { limit: number; cursor: ConversionCursor | null }): Promise<ConversionPage>;
-  update(organizationId: string, id: string, expectedVersion: number, patch: UpdateConversionPatch, at: Date): Promise<UpdateResult<ConversionRecord>>;
+  /** MUT-881: `auditFor`'s rows are written in the update's transaction, only when it updated. */
+  update(organizationId: string, id: string, expectedVersion: number, patch: UpdateConversionPatch, at: Date, options?: { auditFor?: (record: ConversionRecord) => AuditEventInput[] }): Promise<UpdateResult<ConversionRecord>>;
   /** Null for an id the organization never had; `changed: false` when it was already deleted. */
   softDelete(organizationId: string, id: string, at: Date): Promise<{ record: ConversionRecord; changed: boolean } | null>;
 }
@@ -6113,6 +6219,172 @@ export interface ExpenseCategoryRepository {
   update(organizationId: string, id: string, expectedVersion: number, patch: UpdateExpenseCategoryPatch, at: Date): Promise<UpdateResult<ExpenseCategoryRecord>>;
 }
 
+// ---- MUT-1443 (epic MUT-1401, ADR-493): cheques ----------------------------------------------------------
+
+/** Which way a cheque went: handed to the business (income), or one it paid with (a bill payment or a direct expense). */
+export type ChequeDirection = 'RECEIVED' | 'ISSUED';
+/** RECEIVED: IN_HAND → DEPOSITED → CLEARED | BOUNCED. ISSUED: ISSUED → CLEARED | RETURNED (cheques/states.ts). */
+export type ChequeState = 'IN_HAND' | 'DEPOSITED' | 'CLEARED' | 'BOUNCED' | 'ISSUED' | 'RETURNED';
+
+/** What the cheque prints, plus the photo and the reading that filled it. Checked by cheques/rules.ts. */
+export interface ChequeDetails {
+  number: string;
+  bankCode: string;
+  branch: string;
+  /** The whole account number. Customer data: never in a log, an audit row or analytics. */
+  account: string;
+  maturityOn: IsoDate;
+  drawerName: string | null;
+  payeeName: string | null;
+  imageFileId: string | null;
+  readId: string | null;
+}
+
+/** What a money write carries to record its cheque with it; direction, amount, currency and maker come from the payment. */
+export interface NewCheque extends ChequeDetails {
+  /** Its payment's date: the day it was handed over or paid with (post-dated when `maturityOn` is after it). */
+  handedOn: IsoDate;
+  /** The organization's day it was recorded (the first `stateOn`). */
+  recordedOn: IsoDate;
+  bundleId: string | null;
+}
+
+/** One cheque, 1:1 with its payment: exactly one of paymentId (RECEIVED), billPaymentId or expenseId (ISSUED). */
+export interface ChequeRecord extends ChequeDetails {
+  id: string;
+  organizationId: string;
+  direction: ChequeDirection;
+  paymentId: string | null;
+  billPaymentId: string | null;
+  expenseId: string | null;
+  /** Its payment's date (post-dated when `maturityOn` is after it). */
+  handedOn: IsoDate;
+  /** Its payment's amount and currency, always (written with it, never edited apart from it). */
+  amountMinor: bigint;
+  currency: string;
+  state: ChequeState;
+  /** The state before a bounce or a return (where the same-day undo goes back to); null otherwise. */
+  previousState: ChequeState | null;
+  /** The organization's day of the last state change. */
+  stateOn: IsoDate;
+  bundleId: string | null;
+  createdByUserId: string | null;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/** GET /v1/cheques. `customerId` reads the RECEIVED cheques of that client's payments. */
+export interface ChequeFilter {
+  direction?: ChequeDirection;
+  /** Only the states "to clear" covers (cheques/states.ts). */
+  toClear?: boolean;
+  /** maturityOn on or before. */
+  maturityBefore?: IsoDate;
+  customerId?: string;
+  /** The cheques handed over together (POST /v1/cheque-bundles). */
+  bundleId?: string;
+}
+
+/** Keyset order of the list: maturity first, then id. */
+export interface ChequeCursor {
+  maturityOn: IsoDate;
+  id: string;
+}
+
+/** Which money a cheque rides on. */
+export type ChequeOwner = { paymentId: string } | { billPaymentId: string } | { expenseId: string };
+
+export type AttachChequeResult =
+  | { kind: 'created'; record: ChequeRecord }
+  /** The payment already has its cheque. */
+  | { kind: 'exists'; record: ChequeRecord }
+  /** No such payment in this profile, a reversed or deleted one, or one whose method isn't CHEQUE. */
+  | { kind: 'not_found' }
+  | { kind: 'not_cheque' };
+
+export type ChequePatch = Partial<ChequeDetails>;
+
+/** Bounce (RECEIVED): the payment reversed, its Owed reopened, or a new Owed raised for what it had not paid. */
+export type BounceResult =
+  | { kind: 'bounced'; record: ChequeRecord; payment: PaymentRecord; reopenedIds: string[]; owed: ReceivableRecord | null }
+  | { kind: 'stale'; record: ChequeRecord }
+  | { kind: 'not_found' };
+
+export type UndoBounceResult =
+  | { kind: 'restored'; record: ChequeRecord; payment: PaymentRecord; removedOwedId: string | null }
+  | { kind: 'stale'; record: ChequeRecord }
+  | { kind: 'not_found' };
+
+/** Return (ISSUED): a bill payment reversed (its bills reopen). A direct expense becomes a bill through make-bill (the route). */
+export type ReturnResult =
+  | { kind: 'returned'; record: ChequeRecord }
+  | { kind: 'stale'; record: ChequeRecord }
+  | { kind: 'not_found' };
+
+/** The Owed a bounce raises: its client, matter and day; the store fills the money from the payment. */
+export interface BounceOwedInput {
+  customerId: string;
+  projectId: string | null;
+  postingDate: IsoDate;
+  dueDate: IsoDate;
+  postedAt: Date;
+  createdByUserId: string;
+  requestId: string | null;
+}
+
+export interface ChequeRepository {
+  /**
+   * Records the cheque of money already written (a CHEQUE payment saved with no details: "Add cheque details"). Its
+   * amount, currency and direction come from that money, in one write; a second cheque on the same money is `exists`.
+   */
+  attach(organizationId: string, owner: ChequeOwner, cheque: NewCheque, createdByUserId: string | null, at: Date): Promise<AttachChequeResult>;
+  getById(organizationId: string, id: string): Promise<ChequeRecord | null>;
+  /** Maturity first, then id; `limit` + 1 read to know whether there is more. */
+  list(organizationId: string, filter: ChequeFilter, page: { limit: number; cursor: ChequeCursor | null }): Promise<{ items: ChequeRecord[]; nextCursor: ChequeCursor | null }>;
+  /** The cheques on these payments (income), bill payments or expenses, by their owner's id. */
+  forPayments(organizationId: string, paymentIds: readonly string[]): Promise<Map<string, ChequeRecord>>;
+  forBillPayments(organizationId: string, billPaymentIds: readonly string[]): Promise<Map<string, ChequeRecord>>;
+  forExpenses(organizationId: string, expenseIds: readonly string[]): Promise<Map<string, ChequeRecord>>;
+  /** The fields only (never money or state), on the version; the route has checked the state allows it. */
+  update(organizationId: string, id: string, expectedVersion: number, patch: ChequePatch, at: Date): Promise<UpdateResult<ChequeRecord>>;
+  /**
+   * Deposit and clear: the state only, from one of `from` (re-checked here), on the version. `stale` when the version or
+   * the state moved meanwhile.
+   */
+  setState(organizationId: string, id: string, expectedVersion: number, from: readonly ChequeState[], to: ChequeState, stateOn: IsoDate, at: Date): Promise<UpdateResult<ChequeRecord>>;
+  /**
+   * One transaction: the RECEIVED cheque BOUNCED, its POSTED payment reversed (`CHEQUE_BOUNCED`, every live allocation
+   * released so those Owed reopen), and, when the payment had money not paying any Owed and `owed` is given, a new
+   * Owed for that much (`bouncedChequeId`). Throws StateConflict('payment', 'PAYMENT_NOT_POSTED' | 'PAYMENT_HAS_REFUND').
+   */
+  bounce(organizationId: string, id: string, expectedVersion: number, stateOn: IsoDate, at: Date, owed: BounceOwedInput | null): Promise<BounceResult>;
+  /**
+   * The same day's undo, one transaction: the Owed the bounce raised is removed (StateConflict('cheque',
+   * 'OWED_ALREADY_PAID') once anything paid or credited it), the payment POSTED again with the allocations it had
+   * (InsufficientCapacity when an Owed was paid otherwise meanwhile), and the cheque back to its previous state.
+   */
+  undoBounce(organizationId: string, id: string, expectedVersion: number, stateOn: IsoDate, at: Date): Promise<UndoBounceResult>;
+  /**
+   * An ISSUED cheque RETURNED. On a bill payment, one transaction with its reversal (the bills reopen, the posted
+   * expenses go); on a direct expense the state only (the route makes the expense a bill first, ADR-481).
+   */
+  markReturned(organizationId: string, id: string, expectedVersion: number, stateOn: IsoDate, at: Date, reason: string): Promise<ReturnResult>;
+  /** The same day's undo of a bill payment's return: the payment POSTED again, its bills paid and its expenses back. */
+  undoReturn(organizationId: string, id: string, expectedVersion: number, stateOn: IsoDate, at: Date): Promise<ReturnResult>;
+  /**
+   * MUT-1443 AC 7 (MUT-601's engine): how many RECEIVED cheques IN_HAND mature on each day up to `through`, for the
+   * phone to plan one "deposit" reminder per day under its caps. One already past its date counts on `today`. Counts only.
+   */
+  toDepositByDay(organizationId: string, today: IsoDate, through: IsoDate): Promise<Array<{ on: IsoDate; count: number }>>;
+}
+
+/** The reversal reason code a bounce writes (MUT-443's column; not a credit reason), and its reason text. */
+export const CHEQUE_BOUNCED = 'CHEQUE_BOUNCED';
+export const CHEQUE_BOUNCED_REASON = 'Cheque bounced';
+/** The bill payment reversal reason a returned cheque writes. */
+export const CHEQUE_RETURNED_REASON = 'Cheque returned';
+
 // ---- MUT-1472 (epic MUT-1402, ADR-482): a profile's payment accounts ----------------------------------------
 
 /** A card, or a bank account. */
@@ -6121,6 +6393,9 @@ export type PaymentAccountKind = 'CARD' | 'BANK';
 /**
  * One card or bank account of a profile, known by its last 4 digits only (never a full number, expiry or CVV).
  * Archived, never deleted: the expenses, payments and statements that name it keep reading its tail.
+ *
+ * MUT-1639 (ADR-501): this is the one shared entity. Seams for the cheque release, not wired yet: MUT-1623 (an ISSUED
+ * cheque's `paymentAccountId`, a BANK account of the same profile), MUT-1543 (cheque books), MUT-1556 (feed connections).
  */
 export interface PaymentAccountRecord {
   id: string;
@@ -6135,11 +6410,49 @@ export interface PaymentAccountRecord {
   currency: string | null;
   /** At most one live default per kind (partial unique index). */
   isDefault: boolean;
+  /** MUT-1639: CARD only, who issued the card; absent on a device's older records (reads none). */
+  issuer?: string | null;
+  /** MUT-1606 (ADR-488): a bank outside the Israeli list, by name. BANK only. */
+  bankName: string | null;
+  /** MUT-1606 (ADR-488): the full transfer details, non-null only while `onDocuments` (CHECK). Never logged. */
+  branchCode: string | null;
+  accountNumber: string | null;
+  holderName: string | null;
+  iban: string | null;
+  /** MUT-1606 (ADR-488): printed on invoices; at most one per profile, BANK and live only (CHECKs, partial unique index). */
+  onDocuments: boolean;
   archivedAt: Date | null;
   createdByUserId: string | null;
   version: number;
   createdAt: Date;
   updatedAt: Date;
+}
+
+/** MUT-1606 (ADR-488): the transfer details a BANK account carries (bankName on any; the rest only while printed). */
+export type PaymentAccountTransferFields = Pick<PaymentAccountRecord, 'bankName' | 'branchCode' | 'accountNumber' | 'holderName' | 'iban'>;
+
+/** The four fields Basel's rule keeps only on the printed account (ADR-488 d2). */
+export const PRINTED_ONLY_FIELDS = ['branchCode', 'accountNumber', 'holderName', 'iban'] as const satisfies ReadonlyArray<keyof PaymentAccountTransferFields>;
+
+/** What an account that stops being printed keeps of its full details: nothing (ADR-488 d2). */
+export const PRINTED_ONLY_CLEARED = { branchCode: null, accountNumber: null, holderName: null, iban: null } as const satisfies Partial<PaymentAccountTransferFields>;
+
+/** A new account's transfer fields when none are given. */
+export const NO_TRANSFER_DETAILS: PaymentAccountTransferFields = { bankName: null, ...PRINTED_ONLY_CLEARED };
+
+/** An account's transfer fields alone. */
+export function transferFieldsOf(a: PaymentAccountTransferFields): PaymentAccountTransferFields {
+  return { bankName: a.bankName, branchCode: a.branchCode, accountNumber: a.accountNumber, holderName: a.holderName, iban: a.iban };
+}
+
+/** The fields a patch sets (absent and undefined = unchanged). */
+export function definedTransferFields(patch: Partial<PaymentAccountTransferFields>): Partial<PaymentAccountTransferFields> {
+  return Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined)) as Partial<PaymentAccountTransferFields>;
+}
+
+/** Whether any of the printed-only fields holds a value (the CHECK refuses that off the printed account). */
+export function holdsPrintedOnlyDetails(fields: Partial<PaymentAccountTransferFields>): boolean {
+  return PRINTED_ONLY_FIELDS.some((field) => fields[field] !== null && fields[field] !== undefined);
 }
 
 /** What a row that names an account reads of it. */
@@ -6155,15 +6468,29 @@ export interface CreatePaymentAccountInput {
   /** True clears the kind's earlier default in the same transaction. */
   isDefault: boolean;
   createdByUserId: string | null;
+  /** MUT-1639: CARD only. */
+  issuer?: string | null;
+  /** MUT-1606: absent = none. Full details only with `onDocuments` (the route checks; the CHECK refuses otherwise). */
+  transfer?: Partial<PaymentAccountTransferFields>;
+  /** MUT-1606: true clears the profile's earlier printed account, and its full details, in the same transaction. */
+  onDocuments?: boolean;
 }
 
-/** Absent = unchanged. `archived: true` also clears `isDefault`; `isDefault: true` clears the kind's other default. */
+/**
+ * Absent = unchanged. `archived: true` also clears `isDefault` and `onDocuments`; `isDefault: true` clears the kind's
+ * other default. MUT-1606: `onDocuments: true` clears the profile's other printed account and its full details; an
+ * account that ends the write not printed loses its full details (ADR-488 d2).
+ */
 export interface UpdatePaymentAccountPatch {
   label?: string | null;
+  /** MUT-1639: CARD only (the route checks). */
+  issuer?: string | null;
   bankCode?: string | null;
   currency?: string | null;
   isDefault?: boolean;
   archived?: boolean;
+  transfer?: Partial<PaymentAccountTransferFields>;
+  onDocuments?: boolean;
 }
 
 export interface PaymentAccountRepository {
@@ -6220,6 +6547,8 @@ export interface ReceiptSuggestion {
   time?: SuggestedField<string> | undefined;
   /** MUT-1059: the receipt's or invoice's own number as printed. */
   documentNumber?: SuggestedField<string> | undefined;
+  /** MUT-1421: what kind of document it is (a `ReceiptDocumentKind`); only a confident reading is kept, never OTHER. */
+  documentKind?: SuggestedField<Exclude<ReceiptDocumentKind, 'OTHER'>> | undefined;
 }
 
 /** MUT-255: what approval wrote into the expense, kept on the receipt for the edit-rate figure. Money as minor units in a decimal string. */
@@ -6370,7 +6699,37 @@ export interface ExpenseReceiptRecord extends ReceiptReadState, ScanState {
   /** MUT-1332: null = not tried yet; every other value is final. */
   thumbnailStatus?: ReceiptThumbnailStatus | null;
   thumbnailAt?: Date | null;
+  /** MUT-1421: the document's kind as the reader or the person said it; null = not read. Optional, as older fields. */
+  documentKind?: ReceiptDocumentKind | null;
+  /** MUT-1421: who set `documentKind`. A PERSON value is never overwritten by a read. */
+  documentKindSource?: ReceiptDocumentKindSource | null;
 }
+
+/**
+ * MUT-1421: the closed set of document kinds a receipt can be (a VARCHAR column, closed in code). BILL is a חשבון עסקה /
+ * proforma: a request to pay, never proof of payment; RECEIPT, TAX_INVOICE_RECEIPT and CARD_SLIP are proof of payment;
+ * a TAX_INVOICE is an expense, not proof of payment on its own.
+ */
+export const RECEIPT_DOCUMENT_KINDS = ['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'OTHER'] as const;
+export type ReceiptDocumentKind = (typeof RECEIPT_DOCUMENT_KINDS)[number];
+
+/** MUT-1664: which receipt a list row shows: 0 proof of payment, 1 anything else, 2 a bill. */
+export function receiptShownRank(kind: ReceiptDocumentKind | null | undefined): number {
+  if (kind === 'RECEIPT' || kind === 'TAX_INVOICE_RECEIPT' || kind === 'CARD_SLIP') return 0;
+  return kind === 'BILL' ? 2 : 1;
+}
+
+/** MUT-1664: the receipt a row shows, from READY receipts already ordered oldest first. */
+export function pickFirstReceipts(rows: readonly { id: string; expenseId: string; documentKind?: ReceiptDocumentKind | null }[]): Map<string, { id: string; kind: ReceiptDocumentKind | null }> {
+  const picked = new Map<string, { id: string; kind: ReceiptDocumentKind | null; rank: number }>();
+  for (const r of rows) {
+    const rank = receiptShownRank(r.documentKind);
+    const cur = picked.get(r.expenseId);
+    if (!cur || rank < cur.rank) picked.set(r.expenseId, { id: r.id, kind: r.documentKind ?? null, rank });
+  }
+  return new Map([...picked].map(([k, v]) => [k, { id: v.id, kind: v.kind }]));
+}
+export type ReceiptDocumentKindSource = 'READER' | 'PERSON';
 
 /** MUT-1332 (ADR-462): how a receipt's thumbnail ended. Closed in code (a VARCHAR column). */
 export type ReceiptThumbnailStatus = 'READY' | 'FAILED' | 'UNSUPPORTED' | 'TOO_LARGE';
@@ -6571,6 +6930,12 @@ export interface ExpenseReceiptRepository {
    */
   existingContentHashes(organizationId: string, hashes: readonly string[], since: Date): Promise<Set<string>>;
   /**
+   * MUT-1363 (epic MUT-1362): which of `organizationIds` hold a live READY receipt with one of `hashes`, for the To review
+   * row's "Also in" chip. One query for a whole page. Oldest first (createdAt, id); a hash held in several profiles has
+   * one row per profile. Reads another profile's rows: the caller passes only profiles the person owns (`siblings.ts`).
+   */
+  profilesHoldingHashes(organizationIds: readonly string[], hashes: readonly string[]): Promise<{ organizationId: string; contentSha256: string; createdAt: Date; id: string }[]>;
+  /**
    * MUT-1092: live READY receipts with no hash yet, oldest first, after `afterId`, for the backfill script. Any profile.
    */
   listUnhashed(limit: number, afterId?: string): Promise<ExpenseReceiptRecord[]>;
@@ -6645,6 +7010,12 @@ export interface ExpenseReceiptRepository {
    */
   listReadyByExpenseIds(organizationId: string, expenseIds: readonly string[]): Promise<PeriodReceiptRecord[]>;
   /**
+   * MUT-1664: the READY, live receipt each expense shows in the list, in one query: proof of payment first (RECEIPT,
+   * TAX_INVOICE_RECEIPT, CARD_SLIP), then any other kind (or unread), a BILL last; within a rank the oldest upload.
+   * Expenses with none are absent. `kind` is null for a receipt not read.
+   */
+  firstReadyByExpenseIds(organizationId: string, expenseIds: readonly string[]): Promise<Map<string, { id: string; kind: ReceiptDocumentKind | null }>>;
+  /**
    * MUT-255: READY, live receipts of the profile's library, newest upload first, or by invoice date (MUT-1335). The
    * first page (no cursor) also says how many match. The cursor must come from the same `sort`.
    */
@@ -6666,6 +7037,11 @@ export interface ExpenseReceiptRepository {
    * answers `filed`.
    */
   setSuggested(organizationId: string, id: string, expectedVersion: number, suggested: ReceiptSuggestion): Promise<UpdateResult<ExpenseReceiptRecord> | { kind: 'filed' }>;
+  /**
+   * MUT-1421: the person says what kind of document it is: `documentKindSource` becomes PERSON, the version moves. Only while
+   * it is To review and live, at `expectedVersion`; a read never overwrites it afterwards.
+   */
+  setDocumentKind(organizationId: string, id: string, expectedVersion: number, kind: ReceiptDocumentKind): Promise<UpdateResult<ExpenseReceiptRecord> | { kind: 'filed' }>;
   /**
    * MUT-255 approve, one transaction: lock the receipt; refuse unless it is READY, live and To review; create the
    * expense; then move the receipt to FILED with what was approved (and the request's suggestion, when it carries
@@ -6870,6 +7246,8 @@ export interface ProfileExportRecords {
   refunds: RefundRecord;
   /** MUT-1472 (format 31): the profile's cards and bank accounts, archived ones too, so the file's `paymentAccountId` links resolve. */
   paymentAccounts: PaymentAccountRecord;
+  /** MUT-1443 (format 34): cheques with their states, so a restored ledger keeps what is to clear and what bounced. */
+  cheques: ChequeRecord;
 }
 
 export type ProfileExportField = keyof ProfileExportRecords;
@@ -6892,6 +7270,17 @@ export interface RecordsExportRepository {
   inboxPage(userId: string, afterKey: string | null, limit: number): Promise<ExportPage<InboxEntryRecord>>;
   /** A READY, undeleted receipt of this profile, with its scan state (MUT-56: only a CLEAN one leaves): the only files the export hands out bytes for. */
   findExportableReceipt(organizationId: string, id: string): Promise<{ storageKey: string; mimeType: string; sizeBytes: number; objectGeneration?: string | null; scanStatus?: ScanStatus } | null>;
+  /**
+   * MUT-908: the pages of one export, read from one consistent snapshot (Postgres: a read-only REPEATABLE READ
+   * transaction held until `close`), so a payment recorded mid-export never lands without its allocations. One pooled
+   * connection per open snapshot; `close` must run when the export ends, however it ends.
+   */
+  snapshot(): Promise<RecordsExportSnapshot>;
+}
+
+export interface RecordsExportSnapshot {
+  pages: Pick<RecordsExportRepository, 'profilePage' | 'inboxPage'>;
+  close(): Promise<void>;
 }
 
 // ---- MUT-66: the unsorted inbox ---------------------------------------------
@@ -7036,6 +7425,14 @@ export interface IssuerDetailsInput {
   offerAfterSave: boolean;
   /** MUT-660: the documents a client with no preference is due. */
   defaultDocumentsPreference: DocumentsPreference;
+  /** MUT-1621: after issuing, clients offer the Send drawer. */
+  offerSendAfterIssue: boolean;
+  /** MUT-1633 (ADR-495): a key in issuing/types ACCENTS; null = the style's default (blue while `ink` is BLUE). */
+  accent: string | null;
+  /** MUT-1633: print a line to sign by hand. */
+  signLine: boolean;
+  /** MUT-1633: printed under the signature image. */
+  signerName: string | null;
 }
 
 export interface IssuerDetailsRecord extends IssuerDetailsInput {
@@ -7049,6 +7446,10 @@ export interface IssuerDetailsRecord extends IssuerDetailsInput {
 export interface IssuingSetupRecord {
   organizationId: string;
   logoId: string | null;
+  /** MUT-1633: the current signature image (an issuer_sign_images row of kind signature). */
+  signatureId: string | null;
+  /** MUT-1633: the current stamp image (kind stamp). */
+  stampId: string | null;
   numberingAnsweredAt: Date | null;
   introSeenAt: Date | null;
   defaultsSavedAt: Date | null;
@@ -7063,6 +7464,11 @@ export interface IssuerLogoRecord {
   bytes: Uint8Array;
   sha256: string;
   createdAt: Date;
+}
+
+/** MUT-1633: a signature or stamp image, kept unchanged like a logo. */
+export interface IssuerSignImageRecord extends IssuerLogoRecord {
+  kind: SignImageKind;
 }
 
 /** MUT-641 (ADR-265): an issued document's signed original ("מקור"), kept once and handed out as is. */
@@ -7177,6 +7583,62 @@ export interface IssuedPaymentDetails {
   method: PaymentMethod;
   reference: string | null;
   receivedOn: IsoDate;
+  /**
+   * MUT-1443 (ADR-493, §5(ב)): a cheque's details as the document prints them and the uniform file writes them
+   * (1307–1311). Present only on a CHEQUE payment line; absent on every document issued before.
+   */
+  cheque?: IssuedCheque;
+}
+
+/** MUT-1443: what a receipt prints of a cheque. */
+export interface IssuedCheque {
+  number: string;
+  bankCode: string;
+  branch: string;
+  account: string;
+  maturityOn: IsoDate;
+}
+
+/** MUT-1184: one row of the digital-document consent log. Never updated or deleted. */
+export interface DigitalConsentRecord {
+  id: string;
+  organizationId: string;
+  customerId: string | null;
+  contactKind: ConsentContactKind;
+  contact: string;
+  state: ConsentState;
+  givenAt: Date;
+  recordedAt: Date;
+  method: 'ELECTRONIC' | 'WRITTEN';
+  wordingVersion: string;
+  source: string;
+  recordedByUserId: string | null;
+  requestKey: string;
+}
+export type DigitalConsentInput = Omit<DigitalConsentRecord, 'id' | 'organizationId' | 'recordedAt'>;
+export interface SendCopyInput {
+  producedByUserId: string;
+  requestKey: string | null;
+  contactKind: ConsentContactKind;
+  /** The normalized recipient. */
+  recipient: string;
+  /** Written with the copy when the contact has no GIVEN consent yet. */
+  consent: DigitalConsentInput | null;
+}
+/** `replayed`: the same request key came again, so this copy already existed. */
+export type SendCopyResult = { kind: 'recorded'; copyIndex: number; consentId: string; replayed: boolean } | { kind: 'consent_required' };
+
+/** MUT-1435: where an emailed SEND copy stands. SENT = the provider accepted it; DELIVERED and BOUNCED come from its webhook. */
+export type DeliveryRowState = 'PENDING' | 'SENT' | 'DELIVERED' | 'BOUNCED' | 'FAILED';
+export interface IssuedDeliveryRecord {
+  documentId: string;
+  copyIndex: number;
+  organizationId: string;
+  state: DeliveryRowState;
+  providerMessageId: string | null;
+  /** How many times it was sent; a retry after FAILED sends again. */
+  attempts: number;
+  updatedAt: Date;
 }
 
 export interface IssuedDocumentRecord {
@@ -7220,6 +7682,8 @@ export interface IssuedDocumentRecord {
   jurisdictionPackVersion: string;
   createdByUserId: string;
   requestKey: string;
+  /** MUT-1607: the due date the document prints (tax invoice, payment request); null when none, and before the column. */
+  dueDate: IsoDate | null;
   lines: IssuedDocumentLineRecord[];
 }
 
@@ -7394,6 +7858,15 @@ export interface IssuedDocumentFilter {
   from?: IsoDate;
   /** documentDate on or before. */
   to?: IsoDate;
+  /**
+   * MUT-1641 (M3): the status filters (`matchesStatus`), on the state `stateOf` / `deliveryOf` derive. `today` is the
+   * profile's date (overdue is before it), never the server clock's.
+   */
+  status?: StatusFilter & { today: IsoDate };
+  /** MUT-1635: search (`parseSearch`): the customer's name, the document number, or an amount (gross or outstanding). */
+  q?: string;
+  /** MUT-1635: the order (`compareIssued`); the cursor must come from the same sort. Default date_desc. */
+  sort?: IssuedSort;
 }
 
 export interface IssuedNumberGap {
@@ -7412,6 +7885,8 @@ export interface IssuingRepository {
   getSetup(organizationId: string): Promise<IssuingSetupRecord | null>;
   /** MUT-646: the ones among these profiles whose issuer logo is set, one read for all of them (never one per profile). */
   logoOrganizationIds(organizationIds: readonly string[]): Promise<Set<string>>;
+  /** MUT-1621: the ones among these profiles whose details turn "offer to email after issuing" on, one read for all of them. */
+  offerSendOrganizationIds(organizationIds: readonly string[]): Promise<Set<string>>;
   /** MUT-646: stamps a setup step (first time only: a repeat keeps the first stamp). */
   markSetup(organizationId: string, mark: IssuingSetupMark, at: Date): Promise<IssuingSetupRecord>;
   /** MUT-646: a new logo row (never changed later) that becomes the current one. */
@@ -7419,6 +7894,12 @@ export interface IssuingRepository {
   /** MUT-646: no current logo; the rows stay for the documents that print them. */
   clearLogo(organizationId: string, at: Date): Promise<void>;
   getLogo(organizationId: string, logoId: string): Promise<IssuerLogoRecord | null>;
+  /** MUT-1633: a new signature or stamp image row (never changed later) that becomes that kind's current one. */
+  addSignImage(organizationId: string, kind: SignImageKind, image: Pick<IssuerSignImageRecord, 'contentType' | 'bytes' | 'sha256'>, at: Date): Promise<IssuerSignImageRecord>;
+  /** MUT-1633: no current image of that kind; the rows stay for the documents that print them. */
+  clearSignImage(organizationId: string, kind: SignImageKind, at: Date): Promise<void>;
+  /** MUT-1633: the image, only when it is of this kind (a signature id never reads as a stamp, nor the other way). */
+  getSignImage(organizationId: string, kind: SignImageKind, id: string): Promise<IssuerSignImageRecord | null>;
   /** MUT-571: the profile's Tax Authority connection, or null. */
   getTaxConnection(organizationId: string): Promise<TaxAuthorityConnectionRecord | null>;
   /** Replaces the connection (a new consent). */
@@ -7443,6 +7924,12 @@ export interface IssuingRepository {
   issue(input: IssueDocumentInput, at: Date): Promise<IssueResult>;
   getById(organizationId: string, id: string): Promise<IssuedDocumentRecord | null>;
   /**
+   * MUT-1607: the newest tax invoices and payment requests (newest issued first), with the due date each printed and,
+   * for one issued before the column, its Owed's due date; `customerId` null = the whole profile. Read-only, for the
+   * due-date suggestion.
+   */
+  dueHistory(organizationId: string, customerId: string | null, limit: number): Promise<Array<{ documentDate: IsoDate; dueDate: IsoDate | null; receivableDueDate: IsoDate | null }>>;
+  /**
    * MUT-709: the first receipt or invoice-receipt issued for this payment (`IssuedDocument.paymentId`), or null. Only
    * what a refusal names, so any principal that may reverse a payment can ask, with or without issuing access.
    */
@@ -7463,6 +7950,29 @@ export interface IssuingRepository {
   countInRange(organizationId: string, from: IsoDate, to: IsoDate, issuedBy: Date): Promise<number>;
   /** Records one produced copy and returns its index (0 = original); null for an unknown document. */
   recordCopy(organizationId: string, documentId: string, copy: { producedByUserId: string; channel: string; requestKey?: string | null }, at: Date): Promise<{ copyIndex: number } | null>;
+  /**
+   * MUT-1184 (§18ב): a SEND copy to `recipient`, covered by a GIVEN consent for that contact (the contact's latest row) or by
+   * `consent` written in the same transaction. Same request key, person and day: the same copy back (no second consent).
+   * `consent_required` records nothing; null for an unknown document.
+   */
+  recordSend(organizationId: string, documentId: string, send: SendCopyInput, at: Date): Promise<SendCopyResult | null>;
+  /** MUT-1435: the delivery row of a SEND copy, or null. */
+  deliveryOf(organizationId: string, documentId: string, copyIndex: number): Promise<IssuedDeliveryRecord | null>;
+  /** MUT-1435: writes a SEND copy's delivery state (creates the row, or updates it; `retry` counts one more attempt). */
+  saveDelivery(organizationId: string, documentId: string, copyIndex: number, patch: { state: DeliveryRowState; providerMessageId?: string | null; retry?: boolean }, at: Date): Promise<IssuedDeliveryRecord>;
+  /**
+   * MUT-1435: the provider's webhook (matched by the message id we stored). BOUNCED always wins; DELIVERED only moves a send
+   * that is still PENDING or SENT. False when no row carries that id.
+   */
+  applyDeliveryEvent(providerMessageId: string, state: 'DELIVERED' | 'BOUNCED', at: Date): Promise<boolean>;
+  /** MUT-1184: records a consent row; the same request key replays the first one. */
+  recordConsent(organizationId: string, input: DigitalConsentInput, at: Date): Promise<{ record: DigitalConsentRecord; replayed: boolean }>;
+  /** MUT-1184: a contact's latest consent row, or null. */
+  latestConsent(organizationId: string, contactKind: ConsentContactKind, contact: string): Promise<DigitalConsentRecord | null>;
+  /** MUT-1184: every row of a contact or of a customer, oldest first. */
+  consentHistory(organizationId: string, filter: { contactKind: ConsentContactKind; contact: string } | { customerId: string }): Promise<DigitalConsentRecord[]>;
+  /** MUT-1605: the produced copies of these documents (channel, when), for each document's delivery state; one read for a page. */
+  copiesOf(organizationId: string, documentIds: readonly string[]): Promise<Map<string, DeliveryCopy[]>>;
   /** MUT-641: the signed original, or null until it was first produced. */
   getOriginalPdf(organizationId: string, documentId: string): Promise<IssuedOriginalPdfRecord | null>;
   /** MUT-641 (review): which produced copy received the original, without its bytes; null until one did. */
@@ -7483,6 +7993,8 @@ export interface IssuingRepository {
   attachExternal(input: AttachExternalInvoiceInput, file: ExternalInvoiceFileInput | null): Promise<{ kind: 'attached'; record: ExternalInvoiceRecord } | { kind: 'exists'; record: ExternalInvoiceRecord }>;
   /** The live external invoices of these entries (one whole row per entry at most, MUT-507: or a daily total's parts). */
   liveExternal(organizationId: string, entryKind: ExternalEntryKind, entryIds: readonly string[]): Promise<ExternalInvoiceRecord[]>;
+  /** MUT-1451: the live external invoices whose document date is in `from`…`to` (inclusive), newest first, at most `limit`; the accountant's gallery of a client's income documents. */
+  listExternalBetween(organizationId: string, from: string, to: string, limit: number): Promise<ExternalInvoiceRecord[]>;
   getExternal(organizationId: string, id: string): Promise<ExternalInvoiceRecord | null>;
   /**
    * Marks it removed and its file's attachment deleted (both rows stay); null when there is no live one with that id.
@@ -7510,6 +8022,15 @@ export interface IssuingRepository {
   cancelPaymentRequest(organizationId: string, documentId: string, cancel: { reason: string | null; requestKey: string; userId: string }, at: Date): Promise<CancelPaymentRequestResult>;
   /** MUT-662: each payment request's derived status, in one read per table (never per row). Other ids are left out. */
   paymentRequestFacts(organizationId: string, documentIds: readonly string[]): Promise<Map<string, PaymentRequestFacts>>;
+  /**
+   * MUT-1641 (M3): the list's chip counts for `filter` (its `status` is ignored), numbers only. `notSent` narrows every
+   * chip; `withNotSent` false (sending off) leaves the toggle out and the count null. Equal to the list's totals.
+   */
+  counts(organizationId: string, filter: Omit<IssuedDocumentFilter, 'status'>, options: { today: IsoDate; notSent?: boolean; withNotSent: boolean }): Promise<IssuedDocumentCounts>;
+  /** MUT-1700: the months that have a document under the list's other filters (never the month itself or a chip), newest first; `notSent` keeps only documents not sent. */
+  months(organizationId: string, filter: Omit<IssuedDocumentFilter, 'status' | 'from' | 'to'>, options: { today: IsoDate; notSent: boolean }): Promise<IssuedMonthCount[]>;
+  /** MUT-1641 (M5): the document's log (`documentEventsOf`), oldest first; null for an unknown document. */
+  documentEvents(organizationId: string, documentId: string): Promise<DocumentEvent[] | null>;
 }
 
 export interface NotForInvoiceItem {
@@ -8064,6 +8585,8 @@ export interface BillFilter {
   status?: BillStatus;
   vendorId?: string;
   currency?: string;
+  /** Due on or after this day (MUT-1486). */
+  dueFrom?: IsoDate;
   /** Due on or before this day. */
   dueOnOrBefore?: IsoDate;
   /** OPEN and due before this day (overdue as of it). */
@@ -8149,6 +8672,8 @@ export interface RecordBillPaymentInput {
   clientRequestKey: string | null;
   /** MUT-1472: the card or bank account it was paid from (checked by the route); absent or null = none. */
   paymentAccountId?: string | null;
+  /** MUT-1443 (ADR-493): method CHEQUE only: the cheque it was paid with, written in the same transaction (direction ISSUED). */
+  cheque?: NewCheque | null;
 }
 
 export interface BillAllocationRefusal {
@@ -8617,12 +9142,44 @@ export interface BooksCheckSnapshotRows {
   conversions: ConversionRecord[];
   /** The profile's vendors, each with its names' keys. */
   vendors: Array<{ id: string; registrationKey: string | null; lastCategoryId: string | null; nameKeys: string[] }>;
+  /** MUT-1422: the live bills R11 and R12 read: every OPEN one, and every SETTLED one a posted payment paid on or after `expensesFrom`. */
+  bills: BooksCheckBillRow[];
+}
+
+/** MUT-1422: one bill for the books check, with the last day a posted payment paid it. */
+export interface BooksCheckBillRow {
+  id: string;
+  vendor: string;
+  currency: string;
+  grossMinor: bigint;
+  dueDate: IsoDate;
+  status: BillStatus;
+  lastPaidOn: IsoDate | null;
 }
 
 export interface BooksCheckSnapshotBounds {
   expensesFrom: IsoDate;
   conversionsFrom: IsoDate;
   receiptsCreatedSince: Date;
+}
+
+/** MUT-1364 (R8, ADR-502): what can match in the person's other profiles: these file hashes, these amounts, the same window. */
+export interface BooksCheckSiblingFilter {
+  hashes: readonly string[];
+  /** Minor units; the engine narrows to (currency, amount) itself. */
+  amounts: readonly bigint[];
+  bounds: Pick<BooksCheckSnapshotBounds, 'expensesFrom' | 'receiptsCreatedSince'>;
+}
+
+/** MUT-1364: one sibling profile's rows that can match, and which live READY receipts sit on those expenses. */
+export interface BooksCheckSiblingRows {
+  organizationId: string;
+  /** Live READY receipts with one of the hashes, under the snapshot's receipt rule (To review, recent, or on an expense in the window). */
+  receipts: ExpenseReceiptRecord[];
+  /** Live expenses dated on or after `expensesFrom` with one of the amounts. */
+  expenses: ExpenseRecord[];
+  /** Live READY receipts filed on those expenses (ids only, for "both carry a receipt"). */
+  receiptsOnExpenses: Array<{ id: string; expenseId: string }>;
 }
 
 export interface BooksCheckRunRecord {
@@ -8657,12 +9214,16 @@ export interface BooksCheckFindingRecord {
   fixAllId: string | null;
 }
 
-/** MUT-1094: one step an apply took, and what reverses it (`version` = the record's version right after the step). */
-export type BooksCheckUndoStep =
+/**
+ * MUT-1094: one step an apply took, and what reverses it (`version` = the record's version right after the step).
+ * MUT-1364: `organizationId` names the profile of a step R8 took in the pair's other profile; absent = the finding's own.
+ */
+export type BooksCheckUndoStep = (
   | { op: 'unfile'; receiptId: string; expenseId: string; version: number }
   | { op: 'restoreReceipt'; receiptId: string; version: number }
   | { op: 'restoreExpense'; expenseId: string; version: number; receipts: Array<{ id: string; version: number }> }
-  | { op: 'patch'; expenseId: string; version: number; before: Record<string, string | number | null> };
+  | { op: 'patch'; expenseId: string; version: number; before: Record<string, string | number | null> }
+) & { organizationId?: string };
 
 export interface BooksCheckFixAllRecord {
   id: string;
@@ -8678,7 +9239,7 @@ export interface BooksCheckFixAllRecord {
  * MUT-1219: what the books-check views draw of a receipt a finding names (`books-check/subjects.ts` makes the wire shape).
  * Only these columns are read: no notes, no hashes, no storage key.
  */
-export type BooksCheckReceiptSubjectRow = Pick<ExpenseReceiptRecord, 'id' | 'filename' | 'mimeType' | 'status' | 'scanStatus' | 'filingStatus' | 'expenseId' | 'suggested' | 'approved'>;
+export type BooksCheckReceiptSubjectRow = Pick<ExpenseReceiptRecord, 'id' | 'filename' | 'mimeType' | 'status' | 'scanStatus' | 'filingStatus' | 'expenseId' | 'suggested' | 'approved' | 'documentKind'>;
 
 /** MUT-1219: what the views draw of an expense a finding names; `readyReceipts` = its live READY receipts. */
 export type BooksCheckExpenseSubjectRow = Pick<ExpenseRecord, 'id' | 'vendor' | 'amountMinor' | 'currency' | 'occurredOn' | 'categoryId'> & {
@@ -8703,6 +9264,11 @@ export interface StartBooksCheckRunInput {
 export interface BooksCheckRepository {
   /** One profile's rows for a run, in a few indexed reads (no row per row). */
   snapshot(organizationId: string, bounds: BooksCheckSnapshotBounds): Promise<BooksCheckSnapshotRows>;
+  /**
+   * MUT-1364 (R8): the rows of `organizationIds` (the person's other profiles, siblings.ts) that can match this profile's:
+   * two indexed reads per call, whatever the number of profiles. Another profile's rows: the caller passes siblings only.
+   */
+  siblingRows(organizationIds: readonly string[], filter: BooksCheckSiblingFilter): Promise<BooksCheckSiblingRows[]>;
   /** The profile's dismissed subjects and the fingerprint each was dismissed at. */
   dismissals(organizationId: string): Promise<Array<{ subjectKey: string; dataFingerprint: string }>>;
   /**
@@ -9602,6 +10168,13 @@ export interface IncomeInvoiceCounts {
   reading: number;
 }
 
+/** MUT-1489: the To-review copies by direction: a supplier's bill is out, a typed copy in, an untyped one unknown. */
+export interface IncomeInvoiceDirectionCounts {
+  out: number;
+  in: number;
+  unknown: number;
+}
+
 /** A write a person makes on a TO_REVIEW item. `not_reviewable`: it is not To review (any more). */
 export type IncomeInvoiceWriteResult =
   | { kind: 'updated'; record: IncomeInvoiceRecord }
@@ -9706,6 +10279,8 @@ export interface IncomeInvoiceRepository extends IncomeInvoiceAiReadRepository {
    */
   list(organizationId: string, filter: { status?: IncomeInvoiceStatus | readonly IncomeInvoiceStatus[] }, page: { cursor: IncomeInvoiceCursor | null; limit: number }): Promise<IncomeInvoicePage>;
   counts(organizationId: string): Promise<IncomeInvoiceCounts>;
+  /** MUT-1489: To-review items by direction, from the effective document type (`edited ?? read`), in one read of three columns. */
+  directionCounts(organizationId: string): Promise<IncomeInvoiceDirectionCounts>;
   /** A person's corrections replace `edited`, only at `expectedVersion` and while TO_REVIEW; the version moves. */
   saveEdited(organizationId: string, id: string, expectedVersion: number, edited: JsonObject, at: Date): Promise<IncomeInvoiceWriteResult>;
   /** TO_REVIEW → DISCARDED; its file goes after `purgeAfter`. The scan stays counted. A second discard answers `updated` again. */

@@ -207,3 +207,112 @@ features:
       - GET /v1/clients?idNumber= goes with the digits and the client holding it shows
       - A number nobody holds reads "No client book matches …"
 
+  - id: client-drawer-copy
+    title: A row opens the client's drawer with its key facts; Copy copies a number and its label turns to Copied (MUT-1412)
+    tier: secondary
+    tickets: [MUT-1412]
+    # Behind CLIENT_IDENTITY. The spec is owed until the epic's QA round (the sprint of 2026-12-09 builds first).
+    manual: true
+    paths:
+      - src/hosted/pages/client-books/ClientDrawer.tsx
+      - src/hosted/components/CopyValueButton.tsx
+      - src/hosted/pages/client-books/clientIdentityRules.ts
+    steps:
+      - Open the desk and tap Details on a client with a company number
+      - Tap Copy beside the company number
+    expect:
+      - The drawer lists names, number, type, income tax track, ID or company number, withholding file, VAT file, phone and email, a dash for each one missing
+      - The button reads Copied for a moment and no toast appears
+      - There is no approve or confirm button, and one button, Full details
+  - id: client-details-edit
+    title: Full details edits a client's registration details as the accountant, and the owner's Business details marks them (MUT-1412)
+    tier: secondary
+    tickets: [MUT-1412]
+    manual: true
+    paths:
+      - src/hosted/pages/client-books/ClientDetailsPage.tsx
+      - src/hosted/data/clientIdentityQueries.ts
+    steps:
+      - From the drawer, open Full details and tap Edit
+      - Change the business type and save
+      - Sign in as the owner and open Business details
+    expect:
+      - Save sends PUT /v1/clients/{id}/tax-identity with If-Match
+      - The owner's Business details marks the changed fields "Changed by your accountant"
+      - A stale version asks to reload
+  - id: client-changed-by-client
+    title: A registration value the client changed shows a dot on the desk and is cleared once the accountant opens the client (MUT-1412)
+    tier: secondary
+    tickets: [MUT-1412]
+    manual: true
+    paths:
+      - src/hosted/pages/client-books/ClientBooksPage.tsx
+      - src/hosted/pages/client-books/ClientDrawer.tsx
+    steps:
+      - As the owner, change the withholding file number
+      - As the accountant, open the desk, then the client's drawer, then the desk again
+    expect:
+      - The withholding cell carries a dot labelled "Changed by client"
+      - The drawer shows the same label beside the field
+      - The next time the desk loads the dot is gone
+  - id: client-number-propose
+    title: An empty client number offers the next free one and saves it; a number another client holds names that client (MUT-1412)
+    tier: secondary
+    tickets: [MUT-1412]
+    manual: true
+    paths:
+      - src/hosted/pages/client-books/ClientDetailsPage.tsx
+    steps:
+      - Open Full details for a client with no number and tap the proposed number
+      - Type a number another client uses
+    expect:
+      - The No. column shows the proposed number
+      - The second save is refused and names the other client
+  - id: client-notes
+    title: The accountant's notes on a client save when the field loses focus and are theirs alone (MUT-1412)
+    tier: secondary
+    tickets: [MUT-1412]
+    manual: true
+    paths:
+      - src/hosted/pages/client-books/ClientDetailsPage.tsx
+    steps:
+      - Open Full details, type in Notes and click elsewhere
+    expect:
+      - The field is labelled "Only you" and PUT /v1/clients/{id}/record carries the notes
+  - id: client-number-ranges-first-run
+    title: The first desk shows the default number ranges with Edit and Keep (MUT-1412, MUT-1407)
+    tier: secondary
+    tickets: [MUT-1412]
+    manual: true
+    paths:
+      - src/hosted/pages/client-books/ClientNumbers.tsx
+    steps:
+      - Open the desk as an accountant who never saved ranges
+      - Tap Keep, then open Client numbers and change one range
+    expect:
+      - One row reads the six ranges with Edit and Keep, and Keep saves the defaults and removes the row, also on a second browser (the server's `saved`, no local memory; MUT-1631)
+      - Client numbers opens the ranges and saves PUT /v1/clients/numbering
+  - id: client-numbers-settings-row
+    title: Client numbers is a row in Settings › Sign-in & security for an accountant (MUT-1631)
+    tier: secondary
+    tickets: [MUT-1631]
+    manual: true
+    paths:
+      - src/hosted/pages/settings/SettingsPanes.tsx
+    steps:
+      - Open Settings › Sign-in & security as an accountant with client identity on
+      - Choose Client numbers
+    expect:
+      - The row is there only for an accountant with client identity on, and opens the desk's number ranges drawer
+  - id: desk-identity-columns
+    title: The identity desk shows No., Client, Type, ID / Company no., Withholding file and Phone only (MUT-1631)
+    tier: secondary
+    tickets: [MUT-1631]
+    manual: true
+    paths:
+      - src/hosted/pages/client-books/ClientBooksPage.tsx
+    steps:
+      - Open the desk with client identity on, search a client number and a company number
+    expect:
+      - No Invoices, Receipts, Contact or Last filed column; the matching cell is lit and no hint repeats it under the name
+      - The client drawer shows the line of business

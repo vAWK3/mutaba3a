@@ -25,11 +25,12 @@ describe('MUT-1060 the expense window (real-data check: a backlog of old invoice
     const receipt = { id: 'r1', version: 1, filingStatus: 'TO_REVIEW', expenseId: null, billId: null, receivedOn: '2026-12-02', createdAt: new Date('2026-12-02T08:00:00Z'), contentSha256: null, approved: null, suggested: { date: { value: '2025-05-12' } } };
     const oldExpense = { id: 'e1', version: 1, occurredOn: '2025-05-02', occurredTime: null, amountMinor: 5000n, currency: 'USD', vendor: 'Host', vendorId: null, categoryId: null, notes: null, vatTreatment: null, billPaymentId: null, receiptWaived: false, createdAt: new Date('2025-05-02T00:00:00Z') };
     const store = {
+      expenses: { needsReceiptIds: async () => [] as string[] },
       booksCheck: {
         dismissals: async () => [],
         snapshot: async (_org: string, b: { expensesFrom: string }) => {
           seen.push(b.expensesFrom);
-          return { receipts: [receipt], expenses: b.expensesFrom <= '2025-05-02' ? [oldExpense] : [], conversions: [], vendors: [] };
+          return { receipts: [receipt], expenses: b.expensesFrom <= '2025-05-02' ? [oldExpense] : [], conversions: [], vendors: [], bills: [] };
         },
       },
     };

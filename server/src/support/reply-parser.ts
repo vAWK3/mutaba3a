@@ -10,7 +10,6 @@ import { SUPPORT_BODY_MAX } from './service.js';
  *   - Outlook's header block (From/Sent, من/تم الإرسال, מאת/נשלח) and "-----Original Message-----"
  *   - "-- " and the phone clients' "Sent from my …" lines in the three languages
  */
-// eslint-disable-next-line no-misleading-character-class
 const BIDI_MARKS = /[‎‏‪-‮⁦-⁩؜]/g;
 const plain = (line: string) => line.replace(BIDI_MARKS, '').trim();
 

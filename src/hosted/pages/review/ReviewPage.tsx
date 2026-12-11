@@ -1,0 +1,240 @@
+import { useEffect, useRef, useState } from 'react';
+import { Navigate } from '@tanstack/react-router';
+import { Button } from '../../../components/ui/Button';
+import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
+import { useLanguage } from '../../../lib/i18n/core';
+import { useTp } from '../../../lib/i18n/plural';
+import { trackPortal } from '../../analytics/portalAnalytics';
+import type { ReviewItem } from '../../api/client';
+import { Empty, QueryView, Skeleton } from '../../components/QueryView';
+import { useToast } from '../../components/Toast';
+import { REVIEW_VIEWS, afterConfirm, groupReview, isConfirmable, walkTo, type ReviewView } from '../../data/reviewRows';
+import { useConfirmItems, useFileEntry, useRemoveItem, useReview, useReviewCounts, useReviewInbox, useRouteItem, useSetDocumentKind } from '../../data/reviewQueries';
+import { useOnline } from '../../data/useOnline';
+import { useProfile, useWriteGate } from '../../session/me';
+import { PageHeader } from '../views/shared';
+import { ReviewDrawer } from './ReviewDrawer';
+import { ReviewRow } from './ReviewRow';
+import './review.css';
+
+export interface ReviewPageProps {
+  search?: { view?: ReviewView; item?: string };
+  setSearch?: (next: { view?: ReviewView; item?: string }) => void;
+}
+
+const lower = (s: string) => s.toLowerCase();
+const eventKind = (item: ReviewItem) => lower(item.kind);
+const eventSource = (item: ReviewItem) => lower(item.source);
+
+/**
+ * MUT-1491 (epic MUT-1402, Basel's pick A of MUT-1444): To review, one list for everything that arrives untyped, money in and
+ * out. Rows confirm in place when clean; the direction question comes first; a typed entry files here; the rest open the
+ * review that already exists for their kind. Only while the server names `review_inbox`.
+ */
+export function ReviewPage({ search = {}, setSearch = () => undefined }: ReviewPageProps) {
+  const profile = useProfile();
+  const on = useReviewInbox();
+  if (!on) return <Navigate to={`/p/${profile.id}`} replace />;
+  const view = search.view ?? 'all';
+  const keep = (next: { view?: ReviewView; item?: string }) => setSearch({ ...(next.view && next.view !== 'all' ? { view: next.view } : {}), ...(next.item ? { item: next.item } : {}) });
+  return <ReviewBody view={view} open={search.item} setView={(v) => keep({ view: v })} setOpen={(item) => keep({ view, ...(item ? { item } : {}) })} />;
+}
+
+function ReviewBody({ view, open, setView, setOpen }: { view: ReviewView; open: string | undefined; setView: (view: ReviewView) => void; setOpen: (id: string | undefined) => void }) {
+  const profile = useProfile();
+  const { t } = useLanguage();
+  const tp = useTp();
+  const showToast = useToast();
+  const online = useOnline();
+  const { writable } = useWriteGate();
+  const list = useReview(profile.id, view);
+  const counts = useReviewCounts(profile.id, true);
+  const confirm = useConfirmItems(profile.id);
+  const route = useRouteItem(profile.id);
+  const file = useFileEntry(profile.id);
+  const setKind = useSetDocumentKind(profile.id);
+  const remove = useRemoveItem(profile.id);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const busy = !writable || !online || confirm.isPending || route.isPending || file.isPending || setKind.isPending || remove.isPending;
+
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || !counts.data) return;
+    opened.current = true;
+    void trackPortal('review_opened', { place: 'list', count: counts.data.total, unknown_count: counts.data.unknownDirection });
+  }, [counts.data]);
+
+  const items = list.data ?? [];
+  const openItem = open ? items.find((i) => i.id === open) : undefined;
+
+  // MUT-1365: the «Also in» notice was seen in the drawer: once per item, never its profile or file.
+  const alsoInSeen = useRef<string | null>(null);
+  const alsoInOpenId = openItem?.alsoIn ? openItem.id : null;
+  useEffect(() => {
+    if (alsoInOpenId === null || alsoInSeen.current === alsoInOpenId) return;
+    alsoInSeen.current = alsoInOpenId;
+    void trackPortal('review_also_in_opened', { place: 'drawer' });
+  }, [alsoInOpenId]);
+  const chosen = items.filter((i) => selected.has(i.id) && isConfirmable(i));
+
+  const settle = (results: Array<{ status: string }>) => {
+    const ok = results.filter((r) => r.status === 'confirmed').length;
+    const refused = results.length - ok;
+    // One toast: the portal shows one at a time.
+    const parts = [ok > 0 ? tp('hosted.review.confirmed', ok) : null, refused > 0 ? tp('hosted.review.refused', refused) : null].filter(Boolean).join(' · ');
+    if (parts) showToast(parts, refused > 0 ? undefined : { tone: 'info' });
+  };
+  const confirmItems = (rows: ReviewItem[]) => {
+    // The drawer walks on after Confirm: to the next item (or the previous when this was the last), or closes with none left.
+    const opening = open !== undefined && rows.some((r) => r.id === open);
+    const next = opening ? afterConfirm(items, open) : null;
+    confirm.mutate(rows, {
+      onSuccess: (done) => {
+        settle(done.results);
+        if (opening && done.results.find((r) => r.id === open)?.status === 'confirmed') setOpen(next?.id);
+        for (const row of rows) {
+          const result = done.results.find((r) => r.id === row.id);
+          if (result?.status === 'confirmed') void trackPortal('review_item_confirmed', { source: eventSource(row), kind: eventKind(row), direction: lower(row.direction === 'UNKNOWN' ? 'out' : row.direction), changed_kind: false, changed_direction: false, bulk: rows.length > 1 });
+        }
+        setSelected(new Set());
+      },
+      onError: () => showToast(t('hosted.review.failed')),
+    });
+  };
+  const leaving = confirm.isPending ? new Set(confirm.variables.map((r) => r.id)) : new Set<string>();
+  const routeItem = (item: ReviewItem, change: { direction?: 'IN' | 'OUT'; profileId?: string }) => {
+    const next = open === item.id && change.profileId ? afterConfirm(items, item.id) : null;
+    route.mutate(
+      { item, ...change },
+      {
+        onSuccess: (made) => {
+          // A re-route to the other direction becomes another record: the drawer follows it; another profile's item leaves this list.
+          if (open === item.id) setOpen(change.profileId ? next?.id : made.id);
+          void trackPortal('review_item_rerouted', { from_kind: eventKind(item), to_kind: lower(made.kind), changed_profile: !!change.profileId });
+        },
+        onError: () => showToast(t('hosted.review.failed')),
+      },
+    );
+  };
+  const fileItem = (item: ReviewItem) => {
+    const next = open === item.id ? afterConfirm(items, item.id) : null;
+    file.mutate(item, {
+      onSuccess: () => {
+        if (open === item.id) setOpen(next?.id);
+        void trackPortal('review_item_confirmed', { source: eventSource(item), kind: eventKind(item), direction: lower(item.direction === 'IN' ? 'in' : 'out'), changed_kind: false, changed_direction: false, bulk: false });
+      },
+      onError: () => showToast(t('hosted.review.failed')),
+    });
+  };
+  const removeItem = (item: ReviewItem) => {
+    const next = open === item.id ? afterConfirm(items, item.id) : null;
+    remove.mutate(item, {
+      onSuccess: () => {
+        if (open === item.id) setOpen(next?.id);
+        showToast(t('hosted.review.alsoIn.removed'), { tone: 'info' });
+        void trackPortal('review_item_dismissed', { source: eventSource(item) });
+      },
+      onError: () => showToast(t('hosted.review.failed')),
+    });
+  };
+  const changeKind = (item: ReviewItem, documentKind: NonNullable<ReviewItem['documentKind']>) =>
+    setKind.mutate(
+      { item, documentKind },
+      { onSuccess: () => void trackPortal('receipt_kind_corrected', { from: lower(item.documentKind ?? 'other'), to: lower(documentKind) }), onError: () => showToast(t('hosted.review.failed')) },
+    );
+  const toggle = (id: string, on: boolean) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+
+  const chips = REVIEW_VIEWS.map((value) => ({
+    value,
+    label: t(`hosted.review.views.${value}`),
+    count: counts.data ? (value === 'all' ? counts.data.total : value === 'income' ? counts.data.byDirection.IN : counts.data.byDirection.OUT) : undefined,
+  }));
+
+  return (
+    <>
+      <PageHeader title={t('hosted.review.title')} />
+      {openItem && (
+        <ReviewDrawer
+          profileId={profile.id}
+          item={openItem}
+          items={items}
+          busy={busy}
+          onWalk={(step) => {
+            const next = walkTo(items, openItem.id, step);
+            if (next) {
+              setOpen(next.id);
+              void trackPortal('review_item_opened', { source: eventSource(next), kind: eventKind(next) });
+            }
+          }}
+          onClose={() => setOpen(undefined)}
+          onConfirm={() => confirmItems([openItem])}
+          onFile={() => fileItem(openItem)}
+          onRemove={() => removeItem(openItem)}
+          onRoute={(change) => routeItem(openItem, change)}
+          onKind={(next) => changeKind(openItem, next)}
+        />
+      )}
+      <SegmentedTabs<ReviewView> label={t('hosted.review.views.label')} options={chips} value={view} onChange={setView} />
+      {chosen.length > 0 && (
+        <div className="hp-review-bulk">
+          <Button onClick={() => confirmItems(chosen)} disabled={busy}>
+            {tp('hosted.review.confirmN', chosen.length)}
+          </Button>
+        </div>
+      )}
+      <QueryView
+        queries={[list]}
+        data={list.data}
+        isEmpty={(rows) => rows.length === 0}
+        loading={<Skeleton rows={4} />}
+        empty={<Empty title={t('hosted.review.empty')} />}
+      >
+        {(rows) => {
+          const { question, rest } = groupReview(rows);
+          const row = (item: ReviewItem) => (
+            <ReviewRow
+              key={item.id}
+              profileId={profile.id}
+              item={item}
+              selected={selected.has(item.id)}
+              busy={busy}
+              onSelect={(on) => toggle(item.id, on)}
+              onConfirm={() => confirmItems([item])}
+              onRoute={(direction) => routeItem(item, { direction })}
+              leaving={leaving.has(item.id)}
+              onOpenDrawer={() => setOpen(item.id)}
+              onFile={() => fileItem(item)}
+              onAlsoIn={() => void trackPortal('review_also_in_opened', { place: 'row' })}
+              onKind={(next) => changeKind(item, next)}
+              onOpened={() => void trackPortal('review_item_opened', { source: eventSource(item), kind: eventKind(item) })}
+            />
+          );
+          return (
+            <>
+              {question.length > 0 && (
+                <section className="hp-review-group" aria-label={t('hosted.review.question')}>
+                  <h2 className="hp-review-group-title">
+                    {t('hosted.review.question')} · {question.length}
+                  </h2>
+                  <ul className="hp-review-list">{question.map(row)}</ul>
+                </section>
+              )}
+              {rest.length > 0 && <ul className="hp-review-list">{rest.map(row)}</ul>}
+              {list.hasNextPage && (
+                <Button variant="secondary" onClick={() => void list.fetchNextPage()} disabled={list.isFetchingNextPage}>
+                  {t('hosted.review.loadMore')}
+                </Button>
+              )}
+            </>
+          );
+        }}
+      </QueryView>
+    </>
+  );
+}

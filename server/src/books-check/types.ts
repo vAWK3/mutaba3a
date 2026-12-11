@@ -6,10 +6,10 @@ import type { IsoDate } from '../dates.js';
  */
 
 /** Bump when a rule changes what it finds: a new version re-emits findings; dismissals hold while the fingerprint does. */
-export const ENGINE_VERSION = 2;
+export const ENGINE_VERSION = 4;
 
-/** R8 is MUT-1362's (cross-profile duplicates); R9 is MUT-1409's (the business type is missing). */
-export const RULES = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R9'] as const;
+/** R8 is MUT-1364's (copies across the person's own profiles, ADR-502); R9 is MUT-1409's (the business type is missing). */
+export const RULES = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12', 'R13'] as const;
 export type Rule = (typeof RULES)[number];
 
 /** Plan D3: EXACT only when nothing else could be meant; everything else is SUGGESTED, one at a time. */
@@ -33,7 +33,20 @@ export type FindingAction =
   /** R7: open the expense (nothing to suggest for the field). */
   | 'OPEN_EXPENSE'
   /** R9: open the profile's Business details (the portal and the phone open it; nothing to apply here). */
-  | 'OPEN_BUSINESS_DETAILS';
+  | 'OPEN_BUSINESS_DETAILS'
+  /** R10 (MUT-1422): answer "How was it paid?" for the expense (the same choice as the expense's; nothing to apply here). */
+  | 'ANSWER_PAID_WITH'
+  /** R11: open Pay bill for the bill (`billId`). */
+  | 'PAY_BILL'
+  /** R12: add the קבלה on the bill's payment (`billId`). */
+  | 'ADD_BILL_RECEIPT'
+  /** R13: add the cheque's photo (dark until the cheque model). */
+  | 'ADD_CHEQUE_IMAGE'
+  /**
+   * R8 (MUT-1364): one copy of a pair across two of the person's profiles goes; the person picks the side to keep
+   * (`keepIn: here | other`). Args: `otherProfileId` and `thisReceiptId`/`otherReceiptId` or `thisExpenseId`/`otherExpenseId`.
+   */
+  | 'KEEP_ONE_OF_PAIR';
 
 export const FINDING_STATUSES = ['OPEN', 'APPLIED', 'DISMISSED', 'STALE', 'UNDONE'] as const;
 export type FindingStatus = (typeof FINDING_STATUSES)[number];
@@ -94,6 +107,8 @@ export interface SnapReceipt {
   documentNumber: string | null;
   vatMinor: bigint | null;
   vatRateBasisPoints: number | null;
+  /** MUT-1421: the stored kind (reader or person); null = never read. */
+  documentKind: string | null;
 }
 
 export interface SnapExpense {
@@ -115,6 +130,22 @@ export interface SnapExpense {
   /** Live READY receipts on it. */
   receiptIds: string[];
   createdAt: string;
+  /** MUT-1468: how it was paid (CASH, BANK, CARD, CHEQUE); null = not answered. */
+  paidWith: string | null;
+}
+
+/** MUT-1422: a bill as R11 and R12 read it. */
+export interface SnapBill {
+  id: string;
+  vendor: string;
+  currency: string;
+  grossMinor: bigint;
+  dueOn: IsoDate;
+  status: 'OPEN' | 'SETTLED';
+  /** The last day a posted payment paid it; null when none. */
+  paidOn: IsoDate | null;
+  /** A document that proves the payment is on it (R12). */
+  hasProof: boolean;
 }
 
 export interface SnapConversion {
@@ -135,6 +166,17 @@ export interface SnapVendor {
   lastCategoryId: string | null;
 }
 
+/**
+ * MUT-1364 (ADR-502): what R8 reads of one of the person's other profiles (siblings.ts): only its receipts whose file hash
+ * is one of this profile's and its expenses in this profile's (currency, amount) buckets. Never its name: the report
+ * names it only to a caller who owns it.
+ */
+export interface SnapSibling {
+  profileId: string;
+  receipts: SnapReceipt[];
+  expenses: SnapExpense[];
+}
+
 export interface Snapshot {
   organizationId: string;
   /** R4 and R7's VAT check run on business profiles only. */
@@ -147,10 +189,18 @@ export interface Snapshot {
   expenses: SnapExpense[];
   conversions: SnapConversion[];
   vendors: SnapVendor[];
+  /** MUT-1422: the profile's live bills (business profiles only; empty elsewhere). */
+  bills: SnapBill[];
+  /** MUT-1651 (ADR-497, D2): the ids Needs receipt lists in the R4 window (`expenses.needsReceiptIds`); R4 reads nothing else. Empty on a personal profile. */
+  needsReceiptIds: ReadonlySet<string>;
+  /** MUT-1422 (BOOKS_CHECK_PAID_WITH_SINCE): R10 looks at expenses entered on or after this day; null = R10 is off. */
+  paidWithSince: IsoDate | null;
   /** Units of `to` per 1 `from` on a day, keyed `date|from|to` (fx-history.ts `fxPairKey`), fetched before the run. */
   fxRates: ReadonlyMap<string, number>;
   /** Dismissed subjects with the fingerprint they were dismissed at. */
   dismissals: ReadonlyMap<string, string>;
+  /** MUT-1364 (R8): the rows of the person's other profiles that can match; empty for a firm or a profile with no sibling. */
+  siblings: readonly SnapSibling[];
 }
 
 export interface EngineResult {

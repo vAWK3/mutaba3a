@@ -13,7 +13,7 @@ export function describeLedgerStoreBooksCheckContract(name: string, makeStore: (
   const unique = () => Math.random().toString(36).slice(2, 10);
   const T0 = new Date(Date.UTC(2032, 0, 1 + Math.floor(Math.random() * 200), 9, 0, 0));
   const plus = (minutes: number) => new Date(T0.getTime() + minutes * 60_000);
-  const counts: RunCounts = { byRule: { R1: 0, R2: 0, R3: 0, R4: 0, R5: 1, R6: 0, R7: 0, R9: 0 }, exact: 1, suggested: 0, fxSkipped: 0 };
+  const counts: RunCounts = { byRule: { R1: 0, R2: 0, R3: 0, R4: 0, R5: 1, R6: 0, R7: 0, R8: 0, R9: 0, R10: 0, R11: 0, R12: 0, R13: 0 }, exact: 1, suggested: 0, fxSkipped: 0 };
 
   async function profile(store: LedgerStore) {
     const { user, personalOrganization } = await store.users.create({
@@ -90,6 +90,35 @@ export function describeLedgerStoreBooksCheckContract(name: string, makeStore: (
       // Another profile's rows never appear.
       const other = await profile(store);
       expect((await store.booksCheck.snapshot(other.organizationId, { expensesFrom: '2031-01-01', conversionsFrom: '2031-01-01', receiptsCreatedSince: T0 })).receipts).toEqual([]);
+    });
+
+    it('MUT-1364: sibling rows are the live READY files with one of the hashes and the live expenses with one of the amounts, per profile', async () => {
+      const store = await makeStore();
+      const a = await profile(store);
+      const b = await profile(store);
+      const hash = unique().padEnd(64, '0');
+      const match = await store.expenses.create(expenseInput(b.organizationId, b.userId, { amountMinor: 4500n, occurredOn: '2032-01-05' }), T0);
+      await store.expenses.create(expenseInput(b.organizationId, b.userId, { amountMinor: 4501n }), T0);
+      await store.expenses.create(expenseInput(b.organizationId, b.userId, { amountMinor: 4500n, occurredOn: '2030-01-05' }), T0);
+      const file = await readyReceipt(store, b.organizationId, b.userId, null, T0);
+      await store.expenseReceipts.setContentHash(file.id, hash);
+      const onMatch = await readyReceipt(store, b.organizationId, b.userId, match.id, T0);
+      const otherFile = await readyReceipt(store, b.organizationId, b.userId, null, T0);
+      await store.expenseReceipts.setContentHash(otherFile.id, unique().padEnd(64, '1'));
+      // Profile a's own rows with the same hash and amount never come back for b.
+      const mine = await readyReceipt(store, a.organizationId, a.userId, null, T0);
+      await store.expenseReceipts.setContentHash(mine.id, hash);
+
+      const bounds = { expensesFrom: '2031-01-01' as const, receiptsCreatedSince: plus(-60) };
+      const [rows, ...rest] = await store.booksCheck.siblingRows([b.organizationId], { hashes: [hash], amounts: [4500n], bounds });
+      expect(rest).toEqual([]);
+      expect(rows!.organizationId).toBe(b.organizationId);
+      expect(rows!.receipts.map((r) => r.id)).toEqual([file.id]);
+      expect(rows!.expenses.map((e) => e.id)).toEqual([match.id]);
+      expect(rows!.receiptsOnExpenses).toEqual([{ id: onMatch.id, expenseId: match.id }]);
+      expect(await store.booksCheck.siblingRows([], { hashes: [hash], amounts: [4500n], bounds })).toEqual([]);
+      const empty = await store.booksCheck.siblingRows([b.organizationId], { hashes: [], amounts: [], bounds });
+      expect(empty).toEqual([{ organizationId: b.organizationId, receipts: [], expenses: [], receiptsOnExpenses: [] }]);
     });
 
     it('one RUNNING run per profile; a stale one is given up on; one run per batch', async () => {

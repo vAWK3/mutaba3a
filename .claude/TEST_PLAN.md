@@ -39,6 +39,7 @@ build and `terraform validate`, on every change under `server/`.
 | Rate limit | `src/__tests__/rate-limit.test.ts` | sliding window, Retry-After, per-key isolation, prune |
 | Storage contract | `src/repositories/__tests__/store-contract.ts` run by `store-memory.test.ts` always and `store-prisma.test.ts` when `MUTABA3A_TEST_DATABASE_URL` is set | unique slug/prefix/hash, revoke-once, one tenant ↔ one organization, reconnect keeps id, audit ordering, idempotency new/in_progress/replay/mismatch/fail |
 | Smoke | `src/__tests__/smoke.test.ts` | `runSmoke` against the in-memory app: every unauthenticated check passes on a healthy deployment, version mismatch is the only failure when the tag differs, the admin round trip (provision → key → validate → revoke → `API_KEY_REVOKED`) passes and never logs a secret, a non-JSON 502 is reported not thrown, a wrong admin token stops the round trip after one step; `parseBaseUrl` accepts absolute http(s) and strips trailing slashes, rejects empty (the `terraform output` failure mode), relative and non-http values |
+| Payment account issuer (MUT-1639) | `payment-accounts/__tests__/rules.test.ts`, `routes-payment-accounts.test.ts`, `store-contract-payment-accounts.ts` | `checkedIssuer` (trim, empty, bank refused, number refused, 40 max); add/PATCH/clear on a card, absent on a bank account, no echo of a pasted number; memory + Prisma store contract |
 | Dates | `src/__tests__/dates.test.ts` | organization-timezone today, ISO validation, day/month arithmetic across boundaries, payment-terms due dates |
 | VAT | `src/__tests__/vat.test.ts` | half-up symmetric rounding; table of exclusive/inclusive × treatments × 16/17/18 % with net + vat = gross on every row; rate bounds |
 | Schedule | `src/agreements/__tests__/schedule.test.ts` | exact sums, difference reporting, percent split with last-absorbs, mixed/empty/too-many/non-positive, per-installment treatment, inclusive reconciliation over 7 uneven items |
@@ -46,6 +47,8 @@ build and `terraform validate`, on every change under `server/`.
 | Retainer schedule | `src/retainers/__tests__/schedule.test.ts` | validation, clamped charge dates, chargeable months with end/cancel FULL/WAIVE, 120-month bound |
 | Preview token | `src/__tests__/preview-token.test.ts` | canonical JSON (key order, bigint), changes per part, constant-time verify |
 | Storage contract (M3) | `store-contract-m3.ts` via memory + Postgres runners | VAT rates append-only + effectiveOn; atomic agreement + installments with BigInt > 2^53; post-once with receivable; due-unposted listing; supplement with version check; cancel voids unposted, idempotent; posted charges unique per month; receivable filters + outstanding count + isolation |
+| Books check R8 (MUT-1364) | `server/src/books-check/__tests__/r8-cross-profile.test.ts`, `server/src/__tests__/routes-books-check-r8.test.ts`, store contract `siblingRows`, portal `booksCheckRules.test.ts` | file pair EXACT and purchase pair SUGGESTED; same key and fingerprint from both profiles' runs; a change on either side re-opens a dismissal; no sibling / other file / unhashed / bill-filed / bill-posted / both receipted / other currency / > 3 days; R1 first; three profiles; covered purchase pair dropped; determinism; report names the other profile only to its owner, no other-side vendor/amount; free plan count only; another owner, accountant grant (no name, no side, apply refused); apply here/other and Undo (receipt and expense), audit in both; KEEP_IN_REQUIRED / NOT_A_PAIR; stale other side; closed month on the other side; co-owner of one side (NOT_OWNER on the side they don't own); never in Fix all; dismiss in both and Restore both |
+| To review "Also in" (MUT-1363) | `server/src/__tests__/routes-review-also-in.test.ts`, store contracts (`listOwnedBy`, `profilesHoldingHashes`) | same file in a sibling profile (oldest holder, id + name only), null while unhashed / no sibling / other file, never itself, a deleted or PENDING receipt, another owner's profile, an accountant grant, a co-owner of one profile (names withheld), one batched read per page, other row kinds null |
 | Routes (M3) | `src/__tests__/routes-m3.test.ts` | VAT rate scopes/conflict/current; preview totals + due dates; create + receivable; PREVIEW_STALE on body or rate change; VAT_RATE_MISSING vs foreign client vs per-installment override; validation reasons; idempotent create + audit; lazy DATE posting across Jerusalem midnight; manual trigger 201/200/NOT_MANUAL/AGREEMENT_CANCELLED; DUE vs OVERDUE by timezone, PARTIALLY_PAID/PAID via a real payment; receivable filters + scope; supplements LAST_UNPOSTED / PRORATE / NEW_INSTALLMENT / exceeds-unposted with requiresAdjustment; cancel rules; CURRENCY_LOCKED + PROJECT_HAS_OUTSTANDING; retainers preview/create/lazy charge/reconcile counts/cancel FULL vs WAIVE/NOT_FIXED/NOT_RECURRING; OpenAPI paths + reasons + version |
 | Allocation math (M4) | `src/payments/__tests__/allocate.test.ts` | outstanding honours paid + credited; eligibility (customer, currency, OPEN, > 0, oldest first); explicit-set validation with every reason and its details; OLDEST_FIRST order + tie-breaks + stop-at-amount; SETTLE_MATTERS whole-projects-first, smallest first, ties by due date, nothing-fits fallback; resulting balances per receivable/project/customer with statuses; grep guard: no `Number()` on minor units |
 | Credits (M4) | `src/payments/__tests__/credit.test.ts` | VAT split table at 16/17/18 %, treatments, rate 0; `net + vat = credit` over a grid; capacity check reasons |
@@ -87,6 +90,22 @@ handover checklist (`.claude/designs/money-v1-handover.md`); the smoke step is
 the M1 exit criterion, the e2e scripts above are the Money v1 one.
 
 ---
+
+## Cheques received and paid with (MUT-1443, ADR-493, 2026-12-10)
+- `server/src/cheques/__tests__/states.test.ts`: every (direction, state, action) of the table; derived to-clear and editable; field rules (digits, widths, dates, post-dated).
+- `server/src/__tests__/routes-cheques.test.ts`: record with income, reasons per field, Add cheque details once, deposit/clear/stale If-Match/CHEQUE_STATE, PATCH, bounce reopens the Owed and undo restores, bounce raises an Owed and undo removes it, same-day only, bundle oldest first and idempotent, all-or-nothing bundle, bill payment return/undo, direct expense return makes a bill, flag off (404, FEATURE_OFF), account number never in logs or audits, deposit counts, period-status feed.
+- `server/src/__tests__/routes-issuing-cheque.test.ts`: CHEQUE_DETAILS_REQUIRED kept without a cheque; with one the document carries it and the posted payment records it; from a Received; reasons; FEATURE_OFF.
+- Store contract `store-contract-cheques.ts` (memory and Postgres): one write with the payment, attach rules, list/cursor/filters, conditional setState, bounce/undo money, undo refused when capacity is gone, refused bounce writes nothing, bundle all or nothing, deposit counts. Export parity covers the `cheques` field.
+- Uniform file: D120 1307–1311 for a cheque, unchanged for other methods. Local mode `src/hosted/local/__tests__/cheques.test.ts` (routes, flag, snapshot + records file round trip, 32 → 33). Inventories: route security, writability, accountant matrix.
+
+## The business's printed receiving account and "customers pay by transfer" (MUT-1606, ADR-488, 2026-12-09)
+
+- `server/src/banking/__tests__/transfer-details.test.ts`: IBAN mod-97 (IL, PS, GB, DE; wrong check digits, wrong length, no country, too long), IL IBAN parts, Israeli branch/account formats and padding, bank by name abroad, IBAN_MISMATCH per part, FIELD_TOO_LONG, no value echoed, `printable`, `tailOf`, the bank list (codes unique, three languages).
+- `server/src/__tests__/routes-business-details.test.ts`: printed account CRUD (tail from the number, moving the mark clears the old details, unmark/archive clears, mark again), every 422 reason, bookkeeper (reads full, 403 on details/mark/removing the printed account, keeps label and cards), submitter and accountant summaries, profile create with `transferAccount` in one write (a refusal makes no profile), `customersPayByTransfer` true/false/null and PERSONAL, /v1/me feature and field, flag off (FEATURE_OFF, nothing returned), nothing in logs/audits/Sentry scrub.
+- `store-contract-payment-accounts.ts` (memory + Prisma `test:db`): one printed per profile, clearing on move/unmark/archive, CHECKs refuse details off the printed account, on a card, or a number not ending with the tail.
+- `migration-mut1606.test.ts`: columns, CHECKs, the partial index, nothing dropped or rewritten, Prisma models.
+- `src/hosted/local/__tests__/paymentAccounts.test.ts` L5/L6: signed out with `businessDetails`, snapshot and records file round trip, 31 → 32 migration; `format-fingerprint.test.ts` format 32.
+- Release QA: none (server only; MUT-1578/1580 and the phone twins carry the flows).
 
 ## Payment accounts: cards and bank accounts, which paid, which a statement is from (MUT-1472, 2026-12-08)
 
@@ -6111,3 +6130,125 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - MUT-1209 / MUT-1220: `server/src/prompts/__tests__/feature-catalog.test.ts` (each trigger, legacy never), `moments/__tests__/{ladder,catalog,goals}.test.ts`, `routes-moments-mut1209.test.ts`; catalog 1.7.0 and contract 2.58.0 pinned in `scripts/__tests__/`.
 - MUT-1402 needs-receipt paging: `routes-bills-business.test.ts` (+counts), the expenses store contract (`needsReceiptCounts`, Postgres too), `needsReceiptPages.test.ts`, `needsReceiptCounts.test.ts`, `Statements.test.tsx` (101 over two pages).
 - MUT-1408: `lib/text/__tests__/searchFold.test.ts` (shared vectors), `pages/client-books/__tests__/{clientSearch,DeskSearch}.test`, `MessagesSend.test.tsx` (Who search), server `routes-clients-id-lookup.test.ts`; QA four features written, not run.
+- MUT-1578: `lib/banking/__tests__/legacyBankText.test.ts`, `hosted/data/__tests__/transferRules.test.ts`, `components/__tests__/{InfoToggleHint,TransferGroup,ProfileCreateTransfer}.test.tsx`, `pages/auth/__tests__/SignupTransfer.test.tsx` (step, validation, one create, Later, failure, skip); contract 2.65.0 pinned; QA ten features written, not run (accountant-reads not written).
+
+## Issue with transfer details and a printed due date (MUT-1607, ADR-488, 2026-12-09)
+- `server/src/__tests__/routes-issuing-transfer.test.ts`: omitted/null/id/iban, typed details for another account (never saved, tail match, required, refused for the printed one), card/archived/unknown account, receipt and other types refuse `transfer`, flag off (due date still prints), preview and preview/pdf, immutability after the printed account moves, no number in logs, the due suggestion order.
+- `server/src/issuing/pdf/__tests__/gate.test.ts`: the due date and transfer block in he/ar/en across the three styles, missing parts left out, no block without an account, receipt never prints one, one page keeps the block whole.
+- `server/src/__tests__/routes-issuing-setup.test.ts`: `bankDetails` is no longer copied onto a document.
+- Not covered: the Postgres store (`test:db`, needs the database; `dueHistory` and the `dueDate` insert are exercised through the memory store only).
+- MUT-1620: `server/src/__tests__/routes-issuing-transfer.test.ts` (typed-only by code and by name, written nowhere, refusals, bank conflict with an id, flag off, receipt, log capture).
+- MUT-1580: `components/__tests__/IssueTransfer.test.tsx` (printed line and preview transfer, No hides it, remove, strict number and tail error, print-next order and event, add with no account, due suggestion), `InvoicingSteps.test.tsx` (defaults without terms and bank, stored values kept); contract 2.67.0 pinned; ten QA features written, not run.
+
+
+## MUT-732 (2026-12-07): published privacy policy and terms 2026-12-07
+- **`scripts/__tests__/legal-terms.test.ts`**: frozen row for 2026-12-07; `CURRENT_TERMS` matches it; no `[TODO` in any published terms file or `landing.json`; no 2026-11-25 draft copies left in `docs/legal/drafts/`.
+- **`PrivacyPolicyPage.test.tsx`** (MUT-732 block): Barmajiyat Ltd responsible and owner of the account database, no Narabnd, no `[TODO`; pilot recordings 90 days in Google Cloud in Israel; "Information stored outside Israel" names europe-west1 and the own-risk AI line live, me-west1 once `VITE_PRIVACY_HOSTING=israel` (ar).
+- **`TermsPage.test.tsx`**: latest is 2026-12-07; Israeli law and Jerusalem courts (en, ar).
+- **QA `web.legal.*`**: reads 2026-12-07 as the latest version; the manifest lists three versions.
+
+## MUT-1627 (2026-12-10): code steps kept for ten minutes after leaving
+- **`session/__tests__/keptStep.test.ts`**: ten-minute window, counted from the last keep; own window closes it; drop; malformed or foreign values; blocked storage fails soft.
+- **`SignInCode.test.tsx`** (MUT-1627 block): a reload comes back on the code step with no second ask and signs in; nothing typed is stored; gone at ten minutes; a hidden page restarts the window; Use my password instead forgets it.
+- **`SignInTwoFactor.test.tsx`**: the second step resumes and finishes with the same challenge; a lapsed challenge is not resumed; Back to sign in forgets it.
+- **`TwoFactorDrawer.test.tsx`**: a change resumes after a reload with no second challenge; Cancel forgets it. **`enrolmentResume.test.ts`**: ten minutes.
+- **Phone:** `code_step_store_test.dart`, `sign_in_email_code_test.dart` (resume, ten minutes, Use my password instead), `two_factor_screen_test.dart` (change survives a rebuild with no second challenge), `two_factor_enrolment_store_test.dart` (ten minutes).
+- **QA (to record at the sprint's QA):** `portal-selfservice.signin.email-code-resume`, `portal-selfservice.two-factor.change-resume`, `portal-selfservice.two-factor.sign-in-resume`.
+
+- MUT-1416: `server/src/__tests__/routes-tax-identity-activity.test.ts` (default Services, owner and accountant writes, absent keeps, 422 on a bad value, setup records no activity change, flag off 404, document set pinned per business type, issuer untouched), the tax-identity store contract (`activity`), `period-pack/__tests__/report-activity.test.ts`, `hosted/components/__tests__/BusinessType.test.tsx` (Line of business select, PUT body, analytics), `taxIdentityRules.test.ts`; QA `portal.profiles.business-details-activity`.
+- MUT-1414: `server/src/__tests__/routes-income-both-orders.test.ts` (both orders, no double count, one numbering sequence, Card receipt), `IncomeCaptureDrawer.test.tsx` (method row Cash, Card, Bank transfer; Card sent as CARD; income_recorded.method), `incomeForm.test.ts` (`incomeMethodsFor`); QA `portal.income.issue-document-first`, `record-then-issue`, `received-card`.
+
+## Help drawer (MUT-1243)
+`src/content/guides/__tests__/{topics,guideSchema}.test.ts` (features, search folding, reviewedAt), `src/hosted/help/__tests__/HelpDrawer.test.tsx` (page head, guide round trip, Ask door, gap once, search), `scripts/__tests__/phone-guides.test.ts` (format 2, sha), server `context-pack.test.ts` (feature). QA specs `portal.help.*` written, not recorded.
+
+## Issued documents: one status model (MUT-1641)
+- Pure: `server/src/issuing/__tests__/{document-states,document-events,delivery}.test.ts` (filters, counts, log order, send count).
+- Stores: `store-contract-issued-states.ts` (memory and Prisma: every state × notSent × two todays, paging, counts = list totals, the log); `store-prisma-issued-states.test.ts` (`test:db`: view vs `deriveStates` on every fixture; 5,000 documents under 300 ms, no seq scan on copies, the paging index).
+- Routes: `routes-issuing-states.test.ts` (filters, counts, Asia/Jerusalem midnight, sending off, the log, accountant redaction, 429 `retryAt`, replay and missing consent, the SEND-writer source scan); existing `routes-issuing-send`/`-sms`/`-pdf` unchanged; `route-security.test.ts` lists the two routes.
+- QA: no screen; recorded by MUT-1594, MUT-1595, MUT-1598.
+
+## Profile settings page (MUT-1657)
+- Pure: `src/hosted/pages/profile/__tests__/profileSections.test.ts` (role matrix: business owner, Personal, bookkeeper, submitter, Malafat firm, switches off, signed out, lapsed).
+- Updated for the moved addresses: Sharing, Employees, Invoicing, ProfileEditForm, ProfileOwnersSection, Business details suites; `analytics-taxonomy` pins 2.90.0; `destinations.routes` lists `profiles`; server `routes-accountant-accepted-mail`.
+- QA: `portal.profile.*` (7) written, not recorded.
+
+## Document-first money pages, server (MUT-1651, ADR-497)
+- `server/src/repositories/__tests__/store-contract-document-first.ts` (run by `store-memory-document-first.test.ts` and `store-prisma-document-first.test.ts`): Needs receipt has no start date and skips personal profiles, the month waive marks one month's rows and bumps versions, unwaive clears only marked live rows of the profile, the bucket sums per currency with the category order and range filter.
+- `server/src/__tests__/routes-document-first.test.ts` (waive-month, unwaive, bucket, validation, PROFILE_MISMATCH, submitter and accountant 403, desk aggregates), `routes-income-without-document.test.ts` (income bucket, paging, attach clears, To attach), `routes-documents-due.test.ts` (T22 and MUT-1314 now ATTACH), `routes-bills-business.test.ts` and `routes-bank-statement-confirm.test.ts` (no start date).
+- `server/src/auth/__tests__/accountant-store-guard.test.ts` (no row without a receipt reaches an accountant), `accountant-route-matrix.test.ts`, `server/src/books-check/__tests__/engine.test.ts` (R4 reads `needsReceiptIds`), `scripts/__tests__/analytics-taxonomy.test.ts` (2.86.0 events, sha pin).
+- Not covered: a closed-month waive (it takes the single mark's guard: none), Postgres `FOR UPDATE` contention.
+
+## Issued-document retention by tax year (MUT-1450, ADR-498)
+- `server/src/issuing/__tests__/retention.test.ts`: retainedUntil and sweepCutoff agree on every day for 9 years; 2026-01-05 and 2026-12-31 both due 2034-01-01; UTC cutoff never early in Israel.
+- `server/src/accounts/__tests__/issuing-retention-sweep.test.ts`: both documents of one year survive the account purge and the sweep through 2033-12-31, then go on 2034-01-01. `store-contract-issuing-retention.ts`, `routes-issuing-retention.test.ts`: the cancelled-request path and the version-2 archive notice.
+## Documents list: search, sort, month (MUT-1635)
+- `server/src/issuing/__tests__/list-filter.test.ts`: amount parsing (separators, Arabic-Indic digits, refusals), name / number / amount matching, both sorts, cursor round trip.
+- `store-contract-issued-states.ts` (memory and Prisma): search by name, number (stored and PR-0007), gross and outstanding amount, with state filters; counts equal the list for each chip with a search; every sort paged at limits 3, 7 and 50 equals the pure ordering.
+- `routes-issuing-states.test.ts`: `q` (Arabic-Indic digits, validation 422), each sort paged, another sort's cursor refused, month with search and counts.
+## Document-first money pages, portal (MUT-1652, epic MUT-1650)
+- `src/hosted/data/__tests__/documentFirst.test.ts`: business vs personal (D5), the bucket's count and hidden-when-empty (D7), the drawer's currency pick and named category rows from the server's shares (D8), `?withoutReceipt=1` / `?withoutDocument=1` parsing.
+- `src/hosted/components/__tests__/BucketRow.test.tsx` (one total per currency, never a sum; dashed thumbnail and chevron; ar). `src/hosted/pages/client-books/__tests__/ClientWithoutReceipt.test.tsx` (desk totals, %, Needs receipt count, no rows; hidden when empty).
+- `src/hosted/pages/__tests__/ExpensesList.test.tsx` (business lists with `receipt=with` and the row comes last; personal plain; the drawer from the URL with currency tabs and %, Needs a receipt unwaives; empty hides). `Statements.test.tsx` (No receipt for this month + Undo; none read only). `DocumentsDue.test.tsx` (To attach: Attach invoice, ways on the list and the empty state; the No document chip and Needs a document). `incomeViews.test.ts` (To attach chip).
+- `server/src/__tests__/routes-document-first.test.ts` D1: `GET /v1/expenses?receipt=with` (only receipted rows; 422 on another value).
+- Not covered: the Without document drawer's Attach invoice and Needs a document in a page test (the routes have their own server tests); the 500-id chunking of a big month's Undo.
+
+## Bulk send (MUT-1636 part 1)
+- `routes-issuing-states.test.ts`: dry run (toSend, each skip reason, alreadySent, nothing written); send, skip, replay with the same key, send again with a new one; the hourly allowance cutting a batch (dry run `rateLimited`, `RATE_LIMITED` skips, `retryAt`); filter over 50 is 422 TOO_MANY, more than 50 ids refused, key required unless dry, flag off is 404.
+
+## Issued documents zip (MUT-1636 part 2)
+- `routes-issued-zip.test.ts`: kept original byte for byte, else a signed copy (העתק) and nothing written; names "{type} {number}.pdf" in the chosen language, by ids and by filter; unknown id 404, nothing matching 422, over 200 ids 422, filter over 200 is 422 TOO_MANY with the count.
+
+## Documents list chips (MUT-1594)
+- `src/hosted/pages/views/__tests__/IssuedDocumentsList.test.tsx`: chips and counts, row state and delivery, Not sent only with sending, URL and counts' filters, Show more, empty, no match, error.
+
+## Documents list search, sort, month (MUT-1596)
+- `IssuedDocumentsList.test.tsx` (search with the URL and counts, header and menu sort, month and Clear filters) and `data/__tests__/documentsListSearch.test.ts`.
+
+## Documents panel (MUT-1593)
+- `IssuedDocumentsList.test.tsx`: opens in a panel with `doc` in the URL, Next moves, Back closes with the filters kept, a pasted `doc` link, the deep-link page's back link returns to the last list URL.
+## Chip door and gear (MUT-1658)
+- `ProfileSheet.test.tsx`: order (profiles, open profile settings, New), no This profile or Manage profiles, door and gear open the page with `entry` and heading focus, no gear on the open row, `?manageProfiles` opens the sheet.
+- `ProfilePageDetails.test.tsx`: the former drawer's edit and type-change suites on the page (MG3-MG7, TC1-TC7), the synced firm, a profile that is not the person's.
+- `AccountantMessages.test.tsx`: the row after Notifications in Settings.
+- Not run: the 15 skipped ProfilesManageDrawer tests are gone with it; recorded QA for `portal.profile.chip-*` and `settings-person-only` waits for QA.
+
+## Reports in More (MUT-1661)
+- `specialItems.test.ts` (Reports first for every role, submitter = Reports only), `SpecialCorner.test.tsx` (row order, Reports opens the Glance with `back`, lit there, second press returns, arrow keys), `HostedShell.test.tsx` and `destinations.test.tsx` (reading order without a Reports corner, lit row), `firmRoles.test.tsx`, `Reports.test.tsx`.
+- Not run: recorded QA of `portal.shell.reports-in-more`.
+
+
+## Documents bulk send and zip (MUT-1595)
+- `IssuedBulkSend.test.tsx`: the confirmation (skip line, already-sent line, "Send 2, skip 1"), the dry run without a key and the real send with one, the result and Show them with the reason per row, Download only without `document_send`, the zip ticket by ids and by the filter, over 200 turns Download off; the helpers (reason counts, retryable, analytics props, buckets).
+## MUT-1245 — Calls from a support thread (2026-12-10)
+- `server/src/__tests__/support-calls.test.ts`: link and number validation, the quarter, suggested Tuesday/Thursday times; offer (callback, online, on-site as a staff note the person never sees), pick (booking, owner alert without the number, refusals, passed time, someone else's thread 404), booked (online only), the 30-minute reminder once, outcome note and 409 on a second outcome, allowance as data (409 `CALL_NOT_IN_PLAN` with a plain reply, Exception, a cancelled call stops counting, settings round trip), events carry no phone or link.
+- Existing suites updated: `support.test.ts`, `support-mail.test.ts` (sweep summary `callReminders`), `route-security.test.ts` (the four routes), the store contract (settings `callAllowance`), mail template tests.
+- `src/hosted/support/__tests__/support.call.portal.test.tsx` (pick posts time and number, refusals, online button, booked line); `OperatorSupportPage.test.tsx` › calls (allowance line, suggested times, refusal and plain reply, Exception, on-site quote, booked and outcome, settings); `callsNotPromised.test.ts` (AC 5).
+- QA: `portal-selfservice.support.call-offer`, `.call-allowance` (manual, specs owed).
+## Expense row thumbnails and Bill chip (MUT-1664)
+- `store-contract-expenses.ts` (memory and Prisma): `firstReadyByExpenseIds` picks proof of payment over unread over bill, drops deleted receipts, is scoped to the profile, empty input.
+- `routes-document-first.test.ts`: list rows carry `firstReceipt`, null without a receipt. `BillChip.test.tsx`: label in ar/en/he, nothing for other kinds.
+- Not run: recorded QA; Prisma contract run against Postgres (CI `test:db`).
+- MUT-1365 (portal R8 and Also in): `BooksCheckR8.test.tsx` (group, pair card, keepIn-driven buttons, one-owner, Keep in both sides with body and events, Undo, Both are right, CHANGED and NOT_OPEN rows, free plan count), `ReviewAlsoIn.test.tsx` (chip, Open vs Confirm, drawer notice and events, Keep here, Remove), `booksCheckRules.test.ts` (R8 pair row, group order). QA: `books-check.r8-pair`, `books-check.r8-both-right`, `review.also-in-profile`. Not run: recorded QA.
+
+
+## Issued documents direction B (MUT-1614)
+| Area | File | Covers |
+|---|---|---|
+| Look gate | `server/src/issuing/pdf/__tests__/look.test.ts` | 3 styles × he/ar/en, signed and unsigned: one page, no `.notdef`, every word, RTL order, only palette colours; snapshot accent (wine) and BLUE → blue; no logo / logo only / long names and lines; 40 lines: header repeats, closing on the last page, "continued" on 2+; draft and signed marks; payment request notice, cheque receipt, credit note; en dash and Arabic comma positions; contrast ≥ 4.5 for all six accents; flag off prints the first look |
+| Colour reader | `server/src/issuing/pdf/__tests__/pdf-inspection.ts` | reads `rg/RG/scn/SCN/sc/SC`, so the MUT-640 ink check in `gate.test.ts` now actually reads colours |
+| Visual gate | `server/src/issuing/pdf/__tests__/visual.test.ts` | 17 PNG baselines in `__visual__/` (UPDATE_VISUAL=1 to change), structure, greyscale |
+| QA | flow `portal.invoicing.document-look` | spec in `qa/specs/portal/invoicing.spec.ts` (MUT-1616) |
+| MUT-1615 | `server/src/__tests__/routes-issuing-letterhead-preview.test.ts` | 404 off, draft sample without a number, unsaved choices, stamp current vs none, neutral sample, 422 |
+| MUT-1615 | `src/hosted/pages/invoicing/__tests__/LetterheadDesign.test.tsx`, `InvoicingSteps.test.tsx`, `PdfPages.test.tsx` | debounce, sample switch, phone full screen, retry; style/colour/hand line/images/analytics; defaults carry accent, signLine, signerName; PdfPages thumbnail and signal |
+| QA | flow `portal.invoicing.letterhead-style` | spec in `qa/specs/portal/invoicing.spec.ts` |
+
+
+- MUT-1365 (portal R8 and Also in): `BooksCheckR8.test.tsx` (group, pair card, keepIn-driven buttons, one-owner, Keep in both sides with body and events, Undo, Both are right, CHANGED and NOT_OPEN rows, free plan count), `ReviewAlsoIn.test.tsx` (chip, Open vs Confirm, drawer notice and events, Keep here, Remove), `booksCheckRules.test.ts` (R8 pair row, group order). QA: `books-check.r8-pair`, `books-check.r8-both-right`, `review.also-in-profile`. Not run: recorded QA.
+
+## Pilot recap sheet (MUT-1697 M1)
+- `pilotEnd.test.ts` (`pilotRecapSheetOf`: stages, PILOT_END off, empty recap, no pilot, co-owner), `pilotRecapSheet.test.tsx` (candidate named, title and figures, Later/Choose a plan/Esc answers, co-owner Done, not chosen, PILOT_END off), `portalMoments.test.ts` facts.
+- QA: `portal.pilot.recap-moment` (spec written, not run: the machine was AMBER, recording left to QA).
+
+## MCP suggest_profiles and how_to (MUT-1390, MUT-1157)
+- `profile-suggestion.test.ts` (single profile, mixed, unknown, Arabic and Hebrew spellings as typed, currencies), `mcp-suggest-profiles.test.ts` (scope, writable filter, co-owner own filings only, cap of 50, rate limit, telemetry), `help.test.ts` (published only, locale fallback, empty result), `mcp-help-tools.test.ts` (tool, scope, rate limit), `store-contract-expenses.ts` (`vendorFilingsBy`).
+- QA: `portal-selfservice.mcp.suggest-profiles`, `portal-selfservice.mcp.how-to`.

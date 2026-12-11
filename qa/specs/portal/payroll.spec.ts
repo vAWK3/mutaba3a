@@ -10,14 +10,17 @@ import { BUSINESS, LEILA, PayrollApi, SAMER, employee } from '../../support/payr
  */
 
 const PHONE = { width: 375, height: 812 };
-const EMPLOYEES = `/p/${BUSINESS}/you/employees`;
+// MUT-1657: Employees is a section of the profile's settings page; the old /you/employees address redirects to it.
+const EMPLOYEES = `/p/${BUSINESS}/profiles/${BUSINESS}/employees`;
+const OLD_EMPLOYEES = `/p/${BUSINESS}/you/employees`;
+const employeesRow = (page: import('@playwright/test').Page) => page.getByTestId('profile-page').getByRole('link', { name: /^(Employees|الموظفون)/ });
 
 test('An owner adds an employee and lands on their documents', { tag: '@portal.payroll.owner-add-employee' }, async ({ page, step }) => {
   const api = new PayrollApi({ employees: [] });
 
   await step('Open Employees with nobody added', async () => {
     await api.open(page, EMPLOYEES);
-    await expect(page.getByRole('heading', { level: 1, name: 'Employees' })).toBeVisible();
+    await expect(employeesRow(page)).toHaveAttribute('aria-current', 'page');
     await expect(page.getByText('No employees yet')).toBeVisible();
   });
 
@@ -56,7 +59,8 @@ test('An owner adds an employee and lands on their documents', { tag: '@portal.p
     const arabic = new PayrollApi({ employees: [SAMER, LEILA] });
     await arabic.open(page, EMPLOYEES, 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(page.getByRole('heading', { level: 1, name: 'الموظفون' })).toBeVisible();
+    // At 375px the open section shows alone, under its own name
+    await expect(page.getByRole('heading', { level: 2, name: 'الموظفون' })).toBeVisible();
     await expectNoHorizontalOverflow(page, 'Employees, Arabic, 375');
   });
 });
@@ -129,15 +133,16 @@ test('An owner downloads a payslip the accountant filed', { tag: '@portal.payrol
     const opened = page.context().waitForEvent('request', (request) => request.url().includes('/get/p-leila-10.pdf'));
     await drawer.getByRole('button', { name: 'Download' }).click();
     await opened;
-    await expect(page).toHaveURL(/\/you\/employees/);
+    await expect(page).toHaveURL(/\/profiles\/[^/]+\/employees/);
   });
 });
 
 test('Employees is hidden where payroll is off', { tag: '@portal.payroll.owner-add-employee' }, async ({ page }) => {
   const api = new PayrollApi({ features: [] });
-  await api.open(page, EMPLOYEES);
-  await expect(page.getByRole('heading', { level: 1, name: 'Employees' })).toHaveCount(0);
-  await expect(page).toHaveURL(new RegExp(`/p/${BUSINESS}$`));
+  await api.open(page, OLD_EMPLOYEES);
+  await expect(page).toHaveURL(new RegExp(`/p/${BUSINESS}/profiles/${BUSINESS}$`));
+  await expect(page.getByTestId('profile-page')).toBeVisible();
+  await expect(employeesRow(page)).toHaveCount(0);
 });
 
 /** The accountant's payroll month: the previous month until the 15th (Israel's calendar), then the current one. */

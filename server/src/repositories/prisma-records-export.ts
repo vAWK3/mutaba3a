@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 import { RECEIVABLE_NUMBER_PREFIX, receivableCounterKey } from '../payments/numbering.js';
 import type {
   AgreementRecord,
@@ -20,6 +20,7 @@ import type {
   InstallmentRecord,
   PaymentRecord,
   PaymentAccountRecord,
+  ChequeRecord,
   ProfileExportField,
   ProfileExportRecords,
   ProjectRecord,
@@ -27,6 +28,7 @@ import type {
   ScanState,
   ReceivableRecord,
   RecordsExportRepository,
+  RecordsExportSnapshot,
   RetainerChargeRecord,
   RetainerVersionRecord,
   SupplementRecord,
@@ -45,7 +47,7 @@ type Columns<R> = { [K in keyof R]-?: true };
 
 const cols = <R>() => <S extends Columns<R>>(select: S & Record<Exclude<keyof S, keyof R>, never>) => select;
 
-const CUSTOMER = cols<CustomerRecord>()({ id: true, organizationId: true, name: true, email: true, phone: true, notes: true, status: true, vatTreatment: true, taxId: true, address: true, documentsPreference: true, archivedAt: true, version: true, createdAt: true, updatedAt: true });
+const CUSTOMER = cols<CustomerRecord>()({ id: true, organizationId: true, name: true, email: true, phone: true, notes: true, status: true, vatTreatment: true, taxId: true, address: true, documentsPreference: true, kind: true, contactName: true, archivedAt: true, version: true, createdAt: true, updatedAt: true });
 const PROJECT = cols<ProjectRecord>()({ id: true, organizationId: true, customerId: true, name: true, currency: true, status: true, vatTreatment: true, archivedAt: true, startOn: true, endOn: true, notes: true, version: true, createdAt: true, updatedAt: true });
 const EXTERNAL_REFERENCE = cols<ExternalReferenceRecord>()({ id: true, organizationId: true, provider: true, entityType: true, entityId: true, externalId: true, createdAt: true });
 const VAT_RATE = cols<VatRateRecord>()({ id: true, organizationId: true, rateBasisPoints: true, effectiveFrom: true, createdAt: true });
@@ -69,6 +71,7 @@ const RECEIVABLE = cols<ReceivableRecord>()({
   id: true, organizationId: true, customerId: true, projectId: true, agreementId: true, origin: true, originId: true, currency: true, netMinor: true,
   vatMinor: true, grossMinor: true, paidMinor: true, creditedMinor: true, vatTreatment: true, vatRateBasisPoints: true, title: true, dueDate: true,
   postingDate: true, postedAt: true, status: true, createdByUserId: true, deletedAt: true, notForInvoice: true, number: true, version: true, createdAt: true,
+  bouncedChequeId: true,
 });
 const SUPPLEMENT = cols<SupplementRecord>()({ id: true, organizationId: true, agreementId: true, amountMinor: true, resultingAmountMinor: true, distribution: true, effectiveDate: true, description: true, reasonCode: true, appliedGrossMinor: true, creditedMinor: true, requestId: true, createdAt: true });
 const RETAINER_VERSION = cols<RetainerVersionRecord>()({
@@ -115,7 +118,8 @@ const EXPENSE_CATEGORY = cols<ExpenseCategoryRecord>()({ id: true, organizationI
 // MUT-56: the scan state stays on the server too.
 // MUT-441: the server's reading state and capture hint stay on the server too; the local records format is unchanged.
 // MUT-1332: the thumbnail is derived from the file, kept on the server only (the file itself exports).
-const EXPENSE_RECEIPT = cols<Omit<ExpenseReceiptRecord, keyof ReceiptReadState | keyof ScanState | 'billId' | 'thumbnailKey' | 'thumbnailStatus' | 'thumbnailAt'>>()({
+// MUT-1421: the document kind is the server's reading (and a person's correction of it); it stays on the server like the reading state.
+const EXPENSE_RECEIPT = cols<Omit<ExpenseReceiptRecord, keyof ReceiptReadState | keyof ScanState | 'billId' | 'thumbnailKey' | 'thumbnailStatus' | 'thumbnailAt' | 'documentKind' | 'documentKindSource'>>()({
   id: true, organizationId: true, expenseId: true, filename: true, mimeType: true, sizeBytes: true, status: true, storageKey: true, uploadedByUserId: true,
   requestId: true, createdAt: true, completedAt: true, deletedAt: true,
   // MUT-255: the receipts library — To-review receipts (no expense) export too, with what was read and approved.
@@ -134,9 +138,16 @@ const VENDOR = cols<VendorRecord>()({
 });
 /** MUT-643: a refund with its sources (the one nested read: a refund is never without them). */
 const REFUND = { id: true, organizationId: true, customerId: true, currency: true, amountMinor: true, refundedOn: true, method: true, reference: true, issuedDocumentId: true, requestId: true, createdByUserId: true, createdAt: true, sources: { select: { paymentId: true, amountMinor: true }, orderBy: { paymentId: 'asc' } } } as unknown as Record<string, true>;
-// MUT-1472: a card or bank account, last 4 digits only (never a full number).
+// MUT-1472: a card or bank account, last 4 digits only; MUT-1606 (ADR-488): the printed account's full transfer details.
 const PAYMENT_ACCOUNT = cols<PaymentAccountRecord>()({
-  id: true, organizationId: true, kind: true, label: true, tail: true, bankCode: true, currency: true, isDefault: true, archivedAt: true, createdByUserId: true, version: true, createdAt: true, updatedAt: true,
+  id: true, organizationId: true, kind: true, label: true, issuer: true, tail: true, bankCode: true, currency: true, isDefault: true, archivedAt: true, createdByUserId: true, version: true, createdAt: true, updatedAt: true,
+  bankName: true, branchCode: true, accountNumber: true, holderName: true, iban: true, onDocuments: true,
+});
+// MUT-1443 (ADR-493): a cheque on its payment, whole (the receipt and the uniform file print its account).
+const CHEQUE = cols<ChequeRecord>()({
+  id: true, organizationId: true, direction: true, paymentId: true, billPaymentId: true, expenseId: true, number: true, bankCode: true, branch: true, account: true,
+  amountMinor: true, currency: true, maturityOn: true, handedOn: true, drawerName: true, payeeName: true, state: true, previousState: true, stateOn: true, bundleId: true,
+  imageFileId: true, readId: true, createdByUserId: true, version: true, createdAt: true, updatedAt: true,
 });
 const VENDOR_NAME = cols<VendorNameRecord>()({ id: true, organizationId: true, vendorId: true, name: true, nameKey: true, createdAt: true });
 const INBOX_ENTRY = cols<InboxEntryRecord>()({ id: true, userId: true, kind: true, amountMinor: true, currency: true, occurredOn: true, note: true, captureSource: true, version: true, createdAt: true, updatedAt: true });
@@ -151,6 +162,7 @@ export const EXPORT_COLUMNS: ReadonlyArray<{ model: string; select: Record<strin
   { model: 'ExpenseCategory', select: EXPENSE_CATEGORY }, { model: 'ExpenseReceipt', select: EXPENSE_RECEIPT }, { model: 'Conversion', select: CONVERSION },
   { model: 'ExpenseGroup', select: EXPENSE_GROUP }, { model: 'ExpenseGroupOverride', select: GROUP_MARK }, { model: 'InboxEntry', select: INBOX_ENTRY },
   { model: 'Vendor', select: VENDOR }, { model: 'VendorName', select: VENDOR_NAME }, { model: 'PaymentAccount', select: PAYMENT_ACCOUNT },
+  { model: 'Cheque', select: CHEQUE },
 ];
 
 /** The rows one Prisma delegate returns for `findMany`: what every id-keyed export read needs from it. */
@@ -184,6 +196,7 @@ function idKeyed(prisma: PrismaClient): { [F in Exclude<ProfileExportField, 'cou
     vendorNames: { delegate: d(prisma.vendorName), select: VENDOR_NAME },
     refunds: { delegate: d(prisma.refund), select: REFUND },
     paymentAccounts: { delegate: d(prisma.paymentAccount), select: PAYMENT_ACCOUNT },
+    cheques: { delegate: d(prisma.cheque), select: CHEQUE },
   };
 }
 
@@ -220,6 +233,7 @@ export function prismaRecordsExport(client: () => PrismaClient): RecordsExportRe
   }
 
   return {
+    snapshot: () => openExportSnapshot(client()),
     profilePage: async <F extends ProfileExportField>(organizationId: string, field: F, afterKey: string | null, limit: number): Promise<ExportPage<ProfileExportRecords[F]>> => {
       if (field === 'counters') return (await counterPage(organizationId, afterKey, limit)) as ExportPage<ProfileExportRecords[F]>;
       if (field === 'groupMarks') return (await groupMarkPage(organizationId, afterKey, limit)) as ExportPage<ProfileExportRecords[F]>;
@@ -230,6 +244,56 @@ export function prismaRecordsExport(client: () => PrismaClient): RecordsExportRe
     findExportableReceipt: async (organizationId, id) => {
       const row = await client().expenseReceipt.findFirst({ where: { id, organizationId, status: 'READY', deletedAt: null }, select: { storageKey: true, mimeType: true, sizeBytes: true, objectGeneration: true, scanStatus: true } });
       return row && row.storageKey ? row : null;
+    },
+  };
+}
+
+/**
+ * MUT-908: an export holds one read-only REPEATABLE READ transaction for its whole download, so every page sees the
+ * same committed state. The timeout bounds a stalled download (the stream then fails and the connection returns);
+ * at most `EXPORT_SNAPSHOTS_PER_INSTANCE` are open at once, so exports never take more of the pool than that.
+ */
+export const EXPORT_SNAPSHOT_TIMEOUT_MS = 10 * 60_000;
+export const EXPORT_SNAPSHOTS_PER_INSTANCE = 2;
+let openSnapshots = 0;
+const snapshotWaiters: Array<() => void> = [];
+
+async function takeSnapshotSlot(): Promise<() => void> {
+  while (openSnapshots >= EXPORT_SNAPSHOTS_PER_INSTANCE) await new Promise<void>((resolve) => snapshotWaiters.push(resolve));
+  openSnapshots += 1;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    openSnapshots -= 1;
+    snapshotWaiters.shift()?.();
+  };
+}
+
+async function openExportSnapshot(prisma: PrismaClient): Promise<RecordsExportSnapshot> {
+  const release = await takeSnapshotSlot();
+  let finish!: () => void;
+  const done = new Promise<void>((resolve) => (finish = resolve));
+  let opened!: (tx: Prisma.TransactionClient) => void;
+  const ready = new Promise<Prisma.TransactionClient>((resolve) => (opened = resolve));
+  const transaction = prisma
+    .$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SET TRANSACTION READ ONLY`;
+        // Postgres takes the REPEATABLE READ snapshot at the first query, not at BEGIN: take it now, at the export's start.
+        await tx.$queryRaw`SELECT 1`;
+        opened(tx);
+        await done;
+      },
+      { isolationLevel: 'RepeatableRead', timeout: EXPORT_SNAPSHOT_TIMEOUT_MS },
+    )
+    .finally(release);
+  const tx = await Promise.race([ready, transaction.then(() => { throw new Error('records export snapshot ended before it opened'); })]);
+  return {
+    pages: prismaRecordsExport(() => tx as unknown as PrismaClient),
+    close: async () => {
+      finish();
+      await transaction.catch(() => undefined);
     },
   };
 }

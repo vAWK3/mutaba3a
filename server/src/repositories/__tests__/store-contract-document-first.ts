@@ -1,0 +1,172 @@
+import { describe, expect, it } from 'vitest';
+import type { CreateExpenseInput, LedgerStore } from '../ports.js';
+
+/**
+ * MUT-1651 (ADR-497): the storage side of the document-first money pages. Needs receipt has one rule body: a business
+ * profile's live, not rejected, not marked, proof-less expenses, whoever made them and whenever (no start date); a
+ * personal profile has none. The month waive marks exactly one month's listed rows in one write, the undo clears them,
+ * and the Without receipt bucket sums the marked ones per currency and category (never across currencies). Memory and
+ * Postgres must agree.
+ */
+export function describeLedgerStoreDocumentFirstContract(name: string, makeStore: () => Promise<LedgerStore>): void {
+  const unique = () => Math.random().toString(36).slice(2, 10);
+  const T0 = new Date(Date.UTC(2033, 0, 1 + Math.floor(Math.random() * 200), 9, 0, 0));
+  const plus = (minutes: number) => new Date(T0.getTime() + minutes * 60_000);
+
+  async function profiles(store: LedgerStore) {
+    const { user, personalOrganization } = await store.users.create({
+      email: `docfirst-${unique()}@shop${unique()}.ps`,
+      displayName: 'Rana',
+      passwordHash: '$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$aGFzaA',
+      locale: 'ar',
+      personal: { name: 'Personal', slug: `personal-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' },
+      at: T0,
+    });
+    const business = await store.organizations.create({ name: 'Shop', slug: `shop-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
+    const other = await store.organizations.create({ name: 'Other', slug: `other-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
+    return { userId: user.id, personalId: personalOrganization.id, businessId: business.id, otherId: other.id };
+  }
+
+  const input = (organizationId: string, userId: string, over: Partial<CreateExpenseInput> = {}): CreateExpenseInput => ({
+    organizationId,
+    occurredOn: '2033-01-05',
+    amountMinor: 1500n,
+    currency: 'ILS',
+    title: null,
+    vendor: null,
+    categoryId: null,
+    customerId: null,
+    projectId: null,
+    notes: null,
+    createdByUserId: userId,
+    vatTreatment: null,
+    vatRateBasisPoints: null,
+    netMinor: null,
+    vatMinor: null,
+    allocationNumber: null,
+    ...over,
+  });
+
+  async function readyReceipt(store: LedgerStore, organizationId: string, userId: string, expenseId: string) {
+    const r = await store.expenseReceipts.create({ organizationId, expenseId, filename: 'r.pdf', mimeType: 'application/pdf', sizeBytes: 10, receivedOn: '2033-01-05', uploadedByUserId: userId, requestId: null }, T0);
+    return (await store.expenseReceipts.complete(organizationId, r.id, T0))!;
+  }
+
+  const page = async (store: LedgerStore, organizationId: string) => (await store.expenses.needsReceipt(organizationId, { limit: 100, cursor: null })).items;
+
+  describe(`${name} LedgerStore document-first contract (MUT-1651)`, () => {
+    it('D3, D5: Needs receipt lists every business expense with no receipt, whatever its age or who made it, and never a personal profile’s', async () => {
+      const store = await makeStore();
+      const p = await profiles(store);
+      const old = await store.expenses.create(input(p.businessId, p.userId, { occurredOn: '2031-03-02' }), plus(0));
+      const fresh = await store.expenses.create(input(p.businessId, p.userId, { occurredOn: '2033-01-04' }), plus(1));
+      const waived = await store.expenses.create(input(p.businessId, p.userId), plus(2));
+      await store.expenses.setReceiptWaived(p.businessId, waived.id, true, plus(3));
+      const rejected = await store.expenses.create(input(p.businessId, p.userId), plus(4));
+      await store.expenses.update(p.businessId, rejected.id, rejected.version, { approval: 'REJECTED', rejectionReason: 'No', decidedByUserId: p.userId, decidedAt: plus(5) }, plus(5));
+      const receipted = await store.expenses.create(input(p.businessId, p.userId), plus(6));
+      await readyReceipt(store, p.businessId, p.userId, receipted.id);
+      const mine = await store.expenses.create(input(p.personalId, p.userId), plus(7));
+
+      expect((await page(store, p.businessId)).map((x) => x.expense.id)).toEqual([fresh.id, old.id]);
+      expect(await store.expenses.needsReceiptCounts(p.businessId)).toEqual([{ currency: 'ILS', count: 2 }]);
+      expect(await page(store, p.personalId)).toEqual([]);
+      expect(await store.expenses.needsReceiptCounts(p.personalId)).toEqual([]);
+      expect(await store.expenses.needsReceiptIds(p.personalId)).toEqual([]);
+      expect(await store.expenses.needsReceiptIds(p.businessId)).toEqual([fresh.id, old.id]);
+      expect(await store.expenses.needsReceiptIds(p.businessId, { from: '2033-01-01', to: '2033-01-31' })).toEqual([fresh.id]);
+      expect(await store.expenses.needsReceiptTotals([p.businessId, p.personalId, p.otherId])).toEqual(new Map([[p.businessId, 2]]));
+      expect(mine.id).not.toBe(fresh.id);
+    });
+
+    it('D6: the month waive marks exactly the listed rows of that month in one write, bumps each version, and answers their ids', async () => {
+      const store = await makeStore();
+      const p = await profiles(store);
+      const dec1 = await store.expenses.create(input(p.businessId, p.userId, { occurredOn: '2032-12-30' }), plus(0));
+      const dec2 = await store.expenses.create(input(p.businessId, p.userId, { occurredOn: '2032-12-02', currency: 'USD' }), plus(1));
+      const jan = await store.expenses.create(input(p.businessId, p.userId, { occurredOn: '2033-01-05' }), plus(2));
+      const decReceipted = await store.expenses.create(input(p.businessId, p.userId, { occurredOn: '2032-12-10' }), plus(3));
+      await readyReceipt(store, p.businessId, p.userId, decReceipted.id);
+      const elsewhere = await store.expenses.create(input(p.otherId, p.userId, { occurredOn: '2032-12-11' }), plus(4));
+
+      const ids = await store.expenses.waiveNeedsReceiptMonth(p.businessId, '2032-12', plus(10));
+      expect([...ids].sort()).toEqual([dec1.id, dec2.id].sort());
+      expect((await store.expenses.getById(p.businessId, dec1.id))!).toMatchObject({ receiptWaived: true, version: dec1.version + 1 });
+      expect((await store.expenses.getById(p.businessId, jan.id))!).toMatchObject({ version: jan.version });
+      expect((await store.expenses.getById(p.businessId, jan.id))!.receiptWaived).toBeFalsy();
+      expect((await store.expenses.getById(p.otherId, elsewhere.id))!.receiptWaived).toBeFalsy();
+      expect((await page(store, p.businessId)).map((x) => x.expense.id)).toEqual([jan.id]);
+      // Nothing left of that month: a second call marks nothing, and a personal profile answers none.
+      expect(await store.expenses.waiveNeedsReceiptMonth(p.businessId, '2032-12', plus(11))).toEqual([]);
+      expect(await store.expenses.waiveNeedsReceiptMonth(p.personalId, '2033-01', plus(11))).toEqual([]);
+    });
+
+    it('D6: unwaive clears only the marked, live expenses of the profile and answers what it changed; the rows list again', async () => {
+      const store = await makeStore();
+      const p = await profiles(store);
+      const a = await store.expenses.create(input(p.businessId, p.userId, { occurredOn: '2033-01-02' }), plus(0));
+      const b = await store.expenses.create(input(p.businessId, p.userId, { occurredOn: '2033-01-03' }), plus(1));
+      const plain = await store.expenses.create(input(p.businessId, p.userId, { occurredOn: '2033-01-04' }), plus(2));
+      const foreign = await store.expenses.create(input(p.otherId, p.userId, { occurredOn: '2033-01-04' }), plus(3));
+      await store.expenses.setReceiptWaived(p.otherId, foreign.id, true, plus(4));
+      const gone = await store.expenses.create(input(p.businessId, p.userId, { occurredOn: '2033-01-06' }), plus(5));
+      await store.expenses.setReceiptWaived(p.businessId, gone.id, true, plus(6));
+      await store.expenses.softDelete(p.businessId, gone.id, plus(7), 'unlink');
+      const marked = await store.expenses.waiveNeedsReceiptMonth(p.businessId, '2033-01', plus(8));
+      expect(marked.sort()).toEqual([a.id, b.id, plain.id].sort());
+
+      const changed = await store.expenses.unwaiveReceipts(p.businessId, [a.id, b.id, foreign.id, gone.id, crypto.randomUUID()], plus(9));
+      expect(changed.sort()).toEqual([a.id, b.id].sort());
+      expect((await store.expenses.getById(p.businessId, a.id))!).toMatchObject({ version: a.version + 2 });
+      expect((await store.expenses.getById(p.businessId, a.id))!.receiptWaived).toBeFalsy();
+      expect((await store.expenses.getById(p.otherId, foreign.id))!.receiptWaived).toBe(true);
+      expect((await page(store, p.businessId)).map((x) => x.expense.id).sort()).toEqual([a.id, b.id].sort());
+      // Clearing what is not marked changes nothing.
+      expect(await store.expenses.unwaiveReceipts(p.businessId, [a.id], plus(10))).toEqual([]);
+    });
+
+    it('D7, D8: the Without receipt bucket sums per currency (never across), largest category first, uncategorised last; business, live, not rejected, no receipt', async () => {
+      const store = await makeStore();
+      const p = await profiles(store);
+      const food = await store.expenseCategories.create(p.businessId, { name: `Food ${unique()}`, color: null }, plus(0));
+      const fuel = await store.expenseCategories.create(p.businessId, { name: `Fuel ${unique()}`, color: null }, plus(0));
+      const make = async (over: Partial<CreateExpenseInput>, at = 1, waive = true) => {
+        const e = await store.expenses.create(input(p.businessId, p.userId, over), plus(at));
+        if (waive) await store.expenses.setReceiptWaived(p.businessId, e.id, true, plus(at));
+        return e;
+      };
+      await make({ amountMinor: 1000n, categoryId: food.id, occurredOn: '2033-01-02' });
+      await make({ amountMinor: 3000n, categoryId: fuel.id, occurredOn: '2033-01-03' });
+      await make({ amountMinor: 9000n, categoryId: null, occurredOn: '2033-01-04' });
+      await make({ amountMinor: 2500n, categoryId: food.id, occurredOn: '2033-01-05' });
+      const usd = await make({ amountMinor: 700n, currency: 'USD', categoryId: fuel.id, occurredOn: '2033-01-06' });
+      const notMarked = await make({ amountMinor: 111n, occurredOn: '2033-01-07' }, 2, false);
+      const rejected = await make({ amountMinor: 222n, occurredOn: '2033-01-08' });
+      await store.expenses.update(p.businessId, rejected.id, rejected.version + 1, { approval: 'REJECTED', rejectionReason: 'No', decidedByUserId: p.userId, decidedAt: plus(3) }, plus(3));
+      const withReceipt = await make({ amountMinor: 333n, occurredOn: '2033-01-09' });
+      await readyReceipt(store, p.businessId, p.userId, withReceipt.id);
+      const deleted = await make({ amountMinor: 444n, occurredOn: '2033-01-10' });
+      await store.expenses.softDelete(p.businessId, deleted.id, plus(4), 'unlink');
+      const personal = await store.expenses.create(input(p.personalId, p.userId, { amountMinor: 555n }), plus(5));
+      await store.expenses.setReceiptWaived(p.personalId, personal.id, true, plus(5));
+
+      const summaries = await store.expenses.withoutReceiptSummaries([p.businessId, p.personalId]);
+      expect([...summaries.keys()]).toEqual([p.businessId]);
+      expect(summaries.get(p.businessId)).toEqual([
+        { currency: 'ILS', totalMinor: 15500n, count: 4, categories: [{ categoryId: food.id, totalMinor: 3500n, count: 2 }, { categoryId: fuel.id, totalMinor: 3000n, count: 1 }, { categoryId: null, totalMinor: 9000n, count: 1 }] },
+        { currency: 'USD', totalMinor: 700n, count: 1, categories: [{ categoryId: fuel.id, totalMinor: 700n, count: 1 }] },
+      ]);
+      expect(notMarked.id).not.toBe(usd.id);
+
+      // Rows: newest date first, paged by (date, id); the date range bounds both the rows and the totals.
+      const first = await store.expenses.withoutReceiptItems(p.businessId, { limit: 3, cursor: null });
+      expect(first.items.map((e) => e.occurredOn)).toEqual(['2033-01-06', '2033-01-05', '2033-01-04']);
+      const second = await store.expenses.withoutReceiptItems(p.businessId, { limit: 3, cursor: first.nextCursor });
+      expect(second.items.map((e) => e.occurredOn)).toEqual(['2033-01-03', '2033-01-02']);
+      expect(second.nextCursor).toBeNull();
+      expect((await store.expenses.withoutReceiptItems(p.personalId, { limit: 10, cursor: null })).items).toEqual([]);
+      const january45 = await store.expenses.withoutReceiptSummaries([p.businessId], { from: '2033-01-04', to: '2033-01-05' });
+      expect(january45.get(p.businessId)).toEqual([{ currency: 'ILS', totalMinor: 11500n, count: 2, categories: [{ categoryId: food.id, totalMinor: 2500n, count: 1 }, { categoryId: null, totalMinor: 9000n, count: 1 }] }]);
+    });
+  });
+}

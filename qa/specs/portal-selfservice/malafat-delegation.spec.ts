@@ -244,11 +244,11 @@ test('The office’s members are managed in Malafat, listed read-only', { tag: '
   const partner = await malafatSeat('PARTNER', 'salma');
   const pending = await malafatSeat('INTERN', 'tariq');
   await firstSignIn(page, partner);
-  await step("On the office's profile, open the profile chip’s sheet", async () => {
-    await page.goto(`/p/${partner.organizationId}?profiles=1`);
+  await step("Open the office's settings page, Members", async () => {
+    await page.goto(`/p/${partner.organizationId}/profiles/${partner.organizationId}/members`);
   });
   await step('Members with their Malafat roles, managed in Malafat, and no controls', async () => {
-    // the members block inside the sheet's «This profile» section (which also has buttons of its own)
+    // the members block (MUT-1657: a section of the profile's settings page)
     const section = page.locator('section.hp-you-members');
     await expect(section.getByText("This office's name and members are managed in Malafat.")).toBeVisible();
     await expect(section.getByText(partner.name)).toBeVisible();

@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
-import { ORG_A, emptyProfileRoutes, fail, me, ok, profile, renderPortal, stubApi, type Handler, openProfileSheet } from '../../../__tests__/harness';
+import { ORG_A, emptyProfileRoutes, fail, me, ok, profile, renderPortal, stubApi, type Handler } from '../../../__tests__/harness';
 import type { HostedProfile, IssuingSetup } from '../../../api/client';
 import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
 
 /**
- * MUT-1296 (P13–P16, P19): «We issue invoices in another system» on You › Profiles › Invoicing, the page around it
+ * MUT-1296 (P13–P16, P19): «I issue my invoices in another program» on You › Profiles › Invoicing, the page around it
  * while on, the way in when only the invoice inbox serves the profile, and the Arabic page.
  */
 
-const TOGGLE = 'We issue invoices in another system';
+const TOGGLE = 'I issue my invoices in another program';
 const SETUP_PATH = `/p/${ORG_A}/you/invoicing`;
 const SETUP: IssuingSetup = {
   steps: { details: 'done', logo: 'later', defaults: 'done', numbering: 'done', taxAuthority: 'later' },
@@ -17,6 +17,8 @@ const SETUP: IssuingSetup = {
   missing: [],
   introSeen: false,
   hasLogo: false,
+  hasSignature: false,
+  hasStamp: false,
   country: 'IL',
   countryLocked: false,
   liveJurisdictions: ['IL'],
@@ -77,13 +79,10 @@ describe('MUT-1296: the switch on the invoicing setup page (P13)', () => {
     await waitFor(() => expect(api.count('GET /v1/me')).toBeGreaterThanOrEqual(2));
   });
 
-  it('someone who doesn’t own the profile sees its state, inert', async () => {
-    const { api, user } = portal(SETUP_PATH, shop({ owned: false, issuesInvoicesElsewhere: true }));
-    const toggle = await screen.findByRole('switch', { name: TOGGLE });
-    expect(toggle).toHaveAttribute('aria-checked', 'true');
-    expect(toggle).toHaveAttribute('aria-disabled', 'true');
-    await user.click(toggle);
-    expect(patches(api)).toHaveLength(0);
+  it('someone who doesn’t own the profile has no Invoicing section (MUT-1657): the address falls back to Details', async () => {
+    const { router } = portal(SETUP_PATH, shop({ owned: false, issuesInvoicesElsewhere: true }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/p/${ORG_A}/profiles/${ORG_A}`));
+    expect(screen.queryByRole('switch', { name: TOGGLE })).toBeNull();
   });
 });
 
@@ -115,29 +114,27 @@ describe('MUT-1296: reaching the page without invoicing (P15)', () => {
   it('invoicing off, the inbox on: the switch alone, no redirect', async () => {
     const { router } = portal(SETUP_PATH, shop(), INBOX, ['invoice_inbox']);
     expect(await screen.findByRole('switch', { name: TOGGLE })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe(SETUP_PATH);
+    expect(router.state.location.pathname).toBe(`/p/${ORG_A}/profiles/${ORG_A}/invoicing`);
     expect(screen.queryByTestId('setup-progress')).toBeNull();
   });
 
   it('neither: back to the profile', async () => {
     const { router } = portal(SETUP_PATH, shop(), { 'GET /v1/issuing/setup': () => fail(404, 'NOT_FOUND') }, []);
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/p/${ORG_A}`));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/p/${ORG_A}/profiles/${ORG_A}`));
   });
 });
 
-describe('MUT-1296: the way in from the profile chip’s sheet (P16)', () => {
+describe('MUT-1296: the way in from the profile’s settings page (P16; the chip’s sheet since MUT-1658)', () => {
   const INBOX = { 'GET /v1/issuing/setup': () => fail(404, 'NOT_FOUND'), 'GET /v1/income-invoices/counts': () => ok({ toReview: 0, reading: 0 }) };
 
   it('shows with the inbox only, and says «In another system» while on', async () => {
-    const { user } = portal(`/p/${ORG_A}`, shop({ issuesInvoicesElsewhere: true }), INBOX, ['invoice_inbox']);
-    await openProfileSheet(user);
+    portal(`/p/${ORG_A}/profiles/${ORG_A}`, shop({ issuesInvoicesElsewhere: true }), INBOX, ['invoice_inbox']);
     const row = await screen.findByRole('link', { name: /^Invoicing/ });
     expect(row).toHaveTextContent('In another system');
   });
 
   it('is not there with neither invoicing nor the inbox', async () => {
-    const { user } = portal(`/p/${ORG_A}`, shop(), { 'GET /v1/issuing/setup': () => fail(404, 'NOT_FOUND') }, []);
-    await openProfileSheet(user);
+    portal(`/p/${ORG_A}/profiles/${ORG_A}`, shop(), { 'GET /v1/issuing/setup': () => fail(404, 'NOT_FOUND') }, []);
     expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^Invoicing/ })).toBeNull();
   });
@@ -153,7 +150,7 @@ describe('MUT-1296: Arabic (P19)', () => {
       'GET /v1/issuer': () => ok(ISSUER),
     });
     renderPortal(SETUP_PATH);
-    expect(await screen.findByRole('switch', { name: 'نُصدر الفواتير في نظام آخر' })).toHaveAttribute('aria-checked', 'true');
+    expect(await screen.findByRole('switch', { name: 'أُصدر فواتيري من برنامج آخر' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByRole('region', { name: 'الفواتير' })).toBeInTheDocument();
     expect(document.documentElement.dir).toBe('rtl');
   });

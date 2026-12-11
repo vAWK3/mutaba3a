@@ -1,7 +1,6 @@
 import { useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, api, apiErrorReason, type StatementChoicesRequest, type StatementListItem, type StatementRead, type UpdateStatementReadRequest } from '../api/client';
-import { useLanguage } from '../../lib/i18n/core';
 import { profileKey } from '../session/me';
 import { useAttemptKey } from './attemptKey';
 import { invalidateExpenses } from './expenseQueries';
@@ -13,8 +12,8 @@ import { applyOptimistic } from './statementReview';
  * MUT-793/794 (epic MUT-790): the portal's bank-statement hooks. Everything keys under `['p', profileId, 'bank-statements', …]`
  * (and `needs-receipt`), so one invalidation refreshes a list. The list answering is how the portal learns the server
  * has statements on (a 404 means BANK_STATEMENTS is off, a 403 that this role has none): the Statements tab and the Home
- * links exist only then (ux.md F7). The portal ships in Arabic and English for this epic (Basel, 2026-12-03): the
- * Hebrew UI doesn't show it.
+ * links exist only then (ux.md F7). On for every language, Hebrew included (Basel, 2026-12-11; the Hebrew
+ * strings ship as drafted).
  */
 
 const LIST_STALE_MS = 15_000;
@@ -47,9 +46,7 @@ export function toReviewOf(items: readonly StatementListItem[]): StatementListIt
 }
 
 export function useStatementsAvailability(profileId: string): { availability: StatementsAvailability; toReview: StatementListItem[] } {
-  const { language } = useLanguage();
   const list = useStatementList(profileId);
-  if (language === 'he') return { availability: 'off', toReview: [] };
   if (list.isError && isOffError(list.error)) return { availability: 'off', toReview: [] };
   if (list.data) return { availability: 'on', toReview: toReviewOf(list.data) };
   if (list.isError) return { availability: 'on', toReview: [] };
@@ -182,10 +179,11 @@ export function useDeleteStatement(profileId: string) {
 }
 
 /** MUT-794: the expenses a statement made that still lack a receipt, by statement month, and the income that lacks an invoice (MUT-1402: every page; the counts are the server's totals). */
-export function useNeedsReceipt(profileId: string, enabled = true) {
+export function useNeedsReceipt(profileId: string, enabled = true, filter: { vendorId?: string; from?: string; to?: string } = {}) {
   return useQuery({
-    queryKey: needsReceiptKey(profileId),
-    queryFn: () => fetchAllNeedsReceipt((cursor) => api.needsReceipt(profileId, cursor)),
+    // MUT-1486: the server narrows by supplier and date, so a narrowed read is its own entry (every write still invalidates the prefix).
+    queryKey: [...needsReceiptKey(profileId), filter],
+    queryFn: () => fetchAllNeedsReceipt((cursor) => api.needsReceipt(profileId, cursor, filter)),
     enabled,
     staleTime: LIST_STALE_MS,
     retry: (failures, error) => !isOffError(error) && failures < 2,
@@ -208,6 +206,10 @@ export function useWaiveReceipt(profileId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ expenseId, waived }: { expenseId: string; waived: boolean }) => api.setReceiptWaived(profileId, expenseId, waived),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: needsReceiptKey(profileId) }),
+    // MUT-1652: the mark also moves the row into (or out of) the Without receipt bucket, which keys under the expenses.
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: needsReceiptKey(profileId) });
+      invalidateExpenses(queryClient, profileId);
+    },
   });
 }

@@ -67,6 +67,18 @@ export function describeLedgerStoreProfilesContract(name: string, makeStore: () 
       expect(await store.organizations.countOwnedBy(user.id)).toBe(2);
     });
 
+    it('MUT-1363: listOwnedBy answers the profiles the person created, oldest first, and nobody else\'s', async () => {
+      const store = await makeStore();
+      const { user } = await owner(store);
+      const other = await owner(store);
+      const second = await createOwned(store, user.id);
+      await createOwned(store, other.user.id);
+      const mine = await store.organizations.listOwnedBy(user.id);
+      expect(mine).toHaveLength(2);
+      expect(mine.map((o) => o.id)).toContain(second.id);
+      expect(mine.every((o) => (o.ownerUserId ?? o.personalOwnerUserId) === user.id)).toBe(true);
+    });
+
     it('counts the personal profile toward the cap and refuses past it, writing nothing (C3)', async () => {
       const store = await makeStore();
       const { user } = await owner(store);

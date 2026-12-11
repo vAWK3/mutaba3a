@@ -23,7 +23,7 @@ import { ownerInviteStateOf } from '../co-owner-invites.js';
 import { AccountRolesSchema, ErrorEnvelopeSchema, MeSchema, OwnPhoneSchema, SecurityAlertsSeenRequestSchema, SetOwnPhoneRequestSchema, SignupChoiceRequestSchema } from '../schemas.js';
 import { invoiceInboxKindAllowed } from '../income-invoices/gate.js';
 import { ownsProfile, profileOwnerOf } from '../personal-profile.js';
-import { hostedProfileFor } from '../serializers.js';
+import { customersPayByTransferOf, hostedProfileFor } from '../serializers.js';
 import { MAX_OWNED_PROFILES, ownedProfileCap } from './profiles.js';
 import { clientBooksOf } from '../accountants/grants.js';
 import { receiptAiViewFor } from '../receipts/ai/view.js';
@@ -70,7 +70,7 @@ export function meRoutes(store: LedgerStore, terms: CurrentTerms | null, billing
     }),
     async (c) => {
       const { user, via } = c.get('identity');
-      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'));
+      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'), c.get('documentSms'), c.get('cheques'), c.get('documentLook'));
       return c.json(via ? delegatedMe(me, via) : me, 200);
     },
   );
@@ -198,6 +198,20 @@ export async function buildMe(
   projectsV2On = false,
   /** MUT-1406 (CLIENT_IDENTITY): `client_identity` in features and each business profile's `taxIdentityState`. */
   clientIdentityOn = false,
+  /** MUT-1589 (DOCUMENT_ACTIONS): `document_actions` in features. */
+  documentActionsOn = false,
+  /** MUT-1606 (BUSINESS_DETAILS, ADR-488): `business_details` in features and each business profile's `customersPayByTransfer`. */
+  businessDetailsOn = false,
+  /** MUT-1435 (DOCUMENT_SEND): `document_send` in features. */
+  documentSendOn = false,
+  /** MUT-1489 (REVIEW_INBOX): `review_inbox` in features, so the clients read To review's list and count. */
+  reviewInboxOn = false,
+  /** MUT-1436 (DOCUMENT_SMS): `document_sms` in features (and only with `document_send`). */
+  documentSmsOn = false,
+  /** MUT-1443 (CHEQUES, ADR-493): `cheques` in features. */
+  chequesOn = false,
+  /** MUT-1615 (DOCUMENT_LOOK_V2): `document_look` in features: the picker with a live PDF preview. */
+  documentLookOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
   const loaded = await memberProfilesForBilling(store, user.id);
@@ -205,7 +219,7 @@ export async function buildMe(
   // D1): likewise one owners read for every profile the caller owns; the two are independent, so they run together.
   const ownedIds = loaded.filter(({ organization, membership }) => ownsProfile(organization, user.id, membership.role)).map(({ organization }) => organization.id);
   // MUT-646: which profiles have an issuer logo, one read for all of them (hasLogo on each profile).
-  const [billingRead, ownerEntries, logoIds, ownerInviteRows, taxStates] = await Promise.all([
+  const [billingRead, ownerEntries, logoIds, ownerInviteRows, taxStates, offerSendIds] = await Promise.all([
     billingAt ? entitlementsWithFactsFor(store, loaded, billingAt, user.id) : null,
     store.memberships.listOwnersOf(ownedIds),
     store.issuing.logoOrganizationIds(loaded.map(({ organization }) => organization.id)),
@@ -213,6 +227,8 @@ export async function buildMe(
     ownerInvitesOn ? store.ownerInvites.listFor(ownedIds) : null,
     // MUT-1406: one read of the business profiles' tax identity stamps.
     clientIdentityOn ? store.taxIdentities.statesOf(loaded.filter(({ organization }) => isBusinessProfile(organization)).map(({ organization }) => organization.id)) : null,
+    // MUT-1621: one read of the profiles' "offer to email after issuing" settings, only while DOCUMENT_SEND is on.
+    documentSendOn ? store.issuing.offerSendOrganizationIds(loaded.map(({ organization }) => organization.id)) : null,
   ]);
   const invites = ownerInviteRows ? { rows: ownerInviteRows, at: billingAt ?? new Date() } : null;
   const entitlements = billingRead?.entitlements ?? null;
@@ -233,6 +249,8 @@ export async function buildMe(
       ...hostedProfileFor(organization, malafatConnected ? 'MALAFAT' : null, user.id, membership, ownerEntries, logoIds.has(organization.id), invites, planOwnerCap),
       billing: entitlement ? serializeEntitlement(entitlement) : null,
       ...(taxStates && isBusinessProfile(organization) ? { taxIdentityState: taxIdentityStateOf(taxStates.get(organization.id)) } : {}),
+      ...(businessDetailsOn ? { customersPayByTransfer: customersPayByTransferOf(organization) } : {}),
+      ...(offerSendIds ? { offerSendAfterIssue: offerSendIds.has(organization.id) } : {}),
     };
   });
   // MUT-120: the personal membership is created in the same instant as the firm's, so membership order alone ties on a
@@ -288,6 +306,17 @@ export async function buildMe(
   // MUT-1456 (ADR-475): projects replace expense groups for everyone at once.
   if (projectsV2On && !features.includes('projects_v2')) features.push('projects_v2');
   if (clientIdentityOn && !features.includes('client_identity')) features.push('client_identity');
+  if (documentActionsOn && !features.includes('document_actions')) features.push('document_actions');
+  // MUT-1606 (ADR-488): the business's details, for everyone at once.
+  if (businessDetailsOn && !features.includes('business_details')) features.push('business_details');
+  if (documentSendOn && !features.includes('document_send')) features.push('document_send');
+  if (documentSendOn && documentSmsOn && !features.includes('document_sms')) features.push('document_sms');
+  // MUT-1489: To review, one list and one count over every intake source.
+  if (reviewInboxOn && !features.includes('review_inbox')) features.push('review_inbox');
+  // MUT-1443 (ADR-493): cheques received and paid with, for everyone at once.
+  if (chequesOn && !features.includes('cheques')) features.push('cheques');
+  // MUT-1615 (ADR-503): the document look picker, for everyone at once.
+  if (documentLookOn && !features.includes('document_look')) features.push('document_look');
   // MUT-731 (ADR-284): the person's plan from the same billing read; Starter publishes its one business as the cap.
   const ownEntitlements = billingRead ? loaded.filter(({ organization }) => profileOwnerOf(organization) === user.id).map(({ organization }) => billingRead.entitlements.get(organization.id)!) : [];
   const currentPlan = billingRead ? currentPlanOf(ownEntitlements) : null;

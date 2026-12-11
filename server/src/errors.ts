@@ -167,6 +167,10 @@ export const ERROR_CODES = {
    */
   PLAN_LIMIT: 409,
   OPERATION_IN_PROGRESS: 409,
+  /** MUT-1184 (§18ב): a document can't go to this contact: no GIVEN digital-document consent, none sent inline; `details.contactKind`. Nothing was recorded. */
+  DIGITAL_CONSENT_REQUIRED: 409,
+  /** MUT-1435: the mail provider didn't take the message. The copy stays recorded as FAILED; a retry with the same key resends. */
+  SEND_FAILED: 502,
   /** MUT-737 (ADR-289): with OPEN_SIGNUP on there is no review: approve and decline are retired (the list stays as history). */
   SIGNUP_REVIEW_RETIRED: 409,
   /** MUT-733 (ADR-293): the account's once-ever over-cap gift was already taken (a later refusal is a hard cap). */
@@ -189,6 +193,8 @@ export const ERROR_CODES = {
   PRODUCT_NEWS_SENT: 409,
   /** MUT-1240: closing a support thread needs an outcome (product_fix, guide or answer). */
   SUPPORT_OUTCOME_REQUIRED: 409,
+  /** MUT-1245 (ADR-500): the requester's plan has no call left this quarter (support settings' callAllowance); details { plan, allowance, used, reply }. */
+  CALL_NOT_IN_PLAN: 409,
   /** MUT-1297: the profile has no copies address yet (GET /v1/invoice-copies makes it); nothing to switch or replace. */
   NO_ADDRESS: 409,
   /** MUT-235: a setup link that can no longer set a password; `details.state` is expired | used | superseded | invalid. */
@@ -228,6 +234,8 @@ export const ERROR_CODES = {
   /** MUT-360: a Stripe webhook body over 256 KB. */
   PAYLOAD_TOO_LARGE: 413,
   RATE_LIMITED: 429,
+  /** MUT-1636: a bulk send's filter matched more documents than one send takes (`details.count`, `details.max`). */
+  TOO_MANY: 422,
   INTERNAL: 500,
   /** MUT-360 review: a reconcile that could not list Stripe at all (bad or under-scoped key, Stripe down); details carry the summary. */
   RECONCILE_FAILED: 502,
@@ -242,6 +250,7 @@ export const ERROR_CODES = {
   BILLING_NOT_CONFIGURED: 503,
   /** MUT-359: the Resend webhook has no signing secret on this server. */
   MAILER_NOT_CONFIGURED: 503,
+  SMS_NOT_CONFIGURED: 503,
   /** MUT-360 D2: no job token on this server; /jobs/* refuses everything rather than compare an empty one. */
   JOBS_NOT_CONFIGURED: 503,
   /** MUT-434: no PORTAL_ORIGIN (the issuer) or no OAUTH_DERIVE_KEY, so the OAuth endpoints and /mcp are off. */

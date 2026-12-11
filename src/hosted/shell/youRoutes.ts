@@ -22,6 +22,34 @@ export type YouPart = (typeof YOU_PARTS)[number];
 export const SECTION_SEGMENTS = ['owed', 'clients', 'receivables', 'payments', 'documents', 'expenses', 'conversions', 'reports'] as const;
 export type SectionSegment = (typeof SECTION_SEGMENTS)[number];
 
+/**
+ * MUT-1577 (ADR-49x): Settings, one list behind the You island, replaces the You tabs. `/p/:id/settings[/<group>]` and
+ * `/settings[/<group>]` without a profile. The old `/you/<part>` paths redirect here (`legacyYouRedirect`). `youPath` now
+ * returns the Settings address of the part's group, so every link that used the You tabs lands in the right group.
+ */
+export const SETTINGS_GROUPS = ['security', 'plan', 'notifications', 'privacy', 'ways', 'about', 'help', 'get-started', 'end'] as const;
+export type SettingsGroup = (typeof SETTINGS_GROUPS)[number];
+export const isSettingsGroup = (value: unknown): value is SettingsGroup => typeof value === 'string' && (SETTINGS_GROUPS as readonly string[]).includes(value);
+const SETTINGS_SEGMENT = 'settings';
+
+/** Where a legacy You part lands: its group, or the Settings list itself (the old App tab was Language and preferences). */
+const PART_GROUP: Record<YouPart, SettingsGroup | null> = { account: 'security', notifications: 'notifications', app: null, help: 'help', 'get-started': 'get-started', end: 'end' };
+
+export function settingsPath(profileId: string | null, group?: SettingsGroup | null): string {
+  const base = profileId ? `/p/${profileId}/${SETTINGS_SEGMENT}` : `/${SETTINGS_SEGMENT}`;
+  return group ? `${base}/${group}` : base;
+}
+
+/** The Settings address a legacy `/you/<part>` path redirects to (its search is kept by the caller). */
+export function legacyYouRedirect(profileId: string | null, part: YouPart): string {
+  return settingsPath(profileId, PART_GROUP[part]);
+}
+
+export function isSettingsPath(pathname: string): boolean {
+  const segments = pathname.split('/').filter(Boolean);
+  return segments[0] === SETTINGS_SEGMENT || (segments[0] === 'p' && segments[2] === SETTINGS_SEGMENT);
+}
+
 const SECTION_SEGMENT_INDEX = 3; // '' / 'p' / ':id' / section
 const YOU_SEGMENT = 'you';
 const PART_SUFFIX: Record<YouPart, string> = { account: '/account', notifications: '/notifications', app: '/app', help: '/help', 'get-started': '/get-started', end: '/account/end' };
@@ -38,12 +66,17 @@ export function sectionOf(pathname: string): SectionSegment | undefined {
 
 export function isYouPath(pathname: string): boolean {
   const segments = pathname.split('/').filter(Boolean);
-  return segments[0] === YOU_SEGMENT || (segments[0] === 'p' && segments[2] === YOU_SEGMENT);
+  return segments[0] === YOU_SEGMENT || (segments[0] === 'p' && segments[2] === YOU_SEGMENT) || isSettingsPath(pathname);
+}
+
+/** Legacy You path of a part (what the redirect routes answer to). Links use `youPath`, which is the Settings address. */
+export function legacyYouPath(profileId: string | null, part: YouPart): string {
+  const base = profileId ? `/p/${profileId}/${YOU_SEGMENT}` : `/${YOU_SEGMENT}`;
+  return `${base}${PART_SUFFIX[part]}`;
 }
 
 export function youPath(profileId: string | null, part: YouPart): string {
-  const base = profileId ? `/p/${profileId}/${YOU_SEGMENT}` : `/${YOU_SEGMENT}`;
-  return `${base}${PART_SUFFIX[part]}`;
+  return legacyYouRedirect(profileId, part);
 }
 
 export interface YouSearch {
@@ -88,4 +121,24 @@ export function islandTarget(profileId: string | null, search: YouSearch): strin
   if (!profileId) return '/';
   if (search.back?.split('/')[2] === profileId) return search.back;
   return sectionPath(profileId, search.from);
+}
+
+/**
+ * MUT-1657 (You area, ux R1/R5): one page per profile, outside You. `/p/:id/profiles/:profileId[/:section]`: `:id` is the
+ * work profile (where the chrome returns), `:profileId` the profile whose settings these are; opening another profile's
+ * page never switches the work profile (MUT-1530 D6). The chip is hidden here (`isProfilePagePath`).
+ */
+export const PROFILE_SECTIONS = ['details', 'business', 'owners', 'accountant', 'invoicing', 'employees', 'categories', 'members'] as const;
+export type ProfileSection = (typeof PROFILE_SECTIONS)[number];
+export const isProfileSection = (value: unknown): value is ProfileSection => typeof value === 'string' && (PROFILE_SECTIONS as readonly string[]).includes(value);
+const PROFILE_PAGE_SEGMENT = 'profiles';
+
+export function profilePagePath(workId: string, profileId: string, section?: ProfileSection | null): string {
+  const base = `/p/${workId}/${PROFILE_PAGE_SEGMENT}/${profileId}`;
+  return section ? `${base}/${section}` : base;
+}
+
+export function isProfilePagePath(pathname: string): boolean {
+  const segments = pathname.split('/').filter(Boolean);
+  return segments[0] === 'p' && segments[2] === PROFILE_PAGE_SEGMENT && segments.length >= 4;
 }

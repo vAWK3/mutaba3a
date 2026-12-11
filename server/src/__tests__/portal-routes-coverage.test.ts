@@ -78,6 +78,8 @@ const CLIENT_CALLS: readonly ClientCall[] = [
   { method: 'DELETE', path: '/v1/expense-groups/:groupId/expenses/:expenseId', local: true }, // 48
   { method: 'GET', path: '/v1/fx-rates', local: true }, // 49
   { method: 'POST', path: '/v1/customers', local: true }, // 50 — MUT-286: the client picker's Add «name», both modes
+  { method: 'GET', path: '/v1/review', local: true }, // MUT-1489 — To review; signed out every source is closed: an empty list
+  { method: 'GET', path: '/v1/review/counts', local: true }, // MUT-1489 — zero counts
   { method: 'POST', path: '/v1/projects', local: true }, // 51 — MUT-318: the matter picker's Add «name», both modes
   { method: 'GET', path: '/v1/summaries/expenses', local: true }, // defined in client.ts, unused by any screen yet (brief §3's "– , free" row)
   { method: 'GET', path: '/v1/summaries/activity', local: true }, // 56 — MUT-175: Reports, both modes
@@ -106,8 +108,8 @@ describe('PORTAL_ROUTES coverage (MUT-286)', () => {
     expect(missing).toEqual([]);
   });
 
-  it('matches the brief §3 table plus the client and matter creates (MUT-286, MUT-318), the terms acceptance (MUT-324), the records export (MUT-325), the trial prompt (MUT-418), Reports (MUT-175) and the passkey suggestion (MUT-370) and the account language (MUT-684): 58 calls, 12 remote-only', () => {
-    expect(CLIENT_CALLS.filter((call) => call.path !== '/v1/summaries/expenses')).toHaveLength(58);
+  it('matches the brief §3 table plus the client and matter creates (MUT-286, MUT-318), the terms acceptance (MUT-324), the records export (MUT-325), the trial prompt (MUT-418), Reports (MUT-175) and the passkey suggestion (MUT-370) and the account language (MUT-684): 60 calls, 12 remote-only', () => {
+    expect(CLIENT_CALLS.filter((call) => call.path !== '/v1/summaries/expenses')).toHaveLength(60);
     expect(CLIENT_CALLS.filter((call) => !call.local)).toHaveLength(12);
   });
 

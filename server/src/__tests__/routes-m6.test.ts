@@ -240,6 +240,8 @@ describe('audit listing', () => {
     await fixedAgreement(h, f, f.project.id, [{ amount: '100.00' }]);
     const rec = (await read(await h.app.request(`/v1/receivables?projectId=${f.project.id}`, { headers: f.auth }))).items[0];
     const payment = await pay(h, f, f.customer.id, '100.00', [{ receivableId: rec.id, amount: '100.00' }]);
+    // MUT-456: the reverse's audit row is written in its transaction at the app clock; the record's is appended at wall time. Move the clock past wall time so the feed orders them as they happened.
+    h.clock.now = new Date(Date.now() + 60_000);
     await h.app.request(`/v1/payments/${payment.id}/reverse`, json({ reason: 'wrong client' }, { ...f.auth, ...idem() }));
     const page = await read(await h.app.request(`/v1/audit?entityType=payment&entityId=${payment.id}&limit=1`, { headers: f.auth }));
     expect(page.items).toHaveLength(1);
@@ -344,8 +346,8 @@ describe('contract', () => {
   it('publishes the M6 paths, components and version', async () => {
     const h = harness();
     const doc = await read(await h.app.request('/openapi.json'));
-    expect(doc.info.version).toBe('1.343.0-mut1408');
-    expect(API_VERSION).toBe('1.343.0-mut1408');
+    expect(doc.info.version).toBe(API_VERSION);
+    expect(API_VERSION).toMatch(/^1\.\d+\.0-mut\d+$/);
     for (const path of ['/v1/summaries/organization', '/v1/summaries/customers/{customerId}', '/v1/summaries/projects/{projectId}', '/v1/audit', '/v1/attachments/uploads', '/v1/attachments/{attachmentId}/complete', '/v1/attachments', '/v1/attachments/{attachmentId}/download', '/v1/attachments/{attachmentId}']) {
       expect(doc.paths[path], path).toBeDefined();
     }

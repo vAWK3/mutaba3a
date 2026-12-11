@@ -29,7 +29,7 @@ export function describeLedgerStoreTwoFactorContract(name: string, makeStore: ()
     paymentTermsDays: null,
     bankDetails: null,
     footerNote: null,
-    offerAfterSave: true,
+    offerAfterSave: true, offerSendAfterIssue: false, accent: null, signLine: false, signerName: null,
     defaultDocumentsPreference: 'ON_PAYMENT' as const,
   };
 

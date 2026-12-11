@@ -10,7 +10,7 @@ async function world(h: AccountantHarness, opts: { numbering?: boolean } = {}) {
   expect((await h.app.request(`/admin/v1/users/${owner.userId}/features/invoicing`, { method: 'PUT', headers: ADMIN })).status).toBe(200);
   const profileId = await businessOf(h, owner, 'Barmajiyat');
   const on = owner.on(profileId);
-  expect((await h.app.request('/v1/issuer', json({ legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY' }, on, 'PUT'))).status).toBe(200);
+  expect((await h.app.request('/v1/issuer', json({ legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', address: 'Main St 1', city: 'Nazareth', phone: '0501234567' }, on, 'PUT'))).status).toBe(200);
   if (opts.numbering !== false) expect((await h.app.request('/v1/issuing/numbering', json({ alreadyIssuing: false }, on, 'PUT'))).status).toBe(200);
   const client = async (name: string) => (await read(await h.app.request('/v1/customers', json({ name }, { ...on, ...idem() })))) as { id: string; version: number };
   return { owner, profileId, on, rami: await client('Rami Haddad'), nour: await client('Nour Design') };
@@ -169,5 +169,22 @@ describe('settle and issue while the profile issues elsewhere (MUT-1296)', () =>
     expect(res.status, await res.clone().text()).toBe(201);
     expect((await read(res)).issue).toMatchObject({ status: 'not_due' });
     expect(spy).not.toHaveBeenCalled();
+  });
+  it('MUT-1591: paying a payment request’s Owed issues the invoice-receipt that refers to the request, for the amount paid', async () => {
+    const h = accountantHarness();
+    const w = await world(h);
+    const request = await read(
+      await h.app.request(
+        '/v1/issued-documents',
+        json({ docType: 'PAYMENT_REQUEST', documentDate: '2026-11-04', dueDate: '2026-11-20', currency: 'ILS', language: 'en', customerId: w.nour.id, pricesIncludeVat: true, lines: [{ description: 'Work', kind: 'SERVICE', quantity: '1', unitPrice: '1000.00', pricesIncludeVat: true }] }, { ...w.on, ...idem() }),
+      ),
+    );
+    expect(request.docType).toBe('PAYMENT_REQUEST');
+    const res = await pay(h, w, request.receivableId, { amount: '400.00', paidAt: '2026-11-05' });
+    expect(res.status, await res.clone().text()).toBe(201);
+    const body = await read(res);
+    expect(body.issue).toMatchObject({ status: 'issued', document: { docType: 'TAX_INVOICE_RECEIPT', gross: '400.00', originalId: request.id, paymentId: body.payment.id } });
+    const again = await read(await h.app.request(`/v1/issued-documents/${request.id}`, { headers: w.on }));
+    expect(again).toMatchObject({ settlement: 'PARTLY_PAID', settled: '400.00', outstanding: '600.00', dueDate: '2026-11-20' });
   });
 });

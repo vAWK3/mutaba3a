@@ -1,12 +1,13 @@
 import { useCallback, useState } from 'react';
-import { Link, Navigate } from '@tanstack/react-router';
+import { Link, Navigate, useNavigate } from '@tanstack/react-router';
 import { Button } from '../../../components/ui/Button';
 import { useT } from '../../../lib/i18n/core';
 import { ApiError, type HostedProfile, type IssuerDetails, type IssuingSetup } from '../../api/client';
 import { Skeleton } from '../../components/QueryView';
 import { useInvoiceInboxAvailability } from '../../data/incomeInvoiceQueries';
 import { issuesElsewhere, useIntroSeen, useIssuer, useIssuerLogoUrl, useIssuingCounters, useIssuingSetup } from '../../data/issuingQueries';
-import { useWritableFor } from '../../session/me';
+import { useMeOrNull, useWritableFor } from '../../session/me';
+import { businessDetailsOn } from '../../data/transferRules';
 import { profileSheetPath } from '../../shell/youRoutes';
 import { isolate } from '../sharing/sharingRules';
 import { DefaultsStep, DetailsStep, LogoStep, NumberingStep, TaxAuthorityStep } from './InvoicingSteps';
@@ -14,19 +15,22 @@ import { IntroArt, ReadyArt } from './InvoicingArt';
 import { GuideButton } from '../../components/GuideButton';
 import { IssuesElsewhereSection } from './IssuesElsewhereSection';
 import { Letterhead } from './Letterhead';
+import { LetterheadPreview } from './LetterheadPreview';
+import { documentLookOn, isAccentKey } from './letterheadAccents';
 import { UniformFileExport } from './UniformFileExport';
-import { DEFAULT_INK, REQUIRED_STEPS, SETUP_STEPS, type PaperModel, type SetupStep } from './setupSteps';
+import { afterTaxAuthority, DEFAULT_INK, REQUIRED_STEPS, SETUP_STEPS, type PaperModel, type SetupStep } from './setupSteps';
 
 /**
  * MUT-646: You › Profiles › Invoicing (round 3, variant 2). First visit: three cards on what issuing means, then the
  * setup: the letterhead at full size, its numbered regions the five steps, the current step's fields beside it. Each
  * step saves on its own; the progress is the server's (GET /v1/issuing/setup), which also decides whether issuing is
  * open. A profile without issuing (the owner's feature off, signed out) has no such page: back to Profiles.
- * MUT-1296: a Business profile's page opens on «We issue invoices in another system». While it is on, the intro and
+ * MUT-1296: a Business profile's page opens on «I issue my invoices in another program». While it is on, the intro and
  * the letterhead steps go; the uniform file stays once business details exist. Without issuing but with the invoice
  * inbox, the page is that switch alone; with neither, back to Profiles.
  */
-export function InvoicingSetupPage({ profile, initialStep }: { profile: HostedProfile; /** MUT-722: the step to open on. */ initialStep?: SetupStep }) {
+/** MUT-1657: `embedded` is the Invoicing section of the profile's settings page (it names the profile and leads back itself). */
+export function InvoicingSetupPage({ profile, initialStep, embedded = false }: { profile: HostedProfile; /** MUT-722: the step to open on. */ initialStep?: SetupStep; embedded?: boolean }) {
   const t = useT();
   const setup = useIssuingSetup(profile.id);
   const issuer = useIssuer(profile.id);
@@ -42,13 +46,17 @@ export function InvoicingSetupPage({ profile, initialStep }: { profile: HostedPr
 
   return (
     <div className="hp-setup">
-      <Link className="hp-link hp-sharing-back" {...profileSheetPath(profile.id)}>
-        <span className="hp-sharing-back-arrow" aria-hidden="true">
-          ‹
-        </span>{' '}
-        {t('hosted.sharing.back')}
-      </Link>
-      <h1 className="hp-sharing-title">{t('hosted.invoicing.title', { profile: isolate(profile.name) })}</h1>
+      {!embedded && (
+        <>
+          <Link className="hp-link hp-sharing-back" {...profileSheetPath(profile.id)}>
+            <span className="hp-sharing-back-arrow" aria-hidden="true">
+              ‹
+            </span>{' '}
+            {t('hosted.sharing.back')}
+          </Link>
+          <h1 className="hp-sharing-title">{t('hosted.invoicing.title', { profile: isolate(profile.name) })}</h1>
+        </>
+      )}
       {profile.type === 'BUSINESS' && (!noIssuing || inbox === 'on') && <IssuesElsewhereSection profile={profile} />}
       {noIssuing ? (
         inbox === 'checking' && <Skeleton />
@@ -112,7 +120,7 @@ function Intro({ profileId }: { profileId: string }) {
 
 const doneSteps = (setup: IssuingSetup): Set<SetupStep> => new Set(SETUP_STEPS.filter((step) => setup.steps[step] === 'done'));
 
-function paperOf(issuer: IssuerDetails | null, logoUrl: string | null, nextNumber: number): PaperModel {
+function paperOf(issuer: IssuerDetails | null, logoUrl: string | null, nextNumber: number, detailsOn: boolean): PaperModel {
   return {
     legalName: issuer?.legalName ?? '',
     vatId: issuer?.vatId ?? '',
@@ -124,7 +132,8 @@ function paperOf(issuer: IssuerDetails | null, logoUrl: string | null, nextNumbe
     style: (issuer?.documentStyle ?? 'PROFESSIONAL') as PaperModel['style'],
     ink: (issuer?.ink ?? DEFAULT_INK) as PaperModel['ink'],
     language: (issuer?.defaultLanguage ?? 'he') as PaperModel['language'],
-    bankDetails: issuer?.bankDetails ?? '',
+    // MUT-1580: with the business's details on, the preview prints no bank line (the transfer block is per document).
+    bankDetails: detailsOn ? '' : (issuer?.bankDetails ?? ''),
     footerNote: issuer?.footerNote ?? '',
     logoUrl,
     nextNumber,
@@ -133,6 +142,7 @@ function paperOf(issuer: IssuerDetails | null, logoUrl: string | null, nextNumbe
 
 function Workspace({ profile, setup, issuer, owner, initialStep }: { profile: HostedProfile; setup: IssuingSetup; issuer: IssuerDetails | null; owner: boolean; initialStep?: SetupStep }) {
   const t = useT();
+  const navigate = useNavigate();
   const writable = useWritableFor(profile) && owner;
   const counters = useIssuingCounters(profile.id);
   const logoUrl = useIssuerLogoUrl(profile.id, setup.hasLogo);
@@ -142,20 +152,40 @@ function Workspace({ profile, setup, issuer, owner, initialStep }: { profile: Ho
   // What the open step's form holds, over what is saved: the letterhead follows the typing (AC3).
   const [draft, setDraft] = useState<Partial<PaperModel>>({});
   const nextNumber = counters.data?.counters.find((c) => c.docType === 'TAX_INVOICE')?.next ?? 1;
-  const model = { ...paperOf(issuer, logoUrl, nextNumber), ...draft, logoUrl };
+  const model = { ...paperOf(issuer, logoUrl, nextNumber, businessDetailsOn(useMeOrNull())), ...draft, logoUrl };
 
   const go = (step: SetupStep) => {
     setDraft({});
     setCurrent(step);
   };
   const advance = () => go(SETUP_STEPS[SETUP_STEPS.indexOf(current) + 1] ?? 'taxAuthority');
-  const preview = useCallback((patch: Partial<PaperModel>) => setDraft((d) => ({ ...d, ...patch })), []);
+  // MUT-1615 (DOCUMENT_LOOK_V2): on the Defaults step the left column is the real PDF, drawn as the choices change. An
+  // empty patch (the logo step's upload) or an image change draws it again with the saved images.
+  const lookOn = documentLookOn(useMeOrNull());
+  const showPdf = lookOn && current === 'defaults' && issuer !== null;
+  const [imagesRev, setImagesRev] = useState(0);
+  const bumpImages = useCallback(() => setImagesRev((n) => n + 1), []);
+  const preview = useCallback(
+    (patch: Partial<PaperModel>) => {
+      if (Object.keys(patch).length === 0) bumpImages();
+      setDraft((d) => ({ ...d, ...patch }));
+    },
+    [bumpImages],
+  );
+  const imagesKey = `${setup.hasLogo}-${setup.hasSignature}-${setup.hasStamp}-${imagesRev}`;
+  const choice = {
+    style: model.style,
+    accent: 'accent' in draft ? (draft.accent ?? null) : isAccentKey(issuer?.accent) ? issuer.accent : null,
+    language: model.language,
+    signLine: draft.signLine ?? issuer?.signLine ?? false,
+    signerName: draft.signerName ?? issuer?.signerName ?? '',
+  };
   const n = SETUP_STEPS.indexOf(current) + 1;
   const stepProps = { profileId: profile.id, onPreview: preview, onDone: advance };
 
   return (
-    <div className="hp-setup-columns">
-      <Letterhead model={model} current={current} done={done} onPick={go} />
+    <div className={showPdf ? 'hp-setup-columns hp-setup-columns--look' : 'hp-setup-columns'}>
+      {showPdf ? <LetterheadPreview profileId={profile.id} choice={choice} imagesKey={imagesKey} /> : <Letterhead model={model} current={current} done={done} onPick={go} />}
       <section className="hp-setup-panel" aria-labelledby="hp-setup-step-title">
         <p className="hp-setup-progress" role="status" data-testid="setup-progress">
           {t('hosted.invoicing.progress', { done: String(done.size) })}
@@ -173,11 +203,16 @@ function Workspace({ profile, setup, issuer, owner, initialStep }: { profile: Ho
         ) : current === 'logo' ? (
           <LogoStep {...stepProps} hasLogo={setup.hasLogo} />
         ) : current === 'defaults' ? (
-          <DefaultsStep {...stepProps} issuer={issuer} />
+          <DefaultsStep {...stepProps} issuer={issuer} hasSignature={setup.hasSignature} hasStamp={setup.hasStamp} imagesKey={imagesKey} onImagesChanged={bumpImages} />
         ) : current === 'numbering' ? (
           <NumberingStep {...stepProps} answered={setup.steps.numbering === 'done'} counters={counters.data} />
         ) : (
-          <TaxAuthorityStep profileId={profile.id} onDone={() => go(SETUP_STEPS.find((step) => setup.steps[step] === 'todo' && REQUIRED_STEPS.has(step)) ?? 'taxAuthority')} />
+          <TaxAuthorityStep profileId={profile.id} onDone={() => {
+            const next = afterTaxAuthority(setup.steps);
+            if (next) go(next);
+            else void navigate({ to: `/p/${profile.id}` });
+          }}
+          />
         )}
       </section>
     </div>

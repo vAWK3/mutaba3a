@@ -9,6 +9,10 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       "phone",
       "web"
     ],
+    "features": [
+      "settings",
+      "client-books"
+    ],
     "title": {
       "ar": "دعوة المحاسب",
       "en": "Invite your accountant",
@@ -47,7 +51,7 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       }
     ],
     "note": {
-      "ar": "يمكنك إيقاف وصوله في أي وقت. وفي الصفحة نفسها ينزّل لك «تنزيل فترة» تقرير Excel والإيصالات في ملف مضغوط. ويتيح «إنشاء رابط برمز» مشاركة فترة دون دعوة: الرمز من 4 إلى 8 أرقام، فأرسله في رسالة منفصلة عن الرابط، ويُقفل الرابط بعد 5 رموز خاطئة.",
+      "ar": "يمكنك إيقاف وصوله في أي وقت. وفي الصفحة نفسها يحمّل لك «تحميل فترة» تقرير Excel والإيصالات في ملف مضغوط. ويتيح «إنشاء رابط برمز» مشاركة فترة دون دعوة: الرمز من 4 إلى 8 أرقام، فأرسله في رسالة منفصلة عن الرابط، ويُقفل الرابط بعد 5 رموز خاطئة.",
       "en": "You can stop their access at any time. On the same page, Download a period gives you the Excel report and the receipts as a zip. Create a link with a PIN shares a period without an invite: the PIN is 4 to 8 digits, send it separately from the link, and the link locks after 5 wrong PINs.",
       "he": "אפשר להפסיק את הגישה שלו בכל עת. באותו עמוד, «הורדת תקופה» מוריד לכם דוח Excel והקבלות בקובץ דחוס. «יצירת קישור עם PIN» משתף תקופה בלי הזמנה: הקוד הוא בין 4 ל-8 ספרות, שלחו אותו בהודעה נפרדת מהקישור, והקישור ננעל אחרי 5 קודים שגויים."
     },
@@ -62,6 +66,10 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     "surfaces": [
       "portal",
       "web"
+    ],
+    "features": [
+      "settings",
+      "client-books"
     ],
     "title": {
       "ar": "إضافة شريك مالك",
@@ -117,6 +125,11 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       "portal",
       "phone",
       "web"
+    ],
+    "features": [
+      "expenses",
+      "reports",
+      "statements"
     ],
     "title": {
       "ar": "افحص دفاترك بعد رفع دفعة",
@@ -179,6 +192,9 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     "surfaces": [
       "portal",
       "web"
+    ],
+    "features": [
+      "settings"
     ],
     "title": {
       "ar": "ربط Claude",
@@ -244,6 +260,10 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       "portal",
       "web"
     ],
+    "features": [
+      "income-drawer",
+      "expense-drawer"
+    ],
     "title": {
       "ar": "التحويل بين العملات",
       "en": "Convert between currencies",
@@ -305,6 +325,9 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     "surfaces": [
       "web"
     ],
+    "features": [
+      "home"
+    ],
     "title": {
       "ar": "إنشاء حساب من الهاتف",
       "en": "Create your account on the phone"
@@ -355,6 +378,10 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       "portal",
       "web"
     ],
+    "features": [
+      "income",
+      "documents"
+    ],
     "title": {
       "ar": "فواتير أصدرتها في نظام آخر",
       "en": "Invoices issued in another system",
@@ -402,9 +429,9 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       }
     ],
     "note": {
-      "ar": "تُصدر كل فواتيرك خارج «متابعة»؟ تحت «أنت» افتح «الفوترة» وفعّل «نُصدر الفواتير في نظام آخر».",
-      "en": "Issue all your invoices elsewhere? Under You, open Invoicing and turn on We issue invoices in another system.",
-      "he": "את כל החשבוניות שלכם אתם מפיקים מחוץ ל-MTB3A? תחת «אתם» פתחו «הפקת מסמכים» והפעילו «אנחנו מפיקים חשבוניות במערכת אחרת»."
+      "ar": "تُصدر كل فواتيرك خارج «متابعة»؟ تحت «أنت» افتح «الفوترة» وفعّل «أُصدر فواتيري من برنامج آخر».",
+      "en": "Issue all your invoices elsewhere? Under You, open Invoicing and turn on I issue my invoices in another program.",
+      "he": "את כל החשבוניות שלכם אתם מפיקים מחוץ ל-MTB3A? תחת «אתם» פתחו «הפקת מסמכים» והפעילו «החשבוניות שלי מופקות בתוכנה אחרת»."
     },
     "ifStuck": {
       "ar": "الصف الذي يطابق قيدًا في «المستحق» أو «المستلَم» يعرض «إرفاق والتالي». والفاتورة الموجودة مسبقًا عليها «مكرّرة».",
@@ -418,6 +445,11 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       "portal",
       "phone",
       "web"
+    ],
+    "features": [
+      "income",
+      "documents",
+      "issue-document"
     ],
     "title": {
       "ar": "إصدار أول فاتورة",
@@ -483,6 +515,11 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       "phone",
       "web"
     ],
+    "features": [
+      "owed",
+      "income",
+      "customer"
+    ],
     "title": {
       "ar": "المستحق والدفعات",
       "en": "Owed and payments",
@@ -545,6 +582,10 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       "portal",
       "web"
     ],
+    "features": [
+      "expenses",
+      "expense-drawer"
+    ],
     "title": {
       "ar": "الإيصالات بالبريد",
       "en": "Receipts by email",
@@ -600,6 +641,13 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       "portal",
       "phone",
       "web"
+    ],
+    "features": [
+      "home",
+      "income",
+      "expenses",
+      "income-drawer",
+      "expense-drawer"
     ],
     "title": {
       "ar": "تسجيل الدخل والمصروفات",
@@ -663,6 +711,11 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       "phone",
       "web"
     ],
+    "features": [
+      "expenses",
+      "expense-drawer",
+      "needs-receipt"
+    ],
     "title": {
       "ar": "مسح إيصال",
       "en": "Scan a receipt"
@@ -718,6 +771,10 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       "portal",
       "web"
     ],
+    "features": [
+      "statements",
+      "needs-receipt"
+    ],
     "title": {
       "ar": "اعرف كم تبقّى لك",
       "en": "See what you kept",
@@ -771,6 +828,10 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     "surfaces": [
       "portal",
       "web"
+    ],
+    "features": [
+      "reports",
+      "home"
     ],
     "title": {
       "ar": "اعرف أين ذهب مالك ومن دفع",
@@ -834,6 +895,10 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       "phone",
       "web"
     ],
+    "features": [
+      "statements",
+      "needs-receipt"
+    ],
     "title": {
       "ar": "مشاركة رسالة البنك",
       "en": "Share a bank text"
@@ -867,11 +932,11 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       }
     ],
     "note": {
-      "ar": "إن شاركت أكثر من رسالة فتُراجَع واحدة بعد الأخرى. «تخطّي» لا يحفظ شيئًا من الرسالة.",
+      "ar": "إن شاركت أكثر من رسالة فتُراجَع واحدة بعد الأخرى. «تخطَّ» لا يحفظ شيئًا من الرسالة.",
       "en": "Share several messages and you review them one by one. Skip saves nothing from that one."
     },
     "ifStuck": {
-      "ar": "إن ظهرت عبارة «لم يُعثر على مبلغ في النص المشارَك. اكتبه» فاكتب المبلغ بنفسك ثم احفظ.",
+      "ar": "إن ظهرت عبارة «لم نجد مبلغًا في النص المشارك. اكتبه بنفسك» فاكتب المبلغ ثم احفظ.",
       "en": "If it says No amount found in the shared text, type the amount yourself, then save."
     }
   },
@@ -881,6 +946,10 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       "portal",
       "phone",
       "web"
+    ],
+    "features": [
+      "issue-document",
+      "settings"
     ],
     "title": {
       "ar": "الربط بسلطة الضرائب",
@@ -940,6 +1009,7 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     },
     "source": {
       "url": "https://www.gov.il/he/departments/israel_tax_authority/govil-landing-page",
+      "reviewedAt": "2026-12-08",
       "label": {
         "ar": "صفحة سلطة الضرائب",
         "en": "The Tax Authority's page",

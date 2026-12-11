@@ -153,7 +153,7 @@ export const IL_FIXTURE: PackFixture = {
     files: uniformFileGolden,
   },
   route: {
-    issuer: { legalName: 'Barmajiyat Ltd.', vatId: '515151512', dealerType: 'COMPANY', city: 'Nazareth', country: 'IL' },
+    issuer: { legalName: 'Barmajiyat Ltd.', vatId: '515151512', dealerType: 'COMPANY', address: 'Main St 1', city: 'Nazareth', phone: '0501234567', country: 'IL' },
     document: (customerId) => ({
       docType: 'TAX_INVOICE',
       documentDate: '2026-11-05',

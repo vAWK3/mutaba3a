@@ -1,6 +1,6 @@
 # Design brief: one business profile, plans rest on limits (no "firm" kind)
 
-Status: DRAFT for Basel's approval. Date: 2026-11-29. Ticket: none yet (propose an epic under the plans work, MUT-702/731/949).
+Status: DRAFT for Basel's approval. Date: 2026-11-29; amended 2026-12-10 (§2a, D5 to D7 decided by Basel 2026-12-10). Ticket: none yet (propose an epic under the plans work, MUT-702/731/949).
 Origin: Basel, 2026-11-29: "remove the separation between business and firm; pricing and plans rest on invoice/scan limits, roles, users, members, not on naming."
 
 ## 1. Problem
@@ -19,6 +19,30 @@ Today a business becomes a "firm" through a flag (`Organization.firmEnabledAt`, 
 2. **Settings, not modes.** Expense approval (off by default), month close and bills are per-profile settings any owner can reach. Approval and month close only matter once there are members, so the settings stay out of sight until then (no explainer text).
 3. **Plans are limit tables.** Add the missing axis, members, to `PLAN_LIMITS` (data, operator-editable under MUT-949). Plan names stay as labels; nothing in the code branches on a plan's name except through its limits and `PLAN_FEATURES`.
 4. **Malafat is its own axis**, not a profile kind: "connected to Malafat" (Integration MALAFAT, `memberSyncAt`, `writerOfRecord`). It may bind to any owned Business profile that is not the built-in Personal one. MUT-721 changes from "Firm only" to "Business only".
+
+## 2a. Amendment 2026-12-10 (Basel): team access is a per-user flag, only on Business profiles
+
+Basel, 2026-12-10: "not only firms: a business-profile setting like invite teams, and a user flag to turn the feature on for them or not; personal profiles stay personal."
+
+- **A per-user feature flag `team_access`** (`UserFeatureGrant`, `server/src/features.ts`, granted by the operator, off until granted), checked on the profile's **owner**, like `invoicing` (MUT-568) and `accountant_access` (MUT-577): co-owners, bookkeepers and submitters see what the owner's flag allows. It replaces "an operator enables firm features on this profile" and the owner's firm request.
+- **Only Business profiles.** The built-in personal profile and any profile typed PERSONAL never take members (409 `PERSONAL_PROFILE` / `NOT_BUSINESS`, as owner-invites already refuse). They stay personal whatever the flag says.
+- **Where the owner meets it:** a "Team" section on the Business profile (the Members section of §5), shown once the owner holds the flag. Invite Bookkeeper or Submitter, remove, resend, revoke: the MUT-306/MUT-1130 flow, unchanged. A person without the flag sees nothing.
+- **The gate:** `teamFeaturesOn(organization)` becomes `teamFeaturesOn(organization, ownerHasTeamAccess)`: on for a Business profile whose owner holds `team_access`, or whose members Malafat syncs (`memberSyncAt`). Members already on a profile keep their roles if the owner's flag is later removed (invites stop, existing members stay; D6, decided).
+- **Plans stay the second gate.** Once MUT-959 lands, the `members` limit and `PLAN_FEATURES` still apply on top: the flag says "may use teams", the plan says "how many". During the pilot the flag alone is enough (no plan check).
+- **Operator:** the existing per-user feature screen gains `team_access` (label, sub and turn-off copy in `hosted.operator.features.team_access.*`). The Firms screen and the firm request are removed by MUT-960.
+
+### 2b. What `firmEnabledAt` does today, and what replaces it (for D5)
+
+The flag started as "this business is a firm" and now carries four unrelated jobs:
+
+| Job | Where it reads the flag | Replacement |
+|---|---|---|
+| Team: roles, invites, members, default role of a new membership (`BOOKKEEPER` instead of `OWNER`) | `teamFeaturesOn`, `firmRoleOf`, `roleForNewMembership` | `team_access` on the owner (§2a); the role comes from the invitation, never from a default |
+| Approval and month close | `approvalRequired`, `periodLockApplies` | per-profile settings; they matter only while a profile has members, so they stay out of sight until then; the month lock stays on while a watermark is set (already true today) |
+| Books-grade fields: VAT and allocation number on expenses, vendor VAT defaults, "can't claim" counts on the accountant desk | `expenseContextOf().firm`, `vendorDefaults`, `clientDeskCounts` | Business profile type (what Bills did in MUT-1448/ADR-480: "business profiles only; firm-only before"); nothing to do with teams |
+| Malafat sync turns it on as a side effect | `prisma.ts` integration enable | not needed: `memberSyncAt` already opens teams |
+
+Decided (D5, Basel 2026-12-10): retire `firmEnabledAt`. It has already stopped being the gate for Bills, and the books-grade fields were never about teams. After this, "firm" survives only as a plan label and Malafat's own word.
 
 ## 3. Plan limits (numbers are proposals; Basel sets them)
 
@@ -90,7 +114,11 @@ Count: 47 files under `server/src` and `src/hosted` mention the firm flag today;
 - D2: approval, month close and bills open to every business (default), or Business and up only?
 - D3: do FIRM subscriptions stay bound to one organization, or become person-level like the other tiers?
 - D4: Arabic and Hebrew word for the members section.
+- D5 DECIDED (Basel, 2026-12-10): retire `firmEnabledAt` as in §2b (team to `team_access`, books-grade fields to Business type, approval and month close to settings).
+- D6 DECIDED: when an owner's `team_access` is removed, existing members keep their access; only new invites stop.
+- D7 DECIDED: the flag alone is enough during the pilot; the plan `members` limit (MUT-959) is switched on later.
+- Open: §3 numbers here (members Business 3, Firm 15) differ from MUT-959's text (2 and 6, "approved 2026-11-29"). Confirm which stands.
 
 ## 10. Override log
 
-Overrides ADR-099 decision 1 ("a firm is an organization with `firmEnabledAt`, enabled by an operator") and the MUT-300 request flow. Does not touch ADR-099 roles, approval, bills or month close, only who may turn them on. Adjusts MUT-721 (Malafat binds to Business, not Firm).
+Overrides ADR-099 decision 1 ("a firm is an organization with `firmEnabledAt`, enabled by an operator") and the MUT-300 request flow; since 2026-12-10 the replacement is the per-user `team_access` flag on a Business profile's owner (§2a), not capability from membership alone. Does not touch ADR-099 roles, approval, bills or month close, only who may turn them on. Adjusts MUT-721 (Malafat binds to Business, not Firm).

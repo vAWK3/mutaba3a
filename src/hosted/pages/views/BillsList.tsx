@@ -13,6 +13,7 @@ import { Empty, QueryView } from '../../components/QueryView';
 import { SupplierDateBar } from '../../components/SupplierDateFilters';
 import { clearedSupplierDate, hasSupplierDate, matchesSupplierDate, suppliersOf } from '../../data/supplierDateFilter';
 import { useBills, usePayablesSummary } from '../../data/billQueries';
+import { useExpenseVatPeriod } from '../../data/expenseQueries';
 import { billsVisible, billsWritable, payablesBlock, BILL_FILTERS, type BillFilter } from '../../data/billRules';
 import type { BillPane, BillsPageSearch } from '../../data/filters';
 import { DecimalAmount } from '../../format/DecimalAmount';
@@ -41,7 +42,7 @@ export function BillsPage({ search, setSearch }: BillsPageProps) {
   if (!billsVisible(profile, local)) {
     return (
       <>
-        <PageHeader title={t('hosted.destinations.expenses')} />
+        <PageHeader help="bills" title={t('hosted.destinations.expenses')} />
         <ExpensesNav active={'bills'} />
         <Empty title={t('hosted.bills.notHere')} />
       </>
@@ -61,10 +62,16 @@ function BillsList({ profile, search, setSearch }: BillsPageProps & { profile: H
   const canWrite = billsWritable(profile, writable);
   const payables = usePayablesSummary(profile.id, true);
   const currency = pickCurrency(payables.data, search.currency, profile.defaultCurrency);
-  const list = useBills(profile.id, { status: search.status, currency });
   const today = todayInZone(profile.timezone);
+  // MUT-1486: the suppliers offered come from the unfiltered list; the supplier and the dates narrow on the server, so a long list is searched whole.
+  const everything = useBills(profile.id, { status: search.status, currency });
+  const vendorId = search.supplier ? everything.data?.find((bill) => bill.vendor === search.supplier)?.vendorId ?? undefined : undefined;
+  const narrowedList = useBills(profile.id, { status: search.status, currency, ...(vendorId ? { vendorId } : {}), ...(search.from ? { from: search.from } : {}), ...(search.to ? { to: search.to } : {}) });
+  const list = hasSupplierDate(search) ? narrowedList : everything;
+  const vatPeriod = useExpenseVatPeriod(profile.id);
+  const presets = { today, vatPeriod: vatPeriod.data ? { startDate: vatPeriod.data.startDate, endDate: vatPeriod.data.endDate } : null };
 
-  const suppliers = useMemo(() => suppliersOf((list.data ?? []).map((bill) => ({ supplier: bill.vendor }))), [list.data]);
+  const suppliers = useMemo(() => suppliersOf((everything.data ?? []).map((bill) => ({ supplier: bill.vendor }))), [everything.data]);
   const rows = useMemo<BillRow[] | undefined>(
     () => list.data?.filter((bill) => matchesSupplierDate({ supplier: bill.vendor, date: bill.dueDate }, search)).map((bill) => ({ id: bill.id, bill })),
     [list.data, search],
@@ -109,7 +116,7 @@ function BillsList({ profile, search, setSearch }: BillsPageProps & { profile: H
 
   return (
     <>
-      <PageHeader title={t('hosted.destinations.expenses')}>{addButton}</PageHeader>
+      <PageHeader help="bills" title={t('hosted.destinations.expenses')}>{addButton}</PageHeader>
       <ExpensesNav active={'bills'} />
       <PayablesStrip summary={payables.data} currency={currency} />
       <div className="hp-strip-row hp-bills-bar">
@@ -118,7 +125,7 @@ function BillsList({ profile, search, setSearch }: BillsPageProps & { profile: H
           <SegmentedTabs<Currency> options={currencies.map((value) => ({ value, label: value }))} value={currency} onChange={(next) => patch({ currency: next })} />
         )}
       </div>
-      <SupplierDateBar view="bills" filters={search} suppliers={suppliers} onChange={(next) => setSearch({ ...clearedSupplierDate(search), ...next })} />
+      <SupplierDateBar view="bills" filters={search} suppliers={suppliers} presets={presets} onChange={(next) => setSearch({ ...clearedSupplierDate(search), ...next })} />
       {payables.data && <p className="hp-asof">{t('hosted.overview.asOf', { date: formatDay(payables.data.asOf, language) })}</p>}
       <QueryView
         queries={[list]}

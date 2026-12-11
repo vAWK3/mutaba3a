@@ -59,6 +59,8 @@ live_label          = false
 # Switch rollout (Basel, 2026-11-27; docs/operations/before-release.md): off until that section's stage says so.
 # accountant_messages = false       # MUT-980/981: templates, preview, sending and the minute dispatch job (after both migrations, Basel's sign-off of the starter copy, MUT-979, and of the cadence and caps, MUT-977)
 # payroll = false                   # MUT-992: employees and their documents (after the migrations; Basel turns it on at the release, MUT-1000)
+# review_inbox = false              # MUT-1489: To review for money in and out (/v1/review*); on after QA of MUT-1491 and MUT-1492
+# document_actions = false          # MUT-1589: the issued document's new page (status line, PDF as the page, bottom bar); on after QA
 # client_identity = false           # MUT-1406: business profiles' tax identity (after the migration and the ID backfill job; on after QA)
 # vat_period_reminders = false      # MUT-782: VAT period reminders and "all receipts sent"; adds the daily sweep job (after the migration)
 # MUT-1222 (Moments): Basel decides at the release (MUT-1222). All three stay false until then; the holdout salt is generated (moments.tf).
@@ -66,6 +68,10 @@ live_label          = false
 # moments_learning  = false         # MUT-1230: nightly learned rhythm and budget multiplier (needs moments_engine and the migration)
 # product_news_mail = false         # MUT-1233: the monthly product-news email (needs the migration and the privacy policy live)
 # accountant_provisioning = false   # stage 5: the portal desk and claim page live, TD-361 settled; adds the daily sweep job
+# document_send = false             # MUT-1435: send an issued document to a customer by email; on after QA of the epic MUT-1400 portal and phone
+# document_sms = false              # MUT-1436: the SMS channel of that send; needs document_send, the two SMS secrets (sms.tf) and sms_provider_url
+# business_details = false        # MUT-1606 (ADR-488): the business's transfer details and answer; on with MUT-1578/1580 and the phone twins
+# cheques = false                 # MUT-1443 (ADR-493): cheques received and paid with; on after QA with MUT-1415/MUT-1480
 # accountant_trials = false        # MUT-1351 (ADR-469): the accountant's trial at set-up; needs accountant_provisioning; adds the daily accountant-trial mail job
 # support_desk = false              # MUT-1240 (ADR-470): Ask for help; on once S1a-S1d are merged and the security review is done
 # support_ai_drafts = false         # MUT-1244 (ADR-471): AI drafts for staff; on only after eval:support passes

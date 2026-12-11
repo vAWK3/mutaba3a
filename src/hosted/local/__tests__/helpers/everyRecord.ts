@@ -240,9 +240,19 @@ export async function storeWithEveryRecord(): Promise<MemoryLedgerStore> {
   }
 
   // paymentAccounts (MUT-1472): a labelled card, and an archived bank account with its bank code, added by nobody known
-  await store.paymentAccounts.create({ organizationId: org, kind: 'CARD', label: 'Isracard', tail: '4417', bankCode: null, currency: 'ILS', isDefault: true, createdByUserId: user.id }, AT);
+  await store.paymentAccounts.create({ organizationId: org, kind: 'CARD', label: 'Isracard', issuer: 'Isracard', tail: '4417', bankCode: null, currency: 'ILS', isDefault: true, createdByUserId: user.id }, AT);
   const bank = await store.paymentAccounts.create({ organizationId: org, kind: 'BANK', label: null, tail: '0042', bankCode: '12', currency: null, isDefault: false, createdByUserId: null }, AT);
   await store.paymentAccounts.update(org, bank.id, bank.version, { archived: true }, LATER);
+  // MUT-1606 (format 32): the account printed on invoices, with its full transfer details
+  await store.paymentAccounts.create({ organizationId: org, kind: 'BANK', label: null, tail: '4417', bankCode: '12', currency: 'ILS', isDefault: true, createdByUserId: user.id, transfer: { bankName: 'Bank Hapoalim', branchCode: '532', accountNumber: '284417', holderName: 'Rana Saleh', iban: 'IL720125320000000284417' }, onDocuments: true }, AT);
+  // cheques (MUT-1443, format 34): a Received paid by a post-dated cheque, with its drawer, deposited; and a bare one bounced
+  const chequeFields = { number: '123', bankCode: '12', branch: '600', account: '987654', drawerName: 'Rana Saleh', payeeName: null, imageFileId: null, readId: null, handedOn: '2026-10-08', recordedOn: '2026-10-08', bundleId: null };
+  const chequeIn = (await store.payments.create({ organizationId: org, customerId: customer.id, projectId: null, currency: 'ILS', amountMinor: 1_500n, receivedOn: '2026-10-08', method: 'CHEQUE', reference: null, receiptNumber: null, notes: null, replacesPaymentId: null, requestId: null, createdByUserId: user.id, origin: 'CAPTURE', captureSource: null, allocations: [], cheque: { ...chequeFields, maturityOn: '2026-11-08' } }, AT)).payment;
+  const deposited = (await store.cheques.forPayments(org, [chequeIn.id])).get(chequeIn.id)!;
+  await store.cheques.setState(org, deposited.id, deposited.version, ['IN_HAND'], 'DEPOSITED', '2026-10-09', LATER);
+  const bare = (await store.payments.create({ organizationId: org, customerId: customer.id, projectId: null, currency: 'ILS', amountMinor: 900n, receivedOn: '2026-10-08', method: 'CHEQUE', reference: null, receiptNumber: null, notes: null, replacesPaymentId: null, requestId: null, createdByUserId: null, origin: 'CAPTURE', captureSource: null, allocations: [], cheque: { ...chequeFields, drawerName: null, maturityOn: '2026-10-08', bundleId: '00000000-0000-4000-8000-0000000000b1' } }, AT)).payment;
+  const toBounce = (await store.cheques.forPayments(org, [bare.id])).get(bare.id)!;
+  await store.cheques.bounce(org, toBounce.id, toBounce.version, '2026-10-10', LATER, null);
 
   await fillEveryNullableField(store, org, user.id, { customer: customer.id, project: project.id, posted: posted.receivable.id, fixed: fixed.agreement.id, retainer: retainer.agreement.id });
   return store;
@@ -309,7 +319,7 @@ async function fillEveryNullableField(store: MemoryLedgerStore, org: string, use
   await store.integrations.disconnect(integration.id, LATER);
 
   // custs, projs: with every contact field and a VAT treatment, then archived
-  const archivedClient = await store.customers.create({ organizationId: org, name: 'Old client', email: 'old@client.ps', phone: '+970590000000', notes: 'Moved away', vatTreatment: 'STANDARD_RATED', taxId: '516123452', address: '5 Herzl St, Haifa' }, AT);
+  const archivedClient = await store.customers.create({ organizationId: org, name: 'Old client', email: 'old@client.ps', phone: '+970590000000', notes: 'Moved away', vatTreatment: 'STANDARD_RATED', taxId: '516123452', address: '5 Herzl St, Haifa', kind: 'BUSINESS', contactName: 'Dana Levi' }, AT);
   // MUT-660: a documents preference, so the fingerprint sees the field with a value.
   await store.customers.update(org, archivedClient.id, archivedClient.version, { documentsPreference: 'NO_DOCUMENT' }, AT);
   const archivedMatter = await store.projects.create({ organizationId: org, customerId: archivedClient.id, name: 'Old matter', currency: 'ILS', vatTreatment: 'STANDARD_RATED' }, AT);
@@ -466,4 +476,15 @@ async function fillEveryNullableField(store: MemoryLedgerStore, org: string, use
 
   // inbox: with its capture source
   await store.inboxEntries.create({ userId, kind: 'INCOME', amountMinor: 50_000n, currency: 'ILS', occurredOn: '2026-10-04', note: null, captureSource: 'ios' }, AT);
+
+  // cheques (MUT-1443): the cheques the business paid with arrive on a device only in a records file made from a hosted
+  // account (bills are hosted only): one on a bill payment with its payee, photo and reading, one on an expense, returned.
+  // A copy: restore() refills the store's own maps from it.
+  const snapshot = structuredClone(store.snapshot());
+  const cheques = snapshot.maps.cheques;
+  const [received] = [...cheques.values()];
+  const issued = { ...received!, direction: 'ISSUED' as const, paymentId: null, drawerName: null, payeeName: 'Yellow Cab', imageFileId: '00000000-0000-4000-8000-0000000000c1', readId: '00000000-0000-4000-8000-0000000000c2', state: 'ISSUED' as const, previousState: null, bundleId: null };
+  cheques.set('00000000-0000-4000-8000-0000000000c3', { ...issued, id: '00000000-0000-4000-8000-0000000000c3', billPaymentId: '00000000-0000-4000-8000-0000000000c4', expenseId: null });
+  cheques.set('00000000-0000-4000-8000-0000000000c5', { ...issued, id: '00000000-0000-4000-8000-0000000000c5', billPaymentId: null, expenseId: '00000000-0000-4000-8000-0000000000c6', state: 'RETURNED', previousState: 'ISSUED' });
+  store.restore(snapshot);
 }

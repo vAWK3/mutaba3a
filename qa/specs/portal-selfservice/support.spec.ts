@@ -128,7 +128,7 @@ async function personAsks(name: string, category: string, body: string): Promise
   return { email, session, thread: await askSupport(session, category, body) };
 }
 
-const queueRow = (page: Page, threadId: string) => page.locator('.hp-operator-support-row').filter({ has: page.locator(`a[href$="/operator/support/${threadId}"]`) });
+const queueRow = (page: Page, threadId: string) => page.locator('.hp-operator-support-row').filter({ has: page.locator(`a[href*="/operator/support/${threadId}"]`) });
 const threadDrawer = (page: Page, title: string) => page.getByRole('dialog', { name: title });
 
 test('An operator opens a thread from the queue, adds a note, inserts a saved reply and sends it; the person gets it in the app and by email', { tag: '@portal-selfservice.support.operator-reply' }, async ({ page, step }) => {
@@ -202,12 +202,15 @@ test('Closing a thread asks how it ended, and a closed thread can be reopened', 
     await expect(dialog.getByText('Closed · Answered')).toBeVisible();
     await expect(dialog.getByRole('textbox', { name: 'Message' })).toHaveCount(0);
   });
-  await step('Choose Closed above the queue', async () => {
+  await step('Close the drawer and choose Closed above the queue', async () => {
+    // The thread drawer covers the queue's filters, so it closes first (a person does the same).
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(queueRow(page, asked.thread.id)).toHaveCount(0);
     await page.getByRole('button', { name: 'Closed', exact: true }).click();
     await expect(queueRow(page, asked.thread.id)).toContainText('Closed · Answered');
   });
-  await step('Reopen the thread', async () => {
+  await step('Open the closed thread and reopen it', async () => {
+    await queueRow(page, asked.thread.id).locator('a').first().click();
     await dialog.getByRole('button', { name: 'Reopen' }).click();
     await expect(dialog.getByRole('textbox', { name: 'Message' })).toBeVisible();
   });

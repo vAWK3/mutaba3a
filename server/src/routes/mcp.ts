@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { authenticateAgent, type AgentAuthOptions } from '../auth/agent-auth.js';
 import type { AppEnv } from '../auth/middleware.js';
 import { createMcpServer, type McpToolOptions } from '../mcp/server.js';
+import type { McpTelemetry } from '../mcp/telemetry.js';
 import type { ErrorReporter } from '../observability/reporter.js';
 import type { LedgerStore } from '../repositories/ports.js';
 
@@ -15,6 +16,8 @@ export interface McpRouteOptions extends AgentAuthOptions {
   version: string;
   /** MUT-436: what the write and receipt tools need (inbox switch, attachments, the receipts library). */
   tools: McpToolOptions;
+  /** MUT-1390: `mcp_tool_called` sink. */
+  telemetry?: McpTelemetry;
 }
 
 /**
@@ -56,6 +59,7 @@ export function mcpRoutes(options: McpRouteOptions): Hono<AppEnv> {
       requestId: c.get('requestId'),
       version: options.version,
       tools: options.tools,
+      telemetry: options.telemetry,
     });
     // No sessionIdGenerator: stateless mode, a fresh server per request.
     const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true });

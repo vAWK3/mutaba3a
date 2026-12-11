@@ -53,7 +53,7 @@ const userInput = (prefix: string, over: Partial<CreateUserInput> = {}): CreateU
 });
 const issuer = (dealerType: DealerType): IssuerDetailsInput => ({
   legalName: 'Café Nour', vatId: '515000009', vatIdScheme: 'IL_TAX_ID', country: 'IL', dealerType, address: null, city: null, phone: null, email: null, website: null,
-  pricesIncludeVat: false, ink: 'BLACK', documentStyle: 'PROFESSIONAL', defaultLanguage: 'ar', paymentTermsDays: null, bankDetails: null, footerNote: null, offerAfterSave: true, defaultDocumentsPreference: 'ON_PAYMENT',
+  pricesIncludeVat: false, ink: 'BLACK', documentStyle: 'PROFESSIONAL', defaultLanguage: 'ar', paymentTermsDays: null, bankDetails: null, footerNote: null, offerAfterSave: true, offerSendAfterIssue: false, accent: null, signLine: false, signerName: null, defaultDocumentsPreference: 'ON_PAYMENT',
 });
 
 interface World {

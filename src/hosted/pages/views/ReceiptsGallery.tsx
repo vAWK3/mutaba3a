@@ -67,7 +67,7 @@ export function ReceiptsGallery({ search, setSearch, active = 'review' }: Galler
 
   return (
     <>
-      <PageHeader title={t('hosted.expenses.title')} />
+      <PageHeader help="expenses" title={t('hosted.expenses.title')} />
       <ExpensesNav active={active} layout={active === 'receipts' ? 'grid' : undefined} />
       {availability === 'checking' && <Skeleton rows={SKELETON_ROWS} />}
       {availability === 'off' && <ReceiptsUnavailable />}

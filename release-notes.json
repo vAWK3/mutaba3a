@@ -1,4 +1,34 @@
 {
+  "0.14.0": {
+    "en": [
+      "Expenses and Income lead with their documents: Without receipt, Without document, and To attach.",
+      "Expense rows show the receipt's picture and a Bill mark.",
+      "To review: one list for everything waiting, money in and out.",
+      "Documents: search, sort and pick a month; filter by state; select several to send or download as one zip.",
+      "A document opens beside the list, as the page itself, with its status and actions. Record a payment from it.",
+      "Send a document to your customer by email. Customers can be a person or a business, with a contact name.",
+      "Business details: business type, company and ID numbers, and tax files.",
+      "Invoices can carry your bank details for payment by bank transfer, and a due date.",
+      "Accountants: client numbers, find a client by any detail, and a gallery of a client's documents.",
+      "Each profile has its own settings page, from the profile chip. Reports is in More.",
+      "Help on every page.",
+      "Improvements and fixes."
+    ],
+    "ar": [
+      "المصاريف والدخل تبدأ بمستنداتها: بلا إيصال، بلا مستند، وللإرفاق.",
+      "صفوف المصاريف تعرض صورة الإيصال وعلامة الفاتورة.",
+      "للمراجعة: قائمة واحدة لكل ما ينتظر، للدخل والمصاريف.",
+      "المستندات: ابحث ورتّب واختر شهرًا، وصفّ حسب الحالة، وحدّد عدة مستندات لإرسالها أو تنزيلها في ملف مضغوط واحد.",
+      "يُفتح المستند بجانب القائمة كصفحة كاملة، مع حالته وإجراءاته. سجّل دفعة من داخله.",
+      "أرسل المستند إلى زبونك بالبريد. الزبون شخص أو مصلحة، مع اسم جهة الاتصال.",
+      "تفاصيل المصلحة: نوع المصلحة، ورقم الشركة ورقم الهوية، وملفات الضريبة.",
+      "يمكن أن تحمل فواتيرك تفاصيل حسابك البنكي للدفع بحوالة بنكية، وتاريخ الاستحقاق.",
+      "المحاسبون: أرقام العملاء، والبحث عن عميل بأي تفصيل، ومعرض لمستندات العميل.",
+      "لكل ملف صفحة إعدادات تُفتح من الملف المختار أعلى الصفحة. التقارير صارت في «المزيد».",
+      "مساعدة في كل صفحة.",
+      "تحسينات وإصلاحات."
+    ]
+  },
   "0.13.0": {
     "en": [
       "Expenses is one page: To review, Bills, Receipts and Needs receipt.",

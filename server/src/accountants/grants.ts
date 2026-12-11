@@ -6,6 +6,7 @@ import { vatPackFor } from '../vat-periods/pack.js';
 import { clientRecordFieldsOf, type ClientRecordFields } from '../client-records/desk.js';
 import { effectiveRanges } from '../client-records/numbering.js';
 import { defaultPack } from '../jurisdictions/index.js';
+import { serializeWithoutCurrencies } from '../routes/without-bucket.js';
 import type { AccountantGrantRecord, AuditEventInput, ClientActivity, ClientActivityWindow, ClientDeskCounts, LedgerStore, Organization, VatPeriodRecord } from '../repositories/ports.js';
 
 /**
@@ -127,6 +128,10 @@ export interface DeskFields {
   receiptsCantClaim: number | null;
   /** MUT-1197: live OPEN bills past their due date, as of the profile's own today. */
   overdueBills: number | null;
+  /** MUT-1651 (D10): the Without receipt bucket's totals per currency and category share, no rows (ADR-258). */
+  withoutReceipt: Array<ReturnType<typeof serializeWithoutCurrencies>[number]> | null;
+  /** MUT-1651 (D10): how many expenses Needs receipt lists for the client. */
+  needsReceiptCount: number | null;
 }
 
 /** The latest of a profile's CONFIRMED periods by period end, as the desk shows it; null when none is filed or the pack no longer reads the key. */
@@ -267,6 +272,8 @@ export async function clientBooksOf(store: LedgerStore, userId: string, cap: num
   // MUT-1197: overdue bills per client, as of each profile's own today; a profile without firm features has none.
   const billWindows = read.map((r) => ({ organizationId: r.profileId, asOf: monthWindowTodayOf(profiles.get(r.profileId)!.organization, activityAt) }));
   const overdueBills = billWindows.length > 0 ? await store.bills.overdueCounts(billWindows) : new Map<string, number>();
+  // MUT-1651 (D10): the bucket's totals and Needs receipt's count per client, one query each: aggregates only, never a row without a receipt (ADR-258).
+  const [withoutReceipt, needsReceiptCount] = readIds.length > 0 ? await Promise.all([store.expenses.withoutReceiptSummaries(readIds), store.expenses.needsReceiptTotals(readIds)]) : [new Map(), new Map<string, number>()];
   const noteOf = new Map(grants.filter((g) => g.status === 'ACTIVE').map((g) => [g.organizationId, g.contactPhone]));
   // MUT-583: the "Via your link" badge: which rows' owners came through this accountant's partner link (one read).
   const ownerOfRow = new Map(rows.map((r) => [r.profileId, profileOwnerOf(profiles.get(r.profileId)!.organization)]));
@@ -297,6 +304,8 @@ export async function clientBooksOf(store: LedgerStore, userId: string, cap: num
       receiptsSince: counts ? counts.receipts : null,
       receiptsCantClaim: counts ? counts.cantClaim : null,
       overdueBills: readable ? (overdueBills.get(row.profileId) ?? 0) : null,
+      withoutReceipt: readable ? serializeWithoutCurrencies(withoutReceipt.get(row.profileId) ?? []) : null,
+      needsReceiptCount: readable ? (needsReceiptCount.get(row.profileId) ?? 0) : null,
       viaPartnerLink: viaLink.has(ownerOfRow.get(row.profileId) ?? ''),
       ...(identityOn && readable ? clientRecordFieldsOf(recordOf.get(row.profileId), identityOf.get(row.profileId), ranges, acceptedAt.get(row.profileId) ?? null) : {}),
     };

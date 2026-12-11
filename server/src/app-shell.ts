@@ -42,6 +42,20 @@ export interface ApiShellDependencies {
   supportDesk?: boolean;
   /** MUT-1456 (PROJECTS_V2): projects replace expense groups for the clients. */
   projectsV2?: boolean;
+  /** MUT-1589 (DOCUMENT_ACTIONS): whether /v1/me names `document_actions` in features. Absent = off (the portal's local mode). */
+  documentActions?: boolean;
+  /** MUT-1435 (DOCUMENT_SEND): whether /v1/me names `document_send` in features. Absent = off. */
+  documentSend?: boolean;
+  /** MUT-1436 (DOCUMENT_SMS): whether /v1/me names `document_sms` in features. Absent = off. */
+  documentSms?: boolean;
+  /** MUT-1489 (REVIEW_INBOX): whether /v1/me names `review_inbox` in features. Absent = off (the portal's local mode). */
+  reviewInbox?: boolean;
+  /** MUT-1606 (BUSINESS_DETAILS, ADR-488): the printed account's transfer details and the transfer answer. Absent = off. */
+  businessDetails?: boolean;
+  /** MUT-1443 (CHEQUES, ADR-493): cheques; off, the routes answer 404 and the `cheque` field is refused. Absent = off. */
+  cheques?: boolean;
+  /** MUT-1615 (DOCUMENT_LOOK_V2): whether /v1/me names `document_look` in features and the letterhead preview answers. Absent = off. */
+  documentLook?: boolean;
   /** MUT-565 (ACCOUNTANT_PLAN): the client-books cap. Absent = off, no cap. */
   accountantPlan?: AccountantPlanConfig;
   /** MUT-710 (D10, TWO_FACTOR_ISSUING_GATE_ENABLED): whether issuing needs two-step sign-in. Absent = off. */
@@ -115,6 +129,13 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('invoiceCopies', deps.invoiceCopies ?? false);
     c.set('supportDesk', deps.supportDesk ?? false);
     c.set('projectsV2', deps.projectsV2 ?? false);
+    c.set('documentActions', deps.documentActions ?? false);
+    c.set('documentSend', deps.documentSend ?? false);
+    c.set('documentSms', deps.documentSms ?? false);
+    c.set('reviewInbox', deps.reviewInbox ?? false);
+    c.set('businessDetails', deps.businessDetails ?? false);
+    c.set('cheques', deps.cheques ?? false);
+    c.set('documentLook', deps.documentLook ?? false);
     c.set('accountantPlan', deps.accountantPlan ?? ACCOUNTANT_PLAN_OFF);
     // MUT-447 (review): a handled failure inside a partial answer is logged and reported like an unhandled one, so it
     // leaves a trace even where the reporter is a no-op (local mode, tests).

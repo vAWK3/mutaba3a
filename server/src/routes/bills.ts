@@ -1,3 +1,4 @@
+import { chequeFromBody, chequeOf } from '../cheques/service.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
@@ -80,7 +81,12 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         return expense && !proven && !expense.receiptWaived ? id : null;
       }),
     );
-    return { ...serializeBillPayment(view, await accountSummaries(store, organizationId)), receiptAsk: { expenseIds: missing.filter((id): id is string => id !== null) } };
+    return { ...serializeBillPayment(view, await accountSummaries(store, organizationId)), cheque: await chequeOfBillPayment(organizationId, view), receiptAsk: { expenseIds: missing.filter((id): id is string => id !== null) } };
+  }
+
+  /** MUT-1443: the cheque a bill payment was paid with (read only for that method), or null. */
+  async function chequeOfBillPayment(organizationId: string, view: BillPaymentView) {
+    return view.payment.method === 'CHEQUE' ? chequeOf(await store.cheques.forBillPayments(organizationId, [view.payment.id]), view.payment.id) : null;
   }
 
   async function billView(bill: BillRecord, today: string) {
@@ -139,13 +145,18 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const { organization, today } = businessAuth(c);
       const q = c.req.valid('query');
       if (q.dueOnOrBefore) assertIsoDate(q.dueOnOrBefore, 'dueOnOrBefore');
+      if (q.from) assertIsoDate(q.from, 'from');
+      if (q.to) assertIsoDate(q.to, 'to');
+      if (q.from && q.to && q.from > q.to) throw validationError('END_BEFORE_START', 'The range ends before it starts', { field: 'to' });
+      const dueTo = q.to ?? q.dueOnOrBefore;
       const page = await store.bills.list(
         organization.id,
         {
           ...(q.status ? { status: q.status } : {}),
           ...(q.vendorId ? { vendorId: q.vendorId } : {}),
           ...(q.currency ? { currency: q.currency } : {}),
-          ...(q.dueOnOrBefore ? { dueOnOrBefore: q.dueOnOrBefore } : {}),
+          ...(q.from ? { dueFrom: q.from } : {}),
+          ...(dueTo ? { dueOnOrBefore: dueTo } : {}),
           ...(q.overdue === 'true' ? { overdueAsOf: today } : {}),
         },
         { limit: q.limit, cursor: q.cursor ? decodeBillCursor(q.cursor) : null },
@@ -277,7 +288,8 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         { limit: q.limit, cursor: q.cursor ? decodeBillPaymentCursor(q.cursor) : null },
       );
       const accounts = await accountSummaries(store, organization.id);
-      return c.json({ items: page.items.map((v) => serializeBillPayment(v, accounts)), nextCursor: page.nextCursor ? encodeBillPaymentCursor(page.nextCursor) : null }, 200);
+      const cheques = await store.cheques.forBillPayments(organization.id, page.items.map((v) => v.payment.id));
+      return c.json({ items: page.items.map((v) => ({ ...serializeBillPayment(v, accounts), cheque: chequeOf(cheques, v.payment.id) })), nextCursor: page.nextCursor ? encodeBillPaymentCursor(page.nextCursor) : null }, 200);
     },
   );
 
@@ -311,8 +323,10 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const allocations = body.allocations ? body.allocations.map((a, i) => ({ billId: a.billId, amountMinor: parseAmount(a.amount, currency, `allocations[${i}].amount`) })) : null;
       // MUT-1472: the card or bank account it was paid from; absent takes the kind's default.
       const paymentAccountId = (await resolvePaymentAccount(store, organization.id, 'billPayment', body.method, body.paymentAccountId, { defaultWhenAbsent: true })) ?? null;
+      // MUT-1443: the cheque it was paid with, saved with the payment in one write.
+      const cheque = await chequeFromBody(c, store, organization.id, body.method, body.cheque, paidOn, today);
       const result = await store.bills.recordPayment(
-        { organizationId: organization.id, currency, amountMinor, paidOn, method: body.method, reference: body.reference?.trim() || null, notes: body.notes?.trim() || null, allocations, vendorId: body.vendorId ?? null, createdByUserId: user.id, requestId, clientRequestKey, paymentAccountId },
+        { organizationId: organization.id, currency, amountMinor, paidOn, method: body.method, reference: body.reference?.trim() || null, notes: body.notes?.trim() || null, allocations, vendorId: body.vendorId ?? null, createdByUserId: user.id, requestId, clientRequestKey, paymentAccountId, ...(cheque ? { cheque } : {}) },
         now,
         (view) => [auditRow(organization, user.id, requestId, 'bill_payment.recorded', 'bill_payment', view.payment.id, { number: view.payment.number, currency: view.payment.currency, billIds: view.allocations.map((a) => a.billId) })],
       );
@@ -337,7 +351,7 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const { organization } = businessAuth(c);
       const view = await store.bills.getPayment(organization.id, c.req.valid('param').billPaymentId);
       if (!view) throw new ApiError('NOT_FOUND', 'No such bill payment');
-      return c.json(serializeBillPayment(view, await accountSummaries(store, organization.id)), 200);
+      return c.json({ ...serializeBillPayment(view, await accountSummaries(store, organization.id)), cheque: await chequeOfBillPayment(organization.id, view) }, 200);
     },
   );
 
@@ -361,7 +375,7 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       ]);
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such bill payment');
       if (result.kind === 'already_reversed') throw new ApiError('CONFLICT', 'This payment is already reversed', { reason: 'ALREADY_REVERSED', reversedAt: result.view.payment.reversedAt?.toISOString() ?? null });
-      return c.json(serializeBillPayment(result.view, await accountSummaries(store, organization.id)), 200);
+      return c.json({ ...serializeBillPayment(result.view, await accountSummaries(store, organization.id)), cheque: await chequeOfBillPayment(organization.id, result.view) }, 200);
     },
   );
 

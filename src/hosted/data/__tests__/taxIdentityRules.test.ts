@@ -24,6 +24,7 @@ const identity = (over: Partial<TaxIdentity> = {}): TaxIdentity => ({
   tradeName: null,
   businessType: 'LICENSED',
   incomeTaxTrack: 'REGULAR',
+  activity: 'SERVICES',
   companyNumber: null,
   idNumber: { last4: '1234' },
   withholdingFileNumber: '912345678',
@@ -100,6 +101,11 @@ describe('what Save sends', () => {
   it('sends only what changed; a cleared field is null', () => {
     expect(patchOf(before, { ...before }, { idRevealed: false })).toEqual({});
     expect(patchOf(before, { ...before, tradeName: ' Safa ', withholdingFileNumber: '' }, { idRevealed: false })).toEqual({ tradeName: 'Safa', withholdingFileNumber: null });
+  });
+
+  it('MUT-1416: the line of business is sent only when it changed, and an old identity reads as Services', () => {
+    expect(before.activity).toBe('SERVICES');
+    expect(patchOf(before, { ...before, activity: 'LIBERAL_PROFESSION' }, { idRevealed: false })).toEqual({ activity: 'LIBERAL_PROFESSION' });
   });
 
   it('never sends a masked ID number back; sends it once it was revealed and edited', () => {

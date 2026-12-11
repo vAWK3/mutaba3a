@@ -165,7 +165,7 @@ export function ReportsPage({ search, setSearch }: ReportsPageProps) {
   const insights = useInsights(lately, stage, unit, today, inView.map((p) => p.id).sort().join(','), names.settled);
 
   const set = (next: Partial<ReportsSearch>) => setSearch({ ...search, ...next });
-  const header = <PageHeader title={t(`${K}.title`)} />;
+  const header = <PageHeader help="reports" title={t(`${K}.title`)} />;
 
   // This profile can't be read: a plain explainer (DR12). In All profiles it is named and left out instead (D4).
   const mine = view[0]!;

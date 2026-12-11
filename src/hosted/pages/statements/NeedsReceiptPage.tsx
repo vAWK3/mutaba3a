@@ -3,6 +3,9 @@ import { Link } from '@tanstack/react-router';
 import { Button } from '../../../components/ui/Button';
 import { getLocale, useLanguage } from '../../../lib/i18n/core';
 import { trackStatementEvent } from '../../analytics/portalAnalytics';
+import { trackNeedsMonthWaived, trackNeedsUnwaived } from '../../analytics/documentFirst';
+import { useUnwaiveReceipts, useWaiveNeedsMonth } from '../../data/documentFirstQueries';
+import { useTp } from '../../../lib/i18n/plural';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { SupplierDateBar } from '../../components/SupplierDateFilters';
 import type { NeedsPageSearch } from '../../data/filters';
@@ -10,13 +13,14 @@ import { clearedSupplierDate, hasSupplierDate, matchesSupplierDate, suppliersOf 
 import { useToast } from '../../components/Toast';
 import { useAttachReceipt, useNeedsReceipt, useWaiveReceipt } from '../../data/bankStatementQueries';
 import { needsCountOf } from '../../data/needsReceiptCounts';
-import { useExpenseCategories } from '../../data/expenseQueries';
+import { useExpenseCategories, useExpenseVatPeriod } from '../../data/expenseQueries';
 import { RECEIPT_MIME_TYPES, checkReceiptFile } from '../../data/receiptFileRules';
 import { useCustomerDirectory } from '../../data/queries';
 import { useOnline } from '../../data/useOnline';
 import { DecimalAmount } from '../../format/DecimalAmount';
-import { formatDay } from '../../format/dates';
-import type { Expense, NeedsInvoiceItem } from '../../api/client';
+import { formatDay, todayInZone } from '../../format/dates';
+import type { Expense, ExpenseListItem, NeedsInvoiceItem } from '../../api/client';
+import { BillChip } from '../../components/documentFirst/ExpenseDocumentMark';
 import { useProfile, useWriteGate } from '../../session/me';
 import { ExpensesNav } from '../expenses/ExpensesNav';
 import { PageHeader } from '../views/shared';
@@ -45,7 +49,7 @@ export function NeedsReceiptPage({ search = {}, setSearch = () => undefined }: N
   const { t } = useLanguage();
   return (
     <>
-      <PageHeader title={t('hosted.destinations.expenses')} />
+      <PageHeader help="needs-receipt" title={t('hosted.destinations.expenses')} />
       <ExpensesNav active={'needs'} />
       <NeedsBody search={search} setSearch={setSearch} />
     </>
@@ -56,7 +60,13 @@ function NeedsBody({ search, setSearch }: Required<NeedsReceiptPageProps>) {
   const profile = useProfile();
   const { t, language } = useLanguage();
   const showToast = useToast();
-  const needs = useNeedsReceipt(profile.id);
+  // MUT-1486: the supplier and the dates narrow on the server, so a long list is searched whole; the suppliers offered come from the unfiltered read.
+  const everything = useNeedsReceipt(profile.id);
+  const vendorId = search.supplier ? (everything.data?.groups ?? []).flatMap((g) => g.items).find((e) => e.vendor === search.supplier)?.vendorId ?? undefined : undefined;
+  const narrowedNeeds = useNeedsReceipt(profile.id, true, { ...(vendorId ? { vendorId } : {}), ...(search.from ? { from: search.from } : {}), ...(search.to ? { to: search.to } : {}) });
+  const needs = hasSupplierDate(search) ? narrowedNeeds : everything;
+  const vatPeriod = useExpenseVatPeriod(profile.id);
+  const presets = { today: todayInZone(profile.timezone), vatPeriod: vatPeriod.data ? { startDate: vatPeriod.data.startDate, endDate: vatPeriod.data.endDate } : null };
   const categories = useExpenseCategories(profile.id);
   const customers = useCustomerDirectory(profile.id);
   const { writable: gateOpen } = useWriteGate();
@@ -64,6 +74,9 @@ function NeedsBody({ search, setSearch }: Required<NeedsReceiptPageProps>) {
   const canWrite = canWriteStatements(profile, gateOpen);
   const attach = useAttachReceipt(profile.id);
   const waive = useWaiveReceipt(profile.id);
+  const waiveMonth = useWaiveNeedsMonth(profile.id);
+  const unwaive = useUnwaiveReceipts(profile.id);
+  const tp = useTp();
   const categoryName = new Map((categories.data ?? []).map((c) => [c.id, c.name]));
 
   const onAttach = (expense: Expense, file: File) => {
@@ -89,13 +102,30 @@ function NeedsBody({ search, setSearch }: Required<NeedsReceiptPageProps>) {
       },
     );
 
-  const suppliers = suppliersOf((needs.data?.groups ?? []).flatMap((g) => g.items).map((e) => ({ supplier: e.vendor })));
+  // MUT-1652 (MUT-1650 D6): the whole month marked No receipt in one call, with one Undo for all of it.
+  const onWaiveMonth = (month: string) =>
+    waiveMonth.mutate(month, {
+      onSuccess: ({ ids }) => {
+        if (ids.length === 0) return;
+        trackNeedsMonthWaived(ids.length);
+        showToast(tp('hosted.documentFirst.monthMarked', ids.length), {
+          tone: 'info',
+          action: {
+            label: t('hosted.documentFirst.undo'),
+            onAction: () => unwaive.mutate(ids, { onSuccess: () => trackNeedsUnwaived('undo'), onError: () => showToast(t('hosted.documentFirst.failed')) }),
+          },
+        });
+      },
+      onError: () => showToast(t('hosted.documentFirst.failed')),
+    });
+
+  const suppliers = suppliersOf((everything.data?.groups ?? []).flatMap((g) => g.items).map((e) => ({ supplier: e.vendor })));
   const narrowed = hasSupplierDate(search);
   const visible = (expense: Expense) => matchesSupplierDate({ supplier: expense.vendor, date: expense.occurredOn }, search);
 
   return (
     <>
-      <SupplierDateBar view="needs" filters={search} suppliers={suppliers} onChange={(next) => setSearch({ ...clearedSupplierDate(search), ...next })} />
+      <SupplierDateBar view="needs" filters={search} suppliers={suppliers} presets={presets} onChange={(next) => setSearch({ ...clearedSupplierDate(search), ...next })} />
       <QueryView
         queries={[needs]}
         data={needs.data}
@@ -107,7 +137,20 @@ function NeedsBody({ search, setSearch }: Required<NeedsReceiptPageProps>) {
           <>
             {page.groups.filter((group) => group.items.some(visible)).map((group) => (
               <section key={group.statementMonth} className="hp-stmt-section" aria-label={monthName(group.statementMonth, language)}>
-                <h3>{monthName(group.statementMonth, language)}</h3>
+                <div className="hp-needs-month-head">
+                  <h3>{monthName(group.statementMonth, language)}</h3>
+                  {canWrite && online && !narrowed && (
+                    <button
+                      type="button"
+                      className="hp-link-button press"
+                      disabled={waiveMonth.isPending}
+                      onClick={() => onWaiveMonth(group.statementMonth)}
+                      data-testid={`needs-month-waive-${group.statementMonth}`}
+                    >
+                      {t('hosted.documentFirst.monthNoReceipt')}
+                    </button>
+                  )}
+                </div>
                 <ul className="hp-stmt-needs-list" aria-label={t('hosted.statements.needs.listLabel')}>
                   {group.items.filter(visible).map((expense) => (
                     <NeedsRow
@@ -140,7 +183,7 @@ function NeedsBody({ search, setSearch }: Required<NeedsReceiptPageProps>) {
   );
 }
 
-function NeedsRow({ expense, category, canAct, busy, onAttach, onWaive }: { expense: Expense; category: string | undefined; canAct: boolean; busy: boolean; onAttach: (file: File) => void; onWaive: () => void }) {
+function NeedsRow({ expense, category, canAct, busy, onAttach, onWaive }: { expense: ExpenseListItem; category: string | undefined; canAct: boolean; busy: boolean; onAttach: (file: File) => void; onWaive: () => void }) {
   const { t, language } = useLanguage();
   const input = useRef<HTMLInputElement>(null);
   return (
@@ -149,6 +192,7 @@ function NeedsRow({ expense, category, canAct, busy, onAttach, onWaive }: { expe
         <bdi dir="auto" className="hp-stmt-title">
           {expense.title ?? expense.vendor ?? '—'}
         </bdi>
+        <BillChip receipt={expense.firstReceipt} />
         <span className="hp-stmt-sub">{formatDay(expense.occurredOn, language)}</span>
         {category && <span className="hp-stmt-sub">{category}</span>}
         <DecimalAmount value={`-${expense.amount.replace(/^-/, '')}`} currency={expense.currency} />

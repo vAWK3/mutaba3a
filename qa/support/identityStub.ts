@@ -16,6 +16,7 @@ export interface StubIdentity {
   tradeName: string | null;
   businessType: StubBusinessType | null;
   incomeTaxTrack: 'REGULAR' | 'SMALL_BUSINESS' | 'COMPANY' | null;
+  activity: 'SERVICES' | 'LIBERAL_PROFESSION';
   companyNumber: string | null;
   /** The full number; the wire carries its last 4 only. */
   idNumber: string | null;
@@ -27,7 +28,7 @@ export interface StubIdentity {
   version: number;
 }
 
-export const BLANK_IDENTITY: StubIdentity = { legalName: null, tradeName: null, businessType: null, incomeTaxTrack: null, companyNumber: null, idNumber: null, withholdingFileNumber: null, vatFileNumber: null, laterAt: null, changedByAccountant: [], version: 0 };
+export const BLANK_IDENTITY: StubIdentity = { legalName: null, tradeName: null, businessType: null, incomeTaxTrack: null, activity: 'SERVICES', companyNumber: null, idNumber: null, withholdingFileNumber: null, vatFileNumber: null, laterAt: null, changedByAccountant: [], version: 0 };
 
 /** The server's `normalizeTaxId`: 9 digits, alternating weights 1 and 2, digit sums, divisible by 10. */
 export function validTaxId(input: string): boolean {
@@ -72,7 +73,7 @@ export class IdentityStub {
 
   private wire(i: StubIdentity) {
     return {
-      legalName: i.legalName, tradeName: i.tradeName, businessType: i.businessType, incomeTaxTrack: i.incomeTaxTrack, companyNumber: i.companyNumber,
+      legalName: i.legalName, tradeName: i.tradeName, businessType: i.businessType, incomeTaxTrack: i.incomeTaxTrack, activity: i.activity, companyNumber: i.companyNumber,
       idNumber: i.idNumber ? { last4: i.idNumber.slice(-4) } : null, withholdingFileNumber: i.withholdingFileNumber, vatFileNumber: i.vatFileNumber,
       answeredAt: null, laterAt: i.laterAt, fieldChanges: {}, changedByAccountant: i.changedByAccountant, version: i.version,
       warnings: i.withholdingFileNumber && !i.withholdingFileNumber.startsWith('9') ? ['WITHHOLDING_FILE_UNUSUAL'] : [],

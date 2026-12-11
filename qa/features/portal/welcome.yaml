@@ -82,7 +82,7 @@ features:
   - id: reopen
     title: You › Account › What is MTB3A? reopens the welcome, and Continue on this device goes back to the app
     paths:
-      - src/hosted/pages/you/YouAccount.tsx
+      - src/hosted/pages/settings/SettingsPanes.tsx
     steps:
       - Open the portal on this device, in English
       - Open You › Account and choose What is MTB3A?

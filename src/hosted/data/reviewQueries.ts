@@ -1,0 +1,93 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api, type ReceiptDocumentKind, type ReviewItem } from '../api/client';
+import { useMeOrNull, profileKey } from '../session/me';
+import { useIsLocalMode } from '../session/mode';
+import { directionOfView, type ReviewView } from './reviewRows';
+import { useCursorList } from './queries';
+
+/**
+ * MUT-1491 (epic MUT-1402): To review's reads and writes. The flag is the server's (`review_inbox` in /v1/me features);
+ * signed out nothing is asked. A write moves rows between the receipts library, the invoice inbox, the books and the
+ * unsorted entries, so each refreshes the profile's reads.
+ */
+
+const STALE_MS = 15_000;
+const PAGE_LIMIT = 50;
+
+export const reviewKey = (profileId: string, ...rest: unknown[]) => profileKey(profileId, 'review', ...rest);
+
+/** Whether this person has To review: signed in, on a server with `review_inbox`. */
+export function useReviewInbox(): boolean {
+  const me = useMeOrNull();
+  const local = useIsLocalMode();
+  return !local && me?.user.features.includes('review_inbox') === true;
+}
+
+/**
+ * MUT-1630: how many items wait, for the Home pill's dot: zero (so no dot) on Home and on To review itself, where the count
+ * is already in view, and wherever the person has no To review.
+ */
+export function useReviewWaiting(profileId: string | undefined, hide: boolean): number {
+  const on = useReviewInbox();
+  const counts = useReviewCounts(profileId ?? '', on && profileId !== undefined && !hide);
+  return on && !hide ? (counts.data?.total ?? 0) : 0;
+}
+
+export function useReview(profileId: string, view: ReviewView, enabled = true) {
+  const direction = directionOfView(view);
+  return useCursorList<ReviewItem>(reviewKey(profileId, 'list', view), (cursor) => api.review(profileId, { limit: PAGE_LIMIT, ...(direction ? { direction } : {}), ...(cursor ? { cursor } : {}) }), undefined, enabled);
+}
+
+export function useReviewCounts(profileId: string, enabled: boolean) {
+  return useQuery({ queryKey: reviewKey(profileId, 'counts'), queryFn: ({ signal }) => api.reviewCounts(profileId, signal), enabled, staleTime: STALE_MS });
+}
+
+/** After a write: this list and count, and everything the moved records show up in. */
+function useRefresh(profileId: string) {
+  const queryClient = useQueryClient();
+  return () => void queryClient.invalidateQueries({ queryKey: profileKey(profileId) });
+}
+
+const newKey = () => crypto.randomUUID();
+
+export function useRouteItem(profileId: string) {
+  const refresh = useRefresh(profileId);
+  return useMutation({
+    mutationFn: ({ item, direction, profileId: toProfile }: { item: ReviewItem; direction?: 'IN' | 'OUT'; profileId?: string }) =>
+      api.reviewRoute(profileId, item.id, item.version, toProfile ? { profileId: toProfile } : { direction }, newKey()),
+    onSettled: refresh,
+  });
+}
+
+export function useConfirmItems(profileId: string) {
+  const refresh = useRefresh(profileId);
+  return useMutation({
+    mutationFn: (items: ReviewItem[]) => api.reviewConfirm(profileId, items.map((i) => ({ id: i.id, version: i.version })), newKey()),
+    onSettled: refresh,
+  });
+}
+
+export function useSetDocumentKind(profileId: string) {
+  const refresh = useRefresh(profileId);
+  return useMutation({
+    mutationFn: ({ item, documentKind }: { item: ReviewItem; documentKind: ReceiptDocumentKind }) => api.setReceiptDocumentKind(profileId, item.opens.id, item.version, documentKind),
+    onSettled: refresh,
+  });
+}
+
+export function useFileEntry(profileId: string) {
+  const refresh = useRefresh(profileId);
+  return useMutation({
+    mutationFn: (item: ReviewItem) => api.fileInboxEntry(profileId, item.opens.id, item.direction === 'IN' ? 'IN' : 'OUT', newKey()),
+    onSettled: refresh,
+  });
+}
+
+/** MUT-1365: Remove on a copy that is already in another profile: the receipt is deleted here (the server keeps it 30 days). */
+export function useRemoveItem(profileId: string) {
+  const refresh = useRefresh(profileId);
+  return useMutation({
+    mutationFn: (item: ReviewItem) => api.deleteLibraryReceipt(profileId, item.opens.id),
+    onSettled: refresh,
+  });
+}

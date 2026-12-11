@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { IssuedDocumentRecord, ReceivableRecord } from '../../repositories/ports.js';
 import type { PaymentRequestFacts } from '../payment-request.js';
-import { settlementOf } from '../settlement.js';
+import { settlementOf, stateOf } from '../settlement.js';
 
 const doc = (o: Partial<IssuedDocumentRecord>) => ({ id: 'd1', docType: 'TAX_INVOICE', grossMinor: 600_000n, originalId: null, ...o }) as IssuedDocumentRecord;
 const owed = (paidMinor: bigint, creditedMinor = 0n) => ({ paidMinor, creditedMinor }) as ReceivableRecord;
@@ -36,5 +36,23 @@ describe('settlementOf (MUT-664, D22)', () => {
     expect(settlementOf(pr, null, [], facts('PARTLY_PAID', 200_000n))).toEqual({ settledMinor: 200_000n, settlement: 'PARTLY_PAID' });
     expect(settlementOf(pr, null, [], facts('PAID', 700_000n))).toEqual({ settledMinor: 600_000n, settlement: 'PAID' });
     expect(settlementOf(pr, null, [], facts('CANCELLED', 0n)).settlement).toBe('CANCELLED');
+  });
+});
+
+describe('stateOf (MUT-1605)', () => {
+  const dueOwed = (paidMinor: bigint, dueDate: string | null) => ({ paidMinor, creditedMinor: 0n, dueDate }) as ReceivableRecord;
+  it('outstanding is gross minus settled; overdue only when unpaid or partly paid past its due date', () => {
+    expect(stateOf(doc({}), dueOwed(100_000n, '2026-12-01'), [], null, '2026-12-09')).toMatchObject({ outstandingMinor: 500_000n, dueDate: '2026-12-01', overdue: true, settlement: 'PARTLY_PAID' });
+    expect(stateOf(doc({}), dueOwed(0n, '2026-12-09'), [], null, '2026-12-09').overdue).toBe(false);
+    expect(stateOf(doc({}), dueOwed(600_000n, '2026-12-01'), [], null, '2026-12-09')).toMatchObject({ outstandingMinor: 0n, overdue: false });
+    expect(stateOf(doc({}), dueOwed(0n, null), [], null, '2026-12-09')).toMatchObject({ dueDate: null, overdue: false });
+  });
+  it('a cancelled invoice owes nothing; credit notes, receipts and invoice-receipts have no outstanding', () => {
+    expect(stateOf(doc({}), dueOwed(0n, '2026-12-01'), [doc({ id: 'c', docType: 'CREDIT_NOTE', originalId: 'd1', grossMinor: 600_000n })], null, '2026-12-09')).toMatchObject({ outstandingMinor: 0n, overdue: false });
+    for (const docType of ['CREDIT_NOTE', 'RECEIPT', 'TAX_INVOICE_RECEIPT'] as const) expect(stateOf(doc({ docType }), null, [], null, '2026-12-09').outstandingMinor).toBeNull();
+  });
+  it('a payment request owes what its documents have not covered', () => {
+    const facts = { status: 'PARTLY_PAID', coveredMinor: 200_000n } as PaymentRequestFacts;
+    expect(stateOf(doc({ docType: 'PAYMENT_REQUEST' }), dueOwed(0n, '2026-12-01'), [], facts, '2026-12-09')).toMatchObject({ outstandingMinor: 400_000n, overdue: true });
   });
 });

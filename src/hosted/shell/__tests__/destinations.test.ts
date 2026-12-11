@@ -34,12 +34,12 @@ describe('destinationOf', () => {
     expect(destinationOf(path)).toBe(destination);
   });
 
-  it.each([`/p/${P}/reports`, `/p/${P}/conversions`, `/p/${P}/firm`, `/p/${P}/firm/vat`, `/p/${P}/you`, `/p/${P}/you/account`, '/you', '/sign-in', '/', `/p/${P}/unknown`])('%s lights no destination', (path) => {
+  it.each([`/p/${P}/reports`, `/p/${P}/conversions`, `/p/${P}/firm`, `/p/${P}/firm/vat`, `/p/${P}/you`, `/p/${P}/you/account`, `/p/${P}/settings`, '/you', '/sign-in', '/', `/p/${P}/unknown`])('%s lights no destination', (path) => {
     expect(destinationOf(path)).toBeNull();
   });
 
   it('keeps Reports, the You page, Currency exchange (✦ menu) and Firm (profile chip) as deliberate exceptions', () => {
-    expect([...NO_DESTINATION].sort()).toEqual(['conversions', 'firm', 'reports', 'you']);
+    expect([...NO_DESTINATION].sort()).toEqual(['conversions', 'firm', 'profiles', 'reports', 'settings', 'you']);
   });
 
   it('lists Home · Income · Expenses · Customers in the pill order (MUT-1430)', () => {

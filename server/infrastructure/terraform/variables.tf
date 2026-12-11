@@ -723,6 +723,54 @@ variable "support_desk" {
   default     = false
 }
 
+variable "document_actions" {
+  description = "MUT-1589 (epic MUT-1584): sets DOCUMENT_ACTIONS=true: `document_actions` in /v1/me features, so the portal and the phone show the issued document's new page (the PDF as the page, a status line, the bottom action bar). false (default) = today's page."
+  type        = bool
+  default     = false
+}
+
+variable "document_send" {
+  description = "MUT-1435 (epic MUT-1400): sets DOCUMENT_SEND=true: POST /v1/issued-documents/{id}/send answers (a link to the PDF, by email, covered by the customer's digital-document consent) and `document_send` is in /v1/me features, so the portal and the phone show Send. Off: the route answers 404."
+  type        = bool
+  default     = false
+}
+
+variable "document_sms" {
+  description = "MUT-1436 (epic MUT-1400): sets DOCUMENT_SMS=true and SMS_PROVIDER=http: the SMS channel of the document send (a short signed link to the customer's mobile, metered per plan: Business 50, Firm 200 a month), `document_sms` in /v1/me features, and the provider's delivery receipts at POST /v1/sms/dlr. Needs document_send, and a version in the two secrets (SMS provider API key, receipt secret) with the provider's url in sms_provider_url, and sender id MTB3A registered. Off = the SMS channel answers 404."
+  type        = bool
+  default     = false
+}
+
+variable "sms_provider_url" {
+  description = "MUT-1436: the SMS provider's send endpoint (https), used when document_sms is on."
+  type        = string
+  default     = null
+}
+
+variable "review_inbox" {
+  description = "MUT-1489 (epic MUT-1402): sets REVIEW_INBOX=true: GET /v1/review and /v1/review/counts (one list and one count of everything waiting before the books, money in and out) and `review_inbox` in /v1/me features. No migration. false (default) = those routes answer 404 before auth. Turn on after QA of the portal and phone To review tickets (MUT-1491, MUT-1492)."
+  type        = bool
+  default     = false
+}
+
+variable "business_details" {
+  description = "MUT-1606 (plan mut-1580-1578, ADR-488): sets BUSINESS_DETAILS=true: `business_details` in /v1/me features; profiles take and return customersPayByTransfer (and a new one its printed transferAccount); bank accounts take and return their transfer details and the print mark. Needs the mut1606 migration. false (default) = those fields are refused (422 FEATURE_OFF) and absent. Turn on with the portal and phone tickets (MUT-1578, MUT-1580, MUT-1608, MUT-1609)."
+  type        = bool
+  default     = false
+}
+
+variable "cheques" {
+  description = "MUT-1443 (epic MUT-1401, ADR-493): sets CHEQUES=true: cheques received and paid with (/v1/cheques*, /v1/cheque-bundles, the cheque field on money writes and on the issue request's payment line, D120 fields 1307-1311, `cheques` in /v1/me features). Needs the mut1443 migration. false (default) = the routes answer 404 and the cheque field is refused. Turn on after QA with the portal and phone tickets (MUT-1415, MUT-1480)."
+  type        = bool
+  default     = false
+}
+
+variable "document_look_v2" {
+  description = "MUT-1614 (epic MUT-1611): sets DOCUMENT_LOOK_V2=true: issued-document PDFs print in the second look (direction B, colour band: the document's accent, the signature area with signature and stamp images, the footer band). Read at render time, so every copy, already-issued documents included, re-prints in the look that is on. false (default) = the first look (black or blue ink). Turn on after QA of MUT-1614/1615/1616."
+  type        = bool
+  default     = false
+}
+
 variable "projects_v2" {
   description = "MUT-1456 (epic MUT-1404, ADR-475): sets PROJECTS_V2=true: `projects_v2` in /v1/me features (the portal and the phone show projects instead of expense groups) and /v1/expense-groups* answers 410 GONE_USE_PROJECTS. false (default) = groups answer as before. Keep off until the projects_v2 data migration (branch feature/mut-1456-projects-full) is released, then the portal and the phone."
   type        = bool
@@ -781,6 +829,12 @@ variable "books_check" {
   description = "MUT-1060/1064 (epic MUT-1055, ADR-432): sets BOOKS_CHECK=true: the books check (report, fixes, Fix all, Undo) opens to every account, with the free plans seeing counts only. false (default) = every /v1/books-check route answers 404 and /v1/me has no booksCheck. Needs its migrations applied and the MUT-1092 hash backfill run first. Turned on only at the release, on Basel's command (docs/operations/before-release.md, MUT-1064)."
   type        = bool
   default     = false
+}
+
+variable "books_check_paid_with_since" {
+  description = "MUT-1422 (epic MUT-1402): sets BOOKS_CHECK_PAID_WITH_SINCE: the Books check's R10 (How was it paid? left open) looks at expenses entered on or after this day (YYYY-MM-DD). Set it to the release day that shipped MUT-1420, so older rows never flood the report. null (default) = R10 is off. Needs books_check."
+  type        = string
+  default     = null
 }
 
 variable "books_check_public" {
@@ -851,12 +905,6 @@ variable "malafat_delegation" {
 
 variable "solo_trial_offer_since" {
   description = "MUT-731 (ADR-284, Basel Q7): accounts created at or after this RFC 3339 instant are offered the one-time 14-day Solo trial in web onboarding (SOLO_TRIAL_OFFER_SINCE). Empty (default) = the step is off, until Solo can be bought (MUT-702 Part B)."
-  type        = string
-  default     = ""
-}
-
-variable "needs_receipt_since" {
-  description = "MUT-1448 (ADR-480): Needs receipt lists direct expenses (not a statement's, not a bill payment's) entered at or after this RFC 3339 instant (NEEDS_RECEIPT_SINCE). Set once at the release that ships MUT-1448. Empty (default) = no direct expense is listed."
   type        = string
   default     = ""
 }

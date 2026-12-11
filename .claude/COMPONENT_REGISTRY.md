@@ -30,6 +30,25 @@
 
 ---
 
+## LanguageControl, SettingsPage (MUT-1577)
+`LanguageControl` in `components/Brand.tsx`: globe + endonyms radio group (`source` settings | first_run). `pages/settings/SettingsPage.tsx` + `SettingsPanes.tsx`: the Settings list and panes; links to Settings use `settingsPath` / `youPath(profileId, part)`.
+
+## HelpButton, HelpDrawer (MUT-1243)
+`src/hosted/help/`. `PageHeader help="<feature>"` / `Drawer help="<feature>"` show the "?"; it opens `?help=<feature>` (guides for the feature from `topicsFor`, search, Ask row with door `page`). Features: `src/content/guides/features.ts`. `DrawerFrame headerExtra` is the shared slot.
+
+## IssuedActionBar (MUT-1590)
+`src/hosted/components/IssuedActionBar.tsx`: the bar at the bottom of the issued document page: compact chip once the watched status line is out of view, `MoreActionsMenu` (now with `placement: 'up'`, `tone: 'danger'`, `disabled`) and one main button. Rules in `pages/views/issuedActions.ts` (`mainActionOf`, `menuOf`). Tests: `IssuedActionBar.test.tsx`, `issuedActions.test.ts`.
+
+## IssuedStatusLine, IssuedDocumentLayout (MUT-1589)
+`src/hosted/components/IssuedStatusLine.tsx`: the state chip plus Still owed and Due, `role="status"`, from `statusOf` (`pages/views/issuedStatus.ts`, pure, with `deliveryOf` for the Delivery fact). `pages/views/IssuedDocumentLayout.tsx`: rail and main, rail first in the DOM, PDF first from 760 px. Behind `document_actions` in `/v1/me` features. Tests: `issuedStatus.test.ts`, `IssuedDocumentPage.test.tsx`.
+
+## PdfPages (MUT-1610)
+`src/hosted/components/PdfPages.tsx`: `PdfPages({ queryKey, fetchPdf, label, onOpen })` draws every page of a PDF on the page (pdf.js, lazy chunk via `components/pdf/loadPdfjs.ts`, the only file that may import `pdfjs-dist`). Bytes cached for the session; states loading, failed + Retry, offline title-only. Reusable for bills and receipts. Test: `PdfPages.test.tsx`.
+MUT-1615 adds `keepPrevious` (the last page stays, dimmed with `data-stale`, while the next PDF loads), `thumbnail` (aria-hidden, no focus or click) and `fetchPdf(signal)` (aborted when the query is cancelled).
+
+## LetterheadPreview / LetterheadDesign (MUT-1615)
+`src/hosted/pages/invoicing/LetterheadPreview.tsx`: the real PDF for the unsaved letterhead choices (sample switch, 300 ms debounce, phone full-screen). `LetterheadDesign.tsx`: style cards, accent swatches, signature card (`ImagePlate` per image). Shared bits (`ACCENT_KEYS`, `previewBodyOf`, `useDebounced`, `documentLookOn`) in `letterheadAccents.ts`. Tests: `LetterheadDesign.test.tsx`.
+
 ## Invoice inbox (MUT-507, ADR-448)
 
 | Component | Path | Use |
@@ -2729,6 +2748,7 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 - `PilotBilling`: the Pilot panel's body (lines, plans with Expected prices, Write to us). Usage: `<PilotBilling billing={billing} pilot={billingPilotOf(billing)!} usage={usageLinesOf(billing)} />`.
 - `billingPilotOf`, `billingPilotEndedOf`, `pilotCurrencyOf`, `PILOT_LAST_DAYS` (`src/hosted/data/pilot.ts`).
 - `PilotWelcomeDrawer` (`src/hosted/components/PilotWelcomeDrawer.tsx`, MUT-755, ADR-331): the once-per-account Welcome, by URL key `pilotWelcome`; opened by `PilotWelcomeOpener` (`src/hosted/shell/`).
+- `PilotRecapMoment` (`src/hosted/shell/PilotRecapMoment.tsx`, MUT-1697, moments `notice.pilot_recap`): the recap sheet at 7 days, a drawer drawn only when the arbiter chose it; title from `usePilotNoticeText` (`components/usePilotNoticeText.ts`, the Home line's sentence), numbers in `--text-figure`; the detector is `pilotRecapSheetOf` (`data/pilotEnd.ts`). M2 (`notice.pilot_starter`) is not built.
 - `GuideDrawer` (`src/hosted/components/GuideDrawer.tsx`, MUT-674, ADR-341): a guide in a drawer by URL key `guide`, mounted by `AccountDrawers` on every page, both modes; loads `src/content/guides/<id>.json` through `loadGuide`. `GuideButton` (same folder) is the button a feature's screen carries: `<GuideButton guide="tax-authority" label="…" />`, it calls `useAccountDrawers().openGuide`. Placed (MUT-679, ADR-342) beside Connect in `TaxAuthorityStep` and in `ManualAllocationPanel` (label `hosted.invoicing.taxAuthority.guide`). Also placed (MUT-785, MUT-786): under the empty Issued list and in the invoicing setup's ready block (`hosted.issue.guide`), in the Sharing page's empty state and the Accountants column (`hosted.sharing.guide`).
 - `GetStartedCard` (`src/hosted/pages/home/GetStartedCard.tsx`, MUT-676, ADR-345): Home's progress card (title, `n / total`, bar, Hide, rows). `GetStartedRows` (`src/hosted/components/GetStartedRows.tsx`) is the row list the card and You › Get started (`pages/you/YouGetStarted.tsx`) share, on `RowButton`; `data/getStarted.ts` holds the pure rules (`progressOf`, `cardVisible`, `targetOf`, `GET_STARTED_GUIDES`), `data/getStartedQueries.ts` the read and the optimistic Hide.
 - `src/content/guides/` (MUT-674): the guide format (`types.ts`, `parseGuide` in `guideSchema.ts`), the lazy registry (`index.ts`: `GUIDE_IDS`, `isGuideId`, `loadGuide`) and the guide files. Shared by the portal now, the website and the phone later; it imports no portal code.
@@ -2778,6 +2798,8 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 | `server/src/bank-statements/tokens.ts` | `datesIn`, `dateOrderOf`, `resolveDate`, `moneyIn`, `toMinor`, `currenciesNamed` | the reader and its column roles |
 | `server/src/bank-statements/columns.ts` | `isHeader`, `columnsOf`, `columnOf` | the reader |
 | `server/src/payment-accounts/rules.ts` | `looksLikeAccountNumber`, `checkedTail`, `checkedLabel`, `checkedBankCode`, `accountKindFor`, `assertAccountFits`, `statementAccountKind` (MUT-1472, ADR-482) | payment-account routes, statement PATCH, Confirm; MUT-1421 (card slip digits), MUT-1424 (a cheque's bank) may reuse |
+| `server/src/banking/transfer-details.ts`, `server/src/banking/israeli-banks.ts` | `validateTransferDetails`, `ibanValid`, `ilIbanParts`, `printable`, `tailOf`, `ISRAELI_BANKS`, `israeliBankByCode` (MUT-1606, ADR-488; pure, no imports) | the payment-account and profile routes, local mode; the portal (ESLint allowance, MUT-1578/1580) and the PDF (MUT-1607) |
+| `server/src/payment-accounts/transfer.ts` | `checkedNewTransfer`, `checkedTransferPatch`, `assertTransferWriter`, `accountViewFor`, `assertBusinessDetailsOn` (MUT-1606) | `/v1/payment-accounts`, `POST /v1/profiles` |
 | `server/src/payment-accounts/compose.ts` | `resolvePaymentAccount`, `resolveAccountOnChange`, `accountSummaries` (MUT-1472) | every write that takes `paymentAccountId` (expenses, bill payments, income, payments) and the reads that show the summary |
 | `server/src/bank-statements/layout.ts` | `statementLines`, `linesFromBoxes`, `linesFromText` | the reader |
 | `server/src/bank-statements/job.ts` | `createStatementReader`, `statementStorageKey`, `STATEMENT_RETENTION_MS`, `MAX_STATEMENT_ROWS` | `app.ts`, `routes/bank-statements.ts` |
@@ -2884,6 +2906,7 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 | `Drawer size="wide"`, `ReceiptPreview source="invoice"`, `ClientPicker onCreateDeferred` | MUT-509 extensions: a wide review drawer; the original of an inbox item; "Add client «name»" handed back to be created with the caller's save | the review drawer |
 
 | `src/hosted/pages/check/BooksCheck.tsx` | `BooksCheck` (the books-check report: groups, detail pane, Fix all, Undo toasts, Dismissed list, first/running/empty/error/offline/teaser states; `readOnly` and `accountant` modes), `BooksCheckParts` (`ReportGroup`, `ReportRow`, `SideCard`, `CandidateList`, `StateScene`), `BooksCheckPage` (`BooksCheckPage`, `ClientBooksCheckPage`) | Spent › Books check, Client books › Books check (MUT-1062) |
+| `src/hosted/pages/check/PairCard.tsx` | `PairCard` (an R8 pair: this profile's panel and the other's by name and kind, Keep in under each panel from the server's `keepIn`, Both are right, stale and changed states, collapse) | Books check (MUT-1365) |
 | `src/hosted/components/BooksCheckBatchBanner.tsx` | `BooksCheckBatchBanner` («{m} matched · {n} need you», View) over `data/booksCheckBatch.ts` | Receipts (MUT-1062) |
 | `src/hosted/pages/check/ReviewMatch.tsx` | `ReviewMatchGate` (the receipt review's one question: match with pager, copy, pair, free-plan line, recall line after No; children get `pair` for `fileWith`) over `lib/booksCheckView.ts` (`reviewMatchOf`, `libraryFlagOf`) | Receipt review (MUT-1053/1054) |
 | `src/hosted/components/ReceiptCard.tsx` | the books-check chip (`libraryFlagOf`) | Receipts library (MUT-1054) |
@@ -2936,3 +2959,28 @@ Tests: `src/lib/pricing/__tests__/plans.test.ts`, `src/pages/landing/__tests__/P
 
 ### Business type and Business details (MUT-1409)
 `BusinessTypeChoice` / `IncomeTaxTrackChoice` (`components/BusinessTypeChoice.tsx`): the five types and the two tracks as one-column `RadioCards`. `TaxIdentityForm`: the registration fields, shared by the owner's `BusinessDetailsDrawer` (`?businessDetails=<id>`) and the accountant's Full details (MUT-1412), with the masked ID, inline check digit and a «changed by the other party» label. `BusinessTypePrompt`: the Home card. `BusinessDetailsEntryRow`: the profile sheet's row. Rules in `data/taxIdentityRules.ts`, queries in `data/taxIdentityQueries.ts`.
+
+### Business details: transfer (MUT-1578)
+`Unfold` (height + opacity in place, inert closed, reduced motion = cross-fade); `InfoToggleHint` (an (i) button beside a switch row and its one `role="note"` line; MUT-1577 reuses it); `ElsewhereSwitchRow` (the issues-elsewhere switch with its (i), three places); `TransferDetailsFields` (bank list + Other bank, branch, account, holder, "+ IBAN"; checks as the server via `server/src/banking`; `fixedBank` + `tail` for a saved account; MUT-1580's issue drawer reuses it); `TransferQuestion` (Yes/No, fields under Yes) with `useTransferDraft`; `TransferGroup` (Business details › Bank transfer). Pure: `data/transferRules.ts`, `lib/banking/legacyBankText.ts`.
+`TransferLine` (MUT-1580): the issue drawer's transfer line (closed line, Change list, number fields for another account, the print-next switch); `data/transferLineRules.ts` holds the choice, the `transfer` request, the event state. Embeds `TransferDetailsFields`.
+
+- **SendDocumentDrawer** (MUT-1411, `src/hosted/components/SendDocumentDrawer.tsx`): send an issued document to a customer's email with the consent box and `saveToCustomer`; the iPhone and Android sheet is MUT-1439. Props: profile, document, customerEmail, online, onClose, onSent.
+
+### Profile settings page (MUT-1657)
+`pages/profile/ProfilePage.tsx` (one page per profile; Gone state), `pages/profile/profileSections.ts` (`profilePageRows`, `sectionIdsOf`, `markRepeatsName`, `parseProfilePageSearch`); `shell/youRoutes.ts` `PROFILE_SECTIONS`, `profilePagePath`, `isProfilePagePath`; `analytics/profileSettingsAnalytics.ts` (`trackProfileSettingsOpened`, `trackMoreItemOpened`). Reuse props: `ProfileEditForm place`, `BusinessDetailsPane`, `ScheduleBody`, `embedded` on `SharingPage`/`EmployeesPage`/`InvoicingSetupPage`; `useSupportDrawers().openAsk({ subject: 'owners' })`.
+
+### Bucket row and drawer (MUT-1652, MUT-1650 option A)
+- **BucketRow** (`src/hosted/components/documentFirst/BucketRow.tsx`): the last row of a document-first list. Dashed empty thumbnail (receipt or tax invoice icon), name, count, totals stacked per currency (never summed), mirrored ›. Props: kind, label, countText, currencies, onOpen. The caller hides it when empty and opens the drawer through a URL key.
+- **BucketDrawer** / **BucketItem** (`BucketDrawer.tsx`): currency switch only with more than one currency, big total and count, `CategoryBars` with % (null for income), then the rows with their own text buttons. Reuses `Drawer`, `SegmentedTabs`, `CategoryBars`, `ShowMore`; no new chart.
+- **WithoutReceipt** (Expenses, `?withoutReceipt=1`) and **WithoutDocument** (Income › Documents, `?withoutDocument=1`) wire the two buckets; **WaysToAttach** lists To attach's ways (scan, photo, file or PDF, email + the invoice-copies address); **ClientWithoutReceipt** (`pages/client-books/`) is the desk's totals-only view. Pure rules in `data/documentFirst.ts`, hooks in `data/documentFirstQueries.ts`, events in `analytics/documentFirst.ts`.
+
+## IssuedDocumentChips and IssuedDocumentsTable (MUT-1594, epic MUT-1585)
+- `src/hosted/components/IssuedDocumentChips.tsx`: the state chips with counts and the Not sent toggle. `src/hosted/pages/views/IssuedDocumentsTable.tsx`: the list (chips, rows, states, Show more) for Income > Documents and a client's Documents tab; its filters come from `DocumentsListSearch` (URL) through `data/issuedListQuery.ts`. Later tickets add search, sort, month, the panel and selection here.
+### Chip sheet door and gear (MUT-1658)
+`shell/ProfileSheet.tsx` lists the profiles, a `.hp-profile-gear` button (`SettingsIcon`, label «<name> settings») on each other profile and, last, the open profile's settings row and New profile. Removed: `ProfilesManageDrawer`, `BusinessDetailsEntryRow`, `SharingEntryRow`, `ScheduleEntryRow`, `InvoicingEntryRow`, `EmployeesEntryRow`, and the drawer mode of `ProfileEditForm` (it is the page's Details form only). `YouAccountantMessagesRow` is now a row of Settings.
+
+## IssuedSelectionBar and BulkSendDrawer (MUT-1595, epic MUT-1585)
+- `IssuedSelectionBar`: the documents list's floating bar (count, Select all, Clear, Download, Send). `BulkSendDrawer`: the confirmation, progress and result of a bulk send. State in `IssuedDocumentsTable`; pure parts in `data/issuedBulkSend.ts` and `data/issuedZip.ts`. The selection is `useReceiptSelection`.
+
+## Issued-document look kit (MUT-1614, epic MUT-1611)
+`server/src/issuing/pdf/look.ts`: `palette`, `mixWithWhite`, `isolateNeutrals`, `lookKit` (text/head/num/label/row), `heading`, `businessBlock`, `customerBlock`, `fromBlock`, `metaTable`, `figuresStrip`, `linesTable`, `totalsPanel`, `labelledGrid`, `transferPanel`, `paymentPanel`, `notesBlock`, `noticeBox`, `signatureArea`, `background`, `footerOverBand`, `runningHeader`, `lookFrame`. Used by `styles.ts` when `DOCUMENT_LOOK_V2` is on; the letterhead preview (MUT-1615) renders through the same path. Tests: `pdf/__tests__/look.test.ts`.

@@ -1,7 +1,7 @@
 import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import { OFFICE_A } from '../../support/portal';
-import { BAKERY, ClientBooksApi, RANA, RENT, STUDIO, type StubInvoice } from '../../support/clientBooksApi';
+import { BAKERY, ClientBooksApi, RANA, RENT, STUDIO, type StubClient, type StubInvoice } from '../../support/clientBooksApi';
 
 /**
  * MUT-562 (layout C): the accountant's Client books desk on MUT-575's routes, over an in-memory API. The list, the
@@ -254,5 +254,106 @@ test('A firm client\'s We owe is read in the book, per currency, read-only', { t
     await api.open(page, `/client-books/${BAKERY}`);
     await expect(page.getByTestId('client-payables')).toHaveCount(0);
     await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+});
+
+/** MUT-1451: a client with two dated receipts, one undated and unfiled, one invoice issued here and one elsewhere. */
+const DOC_CLIENT: StubClient = {
+  ...RANA,
+  invoices: [INVOICE],
+  documents: {
+    receipts: [
+      { id: '11111111-1111-4111-8111-1111111111a1', filename: 'fuel.png', mimeType: 'image/png', day: 2 },
+      { id: '11111111-1111-4111-8111-1111111111a2', filename: 'paper.pdf', mimeType: 'application/pdf', day: 1 },
+      { id: '11111111-1111-4111-8111-1111111111a3', filename: 'loose.png', mimeType: 'image/png', day: 1, undated: true, unfiled: true },
+    ],
+    elsewhere: [{ id: '22222222-2222-4222-8222-2222222222b1', number: 'A-12', day: 1 }],
+  },
+};
+const GALLERY = `/client-books/${STUDIO}?layout=gallery&preset=month`;
+
+test('Entries switch to a gallery of the client\'s documents, kept in the URL', { tag: '@portal.client-books.documents-gallery' }, async ({ page, step }) => {
+  const api = new ClientBooksApi({ clients: [DOC_CLIENT] });
+
+  await step('Open a client book and choose Gallery', async () => {
+    await api.open(page, `/client-books/${STUDIO}?preset=month`);
+    await page.getByRole('radio', { name: 'Gallery' }).click();
+    await expect(page).toHaveURL(/layout=gallery/);
+    await expect(page.getByRole('list', { name: 'Documents' }).getByRole('listitem')).toHaveCount(5);
+    await expect(page.getByText('5 documents · 2 income · 3 expenses')).toBeVisible();
+    await expect(page.getByText('Issued elsewhere')).toBeVisible();
+  });
+
+  await step('Reload the page', async () => {
+    await page.reload();
+    await expect(page.getByRole('radio', { name: 'Gallery' })).toBeChecked();
+    await expect(page.getByRole('list', { name: 'Documents' }).getByRole('listitem')).toHaveCount(5);
+  });
+});
+
+test('The gallery filters All / Income / Expenses with the table\'s kind param', { tag: '@portal.client-books.documents-filter' }, async ({ page, step }) => {
+  const api = new ClientBooksApi({ clients: [DOC_CLIENT, { ...RANA, profileId: BAKERY, name: 'Bakery', ownerName: 'Lina Sabbagh', invoices: [], documents: { receipts: [] } }] });
+
+  await step('In the gallery choose Income, then Expenses', async () => {
+    await api.open(page, GALLERY);
+    await page.getByRole('radio', { name: 'Income' }).click();
+    await expect(page.getByRole('list', { name: 'Documents' }).getByRole('listitem')).toHaveCount(2);
+    await expect(page.getByText('2 documents')).toBeVisible();
+    await expect(page).toHaveURL(/kind=income/);
+    await page.getByRole('radio', { name: 'Expenses' }).click();
+    await expect(page.getByRole('list', { name: 'Documents' }).getByRole('listitem')).toHaveCount(3);
+    await expect(page.getByText('3 documents')).toBeVisible();
+  });
+
+  await step('Open a client with no income documents and choose Income', async () => {
+    await api.open(page, `/client-books/${BAKERY}?layout=gallery&preset=month`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  });
+});
+
+test('A document opens in a preview that steps with the arrow keys', { tag: '@portal.client-books.documents-preview-step' }, async ({ page, step }) => {
+  const api = new ClientBooksApi({ clients: [DOC_CLIENT] });
+
+  await step('In the gallery choose Expenses and open the first receipt', async () => {
+    await api.open(page, `/client-books/${STUDIO}?layout=gallery&preset=month&kind=expense`);
+    await page.getByRole('list', { name: 'Documents' }).getByRole('link').first().click();
+    const drawer = page.getByRole('dialog');
+    await expect(drawer.getByText('1 of 3')).toBeVisible();
+    await expect(drawer.getByRole('button', { name: 'Previous' })).toBeDisabled();
+    await expect(page).toHaveURL(/doc=receipt/);
+  });
+
+  await step('Press the right arrow, then Escape', async () => {
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('dialog').getByText('2 of 3')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page).not.toHaveURL(/doc=/);
+  });
+});
+
+test('A file the browser cannot draw shows its name and Download only', { tag: '@portal.client-books.documents-not-previewable' }, async ({ page, step }) => {
+  const api = new ClientBooksApi({ clients: [{ ...RANA, documents: { receipts: [{ id: '11111111-1111-4111-8111-1111111111c1', filename: 'scan.heic', mimeType: 'image/heic', day: 1 }] } }] });
+
+  await step('Open a receipt that is a HEIC photo', async () => {
+    await api.open(page, `/client-books/${STUDIO}?layout=gallery&preset=month&kind=expense`);
+    await page.getByRole('list', { name: 'Documents' }).getByRole('link').first().click();
+    const drawer = page.getByRole('dialog');
+    await expect(drawer.getByText('scan.heic')).toBeVisible();
+    await expect(drawer.getByRole('button', { name: 'Download' })).toBeVisible();
+    await expect(drawer.getByRole('img')).toHaveCount(0);
+  });
+});
+
+test('When the owner stops sharing while the gallery is open, the book says so', { tag: '@portal.client-books.documents-revoked' }, async ({ page, step }) => {
+  const api = new ClientBooksApi({ clients: [DOC_CLIENT] });
+
+  await step('Open the gallery, the owner stops sharing, change the period', async () => {
+    await api.open(page, GALLERY);
+    await expect(page.getByRole('list', { name: 'Documents' })).toBeVisible();
+    api.revoked = true;
+    await page.getByRole('radio', { name: 'This year' }).click();
+    await expect(page.getByRole('heading', { name: 'No longer shared' })).toBeVisible();
+    expect(api.calls('POST', '/v1/receipts')).toHaveLength(0);
   });
 });

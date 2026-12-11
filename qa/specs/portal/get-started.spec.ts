@@ -79,7 +79,7 @@ test('Finishing the invoicing setup ticks its step on Home and the count goes up
   });
 
   await step('Open the invoicing setup at Numbering, answer it and finish', async () => {
-    await api.open(page, `${HOME}/you/invoicing?step=numbering`, 'en');
+    await api.open(page, `${HOME}/profiles/${OFFICE_A}/invoicing?step=numbering`, 'en');
     await expect(page.getByRole('heading', { level: 2, name: 'Numbering' })).toBeVisible();
     await page.getByRole('radio', { name: 'No, start from 1' }).click();
     await page.getByRole('button', { name: 'Next' }).click();

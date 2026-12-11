@@ -9,6 +9,7 @@ import { Drawer } from '../components/Drawer';
 import { QueryView } from '../components/QueryView';
 import { ME_KEY } from '../session/me';
 import { SUPPORT_BODY_MAX, type SupportCategory } from './categories';
+import { CallOffer } from './CallOffer';
 import { supportApi, type SupportMessage, type SupportThread } from './supportApi';
 import { SUPPORT_KEY, THREAD_POLL_MS, supportThreadKey } from './useSupport';
 import { useWhenText } from './useWhenText';
@@ -71,14 +72,14 @@ function Messages({ thread }: { thread: SupportThread }) {
   return (
     <div className="hp-support-thread">
       {thread.messages.map((message) => (
-        <Bubble key={message.id} message={message} fresh={!first.has(message.id)} />
+        <Bubble key={message.id} message={message} threadId={thread.id} fresh={!first.has(message.id)} />
       ))}
       {thread.status === 'open' && <p className="hp-support-replyby">{t('hosted.support.received.replyBy', { when: when.replyBy(thread.replyBy) })}</p>}
     </div>
   );
 }
 
-function Bubble({ message, fresh }: { message: SupportMessage; fresh: boolean }) {
+function Bubble({ message, threadId, fresh }: { message: SupportMessage; threadId: string; fresh: boolean }) {
   const t = useT();
   if (message.from === 'system') {
     const key = SYSTEM_LINES[message.body];
@@ -90,6 +91,7 @@ function Bubble({ message, fresh }: { message: SupportMessage; fresh: boolean })
     <div className={classes}>
       <span className={team ? 'hp-support-bubble-by' : 'hp-support-bubble-by sr-only'}>{team ? (message.staffName ?? t('hosted.support.team')) : t('hosted.support.thread.you')}</span>
       <span dir="auto">{message.body}</span>
+      {message.call && <CallOffer call={message.call} threadId={threadId} />}
     </div>
   );
 }

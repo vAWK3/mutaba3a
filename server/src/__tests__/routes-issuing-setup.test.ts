@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { detailsGaps, setupMissing } from '../routes/issuing.js';
 import { IL_PACK } from '../jurisdictions/il/index.js';
 import { registerPackForTests } from '../jurisdictions/index.js';
 import { ISSUER_LOGO_MAX_BYTES } from '../routes/issuing.js';
@@ -8,7 +9,7 @@ import { ADMIN, issuingHarness, businessOf, idem, json, person, read, shared, ty
  * MUT-646: the invoicing setup. Five steps (details, logo, defaults, numbering, Tax Authority); nothing is issued until
  * the details and the numbering answer are in (S1-a); each step saves on its own; issued documents keep their logo.
  */
-const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth' };
+const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' };
 const DEFAULTS = { documentStyle: 'MODERN', ink: 'BLUE', defaultLanguage: 'ar', pricesIncludeVat: true, paymentTermsDays: 30, bankDetails: 'Bank Leumi 10-800-123456', footerNote: 'شكراً لتعاملكم معنا' };
 const PNG = new Uint8Array(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'));
 
@@ -34,8 +35,11 @@ describe('invoicing setup (MUT-646)', () => {
       steps: { details: 'todo', logo: 'todo', defaults: 'todo', numbering: 'todo', taxAuthority: 'later' },
       canIssue: false,
       missing: ['DETAILS', 'NUMBERING'],
+      fields: ['address', 'city', 'phone|email'],
       introSeen: false,
       hasLogo: false,
+      hasSignature: false,
+      hasStamp: false,
       country: null,
       countryLocked: false,
       liveJurisdictions: ['IL'],
@@ -60,6 +64,41 @@ describe('invoicing setup (MUT-646)', () => {
     expect((await h.app.request('/v1/issued-documents', json(w.body, { ...w.on, ...idem() }))).status).toBe(201);
     // Nothing was numbered by the refused attempts.
     expect((await read(await h.app.request('/v1/issued-documents', { headers: w.on }))).items.map((d: { number: number }) => d.number)).toEqual([1]);
+  });
+
+  it('MUT-1617: details missing an address, a city, or both phone and email still block issuing, and the 409 names the fields', async () => {
+    const h = issuingHarness();
+    const w = await profile(h);
+    const partial = { legalName: ISSUER.legalName, vatId: ISSUER.vatId, dealerType: ISSUER.dealerType };
+    const refusedFields = async (fields: string[]) => {
+      const res = await h.app.request('/v1/issued-documents', json(w.body, { ...w.on, ...idem() }));
+      expect(res.status).toBe(409);
+      expect((await read(res)).error.details).toMatchObject({ reason: 'ISSUING_SETUP_INCOMPLETE', missing: ['DETAILS', 'NUMBERING'], fields });
+    };
+    // PUT stays permissive: an older client that saves partial details is not refused.
+    expect((await h.app.request('/v1/issuer', json(partial, w.on, 'PUT'))).status).toBe(200);
+    await refusedFields(['address', 'city', 'phone|email']);
+    expect(await setup(h, w.on)).toMatchObject({ steps: { details: 'todo' }, missing: ['DETAILS', 'NUMBERING'], fields: ['address', 'city', 'phone|email'] });
+    const record = await read(await h.app.request('/v1/issuer', { headers: w.on }));
+    expect((await h.app.request('/v1/issuer', json({ ...partial, address: 'Main St 1', city: 'Nazareth' }, { ...w.on, 'if-match': String(record.version) }, 'PUT'))).status).toBe(200);
+    await refusedFields(['phone|email']);
+    const next = await read(await h.app.request('/v1/issuer', { headers: w.on }));
+    expect((await h.app.request('/v1/issuer', json({ ...partial, address: 'Main St 1', city: 'Nazareth', email: 'billing@example.com' }, { ...w.on, 'if-match': String(next.version) }, 'PUT'))).status).toBe(200);
+    expect(await setup(h, w.on)).toMatchObject({ steps: { details: 'done' }, missing: ['NUMBERING'], fields: [] });
+  });
+
+  it('MUT-1617: detailsGaps names each missing field; a phone or an email alone is enough; blanks count as missing', () => {
+    const full = { address: 'Main St 1', city: 'Nazareth', phone: '0501234567', email: null };
+    expect(detailsGaps(null)).toEqual(['address', 'city', 'phone|email']);
+    expect(detailsGaps(full)).toEqual([]);
+    expect(detailsGaps({ ...full, address: null })).toEqual(['address']);
+    expect(detailsGaps({ ...full, city: '  ' })).toEqual(['city']);
+    expect(detailsGaps({ ...full, phone: null, email: 'a@b.co' })).toEqual([]);
+    expect(detailsGaps({ ...full, phone: '', email: null })).toEqual(['phone|email']);
+    const row = (g: Parameters<typeof detailsGaps>[0]) => ({ ...g, legalName: 'x' }) as unknown as Parameters<typeof setupMissing>[0];
+    const answered = { numberingAnsweredAt: new Date() } as Parameters<typeof setupMissing>[1];
+    expect(setupMissing(row({ ...full, phone: null }), answered)).toEqual(['DETAILS']);
+    expect(setupMissing(row(full), answered)).toEqual([]);
   });
 
   it('the numbering answer can continue another tool’s numbers, per type; once a type has documents it is fixed', async () => {
@@ -108,7 +147,9 @@ describe('invoicing setup (MUT-646)', () => {
     await h.app.request('/v1/issuing/numbering', json({ alreadyIssuing: false }, w.on, 'PUT'));
     await h.app.request('/v1/issuer/defaults', json(DEFAULTS, { ...w.on, 'if-match': String(details.version) }, 'PUT'));
     const doc = await read(await h.app.request('/v1/issued-documents', json(w.body, { ...w.on, ...idem() })));
-    expect(doc).toMatchObject({ style: 'MODERN', ink: 'BLUE', issuer: { bankDetails: 'Bank Leumi 10-800-123456', footerNote: 'شكراً لتعاملكم معنا' } });
+    // MUT-1607: the legacy free-text bank details are still saved with the defaults but no longer copied onto a document.
+    expect(doc).toMatchObject({ style: 'MODERN', ink: 'BLUE', issuer: { footerNote: 'شكراً لتعاملكم معنا' } });
+    expect(doc.issuer.bankDetails).toBeUndefined();
   });
 
   it('the logo: a PNG or JPEG by its own bytes, at most 256 KB; read back; removed for new documents only', async () => {

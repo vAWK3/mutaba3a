@@ -3399,7 +3399,7 @@ The owner decided on 2026-10-15 to remove both, quote: "drop data it's ok, remov
 6. API 1.27.0-mut227.
 7. **Corrections keep their date (review D4):** the first `POST /v1/payments` replacing a reversed payment (`replacesPaymentId`, none recorded yet) may keep that payment's `receivedOn`, or a later one, below the floor; a second replacement is floored. The reversal has already committed, so refusing the replacement would leave the money with no payment.
 
-**Consequences**: a typo year in a money date (when it happened or was paid) is caught at the API. Not covered: agreement and fee-proposal dates keep the ceiling only, and an Owed entry's `dueDate` (POST /v1/income, file-as-income), a receivable credit's `effectiveDate` and an installment trigger date have no bound at all, so a `dueDate` of `0001-01-01` still makes an entry overdue since year 1 (follow-up ticket, review D3). Date pickers still allow any past date; the server is the guard.
+**Consequences**: a typo year in a money date (when it happened or was paid) is caught at the API. Not covered: agreement and fee-proposal dates keep the ceiling only, and an Owed entry's `dueDate` (POST /v1/income, file-as-income), a receivable credit's `effectiveDate` and an installment trigger date have no bound at all, so a `dueDate` of `0001-01-01` still makes an entry overdue since year 1 (follow-up ticket, review D3). **MUT-232 (2026-12-10, API 1.365.0-mut232):** closed. An Owed's `dueDate` was already bounded through `occurredOn` (not before it, not more than ten years ahead; `occurredOn` has the floor), and the portal's due input now carries the matching `max`. A receivable credit's `effectiveDate` on an API key (Malafat) and an installment's trigger date and due date (also a supplement's new installment) now go through `boundedDate`: ten years either way, 422 DATE_INVALID with `details.bound`; scheduling ahead and back-dating stay allowed. A person's credit keeps its stricter rule (not after today). Date pickers still allow any past date; the server is the guard.
 
 **Alternatives Considered**: a fixed year or the profile's creation date as the floor (rejected by Basel: a fixed year misses 2006-for-2026, and creation date blocks backfilling older work); a new `DATE_TOO_OLD` reason (rejected: an enum change for every client, where an additive detail does); a filing-only inbox floor (rejected D3: the typo would wait in Unsorted until filing failed).
 
@@ -3903,7 +3903,7 @@ The owner decided on 2026-10-15 to remove both, quote: "drop data it's ok, remov
 **Decision**:
 1. **The pair rule.** `currency` is accepted only with `amount`. A currency alone is 422 `AMOUNT_REQUIRED` (`field: amount`), **even when it equals the stored one** (eng review R1). This is the conversion rule, so one sentence covers both.
 2. **The amount is read in the merged currency's digits.** A JOD amount keeps 3 decimals; "1.234" in USD is 422 on `amount`. Nothing is rounded.
-3. **A stale version is a 409 before the body's business rules run** (pre-landing review; zod schema validation still runs first, so a schema-invalid body is a 422 whatever its version). The amount is parsed in the row's current currency, which a newer version may have changed: after JOD → USD, a stale JOD-shaped "13.456" used to come back as 422 AMOUNT_INVALID instead of 409 VERSION_MISMATCH. Both `PATCH /v1/expenses/{id}` and `PATCH /v1/inbox/{id}` compare the version first, the order expense groups already use (MUT-267); the store's atomic version check still covers a write that lands after the read.
+3. **A stale version is a 409 before the body's business rules run** (pre-landing review; zod schema validation still runs first, so a schema-invalid body is a 422 whatever its version). The amount is parsed in the row's current currency, which a newer version may have changed: after JOD → USD, a stale JOD-shaped "13.456" used to come back as 422 AMOUNT_INVALID instead of 409 VERSION_MISMATCH. `PATCH /v1/expenses/{id}`, `PATCH /v1/inbox/{id}` and (MUT-294) `PATCH /v1/conversions/{id}` compare the version first, the order expense groups already use (MUT-267); the store's atomic version check still covers a write that lands after the read.
 4. **Audit.** `expense.updated` adds `currency: {from, to}` and `amount: {from, to}` (formatted in each currency) when the currency actually moved, so the original amount is recoverable.
 5. **The inbox keeps its own code.** `PATCH /v1/inbox/{id}` still answers `AMOUNT_INVALID` for a changed currency without an amount (eng review R2: no API change for a working route). Only its description now says so.
 6. **Nothing stored needs fixing.** Summaries and expense groups (ADR-094) total per currency when read, so a moved expense simply counts under its new currency.
@@ -5322,6 +5322,7 @@ pass and a red team) found that billing could fail open. Accepted fixes:
 - `sessionLifetime(kind, settings)` in `server/src/auth/sessions.ts` is the one place a session kind's idle/absolute lifetime is computed (sign-in routes and the change).
 - A change whose answer is lost leaves the phone on a revoked token: its next request signs it out, and the person signs in with the new password (copy says so). No server-side grace for the old token, by design.
 
+**Amendment (MUT-832, 2026-12-10, Basel):** D1/D2's opt-in is gone. A device session always rotates its token on a password change (200 `{ token }`); `rotateToken` stays in the schema, ignored. This is safe only once the phone's minimum-build floor is at or above the first rotating build (TD-251), so raising the production iOS and Android floors is a release step (`docs/operations/before-release.md`, with ALLOW_MIN_BUILD_CHANGE per MUT-850); until it is done, a phone older than MUT-262 that changes its password is signed out and signs in again.
 
 ## ADR-196: Per-User Feature Flags Are Operator Grants in Their Own Table, Read Fresh on Every Request (MUT-433, epic MUT-432)
 
@@ -7090,6 +7091,8 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 
 ---
 
+**Amendment (MUT-838, 2026-12-10):** D4's key is a list: `TWO_FACTOR_SEAL_KEY` newest, `TWO_FACTOR_SEAL_KEY_PREVIOUS` earlier ones. Secrets seal under the newest and open under any; recovery digests are looked up under every key; `npm run two-factor:reseal` moves secrets to the newest so an old key can be dropped (recovery codes under a dropped key are regenerated by their owners).
+
 ## ADR-275: Three Plans: Solo, Business, Firm as Provider-Neutral Tiers (MUT-702 Part A)
 
 **Status:** Accepted (2026-11-22; plan `.claude/designs/mut-702-three-plans-plan.md`, section "Split after MUT-700 and the eng review", Part A). Amends ADR-160 point 2's tier list (Freelancer and Firm) and ADR-162's "Firm includes Freelancer" ranking.
@@ -7566,6 +7569,8 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 
 **Decision:**
 1. Contract 2.13.0 (`docs/analytics/events.json`) adds `pilot_billing_opened` (`days_left`), `pilot_plans_viewed`, `pilot_contact_tapped`, `pilot_first_scan_saved` and `pilot_first_invoice_issued` (`hours_since_start`), and `pilot_usage_near_cap` (`limit`), for portal, iOS and Android. The `pilot_` prefix is the tag. The cohort is never sent: it is free text, and the contract allows only enums, booleans, integers and currencies.
+
+   **Override (2026-12-11, MUT-1663, contract 2.93.0; brief `.claude/designs/pilot-events-cohort.md`, approved by Basel 2026-12-10):** the six events now carry `cohort` as the contract's enum (`dec_2026` | `other`, the same one ADR-388 gave the pilot-end events), through `pilotCohortOf` on the portal and `pilotCohortValue` on the phone. The free-text slug is still never sent; a cohort the contract doesn't list reads `other`. Why: the Dec-2026 pilot dashboard (PostHog 304889, dashboard 1200002) could not separate the testers from everyone else who opted in. Events sent before 2.93.0 have no `cohort`; nothing is backfilled.
 2. The server sends no event (ADR-090). It gives clients what they need to send them once and with timing: `GET /v1/billing` `pilot.startedAt` (the first pilot grant, kept across an extension) and `pilot.firstScanAt` / `firstInvoiceAt` (the first SCAN and DOCUMENT_ISSUED usage events as the payer). A client sends a "first" event when the field was null at its last read.
 3. Release-only as every event (ADR-236), behind the person's opt-in.
 
@@ -7873,6 +7878,8 @@ See also ADR-376 (the locale, the flags and the default-language rule).
 2. Default language is unchanged in shape: a Hebrew browser opens in Hebrew, anything else in Arabic (ADR-077 still holds for every other case). A person's own choice overrides it.
 3. Scope limits from MUT-682 stay: the landing page, legal pages and store listings wait for approved copy and a lawyer's review of the Hebrew terms and privacy policy (MUT-689).
 4. The portal's Hebrew copy is drafted from the MUT-682 glossary and must be covered by the missing-key test, so no Hebrew key is absent.
+
+**Override note (2026-12-11, MUT-1706):** the MUT-793 call "statements in ar + en only, the Hebrew UI hides them" (Basel, 2026-12-03/04) is replaced by statements on in every portal language; the drafted Hebrew strings ship unreviewed (native review: MUT-1707).
 
 **Consequences:** the portal's "Arabic and English only" constraint no longer applies. The project `CLAUDE.md` line and the portal's i18n notes are updated to match. Hebrew portal work now lands under MUT-686 and MUT-682.
 ## ADR-355: A Client's Statement Downloads as a CSV Built in the Browser From the Existing Statement Endpoint; the Drawer Shows the Period, the File Has One Block Per Currency (MUT-9)
@@ -9178,11 +9185,34 @@ MUT-1209 ticket; `docs/moments/README.md` "The catalog tips". Number: renumber a
 
 **Consequences:** catalog 1.6.0, API 1.341.0-mut1209, analytics contract 2.58.0. The phone re-syncs the catalog and renders the phone tips.
 
+## ADR-502: Books check and To review may read the person's other profiles, only their own, by name only (MUT-1363, MUT-1364; epic MUT-1362; amends ADR-432, ADR-099, ADR-163), 2026-12-11
+Basel, 2026-12-07: the same expense saved in two of one person's profiles counts twice; warn at upload and add a Books check rule. Profiles are isolated by design (every store method takes one `organizationId`). Renumber at merge if another branch took 502. Design: `.claude/designs/mut-1362/adr-draft.md`.
+
+1. **Sibling set** (`books-check/siblings.ts`, MUT-1363): the profiles with the same creator (`profileOwnerOf`), excluding itself and any Malafat firm. A client's books reached through an accountant grant, and a profile shared with the person, have another creator, so they are never siblings. Decided from the profile, not the caller. What a caller may see of them is narrower: `ownedSiblings` keeps the ones the caller owns (`ownsProfile`), so a co-owner of one profile never learns the creator's others.
+2. **Reads are narrow.** To review's row carries `alsoIn {profileId, profileName}` from one batched `profilesHoldingHashes` read per page (live READY receipts, same `contentSha256`, oldest holder). Name and id only: never an amount, vendor or date.
+3. **R8 (MUT-1364, `ENGINE_VERSION` 4).** The engine stays pure: `Snapshot.siblings` carries only the sibling rows that can match (files with one of this profile's hashes, expenses in its (currency, amount) buckets, same window), from one `booksCheck.siblingRows` read. Same file is EXACT, R6's purchase test SUGGESTED; one key per pair (ids sorted), emitted by each profile's run; the fingerprint covers both sides. Never in Fix all, never applied by a job.
+4. **One write across profiles: `KEEP_ONE_OF_PAIR`** (`keepIn: here|other`). The copy on the side not kept is deleted (existing soft-delete, 30-day Undo) in its own profile, re-checked in the request: the caller owns **that** profile (`ownsProfile`; this overrides the draft's "owns both", following the ux.md §4 flag and the dispatch's planner guard: a co-owner may drop the copy in the profile they own, never in one they don't), the two are still siblings, both sides' versions match the fingerprint, the month is open there and no bill posted it. Undo steps name their profile and need an owner of it; the audit row is written in both profiles.
+5. **"Both are right"** is stored in both profiles (same key and fingerprint) when the caller owns the other; Restore takes back both. The report's `otherProfile.name` is null unless the caller owns that profile; `keepIn` lists only the sides the caller may keep.
+
+**Consequences:** first code that reads another profile's rows, guarded by `siblings.ts` and its tests (co-owner of one side, accountant, share, deleted and PENDING receipts, another owner). Receipts uploaded before MUT-1092 with no hash never match by file. API 1.374.0-mut1363 (additive `alsoIn.profileId`), contract 2.92.0 (`review_also_in_opened`).
+
+## ADR-501: One payment-account entity serves "how was it paid", cheques, cheque books and feeds; a card names its issuer (MUT-1639, epic MUT-1402; builds on ADR-482, ADR-488), 2026-12-11
+Basel, 2026-12-10 (epic cross-reference, decision 4): one per-profile payment account instead of four descriptions of it. Renumber at merge if another branch took 501.
+
+1. **The entity is `payment_accounts` (ADR-482), not a new table.** It is already per profile, kind CARD | BANK, last 4 digits only, archived never deleted, with nullable RESTRICT FKs from expenses, bill payments, income payments and statement reads and confirms. A second table with a row move would duplicate it with no new capability and break those FKs. Overrides nothing in ADR-482 or ADR-488.
+
+**Override log (Basel, 2026-12-11):** Basel's 2026-12-10 decision on MUT-1639 (Jira comment 16784: "a new entity, and migrate MUT-1472's payment accounts into it") is overridden by Basel's "keep as built" on 2026-12-11. **Why:** `payment_accounts` already is the shared entity, so a new table would add migration risk before the release without adding anything. **What replaces it:** this ADR, with the existing table extended in place. The cheque-release question (may a cheque's drawn-on account keep its branch and account number beyond the printed account, ADR-488) stays open for the cheque release.
+2. **A card names its issuer:** nullable `issuer` (<= 40, CARD only by CHECK and by `checkedIssuer`, never a run of 5+ digits). Full card numbers are never stored; the only full bank details stay on the one printed BANK account (ADR-488).
+3. **Consumers attach by `paymentAccountId` on their own row**, as the expense family does: a cheque drawn on an account (MUT-1623, ISSUED only), a cheque book (MUT-1543), a feed connection (MUT-1556). One account cannot belong to two profiles (`organizationId`, and every consumer resolves within it). Printing a cheque needs the drawn-on account's branch and number, which ADR-488 keeps only on the printed account: the cheque release decides then whether to widen that rule. **None of these is wired in this release** (cheques are on hold, Basel 2026-12-11).
+4. **Local mode:** snapshot format 35 (`issuer` null on every device account); renumber at merge if another branch took 35.
+
+**Consequences:** API 1.373.0-mut1639, migration `20261211100000_mut1639_payment_account_issuer` (additive). Records export carries `issuer` on cards.
+
 ## ADR-482: Payment accounts: a profile's cards and bank accounts by their last 4 digits only, named by payments and statements (MUT-1472, epic MUT-1402; amends ADR-481, MUT-791's statement rule), 2026-12-08
 Basel, 2026-12-08: a business has several cards and bank accounts; a payment by card names the card, a transfer the account it left from; statements link to the card or account. Accounts design B with his five rules (submitters pick but can't add; per profile; the vendor's last account first; card income settles into a bank account; a statement with no digits asks which), and the refined B's 8 changes. Renumber at merge if another branch took 482.
 
 1. **`PaymentAccount` per profile** (`payment_accounts`): kind CARD | BANK, `label` (≤ 40, optional), `tail` (exactly 4 digits, CHECK), `bankCode` (BANK only, 1 to 3 digits, CHECK), `currency`, `isDefault`, `archivedAt`, `createdByUserId` (plain id), `version`. Partial unique indexes: one live (kind, bankCode or '', tail) per profile (409 `DUPLICATE_ACCOUNT`) and one live default per kind; a new default clears the old one in the same transaction; archiving clears the default. Archived, never deleted: `DELETE` archives, and every row that names it keeps reading it (FKs are RESTRICT). Kind and tail never change; a different card is a new account. The kind's first account becomes its default.
-2. **Security: last 4 digits only, ever.** No column or field for a full number, expiry or CVV, so the product stays out of PCI DSS scope (as MUT-791 already keeps only a statement's tail). `tail` must be 4 digits (a longer all-digit value answers 422 `LOOKS_LIKE_ACCOUNT_NUMBER`); a label with 5+ digits in a row, spaces, dashes and dots ignored, answers the same. Refusals never echo the value. Tails and labels are customer data: never in logs, Sentry, PostHog or audit metadata (audits carry the kind and the changed field names). Analytics send the kind only (client tickets). Accountants see tails (they reconcile by them).
+2. **Security: last 4 digits only, ever.** No column or field for a full number, expiry or CVV, so the product stays out of PCI DSS scope (as MUT-791 already keeps only a statement's tail). `tail` must be 4 digits (a longer all-digit value answers 422 `LOOKS_LIKE_ACCOUNT_NUMBER`); a label with 5+ digits in a row, spaces, dashes and dots ignored, answers the same. Refusals never echo the value. Tails and labels are customer data: never in logs, Sentry, PostHog or audit metadata (audits carry the kind and the changed field names). Analytics send the kind only (client tickets). Accountants see tails (they reconcile by them). **Overridden for one case by ADR-488 (2026-12-09, Basel):** the one BANK account marked to print on invoices keeps its full transfer details; every other account, and every card, stays last 4 digits only.
 3. **Who:** domain `expenses`. Owners and bookkeepers add, change and archive; accountants (read-only guard) and firm submitters read and pick (`SUBMITTER_REFUSED_WRITES`: `paymentAccounts.create`, `.update`, `bankStatementReads.setPaymentAccount`).
 4. **Which account paid:** a nullable `paymentAccountId` on `Expense`, `BillPayment` and `Payment`. The kind must fit the method (`rules.ts` `accountKindFor`): expenses and bill payments CARD↔CARD and BANK↔BANK; income payments name a BANK account for both CARD and BANK (card income settles into one); CASH, CHEQUE (MUT-1443) and no answer take none. 422 `ACCOUNT_KIND_MISMATCH`, `ACCOUNT_ARCHIVED`, `PAYMENT_ACCOUNT_NOT_FOUND`. Absent on a person's create takes the kind's default; `POST /v1/payments` (the integration) takes one only when named. On an expense PATCH, a method change with no account named moves to the new kind's default (or none); a PATCH of only `paidWith` and `paymentAccountId` passes in a closed month (extends ADR-481 d2). Bill payments' posted expenses carry the payment's account. A moved expense drops it (accounts are the profile's). Reads answer `paymentAccountId` everywhere and `paymentAccount {id, kind, tail, label}` on the owning routes (/v1/expenses, /v1/bill-payments, /v1/payments); elsewhere clients resolve the id from `GET /v1/payment-accounts`.
 5. **"As last time":** `GET /v1/vendors/{vendorId}/last-payment` answers the vendor's newest expense with a payment answer (bill payments post one), its live account or null; a submitter reads their own. One indexed query on `(organizationId, vendorId)`.
@@ -9321,3 +9351,307 @@ Draft by the spike MUT-1446; decided in principle by Basel 2026-12-10 (epic cros
 10. **Where it shows (amends ADR-472 d7).** Client: profile chip › This profile › Accountant messages is the profile's thread list (accountant thread, inquiries, access requests); it shows where the profile has an ACTIVE grant or any thread. Accountant: the Client books corner, a Messages tab per client and one inbox. Support stays under You › Help and never lists another kind. `/v1/me.accountantUnread` joins `supportUnread`.
 
 **Consequences:** one additive migration (expand) plus a data migration in release A, a contract migration in release B; contract bump for the thread and access routes; events first in `events.json`; flags `ACCOUNTANT_THREADS` and `ACCESS_REQUESTS` (Terraform, default off). Tech debt filed under MUT-804 at build: the PostHog sink for thread events (as ADR-470's), and the contract step.
+
+## ADR-487: Phone page profiles: Capture records, each page browses its own profile, one top-bar chip switches both (MUT-1532, epic MUT-1530), 2026-12-09
+Number: renumber at merge if another branch took 487. Plan `.claude/designs/mut-1530/plan.md` §1b; wireframe https://claude.ai/artifact/XnRdAQZbxCWr3bJ31dC985 (v2, built on the MUT-1536 "Bar Pages" wireframe). Basel's answers, inbox item mut-1530-1209113502 (2026-12-09): all recommendations.
+
+**Context:** the phone had three unrelated "current profile" ideas: Capture's target, Recent's `activeProfileIdProvider` (which the top-bar 3-dots menu also read) and Receipts' `receiptsProfileIdProvider`. The bottom bar ignored the profile kind, and Recent's Income and Customers tabs showed no profile at all.
+
+**Decision:**
+1. **There is no global current profile.** Capture's profile is the recording profile. Each browsing page (Income, Expenses, Customers, the entries sheet, and the iPad Home feed card) has its own profile. Reports, Unsorted, reminders and the accountant desk stay cross-profile.
+2. **One switcher, the top-bar profile chip** (`ProfileChip`). It sits on the trailing edge of the top bar on Capture, on every page and in the sheet's header, and a tap opens the profile list (Personal first, role dot, check). On Capture the chip *is* the recording profile, with Unsorted and This profile in its list. Capture's pill under the amount is removed. **This overrides the 2026-11-20 rule "no profile pill in the header" (MUT-629 memory)** by Basel's word of 2026-12-09. `ActiveProfilePill` is deleted. The You pages (Account, Ways to log) carry no chip (ADR-472).
+3. **Reset (R):** a page opened from the bar starts on Capture's profile every time. A pick holds within the visit (detail and back), and a deep link or notification opens on the profile it names. The feed sheet starts on Capture's profile (the Saved chip's entry when opened from the chip). `activeProfileIdProvider` and `receiptsProfileIdProvider` are retired for `pageProfileIdProvider(page)`.
+4. **The Expenses badge counts To review across all profiles** (keeps D3 of 2026-11-20). The Expenses chip's list shows each profile's count. One fetch: `receiptsToReviewByProfileProvider`, with the total as its sum.
+5. **The bar follows Capture's profile kind** (`kindOf`, one definition from `isPersonalBooks`; signed out counts as personal):
+   - Business and firm: Income · Expenses · keypad · Customers · More.
+   - Personal: Income · Expenses · keypad · More. The keypad stays centred and More takes the freed width. Income is hidden when the profile's income rules allow no Received.
+   - A firm submitter: Expenses · keypad · More.
+   - Unsorted keeps the default profile's bar.
+6. **The feed:** a swipe up on Capture's bar (or a tap on its grabber, or the Saved chip after a save) opens the feed sheet «ما سجّلته» (MUT-1554, Bar Pages option 3; Claude Design ChipSpec/SheetSpec). The sheet header carries the `ProfileChip` (`ProfilePage.entries`, MUT-1532). iPad keeps the feed card beside Capture (MUT-968), which carries the same chip.
+
+**Override (2026-12-11, Basel's word of 2026-12-09):** points 3 and 6 first said a "Last saved" strip above the bar opens an entries sheet (MUT-1538). Basel dropped the strip and its reserved room for the grabber design ("de-clutter, add as little as possible"); MUT-1554 built it and MUT-1538 closed as won't do. `.claude/designs/mut-1530/` keeps the strip text as history under a superseded note.
+
+**Alternatives rejected:**
+- One global profile (QuickBooks-style): Basel ruled it out, because cross-profile pages would lie.
+- A pill under each page title, a chip row of profiles, or a floating bottom pill (round 1): the top bar is where the portal and the person already look.
+- M "remember the last pick": less predictable, since Capture already resets to the default on every return.
+
+**Consequences:** phone only; no API change. Events (analytics contract, MUT-1537): `page_profile_switched {page, profile_kind}` and `profile_kind` on `nav_bar_opened`. QA specs that tap `capture-profile-pill`, `recent-segment-*` or `capture-more-*` move to the new keys within their tickets.
+
+## ADR-488: The business's printed receiving account keeps its full transfer details; "customers pay by transfer" is a per-profile answer (MUT-1606, plan mut-1580-1578, epic MUT-566; overrides ADR-482 decision 2 for that one account), 2026-12-09
+Basel, 2026-12-09 (session mini-crm-83, Epic Inbox `mut-1580-1209192606`, option A "Yes, only the account printed on invoices"; MUT-1580 comment 16650): to print "pay by transfer to…" on invoices, MTB3A stores the full details of the business's own receiving bank account, only on the one account marked to print on invoices, never on cards, never in logs or analytics. Plan `.claude/designs/mut-1580-1578/` (branch `plan/mut-1580-1578`); his seven rules Q3–Q9 taken as recommended.
+
+**Override log (ADR-482 d2, "last 4 digits only, ever"):** *why* — an invoice is useless for a transfer without the account it should go to, and customers keep asking for it (MUT-1580/1578); the details are the business's own receiving account, printed on every invoice it sends, not a card number (PCI DSS is about cards, which stay last 4 only). *What replaces it* — the decisions below, for BANK accounts marked `onDocuments` only. *Date* — 2026-12-09. *Approved by* — Basel (inbox answer above).
+
+**Decision:**
+1. **Columns on `payment_accounts`:** `bankName` (≤ 60, a bank outside the Israeli list), `branchCode` (≤ 4 digits; 3 with an Israeli `bankCode`), `accountNumber` (4–20 digits; 4–9 with an Israeli `bankCode`), `holderName` (≤ 80), `iban` (≤ 34, ISO 13616 mod-97, the country's length; IL 23, PS 29), `onDocuments` (default false). Additive migration `20261209200000_mut1606_business_details`.
+2. **Only the printed account holds them (Basel's rule, by CHECK):** `branchCode`, `accountNumber`, `holderName` and `iban` are null unless `onDocuments`; every transfer column is null and `onDocuments` false on a CARD; `onDocuments` is never on an archived account; at most one `onDocuments` account per profile (partial unique index). `bankName`, like `bankCode`, is not a secret and may stay on any BANK account. So moving the print mark to another account, `onDocuments: false`, or archiving the printed account **clears the old account's full details** in the same transaction; the documents already issued keep their own snapshot (MUT-1607). Marking an account needs it printable: an account number and a bank (code or name), else 422 `TRANSFER_DETAILS_REQUIRED`; details sent for an account that isn't (or doesn't become) the printed one answer 422 `NOT_ON_DOCUMENTS`.
+3. **Checks** live in `server/src/banking/` (`transfer-details.ts`, `israeli-banks.ts`: pure TS, shared with local mode, the portal through its ESLint allowance, and the PDF). Israeli format with a `bankCode` (branch ≤ 3 digits stored as 3, account 4–9) → 422 `BANK_DETAILS_INVALID`; a broken IBAN → `IBAN_INVALID`; an IL IBAN naming another bank, branch or account than the fields beside it → `IBAN_MISMATCH`; the account number's last 4 digits must be the account's `tail` → `TAIL_MISMATCH` (on create `tail` may be left out and is taken from the number; the tail never changes, so another number is another account). All are `VALIDATION_FAILED` with `details.reason` and `details.field`, never the value. (Deviation from the plan, which put the module in `src/lib/banking`: the server image is built from `server/` alone, so shared server-side code lives under `server/src`, as the consent catalog does.)
+4. **Who:** owners and co-owners write the details and the mark (`ownsProfile`). Bookkeepers keep ADR-482's rights on label, bank code, currency, default and archive, but a write carrying transfer details or `onDocuments`, or archiving the printed account, answers 403 `ROLE_NOT_PERMITTED { action: paymentAccounts.transferDetails }` (Q8: they pick or remove the account per invoice, MUT-1607, and read the full details to do it). Owners, co-owners and bookkeepers read the full details; accountants and firm submitters read `bankName` and `onDocuments` beside the existing fields, never the branch, number, holder or IBAN.
+5. **Never logged:** the pino redact list names `accountNumber`, `iban`, `holderName`, `branchCode` and `transferAccount`; Sentry's deny tokens already drop `account`, `iban` and `name` keys (contract unchanged); audits carry field names only (`payment_account.created`/`.updated` with `fields`); no server analytics event carries them. A log-capture test writes a full number and finds it nowhere.
+6. **"Customers pay by transfer":** `Organization.customersPayByTransfer Boolean?` (null = not asked yet, Later), BUSINESS profiles only (CHECK; a change to PERSONAL clears it; 409 `NOT_BUSINESS` otherwise). `POST /v1/profiles` takes it and an optional `transferAccount` (the fields above), created as the profile's printed BANK account in the profile's own transaction; `PATCH /v1/profiles/{id}` takes it (null = back to not asked). Returned on the profile (POST/PATCH responses and `/v1/me profiles[]`). Answering No keeps the accounts (clients hide them).
+7. **Flag `BUSINESS_DETAILS`** (Terraform `business_details`, default false): off, `/v1/me` has no `business_details` feature, the new fields are refused (422 `VALIDATION_FAILED` reason `FEATURE_OFF`) and never returned; everything else is ADR-482 exactly. Local mode takes `businessDetails` from its caller (off until MUT-1578 turns it on); its snapshot format 32 adds the account fields (null, false).
+
+**Consequences:** API minor bump (API 1.344.0-mut1606). The hosted records export carries the new columns (the person's own data, as every other field). The full number of one account per profile is now customer data at rest in Postgres, protected like the rest of the row (Cloud SQL encryption at rest, role projection, no logs). MUT-1607 snapshots `issuer.transfer` on the document; MUT-1578/1580/1608/1609 build the screens (layout A).
+
+**Alternatives rejected:** full details on any BANK account (Basel chose the printed one only); a separate bank-details model (ADR-482's accounts already are the business's accounts); asking on each invoice and never saving (Basel's option B); encrypting the number with TokenBox (it is printed on every document the business sends; the sealed-ID pattern of ADR-474 is for numbers that are not).
+
+**MUT-1607 amendment (2026-12-09, Basel's keep-ADR-488-strict call, MUT-1580 comment 16660):** the issue request's `transfer` is `{ paymentAccountId, iban?, details? }`. The printed account prints its stored details; another saved BANK account prints `details` typed for that document only, checked like an account's own and ending with the account's tail, stored nowhere but the document's `issuer.transfer` snapshot (an issued record, retention as any issued document), never on the account, never logged. So "an account added from an invoice is saved for next time" (Q9) means the portal creates the account and, with the box on, marks it printed (the account PATCH, which wipes the old printed one); with the box off it is this document only. Omitted `transfer` = the printed account when customers pay by transfer (older phone builds); `null` = none; receipts and every type but tax invoice and payment request refuse it. `IssuedDocument.dueDate` stores the printed due date; the due date prints without BUSINESS_DETAILS. IBAN prints on `iban: true` or, unasked, on an English document (no customer country exists to compare). API 1.345.0-mut1607, migration `20261209230000_mut1607_issued_due_date`.
+
+## ADR-489: To review is one read model over every intake source; before the books = To review, in the books = Books check (MUT-1489, epic MUT-1402, plan MUT-1444; amends ADR-048 and ADR-448), 2026-12-09
+Basel, 2026-12-08 (MUT-1444 comments 16471 and 16508): one general inbox for everything that arrives and cannot be filed with confidence, money in and out, layout A. Number is provisional: renumber at merge.
+
+**Decision:**
+1. **No new waiting table.** Each source keeps its record, write routes and review screen; `GET /v1/review` and `GET /v1/review/counts` read them through one adapter per source (`server/src/review/sources/*.ts`, registered in `sources/index.ts`), merged newest first by (arrivedAt, id). MUT-1391 (Claude batches) and MUT-1483 (cheques) add their adapter in their own tickets.
+2. **Before the books = To review; in the books = Books check** (Later answers, Needs receipt, cheque with no image, חשבון עסקה with no קבלה, copies already saved).
+3. **`missing` is what the source's own approval refuses** (`review/gaps.ts`, table-tested against the approve routes): receipts AMOUNT, DATE (PARTY is the one soft gap); invoice copies DIRECTION, AMOUNT (tax documents need VAT), DATE, NUMBER (a code the plan did not list), PARTY; unsorted entries PROFILE. A row still being read has none yet.
+4. **Statements** are one row (both directions: direction UNKNOWN, no DIRECTION gap; counted in `total` only). Reads waiting = PENDING, DONE, REVIEW, not expired.
+5. **Scope.** Owners, co-owners and bookkeepers see the profile's items; invoice copies need the invoice inbox's door and gate; statements are never shown to a firm submitter; a person's unsorted entries (ADR-048, still user-owned) are listed in each profile where the caller can file their kind (expenses:write for money out, payments:write for money in), never in another person's view. Accountants: 404.
+6. **Flag `REVIEW_INBOX`** (Terraform `review_inbox`, default false): off = 404 before auth; on = `review_inbox` in `/v1/me` features. Signed out (local mode) the same route runs with every source closed: an empty list, zero counts.
+7. **Analytics:** six client events (contract 2.65.0); `review_opened` carries `place`, not `surface` (a shared property already named that).
+
+## ADR-468: The rewritten privacy policy and terms (2026-11-25 rewrite) are published as terms 2026-12-07; Barmajiyat Ltd is the party, no software house is named yet (MUT-732, epic MUT-566), 2026-12-07
+Basel, 2026-12-07, answering the lawyer notes left in the drafts (the lawyer's answers, pasted in the session). Number: next after ADR-467; renumber at merge if another branch took it. Builds on ADR-279 (the rewrite), ADR-286 (Barmajiyat owns MTB3A and is the party), ADR-433 (me-west1 + AWS il-central-1).
+
+1. **Law:** Israeli law, the competent courts in Jerusalem; a consumer abroad keeps their own mandatory law and courts. The English text prevails.
+2. **IP:** the assignment of MTB3A's IP to Barmajiyat Ltd and Barmajiyat's licence to Narabnd are signed (Basel); the terms say only that MTB3A belongs to us or our licensors.
+3. **No software house is named yet.** Basel decided on 2026-12-08 that he personally registers as the software house (no Narabnd, no entity split). Until the registration (MUT-567) the terms say only that MTB3A is being registered and its registration number will be shown, and the privacy policy names no one for the Tax Authority connection. Naming the software house and its number is a new terms version.
+4. **Prices** are shown before VAT and VAT is added at checkout, consumers included (matches ADR-467 d2). Before a price change we tell people in advance; no fixed notice period is written.
+5. **A card trial that turns into a paid plan:** we email 3 days before it ends, on the day it ends before the charge, and after the charge. The terms promise it; the mails do not exist yet (card trials are not on sale; tech-debt ticket before they are).
+6. **14-day cancellation** ends once the person uses the service (adds or changes records, issues a document, downloads their data). The no-resale wording for the Tax Authority connection stands.
+7. **Privacy:** Barmajiyat Ltd owns the account database in Israel; we are below the size that needs a privacy protection officer or a registered database; data handled abroad is disclosed provider by provider, which is enough. AI reading is off unless the person turns it on and agrees, and then it is at their own risk.
+8. **Pilot screen recordings** are kept 90 days after the session, in Google Cloud in Israel, then deleted.
+9. **Staged hosting stays staged.** The new "Information stored outside Israel" section has a Europe text (live) and an Israel text (`abroadIsrael`) that follow `LIVE_HOSTING_PLACE` like `hostedAccounts` (MUT-1213).
+10. **Everyone accepts again:** `CURRENT_TERMS` moves to 2026-12-07. Release web first (the text must be live before the server asks for it; `check-terms-live` refuses otherwise), then the server.
+
+## ADR-493: One cheque model for cheques received and cheques the business pays with (MUT-1443, epic MUT-1401), 2026-12-10
+Planner design `.claude/designs/mut-1401/cheques.md` C1–C9 (MUT-1417 D3/D4), Basel's calls of 2026-12-08 (a bounced cheque has no document of its own, only a visible entry; the scan reads everything on it; a post-dated cheque received is Received, marked to clear; a bundle gets one receipt, MUT-1481).
+
+**Decision:**
+1. **A cheque is a record on its payment, 1:1** (`cheques`): direction RECEIVED (an income `Payment`) or ISSUED (a `BillPayment` or a direct expense paid by CHEQUE); exactly one owner (CHECK). Number, bank code, branch, the whole account number, the date written on it (`maturityOn`), the payment's date (`handedOn`, so "post-dated" is exact), drawer, payee, photo, reading. Amount and currency are always the payment's. A CHEQUE payment without a row stays valid ("Add cheque details": `POST /v1/cheques`).
+2. **Widths follow the uniform file:** number ≤ 10 digits (D120 1310 N10), account ≤ 15 (1309 N15), branch ≤ 5, bank 1–3 digits (any code: ADR-488's list is not a whitelist). Dated ≥ six months before the payment or > three years after it is MATURITY_INVALID.
+3. **States** (`cheques/states.ts`, one pure table): RECEIVED IN_HAND → DEPOSITED → CLEARED | BOUNCED (bounce straight from IN_HAND allowed); ISSUED ISSUED → CLEARED | RETURNED. "To clear" is derived, never stored. Deposit and clear move the state only (cash basis, ADR-422).
+4. **Bounce** (one transaction): the payment is reversed (`reversalReasonCode = CHEQUE_BOUNCED`) and its allocations released, so the Owed it paid reopens; what it had not paid becomes a new Owed of its client (`receivables.bouncedChequeId`; none without a client). The issued receipt stays. **Undo** the same day only: the Owed it raised is removed (refused once paid or credited), the payment POSTED again with the allocations it had (refused when an Owed was paid otherwise meanwhile), the state before (`previousState`). The payment is un-reversed, not replaced, so its number and its receipt keep pointing at it.
+5. **Return** (ISSUED): a bill payment is reversed with its bills reopened (undo the same day re-pays them); a direct expense becomes a bill through ADR-481's make-bill (`?dueDate=`), with no undo (change the bill).
+6. **Writes:** `cheque {…}` on `POST /v1/income` (received), `/v1/receivables/{id}/settle` (and settle-and-issue), `/v1/receivables/settle`, `/v1/payments`, `/v1/bill-payments`, and `/v1/expenses` create/patch (attached after the row, the expense's `paidWith` decides). Income and bill payments write the cheque in the payment's own transaction. `POST /v1/cheque-bundles`: N payments (one per cheque, one `bundleId`) in one transaction, Owed filled oldest first; one Idempotency-Key (the first payment carries the request key).
+7. **Issuing:** the payment line takes `cheque {number, bankCode, branch, account, maturityOn}`; with it CHEQUE is issuable (MUT-1448's CHEQUE_DETAILS_REQUIRED stays without it). From a Received paid by cheque, the recorded cheque. The document keeps it in `paymentDetails.cheque` (JSON, no migration); the payment the document posts records it; the PDF prints number, bank, branch, account, date (ar/en/he drafts); D120 writes 1307–1310 and 1311 = the cheque's date (other methods unchanged).
+8. **Reminder:** MUT-601's phone engine plans "Deposit the cheque" from `period-status.cheques.toDeposit` (counts by day, next 60 days; overdue on today), reminder kind `cheques` (on by default), under its caps. No server push.
+9. **Access and privacy:** reads are the `payments` domain (accountants read, never write); income-side writes `capture`, returns `bills`. Audit `cheque.recorded`, `cheque.updated`, `cheque.state_changed` carry ids, direction and states only: the account number never reaches a log, an audit row or analytics (test). Purge: `cheques` first, `createdByUserId` anonymised.
+10. **Flag `CHEQUES`** (Terraform `cheques`, default false; `cheques` in /v1/me features): off, the routes answer 404 before authentication (local mode: the route's own check, `createLocalApp({ cheques })`) and a `cheque` field is 422 FEATURE_OFF. Local format 33 (`cheques` map), records file and hosted export carry it.
+11. **Analytics** (contract 2.79.0, clients emit): `cheque_recorded {direction, source, count, post_dated, place}`, `cheque_read {fields_read, fields_edited}`, `cheque_state_changed {direction, to}`, `cheques_to_clear_opened {direction, from}`. (`place`/`from` instead of the plan's `surface`, which is the shared property.)
+
+## ADR-491: A step that asks for a code is kept for ten minutes after the page or app was last left; sensitive changes too (MUT-1627), 2026-12-10
+Basel, 2026-12-10: code pages disappearing on leaving the app or tab is bad UX; a 10-minute window is enough, and sensitive actions get the same window. Number is provisional: renumber at merge.
+
+**Decision:**
+1. **Kept: the step, never the answer.** The sign-in's emailed-code step (address, when the code was sent, a partner code on the phone), the sign-in's second step (its challenge), a change to two-step sign-in (who, which change, its challenge) and the setup step (ADR-274's enrolment). Never the digits typed or the password.
+2. **Ten minutes from the last time the page or app was left**, and never past the step's own server window (a challenge's or enrolment's `expiresAt`). Turning off two-step sign-in, new recovery codes and switching method get the same window (no shorter one).
+3. **Where:** the portal keeps it in this tab's sessionStorage (gone with the tab); the phone in the Keychain (`code_step_v1`), like the session. Both fail soft: the step starts again.
+4. **Coming back sends nothing:** no second mailed code, no new challenge; the resend wait counts from the first send.
+5. **Leaving the step forgets it:** Use my password instead, Back to sign in, Cancel, closing the drawer, signing in, or a pane change.
+6. **Not kept:** Malafat's linked second step (its ticket lives only on screen, ADR-421), the recovery codes pane.
+
+## ADR-490: A business profile's line of business: a separate answer from its business type, Services by default, never asked at setup (MUT-1416, epic MUT-1401), 2026-12-09
+Planner design 2026-12-08 (`.claude/designs/mut-1401/activity.md` A1-A5), Basel's calls of 2026-12-08: "services first; no goods businesses", "MTB3A keeps double-entry books for everyone", and the label "Line of business / مجال العمل / תחום פעילות" (option A; never "type").
+
+**Decision:**
+1. **Two answers per business profile.** The business type (licensed, exempt, company, partnership, nonprofit: ADR-474) keeps setting the document set and VAT periods. The line of business (`activity`) is what the business does; the directives pick the bookkeeping appendix by it (§2(ב)) and the ledger's chart template (MUT-1279) will read it. It sets nothing else in v1.
+2. **Values:** `ProfileActivity` = `SERVICES` (default) | `LIBERAL_PROFESSION` (מקצוע חופשי). Goods businesses (retail, wholesale: delivery notes, inventory, nameless retail receipts) are out (Basel); the enum is extensible.
+3. **Storage:** `profile_tax_identities.activity`, NOT NULL, default SERVICES (migration `20261209240000_mut1416_line_of_business`, additive; existing rows become SERVICES). It is a registration field: tracked in `fieldChanges` (OWNER | ACCOUNTANT) and so in the "Changed by your accountant" marker and the owner mail's field names. Personal profiles have no tax identity, so no activity.
+4. **API:** `activity` on `GET/PUT /v1/profiles/{id}/tax-identity` and the accountant's `/v1/clients/{id}/tax-identity` (absent keeps; it cannot be cleared; an unknown value is 422), and on the desk row's `identity`. Behind `CLIENT_IDENTITY` like the rest of the tax identity. API 1.350.0-mut1416.
+5. **Never asked at setup:** no prompt, no Books check finding (nothing is missing when the default fits). Changed in Business details (one select) by the owner or the accountant.
+6. **No change to the document set, the Income steps or VAT periods.** A test pins what each business type issues. "Double entry required" is not derived from it.
+7. **Export:** the period report's Summary carries a "Line of business" line (own downloads, CLIENT_IDENTITY on; not on share-link downloads).
+8. **Analytics:** `tax_identity_answered` gains `field` (business_type | activity), contract 2.67.0.
+
+**Alternatives rejected:** asking it at setup (breaks "nothing to set up"); folding it into the business type (a lawyer can be a licensed dealer or a company); deriving it from the issuer's documents (a services business issues the same ones).
+
+## ADR-492: A customer is a Person or a Business; a business carries a contact name printed "Attn"; sending after issuing is an offer, off by default (MUT-1621, epic MUT-1400), 2026-12-10
+Basel's calls of 2026-12-09 on MUT-1582 (take the recommended option on each: print the contact, backfill the kind, setting worded "Offer to email after issuing").
+
+**Decision:**
+1. **`Customer.kind`** `PERSON` (default) | `BUSINESS`, NOT NULL, and `Customer.contactName` VARCHAR(120) NULL (migration `20261210120000_mut1621_customer_kind`, additive). Backfill: BUSINESS where the tax number is a company number (9 digits starting 51, 52 or 58), else PERSON. The owner can switch either way.
+2. **API:** `kind` and `contactName` on create, PATCH (If-Match) and every customer read. A contact name belongs to a business only: 422 `FIELD_NOT_FOR_KIND` on a person; switching to PERSON clears it. `name` stays the printed name (the business name for a business); the tax number is validated as before.
+3. **Printing:** the issued document's customer snapshot gains `contactName`; the PDF prints «لعناية: …» / "Attn: …" / «לידי: …» under the customer's name when set. The uniform file is unchanged.
+4. **`IssuerDetails.offerSendAfterIssue`** BOOLEAN NOT NULL default false, saved by `PUT /v1/issuer/defaults` (unchanged when omitted) and read on `GET /v1/issuer`; on `GET /v1/me` profiles only while `DOCUMENT_SEND` is on. It only makes clients open the Send drawer after issuing; nothing is sent without a click.
+5. **Local mode:** snapshot format 33 (customers gain `kind` and `contactName`; a device's customers are people).
+6. **Analytics:** `client_created` gains `kind` (person | business), contract 2.74.0.
+
+## ADR-493: Sending an issued document by SMS: the same send with a second channel, a short link of our own, an allowance per plan as data (MUT-1436, epic MUT-1400), 2026-12-10
+Basel's calls: "Email now, SMS later via an Israeli provider, metered" (2026-12-08); allowance option A (2026-12-09): Business 50 a month, Firm 200, Solo and Starter none.
+
+**Decision:**
+1. **One route, two channels.** `POST /v1/issued-documents/{id}/send` takes `channel: SMS` with `to: { phone }` (flag `DOCUMENT_SMS`, needs `DOCUMENT_SEND`; `document_sms` in /v1/me features). Same consent (MUT-1184, keyed by the E.164 number), same SEND copy and delivery row, same 60 an hour per profile, same Idempotency-Key replay rule. Only a mobile (+9725x) is accepted: 422 `PHONE_INVALID` | `PHONE_NOT_MOBILE`.
+2. **Text:** business name, document kind and number, a short link; never an amount; in the document's language; cut the business name to stay within two segments.
+3. **Short link:** `GET /d/{token}` on the portal origin redirects (302) to the signed `/v1/document-links/...` path. The token carries its own HMAC (pepper-keyed, 16 characters), so it stores nothing and rotating the pepper turns it off. No third-party shortener. The portal origin must route `/d/*` to the API (before-release.md).
+4. **Provider port** `server/src/sms/` (`send({to, text, senderId}) -> {providerId}`; transports `http`, `log`, `memory`). The HTTP transport retries a 5xx or a network failure in place, three attempts; the send answers 502 `SEND_FAILED` after that and the same key sends again (as email does; no Cloud Tasks). Delivery receipts: `POST /v1/sms/dlr`, HMAC-SHA256 of the raw body under `SMS_DLR_SECRET` in `x-sms-signature`; delivered -> DELIVERED, failed -> BOUNCED. Sender id `MTB3A`.
+5. **Metering:** usage kind `DOCUMENT_SENT_SMS` on the meter `DOC_SMS`, a hard cap on every plan with limits from `documentSmsPerMonth` (plan data, operator-editable, MUT-949): Starter 0, Solo 0, Business 50, Firm 200. Over it: 409 `PLAN_LIMIT` with `limit: documentSms` (the code's one refusal shape; the ticket's `LIMIT_REACHED` is this). The count moves on a send that went out.
+6. **Audit** keeps the last three digits of the number. **Analytics:** the server never emits (contract); `document_sent.channel` gains `sms` for the clients (contract 2.78.0).
+7. **Secrets** only in Secret Manager (`SMS_PROVIDER_API_KEY`, `SMS_DLR_SECRET`); config refuses a half-configured provider at startup and `log` or `memory` in production.
+
+
+## ADR-494: Settings is one list behind the avatar on the portal and the phone, language first; the phone gets a language control before sign-in (MUT-1577, MUT-1626, epic MUT-1404; overrides MUT-682 ux D2; amends the You page of MUT-425/MUT-1389), 2026-12-09
+
+**Status:** Accepted (Basel, 2026-12-09, wireframe A, "take all recommendations").
+
+**Override log:**
+- **What changes:** MUT-682 ux decision D2 (`.claude/designs/mut-682/ux.md` §Decisions, D2:
+  "No new signed-out picker on the phone; declare `he` for iOS/Android per-app language instead";
+  also its surface table: "We do not add a signed-out picker to the phone"). D2 lives only in
+  that design doc; ADR-376 is silent on pickers, so no ADR text is replaced.
+- **Why:** a watched user could not find how to leave Arabic. A person in the wrong language
+  can't read the labels that lead to the fix, and the OS per-app setting is invisible to most people.
+- **What replaces it:** the phone's welcome, sign-in and sign-up screens carry the same control
+  as the portal's sign-in header: the globe (`language.svg`) and the endonyms «العربية · עברית ·
+  English» (MUT-682 D1 order) inside the screen's header. The per-app language declaration for
+  iOS and Android stays.
+- **Date / who:** 2026-12-09, Basel.
+
+**Decision:**
+1. One Settings home on both surfaces, opened by the avatar (portal You island, phone Capture
+   avatar), accessible name «الإعدادات» / Settings / הגדרות. Order: person card · Language ·
+   Get started (when there are steps) · Sign-in & security · Plan · Notifications · Privacy & data ·
+   Ways to log · About MTB3A · Help · Sign out or close account. Each person-level setting has
+   exactly one home in it; contextual doors (prompts, offers, strips) stay and write the same state.
+2. Profile settings stay on the profile chip (ADR-472, Model 2); the chip is hidden on Settings.
+3. Language is an inline radio group of endonyms with the globe, never translated names, two
+   options when the Hebrew build flag is off (ADR-376 §3). A press switches at once; no confirm.
+4. Language resolution is unchanged (ADR-077 as amended by ADR-376 §2). A choice made before sign-in
+   is an explicit device choice, so it wins over the account locale; signed in, a choice also sets
+   the account locale (ADR-376 §8).
+5. Portal: the You tabs (Account · Notifications · App · Help) become `/…/settings[/<group>]`
+   (list + pane at ≥ 760 px, list then page below); old paths redirect. Phone: the Settings level
+   under Account is removed; `/capture/account` is Settings home; old paths redirect.
+6. Unclaimed-account alerts move from Privacy to Notifications (phone).
+7. A switch whose effect is not obvious carries the (i) one-line pattern of MUT-1578.
+8. Before sign-in the portal's first screens (sign-in, sign-up, setup, recover, welcome, share link, terms update, account closing, trial step) carry `LanguageControl` in a `<header>` landmark with `source: first_run`; the phone's welcome, sign-in and sign-up screens carry the same control. A choice made there is kept through sign-in and sign-up: a new account is created in it and an existing account's locale is set to it when it differs (ADR-376 §8). The phone sends `language_changed` only when the person has opted in to usage counts.
+
+**Consequences:** the sign-in header control sits in a landmark (closes MUT-941; the `portalSignIn` axe known list is empty). MUT-897 is
+obsolete (`UserMenu` is gone). Events: `language_changed` gains phone emitters, `from` and
+`source`; new `settings_opened` and `setting_info_opened`. No server change.
+
+---
+
+## ADR-495: Issued documents carry one accent colour, a signature and a stamp; the letterhead preview is the PDF (MUT-1633, epic MUT-1611; overrides ADR-261's ink-only rule and ADR-263 item 6), 2026-12-10
+
+**Status:** Accepted (Basel, 2026-12-10: direction B, the six presets and their style defaults, the stamp in v1). Data landed with MUT-1633; printing waits for `DOCUMENT_LOOK_V2` (MUT-1614), the PDF preview for MUT-1615.
+
+**Context.** ADR-261 (MUT-640) fixed three styles that never differ in colour (black or blue ink on white). ADR-263 item 6 made the letterhead an HTML mock that follows the forms. A first-time potential user called the demo documents basic; the spike (MUT-1612) traced most of that to the missing colour and the weak table structure. Epic MUT-1611 asks for colour, headers, titles, styled tables, and a preview that matches the PDF.
+
+**Override log:**
+
+| Overridden | By | Date | Why | What replaces it |
+|---|---|---|---|---|
+| ADR-261: "black or blue ink only" | ADR-495 | 2026-12-10 | Basel, MUT-1611: documents need colour to look finished | One accent per profile from `ACCENTS`, plus its tint |
+| ADR-263 item 6: "the letterhead is HTML" | ADR-495 | 2026-12-10 | The preview must match the PDF | A draft PDF of a sample document (MUT-1615) |
+| MUT-640 AC3: "no other colour appears" | ADR-495 | 2026-12-10 | The gate now allows the text ink, white, the accent and its tint | MUT-1614/1616 change the gate's colour assertion |
+
+**Decision.**
+1. Each style has a default accent (Professional blue, Modern green, Minimal graphite). A profile may pick one of six presets (`server/src/issuing/types.ts ACCENTS`: blue `#1B3A8C`, graphite `#2E3138`, green `#0F5C55`, violet `#5E439E`, wine `#8A2340`, copper `#8A4A12`, each with a solid light tint). Presets live in code; the column is a string, so a new preset needs no migration. Every accent reaches at least 4.5:1 on white (unit test). The accent and its tint are the only colours besides the near-black text and white.
+2. `issuer_details.accent` null means the style's default, except that BLUE ink (an older phone's choice) keeps blue. `ink` stays in the API for older phone builds.
+3. Each issued document freezes in its issuer JSON: `accent` (resolved at issue), `signLine`, and when set `signatureId`, `signerName` (only with a signature) and `stampId`. A document without `accent` prints in its ink: BLACK → graphite, BLUE → blue (`accentOf`). No migration of `issued_documents`.
+4. Signature and stamp images live in one append-only table, `issuer_sign_images`, with `kind` (signature | stamp); `issuing_setup.signatureId`/`stampId` name the current ones. Routes `GET/PUT/DELETE /v1/issuer/signature` and `/v1/issuer/stamp` mirror the logo's (256 KB, PNG/JPEG by their bytes, a trial print), with an optional If-Match on the business details' version. An id is read only as its own kind. Rows are retained 7 years like `issuer_logos` (ADR-277).
+5. Already-issued documents print with the current layouts on their next copy; their content is unchanged, only the look moves.
+6. The letterhead preview is a draft PDF of a sample document rendered by `layoutDocument` and drawn with pdfjs, so preview and print cannot drift (MUT-1615).
+7. A visible "digitally signed" text mark prints wherever the PAdES signature is applied (ADR-265); the signature field stays invisible. Drafts and the preview read "Draft · not signed".
+
+**Consequences.** The phone keeps sending `ink`/`documentStyle` and keeps working: the new defaults fields are optional and unchanged when omitted. The gate test's colour assertion changes with MUT-1614. Accents must read in greyscale. Design docs: `.claude/designs/mut-1611/`.
+
+**Built (MUT-1614, 2026-12-11).** Direction B prints behind `DOCUMENT_LOOK_V2` (server env, Terraform `document_look_v2`, default off); off prints the first look (`pdf/styles-v1.ts`), deleted with the switch. Notes: amount columns align right in every language (D-PDF5 forces RTL text right anyway); the muted and hairline colours are mixes of the accent with white, so the gate's palette is text ink, white, accent, tint, muted and hairline; copper's accent is 6.8:1 on white (the 4.5 rule holds, not the 7 that ux.md stated); bidi slips at an en dash or Arabic comma are fixed by splitting those marks into their own runs (`isolateNeutrals`), since `fontRuns` strips LRM/RLM.
+
+## MUT-1617 (2026-12-10): required business details are enforced at issue time
+The gate is at issuing, not at `PUT /v1/issuer`: `setupMissing` returns `DETAILS` when the saved row lacks an address, a city, or both phone and email, and the 409 `ISSUING_SETUP_INCOMPLETE` body adds `details.fields`. The save stays permissive so older clients that save partial details are not broken; older phone builds handle the same 409 as before. One function, `detailsGaps`, serves the gate and the setup status. Epic MUT-1611 plan decision 8.
+
+## ADR-496: An issued document's state is derived from its insert-only rows: one definition (the pure `stateOf` / `deliveryOf`), mirrored by one SQL view and held to it by a parity test; the document log is a read over the same rows; one send action writes every SEND (MUT-1641, epic MUT-1585), 2026-12-10
+
+**Context:** the documents list (chips, counts, filters), bulk send, sending by any channel, payment lines (MUT-1481) and the document log (MUT-1598) all read the same states. Until now each read computed them in memory per page, so a list could not filter or count by state past a page.
+
+**Decision** (spec: `.claude/designs/mut-1585/status-model.md`, M1–M6):
+1. States: Issued; payment Unpaid (OPEN) / Partly paid / Paid / Cancelled (`settlementOf`; a credit note has none); Overdue = unpaid and the Owed's due date before today **in the profile's timezone**, computed at query time, never stored; delivery Not sent / Sent / Shared (`deliveryOf`), plus `sendCount` (`sendCountOf`). Nothing is stored. A MUT-1481 payment line is a Payment and settles through it: no new rule.
+2. One definition, two runtimes: `deriveStates` (`server/src/issuing/derive-states.ts`) is what every document read returns. Postgres has the view `issued_document_states` (migration `20261210200000_mut1641_issued_document_states`) mirroring it column for column; `store-prisma-issued-states.test.ts` fails on any difference over a fixture set (every settlement row, partial payments, a reversed cheque payment, credit notes, payment requests with 320s, FAILED / BOUNCED / SMS / share copies). The memory store (and so the signed-out portal) applies the pure functions. **Any change to `settlementOf`, `stateOf`, `paymentRequestFacts` or `deliveryOf` replaces the view in a new migration in the same commit.**
+3. List API: `state=unpaid|overdue|paid|cancelled` and `notSent=true` (NOT_SENT only; Shared went out) on `GET /v1/issued-documents`, combinable; `notSent` is ignored while DOCUMENT_SEND is off. `GET /v1/issued-documents/counts` = `{all, unpaid, overdue, paid, cancelled, notSent}` for the same filters minus state, numbers only (ADR-004). Indexes: copies `(organizationId, documentId, channel, producedAt)`, documents `(organizationId, issuedAt DESC, id DESC)`.
+4. One send action: `sendIssuedDocument` (`server/src/issuing/send-action.ts`) holds the hourly allowance (429 now with `retryAt`), consent, provider, delivery row, metering and the `issued_document.sent` audit; `recordSendCopy` there is the only caller of `recordSend` (the copy route's partner SEND uses it). A source-scan test holds this.
+5. Document log: `GET /v1/issued-documents/{id}/events`, built by `documentEventsOf` from the same rows (document, copies and deliveries, allocations and their payments' reversals, referring 320/400s, credit notes, the cancellation). No table of its own.
+6. Accountants (read grant) get states, filters, counts and the log, with every recipient (`delivery.to`, an event's `to`) null.
+
+**Rejected:** stored state columns (about 20 Owed write paths, each a missed update); the in-memory scan with a cap (counts that lie past it); a log table (a second record of the same facts that can drift).
+
+**Consequences:** two runtimes of one rule held together by a test. Overdue needs no job. At 5,000 documents a profile the counts and a filtered page run well under 300 ms (asserted in `test:db`); MUT-1638 (materialise the view) stays the fallback if list p95 passes 300 ms.
+
+## ADR-499: You is only the person; a profile's settings live on one page behind its chip (MUT-1657, epic MUT-1404; amends ADR-494 and the You pages of MUT-425/MUT-1389), 2026-12-10
+
+**Context:** after ADR-494 Settings held only the person, yet a profile's Sharing, Invoicing and Employees were still You pages, and its details, schedule and business details were drawers over any page.
+
+**Decision:**
+1. One page per profile: `/p/<work>/profiles/<id>[/<section>]`. `<work>` stays the open profile (opening another profile's page never switches); the page shows no chip and its heading is the profile's name.
+2. Sections in this order, each shown only where it applies: Details, Business details, Owners, Accountant, Invoicing, Employees, Categories, the firm page (a link), Members. The rules live in one pure function (`profilePageRows`).
+3. The old addresses redirect, search kept: `/you/sharing` → `accountant`, `/you/invoicing`, `/you/employees`; `?editProfile`/`?schedule`/`?businessDetails` → `details`/`accountant`/`business`.
+4. Adding a partner while owner invites are off goes through Ask (category Something else, the message starting «إضافة مالك: »), not a mail link. No new support category: it would need a migration for one topic.
+5. `profile_settings_opened {section, entry}` on every section shown.
+
+**Rejected:** keeping the drawers over the page (two homes for one setting); a page per section (lost the profile's overview); a new `OWNERS` support category (migration for one prefilled topic).
+
+**Consequences:** entry rows elsewhere may keep linking the old addresses; the redirects carry them. MUT-1658 adds the chip's door and gear and owns `?manageProfiles`.
+
+**Amended by MUT-1658 (2026-12-10):** the chip's sheet is profiles (switch) plus a gear on each other profile, then the open profile's settings and New profile. «This profile», Manage profiles and `ProfilesManageDrawer` are gone; `?manageProfiles=true` opens the sheet. «From your accountant» is a Settings row after Notifications.
+
+## ADR-497: Document-first money pages: Needs receipt has no start date, "No receipt" is a bucket by currency and category, income mirrors it (MUT-1651, epic MUT-1650 under MUT-1402; overrides ADR-391 d8's since-date scope for direct expenses; amends ADR-480, ADR-457, ADR-258), 2026-12-10
+
+**Status:** Accepted (Basel, 2026-12-10, planning session, MUT-1650 comment 16814, D1-D12). Server only: the portal is MUT-1652, the phone MUT-1653, the Books check period picker MUT-1654.
+
+**Override log:**
+- **What changes:** the since-date scope of Needs receipt for direct expenses (ADR-480, restating ADR-391 d8): a direct expense (not a statement's, not a bill payment's) listed only when `createdAt >= NEEDS_RECEIPT_SINCE`, so old cash expenses never flood it. Also ADR-457's "nothing is due while a profile issues elsewhere" (MUT-1296, MUT-1314): its To issue list was empty.
+- **Why:** the main list is to be documents, and what has none is either in Needs receipt or marked No receipt (D1-D3). An expense entered before the since-date had no home at all. Old rows are now cleared in one tap per month (D6), so the flood the since-date guarded against has a cheap way out.
+- **What replaces it:** Needs receipt lists every business expense with no proof-of-payment receipt and no "No receipt" mark, whenever it was entered. `NEEDS_RECEIPT_SINCE` is gone end to end: `config.ts`, `AppDependencies.needsReceiptSince`, `.env.example`, Terraform `needs_receipt_since` (variable and env block). It was the only consumer: a statement's and a bill payment's expenses always listed and never read it, so nothing was left for it to gate (AC1: decided from code, not kept). A `needs_receipt_since` set in an out-of-repo tfvars must be deleted with this release or Terraform warns about an undeclared variable.
+- **Date / who:** 2026-12-10, Basel.
+
+**Decision:**
+1. **One rule body (D2).** `needsReceiptWhere` (Postgres) and `needsReceiptRows` (memory) select a business profile's live, not rejected, not marked, proof-less expenses (a READY receipt of any kind but a bill's own document is proof). The page, the counts, `needsReceiptIds`, `needsReceiptTotals`, the month waive and Books check R4 all read it; there is no second copy. A personal profile lists nothing (D5), in the query, not in the route.
+2. **R4 is Needs receipt's count (D2, D11).** The Books check snapshot carries `needsReceiptIds` from `expenses.needsReceiptIds(profile, {from: first of the month 3 months back, to: today})`; `r4Findings` drops the expenses a receipt may already belong to (R5/R2 candidates) and those a bill payment posted: R12 ("Missing קבלה") is their one Books check reminder, while Needs receipt still lists them (Basel, MUT-1650 D13). The window stays 3 full months and this one until MUT-1654's picker.
+3. **Month waive and undo (D6).** `POST /v1/expenses/needs-receipt/waive-month {profileId?, month}` marks every row listed under that month (statement month, else the month of the expense's date) `receiptWaived` in one transaction (`FOR UPDATE`, version + 1 each) and answers the ids; `POST /v1/expenses/needs-receipt/unwaive {ids[1..500]}` clears the mark on those that carry it and answers what it changed. One audit entry per call (`expense.receipt_waived_month`, `expense.receipt_unwaived`), none when nothing changed. Neither checks the month close, like the single mark (`setReceiptWaived`): a mark changes no money. Submitter 403 (`ROLE_NOT_PERMITTED`), accountant 403 (`READ_ONLY_PROFILE`).
+4. **Without receipt (D7, D8).** `GET /v1/expenses/without-receipt` = business, live, not rejected, `receiptWaived`, no proof receipt. Per currency (BigInt minor units, ADR-004, never summed across currencies): `totalMinor`, `total`, `count`, categories largest first and uncategorised last (the order of the portal's `shareRows`, whole-percent `share`, half up). Currencies most rows first, ties by code. Plus a paged `items` list (newest date first, cursor `(occurredOn, id)`). `profileId` is optional and must be the session's profile (422 `PROFILE_MISMATCH`).
+5. **Income Without document (D9).** `GET /v1/income/without-document` has the same shape (no categories: `categories` is empty): money received (POSTED, not an issued document's) marked `notForInvoice`, with no invoice issued elsewhere attached (MUT-647/MUT-1294). Attaching clears the row. Only Received counts: an Owed marked not for invoice joins once paid, so no total holds an Owed and the Received that settles it. Gated like every issuing read (404 unless invoicing is on); an accountant reads it (money, never an expense row).
+6. **To attach (D9, amends ADR-457).** `DueItem` gains `action: ISSUE | ATTACH`. While a profile issues its invoices elsewhere, `GET /v1/documents-due` and its count list what would be due (`documentsDue` with the elsewhere flag ignored) with `action: ATTACH`, and attaching an outside invoice (`externalInvoice`) clears the item. Issue all still refuses `NOT_DUE`, and the statement still makes no due-input query (MUT-1314 keeps those two); the list and its count now read the due inputs once each.
+7. **Accountant desk (D10, ADR-258 holds).** Each readable client row of `GET /v1/clients` gains `withoutReceipt` (per currency totals and category shares, no rows) and `needsReceiptCount`, from one aggregate query each (`withoutReceiptSummaries`, `needsReceiptTotals`). The bucket's rows never reach an accountant: `expenses.withoutReceiptItems` is refused by `accountantStoreGuard` (`ACCOUNTANT_REFUSED_READS`) and `GET /v1/expenses/without-receipt` is in `ACCOUNTANT_EXCLUDED_ROUTES`. Known gap, not changed here: `GET /v1/expenses/needs-receipt` has been readable by an accountant since MUT-1135 and returns expense rows with no receipt (ADR-258 says none should reach them); filed as tech debt in Jira.
+8. **Events (contract 2.87.0, minor).** `needs_receipt_month_waived {count_bucket}`, `needs_receipt_unwaived {source: undo|bucket}`, `no_receipt_bucket_opened {direction: expense|income}`; emitters portal, ios, android; no amounts, vendors or months. The server sends none (ADR-024); the portal and phone do. The Flutter copy of `events.json` is a separate change.
+9. **Contract.** API 1.363.0-mut1651, additive: three routes, two desk fields, `DueItem.action`. The read endpoints are additive and need no flag; the since-date change takes effect with the release (check the release notes: every business profile's Needs receipt grows to its old direct expenses).
+
+10. **Portal (MUT-1652, 2026-12-10, addendum).** The document-first Expenses list needs the server to filter: `GET /v1/expenses?receipt=with` maps to the existing `ExpenseFilter.withReceipt` (a READY, live receipt of any kind, a bill's own document included), additive, API 1.364.0-mut1652. The portal sends it only on a business profile (D5). On an issue-elsewhere profile the portal shows the To issue view as To attach. Option A (quiet row) is the layout: `BucketRow` + `BucketDrawer` (DESIGN.md "Bucket rows").
+
+**Consequences:** `NeedsReceiptRule` and the `rule` argument of `needsReceipt` / `needsReceiptCounts` are gone. `loadSnapshot`'s store needs `expenses.needsReceiptIds`. R4 keeps its `billPosted` exclusion (D13) on top of the shared query.
+
+## ADR-498: Issued documents are kept for 7 full tax years after the end of the year they were issued (MUT-1450, epic MUT-566; overrides ADR-277 D1 as amended 2026-11-25 and the issuing-retention rule "7 years from each document's date"), 2026-12-10
+
+- **Why:** the bookkeeping directives count from the end of the tax year (MUT-1417 note section 2, D9), so a document issued early in a year was erased too soon. Basel, 2026-12-08: keep every issued document for 7 full tax years after the end of its year; a 2026 document is kept through 2033-12-31. The legal advisor confirms (note section 6).
+- **Rule:** `retainedUntil(date)` is 1 January of year + 8 (the first day it may be deleted); `sweepCutoff(now)` is 1 January of the UTC year minus 7. A cancelled payment request still counts from the later of its date and its cancellation's Israel date. Profile rows (issuer details, logos, counters, consents) go with the last document. No migration: dates are computed.
+- **Unchanged:** the sweep, the operator's archive, and erasure only after an archive carrying the keep notice was handed over (ADR-277 D7). The notice's wording changed in substance, so `ARCHIVE_KEEP_NOTICE_VERSION` is 2 and an archive exported under version 1 (7 years from the date) no longer counts as handed over; the operator exports again.
+- **Wording:** privacy policy (retention and deleting sections) and the portal's keepsIssued line follow; the published Terms 2026-12-07 still say "7 years from each document's date", a new Terms version is Basel's call (inbox).
+
+## ADR-500: Calls from a support thread: a staff reply with the times or a Google link, entitlements are support-desk data, never plan limits (MUT-1245, epic MUT-1238), 2026-12-10
+
+**Status:** Accepted (Basel, 2026-12-08: the booking tool is a Google Calendar appointment-page link staff send; 2026-12-10: the times go inside the staff reply). Behind `support_desk`.
+
+**Decision:**
+1. **The offer is a reply.** Online call: a staff reply with a link (`https://calendar.app.google/…`, `https://calendar.google.com/…` or `https://meet.google.com/…` only; anything else 422). Callback: a staff reply naming 1 to 3 future times (within 60 days; the console suggests the next Tuesday and Thursday windows from the desk's hours). On-site: a staff note with an amount and currency in minor units (ADR-004), never seen by the person and never booked by them. The message-kind enum does not change, so the phone app (MUT-1241) and the reply mail show the offer as text.
+2. **One table, `support_calls`** (kind, status `offered|booked|held|no_show|cancelled`, link, slots, slotAt, pickedAt, phone, quote, outcome note, exception, remindedAt), cascading with its thread. The phone number lives only here and is never mailed, pushed, logged or sent as an event.
+3. **Pick = booking (callback).** The person picks one offered time and confirms an E.164 number (prefilled from their account); 409 when no longer offered, the time is not in the offer or has passed. An online call is booked on Google's page; staff then record the booked time.
+4. **Entitlements are data in `support_settings.callAllowance`** (calls per calendar quarter, Asia/Jerusalem, per plan; null = by exception): starter 0, solo null, business 1, firm 4. Editable in Desk settings. Not plan limits: those feed the person-facing plan notices and plan pages, and calls are never promised there (a test greps the landing and plan copy). Past the allowance: 409 `CALL_NOT_IN_PLAN` with a plain reply in the person's language; staff can tick Exception (audited `support.call.exception`). A cancelled call stops counting.
+5. **Reminders.** The pick alerts the owner (or every operator) by mail and push at once; the existing sweep reminds them 30 minutes before a booked time, once (`remindedAt`). Neither carries the number or any text.
+6. **Events.** Server-side `support_call_offered / picked / outcome` are log lines (the taxonomy forbids a server emitter); the person's pick and the Book a time press are portal and phone events `support_call_picked {kind}` and `support_call_link_opened` (contract 2.90.0).
+7. **Contract.** API 1.366.0-mut1245, additive: three operator routes, one person route, `calls[]` on both thread views, `call` on a message, `callAllowance` and `callSlotSuggestions` on the operator thread, `callAllowance` in settings.
+
+**Consequences:** the calendar is not integrated: no sync, no cancellation from Google. Quotas follow the desk's data, so the numbers can be set from the contact log without a release.
+
+## ADR-503: Profile suggestion from the person's own vendor history, one rule for the MCP tool and the statements (MUT-1390, epic MUT-432; shared with MUT-1358; amends ADR-201 P1 for the shared list only), 2026-12-11
+
+**Status:** Accepted (planner decision, MUT-1390).
+
+**Decision:**
+1. **One pure rule.** `suggestProfileForVendor(filings, vendorKey)` (`server/src/expenses/profile-suggestion.ts`): suggest profile P when this person filed that vendor only in P; filed in two or more profiles, never, or no vendor typed: no suggestion. The key is `vendorNameKey` (`vendors/keys.ts`); Arabic and Hebrew spellings are compared as typed after the existing fold, never translated. No LLM, no score.
+2. **Only the person's own filings.** The store port `expenses.vendorFilingsBy` returns distinct (profile, vendor key) pairs for expenses the person created in the given profiles in the last 24 months, live only. A co-owner's filings in a shared profile never count, and nothing from a profile outside the list is read.
+3. **One list of where a person writes expenses.** `writableExpenseProfiles(store, userId)` (`server/src/expenses/writable-profiles.ts`): owned or co-owned profiles and profiles where they are BOOKKEEPER; never an accountant's read-only book, a firm SUBMITTER role or a Malafat firm. MUT-1358's targets call the same function.
+4. **The MCP tool stays inside what the agent may act on.** `suggest_profiles` intersects that list with `agentProfiles` (owned or co-owned, ADR-200 P1) and with the profile's writer of record (`assertAgentMayWrite`), so it never names a profile `add_expense` would refuse. `agentProfiles()` itself is not widened to bookkeeper profiles here: that changes what every write tool may reach and waits for Basel's decision (inbox item).
+5. **The agent still asks.** `add_expense` keeps requiring `destination`; the tool description tells the agent to propose the suggestion and ask once for the whole set. Look-alikes use `findLookAlikes` (MUT-437) unchanged and carry the profile's name.
+6. **Telemetry.** `mcp_tool_called {tool, outcome, lines?, suggested?}` for every MCP tool through a structured log sink (`mcp/telemetry.ts`, the `receipts/ai/telemetry.ts` pattern): counts and enums only, never a vendor, amount or name. Usage metering stays with MUT-885.
+
+**Consequences:** read-only, no migration, no OpenAPI change, no flag. The history query reads the `(organizationId, vendorId)` index on expenses.

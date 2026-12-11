@@ -111,6 +111,15 @@ no holdout comparison for them.
 
 `ask.invite_accountant` is a discovery moment the server decides (`inviteAccountantEligible` in `eligibility.ts`; facts in `invite-accountant-facts.ts`): an owned Business profile with no active or pending accountant, 20 entries or more, never in the account's first 7 days, and at a period end (last 5 days, or first 10 days of the next period) or within 2 days after a period download. Three offers ever per profile (ADR-383 `inviteAccountant`): Not now = `later` (30 days), I don't have an accountant = `stop`, Invite = `accept`, a close without an answer spends one offer. The phone and the portal ask with `profileId`.
 
+## The pilot-end sheets (MUT-1696, epic MUT-1101)
+
+Two interrupting `service` sheets, once per person across devices, dark behind `PILOT_END` (the clients only detect them while the billing answer carries `pilot`/`pilotEnded`):
+
+- `notice.pilot_recap` (phone, portal; client detector `pilot_recap_due`): the recap at 7 days. Due when the pilot `stage` is d7, d1 or end, the recap card would show, and the person has neither paid nor been revoked; never shown before. The window runs from 7 days before the end to the end day, then expires (`suppressed`, reason `expired`). Co-owners are included.
+- `notice.pilot_starter` (phone, portal; client detector `pilot_starter_due`): "now on Starter". Due when `pilotEnded.stage` is `grace_over` and `POST /v1/billing/pilot-dropped-seen` answered `first: true` (MUT-1215): the client that gets `first: true` names the candidate.
+
+Class `service`, not `commercial`: the sheets say the date and what changes on the account, so Tips Off must not hide them. Changing the class later is a one-word catalog change. The recap's `pilot_recap_viewed` event carries `place: sheet`.
+
 ## Adding a moment
 
 1. Add the entry to `catalog.json`, bump `version`, and append its sha256 to `scripts/__tests__/moments-catalog.test.ts`.

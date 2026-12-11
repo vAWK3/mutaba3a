@@ -5,11 +5,11 @@ tier: secondary
 # MUT-425 (epic MUT-423): the page that replaced the profile switcher and the account menu. MUT-1389 (Model 2): the page is the
 # person's only; the profiles are the chip's sheet (shell.profile-chip, shell.switch-profile); the rows' drawers are their own features (account, billing, your-data, profiles).
 paths:
-  - src/hosted/pages/you/YouPage.tsx
+  - src/hosted/pages/settings/SettingsPage.tsx
   - src/hosted/shell/ProfileSheet.tsx
-  - src/hosted/pages/you/YouAccount.tsx
-  - src/hosted/pages/you/YouApp.tsx
-  - src/hosted/pages/you/YouNotifications.tsx
+  - src/hosted/pages/settings/SettingsPanes.tsx
+  - src/hosted/pages/settings/settingsRows.ts
+  - src/hosted/pages/settings/YouNotifications.tsx
   - src/hosted/components/MailPrefsGroup.tsx
   - src/hosted/pages/mail-off/MailOffPage.tsx
   - src/hosted/components/YouRows.tsx
@@ -26,10 +26,10 @@ features:
     steps:
       - From Payments, open You › Account from the island
       - Open Billing, Your data and Change password in turn, pressing Back after each
-      - On a profile page, open the profile chip's sheet and do the same with New profile and Manage profiles
+      - On a profile page, open the profile chip's sheet and do the same with New profile
     expect:
       - The page shows the name and email, and Account · Notifications · App · Help with Account current; the URL keeps from=payments
-      - Each row opens its drawer (billing, yourData, changePassword) on the You page's URL, and newProfile and manageProfiles on the profile page's own URL
+      - Each row opens its drawer (billing, yourData, changePassword) on the You page's URL, and newProfile on the profile page's own URL
       - Back closes each drawer and leaves the You page as it was
   - id: signed-out
     title: Signed out on this device, the You page shows only what needs no account
@@ -73,8 +73,8 @@ features:
     tier: secondary
     tickets: [MUT-425]
     paths:
-      - src/hosted/pages/you/YouEnd.tsx
-      - src/hosted/pages/you/YouAccount.tsx
+      - src/hosted/pages/settings/YouEnd.tsx
+      - src/hosted/pages/settings/SettingsPanes.tsx
       - src/hosted/shell/youRoutes.ts
     steps:
       - From Payments, open You › Account
@@ -92,7 +92,7 @@ features:
     tickets: [MUT-425]
     layout: true
     paths:
-      - src/hosted/pages/you/YouEnd.tsx
+      - src/hosted/pages/settings/YouEnd.tsx
       - src/hosted/hosted.css
     steps:
       - On a 375px phone in Arabic, open You › Account and press the row to the second screen
@@ -100,29 +100,26 @@ features:
       - The page is right to left and shows تسجيل الخروج and إغلاق حسابي
       - There is no sideways scroll, and a screenshot is attached for review
   - id: profile-logos
-    title: Each profile shows its invoicing logo in the profile chip's sheet and Manage profiles, and the Hosted chip is gone
+    title: Each profile shows its invoicing logo in the profile chip's sheet, and the Hosted chip is gone
     tier: secondary
     tickets: [MUT-646]
     paths:
       - src/hosted/components/ProfileLogo.tsx
       - src/hosted/shell/ProfileSheet.tsx
-      - src/hosted/components/ProfilesManageDrawer.tsx
       - src/hosted/data/issuingQueries.ts
       - server/src/routes/me.ts
     steps:
       - Open the profile chip's sheet with two profiles, one with a logo set in the invoicing setup
-      - Open Manage profiles
     expect:
       - Only the profile with a logo shows a picture before its name, and only it is asked for a logo
       - No profile row carries a Hosted chip
-      - Manage profiles shows the same logo on the same row
   - id: get-started-tab
     title: Get started is a fifth part of You only while the person has steps; without them its address goes to Account
     tier: secondary
     tickets: [MUT-676]
     paths:
-      - src/hosted/pages/you/YouPage.tsx
-      - src/hosted/pages/you/YouGetStarted.tsx
+      - src/hosted/pages/settings/SettingsPage.tsx
+      - src/hosted/pages/settings/YouGetStarted.tsx
       - src/hosted/data/getStartedQueries.ts
     steps:
       - Open You with two Get started steps
@@ -147,7 +144,7 @@ features:
     tickets: [MUT-615]
     paths:
       - src/hosted/components/MailPrefsGroup.tsx
-      - src/hosted/pages/you/YouNotifications.tsx
+      - src/hosted/pages/settings/YouNotifications.tsx
       - server/src/routes/monthly-summary-mail.ts
     steps:
       - Open You › Notifications with Periods already turned off
@@ -184,7 +181,7 @@ features:
       - src/hosted/components/PhoneRemindersGroup.tsx
       - src/hosted/data/periodStatusQueries.ts
       - src/components/ui/SegmentedControl.tsx
-      - src/hosted/pages/you/YouNotifications.tsx
+      - src/hosted/pages/settings/YouNotifications.tsx
       - server/src/reminders/prefs.ts
     steps:
       - Open You › Notifications with the level already Fewer
@@ -215,7 +212,7 @@ features:
     tickets: [MUT-1004]
     paths:
       - src/hosted/components/DailyCheckinGroup.tsx
-      - src/hosted/pages/you/YouNotifications.tsx
+      - src/hosted/pages/settings/YouNotifications.tsx
       - server/src/routes/me-daily-checkin.ts
     steps:
       - Open You › Notifications with one live phone
@@ -230,8 +227,8 @@ features:
     tier: secondary
     tickets: [MUT-1389]
     paths:
-      - src/hosted/pages/you/YouHelp.tsx
-      - src/hosted/pages/you/YouPage.tsx
+      - src/hosted/pages/settings/YouHelp.tsx
+      - src/hosted/pages/settings/SettingsPage.tsx
       - src/hosted/shell/YouIsland.tsx
       - src/hosted/shell/youRoutes.ts
       - src/hosted/components/GuideDrawer.tsx

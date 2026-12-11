@@ -8,7 +8,7 @@ import { ADMIN, ORIGIN, issuingHarness, businessOf, idem, json, person, read, sh
  * Tax Authority is a scripted fake; no token may ever appear in an answer, a redirect or the audit trail.
  */
 const box = new TokenBox('route-test-secret-with-at-least-32-characters');
-const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '777777715', dealerType: 'COMPANY', city: 'Nazareth' };
+const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '777777715', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' };
 
 function harness(client = new FakeTaxAuthority(), over: Parameters<typeof issuingHarness>[0] = {}) {
   const h = issuingHarness({ taxAuthority: { client, box, stateSecret: 'state-secret-for-tests', accountingSoftwareNumber: 987654321 }, ...over });

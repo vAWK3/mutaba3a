@@ -11,7 +11,7 @@ import { ADMIN, businessOf, idem, issuingHarness, json, person, read, type Accou
  * offers the account's once-ever gift (`gift: 'available'`), POST /v1/billing/over-cap-gift takes it and the same
  * request then goes through; later refusals (another month, or the other meter) are hard caps. Firm stays soft.
  */
-const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth' };
+const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' };
 
 function harness(options: { paidHardCaps?: boolean } = {}) {
   const storage = new MemoryAttachmentStorage();

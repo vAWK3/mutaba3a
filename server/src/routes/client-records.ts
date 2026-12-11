@@ -51,7 +51,7 @@ export function clientRecordRoutes(options: { store: LedgerStore; baseStore: Led
   const plan = options.accountantPlan ?? ACCOUNTANT_PLAN_OFF;
   const app = new OpenAPIHono<AppEnv>();
   const tags = ['Client records'];
-  const numbering = (ranges: NumberingRanges) => ({ ranges, defaults: defaultPack().clientNumbering.defaults });
+  const numbering = (ranges: NumberingRanges, saved: boolean) => ({ ranges, saved, defaults: defaultPack().clientNumbering.defaults });
 
   app.openapi(
     createRoute({
@@ -63,7 +63,10 @@ export function clientRecordRoutes(options: { store: LedgerStore; baseStore: Led
       security: SESSION_ONLY,
       responses: { 200: { description: 'The ranges', content: { 'application/json': { schema: ClientNumberingSchema } } }, 404: DOOR_ERRORS[404] },
     }),
-    async (c) => c.json(numbering(await rangesOf(store, c.get('identity').user.id)), 200),
+    async (c) => {
+      const userId = c.get('identity').user.id;
+      return c.json(numbering(await rangesOf(store, userId), (await store.clientRecords.rangesOf(userId)).size > 0), 200);
+    },
   );
 
   app.openapi(
@@ -79,7 +82,7 @@ export function clientRecordRoutes(options: { store: LedgerStore; baseStore: Led
     }),
     async (c) => {
       const { ranges } = c.req.valid('json');
-      return c.json(numbering(await saveRanges(store, c.get('identity').user.id, ranges as Partial<NumberingRanges>, c.get('now')())), 200);
+      return c.json(numbering(await saveRanges(store, c.get('identity').user.id, ranges as Partial<NumberingRanges>, c.get('now')()), true), 200);
     },
   );
 

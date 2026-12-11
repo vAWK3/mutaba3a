@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, type CreateExpenseCategoryRequest, type CreateExpenseRequest, type UpdateExpenseCategoryRequest, type Expense, type UpdateExpenseRequest } from '../api/client';
+import { api, type CreateExpenseCategoryRequest, type CreateExpenseRequest, type UpdateExpenseCategoryRequest, type Expense, type ExpenseListItem, type UpdateExpenseRequest } from '../api/client';
 import { SCAN_POLL_MS, useCursorList } from './queries';
 import { profileKey } from '../session/me';
 import type { ExpenseFilters } from './filters';
@@ -22,7 +22,11 @@ import type { Language } from '../../lib/i18n/types';
 const PAGE_LIMIT = 50;
 const STALE_MS = 30_000;
 
-export function useExpenses(profileId: string, filters: ExpenseFilters) {
+/**
+ * `documentsOnly` (MUT-1652, MUT-1650 D1): a business profile's Expenses list shows only expenses with their receipt or
+ * bill (`receipt=with`); the rest live in Needs receipt or the Without receipt row.
+ */
+export function useExpenses(profileId: string, filters: ExpenseFilters, documentsOnly = false) {
   // Keyed on exactly these five fields, not the caller's `filters` object as a
   // whole: ExpensesList passes its full ExpensesPageSearch (list filters *and*
   // the drawer's ?expense=/?newExpense= state), and keying on that would make
@@ -36,10 +40,11 @@ export function useExpenses(profileId: string, filters: ExpenseFilters) {
     from: filters.from,
     to: filters.to,
     anchor: filters.anchor,
+    ...(documentsOnly ? { receipt: 'with' as const } : {}),
   };
   // The anchor starts the first page only (MUT-91); later pages follow its nextCursor.
   const { anchor, ...listFilters } = key;
-  return useCursorList<Expense>(profileKey(profileId, 'expenses', key), (cursor) =>
+  return useCursorList<ExpenseListItem>(profileKey(profileId, 'expenses', key), (cursor) =>
     api.expenses(profileId, { limit: PAGE_LIMIT, ...listFilters, ...(cursor ? { cursor } : { anchor }) }),
   );
 }
@@ -120,6 +125,11 @@ export function useVendorSuggestions(profileId: string, q: string) {
     placeholderData: (previous) => previous,
     staleTime: STALE_MS,
   });
+}
+
+/** MUT-1486: the VAT period the profile files for now, for the Date filter's VAT period preset; null while it files none. */
+export function useExpenseVatPeriod(profileId: string) {
+  return useQuery({ queryKey: profileKey(profileId, 'vat-period-now'), queryFn: ({ signal }) => api.expenseVatPeriod(profileId, signal), select: (d) => d.period, staleTime: 5 * 60_000, retry: false });
 }
 
 export function invalidateExpenses(queryClient: ReturnType<typeof useQueryClient>, profileId: string) {

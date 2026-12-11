@@ -8,7 +8,7 @@ import { MomentsProvider } from '../moments/MomentsProvider';
 import { UsageAskMoment } from '../moments/UsageAskMoment';
 import { setReporterUser } from '../observability/errorReporting';
 import type { HostedProfile } from '../api/client';
-import { ClientBooksIcon, HomeIcon, InsightsIcon } from '../../components/icons/generated';
+import { ClientBooksIcon, HomeIcon } from '../../components/icons/generated';
 import { useInboxWhileElsewhere } from '../data/incomeInvoiceQueries';
 import { billingGateOf } from '../data/trialPrompt';
 import { isAccountantRole } from '../pages/client-books/clientBooksRules';
@@ -23,12 +23,15 @@ import { PilotWelcomeOpener } from './PilotWelcomeOpener';
 import { SaveMomentHost } from '../components/SaveMoment/SaveMoment';
 import { TipSaveCardHost } from '../moments/TipCard';
 import { PilotMilestones } from './PilotMilestones';
+import { PilotRecapMoment } from './PilotRecapMoment';
 import { ProfileChip } from './ProfileChip';
 import { SpecialCorner } from './SpecialCorner';
 import { specialItems } from './specialItems';
 import { ProfileSheet } from './ProfileSheet';
+import { useReviewInbox, useReviewWaiting } from '../data/reviewQueries';
+import { useTp } from '../../lib/i18n/plural';
 import { YouIsland } from './YouIsland';
-import { backOf, isYouPath, sectionOf } from './youRoutes';
+import { isProfilePagePath, isYouPath } from './youRoutes';
 
 /**
  * `HostedShell` (hosted-portal.md §7.1, MUT-426): no sidebar and no header bar. Three glass objects float over the
@@ -65,23 +68,27 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
   const userId = me.user.id;
   const local = useIsLocalMode();
   const pathname = useLocation({ select: (location) => location.pathname });
-  // MUT-448: the Reports icon opens the Glance with the page it was pressed on, and a second press returns there
-  const backParam = useLocation({ select: (location) => (location.search as Record<string, unknown>).back });
   const onGlance = pathname === GLANCE_PATH;
-  // MUT-1389: the profile chip is on a profile's pages and the Glance; never on the You pages (the person's) or the operator console
-  const chip = profile !== null && !isYouPath(pathname) && !pathname.startsWith('/operator');
+  // MUT-1389: the profile chip is on a profile's pages and the Glance; never on the You pages (the person's) or the operator console.
+  // MUT-1657: nor on a profile's settings page, which names its own profile (a chip there could name another one).
+  const chip = profile !== null && !isYouPath(pathname) && !isProfilePagePath(pathname) && !pathname.startsWith('/operator');
   // MUT-424 (E6): one map lights the destination, so /receivables lights Owed without being nested under it
   const lit = destinationOf(pathname);
+  // MUT-1630: a dot on the Home pill while To review has items, on every page but Home and To review itself
+  const tp = useTp();
+  const waiting = useReviewWaiting(profile?.id, lit === 'home' || pathname.endsWith('/review'));
   // MUT-361: a LOCKED profile has one page (ProfileLayout's LockedScreen), so no sections to move between.
   const sections = profile !== null && billingGateOf(me, profile) !== 'locked';
-  // MUT-1430: the ✦ Special corner beside Reports, while some row applies to the role
+  // MUT-1430, MUT-1661: the ✦ More corner (Reports is its first row, so it always shows on a profile that is not locked)
   const special = sections && profile !== null && specialItems(profile).length > 0;
   // MUT-562 (13246): the Client books corner while any client is listed (active, or ended and not yet removed)
   const onDesk = pathname === CLIENT_BOOKS_PATH || pathname.startsWith(`${CLIENT_BOOKS_PATH}/`);
   // The corner is the accountant role's, with or without a client yet (the phone's tab does the same); a grant alone does not open the desk.
   const clientBooks = !local && isAccountantRole(me);
   // MUT-1296: Income opens on Invoices while the profile issues its invoices elsewhere and the inbox serves it.
-  const incomeFirst = useInboxWhileElsewhere(profile).availability === 'on';
+  // MUT-1630: with To review the Invoices tab is gone (its copies wait in To review), so Income opens on Owed
+  const reviewOn = useReviewInbox();
+  const incomeFirst = useInboxWhileElsewhere(profile).availability === 'on' && !reviewOn;
   // MUT-155: another account's choice is reset; a stored "on" starts counting this visit. Never signed out (brief §10).
   // MUT-1115: the server's copy of the person's answer decides, and whether to ask; one read of `/v1/me`, nothing extra.
   const usageConsent = me.consents?.find((consent) => consent.id === USAGE_CONSENT_ID) ?? null;
@@ -101,22 +108,11 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
       <nav className="hp-chrome" aria-label={t('hosted.brand')}>
         <div className="hp-fade hp-fade-top" />
         <div className="hp-fade hp-fade-bottom" />
-        {sections && (
-          <Link
-            to={onGlance ? (backOf(backParam) ?? `/p/${profile.id}`) : GLANCE_PATH}
-            search={onGlance ? undefined : { back: pathname }}
-            className="hp-reports hp-glass press"
-            aria-label={t('hosted.reports.title')}
-            aria-current={onGlance || sectionOf(pathname) === 'reports' ? 'page' : undefined}
-          >
-            <InsightsIcon className="hp-chart-icon" size={18} />
-          </Link>
-        )}
-        {special && <SpecialCorner profile={profile} />}
+        {special && <SpecialCorner profile={profile} first />}
         {clientBooks && (
           <Link
             to={CLIENT_BOOKS_PATH}
-            className={`hp-client-books-corner hp-glass press${sections ? (special ? ' hp-corner-slot-2' : '') : ' hp-corner-first'}`}
+            className={`hp-client-books-corner hp-glass press${special ? ' hp-corner-slot-2' : ' hp-corner-first'}`}
             aria-label={t('hosted.clientBooks.corner')}
             aria-current={onDesk ? 'page' : undefined}
           >
@@ -146,7 +142,7 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
                       className={[destination.key === 'home' ? 'hp-tab-home' : '', lit === destination.key ? 'hp-tab-on' : ''].filter(Boolean).join(' ') || undefined}
                       aria-current={lit === destination.key ? 'page' : undefined}
                       // MUT-657 (E-2): on a phone home is its icon only, so the label names it there
-                      aria-label={destination.key === 'home' ? t('hosted.destinations.home') : undefined}
+                      aria-label={destination.key === 'home' ? (waiting > 0 ? `${t('hosted.destinations.home')}, ${tp('hosted.review.count', waiting)}` : t('hosted.destinations.home')) : undefined}
                     >
                       {destination.key === 'home' && (
                         <span className="hp-tab-icon" aria-hidden="true">
@@ -154,6 +150,7 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
                         </span>
                       )}
                       <span className="hp-tab-label">{t(`hosted.destinations.${destination.key}`)}</span>
+                      {destination.key === 'home' && <span className="hp-home-dot" data-on={waiting > 0 ? 'true' : 'false'} aria-hidden="true" />}
                     </Link>
                   ))}
                 </nav>
@@ -182,6 +179,8 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
       {profile && !local && <PilotWelcomeOpener />}
       {/* Pilot milestones: the first scan and the first invoice. */}
       {!local && <PilotMilestones />}
+      {/* MUT-1697: the recap sheet at 7 days, once; nothing unless the arbiter chose it. */}
+      {profile && !local && <PilotRecapMoment />}
       {/* MUT-628: the save confirmation over the expense and income drawers (signed in or on this device). */}
       <SaveMomentHost />
       {/* MUT-1248: the tip card after a save (after main, so landmark navigation reaches it); nothing unless the arbiter chose a tip for after_save. */}

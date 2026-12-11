@@ -1,9 +1,11 @@
 import { COUNTED } from '../expenses/approval.js';
 import { requestUsage } from '../usage/request.js';
+import { readShortLinkToken } from '../issuing/sms-text.js';
+import type { SmsTransport } from '../sms/ports.js';
 import { giftDetail, nextPlanFor, planLimitError } from '../billing/plan-limit.js';
 import { resetsOn, usageMonthOf } from '../usage/month.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
-import type { Context } from 'hono';
+import type { Context, MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { createHash } from 'node:crypto';
 import { parseAmount, todayFor, validationError } from '../agreements/compose.js';
@@ -13,29 +15,46 @@ import { ApiError, signingFailureCause } from '../errors.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
 import { assertLive, DEFAULT_COUNTRY } from '../issuing/jurisdictions.js';
 import { taxAuthorityPlanOf } from '../issuing/tax-authority-plan.js';
+import { suggestDue } from '../issuing/due-suggestion.js';
+import { resolveTransfer } from '../issuing/transfer.js';
 import { defaultPack, packFor, type JurisdictionPack, type TaxAuthorityDeps, type UniformFile, type UniformFileBooks, type UniformFileExpense, type UniformFileHouse } from '../jurisdictions/index.js';
 import { idempotent } from '../idempotency.js';
 import { pastMoneyDate } from '../income/compose.js';
 import { composeDocument, parseQuantity, type ComposeInput } from '../issuing/compose.js';
 import { DOC_TYPE_TITLES, documentNumberLabel } from '../issuing/labels.js';
-import { DOCUMENT_STYLES, ISSUED_DOC_TYPES, type IssuedDocType } from '../issuing/types.js';
+import { sampleDocument } from '../issuing/sample.js';
+import { DOCUMENT_STYLES, ISSUED_DOC_TYPES, issueAccent, SIGN_IMAGE_SLOT, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE } from '../issuing/documents-due.js';
-import { settlementOf } from '../issuing/settlement.js';
+import { deriveStates } from '../issuing/derive-states.js';
+import { resolveIssuedFilter } from '../issuing/selection.js';
+import { classifyBatch, inPool, SEND_BATCH_CONCURRENCY, SEND_BATCH_MAX, type BatchSkip } from '../issuing/send-batch.js';
+import { recordSendCopy, sendConsentKey, sendIssuedDocument, type SendActionContext } from '../issuing/send-action.js';
+import { checkDocumentLink, documentLinkPath } from '../issuing/send.js';
+import type { Mailer } from '../email/ports.js';
+import type { RateLimiter } from '../rate-limit.js';
 import { assertIssuablePaymentMethod } from '../issuing/payment-method.js';
+import { issuedChequeOf } from '../cheques/service.js';
 import { formatMoney, type Currency } from '../money.js';
 import { creditCap } from '../issuing/credit-split.js';
 import { registerDocumentsDueRoutes } from './documents-due.js';
+import { consentInputOf, contactOf, registerDocumentConsentRoutes } from './document-consents.js';
 import { rulesFor } from '../issuing/rules.js';
 import { issuerPackOf } from '../issuing/issuer-pack.js';
 import { ISSUING_CORE_VERSION } from '../issuing/version.js';
-import { decodeCursor, encodeCursor } from '../pagination.js';
+import { decodeSortedCursor, encodeSortedCursor } from '../pagination.js';
 import { canIssueOn, isMalafatFirm, notOwner, ownsProfile, profileOwnerOf, profileTypeOf } from '../personal-profile.js';
-import type { AllocationOutcome, CreditPaidPart, CustomerRecord, IssueDocumentInput, IssuedDocumentRecord, IssuerDetailsInput, IssuerDetailsRecord, IssuingSetupRecord, JsonObject, LedgerStore, Organization } from '../repositories/ports.js';
+import type { AllocationOutcome, CreditPaidPart, CustomerRecord, IssueDocumentInput, IssuedDocumentFilter, IssuedDocumentRecord, IssuerDetailsInput, IssuerDetailsRecord, IssuingSetupRecord, JsonObject, LedgerStore, Organization } from '../repositories/ports.js';
 import {
   CancelPaymentRequestSchema,
   ErrorEnvelopeSchema,
   IssueDocumentRequestSchema,
+  LetterheadPreviewRequestSchema,
   IssuedCopyRequestSchema,
+  SendBatchDryRunSchema,
+  SendBatchRequestSchema,
+  SendBatchResultSchema,
+  SendIssuedDocumentRequestSchema,
+  SentIssuedDocumentSchema,
   IssuedDocTypeParamSchema,
   IssuedDocumentIdParamSchema,
   IssuedDocumentPageSchema,
@@ -52,10 +71,15 @@ import {
   IssuingSetupSchema,
   IssuingStylesSchema,
   IssuingSettingsSchema,
+  DueSuggestionQuerySchema,
+  DueSuggestionSchema,
+  IssuedDocumentCountsQuerySchema,
+  IssuedDocumentCountsSchema,
+  IssuedDocumentEventsSchema,
   ListIssuedDocumentsQuerySchema,
   StartingNumberRequestSchema,
 } from '../schemas.js';
-import { serializeComposedTotals, serializeIssuedDocument, serializeIssuer } from '../serializers.js';
+import { serializeComposedTotals, serializeDocumentEvent, serializeIssuedDocumentWithState, serializeIssuer } from '../serializers.js';
 import { z } from '@hono/zod-openapi';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
 import { PERSON_OR_MALAFAT } from './security.js';
@@ -70,14 +94,21 @@ import type { ComposedDocument } from '../issuing/compose.js';
  * jurisdiction pack's version. MUT-742 put the same two on the document itself (`jurisdiction`, `jurisdictionPackVersion`);
  * the audit entry keeps carrying them, so the log alone says what a document was issued under.
  */
+/** MUT-1607: how many of the newest invoices the due suggestion looks through for one that said an offset. */
+const DUE_HISTORY_LIMIT = 20;
+
 const versionStamp = (pack: JurisdictionPack): JsonObject => ({ coreVersion: ISSUING_CORE_VERSION, jurisdiction: pack.country, packVersion: pack.version });
 
 /** MUT-642: the customer printed on a document (name, VAT/company number, address), frozen on it at issue. */
 const customerSnapshot = (customer: CustomerRecord | null): JsonObject =>
-  customer ? { name: customer.name, ...(customer.taxId ? { taxId: customer.taxId } : {}), ...(customer.address ? { address: customer.address } : {}) } : {};
+  customer ? { name: customer.name, ...(customer.taxId ? { taxId: customer.taxId } : {}), ...(customer.address ? { address: customer.address } : {}), ...(customer.contactName ? { contactName: customer.contactName } : {}) } : {};
 
-/** The business details printed on a document, frozen on it at issue (MUT-646: with the logo it prints, by id). */
-const issuerSnapshot = (issuer: IssuerDetailsRecord, logoId: string | null): JsonObject => ({
+/**
+ * The business details printed on a document, frozen on it at issue (MUT-646: with the logo it prints, by id). MUT-1633
+ * (ADR-495): with its accent (always, resolved), its signature and stamp images (by id), the signer's name and the
+ * sign-by-hand line. A document from before has none of these keys; its accent follows its ink (`accentOf`).
+ */
+const issuerSnapshot = (issuer: IssuerDetailsRecord, setup: Pick<IssuingSetupRecord, 'logoId' | 'signatureId' | 'stampId'> | null, transfer: JsonObject | null = null): JsonObject => ({
   legalName: issuer.legalName,
   vatId: issuer.vatId,
   // MUT-742: the country and the tax ID's scheme, frozen with it (a snapshot from before reads as IL and IL_TAX_ID).
@@ -89,9 +120,16 @@ const issuerSnapshot = (issuer: IssuerDetailsRecord, logoId: string | null): Jso
   phone: issuer.phone,
   email: issuer.email,
   website: issuer.website,
-  ...(issuer.bankDetails ? { bankDetails: issuer.bankDetails } : {}),
+  // MUT-1607: the legacy free-text `bankDetails` is no longer copied (documents before keep theirs); the account is the
+  // transfer the person chose for this document, frozen whole.
+  ...(transfer ? { transfer } : {}),
   ...(issuer.footerNote ? { footerNote: issuer.footerNote } : {}),
-  ...(logoId ? { logoId } : {}),
+  ...(setup?.logoId ? { logoId: setup.logoId } : {}),
+  accent: issueAccent(issuer.accent, issuer.ink, issuer.documentStyle),
+  signLine: issuer.signLine,
+  ...(setup?.signatureId ? { signatureId: setup.signatureId } : {}),
+  ...(setup?.signatureId && issuer.signerName ? { signerName: issuer.signerName } : {}),
+  ...(setup?.stampId ? { stampId: setup.stampId } : {}),
 });
 
 /**
@@ -99,15 +137,19 @@ const issuerSnapshot = (issuer: IssuerDetailsRecord, logoId: string | null): Jso
  * can't read (it passed the upload's checks but is broken inside) costs the logo, never the copy the customer is owed.
  * MUT-644: also the operator's archive of a closed profile (routes/issuing-retention.ts).
  */
-export async function renderIssuedWithLogo(store: LedgerStore, issuedPdf: IssuedPdf | null, render: IssuedPdfRenderer, doc: IssuedDocumentRecord, options: Omit<Parameters<IssuedPdfRenderer>[1], 'logo'>): Promise<Uint8Array> {
+export async function renderIssuedWithLogo(store: LedgerStore, issuedPdf: IssuedPdf | null, render: IssuedPdfRenderer, doc: IssuedDocumentRecord, options: Omit<Parameters<IssuedPdfRenderer>[1], 'logo' | 'signatureImage' | 'stampImage'>): Promise<Uint8Array> {
   const logoId = doc.issuer.logoId;
   const logo = typeof logoId === 'string' ? ((await store.issuing.getLogo(doc.organizationId, logoId))?.bytes ?? null) : null;
-  if (!logo) return render(doc, { ...options, logo: null });
+  // MUT-1618: the signature and stamp the snapshot names, never the profile's current ones.
+  const signImage = async (kind: 'signature' | 'stamp', id: unknown) => (typeof id === 'string' ? ((await store.issuing.getSignImage(doc.organizationId, kind, id))?.bytes ?? null) : null);
+  const signatureImage = await signImage('signature', doc.issuer.signatureId);
+  const stampImage = await signImage('stamp', doc.issuer.stampId);
+  if (!logo && !signatureImage && !stampImage) return render(doc, { ...options, logo: null, signatureImage: null, stampImage: null });
   try {
-    return await render(doc, { ...options, logo });
+    return await render(doc, { ...options, logo, signatureImage, stampImage });
   } catch (error) {
     issuedPdf?.logoFailed?.({ organizationId: doc.organizationId, documentId: doc.id, error });
-    return render(doc, { ...options, logo: null });
+    return render(doc, { ...options, logo: null, signatureImage: null, stampImage: null });
   }
 }
 
@@ -237,11 +279,19 @@ const logoTypeOf = (bytes: Uint8Array): 'image/png' | 'image/jpeg' | null => {
 
 /** MUT-646 (S1-a): what still blocks issuing. The logo and the defaults are optional; the Tax Authority waits for MUT-571. */
 export function setupMissing(issuer: IssuerDetailsRecord | null, setup: IssuingSetupRecord | null): ('DETAILS' | 'NUMBERING')[] {
-  return [...(issuer ? [] : ['DETAILS' as const]), ...(setup?.numberingAnsweredAt ? [] : ['NUMBERING' as const])];
+  return [...(issuer && detailsGaps(issuer).length === 0 ? [] : ['DETAILS' as const]), ...(setup?.numberingAnsweredAt ? [] : ['NUMBERING' as const])];
+}
+
+/** MUT-1617: what a saved issuer row still lacks to print on a document: an address, a city, a phone or an email. */
+export type DetailsGap = 'address' | 'city' | 'phone|email';
+export function detailsGaps(issuer: Pick<IssuerDetailsRecord, 'address' | 'city' | 'phone' | 'email'> | null): DetailsGap[] {
+  const filled = (v: string | null | undefined) => !!v?.trim();
+  if (!issuer) return ['address', 'city', 'phone|email'];
+  return [...(filled(issuer.address) ? [] : ['address' as const]), ...(filled(issuer.city) ? [] : ['city' as const]), ...(filled(issuer.phone) || filled(issuer.email) ? [] : ['phone|email' as const])];
 }
 
 /** The details' defaults before the defaults step is saved. */
-const DEFAULTS: Pick<IssuerDetailsInput, 'ink' | 'documentStyle' | 'defaultLanguage' | 'paymentTermsDays' | 'bankDetails' | 'footerNote' | 'pricesIncludeVat' | 'offerAfterSave' | 'defaultDocumentsPreference'> = {
+const DEFAULTS: Pick<IssuerDetailsInput, 'ink' | 'documentStyle' | 'defaultLanguage' | 'paymentTermsDays' | 'bankDetails' | 'footerNote' | 'pricesIncludeVat' | 'offerAfterSave' | 'defaultDocumentsPreference' | 'offerSendAfterIssue' | 'accent' | 'signLine' | 'signerName'> = {
   ink: 'BLACK',
   documentStyle: 'PROFESSIONAL',
   defaultLanguage: 'he',
@@ -249,9 +299,26 @@ const DEFAULTS: Pick<IssuerDetailsInput, 'ink' | 'documentStyle' | 'defaultLangu
   bankDetails: null,
   footerNote: null,
   offerAfterSave: true,
+  offerSendAfterIssue: false,
   defaultDocumentsPreference: DEFAULT_DOCUMENTS_PREFERENCE,
   pricesIncludeVat: false,
+  accent: null,
+  signLine: false,
+  signerName: null,
 };
+
+/** MUT-1633: the letterhead fields of a defaults save; an omitted one keeps the saved value (older phone builds send none). */
+const letterheadOf = (body: z.infer<typeof IssuerDefaultsRequestSchema>, current: IssuerDetailsRecord): Pick<IssuerDetailsInput, 'accent' | 'signLine' | 'signerName'> => ({
+  accent: body.accent === undefined ? current.accent : body.accent,
+  signLine: body.signLine ?? current.signLine,
+  signerName: body.signerName === undefined ? current.signerName : body.signerName || null,
+});
+
+/** MUT-1633 (ADR-495): the signature and stamp routes, the logo's over issuer_sign_images by kind. */
+const SIGN_IMAGE_ROUTES = [
+  { kind: 'signature', path: '/v1/issuer/signature', name: 'signature image' },
+  { kind: 'stamp', path: '/v1/issuer/stamp', name: 'stamp image' },
+] as const satisfies ReadonlyArray<{ kind: SignImageKind; path: string; name: string }>;
 
 const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
 const json = <T>(description: string, schema: T) => ({ description, content: { 'application/json': { schema } } });
@@ -269,7 +336,7 @@ type IssueRequest = z.infer<typeof IssueDocumentRequestSchema>;
  * these routes in the browser, where Node's fonts and files don't exist: it passes none, and the PDF routes aren't
  * registered there (it has no issuing either). Typed here so the browser bundle never imports the renderer.
  */
-export type IssuedPdfRenderer = (doc: IssuedDocumentRecord, options: { mark: 'ORIGINAL' | 'COPY' | 'DRAFT'; originalNumber: number | string | null; logo: Uint8Array | null; cancelledAs?: number | null }) => Promise<Uint8Array>;
+export type IssuedPdfRenderer = (doc: IssuedDocumentRecord, options: { mark: 'ORIGINAL' | 'COPY' | 'DRAFT'; originalNumber: number | string | null; logo: Uint8Array | null; signatureImage?: Uint8Array | null; stampImage?: Uint8Array | null; cancelledAs?: number | null }) => Promise<Uint8Array>;
 export interface IssuedPdf {
   render: IssuedPdfRenderer;
   /**
@@ -343,7 +410,23 @@ export async function issuingProfileOf(store: LedgerStore, c: Context<AppEnv>, a
   return organization;
 }
 
-export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = null, tax: IssuingTaxAuthority = { deps: null, portalOrigin: null }, external: IssuingExternalInvoices = { storage: null, ocr: null, urlTtlSeconds: 900 }, uniformFileHouse: UniformFileHouse = defaultPack().statutoryFile!.housePlaceholder, metering = false): OpenAPIHono<AppEnv> {
+/**
+ * MUT-1435 (epic MUT-1400): what sending an issued document by email needs; hosted only (the signed-out portal has no mailer).
+ * `enabled` is DOCUMENT_SEND: off, the send route answers the switched-off 404 and the link route still serves links already mailed.
+ */
+export interface DocumentSendDeps {
+  enabled: boolean;
+  mailer: Mailer;
+  /** The session pepper: signs the links. */
+  pepper: string;
+  /** The origin the link is built on (the portal's, where /v1 is served). Null: sending answers 503 MAILER_NOT_CONFIGURED. */
+  linkOrigin: string | null;
+  limiter: RateLimiter;
+  /** MUT-1436 (DOCUMENT_SMS): the SMS channel; null = off (the SMS channel answers 404). */
+  sms: { transport: SmsTransport; senderId: string } | null;
+}
+
+export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = null, tax: IssuingTaxAuthority = { deps: null, portalOrigin: null }, external: IssuingExternalInvoices = { storage: null, ocr: null, urlTtlSeconds: 900 }, uniformFileHouse: UniformFileHouse = defaultPack().statutoryFile!.housePlaceholder, metering = false, send: DocumentSendDeps | null = null): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
 
   const issuingProfile = (c: Context<AppEnv>, access: IssuingAccess) => issuingProfileOf(store, c, access);
@@ -352,18 +435,6 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
   /** MUT-736 (ADR-282): whether the payer's plan includes the Tax Authority connection (Starter doesn't). */
   const taxPlanOf = (organization: Organization, now: Date) => taxAuthorityPlanOf(store, organization, now);
 
-  /** Every credit note of the client (or the profile), for MUT-664's settlement of a page of tax invoices. */
-  async function creditNotesOf(organizationId: string, customerId: string | undefined): Promise<IssuedDocumentRecord[]> {
-    const notes: IssuedDocumentRecord[] = [];
-    let cursor: { createdAt: Date; id: string } | null = null;
-    do {
-      const page = await store.issuing.list(organizationId, { docType: 'CREDIT_NOTE', ...(customerId ? { customerId } : {}) }, { limit: 200, cursor });
-      notes.push(...page.items);
-      cursor = page.nextCursor;
-    } while (cursor);
-    return notes;
-  }
-
   /** One issue, from a request (POST /v1/issued-documents, and each item of MUT-660's Issue all). Throws the route's errors. */
   async function issueOne(c: Context<AppEnv>, organization: Organization, body: IssueRequest, requestKey: string): Promise<{ document: IssuedDocumentRecord; created: boolean }> {
       const { user } = sessionAuth(c);
@@ -371,7 +442,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       // MUT-646 (S1-a): nothing is issued until the business details and the numbering answer are in.
       const [current, setup] = await Promise.all([store.issuing.getIssuer(organization.id), store.issuing.getSetup(organization.id)]);
       const missing = setupMissing(current, setup);
-      if (missing.length > 0) throw new ApiError('CONFLICT', 'Finish the invoicing setup before issuing', { reason: 'ISSUING_SETUP_INCOMPLETE', missing });
+      if (missing.length > 0) throw new ApiError('CONFLICT', 'Finish the invoicing setup before issuing', { reason: 'ISSUING_SETUP_INCOMPLETE', missing, fields: detailsGaps(current) });
       // MUT-740 (ADR-287 D4): a country whose rules aren't live issues nothing.
       assertLive(c.get('invoicingJurisdictions'), current!.country);
       // MUT-85 (ADR-372): only a Received is paid in shares.
@@ -382,25 +453,29 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         if (attached) throw new ApiError('CONFLICT', `This entry already has invoice ${attached.number}, issued elsewhere; remove it to issue one here`, { reason: 'EXTERNAL_INVOICE_ATTACHED', number: attached.number });
       }
       const issuer = current!;
+      const transfer = await resolveTransfer(store, { organization, docType: body.docType, language: body.language, transfer: body.transfer, businessDetails: c.get('businessDetails') });
       const { documentDate, composed } = composeFrom(body, issuer, todayFor(organization, now), await creditedInvoice(organization.id, body));
       const customer = body.customerId ? await store.customers.getById(organization.id, body.customerId) : null;
       if (body.customerId && !customer) throw new ApiError('NOT_FOUND', 'No such customer', { field: 'customerId' });
       // I1-a: a document for a captured Received prints how that money came in.
       const fromPayment = body.fromEntry?.kind === 'received' ? await store.payments.getById(organization.id, body.fromEntry.id) : null;
       if (body.fromEntry?.kind === 'received' && !fromPayment) throw new ApiError('NOT_FOUND', 'No such entry', { field: 'fromEntry' });
-      const payment = fromPayment
+      const line = fromPayment
         ? { method: fromPayment.method, reference: fromPayment.reference, receivedOn: fromPayment.receivedOn }
         : body.payment
           ? { method: body.payment.method, reference: body.payment.reference ?? null, receivedOn: pastMoneyDate(body.payment.receivedOn, todayFor(organization, now), 'payment.receivedOn') }
           : null;
-      assertIssuablePaymentMethod(payment?.method);
+      // MUT-1443 (ADR-493): a cheque line prints its cheque; from a Received, the one recorded with it.
+      const cheque = await issuedChequeOf(c, store, organization.id, line, { fromPaymentId: fromPayment?.id ?? null, typed: body.payment?.cheque });
+      assertIssuablePaymentMethod(line?.method, cheque);
+      const payment = line ? { ...line, ...(cheque ? { cheque } : {}) } : null;
       const input: IssueDocumentInput = {
         organizationId: organization.id,
         docType: body.docType,
         documentDate,
         currency: body.currency,
         composed,
-        issuer: issuerSnapshot(issuer, setup?.logoId ?? null),
+        issuer: issuerSnapshot(issuer, setup, transfer),
         customerId: customer?.id ?? null,
         customer: customerSnapshot(customer),
         language: body.language,
@@ -513,7 +588,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     return expected;
   }
 
-  const renderPdf = (render: IssuedPdfRenderer, doc: IssuedDocumentRecord, options: Omit<Parameters<IssuedPdfRenderer>[1], 'logo'>) => renderIssuedWithLogo(store, issuedPdf, render, doc, options);
+  const renderPdf = (render: IssuedPdfRenderer, doc: IssuedDocumentRecord, options: Omit<Parameters<IssuedPdfRenderer>[1], 'logo' | 'signatureImage' | 'stampImage'>) => renderIssuedWithLogo(store, issuedPdf, render, doc, options);
 
   /** The request's shape rules per type, then the pure compose (both the preview and the issue run this). */
   /** A credit note's tax invoice: it credits at that invoice's rate and can't be dated before it (review fix 1). */
@@ -622,6 +697,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       net: serializeComposedTotals({ ...composed, currency: body.currency }).net,
       customerTaxId: customer.taxId,
       requestUrl: tax.manualAllocationUrl ?? clearance.DEFAULT_MANUAL_ALLOCATION_URL,
+      // MUT-1642: no Tax Authority connection on this server (the pilot): nobody can connect yet.
+      automaticAvailable: !!tax.deps,
     };
   }
 
@@ -670,7 +747,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       }
       const vatId = packFor(country).taxId.normalize(body.vatId);
       if (vatId === null) throw validationError('VAT_ID_INVALID', 'This is not a valid Israeli VAT or company number', { field: 'vatId' });
-      const kept = current ? { ink: current.ink, documentStyle: current.documentStyle, defaultLanguage: current.defaultLanguage, paymentTermsDays: current.paymentTermsDays, bankDetails: current.bankDetails, footerNote: current.footerNote, offerAfterSave: current.offerAfterSave, defaultDocumentsPreference: current.defaultDocumentsPreference } : DEFAULTS;
+      const kept = current ? { ink: current.ink, documentStyle: current.documentStyle, defaultLanguage: current.defaultLanguage, paymentTermsDays: current.paymentTermsDays, bankDetails: current.bankDetails, footerNote: current.footerNote, offerAfterSave: current.offerAfterSave, offerSendAfterIssue: current.offerSendAfterIssue, defaultDocumentsPreference: current.defaultDocumentsPreference, accent: current.accent, signLine: current.signLine, signerName: current.signerName } : DEFAULTS;
       const input: IssuerDetailsInput = { ...kept, legalName: body.legalName, vatId, vatIdScheme: packFor(country).taxId.scheme, country, dealerType: body.dealerType, address: body.address ?? null, city: body.city ?? null, phone: body.phone ?? null, email: body.email ?? null, website: body.website ?? null, pricesIncludeVat: body.pricesIncludeVat ?? current?.pricesIncludeVat ?? false };
       const result = await store.issuing.putIssuer(organization.id, input, expectedVersion, c.get('now')());
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No business details yet; send them without If-Match');
@@ -686,7 +763,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       path: '/v1/issuer/defaults',
       tags: ['Issuing'],
       summary: 'Set the defaults new documents start with',
-      description: 'MUT-646: the style, ink, language, VAT pricing, payment terms, bank details and footer. Needs the business details first (422 ISSUER_DETAILS_REQUIRED) and their version in If-Match. Issued documents keep what they were issued with.',
+      description: 'MUT-646: the style, ink, language, VAT pricing, payment terms, bank details and footer; MUT-1633: the accent, the signer’s name and the sign-by-hand line (each unchanged when omitted, so older clients keep them). Needs the business details first (422 ISSUER_DETAILS_REQUIRED) and their version in If-Match. Issued documents keep what they were issued with.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('issuing:write')] as const,
       request: { body: jsonBody(IssuerDefaultsRequestSchema) },
@@ -699,7 +776,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       if (expectedVersion === null) throw new ApiError('VALIDATION_FAILED', 'Send the details’ version in If-Match', { field: 'If-Match' });
       const current = await mustIssuer(organization.id);
       const details = { legalName: current.legalName, vatId: current.vatId, vatIdScheme: current.vatIdScheme, country: current.country, dealerType: current.dealerType, address: current.address, city: current.city, phone: current.phone, email: current.email, website: current.website };
-      const input: IssuerDetailsInput = { ...details, documentStyle: body.documentStyle, ink: body.ink, defaultLanguage: body.defaultLanguage, pricesIncludeVat: body.pricesIncludeVat, paymentTermsDays: body.paymentTermsDays ?? null, bankDetails: body.bankDetails || null, footerNote: body.footerNote || null, offerAfterSave: body.offerAfterSave ?? current.offerAfterSave, defaultDocumentsPreference: body.defaultDocumentsPreference ?? current.defaultDocumentsPreference };
+      const input: IssuerDetailsInput = { ...details, documentStyle: body.documentStyle, ink: body.ink, defaultLanguage: body.defaultLanguage, pricesIncludeVat: body.pricesIncludeVat, paymentTermsDays: body.paymentTermsDays ?? null, bankDetails: body.bankDetails || null, footerNote: body.footerNote || null, offerAfterSave: body.offerAfterSave ?? current.offerAfterSave, offerSendAfterIssue: body.offerSendAfterIssue ?? current.offerSendAfterIssue, defaultDocumentsPreference: body.defaultDocumentsPreference ?? current.defaultDocumentsPreference, ...letterheadOf(body, current) };
       const now = c.get('now')();
       const result = await store.issuing.putIssuer(organization.id, input, expectedVersion, now);
       if (result.kind === 'not_found') throw new ApiError('VALIDATION_FAILED', 'Add the business details printed on documents first', { reason: 'ISSUER_DETAILS_REQUIRED' });
@@ -784,6 +861,84 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     },
   );
 
+  /** MUT-1633: If-Match, when sent, is the business details' version the client last read; 409 once they moved. */
+  async function assertDetailsVersion(c: Context<AppEnv>, organizationId: string): Promise<void> {
+    const expected = ifMatch(c);
+    if (expected === null) return;
+    const current = await store.issuing.getIssuer(organizationId);
+    if (!current || current.version !== expected) throw versionMismatch(current?.version ?? 0);
+  }
+
+  const imageContent = { 'image/png': { schema: z.string().openapi({ format: 'binary' }) }, 'image/jpeg': { schema: z.string().openapi({ format: 'binary' }) } };
+  for (const { kind, path, name } of SIGN_IMAGE_ROUTES) {
+    const tooLarge = () => new ApiError('PAYLOAD_TOO_LARGE', `A ${name} is at most ${ISSUER_LOGO_MAX_BYTES / 1024} KB`);
+    app.use(path, bodyLimit({ maxSize: ISSUER_LOGO_MAX_BYTES, onError: (c) => c.json(tooLarge().toEnvelope(c.get('requestId')), tooLarge().status) }));
+
+    app.openapi(
+      createRoute({
+        method: 'put',
+        path,
+        tags: ['Issuing'],
+        summary: `Set the ${name} printed on documents`,
+        description: `MUT-1633: the raw PNG or JPEG file, at most ${ISSUER_LOGO_MAX_BYTES / 1024} KB (413 beyond). The type is read from the file itself (422 NOT_AN_IMAGE). An optional If-Match carries the business details' version (409 VERSION_MISMATCH once they changed). Each upload is kept unchanged, so documents already issued go on printing the one they were issued with.`,
+        security: PERSON_OR_MALAFAT,
+        middleware: [requireScope('issuing:write')] as const,
+        request: { body: { required: true, content: imageContent } },
+        responses: { 204: { description: 'Saved' }, 413: logoError('PAYLOAD_TOO_LARGE'), ...conflictResponse, ...validationResponse, ...notFoundResponse, ...errorResponses },
+      }),
+      async (c) => {
+        const organization = await issuingProfile(c, 'settings');
+        await assertDetailsVersion(c, organization.id);
+        const bytes = new Uint8Array(await c.req.arrayBuffer());
+        if (bytes.length > ISSUER_LOGO_MAX_BYTES) throw tooLarge();
+        const contentType = logoTypeOf(bytes);
+        if (!contentType || (issuedPdf && !(await issuedPdf.logoPrints(bytes)))) throw new ApiError('VALIDATION_FAILED', `A ${name} is a PNG or a JPEG file`, { field: 'body', reason: 'NOT_AN_IMAGE' });
+        const image = await store.issuing.addSignImage(organization.id, kind, { contentType, bytes, sha256: createHash('sha256').update(bytes).digest('hex') }, c.get('now')());
+        await audit(c, `issuer_${kind}.saved`, 'issuer_details', organization.id, { [`${kind}Id`]: image.id, bytes: bytes.length });
+        return c.body(null, 204);
+      },
+    );
+
+    app.openapi(
+      createRoute({
+        method: 'get',
+        path,
+        tags: ['Issuing'],
+        summary: `The ${name} printed on new documents`,
+        security: PERSON_OR_MALAFAT,
+        middleware: [requireScope('issuing:read')] as const,
+        responses: { 200: { description: 'The image', content: imageContent }, ...notFoundResponse, ...errorResponses },
+      }),
+      async (c) => {
+        const organization = await issuingProfile(c, 'read');
+        const id = (await store.issuing.getSetup(organization.id))?.[SIGN_IMAGE_SLOT[kind]];
+        const image = id ? await store.issuing.getSignImage(organization.id, kind, id) : null;
+        if (!image) throw new ApiError('NOT_FOUND', `No ${name}`);
+        return c.body(image.bytes as Uint8Array<ArrayBuffer>, 200, { 'Content-Type': image.contentType, 'Cache-Control': 'private, no-cache', 'X-Content-Type-Options': 'nosniff' });
+      },
+    );
+
+    app.openapi(
+      createRoute({
+        method: 'delete',
+        path,
+        tags: ['Issuing'],
+        summary: `Print new documents without a ${name}`,
+        description: 'MUT-1633: issued documents keep theirs. An optional If-Match carries the business details\' version (409 VERSION_MISMATCH once they changed).',
+        security: PERSON_OR_MALAFAT,
+        middleware: [requireScope('issuing:write')] as const,
+        responses: { 204: { description: 'Removed' }, ...conflictResponse, ...notFoundResponse, ...errorResponses },
+      }),
+      async (c) => {
+        const organization = await issuingProfile(c, 'settings');
+        await assertDetailsVersion(c, organization.id);
+        await store.issuing.clearSignImage(organization.id, kind, c.get('now')());
+        await audit(c, `issuer_${kind}.removed`, 'issuer_details', organization.id);
+        return c.body(null, 204);
+      },
+    );
+  }
+
   app.openapi(
     createRoute({
       method: 'put',
@@ -831,11 +986,14 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     const missing = setupMissing(issuer, setup);
     const done = (ok: boolean) => (ok ? ('done' as const) : ('todo' as const));
     return {
-      steps: { details: done(!!issuer), logo: done(!!setup?.logoId), defaults: done(!!setup?.defaultsSavedAt), numbering: done(!!setup?.numberingAnsweredAt), taxAuthority: connected ? ('done' as const) : ('later' as const) },
+      steps: { details: done(!!issuer && detailsGaps(issuer).length === 0), logo: done(!!setup?.logoId), defaults: done(!!setup?.defaultsSavedAt), numbering: done(!!setup?.numberingAnsweredAt), taxAuthority: connected ? ('done' as const) : ('later' as const) },
       canIssue: missing.length === 0,
       missing,
+      fields: detailsGaps(issuer),
       introSeen: !!setup?.introSeenAt,
       hasLogo: !!setup?.logoId,
+      hasSignature: !!setup?.signatureId,
+      hasStamp: !!setup?.stampId,
       country: issuer?.country ?? null,
       countryLocked: counters.some((k) => k.next > k.start),
       liveJurisdictions: [...live],
@@ -856,6 +1014,30 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     async (c) => {
       await issuingProfile(c, 'read');
       return c.json({ styles: DOCUMENT_STYLES.map((key) => ({ key })) }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/issuing/due-suggestion',
+      tags: ['Issuing'],
+      summary: 'The due date a new invoice starts with (MUT-1607)',
+      description: 'Days after the document date: the last one used for this customer on a tax invoice or payment request, else the profile\'s last, else the legacy payment-terms default, else null. Read-only.',
+      security: PERSON_OR_MALAFAT,
+      middleware: [requireScope('issuing:read')] as const,
+      request: { query: DueSuggestionQuerySchema },
+      responses: { 200: json('The suggestion', DueSuggestionSchema), ...notFoundResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const organization = await issuingProfile(c, 'read');
+      const { customerId } = c.req.valid('query');
+      const [customer, profile, issuer] = await Promise.all([
+        customerId ? store.issuing.dueHistory(organization.id, customerId, DUE_HISTORY_LIMIT) : null,
+        store.issuing.dueHistory(organization.id, null, DUE_HISTORY_LIMIT),
+        store.issuing.getIssuer(organization.id),
+      ]);
+      return c.json(suggestDue({ customer, profile, paymentTermsDays: issuer?.paymentTermsDays ?? null }), 200);
     },
   );
 
@@ -982,6 +1164,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       assertLive(c.get('invoicingJurisdictions'), issuer.country);
       const body = c.req.valid('json');
       const now = c.get('now')();
+      // MUT-1607: a transfer that would be refused at issue is refused here too.
+      await resolveTransfer(store, { organization, docType: body.docType, language: body.language, transfer: body.transfer, businessDetails: c.get('businessDetails') });
       const original = await creditedInvoice(organization.id, body);
       const { documentDate, composed } = composeFrom(body, issuer, todayFor(organization, now), original);
       const customer = body.customerId ? await store.customers.getById(organization.id, body.customerId) : null;
@@ -1001,7 +1185,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       tags: ['Issuing'],
       summary: 'Issue a tax invoice, invoice-receipt, receipt or credit note',
       description:
-        'Irreversible: the document takes the next number of its type and is never changed or removed (a credit note corrects a tax invoice). It posts its money: a tax invoice an Owed, an invoice-receipt an Owed paid in full, a receipt a Received (paying appliesToDocumentId when given), a credit note a credit on its tax invoice up to what is still owed (422 ORIGINAL_PAID beyond). The date may not be in the future nor before the last document of its type (422 DATE_BEFORE_LAST_DOCUMENT). Sending the same Idempotency-Key again returns the same document. MUT-646: 409 ISSUING_SETUP_INCOMPLETE (`details.missing`) until the business details and the numbering answer are in. Owner or bookkeeper.',
+        'Irreversible: the document takes the next number of its type and is never changed or removed (a credit note corrects a tax invoice). It posts its money: a tax invoice an Owed, an invoice-receipt an Owed paid in full, a receipt a Received (paying appliesToDocumentId when given), a credit note a credit on its tax invoice up to what is still owed (422 ORIGINAL_PAID beyond). The date may not be in the future nor before the last document of its type (422 DATE_BEFORE_LAST_DOCUMENT). Sending the same Idempotency-Key again returns the same document. MUT-646: 409 ISSUING_SETUP_INCOMPLETE (`details.missing`, and `details.fields` for what the details still lack: address, city, phone|email) until the business details and the numbering answer are in. Owner or bookkeeper.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('issuing:write'), requireTwoFactor(store), idempotent(store, 'issued_document.issue')] as const,
       request: { headers: IdempotencyHeaderSchema, body: jsonBody(IssueDocumentRequestSchema) },
@@ -1010,7 +1194,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     async (c) => {
       const organization = await issuingProfile(c, 'issue');
       const { document } = await issueOne(c, organization, c.req.valid('json'), c.req.valid('header')['idempotency-key']);
-      return c.json(serializeIssuedDocument(document, await factsOf(organization.id, document)), 201);
+      return c.json((await withState(c, organization, [document]))[0]!, 201);
     },
   );
 
@@ -1019,7 +1203,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       method: 'get',
       path: '/v1/issued-documents',
       tags: ['Issuing'],
-      summary: 'Issued documents, newest first',
+      summary: 'Issued documents: search, status, month and sort (newest first by default)',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('issuing:read')] as const,
       request: { query: ListIssuedDocumentsQuerySchema },
@@ -1028,24 +1212,44 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     async (c) => {
       const organization = await issuingProfile(c, 'read');
       const q = c.req.valid('query');
-      const filter = { ...(q.docType ? { docType: q.docType } : {}), ...(q.customerId ? { customerId: q.customerId } : {}), ...(q.currency ? { currency: q.currency } : {}), ...(q.from ? { from: q.from } : {}), ...(q.to ? { to: q.to } : {}) };
-      const page = await store.issuing.list(organization.id, filter, { limit: q.limit, cursor: q.cursor ? decodeCursor(q.cursor) : null });
-      // MUT-664 (D22): settled amounts in two batched reads (the Owed rows, the credit notes), never one per document.
-      // MUT-662: payment requests' status, two reads per page (never per row).
-      const invoices = page.items.filter((d) => d.docType === 'TAX_INVOICE');
-      const owedIds = invoices.flatMap((d) => (d.receivableId ? [d.receivableId] : []));
-      const [owed, creditNotes, facts] = await Promise.all([
-        owedIds.length ? store.receivables.getByIds(organization.id, owedIds) : [],
-        invoices.length ? creditNotesOf(organization.id, q.customerId) : [],
-        store.issuing.paymentRequestFacts(organization.id, page.items.filter((d) => d.docType === 'PAYMENT_REQUEST').map((d) => d.id)),
+      const notSent = q.notSent === 'true' && c.get('documentSend');
+      const status = q.state || notSent ? { today: todayFor(organization, c.get('now')()), ...(q.state ? { state: q.state } : {}), ...(notSent ? { notSent } : {}) } : null;
+      const filter = { ...listFilterOf(q), ...(status ? { status } : {}) };
+      const page = await store.issuing.list(organization.id, { ...filter, sort: q.sort }, { limit: q.limit, cursor: q.cursor ? decodeSortedCursor(q.cursor, q.sort) : null });
+      const items = await withState(c, organization, page.items, q.customerId);
+      return c.json({ items, nextCursor: page.nextCursor ? encodeSortedCursor(q.sort, page.nextCursor) : null }, 200);
+    },
+  );
+
+  // MUT-1641 (M3): registered before /{documentId}, which would take "counts" for an id.
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/issued-documents/counts',
+      tags: ['Issuing'],
+      summary: 'How many documents each status chip holds',
+      description:
+        'MUT-1641: the list\'s filters minus `state`; `notSent=true` counts only documents not sent. Counts only, never money (ADR-004), and equal to what the list returns for each state. `notSent` is null while sending documents is off. Accountants (read grant) too. Since 1.362.0-mut1641.',
+      security: PERSON_OR_MALAFAT,
+      middleware: [requireScope('issuing:read')] as const,
+      request: { query: IssuedDocumentCountsQuerySchema },
+      responses: { 200: json('The counts', IssuedDocumentCountsSchema), ...validationResponse, ...notFoundResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const organization = await issuingProfile(c, 'read');
+      const q = c.req.valid('query');
+      const withNotSent = c.get('documentSend');
+      const today = todayFor(organization, c.get('now')());
+      const filter = listFilterOf(q);
+      // MUT-1700: the month menu's months take every filter but the month itself (from/to) and the chip.
+      const { from, to, ...withoutMonth } = filter;
+      void from;
+      void to;
+      const [counts, months] = await Promise.all([
+        store.issuing.counts(organization.id, filter, { today, notSent: q.notSent === 'true', withNotSent }),
+        store.issuing.months(organization.id, withoutMonth, { today, notSent: withNotSent && q.notSent === 'true' }),
       ]);
-      const owedById = new Map(owed.map((r) => [r.id, r]));
-      const items = page.items.map((d) => {
-        const request = facts.get(d.id) ?? null;
-        const s = settlementOf(d, d.receivableId ? (owedById.get(d.receivableId) ?? null) : null, creditNotes, request);
-        return { ...serializeIssuedDocument(d, request), settled: s.settledMinor === null ? null : formatMoney({ minor: s.settledMinor, currency: d.currency as Currency }), settlement: s.settlement };
-      });
-      return c.json({ items, nextCursor: page.nextCursor ? encodeCursor(page.nextCursor) : null }, 200);
+      return c.json({ ...counts, months }, 200);
     },
   );
 
@@ -1064,7 +1268,31 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const organization = await issuingProfile(c, 'read');
       const document = await store.issuing.getById(organization.id, c.req.valid('param').documentId);
       if (!document) throw new ApiError('NOT_FOUND', 'No such document');
-      return c.json(serializeIssuedDocument(document, await factsOf(organization.id, document)), 200);
+      return c.json((await withState(c, organization, [document]))[0]!, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/issued-documents/{documentId}/events',
+      tags: ['Issuing'],
+      summary: "A document's log",
+      description:
+        'MUT-1641 (M5): every change in its life, oldest first, each with its time and who did it: ISSUED, SENT (channel EMAIL or SMS, `to`), SEND_FAILED, BOUNCED, SHARED, DOWNLOADED (copyIndex 0 is the original), PAYMENT, PAYMENT_REVERSED (a reversed payment, e.g. a bounced cheque), CREDITED (a credit note), CANCELLED (a payment request). Paid and Partly paid are not entries: the state after each payment follows from them. Read from the rows the state stands on, never a log of its own. Accountants (read grant) get it with every `to` null. Since 1.362.0-mut1641.',
+      security: PERSON_OR_MALAFAT,
+      middleware: [requireScope('issuing:read')] as const,
+      request: { params: IssuedDocumentIdParamSchema },
+      responses: { 200: json('The log', IssuedDocumentEventsSchema), ...notFoundResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const organization = await issuingProfile(c, 'read');
+      const { documentId } = c.req.valid('param');
+      const events = await store.issuing.documentEvents(organization.id, documentId);
+      if (!events) throw new ApiError('NOT_FOUND', 'No such document');
+      const document = (await store.issuing.getById(organization.id, documentId))!;
+      const hideRecipients = sessionAuth(c).access === 'accountant';
+      return c.json({ items: events.map((e) => serializeDocumentEvent(e, document.currency, hideRecipients)) }, 200);
     },
   );
 
@@ -1099,7 +1327,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         case 'cancelled': {
           if (result.created) await audit(c, 'issued_document.cancelled', 'issued_document', documentId, { number: result.cancellation.number, ...versionStamp(await issuerPackOf(store, organization.id)) });
           const document = (await store.issuing.getById(organization.id, documentId))!;
-          return c.json(serializeIssuedDocument(document, await factsOf(organization.id, document)), 200);
+          return c.json((await withState(c, organization, [document]))[0]!, 200);
         }
       }
     },
@@ -1109,6 +1337,21 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
   async function factsOf(organizationId: string, document: IssuedDocumentRecord) {
     if (document.docType !== 'PAYMENT_REQUEST') return null;
     return (await store.issuing.paymentRequestFacts(organizationId, [document.id])).get(document.id) ?? null;
+  }
+
+  /** The list's filters other than status (MUT-664). */
+  function listFilterOf(q: z.infer<typeof IssuedDocumentCountsQuerySchema>): IssuedDocumentFilter {
+    return { ...(q.q ? { q: q.q } : {}), ...(q.docType ? { docType: q.docType } : {}), ...(q.customerId ? { customerId: q.customerId } : {}), ...(q.currency ? { currency: q.currency } : {}), ...(q.from ? { from: q.from } : {}), ...(q.to ? { to: q.to } : {}) };
+  }
+
+  /**
+   * MUT-664 (D22), MUT-662, MUT-1605, MUT-1641: every document read carries its state (`deriveStates`, the one
+   * definition). M6: an accountant never sees the address or number a document was sent to.
+   */
+  async function withState(c: Context<AppEnv>, organization: Organization, docs: readonly IssuedDocumentRecord[], customerId?: string) {
+    const hideRecipients = sessionAuth(c).access === 'accountant';
+    const derived = await deriveStates(store, organization.id, docs, todayFor(organization, c.get('now')()), customerId);
+    return derived.map(({ document, request, state, delivery, sendCount }) => serializeIssuedDocumentWithState(document, request, state, hideRecipients ? { ...delivery, to: null } : delivery, sendCount));
   }
 
   function registerPdfRoutes(renderIssuedDocumentPdf: IssuedPdfRenderer) {
@@ -1215,7 +1458,9 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         const organization = await issuingProfile(c, 'read');
         const issuer = await mustIssuer(organization.id);
         const body = c.req.valid('json');
-        assertIssuablePaymentMethod(body.payment?.method);
+        const previewCheque = body.payment ? await issuedChequeOf(c, store, organization.id, { method: body.payment.method, receivedOn: body.payment.receivedOn }, { fromPaymentId: null, typed: body.payment.cheque }) : undefined;
+        assertIssuablePaymentMethod(body.payment?.method, previewCheque);
+        const transfer = await resolveTransfer(store, { organization, docType: body.docType, language: body.language, transfer: body.transfer, businessDetails: c.get('businessDetails') });
         const original = await creditedInvoice(organization.id, body);
         const { documentDate, composed } = composeFrom(body, issuer, todayFor(organization, c.get('now')()), original);
         const customer = body.customerId ? await store.customers.getById(organization.id, body.customerId) : null;
@@ -1235,7 +1480,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           vatMinor: composed.vatMinor,
           grossMinor: composed.grossMinor,
           pricesIncludeVat: composed.pricesIncludeVat,
-          issuer: issuerSnapshot(issuer, (await store.issuing.getSetup(organization.id))?.logoId ?? null),
+          issuer: issuerSnapshot(issuer, await store.issuing.getSetup(organization.id), transfer),
           customerId: customer?.id ?? null,
           customer: customerSnapshot(customer),
           language: body.language,
@@ -1243,7 +1488,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           ink: issuer.ink,
           notes: body.notes ?? null,
           originalId: body.originalId ?? body.appliesToDocumentId ?? null,
-          paymentDetails: body.payment ? { method: body.payment.method, reference: body.payment.reference ?? null, receivedOn: body.payment.receivedOn } : null,
+          paymentDetails: body.payment ? { method: body.payment.method, reference: body.payment.reference ?? null, receivedOn: body.payment.receivedOn, ...(previewCheque ? { cheque: previewCheque } : {}) } : null,
           allocationNumber: null,
           allocationSource: null,
           receivableId: null,
@@ -1256,11 +1501,48 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           jurisdictionPackVersion: packFor(issuer.country).version,
           createdByUserId: sessionAuth(c).user.id,
           requestKey: '',
+          dueDate: body.docType === 'TAX_INVOICE' || body.docType === 'PAYMENT_REQUEST' ? (body.dueDate ?? null) : null,
           lines: composed.lines.map((l) => ({ index: l.index, description: l.description.trim(), kind: l.kind, quantityMilli: l.quantityMilli, unitPriceMinor: l.unitPriceMinor, discountMinor: l.discountMinor, netMinor: l.netMinor, pricesIncludeVat: l.pricesIncludeVat, vatRateBasisPoints: l.vatRateBasisPoints, vatMinor: l.vatMinor })),
         };
         const paid = body.appliesToDocumentId ? await store.issuing.getById(organization.id, body.appliesToDocumentId) : null;
         const bytes = await renderPdf(renderIssuedDocumentPdf, draft, { mark: 'DRAFT', originalNumber: original?.number ?? paid?.number ?? null });
         return pdf(c, bytes, 'draft.pdf');
+      },
+    );
+
+    // MUT-1615: the letterhead picker's preview, the real renderer over a fixed sample. Registered with the other previews.
+    app.openapi(
+      createRoute({
+        method: 'post',
+        path: '/v1/issuing/letterhead/preview/pdf',
+        tags: ['Issuing'],
+        summary: 'The PDF a sample document prints like with these unsaved letterhead choices',
+        description: 'MUT-1615 (DOCUMENT_LOOK_V2; 404 while it is off). A fixed sample, marked as a draft: the profile\'s saved business details (or a neutral sample), the posted style, accent, language, signer name and sign-by-hand line, and its saved logo, signature and stamp unless `none`. It takes no number, counts no copy and is never signed. Since 1.374.0-mut1615.',
+        security: PERSON_OR_MALAFAT,
+        middleware: [requireScope('issuing:read')] as const,
+        request: { body: jsonBody(LetterheadPreviewRequestSchema) },
+        responses: { 200: pdfResponse, ...validationResponse, ...notFoundResponse, ...errorResponses },
+      }),
+      async (c) => {
+        if (!c.get('documentLook')) throw new ApiError('NOT_FOUND', 'Not found');
+        const organization = await issuingProfile(c, 'read');
+        const body = c.req.valid('json');
+        const setup = await store.issuing.getSetup(organization.id);
+        const draft = sampleDocument({
+          docType: body.sample ?? 'TAX_INVOICE',
+          language: body.language,
+          style: body.style,
+          accent: body.accent ?? null,
+          signLine: body.signLine ?? false,
+          signerName: body.signerName ?? null,
+          issuer: await store.issuing.getIssuer(organization.id),
+          logoId: body.logo === 'none' ? null : (setup?.logoId ?? null),
+          signatureId: body.signature === 'none' ? null : (setup?.signatureId ?? null),
+          stampId: body.stamp === 'none' ? null : (setup?.stampId ?? null),
+          organizationId: organization.id,
+          now: c.get('now')(),
+        });
+        return pdf(c, await renderPdf(renderIssuedDocumentPdf, draft, { mark: 'DRAFT', originalNumber: null }), 'preview.pdf');
       },
     );
 
@@ -1291,14 +1573,14 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         method: 'post',
         path: '/v1/issued-documents/{documentId}/pdf',
         tags: ['Issuing'],
-        summary: 'Produce a copy of a document as a PDF (download, email, share)',
+        summary: 'Produce a copy of a document as a PDF (download, email, share, send)',
         description:
-          'Records the copy and prints its mark: the first copy ever produced is the original ("מקור"), every later one a copy ("העתק"). A retry with the same Idempotency-Key gets the same copy. MUT-641: digitally signed; the signed original is kept and every later request for it gets the same bytes. Until the original has been signed and kept (a signing outage), every produced copy is the original.',
+          'Records the copy and prints its mark: the first copy ever produced is the original ("מקור"), every later one a copy ("העתק"). A retry with the same Idempotency-Key gets the same copy. MUT-641: digitally signed; the signed original is kept and every later request for it gets the same bytes. Until the original has been signed and kept (a signing outage), every produced copy is the original. MUT-1184: channel SEND needs a `recipient` and a GIVEN digital-document consent for it (or an inline `consent`), else 409 DIGITAL_CONSENT_REQUIRED and no copy is recorded.',
         security: PERSON_OR_MALAFAT,
         // Not the idempotency middleware (it replays JSON): the copy keeps its request key, so a retry gets the same copy and mark.
         middleware: [requireScope('issuing:write')] as const,
         request: { headers: IdempotencyHeaderSchema, params: IssuedDocumentIdParamSchema, body: jsonBody(IssuedCopyRequestSchema) },
-        responses: { 200: pdfResponse, ...notFoundResponse, ...validationResponse, ...signingResponse, ...errorResponses },
+        responses: { 200: pdfResponse, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...signingResponse, ...errorResponses },
       }),
       async (c) => {
         const organization = await issuingProfile(c, 'issue');
@@ -1308,10 +1590,210 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         if (!doc) throw new ApiError('NOT_FOUND', 'No such document');
         // A server that can't sign records no copy.
         signer();
-        const copy = await store.issuing.recordCopy(organization.id, documentId, { producedByUserId: user.id, channel: c.req.valid('json').channel, requestKey: c.req.valid('header')['idempotency-key'] }, c.get('now')());
+        const body = c.req.valid('json');
+        const key = c.req.valid('header')['idempotency-key'];
+        const now = c.get('now')();
+        let copy: { copyIndex: number } | null;
+        if (body.channel === 'SEND') {
+          // MUT-1184 (§18ב): a copy handed to a recipient needs that contact's consent (or one sent with it), in one write.
+          const contact = await contactOf(store, organization.id, body.recipient);
+          const consent = body.consent ? consentInputOf(body.consent, contact, { state: 'GIVEN', customerId: doc.customerId ?? null, userId: user.id, requestKey: sendConsentKey(key) }, now) : null;
+          const sent = await recordSendCopy(store, organization.id, documentId, { producedByUserId: user.id, requestKey: key, contactKind: contact.kind, recipient: contact.contact, consent }, now);
+          if (sent?.kind === 'consent_required') throw new ApiError('DIGITAL_CONSENT_REQUIRED', 'This contact has not agreed to receive documents digitally', { contactKind: contact.kind });
+          copy = sent;
+          if (sent) await audit(c, 'issued_document.sent', 'issued_document', documentId, { contactKind: contact.kind, copyIndex: sent.copyIndex });
+        } else {
+          copy = await store.issuing.recordCopy(organization.id, documentId, { producedByUserId: user.id, channel: body.channel, requestKey: key }, now);
+        }
         if (!copy) throw new ApiError('NOT_FOUND', 'No such document');
         const bytes = await producedPdf(c, doc, copy.copyIndex);
         return pdf(c, bytes, `${doc.docType.toLowerCase()}-${doc.number}.pdf`);
+      },
+    );
+
+    /** MUT-1641 (M4): what the one send action needs from this request. */
+    const sendContext = (c: Context<AppEnv>, organization: Organization, sendDeps: DocumentSendDeps): SendActionContext => ({
+      store,
+      send: sendDeps,
+      producePdf: (doc, copyIndex) => producedPdf(c, doc, copyIndex),
+      audit: async (action, documentId, metadata) => {
+        await audit(c, action, 'issued_document', documentId, metadata);
+      },
+      usageStamp: async () => (metering ? requestUsage(store, c, organization)() : null),
+    });
+
+    // MUT-1435: send an issued document to a customer by email, as a link to its PDF (no attachment).
+    app.openapi(
+      createRoute({
+        method: 'post',
+        path: '/v1/issued-documents/{documentId}/send',
+        tags: ['Issuing'],
+        summary: 'Send an issued document to a customer by email',
+        description:
+          'MUT-1435 (flag DOCUMENT_SEND). Records a SEND copy (the first copy ever produced is the original) covered by the address\'s digital-document consent (MUT-1184): none on record and none inline is 409 DIGITAL_CONSENT_REQUIRED, and nothing is recorded or sent. The mail is in the document\'s language, replies go to the issuer\'s address, the subject names the document and the business and never an amount, and it carries a signed link to the PDF that works for 30 days. A mail the provider did not take leaves the copy recorded as FAILED and answers 502 SEND_FAILED; the same Idempotency-Key sends again, and sends once when it already went out. `saveToCustomer` stores the address on the customer only when it has none. 60 sends an hour per profile. Owners and bookkeepers who may issue; accountants get 403. Metered as DOCUMENT_SENT_EMAIL (no cap). Additive since 1.347.0-mut1435.',
+        security: PERSON_OR_MALAFAT,
+        middleware: [requireScope('issuing:write')] as const,
+        request: { headers: IdempotencyHeaderSchema, params: IssuedDocumentIdParamSchema, body: jsonBody(SendIssuedDocumentRequestSchema) },
+        responses: {
+          200: json('Sent', SentIssuedDocumentSchema),
+          ...notFoundResponse,
+          409: { description: 'DIGITAL_CONSENT_REQUIRED', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+          ...validationResponse,
+          502: { description: 'SEND_FAILED: the mail provider did not take it; the copy is recorded as FAILED', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+          503: { description: 'MAILER_NOT_CONFIGURED, or the signing outage as on the copy route', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+          ...errorResponses,
+        },
+      }),
+      async (c) => {
+        const organization = await issuingProfile(c, 'issue');
+        if (!send?.enabled) throw new ApiError('NOT_FOUND', 'Not found');
+        const { user } = sessionAuth(c);
+        const { documentId } = c.req.valid('param');
+        const body = c.req.valid('json');
+        const key = c.req.valid('header')['idempotency-key'];
+        const now = c.get('now')();
+        const doc = await store.issuing.getById(organization.id, documentId);
+        if (!doc) throw new ApiError('NOT_FOUND', 'No such document');
+        if (!send.linkOrigin) throw new ApiError('MAILER_NOT_CONFIGURED', 'Sending documents is not configured on this server');
+        // A server that can't sign records no copy (as the copy route).
+        signer();
+        try {
+          return c.json(await sendIssuedDocument(sendContext(c, organization, send), { organization, userId: user.id, doc, body, idempotencyKey: key, now }), 200);
+        } catch (err) {
+          if (err instanceof ApiError && err.code === 'RATE_LIMITED') c.header('Retry-After', String((err.details as { retryAfterSeconds: number }).retryAfterSeconds));
+          throw err;
+        }
+      },
+    );
+
+    // MUT-1636: send many documents, each through the one send action. A dry run writes nothing and needs no key.
+    const sendBatchKey = idempotent(store, 'issued_document.send_batch');
+    const unlessDryRun: MiddlewareHandler<AppEnv> = async (c, next) => {
+      const raw = (await c.req.raw.clone().json().catch(() => null)) as { dryRun?: unknown } | null;
+      return raw?.dryRun === true ? next() : sendBatchKey(c, next);
+    };
+    app.openapi(
+      createRoute({
+        method: 'post',
+        path: '/v1/issued-documents/send-batch',
+        tags: ['Issuing'],
+        summary: 'Send up to 50 issued documents by email, one email each',
+        description:
+          'MUT-1636 (flag DOCUMENT_SEND). `ids` (1 to 50) or `filter` (the list\'s: state, notSent, q, from, to; more than 50 matches is 422 TOO_MANY {count, max}). Each document goes through the one send action to the customer\'s email on record, never an address from the request, and bulk never records consent. Skipped, never an error: NO_EMAIL, NO_CONSENT, CANCELLED, NOT_FOUND, RATE_LIMITED (the 60 an hour ran out: it sends what fits; `retryAt`) and FAILED. Documents sent before are sent again. `dryRun: true` sends and writes nothing, needs no Idempotency-Key and answers `{toSend, skipped, alreadySent, capped, rateLimited}`. Otherwise the Idempotency-Key is required, and a replay sends nothing new (each document\'s own key derives from it). Owners and bookkeepers who may issue; accountants get 403. Since 1.365.0-mut1636.',
+        security: PERSON_OR_MALAFAT,
+        middleware: [requireScope('issuing:write'), unlessDryRun] as const,
+        request: { headers: IdempotencyHeaderSchema.partial(), body: jsonBody(SendBatchRequestSchema) },
+        responses: {
+          200: json('The result, or the dry run\'s plan', z.union([SendBatchResultSchema, SendBatchDryRunSchema])),
+          ...notFoundResponse,
+          ...validationResponse,
+          503: { description: 'MAILER_NOT_CONFIGURED, or the signing outage as on the copy route', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+          ...errorResponses,
+        },
+      }),
+      async (c) => {
+        const organization = await issuingProfile(c, 'issue');
+        if (!send?.enabled) throw new ApiError('NOT_FOUND', 'Not found');
+        const { user } = sessionAuth(c);
+        const body = c.req.valid('json');
+        const now = c.get('now')();
+        const today = todayFor(organization, now);
+        let ids: string[];
+        let capped = false;
+        if (body.ids) {
+          ids = [...new Set(body.ids)];
+        } else {
+          const resolved = await resolveIssuedFilter(store, organization, body.filter!, today, SEND_BATCH_MAX);
+          capped = resolved.capped;
+          if (capped && body.dryRun !== true) throw new ApiError('TOO_MANY', 'Too many documents for one send', { count: resolved.count, max: SEND_BATCH_MAX });
+          ids = resolved.documents.map((d) => d.id);
+        }
+        const requested = await Promise.all(ids.map(async (id) => ({ id, doc: await store.issuing.getById(organization.id, id) })));
+        const plan = await classifyBatch(store, organization, requested, today);
+        if (body.dryRun === true) {
+          const room = await send.limiter.peek?.(`document-send:${organization.id}`, now);
+          const rateLimited = room && room.remaining < plan.sendable.length ? { now: room.remaining, retryAt: new Date(now.getTime() + room.retryAfterSeconds * 1000).toISOString() } : null;
+          return c.json({ toSend: plan.sendable.length, skipped: plan.skipped, alreadySent: plan.alreadySent, capped, rateLimited }, 200);
+        }
+        if (!send.linkOrigin) throw new ApiError('MAILER_NOT_CONFIGURED', 'Sending documents is not configured on this server');
+        if (plan.sendable.length > 0) signer();
+        const key = c.req.valid('header')['idempotency-key']!;
+        const keyOf = (id: string) => `batch:${createHash('sha256').update(key).digest('hex').slice(0, 24)}:${id}`;
+        const ctx = sendContext(c, organization, send);
+        const sent: Array<{ id: string; copyIndex: number; channel: 'EMAIL'; to: string }> = [];
+        const skipped: BatchSkip[] = [...plan.skipped];
+        let retryAt: string | null = null;
+        await inPool(plan.sendable, SEND_BATCH_CONCURRENCY, async ({ doc, to }) => {
+          if (retryAt) {
+            skipped.push({ id: doc.id, reason: 'RATE_LIMITED' });
+            return;
+          }
+          try {
+            const result = await sendIssuedDocument(ctx, { organization, userId: user.id, doc, body: { channel: 'EMAIL', to }, idempotencyKey: keyOf(doc.id), now });
+            sent.push({ id: doc.id, copyIndex: result.copyIndex, channel: 'EMAIL', to: result.to });
+          } catch (err) {
+            const code = err instanceof ApiError ? err.code : null;
+            if (code === 'RATE_LIMITED') {
+              retryAt = (err as ApiError & { details: { retryAt: string } }).details.retryAt;
+              skipped.push({ id: doc.id, reason: 'RATE_LIMITED' });
+            } else if (code === 'DIGITAL_CONSENT_REQUIRED') skipped.push({ id: doc.id, reason: 'NO_CONSENT' });
+            else if (code === 'NOT_FOUND') skipped.push({ id: doc.id, reason: 'NOT_FOUND' });
+            else skipped.push({ id: doc.id, reason: 'FAILED' });
+          }
+        });
+        sent.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+        skipped.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+        if (sent.length > 0) await audit(c, 'issued_document.batch_sent', 'issued_document', sent[0]!.id, { count: sent.length, skipped: skipped.length });
+        return c.json({ sent, skipped, retryAt }, 200);
+      },
+    );
+
+    // MUT-1435: the link in the mail. Public: the signature is the credential. It serves the copy that was sent (the original
+    // for the first, a signed copy otherwise), and answers one calm 404 for anything it does not know.
+    app.openapi(
+      createRoute({
+        method: 'get',
+        path: '/v1/document-links/{organizationId}/{documentId}/{copyIndex}/{expires}/{signature}',
+        tags: ['Issuing'],
+        summary: 'A document a business sent: its PDF',
+        description: 'MUT-1435. Public; the signed path is the credential and works until its expiry (30 days from the send). An unknown, forged or expired link is 404. Additive since 1.347.0-mut1435.',
+        security: [],
+        request: { params: z.object({ organizationId: z.string().uuid(), documentId: z.string().uuid(), copyIndex: z.coerce.number().int().min(0), expires: z.coerce.number().int().min(0), signature: z.string().min(8).max(64) }) },
+        responses: { 200: pdfResponse, ...notFoundResponse, ...signingResponse },
+      }),
+      async (c) => {
+        const p = c.req.valid('param');
+        const gone = () => new ApiError('NOT_FOUND', 'This link is no longer active', { reason: 'DOCUMENT_LINK_UNAVAILABLE' });
+        const now = c.get('now')();
+        if (!send || checkDocumentLink(send.pepper, { organizationId: p.organizationId, documentId: p.documentId, copyIndex: p.copyIndex, expiresAt: p.expires }, p.signature, now) !== 'ok') throw gone();
+        const doc = await store.issuing.getById(p.organizationId, p.documentId);
+        const delivery = await store.issuing.deliveryOf(p.organizationId, p.documentId, p.copyIndex);
+        if (!doc || !delivery) throw gone();
+        const keeper = await store.issuing.originalCopyIndex(doc.organizationId, doc.id);
+        const bytes = keeper === p.copyIndex ? (await store.issuing.getOriginalPdf(doc.organizationId, doc.id))!.bytes : await signedViewCopy(c, doc, async () => renderPdf(renderIssuedDocumentPdf, doc, { mark: 'COPY', originalNumber: await originalNumberOf(doc.organizationId, doc), cancelledAs: await cancelledAsOf(doc.organizationId, doc) }));
+        return pdf(c, bytes, `${doc.docType.toLowerCase()}-${doc.number}.pdf`);
+      },
+    );
+
+    // MUT-1436: the short link in a document text. Public; its own signature is the credential. It only points at the signed
+    // document link (our own path, never a third-party shortener), and answers the same calm 404 for anything it does not know.
+    app.openapi(
+      createRoute({
+        method: 'get',
+        path: '/d/{token}',
+        tags: ['Issuing'],
+        summary: 'A short link in a document text: redirects to the document link',
+        description: 'MUT-1436. Public. 302 to the signed `/v1/document-links/...` path while the link is live; an unknown, forged or expired token is 404. Additive since 1.357.0-mut1436.',
+        security: [],
+        request: { params: z.object({ token: z.string().min(20).max(120) }) },
+        responses: { 302: { description: 'To the document link' }, ...notFoundResponse },
+      }),
+      async (c) => {
+        const gone = () => new ApiError('NOT_FOUND', 'This link is no longer active', { reason: 'DOCUMENT_LINK_UNAVAILABLE' });
+        if (!send) throw gone();
+        const parts = readShortLinkToken(send.pepper, c.req.valid('param').token);
+        if (!parts || parts.expiresAt * 1000 < c.get('now')().getTime()) throw gone();
+        return c.redirect(documentLinkPath(send.pepper, parts), 302);
       },
     );
   }
@@ -1392,6 +1874,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
 
   // MUT-660: documents due, Issue all and not for invoice, behind the same gate and through the same single issue.
   registerDocumentsDueRoutes(app, { store, issuingProfile, issueOne, audit });
+  registerDocumentConsentRoutes(app, { store, issuingProfile: (c, access) => issuingProfile(c, access) });
 
   return app;
 }

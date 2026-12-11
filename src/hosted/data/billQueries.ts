@@ -25,13 +25,17 @@ export const payablesKey = (profileId: string) => profileKey(profileId, 'summary
 export interface BillListFilters {
   status?: BillFilter;
   currency?: Currency;
+  /** MUT-1486: the server narrows by supplier and by due date (inclusive). */
+  vendorId?: string;
+  from?: string;
+  to?: string;
 }
 
 /** The Bills list. useCursorList always asks, so only a page that shows bills mounts it (BillsPage gates). */
 export function useBills(profileId: string, filters: BillListFilters) {
-  const key = { status: filters.status, currency: filters.currency };
+  const key = { status: filters.status, currency: filters.currency, vendorId: filters.vendorId, from: filters.from, to: filters.to };
   return useCursorList<Bill>(billsKey(profileId, 'list', key), (cursor) =>
-    api.bills(profileId, { limit: PAGE_LIMIT, ...billListQuery(filters.status), ...(filters.currency ? { currency: filters.currency } : {}), ...(cursor ? { cursor } : {}) }),
+    api.bills(profileId, { limit: PAGE_LIMIT, ...billListQuery(filters.status), ...(filters.currency ? { currency: filters.currency } : {}), ...(filters.vendorId ? { vendorId: filters.vendorId } : {}), ...(filters.from ? { from: filters.from } : {}), ...(filters.to ? { to: filters.to } : {}), ...(cursor ? { cursor } : {}) }),
   );
 }
 

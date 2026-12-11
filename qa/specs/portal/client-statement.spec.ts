@@ -185,7 +185,7 @@ test('An Arabic client and matter survive in the file, with Arabic headers and c
   });
 
   await step('Download: the Arabic name is in the file name and the headers are Arabic', async () => {
-    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('dialog', { name: 'كشف حساب' }).getByRole('button', { name: 'تنزيل' }).click()]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('dialog', { name: 'كشف حساب' }).getByRole('button', { name: 'تحميل' }).click()]);
     expect(download.suggestedFilename()).toMatch(/^statement-نور-الدين-all_\d{4}-\d{2}-\d{2}\.csv$/);
     const { bytes, text } = await readDownload(download);
     expect(hasBom(bytes)).toBe(true);

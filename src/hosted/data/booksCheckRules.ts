@@ -6,11 +6,11 @@ import { currencyExponent } from '../../lib/utils';
  * the server finds and fixes, this file only groups what it sent and says which button a row has. Views never match.
  */
 
-export const KINDS = ['copy', 'match', 'unfiled', 'noreceipt', 'detail'] as const;
+export const KINDS = ['copy', 'profiles', 'match', 'unfiled', 'noreceipt', 'billproof', 'billdue', 'paywith', 'cheque', 'detail'] as const;
 export type Kind = (typeof KINDS)[number];
 
 /** Severity order of the groups: doubles overstate costs and VAT, then matches, then the rest (ux §5 decision 3). */
-export const KIND_OF_RULE: Record<BooksCheckRule, Kind> = { R1: 'copy', R6: 'copy', R2: 'match', R5: 'match', R3: 'unfiled', R4: 'noreceipt', R7: 'detail', R9: 'detail' };
+export const KIND_OF_RULE: Record<BooksCheckRule, Kind> = { R1: 'copy', R6: 'copy', R2: 'match', R5: 'match', R3: 'unfiled', R4: 'noreceipt', R7: 'detail', R8: 'profiles', R9: 'detail', R10: 'paywith', R11: 'billdue', R12: 'billproof', R13: 'cheque' };
 
 /** Fix all takes only the sure copies, pairs and matches (the server's FIX_ALL_RULES, plan D3). */
 const FIX_ALL_RULES: ReadonlySet<BooksCheckRule> = new Set(['R1', 'R2', 'R5']);
@@ -41,7 +41,7 @@ export interface Side {
 
 /** The cause label (a label, not a sentence; ux §1) with its variables. */
 export interface Cause {
-  key: 'R1' | 'R2' | 'R5x' | 'R5s' | 'R6' | 'R7a' | 'R7c' | 'R7v' | 'R7vat' | 'R9' | 'R3' | 'R4' | 'same' | 'close';
+  key: 'R1' | 'R8r' | 'R8e' | 'R2' | 'R5x' | 'R5s' | 'R6' | 'R7a' | 'R7c' | 'R7v' | 'R7vat' | 'R9' | 'R10' | 'R11' | 'R12' | 'R3' | 'R4' | 'same' | 'close';
   vars?: Record<string, string>;
 }
 
@@ -54,6 +54,8 @@ export type RowAction =
   | { type: 'expense'; labelKey: string; expenseId: string }
   /** MUT-1409 (R9): opens the profile's Business details drawer. */
   | { type: 'businessDetails'; labelKey: string }
+  /** MUT-1422 (R11, R12): opens the bill: Pay bill, or the bill with its payment and documents. */
+  | { type: 'bill'; labelKey: string; billId: string; pane: 'pay' | null }
   /** Files a picked file onto the expense. */
   | { type: 'addReceipt'; labelKey: string; expenseId: string }
   | { type: 'none' };
@@ -62,6 +64,16 @@ export interface Candidate {
   expenseId: string;
   amountMatch: 'exact' | 'conversion' | 'notes' | 'slip' | 'fx';
   side: Side;
+}
+
+/** MUT-1365 (R8, layout A): the pair card's facts. Nothing of the other copy but its profile and its kind (ADR-502). */
+export interface PairInfo {
+  /** What the pair is: the same file (receipts) or the same purchase (expenses). */
+  of: 'receipt' | 'expense';
+  /** The other profile; `name` null = «another profile» (the caller does not own it). Missing on an old finding. */
+  other: { id: string; name: string | null } | null;
+  /** The sides the person may keep, as the server says; nothing else decides whether a Keep in shows. */
+  keepIn: ReadonlyArray<'here' | 'other'>;
 }
 
 export interface Row {
@@ -81,6 +93,8 @@ export interface Row {
   candidates: Candidate[];
   /** Locked to a bill (MUT-308): no button, only Dismiss. */
   postedByBill: boolean;
+  /** An R8 pair; null on every other rule. */
+  pair: PairInfo | null;
 }
 
 const receiptSide = (subject: BooksCheckReceiptSubject | undefined, id: string, role: SideRole): Side => ({
@@ -128,7 +142,7 @@ export function rowOf(finding: BooksCheckFinding, subjects: BooksCheckSubjects =
   const args = finding.actionArgs;
   const receipt = (id: string, role: SideRole = 'receipt') => receiptSide(subjects.receipts[id], id, role);
   const expense = (id: string) => expenseSide(subjects.expenses[id], id);
-  const base = { id: finding.id, finding, kind: KIND_OF_RULE[finding.rule], exact: finding.confidence === 'EXACT', fixAll: isFixAllRow(finding), candidates: candidatesOf(finding, subjects) };
+  const base = { id: finding.id, finding, kind: KIND_OF_RULE[finding.rule], exact: finding.confidence === 'EXACT', fixAll: isFixAllRow(finding), candidates: candidatesOf(finding, subjects), pair: null as PairInfo | null };
   const lockedExpenseIds = [...finding.expenseIds, ...base.candidates.map((c) => c.expenseId)];
   const postedByBill = lockedExpenseIds.some((id) => subjects.expenses[id]?.postedByBill === true);
   const done = (headline: Side | null, sides: Side[], cause: Cause | null, action: RowAction): Row => ({ ...base, headline, sides, cause, action: postedByBill && action.type !== 'review' ? { type: 'none' } : action, postedByBill });
@@ -183,6 +197,30 @@ export function rowOf(finding: BooksCheckFinding, subjects: BooksCheckSubjects =
     }
     case 'R9':
       return done(null, [], { key: 'R9' }, { type: 'businessDetails', labelKey: 'act.R9' });
+    case 'R10': {
+      // MUT-1422: an expense with no answer to "How was it paid?"; the expense's own drawer asks it (Not paid yet makes it a bill).
+      const id = str(args.expenseId) ?? finding.expenseIds[0] ?? '';
+      const side = expense(id);
+      return done(side, [side], { key: 'R10' }, { type: 'expense', labelKey: 'act.R10', expenseId: id });
+    }
+    case 'R11':
+    case 'R12': {
+      // MUT-1422: a bill past due, or a paid bill with no קבלה: the finding carries what the row draws.
+      const id = str(args.billId) ?? '';
+      const side: Side = { role: 'invoice', of: 'expense', id, vendor: str(args.vendor), amountMinor: str(args.amountMinor), currency: str(args.currency), date: finding.rule === 'R11' ? str(args.dueOn) : str(args.paidOn) };
+      const vars = { date: side.date ?? '' };
+      return done(side, [side], { key: finding.rule, vars }, { type: 'bill', labelKey: `act.${finding.rule}`, billId: id, pane: finding.rule === 'R11' ? 'pay' : null });
+    }
+    case 'R8': {
+      // MUT-1365: this profile's side of the pair, in full; the other side is only its profile (never amount, vendor or date).
+      const receiptId = str(args.thisReceiptId);
+      const side = receiptId ? receipt(receiptId) : expense(str(args.thisExpenseId) ?? finding.expenseIds[0] ?? '');
+      const other = finding.otherProfile;
+      const pair: PairInfo = { of: receiptId ? 'receipt' : 'expense', other: other ? { id: other.id, name: other.name } : null, keepIn: other?.keepIn ?? [] };
+      return { ...done(side, [side], { key: receiptId ? 'R8r' : 'R8e' }, { type: 'none' }), pair };
+    }
+    case 'R13':
+      return done(null, [], null, { type: 'none' });
     default: {
       // R7: details of one expense
       const id = str(args.expenseId) ?? finding.expenseIds[0] ?? '';
@@ -238,9 +276,9 @@ export function summaryOf(findings: readonly BooksCheckFinding[]): Summary {
   return { fixAll, need: findings.length - fixAll };
 }
 
-/** The open findings per kind, from the counts a free or trial plan gets (R1+R6, R2+R5, R3, R4, R7). */
+/** The open findings per kind, from the counts a free or trial plan gets (R1+R6, R8, R2+R5, R3, R4, R7). */
 export function kindCountsOf(byRule: Record<BooksCheckRule, number>): Record<Kind, number> {
-  const counts: Record<Kind, number> = { copy: 0, match: 0, unfiled: 0, noreceipt: 0, detail: 0 };
+  const counts: Record<Kind, number> = { copy: 0, profiles: 0, match: 0, unfiled: 0, noreceipt: 0, billproof: 0, billdue: 0, paywith: 0, cheque: 0, detail: 0 };
   for (const rule of Object.keys(byRule) as BooksCheckRule[]) counts[KIND_OF_RULE[rule]] += byRule[rule];
   return counts;
 }
@@ -258,9 +296,9 @@ export function pageStateOf(latest: Pick<BooksCheckLatest, 'access' | 'run' | 'r
   return (latest.findings ?? []).length === 0 ? 'empty' : 'report';
 }
 
-/** `{ruleLower}` for the contract's enum: r1…r7, r9. */
-export function ruleEvent(rule: BooksCheckRule): 'r1' | 'r2' | 'r3' | 'r4' | 'r5' | 'r6' | 'r7' | 'r9' {
-  return rule.toLowerCase() as 'r1' | 'r2' | 'r3' | 'r4' | 'r5' | 'r6' | 'r7' | 'r9';
+/** `{ruleLower}` for the contract's enum: r1…r7, r9, r10…r13. */
+export function ruleEvent(rule: BooksCheckRule): 'r1' | 'r2' | 'r3' | 'r4' | 'r5' | 'r6' | 'r7' | 'r8' | 'r9' | 'r10' | 'r11' | 'r12' | 'r13' {
+  return rule.toLowerCase() as 'r1' | 'r2' | 'r3' | 'r4' | 'r5' | 'r6' | 'r7' | 'r8' | 'r9' | 'r10' | 'r11' | 'r12' | 'r13';
 }
 
 /** The contract's bucket for a Fix all's size. */

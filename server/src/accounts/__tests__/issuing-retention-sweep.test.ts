@@ -13,7 +13,7 @@ import { IL_PACK } from '../../jurisdictions/il/index.js';
 const T0 = new Date(Date.UTC(2026, 10, 22, 10));
 const DUE = new Date(T0.getTime() + GRACE_MS + 60_000);
 const logger = pino({ level: 'silent' });
-const ISSUER = { country: 'IL', vatIdScheme: 'IL_TAX_ID', dealerType: 'COMPANY' as const, address: null, city: null, phone: null, email: null, website: null, pricesIncludeVat: false, ink: 'BLACK', documentStyle: 'PROFESSIONAL', defaultLanguage: 'he', paymentTermsDays: null, bankDetails: null, footerNote: null, offerAfterSave: true, defaultDocumentsPreference: 'ON_PAYMENT' as const };
+const ISSUER = { country: 'IL', vatIdScheme: 'IL_TAX_ID', dealerType: 'COMPANY' as const, address: null, city: null, phone: null, email: null, website: null, pricesIncludeVat: false, ink: 'BLACK', documentStyle: 'PROFESSIONAL', defaultLanguage: 'he', paymentTermsDays: null, bankDetails: null, footerNote: null, offerAfterSave: true, offerSendAfterIssue: false, accent: null, signLine: false, signerName: null, defaultDocumentsPreference: 'ON_PAYMENT' as const };
 
 /** A person whose personal profile issued a receipt dated each of `dates`, closed at T0 (due for the purge at DUE). */
 async function issuerClosing(store: LedgerStore, ...dates: string[]) {
@@ -43,24 +43,24 @@ async function issuerClosing(store: LedgerStore, ...dates: string[]) {
 const purge = (store: LedgerStore, now: Date, dryRun = false) => runAccountPurge({ store, stripe: null, storage: null, logger, now, dryRun });
 
 describe('runIssuingRetentionSweep (MUT-644)', () => {
-  it('the purge keeps the documents; the sweep deletes each one 7 years after its own date (AC1)', async () => {
+  it('the purge keeps the documents; the sweep deletes each one after 7 full tax years (AC1)', async () => {
     const store = new MemoryLedgerStore();
     const { organizationId, document } = await issuerClosing(store);
     const first = await purge(store, DUE);
     expect(first.summary).toMatchObject({ purged: 1, issuingProfilesSwept: 0 });
     expect(await store.issuing.getById(organizationId, document.id)).not.toBeNull();
 
-    // Kept through its 7th anniversary, 2033-11-20.
-    const early = await runIssuingRetentionSweep({ store, logger, now: new Date('2033-11-20T23:59:59Z'), dryRun: false });
+    // Kept through 31 December of its year + 7 (MUT-1450), 2033-12-31.
+    const early = await runIssuingRetentionSweep({ store, logger, now: new Date('2033-12-31T23:59:59Z'), dryRun: false });
     expect(early).toMatchObject({ due: 0, swept: 0, documentsDeleted: 0, rows: [] });
 
-    const dry = await runIssuingRetentionSweep({ store, logger, now: new Date('2033-11-21T00:00:00Z'), dryRun: true });
+    const dry = await runIssuingRetentionSweep({ store, logger, now: new Date('2034-01-01T00:00:00Z'), dryRun: true });
     expect(dry).toMatchObject({ dryRun: true, due: 1, swept: 1, documentsDeleted: 0, failed: 0, incomplete: false });
-    expect(dry.rows).toEqual([{ organizationId, outcome: 'would-sweep', documents: 1, deleted: null, remaining: null, oldestDocumentDate: '2026-11-20', newestDocumentDate: '2026-11-20', nextSweepOn: '2033-11-21', retainedUntil: '2033-11-21' }]);
+    expect(dry.rows).toEqual([{ organizationId, outcome: 'would-sweep', documents: 1, deleted: null, remaining: null, oldestDocumentDate: '2026-11-20', newestDocumentDate: '2026-11-20', nextSweepOn: '2034-01-01', retainedUntil: '2034-01-01' }]);
     expect(await store.issuing.getById(organizationId, document.id)).not.toBeNull();
 
     // The hourly purge runs it too (no account is due: only the sweep acts).
-    const later = await purge(store, new Date('2033-11-21T00:30:00Z'));
+    const later = await purge(store, new Date('2034-01-01T00:30:00Z'));
     expect(later.summary).toMatchObject({ purged: 0, issuingProfilesSwept: 1 });
     expect(await store.issuing.getById(organizationId, document.id)).toBeNull();
     expect(await store.issuing.getIssuer(organizationId)).toBeNull();
@@ -73,22 +73,34 @@ describe('runIssuingRetentionSweep (MUT-644)', () => {
     const [older, newer] = documents;
     await purge(store, DUE);
 
-    expect(await runIssuingRetentionSweep({ store, logger, now: new Date('2030-05-10T23:59:59Z'), dryRun: false })).toMatchObject({ due: 0 });
-    const first = await runIssuingRetentionSweep({ store, logger, now: new Date('2030-05-11T00:00:00Z'), dryRun: false });
+    expect(await runIssuingRetentionSweep({ store, logger, now: new Date('2030-12-31T23:59:59Z'), dryRun: false })).toMatchObject({ due: 0 });
+    const first = await runIssuingRetentionSweep({ store, logger, now: new Date('2031-01-01T00:00:00Z'), dryRun: false });
     expect(first).toMatchObject({ due: 1, swept: 1, documentsDeleted: 1 });
-    expect(first.rows).toEqual([{ organizationId, outcome: 'swept', documents: 2, deleted: 1, remaining: 1, oldestDocumentDate: '2023-05-10', newestDocumentDate: '2026-02-01', nextSweepOn: '2030-05-11', retainedUntil: '2033-02-02' }]);
+    expect(first.rows).toEqual([{ organizationId, outcome: 'swept', documents: 2, deleted: 1, remaining: 1, oldestDocumentDate: '2023-05-10', newestDocumentDate: '2026-02-01', nextSweepOn: '2031-01-01', retainedUntil: '2034-01-01' }]);
     expect(await store.issuing.getById(organizationId, older!.id)).toBeNull();
     expect(await store.issuing.getById(organizationId, newer!.id)).not.toBeNull();
     expect(await store.issuing.getIssuer(organizationId)).not.toBeNull();
 
     // Nothing more is due until the newer one's day.
-    expect(await runIssuingRetentionSweep({ store, logger, now: new Date('2033-02-01T23:59:59Z'), dryRun: false })).toMatchObject({ due: 0 });
-    const last = await runIssuingRetentionSweep({ store, logger, now: new Date('2033-02-02T00:00:00Z'), dryRun: false });
+    expect(await runIssuingRetentionSweep({ store, logger, now: new Date('2033-12-31T23:59:59Z'), dryRun: false })).toMatchObject({ due: 0 });
+    const last = await runIssuingRetentionSweep({ store, logger, now: new Date('2034-01-01T00:00:00Z'), dryRun: false });
     expect(last.rows).toMatchObject([{ outcome: 'swept', deleted: 1, remaining: 0 }]);
     expect(await store.issuing.getById(organizationId, newer!.id)).toBeNull();
     expect(await store.issuing.getIssuer(organizationId)).toBeNull();
     expect(await store.issuingRetention.getClosed(organizationId)).toBeNull();
     expect((await store.issuingRetention.events(organizationId)).map((e) => [e.action, e.metadata.remaining, e.metadata.profileRows])).toEqual([['SWEPT', 1, false], ['SWEPT', 0, true]]);
+  });
+
+  it('documents of 5 January and 31 December of one year are both kept until 31 December seven years on (MUT-1450)', async () => {
+    const store = new MemoryLedgerStore();
+    const { organizationId, documents } = await issuerClosing(store, '2026-01-05', '2026-12-31');
+    await purge(store, DUE);
+    // The account is closed and purged, yet nothing is erased before 2034-01-01.
+    expect(await runIssuingRetentionSweep({ store, logger, now: new Date('2033-12-31T23:59:59Z'), dryRun: false })).toMatchObject({ due: 0, documentsDeleted: 0 });
+    for (const d of documents) expect(await store.issuing.getById(organizationId, d.id)).not.toBeNull();
+    const run = await runIssuingRetentionSweep({ store, logger, now: new Date('2034-01-01T00:00:00Z'), dryRun: false });
+    expect(run).toMatchObject({ due: 1, documentsDeleted: 2 });
+    for (const d of documents) expect(await store.issuing.getById(organizationId, d.id)).toBeNull();
   });
 
   it('a dry purge never sweeps', async () => {

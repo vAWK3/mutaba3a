@@ -7,7 +7,7 @@ import type { Currency, CustomerSummary, Project, ProjectSummary } from '../../a
 import { HostedTable, type Column } from '../../components/HostedTable';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { ReadOnlyNotice } from '../../components/ReadOnlyNotice';
-import { splitIncomeDrawer, type ClientDetailSearch, type ClientTab } from '../../data/filters';
+import { splitIncomeDrawer, type ClientDetailSearch, type ClientTab, type DocumentsListSearch } from '../../data/filters';
 import { canAddClient, incomeAffordancesFor, redateAffordancesFor } from '../../data/incomeAffordances';
 import { ADD_BUTTON_ATTR, IncomeDrawerHost } from '../../components/IncomeDrawerHost';
 import { ClientBusinessDetails } from '../../components/ClientBusinessDetails';
@@ -89,12 +89,17 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
     <QueryView queries={[customer]} data={customer.data} loading={<Skeleton strip />} notFound={notFound}>
       {(client) => (
         <>
-          <PageHeader title={client.name} back={{ to: `/p/${profile.id}/clients`, label: t('hosted.client.back') }}>
+          <PageHeader help="customer" title={client.name} back={{ to: `/p/${profile.id}/clients`, label: t('hosted.client.back') }}>
             <span className="hp-page-header-actions">
               {recordPayment}
               {addButton(true)}
             </span>
           </PageHeader>
+          {client.kind === 'BUSINESS' && client.contactName && (
+            <p className="hp-muted" dir="auto" data-testid="client-contact-line">
+              {t('hosted.client.business.contact', { name: client.contactName })}
+            </p>
+          )}
           <SegmentedTabs<ClientTab>
             className="hp-tabs"
             options={CLIENT_TAB_ORDER.map((value) => ({ value, label: t(`hosted.client.tabs.${value}`) }))}
@@ -128,7 +133,7 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
           {tab === 'documents' && (
             <>
               {/* MUT-570 / MUT-664: what was issued to the client (with what is settled), then the client's files */}
-              {profile.type !== 'PERSONAL' && <IssuedDocumentsPage profile={profile} customerId={client.id} />}
+              {profile.type !== 'PERSONAL' && <IssuedDocumentsPage profile={profile} customerId={client.id} search={search as DocumentsListSearch} setSearch={(next) => setSearch({ tab, ...(search.kind ? { kind: search.kind } : {}), ...next })} />}
               <DocumentsList fixedCustomerId={customerId} filters={{ kind: search.kind }} setFilters={(f) => setSearch({ tab, kind: f.kind })} />
             </>
           )}

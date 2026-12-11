@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import { MemoryLedgerStore } from '../../../../server/src/repositories/memory.js';
+import { createLocalApp } from '../createLocalApp.js';
+import { mintLocalSession } from '../mintLocalSession.js';
+import { addCheques, LOCAL_FORMAT_VERSION, migrate } from '../migrations/index.js';
+import { decodeRecordsFile, encodeRecordsFile } from '../recordsFile.js';
+
+/**
+ * MUT-1443 (epic MUT-1401, ADR-493) signed out. The cheque routes run in the browser over the memory store (typed
+ * details only: no reader signed out); a bounce reopens the Owed. The snapshot moves to format 34 (a new `cheques`
+ * map); an older snapshot gains it empty; the records file carries the cheques and their states (AC 11).
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Loose = any;
+const CHEQUE = { number: '123', bankCode: '12', branch: '600', account: '987654', maturityOn: '2026-12-20' };
+
+async function signedOut(cheques = true) {
+  const store = new MemoryLedgerStore();
+  const now = () => new Date('2026-12-08T09:00:00.000Z');
+  const { token } = await mintLocalSession(store, now, 'ar');
+  const app = createLocalApp({ store, now, cheques });
+  const auth = { Authorization: `Bearer ${token}` };
+  let key = 0;
+  let profile: Record<string, string> = {};
+  const call = (path: string, init: { method?: string; body?: unknown; headers?: Record<string, string> } = {}) =>
+    app.fetch(
+      new Request(`http://local${path}`, {
+        method: init.method ?? 'GET',
+        headers: { ...auth, ...profile, 'Content-Type': 'application/json', ...(init.method === 'POST' ? { 'Idempotency-Key': `cheques-${++key}` } : {}), ...init.headers },
+        ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+      }),
+    );
+  const personal = ((await (await call('/v1/me')).json()) as { profiles: Array<{ id: string; type: string | null }> }).profiles.find((p) => p.type === 'PERSONAL')!.id;
+  profile = { 'X-Mutaba3a-Profile': personal };
+  return { store, call, personal };
+}
+
+describe('MUT-1443 signed out (local mode)', () => {
+  it('L1: a settle paid by cheque records it; bounce reopens the Owed; undo restores it', async () => {
+    const { call } = await signedOut();
+    const client = (await (await call('/v1/customers', { method: 'POST', body: { name: 'Rami Haddad' } })).json()) as Loose;
+    const owed = (await (await call('/v1/income', { method: 'POST', body: { kind: 'owed', amount: '100.00', currency: 'ILS', occurredOn: '2026-12-01', customerId: client.id } })).json()) as Loose;
+    const settled = await call(`/v1/receivables/${owed.id}/settle`, { method: 'POST', body: { method: 'CHEQUE', cheque: CHEQUE } });
+    expect(settled.status).toBe(201);
+    const [cheque] = ((await (await call('/v1/cheques?toClear=true')).json()) as Loose).items;
+    expect(cheque).toMatchObject({ direction: 'RECEIVED', state: 'IN_HAND', amount: '100.00', postDated: true });
+    const bounced = await call(`/v1/cheques/${cheque.id}/bounce`, { method: 'POST', headers: { 'If-Match': String(cheque.version) } });
+    expect(bounced.status).toBe(200);
+    const after = (await bounced.json()) as Loose;
+    expect(after).toMatchObject({ paymentStatus: 'REVERSED', reopenedReceivableIds: [owed.id] });
+    const undone = await call(`/v1/cheques/${cheque.id}/undo-bounce`, { method: 'POST', headers: { 'If-Match': String(after.cheque.version) } });
+    expect(((await undone.json()) as Loose).cheque.state).toBe('IN_HAND');
+  });
+
+  it('L2: off (the portal flag), the routes answer 404 here too', async () => {
+    const { call } = await signedOut(false);
+    expect((await call('/v1/cheques')).status).toBe(404);
+  });
+
+  it('L3 (AC 11): the cheques survive the snapshot and the records file with their states', async () => {
+    const { store, call, personal } = await signedOut();
+    const paid = (await (await call('/v1/income', { method: 'POST', body: { kind: 'received', amount: '40.00', currency: 'ILS', occurredOn: '2026-12-08', method: 'CHEQUE', cheque: CHEQUE } })).json()) as Loose;
+    await call(`/v1/cheques/${paid.cheque.id}/deposit`, { method: 'POST', headers: { 'If-Match': '1' } });
+    const saved = structuredClone(store.snapshot());
+    expect(saved.formatVersion).toBe(LOCAL_FORMAT_VERSION);
+    expect(LOCAL_FORMAT_VERSION).toBe(35);
+    const restored = new MemoryLedgerStore();
+    restored.restore(saved);
+    expect(await restored.cheques.getById(personal, paid.cheque.id)).toMatchObject({ state: 'DEPOSITED', account: '987654', amountMinor: 4_000n });
+    const decoded = decodeRecordsFile(encodeRecordsFile({ formatVersion: LOCAL_FORMAT_VERSION, stateVersion: 1, savedAt: new Date('2026-12-08T09:00:00.000Z'), maps: store.snapshot().maps }));
+    expect(decoded.maps.cheques.get(paid.cheque.id)).toMatchObject({ state: 'DEPOSITED', number: '123', maturityOn: '2026-12-20', amountMinor: 4_000n });
+    const fromFile = new MemoryLedgerStore();
+    fromFile.restore({ ...decoded, stateVersion: 1 } as Loose);
+    expect((await fromFile.cheques.list(personal, { toClear: true }, { limit: 10, cursor: null })).items.map((c) => c.id)).toEqual([paid.cheque.id]);
+  });
+
+  it('L4: a format 33 snapshot migrates to 34 with an empty cheques map', async () => {
+    const { store } = await signedOut();
+    const current = store.snapshot();
+    const { cheques: _dropped, ...older } = current.maps;
+    void _dropped;
+    const v33 = { formatVersion: 33, maps: older as unknown as typeof current.maps };
+    expect(addCheques(v33).maps.cheques.size).toBe(0);
+    const migrated = migrate(v33);
+    expect(migrated.formatVersion).toBe(35);
+    expect(migrated.maps.cheques).toBeInstanceOf(Map);
+  });
+});

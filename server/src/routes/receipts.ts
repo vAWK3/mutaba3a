@@ -1,10 +1,10 @@
-import { initialApprovalOf } from '../expenses/approval.js';
+import { approveReceipt } from '../receipts/approve-core.js';
 import { removeThumbnail } from '../receipts/thumbnails/keys.js';
 import { requestUsage } from '../usage/request.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
-import { todayFor, validationError } from '../agreements/compose.js';
+import { validationError } from '../agreements/compose.js';
 import { isDownloadable } from '../attachments/rules.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
 import { ApiError } from '../errors.js';
@@ -12,7 +12,7 @@ import { readAll } from '../email/inbound/pipeline.js';
 import { inboundViewKey, renderOriginalEmailPdf } from '../email/inbound/original-view.js';
 import type { ReceiptReadTrigger } from '../receipts/reading/reader.js';
 import { completeLibraryReceipt, MAX_PENDING_LIBRARY_UPLOADS, moveLibraryReceipt, receiptAudit, signReceiptUpload, startLibraryReceipt, type ReceiptActor, type ReceiptDeps } from '../expenses/receipts-compose.js';
-import { learnedFromNew, MAX_RECEIPTS_PER_EXPENSE, prepareExpenseCreate, tooManyReceipts, touchExpenseVendor, withCategoryForeignKey, withResolvedVendor } from '../expenses/compose.js';
+import { MAX_RECEIPTS_PER_EXPENSE, tooManyReceipts } from '../expenses/compose.js';
 import { idempotent } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
 import type { RateLimiter } from '../rate-limit.js';
@@ -21,7 +21,7 @@ import { receiptLibraryFilter } from '../receipts/library-filter.js';
 import { todayIn } from '../dates.js';
 import { mintSelection, type SelectionFilterClaim } from '../period-pack/index.js';
 import { checkMintBudget, type PeriodDownloadServices } from './period-downloads.js';
-import type { ApprovedReceiptFields, ExpenseReceiptRecord, FileReceiptResult, FileWithPairResult, JsonObject, LedgerStore } from '../repositories/ports.js';
+import type { ExpenseReceiptRecord, JsonObject, LedgerStore } from '../repositories/ports.js';
 import {
   ApproveReceiptRequestSchema,
   ApproveReceiptResponseSchema,
@@ -46,6 +46,7 @@ import {
   ReceiptPageSchema,
   ReceiptSuggestionSchema,
   RefileReceiptRequestSchema,
+  SetReceiptDocumentKindRequestSchema,
   SignedUploadSchema,
 } from '../schemas.js';
 import { expectsAllocationNumber } from '../receipts/extract/merge.js';
@@ -434,6 +435,31 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
 
   app.openapi(
     createRoute({
+      method: 'patch',
+      path: '/v1/receipts/{receiptId}',
+      tags: ['Receipts'],
+      summary: 'Say what kind of document a To-review receipt is (optimistic, If-Match)',
+      description:
+        "MUT-1421: `documentKind` as the person says it; `documentKindSource` becomes PERSON and a later read never overwrites it. To-review receipts only: 409 CONFLICT RECEIPT_ALREADY_FILED once filed. A change that keeps the direction (receipt, bill, tax invoice) is this field edit; one that flips it is POST /v1/review/{id}/route.",
+      security: PERSON_OR_MALAFAT,
+      middleware: [requireScope('expenses:write'), ifMatch()] as const,
+      request: { params: ReceiptIdParamSchema, headers: IfMatchHeaderSchema, body: jsonBody(SetReceiptDocumentKindRequestSchema) },
+      responses: { 200: { description: 'Updated', content: { 'application/json': { schema: ExpenseReceiptSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses, ...notConfigured },
+    }),
+    async (c) => {
+      storage();
+      const { organization } = sessionAuth(c);
+      const receiptId = c.req.valid('param').receiptId;
+      const result = await store.expenseReceipts.setDocumentKind(organization.id, receiptId, c.get('expectedVersion'), c.req.valid('json').documentKind);
+      if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such receipt');
+      if (result.kind === 'filed') throw await alreadyFiled(organization.id, receiptId);
+      if (result.kind === 'stale') throw versionMismatch(result.record.version);
+      return c.json(serializeExpenseReceipt(result.record), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
       method: 'post',
       path: '/v1/receipts/{receiptId}/approve',
       tags: ['Receipts'],
@@ -450,42 +476,10 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
       const { organization, user } = sessionAuth(c);
       const receiptId = c.req.valid('param').receiptId;
       const body = c.req.valid('json');
-      const now = c.get('now')();
-      const prepared = await prepareExpenseCreate(store, organization.id, user.id, todayFor(organization, now), body);
-      // MUT-1059: approving copies the time the reader found beside the same date, unless the person sent one (or the date was changed).
-      const stored = prepared.occurredTime === undefined ? await store.expenseReceipts.getById(organization.id, receiptId) : null;
-      const read = stored?.suggested ?? body.suggested;
-      if (prepared.occurredTime === undefined && read?.time && read.date?.value === prepared.occurredOn) prepared.occurredTime = read.time.value;
-      // MUT-254: before the receipt lock, after every body check. A replay or an already-filed receipt finds (never
-      // duplicates) the vendor; only a filing that succeeded touches it.
-      // MUT-307 (§5.1): a submitter's approved receipt becomes an expense waiting for approval where the firm requires it.
-      const expense = { ...(await withResolvedVendor(store, organization.id, prepared, body.vendorDetails, now)), approval: await initialApprovalOf(store, organization, user.id) };
-      const approved: ApprovedReceiptFields = { occurredOn: expense.occurredOn, amountMinor: expense.amountMinor.toString(), currency: expense.currency, vendor: expense.vendor, categoryId: expense.categoryId };
       // MUT-1219 (AC10): the pair's other documents, checked against the books check's open finding before any write.
       const pair = body.fileWith ? await pairOf(c, receiptId, body.fileWith) : null;
-      const filing = { organizationId: organization.id, receiptId, userId: user.id, expense, approved, ...(body.suggested ? { suggested: body.suggested } : {}) };
-      const result = await withCategoryForeignKey<FileReceiptResult | FileWithPairResult>(() =>
-        pair && body.fileWith ? store.expenseReceipts.fileAsExpenseWithPair({ ...filing, fileWith: { receiptIds: body.fileWith, findingId: pair.id, maxReceipts: MAX_RECEIPTS_PER_EXPENSE } }, now) : store.expenseReceipts.fileAsExpense(filing, now),
-      );
-      if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such receipt');
-      if (result.kind === 'already_filed') throw await alreadyFiled(organization.id, receiptId);
-      if (result.kind === 'not_ready') throw validationError('ATTACHMENT_NOT_READY', 'The upload has not been completed');
-      if (result.kind === 'pair_refused' && result.reason === 'too_many_receipts') throw tooManyReceipts();
-      if (result.kind === 'pair_refused' || result.kind === 'finding_stale') {
-        // The other document moved since the check (filed, deleted) or the finding was applied meanwhile: never forced.
-        if (pair) await store.booksCheck.setFindingStatus(pair.id, 'OPEN', 'STALE');
-        throw new ApiError('BOOKS_CHECK_STALE', 'The records this finding was about changed since the check; run it again');
-      }
-      const filedWith = 'others' in result ? result.others : [];
-      await touchExpenseVendor(store, result.expense, now, learnedFromNew(result.expense));
-      // The same row POST /v1/expenses writes, same keys, so anything counting expense.created counts these; receiptId marks where it came from.
-      await audit(c, 'expense.created', 'expense', result.expense.id, { currency: result.expense.currency, occurredOn: result.expense.occurredOn, receiptId: result.receipt.id, ...(body.captureSource ? { captureSource: body.captureSource } : {}) });
-      await audit(c, 'expense_receipt.filed', 'expense_receipt', result.receipt.id, { expenseId: result.expense.id, mode: 'new' });
-      for (const other of filedWith) await audit(c, 'expense_receipt.filed', 'expense_receipt', other.id, { expenseId: result.expense.id, mode: 'pair' });
-      if (pair) await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'books_check.applied', entityType: 'books_check', entityId: pair.id, metadata: { rule: pair.rule, action: pair.action, confidence: pair.confidence, via: 'approve' }, requestId: c.get('requestId') });
-      // MUT-1142: true once per account, on the first approved receipt that came by email.
-      const firstEmailApproval = result.receipt.source === 'EMAIL' ? await store.receiptEmailSenders.markFirstEmailApproved(user.id, now) : false;
-      return c.json({ expense: serializeExpense(result.expense, expenseContextOf(organization)), receipt: serializeExpenseReceipt(result.receipt), firstEmailApproval, ...(pair ? { filedWith: filedWith.map(serializeExpenseReceipt) } : {}) }, 201);
+      const done = await approveReceipt({ store, organization, userId: user.id, requestId: c.get('requestId'), now: c.get('now')(), receiptId, body, pair });
+      return c.json({ expense: serializeExpense(done.expense, expenseContextOf(organization)), receipt: serializeExpenseReceipt(done.receipt), firstEmailApproval: done.firstEmailApproval, ...(pair ? { filedWith: done.filedWith.map(serializeExpenseReceipt) } : {}) }, 201);
     },
   );
 

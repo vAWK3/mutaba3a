@@ -140,6 +140,12 @@ const envSchema = z.object({
    */
   TWO_FACTOR_SEAL_KEY: secret('TWO_FACTOR_SEAL_KEY').optional(),
   /**
+   * MUT-838: earlier seal keys, comma separated, still used to open what they sealed and to look up recovery codes
+   * (TWO_FACTOR_SEAL_KEY is always the newest). Rotate: put the new key in TWO_FACTOR_SEAL_KEY and the old one here,
+   * deploy, run `npm run two-factor:reseal`, then drop the old key.
+   */
+  TWO_FACTOR_SEAL_KEY_PREVIOUS: z.string().optional(),
+  /**
    * MUT-710 (ADR-274 D10): enforce the issuing gate (403 TWO_FACTOR_SETUP_REQUIRED on PUT /v1/issuer, issuing, the Tax
    * Authority connect and allocation decisions) only when exactly "true". Off by default until the portal and phone
    * screens that turn two-step sign-in on have shipped, so nobody already issuing is locked out. The second step at
@@ -222,11 +228,6 @@ const envSchema = z.object({
    * set it at release, once Solo can be bought through Checkout with `trial: true`).
    */
   SOLO_TRIAL_OFFER_SINCE: z.string().datetime().transform((v) => new Date(v)).optional(),
-  /**
-   * MUT-1448 (ADR-480): Needs receipt lists direct expenses (not a statement's, not a bill payment's) entered at or after
-   * this instant, so old cash expenses never flood it. Set once at release; unset = no direct expense is listed.
-   */
-  NEEDS_RECEIPT_SINCE: z.string().datetime().transform((v) => new Date(v)).optional(),
   /**
    * MUT-702 Part B (ADR-288): Solo, Business and Firm on sale through Checkout (GET /v1/billing `plans`, and Starter's
    * limit refusals offer the upgrade). Only exactly "true" turns it on. Off: only the legacy Freelancer Checkout, as
@@ -424,6 +425,27 @@ const envSchema = z.object({
    * features. Off (the default), those routes answer 404; the operator console's desk stays on so staff can test.
    */
   SUPPORT_DESK_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1589 (epic MUT-1584): `document_actions` in /v1/me features, so the portal and the phone show the issued document's new page (status line, bottom bar). Off: today's page. */
+  DOCUMENT_ACTIONS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1435 (epic MUT-1400): `document_send` in /v1/me features, and POST /v1/issued-documents/{id}/send answers instead of 404. Off: no send. */
+  DOCUMENT_SEND: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1436 (epic MUT-1400): sending an issued document by SMS (POST /v1/issued-documents/{id}/send with channel SMS) and
+   * `document_sms` in /v1/me features. Needs DOCUMENT_SEND. Off: the SMS channel answers 404. On, SMS_PROVIDER names the transport.
+   */
+  DOCUMENT_SMS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1436: `log` (development: writes the text to the log), `memory` (tests and QA), `http` (the provider; production). */
+  SMS_PROVIDER: z.enum(['log', 'memory', 'http']).default('log'),
+  /** MUT-1436: the provider's send endpoint (SMS_PROVIDER=http). */
+  SMS_PROVIDER_URL: z.string().url().refine(isHttpsOrLocalHttp, 'must be https (plain http only for localhost or 127.0.0.1)').optional(),
+  /** MUT-1436: the provider's API key. Secret Manager only, never the repo or a .env. */
+  SMS_PROVIDER_API_KEY: z.string().min(8).optional(),
+  /** MUT-1436: verifies the provider's delivery receipts (POST /v1/sms/dlr, x-sms-signature). Secret Manager only. */
+  SMS_DLR_SECRET: z.string().min(16).optional(),
+  /** MUT-1436: the registered alphanumeric sender id (3 to 11 characters, a letter among them). */
+  SMS_SENDER_ID: z.string().regex(/^(?=.*[A-Za-z])[A-Za-z0-9]{3,11}$/, 'must be 3 to 11 letters and digits, with a letter').default('MTB3A'),
+  /** MUT-1489 (epic MUT-1402): To review, one list and one count over every intake source (`/v1/review*`), and `review_inbox` in /v1/me features. Off: the routes answer 404 before auth and clients keep today's views. */
+  REVIEW_INBOX: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-1511 (epic MUT-1238, security review H2): the desk's intake caps (support/limits.ts). New threads per person (by
    * account, or by verified address for mail), P1 operator alerts per requester, mail per verified sender, mail from
@@ -442,6 +464,18 @@ const envSchema = z.object({
    * feature/mut-1456-projects-full) is released: Postgres still needs a customer and a currency on every project.
    */
   PROJECTS_V2: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1606 (plan mut-1580-1578, ADR-488): the business's details. On, /v1/me names `business_details`, a profile takes
+   * and returns `customersPayByTransfer` (and a new one its printed `transferAccount`), and bank accounts take and return
+   * their transfer details and the print mark. Off (the default): those fields are refused (422 FEATURE_OFF) and absent.
+   */
+  BUSINESS_DETAILS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1443 (epic MUT-1401, ADR-493): cheques received and paid with (`/v1/cheques*`, `/v1/cheque-bundles`, the `cheque`
+   * field on money writes and the issue request's payment line, `cheques` in /v1/me features). Off (the default): the
+   * routes answer 404 before authentication and the `cheque` field is refused (422 FEATURE_OFF).
+   */
+  CHEQUES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-1244 (ADR-471): AI drafts of support replies for staff (POST /v1/operator/support/threads/{id}/draft). Off (the
    * default) = 404. On, it calls Claude through the receipt reader's provider settings (RECEIPT_AI_PROVIDER with
@@ -498,6 +532,8 @@ const envSchema = z.object({
    * which is BOOKS_CHECK with this on; so the feature can run for the testers while the website says nothing about it.
    * Turned on only when the books check is open to everyone. Only "true" turns it on.
    */
+  /** MUT-1422 (epic MUT-1402): R10 ("How was it paid?" left open) looks at expenses entered on or after this day (YYYY-MM-DD), set to the release that shipped MUT-1420 so old rows don't flood the report. Unset = R10 is off. */
+  BOOKS_CHECK_PAID_WITH_SINCE: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   BOOKS_CHECK_PUBLIC: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-992 (epic MUT-989, ADR-395): payroll (employees, their documents). Off: every payroll route answers 404. */
   PAYROLL: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
@@ -561,6 +597,12 @@ const envSchema = z.object({
   PRODUCT_NEWS_MAIL: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-1233: Hebrew readers get the Hebrew issue text only while this is on (the server's copy of the portal's Hebrew flag); off, they get English. */
   PRODUCT_NEWS_HEBREW: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1614 (epic MUT-1611): issued-document PDFs in the second look (direction B, colour band: the accent, the
+   * signature area, the footer band). Read at render time, so every copy, old documents included, prints in whichever
+   * look is on. Off (default): the first look, black or blue ink. Removed one release after it is turned on.
+   */
+  DOCUMENT_LOOK_V2: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-1002 (ADR-385): the opt-in daily check-in. Off (the default, until MUT-616's privacy text is approved): the
    * sweep answers 404 and period-status says `flags.dailyCheckin: false`, so the apps don't offer it.
@@ -786,6 +828,15 @@ const MIN_BUILD_PLATFORMS = [
 ] as const;
 
 /** `loadConfig` fills SENTRY_ENVIRONMENT in from NODE_ENV and the mail caps from their defaults, so they are always set. */
+function previousSealKeys(raw: string | undefined): string[] {
+  return (raw ?? '').split(',').map((k) => k.trim()).filter(Boolean);
+}
+
+/** MUT-838: the two-step keys, newest first: TWO_FACTOR_SEAL_KEY (elsewhere derived from the pepper), then the earlier ones. */
+export function twoFactorSealKeys(config: { TWO_FACTOR_SEAL_KEY?: string | undefined; TWO_FACTOR_SEAL_KEY_PREVIOUS?: string | undefined; SESSION_TOKEN_PEPPER: string }): string[] {
+  return [config.TWO_FACTOR_SEAL_KEY ?? `pepper:${config.SESSION_TOKEN_PEPPER}`, ...previousSealKeys(config.TWO_FACTOR_SEAL_KEY_PREVIOUS)];
+}
+
 export type Config = Omit<z.infer<typeof envSchema>, 'SENTRY_ENVIRONMENT' | 'MAIL_DAILY_CAP' | 'MAIL_SECURITY_RESERVE' | 'EMAIL_DOMAIN_CHECKER'> & {
   SENTRY_ENVIRONMENT: string;
   EMAIL_DOMAIN_CHECKER: 'dns' | 'fixture';
@@ -968,6 +1019,10 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   if (config.PAYROLL && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.PAYROLL_PII_KEY) {
     refuse('PAYROLL_PII_KEY', `employees' ID numbers need their own key on ${config.NODE_ENV}`);
   }
+  for (const previous of previousSealKeys(config.TWO_FACTOR_SEAL_KEY_PREVIOUS)) {
+    if (previous.length < 32 || PLACEHOLDER_SECRET.test(previous)) refuse('TWO_FACTOR_SEAL_KEY_PREVIOUS', 'each earlier key must be a real secret of at least 32 characters (openssl rand -hex 32), comma separated');
+    if (previous === config.TWO_FACTOR_SEAL_KEY) refuse('TWO_FACTOR_SEAL_KEY_PREVIOUS', 'lists the current key; it holds only the earlier ones');
+  }
   if ((config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.TWO_FACTOR_SEAL_KEY) {
     refuse('TWO_FACTOR_SEAL_KEY', `two-step sign-in secrets need their own key on ${config.NODE_ENV}`);
   }
@@ -1056,6 +1111,12 @@ function mailConfig(config: z.infer<typeof envSchema>): { MAIL_DAILY_CAP: number
   if (config.MAILER === 'noop' && config.SELF_SIGNUP_ENABLED) refuse('SELF_SIGNUP_ENABLED', 'signup mails a link, so it needs a MAILER other than noop');
   if (config.NODE_ENV === 'production' && (config.MAILER === 'log' || config.MAILER === 'memory')) {
     refuse('MAILER', `${config.MAILER} is for development and tests only: in production it would ${config.MAILER === 'log' ? 'write setup links into the logs' : 'keep mail in memory and send nothing'}`);
+  }
+  // MUT-1436: SMS rides the document send, and the real provider needs its url, key and receipt secret.
+  if (config.DOCUMENT_SMS) {
+    if (!config.DOCUMENT_SEND) refuse('DOCUMENT_SMS', 'sending by SMS needs DOCUMENT_SEND');
+    if (config.SMS_PROVIDER === 'http') for (const name of ['SMS_PROVIDER_URL', 'SMS_PROVIDER_API_KEY', 'SMS_DLR_SECRET'] as const) if (config[name] === undefined) refuse(name, 'SMS_PROVIDER=http needs it');
+    if (config.NODE_ENV === 'production' && config.SMS_PROVIDER !== 'http') refuse('SMS_PROVIDER', `${config.SMS_PROVIDER} is for development and tests only: in production it would send no text`);
   }
   if (config.MAILER === 'resend') {
     for (const name of RESEND_REQUIRED) if (config[name] === undefined) refuse(name, 'MAILER=resend needs it');

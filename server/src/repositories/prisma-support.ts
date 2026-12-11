@@ -1,6 +1,6 @@
-import { Prisma, type PrismaClient, type SupportMessage, type SupportSavedReply, type SupportSettings, type SupportThread } from '@prisma/client';
-import { defaultSupportSettings, type SupportReplyName, type SupportSettingsRecord } from '../support/settings.js';
-import type { SupportMessageRecord, SupportRepository, SupportSavedReplyRecord, SupportThreadPatch, SupportThreadRecord } from '../support/records.js';
+import { Prisma, type PrismaClient, type SupportCall, type SupportMessage, type SupportSavedReply, type SupportSettings, type SupportThread } from '@prisma/client';
+import { DEFAULT_CALL_ALLOWANCE, defaultSupportSettings, type SUPPORT_CALL_PLANS, type SupportCallAllowance, type SupportReplyName, type SupportSettingsRecord } from '../support/settings.js';
+import type { SupportCallRecord, SupportMessageRecord, SupportRepository, SupportSavedReplyRecord, SupportThreadPatch, SupportThreadRecord } from '../support/records.js';
 import type { JsonObject, UserLocale } from './ports.js';
 
 /**
@@ -62,6 +62,38 @@ const toSettings = (row: SupportSettings): SupportSettingsRecord => ({
   retentionMonths: row.retentionMonths,
   screenshotRetentionMonths: row.screenshotRetentionMonths,
   hourlyCostMinor: row.hourlyCostMinor,
+  callAllowance: allowanceOf(row.callAllowance),
+  updatedAt: row.updatedAt,
+});
+
+/** MUT-1245: the stored jsonb, read defensively: a missing or malformed plan is the default's value. */
+function allowanceOf(value: Prisma.JsonValue): SupportCallAllowance {
+  const stored = value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+  const pick = (plan: (typeof SUPPORT_CALL_PLANS)[number]) => {
+    const v = stored[plan];
+    return v === null ? null : typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : DEFAULT_CALL_ALLOWANCE[plan];
+  };
+  return { starter: pick('starter'), solo: pick('solo'), business: pick('business'), firm: pick('firm') };
+}
+
+const toCall = (row: SupportCall): SupportCallRecord => ({
+  id: row.id,
+  threadId: row.threadId,
+  messageId: row.messageId,
+  kind: row.kind,
+  status: row.status,
+  link: row.link,
+  slots: [...row.slots].sort((a, b) => a.getTime() - b.getTime()),
+  pickedAt: row.pickedAt,
+  slotAt: row.slotAt,
+  phone: row.phone,
+  quoteMinor: row.quoteMinor,
+  quoteCurrency: row.quoteCurrency,
+  outcomeNote: row.outcomeNote,
+  exception: row.exception,
+  offeredByUserId: row.offeredByUserId,
+  remindedAt: row.remindedAt,
+  createdAt: row.createdAt,
   updatedAt: row.updatedAt,
 });
 
@@ -165,7 +197,7 @@ export function prismaSupport(db: () => PrismaClient): SupportRepository {
     },
 
     saveSettings: async (input, at) => {
-      const data = { ...input, workingDays: [...input.workingDays], holidays: [...input.holidays], updatedAt: at };
+      const data = { ...input, workingDays: [...input.workingDays], holidays: [...input.holidays], callAllowance: { ...input.callAllowance }, updatedAt: at };
       return toSettings(await db().supportSettings.upsert({ where: { id: SETTINGS_ID }, create: { id: SETTINGS_ID, ...data }, update: data }));
     },
 
@@ -210,5 +242,41 @@ export function prismaSupport(db: () => PrismaClient): SupportRepository {
     },
 
     purgeBefore: async (cutoff) => (await db().supportThread.deleteMany({ where: { lastMessageAt: { lt: cutoff } } })).count,
+
+    // MUT-1245 (ADR-500): calls. The offer's message, the thread's patch and the call are one transaction.
+    offerCall: async ({ threadId, message, patch, call }) =>
+      db().$transaction(async (tx) => {
+        const exists = await tx.supportThread.findUnique({ where: { id: threadId }, select: { id: true } });
+        if (!exists) return null;
+        const created = await tx.supportMessage.create({ data: { ...message, threadId } });
+        const thread = await tx.supportThread.update({ where: { id: threadId }, data: patchData(patch, message.createdAt) });
+        const row = await tx.supportCall.create({ data: { ...call, slots: [...call.slots].sort((a, b) => a.getTime() - b.getTime()), threadId, messageId: created.id, updatedAt: call.createdAt } });
+        return { thread: toThread(thread), message: toMessage(created), call: toCall(row) };
+      }),
+
+    getCall: async (id) => {
+      const row = await db().supportCall.findUnique({ where: { id } });
+      return row ? toCall(row) : null;
+    },
+
+    callsOf: async (threadId) => (await db().supportCall.findMany({ where: { threadId }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map(toCall),
+
+    // One conditional update: of two picks of the same offer, only the first finds it `offered`.
+    updateCall: async (id, patch, { at, from }) => {
+      const data: Prisma.SupportCallUncheckedUpdateManyInput = { updatedAt: at };
+      for (const [key, value] of Object.entries(patch)) if (value !== undefined) (data as Record<string, unknown>)[key] = value;
+      const { count } = await db().supportCall.updateMany({ where: { id, status: { in: [...from] } }, data });
+      if (count === 0) return null;
+      const row = await db().supportCall.findUnique({ where: { id } });
+      return row ? toCall(row) : null;
+    },
+
+    countCallsOffered: async ({ userId, from, to }) =>
+      db().supportCall.count({ where: { kind: { in: ['online', 'callback'] }, status: { not: 'cancelled' }, exception: false, createdAt: { gte: from, lt: to }, thread: { userId } } }),
+
+    callReminderCandidates: async ({ from, to }) =>
+      (await db().supportCall.findMany({ where: { status: 'booked', remindedAt: null, slotAt: { gte: from, lte: to } }, orderBy: [{ slotAt: 'asc' }, { id: 'asc' }] })).map(toCall),
+
+    claimCallReminder: async ({ callId, at }) => (await db().supportCall.updateMany({ where: { id: callId, status: 'booked', remindedAt: null }, data: { remindedAt: at } })).count > 0,
   };
 }
