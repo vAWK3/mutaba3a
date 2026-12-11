@@ -9625,3 +9625,17 @@ The gate is at issuing, not at `PUT /v1/issuer`: `setupMissing` returns `DETAILS
 7. **Contract.** API 1.366.0-mut1245, additive: three operator routes, one person route, `calls[]` on both thread views, `call` on a message, `callAllowance` and `callSlotSuggestions` on the operator thread, `callAllowance` in settings.
 
 **Consequences:** the calendar is not integrated: no sync, no cancellation from Google. Quotas follow the desk's data, so the numbers can be set from the contact log without a release.
+
+## ADR-503: Profile suggestion from the person's own vendor history, one rule for the MCP tool and the statements (MUT-1390, epic MUT-432; shared with MUT-1358; amends ADR-201 P1 for the shared list only), 2026-12-11
+
+**Status:** Accepted (planner decision, MUT-1390).
+
+**Decision:**
+1. **One pure rule.** `suggestProfileForVendor(filings, vendorKey)` (`server/src/expenses/profile-suggestion.ts`): suggest profile P when this person filed that vendor only in P; filed in two or more profiles, never, or no vendor typed: no suggestion. The key is `vendorNameKey` (`vendors/keys.ts`); Arabic and Hebrew spellings are compared as typed after the existing fold, never translated. No LLM, no score.
+2. **Only the person's own filings.** The store port `expenses.vendorFilingsBy` returns distinct (profile, vendor key) pairs for expenses the person created in the given profiles in the last 24 months, live only. A co-owner's filings in a shared profile never count, and nothing from a profile outside the list is read.
+3. **One list of where a person writes expenses.** `writableExpenseProfiles(store, userId)` (`server/src/expenses/writable-profiles.ts`): owned or co-owned profiles and profiles where they are BOOKKEEPER; never an accountant's read-only book, a firm SUBMITTER role or a Malafat firm. MUT-1358's targets call the same function.
+4. **The MCP tool stays inside what the agent may act on.** `suggest_profiles` intersects that list with `agentProfiles` (owned or co-owned, ADR-200 P1) and with the profile's writer of record (`assertAgentMayWrite`), so it never names a profile `add_expense` would refuse. `agentProfiles()` itself is not widened to bookkeeper profiles here: that changes what every write tool may reach and waits for Basel's decision (inbox item).
+5. **The agent still asks.** `add_expense` keeps requiring `destination`; the tool description tells the agent to propose the suggestion and ask once for the whole set. Look-alikes use `findLookAlikes` (MUT-437) unchanged and carry the profile's name.
+6. **Telemetry.** `mcp_tool_called {tool, outcome, lines?, suggested?}` for every MCP tool through a structured log sink (`mcp/telemetry.ts`, the `receipts/ai/telemetry.ts` pattern): counts and enums only, never a vendor, amount or name. Usage metering stays with MUT-885.
+
+**Consequences:** read-only, no migration, no OpenAPI change, no flag. The history query reads the `(organizationId, vendorId)` index on expenses.
