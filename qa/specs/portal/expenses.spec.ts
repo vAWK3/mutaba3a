@@ -94,7 +94,7 @@ test('Record an expense: the drawer says what is missing, a currency’s own dec
   });
 
   await step('Save it empty', async () => {
-    await expect(drawer.getByLabel('Date', { exact: true })).toHaveValue(todayInJerusalem());
+    await expect(drawer.getByRole('textbox', { name: /^Date\b/ })).toHaveValue(todayInJerusalem());
     await drawer.getByRole('button', { name: 'Save' }).click();
     await expect(drawer.getByText('Enter a valid amount')).toBeVisible();
     await expect(drawer.getByText('Required')).toBeVisible();
@@ -508,13 +508,13 @@ test('An expense may be dated ahead up to ten years; the server’s ten-year ref
   await step('Open Expenses and choose Record expense', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses`);
     await page.getByRole('button', { name: 'Record expense' }).first().click();
-    await expect(drawer.getByLabel('Date', { exact: true })).toHaveAttribute('max', ceilingOf(todayInJerusalem()));
+    await expect(drawer.getByRole('textbox', { name: /^Date\b/ })).toHaveAttribute('max', ceilingOf(todayInJerusalem()));
   });
 
   await step('Type 40, pick Office supplies, set the date 3 days ahead and save', async () => {
     await drawer.getByLabel('Amount').fill('40');
     await drawer.getByLabel('Category').selectOption({ label: 'Office supplies' });
-    await drawer.getByLabel('Date', { exact: true }).fill(ahead);
+    await drawer.getByRole('textbox', { name: /^Date\b/ }).fill(ahead);
     await drawer.getByRole('button', { name: 'Save' }).click();
     await expect(drawer).toHaveCount(0);
     expect(api.last('POST', /^\/v1\/expenses$/)?.body).toMatchObject({ occurredOn: ahead, categoryId: office_.id });
@@ -524,7 +524,7 @@ test('An expense may be dated ahead up to ten years; the server’s ten-year ref
     await page.getByRole('button', { name: 'Record expense' }).first().click();
     await drawer.getByLabel('Amount').fill('40');
     await drawer.getByLabel('Category').selectOption({ label: 'Office supplies' });
-    await drawer.getByLabel('Date', { exact: true }).fill('2040-01-01');
+    await drawer.getByRole('textbox', { name: /^Date\b/ }).fill('2040-01-01');
     api.once('POST', /^\/v1\/expenses$/, apiError(422, 'VALIDATION_FAILED', { reason: 'DATE_INVALID', field: 'occurredOn', bound: 'future' }));
     await drawer.getByRole('button', { name: 'Save' }).click();
     await expect(drawer.getByText("The date can't be more than ten years ahead")).toBeVisible();
@@ -544,7 +544,7 @@ test('An expense’s date is changed in the edit drawer and the list shows the n
   });
 
   await step('Change only its date and save', async () => {
-    await drawer.getByLabel('Date', { exact: true }).fill('2026-09-28');
+    await drawer.getByRole('textbox', { name: /^Date\b/ }).fill('2026-09-28');
     await drawer.getByRole('button', { name: 'Save' }).click();
     await expect(drawer).toHaveCount(0);
   });

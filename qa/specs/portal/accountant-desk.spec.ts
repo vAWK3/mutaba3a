@@ -499,8 +499,11 @@ test('The accountant types a client number and the desk shows that one row', { t
   });
   await step('Type 204 in the search box', async () => {
     await box(page).fill('204');
-    await expect(page.getByRole('table', { name: 'Client books' }).getByRole('row')).toHaveCount(2);
-    await expect(page.getByTestId('desk-match-hint')).toHaveText('204');
+    const table = page.getByRole('table', { name: 'Client books' });
+    await expect(table.getByRole('row')).toHaveCount(2);
+    // MUT-1631: the number has its own column, so that cell is lit and no hint repeats it under the name
+    await expect(table.locator('mark.hp-desk-hit')).toHaveText('204');
+    await expect(page.getByTestId('desk-match-hint')).toHaveCount(0);
   });
 });
 

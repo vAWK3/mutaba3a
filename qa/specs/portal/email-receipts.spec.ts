@@ -100,7 +100,7 @@ test('The drawer has an account switch: off, the strip and the You row say Off; 
     await page.goto('about:blank');
     await api.open(page, RECEIPTS);
     await expect(page.locator('[data-strip="off"]')).toBeVisible();
-    await api.open(page, `/p/${PROFILE}/you/account`);
+    await api.open(page, `/p/${PROFILE}/settings/ways`);
     await expect(page.getByRole('button', { name: /Receipts by email/ })).toContainText('Off');
   });
 
@@ -114,7 +114,7 @@ test('The drawer has an account switch: off, the strip and the You row say Off; 
   });
 });
 
-test('The email-in icon marks the strip line, the drawer header and the You › Account row', { tag: '@portal.email-receipts.icon' }, async ({ page, step }) => {
+test('The email-in icon marks the strip line, the drawer header and the Settings › Ways to log row', { tag: '@portal.email-receipts.icon' }, async ({ page, step }) => {
   const api = new ReceiptEmailApi({ used: 12, cap: 50 });
   const envelope = '[data-part="envelope"]';
 
@@ -130,8 +130,8 @@ test('The email-in icon marks the strip line, the drawer header and the You › 
     await drawer.getByRole('button', { name: 'Close' }).click();
   });
 
-  await step('The You › Account row carries it', async () => {
-    await api.open(page, `/p/${PROFILE}/you/account`);
+  await step('The Settings › Ways to log row carries it', async () => {
+    await api.open(page, `/p/${PROFILE}/settings/ways`);
     await expect(page.getByRole('button', { name: /Receipts by email/ }).locator(`.hp-you-row-icon[aria-hidden="true"] ${envelope}`)).toBeVisible();
   });
 });
@@ -149,8 +149,8 @@ test('Adding an address sends a link and shows it waiting; an address on another
   const api = new ReceiptEmailApi({ taken: ['taken@example.com'] });
   const drawer = page.getByRole('dialog', { name: 'Receipts by email' });
 
-  await step('Open the drawer from You › Account', async () => {
-    await api.open(page, `/p/${PROFILE}/you/account?emailReceipts=true`);
+  await step('Open the drawer from Settings › Ways to log', async () => {
+    await api.open(page, `/p/${PROFILE}/settings/ways?emailReceipts=true`);
     await expect(drawer).toBeVisible();
   });
 
@@ -177,7 +177,7 @@ test('Removing an address waits for Undo; Undo keeps it', { tag: '@portal.email-
   const drawer = page.getByRole('dialog', { name: 'Receipts by email' });
 
   await step('Press Remove on an added address: it leaves the list with an Undo toast', async () => {
-    await api.open(page, `/p/${PROFILE}/you/account?emailReceipts=true`);
+    await api.open(page, `/p/${PROFILE}/settings/ways?emailReceipts=true`);
     await drawer.getByRole('listitem').filter({ hasText: 'shop@example.com' }).getByRole('button', { name: 'Remove' }).click();
     await expect(drawer.getByText('shop@example.com')).toHaveCount(0);
     await expect(page.getByText('shop@example.com removed')).toBeVisible();
@@ -218,8 +218,8 @@ test('On Starter the strip is gone and Settings says "On paid plans" with See pl
     await expect(page.getByRole('button', { name: /Receipts by email/ })).toHaveCount(0);
   });
 
-  await step('You › Account has the one row', async () => {
-    await api.open(page, `/p/${PROFILE}/you/account`);
+  await step('Settings › Ways to log has the one row', async () => {
+    await api.open(page, `/p/${PROFILE}/settings/ways`);
     await expect(page.getByRole('button', { name: /Receipts by email On paid plans/ })).toBeVisible();
     await page.getByRole('button', { name: /Receipts by email/ }).click();
     const drawer = page.getByRole('dialog', { name: 'Receipts by email' });
@@ -231,11 +231,11 @@ test('On Starter the strip is gone and Settings says "On paid plans" with See pl
 test('Where the feature is off the strip and the row are not there', { tag: '@portal.email-receipts.off' }, async ({ page, step }) => {
   await page.setViewportSize(GRID_VIEWPORT);
   const api = new ReceiptEmailApi({ off: true });
-  await step('Neither Receipts nor You › Account shows receipts by email', async () => {
+  await step('Neither Receipts nor Settings › Ways to log shows receipts by email', async () => {
     await api.open(page, RECEIPTS);
     await expect(page.getByRole('list', { name: 'Receipts' })).toBeVisible();
     await expect(page.getByRole('button', { name: /Receipts by email/ })).toHaveCount(0);
-    await api.open(page, `/p/${PROFILE}/you/account`);
+    await api.open(page, `/p/${PROFILE}/settings/ways`);
     await expect(page.getByRole('button', { name: 'Billing' }).first()).toBeVisible();
     await expect(page.getByRole('button', { name: /Receipts by email/ })).toHaveCount(0);
   });

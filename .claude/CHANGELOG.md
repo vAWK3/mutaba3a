@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — Date fields in Arabic and Hebrew keep the typed date clear of the calendar button (MUT-588 follow-up)
+- Why: release QA (`portal.direction.date-fields`) showed the calendar button over the first digits while a date was edited in Arabic. The field is `dir="ltr"` for the ISO digits, so its `padding-inline-end` room was on the right, while the button sits at the page's inline end, on the left in a right-to-left page.
+- `src/components/ui/DateField.css`: in a right-to-left page the field keeps the button's room on its left.
+- QA: `qa/specs/portal/direction.spec.ts` checks the edited text starts clear of the button, and reads the face after focus leaves (MUT-588 shows ISO while editing). Release QA spec fixes for this week's portal changes are in the same branch (`qa/release-0-15-fixes`).
+
 ## 2026-12-11 — The API's source maps are uploaded to Sentry (MUTABA3A-API-4 follow-up)
 - Why: the 2026-12-09 events arrived with `/app/dist/*.js` frames and Sentry said "Source maps weren't applied". The API never uploaded any: `deploy.sh` handled only the portal's maps, and the 2026-12-03 "readable frames" proof ran from TypeScript source, not the image.
 - `server/Dockerfile` (builder stage): after `npm run build`, `sentry-cli@4.8.0 sourcemaps upload dist --release mutaba3a-api@<version>+<short sha>` to `barmajiyat-ltd/mutaba3a-api` on `de.sentry.io`. It injects Debug IDs into `dist/` (the runtime image copies that), uploads the maps, and fails the build when the upload fails or no map is found. The token is a BuildKit secret (`sentry_auth_token`), never an ARG or ENV; with no secret (CI, a local build) the step is skipped. `tsconfig.build.json` adds `inlineSources` so Sentry shows the code around a frame.
