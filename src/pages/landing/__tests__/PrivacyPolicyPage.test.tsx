@@ -493,8 +493,12 @@ describe('PrivacyPolicyPage consent answers and push tokens (MUT-1116, epic MUT-
     renderPage('en');
     const mobile = sectionOf(/iPhone and Android: your account and our servers/);
     expect(mobile).toContain("we keep that phone's push token with your account for as long as you stay signed in on it");
-    expect(mobile).toContain('A notification carries only a count');
-    expect(mobile).toContain('Signing out, closing your account, or the platform reporting the token as no longer valid removes it');
+    expect(mobile).toContain('It sometimes carries a count');
+    // MUT-617: the four server notices, what they never carry, and the send record
+    expect(mobile).toContain('your accountant accepted your invite or asked you for receipts');
+    expect(mobile).toContain('never a name, an amount or the text of a receipt');
+    expect(mobile).toContain('We keep a record of each notice we send');
+    expect(mobile).toContain('Signing out, closing your account, or the platform reporting the token as no longer valid removes the token');
     expect(sectionOf(/Who else handles your data/)).toContain('Firebase Cloud Messaging delivers the notifications');
   });
 
@@ -507,7 +511,9 @@ describe('PrivacyPolicyPage consent answers and push tokens (MUT-1116, epic MUT-
     expect(usage).toContain('دون ربط ذلك بحسابك أو بوقت الإجابة');
     const mobile = sectionOf('iPhone وAndroid: حسابك وخوادمنا');
     expect(mobile).toContain('نحتفظ برمز الإشعارات الخاص بذلك الهاتف مع حسابك');
-    expect(mobile).toContain('ولا يحمل الإشعار إلا عددًا');
+    expect(mobile).toContain('وأحيانًا عددًا');
+    expect(mobile).toContain('ولا يحمل اسمًا ولا مبلغًا ولا نص إيصال');
+    expect(mobile).toContain('ونحتفظ بسجل لكل إشعار أُرسل');
     expect(sectionOf('من يتعامل مع بياناتك أيضًا')).toContain('Firebase Cloud Messaging');
   });
 

@@ -164,7 +164,7 @@ before `MOMENTS_LEARNING` (MUT-1230) or `PRODUCT_NEWS_MAIL` (MUT-1233) is turned
 
 ## MUT-617: privacy policy for the device token (epic MUT-1222)
 
-Wording draft in `landing.privacyPolicy.deviceToken` (en, ar, he): what is stored (the phone's push token, the platform and the build kind, per signed-in phone), why (to send the notifications you allowed), and that it is deleted on sign-out, on account close and when the phone's system reports it invalid. Basel approves it on the Review Desk; the website release carries it and the policy version re-accepts as in `mut-732-legal-publish-state`. The server pushes of MUT-617 need no flag: they follow `FCM_PROJECT_ID`, so publish the policy before the API release that carries them.
+Wording draft in `landing.privacyPolicy.mobile` (the device-token paragraph; en, ar) with the Hebrew and the four push lines on the Review Desk (`epic-ops/state/review/mut-617-privacy-device-token.md`): what is stored (the phone's push token, whether iPhone or Android), why (to send the notifications you allowed, now including four server notices), what a notice carries, the send record, and that the token is deleted on sign-out, on account close and when the platform reports it invalid. Basel approves it; the website release carries it (the date line moves then; MUT-1493 edits other sections). The policy is ordinary copy, not a frozen accepted text, so there is no re-accept (`mut-732-legal-publish-state` is the terms). The server pushes of MUT-617 have no flag: they follow `FCM_PROJECT_ID`, so publish the policy before the API release that carries them.
 
 ## MUT-1238: privacy policy for the support desk (epic MUT-1238)
 

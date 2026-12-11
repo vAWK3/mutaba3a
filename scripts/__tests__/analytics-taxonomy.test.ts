@@ -218,6 +218,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.100.0': 'cfae4276d8266b6cabc5ac13859e12429fe6798b902f01a51e745483fe1351b3',
   // MUT-1654 (epic MUT-1650): books_check_window_changed {window}, portal only.
   '2.101.0': '00b2ca28f43f184f5770f8b434270ea48aeb68f6eb56a6e387c7e3667acfa542',
+  // MUT-617: the four server push moments (push_receipts_ready, push_accountant_accepted, push_receipts_asked, push_period_ready) join moment_shown and moment_answered.
+  '2.102.0': '8d28b69850b0e6bb9def29fb8a944e346412b19e65692fdb0eaf6aa499717f47',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

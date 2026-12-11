@@ -86,14 +86,14 @@ const COPY: Record<PushKind, Record<UserLocale, (v: Vars) => PushCopy>> = {
     he: () => ({ title: HE_TITLE, body: 'רואה החשבון שלך אישר את ההזמנה' }),
   },
   receipts_asked: {
-    ar: () => ({ title: AR_TITLE, body: 'محاسبك يطلب إيصالات ناقصة' }),
+    ar: () => ({ title: AR_TITLE, body: 'طلب محاسبك إيصالات ناقصة' }),
     en: () => ({ title: EN_TITLE, body: 'Your accountant asked for missing receipts' }),
     he: () => ({ title: HE_TITLE, body: 'רואה החשבון שלך ביקש קבלות חסרות' }),
   },
   period_ready: {
-    ar: () => ({ title: AR_TITLE, body: 'فترة جاهزة من أحد عملائك' }),
-    en: () => ({ title: EN_TITLE, body: 'A client marked a period ready' }),
-    he: () => ({ title: HE_TITLE, body: 'לקוח סימן תקופה כמוכנה' }),
+    ar: () => ({ title: AR_TITLE, body: 'أرسل أحد عملائك فترة جاهزة للمراجعة' }),
+    en: () => ({ title: EN_TITLE, body: 'A client sent a period ready for review' }),
+    he: () => ({ title: HE_TITLE, body: 'לקוח שלח תקופה מוכנה לבדיקה' }),
   },
   // MUT-1251: the operator's test push (`push:test`), the same line on every phone.
   test: {

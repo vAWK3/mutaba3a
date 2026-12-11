@@ -3,10 +3,12 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
-## 2026-12-11 — Push for the events the phone can't know offline: receipts ready, accountant accepted, asked for receipts, period ready (MUT-617, epic MUT-1222; API 1.379.0-mut617, ADR-507)
+## 2026-12-11 — Push for the events the phone can't know offline: receipts ready, accountant accepted, asked for receipts, period ready (MUT-617, epic MUT-1222; API 1.379.0-mut617, contract 2.102.0, ADR-507)
 - Server: `push/event-push.ts` (the gate: switches, quiet hours, days off, best time, the per-day push budget) in front of `PushService.notifyUser`; hooks beside the existing mails in `routes/accountants.ts` (accept, both paths), `routes/vat-periods.ts` (Done, ask for receipts) and the receipt reader's `onRead`; four push kinds with ar/en/he lines (`push/messages.ts`); catalog 1.10.0 with four push moments; `serverPushesSent` on `GET /v1/me/moments/push-plan` so the phone can drop its own reminder.
 - No migration, no new env, no scheduler job. A skipped event is not held (ADR-507 d4).
 - Tests: `push/__tests__/event-push.test.ts`, `routes-event-push-mut617.test.ts`, `receipts/__tests__/reader-on-read-mut617.test.ts`; the catalog pins and the server-decided list updated.
+- Contract 2.102.0: the four push moment ids join `moment_shown` and `moment_answered` (the phone's `events.json` copy must be re-synced).
+- Privacy policy: the device-token paragraph (`landing.privacyPolicy.mobile`, en and ar) says what the four server notices are and carries; wording and the Hebrew are on the Review Desk for Basel; the date line moves at the website release.
 - Docs: design brief `.claude/designs/MUT-617-push-events.md`, ADR-507, `docs/moments/README.md`, the before-release item.
 
 ## 2026-12-11 — Pilot-end motion from Claude Design: the now-on-Starter sheet (MUT-1697 M2) and the paid moment (MUT-1699 M3, epic MUT-1101; behind PILOT_END)

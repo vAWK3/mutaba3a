@@ -18,7 +18,7 @@ import type { PushPlatform } from '../repositories/ports.js';
 /**
  * MUT-617 (phase 2, ADR-483): server events the phone cannot know offline. `receipts_ready` = the person's receipts were read and
  * wait for a check; to an owner: `accountant_accepted` (the accountant took the invite), `receipts_asked` (the accountant asked for
- * missing receipts); to an accountant: `period_ready` (a client marked a period ready). No names, counts or amounts (lock screen).
+ * missing receipts); to an accountant: `period_ready` (a client sent a period ready for review). No names, counts or amounts (lock screen).
  */
 export type PushKind = 'unclaimed_digest' | 'daily_checkin' | 'accountant_message' | 'pilot_end' | 'accountant_trial' | 'support_alert' | 'support_reply' | 'receipts_ready' | 'accountant_accepted' | 'receipts_asked' | 'period_ready' | 'test';
 
