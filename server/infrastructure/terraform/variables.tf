@@ -819,6 +819,12 @@ variable "accountant_threads" {
   default     = false
 }
 
+variable "accountant_office" {
+  description = "MUT-1547 (epic MUT-1368, ADR-512): sets ACCOUNTANT_OFFICE=true: an accountant's client records (numbers, notes, identity-seen stamps) and numbering ranges are read and matched by their office (their Business profile) instead of their login. Needs the MUT-1547 migration applied. false (default) = read by the accountant exactly as before; both keys are written either way, so it can be turned on and off. Turn on only on Basel's command."
+  type        = bool
+  default     = false
+}
+
 variable "payroll" {
   description = "MUT-992 (epic MUT-989, ADR-395, ADR-396): sets PAYROLL=true: owners and their accountants keep employees and their documents. false (default) = every payroll route answers 404. Needs the MUT-992 migrations applied first; PAYROLL_PII_KEY is generated in payroll.tf. Turned on only at the release, on Basel's command (docs/operations/before-release.md, MUT-1000)."
   type        = bool

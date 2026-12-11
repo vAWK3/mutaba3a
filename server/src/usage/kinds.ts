@@ -55,7 +55,8 @@ export const USAGE_DOORS = ['PORTAL', 'PHONE', 'MCP', 'MALAFAT', 'OPERATOR', 'JO
 export type UsageDoor = (typeof USAGE_DOORS)[number];
 
 /** The payer's plan when the action happened. `starter` is MUT-731's; `none` = nothing covers the payer. */
-export const USAGE_PLANS = ['starter', 'solo', 'business', 'firm', 'freelancer', 'malafat', 'none'] as const;
+/** MUT-1724: `accountant` is the Accountant plan on the subscriber's own businesses (the accountant limits row). */
+export const USAGE_PLANS = ['starter', 'solo', 'business', 'firm', 'accountant', 'freelancer', 'malafat', 'none'] as const;
 export type UsagePlan = (typeof USAGE_PLANS)[number];
 
 const DOC_TYPES = ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST'] as const;

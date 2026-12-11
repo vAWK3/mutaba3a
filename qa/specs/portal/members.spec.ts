@@ -126,7 +126,7 @@ test('At 5 staff the invite is refused with the plan-limit notice', { tag: '@por
     await expect(page.getByTestId('seat-count')).toHaveText('5 of 5');
     await page.getByRole('button', { name: 'Invite' }).click();
     const drawer = page.getByRole('dialog', { name: 'Invite' });
-    await expect(drawer.getByText('Firm includes 5 members')).toBeVisible();
+    await expect(drawer.getByText('This plan includes 5 members')).toBeVisible();
     await expect(drawer.getByText('Limit reached: 5 of 5')).toBeVisible();
     await expect(drawer.getByLabel('Email')).toHaveCount(0);
     await expect(drawer.getByRole('button', { name: 'Revoke an invite' })).toBeVisible();

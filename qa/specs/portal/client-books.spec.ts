@@ -357,3 +357,66 @@ test('When the owner stops sharing while the gallery is open, the book says so',
     expect(api.calls('POST', '/v1/receipts')).toHaveLength(0);
   });
 });
+
+/**
+ * MUT-1552 (epic MUT-1368, ADR-512 d4, wireframe A): an office's desk names an account manager per client. A partner
+ * sees the Manager column, changes it from the client's drawer and moves a member's clients in one go; staff open on
+ * My clients and see only theirs. The server's rules are proven in server/src/__tests__/routes-accountant-office.test.ts.
+ */
+const OMAR = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const CAFE_BOOK = '99999999-0000-4000-8000-999999999990';
+const identityOf = (legalName: string) => ({ legalName, tradeName: null, businessType: 'COMPANY', companyNumber: '515234567', idLast4: null, withholdingFileNumber: null });
+const STUDIO_BOOK: StubClient = { ...RANA, clientNumber: 101, identity: identityOf('Rana Ltd') };
+const CAFE_CLIENT: StubClient = { ...RANA, profileId: CAFE_BOOK, name: 'Café Nour', ownerName: 'Samer Haddad', ownerEmail: 'samer@cafenour.ps', clientNumber: 102, identity: identityOf('Nour Ltd') };
+const TEAM = [
+  { userId: OMAR, name: 'Omar Staff', role: 'BOOKKEEPER' as const },
+  { userId: '99999999-9999-4999-8999-999999999999', name: 'Nour Haddad', role: 'OWNER' as const },
+];
+
+test('An office partner sees who manages each client, changes it from the drawer and moves a member’s clients', { tag: '@portal.client-books.office-desk-managers' }, async ({ page, step }) => {
+  const api = new ClientBooksApi({ clients: [STUDIO_BOOK, CAFE_CLIENT], features: ['client_identity'], office: { role: 'OWNER', members: TEAM, managers: { [STUDIO]: OMAR, [CAFE_BOOK]: null } } });
+  const table = page.getByRole('table', { name: 'Client books' });
+
+  await step('Open Client books as an office partner', async () => {
+    await api.open(page, '/client-books');
+    await expect(table.getByRole('columnheader', { name: 'Manager' })).toBeVisible();
+    await expect(page.locator(`[data-client-row="${STUDIO}"]`).getByTestId('desk-manager')).toHaveText('Omar Staff');
+    await expect(page.locator(`[data-client-row="${CAFE_BOOK}"]`).getByTestId('desk-manager')).toHaveText('Partners');
+    await expect(page.getByRole('button', { name: 'All clients' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  await step('Give Café Nour to Omar from the client drawer', async () => {
+    await page.locator(`[data-client-row="${CAFE_BOOK}"]`).getByTestId('client-open-drawer').click();
+    await page.getByTestId('client-manager').getByRole('combobox').selectOption({ label: 'Omar Staff' });
+    await expect.poll(() => api.calls('PUT', `/v1/clients/${CAFE_BOOK}/manager`)[0]?.body).toEqual({ managerUserId: OMAR });
+    await page.getByRole('button', { name: 'Close' }).click();
+    await expect(page.locator(`[data-client-row="${CAFE_BOOK}"]`).getByTestId('desk-manager')).toHaveText('Omar Staff');
+  });
+
+  await step('Move all of Omar’s clients back to the partners', async () => {
+    await page.getByTestId('manager-reassign-open').click();
+    await page.getByTestId('manager-reassign').getByRole('combobox', { name: 'From' }).selectOption({ label: 'Omar Staff' });
+    await page.getByTestId('manager-reassign').getByRole('button', { name: 'Move' }).click();
+    await expect(page.getByText('2 moved')).toBeVisible();
+    expect(api.calls('POST', '/v1/clients/manager-reassign')[0]?.body).toEqual({ fromUserId: OMAR, toUserId: null });
+    await expect(page.locator(`[data-client-row="${STUDIO}"]`).getByTestId('desk-manager')).toHaveText('Partners');
+  });
+});
+
+test('Office staff open on My clients and cannot reassign', { tag: '@portal.client-books.office-desk-staff' }, async ({ page, step }) => {
+  const api = new ClientBooksApi({ clients: [STUDIO_BOOK, CAFE_CLIENT], features: ['client_identity'], office: { role: 'BOOKKEEPER', members: TEAM, managers: { [STUDIO]: '99999999-9999-4999-8999-999999999999', [CAFE_BOOK]: OMAR } } });
+
+  await step('Open Client books as staff', async () => {
+    await api.open(page, '/client-books');
+    await expect(page.getByRole('button', { name: 'My clients' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator(`[data-client-row="${STUDIO}"]`)).toBeVisible();
+    await expect(page.locator(`[data-client-row="${CAFE_BOOK}"]`)).toHaveCount(0);
+  });
+
+  await step('Look for reassign and a manager picker', async () => {
+    await expect(page.getByTestId('manager-reassign-open')).toHaveCount(0);
+    await page.locator(`[data-client-row="${STUDIO}"]`).getByTestId('client-open-drawer').click();
+    await expect(page.getByTestId('client-manager').getByRole('combobox')).toHaveCount(0);
+    await expect(page.getByTestId('client-manager')).toContainText('Nour Haddad');
+  });
+});

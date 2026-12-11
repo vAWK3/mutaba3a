@@ -37,7 +37,7 @@ export interface HostedExpenseFieldsProps {
   idPrefix?: string;
   /** MUT-260: lines under the fields a receipt's suggestion filled. */
   hints?: Partial<Record<HostedExpenseHintField, ReactNode>>;
-  /** MUT-302 (AC3): the VAT row shows on a firm profile only (`profile.firm`, never the profile type). */
+  /** MUT-302 (AC3), MUT-960: the VAT row shows on a business profile (`profile.business`, ADR-512). */
   firm?: boolean;
   /** MUT-557: the receipt reads as an invoice that needs an allocation number and none was read. */
   allocationNumberNeeded?: boolean;

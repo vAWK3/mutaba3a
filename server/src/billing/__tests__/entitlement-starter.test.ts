@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveEntitlement, TRIAL_DAYS, type BillingFacts, type GrantFact, type ProfileFacts, type SubscriptionFact } from '../entitlement.js';
+import { resolveEntitlement, TRIAL_DAYS, TRIAL_LOCK_DAYS, type BillingFacts, type GrantFact, type ProfileFacts, type SubscriptionFact } from '../entitlement.js';
 
 /**
  * MUT-731 (ADR-284, brief §2): with STARTER_PLAN on, a person nothing else covers is ACTIVE on Starter, unless their
@@ -61,13 +61,22 @@ describe('resolveEntitlement with Starter (MUT-731)', () => {
     expect(resolveEntitlement(BUSINESS, facts({ subscriptions: [live], starterChosen: new Map([[OWNER, daysAgo(1)]]) }), NOW, ON).source).toBe('STRIPE');
   });
 
-  it('a legacy trial that ended (day 15, and past the day-30 lock) is Starter, never READ_ONLY or LOCKED', () => {
-    for (const started of [TRIAL_DAYS + 1, 31]) {
+  it('MUT-1721: a new trial is a 30-day Business trial with Starter on, then Starter, never locked', () => {
+    const trial = (days: number) => resolveEntitlement(BUSINESS, facts({ trialStarts: new Map([[OWNER, daysAgo(days)]]) }), NOW, ON);
+    expect(TRIAL_DAYS).toBe(30);
+    expect(trial(0)).toMatchObject({ state: 'ACTIVE', source: 'TRIAL', tier: 'BUSINESS' });
+    expect(trial(29)).toMatchObject({ state: 'ACTIVE', source: 'TRIAL', tier: 'BUSINESS' });
+    expect(trial(31)).toEqual(STARTER);
+    expect(trial(TRIAL_LOCK_DAYS + 5)).toEqual(STARTER);
+  });
+
+  it('a legacy trial that ended (day 31, and past the lock) is Starter, never READ_ONLY or LOCKED', () => {
+    for (const started of [TRIAL_DAYS + 1, TRIAL_LOCK_DAYS + 1]) {
       const f = facts({ trialStarts: new Map([[OWNER, daysAgo(started)]]) });
       expect(resolveEntitlement(BUSINESS, f, NOW, ON)).toEqual(STARTER);
       expect(resolveEntitlement(BUSINESS, f, NOW, OFF).source).toBe('TRIAL');
     }
-    expect(resolveEntitlement(BUSINESS, facts({ trialStarts: new Map([[OWNER, daysAgo(31)]]) }), NOW, OFF).state).toBe('LOCKED');
+    expect(resolveEntitlement(BUSINESS, facts({ trialStarts: new Map([[OWNER, daysAgo(TRIAL_LOCK_DAYS + 1)]]) }), NOW, OFF).state).toBe('LOCKED');
   });
 
   describe('row 6: lapses that go to Starter', () => {

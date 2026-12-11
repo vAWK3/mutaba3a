@@ -142,7 +142,7 @@ section once MUT-300 lands (§9).
   user now, and check nobody is held by mistake with `npm run billing:uncovered -- --url "$URL"`:
 
   ```bash
-  npm run billing:grant -- --url "$URL" --email <email> --tier FREELANCER --reason "pilot P01"
+  npm run billing:grant -- --url "$URL" --email <email> --tier SOLO --reason "pilot P01"
   ```
 
 - Create their Stripe subscription by hand (pilot-offer §5), in this order, so MUT-360's webhook links it with
@@ -151,9 +151,8 @@ section once MUT-300 lands (§9).
   1. On the Stripe **Customer**, set metadata `mutaba3a_user_id` = their user id (from `npm run users:…` or the
      admin listing). For a firm, also set `mutaba3a_organization_id` = the firm's profile id on the
      **Subscription**. It only counts if they own that profile, or if it's an operator firm.
-  2. Create the subscription with a catalogue price (lookup keys `freelancer_founder_monthly_ils` …): the founder
-     prices are ₪21 / $6 a month and ₪210 / $60 a year (MUT-530), with a 12-month schedule whose second phase is the
-     `freelancer_list_*` price.
+  2. Create the subscription with a plan's list price (`{solo,business,firm}_list_{monthly,yearly}_{ils|usd}`, §1.7
+     step 3b).
   3. Check the subscription covers them without the grant. Only then revoke it:
 
   ```bash
@@ -197,11 +196,10 @@ npm run grant:user -- --url "$URL" --email <partner email> --organization-id <pr
 
 Do each step only when the one before it checks out. Nothing changes for anyone until step 5.
 
-1. **Catalogue.** Each Product has metadata `tier` = `freelancer`, `firm` or (MUT-565, §1.12) `accountant`, backfilled on Products that already
-   exist. A subscription whose product has no tier is never mirrored (`UNKNOWN_TIER`). Prices carry the lookup keys
-   `freelancer_founder_{monthly|yearly}_{ils|usd}` and `firm_founder_…`. Live amounts (MUT-528, 2026-10-31): Freelancer
-   founder 2100 / 21000 ILS and 600 / 6000 USD; Firm founder 10900 / 109000 ILS and 3300 / 33000 USD; Firm list
-   (`firm_list_*`, product `mtb3a_firm`) 14900 / 149000 ILS and 4500 / 45000 USD.
+1. **Catalogue.** Each Product has metadata `tier` (and `mtb3a_plan`) = `solo`, `business`, `firm` or (§1.12)
+   `accountant`. A subscription whose product has no tier is never mirrored (`UNKNOWN_TIER`). The plan prices come from
+   the catalog script (step 3b); the accountant prices are made by hand (§1.12). Live and sandbox both hold the four
+   products (2026-12-11); the old Freelancer product (`mtb3a_freelancer`) is archived in live and had no subscriptions.
 2. **Existing pilot customers.** Set `mutaba3a_user_id` on every pilot Customer and `mutaba3a_organization_id`
    on every firm's Subscription (§1.5).
 3. **Keys.** Create a **restricted key** with read access to Customers, Subscriptions, Products, Prices, Checkout
@@ -237,9 +235,8 @@ Do each step only when the one before it checks out. Nothing changes for anyone 
    It is idempotent (a second run says nothing to change). A key on a wrong amount moves to a new Price by lookup-key
    transfer; the old Price keeps the subscriptions already on it. Each Price must be **tax behaviour: exclusive** and bill
    every 1 month or 1 year; one that isn't is never sold (MUT-362 review). Don't turn on Adaptive Pricing or add currency
-   options: the server pins Checkout to the Price's own currency. A changed Price shows within 10 minutes. The old
-   `freelancer_list_*` Prices (₪29 / $9, MUT-529) are **legacy**: they stay active until MUT-707 has moved every
-   subscription, and the script archives nothing a live subscription still uses. The QA sandbox holds the same catalog
+   options: the server pins Checkout to the Price's own currency. A changed Price shows within 10 minutes. The script
+   archives nothing a live subscription still uses. The QA sandbox holds the same catalog
    (`node qa/support/billing-live.mjs --catalog-only` makes the plan products and prices there).
 4. **Webhook endpoint.** In the Mutaba3a Stripe account, add the endpoint `https://<api host>/v1/billing/stripe/webhook`
    with exactly these 11 events (`HANDLED_EVENT_TYPES` in `server/src/billing/stripe/sync.ts`):
@@ -291,7 +288,7 @@ and the stay offer (once per person, ever). Founders, yearly payers and Malafat-
 
 - **The stay coupon.** Create it once (Products › Coupons › New, in the Mutaba3a account), after before-release.md's
   MUT-532 step 1: **ID** `mtb3a_stay_monthly_50`; **Name** `Stay offer · عرض البقاء`; **Percentage discount** 50%;
-  **Duration** Repeating, **2 months**; **Apply to specific products:** the plan products (Solo, Business, Firm); since MUT-703 the catalog script makes it (`mtb3a_stay_monthly_plans_50`, `COUPON_SPEC`), so by hand only for a legacy Freelancer; no date range and
+  **Duration** Repeating, **2 months**; **Apply to specific products:** the plan products (Solo, Business, Firm); since MUT-703 the catalog script makes it (`mtb3a_stay_monthly_plans_50`, `COUPON_SPEC`), never by hand; no date range and
   no usage limit (each person can take it once; the server enforces that). Until it exists the flow has no stay step
   and nothing breaks; a coupon of another shape is ignored and logged. The sandbox spike: 1450, 1450, then 2900
   (`.claude/designs/mut-532-pause-spike-result.md`).
@@ -320,7 +317,7 @@ The campaign is one Stripe coupon; the server names its id (`server/src/billing/
   - **ID** `mtb3a_launch_yearly_2026`; **Name** `Launch offer · عرض الإطلاق` (Stripe's page shows it).
   - **Percentage discount** 50%; **Duration** Once (the D5 spike: a `once` coupon skips the ₪0 trial invoice and
     discounts the first paid one, `.claude/designs/mut-525-d5-spike-result.md`).
-  - **Apply to specific products:** the plan products (Solo, Business, Firm; since MUT-703 `npm --prefix server run billing:plans` makes the coupon `mtb3a_launch_yearly_plans_2026` on all three). A coupon on any other product, or none, is no offer. The steps here are the legacy single-product campaign (`mtb3a_launch_yearly_2026`, Freelancer product).
+  - **Apply to specific products:** the plan products (Solo, Business, Firm; since MUT-703 `npm --prefix server run billing:plans` makes the coupon `mtb3a_launch_yearly_plans_2026` on all three). A coupon on any other product, or none, is no offer.
   - **Redemption limits › Limit the date range:** Basel's end date. Set it to **00:59 Asia/Jerusalem on the day
     after the last day**: the portal ends the offer an hour before `redeem_by` (a Checkout stays payable for an
     hour), so it shows "until <last day>" and stops at 23:59 that day. No usage limit; reaching one would end it.
@@ -371,7 +368,7 @@ access (GRACE). MTB3A mails them itself, in their language, from an hourly job (
 
 ### 1.11 The come-back offer (MUT-534, ADR-243)
 
-A person whose paid Freelancer plan ended keeps their records read-only forever. 30 and 90 days after the end, MTB3A
+A person whose paid plan ended keeps their records read-only forever. 30 and 90 days after the end, MTB3A
 mails them (`mutaba3a-comeback-mail`, daily at 10:30): the records are still there, and the first month back is ₪9 / $3
 (then the list price), or a first year ₪270 / $84. The price is the list price less Stripe's come-back coupon for that
 currency (`mtb3a_comeback_first_month_ils`, ₪20, and `mtb3a_comeback_first_month_usd`, $6, off the first invoice, once).
@@ -401,15 +398,21 @@ at the 4th client with no way to pay.
 
 **Sandbox (Basel, test mode; dev and QA).**
 
-1. Product **"MTB3A Accountant plan"**, metadata `tier = accountant`, the same tax code as the Freelancer product.
+1. Product **"MTB3A Accountant · متابعة محاسب"**, metadata `tier = accountant` and `mtb3a_plan = accountant`, tax code
+   `txcd_10103001` (the same as Solo, Business and Firm). Made 2026-12-11: sandbox `prod_Vn8T6dhIRBxo4W`, live
+   `prod_Vn8XxtlOZ3DgiI`. Check with `stripe products list` (product search by metadata returns nothing here).
 2. Two prices on it, recurring monthly, interval count 1, `tax_behavior: exclusive`, active:
    ILS **9900** (₪99, placeholder) lookup key `accountant_list_monthly_ils`; USD **2500** ($25, placeholder)
    `accountant_list_monthly_usd`. No yearly price (monthly only at launch). A key on a product not tagged
    `accountant` leaves the plan unsellable (`PRICES_NOT_SET`), never mischarges.
 3. Customer Portal configuration: cancel at period end allowed; if "switch plans" is on, the Accountant product is
-   **not** offered as a switch from Freelancer, nor the reverse.
+   **not** offered as a switch from Solo, Business or Firm, nor the reverse.
 4. Restricted key and webhook endpoint: no change (prices read, Checkout write and the existing events cover it).
-5. dev/QA `server/.env`: `ACCOUNTANT_PLAN=true` (`.env.example` has it).
+5. ~~dev/QA `server/.env`: `ACCOUNTANT_PLAN=true`~~ retired by MUT-1724: client books are never capped.
+6. MUT-1724 (pilot, ADR-512): two more monthly prices of **0** on the same product, `tax_behavior: exclusive`,
+   active: lookup keys `accountant_pilot_monthly_ils` (ILS) and `accountant_pilot_monthly_usd` (USD). Checkout
+   sells only these (no card asked, `payment_method_collection: if_required`); the `accountant_list_monthly_*`
+   prices wait for MUT-747's price. Made in sandbox and live 2026-12-11.
 
 **Before every API deploy (release step, from 0.1.20 on; MUT-565 fix).** The mirror reads a subscription's plan only
 from its product's `metadata.tier`; a product in use without one stops its subscriptions mirroring (`UNKNOWN_TIER`,
@@ -417,7 +420,7 @@ now logged at **error** as `stripe subscription not mirrored` with the subscript
 paying lapse 7 days after the stored period. Check it read-only, in live mode, before `deploy.sh` (`make release server`
 runs this for you before it asks to deploy, MUT-558: `scripts/stripe-product-tiers-check.sh`; `SKIP_PRODUCT_TIERS=1` skips it):
 
-- [ ] Every Stripe product a live subscription uses carries `metadata.tier` = `freelancer`, `firm` or `accountant`:
+- [ ] Every Stripe product a live subscription uses carries `metadata.tier` = `solo`, `business`, `firm` or `accountant`:
 
   ```bash
   cd server

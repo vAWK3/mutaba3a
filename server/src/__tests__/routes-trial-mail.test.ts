@@ -63,7 +63,7 @@ function harness(overrides: Partial<AppDependencies> & { stripeOff?: boolean; ch
 describe('POST /jobs/v1/billing/trial-mail (Cloud Scheduler)', () => {
   it('runs the day’s mail and answers counts only, never an address', async () => {
     const h = harness();
-    const person = await h.trialPerson(20);
+    const person = await h.trialPerson(36);
     const res = await h.post(JOB, { 'x-job-token': JOB_TOKEN });
     expect(res.status).toBe(200);
     const body = await read(res);
@@ -75,22 +75,22 @@ describe('POST /jobs/v1/billing/trial-mail (Cloud Scheduler)', () => {
   it('MUT-525: the launch offer, read once per run from Stripe, adds its line; a coupon Stripe can’t read adds none (R7, R9b)', async () => {
     const checkout = new FakeCheckoutGateway().withGaPrices().withLaunchCoupon(new Date('2027-02-01T22:59:00.000Z'));
     const h = harness({ checkout });
-    const a = await h.trialPerson(12);
-    const b = await h.trialPerson(20);
+    const a = await h.trialPerson(28);
+    const b = await h.trialPerson(36);
     expect((await h.post(JOB, { 'x-job-token': JOB_TOKEN })).status).toBe(200);
     expect(checkout.couponReads).toEqual(['cached:mtb3a_launch_yearly_2026']);
     for (const person of [a, b]) expect(h.outbox.list({ to: person.email })[0]!.text).toContain('Launch offer: 50% off your first year on a yearly plan, until February 1, 2027.');
     const failing = new FakeCheckoutGateway().withGaPrices().withLaunchCoupon(new Date('2027-02-01T22:59:00.000Z'));
     failing.failCoupons();
     const h2 = harness({ checkout: failing });
-    const c = await h2.trialPerson(12);
+    const c = await h2.trialPerson(28);
     expect((await h2.post(JOB, { 'x-job-token': JOB_TOKEN })).status).toBe(200);
     expect(h2.outbox.list({ to: c.email })[0]!.text).not.toContain('Launch offer');
   });
 
   it('A2: a second call the same day sends nothing new', async () => {
     const h = harness();
-    await h.trialPerson(12);
+    await h.trialPerson(28);
     await h.post(JOB, { 'x-job-token': JOB_TOKEN });
     expect(await read(await h.post(JOB, { 'x-job-token': JOB_TOKEN }))).toMatchObject({ sent: 0, duplicate: 1 });
     expect(h.outbox.list()).toHaveLength(1);
@@ -105,7 +105,7 @@ describe('POST /jobs/v1/billing/trial-mail (Cloud Scheduler)', () => {
 
   it('R6: answers 503 BILLING_NOT_CONFIGURED without Stripe, and mails nothing', async () => {
     const h = harness({ stripeOff: true });
-    await h.trialPerson(20);
+    await h.trialPerson(36);
     const res = await h.post(JOB, { 'x-job-token': JOB_TOKEN });
     expect(res.status).toBe(503);
     expect((await read(res)).error.code).toBe('BILLING_NOT_CONFIGURED');
@@ -114,14 +114,14 @@ describe('POST /jobs/v1/billing/trial-mail (Cloud Scheduler)', () => {
 
   it('R5: with the lapse gate off, nobody is mailed', async () => {
     const h = harness({ billingGate: false });
-    await h.trialPerson(20);
+    await h.trialPerson(36);
     expect(await read(await h.post(JOB, { 'x-job-token': JOB_TOKEN }))).toMatchObject({ due: 0, skipped: { gateOff: 1 } });
     expect(h.outbox.list()).toHaveLength(0);
   });
 
   it('links the portal origin, not the host the Scheduler called', async () => {
     const h = harness({ sessions: { pepper: 'session-pepper-with-at-least-32-chars!!', idleMinutes: 60, absoluteHours: 24, secureCookie: true, trustedProxyHops: 1, portalOrigin: 'https://app.example.test' } });
-    const person = await h.trialPerson(12);
+    const person = await h.trialPerson(28);
     await h.post(JOB, { 'x-job-token': JOB_TOKEN }, undefined, 'https://mutaba3a-api-xyz.a.run.example');
     expect(h.outbox.list({ to: person.email })[0]!.text).toContain('https://app.example.test/?billing=true&step=subscribe');
   });
@@ -130,7 +130,7 @@ describe('POST /jobs/v1/billing/trial-mail (Cloud Scheduler)', () => {
 describe('POST /admin/v1/billing/trial-mail (operator)', () => {
   it('a dry run lists who would get what, and mails nothing', async () => {
     const h = harness();
-    const due = await h.trialPerson(28);
+    const due = await h.trialPerson(44);
     const res = await h.post(ADMIN, { 'x-admin-token': ADMIN_TOKEN }, { dryRun: true });
     expect(res.status).toBe(200);
     const body = await read(res);
@@ -141,7 +141,7 @@ describe('POST /admin/v1/billing/trial-mail (operator)', () => {
 
   it('a real run sends, and needs the admin token', async () => {
     const h = harness();
-    const due = await h.trialPerson(12);
+    const due = await h.trialPerson(28);
     expect((await h.post(ADMIN, {}, { dryRun: false })).status).toBe(401);
     const body = await read(await h.post(ADMIN, { 'x-admin-token': ADMIN_TOKEN }, { dryRun: false }));
     expect(body.rows[0]).toMatchObject({ userId: due.id, stage: 'ending-soon', outcome: 'sent' });
@@ -150,7 +150,7 @@ describe('POST /admin/v1/billing/trial-mail (operator)', () => {
 
   it('R11: in production, refuses a real run whose links would point at a loopback origin; a dry run still answers', async () => {
     const h = harness({ trialMail: { refuseLoopbackLinks: true } });
-    await h.trialPerson(12);
+    await h.trialPerson(28);
     const real = await h.post(ADMIN, { 'x-admin-token': ADMIN_TOKEN }, { dryRun: false }, 'http://127.0.0.1:8080');
     expect(real.status).toBe(409);
     expect((await read(real)).error.code).toBe('LINK_ORIGIN_LOOPBACK');

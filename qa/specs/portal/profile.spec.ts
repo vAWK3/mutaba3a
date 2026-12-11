@@ -167,15 +167,15 @@ test('A firm bookkeeper sees Details read-only and Firm', { tag: '@portal.profil
     await expect(page.getByRole('heading', { name: 'Sader & Partners', level: 1 })).toBeVisible();
   });
 
-  await step('The rows are Details and Firm only', async () => {
+  await step('The rows are Details and Team only', async () => {
     const rows = sectionList(page).getByRole('link').filter({ hasNotText: 'Back' });
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(0)).toContainText('Details');
-    await expect(rows.nth(1)).toContainText('Firm');
+    await expect(rows.nth(1)).toContainText('Team');
   });
 
-  await step('Details reads Managed by the firm with the name, and nothing to save', async () => {
-    await expect(pane(page)).toContainText('Managed by the firm');
+  await step('Details reads Connected to Malafat with the name, and nothing to save', async () => {
+    await expect(pane(page)).toContainText('Connected to Malafat');
     await expect(pane(page)).toContainText('Sader & Partners');
     await expect(pane(page).getByRole('button', { name: 'Save' })).toHaveCount(0);
   });

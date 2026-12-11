@@ -89,9 +89,9 @@ describe('recoveryPurposeOf (MUT-366, D5)', () => {
 });
 
 describe('signupAccountOutcome (MUT-366 D1, MUT-367)', () => {
-  it('MUT-731: with Starter on no branch starts a trial (a new account is on Starter)', () => {
-    expect(signupAccountOutcome(signupLink(), NOW, { starter: true })).toEqual({ status: 'ACTIVE', trialStartsAt: null, review: null });
-    expect(signupAccountOutcome(signupLink({ domainClass: 'WEBMAIL', domainReasons: ['webmail'] }), NOW, { starter: true }).trialStartsAt).toBeNull();
+  it('MUT-1721: the trial starts whatever the plan switch says (Starter takes over when it ends); a held address still has none', () => {
+    expect(signupAccountOutcome(signupLink(), NOW)).toEqual({ status: 'ACTIVE', trialStartsAt: NOW, review: null });
+    expect(signupAccountOutcome(signupLink({ domainClass: 'WEBMAIL', domainReasons: ['webmail'] }), NOW).trialStartsAt).toBeNull();
   });
 
   it('opens a BUSINESS address at once and starts the trial at the redeem', () => {
@@ -128,16 +128,12 @@ describe('signupAccountOutcome with OPEN_SIGNUP (MUT-737)', () => {
     { domainClass: null, domainReasons: [] },
   ];
 
-  it.each(classes)('opens $domainClass at once, on Starter, with no review', (link) => {
-    expect(signupAccountOutcome(signupLink(link), NOW, { starter: true, openSignup: true })).toEqual({ status: 'ACTIVE', trialStartsAt: null, review: null });
-  });
-
-  it('without Starter an open sign-up still starts the trial at the redeem (the config refuses this pairing)', () => {
-    expect(signupAccountOutcome(signupLink({ domainClass: 'WEBMAIL', domainReasons: ['webmail'] }), NOW, { starter: false, openSignup: true })).toEqual({ status: 'ACTIVE', trialStartsAt: NOW, review: null });
+  it.each(classes)('opens $domainClass at once, starts the trial at the redeem, with no review (MUT-1721)', (link) => {
+    expect(signupAccountOutcome(signupLink(link), NOW, { openSignup: true })).toEqual({ status: 'ACTIVE', trialStartsAt: NOW, review: null });
   });
 
   it('off keeps the review branch exactly', () => {
-    expect(signupAccountOutcome(signupLink({ domainClass: 'WEBMAIL', domainReasons: ['webmail'] }), NOW, { starter: true, openSignup: false }).status).toBe('PENDING_REVIEW');
+    expect(signupAccountOutcome(signupLink({ domainClass: 'WEBMAIL', domainReasons: ['webmail'] }), NOW, { openSignup: false }).status).toBe('PENDING_REVIEW');
   });
 });
 

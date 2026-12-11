@@ -977,6 +977,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1547 (ADR-512): accountant client records and ranges read by the accountant's office; off = by the accountant.
+        dynamic "env" {
+          for_each = var.accountant_office ? { ACCOUNTANT_OFFICE = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-992 (ADR-395): payroll (employees and their documents); off = every payroll route answers 404.
         dynamic "env" {
           for_each = var.payroll ? { PAYROLL = "true" } : {}

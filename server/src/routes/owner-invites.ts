@@ -9,7 +9,7 @@ import { requestClientIp, sessionDigest } from '../auth/sessions.js';
 import type { TurnstileVerifier } from '../auth/turnstile.js';
 import { normalizeEmail, type PasswordHasher } from '../auth/users.js';
 import { MAX_PROFILE_OWNERS } from '../co-owners.js';
-import { businessCapFor, creatorOwnerCap } from '../billing/owner-cap.js';
+import { businessCapFor, profileOwnerCap, storeBusinessCapOf } from '../billing/owner-cap.js';
 import { nextPlanFor, planLimitError } from '../billing/plan-limit.js';
 import type { HandoverRefusal } from '../co-owners.js';
 import { ownedProfileCap } from './profiles.js';
@@ -54,6 +54,7 @@ import { isRefusedInviteDomain } from './accountants.js';
 import { calendarDayOf, publicInviteGuard } from './invite-shared.js';
 import { PERSON } from './security.js';
 import { IdempotencyHeaderSchema } from './shared.js';
+import { businessTrialStarted, type TrialEvents } from '../billing/trial-events.js';
 
 /**
  * MUT-1098 (ADR-387, epic MUT-1097): a Business profile's main owner invites a partner to own it with them.
@@ -110,6 +111,8 @@ export interface OwnerInviteRouteOptions {
   logger: Logger;
   /** The signup bot check (the self-service verifier), action "signup". */
   turnstile: TurnstileVerifier;
+  /** MUT-1721: told when a co-owner invite's sign-up starts its trial. Absent = nothing. */
+  trialEvents?: TrialEvents;
 }
 
 const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
@@ -278,7 +281,7 @@ export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono
   async function answerHandover(c: Context<AppEnv>, user: UserRecord, by: { inviteId: string } | { tokenDigest: string }, answer: 'accept' | 'decline'): Promise<Extract<AnswerHandoverResult, { kind: 'accepted' | 'already_accepted' | 'declined' }>> {
     const now = c.get('now')();
     const cap = answer === 'accept' ? await businessCapFor(store, user.id, now) : null;
-    const result = await store.ownerInvites.answerHandover({ by, userId: user.id, answer, at: now, maxOwnedProfiles: ownedProfileCap(c), businessCap: cap?.cap ?? null, requestId: c.get('requestId') });
+    const result = await store.ownerInvites.answerHandover({ by, userId: user.id, answer, at: now, maxOwnedProfiles: ownedProfileCap(c), businessCap: storeBusinessCapOf(cap), requestId: c.get('requestId') });
     switch (result.kind) {
       case 'accepted':
         await sendHandedOver(c, result.invite.id, result.organization, result.fromUserId, user);
@@ -336,7 +339,8 @@ export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono
       const token = generateSetupToken();
       const requestId = c.get('requestId');
       // MUT-704: the seats follow the creator's plan (the main owner is the creator): Solo none, Business and Firm two.
-      const { cap: planCap, plan } = await creatorOwnerCap(store, user.id, now);
+      // MUT-1722: a Malafat-covered profile takes Firm's.
+      const { cap: planCap, plan } = await profileOwnerCap(store, organization, user.id, now);
       const result = await store.ownerInvites.invite({
         organizationId: organization.id,
         actorId: user.id,
@@ -540,14 +544,15 @@ export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono
         displayName,
         personal: personalProfileFor(invite.locale, { defaultCurrency: body.defaultCurrency ?? organization.defaultCurrency, timezone: body.timezone ?? organization.timezone }),
         terms: termsAcceptanceOf(terms, body.termsLocale ?? invite.locale, 'cookie', body.clientRelease),
-        // MUT-1097 Q3 (recommended, pending Basel): the self-service trial, behind one constant.
-        trialStartsAt: OWNER_INVITE_SIGNUP_TRIAL && !store.billing.starterPlan ? at : null,
+        // MUT-1097 Q3, decided 2026-12-11 (MUT-1721): the self-service trial, also with Starter on (it takes over after).
+        trialStartsAt: OWNER_INVITE_SIGNUP_TRIAL ? at : null,
         requestId: c.get('requestId'),
       });
       if (result.kind === 'account_exists') throw accountExists();
       if (result.kind === 'unusable') throw inviteUnusable(result.reason);
       if (result.kind !== 'created') throw ownerInviteRefusalError(result);
       await sendAccepted(c, result.invite, result.user);
+      if (OWNER_INVITE_SIGNUP_TRIAL) options.trialEvents?.trialStarted(businessTrialStarted());
       return c.json({ email: result.user.email, status: 'ACTIVE' as const, profileId: organization.id, profileName: organization.name }, 201);
     },
   );

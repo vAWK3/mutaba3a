@@ -35,6 +35,8 @@ export const TEMPLATE_IDS = [
   'account-closing',
   'passkey-added',
   'offer-renewing-soon',
+  // MUT-846 (ADR-512): a co-owner is told the creator's plan that covers a shared profile is ending.
+  'coowner-coverage-ending',
   'card-failed',
   'card-failed-reminder',
   'comeback-offer',
@@ -95,6 +97,8 @@ export const TEMPLATE_IDS = [
   'support-nudge',
   // MUT-1246 (ADR-478): Monday's support numbers to the operators.
   'support-weekly',
+  // The morning digest to the operators: how many threads wait for a reply.
+  'support-digest',
   // MUT-1245 (ADR-500): to the operators: a person booked a callback; a booked call starts in 30 minutes.
   'support-call-booked',
   'support-call-reminder',
@@ -250,6 +254,8 @@ export interface TemplateVars {
   /** MUT-1374: `due_soon` (under a quarter of the promise left) or `late`. */
   'support-nudge': SupportAlertMailVars & { stage: 'due_soon' | 'late' };
   /** MUT-1246: last week (Monday to Sunday, Jerusalem days) against the week before. */
+  /** To an operator at the start of the working day: threads waiting for a reply, how many are late and P1, and the console link. Counts only. */
+  'support-digest': { waiting: number; late: number; p1: number; link: string };
   'support-weekly': { from: CalendarDay; to: CalendarDay; last: SupportWeeklyNumbers; before: SupportWeeklyNumbers };
   /** MUT-1245 (ADR-500): to an operator: the call's kind, its time (the desk's clock) and the console link. Never the phone, never a text. */
   'support-call-booked': SupportCallMailVars;
@@ -300,6 +306,8 @@ export interface TemplateVars {
    * accounts/closure.ts deletionDayOf) unless they sign in and keep it.
    */
   'account-closing': { deleteOn: CalendarDay; signInLink: string };
+  /** MUT-846 (ADR-512 override log: a calendar day, never a money date): the shared profile's coverage by its creator ends on `endsOn`. */
+  'coowner-coverage-ending': { profileName: string; endsOn: CalendarDay; signInLink: string };
   /**
    * MUT-414: a passkey was added to the account, named as the Passkeys list names it. No time: the mail goes out as
    * the passkey is added and says so (ADR-159 §5, no dates in mail).

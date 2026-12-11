@@ -10,12 +10,15 @@ export interface ThreadEvents {
   message(event: { from: 'client' | 'accountant' | 'broadcast'; deferred: boolean }): void;
   /** MUT-1732 (`serverEvents.accountant_thread_notice`, contract 2.108.0): a client's message and one of the accountant's notice channels. */
   notice?(event: { channel: 'push' | 'email'; outcome: 'queued' | 'coalesced'; deferred: boolean }): void;
+  /** MUT-1550 (`serverEvents.client_alert_routed`): which kind of client alert went to the account manager or to the owners. */
+  routed?(event: { kind: 'message_reply' | 'period_ready'; to: 'manager' | 'owner' | 'holder' }): void;
 }
 
 export function loggedThreadEvents(logger: Pick<Logger, 'info'>): ThreadEvents {
   return {
     message: (e) => logger.info({ event: 'accountant_thread_message', ...e }, 'accountant_thread_message'),
     notice: (e) => logger.info({ event: 'accountant_thread_notice', ...e }, 'accountant_thread_notice'),
+    routed: (e) => logger.info({ event: 'client_alert_routed', ...e }, 'client_alert_routed'),
   };
 }
 

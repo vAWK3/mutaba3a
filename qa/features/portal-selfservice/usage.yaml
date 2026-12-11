@@ -63,3 +63,19 @@ features:
       - Firm's scans limit still shows today's number
       - The change is listed as scheduled, from the first instant of the next Jerusalem month
       - Setting the value in force again removes the announced change
+  - id: malafat-firm-caps
+    title: A Malafat firm is capped at Firm's limits, and the seat's own plan is untouched
+    tier: secondary
+    tickets: [MUT-1722]
+    paths:
+      - server/src/usage/caps.ts
+      - server/src/billing/owner-cap.ts
+      - server/src/routes/me.ts
+      - server/src/routes/firm-members.ts
+    steps:
+      - A partner of a Malafat office signs in with Malafat and creates their account
+      - Read the office's billing on /v1/me
+      - Open the office's emailed receipts
+    expect:
+      - The office is covered by Malafat with no tier, so the person's own plan is not Firm
+      - The office's emailed receipts show Firm's monthly cap (from GET /v1/plans)

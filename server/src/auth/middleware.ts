@@ -3,11 +3,12 @@ import type { Context, MiddlewareHandler } from 'hono';
 import { getCookie } from 'hono/cookie';
 import { matchedRoutes } from 'hono/route';
 import type { PostingActor } from '../agreements/posting.js';
-import { accountantPlanRequired, ApiError, ownedProfileConflict } from '../errors.js';
+import { ApiError, ownedProfileConflict } from '../errors.js';
 import { profileOwnerOf } from '../personal-profile.js';
 import type { RateLimiter } from '../rate-limit.js';
-import type { AccountantGrantRecord, ApiKeyRecord, LedgerStore, MembershipRecord, MembershipRole, OAuthGrantRecord, Organization, SessionRecord, UserRecord } from '../repositories/ports.js';
+import type { AccountantGrantRecord, ApiKeyRecord, AuditEventInput, LedgerStore, MembershipRecord, MembershipRole, OAuthGrantRecord, Organization, SessionRecord, UserRecord } from '../repositories/ports.js';
 import { grantAudit } from '../accountants/grants.js';
+import { officeClientGrant } from '../accountants/office.js';
 import { ownerIsClosing } from '../access/owner-closing.js';
 import { viewTouch } from '../access/view-touch.js';
 import { isOAuthToken } from '../oauth/tokens.js';
@@ -17,10 +18,11 @@ import { hashApiKey, hashesMatch, parseApiKey, type ApiKeyEnvironment } from './
 import { gatePersonLevel, gateSelectedProfile } from './billing-gate.js';
 import { CLOSING_OPEN_ENDPOINTS, closingRefusal, isAccountGone } from '../accounts/closure.js';
 import type { Entitlement } from '../billing/entitlement.js';
-import { clientCapOf, resolveAccountantPlan, type AccountantPlanConfig } from '../billing/accountant-plan.js';
+import type { AccountantPlanConfig } from '../billing/accountant-plan.js';
 import { hasScope, isScope, type Scope } from './scopes.js';
 import { DEFAULT_DEVICE_IDLE_DAYS, isDeviceSessionToken, isSamePortalOrigin, sessionCookieName, sessionDigest } from './sessions.js';
 import { accountantStoreGuard, principalStoreGuard, unguarded, type StoreGuard } from './store-guard.js';
+import { withOwnerTeamAccessOne } from '../firm.js';
 import { firmRoleOf, roleNotPermitted, type FirmRole } from './firm-roles.js';
 import { ACCOUNTANT_READ_POSTS, accountantMayRead, accountantReadOnly, accountantScopes, domainOfScope, matrixRow, profileWriterOf, ROLE_GATED_DOMAINS, sessionScopesFor, writeRefusal, type Principal, type ProfileWriter } from './writability.js';
 
@@ -164,6 +166,8 @@ export type AppEnv = {
     documentLook: boolean;
     /** MUT-1711 (app-shell.ts, from ACCOUNTANT_THREADS): /v1/me names `accountant_threads`, carries `accountantUnread`, and its unread count reads the threads. */
     accountantThreads: boolean;
+    /** MUT-1547 (app-shell.ts, from ACCOUNTANT_OFFICE, ADR-512): client records and numbering ranges are keyed by the accountant's office. */
+    accountantOffice: boolean;
     /** MUT-565 (app-shell.ts, from ACCOUNTANT_PLAN): the client-books cap; off = no cap. */
     accountantPlan: AccountantPlanConfig;
     /** MUT-361: on a person-level route, each of the person's profiles' entitlements (a cross-profile read leaves LOCKED ones out). */
@@ -420,20 +424,24 @@ function assertAccountantMayCall(method: string, endpoint: string, access: Route
 }
 
 /**
- * MUT-565 (ADR-251, P4): a lapsed accountant still reads the oldest `freeClients` of their client books; the rest answer
- * 402 ACCOUNTANT_PLAN_REQUIRED here, the one door every accountant read passes (feed, summaries, receipts,
- * downloads), so no route checks it again. The grant's rank is one indexed count; only a client past the free ones
- * costs a billing read. Derived, never stored: a revoke, a leave or a new subscription changes the answer by itself.
- * After the method gate, so an accountant's write is still 403, never 402. Exported for MUT-314's stream re-check
- * (period-pack/access.ts), which applies the same rule to a ticket minted before a lapse.
+ * MUT-565 (ADR-251, P4) was the Accountant plan's door on every accountant read: past the free client books, 402
+ * ACCOUNTANT_PLAN_REQUIRED. MUT-1724 retires the cap; kept as a no-op until its callers are removed (MUT-1742).
  */
-export async function assertClientReadable(store: LedgerStore, config: AccountantPlanConfig | undefined, grant: AccountantGrantRecord, userId: string, now: Date): Promise<void> {
-  if (!config?.on || !grant.accountantUserId) return;
-  const rank = await store.accountantGrants.countActiveBefore(grant.accountantUserId, grant);
-  if (rank < config.freeClients) return;
-  const facts = await store.billing.factsFor({ ownerUserIds: [userId], organizationIds: [] });
-  const cap = clientCapOf(resolveAccountantPlan(userId, facts, now), config);
-  if (cap !== null && rank >= cap) throw accountantPlanRequired({ profileId: grant.organizationId, freeLimit: config.freeClients });
+// MUT-1724 (ADR-512 §13.2, retires ADR-251 d3/d4): client books are never capped, so every client book is readable.
+// The callers' signature stays until they go (MUT-1742).
+export const assertClientReadable: (store: LedgerStore, config: AccountantPlanConfig | undefined, grant: AccountantGrantRecord, userId: string, now: Date) => Promise<void> = async () => {};
+
+/**
+ * MUT-1548 (ADR-512 d4, design §15.4): with ACCOUNTANT_OFFICE on and an office on the grant, the client's audit names
+ * the office, never the person; the office's own audit keeps who it was. Otherwise the person, as before.
+ */
+function viewAudit(grant: AccountantGrantRecord, userId: string, requestId: string | null, officeOn: boolean): AuditEventInput[] {
+  const own = grantAudit(grant, 'accountant.viewed', userId, requestId);
+  if (!officeOn || !grant.officeOrganizationId) return [own];
+  return [
+    { ...own, actorId: null, metadata: { officeOrganizationId: grant.officeOrganizationId } },
+    { ...own, organizationId: grant.officeOrganizationId, metadata: { clientProfileId: grant.organizationId } },
+  ];
 }
 
 /**
@@ -444,7 +452,7 @@ async function touchAccountantView(c: Context<AppEnv>, store: LedgerStore, grant
   const now = c.get('now')();
   const { touch, firstOfDay } = viewTouch(grant.lastViewedAt, now);
   if (!touch) return;
-  await store.accountantGrants.touchViewed({ grantId: grant.id, at: now, audit: firstOfDay ? [grantAudit(grant, 'accountant.viewed', userId, c.get('requestId'))] : [] });
+  await store.accountantGrants.touchViewed({ grantId: grant.id, at: now, audit: firstOfDay ? viewAudit(grant, userId, c.get('requestId'), c.get('accountantOffice') ?? false) : [] });
 }
 
 /**
@@ -576,7 +584,9 @@ async function selectProfile(c: Context<AppEnv>, identity: SessionIdentity, opti
   // is the same 404 as a profile that was never theirs. No accountant fallback either.
   if (identity.via && named?.organization.id !== identity.via.organizationId) throw new ApiError('NOT_FOUND', 'Profile not found', { reason: 'PROFILE_NOT_FOUND' });
   if (named) {
-    const { organization, membership } = named;
+    const { membership } = named;
+    // MUT-959: the owner's `team_access`, read once for the request (firm.ts `teamFeaturesOn`).
+    const organization = await withOwnerTeamAccessOne(store, named.organization);
     const writerOfRecord = await profileWriterOf(store, organization.id);
     const firmRole = firmRoleOf(organization, membership.role);
     const auth: SessionAuth = {
@@ -610,7 +620,7 @@ async function selectProfile(c: Context<AppEnv>, identity: SessionIdentity, opti
  */
 async function namedClient(c: Context<AppEnv>, identity: SessionIdentity, store: LedgerStore): Promise<{ organization: Organization; grant: AccountantGrantRecord } | null> {
   const requested = c.req.header('x-mutaba3a-profile');
-  return requested && UUID_RE.test(requested) ? clientAccess(store, identity.user.id, requested) : null;
+  return requested && UUID_RE.test(requested) ? clientAccess(store, identity.user.id, requested, c.get('accountantOffice') ?? false) : null;
 }
 
 async function namedMembership(c: Context<AppEnv>, identity: SessionIdentity, store: LedgerStore): Promise<{ organization: Organization; membership: MembershipRecord } | null> {
@@ -628,8 +638,9 @@ async function memberAccess(store: LedgerStore, userId: string, organizationId: 
  * An ACTIVE grant on the profile, and (MUT-575, ADR-249) its owner not closing their account. Here, not in
  * namedClient, so every request and the period download's mint and stream re-check (MUT-314) apply the same rule.
  */
-async function clientAccess(store: LedgerStore, userId: string, organizationId: string): Promise<{ organization: Organization; grant: AccountantGrantRecord } | null> {
-  const grant = await store.accountantGrants.findActive(userId, organizationId);
+async function clientAccess(store: LedgerStore, userId: string, organizationId: string, officeOn: boolean): Promise<{ organization: Organization; grant: AccountantGrantRecord } | null> {
+  // MUT-1548 (ADR-512 d4): with ACCOUNTANT_OFFICE on, through the office the person works in (accountants/office.ts).
+  const grant = officeOn ? await officeClientGrant(store, userId, organizationId) : await store.accountantGrants.findActive(userId, organizationId);
   const organization = grant ? await store.organizations.getById(grant.organizationId) : null;
   if (!organization || !grant || (await ownerIsClosing(store, organization))) return null;
   return { organization, grant };
@@ -645,11 +656,11 @@ export type ProfileAccess =
  * on) an ACTIVE grant; null when neither. Every profile-scoped request and the period download's stream re-check
  * share it, so a revoke between a download's mint and its stream wins (D5).
  */
-export async function resolveProfileAccess(store: LedgerStore, userId: string, organizationId: string, options: { accountantAccess?: boolean }): Promise<ProfileAccess | null> {
+export async function resolveProfileAccess(store: LedgerStore, userId: string, organizationId: string, options: { accountantAccess?: boolean; accountantOffice?: boolean }): Promise<ProfileAccess | null> {
   if (!UUID_RE.test(organizationId)) return null;
   const member = await memberAccess(store, userId, organizationId);
   if (member) return { access: 'member', ...member };
-  const client = options.accountantAccess ? await clientAccess(store, userId, organizationId) : null;
+  const client = options.accountantAccess ? await clientAccess(store, userId, organizationId, options.accountantOffice ?? false) : null;
   return client ? { access: 'accountant', ...client } : null;
 }
 

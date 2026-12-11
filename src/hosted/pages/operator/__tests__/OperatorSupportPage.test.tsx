@@ -95,7 +95,6 @@ function portal(path: string, routes: Record<string, Handler> = {}) {
   const api = stubApi({
     'GET /v1/me': () => ok(operator()),
     'GET /v1/operator/signup-reviews': () => ok({ data: [], nextCursor: null, stepUpUntil: null }),
-    'GET /v1/operator/firm-requests': () => ok({ data: [], nextCursor: null, stepUpUntil: null }),
     'GET /v1/operator/support/threads': () => ok({ threads: QUEUE, nextCursor: null }),
     [`GET /v1/operator/support/threads/${CALM}`]: () => ok(thread()),
     'GET /v1/operator/support/saved-replies': () => ok({ replies: [SAVED_REPLY] }),
@@ -118,9 +117,21 @@ afterEach(() => {
 });
 
 describe('Operator › Messages: the queue (MUT-1385)', () => {
-  it('has a Messages tab with the count of threads due soon or late', async () => {
+  it('has a Messages tab with the count of every thread waiting for a reply, on time ones too', async () => {
     portal('/operator/support');
-    expect(await screen.findByRole('link', { name: 'Messages · 2' })).toHaveAttribute('aria-current', 'page');
+    expect(await screen.findByRole('link', { name: 'Messages · 3' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('leaves a thread waiting on the person out of the tab count, and shows no count when nothing waits', async () => {
+    const waiting = row({ id: 'dddddddd-0000-4000-8000-000000000004', status: 'waiting_on_person', dueState: null });
+    portal('/operator/support', { 'GET /v1/operator/support/threads': () => ok({ threads: [row(), waiting], nextCursor: null }) });
+    expect(await screen.findByRole('link', { name: 'Messages · 1' })).toBeInTheDocument();
+  });
+
+  it('shows the Messages tab without a count when only threads waiting on the person are left', async () => {
+    const waiting = row({ status: 'waiting_on_person', dueState: null });
+    portal('/operator/support', { 'GET /v1/operator/support/threads': () => ok({ threads: [waiting], nextCursor: null }) });
+    expect(await screen.findByRole('link', { name: 'Messages' })).toBeInTheDocument();
   });
 
   it('lists threads in the server’s reply-by order, the clock state in words beside its colour', async () => {

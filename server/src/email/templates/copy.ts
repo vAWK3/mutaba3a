@@ -4,7 +4,7 @@ import type { UserLocale } from '../../repositories/ports.js';
 import { categoryOptOut } from './opt-out.js';
 import { pilotEndBody } from './pilot-end-copy.js';
 import { accountantTrialBody } from './accountant-trial-copy.js';
-import { supportAlertBody, supportCallBody, supportReceivedBody, supportReplyBody, supportWeeklyBody } from './support-copy.js';
+import { supportAlertBody, supportCallBody, supportDigestBody, supportReceivedBody, supportReplyBody, supportWeeklyBody } from './support-copy.js';
 import { formatMinor } from '../../billing/money.js';
 import { ARABIC_LOCALE, HEBREW_LOCALE } from '../../dates.js';
 import type { CalendarDay, MailMoney, MailOffer, MailSummaryProfile, MailTemplateId, TaxIdentityMailField, TemplateVars } from '../ports.js';
@@ -1229,6 +1229,46 @@ const passkeyAdded: Copy<'passkey-added'> = {
  * MUT-525 (DD8, ADR-237): a launch-offer year ends; the plan renews at the subscription's own price. Built like
  * `account-closing`: the day in the headline, a details panel, one action, and how to cancel before it renews.
  */
+/**
+ * MUT-846 (ADR-512): the plan of the person who created a shared profile ends. Names the profile and the day, nothing
+ * about what changes; one button. Arabic is a draft until Basel or a native reviewer approves it (arabic-copy.md).
+ */
+const coownerCoverageEnding: Copy<'coowner-coverage-ending'> = {
+  en: ({ profileName, endsOn, signInLink }) => ({
+    subject: `The plan covering “${profileName}” ends on ${mailDay(endsOn, 'en')}`,
+    preheader: 'Open MTB3A to see what changes.',
+    headline: `The plan covering “${profileName}” ends on ${mailDay(endsOn, 'en')}`,
+    intro: [['The person who created this profile is ending the plan that covers it.']],
+    details: [
+      { label: 'Profile', value: profileName },
+      { label: 'Ends on', value: mailDay(endsOn, 'en') },
+    ],
+    action: { label: 'Open MTB3A', href: signInLink },
+  }),
+  ar: ({ profileName, endsOn, signInLink }) => ({
+    subject: `ينتهي الاشتراك الذي يغطي «${profileName}» بتاريخ ${mailDay(endsOn, 'ar')}`,
+    preheader: 'افتح متابعة لترى ما سيتغيّر.',
+    headline: `ينتهي الاشتراك الذي يغطي «${profileName}» بتاريخ ${mailDay(endsOn, 'ar')}`,
+    intro: [['صاحب هذا الملف الشخصي الذي أنشأه ينهي الاشتراك الذي يغطيه.']],
+    details: [
+      { label: 'الملف الشخصي', value: profileName },
+      { label: 'ينتهي في', value: mailDay(endsOn, 'ar') },
+    ],
+    action: { label: 'افتح متابعة', href: signInLink },
+  }),
+  he: ({ profileName, endsOn, signInLink }) => ({
+    subject: `המנוי שמכסה את «${profileName}» מסתיים ב-${mailDay(endsOn, 'he')}`,
+    preheader: 'פתחו את MTB3A כדי לראות מה משתנה.',
+    headline: `המנוי שמכסה את «${profileName}» מסתיים ב-${mailDay(endsOn, 'he')}`,
+    intro: [['מי שיצר את הפרופיל מסיים את המנוי שמכסה אותו.']],
+    details: [
+      { label: 'פרופיל', value: profileName },
+      { label: 'מסתיים ב', value: mailDay(endsOn, 'he') },
+    ],
+    action: { label: 'פתיחת MTB3A', href: signInLink },
+  }),
+};
+
 const offerRenewingSoon: Copy<'offer-renewing-soon'> = {
   en: ({ renewsOn, listAmount, currency, manageLink, plan }) => {
     const day = mailDay(renewsOn, 'en');
@@ -2288,6 +2328,7 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'account-closing': accountClosing,
   'passkey-added': passkeyAdded,
   'offer-renewing-soon': offerRenewingSoon,
+  'coowner-coverage-ending': coownerCoverageEnding,
   'card-failed': cardFailed,
   'card-failed-reminder': cardFailedReminder,
   'comeback-offer': comebackOffer,
@@ -2339,6 +2380,7 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'support-reply': { en: (v) => supportReplyBody(v, 'en'), ar: (v) => supportReplyBody(v, 'ar'), he: (v) => supportReplyBody(v, 'he') },
   'support-alert-p1': { en: (v) => supportAlertBody('p1', v, 'en'), ar: (v) => supportAlertBody('p1', v, 'ar'), he: (v) => supportAlertBody('p1', v, 'he') },
   'support-nudge': { en: (v) => supportAlertBody(v.stage, v, 'en'), ar: (v) => supportAlertBody(v.stage, v, 'ar'), he: (v) => supportAlertBody(v.stage, v, 'he') },
+  'support-digest': { en: (v) => supportDigestBody(v, 'en'), ar: (v) => supportDigestBody(v, 'ar'), he: (v) => supportDigestBody(v, 'he') },
   'support-weekly': { en: (v) => supportWeeklyBody(v, 'en'), ar: (v) => supportWeeklyBody(v, 'ar'), he: (v) => supportWeeklyBody(v, 'he') },
   // MUT-1245 (ADR-500): call alerts to operators.
   'support-call-booked': { en: (v) => supportCallBody('booked', v, 'en'), ar: (v) => supportCallBody('booked', v, 'ar'), he: (v) => supportCallBody('booked', v, 'he') },

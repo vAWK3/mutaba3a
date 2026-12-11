@@ -56,10 +56,7 @@ export const STORE_ACCESS: StoreAccess = {
     updateOwned: 'sessionOnly',
     typeChangeImpact: 'sessionOnly',
     // MUT-300: the owner's own request (ownership is the route's ownedBy check); enabling, declining and the listing are the operator's.
-    requestFirm: 'sessionOnly',
-    setFirm: 'operator',
-    declineFirmRequest: 'operator',
-    listFirmRequests: 'operator',
+    setTeam: 'operator',
     // MUT-307: a firm OWNER's approval switch; the route checks the role (approval.ts `assertOwnerOfTeam`).
     setRequireApproval: 'sessionOnly',
     // MUT-312: close (OWNER, BOOKKEEPER) and reopen (OWNER); the month-close routes check the role.
@@ -869,6 +866,12 @@ export const STORE_ACCESS: StoreAccess = {
     revoke: 'sessionOnly',
     leave: 'sessionOnly',
     touchViewed: 'operator',
+    // MUT-1547 (ADR-512): the person's own office, from their session (the desk's key, and set-up adopting one).
+    officeOf: 'sessionOnly',
+    adoptOffice: 'sessionOnly',
+    findActiveViaOffice: 'sessionOnly',
+    listForOffice: 'sessionOnly',
+    officeMembershipOf: 'sessionOnly',
   },
   /**
    * MUT-1098 (ADR-387): the main owner invites and cancels, and the invitee accepts, from their own session (the routes
@@ -1049,6 +1052,12 @@ export const STORE_ACCESS: StoreAccess = {
     listFor: 'sessionOnly',
     put: 'sessionOnly',
     markIdentitySeen: 'sessionOnly',
+    setManager: 'sessionOnly',
+    managedBy: 'sessionOnly',
+    reassignManager: 'sessionOnly',
+    dropMember: 'sessionOnly',
+    allClientsOf: 'sessionOnly',
+    setAllClients: 'sessionOnly',
     rangesOf: 'sessionOnly',
     setRanges: 'sessionOnly',
   },

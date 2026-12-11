@@ -163,7 +163,7 @@ features:
       - '"You don''t have a profile yet" shows, with no section navigation'
       - New profile opens its drawer (newProfile=true); Back closes it; Sign out is beside it
   - id: firm-enabled-banner
-    title: Once an operator turns firm features on, home shows one "Firm features are on" note; Dismiss keeps it gone, in English and in Arabic (MUT-300, DR5)
+    title: Once an operator turns firm features on, home shows one "Team is on" note; Dismiss keeps it gone, in English and in Arabic (MUT-300, DR5)
     tier: secondary
     paths:
       - src/hosted/components/FirmOnBanner.tsx
@@ -174,9 +174,9 @@ features:
       - Reload the portal
       - Open the portal in Arabic on another profile with firm features on
     expect:
-      - Home shows "Firm features are on for Khatib Law." with Dismiss
+      - Home shows "Team is on for Khatib Law." with Dismiss
       - Dismiss removes it, and it stays gone after the reload
-      - In Arabic the page is right to left and the note reads "ميزات المكتب مفعّلة لملف …" with إغلاق
+      - In Arabic the page is right to left and the note reads "الفريق مفعّل لملف …" with إغلاق
   - id: mtb3a-name
     title: Sign-in, the tab title and You › App name the product MTB3A in English and متابعة in Arabic; the floating chrome has no wordmark (MUT-402, MUT-426 D3)
     tier: secondary

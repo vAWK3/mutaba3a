@@ -1,15 +1,14 @@
 import { bestSubscription, coveringState, grantIsLive, NEVER_PAID_STATUSES, pausedNow, periodOver, type GrantFact, type SubscriptionFact } from './entitlement.js';
 
 /**
- * MUT-565 (ADR-251): the Accountant plan. A person reads up to `freeClients` client books for free; the plan (a Stripe
- * subscription on a product tagged `tier: accountant`, or an operator grant on the person) lifts that to `maxClients`.
- * It is the person's, never a profile's: entitlement.ts leaves every ACCOUNTANT fact out of a profile's coverage.
- * Pure: the routes and selectProfile gather the facts (one `billing.factsFor`), this decides. Same rule order as a
- * profile's: a live grant, then a covering subscription (period + 7 days, not paused), then a once-paid one (LAPSED).
+ * MUT-565 (ADR-251): the Accountant plan, a person's plan (a Stripe subscription on a product tagged `tier: accountant`,
+ * or an operator grant on the person). Pure: the routes gather the facts (one `billing.factsFor`), this decides. Same
+ * rule order as a profile's: a live grant, then a covering subscription (period + 7 days, not paused), then a once-paid
+ * one (LAPSED).
  *
- *   accept ──► clientCapOf(plan) ──► repository counts ACTIVE grants under a lock ──► 402 at the cap
- *   selectProfile ──► rank of the grant (indexed count) < free? ──► else plan ──► 402 outside readableClientIds
- *   /v1/me, /v1/clients ──► clientBooksSummaryOf + readableClientIds (needsPlan)
+ * MUT-1724 (ADR-512 §13.2–13.3, retires ADR-251 d3/d4): client books are never capped. ACCOUNTANT_PLAN, the free
+ * three and the paid ceiling are gone: `clientCapOf` is null for everyone and every client book is readable. The plan
+ * is subscribed at 0 and covers the subscriber's own Business profiles (entitlement.ts); MUT-747 sets its price.
  */
 
 export type AccountantPlanState = 'NONE' | 'ACTIVE' | 'GRACE' | 'LAPSED';
@@ -24,17 +23,21 @@ export interface AccountantPlan {
   cancelAtPeriodEnd: boolean;
 }
 
-/** From ACCOUNTANT_PLAN, ACCOUNTANT_FREE_CLIENTS and ACCOUNTANT_PLAN_MAX_CLIENTS (config.ts). */
+/**
+ * MUT-1724: no reader limits anything by it any more (the ACCOUNTANT_PLAN env is retired); still threaded through the
+ * routes until the plumbing is removed (tech debt MUT-1742). `freeClients` stays on the wire (`clientBooks.freeLimit`,
+ * required since 1.108.0-mut565) so phones in the field keep parsing.
+ * @deprecated MUT-1724
+ */
 export interface AccountantPlanConfig {
-  /** Off: no cap at all (pilot accountants keep accepting); `clientBooks.cap` is null. */
   on: boolean;
   freeClients: number;
-  /** The ceiling with the plan (abuse guard; "Contact us" past it). */
   maxClients: number;
 }
 
 export const ACCOUNTANT_FREE_CLIENTS_DEFAULT = 3;
 export const ACCOUNTANT_PLAN_MAX_CLIENTS_DEFAULT = 100;
+/** @deprecated MUT-1724: the only config there is now. */
 export const ACCOUNTANT_PLAN_OFF: AccountantPlanConfig = { on: false, freeClients: ACCOUNTANT_FREE_CLIENTS_DEFAULT, maxClients: ACCOUNTANT_PLAN_MAX_CLIENTS_DEFAULT };
 
 export interface AccountantPlanFacts {
@@ -68,15 +71,15 @@ export function planCovers(plan: Pick<AccountantPlan, 'state'>): boolean {
   return plan.state === 'ACTIVE' || plan.state === 'GRACE';
 }
 
-/** How many ACTIVE client books the person may hold (and read): null while the flag is off (no cap). */
-export function clientCapOf(plan: Pick<AccountantPlan, 'state'>, config: AccountantPlanConfig): number | null {
-  if (!config.on) return null;
-  return planCovers(plan) ? config.maxClients : config.freeClients;
-}
+/**
+ * MUT-1724: how many client books the person may hold: no cap, whatever the plan or the (retired) config, so
+ * `/v1/me.clientBooks.cap` is null and every accept and read goes through.
+ */
+export const clientCapOf: (plan?: Pick<AccountantPlan, 'state'>, config?: AccountantPlanConfig) => null = () => null;
 
 /**
- * The ACTIVE grants the person may read: the `cap` oldest by accept, ties by id. A revoke or leave frees a slot and
- * the next-oldest becomes readable by itself; nothing is stored. Null cap: all.
+ * The ACTIVE grants the person may read: the `cap` oldest by accept, ties by id. MUT-1724: the cap is always null, so
+ * every one; kept until the plumbing goes (MUT-1742).
  */
 export function readableClientIds<G extends { id: string; acceptedAt: Date | null }>(activeGrants: readonly G[], cap: number | null): Set<string> {
   const ordered = [...activeGrants].sort((a, b) => (a.acceptedAt?.getTime() ?? 0) - (b.acceptedAt?.getTime() ?? 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
@@ -88,8 +91,7 @@ export function serializeAccountantPlan(plan: AccountantPlan) {
   return { state: plan.state, source: plan.source, until: plan.until?.toISOString() ?? null, cancelAtPeriodEnd: plan.cancelAtPeriodEnd };
 }
 
-/** `/v1/me.clientBooks`: ACTIVE grants, the free limit, the cap (null while off), how many are readable, the plan. No price. */
-export function clientBooksSummaryOf(activeCount: number, plan: AccountantPlan, config: AccountantPlanConfig) {
-  const cap = clientCapOf(plan, config);
-  return { count: activeCount, freeLimit: config.freeClients, cap, readable: cap === null ? activeCount : Math.min(activeCount, cap), plan: serializeAccountantPlan(plan) };
+/** `/v1/me.clientBooks`: ACTIVE grants, all readable (MUT-1724: no cap), and the plan. No price. */
+export function clientBooksSummaryOf(activeCount: number, plan: AccountantPlan, config: AccountantPlanConfig = ACCOUNTANT_PLAN_OFF) {
+  return { count: activeCount, freeLimit: config.freeClients, cap: clientCapOf(plan, config), readable: activeCount, plan: serializeAccountantPlan(plan) };
 }

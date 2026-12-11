@@ -54,7 +54,7 @@ features:
     steps:
       - As a firm owner with 5 staff (members and pending invitations), press Invite
     expect:
-      - The drawer shows "Firm includes 5 members" and "Limit reached: 5 of 5", not the form
+      - The drawer shows "This plan includes 5 members" and "Limit reached: 5 of 5", not the form
   - id: last-owner
     title: The last owner's role and Remove are off, and a bookkeeper reads the list without controls
     tier: secondary

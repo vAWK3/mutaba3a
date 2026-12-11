@@ -88,6 +88,16 @@ describe('the three first sign-ins (AC1)', () => {
     expect((await h.store.memberships.find(user.id, firm!.organizationId))?.role).toBe('BOOKKEEPER');
   });
 
+  it('MUT-724 AC3: userinfo with an unknown role does not sign anyone in', async () => {
+    const { h, firm, malafat, who } = await malafatSetup();
+    await seat(h, firm!, 'mal-user-1');
+    malafat.state.who = who({ role: 'SUPERUSER' as never });
+    const { fragment } = await roundTrip(h);
+    expect(fragment.get('result')).toBeNull();
+    expect(fragment.get('error')).toBeTruthy();
+    expect(await h.store.users.findByEmail('rana@sader.law')).toBeNull();
+  });
+
   it('MUT-596: a web result code works only in the browser that started the sign-in (login CSRF)', async () => {
     const { h, firm, malafat, who } = await malafatSetup();
     await seat(h, firm!, 'mal-user-1');

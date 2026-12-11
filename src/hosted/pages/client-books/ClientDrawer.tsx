@@ -11,6 +11,13 @@ import { useClientIdentity, useMarkClientIdentitySeen, useRevealClientId } from 
 import { maskedId } from '../../data/taxIdentityRules';
 import { useOnline } from '../../data/useOnline';
 import type { DeskRow } from './deskRules';
+import { ManagerPicker } from './ManagerPicker';
+
+/** MUT-1552: an office member's drawer names the manager; a partner changes it. */
+interface ManagerProps {
+  choices: ReadonlyArray<{ userId: string; name: string }>;
+  canEdit: boolean;
+}
 
 /**
  * MUT-1412 (epic MUT-1400, ADR-474 F3): one client's key facts, on `?client=<profileId>`: names, number, type, income tax
@@ -19,7 +26,7 @@ import type { DeskRow } from './deskRules';
  * client». Opening it tells the server the accountant has seen the changes (which also audits the open, once a day).
  * Nothing here asks the accountant to approve or confirm anything.
  */
-export function ClientDrawer({ row, onClose }: { row: DeskRow; onClose: () => void }) {
+export function ClientDrawer({ row, onClose, manager }: { row: DeskRow; onClose: () => void; manager?: ManagerProps | null }) {
   const t = useT();
   const client = row.client as AccountantClientWithStats;
   const identity = useClientIdentity(client.profileId);
@@ -27,7 +34,7 @@ export function ClientDrawer({ row, onClose }: { row: DeskRow; onClose: () => vo
     <Drawer title={row.name} onClose={onClose} closeLabel={t('common.close')} footer={<Footer profileId={client.profileId} />}>
       <ClientConversationRow profileId={client.profileId} />
       <QueryView queries={[identity]} data={identity.data} loading={<Skeleton rows={4} />}>
-        {(data) => <Loaded client={client} identity={data} />}
+        {(data) => <Loaded client={client} identity={data} manager={manager ?? null} />}
       </QueryView>
     </Drawer>
   );
@@ -83,7 +90,7 @@ function Fact({ label, value, field, changed, read, copyDisabled, ltr = true }: 
   );
 }
 
-function Loaded({ client, identity }: { client: AccountantClientWithStats; identity: ClientTaxIdentity }) {
+function Loaded({ client, identity, manager }: { client: AccountantClientWithStats; identity: ClientTaxIdentity; manager: ManagerProps | null }) {
   const t = useT();
   const online = useOnline();
   const seen = useMarkClientIdentitySeen(client.profileId);
@@ -123,6 +130,7 @@ function Loaded({ client, identity }: { client: AccountantClientWithStats; ident
       />
       <Fact label={t('hosted.taxIdentity.withholdingFile')} value={identity.withholdingFileNumber} field="withholding_file" changed={has('withholdingFileNumber')} />
       <Fact label={t('hosted.taxIdentity.vatFile')} value={identity.vatFileNumber} field="vat_file" changed={has('vatFileNumber')} />
+      {manager && <ManagerPicker profileId={client.profileId} managerUserId={client.managerUserId} choices={manager.choices} canEdit={manager.canEdit} />}
       <Fact label={t('hosted.desk.contact.title')} value={phone} field="phone" />
       <Fact label={t('hosted.desk.contact.email')} value={email} field="email" />
     </dl>

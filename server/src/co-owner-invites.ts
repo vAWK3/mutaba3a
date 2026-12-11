@@ -22,8 +22,9 @@ export const OWNER_INVITE_TTL_MS = 14 * 86_400_000;
 export const OWNER_INVITE_POLICY = { perUserPerHour: 20 } as const;
 
 /**
- * MUT-1097 Q3 (open with Basel, recommended "yes"): an account made from a co-owner invite gets the same free trial as
- * any new self-service account (none while Starter is on). Flip to false for no trial; nothing else changes.
+ * MUT-1097 Q3, decided 2026-12-11 (MUT-1721): an account made from a co-owner invite gets the same 30-day Business
+ * trial as any new self-service account, with Starter on too (Starter takes over when it ends). Flip to false for no
+ * trial; nothing else changes.
  */
 export const OWNER_INVITE_SIGNUP_TRIAL = true;
 

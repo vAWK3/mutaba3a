@@ -45,6 +45,11 @@ export const ERROR_CODES = {
    */
   ROLE_NOT_PERMITTED: 403,
   /**
+   * MUT-959 (ADR-512): the Business profile's owner doesn't hold the `team_access` feature, so nobody may invite or manage
+   * members there. `details`: { reason: TEAM_ACCESS_REQUIRED }. Members already on the profile keep their access (D6).
+   */
+  TEAM_ACCESS_REQUIRED: 403,
+  /**
    * MUT-507 (ADR-448 decision 2): this kind of profile has no such feature (the invoice inbox is a Business profile's,
    * not a Personal profile's or a firm's). `details`: { profileKind: PERSONAL | FIRM | MALAFAT_FIRM }. Nothing to fix by
    * retrying; another profile may have it.

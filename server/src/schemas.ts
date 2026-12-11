@@ -79,23 +79,8 @@ export const OrganizationSchema = z
   })
   .openapi('Organization');
 
-/**
- * MUT-300 (ADR-099): the organization as the operator sees it, with the firm
- * switch. Only admin routes answer with it: the firm block names the
- * requesting user, so Malafat's `/v1/integration` keeps the plain
- * `Organization`. Additive since 1.41.0-mut300.
- */
-export const AdminOrganizationSchema = OrganizationSchema.extend({
-  firm: z
-    .object({
-      /** Firm features are on from this instant; null = off. */
-      enabledAt: z.string().datetime().nullable(),
-      /** The owner's pending request; null when none is pending. */
-      requestedAt: z.string().datetime().nullable(),
-      requestedByUserId: z.string().uuid().nullable(),
-    })
-    .openapi('OrganizationFirm'),
-}).openapi('AdminOrganization');
+/** MUT-300 (ADR-099): the organization as the admin routes answer it. MUT-960 removed its firm block (the flag is retired). */
+export const AdminOrganizationSchema = OrganizationSchema.extend({}).openapi('AdminOrganization');
 
 /** MUT-300 (ADR-099): a member's role in a firm. Read only while the organization's firm features are on. */
 export const MembershipRoleSchema = z.enum(['OWNER', 'BOOKKEEPER', 'SUBMITTER']).openapi('MembershipRole');
@@ -106,8 +91,9 @@ export const OrganizationMemberSchema = z
   .openapi('OrganizationMember');
 
 /**
- * MUT-300 (eng review D4): turn firm features on in place, or off. `ownerUserIds` names an operator firm's owners
- * (at least one, each already a member; 422 without); it is ignored on an owned profile, whose owner is the OWNER.
+ * MUT-300 (eng review D4), MUT-960: the admin team switch (scripts and QA seeds), named `firmEnabled` from the retired
+ * firm flag. On an owned Business profile it grants or revokes the owner's `team_access`; `ownerUserIds` names an
+ * operator firm's owners (at least one, each already a member; 422 without) and is ignored on an owned profile.
  */
 export const UpdateOrganizationRequestSchema = z
   .union([
@@ -117,28 +103,6 @@ export const UpdateOrganizationRequestSchema = z
   .openapi('UpdateOrganizationRequest');
 
 export const OrganizationResponseSchema = z.object({ organization: AdminOrganizationSchema }).openapi('OrganizationResponse');
-
-/** MUT-300: one pending request for firm features, as the operator lists them. */
-export const FirmRequestSchema = z
-  .object({
-    organizationId: z.string().uuid(),
-    name: z.string(),
-    requestedAt: z.string().datetime(),
-    requestedByUserId: z.string().uuid(),
-    requestedByEmail: z.string().nullable(),
-    /** True on a profile a person owns (enabled in place, D4); false on an operator firm. */
-    owned: z.boolean(),
-  })
-  .openapi('FirmRequest');
-
-export const FirmRequestListSchema = z
-  .object({ data: z.array(FirmRequestSchema), nextCursor: z.string().nullable() })
-  .openapi('FirmRequestList');
-
-/** MUT-300: what POST /v1/profiles/{profileId}/firm-request answers, the first time and on every repeat. */
-export const FirmRequestResponseSchema = z
-  .object({ firmRequest: z.object({ requestedAt: z.string().datetime() }) })
-  .openapi('FirmRequestResponse');
 
 /** Never includes the secret or its hash. */
 export const ApiKeySummarySchema = z
@@ -320,17 +284,22 @@ export const AuditListSchema = z.object({ events: z.array(AuditEventSchema) }).o
  * as `nullable`, which OpenAPI 3.1 ignores. Additive since 1.136.0-mut702.
  */
 const ProfilePlanTierSchema = z.enum(['FREELANCER', 'SOLO', 'BUSINESS', 'FIRM']);
+/**
+ * MUT-1724 (ADR-512 §13.2): what can cover a profile: the profile plans plus ACCOUNTANT (the subscriber's own Business
+ * profiles only). Additive since 1.385.0-mut1724.
+ */
+const CoveringTierSchema = z.enum([...ProfilePlanTierSchema.options, 'ACCOUNTANT']);
 
 /**
  * MUT-731 (ADR-284): the tiers an entitlement can carry: the stored ones plus STARTER, the free fallback plan (never a
  * subscription's or a grant's). Inline everywhere, like ProfilePlanTierSchema. Additive since 1.145.0-mut731.
  */
-const EntitledTierSchema = z.enum([...ProfilePlanTierSchema.options, 'STARTER']);
+const EntitledTierSchema = z.enum([...CoveringTierSchema.options, 'STARTER']);
 /** MUT-731: what decides an entitlement; STARTER is the free plan (with STARTER_PLAN on). Additive since 1.145.0-mut731. */
 const EntitlementSourceSchema = z.enum(['MALAFAT', 'OPERATOR', 'STRIPE', 'TRIAL', 'STARTER', 'NONE']);
 
 /** MUT-565 (ADR-251): ACCOUNTANT is the person's Accountant plan (client books), only ever on a person, never a profile. */
-const BillingTierSchema = z.enum([...ProfilePlanTierSchema.options, 'ACCOUNTANT']).openapi('BillingTier');
+const BillingTierSchema = z.enum(CoveringTierSchema.options).openapi('BillingTier');
 
 /** An operator grant: covers a person's own profiles (`userId`) or one profile (`organizationId`), never both. */
 export const EntitlementGrantSchema = z
@@ -711,7 +680,7 @@ export const BillingUsageSchema = z
   .object({
     month: z.string().openapi({ example: '2026-12', description: 'The Asia/Jerusalem calendar month (YYYY-MM).' }),
     resetsOn: z.string().openapi({ example: '2027-01-01', description: 'The day the monthly meters start again.' }),
-    plan: z.enum(['starter', 'solo', 'business', 'firm', 'freelancer', 'malafat', 'none']).openapi({ description: 'The plan the limits are read from: the payer’s (`none` when nothing covers them).' }),
+    plan: z.enum(['starter', 'solo', 'business', 'firm', 'accountant', 'freelancer', 'malafat', 'none']).openapi({ description: 'The plan the limits are read from: the payer’s (`none` when nothing covers them). `accountant` since 1.385.0-mut1724.' }),
     meters: z.array(
       z.object({
         meter: z.enum(['documents', 'scans']),
@@ -936,7 +905,7 @@ export const BillingOverviewSchema = z
      * running trial, which is business): the highest-ranked one that covers any of them. `freelancer` is the legacy plan.
      * Null when nothing covers them (lapsed, read-only, locked, or only Malafat). Additive since 1.136.0-mut702.
      */
-    currentPlan: z.enum(['starter', 'solo', 'business', 'firm', 'freelancer']).nullable(),
+    currentPlan: z.enum(['starter', 'solo', 'business', 'firm', 'accountant', 'freelancer']).nullable(),
     /** MUT-735 (ADR-281). Additive since 1.142.0-mut735. */
     usage: BillingUsageSchema,
     /** MUT-950: changes to the person's plan since they last saw one, oldest first (empty: nothing to show). Additive since 1.226.0-mut950. */
@@ -1617,19 +1586,29 @@ export const HostedProfileSchema = z
     type: z.enum(['PERSONAL', 'BUSINESS']).nullable(),
     /** MUT-182: send as If-Match on PATCH /v1/profiles/{id}. */
     version: z.number().int().min(1),
-    /** MUT-300 (ADR-099): true while an operator has firm features on for this profile, owned or not. Additive since 1.41.0-mut300. */
+    /** MUT-300 (ADR-099). Deprecated by MUT-960 (ADR-512): the firm flag is retired, and this repeats `team` for older clients until it is removed. */
     firm: z.boolean(),
+    /**
+     * MUT-959 (ADR-512): team features are on here: roles, invitations and members (the owner's `team_access`, a
+     * Malafat roster, or an operator firm). Never on a personal profile. Additive since 1.383.0-mut959.
+     */
+    team: z.boolean(),
+    /**
+     * MUT-960 (ADR-512): a business profile (anything but a Personal one): the books-grade fields (VAT, the allocation
+     * number, vendor VAT defaults) are its own, for every member. Replaces `firm` for those. Additive since 1.384.0-mut960.
+     */
+    business: z.boolean(),
     /** MUT-596: true for a firm whose members Malafat syncs (MUT-594): its name, members, clients and income are Malafat's, even for a partner who owns it. Additive since 1.113.0-mut596. */
     managedInMalafat: z.boolean(),
     /** MUT-300: the caller's role while `firm` is true; null otherwise. Additive since 1.41.0-mut300. MUT-305 (R1): also on a firm whose members Malafat syncs, since roles apply there. */
     role: MembershipRoleSchema.nullable(),
-    /** MUT-307: the firm requires approval of submitters' expenses (team features on and the owner's switch on). Additive since 1.290.0-mut307. */
+    /** MUT-307: a submitter's expense waits for approval here (the owner's switch; MUT-960: a per-profile setting). Additive since 1.290.0-mut307. */
     requireApproval: z.boolean(),
     /** MUT-312: every month up to and including this one (YYYY-MM) is closed; null when none. Additive since 1.291.0-mut312. */
     closedThroughMonth: z.string().nullable(),
-    /** MUT-300: the owner's pending request for firm features; null when none is pending, and always null for anyone but the owner. Additive since 1.41.0-mut300. */
+    /** MUT-300. Deprecated by MUT-960: the firm request is retired; always null until it is removed. */
     firmRequestedAt: z.string().datetime().nullable(),
-    /** MUT-373 (design review DR13): who asked for firm features, with `firmRequestedAt`; `name` null when unknown (no display name, or they left). Additive since 1.43.0-mut373. */
+    /** MUT-373 (design review DR13). Deprecated by MUT-960: always null until it is removed. */
     firmRequestedBy: z.object({ userId: z.string().uuid(), name: z.string().nullable() }).nullable(),
     /** MUT-788: when the profile was created; the portal's Get-started card shows for 14 days from it. */
     createdAt: z.string().datetime(),
@@ -1660,6 +1639,17 @@ export const HostedProfileSchema = z
      * DOCUMENT_SEND is on; false until set. Owners set it with PUT /v1/issuer/defaults.
      */
     offerSendAfterIssue: z.boolean().optional(),
+    /**
+     * MUT-846: on GET /v1/me, a shared profile (a Business profile the caller co-owns, not created) whose creator's
+     * plan is ending: closing their account, cancelling, or lapsing. `endsAt` is the day the coverage ends. Absent while
+     * it is covered. Additive since 1.383.0-mut846.
+     */
+    coverageEnding: z.object({ reason: z.enum(['closing', 'cancelling', 'lapsing']), endsAt: z.string() }).optional(),
+    /**
+     * MUT-1548 (ADR-512): whether the profile is an accountant's office. On GET /v1/me only, while ACCOUNTANT_OFFICE is on.
+     * Additive since 1.386.0-mut1548.
+     */
+    accountantOffice: z.boolean().optional(),
     /**
      * MUT-1406 (ADR-474): a business profile's tax identity: MISSING (never answered, or nothing chosen), LATER (the owner
      * chose Later), ANSWERED (a business type was given). On GET /v1/me only, while CLIENT_IDENTITY is on; absent on
@@ -1924,6 +1914,7 @@ export const AccountantClientWithStatsSchema = AccountantClientSchema.extend({
   identitySeenAt: z.string().datetime().nullable().optional().openapi({ description: 'MUT-1407: when you last opened this client’s identity (stamped by MUT-1410); null when never.' }),
   identity: ClientIdentitySchema.nullable().optional().openapi({ description: 'MUT-1407: the client’s tax identity; null while the profile has none. The ID number only as its last 4.' }),
   viaPartnerLink: z.boolean().openapi({ description: 'MUT-583: the profile’s owner signed up through your partner link (source PARTNER_LINK, not VOID) and you are an active partner; false otherwise (accounts you created or pilot testers get no badge). Since 1.239.0.' }),
+  managerUserId: z.string().uuid().nullable().optional().openapi({ description: 'MUT-1549 (ADR-512 d4): the office member who manages this client; null = the owners. Present only while ACCOUNTANT_OFFICE is on and you work in an office. Additive since 1.387.0-mut1549.' }),
 }).openapi('AccountantClientWithStats');
 
 export const AccountantClientListSchema = z.object({ items: z.array(AccountantClientWithStatsSchema) }).openapi('AccountantClientList');
@@ -2179,7 +2170,7 @@ export const MeSchema = z
      */
     plan: z
       .object({
-        current: z.enum(['starter', 'solo', 'business', 'firm', 'freelancer']).nullable(),
+        current: z.enum(['starter', 'solo', 'business', 'firm', 'accountant', 'freelancer']).nullable(),
         businesses: z
           .object({ cap: z.number().int(), active: z.array(z.string().uuid()), readOnly: z.array(z.string().uuid()), mustChoose: z.boolean() })
           .nullable(),
@@ -2212,6 +2203,11 @@ export const MeSchema = z
      * absent in a delegated Me. Additive since 1.381.0-mut1711.
      */
     accountantUnread: z.array(z.object({ profileId: z.string().uuid(), count: z.number().int() })).optional(),
+    /**
+     * MUT-1548 (ADR-512): the accountant office the person works in (OWNER = partner, BOOKKEEPER/SUBMITTER = staff), or
+     * null. Present only while ACCOUNTANT_OFFICE is on. Set one up with PUT /v1/accountant-office. Additive since 1.386.0-mut1548.
+     */
+    office: z.object({ profileId: z.string().uuid(), role: z.enum(['OWNER', 'BOOKKEEPER', 'SUBMITTER']) }).nullable().optional(),
     /**
      * MUT-1151 (ADR-420): the newest unseen security alerts (at most 3, newest first); absent when there are none and in
      * a delegated Me. POST /v1/me/security-alerts/seen marks them seen. Additive since 1.280.0-mut710.
@@ -2558,6 +2554,8 @@ export const AccountantGrantSchema = z
     lastViewedAt: z.string().datetime().nullable(),
     /** MUT-612 (since 1.247.0): when the accountant left, on a `left` row (listed for 30 days, no action); null otherwise. */
     leftAt: z.string().datetime().nullable().optional(),
+    /** MUT-1548 (ADR-512 d4): the office that holds the access (its name), while ACCOUNTANT_OFFICE is on and the grant has one. Staff are never named. Additive since 1.386.0-mut1548. */
+    office: z.object({ name: z.string() }).optional(),
   })
   .openapi('AccountantGrant');
 
@@ -3233,8 +3231,6 @@ export const OperatorAccountSchema = UserSummarySchema.extend({
       personal: z.boolean(),
       /** A profile they created (billing follows the creator, MUT-358); false on a firm they belong to or a co-owned one. */
       owned: z.boolean(),
-      firmEnabledAt: z.string().datetime().nullable(),
-      firmRequestedAt: z.string().datetime().nullable(),
       /** As /v1/me reports it for this profile. */
       billing: BillingEntitlementSchema,
     }),
@@ -3273,33 +3269,6 @@ export const OperatorCreateBillingGrantRequestSchema = z
   .object({ tier: BillingTierSchema, reason: z.string().trim().min(1).max(200), expiresAt: z.string().datetime().optional(), ...PilotGrantFields })
   .strict()
   .openapi('OperatorCreateBillingGrantRequest');
-
-/** MUT-462 (16A): the pending firm requests, as /admin/v1/firm-requests lists them, and when the step-up lapses. */
-export const OperatorFirmRequestListSchema = FirmRequestListSchema.extend({ stepUpUntil: z.string().datetime().nullable() }).openapi('OperatorFirmRequestList');
-
-/** MUT-462 (16A, outside finding O7): one pending request and the people the operator may name as owners. */
-export const OperatorFirmRequestDetailSchema = z
-  .object({
-    request: FirmRequestSchema,
-    members: z.array(
-      z.object({
-        userId: z.string().uuid(),
-        email: z.string(),
-        displayName: z.string(),
-        role: z.enum(['OWNER', 'BOOKKEEPER', 'SUBMITTER']),
-        /** A disabled or waiting member can't be named an owner who signs in: the console shows them inert. */
-        status: UserStatusSchema,
-      }),
-    ),
-    stepUpUntil: z.string().datetime().nullable(),
-  })
-  .openapi('OperatorFirmRequestDetail');
-
-/** MUT-462: enable firm features for a pending request. `ownerUserIds` names an operator firm's owners (an owned profile keeps its own). */
-export const OperatorEnableFirmRequestSchema = z
-  .object({ ownerUserIds: z.array(z.string().uuid()).max(50).optional() })
-  .strict()
-  .openapi('OperatorEnableFirmRequest');
 
 /** MUT-461 (design 4A): the admin route's `{ user }`, plus what the disable ended, for the result's own counts. */
 export const OperatorAccountStatusResponseSchema = UserStatusResponseSchema.extend({
@@ -6533,7 +6502,7 @@ export const VerdictSchema = z
       z.object({
         profileId: uuid,
         name: z.string(),
-        kind: z.enum(VERDICT_PROFILE_KINDS).openapi({ description: 'BUSINESS and FIRM lines show net; a PERSONAL line is shown as spent (+ came in)' }),
+        kind: z.enum(VERDICT_PROFILE_KINDS).openapi({ description: 'A BUSINESS line shows net; a PERSONAL line is shown as spent (+ came in). FIRM is no longer sent (MUT-960) and reads as BUSINESS.' }),
         shared: z.boolean().openapi({ description: 'More than one owner; its whole net counts in the total (R6)' }),
         currencies: z.array(z.object({ currency: CurrencySchema, ...flowStrings })),
         converted: z.object(flowStrings).nullable(),
@@ -7526,7 +7495,7 @@ export const IssueDocumentRequestSchema = z
     currency: z.literal('ILS').openapi({ description: 'Shekels only in v1 (D4)' }),
     language: DocumentLanguageSchema,
     customerId: uuid.nullable().optional().openapi({ description: 'Required except for a receipt' }),
-    projectId: uuid.nullable().optional().openapi({ description: 'MUT-725 (ADR-513 d4): the matter (a project of this profile whose client is `customerId`) the document is for; printed on it. Required on a free-standing document on a Malafat firm (422 MATTER_REQUIRED); a project of another client is 422 PROJECT_CUSTOMER_MISMATCH. Ignored when issued from an entry or as a credit note (they take the entry\'s or the original\'s). Since 1.383.0-mut725.' }),
+    projectId: uuid.nullable().optional().openapi({ description: 'MUT-725 (ADR-513 d4): the matter (a project of this profile whose client is `customerId`) the document is for; printed on it. Required on a free-standing document on a Malafat firm (422 MATTER_REQUIRED); a project of another client is 422 PROJECT_CUSTOMER_MISMATCH. Ignored when issued from an entry or as a credit note (they take the entry\'s or the original\'s). Since 1.389.0-mut725.' }),
     dueDate: IsoDateSchema.optional().openapi({ description: 'A tax invoice: when its Owed falls due (default: the document date)' }),
     originalId: uuid.optional().openapi({ description: 'A credit note: the tax invoice or (MUT-643) invoice-receipt it credits' }),
     paidPart: z
@@ -7682,7 +7651,7 @@ export const IssuedDocumentBaseSchema = IssuedTotalsSchema.extend({
   paymentId: uuid.nullable(),
   shareReceivableId: uuid.nullable().openapi({ description: 'MUT-85 (ADR-372): a lump sum’s per-entry document: the Owed whose share of paymentId it covers. Since 1.234.0-mut85.' }),
   refundId: uuid.nullable().openapi({ description: 'MUT-643: a credit note whose paid part was refunded. Since 1.137.0-mut643.' }),
-  projectId: uuid.nullable().openapi({ description: 'MUT-725 (ADR-513 d4): the matter (project) the document is for: its Owed\'s or Received\'s project when issued from an entry, a credit note\'s original\'s, else the request\'s `projectId`. Null when none. Since 1.383.0-mut725.' }),
+  projectId: uuid.nullable().openapi({ description: 'MUT-725 (ADR-513 d4): the matter (project) the document is for: its Owed\'s or Received\'s project when issued from an entry, a credit note\'s original\'s, else the request\'s `projectId`. Null when none. Since 1.389.0-mut725.' }),
   coreVersion: z.string(),
   jurisdiction: z.string().openapi({ description: 'MUT-742 (ADR-287): the country (ISO 3166-1) whose jurisdiction pack the document was issued under. Documents issued before it read IL. Since 1.148.0-mut742.' }),
   jurisdictionPackVersion: z.string().openapi({ description: 'MUT-742: the version of that pack; with `coreVersion` it names the rules the document was issued under. Since 1.148.0-mut742.' }),
@@ -8020,7 +7989,7 @@ export const NotForInvoiceEntrySchema = z.object({ kind: DueEntryKindSchema, id:
 
 // ---- MUT-735 (ADR-281): the operator's usage reports ----------------------------------------------------------------
 
-const UsagePlanEnum = z.enum(['starter', 'solo', 'business', 'firm', 'freelancer', 'malafat', 'none']);
+const UsagePlanEnum = z.enum(['starter', 'solo', 'business', 'firm', 'accountant', 'freelancer', 'malafat', 'none']);
 const UsageMonthQuery = z
   .string()
   .regex(/^\d{4}-(0[1-9]|1[0-2])$/)

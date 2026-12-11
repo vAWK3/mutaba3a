@@ -360,4 +360,60 @@ export function describeLedgerStoreAccountantGrantsContract(name: string, makeSt
       expect([g1, g2].length).toBe(2);
     });
   });
+
+  describe(`${name} LedgerStore accountant office members (MUT-1548, ADR-512)`, () => {
+    async function activeGrant(store: LedgerStore, accountantUserId: string, minute = 2) {
+      const o = await owner(store);
+      const created = await invite(store, o, `office-${unique()}@books.ps`, 1);
+      if (created.kind !== 'created') throw new Error('invite');
+      const grant = grantOf(await store.accountantGrants.accept({ tokenDigest: created.grant.tokenDigest!, accountantUserId, at: at(minute), auditFor: audit(o.profileId, 'accountant.accepted') }));
+      if (!grant) throw new Error('accept');
+      return { profileId: o.profileId, grant };
+    }
+    async function office(store: LedgerStore, userId: string, minute = 3) {
+      const created = await store.organizations.createOwned(userId, { name: 'Dar Accounting', slug: `p-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', profileType: 'BUSINESS', at: at(minute) }, 20, { actorId: userId, requestId: null });
+      if (created.kind !== 'created') throw new Error('cap');
+      expect(await store.accountantGrants.adoptOffice({ accountantUserId: userId, organizationId: created.organization.id, at: at(minute) })).toBe(true);
+      return created.organization.id;
+    }
+    const grantedAudit = (organizationId: string, userId: string): AuditEventInput => ({ organizationId, actorType: 'SYSTEM', actorId: null, action: 'membership.granted', entityType: 'membership', entityId: userId, requestId: null });
+
+    it('findActiveViaOffice: a member of the office holding an ACTIVE grant, with their role; anyone else null', async () => {
+      const store = await makeStore();
+      const { user: accountant } = await store.users.create(userInput('acc'));
+      const { user: partner } = await store.users.create(userInput('partner'));
+      const { user: stranger } = await store.users.create(userInput('stranger'));
+      const { profileId, grant } = await activeGrant(store, accountant.id);
+      const officeId = await office(store, accountant.id);
+      expect((await store.memberships.grantOwner(partner.id, officeId, at(4), 5, grantedAudit(officeId, partner.id))).kind).toBe('granted');
+      expect(await store.accountantGrants.findActiveViaOffice(partner.id, profileId)).toMatchObject({ role: 'OWNER', grant: { id: grant.id, officeOrganizationId: officeId } });
+      expect(await store.accountantGrants.findActiveViaOffice(accountant.id, profileId)).toMatchObject({ role: 'OWNER', grant: { id: grant.id } });
+      expect(await store.accountantGrants.findActiveViaOffice(stranger.id, profileId)).toBeNull();
+      expect(await store.memberships.revoke(partner.id, officeId)).toBe(true);
+      expect(await store.accountantGrants.findActiveViaOffice(partner.id, profileId)).toBeNull();
+    });
+
+    it('listForOffice lists the office’s books; officeMembershipOf prefers an OWNER seat, then the oldest office', async () => {
+      const store = await makeStore();
+      const { user: a } = await store.users.create(userInput('a'));
+      const { user: b } = await store.users.create(userInput('b'));
+      const first = await activeGrant(store, a.id, 2);
+      const second = await activeGrant(store, a.id, 3);
+      expect(await store.accountantGrants.officeMembershipOf(a.id)).toBeNull();
+      const officeA = await office(store, a.id, 4);
+      expect((await store.accountantGrants.listForOffice(officeA)).map((g) => g.id)).toEqual([first.grant.id, second.grant.id]);
+      expect(await store.accountantGrants.officeMembershipOf(a.id)).toEqual({ officeId: officeA, role: 'OWNER' });
+      const officeB = await office(store, b.id, 5);
+      expect(await store.accountantGrants.listForOffice(officeB)).toEqual([]);
+      // a is also a member of b's office; their OWNER seat in their own office still wins.
+      await store.memberships.grant(a.id, officeB, at(6));
+      expect(await store.accountantGrants.officeMembershipOf(a.id)).toEqual({ officeId: officeA, role: 'OWNER' });
+      // A plain Business profile is not an office.
+      const { user: c } = await store.users.create(userInput('c'));
+      const plain = await store.organizations.createOwned(c.id, { name: 'Shop', slug: `p-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', profileType: 'BUSINESS', at: at(7) }, 20, { actorId: c.id, requestId: null });
+      if (plain.kind !== 'created') throw new Error('cap');
+      await store.memberships.grant(b.id, plain.organization.id, at(8));
+      expect(await store.accountantGrants.officeMembershipOf(b.id)).toEqual({ officeId: officeB, role: 'OWNER' });
+    });
+  });
 }

@@ -63,6 +63,24 @@ describe('PUT /v1/integration/members', () => {
     expect(await rows()).toHaveLength(1);
   });
 
+  it('a firm whose office admin was synced as BOOKKEEPER moves to SUBMITTER on the next sync, one audit row (MUT-724 AC2)', async () => {
+    const { h, firm } = await setup();
+    await sync(h, firm, [{ subject: 'm-1', email: 'rana@sader.law', role: 'PARTNER' }, { subject: 'm-2', email: 'omar@sader.law', role: 'BOOKKEEPER' }]);
+    const omar = await seated(h, firm, 'm-2');
+    expect((await h.store.memberships.find(omar.userId, firm.organizationId))?.role).toBe('BOOKKEEPER');
+    expect((await sync(h, firm, [{ subject: 'm-1', email: 'rana@sader.law', role: 'PARTNER' }, { subject: 'm-2', email: 'omar@sader.law', role: 'OFFICE_ADMIN' }])).status).toBe(200);
+    expect((await h.store.memberships.find(omar.userId, firm.organizationId))?.role).toBe('SUBMITTER');
+    const rows = (await h.store.audit.list(firm.organizationId, {}, { limit: 100, cursor: null })).items.filter((e) => e.action === 'membership.role_changed');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ entityId: omar.userId, metadata: { from: 'BOOKKEEPER', to: 'SUBMITTER', source: 'malafat_sync' } });
+  });
+
+  it('refuses an unknown role (MUT-724 AC3)', async () => {
+    const { h, firm } = await setup();
+    const res = await h.app.request('/v1/integration/members', json({ members: [{ subject: 'm-9', email: 'x@sader.law', role: 'SUPERUSER' }] }, { authorization: `Bearer ${firm.orgKey}`, 'idempotency-key': `sync-${randomUUID()}` }, 'PUT'));
+    expect(res.status).toBe(422);
+  });
+
   it('two first sign-ins claim a seat once', async () => {
     const { h, firm } = await setup();
     await sync(h, firm, [{ subject: 'm-1', email: 'rana@sader.law', role: 'PARTNER' }]);
@@ -130,7 +148,6 @@ describe('partners own the Malafat firm (decision 7, AC: owner gates)', () => {
       // MUT-1296 (T15): the issues-elsewhere switch is a profile setting too.
       [`/v1/profiles/${firm.organizationId}`, json({ issuesInvoicesElsewhere: true }, { ...partner.cookie, 'if-match': '1' }, 'PATCH')],
       [`/v1/profiles/${firm.organizationId}/type-change?to=PERSONAL`, { headers: partner.cookie }],
-      [`/v1/profiles/${firm.organizationId}/firm-request`, json({}, { ...partner.cookie, 'idempotency-key': 'firm-req-000001' })],
       [`/v1/profiles/${firm.organizationId}/owners/${partner.userId}`, { method: 'DELETE', headers: { ...partner.cookie, 'idempotency-key': 'leave-0000000001' } }],
       [`/v1/profiles/${firm.organizationId}/owners/${associate.userId}`, { method: 'DELETE', headers: { ...partner.cookie, 'idempotency-key': 'remove-000000001' } }],
     ];
@@ -176,12 +193,12 @@ describe('a removal ends access on the next call (DF3)', () => {
   });
 });
 
-describe('the per-firm switch turns firm features on (ADR-254 §4.4)', () => {
-  it('sets firmEnabledAt when Malafat access is turned on', async () => {
+describe('the per-firm switch (ADR-254 §4.4, MUT-960)', () => {
+  it('writes nothing to the organization when Malafat access is turned on: its roster opens the team', async () => {
     const h = await delegatedHarness();
     const firm = await malafatFirm(h, { enabled: false });
-    expect((await h.store.organizations.getById(firm.organizationId))?.firmEnabledAt).toBeNull();
+    const before = await h.store.organizations.getById(firm.organizationId);
     await h.store.integrations.setDelegation({ id: firm.integrationId, enabled: true, by: null, at: h.now(), audit: [] });
-    expect((await h.store.organizations.getById(firm.organizationId))?.firmEnabledAt).toBeInstanceOf(Date);
+    expect((await h.store.organizations.getById(firm.organizationId))?.version).toBe(before?.version);
   });
 });

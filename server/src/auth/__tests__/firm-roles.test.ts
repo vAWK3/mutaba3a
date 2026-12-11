@@ -42,9 +42,12 @@ function briefMatrix(): Array<{ domain: string; OWNER: string; BOOKKEEPER: strin
     });
 }
 
-const FIRM = { firmEnabledAt: new Date('2026-11-01T00:00:00Z'), memberSyncAt: null };
-const MALAFAT_FIRM = { firmEnabledAt: null, memberSyncAt: new Date('2026-11-12T00:00:00Z') };
-const PLAIN = { firmEnabledAt: null, memberSyncAt: null };
+const OWNER_ID = '11111111-1111-4111-8111-111111111111';
+/** MUT-960: a team is the owner's `team_access` (carried as `ownerTeamAccess`), Malafat's roster, or an operator firm. */
+const FIRM = { ownerUserId: OWNER_ID, personalOwnerUserId: null, profileType: 'BUSINESS' as const, memberSyncAt: null, ownerTeamAccess: true };
+const MALAFAT_FIRM = { ownerUserId: null, personalOwnerUserId: null, memberSyncAt: new Date('2026-11-12T00:00:00Z') };
+const PLAIN = { ownerUserId: OWNER_ID, personalOwnerUserId: null, profileType: 'BUSINESS' as const, memberSyncAt: null };
+const OPERATOR_FIRM = { ownerUserId: null, personalOwnerUserId: null, profileType: null, memberSyncAt: null };
 
 describe('FIRM_ROLE_MATRIX drift (firm-books-tests.md row 16)', () => {
   it('is the brief’s table between the firm-role-matrix markers, cell by cell and in order', () => {
@@ -65,9 +68,15 @@ describe('firmRoleOf (R1)', () => {
     }
   });
 
-  it('is null everywhere else (roles inert, firm-books-tests.md row 19), and for an accountant', () => {
-    for (const role of FIRM_ROLES) expect(firmRoleOf(PLAIN, role)).toBeNull();
+  it('is null for an OWNER without team features and for an accountant; a BOOKKEEPER or SUBMITTER keeps theirs (MUT-959 D6, overrides firm-books-tests.md row 19)', () => {
+    expect(firmRoleOf(PLAIN, 'OWNER')).toBeNull();
+    expect(firmRoleOf(PLAIN, 'BOOKKEEPER')).toBe('BOOKKEEPER');
+    expect(firmRoleOf(PLAIN, 'SUBMITTER')).toBe('SUBMITTER');
     expect(firmRoleOf(FIRM, null)).toBeNull();
+  });
+
+  it('is the membership’s role on an operator firm, which always has its team (MUT-960)', () => {
+    for (const role of FIRM_ROLES) expect(firmRoleOf(OPERATOR_FIRM, role)).toBe(role);
   });
 });
 

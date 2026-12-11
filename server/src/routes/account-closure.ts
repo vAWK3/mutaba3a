@@ -1,3 +1,4 @@
+import { coverageEndingOf, warnCoOwners } from '../billing/coverage-ending.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import { closingRefusal, closureDeadline, deletionDayOf, subscriptionActionsAtClose } from '../accounts/closure.js';
 import { verifyCurrentPassword } from '../auth/current-password.js';
@@ -143,6 +144,9 @@ export function accountClosureRoutes(options: AccountClosureRouteOptions): OpenA
       } catch (err) {
         logger.error({ err, userId: closed.id }, 'account-closing mail failed');
       }
+      // MUT-846: the people who co-own what they created are told their coverage is ending (best effort).
+      const ending = await coverageEndingOf(store, closed.id, now, closure);
+      if (ending) await warnCoOwners({ store, mailer, logger, signInLink: signInLinkOf(options.settings, c.req.url) }, closed.id, ending);
       return c.json(
         { closure: { requestedAt: closure.requestedAt.toISOString(), deleteAfter: closure.deleteAfter.toISOString() }, subscriptionsEnded: ended.length, subscriptionsCancelled: cancelled },
         200,

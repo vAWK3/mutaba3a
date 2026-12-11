@@ -1,5 +1,5 @@
 {
-  "version": "2.109.0",
+  "version": "2.111.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -246,6 +246,14 @@
         "place": { "type": "enum", "values": ["invite", "client_books", "billing"], "description": "invite = the accept page's 4th-client card; client_books = a locked client's prompt on the client list; billing = the Accountant plan line in Billing. Named place because surface is a shared property." }
       }
     },
+    "accountant_plan_subscribed": {
+      "emitters": ["portal"],
+      "description": "MUT-1724 (ADR-512 §13.3, contract 2.110.0): back from the Accountant plan's Stripe Checkout, GET /v1/billing showed the plan covering (sold at 0 during the pilot, no card). Once per Checkout. Never amounts, ids or the address.",
+      "properties": {
+        "place": { "type": "enum", "values": ["invite", "client_books", "billing"], "description": "Where the offer was: the invite's card, the client books prompt, or Billing (You › Plan)." },
+        "currency": { "type": "currency", "description": "The Checkout's currency code, from the billing country. Never the amount." }
+      }
+    },
     "desk_trial_given": {
       "emitters": ["portal"],
       "description": "MUT-1353 (epic MUT-1351, ADR-469): an accountant set up a client with a free trial (the server answered 201 with a trial). Never the client, the business or a date.",
@@ -349,6 +357,41 @@
         "at": { "type": "enum", "values": ["setup", "prompt"], "description": "Where Later was tapped." }
       }
     },
+    "client_manager_set": {
+      "emitters": ["portal"],
+      "description": "MUT-1549 (contract 2.110.0): an office partner named a client's manager or gave the client back to the owners, when the server confirms it. No ids.",
+      "properties": {
+        "cleared": { "type": "boolean", "description": "true when the client went back to the owners (no manager)." }
+      }
+    },
+    "client_manager_reassigned": {
+      "emitters": ["portal"],
+      "description": "MUT-1549 (contract 2.110.0): an office partner moved one member's clients to another (or back to the owners), when the server confirms it.",
+      "properties": {
+        "moved": { "type": "integer", "description": "How many clients moved." }
+      }
+    },
+    "office_set_up": {
+      "emitters": ["portal"],
+      "description": "MUT-1551 (epic MUT-1368): an accountant named their office, when the server confirms it. No ids.",
+      "properties": {
+        "source": { "type": "enum", "values": ["new", "existing"], "description": "new = a new Business profile was created for the office; existing = one they own was named." }
+      }
+    },
+    "office_member_invited": {
+      "emitters": ["portal"],
+      "description": "MUT-1551: an office owner sent (or sent again) an invitation to join the office's team, when the server answers. Never the address.",
+      "properties": {
+        "role": { "type": "enum", "values": ["owner", "bookkeeper", "submitter"], "description": "The role the invitation offers, in lower case." }
+      }
+    },
+    "office_member_joined": {
+      "emitters": ["portal"],
+      "description": "MUT-1551: an invitee accepted an invitation to an accountant office's team.",
+      "properties": {
+        "role": { "type": "enum", "values": ["owner", "bookkeeper", "submitter"], "description": "The role they joined with, in lower case." }
+      }
+    },
     "client_search_used": {
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1408 (epic MUT-1400, contract 2.59.0): an accountant's search on the client books desk or in the send flow's Who step found a client; counted once per settled search. Never the query, a name or a number. MUT-1438 (contract 2.82.0): the phone sends it too; place is desk.",
@@ -448,6 +491,11 @@
       "properties": {
         "role": { "type": "enum", "values": ["owner", "bookkeeper", "submitter"], "description": "The role the invitation offers, in lower case." }
       }
+    },
+    "team_access_granted": {
+      "emitters": ["portal"],
+      "description": "MUT-959 (ADR-512, contract 2.109.0): an operator turned team access on for a person on the operator's account page (the server answered 200). Never the person or the operator.",
+      "properties": {}
     },
     "expense_decided": {
       "emitters": ["portal"],
@@ -751,6 +799,13 @@
       "properties": {
         "limit": { "type": "enum", "values": ["documents", "scans", "businesses", "partners"], "description": "Which line." },
         "cohort": { "type": "enum", "values": ["dec_2026", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
+      }
+    },
+    "coverage_ending_viewed": {
+      "emitters": ["portal"],
+      "description": "MUT-846: a co-owner's shared profile showed the line that its creator's plan is ending. Once per page view.",
+      "properties": {
+        "reason": { "type": "enum", "values": ["closing", "cancelling", "lapsing"], "description": "Why: the creator closed their account, cancelled, or their plan lapsed." }
       }
     },
     "pilot_end_mail_opened": {
@@ -1937,8 +1992,24 @@
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },
+    "trial_started": {
+      "description": "MUT-1721 (ADR-512): the API's second PostHog event, sent only from a production API (ADR-236; anywhere else it is a log line). One per new account whose Business trial begins: a self-service sign-up, the phone's device sign-up, a co-owner invite's sign-up. No person profile, no surface, locale or app_version. An accountant-given trial (ADR-469) is not counted here.",
+      "properties": {
+        "plan": { "type": "enum", "values": ["business"], "description": "The plan the trial gives." },
+        "days": { "type": "integer", "description": "The trial's length in days (30)." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "client_alert_routed": {
+      "description": "MUT-1550 (epic MUT-1368, ADR-512 d4): a client alert reached its responsible person. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile, no profile id.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["message_reply", "period_ready"], "description": "Which alert: a client's reply in a conversation, or a VAT period marked ready." },
+        "to": { "type": "enum", "values": ["manager", "owner", "holder"], "description": "manager = the client's account manager; owner = an office owner (no manager); holder = the accountant with no office, as before." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
     "firm_document_issued": {
-      "description": "MUT-725 (epic MUT-713, ADR-513, contract 2.109.0): the API's own record of a document issued on a Malafat firm while MALAFAT_FIRM_ISSUING is on, once per document. Malafat issues as a person and sends no app events, so the server counts every surface there; the apps' `document_issued` (events) is unchanged. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile; never the number, the client, an amount or a date.",
+      "description": "MUT-725 (epic MUT-713, ADR-513, contract 2.111.0): the API's own record of a document issued on a Malafat firm while MALAFAT_FIRM_ISSUING is on, once per document. Malafat issues as a person and sends no app events, so the server counts every surface there; the apps' `document_issued` (events) is unchanged. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile; never the number, the client, an amount or a date.",
       "properties": {
         "doc_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt", "receipt", "credit_note", "payment_request"], "description": "The document's type." },
         "surface": { "type": "enum", "values": ["portal", "phone", "malafat"], "description": "Where it came from: the portal session, the phone's device session, or Malafat acting as the person (MUT-1738)." },
@@ -1947,7 +2018,7 @@
       }
     },
     "issuing_refused": {
-      "description": "MUT-725 (epic MUT-713, ADR-513 d3, contract 2.109.0): an issuing call on a Malafat firm refused for a reason the apps show, once per refusal, while MALAFAT_FIRM_ISSUING is on. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile; never the message, a number or the client.",
+      "description": "MUT-725 (epic MUT-713, ADR-513 d3, contract 2.111.0): an issuing call on a Malafat firm refused for a reason the apps show, once per refusal, while MALAFAT_FIRM_ISSUING is on. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile; never the message, a number or the client.",
       "properties": {
         "reason": { "type": "enum", "values": ["two_step_required", "issuing_setup_incomplete", "has_document", "role", "managed_in_malafat", "matter_required", "project_customer_mismatch"], "description": "The refusal's `details.reason`, lower case." },
         "surface": { "type": "enum", "values": ["portal", "phone", "malafat"], "description": "Where it came from: the portal session, the phone's device session, or Malafat acting as the person (MUT-1738)." },

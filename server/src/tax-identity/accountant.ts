@@ -19,8 +19,8 @@ export interface ClientTaxIdentityActor {
   userId: string;
 }
 
-export async function accountantTaxIdentityDoor(store: LedgerStore, baseStore: LedgerStore, plan: AccountantPlanConfig, userId: string, profileId: string, now: Date): Promise<ClientTaxIdentityActor> {
-  const grant = await clientDoor(store, baseStore, plan, userId, profileId, now);
+export async function accountantTaxIdentityDoor(store: LedgerStore, baseStore: LedgerStore, plan: AccountantPlanConfig, userId: string, profileId: string, now: Date, officeOn = false): Promise<ClientTaxIdentityActor> {
+  const grant = await clientDoor(store, baseStore, plan, userId, profileId, now, officeOn);
   const organization = await store.organizations.getById(profileId);
   if (!organization || !isBusinessProfile(organization)) throw new ApiError('NOT_FOUND', 'Not found');
   return { organization, grant, userId };

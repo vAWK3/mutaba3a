@@ -180,3 +180,57 @@ features:
       - The side shows Needs receipt with its count
       - Without receipt shows each currency's total and its category bars with %
       - No expense row without a receipt is shown
+  - id: office-migration
+    title: After the office migration an accountant keeps every client, number, note and range, now under their office (MUT-1547, scenario 13)
+    tier: secondary
+    tickets: [MUT-1547]
+    # Server data only: the portal specs run on a stub API, so this is checked on the QA server (the MUT-1547 migration
+    # applied, ACCOUNTANT_OFFICE on and off). The migration itself is proven by server/src/repositories/__tests__/migration-mut1547.test.ts.
+    manual: true
+    steps:
+      - Before the migration, sign in as a seeded accountant with clients, numbers, notes and edited ranges; note the desk
+      - Apply the migration and turn ACCOUNTANT_OFFICE on
+      - Open Client books, a client's drawer and the numbering ranges
+      - Turn ACCOUNTANT_OFFICE off and open them again
+    expect:
+      - The accountant has an office in the profile chip (their own Business profile, or a new one named from the office name)
+      - Every client, number, note and range is as before, with the flag on and with it off
+  - id: office-staff-managed-clients
+    title: Office staff see only the clients they manage; another client's address is not found (MUT-1549)
+    tier: secondary
+    tickets: [MUT-1549]
+    # Server only in MUT-1549 (PUT /v1/clients/{id}/manager, POST /v1/clients/manager-reassign, the staff scope); the
+    # portal's manager picker comes with the portal tickets, which automate this. Proven on the API by
+    # server/src/__tests__/routes-accountant-office.test.ts.
+    manual: true
+    steps:
+      - With ACCOUNTANT_OFFICE on, as an office partner with two clients and a staff member, make the staff member manager of one client
+      - Sign in as the staff member and open Client books
+      - Open the other client's book by its address
+      - As the partner, open all clients to the staff member; then close it again
+    expect:
+      - The staff member's Client books lists only the managed client
+      - The other client's address shows the profile's not-found
+      - With all clients open the staff member sees both; closed again, only the managed one
+  - id: office-desk-managers
+    title: An office partner sees each client's manager, changes it from the drawer and moves a member's clients (MUT-1552)
+    tier: secondary
+    tickets: [MUT-1552]
+    steps:
+      - Open Client books as an office partner
+      - Give a client to a staff member from the client drawer
+      - Move all of that member's clients back to the partners
+    expect:
+      - A Manager column names each client's manager, Partners when none
+      - The drawer's Manager picker sends PUT /v1/clients/<id>/manager and the row follows
+      - Move clients sends POST /v1/clients/manager-reassign and says how many moved
+  - id: office-desk-staff
+    title: Office staff open on My clients and cannot reassign (MUT-1552)
+    tier: secondary
+    tickets: [MUT-1552]
+    steps:
+      - Open Client books as office staff
+      - Look for reassign and a manager picker
+    expect:
+      - My clients is on and lists only the clients they manage
+      - No Move clients, and the drawer shows the manager's name, not a picker
