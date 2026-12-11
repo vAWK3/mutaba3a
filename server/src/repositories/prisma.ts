@@ -3746,6 +3746,13 @@ export class PrismaLedgerStore implements LedgerStore {
         if (audit.length > 0) await tx.auditEvent.createMany({ data: auditRows([...audit], at) });
         return { integration, grantsRevoked };
       }),
+    setReturnHosts: ({ id, hosts, at, audit }) =>
+      this.prisma.$transaction(async (tx) => {
+        if (!(await tx.integration.findUnique({ where: { id } }))) return null;
+        const integration = await tx.integration.update({ where: { id }, data: { returnHosts: hosts } });
+        if (audit.length > 0) await tx.auditEvent.createMany({ data: auditRows([...audit], at) });
+        return integration;
+      }),
   };
 
   readonly externalIdentities: ExternalIdentityRepository = {

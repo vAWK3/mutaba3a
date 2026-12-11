@@ -3,6 +3,17 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — A Malafat firm's invoicing setup is managed in Malafat (MUT-726)
+- Why: epic MUT-713 (ADR-513 d5, Basel 2026-12-11): MTB3A stores the setup; Malafat's Partner edits it from Malafat; branding comes only from Malafat's brand pack (MUT-1740).
+- `server/src/issuing/managed-by.ts`: `managedByOf` (a Malafat firm while MALAFAT_FIRM_ISSUING is on), the brand/invoicing field split, `MANAGED_IN_MALAFAT` and `FROM_BRAND_PACK` refusals.
+- Gate: two new accesses in `issuingProfileOf`. `setup` (business details, defaults, numbering, starting numbers, intro seen, Tax Authority connect and disconnect): on a managed firm a session gets 409 `MANAGED_IN_MALAFAT`, the delegated Partner passes (with the MUT-1738 step-up), any other delegated role 403 ROLE. `brand` (logo, signature, stamp): 409 on every door. Elsewhere both act as `settings`. Allocation decisions, uniform-file transmissions and the issued-elsewhere inbox keep `settings`.
+- Delegated writes keep brand fields as they stand: address, city, phone, email, website (details) and style, ink, accent, footer, signer, sign line (defaults) sent changed are 422 `FROM_BRAND_PACK` naming the field. Registered name (`legalName`), tax number, dealer type, bank details, language, VAT pricing and terms are Malafat's to set.
+- Reads: `GET /v1/issuer` (+ `sources` per field), `/v1/issuing/setup`, `/v1/issuing/settings`, `/v1/issuing/tax-authority` carry `managedBy: MALAFAT`.
+- Tax Authority from Malafat: `POST /v1/issuing/tax-authority/connect` takes `{returnTo}` (https, origin in the integration's `returnHosts`, else 422 `RETURN_TO_NOT_ALLOWED`); the callback sends the browser there with `taxAuthority=<outcome>`. The operator sets `returnHosts` with the Malafat-delegation switch (`POST /admin/v1/…/malafat-delegation` and `/v1/operator/…`, optional `returnHosts`; audited). Migration `20261212030000_mut726_integration_return_hosts`.
+- Event `issuing_setup_changed {managed_by, field}` (analytics 2.112.0), counted from the audit actions of setup writes.
+- API 1.391.0-mut726. Test helper `helpers/malafat-issuing.ts` sets a firm up from Malafat (key, step-up, details, numbering; brand seeded beneath the routes until MUT-1740).
+- Tests: `malafat-setup-managed.test.ts`; MUT-725 and MUT-1738 suites now set up from Malafat.
+
 ## 2026-12-11 — Malafat issues as the person, proven by a signed two-step assertion (MUT-1738)
 - Why: epic MUT-713 (ADR-513 d3). A delegated token carries no session, so MTB3A's two-step could never pass; a claim on the long-lived token would not prove a fresh two-step.
 - `PUT /v1/integration/step-up-key` (org API key, `integration:write`): Malafat registers a public EC P-256 JWK with a `kid`; a new kid keeps the previous key valid 24 h; a private key or another curve is 422 `STEP_UP_KEY_INVALID`; a kid naming another key is 409 `KID_TAKEN`. Audited `integration.step_up_key_registered`.

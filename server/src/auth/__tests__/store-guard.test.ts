@@ -262,6 +262,8 @@ describe('STORE_ACCESS', () => {
       'incomeInvoices.sameNumber',
       'incomeInvoices.saveSuggestion',
       'integrations.setDelegation',
+      // MUT-726: where a Tax Authority connect from Malafat may return.
+      'integrations.setReturnHosts',
       // MUT-1297: the copies intake (the webhook, the job) and its upkeep in the invoice sweep, across every profile.
       'invoiceCopies.addressByLocalPart',
       'invoiceCopies.countSince',

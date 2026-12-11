@@ -20,16 +20,22 @@ export type IssuingRefusalReason = (typeof COUNTED_REFUSALS)[number];
 export interface IssuingEvents {
   issued(event: { doc_type: Lowercase<IssuedDocType>; surface: IssuingSurface; managed_by: 'malafat' }): void;
   refused(event: { reason: Lowercase<IssuingRefusalReason>; surface: IssuingSurface }): void;
+  /** MUT-726: a change to a managed firm's invoicing setup (made from Malafat). */
+  setupChanged(event: { managed_by: 'malafat'; field: SetupChangeField }): void;
 }
+
+/** MUT-726: what part of the setup changed. */
+export type SetupChangeField = 'details' | 'defaults' | 'numbering' | 'starting_numbers' | 'tax_authority';
 
 export function loggedIssuingEvents(logger: Pick<Logger, 'info'>): IssuingEvents {
   return {
     issued: (e) => logger.info({ event: 'firm_document_issued', ...e }, 'firm_document_issued'),
     refused: (e) => logger.info({ event: 'issuing_refused', ...e }, 'issuing_refused'),
+    setupChanged: (e) => logger.info({ event: 'issuing_setup_changed', ...e }, 'issuing_setup_changed'),
   };
 }
 
-export const SILENT_ISSUING_EVENTS: IssuingEvents = { issued: () => {}, refused: () => {} };
+export const SILENT_ISSUING_EVENTS: IssuingEvents = { issued: () => {}, refused: () => {}, setupChanged: () => {} };
 
 /** Which app the call came from: Malafat acting as the person, the phone's device session, else the portal. */
 export function surfaceOf(auth: { via: unknown; session: { kind: string } | null }): IssuingSurface {

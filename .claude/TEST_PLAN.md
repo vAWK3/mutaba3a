@@ -6348,3 +6348,6 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 ## MUT-1738 Malafat step-up assertion
 - Server: `malafat-issuing-step-up.test.ts`: key registration (public P-256 only, 422/409, audit, rotation keeps the old key 24 h); delegated Partner and Bookkeeper issue invoice, receipt, credit note; Submitter 403 ROLE; delegated reads need no assertion; switch off 404; refusals for missing header, unknown or foreign key, wrong aud/iss/sub/tid, bad amr, expired, over 300 s, auth_time over 12 h, replayed jti; delegated `PUT /v1/issuer` needs it; the pure verifier. Server contract only, no recorded flow.
 
+## MUT-726 Setup managed in Malafat
+- Server: `malafat-setup-managed.test.ts`: `managedBy` on issuer (with sources), setup, settings, tax-authority; every setup write from a Partner session 409 MANAGED_IN_MALAFAT (details, defaults, logo/signature/stamp put+delete, numbering, starting numbers, intro seen, Tax Authority connect/disconnect); delegated Partner saves invoicing items, brand fields changed 422 FROM_BRAND_PACK, defaults letterhead refused, starting numbers saved, logo refused; step-up required; Bookkeeper and Submitter 403 ROLE; `returnTo` allowlist and the callback's redirect; `issuing_setup_changed` lines. Server contract only; the portal's read-only view is recorded with MUT-727.
+

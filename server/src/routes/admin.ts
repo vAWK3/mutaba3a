@@ -384,7 +384,7 @@ export function adminRoutes(options: AdminOptions): OpenAPIHono<AppEnv> {
         ...adminErrors,
       },
     }),
-    async (c) => c.json(await delegation.set(c.req.valid('param').organizationId, c.req.valid('json').enabled, ctxOf(c)), 200),
+    async (c) => c.json(await delegation.set(c.req.valid('param').organizationId, c.req.valid('json').enabled, ctxOf(c), c.req.valid('json').returnHosts), 200),
   );
 
   return app;

@@ -164,6 +164,8 @@ export interface IntegrationRecord {
   /** MUT-593 (ADR-254 D10): the operator's per-firm switch for delegated access; null = off. */
   delegationEnabledAt: Date | null;
   delegationEnabledBy: string | null;
+  /** MUT-726 (ADR-513 d5): the Malafat origins a Tax Authority connect started from Malafat may return to; set by the operator. */
+  returnHosts: string[];
 }
 
 export interface ConnectIntegrationInput {
@@ -432,6 +434,8 @@ export interface IntegrationRepository {
    * ends every live delegated grant for the tenant (reason `delegation_disabled`), so turning it on again revives none.
    */
   setDelegation(input: { id: string; enabled: boolean; by: string | null; at: Date; audit: AuditEventInput[] }): Promise<{ integration: IntegrationRecord; grantsRevoked: number } | null>;
+  /** MUT-726: the operator sets the origins a Tax Authority connect from Malafat may return to, with `audit`. */
+  setReturnHosts(input: { id: string; hosts: string[]; at: Date; audit: AuditEventInput[] }): Promise<IntegrationRecord | null>;
 }
 
 // ---- MUT-1738 (ADR-513 d3): Malafat's step-up keys and spent assertion ids ------------------------------------

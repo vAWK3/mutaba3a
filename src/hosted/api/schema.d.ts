@@ -26790,7 +26790,11 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["TaxAuthorityConnectRequest"];
+                };
+            };
             responses: {
                 /** @description Where to sign in */
                 200: {
@@ -26830,6 +26834,15 @@ export interface paths {
                 };
                 /** @description Conflict; `details.reason` says which (see the API description) */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -61936,6 +61949,15 @@ export interface components {
             /** @description MUT-1633: printed under the signature image. Additive since 1.361.0-mut1633. */
             signerName: string | null;
             version: number;
+            /**
+             * @description MUT-726 (ADR-513 d5): this firm’s invoicing setup is managed in Malafat (read-only here; Malafat’s Partner edits it). Absent elsewhere. Since 1.391.0-mut726.
+             * @enum {string}
+             */
+            managedBy?: "MALAFAT";
+            /** @description MUT-726: with `managedBy`, where each field comes from: `brand` = Malafat’s brand pack, `invoicing` = Malafat’s invoicing section. Since 1.391.0-mut726. */
+            sources?: {
+                [key: string]: "brand" | "invoicing";
+            };
         };
         /**
          * @description עוסק מורשה, עוסק פטור (receipts only), חברה, עמותה
@@ -62024,6 +62046,11 @@ export interface components {
             countryLocked: boolean;
             /** @description MUT-740: the countries whose invoicing rules are live on this server; clients offer issuing only for these. Additive since 1.147.0-mut740. */
             liveJurisdictions: string[];
+            /**
+             * @description MUT-726 (ADR-513 d5): this firm’s invoicing setup is managed in Malafat (read-only here; Malafat’s Partner edits it). Absent elsewhere. Since 1.391.0-mut726.
+             * @enum {string}
+             */
+            managedBy?: "MALAFAT";
         };
         IssuingNumberingRequest: {
             alreadyIssuing: boolean;
@@ -62116,6 +62143,11 @@ export interface components {
         IssuedDocType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST";
         IssuingSettings: {
             counters: components["schemas"]["IssuingCounter"][];
+            /**
+             * @description MUT-726: the numbering is managed in Malafat. Since 1.391.0-mut726.
+             * @enum {string}
+             */
+            managedBy?: "MALAFAT";
         };
         IssuingCounter: {
             docType: components["schemas"]["IssuedDocType"];
@@ -62777,6 +62809,11 @@ export interface components {
                  */
                 nextPlan: "solo" | "business" | "firm" | null;
             };
+            /**
+             * @description MUT-726 (ADR-513 d5): this firm’s invoicing setup is managed in Malafat (read-only here; Malafat’s Partner edits it). Absent elsewhere. Since 1.391.0-mut726.
+             * @enum {string}
+             */
+            managedBy?: "MALAFAT";
         };
         TaxAuthorityConnect: {
             /**
@@ -62784,6 +62821,10 @@ export interface components {
              * @description Open it in the browser: the Tax Authority sign-in
              */
             authorizeUrl: string;
+        };
+        TaxAuthorityConnectRequest: {
+            /** @description An https URL on an origin the operator allowed for this firm (422 RETURN_TO_NOT_ALLOWED otherwise); the callback sends the browser there with `taxAuthority=<outcome>`. Since 1.391.0-mut726. */
+            returnTo?: string;
         };
         AllocationDecisionRequest: {
             /** @description The Idempotency-Key of the issue request that was held */
@@ -65787,9 +65828,13 @@ export interface components {
             delegationEnabledAt: string | null;
             /** @description Members’ Malafat connections this change ended (0 when turning it on) */
             grantsRevoked: number;
+            /** @description MUT-726: where a Tax Authority connect from Malafat may return. Since 1.391.0-mut726. */
+            returnHosts: string[];
         };
         OperatorMalafatDelegationRequest: {
             enabled: boolean;
+            /** @description MUT-726: the Malafat origins (https://host) a Tax Authority connect started from Malafat may return to; omitted = unchanged. Since 1.391.0-mut726. */
+            returnHosts?: string[];
         };
         ConfidentialClient: {
             clientId: string;

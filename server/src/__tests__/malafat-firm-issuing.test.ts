@@ -5,6 +5,7 @@ import type { MalafatRole } from '../repositories/ports.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
 import { delegatedHarness, lawyer, malafatFirm, type DelegatedHarness, type MalafatFirm } from './helpers/delegated.js';
 import { json, read, type Person } from './helpers/oauth-agent.js';
+import { setUpFromMalafat } from './helpers/malafat-issuing.js';
 import { accountantHarness, businessOf, person as accountantPerson } from './helpers/accountants.js';
 import { stepOf, totpAt } from '../auth/totp.js';
 
@@ -39,10 +40,9 @@ type Firm = Awaited<ReturnType<typeof firmFor>>;
 
 const on = (p: Person, firm: MalafatFirm) => ({ ...p.cookie, 'x-mutaba3a-profile': firm.organizationId });
 
+/** MUT-726: the setup of a managed firm is saved by its Partner from Malafat; branding comes from the brand pack. */
 async function setUp(f: Firm) {
-  const as = on(f.partner, f.firm);
-  expect((await f.h.app.request('/v1/issuer', json(ISSUER, as, 'PUT'))).status).toBe(200);
-  expect((await f.h.app.request('/v1/issuing/numbering', json({ alreadyIssuing: false }, as, 'PUT'))).status).toBe(200);
+  await setUpFromMalafat(f.h, f.firm, f.partner);
 }
 
 /** An Owed on the matter, from a one-installment agreement Malafat writes with the firm's key. */
@@ -149,9 +149,10 @@ describe('MALAFAT_FIRM_ISSUING on (MUT-725)', () => {
     await setUp(f);
     const as = on(await member(f, 'BOOKKEEPER'), f.firm);
     expect((await f.h.app.request('/v1/issued-documents', { headers: as })).status).toBe(200);
+    // MUT-726: the setup of a Malafat firm is changed in Malafat (by its Partner), never from a portal or phone session.
     const put = await f.h.app.request('/v1/issuer', json(ISSUER, as, 'PUT'));
-    expect(put.status).toBe(403);
-    expect(await read(put)).toMatchObject({ error: { code: 'READ_ONLY_PROFILE', details: { reason: 'NOT_OWNER' } } });
+    expect(put.status).toBe(409);
+    expect(await read(put)).toMatchObject({ error: { code: 'CONFLICT', details: { reason: 'MANAGED_IN_MALAFAT' } } });
   });
 
   it('a free-standing document needs a matter of the document’s client (AC5)', async () => {
