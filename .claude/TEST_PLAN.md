@@ -158,6 +158,7 @@ the M1 exit criterion, the e2e scripts above are the Money v1 one.
 Built under a disk hold: only `npm run seo:test` ran. Needs `npm ci`, then through heavy: `npm run lint`, `npm run typecheck`, `npx vitest run scripts/__tests__/prerender-guard.test.ts scripts/__tests__/check-bundles.test.ts scripts/__tests__/vite-config.test.ts scripts/__tests__/i18n-keys.test.ts src/pages/landing src/lib/i18n --maxWorkers=3`, `npm run build:web`, `npx tsx scripts/check-bundles.ts --dist dist-web`.
 - Pure: `scripts/prerender/__tests__/seo.test.mjs` (registry, hreflang per page languages, head, sitemap, robots, 404, plan, serve-dist resolver, netlify.toml has no fallback).
 - Guard: `scripts/__tests__/prerender-guard.test.ts`. Routing and language: `marketingPath.test.ts`, `LandingProviders.test.tsx`.
+- MUT-1043 (2026-12-11, ADR-507): `src/pages/landing/__tests__/hydration.test.tsx` (`hydratesCleanly` per visit; six pages hydrate their server render with no recoverable error and keep their element), `scripts/prerender/__tests__/hydration.test.mjs` (`missingLocalUrls`, the mount attribute; run with `npx tsx --test`), `scripts/__tests__/legacy-noindex.test.ts` (noindex on the legacy host only). `npm run build:web` fails a page that does not hydrate in Chromium.
 - Release-QA app `web-built` (builds, then serves dist-web on :5189): `web-built.seo.{rendered-without-js,english-url,sitemap-and-robots,unknown-404}`, never run.
 
 ---
