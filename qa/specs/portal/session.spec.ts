@@ -79,7 +79,7 @@ test('Sign out: a failure keeps you signed in and says so; then it ends the sess
     await youRow(page, 'Sign out').click();
     await expect(page.getByRole('alert')).toContainText("Couldn't sign out. Check your connection and try again.");
     // Still signed in, on the Sign out or close account screen where Sign out was pressed
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/you/account/end`));
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/settings/end`));
     await expect(youRow(page, 'Sign out')).toBeEnabled();
   });
 
