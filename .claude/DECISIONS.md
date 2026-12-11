@@ -7569,6 +7569,8 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 
 **Decision:**
 1. Contract 2.13.0 (`docs/analytics/events.json`) adds `pilot_billing_opened` (`days_left`), `pilot_plans_viewed`, `pilot_contact_tapped`, `pilot_first_scan_saved` and `pilot_first_invoice_issued` (`hours_since_start`), and `pilot_usage_near_cap` (`limit`), for portal, iOS and Android. The `pilot_` prefix is the tag. The cohort is never sent: it is free text, and the contract allows only enums, booleans, integers and currencies.
+
+   **Override (2026-12-11, MUT-1663, contract 2.93.0; brief `.claude/designs/pilot-events-cohort.md`, approved by Basel 2026-12-10):** the six events now carry `cohort` as the contract's enum (`dec_2026` | `other`, the same one ADR-388 gave the pilot-end events), through `pilotCohortOf` on the portal and `pilotCohortValue` on the phone. The free-text slug is still never sent; a cohort the contract doesn't list reads `other`. Why: the Dec-2026 pilot dashboard (PostHog 304889, dashboard 1200002) could not separate the testers from everyone else who opted in. Events sent before 2.93.0 have no `cohort`; nothing is backfilled.
 2. The server sends no event (ADR-090). It gives clients what they need to send them once and with timing: `GET /v1/billing` `pilot.startedAt` (the first pilot grant, kept across an extension) and `pilot.firstScanAt` / `firstInvoiceAt` (the first SCAN and DOCUMENT_ISSUED usage events as the payer). A client sends a "first" event when the field was null at its last read.
 3. Release-only as every event (ADR-236), behind the person's opt-in.
 
@@ -9181,6 +9183,17 @@ MUT-1209 ticket; `docs/moments/README.md` "The catalog tips". Number: renumber a
 
 **Consequences:** catalog 1.6.0, API 1.341.0-mut1209, analytics contract 2.58.0. The phone re-syncs the catalog and renders the phone tips.
 
+## ADR-502: Books check and To review may read the person's other profiles, only their own, by name only (MUT-1363, MUT-1364; epic MUT-1362; amends ADR-432, ADR-099, ADR-163), 2026-12-11
+Basel, 2026-12-07: the same expense saved in two of one person's profiles counts twice; warn at upload and add a Books check rule. Profiles are isolated by design (every store method takes one `organizationId`). Renumber at merge if another branch took 502. Design: `.claude/designs/mut-1362/adr-draft.md`.
+
+1. **Sibling set** (`books-check/siblings.ts`, MUT-1363): the profiles with the same creator (`profileOwnerOf`), excluding itself and any Malafat firm. A client's books reached through an accountant grant, and a profile shared with the person, have another creator, so they are never siblings. Decided from the profile, not the caller. What a caller may see of them is narrower: `ownedSiblings` keeps the ones the caller owns (`ownsProfile`), so a co-owner of one profile never learns the creator's others.
+2. **Reads are narrow.** To review's row carries `alsoIn {profileId, profileName}` from one batched `profilesHoldingHashes` read per page (live READY receipts, same `contentSha256`, oldest holder). Name and id only: never an amount, vendor or date.
+3. **R8 (MUT-1364, `ENGINE_VERSION` 4).** The engine stays pure: `Snapshot.siblings` carries only the sibling rows that can match (files with one of this profile's hashes, expenses in its (currency, amount) buckets, same window), from one `booksCheck.siblingRows` read. Same file is EXACT, R6's purchase test SUGGESTED; one key per pair (ids sorted), emitted by each profile's run; the fingerprint covers both sides. Never in Fix all, never applied by a job.
+4. **One write across profiles: `KEEP_ONE_OF_PAIR`** (`keepIn: here|other`). The copy on the side not kept is deleted (existing soft-delete, 30-day Undo) in its own profile, re-checked in the request: the caller owns **that** profile (`ownsProfile`; this overrides the draft's "owns both", following the ux.md §4 flag and the dispatch's planner guard: a co-owner may drop the copy in the profile they own, never in one they don't), the two are still siblings, both sides' versions match the fingerprint, the month is open there and no bill posted it. Undo steps name their profile and need an owner of it; the audit row is written in both profiles.
+5. **"Both are right"** is stored in both profiles (same key and fingerprint) when the caller owns the other; Restore takes back both. The report's `otherProfile.name` is null unless the caller owns that profile; `keepIn` lists only the sides the caller may keep.
+
+**Consequences:** first code that reads another profile's rows, guarded by `siblings.ts` and its tests (co-owner of one side, accountant, share, deleted and PENDING receipts, another owner). Receipts uploaded before MUT-1092 with no hash never match by file. API 1.374.0-mut1363 (additive `alsoIn.profileId`), contract 2.92.0 (`review_also_in_opened`).
+
 ## ADR-501: One payment-account entity serves "how was it paid", cheques, cheque books and feeds; a card names its issuer (MUT-1639, epic MUT-1402; builds on ADR-482, ADR-488), 2026-12-11
 Basel, 2026-12-10 (epic cross-reference, decision 4): one per-profile payment account instead of four descriptions of it. Renumber at merge if another branch took 501.
 
@@ -9329,14 +9342,16 @@ Number: renumber at merge if another branch took 487. Plan `.claude/designs/mut-
 **Decision:**
 1. **There is no global current profile.** Capture's profile is the recording profile. Each browsing page (Income, Expenses, Customers, the entries sheet, and the iPad Home feed card) has its own profile. Reports, Unsorted, reminders and the accountant desk stay cross-profile.
 2. **One switcher, the top-bar profile chip** (`ProfileChip`). It sits on the trailing edge of the top bar on Capture, on every page and in the sheet's header, and a tap opens the profile list (Personal first, role dot, check). On Capture the chip *is* the recording profile, with Unsorted and This profile in its list. Capture's pill under the amount is removed. **This overrides the 2026-11-20 rule "no profile pill in the header" (MUT-629 memory)** by Basel's word of 2026-12-09. `ActiveProfilePill` is deleted. The You pages (Account, Ways to log) carry no chip (ADR-472).
-3. **Reset (R):** a page opened from the bar starts on Capture's profile every time. A pick holds within the visit (detail and back), and a deep link or notification opens on the profile it names. The entries sheet starts on the profile of the entry its strip shows. `activeProfileIdProvider` and `receiptsProfileIdProvider` are retired for `pageProfileIdProvider(page)`.
+3. **Reset (R):** a page opened from the bar starts on Capture's profile every time. A pick holds within the visit (detail and back), and a deep link or notification opens on the profile it names. The feed sheet starts on Capture's profile (the Saved chip's entry when opened from the chip). `activeProfileIdProvider` and `receiptsProfileIdProvider` are retired for `pageProfileIdProvider(page)`.
 4. **The Expenses badge counts To review across all profiles** (keeps D3 of 2026-11-20). The Expenses chip's list shows each profile's count. One fetch: `receiptsToReviewByProfileProvider`, with the total as its sum.
 5. **The bar follows Capture's profile kind** (`kindOf`, one definition from `isPersonalBooks`; signed out counts as personal):
    - Business and firm: Income · Expenses · keypad · Customers · More.
    - Personal: Income · Expenses · keypad · More. The keypad stays centred and More takes the freed width. Income is hidden when the profile's income rules allow no Received.
    - A firm submitter: Expenses · keypad · More.
    - Unsorted keeps the default profile's bar.
-6. **The feed:** the Last saved strip above the bar opens the entries sheet (the MUT-1536 pick, Bar Pages option 1). iPad keeps the feed card beside Capture (MUT-968).
+6. **The feed:** a swipe up on Capture's bar (or a tap on its grabber, or the Saved chip after a save) opens the feed sheet «ما سجّلته» (MUT-1554, Bar Pages option 3; Claude Design ChipSpec/SheetSpec). The sheet header carries the `ProfileChip` (`ProfilePage.entries`, MUT-1532). iPad keeps the feed card beside Capture (MUT-968), which carries the same chip.
+
+**Override (2026-12-11, Basel's word of 2026-12-09):** points 3 and 6 first said a "Last saved" strip above the bar opens an entries sheet (MUT-1538). Basel dropped the strip and its reserved room for the grabber design ("de-clutter, add as little as possible"); MUT-1554 built it and MUT-1538 closed as won't do. `.claude/designs/mut-1530/` keeps the strip text as history under a superseded note.
 
 **Alternatives rejected:**
 - One global profile (QuickBooks-style): Basel ruled it out, because cross-profile pages would lie.

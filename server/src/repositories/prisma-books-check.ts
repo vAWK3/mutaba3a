@@ -91,6 +91,36 @@ export function prismaBooksCheck(db: () => PrismaClient): BooksCheckRepository {
       };
     },
 
+    siblingRows: async (organizationIds, filter) => {
+      if (organizationIds.length === 0) return [];
+      const prisma = db();
+      const orgs = { in: [...organizationIds] };
+      // Indexes: (organizationId, contentSha256) for the files, (organizationId, occurredOn) for the expenses.
+      const [receipts, expenses] = await Promise.all([
+        filter.hashes.length
+          ? prisma.expenseReceipt.findMany({
+              where: {
+                organizationId: orgs,
+                contentSha256: { in: [...filter.hashes] },
+                deletedAt: null,
+                status: 'READY',
+                OR: [{ filingStatus: 'TO_REVIEW' }, { createdAt: { gte: filter.bounds.receiptsCreatedSince } }, { expense: { is: { occurredOn: { gte: filter.bounds.expensesFrom } } } }],
+              },
+            })
+          : [],
+        filter.amounts.length ? prisma.expense.findMany({ where: { organizationId: orgs, deletedAt: null, occurredOn: { gte: filter.bounds.expensesFrom }, amountMinor: { in: [...filter.amounts] } } }) : [],
+      ]);
+      const onExpenses = expenses.length
+        ? await prisma.expenseReceipt.findMany({ where: { expenseId: { in: expenses.map((e) => e.id) }, deletedAt: null, status: 'READY' }, select: { id: true, expenseId: true, organizationId: true } })
+        : [];
+      return organizationIds.map((organizationId) => ({
+        organizationId,
+        receipts: receipts.filter((r) => r.organizationId === organizationId).map(toExpenseReceipt),
+        expenses: expenses.filter((e) => e.organizationId === organizationId),
+        receiptsOnExpenses: onExpenses.flatMap((r) => (r.organizationId === organizationId && r.expenseId ? [{ id: r.id, expenseId: r.expenseId }] : [])),
+      }));
+    },
+
     dismissals: async (organizationId) => db().booksCheckDismissal.findMany({ where: { organizationId }, select: { subjectKey: true, dataFingerprint: true } }),
 
     startRun: (input, staleBefore) =>

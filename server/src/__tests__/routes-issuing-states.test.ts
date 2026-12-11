@@ -55,9 +55,21 @@ describe('issued documents by status over the routes (MUT-1641)', () => {
     expect((await list(h, w, 'state=paid')).map((d) => d.id)).toEqual([receipt.id]);
     expect(await list(h, w, 'state=cancelled')).toEqual([]);
     expect((await list(h, w, '')).find((d) => d.id === sent.id)!.delivery).toMatchObject({ state: 'SENT', to: 'dana@example.com', sendCount: 2 });
-    expect(await counts(h, w)).toEqual({ all: 3, unpaid: 2, overdue: 0, paid: 1, cancelled: 0, notSent: 2 });
-    expect(await counts(h, w, 'notSent=true')).toEqual({ all: 2, unpaid: 1, overdue: 0, paid: 1, cancelled: 0, notSent: 2 });
+    expect(await counts(h, w)).toEqual({ all: 3, unpaid: 2, overdue: 0, paid: 1, cancelled: 0, notSent: 2, months: [{ month: '2026-11', count: 3 }] });
+    expect(await counts(h, w, 'notSent=true')).toEqual({ all: 2, unpaid: 1, overdue: 0, paid: 1, cancelled: 0, notSent: 2, months: [{ month: '2026-11', count: 2 }] });
     expect(await counts(h, w, 'docType=RECEIPT')).toMatchObject({ all: 1, paid: 1 });
+  });
+
+  it('months lists only months with documents, newest first, under the search but never the month itself (MUT-1700)', async () => {
+    const h = harness();
+    const w = await world(h);
+    await w.issue({ documentDate: '2026-09-14' });
+    await w.issue();
+    await w.issue();
+    expect((await counts(h, w)).months).toEqual([{ month: '2026-11', count: 2 }, { month: '2026-09', count: 1 }]);
+    // A month chosen narrows the chips, not the menu.
+    expect(await counts(h, w, 'from=2026-09-01&to=2026-09-30')).toMatchObject({ all: 1, months: [{ month: '2026-11', count: 2 }, { month: '2026-09', count: 1 }] });
+    expect((await counts(h, w, 'q=zzz')).months).toEqual([]);
   });
 
   it('overdue turns at midnight in the profile\'s timezone (Asia/Jerusalem), not the server\'s', async () => {
@@ -80,7 +92,7 @@ describe('issued documents by status over the routes (MUT-1641)', () => {
     await w.issue();
     expect(await list(h, w, 'notSent=true')).toHaveLength(1);
     // No due date given: it falls due on its own date (5 November), before today.
-    expect(await counts(h, w, 'notSent=true')).toEqual({ all: 1, unpaid: 1, overdue: 1, paid: 0, cancelled: 0, notSent: null });
+    expect(await counts(h, w, 'notSent=true')).toEqual({ all: 1, unpaid: 1, overdue: 1, paid: 0, cancelled: 0, notSent: null, months: [{ month: '2026-11', count: 1 }] });
   });
 
   it('the log lists issue, send and payment with time and user; an accountant sees the state and the log, never the address', async () => {

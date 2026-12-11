@@ -83,3 +83,23 @@ test('What Claude logged is reviewed in the To review drawer like any other sour
     await expect(page.getByRole('button', { name: `Entry ${CLAUDE_PARTY}` })).toHaveCount(0);
   });
 });
+
+test('A receipt already in another profile says Also in Personal; Open, then Keep here files it once', { tag: '@portal.review.also-in-profile' }, async ({ page, step }) => {
+  const api = new ReviewApi({ alsoIn: true });
+  await step('Open To review: the row carries the chip and Open, not Confirm', async () => {
+    await api.open(page);
+    const row = page.getByRole('listitem').filter({ hasText: PARTIES[1] });
+    await expect(row).toContainText('Also in Personal');
+    await expect(row.getByRole('button', { name: 'Open' })).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Confirm' })).toHaveCount(0);
+  });
+  await step('Press Open: the drawer says Also in Personal', async () => {
+    await page.getByRole('listitem').filter({ hasText: PARTIES[1] }).getByRole('button', { name: 'Open' }).click();
+    await expect(page.getByRole('dialog').getByRole('note')).toContainText('Also in Personal');
+  });
+  await step('Press Keep here: filed once, the row leaves', async () => {
+    await page.getByRole('dialog').getByRole('button', { name: 'Keep here' }).click();
+    await expect.poll(() => api.calls('POST', /\/review\/confirm$/).length).toBe(1);
+    await expect(page.getByRole('button', { name: `Receipt ${PARTIES[1]}` })).toHaveCount(0);
+  });
+});

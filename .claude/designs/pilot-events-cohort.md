@@ -1,6 +1,6 @@
 # Design brief: the cohort on all pilot events (contract 2.90.0)
 
-Status: **draft, waiting for Basel's approval** (CLAUDE.md Phase 1). Ticket: not yet filed (MUT, under epic MUT-751 or MUT-1101; Basel picks).
+Status: **approved by Basel 2026-12-10; built 2026-12-11** as MUT-1663 (epic MUT-751). The contract is 2.93.0, not 2.90.0: 2.90.0 to 2.92.0 were taken before the build.
 Date: 2026-12-10.
 
 ## Problem

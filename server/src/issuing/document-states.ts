@@ -41,6 +41,19 @@ export interface IssuedDocumentCounts {
   notSent: number | null;
 }
 
+/** MUT-1700: one month of the documents list's month menu: `YYYY-MM` of the document date, and how many documents it holds. */
+export interface IssuedMonthCount {
+  month: string;
+  count: number;
+}
+
+/** MUT-1700: the months that have a document, newest first (document dates are already the profile's day). */
+export function countMonths(documentDates: readonly string[]): IssuedMonthCount[] {
+  const counts = new Map<string, number>();
+  for (const date of documentDates) counts.set(date.slice(0, 7), (counts.get(date.slice(0, 7)) ?? 0) + 1);
+  return [...counts].sort(([a], [b]) => b.localeCompare(a)).map(([month, count]) => ({ month, count }));
+}
+
 const unpaid = (row: StatusRow) => row.settlement === 'OPEN' || row.settlement === 'PARTLY_PAID';
 
 function matchesState(row: StatusRow, state: IssuedStateFilter): boolean {

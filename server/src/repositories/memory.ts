@@ -375,7 +375,7 @@ import { planRelease, splitCredit } from '../issuing/credit-split.js';
 import { currentConsent } from '../issuing/consent.js';
 import { deliveryOf, type DeliveryCopy } from '../issuing/delivery.js';
 import { documentEventsOf, type DocumentEvent } from '../issuing/document-events.js';
-import { countStates, matchesStatus, type StatusRow } from '../issuing/document-states.js';
+import { countMonths, countStates, matchesStatus, type StatusRow } from '../issuing/document-states.js';
 import { stateOf } from '../issuing/settlement.js';
 import { compareIssued, cursorKeyOf, cursorRow, DEFAULT_ISSUED_SORT, matchesSearch, parseSearch, type SearchableDocument } from '../issuing/list-filter.js';
 import { blocksCancel, paymentRequestFacts, referringToRequest, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
@@ -727,6 +727,11 @@ export class MemoryLedgerStore implements LedgerStore {
       return { kind: 'created', organization: { ...organization }, membership: { ...membership } };
     },
     countOwnedBy: async (userId) => this.ownedCount(userId),
+    listOwnedBy: async (userId) =>
+      [...this.orgs.values()]
+        .filter((o) => profileOwnerOf(o) === userId)
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id))
+        .map((o) => ({ ...o })),
     updateOwned: async (id, ownerUserId, expectedVersion, patch: UpdateOwnedOrganizationPatch, preset, at, audit) => {
       const org = this.orgs.get(id);
       // MUT-373 (OV2): the creator, or a co-owner — ownsProfile, the same rule the Postgres query spells out.
@@ -2597,6 +2602,16 @@ export class MemoryLedgerStore implements LedgerStore {
           .filter((d) => matchesSearch(search, this.searchable(d, statusOf.get(d.id))))
           .map((d) => statusOf.get(d.id)!),
         options,
+      );
+    },
+    months: async (organizationId, filter, options) => {
+      const statusOf = this.issuedStatusRows(organizationId, options.today);
+      const search = parseSearch(filter.q);
+      return countMonths(
+        this.issuedFiltered(organizationId, filter)
+          .filter((d) => matchesSearch(search, this.searchable(d, statusOf.get(d.id))))
+          .filter((d) => !options.notSent || statusOf.get(d.id)?.delivery === 'NOT_SENT')
+          .map((d) => d.documentDate),
       );
     },
     documentEvents: async (organizationId, documentId) => {
@@ -6697,6 +6712,14 @@ export class MemoryLedgerStore implements LedgerStore {
     getForJob: async (id) => {
       const r = this.expReceipts.get(id);
       return r ? { ...r } : null;
+    },
+    profilesHoldingHashes: async (organizationIds, hashes) => {
+      const orgs = new Set(organizationIds);
+      const wanted = new Set(hashes);
+      return [...this.expReceipts.values()]
+        .filter((r) => orgs.has(r.organizationId) && !r.deletedAt && r.status === 'READY' && r.contentSha256 && wanted.has(r.contentSha256))
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id))
+        .map((r) => ({ id: r.id, organizationId: r.organizationId, contentSha256: r.contentSha256 as string, createdAt: r.createdAt }));
     },
     existingContentHashes: async (organizationId, hashes, since) => {
       const wanted = new Set(hashes);
