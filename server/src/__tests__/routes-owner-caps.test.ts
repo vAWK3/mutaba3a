@@ -59,6 +59,17 @@ describe('the cap by plan', () => {
     expect((await read(over)).error.details).toMatchObject({ reason: 'OWNER_LIMIT', limit: partners + 1, plan: tier.toLowerCase() });
   });
 
+  // MUT-1722 (ADR-512 B7): a Malafat-covered profile takes Firm's co-owners, whatever its creator's own plan.
+  it('a Malafat-connected profile of a Starter creator has Firm’s 3 co-owners', async () => {
+    const h = harness();
+    const { o, profileId } = await owner(h, null);
+    await h.store.integrations.connect({ organizationId: profileId, provider: 'MALAFAT', externalTenantId: `t-1722-${++seq}`, displayName: 'Firm', connectedByApiKeyId: null, at: T0 } as Loose);
+    expect((await profileIn(h, o, profileId)).ownerLimit).toBe(4);
+    for (let i = 0; i < 3; i += 1) expect((await invite(h, o, profileId, `m${i}@studio.ps`)).status).toBe(201);
+    const over = await invite(h, o, profileId, 'over@studio.ps');
+    expect((await read(over)).error.details).toMatchObject({ reason: 'OWNER_LIMIT', limit: 4, plan: 'malafat' });
+  });
+
   it('with PAID_BUSINESS_CAPS off, every plan keeps the legacy three and no plan is named', async () => {
     const h = harness({ paidBusinessCaps: false });
     const { o, profileId } = await owner(h, 'SOLO');
@@ -113,7 +124,7 @@ describe('ownerCapForPlan', () => {
     expect(ownerCapForPlan('firm', true, PLAN_LIMITS)).toBe(4);
     expect(ownerCapForPlan('solo', false, PLAN_LIMITS)).toBeNull();
     expect(ownerCapForPlan('freelancer', true, PLAN_LIMITS)).toBeNull();
-    expect(ownerCapForPlan('malafat', true, PLAN_LIMITS)).toBeNull();
+    expect(ownerCapForPlan('malafat', true, PLAN_LIMITS)).toBe(4); // MUT-1722: Firm's co-owners
     expect(ownerCapForPlan('none', true, PLAN_LIMITS)).toBeNull();
     expect(ownerCapForPlan(null, true, PLAN_LIMITS)).toBeNull();
   });

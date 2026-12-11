@@ -13,7 +13,7 @@ import { ApiError, ownedProfileConflict } from '../errors.js';
 import { featureActions, featureOf, type FeatureActionOptions } from '../operator/actions/features.js';
 import { termsAccepted, type CurrentTerms } from '../legal.js';
 import { MAX_PROFILE_OWNERS } from '../co-owners.js';
-import { businessCapFor } from '../billing/owner-cap.js';
+import { businessCapFor, storeBusinessCapOf } from '../billing/owner-cap.js';
 import { handoverRefusalError } from './owner-invites.js';
 import { MAX_OWNED_PROFILES } from './profiles.js';
 import { personalProfileFor, profileOwnerOf } from '../personal-profile.js';
@@ -393,7 +393,7 @@ export function adminUserRoutes(options: AdminUserOptions): OpenAPIHono<AppEnv> 
         fromUserId: null,
         toUserId,
         maxOwnedProfiles: c.get('maxOwnedProfiles') ?? MAX_OWNED_PROFILES,
-        businessCap: cap?.cap ?? null,
+        businessCap: storeBusinessCapOf(cap),
         reason: 'operator',
         at: now,
         actor: { actorType: 'ADMIN', actorId: null, requestId: c.get('requestId') },

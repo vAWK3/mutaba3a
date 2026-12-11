@@ -3,6 +3,14 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — Malafat covers only its connected profile, at Firm's limits (MUT-1722, epic MUT-1368, ADR-512)
+- `usage/caps.ts` `limitsPlanOf`: plan `malafat` reads the Firm row on every meter and stock (was: no caps, Business for emailed receipts only). Hard caps as Firm: AI reads, emailed receipts, accountant messages, SMS; documents and scans count, never refuse. AI reads now open on Malafat profiles, up to Firm's number.
+- The entitlement stays `MALAFAT`, `tier: null`: `currentPlanOf` never names Firm from it.
+- Businesses: `billing/owner-cap.ts` `businessCapFor` returns `uncounted` (the creator's Malafat-connected businesses); POST /v1/profiles subtracts them; handovers (operator and owner invite) pass `storeBusinessCapOf` (cap + uncounted) to the store's own count.
+- Owner seats: `profileOwnerCap` (owner invites, GET /v1/profiles/:id) and `/v1/me` give a Malafat-connected profile Firm's co-owners (3 + creator). Members: `firm-members.ts` `seatsOf` reads `stockLimitOf(plan, 'members')` (Malafat → 5).
+- No migration, no env var, no contract change (values only: `ownerLimit` and the usage limits a Malafat profile reports).
+- Files: server/src/usage/caps.ts, billing/owner-cap.ts, routes/{me,profiles,owner-invites,admin-users,firm-members,receipt-email}.ts. Tests: usage/pure.test.ts, starter-caps.test.ts, routes-owner-caps.test.ts, routes-receipt-email.test.ts, accountant-messages rules.test.ts. QA: portal-selfservice.usage.malafat-firm-caps.
+
 ## 2026-12-11 — The Firm plan is the person's: a Firm subscription covers every profile its payer owns (MUT-962, epic MUT-1368, ADR-512)
 - `billing/entitlement.ts` `subscriptionCovers`: the payer's own profiles, for every tier; a stored tie counts only on an owner-less operator firm (compat). Coverage of every owned profile is unchanged (the old rule already reduced to "paid by the owner" there); the truth table is in `entitlement.test.ts` (MUT-962 block).
 - `billing/stripe/mirror.ts`: the `FIRM_WITHOUT_ORG` note is gone (Firm without a profile is the normal case). `stripe/sync.ts` `reachedProfiles`: stores the tie only for an owner-less operator firm, null otherwise; `ORG_NOT_OWNED_BY_PAYER` stays for a stranger's profile.

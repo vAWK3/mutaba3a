@@ -9,7 +9,7 @@ import { requestClientIp, sessionDigest } from '../auth/sessions.js';
 import type { TurnstileVerifier } from '../auth/turnstile.js';
 import { normalizeEmail, type PasswordHasher } from '../auth/users.js';
 import { MAX_PROFILE_OWNERS } from '../co-owners.js';
-import { businessCapFor, creatorOwnerCap } from '../billing/owner-cap.js';
+import { businessCapFor, profileOwnerCap, storeBusinessCapOf } from '../billing/owner-cap.js';
 import { nextPlanFor, planLimitError } from '../billing/plan-limit.js';
 import type { HandoverRefusal } from '../co-owners.js';
 import { ownedProfileCap } from './profiles.js';
@@ -278,7 +278,7 @@ export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono
   async function answerHandover(c: Context<AppEnv>, user: UserRecord, by: { inviteId: string } | { tokenDigest: string }, answer: 'accept' | 'decline'): Promise<Extract<AnswerHandoverResult, { kind: 'accepted' | 'already_accepted' | 'declined' }>> {
     const now = c.get('now')();
     const cap = answer === 'accept' ? await businessCapFor(store, user.id, now) : null;
-    const result = await store.ownerInvites.answerHandover({ by, userId: user.id, answer, at: now, maxOwnedProfiles: ownedProfileCap(c), businessCap: cap?.cap ?? null, requestId: c.get('requestId') });
+    const result = await store.ownerInvites.answerHandover({ by, userId: user.id, answer, at: now, maxOwnedProfiles: ownedProfileCap(c), businessCap: storeBusinessCapOf(cap), requestId: c.get('requestId') });
     switch (result.kind) {
       case 'accepted':
         await sendHandedOver(c, result.invite.id, result.organization, result.fromUserId, user);
@@ -336,7 +336,8 @@ export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono
       const token = generateSetupToken();
       const requestId = c.get('requestId');
       // MUT-704: the seats follow the creator's plan (the main owner is the creator): Solo none, Business and Firm two.
-      const { cap: planCap, plan } = await creatorOwnerCap(store, user.id, now);
+      // MUT-1722: a Malafat-covered profile takes Firm's.
+      const { cap: planCap, plan } = await profileOwnerCap(store, organization, user.id, now);
       const result = await store.ownerInvites.invite({
         organizationId: organization.id,
         actorId: user.id,

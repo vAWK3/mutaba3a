@@ -8,7 +8,6 @@ import { defaultDisplayName } from '../auth/self-service.js';
 import { isSamePortalOrigin, requestClientIp, sessionDigest } from '../auth/sessions.js';
 import { normalizeEmail, type PasswordHasher } from '../auth/users.js';
 import { nextPlanFor, planLimitError } from '../billing/plan-limit.js';
-import { LIMITED_PLANS } from '../billing/plan-limits.js';
 import { limitsOf } from '../billing/plan-limits-store.js';
 import type { Mailer } from '../email/ports.js';
 import { ApiError } from '../errors.js';
@@ -31,6 +30,7 @@ import { ClientReleaseSchema, CurrencySchema, ErrorEnvelopeSchema, NewPasswordSc
 import { staleTerms, termsAcceptanceOf } from '../terms-acceptance.js';
 import { isValidTimezone } from '../dates.js';
 import { payerPlanOf } from '../usage/plan-of.js';
+import { stockLimitOf } from '../usage/caps.js';
 import { PERSON } from './security.js';
 
 /**
@@ -172,11 +172,10 @@ export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<A
     return auth;
   }
 
-  /** The plan's staff seats for this firm: its payer's `members` limit, or null where no plan row applies (Malafat, no plan). */
+  /** The plan's staff seats for this firm: its payer's `members` limit (Malafat: Firm's, MUT-1722), or null where no plan row applies. */
   async function seatsOf(organization: Organization, now: Date): Promise<{ cap: number | null; plan: Awaited<ReturnType<typeof payerPlanOf>> }> {
     const plan = await payerPlanOf(store, organization, now);
-    const limited = (LIMITED_PLANS as readonly string[]).includes(plan);
-    return { plan, cap: limited ? (await limitsOf(store, now))[plan as (typeof LIMITED_PLANS)[number]].members : null };
+    return { plan, cap: stockLimitOf(plan, 'members', await limitsOf(store, now)) };
   }
 
   /** Both budgets are spent by every attempt, a refused one included. */

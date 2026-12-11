@@ -245,14 +245,17 @@ export async function buildMe(
       : { state: 'NONE', source: null, until: null, cancelAtPeriodEnd: false };
   // MUT-704: the caller's own plan (over the profiles they created, as personPlanOf) decides how many owners their businesses may have.
   const createdByCaller = entitlements ? loaded.filter(({ organization }) => profileOwnerOf(organization) === user.id).flatMap(({ organization }) => entitlements.get(organization.id) ?? []) : [];
-  const planOwnerCap = entitlements && createdByCaller.length > 0 ? ownerCapForPlan(currentPlanOf(createdByCaller), store.billing.paidBusinessCaps, await limitsOf(store, planAt)) : null;
+  const ownerCapLimits = entitlements && createdByCaller.length > 0 ? await limitsOf(store, planAt) : null;
+  const planOwnerCap = ownerCapLimits ? ownerCapForPlan(currentPlanOf(createdByCaller), store.billing.paidBusinessCaps, ownerCapLimits) : null;
+  // MUT-1722 (ADR-512 B7): a Malafat-covered profile takes Firm's owner seats, whatever the creator's own plan.
+  const malafatOwnerCap = ownerCapLimits ? ownerCapForPlan('malafat', store.billing.paidBusinessCaps, ownerCapLimits) : null;
   // MUT-959: the owners' `team_access`, one read per owner whose flag matters (firm.ts `teamFeaturesOn`).
   const teamOrganizations = new Map((await withOwnerTeamAccess(store, loaded.map(({ organization }) => organization))).map((o) => [o.id, o]));
   const profiles = loaded.map(({ organization: row, membership, malafatConnected }) => {
     const organization = teamOrganizations.get(row.id) ?? row;
     const entitlement = entitlements?.get(organization.id);
     return {
-      ...hostedProfileFor(organization, malafatConnected ? 'MALAFAT' : null, user.id, membership, ownerEntries, logoIds.has(organization.id), invites, planOwnerCap),
+      ...hostedProfileFor(organization, malafatConnected ? 'MALAFAT' : null, user.id, membership, ownerEntries, logoIds.has(organization.id), invites, malafatConnected ? malafatOwnerCap : planOwnerCap),
       billing: entitlement ? serializeEntitlement(entitlement) : null,
       ...(taxStates && isBusinessProfile(organization) ? { taxIdentityState: taxIdentityStateOf(taxStates.get(organization.id)) } : {}),
       ...(businessDetailsOn ? { customersPayByTransfer: customersPayByTransferOf(organization) } : {}),
