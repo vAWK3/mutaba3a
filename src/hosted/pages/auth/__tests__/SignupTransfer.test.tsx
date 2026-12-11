@@ -20,12 +20,17 @@ const withDetails = () => {
 };
 
 function routes(extra: Record<string, Handler> = {}): Record<string, Handler> {
+  // As the server: signed out GET /v1/me is 401; once signed in, the account with its flags.
+  let signedIn = false;
   return {
     ...emptyProfileRoutes(),
-    'GET /v1/me': () => fail(401, 'UNAUTHENTICATED'),
+    'GET /v1/me': () => (signedIn ? ok(withDetails()) : fail(401, 'UNAUTHENTICATED')),
     'POST /v1/account-setup/check': () => ok({ state: 'valid', email: 'nour@firm.ps', locale: 'en', purpose: 'SIGNUP', expiresAt: '2026-10-19T09:00:00.000Z', termsVersion: '2026-10-19' }),
     'POST /v1/account-setup': () => ok({ email: 'nour@firm.ps' }),
-    'POST /v1/sessions': () => ok(withDetails()),
+    'POST /v1/sessions': () => {
+      signedIn = true;
+      return ok(withDetails());
+    },
     [CREATE]: () => ok(business(), 201),
     ...extra,
   };
@@ -61,6 +66,21 @@ describe('the transfer step (MUT-1578)', () => {
     const { api } = await toTransferStep();
     expect(await screen.findByText('Do customers pay you by transfer?')).toBeInTheDocument();
     expect(creates(api)).toHaveLength(0);
+  });
+
+  it('asks even when the sign-in answer lacks business_details and only GET /v1/me has it (release QA 2026-12-11)', async () => {
+    // The sign-in routes build the account with fewer feature flags than GET /v1/me; the step reads the full one.
+    let signedIn = false;
+    const bare = me([personal()]);
+    bare.user.features = [];
+    await toTransferStep({
+      'POST /v1/sessions': () => {
+        signedIn = true;
+        return ok(bare);
+      },
+      'GET /v1/me': () => (signedIn ? ok(withDetails()) : fail(401, 'UNAUTHENTICATED')),
+    });
+    expect(await screen.findByText('Do customers pay you by transfer?')).toBeInTheDocument();
   });
 
   it('Yes asks the account, validates, and the one create carries the answer and the printed account', async () => {

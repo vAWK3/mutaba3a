@@ -594,6 +594,10 @@ export interface ProfileDrawerSearch {
   askSubject?: 'owners';
   /** MUT-1384: one of the person's support threads in its drawer (`?thread=<id>`), over any page; the mail's link lands here. */
   thread?: string;
+  /** MUT-1712: the accountant's conversation with one client (`?talk=<profileId>`), over any page. */
+  talk?: string;
+  /** MUT-1712: the client's conversations on one profile (`?talks=<profileId>`), the list when there are 2+ accountants. */
+  talks?: string;
   /**
    * MUT-362 DR2: the Subscribe step inside the Billing drawer, deep-linkable (MUT-361's locked screen opens it).
    * MUT-418: `welcome`, the first-run "Your 14-day free trial has started" step.
@@ -613,7 +617,7 @@ export interface ProfileDrawerSearch {
   /** MUT-1106: the pilot-end mail (or WhatsApp link) that opened the portal, `?pilot_mail=<stage>`; counted once, never acted on. */
   pilot_mail?: 'd30' | 'd14' | 'd7' | 'd1' | 'end' | 'grace_over';
 }
-export const SHELL_OVERLAY_KEYS = ['profiles', 'special', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'businessDetails', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'help', 'askFeature', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal', 'pilot_mail', 'ask', 'askGuide', 'askError', 'askCategory', 'askSubject', 'thread'] as const;
+export const SHELL_OVERLAY_KEYS = ['profiles', 'special', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'businessDetails', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'help', 'askFeature', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal', 'pilot_mail', 'ask', 'askGuide', 'askError', 'askCategory', 'askSubject', 'thread', 'talk', 'talks'] as const;
 
 /** MUT-1384: the server's support categories (server/src/support/priority.ts), for `?askCategory=`. */
 const SUPPORT_CATEGORY_KEYS = ['signin', 'money', 'tax_authority', 'security', 'how_to', 'billing', 'idea', 'other'] as const;
@@ -644,7 +648,7 @@ export interface DeskSearch {
   /** MUT-583: the Partner tab (partners only; anyone else sees Clients). */
   view?: 'partner' | 'messages';
   /** MUT-982 (epic MUT-977): the Messages tab's part. */
-  tab?: 'scheduled' | 'sent' | 'templates';
+  tab?: 'conversations' | 'scheduled' | 'sent' | 'templates';
   /** MUT-982: a template's editor: a template id, or `new`. */
   template?: string;
   /** MUT-983: the send drawer, and the template it starts from (a template id or `starter:<key>`). */
@@ -653,7 +657,7 @@ export interface DeskSearch {
   /** MUT-983: one send's detail (a send id). */
   msg?: string;
 }
-const MESSAGE_TABS = ['scheduled', 'sent', 'templates'] as const;
+const MESSAGE_TABS = ['conversations', 'scheduled', 'sent', 'templates'] as const;
 export const parseDeskSearch = (raw: Raw): DeskSearch => {
   const view = raw.view === 'partner' ? ('partner' as const) : raw.view === 'messages' ? ('messages' as const) : undefined;
   const tab = MESSAGE_TABS.find((key) => key === raw.tab);
@@ -710,6 +714,8 @@ export const parseProfileDrawer = (raw: Raw): ProfileDrawerSearch =>
     askCategory: SUPPORT_CATEGORY_KEYS.find((key) => key === raw.askCategory),
     askSubject: raw.askSubject === 'owners' ? 'owners' : undefined,
     thread: id(raw.thread),
+    talk: id(raw.talk),
+    talks: id(raw.talks),
     step: raw.step === 'subscribe' || raw.step === 'welcome' || raw.step === 'switch' || raw.step === 'cancel' || raw.step === 'change' ? raw.step : undefined,
     billingPlan: raw.billingPlan === 'starter' || raw.billingPlan === 'solo' || raw.billingPlan === 'business' || raw.billingPlan === 'firm' ? raw.billingPlan : undefined,
     billingInterval: raw.billingInterval === 'month' || raw.billingInterval === 'year' ? raw.billingInterval : undefined,

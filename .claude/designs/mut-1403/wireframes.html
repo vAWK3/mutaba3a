@@ -1,0 +1,859 @@
+<!doctype html>
+<html lang="ar" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accountant Conversations Wireframes</title>
+<style>
+/* MUT-1427 wireframes. Colour values are the repo's brand tokens (src/styles/brand/mutaba3a-theme.css = MColors). */
+:root {
+  --canvas:#FCF6ED; --surface:#FFFCF7; --line:#E6E2ED; --field:#F4F2FB; --ink:#392F4B; --ink2:#564E68;
+  --primary:#795DBA; --primary-hover:#5E439E; --on-primary:#FDF8F0; --lav:#E0D7FF; --lav-ink:#4D387E;
+  --mint:#BAEBD4; --mint-ink:#00513E; --rose:#FFCED5; --rose-ink:#742B35; --butter:#F6E8B3; --butter-ink:#67450A;
+  --surface-3:#ECE8F2; --scrim:rgba(34,27,45,.32); --page:#EFE9DF; --ph:#795DBA;
+  --r-sm:12px; --r-md:14px; --r-lg:18px; --r-card:24px; --pill:999px;
+  --f-body:"Thmanyah Sans","IBM Plex Sans Arabic","IBM Plex Sans Hebrew",system-ui,sans-serif;
+  --f-num:"IBM Plex Mono",ui-monospace,monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --canvas:#221B2D; --surface:#2E273C; --line:#4B435A; --field:#3B334C; --ink:#F4EEE4; --ink2:#BAB3C8;
+    --primary:#BCA9F7; --primary-hover:#C8B7FF; --on-primary:#2B1F3F; --lav:#453A64; --lav-ink:#DBCEFF;
+    --mint:#134E39; --mint-ink:#A5E9CA; --rose:#62313A; --rose-ink:#FFC2CB; --butter:#57451E; --butter-ink:#F0DE99;
+    --surface-3:#443B57; --scrim:rgba(0,0,0,.5); --page:#17121F; --ph:#BCA9F7; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --canvas:#221B2D; --surface:#2E273C; --line:#4B435A; --field:#3B334C; --ink:#F4EEE4; --ink2:#BAB3C8;
+  --primary:#BCA9F7; --primary-hover:#C8B7FF; --on-primary:#2B1F3F; --lav:#453A64; --lav-ink:#DBCEFF;
+  --mint:#134E39; --mint-ink:#A5E9CA; --rose:#62313A; --rose-ink:#FFC2CB; --butter:#57451E; --butter-ink:#F0DE99;
+  --surface-3:#443B57; --scrim:rgba(0,0,0,.5); --page:#17121F; --ph:#BCA9F7; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin:0; background:var(--page); color:var(--ink); font-family:var(--f-body); font-size:15px; line-height:1.45; }
+button { font:inherit; color:inherit; cursor:pointer; }
+textarea { font:inherit; color:var(--ink); }
+
+/* Tool bar (English, for Basel) */
+.tools { position:sticky; top:0; z-index:50; display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; padding:10px 16px; background:var(--surface); border-bottom:1px solid var(--line); direction:ltr; }
+.tools h1 { font-size:15px; margin:0 8px 0 0; }
+.seg { display:inline-flex; border:1px solid var(--line); border-radius:var(--pill); overflow:hidden; }
+.seg button { border:0; background:transparent; padding:5px 12px; min-height:32px; }
+.seg button[aria-pressed="true"] { background:var(--primary); color:var(--on-primary); }
+.tools label { display:inline-flex; gap:6px; align-items:center; font-size:13px; color:var(--ink2); }
+.tools select { font:inherit; padding:4px 8px; border-radius:8px; border:1px solid var(--line); background:var(--surface); color:var(--ink); }
+.linkbtn { border:0; background:none; color:var(--primary); text-decoration:underline; padding:4px; }
+
+.theses { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:12px; padding:16px; direction:ltr; }
+.thesis { text-align:start; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg); padding:12px 14px; }
+.thesis[aria-pressed="true"] { border:2px solid var(--primary); padding:11px 13px; }
+.thesis h2 { font-size:15px; margin:0 0 4px; display:flex; gap:8px; align-items:center; }
+.thesis p { margin:2px 0; font-size:13px; color:var(--ink2); }
+.thesis b { color:var(--ink); }
+.rec { font-size:11px; background:var(--mint); color:var(--mint-ink); border-radius:var(--pill); padding:1px 8px; }
+
+.stage { display:flex; flex-wrap:wrap; gap:24px; padding:0 16px 24px; align-items:flex-start; }
+.col { display:flex; flex-direction:column; gap:8px; max-width:100%; }
+.cap { font-size:12px; color:var(--ink2); direction:ltr; display:flex; gap:12px; align-items:center; }
+.scroller { max-width:100%; overflow-x:auto; }
+.desk { position:relative; width:1024px; height:700px; background:var(--canvas); border:1px solid var(--line); border-radius:14px; overflow:hidden; display:flex; flex-direction:column; }
+.phone { position:relative; width:390px; height:844px; background:var(--canvas); border:10px solid #15111c; border-radius:52px; overflow:hidden; display:flex; flex-direction:column; flex:none; }
+
+/* Icon placeholders: never a stand-in. Set icons say "set: name"; missing ones say "D?". */
+.ic { display:inline-flex; align-items:center; justify-content:center; min-width:22px; height:22px; padding:0 3px; border:1px dashed var(--ph); border-radius:6px; font-size:8px; line-height:1; color:var(--ph); font-family:var(--f-num); white-space:nowrap; direction:ltr; flex:none; }
+.ic.d { border-style:dotted; border-width:2px; background:var(--butter); color:var(--butter-ink); border-color:var(--butter-ink); }
+.dot { display:inline-block; width:8px; height:8px; border-radius:var(--pill); background:var(--primary); flex:none; }
+.count { display:inline-flex; min-width:20px; height:20px; padding:0 6px; border-radius:var(--pill); background:var(--primary); color:var(--on-primary); font-size:12px; align-items:center; justify-content:center; font-family:var(--f-num); }
+.chip { display:inline-flex; align-items:center; gap:4px; border-radius:var(--pill); padding:1px 8px; font-size:12px; background:var(--field); color:var(--ink2); white-space:nowrap; }
+.chip.warn { background:var(--butter); color:var(--butter-ink); }
+.chip.err { background:var(--rose); color:var(--rose-ink); }
+.btn { border:1px solid transparent; border-radius:var(--r-sm); padding:8px 14px; min-height:40px; background:var(--field); }
+.btn.pri { background:var(--primary-hover); color:var(--on-primary); }
+.btn.sec { background:transparent; border-color:var(--line); }
+.btn.link { background:transparent; color:var(--primary-hover); padding:6px 8px; min-height:32px; }
+:root[data-theme="dark"] .btn.link { color:var(--primary); }
+.muted { color:var(--ink2); }
+.small { font-size:13px; }
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+
+/* Portal */
+.ptop { height:56px; flex:none; display:flex; align-items:center; gap:12px; padding:0 20px; border-bottom:1px solid var(--line); background:var(--canvas); }
+.brand { font-weight:700; letter-spacing:.02em; }
+.pill { border:1px solid var(--line); border-radius:var(--pill); padding:6px 14px; background:var(--surface); }
+.grow { flex:1; }
+.pchip { display:inline-flex; align-items:center; gap:8px; border:1px solid var(--line); border-radius:var(--pill); padding:6px 12px; background:var(--surface); position:relative; min-height:36px; }
+.pchip .dot { position:absolute; top:2px; inset-inline-end:2px; }
+.avatar { width:34px; height:34px; border-radius:var(--pill); background:var(--lav); color:var(--lav-ink); display:inline-flex; align-items:center; justify-content:center; font-size:13px; }
+.iconbtn { position:relative; border:1px solid var(--line); background:var(--surface); border-radius:var(--pill); width:40px; height:40px; display:inline-flex; align-items:center; justify-content:center; padding:0; }
+.iconbtn.bare { border:0; background:transparent; }
+.iconbtn .dot { position:absolute; top:4px; inset-inline-end:4px; }
+.pbody { flex:1; overflow:auto; padding:24px 32px; position:relative; }
+.pbody h1 { font-size:24px; margin:0 0 16px; display:flex; align-items:center; gap:12px; }
+.skel { height:56px; border-radius:var(--r-md); background:var(--surface); border:1px solid var(--line); margin-bottom:8px; display:flex; align-items:center; padding:0 16px; color:var(--ink2); font-size:13px; }
+.scrim { position:absolute; inset:0; background:var(--scrim); z-index:10; }
+.scrim.clear { background:transparent; }
+.popover { position:absolute; z-index:11; top:60px; inset-inline-end:64px; width:340px; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg); box-shadow:0 12px 32px rgba(0,0,0,.18); padding:8px; }
+.group { border-radius:var(--r-md); overflow:hidden; }
+.group + .group { margin-top:8px; border-top:1px solid var(--line); padding-top:8px; }
+.row { width:100%; display:flex; align-items:center; gap:10px; min-height:48px; padding:8px 12px; border:0; background:transparent; text-align:start; border-radius:var(--r-sm); }
+.row:hover { background:var(--field); }
+.row .lbl { flex:1; min-width:0; }
+.row .lbl b { font-weight:600; }
+.row.action { color:var(--primary-hover); }
+:root[data-theme="dark"] .row.action { color:var(--primary); }
+.row.unread .name { font-weight:700; }
+.row .prev { display:block; font-size:13px; color:var(--ink2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.row .tm { font-size:12px; color:var(--ink2); font-family:var(--f-num); }
+.check { width:16px; color:var(--primary); }
+.mark { font-size:12px; color:var(--ink2); }
+.drawer { position:absolute; z-index:12; inset-block:0; inset-inline-end:0; width:460px; background:var(--surface); border-inline-start:1px solid var(--line); box-shadow:0 0 40px rgba(0,0,0,.18); display:flex; flex-direction:column; }
+.dhead { display:flex; align-items:center; gap:8px; padding:14px 16px; border-bottom:1px solid var(--line); position:relative; }
+.dhead .t { flex:1; min-width:0; }
+.dhead .t b { display:block; font-size:17px; }
+.dhead .t span { font-size:13px; color:var(--ink2); }
+.dbody { flex:1; overflow:auto; padding:16px; }
+.dfoot { border-top:1px solid var(--line); padding:12px 16px; }
+.menu { position:absolute; z-index:14; top:56px; inset-inline-end:12px; width:280px; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-md); box-shadow:0 12px 28px rgba(0,0,0,.2); padding:6px; }
+.sw { display:flex; align-items:center; gap:10px; padding:10px; min-height:48px; }
+.sw .lbl { flex:1; }
+.toggle { width:46px; height:28px; border-radius:var(--pill); border:0; background:var(--line); position:relative; padding:0; flex:none; }
+.toggle::after { content:""; position:absolute; top:3px; inset-inline-start:3px; width:22px; height:22px; border-radius:var(--pill); background:#fff; transition:inset-inline-start .2s; }
+.toggle[aria-checked="true"] { background:var(--mint-ink); }
+.toggle[aria-checked="true"]::after { inset-inline-start:21px; }
+.danger { color:var(--rose-ink); }
+
+/* Thread (the support look: you at the reading start, the other side across) */
+.thread { display:grid; gap:6px; }
+.day { justify-self:center; font-size:12px; color:var(--ink2); margin:8px 0 2px; }
+.bub { max-width:85%; padding:8px 12px; border-radius:var(--r-lg); white-space:pre-wrap; overflow-wrap:anywhere; }
+.bub.mine { justify-self:start; background:var(--surface-3); }
+.bub.theirs { justify-self:end; background:var(--lav); color:var(--ink); }
+.bub .by { display:block; font-size:12px; color:var(--ink2); margin-bottom:2px; }
+.bub .tm { display:block; font-size:11px; color:var(--ink2); font-family:var(--f-num); margin-top:2px; text-align:end; }
+.bub.fresh { animation: rise 250ms cubic-bezier(.2,.9,.3,1.2) both; }
+@keyframes rise { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+@media (prefers-reduced-motion: reduce) { .bub.fresh { animation:none; } }
+.note { font-size:12px; color:var(--ink2); }
+.note.s { justify-self:start; }
+.note.e { justify-self:end; }
+.fail { justify-self:start; font-size:12px; color:var(--rose-ink); display:flex; gap:6px; align-items:center; }
+.fail button { border:0; background:none; color:var(--primary-hover); text-decoration:underline; padding:0; }
+.composer { display:flex; gap:8px; align-items:flex-end; }
+.composer textarea { flex:1; min-height:44px; max-height:120px; resize:none; border:1px solid var(--line); border-radius:var(--r-md); padding:10px 12px; background:var(--field); }
+.endbar { display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; font-size:14px; color:var(--ink2); }
+.empty { color:var(--ink2); text-align:center; padding:32px 8px; }
+.toast { position:absolute; z-index:30; bottom:24px; inset-inline-start:50%; transform:translateX(-50%); background:var(--ink); color:var(--canvas); border-radius:var(--r-md); padding:10px 14px; display:flex; gap:14px; align-items:center; font-size:14px; white-space:nowrap; }
+[dir="rtl"] .toast { transform:translateX(50%); }
+.toast button { border:0; background:none; color:var(--lav); font-weight:700; padding:0; }
+
+/* Desk */
+.tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin-bottom:12px; }
+.tab { border:0; background:transparent; padding:10px 14px; border-bottom:2px solid transparent; display:inline-flex; gap:6px; align-items:center; min-height:44px; }
+.tab[aria-selected="true"] { border-bottom-color:var(--primary-hover); font-weight:700; }
+.subtabs .tab { padding:6px 12px; min-height:36px; }
+.chips { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+.fchip { border:1px solid var(--line); background:var(--surface); border-radius:var(--pill); padding:4px 12px; min-height:32px; font-size:13px; }
+.fchip[aria-pressed="true"] { background:var(--lav); color:var(--lav-ink); border-color:var(--lav); font-weight:700; }
+.list { background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg); padding:4px; }
+.list .row { border-radius:var(--r-sm); }
+.list .row[aria-current="true"] { background:var(--lav); }
+table.dt { width:100%; border-collapse:collapse; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden; }
+.dt th, .dt td { text-align:start; padding:10px 14px; border-bottom:1px solid var(--line); font-size:14px; }
+.dt th { font-size:12px; color:var(--ink2); font-weight:600; }
+.dt tr.click { cursor:pointer; }
+.dt tr.click:hover td { background:var(--field); }
+.nm { display:inline-flex; gap:8px; align-items:center; }
+.split { display:grid; grid-template-columns:340px 1fr; gap:12px; height:500px; }
+.split .list { overflow:auto; }
+.pane { background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg); display:flex; flex-direction:column; min-height:0; overflow:hidden; position:relative; }
+.pane .dbody { min-height:0; }
+.facts { display:grid; grid-template-columns:auto 1fr; gap:6px 16px; margin:0; font-size:14px; }
+.facts dt { color:var(--ink2); }
+.facts dd { margin:0; font-family:var(--f-num); }
+
+/* Settings page (portal) */
+.settings { display:grid; grid-template-columns:220px 1fr; gap:24px; }
+.secnav { display:flex; flex-direction:column; gap:2px; }
+.secnav .row[aria-current="true"] { background:var(--lav); font-weight:700; }
+.card { background:var(--surface); border:1px solid var(--line); border-radius:var(--r-card); padding:14px 16px; margin-bottom:12px; }
+.card.sel { border:2px solid var(--primary); padding:13px 15px; }
+.card h3 { margin:0; font-size:16px; display:flex; gap:8px; align-items:center; }
+.card .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; align-items:center; }
+.embed { height:330px; }
+
+/* Phone */
+.status { height:44px; flex:none; display:flex; align-items:center; justify-content:space-between; padding:0 26px; font-size:13px; font-family:var(--f-num); direction:ltr; }
+.ftop { height:52px; flex:none; display:flex; align-items:center; gap:8px; padding:0 12px; }
+.ftop h2 { font-size:17px; margin:0; flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ftop .t { flex:1; min-width:0; }
+.ftop .t b { display:block; font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ftop .t span { font-size:12px; color:var(--ink2); }
+.fbody { flex:1; overflow:auto; padding:8px 16px 16px; position:relative; }
+.fbar { height:84px; flex:none; display:grid; grid-template-columns:repeat(5,1fr); align-items:start; padding-top:8px; border-top:1px solid var(--line); background:var(--surface); }
+.fbar div { display:flex; flex-direction:column; align-items:center; gap:2px; font-size:11px; color:var(--ink2); }
+.amount { text-align:center; font-size:44px; font-family:var(--f-num); margin:56px 0 12px; }
+.keypad { margin:0 auto; width:300px; height:300px; border:1px dashed var(--line); border-radius:var(--r-card); display:flex; align-items:center; justify-content:center; color:var(--ink2); font-size:13px; }
+.fsheet { position:absolute; z-index:12; inset-inline:0; bottom:0; background:var(--surface); border-radius:24px 24px 0 0; padding:8px 12px 28px; box-shadow:0 -8px 30px rgba(0,0,0,.18); max-height:80%; overflow:auto; }
+.grab { width:40px; height:5px; border-radius:var(--pill); background:var(--line); margin:4px auto 10px; }
+.fsheet h3 { margin:0 8px 6px; font-size:15px; }
+.ffoot { flex:none; border-top:1px solid var(--line); padding:10px 12px 28px; background:var(--surface); }
+.push { position:absolute; z-index:40; top:50px; inset-inline:8px; background:var(--surface); border:1px solid var(--line); border-radius:20px; box-shadow:0 8px 24px rgba(0,0,0,.25); padding:10px 12px; display:flex; gap:10px; align-items:center; text-align:start; width:calc(100% - 16px); }
+.push b { display:block; font-size:13px; }
+.push span { font-size:14px; }
+.segf { display:flex; background:var(--field); border-radius:var(--pill); padding:3px; margin-bottom:10px; }
+.segf button { flex:1; border:0; background:transparent; border-radius:var(--pill); padding:6px; min-height:36px; display:inline-flex; gap:6px; justify-content:center; align-items:center; }
+.segf button[aria-pressed="true"] { background:var(--surface); font-weight:700; box-shadow:0 1px 3px rgba(0,0,0,.1); }
+
+.notes { padding:0 16px 40px; direction:ltr; max-width:1100px; font-size:13px; color:var(--ink2); }
+.notes h3 { color:var(--ink); font-size:14px; margin:12px 0 4px; }
+.notes ul { margin:0; padding-inline-start:18px; }
+@media (max-width:600px) { .tools { gap:6px 10px; } .stage { padding:0 16px 24px; } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+(function () {
+  'use strict';
+
+  var store = null;
+  try { store = window.localStorage; } catch (e) { store = null; }
+  function load(k, d) { try { var v = store && store.getItem('mut1427wf.' + k); return v || d; } catch (e) { return d; } }
+  function save(k, v) { try { if (store) store.setItem('mut1427wf.' + k, v); } catch (e) { /* sandboxed */ } }
+
+  /* ---------- Copy deck (shipped keys marked in ux.md) ---------- */
+  var L = {
+    ar: {
+      home: 'الرئيسية', homeBody: 'الإيصالات والمهام', fromAcc: 'من محاسبك', conv: 'المحادثة', convs: 'المحادثات',
+      reply: 'ردّ', placeholder: 'اكتب رسالة', you: 'أنت', quiet: 'يصل الإشعار والبريد الساعة 08:30',
+      muteSw: 'البريد وواتساب', block: 'حظر', unblock: 'إلغاء الحظر', blockedLine: 'الرسائل من {name} محظورة',
+      blockedToast: 'حُظرت الرسائل من {name}', undo: 'تراجع', ended: 'انتهى الوصول', notReach: 'لا تصل رسائلك إلى هذا العميل',
+      notReachChip: 'لا تصل', locked: 'مقفل', planPrompt: 'قراءة حتى 3 دفاتر عملاء مجانية. اشترك في برنامج المحاسب لتقرأ المزيد.',
+      subscribe: 'اشترك', empty: 'لا رسائل من محاسبك', emptyAcc: 'لا محادثات بعد', emptyThread: 'لا رسائل بعد',
+      unread: 'غير مقروءة', all: 'الكل', waiting: 'بانتظار العميل', bc: 'أُرسلت لعدّة عملاء',
+      offline: 'لم تُرسل. أنت غير متصل.', retry: 'أعد المحاولة', settingsOf: 'إعدادات {name}', newProfile: '+ ملف جديد',
+      mYours: 'لك', mCo: 'مشترك', mPersonal: 'شخصي', sharing: 'المشاركة', accSection: 'المحاسب', since: 'منذ {date}',
+      clientBooks: 'دفاتر العملاء', clientsTab: 'العملاء', msgTab: 'الرسائل', scheduled: 'مجدولة', sent: 'مُرسلة', templates: 'القوالب',
+      sendCta: 'أرسل رسالة', details: 'التفاصيل', fullDetails: 'التفاصيل الكاملة', today: 'اليوم', yesterday: 'أمس',
+      pushClient: 'رسالة جديدة من محاسبك', pushAcc: 'رسالة جديدة من عميل', more: 'المزيد', income: 'الدخل', expenses: 'المصاريف', customers: 'الزبائن',
+      colClient: 'العميل', colReceipts: 'الإيصالات', colLastFiled: 'آخر تقديم', number: 'رقم العميل', vatFile: 'ملف ضريبة القيمة المضافة', phone: 'الهاتف',
+      secDetails: 'التفاصيل', secBusiness: 'تفاصيل المصلحة', secOwners: 'المالكون', secInvoicing: 'الفوترة', secEmployees: 'الموظفون', secCategories: 'التصنيفات',
+      settings: 'الإعدادات', keypadStub: 'لوحة الأرقام (بلا تغيير)', homeStub: 'صف (بلا تغيير)'
+    },
+    en: {
+      home: 'Home', homeBody: 'Receipts & to-dos', fromAcc: 'From your accountant', conv: 'Conversation', convs: 'Conversations',
+      reply: 'Reply', placeholder: 'Write a message', you: 'You', quiet: 'Push and email go at 08:30',
+      muteSw: 'Email and WhatsApp', block: 'Block', unblock: 'Unblock', blockedLine: 'Messages from {name} are blocked',
+      blockedToast: 'Messages from {name} blocked', undo: 'Undo', ended: 'Access ended', notReach: "Your messages don't reach this client",
+      notReachChip: 'Not reaching', locked: 'Locked', planPrompt: 'Reading up to 3 client books is free. Subscribe to the Accountant plan to read more.',
+      subscribe: 'Subscribe', empty: 'No messages from your accountant', emptyAcc: 'No conversations yet', emptyThread: 'No messages yet',
+      unread: 'Unread', all: 'All', waiting: 'Waiting on client', bc: 'Sent to several clients',
+      offline: "Not sent. You're offline.", retry: 'Retry', settingsOf: '{name} settings', newProfile: '+ New profile',
+      mYours: 'Yours', mCo: 'Co-owned', mPersonal: 'Personal', sharing: 'Sharing', accSection: 'Accountant', since: 'Since {date}',
+      clientBooks: 'Client books', clientsTab: 'Clients', msgTab: 'Messages', scheduled: 'Scheduled', sent: 'Sent', templates: 'Templates',
+      sendCta: 'Send a message', details: 'Details', fullDetails: 'Full details', today: 'Today', yesterday: 'Yesterday',
+      pushClient: 'New message from your accountant', pushAcc: 'New message from a client', more: 'More', income: 'Income', expenses: 'Expenses', customers: 'Customers',
+      colClient: 'Client', colReceipts: 'Receipts', colLastFiled: 'Last filed', number: 'Client number', vatFile: 'VAT file', phone: 'Phone',
+      secDetails: 'Details', secBusiness: 'Business details', secOwners: 'Owners', secInvoicing: 'Invoicing', secEmployees: 'Employees', secCategories: 'Categories',
+      settings: 'Settings', keypadStub: 'Keypad (unchanged)', homeStub: 'Row (unchanged)'
+    },
+    he: {
+      home: 'ראשי', homeBody: 'קבלות ומשימות', fromAcc: 'מרואה החשבון', conv: 'שיחה', convs: 'שיחות',
+      reply: 'תשובה', placeholder: 'כתבו הודעה', you: 'את/ה', quiet: 'ההתראה והמייל יישלחו ב-08:30',
+      muteSw: 'מייל ו-WhatsApp', block: 'חסימה', unblock: 'ביטול החסימה', blockedLine: 'הודעות מ-{name} חסומות',
+      blockedToast: 'הודעות מ-{name} נחסמו', undo: 'ביטול', ended: 'הגישה הסתיימה', notReach: 'ההודעות שלך לא מגיעות ללקוח הזה',
+      notReachChip: 'לא מגיעות', locked: 'נעול', planPrompt: 'קריאה של עד 3 כרטסות לקוחות היא חינם. הירשמו למסלול רואה חשבון כדי לקרוא יותר.',
+      subscribe: 'הרשמה', empty: 'אין הודעות מרואה החשבון', emptyAcc: 'אין עדיין שיחות', emptyThread: 'אין עדיין הודעות',
+      unread: 'לא נקראו', all: 'הכול', waiting: 'ממתין ללקוח', bc: 'נשלחה לכמה לקוחות',
+      offline: 'לא נשלח. אין חיבור.', retry: 'ניסיון חוזר', settingsOf: 'הגדרות {name}', newProfile: '+ פרופיל חדש',
+      mYours: 'שלך', mCo: 'משותף', mPersonal: 'אישי', sharing: 'שיתוף', accSection: 'רואה החשבון', since: 'מאז {date}',
+      clientBooks: 'כרטסות לקוחות', clientsTab: 'לקוחות', msgTab: 'הודעות', scheduled: 'מתוזמנות', sent: 'נשלחו', templates: 'תבניות',
+      sendCta: 'שליחת הודעה', details: 'פרטים', fullDetails: 'פרטים מלאים', today: 'היום', yesterday: 'אתמול',
+      pushClient: 'הודעה חדשה מרואה החשבון', pushAcc: 'הודעה חדשה מלקוח', more: 'עוד', income: 'הכנסות', expenses: 'הוצאות', customers: 'לקוחות',
+      colClient: 'לקוח', colReceipts: 'קבלות', colLastFiled: 'תיוק אחרון', number: 'מספר לקוח', vatFile: 'תיק מע"מ', phone: 'טלפון',
+      secDetails: 'פרטים', secBusiness: 'פרטי העסק', secOwners: 'בעלים', secInvoicing: 'הפקת מסמכים', secEmployees: 'עובדים', secCategories: 'קטגוריות',
+      settings: 'הגדרות', keypadStub: 'מקלדת (ללא שינוי)', homeStub: 'שורה (ללא שינוי)'
+    }
+  };
+
+  var N = {
+    rana: { ar: 'رنا نصّار', en: 'Rana Nassar', he: 'ראנה נסאר' },
+    sami: { ar: 'سامي عوّاد', en: 'Sami Awwad', he: 'סאמי עוואד' },
+    amal: { ar: 'أمل خوري', en: 'Amal Khoury', he: "אמל ח'ורי" },
+    bakery: { ar: 'مخبز أمل', en: "Amal's Bakery", he: 'המאפייה של אמל' },
+    carp: { ar: 'نجارة حدّاد', en: 'Haddad Carpentry', he: 'נגריית חדאד' },
+    personal: { ar: 'شخصي', en: 'Personal', he: 'אישי' },
+    zay: { ar: 'مطعم الزيتونة', en: 'Al-Zaytouna Restaurant', he: 'מסעדת א-זייתונה' },
+    zayP: { ar: 'إلياس صبّاغ', en: 'Elias Sabbagh', he: 'אליאס סבאע' },
+    lama: { ar: 'صالون لمى', en: 'Lama Salon', he: 'סלון לאמה' },
+    lamaP: { ar: 'لمى عبده', en: 'Lama Abdo', he: 'לאמה עבדו' },
+    tamar: { ar: 'סטודיו תמר', en: 'Studio Tamar', he: 'סטודיו תמר' },
+    tamarP: { ar: 'تمار ليفي', en: 'Tamar Levi', he: 'תמר לוי' },
+    haddadP: { ar: 'يوسف حدّاد', en: 'Yousef Haddad', he: 'יוסף חדאד' },
+    mona: { ar: 'عيادة د. منى مصاروة', en: 'Dr. Mona Masarwa Clinic', he: 'מרפאת ד"ר מונא מצארווה' },
+    monaP: { ar: 'منى مصاروة', en: 'Mona Masarwa', he: 'מונא מצארווה' },
+    garage: { ar: 'كراج أبو صالح', en: 'Abu Saleh Garage', he: 'מוסך אבו סאלח' },
+    garageP: { ar: 'صالح أبو صالح', en: 'Saleh Abu Saleh', he: 'סאלח אבו סאלח' }
+  };
+
+  var M = {
+    vat: { ar: 'مرحباً، تقرير ضريبة القيمة المضافة عن تشرين الثاني يُقدَّم حتى 15 كانون الأول. أرسلوا فواتير الشهر قبل 10 كانون الأول.', en: "Hi, the November VAT report is due 15 December. Please send the month's invoices before 10 December.", he: 'שלום, דוח המע"מ לנובמבר מוגש עד 15 בדצמבר. שלחו את חשבוניות החודש לפני 10 בדצמבר.' },
+    sent: { ar: 'بعثت الفواتير اليوم. في إيصال من مطاحن الجليل ضايع، بدوّر عليه.', en: "Sent the invoices today. One receipt from Galilee Mills is missing, I'm looking for it.", he: 'שלחתי היום את החשבוניות. חסרה קבלה מטחנות הגליל, אני מחפשת אותה.' },
+    transfer: { ar: 'شكراً. في تحويل ‎₪4,200 بتاريخ 28 تشرين الثاني، شو هو؟', en: "Thanks. There's a ₪4,200 transfer on 28 November. What is it?", he: 'תודה. יש העברה של ‎₪4,200 מ-28 בנובמבר. מה זה?' },
+    cafe: { ar: 'هاي دفعة من مقهى الميناء على طلبية الكعك.', en: "That's Al-Mina Café paying for the ka'ak order.", he: 'זה תשלום מקפה אל-מינא על הזמנת הכעכים.' },
+    flour: { ar: 'تمام، سجّلتها. بتقدري تبعتي إيصال الطحين قبل الأحد؟', en: 'Got it, recorded. Can you send the flour receipt before Sunday?', he: 'מעולה, רשמתי. תוכלי לשלוח את קבלת הקמח לפני יום ראשון?' },
+    found: { ar: 'لقيته! بعثته هلّق.', en: 'Found it! Sending it now.', he: 'מצאתי! שולחת עכשיו.' },
+    payslips: { ar: 'قسائم رواتب تشرين الثاني جاهزة في المستندات.', en: 'November payslips are ready in Documents.', he: 'תלושי השכר לנובמבר מוכנים במסמכים.' },
+    thanks: { ar: 'شكراً سامي.', en: 'Thanks Sami.', he: 'תודה סמי.' },
+    zayM: { ar: 'بعثت الفواتير، ناقص فاتورة الكهرباء.', en: 'Sent the invoices, the electricity bill is missing.', he: 'שלחתי את החשבוניות, חסר חשבון החשמל.' },
+    lamaM: { ar: 'بقدر أسجّل المقصّ الجديد كمصروف؟', en: 'Can I record the new scissors as an expense?', he: 'אפשר לרשום את המספריים החדשים כהוצאה?' },
+    tamarM: { ar: 'שלחתי את הדוחות של נובמבר.', en: 'שלחתי את הדוחות של נובמבר.', he: 'שלחתי את הדוחות של נובמבר.' },
+    monaM: { ar: 'تمام، شكراً.', en: 'Great, thanks.', he: 'מעולה, תודה.' }
+  };
+
+  var D = {
+    d1: { ar: '1 كانون الأول', en: '1 December', he: '1 בדצמבר' },
+    d2: { ar: '2 كانون الأول', en: '2 December', he: '2 בדצמבר' },
+    d9: { ar: '9 كانون الأول', en: '9 December', he: '9 בדצמבר' },
+    d10: { ar: '10 كانون الأول', en: '10 December', he: '10 בדצמבר' },
+    mar: { ar: '3 آذار', en: '3 March', he: '3 במרץ' },
+    sep: { ar: '14 أيلول', en: '14 September', he: '14 בספטמבר' }
+  };
+
+  var CLIENT_STATES = [
+    ['normal', 'One accountant, 1 unread'], ['two', 'Two accountants on this profile'], ['quiet', 'Client wrote at 23:05 (quiet hours)'],
+    ['muted', 'Muted (Email and WhatsApp off)'], ['blocked', 'Accountant blocked'], ['ended', 'Access ended: read-only'],
+    ['empty', 'Grant active, no messages yet'], ['offline', 'Offline: sending fails']
+  ];
+  var ACC_STATES = [
+    ['normal', '3 unread, 2 waiting on client'], ['quiet', 'Accountant replied at 22:14'], ['capped', 'Client over the free reading cap'],
+    ['blocked', 'A client blocked the accountant'], ['empty', 'No conversations yet'], ['offline', 'Offline: sending fails']
+  ];
+
+  var THESES = {
+    A: { name: 'A · The chip is the door', thesis: 'Client: the profile chip sheet carries «من محاسبك» with a count; one thread opens straight in the ?thread= drawer, a list only when 2+. Accountant: «المحادثات» becomes the first subtab of the desk\'s Messages, plus a Conversation row in the client drawer.', best: 'Fewest new places; Model 2 exactly (profile things from the chip); push opens the thread; reuses every shipped surface.', cost: 'The door is one tap behind the chip; the chip dot must carry the unread signal.', learns: 'Karbon Triage (Unread view inside the work inbox), WhatsApp (one tap from the person to the chat).' },
+    B: { name: 'B · It lives in the profile settings', thesis: 'Client: chip › «إعدادات ‹profile›» › المحاسب holds each accountant\'s card with mute, block, Sharing and the conversation itself. Accountant: a top-level «المحادثات» tab, list | thread split on desktop.', best: 'Everything about one accountant in one place (talk, mute, block, end access); the accountant gets a real work inbox.', cost: 'Talk is three taps deep inside a settings page; reading a reply feels like changing a setting. TaxDome reviewers complain of exactly this.', learns: 'Front / Karbon split inbox (accountant), iOS Settings › contact pages (client).' },
+    C: { name: 'C · A proactive messages button', thesis: 'Client: a new top-bar button with an unread dot beside the chip (portal and phone) opens this profile\'s conversations. Accountant: no inbox page; an unread dot on client rows in the desk table, an «غير مقروءة» filter chip, and the conversation as a tab inside the client drawer.', best: 'Most visible; one tap from anywhere; the accountant reads talk next to the client\'s facts.', cost: 'A new top-bar control for everyone (hidden without a grant) and a new icon to order; no cross-client triage view; extra tap when only one thread.', learns: 'Canopy (red bar by the client name), Intercom messenger button.' }
+  };
+
+  /* ---------- State ---------- */
+  var S = {
+    alt: load('alt', 'A'), side: load('side', 'client'), lang: load('lang', 'ar'), theme: load('theme', 'light'),
+    st: 'normal', ast: 'normal', d: navInit(), p: navInit(), extra: {}, drafts: {}, seen: {}, blocked: {}, muted: {}, toast: null, n: 0
+  };
+  function navInit() { return { sheet: null, view: 'home', tid: null, menu: false, push: false, tab: null, sub: 'conv', filter: 'all', client: null, dtab: null }; }
+  function resetNav() { S.d = navInit(); S.p = navInit(); S.extra = {}; S.seen = {}; S.toast = null; S.drafts = {}; S.blocked = {}; S.muted = {}; applyStateFlags(); }
+  function applyStateFlags() { if (S.st === 'blocked') S.blocked.t1 = true; if (S.st === 'muted') S.muted.t1 = true; }
+
+  function t(k, v) {
+    var s = L[S.lang] && L[S.lang][k];
+    if (s == null) s = L.en[k];
+    if (s == null) return k;
+    if (v) Object.keys(v).forEach(function (x) { s = s.split('{' + x + '}').join(v[x]); });
+    return s;
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function n(k) { var o = N[k]; return o ? (o[S.lang] || o.en) : k; }
+  function body(m) { if (m.text != null) return m.text; var o = M[m.body]; return o ? (o[S.lang] || o.en) : ''; }
+  function day(k) { if (k === 'today') return t('today'); if (k === 'y') return t('yesterday'); var o = D[k]; return o ? (o[S.lang] || o.en) : k; }
+  function ic(name, missing) { return '<span class="ic' + (missing ? ' d' : '') + '" aria-hidden="true" title="' + (missing ? 'Needs a Claude Design icon: ' : 'From our icon set: ') + esc(name) + '">' + (missing ? 'D? ' : '') + esc(name) + '</span>'; }
+  function rtl() { return S.lang !== 'en'; }
+
+  /* ---------- Data ---------- */
+  function clientThreads() {
+    var st = S.st;
+    var t1 = { id: 't1', acc: 'rana', since: 'mar', unread: 1, msgs: [
+      { id: 'a1', from: 'acc', body: 'vat', day: 'd2', time: '09:00', bc: true },
+      { id: 'a2', from: 'me', body: 'sent', day: 'd2', time: '10:12' },
+      { id: 'a3', from: 'acc', body: 'transfer', day: 'd10', time: '16:40' },
+      { id: 'a4', from: 'me', body: 'cafe', day: 'd10', time: '17:02' },
+      { id: 'a5', from: 'acc', body: 'flour', day: 'today', time: '08:45' }] };
+    if (st === 'quiet') { t1.unread = 0; t1.msgs.push({ id: 'a6', from: 'me', body: 'found', day: 'today', time: '23:05', quiet: true }); }
+    if (st === 'ended') { t1.ended = true; t1.unread = 0; }
+    if (st === 'empty') { t1.msgs = []; t1.unread = 0; }
+    var arr = [t1];
+    if (st === 'two') arr.push({ id: 't2', acc: 'sami', since: 'sep', unread: 0, msgs: [
+      { id: 'b1', from: 'acc', body: 'payslips', day: 'd1', time: '12:30' }, { id: 'b2', from: 'me', body: 'thanks', day: 'd1', time: '13:05' }] });
+    arr.forEach(function (th) {
+      th.msgs = th.msgs.concat(S.extra['c:' + th.id] || []);
+      if (S.seen['c:' + th.id]) th.unread = 0;
+      th.blocked = !!S.blocked[th.id]; th.muted = !!S.muted[th.id];
+    });
+    return arr;
+  }
+  function vatBc() { return { from: 'acc', body: 'vat', day: 'd2', time: '09:00', bc: true }; }
+  function accThreads() {
+    var st = S.ast;
+    if (st === 'empty') return [];
+    var amalMsgs = [
+      { from: 'acc', body: 'vat', day: 'd2', time: '09:00', bc: true }, { from: 'cl', body: 'sent', day: 'd2', time: '10:12' },
+      { from: 'acc', body: 'transfer', day: 'd10', time: '16:40' }, { from: 'cl', body: 'cafe', day: 'd10', time: '17:02' }];
+    amalMsgs.push(st === 'quiet' ? { from: 'acc', body: 'flour', day: 'y', time: '22:14', quiet: true } : { from: 'acc', body: 'flour', day: 'today', time: '08:45' });
+    var list = [
+      { id: 'zay', prof: 'zay', person: 'zayP', unread: 1, msgs: [vatBc(), { from: 'cl', body: 'zayM', day: 'today', time: '08:52' }] },
+      { id: 'lama', prof: 'lama', person: 'lamaP', unread: 1, msgs: [vatBc(), { from: 'cl', body: 'lamaM', day: 'today', time: '08:31' }] },
+      { id: 'tamar', prof: 'tamar', person: 'tamarP', unread: 1, msgs: [vatBc(), { from: 'cl', body: 'tamarM', day: 'today', time: '07:58' }] },
+      { id: 'amal', prof: 'bakery', person: 'amal', unread: 0, msgs: amalMsgs },
+      { id: 'haddad', prof: 'carp', person: 'haddadP', unread: 0, msgs: [vatBc()], blocked: st === 'blocked' },
+      { id: 'mona', prof: 'mona', person: 'monaP', unread: 0, msgs: [vatBc(), { from: 'cl', body: 'monaM', day: 'd9', time: '14:20' }] }
+    ];
+    if (st === 'capped') list.splice(3, 0, { id: 'garage', prof: 'garage', person: 'garageP', unread: 1, locked: true, msgs: [] });
+    list.forEach(function (th, i) {
+      th.msgs = th.msgs.map(function (m, j) { m.id = m.id || th.id + j; return m; }).concat(S.extra['a:' + th.id] || []);
+      if (S.seen['a:' + th.id]) th.unread = 0;
+      var last = th.msgs[th.msgs.length - 1];
+      th.waiting = !th.locked && !th.blocked && !!last && last.from === 'acc';
+      th.order = i;
+    });
+    list.sort(function (a, b) { return (b.unread > 0) - (a.unread > 0) || a.order - b.order; });
+    return list;
+  }
+  function filtered(list, f) { return list.filter(function (th) { return f === 'unread' ? th.unread > 0 : f === 'waiting' ? th.waiting : true; }); }
+  function sumUnread(list) { return list.reduce(function (s, th) { return s + (th.unread || 0); }, 0); }
+  function findThread(list, id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; }
+
+  /* ---------- Shared pieces ---------- */
+  function bubbles(th, viewer) {
+    if (viewer === 'acc' && th.locked) return '<div class="empty"><span class="chip warn">' + ic('lock') + ' ' + esc(t('locked')) + '</span></div>';
+    if (!th.msgs.length) return '<p class="empty">' + esc(viewer === 'client' ? t('empty') : t('emptyThread')) + '</p>';
+    var out = '<div class="thread">', lastDay = null;
+    th.msgs.forEach(function (m) {
+      if (m.day !== lastDay) { out += '<div class="day">' + esc(day(m.day)) + '</div>'; lastDay = m.day; }
+      var mine = viewer === 'client' ? m.from === 'me' : m.from === 'acc';
+      var by = mine ? t('you') : (viewer === 'client' ? n(th.acc) : n(th.person));
+      out += '<div class="bub ' + (mine ? 'mine' : 'theirs') + (m.fresh ? ' fresh' : '') + '">' +
+        '<span class="by' + (mine ? ' sr' : '') + '">' + esc(by) + '</span><span dir="auto">' + esc(body(m)) + '</span><span class="tm">' + esc(m.time) + '</span></div>';
+      if (mine && m.failed) out += '<div class="fail">' + esc(t('offline')) + ' <button data-act="retry" data-tid="' + th.id + '" data-mid="' + m.id + '" data-viewer="' + viewer + '">' + esc(t('retry')) + '</button></div>';
+      else if (mine && m.quiet) out += '<div class="note s">' + esc(t('quiet')) + '</div>';
+      if (viewer === 'acc' && m.bc) out += '<div class="note s">' + esc(t('bc')) + '</div>';
+    });
+    return out + '</div>';
+  }
+  function composer(th, viewer, where) {
+    if (viewer === 'client' && th.ended) return '<div class="endbar"><span class="chip warn">' + esc(t('ended')) + '</span></div>';
+    if (viewer === 'client' && th.blocked) return '<div class="endbar"><span>' + esc(t('blockedLine', { name: n(th.acc) })) + '</span><button class="btn sec" data-act="unblock" data-tid="' + th.id + '">' + esc(t('unblock')) + '</button></div>';
+    if (viewer === 'acc' && th.blocked) return '<div class="endbar"><span class="chip err">' + esc(t('notReach')) + '</span></div>';
+    if (viewer === 'acc' && th.locked) return '<div class="endbar"><span>' + esc(t('planPrompt')) + '</span><button class="btn pri">' + esc(t('subscribe')) + '</button></div>';
+    var key = where + ':' + viewer + ':' + th.id;
+    return '<div class="composer"><textarea rows="1" data-draft="' + key + '" aria-label="' + esc(t('placeholder')) + '" placeholder="' + esc(t('placeholder')) + '">' + esc(S.drafts[key] || '') + '</textarea>' +
+      '<button class="btn pri" data-act="send" data-tid="' + th.id + '" data-key="' + key + '" data-viewer="' + viewer + '">' + esc(t('reply')) + '</button></div>';
+  }
+  function headChips(th, viewer) {
+    if (viewer === 'client' && th.ended) return ' <span class="chip warn">' + esc(t('ended')) + '</span>';
+    if (viewer === 'acc' && th.blocked) return ' <span class="chip err">' + esc(t('notReachChip')) + '</span>';
+    if (viewer === 'acc' && th.locked) return ' <span class="chip warn">' + esc(t('locked')) + '</span>';
+    return '';
+  }
+  function threadTitle(th, viewer) { return viewer === 'client' ? n(th.acc) : n(th.prof); }
+  function threadSub(th, viewer) { return viewer === 'client' ? n('bakery') : n(th.person); }
+  function clientMenu(th, where) {
+    return '<div class="scrim clear" data-act="menu" data-where="' + where + '"></div><div class="menu" role="menu">' +
+      '<div class="sw"><span class="lbl">' + esc(t('muteSw')) + '</span><button class="toggle" role="switch" aria-label="' + esc(t('muteSw')) + '" aria-checked="' + (!th.muted) + '" data-act="mute" data-tid="' + th.id + '"></button></div>' +
+      (th.blocked ? '' : '<button class="row danger" data-act="block" data-tid="' + th.id + '" data-where="' + where + '">' + esc(t('block')) + '</button>') + '</div>';
+  }
+  function convRow(th, viewer, where, current) {
+    var last = th.msgs[th.msgs.length - 1];
+    var prev = th.locked ? '' : (last ? body(last) : (viewer === 'client' ? t('empty') : ''));
+    var time = last ? (last.day === 'today' ? last.time : day(last.day)) : '';
+    return '<button class="row' + (th.unread ? ' unread' : '') + '" data-act="open" data-where="' + where + '" data-tid="' + th.id + '"' + (current ? ' aria-current="true"' : '') + '>' +
+      (th.unread ? '<span class="dot" aria-label="' + esc(t('unread')) + '"></span>' : '<span style="width:8px"></span>') +
+      '<span class="lbl"><span class="name">' + esc(threadTitle(th, viewer)) + '</span>' + headChips(th, viewer) +
+      (viewer === 'acc' ? ' <span class="muted small">' + esc(n(th.person)) + '</span>' : '') +
+      '<span class="prev" dir="auto">' + esc(prev) + '</span></span><span class="tm">' + esc(time) + '</span></button>';
+  }
+  function threadBlock(th, viewer, where, opts) {
+    opts = opts || {};
+    var head = '<div class="dhead">' + (opts.back ? '<button class="iconbtn bare" data-act="back" data-where="' + where + '" aria-label="back">' + ic('back') + '</button>' : '') +
+      '<div class="t"><b>' + esc(threadTitle(th, viewer)) + headChips(th, viewer) + '</b><span>' + esc(threadSub(th, viewer)) + '</span></div>' +
+      (opts.menu && viewer === 'client' && !th.ended ? '<button class="iconbtn bare" data-act="menu" data-where="' + where + '" aria-label="more">' + ic('overflow') + '</button>' : '') +
+      (opts.close ? '<button class="iconbtn bare" data-act="close" data-where="' + where + '" aria-label="close">' + ic('close') + '</button>' : '') + '</div>';
+    var menu = (opts.menu && S[where].menu) ? clientMenu(th, where) : '';
+    return head + '<div class="dbody" data-scroll="end">' + bubbles(th, viewer) + '</div><div class="dfoot">' + composer(th, viewer, where) + '</div>' + menu;
+  }
+  function toastHtml() {
+    if (!S.toast) return '';
+    return '<div class="toast" role="status"><span>' + esc(S.toast.msg) + '</span>' + (S.toast.undo ? '<button data-act="undo">' + esc(t('undo')) + '</button>' : '') + '</div>';
+  }
+
+  /* ---------- Client: portal ---------- */
+  function deskClient() {
+    var a = S.alt, d = S.d, ths = clientThreads(), unread = sumUnread(ths);
+    var top = '<div class="ptop"><span class="brand">MTB3A</span><span class="pill">' + esc(t('home')) + '</span><span class="grow"></span>' +
+      (a === 'C' ? '<button class="iconbtn" data-act="conv" data-where="d" aria-label="' + esc(t('fromAcc')) + '">' + ic('conversation', true) + (unread ? '<span class="dot"></span>' : '') + '</button>' : '') +
+      '<button class="pchip" data-act="chip" data-where="d"><span dir="auto">' + esc(n('bakery')) + '</span>' + ic('chevron') + (a !== 'C' && unread ? '<span class="dot" aria-label="' + esc(t('unread')) + '"></span>' : '') + '</button>' +
+      '<span class="avatar">أخ</span></div>';
+    var main = d.view === 'settings' ? settingsDesk(ths) : homeDesk();
+    var over = '';
+    if (d.sheet === 'profiles') over += '<div class="scrim clear" data-act="dismiss" data-where="d"></div><div class="popover">' + sheetRows(ths, 'd') + '</div>';
+    if (d.sheet === 'conv') over += '<div class="scrim clear" data-act="dismiss" data-where="d"></div><div class="popover" style="inset-inline-end:200px"><div class="dhead" style="border:0;padding:6px 10px"><div class="t"><b>' + esc(t('fromAcc')) + '</b><span>' + esc(n('bakery')) + '</span></div></div>' + ths.map(function (th) { return convRow(th, 'client', 'd'); }).join('') + '</div>';
+    if (d.view === 'list' || d.view === 'thread') over += '<div class="scrim" data-act="close" data-where="d"></div><div class="drawer">' + clientDrawer(ths, 'd') + '</div>';
+    return '<div class="desk" dir="' + (rtl() ? 'rtl' : 'ltr') + '">' + top + '<div class="pbody">' + main + '</div>' + over + toastHtml() + '</div>';
+  }
+  function homeDesk() {
+    var rows = ''; for (var i = 0; i < 6; i++) rows += '<div class="skel">' + esc(t('homeStub')) + '</div>';
+    return '<h1>' + esc(t('homeBody')) + '</h1>' + rows;
+  }
+  function sheetRows(ths, where) {
+    var a = S.alt, unread = sumUnread(ths);
+    var prof = [['bakery', 'mYours', true], ['carp', 'mCo', false], ['personal', 'mPersonal', false]].map(function (p) {
+      return '<button class="row"><span class="check">' + (p[2] ? '✓' : '') + '</span><span class="lbl" dir="auto">' + esc(n(p[0])) + '</span><span class="mark">' + esc(t(p[1])) + '</span>' + (p[2] ? '' : ic('settings')) + '</button>';
+    }).join('');
+    var g2 = '';
+    if (a === 'A') g2 += '<button class="row action" data-act="door" data-where="' + where + '">' + ic('accountant') + '<span class="lbl">' + esc(t('fromAcc')) + '</span>' + (unread ? '<span class="count">' + unread + '</span>' : '') + '</button>';
+    g2 += '<button class="row action" data-act="settings" data-where="' + where + '"><span class="lbl">' + esc(t('settingsOf', { name: n('bakery') })) + '</span>' + (a === 'B' && unread ? '<span class="dot"></span>' : '') + '</button>';
+    g2 += '<button class="row action"><span class="lbl">' + esc(t('newProfile')) + '</span></button>';
+    return '<div class="group">' + prof + '</div><div class="group">' + g2 + '</div>';
+  }
+  function clientDrawer(ths, where) {
+    var d = S[where];
+    if (d.view === 'list') {
+      return '<div class="dhead"><div class="t"><b>' + esc(t('fromAcc')) + '</b><span>' + esc(n('bakery')) + '</span></div><button class="iconbtn bare" data-act="close" data-where="' + where + '" aria-label="close">' + ic('close') + '</button></div><div class="dbody"><div class="list">' + ths.map(function (th) { return convRow(th, 'client', where); }).join('') + '</div></div>';
+    }
+    var th = findThread(ths, d.tid) || ths[0];
+    return threadBlock(th, 'client', where, { back: ths.length > 1 && S.alt !== 'C', close: true, menu: true });
+  }
+  function sectionNav(where, hasDot) {
+    var secs = [['secDetails'], ['secBusiness'], ['secOwners'], ['accSection', true], ['secInvoicing'], ['secEmployees'], ['secCategories']];
+    return secs.map(function (s) {
+      return '<button class="row"' + (s[1] ? ' aria-current="true" data-act="section" data-where="' + where + '"' : '') + '><span class="lbl">' + esc(t(s[0])) + '</span>' + (s[1] && hasDot ? '<span class="dot"></span>' : '') + (where === 'p' ? ic('chevron') : '') + '</button>';
+    }).join('');
+  }
+  function accCards(ths, where, embed) {
+    var a = S.alt, d = S[where];
+    return ths.map(function (th) {
+      var sel = embed && ths.length > 1 && (d.tid || ths[0].id) === th.id;
+      var actions = '<a class="btn link" href="#" data-act="noop">' + esc(t('sharing')) + '</a>';
+      if (a === 'B') {
+        actions = (th.ended ? '' : '<span class="sw" style="padding:0;min-height:0"><span class="small">' + esc(t('muteSw')) + '</span><button class="toggle" role="switch" aria-label="' + esc(t('muteSw')) + '" aria-checked="' + (!th.muted) + '" data-act="mute" data-tid="' + th.id + '"></button></span>' +
+          (th.blocked ? '<button class="btn sec" data-act="unblock" data-tid="' + th.id + '">' + esc(t('unblock')) + '</button>' : '<button class="btn link danger" data-act="block" data-tid="' + th.id + '" data-where="' + where + '">' + esc(t('block')) + '</button>')) + actions;
+        if (!embed) actions = '<button class="btn sec" data-act="open" data-where="' + where + '" data-tid="' + th.id + '">' + esc(t('conv')) + (th.unread ? ' <span class="dot"></span>' : '') + '</button>' + actions;
+      } else {
+        actions = '<button class="btn sec" data-act="open" data-where="' + where + '" data-tid="' + th.id + '">' + esc(t('conv')) + (th.unread ? ' <span class="dot"></span>' : '') + '</button>' + actions;
+      }
+      return '<div class="card' + (sel ? ' sel' : '') + '"' + (embed && ths.length > 1 ? ' data-act="pick" data-where="' + where + '" data-tid="' + th.id + '" role="button" tabindex="0"' : '') + '><h3>' + ic('accountant') + esc(n(th.acc)) + headChips(th, 'client') + (embed && th.unread ? ' <span class="dot"></span>' : '') + '</h3>' +
+        '<div class="muted small">' + esc(t('since', { date: day(th.since) })) + '</div><div class="actions">' + actions + '</div></div>';
+    }).join('');
+  }
+  function settingsDesk(ths) {
+    var a = S.alt, unread = sumUnread(ths);
+    var right = '<h2 style="margin-top:0">' + esc(t('accSection')) + '</h2>' + accCards(ths, 'd', a === 'B');
+    if (a === 'B') {
+      var th = findThread(ths, S.d.tid) || ths[0];
+      right += '<div class="pane embed">' + threadBlock(th, 'client', 'd', {}) + '</div>';
+    }
+    return '<h1>' + esc(t('settingsOf', { name: n('bakery') })) + '</h1><div class="settings"><nav class="secnav">' + sectionNav('d', a === 'B' && unread) + '</nav><div>' + right + '</div></div>';
+  }
+
+  /* ---------- Client: phone ---------- */
+  function statusBar(time) { return '<div class="status"><span>' + time + '</span><span>5G ▮▮▮</span></div>'; }
+  function phoneClient() {
+    var a = S.alt, p = S.p, ths = clientThreads(), unread = sumUnread(ths);
+    var time = S.st === 'quiet' ? '23:05' : '09:10';
+    var screen;
+    if (p.view === 'thread') {
+      var th = findThread(ths, p.tid) || ths[0];
+      screen = '<div class="ftop" style="padding:0">' + '</div>' + pushedThread(th, 'client', 'p', true);
+    } else if (p.view === 'list') {
+      screen = '<div class="ftop"><button class="iconbtn bare" data-act="back" data-where="p" aria-label="back">' + ic('back') + '</button><h2>' + esc(t('fromAcc')) + '</h2></div><div class="fbody"><div class="list">' + ths.map(function (th) { return convRow(th, 'client', 'p'); }).join('') + '</div></div>';
+    } else if (p.view === 'settings') {
+      screen = '<div class="ftop"><button class="iconbtn bare" data-act="back" data-where="p" aria-label="back">' + ic('back') + '</button><h2>' + esc(t('settingsOf', { name: n('bakery') })) + '</h2></div><div class="fbody"><div class="list">' + sectionNav('p', a === 'B' && unread) + '</div></div>';
+    } else if (p.view === 'section') {
+      screen = '<div class="ftop"><button class="iconbtn bare" data-act="back" data-where="p" aria-label="back">' + ic('back') + '</button><h2>' + esc(t('accSection')) + '</h2></div><div class="fbody">' + accCards(ths, 'p', false) + '</div>';
+    } else {
+      screen = '<div class="ftop"><span class="grow"></span>' +
+        (a === 'C' ? '<button class="iconbtn" data-act="conv" data-where="p" aria-label="' + esc(t('fromAcc')) + '">' + ic('conversation', true) + (unread ? '<span class="dot"></span>' : '') + '</button>' : '') +
+        '<button class="pchip" data-act="chip" data-where="p"><span dir="auto">' + esc(n('bakery')) + '</span>' + ic('chevron') + (a !== 'C' && unread ? '<span class="dot"></span>' : '') + '</button></div>' +
+        '<div class="fbody"><div class="amount">0 ₪</div><div class="keypad">' + esc(t('keypadStub')) + '</div></div>' + phoneBar();
+    }
+    var over = '';
+    if (p.sheet === 'profiles') over += '<div class="scrim" data-act="dismiss" data-where="p"></div><div class="fsheet"><div class="grab"></div>' + sheetRows(ths, 'p') + '</div>';
+    if (p.sheet === 'conv') over += '<div class="scrim" data-act="dismiss" data-where="p"></div><div class="fsheet"><div class="grab"></div><h3>' + esc(t('fromAcc')) + ' · ' + esc(n('bakery')) + '</h3>' + ths.map(function (th) { return convRow(th, 'client', 'p'); }).join('') + '</div>';
+    if (p.push) over += '<button class="push" data-act="pushopen" data-where="p">' + ic('app icon') + '<span><b>' + (S.lang === 'ar' ? 'متابعة' : 'MTB3A') + '</b><span>' + esc(t('pushClient')) + '</span></span></button>';
+    return '<div class="phone" dir="' + (rtl() ? 'rtl' : 'ltr') + '">' + statusBar(time) + screen + over + toastHtml() + '</div>';
+  }
+  function pushedThread(th, viewer, where, back) {
+    var key = where;
+    var head = '<div class="ftop">' + (back ? '<button class="iconbtn bare" data-act="back" data-where="' + key + '" aria-label="back">' + ic('back') + '</button>' : '') +
+      '<div class="t"><b>' + esc(threadTitle(th, viewer)) + headChips(th, viewer) + '</b><span>' + esc(threadSub(th, viewer)) + '</span></div>' +
+      (viewer === 'client' && S.alt !== 'B' && !th.ended ? '<button class="iconbtn bare" data-act="menu" data-where="' + key + '" aria-label="more">' + ic('overflow') + '</button>' : '') + '</div>';
+    var menu = '';
+    if (viewer === 'client' && S[key].menu) menu = '<div class="scrim" data-act="menu" data-where="' + key + '"></div><div class="fsheet"><div class="grab"></div>' +
+      '<div class="sw"><span class="lbl">' + esc(t('muteSw')) + '</span><button class="toggle" role="switch" aria-label="' + esc(t('muteSw')) + '" aria-checked="' + (!th.muted) + '" data-act="mute" data-tid="' + th.id + '"></button></div>' +
+      (th.blocked ? '' : '<button class="row danger" data-act="block" data-tid="' + th.id + '" data-where="' + key + '">' + esc(t('block')) + '</button>') + '</div>';
+    return head + '<div class="fbody" data-scroll="end">' + bubbles(th, viewer) + '</div><div class="ffoot">' + composer(th, viewer, key) + '</div>' + menu;
+  }
+  function phoneBar() {
+    var items = [['income', 'income'], ['expenses', 'expense'], ['', 'keypad'], ['customers', 'client'], ['more', 'special']];
+    return '<div class="fbar">' + items.map(function (i) { return '<div>' + ic(i[1]) + (i[0] ? esc(t(i[0])) : '') + '</div>'; }).join('') + '</div>';
+  }
+
+  /* ---------- Accountant: portal ---------- */
+  function deskAcc() {
+    var a = S.alt, d = S.d, ths = accThreads(), unread = sumUnread(ths);
+    var tab = d.tab || (a === 'B' ? 'convs' : a === 'A' ? 'messages' : 'clients');
+    var top = '<div class="ptop"><span class="brand">MTB3A</span><span class="pill">' + esc(t('clientBooks')) + '</span><span class="grow"></span><span class="avatar">رن</span></div>';
+    var tabs = '<div class="tabs" role="tablist">' + tabBtn('d', 'clients', t('clientsTab') + ' · ' + (S.ast === 'capped' ? 7 : 6), tab) +
+      (a === 'B' ? tabBtn('d', 'convs', t('convs') + (unread ? ' · ' + unread : ''), tab) : '') +
+      tabBtn('d', 'messages', t('msgTab'), tab, a === 'A' && unread) + '</div>';
+    var content = '';
+    if (tab === 'clients') content = clientsTable(ths, 'd');
+    else if (tab === 'convs') content = splitInbox(ths);
+    else {
+      var sub = a === 'A' ? (d.sub || 'conv') : (d.sub === 'conv' ? 'sent' : d.sub);
+      content = '<div class="tabs subtabs" role="tablist">' + (a === 'A' ? subBtn('conv', t('convs') + (unread ? ' · ' + unread : ''), sub) : '') + subBtn('scheduled', t('scheduled'), sub) + subBtn('sent', t('sent'), sub) + subBtn('templates', t('templates'), sub) + '</div>';
+      content += sub === 'conv' ? inboxList(ths, 'd') : '<div class="skel">' + esc(t('homeStub')) + '</div><div class="skel">' + esc(t('homeStub')) + '</div>';
+    }
+    var over = '';
+    if (d.client) over += '<div class="scrim" data-act="close" data-where="d"></div><div class="drawer">' + clientDrawerAcc(ths, 'd') + '</div>';
+    else if (d.view === 'thread' && a === 'A') { var th = findThread(ths, d.tid); if (th) over += '<div class="scrim" data-act="close" data-where="d"></div><div class="drawer">' + threadBlock(th, 'acc', 'd', { close: true }) + '</div>'; }
+    return '<div class="desk" dir="' + (rtl() ? 'rtl' : 'ltr') + '">' + top + '<div class="pbody"><h1>' + esc(t('clientBooks')) + '<span class="grow"></span><button class="btn pri">' + esc(t('sendCta')) + '</button></h1>' + tabs + content + '</div>' + over + toastHtml() + '</div>';
+  }
+  function tabBtn(where, id, label, cur, dot) { return '<button class="tab" role="tab" aria-selected="' + (cur === id) + '" data-act="tab" data-where="' + where + '" data-v="' + id + '">' + esc(label) + (dot ? '<span class="dot"></span>' : '') + '</button>'; }
+  function subBtn(id, label, cur) { return '<button class="tab" role="tab" aria-selected="' + (cur === id) + '" data-act="sub" data-v="' + id + '">' + esc(label) + '</button>'; }
+  function filterChips(where, ths) {
+    var f = S[where].filter, u = sumUnread(ths), w = ths.filter(function (x) { return x.waiting; }).length;
+    return '<div class="chips" role="group">' + [['all', t('all')], ['unread', t('unread') + (u ? ' · ' + u : '')], ['waiting', t('waiting') + (w ? ' · ' + w : '')]].map(function (c) {
+      return '<button class="fchip" aria-pressed="' + (f === c[0]) + '" data-act="filter" data-where="' + where + '" data-v="' + c[0] + '">' + esc(c[1]) + '</button>';
+    }).join('') + '</div>';
+  }
+  function inboxList(ths, where, currentId) {
+    if (!ths.length) return '<p class="empty">' + esc(t('emptyAcc')) + '</p>';
+    var list = filtered(ths, S[where].filter);
+    return filterChips(where, ths) + '<div class="list">' + (list.length ? list.map(function (th) { return convRow(th, 'acc', where, th.id === currentId); }).join('') : '<p class="empty">—</p>') + '</div>';
+  }
+  function splitInbox(ths) {
+    if (!ths.length) return '<p class="empty">' + esc(t('emptyAcc')) + '</p>';
+    var d = S.d, th = findThread(ths, d.tid) || filtered(ths, d.filter)[0] || ths[0];
+    if (!d.tid) { d.tid = th.id; S.seen['a:' + th.id] = true; th.unread = 0; }
+    return '<div class="split"><div style="display:flex;flex-direction:column;min-height:0">' + inboxList(ths, 'd', th.id) + '</div><div class="pane">' + threadBlock(th, 'acc', 'd', {}) + '</div></div>';
+  }
+  var CLIENT_ROWS = { zay: [41, 'd9'], lama: [12, 'd10'], tamar: [27, 'd10'], amal: [33, 'd10'], haddad: [8, 'd2'], mona: [19, 'd9'], garage: [0, 'd1'] };
+  function clientsTable(ths, where) {
+    var a = S.alt, u = sumUnread(ths);
+    var chips = a === 'C' ? '<div class="chips">' + [['all', t('all')], ['unread', t('unread') + (u ? ' · ' + u : '')]].map(function (c) {
+      return '<button class="fchip" aria-pressed="' + (S[where].filter === c[0]) + '" data-act="filter" data-where="' + where + '" data-v="' + c[0] + '">' + esc(c[1]) + '</button>'; }).join('') + '</div>' : '';
+    var list = a === 'C' && S[where].filter === 'unread' ? ths.filter(function (x) { return x.unread; }) : ths.slice().sort(function (x, y) { return x.order - y.order; });
+    if (!list.length) list = [];
+    var rows = list.map(function (th) {
+      var r = CLIENT_ROWS[th.id] || [0, 'd1'];
+      return '<tr class="click" data-act="client" data-where="' + where + '" data-tid="' + th.id + '"><td><span class="nm">' + (a === 'C' && th.unread ? '<span class="dot" aria-label="' + esc(t('unread')) + '"></span>' : '') + '<span dir="auto">' + esc(n(th.prof)) + '</span>' + headChips(th, 'acc') + '</span><div class="muted small">' + esc(n(th.person)) + '</div></td><td style="font-family:var(--f-num)">' + r[0] + '</td><td>' + esc(day(r[1])) + '</td></tr>';
+    }).join('');
+    if (S.ast === 'empty') rows = ['zay', 'lama', 'amal'].map(function (k) { return '<tr><td>' + esc(n(k === 'amal' ? 'bakery' : k)) + '</td><td>—</td><td>—</td></tr>'; }).join('');
+    return chips + '<table class="dt"><thead><tr><th>' + esc(t('colClient')) + '</th><th>' + esc(t('colReceipts')) + '</th><th>' + esc(t('colLastFiled')) + '</th></tr></thead><tbody>' + rows + '</tbody></table>';
+  }
+  function facts(th) {
+    return '<dl class="facts"><dt>' + esc(t('number')) + '</dt><dd>1042</dd><dt>' + esc(t('vatFile')) + '</dt><dd>514789632</dd><dt>' + esc(t('phone')) + '</dt><dd dir="ltr">052-441-7863</dd></dl>';
+  }
+  function clientDrawerAcc(ths, where) {
+    var a = S.alt, d = S[where], th = findThread(ths, d.client);
+    if (!th) return '';
+    var head = '<div class="dhead"><div class="t"><b>' + esc(n(th.prof)) + headChips(th, 'acc') + '</b><span>' + esc(n(th.person)) + '</span></div><button class="iconbtn bare" data-act="close" data-where="' + where + '" aria-label="close">' + ic('close') + '</button></div>';
+    if (a === 'C') {
+      var tab = d.dtab || (th.unread ? 'conv' : 'details');
+      if (tab === 'conv' && th.unread) { S.seen['a:' + th.id] = true; th.unread = 0; }
+      var segs = '<div style="padding:10px 16px 0"><div class="segf"><button aria-pressed="' + (tab === 'details') + '" data-act="dtab" data-where="' + where + '" data-v="details">' + esc(t('details')) + '</button><button aria-pressed="' + (tab === 'conv') + '" data-act="dtab" data-where="' + where + '" data-v="conv">' + esc(t('conv')) + (th.unread ? '<span class="dot"></span>' : '') + '</button></div></div>';
+      if (tab === 'conv') return head + segs + '<div class="dbody" data-scroll="end">' + bubbles(th, 'acc') + '</div><div class="dfoot">' + composer(th, 'acc', where) + '</div>';
+      return head + segs + '<div class="dbody">' + facts(th) + '</div><div class="dfoot"><button class="btn pri">' + esc(t('fullDetails')) + '</button></div>';
+    }
+    var last = th.msgs[th.msgs.length - 1];
+    var convRowHtml = '<div class="list" style="margin-bottom:16px"><button class="row' + (th.unread ? ' unread' : '') + '" data-act="open" data-where="' + where + '" data-tid="' + th.id + '">' + ic('conversation', true) + '<span class="lbl"><span class="name">' + esc(t('conv')) + '</span><span class="prev" dir="auto">' + esc(last && !th.locked ? body(last) : '') + '</span></span>' + (th.unread ? '<span class="dot"></span>' : '') + ic('chevron') + '</button></div>';
+    return head + '<div class="dbody">' + convRowHtml + facts(th) + '</div><div class="dfoot"><button class="btn pri">' + esc(t('fullDetails')) + '</button></div>';
+  }
+
+  /* ---------- Accountant: phone (✦ More › Client books) ---------- */
+  function phoneAcc() {
+    var a = S.alt, p = S.p, ths = accThreads(), unread = sumUnread(ths);
+    var time = S.ast === 'quiet' ? '22:14' : '09:10';
+    var screen;
+    if (p.view === 'thread' && ths.length) {
+      var th = findThread(ths, p.tid) || ths[0];
+      screen = pushedThread(th, 'acc', 'p', true);
+    } else if (p.view === 'client' && a === 'C') {
+      var c = findThread(ths, p.client);
+      var tab = p.dtab || (c.unread ? 'conv' : 'details');
+      if (tab === 'conv' && c.unread) { S.seen['a:' + c.id] = true; c.unread = 0; }
+      screen = '<div class="ftop"><button class="iconbtn bare" data-act="back" data-where="p" aria-label="back">' + ic('back') + '</button><div class="t"><b>' + esc(n(c.prof)) + headChips(c, 'acc') + '</b><span>' + esc(n(c.person)) + '</span></div></div>' +
+        '<div style="padding:0 16px"><div class="segf"><button aria-pressed="' + (tab === 'details') + '" data-act="dtab" data-where="p" data-v="details">' + esc(t('details')) + '</button><button aria-pressed="' + (tab === 'conv') + '" data-act="dtab" data-where="p" data-v="conv">' + esc(t('conv')) + (c.unread ? '<span class="dot"></span>' : '') + '</button></div></div>' +
+        (tab === 'conv' ? '<div class="fbody" data-scroll="end">' + bubbles(c, 'acc') + '</div><div class="ffoot">' + composer(c, 'acc', 'p') + '</div>' : '<div class="fbody">' + facts(c) + '</div>');
+    } else {
+      var seg = p.tab || (a === 'C' ? 'clients' : 'convs');
+      var segHtml = a === 'C' ? '' : '<div class="segf">' + (a === 'B'
+        ? segBtn('convs', t('convs') + (unread ? ' · ' + unread : ''), seg) + segBtn('clients', t('clientsTab'), seg)
+        : segBtn('clients', t('clientsTab'), seg) + segBtn('convs', t('convs') + (unread ? ' · ' + unread : ''), seg)) + '</div>';
+      var inner;
+      if (seg === 'convs') inner = inboxList(ths, 'p');
+      else {
+        var list = a === 'C' && p.filter === 'unread' ? ths.filter(function (x) { return x.unread; }) : ths.slice().sort(function (x, y) { return x.order - y.order; });
+        inner = (a === 'C' ? '<div class="chips">' + [['all', t('all')], ['unread', t('unread') + (unread ? ' · ' + unread : '')]].map(function (c2) { return '<button class="fchip" aria-pressed="' + (p.filter === c2[0]) + '" data-act="filter" data-where="p" data-v="' + c2[0] + '">' + esc(c2[1]) + '</button>'; }).join('') + '</div>' : '') +
+          '<div class="list">' + (ths.length ? list.map(function (th2) {
+            return '<button class="row' + (a === 'C' && th2.unread ? ' unread' : '') + '" data-act="client" data-where="p" data-tid="' + th2.id + '">' + (a === 'C' && th2.unread ? '<span class="dot"></span>' : '<span style="width:8px"></span>') + '<span class="lbl"><span class="name">' + esc(n(th2.prof)) + '</span>' + headChips(th2, 'acc') + '<span class="prev">' + esc(n(th2.person)) + '</span></span>' + ic('chevron') + '</button>';
+          }).join('') : '<p class="empty">—</p>') + '</div>';
+      }
+      screen = '<div class="ftop"><button class="iconbtn bare" aria-label="back">' + ic('back') + '</button><h2>' + esc(t('clientBooks')) + '</h2></div><div class="fbody">' + segHtml + inner + '</div>' + phoneBar();
+    }
+    var over = p.push && ths.length ? '<button class="push" data-act="pushopen" data-where="p">' + ic('app icon') + '<span><b>' + (S.lang === 'ar' ? 'متابعة' : 'MTB3A') + '</b><span>' + esc(t('pushAcc')) + '</span></span></button>' : '';
+    return '<div class="phone" dir="' + (rtl() ? 'rtl' : 'ltr') + '">' + statusBar(time) + screen + over + toastHtml() + '</div>';
+  }
+  function segBtn(id, label, cur) { return '<button aria-pressed="' + (cur === id) + '" data-act="tab" data-where="p" data-v="' + id + '">' + esc(label) + '</button>'; }
+
+  /* ---------- Page ---------- */
+  function toolSeg(act, opts, cur) { return '<span class="seg">' + opts.map(function (o) { return '<button aria-pressed="' + (cur === o[0]) + '" data-act="' + act + '" data-v="' + o[0] + '">' + esc(o[1]) + '</button>'; }).join('') + '</span>'; }
+  function render() {
+    document.documentElement.setAttribute('data-theme', S.theme);
+    document.documentElement.lang = S.lang;
+    var states = S.side === 'client' ? CLIENT_STATES : ACC_STATES, cur = S.side === 'client' ? S.st : S.ast;
+    var tools = '<div class="tools"><h1>MUT-1427 · Accountant–client conversations</h1>' +
+      toolSeg('alt', [['A', 'A'], ['B', 'B'], ['C', 'C']], S.alt) +
+      toolSeg('side', [['client', 'Client'], ['acc', 'Accountant']], S.side) +
+      '<label>State <select data-act="state">' + states.map(function (s) { return '<option value="' + s[0] + '"' + (cur === s[0] ? ' selected' : '') + '>' + esc(s[1]) + '</option>'; }).join('') + '</select></label>' +
+      toolSeg('lang', [['ar', 'عربي'], ['en', 'EN'], ['he', 'עב']], S.lang) +
+      toolSeg('theme', [['light', 'Light'], ['dark', 'Dark']], S.theme) +
+      '<button class="linkbtn" data-act="reset">Reset</button></div>';
+    var theses = '<div class="theses">' + ['A', 'B', 'C'].map(function (k) {
+      var x = THESES[k];
+      return '<button class="thesis" aria-pressed="' + (S.alt === k) + '" data-act="alt" data-v="' + k + '"><h2>' + esc(x.name) + (k === 'A' ? ' <span class="rec">Recommended</span>' : '') + '</h2><p>' + esc(x.thesis) + '</p><p><b>Best at:</b> ' + esc(x.best) + '</p><p><b>Costs:</b> ' + esc(x.cost) + '</p><p><b>Learns from:</b> ' + esc(x.learns) + '</p></button>';
+    }).join('') + '</div>';
+    var desk = S.side === 'client' ? deskClient() : deskAcc();
+    var phone = S.side === 'client' ? phoneClient() : phoneAcc();
+    var stage = '<div class="stage"><div class="col"><div class="cap">Portal · 1024 × 700 · ' + (S.side === 'client' ? 'Amal Khoury, owner of Amal\'s Bakery' : 'Rana Nassar, accountant · Client books') + '</div><div class="scroller">' + desk + '</div></div>' +
+      '<div class="col"><div class="cap">Phone · 390 × 844 (iPhone 16) · ' + (S.side === 'client' ? 'Capture' : '✦ More › Client books') + ' <button class="linkbtn" data-act="push" data-where="p">Simulate push</button></div>' + phone + '</div></div>';
+    var notes = '<div class="notes"><h3>Click path</h3><ul>' + clickPath() + '</ul><h3>Placeholders</h3><ul>' +
+      '<li>Dashed boxes are icons from our set (accountant, overflow, back, close, chevron, settings, lock, special…). Dotted yellow "D?" boxes have no icon in the set yet: they go to the moments-designer.</li>' +
+      '<li>[D? icon: conversation] ' + (S.alt === 'A' ? 'A: client-drawer Conversation row only (could use accountant.svg instead, no order needed).' : S.alt === 'B' ? 'B: not needed.' : 'C: the top-bar button needs it on portal and phone.') + '</li>' +
+      '<li>[D? motion] new message rise-in reuses the shipped hp-support-rise (250 ms spring) and the dot in/out; nothing new.</li></ul></div>';
+    var app = document.getElementById('app');
+    app.innerHTML = tools + theses + stage + notes;
+    var ends = app.querySelectorAll('[data-scroll="end"]');
+    for (var i = 0; i < ends.length; i++) ends[i].scrollTop = ends[i].scrollHeight;
+  }
+  function clickPath() {
+    var a = S.alt;
+    var c = {
+      A: ['Client: tap the chip (dot) › «من محاسبك 1» › the thread opens in the drawer. State "Two accountants": the drawer opens on the list first.', 'Overflow in the thread header: Email and WhatsApp switch, Block (undo in the toast).', 'Phone: Simulate push › the thread opens directly.'],
+      B: ['Client: tap the chip › «إعدادات مخبز أمل •» › Accountant section › the conversation is embedded under the cards (desktop); phone: Accountant › Conversation.', 'Mute, Block and Sharing sit on the accountant card.'],
+      C: ['Client: tap the new top-bar button (dot) › this profile\'s conversations › the thread in the drawer.', 'Phone: same button beside the chip › bottom sheet › thread.']
+    };
+    var acc = {
+      A: ['Accountant: Messages tab (dot) › Conversations · 3 (first subtab) › filters All / Unread / Waiting on client › row › drawer. Clients tab › a row › client drawer › Conversation row.', 'Phone: Client books › Clients | Conversations.'],
+      B: ['Accountant: Conversations · 3 tab › list | thread split. Phone: Conversations is the first segment.'],
+      C: ['Accountant: Clients table shows an unread dot and an Unread filter › row › client drawer opens on the Conversation tab when unread.', 'Phone: Client books list with dots › client › Details | Conversation.']
+    };
+    return (S.side === 'client' ? c[a] : acc[a]).map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('');
+  }
+
+  /* ---------- Actions ---------- */
+  function nowTime(viewer) { return viewer === 'client' ? (S.st === 'quiet' ? '23:07' : '09:12') : (S.ast === 'quiet' ? '22:16' : '09:12'); }
+  function act(el) {
+    var a = el.getAttribute('data-act'), v = el.getAttribute('data-v'), w = el.getAttribute('data-where'), tid = el.getAttribute('data-tid');
+    var nav = w ? S[w] : null;
+    switch (a) {
+      case 'alt': S.alt = v; save('alt', v); S.d = navInit(); S.p = navInit(); break;
+      case 'side': S.side = v; save('side', v); S.d = navInit(); S.p = navInit(); break;
+      case 'lang': S.lang = v; save('lang', v); break;
+      case 'theme': S.theme = v; save('theme', v); break;
+      case 'reset': S.st = 'normal'; S.ast = 'normal'; resetNav(); break;
+      case 'chip': nav.sheet = nav.sheet === 'profiles' ? null : 'profiles'; break;
+      case 'conv': nav.sheet = nav.sheet === 'conv' ? null : 'conv'; break;
+      case 'dismiss': nav.sheet = null; break;
+      case 'door': {
+        var ths = clientThreads(); nav.sheet = null;
+        nav.parent = null; if (ths.length > 1) { nav.view = 'list'; } else { nav.view = 'thread'; nav.tid = ths[0].id; S.seen['c:' + ths[0].id] = true; }
+        break;
+      }
+      case 'settings': nav.sheet = null; nav.view = 'settings'; nav.tid = null; break;
+      case 'section': if (w === 'p') nav.view = 'section'; break;
+      case 'pick': nav.tid = tid; S.seen['c:' + tid] = true; break;
+      case 'open':
+        nav.sheet = null; nav.menu = false;
+        if (S.side === 'client') {
+          S.seen['c:' + tid] = true;
+          if (w === 'd' && S.alt === 'B' && nav.view === 'settings') { nav.tid = tid; break; }
+          nav.parent = nav.view; nav.view = 'thread'; nav.tid = tid;
+        } else {
+          S.seen['a:' + tid] = true;
+          if (w === 'd') { nav.client = null; nav.tid = tid; nav.view = S.alt === 'B' ? nav.view : 'thread'; }
+          else { nav.view = 'thread'; nav.tid = tid; }
+        }
+        break;
+      case 'back':
+        nav.menu = false;
+        if (nav.view === 'thread') {
+          if (S.side === 'acc') { nav.view = nav.client && S.alt === 'C' ? 'client' : 'home'; }
+          else if (w === 'd') { nav.view = 'list'; }
+          else { nav.view = nav.parent === 'section' || nav.parent === 'list' ? nav.parent : 'home'; nav.parent = null; }
+        } else if (nav.view === 'section') nav.view = 'settings';
+        else nav.view = 'home';
+        if (nav.view === 'home') { nav.client = null; nav.dtab = null; }
+        break;
+      case 'close': nav.view = S.side === 'client' && nav.view === 'settings' ? 'settings' : (nav.view === 'settings' ? 'settings' : 'home'); nav.client = null; nav.menu = false; nav.dtab = null; if (S.side === 'acc') nav.tid = S.alt === 'B' ? nav.tid : null; break;
+      case 'menu': nav.menu = !nav.menu; break;
+      case 'mute': S.muted[tid] = !S.muted[tid]; break;
+      case 'block': {
+        S.blocked[tid] = true; if (nav) nav.menu = false;
+        var th = findThread(clientThreads(), tid);
+        S.toast = { msg: t('blockedToast', { name: n(th ? th.acc : 'rana') }), undo: tid };
+        break;
+      }
+      case 'unblock': S.blocked[tid] = false; S.toast = null; break;
+      case 'undo': if (S.toast && S.toast.undo) S.blocked[S.toast.undo] = false; S.toast = null; break;
+      case 'send': {
+        var key = el.getAttribute('data-key'), viewer = el.getAttribute('data-viewer'), text = (S.drafts[key] || '').trim();
+        if (!text) return;
+        var offline = viewer === 'client' ? S.st === 'offline' : S.ast === 'offline';
+        var quiet = viewer === 'client' ? S.st === 'quiet' : S.ast === 'quiet';
+        var bucket = (viewer === 'client' ? 'c:' : 'a:') + tid;
+        S.n += 1;
+        (S.extra[bucket] = S.extra[bucket] || []).push({ id: 'x' + S.n, from: viewer === 'client' ? 'me' : 'acc', text: text, day: 'today', time: nowTime(viewer), quiet: quiet, failed: offline, fresh: true });
+        S.drafts[key] = '';
+        break;
+      }
+      case 'retry': {
+        var bk = (el.getAttribute('data-viewer') === 'client' ? 'c:' : 'a:') + tid, mid = el.getAttribute('data-mid');
+        (S.extra[bk] || []).forEach(function (m) { if (m.id === mid) m.failed = false; });
+        break;
+      }
+      case 'tab': nav.tab = v; nav.view = 'home'; nav.client = null; if (w === 'd' && S.alt === 'B') nav.tid = null; break;
+      case 'sub': S.d.sub = v; break;
+      case 'filter': nav.filter = v; if (S.alt === 'B' && w === 'd') nav.tid = null; break;
+      case 'client': nav.client = tid; nav.dtab = null; if (w === 'p') nav.view = S.alt === 'C' ? 'client' : 'thread'; if (w === 'p' && S.alt !== 'C') { nav.tid = tid; S.seen['a:' + tid] = true; } break;
+      case 'dtab': nav.dtab = v; break;
+      case 'push': S.p.push = !S.p.push; break;
+      case 'pushopen':
+        S.p.push = false; S.p.sheet = null;
+        if (S.side === 'client') { S.p.view = 'thread'; S.p.tid = 't1'; S.p.parent = 'home'; S.seen['c:t1'] = true; }
+        else if (accThreads().length) { S.p.view = 'thread'; S.p.tid = 'zay'; S.seen['a:zay'] = true; }
+        break;
+      case 'noop': break;
+      default: return;
+    }
+    render();
+  }
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest ? e.target.closest('[data-act]') : null;
+    if (!el || el.tagName === 'SELECT') return;
+    if (el.tagName === 'A') e.preventDefault();
+    act(el);
+  });
+  document.addEventListener('change', function (e) {
+    var el = e.target;
+    if (el && el.getAttribute && el.getAttribute('data-act') === 'state') {
+      if (S.side === 'client') S.st = el.value; else S.ast = el.value;
+      resetNav(); render();
+    }
+  });
+  document.addEventListener('input', function (e) {
+    var el = e.target, key = el && el.getAttribute && el.getAttribute('data-draft');
+    if (key) S.drafts[key] = el.value;
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { S.d.sheet = null; S.p.sheet = null; S.d.menu = false; S.p.menu = false; render(); }
+    if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.getAttribute && e.target.getAttribute('role') === 'button' && e.target.getAttribute('data-act')) { e.preventDefault(); act(e.target); }
+  });
+
+  applyStateFlags();
+  render();
+})();
+</script>
+</body>
+</html>

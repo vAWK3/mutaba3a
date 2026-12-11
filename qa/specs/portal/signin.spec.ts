@@ -156,8 +156,8 @@ test.describe('in an English browser where nobody chose a language', () => {
       expect(await stored()).toBeNull();
     });
 
-    await step('Pressing EN switches to English, and it stays English after a reload', async () => {
-      await page.getByRole('button', { name: 'EN', exact: true }).click();
+    await step('Choosing English switches to English, and it stays English after a reload', async () => {
+      await page.getByRole('radio', { name: 'English', exact: true }).click();
       await expect(page.getByRole('heading', { level: 1, name: HEADING.en })).toBeVisible();
       expect(await stored()).toBe('en');
       await page.reload();

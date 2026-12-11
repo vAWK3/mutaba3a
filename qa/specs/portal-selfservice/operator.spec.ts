@@ -98,8 +98,9 @@ test('With open sign-up the console has no Signups tab; Accounts › Signups is 
     person = await pendingSignup('open');
     expect(await signsIn(person, SIGNUP_PASSWORD)).toBe(true);
   });
-  await step('Open Operator from You › Account: Accounts first, and no Signups tab', async () => {
-    await page.goto('/you/account');
+  await step('Open Operator from Settings › About: Accounts first, and no Signups tab', async () => {
+    // MUT-1577: the operator console's way in is in Settings › About
+    await page.goto('/settings/about');
     await page.getByRole('link', { name: /^Operator/ }).click();
     await expect(page).toHaveURL(/\/operator\/accounts$/);
     await expect(page.getByRole('link', { name: 'Accounts' })).toBeVisible();
@@ -148,8 +149,9 @@ test('The same in Arabic on a 375 px phone', { tag: '@portal-selfservice.operato
   await page.setViewportSize({ width: 375, height: 812 });
   await chooseLanguage(page, 'ar');
   await operator(page, 'ar');
-  await step('Open المشغّل from You › Account: right to left, nothing scrolls sideways', async () => {
-    await page.goto('/you/account');
+  await step('Open المشغّل from Settings › About: right to left, nothing scrolls sideways', async () => {
+    // MUT-1577: the operator console's way in is in Settings › About
+    await page.goto('/settings/about');
     await page.getByRole('link', { name: /^المشغّل/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'المشغّل' })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
@@ -873,9 +875,9 @@ test('Your settings shows you’re an operator, your passkeys, the step-up, and 
     await expect(flag()).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByRole('region', { name: 'Confirmation' })).toContainText(/Confirmed with your passkey until \d{1,2}:\d{2}/);
   });
-  await step('Manage passkeys opens You › Account with the Passkeys drawer', async () => {
+  await step('Manage passkeys opens Settings › Sign-in & security with the Passkeys drawer', async () => {
     await page.getByRole('region', { name: 'Passkeys' }).getByRole('link', { name: /Manage passkeys/ }).click();
-    await expect(page).toHaveURL(/\/you\/account\?passkeys=true$/);
+    await expect(page).toHaveURL(/\/settings\/security\?passkeys=true$/);
     await expect(page.getByRole('dialog').getByRole('listitem')).toHaveCount(1);
   });
 });
@@ -901,7 +903,8 @@ test('Operator › Usage shows this month per plan, and the Solo people near or 
   await step('Open Operator › Usage: this month, by plan', async () => {
     await page.goto('/operator/usage');
     await expect(page.getByRole('link', { name: 'Usage' })).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByLabel('Month')).toHaveValue(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit' }).format(new Date()));
+    // Operator › Usage's month is a menu of months, not a date field
+    await expect(page.getByRole('combobox', { name: 'Month' })).toHaveValue(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit' }).format(new Date()));
   });
   await step('The Solo row counts the payers, who is near a cap and who is at one, and the documents', async () => {
     const solo = usageList(page, 'Usage by plan').getByRole('listitem', { name: 'Solo' });
@@ -1324,7 +1327,7 @@ test('Operator › Product news: write a draft, preview it per language, approve
 
   await step('Write an Arabic and an English subject and text, mark Receipt scan and Save', async () => {
     const drawer = page.getByRole('dialog');
-    await drawer.getByLabel('Month').fill(month);
+    await drawer.getByRole('textbox', { name: /^Month\b/ }).fill(month);
     const arabic = drawer.locator('fieldset[data-locale="ar"]');
     await arabic.getByLabel('Subject').fill('قراءة الإيصالات تلقائيًا');
     await arabic.getByLabel('Text').fill('## هذا الشهر\n\nصوّر الإيصال وتُملأ التفاصيل.');

@@ -54,6 +54,8 @@ import { resetsOn } from '../usage/month.js';
 import { personPlanOf } from '../usage/plan-of.js';
 import { userSubjectKey } from '../usage/subject.js';
 import { checkedBodies } from './accountant-message-templates.js';
+import { getReceivedFromThreads, listReceivedFromThreads, markReadFromThreads, unreadFromThreads } from '../accountant-messages/received-from-threads.js';
+import type { ThreadEvents } from '../support/kinds/events.js';
 
 /**
  * MUT-981 (epic MUT-977, plan §Send, §Dispatch, §Client side API): sending accountant messages, and receiving them.
@@ -110,6 +112,9 @@ export interface AccountantMessageRouteOptions {
   /** The public mute doors share the sign-in IP budget under their own key. */
   ipLimiter: RateLimiter;
   enabled: boolean;
+  /** MUT-1711 (ACCOUNTANT_THREADS): sends also land in threads, and the client's routes here answer from the threads. */
+  threads?: boolean;
+  threadEvents?: ThreadEvents;
 }
 
 const SESSION_ONLY = [{ session: [] }, { deviceSession: [] }];
@@ -163,6 +168,8 @@ export function accountantMessageSendRoutes(options: AccountantMessageRouteOptio
   const { store, baseStore, settings } = options;
   const app = new OpenAPIHono<AppEnv>();
   const resolverDeps: ResolverDeps = { store: baseStore, ...(options.accountantPlan ? { accountantPlan: options.accountantPlan } : {}), pushEnabled: options.push.enabled };
+  // MUT-1711: the dispatcher's write-through and catch-up while ACCOUNTANT_THREADS is on.
+  const threadDispatch = options.threads ? { threads: true, ...(options.threadEvents ? { threadEvents: options.threadEvents } : {}) } : {};
 
   /** The caller must be an accountant: at least one ACTIVE grant. Anyone else gets one 404, as if the routes did not exist. */
   async function accountantId(c: Context<AppEnv>): Promise<string> {
@@ -212,7 +219,7 @@ export function accountantMessageSendRoutes(options: AccountantMessageRouteOptio
   /** Send-now and a retry start a dispatch at once; the minute job is the backstop. Never awaited, never thrown. */
   function dispatchSoon(c: Context<AppEnv>): void {
     const now = c.get('now')();
-    void runDispatch({ store: baseStore, push: options.push, mailer: options.mailer, logger: options.logger, origin: setupLinkOrigin(settings.portalOrigin, c.req.url), pepper: settings.pepper, ...(options.accountantPlan ? { accountantPlan: options.accountantPlan } : {}), now }).catch((err) =>
+    void runDispatch({ store: baseStore, push: options.push, mailer: options.mailer, logger: options.logger, origin: setupLinkOrigin(settings.portalOrigin, c.req.url), pepper: settings.pepper, ...(options.accountantPlan ? { accountantPlan: options.accountantPlan } : {}), ...threadDispatch, now }).catch((err) =>
       options.logger.error({ err, event: 'accountant_message_dispatch_failed' }, 'accountant message dispatch failed'),
     );
   }
@@ -513,7 +520,11 @@ export function accountantMessageSendRoutes(options: AccountantMessageRouteOptio
     async (c) => {
       const { user } = c.get('identity');
       const q = c.req.valid('query');
-      const [items, unread] = await Promise.all([store.accountantMessages.listReceived({ recipientUserId: user.id, limit: q.limit + 1, before: parseCursor(q.cursor) }), store.accountantMessages.unreadCount(user.id)]);
+      const before = parseCursor(q.cursor);
+      // MUT-1711: from the threads while ACCOUNTANT_THREADS is on (same shape; the installed phone builds read it).
+      const [items, unread] = options.threads
+        ? await Promise.all([listReceivedFromThreads(store, { userId: user.id, limit: q.limit + 1, before }), unreadFromThreads(store, user.id).then((u) => u.total)])
+        : await Promise.all([store.accountantMessages.listReceived({ recipientUserId: user.id, limit: q.limit + 1, before }), store.accountantMessages.unreadCount(user.id)]);
       const page = items.slice(0, q.limit);
       return c.json({ items: page.map(receivedView), nextCursor: items.length > q.limit && page.length > 0 ? cursorOf(page.at(-1)!) : null, unread }, 200);
     },
@@ -534,7 +545,9 @@ export function accountantMessageSendRoutes(options: AccountantMessageRouteOptio
       },
     }),
     async (c) => {
-      const found = await store.accountantMessages.getReceived(c.get('identity').user.id, c.req.valid('param').id);
+      const userId = c.get('identity').user.id;
+      const { id } = c.req.valid('param');
+      const found = options.threads ? await getReceivedFromThreads(store, userId, id) : await store.accountantMessages.getReceived(userId, id);
       if (!found) throw NOT_FOUND();
       return c.json(receivedView(found), 200);
     },
@@ -555,7 +568,9 @@ export function accountantMessageSendRoutes(options: AccountantMessageRouteOptio
       },
     }),
     async (c) => {
-      if (!(await store.accountantMessages.markRead({ recipientUserId: c.get('identity').user.id, id: c.req.valid('param').id, at: c.get('now')() }))) throw NOT_FOUND();
+      const input = { userId: c.get('identity').user.id, id: c.req.valid('param').id, at: c.get('now')() };
+      const marked = options.threads ? await markReadFromThreads(store, input) : await store.accountantMessages.markRead({ recipientUserId: input.userId, id: input.id, at: input.at });
+      if (!marked) throw NOT_FOUND();
       return c.body(null, 204);
     },
   );
@@ -568,7 +583,8 @@ export function accountantMessageSendRoutes(options: AccountantMessageRouteOptio
     const mutes = await store.accountantMessages.listMutes(userId);
     const ids = [...new Set([...active, ...mutes.map((m) => m.accountantUserId)])];
     const people = await Promise.all(ids.map((id) => baseStore.users.getById(id)));
-    const muted = new Set(mutes.map((m) => m.accountantUserId));
+    // MUT-1711: a row a block made alone is not a mute the person chose (email still stops while blocked).
+    const muted = new Set(mutes.filter((m) => m.source !== 'BLOCK').map((m) => m.accountantUserId));
     return ids.map((id, i) => ({ accountantUserId: id, accountantName: people[i]?.displayName ?? '', muted: muted.has(id) }));
   }
 
@@ -718,6 +734,7 @@ export function accountantMessageSendRoutes(options: AccountantMessageRouteOptio
         origin: setupLinkOrigin(settings.portalOrigin, c.req.url),
         pepper: settings.pepper,
         ...(options.accountantPlan ? { accountantPlan: options.accountantPlan } : {}),
+        ...threadDispatch,
         now: c.get('now')(),
       });
       options.logger.info({ job: 'accountant-message-dispatch', ...summary }, 'accountant messages dispatched');

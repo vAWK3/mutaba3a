@@ -1,3 +1,4 @@
+import { ProfileConversationRow } from '../../conversations/ProfileConversationRow';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -162,6 +163,7 @@ function Pane({ section, edited, search }: { section: ProfileSection; edited: Ho
     case 'accountant':
       return (
         <>
+          <ProfileConversationRow profile={edited} />
           <SharingPage profile={edited} search={{ ...(search.invite ? { invite: true } : {}), ...(search.newLink ? { newLink: true } : {}) }} embedded />
           {edited.type === 'BUSINESS' && <ScheduleBody profileId={edited.id} />}
         </>

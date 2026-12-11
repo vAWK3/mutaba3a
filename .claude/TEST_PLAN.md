@@ -6292,3 +6292,21 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 | `server/src/support/__tests__/sweep.test.ts` | push copy for stage 5 in ar, en, he |
 | `src/hosted/pages/operator/__tests__/OperatorSupportPage.test.tsx` | Messages tab counts every thread waiting for a reply; leaves waiting-on-person out; no count when none |
 | `server/src/email/__tests__/templates*.test.ts`, `mailer.test.ts` | `support-digest` fixture, subject, digits, details panel |
+
+## MUT-1711 — accountant threads, server (2026-12-11)
+- `server/src/repositories/__tests__/migration-mut1711.test.ts` (test:db): history before, MUT-977 rows raw (co-owners read/unread, a deleted accountant, a test, deliveries), both files; unread per owner equal before/after, no orphan delivery, second run changes nothing, CHECKs and the one-pair index, ends at the schema.
+- `store-contract-accountant-threads.ts` (memory and Prisma): every desk method ignores the three other kinds; one pair thread under a race; kept ids, forward-only reads per person; the inbox order (unread, latest) and its keyset; the cadence log.
+- `routes-accountant-threads.test.ts`: the switch (404 before auth, Me feature), open/write/read both ways with co-owners, stranger/other accountant 404, grant ended (accountant 404, client 409 THREAD_ENDED), block (403, grant kept, unblock), client 20/h (429 + Retry-After), cadence of starters, quiet hours both ways (`deferredUntil`), client→accountant APP only, accountant thread message push/mail, **send push and mail equal with the switch off and on** (each owner's own row id), old routes from threads (shape, legacy id, read, Me count, send view read).
+- `support.test.ts`: operator routes and the person's Help on a conversation id are 404; the queue lists none.
+- Not covered here: release-QA flows (none in S1: no UI; S2/S3 write `qa/features/portal|ios/accountant-threads.yaml`).
+
+## MUT-1732 client start, accountant notices, export (written; only light checks ran: builder sprint)
+- Server: `routes-accountant-threads-client.test.ts` (start 201/200/404, ended grant, flag off; one push and one mail per 15 min, 21:05 → 08:30, notice plan pure; inbox equal store calls for limit 1 and 4; records file `conversations` on/off).
+- Root: `recordsFile-conversations.test.ts` (server file → local decode, older file, Download zip restores), `conversationRules.test.ts` door `start`.
+- Release-QA: `portal.accountant-threads.client-starts-conversation`, `no-grant-no-door` (written, not run).
+- Not covered here: Prisma `coveredNotices` and `listForAccountant` SQL (test:db).
+
+## MUT-1712 portal conversations (written, not yet run: builder sprint)
+- Unit: `src/hosted/conversations/__tests__/conversationRules.test.ts` (filters, counts, door target). Server: `channels.test.ts` (a mute now skips push and email).
+- Release-QA: `qa/features/portal/accountant-threads.yaml` + `qa/specs/portal/accountant-threads.spec.ts` (reply-reaches-accountant, mute-keeps-thread, block-stops-writes, after-21-defers, old-messages-migrated, grant-ends-client-keeps; support-list-clean is manual).
+- Owed: component tests for `ConversationDrawer` states (blocked, ended, 429), `routes-accountant-threads.test.ts` cases for `lastFrom`, `blocked`, `youBlocked`, `broadcast`; the existing support thread, You row, and Settings tests must still pass.

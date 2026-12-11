@@ -208,10 +208,13 @@ test.describe('guide pages (MUT-678)', () => {
       await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
       await expect(page.locator('#root h1')).toHaveText(tax.title.he);
     });
-    await step('/he/help/issue-first-invoice stays noindex and offers Arabic and English', async () => {
+    // MUT-1709: issue-first-invoice has its own Hebrew now, so its Hebrew page is a real one (a page with no
+    // Hebrew, keep-receipts-for-your-accountant, stays noindex: web-built.help.receipts-cluster)
+    await step('/he/help/issue-first-invoice is its own Hebrew page: right to left, its Hebrew title, indexable', async () => {
       await page.goto('/he/help/issue-first-invoice');
-      await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
-      await expect(page.locator('[data-part="help-not-in-language"] a')).toHaveCount(2);
+      await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+      await expect(page.locator('#root h1')).toHaveText(guide('issue-first-invoice').title.he);
+      await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
     });
   });
 
@@ -221,7 +224,8 @@ test.describe('guide pages (MUT-678)', () => {
       .filter((name) => name.endsWith('.json'))
       .map((name) => name.replace(/\.json$/, ''))
       .filter((id) => !['tax-authority', 'issue-first-invoice', 'accountant-access'].includes(id) && guide(id).surfaces.includes('web'));
-    expect(promoted).toHaveLength(13);
+    // MUT-1523, MUT-1524, MUT-1455 and the phone bundle promoted more
+    expect(promoted).toHaveLength(17);
     for (const id of promoted) {
       const g = guide(id);
       await step(`Open /help/${id} and /en/help/${id}: title, lead, one list item per step with its art`, async () => {
@@ -249,7 +253,8 @@ test('the allocation cluster: dated threshold, the how-to, English and Hebrew, t
     await expect(page.locator('[data-part="help-rule"]')).toContainText(rule.text.ar);
     await expect(page.locator('[data-part="help-rule"] time')).toHaveAttribute('datetime', rule.asOf);
     await expect(page.locator('main')).toContainText('سلطة الضرائب');
-    await expect(page.locator('[data-part="help-reviewed"]')).toHaveCount(0);
+    // MUT-695/696/697: published after the accountant's review (src/content/help/reviews.json), so the page names it
+    await expect(page.locator('[data-part="help-reviewed"]')).toHaveCount(1);
     await attachScreenshot(page, 'when required ar');
   });
   await step('Follow the topic list to the how-to and back', async () => {
@@ -293,7 +298,8 @@ test('the documents cluster: which document, a document page, the how-to, Englis
     await expect(page).toHaveURL(/\/help\/credit-note$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(CREDIT_NOTE.title.ar);
     await expect(page.locator('main')).toContainText('إشعار دائن');
-    await expect(page.locator('[data-part="help-reviewed"]')).toHaveCount(0);
+    // MUT-695/696/697: published after the accountant's review (src/content/help/reviews.json), so the page names it
+    await expect(page.locator('[data-part="help-reviewed"]')).toHaveCount(1);
     await attachScreenshot(page, 'credit note ar');
   });
   await step('Open the how-to for the first invoice from the topic list', async () => {

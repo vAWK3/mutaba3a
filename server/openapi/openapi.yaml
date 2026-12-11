@@ -1,13 +1,13 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.380.0-mut1358
+  version: 1.382.0-mut1732
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
     Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read.
 
-    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, ROLE_NOT_PERMITTED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, VALIDATION_FAILED, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, TOO_MANY, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
+    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, THREAD_BLOCKED, ROLE_NOT_PERMITTED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, THREAD_ENDED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, VALIDATION_FAILED, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, TOO_MANY, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
 
     Financial writes require an `Idempotency-Key` header (8–128 chars). Same key + same body replays the stored outcome; same key + different body is rejected with IDEMPOTENCY_KEY_REUSED. A JSON body is compared by meaning: key order, whitespace and escaping (`\/`, `\u00e9`) do not count; array order and values do.
 
@@ -447,6 +447,19 @@ components:
           type: boolean
         unreadAccountantMessages:
           type: integer
+        accountantUnread:
+          type: array
+          items:
+            type: object
+            properties:
+              profileId:
+                type: string
+                format: uuid
+              count:
+                type: integer
+            required:
+              - profileId
+              - count
         securityAlerts:
           type: array
           items:
@@ -1172,6 +1185,7 @@ components:
                 - INSUFFICIENT_SCOPE
                 - PRINCIPAL_NOT_ACCEPTED
                 - READ_ONLY_PROFILE
+                - THREAD_BLOCKED
                 - ROLE_NOT_PERMITTED
                 - PROFILE_KIND_NOT_ALLOWED
                 - PERIOD_CLOSED
@@ -1226,6 +1240,7 @@ components:
                 - AI_AGREEMENT_REQUIRED
                 - PRODUCT_NEWS_SENT
                 - SUPPORT_OUTCOME_REQUIRED
+                - THREAD_ENDED
                 - CALL_NOT_IN_PLAN
                 - NO_ADDRESS
                 - SETUP_LINK_UNUSABLE
@@ -4441,6 +4456,222 @@ components:
         - messages
         - capped
         - delivered
+    ThreadList:
+      type: object
+      properties:
+        threads:
+          type: array
+          items:
+            $ref: "#/components/schemas/ThreadSummary"
+        nextCursor:
+          type: string
+          nullable: true
+        startable:
+          type: array
+          items:
+            $ref: "#/components/schemas/StartableAccountant"
+          description: "MUT-1732: the profile's accountants with an ACTIVE grant and no conversation yet; empty after the first page. Since 1.382.0-mut1732."
+      required:
+        - threads
+        - nextCursor
+        - startable
+    ThreadSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+            - accountant
+        profileId:
+          type: string
+          format: uuid
+        accountantUserId:
+          type: string
+          nullable: true
+          format: uuid
+          description: Null once the accountant's account is gone.
+        accountantName:
+          type: string
+          nullable: true
+        state:
+          type: string
+          enum:
+            - open
+            - ended
+          description: "ended: the accountant's access ended; the client reads it, a write answers 409 THREAD_ENDED."
+        lastMessageAt:
+          type: string
+          format: date-time
+        unread:
+          type: boolean
+          description: The other side wrote after the caller's last read.
+        youBlocked:
+          type: boolean
+          description: "The client's view only: the caller blocked this accountant."
+        blocked:
+          type: boolean
+          description: "The accountant's view only: an owner of the profile blocked them, so a write answers 403 THREAD_BLOCKED."
+        muted:
+          type: boolean
+          description: "The client's view only, on the one conversation: the caller muted this accountant (no push or email; the app keeps every message). Since 1.382.0-mut1732."
+      required:
+        - id
+        - kind
+        - profileId
+        - accountantUserId
+        - accountantName
+        - state
+        - lastMessageAt
+        - unread
+    StartableAccountant:
+      type: object
+      properties:
+        grantId:
+          type: string
+          format: uuid
+          description: The ACTIVE grant to start the conversation on (POST /v1/threads).
+        accountantName:
+          type: string
+          nullable: true
+      required:
+        - grantId
+        - accountantName
+    ThreadDetail:
+      allOf:
+        - $ref: "#/components/schemas/ThreadSummary"
+        - type: object
+          properties:
+            messages:
+              type: array
+              items:
+                $ref: "#/components/schemas/ThreadMessage"
+          required:
+            - messages
+    ThreadMessage:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        from:
+          type: string
+          enum:
+            - client
+            - accountant
+          description: client = an owner of the profile; accountant = the accountant.
+        mine:
+          type: boolean
+          description: The caller wrote it.
+        authorName:
+          type: string
+          nullable: true
+          description: The accountant's name when they wrote it; null for a client's message.
+        body:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        broadcast:
+          type: boolean
+          description: The accountant's own message came from a send to several client books. Only on the accountant's side; absent for a client.
+      required:
+        - id
+        - from
+        - mine
+        - authorName
+        - body
+        - createdAt
+    StartThreadRequest:
+      type: object
+      properties:
+        profileId:
+          type: string
+          format: uuid
+        grantId:
+          type: string
+          format: uuid
+          description: An ACTIVE accountant grant on the profile (`startable[].grantId`).
+      required:
+        - profileId
+        - grantId
+    ThreadWriteResponse:
+      type: object
+      properties:
+        message:
+          $ref: "#/components/schemas/ThreadMessage"
+        deferredUntil:
+          type: string
+          nullable: true
+          format: date-time
+          description: When the other side's push and email go (quiet hours, 21:00-08:30 Asia/Jerusalem); null when now. The app shows the message at once either way.
+      required:
+        - message
+        - deferredUntil
+    ThreadMessageRequest:
+      type: object
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 2000
+      required:
+        - body
+    AccountantBlock:
+      type: object
+      properties:
+        accountantUserId:
+          type: string
+          format: uuid
+        blocked:
+          type: boolean
+      required:
+        - accountantUserId
+        - blocked
+    AccountantInbox:
+      type: object
+      properties:
+        threads:
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountantInboxItem"
+        nextCursor:
+          type: string
+          nullable: true
+      required:
+        - threads
+        - nextCursor
+    AccountantInboxItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        profileId:
+          type: string
+          format: uuid
+        profileName:
+          type: string
+        lastMessageAt:
+          type: string
+          format: date-time
+        unread:
+          type: boolean
+        lastFrom:
+          type: string
+          enum:
+            - client
+            - accountant
+          description: Who wrote last; accountant means waiting on the client.
+      required:
+        - id
+        - profileId
+        - profileName
+        - lastMessageAt
+        - unread
+        - lastFrom
     ReportingRhythm:
       type: object
       properties:
@@ -19193,6 +19424,48 @@ components:
           type: object
           additionalProperties:
             nullable: true
+        conversations:
+          type: array
+          items:
+            type: object
+            properties:
+              profileId:
+                type: string
+                format: uuid
+              accountantName:
+                type: string
+                nullable: true
+              messages:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    from:
+                      type: string
+                      enum:
+                        - client
+                        - accountant
+                    mine:
+                      type: boolean
+                    authorName:
+                      type: string
+                      nullable: true
+                    body:
+                      type: string
+                    createdAt:
+                      type: string
+                      format: date-time
+                  required:
+                    - from
+                    - mine
+                    - authorName
+                    - body
+                    - createdAt
+            required:
+              - profileId
+              - accountantName
+              - messages
+          description: "MUT-1732: the profile's conversations with its accountants, for an owner while ACCOUNTANT_THREADS is on; absent otherwise. Beside `maps`: a restore ignores it. Since 1.382.0-mut1732."
       required:
         - kind
         - formatVersion
@@ -39049,6 +39322,522 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "503":
           description: JOBS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/threads:
+    get:
+      tags:
+        - Accountant threads
+      summary: A profile's conversations with its accountants (MUT-1711)
+      description: For an owner of the profile; anyone else gets 404. Latest message first; page with `cursor` = `nextCursor`. 404 while ACCOUNTANT_THREADS is off. Since 1.381.0-mut1711.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: query
+        - schema:
+            type: string
+          required: false
+          name: cursor
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          required: false
+          name: limit
+          in: query
+      responses:
+        "200":
+          description: The conversations
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadList"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - Accountant threads
+      summary: Start the conversation with one of your accountants (MUT-1732)
+      description: "For an owner of the profile, on an ACTIVE accountant grant whose accountant can read the books now (`startable` in GET /v1/threads); otherwise 404. One per profile and accountant: 201 when it was opened now (empty), 200 when it was there. Needs an Idempotency-Key. Since 1.382.0-mut1732."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartThreadRequest"
+      responses:
+        "200":
+          description: It was there
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadDetail"
+        "201":
+          description: Opened
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadDetail"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/threads/{id}:
+    get:
+      tags:
+        - Accountant threads
+      summary: One conversation with its messages (MUT-1711)
+      description: For an owner of its profile; anyone else gets 404. Reading it does not mark it read (POST …/seen does). Since 1.381.0-mut1711.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "200":
+          description: The conversation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadDetail"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/threads/{id}/messages:
+    post:
+      tags:
+        - Accountant threads
+      summary: Write to the accountant in a conversation (MUT-1711)
+      description: In the accountant's app at once; their push and email at most once per 15 minutes per conversation, not in quiet hours (`deferredUntil`, since 1.382.0-mut1732). Needs an Idempotency-Key. 409 THREAD_ENDED once the accountant's access ended (the conversation stays, read-only). 429 RATE_LIMITED (reason THREAD_RATE, Retry-After) past 20 an hour in a conversation. Since 1.381.0-mut1711.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ThreadMessageRequest"
+      responses:
+        "201":
+          description: Written
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadWriteResponse"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: THREAD_ENDED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/threads/{id}/seen:
+    post:
+      tags:
+        - Accountant threads
+      summary: Mark a conversation read (MUT-1711)
+      description: Up to now, for the caller only (each co-owner has their own unread). Idempotent. Since 1.381.0-mut1711.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "204":
+          description: Marked
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/accountant-message-blocks/{accountantUserId}:
+    post:
+      tags:
+        - Accountant threads
+      summary: Block one accountant's messages (MUT-1711)
+      description: For an accountant on one of your profiles (an ACTIVE grant or a conversation); anyone else is 404. Their writes then answer 403 THREAD_BLOCKED and nothing reaches you outside the app; their access to your books does not change. Needs an Idempotency-Key. Since 1.381.0-mut1711.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: accountantUserId
+          in: path
+      responses:
+        "200":
+          description: The block now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountantBlock"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Accountant threads
+      summary: Unblock one accountant's messages (MUT-1711)
+      description: Undoes a block; a mute you set stays. Needs an Idempotency-Key. Since 1.381.0-mut1711.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: accountantUserId
+          in: path
+      responses:
+        "200":
+          description: The block now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountantBlock"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/threads:
+    get:
+      tags:
+        - Accountant threads
+      summary: The accountant's conversations with every client (MUT-1711)
+      description: "Your conversations on the client books you can read now: unread first (a client wrote after your last read), then latest message. Page with `cursor` = `nextCursor`. Not an accountant: 404. Since 1.381.0-mut1711."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+          required: false
+          name: cursor
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          required: false
+          name: limit
+          in: query
+      responses:
+        "200":
+          description: The inbox
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountantInbox"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/threads:
+    get:
+      tags:
+        - Accountant threads
+      summary: Your conversation with one client, with its messages (MUT-1711)
+      description: While your grant on the client is ACTIVE and the book readable; otherwise, or when there is none yet, 404 (POST opens it). Since 1.381.0-mut1711.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: The conversation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadDetail"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - Accountant threads
+      summary: Open your conversation with one client (MUT-1711)
+      description: "One per client and accountant: 201 when it was opened now, 200 when it was there. While your grant is ACTIVE and the book readable; otherwise 404. Needs an Idempotency-Key. Since 1.381.0-mut1711."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: It was there
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadDetail"
+        "201":
+          description: Opened
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadDetail"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/threads/{id}/messages:
+    post:
+      tags:
+        - Accountant threads
+      summary: Write to a client in your conversation (MUT-1711)
+      description: "In the client's app at once; push and email as your sends go (not in quiet hours: `deferredUntil`). Needs an Idempotency-Key. 403 THREAD_BLOCKED when the client blocked you. 429 RATE_LIMITED: THREAD_RATE (30 an hour, Retry-After), or, for a message that starts a conversation (no client message since your last), CADENCE_DAY, CADENCE_WEEK or DAILY_SENDS, counted with your sends. Since 1.381.0-mut1711."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ThreadMessageRequest"
+      responses:
+        "201":
+          description: Written
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadWriteResponse"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: THREAD_BLOCKED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/threads/{id}/seen:
+    post:
+      tags:
+        - Accountant threads
+      summary: Mark your conversation with a client read (MUT-1711)
+      description: Up to now. Idempotent. Since 1.381.0-mut1711.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "204":
+          description: Marked
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
           content:
             application/json:
               schema:

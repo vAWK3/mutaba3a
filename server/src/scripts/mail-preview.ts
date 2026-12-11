@@ -101,6 +101,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'receipt-email-gmail-confirm': { email: 'office@studio.example', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/expenses/receipts` },
   'issued-document': { businessName: 'Café Nour', docType: 'TAX_INVOICE', documentNumber: '1042', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/v1/document-links/sample`, validDays: 30 },
   'accountant-message': { accountantName: 'Hadi Khatib', lines: ['مرحبا سامر،', 'أرسل إيصالات الفترة من فضلك.'], link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/messages/0d8f`, offLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/mail-off?mail=accountant-messages#tok` },
+  'client-message': { profileName: 'Sader Studio', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/client-books?talk=sample`, offLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/mail-off?mail=accountant-notices#sample` },
   'tax-identity-changed': { accountantName: 'Hadi Khatib', profileName: 'Sader Studio', fields: ['incomeTaxTrack', 'withholdingFileNumber'], link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/p/sample?editProfile=sample`, offLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/mail-off?mail=accountant-notices#sample` },
   // MUT-618
   'sign-in-code': { code: '482913', validMinutes: 10 },

@@ -70,6 +70,8 @@ export const TEMPLATE_IDS = [
   'paid-trial-welcome',
   'upgrade-confirmed',
   'accountant-message',
+  // MUT-1732: a client wrote in a conversation, to the accountant (at most once per 15 minutes per conversation).
+  'client-message',
   // MUT-1104 (ADR-388): the pilot-end series.
   'pilot-end-d30',
   'pilot-end-d14',
@@ -466,6 +468,12 @@ export interface TemplateVars {
    * by email (the mute token, accountant-messages/mute-token.ts). Reply-To is the accountant's own address.
    */
   'accountant-message': { accountantName: string; lines: string[]; link: string; offLink: string };
+  /**
+   * MUT-1732: to the accountant when a client writes in their conversation. The profile's name and one link to the
+   * conversation; never the text or an amount. `offLink` is the accountant-notices category's mail-off page. No Reply-To:
+   * replies happen in the app.
+   */
+  'client-message': { profileName: string; link: string; offLink: string };
   /**
    * MUT-1435 (epic MUT-1400, ADR-159 §5 override log): to a customer, an issued document as a link to its PDF (no attachment). It
    * names the business, the document's type and its display number (an identifier, never an amount or a date) and how long

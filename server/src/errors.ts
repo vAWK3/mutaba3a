@@ -37,6 +37,8 @@ export const ERROR_CODES = {
   INSUFFICIENT_SCOPE: 403,
   PRINCIPAL_NOT_ACCEPTED: 403,
   READ_ONLY_PROFILE: 403,
+  /** MUT-1711 (ADR-508): the client blocked this accountant's messages; no detail (the grant is unchanged). */
+  THREAD_BLOCKED: 403,
   /**
    * MUT-305 (ADR-099): the member's firm role can't do this, though the profile allows it. `details`: `{ domain, role }`
    * or `{ action, role }`. A refusal the profile itself makes (READ_ONLY_PROFILE) wins.
@@ -193,6 +195,8 @@ export const ERROR_CODES = {
   PRODUCT_NEWS_SENT: 409,
   /** MUT-1240: closing a support thread needs an outcome (product_fix, guide or answer). */
   SUPPORT_OUTCOME_REQUIRED: 409,
+  /** MUT-1711 (ADR-508): the accountant's access to this profile ended; its conversation is read-only for the client. */
+  THREAD_ENDED: 409,
   /** MUT-1245 (ADR-500): the requester's plan has no call left this quarter (support settings' callAllowance); details { plan, allowance, used, reply }. */
   CALL_NOT_IN_PLAN: 409,
   /** MUT-1297: the profile has no copies address yet (GET /v1/invoice-copies makes it); nothing to switch or replace. */

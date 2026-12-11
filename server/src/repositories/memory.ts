@@ -7117,6 +7117,9 @@ export class MemoryLedgerStore implements LedgerStore {
     usage: this.usage,
     personExists: (userId) => this.people.has(userId),
     organizationExists: (organizationId) => this.orgs.has(organizationId),
+    // MUT-1711: the threads its messages move onto, and a reader's language.
+    support: () => this.support,
+    personLocale: (userId) => this.people.get(userId)?.locale,
   });
 
   // ---- MUT-992 (epic MUT-989): employees, their checklist and their files (in `files`, like Postgres's attachments) ----
@@ -7410,7 +7413,7 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-1230 (ADR-445): the learned profile per person and when it was computed, with the job's batch pick. */
   private readonly momentProfileMap = new Map<string, { profile: Record<string, unknown>; computedAt: Date }>();
   /** MUT-1240: the support desk. */
-  readonly support = new MemorySupport((id) => this.people.get(id), () => this.people.values());
+  readonly support = new MemorySupport((id) => this.people.get(id), () => this.people.values(), (id) => this.orgs.get(id)?.name);
   /** MUT-1233: the monthly product-news issues. */
   readonly productNews = new MemoryProductNews(
     () => this.people.values(),
@@ -7893,6 +7896,8 @@ export class MemoryLedgerStore implements LedgerStore {
       this.consents.forgetPerson(userId);
       // MUT-1238 (M3): their support threads, and the ones asked from their address.
       this.support.forgetPerson(userId, u.email);
+      // MUT-1711: a deleted profile's conversations go with it.
+      for (const id of deleted) this.support.forgetProfile(id);
       // MUT-1224: their moments ledger and first-eligible stamps go; switches name no person.
       this.moments.forgetPerson(userId);
       // MUT-1151: their security alerts and devices go; incidents stay, naming no one.

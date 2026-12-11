@@ -333,8 +333,8 @@
         "lead": "Your password is set. Create a passkey so you won’t need to type it.",
         "create": "Create a passkey",
         "notNow": "Not now",
-        "cancelled": "No passkey was created. You can try again, or add one later in You › Account › Passkeys.",
-        "failed": "Couldn’t create a passkey. You can try again, or add one later in You › Account › Passkeys."
+        "cancelled": "No passkey was created. You can try again, or add one later in Settings › Sign-in & security › Passkeys.",
+        "failed": "Couldn’t create a passkey. You can try again, or add one later in Settings › Sign-in & security › Passkeys."
       }
     },
     "terms": {
@@ -3050,8 +3050,8 @@
         "noMatchBody": "Try part of the email or the name.",
         "loadMore": "Load more",
         "featuresOn": "On: {features}",
-        "ownNote": "This is your account. Sign-in and security are in You › Account.",
-        "ownLink": "Open You › Account"
+        "ownNote": "This is your account.",
+        "ownLink": "Open Settings › Sign-in & security"
       },
       "billing": {
         "title": "Billing",
@@ -3184,7 +3184,7 @@
         "lastUsed": "Last used {time}",
         "neverUsed": "Not used yet",
         "managePasskeys": "Manage passkeys",
-        "managePasskeysSub": "In You › Account › Passkeys",
+        "managePasskeysSub": "In Settings › Sign-in & security › Passkeys",
         "confirmation": "Confirmation",
         "confirmedUntil": "Confirmed with your passkey until {time}",
         "confirmedSub": "Changes go through without asking again until then.",
@@ -3274,7 +3274,7 @@
         }
       },
       "noPasskey": {
-        "banner": "Operator changes need a passkey. Add one in You › Account › Passkeys, then come back.",
+        "banner": "Operator changes need a passkey. Add one in Settings › Sign-in & security › Passkeys, then come back.",
         "link": "Add a passkey"
       },
       "usage": {
@@ -4263,7 +4263,7 @@
       "offDone": "The monthly summary is off.",
       "onButton": "Turn it back on",
       "onDone": "The monthly summary is on.",
-      "linkBroken": "This link no longer works. You can turn it off in You › Notifications."
+      "linkBroken": "This link no longer works. You can turn it off in Settings › Notifications."
     },
     "offerMail": {
       "offAsk": "Stop offers from MTB3A?",
@@ -5171,8 +5171,8 @@
       "newCodeAsked": "That step has expired. Enter the new code.",
       "usePassword": "Sign in with your password instead.",
       "recoveryUsed": {
-        "one": "You signed in with a recovery code. {count} is left. If you lost your phone, set two-step sign-in up again in You › Account.",
-        "other": "You signed in with a recovery code. {count} are left. If you lost your phone, set two-step sign-in up again in You › Account."
+        "one": "You signed in with a recovery code. {count} is left. If you lost your phone, set two-step sign-in up again in Settings › Sign-in & security.",
+        "other": "You signed in with a recovery code. {count} are left. If you lost your phone, set two-step sign-in up again in Settings › Sign-in & security."
       },
       "setupStep": "First, confirm it’s you",
       "rowOff": "Off",
@@ -6417,7 +6417,7 @@
       "offDone": "Turned off: {kind}",
       "onButton": "Turn it back on",
       "onDone": "Turned on: {kind}",
-      "linkBroken": "This link no longer works. You can change it in You › Notifications."
+      "linkBroken": "This link no longer works. You can change it in Settings › Notifications."
     },
     "emailIn": {
       "title": "Receipts by email",
@@ -6887,9 +6887,27 @@
       "plans": "Plans",
       "profileLimit": "You already own as many profiles as one person can."
     },
+    "conv": {
+      "write": "Write a message",
+      "quiet": "Push and email go at {time}",
+      "block": "Block",
+      "unblock": "Unblock",
+      "blockedToast": "Messages from {name} blocked",
+      "undo": "Undo",
+      "blockedFooter": "Messages from {name} are blocked",
+      "ended": "Access ended",
+      "emptyAccountant": "No conversations yet",
+      "waiting": "Waiting on client",
+      "notReaching": "Your messages don't reach this client",
+      "notReachingChip": "Not reaching",
+      "broadcast": "Sent to several clients",
+      "gone": "You can no longer open {name}",
+      "open": "Conversation"
+    },
     "msg": {
       "title": "Messages",
       "tabs": {
+        "conversations": "Conversations",
         "scheduled": "Scheduled",
         "sent": "Sent",
         "templates": "Templates"
@@ -7049,7 +7067,7 @@
         "unread": "Unread",
         "more": "More",
         "back": "Messages",
-        "mute": "Email and WhatsApp",
+        "mute": "Notifications and email",
         "mutes": "Accountant messages",
         "loadFailed": "Couldn't load",
         "gone": "Message not found"

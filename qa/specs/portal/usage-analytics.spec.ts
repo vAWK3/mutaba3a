@@ -87,7 +87,8 @@ test('declining sends nothing and is not asked again; an answer from the phone i
 
   await step('Reload: the ask stays away and nothing is sent', async () => {
     await page.reload();
-    await expect(page.getByRole('link', { name: /^You/ })).toBeVisible();
+    // MUT-1577: the island is the Settings link; the page has loaded once it shows
+    await expect(page.getByRole('link', { name: /^Settings/ })).toBeVisible();
     await page.waitForTimeout(2_000);
     await expect(page.getByRole('complementary', { name: PROMPT })).toHaveCount(0);
     expect(analytics.requestCount()).toBe(0);
@@ -175,8 +176,8 @@ test('turning sharing off sends one last note, then nothing, and forgets the ID'
     await openPortalSharing(page, seed(), analytics);
   });
 
-  await step('Open You › App and turn off "Share usage counts"', async () => {
-    await openYou(page, 'app');
+  await step('Open Settings › Privacy & data and turn off "Share usage counts"', async () => {
+    await openYou(page, 'privacy');
     const toggle = page.getByRole('switch', { name: TURN_ON });
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
     await toggle.click();
@@ -206,9 +207,10 @@ test('signing out sends nothing and keeps an accepted choice and the ID for the 
   });
 
   let before = 0;
-  await step('Sign out from You › Account: nothing is sent and the accepted choice stays on the browser', async () => {
-    before = analytics.requestCount();
+  await step('Sign out from Settings: nothing is sent and the accepted choice stays on the browser', async () => {
     await openYouEnd(page);
+    // Opening Settings counts its own usage (MUT-1577); signing out is what must send nothing
+    before = analytics.requestCount();
     await youRow(page, 'Sign out').click();
     await expect(page).toHaveURL(/\/sign-in\?reason=signed_out$/);
     await page.waitForTimeout(1_000);
@@ -238,8 +240,8 @@ test('turning sharing off in one tab silences another open tab', { tag: '@portal
     await expect.poll(() => analytics.events().filter((e) => e.event === 'portal_opened').length).toBe(2);
   });
 
-  await step('In the first tab, turn off "Share usage counts" on You › App', async () => {
-    await openYou(page, 'app');
+  await step('In the first tab, turn off "Share usage counts" in Settings › Privacy & data', async () => {
+    await openYou(page, 'privacy');
     await page.getByRole('switch', { name: TURN_ON }).click();
     await nextEvent(analytics, 'analytics_opted_out');
   });
@@ -256,7 +258,7 @@ test('turning sharing off in one tab silences another open tab', { tag: '@portal
   });
 
   await step("The second tab's switch reads off too", async () => {
-    await openYou(other, 'app');
+    await openYou(other, 'privacy');
     await expect(other.getByRole('switch', { name: TURN_ON })).toHaveAttribute('aria-checked', 'false');
   });
 });
@@ -334,7 +336,10 @@ test('with sharing on, a pilot tester’s Billing counts the pilot events with t
     await page.route('**/v1/billing', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(pilotBilling(endsAt, 'dec-2026')) }));
     await page.goto(`/p/${OFFICE_A}/payments?billing=true`);
     await expect(page.getByRole('dialog', { name: 'Billing' }).getByTestId('pilot-plans')).toBeVisible();
-    expect((await nextEvent(analytics, 'pilot_billing_opened')).properties).toMatchObject({ cohort: 'dec_2026' });
+    // nextEvent finds the first one sent (step 1's `other`); this opening is the second
+    const opened = () => analytics.events().filter((e) => e.event === 'pilot_billing_opened');
+    await expect.poll(() => opened().length, { timeout: 15_000 }).toBe(2);
+    expect(opened()[1]!.properties).toMatchObject({ cohort: 'dec_2026' });
     expect(JSON.stringify(analytics.events().filter((e) => e.event.startsWith('pilot_')))).not.toContain('dec-2026');
   });
 });

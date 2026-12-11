@@ -53,7 +53,7 @@ test('Create a trip group and land on it with every expense in its dates, oldest
   await step('Choose New group and save it empty', async () => {
     await page.getByRole('button', { name: 'New group' }).first().click();
     await expect(drawer).toBeVisible();
-    await expect(drawer.getByLabel('From')).toHaveValue(todayInJerusalem());
+    await expect(drawer.getByRole('textbox', { name: /^From\b/ })).toHaveValue(todayInJerusalem());
     await drawer.getByRole('button', { name: 'Create group' }).click();
     await expect(drawer.getByText('Give the group a name')).toBeVisible();
     await expect(drawer.getByText('Pick an end date, or tick Still going')).toBeVisible();
@@ -61,8 +61,8 @@ test('Create a trip group and land on it with every expense in its dates, oldest
 
   await step('Name it Jordan trip, pick its five days, and create it', async () => {
     await drawer.getByLabel('Name').fill('Jordan trip');
-    await drawer.getByLabel('From').fill(START);
-    await drawer.getByLabel('To').fill(END);
+    await drawer.getByRole('textbox', { name: /^From\b/ }).fill(START);
+    await drawer.getByRole('textbox', { name: /^To\b/ }).fill(END);
     await drawer.getByRole('button', { name: 'Create group' }).click();
     await expect(drawer).toHaveCount(0);
   });

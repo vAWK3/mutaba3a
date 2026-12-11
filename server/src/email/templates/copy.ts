@@ -1555,7 +1555,7 @@ const monthlySummary: Copy<'monthly-summary'> = {
       sections: profiles.map(panel),
       ...(yearly ? { secondary: { label: `Switch to yearly and save ${summaryMoney({ currency: yearly.currency, amount: (yearly.savings / 100).toFixed(2) })} a year`, href: yearly.link } } : {}),
       outro: [[`Still owed and overdue as of ${mailDay(asOf, 'en')}.`]],
-      optOut: { text: "Don't want this monthly email?", label: 'Turn it off.', href: offLink, after: 'You can turn it back on in You › Notifications.' },
+      optOut: { text: "Don't want this monthly email?", label: 'Turn it off.', href: offLink, after: 'You can turn it back on in Settings › Notifications.' },
     };
   },
   ar: ({ month, asOf, profiles, yearly, offLink }) => {
@@ -1585,7 +1585,7 @@ const monthlySummary: Copy<'monthly-summary'> = {
       sections: profiles.map(panel),
       ...(yearly ? { secondary: { label: `انتقل إلى الاشتراك السنوي ووفّر ${isolate(summaryMoney({ currency: yearly.currency, amount: (yearly.savings / 100).toFixed(2) }))} في السنة`, href: yearly.link } } : {}),
       outro: [[`المستحق والمتأخر كما في ${mailDay(asOf, 'ar')}.`]],
-      optOut: { text: 'لا تريد هذه الرسالة الشهرية؟', label: 'أوقفها.', href: offLink, after: 'ويمكنك إعادتها من أنت › الإشعارات.' },
+      optOut: { text: 'لا تريد هذه الرسالة الشهرية؟', label: 'أوقفها.', href: offLink, after: 'ويمكنك إعادتها من الإعدادات › الإشعارات.' },
     };
   },
   he: ({ month, asOf, profiles, yearly, offLink }) => {
@@ -1615,7 +1615,7 @@ const monthlySummary: Copy<'monthly-summary'> = {
       sections: profiles.map(panel),
       ...(yearly ? { secondary: { label: `מעבר לתשלום שנתי וחיסכון של ${isolate(summaryMoney({ currency: yearly.currency, amount: (yearly.savings / 100).toFixed(2) }))} בשנה`, href: yearly.link } } : {}),
       outro: [[`חוב פתוח ובאיחור נכון ל-${mailDay(asOf, 'he')}.`]],
-      optOut: { text: 'להפסיק לקבל את ההודעה החודשית?', label: 'ביטול ההרשמה.', href: offLink, after: 'ניתן להפעיל אותה מחדש ב"אני" › "התראות".' },
+      optOut: { text: 'להפסיק לקבל את ההודעה החודשית?', label: 'ביטול ההרשמה.', href: offLink, after: 'ניתן להפעיל אותה מחדש ב"הגדרות" › "התראות".' },
     };
   },
 };
@@ -2158,6 +2158,38 @@ const accountantMessage: Copy<'accountant-message'> = {
 };
 
 /**
+ * MUT-1732 (epic MUT-1403): a client wrote to the accountant in their conversation. The profile's name and one link, never
+ * the text (a mail covers every message of the next 15 minutes). Draft: arabic-copy-pass checker clean, waits for Basel or
+ * a native reviewer. The footer is the accountant-notices category's way out.
+ */
+const clientMessage: Copy<'client-message'> = {
+  ar: ({ profileName, link, offLink }) => ({
+    subject: `رسالة جديدة من ${profileName}`,
+    preheader: 'افتح المحادثة',
+    headline: `رسالة جديدة من ${profileName}`,
+    intro: [],
+    action: { label: 'افتح المحادثة', href: link },
+    optOut: categoryOptOut('ar', offLink),
+  }),
+  en: ({ profileName, link, offLink }) => ({
+    subject: `New message from ${profileName}`,
+    preheader: 'Open the conversation',
+    headline: `New message from ${profileName}`,
+    intro: [],
+    action: { label: 'Open the conversation', href: link },
+    optOut: categoryOptOut('en', offLink),
+  }),
+  he: ({ profileName, link, offLink }) => ({
+    subject: `הודעה חדשה מ-${profileName}`,
+    preheader: 'פתיחת השיחה',
+    headline: `הודעה חדשה מ-${profileName}`,
+    intro: [],
+    action: { label: 'פתיחת השיחה', href: link },
+    optOut: categoryOptOut('he', offLink),
+  }),
+};
+
+/**
  * MUT-1435 (epic MUT-1400): an issued document sent to a customer, as a link to its PDF. DRAFT Arabic and Hebrew: both wait
  * for the copy pass (docs/i18n/arabic-copy.md). The subject names the document and the business, never an amount. A
  * transactional mail to a customer: no opt-out line.
@@ -2289,6 +2321,7 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'upgrade-confirmed': upgradeConfirmed,
   'receipt-email-gmail-confirm': receiptEmailGmailConfirm,
   'accountant-message': accountantMessage,
+  'client-message': clientMessage,
   'issued-document': issuedDocument,
   // MUT-1104: one body builder for the six stages (pilot-end-copy.ts).
   'pilot-end-d30': { en: (v) => pilotEndBody('d30', v, 'en'), ar: (v) => pilotEndBody('d30', v, 'ar'), he: (v) => pilotEndBody('d30', v, 'he') },

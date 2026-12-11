@@ -261,11 +261,11 @@ export function describeLedgerStoreAccountantMessagesContract(name: string, make
       expect(held).toHaveLength(3);
       expect(own(await store.accountantMessages.claimDeliveries({ now: plus(MIN), leaseUntil: plus(6 * MIN), limit: ALL }), ids)).toEqual([]);
       for (const d of held) expect(d).toMatchObject({ channel: 'PUSH', attempts: 1, sendId: send.id, accountantName: 'Hadi', body: 'مرحبا سامر' });
-      for (const m of messages.slice(0, 2)) expect(await store.accountantMessages.finishDelivery({ messageId: m.id, channel: 'PUSH', leaseUntil: lease, status: 'SENT', reason: null, providerRef: null, at: plus(MIN) })).toBe(true);
+      for (const m of messages.slice(0, 2)) expect(await store.accountantMessages.finishDelivery({ messageId: m.id, recipientUserId: m.recipientUserId, channel: 'PUSH', leaseUntil: lease, status: 'SENT', reason: null, providerRef: null, at: plus(MIN) })).toBe(true);
       expect((await store.accountantMessages.getSend(acc.id, send.id))?.status).toBe('SENDING');
       // A stale hold can't finish what a later hold took.
-      expect(await store.accountantMessages.finishDelivery({ messageId: messages[2]!.id, channel: 'PUSH', leaseUntil: plus(1), status: 'SENT', reason: null, providerRef: null, at: plus(MIN) })).toBe(false);
-      expect(await store.accountantMessages.finishDelivery({ messageId: messages[2]!.id, channel: 'PUSH', leaseUntil: lease, status: 'FAILED', reason: 'PROVIDER_ERROR', providerRef: null, at: plus(MIN) })).toBe(true);
+      expect(await store.accountantMessages.finishDelivery({ messageId: messages[2]!.id, recipientUserId: messages[2]!.recipientUserId, channel: 'PUSH', leaseUntil: plus(1), status: 'SENT', reason: null, providerRef: null, at: plus(MIN) })).toBe(false);
+      expect(await store.accountantMessages.finishDelivery({ messageId: messages[2]!.id, recipientUserId: messages[2]!.recipientUserId, channel: 'PUSH', leaseUntil: lease, status: 'FAILED', reason: 'PROVIDER_ERROR', providerRef: null, at: plus(MIN) })).toBe(true);
       expect(await store.accountantMessages.getSend(acc.id, send.id)).toMatchObject({ status: 'SENT', sentAt: plus(MIN) });
     });
 
@@ -319,8 +319,8 @@ export function describeLedgerStoreAccountantMessagesContract(name: string, make
       const { send, messages } = await materialized(store, acc.id, [a, b]);
       const lease = plus(5 * MIN);
       await store.accountantMessages.claimDeliveries({ now: T0, leaseUntil: lease, limit: ALL });
-      await store.accountantMessages.finishDelivery({ messageId: messages[0]!.id, channel: 'PUSH', leaseUntil: lease, status: 'FAILED', reason: 'PROVIDER_ERROR', providerRef: null, at: T0 });
-      await store.accountantMessages.finishDelivery({ messageId: messages[1]!.id, channel: 'PUSH', leaseUntil: lease, status: 'FAILED', reason: 'SUPPRESSED', providerRef: null, at: T0 });
+      await store.accountantMessages.finishDelivery({ messageId: messages[0]!.id, recipientUserId: messages[0]!.recipientUserId, channel: 'PUSH', leaseUntil: lease, status: 'FAILED', reason: 'PROVIDER_ERROR', providerRef: null, at: T0 });
+      await store.accountantMessages.finishDelivery({ messageId: messages[1]!.id, recipientUserId: messages[1]!.recipientUserId, channel: 'PUSH', leaseUntil: lease, status: 'FAILED', reason: 'SUPPRESSED', providerRef: null, at: T0 });
       expect(await store.accountantMessages.retry({ accountantUserId: b.id, sendId: send.id, messageId: messages[0]!.id, notBefore: null, at: T0 })).toBe('not_found');
       expect(await store.accountantMessages.retry({ accountantUserId: acc.id, sendId: send.id, messageId: messages[1]!.id, notBefore: null, at: T0 })).toBe('nothing_to_retry');
       expect(await store.accountantMessages.retry({ accountantUserId: acc.id, sendId: send.id, messageId: messages[0]!.id, notBefore: null, at: plus(MIN) })).toBe('retried');
@@ -384,7 +384,7 @@ export function describeLedgerStoreAccountantMessagesContract(name: string, make
       const a = await person(store);
       await store.accountantMessages.setMute({ recipientUserId: a.id, accountantUserId: acc.id, muted: true, source: 'EMAIL', at: T0 });
       await store.accountantMessages.setMute({ recipientUserId: a.id, accountantUserId: acc.id, muted: true, source: 'SETTINGS', at: plus(MIN) });
-      expect(await store.accountantMessages.listMutes(a.id)).toEqual([{ accountantUserId: acc.id, source: 'EMAIL', createdAt: T0 }]);
+      expect(await store.accountantMessages.listMutes(a.id)).toEqual([{ accountantUserId: acc.id, source: 'EMAIL', blockedAt: null, createdAt: T0 }]);
       expect([...(await store.accountantMessages.mutedAmong(acc.id, [a.id, other.id]))]).toEqual([a.id]);
       expect([...(await store.accountantMessages.mutedAmong(other.id, [a.id]))]).toEqual([]);
       await store.accountantMessages.setMute({ recipientUserId: a.id, accountantUserId: acc.id, muted: false, source: 'SETTINGS', at: plus(2 * MIN) });
@@ -398,7 +398,7 @@ export function describeLedgerStoreAccountantMessagesContract(name: string, make
       const { send, messages } = await materialized(store, acc.id, [a]);
       const lease = plus(5 * MIN);
       await store.accountantMessages.claimDeliveries({ now: T0, leaseUntil: lease, limit: ALL });
-      await store.accountantMessages.finishDelivery({ messageId: messages[0]!.id, channel: 'PUSH', leaseUntil: lease, status: 'SENT', reason: null, providerRef: null, at: T0 });
+      await store.accountantMessages.finishDelivery({ messageId: messages[0]!.id, recipientUserId: messages[0]!.recipientUserId, channel: 'PUSH', leaseUntil: lease, status: 'SENT', reason: null, providerRef: null, at: T0 });
       expect(await store.accountantMessages.prune(T0)).toEqual({ sends: 0, deliveries: 0 });
       const pruned = await store.accountantMessages.prune(plus(DAY));
       expect(pruned.sends).toBeGreaterThanOrEqual(1);
