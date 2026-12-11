@@ -6683,7 +6683,10 @@ export const ReviewItemSchema = z
     read: z.object({ party: z.string().nullable(), amountMinor: z.string().nullable(), currency: z.string().nullable(), date: IsoDateSchema.nullable() }).openapi({ description: 'What was read, each part nullable. Money in minor units of `currency` (ADR-004).' }),
     readState: z.enum(['READING', 'READ', 'FAILED']),
     missing: z.array(z.enum(['DIRECTION', 'PROFILE', 'AMOUNT', 'DATE', 'NUMBER', 'PARTY', 'PAID_HOW'])).openapi({ description: 'What the row lacks, in the order it shows it: the first is its one chip. Empty = the row confirms as it is.' }),
-    alsoIn: z.object({ profileName: z.string() }).nullable().openapi({ description: 'Reserved for MUT-1363: another profile of the person holds the same file. Null today.' }),
+    alsoIn: z
+      .object({ profileId: z.string().uuid().openapi({ description: 'Since 1.374.0-mut1363.' }), profileName: z.string() })
+      .nullable()
+      .openapi({ description: 'MUT-1363: another profile of the same person already holds this exact file (a receipt row; the oldest such profile). Name only, and only a profile the caller owns. Null when the file is not hashed yet, nothing matches, or the row is not a receipt. `profileId` since 1.374.0-mut1363.' }),
     rows: z.number().int().nonnegative().nullable().openapi({ description: 'A statement\'s or a batch\'s row count.' }),
     expiresOn: IsoDateSchema.nullable().openapi({ description: 'A statement read\'s last day; null for the rest.' }),
     arrivedAt: z.string().datetime(),

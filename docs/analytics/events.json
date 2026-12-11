@@ -1,5 +1,5 @@
 {
-  "version": "2.91.0",
+  "version": "2.92.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1426,6 +1426,13 @@
         "place": { "type": "enum", "values": ["home", "expenses", "income", "list", "bar"], "description": "The door: Home's waiting lane, a filtered line on Expenses or Income, the list itself, or the phone's top-bar To review." },
         "count": { "type": "integer", "description": "How many items were waiting." },
         "unknown_count": { "type": "integer", "description": "How many of them lacked their direction." }
+      }
+    },
+    "review_also_in_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1363 (epic MUT-1362, contract 2.92.0): the person opened the \"Also in\" notice on a To review receipt (the same file is already in another of their profiles). Where, never the profile's name or the file.",
+      "properties": {
+        "place": { "type": "enum", "values": ["row", "drawer"], "description": "row = the chip on the list row; drawer = the notice in the receipt's drawer. Named place because surface is a shared property." }
       }
     },
     "review_item_opened": {

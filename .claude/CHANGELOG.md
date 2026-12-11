@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — To review receipt rows say which other profile already holds the same file (MUT-1363, epic MUT-1362; API 1.374.0-mut1363, contract 2.92.0)
+**Why:** the same receipt saved in two of one person's profiles counts twice (Basel did it on 2026-12-07). The warning at upload is the MUT-1444 "Also in {profile}" chip, so the server answers it.
+- **Server:** `ReviewItem.alsoIn` is now `{ profileId, profileName } | null` (additive `profileId`; OpenAPI and `src/hosted/api/schema.d.ts` regenerated). A To review receipt row gets it when a live READY receipt with the same `contentSha256` is in a sibling profile the caller owns (oldest holder when several). One batched `expenseReceipts.profilesHoldingHashes` read per page, never per row; null while the row's hash is not stored yet, and for invoice copies, statements and inbox entries. Name and id only: no amount, vendor or date.
+- **Siblings:** new `server/src/books-check/siblings.ts` (`siblingProfiles`: same creator via `profileOwnerOf`, not itself, not a Malafat firm; `ownedSiblings`: only those the caller owns, so a co-owner of one profile never learns the creator's others). Store: `organizations.listOwnedBy` (guard `read`) and `expenseReceipts.profilesHoldingHashes` (guard `read` expenses), memory and Prisma. MUT-1364's R8 builds on `siblings.ts`.
+- **Analytics:** `review_also_in_opened` {place: row|drawer} in `docs/analytics/events.json` (contract 2.92.0, portal, ios, android). The plan said `surface`; the contract names it `place` because `surface` is a shared property. Emitters land with MUT-1365 (portal) and MUT-1366 (phone).
+- No flag, no migration. Tests: `routes-review-also-in.test.ts`.
+
 ## 2026-12-11 — A leaving drawer is no longer found as a live one (MUT-1526)
 - Cause: the drawer's exit animation plays on a clone of the panel (`exitSnapshot.ts`), and the clone kept its `data-testid`s, so after issuing, the leaving drawer's disabled `issue-submit` was still found while the receipt drawer opened. The real drawer is already unmounted on `onIssued`. The clone now drops every `data-testid`, as it already drops ids (MUT-82).
 - Files: `src/components/ui/drawer/exitSnapshot.ts`, `__tests__/exitSnapshot.test.ts`.

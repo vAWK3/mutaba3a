@@ -62039,8 +62039,13 @@ export interface components {
             readState: "READING" | "READ" | "FAILED";
             /** @description What the row lacks, in the order it shows it: the first is its one chip. Empty = the row confirms as it is. */
             missing: ("DIRECTION" | "PROFILE" | "AMOUNT" | "DATE" | "NUMBER" | "PARTY" | "PAID_HOW")[];
-            /** @description Reserved for MUT-1363: another profile of the person holds the same file. Null today. */
+            /** @description MUT-1363: another profile of the same person already holds this exact file (a receipt row; the oldest such profile). Name only, and only a profile the caller owns. Null when the file is not hashed yet, nothing matches, or the row is not a receipt. `profileId` since 1.374.0-mut1363. */
             alsoIn: {
+                /**
+                 * Format: uuid
+                 * @description Since 1.374.0-mut1363.
+                 */
+                profileId: string;
                 profileName: string;
             } | null;
             /** @description A statement's or a batch's row count. */

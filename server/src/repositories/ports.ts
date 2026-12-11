@@ -345,6 +345,8 @@ export interface OrganizationRepository {
   createOwned(ownerUserId: string, input: CreateOwnedOrganizationInput, cap: number, audit: OwnedProfileAudit): Promise<CreateOwnedOrganizationResult>;
   /** Profiles the user owns: `ownerUserId`, or a MUT-120 profile the old revision wrote before post-roll stamped it (qa-reconcile D1). */
   countOwnedBy(userId: string): Promise<number>;
+  /** MUT-1363: the profiles the user created (`profileOwnerOf`), oldest first. A person owns a handful at most (MAX_OWNED_PROFILES). */
+  listOwnedBy(userId: string): Promise<Organization[]>;
   /**
    * MUT-182 (eng review D4): the one versioned write behind PATCH
    * /v1/profiles/{id}. In one transaction, holding the organization's row
@@ -6915,6 +6917,12 @@ export interface ExpenseReceiptRepository {
    * duplicate check: the same file forwarded twice files once). Any uploader; any filing status.
    */
   existingContentHashes(organizationId: string, hashes: readonly string[], since: Date): Promise<Set<string>>;
+  /**
+   * MUT-1363 (epic MUT-1362): which of `organizationIds` hold a live READY receipt with one of `hashes`, for the To review
+   * row's "Also in" chip. One query for a whole page. Oldest first (createdAt, id); a hash held in several profiles has
+   * one row per profile. Reads another profile's rows: the caller passes only profiles the person owns (`siblings.ts`).
+   */
+  profilesHoldingHashes(organizationIds: readonly string[], hashes: readonly string[]): Promise<{ organizationId: string; contentSha256: string; createdAt: Date; id: string }[]>;
   /**
    * MUT-1092: live READY receipts with no hash yet, oldest first, after `afterId`, for the backfill script. Any profile.
    */

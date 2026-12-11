@@ -204,6 +204,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.90.0': '96469234e0fef275d82cd7a2f989b2dd3a0d32c633e1952a462e0dc938c87008',
   // MUT-1245 (epic MUT-1238): support_call_picked (kind) and support_call_link_opened (portal and phone).
   '2.91.0': '688b529c1742165b519a28ee6fc1d9b5ce61826c8a1264c078043b23ae1871f6',
+  // MUT-1363 (epic MUT-1362): review_also_in_opened (place), portal, ios, android.
+  '2.92.0': '6ce99f844eb494db94933e043a37c8cfbbad981a433b4bf2d79cdb859e4e8fac',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -414,6 +416,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-1489 (contract 2.65.0): To review.
       review_opened: ['portal', 'ios', 'android'],
       review_item_opened: ['portal', 'ios', 'android'],
+      review_also_in_opened: ['portal', 'ios', 'android'],
       review_item_confirmed: ['portal', 'ios', 'android'],
       review_item_rerouted: ['portal', 'ios', 'android'],
       review_item_dismissed: ['portal', 'ios', 'android'],
