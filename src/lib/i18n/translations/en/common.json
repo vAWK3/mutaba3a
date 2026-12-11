@@ -5,7 +5,13 @@
     "client": "Client",
     "pageTitle": "MTB3A — {page}",
     "opensInNewTab": "(opens in a new tab)",
-    "loaderLabel": "Loading"
+    "loaderLabel": "Loading",
+    "dateField": {
+      "between": "Between {min} and {max}",
+      "onOrAfter": "{min} or later",
+      "onOrBefore": "{max} or earlier",
+      "clear": "Clear"
+    }
   },
   "time": {
     "today": "Today",
