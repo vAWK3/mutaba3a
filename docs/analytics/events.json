@@ -357,6 +357,20 @@
         "at": { "type": "enum", "values": ["setup", "prompt"], "description": "Where Later was tapped." }
       }
     },
+    "client_manager_set": {
+      "emitters": ["portal"],
+      "description": "MUT-1549 (contract 2.110.0): an office partner named a client's manager or gave the client back to the owners, when the server confirms it. No ids.",
+      "properties": {
+        "cleared": { "type": "boolean", "description": "true when the client went back to the owners (no manager)." }
+      }
+    },
+    "client_manager_reassigned": {
+      "emitters": ["portal"],
+      "description": "MUT-1549 (contract 2.110.0): an office partner moved one member's clients to another (or back to the owners), when the server confirms it.",
+      "properties": {
+        "moved": { "type": "integer", "description": "How many clients moved." }
+      }
+    },
     "client_search_used": {
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1408 (epic MUT-1400, contract 2.59.0): an accountant's search on the client books desk or in the send flow's Who step found a client; counted once per settled search. Never the query, a name or a number. MUT-1438 (contract 2.82.0): the phone sends it too; place is desk.",

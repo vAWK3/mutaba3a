@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.386.0-mut1548
+  version: 1.387.0-mut1549
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -2884,6 +2884,11 @@ components:
             viaPartnerLink:
               type: boolean
               description: "MUT-583: the profile’s owner signed up through your partner link (source PARTNER_LINK, not VOID) and you are an active partner; false otherwise (accounts you created or pilot testers get no badge). Since 1.239.0."
+            managerUserId:
+              type: string
+              nullable: true
+              format: uuid
+              description: "MUT-1549 (ADR-512 d4): the office member who manages this client; null = the owners. Present only while ACCOUNTANT_OFFICE is on and you work in an office. Additive since 1.387.0-mut1549."
           required:
             - entriesThisMonth
             - lastActivityAt
@@ -34391,6 +34396,69 @@ components:
             - defaultCurrency
             - timezone
           additionalProperties: false
+    ClientManager:
+      type: object
+      properties:
+        profileId:
+          type: string
+          format: uuid
+        managerUserId:
+          type: string
+          nullable: true
+          format: uuid
+      required:
+        - profileId
+        - managerUserId
+    SetClientManagerRequest:
+      type: object
+      properties:
+        managerUserId:
+          type: string
+          nullable: true
+          format: uuid
+      required:
+        - managerUserId
+      additionalProperties: false
+    ReassignManagerResult:
+      type: object
+      properties:
+        moved:
+          type: integer
+      required:
+        - moved
+    ReassignManagerRequest:
+      type: object
+      properties:
+        fromUserId:
+          type: string
+          format: uuid
+        toUserId:
+          type: string
+          nullable: true
+          format: uuid
+      required:
+        - fromUserId
+        - toUserId
+      additionalProperties: false
+    OfficeMemberScope:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        allClients:
+          type: boolean
+      required:
+        - userId
+        - allClients
+    OfficeMemberScopeRequest:
+      type: object
+      properties:
+        allClients:
+          type: boolean
+      required:
+        - allClients
+      additionalProperties: false
     ClientTaxIdentity:
       allOf:
         - $ref: "#/components/schemas/TaxIdentity"
@@ -71189,6 +71257,140 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: "VALIDATION_FAILED: NOT_OWNED_BUSINESS"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/manager:
+    put:
+      tags:
+        - Accountants
+      summary: Name a client’s manager
+      description: A partner (owner) of the office names the member who manages this client, or null to give it back to the owners. Staff open only the clients they manage (unless all clients are open to them). The client must be the office’s (else 404). A manager who is not an owner or bookkeeper of the office is 422 VALIDATION_FAILED, details.reason NOT_OFFICE_MEMBER. Staff get 403 READ_ONLY_PROFILE, details.reason NOT_OWNER. MUT-1549 (ADR-512 d4). Additive since 1.387.0-mut1549.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetClientManagerRequest"
+      responses:
+        "200":
+          description: The client’s manager now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientManager"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of the office’s clients, no office, or off on this server (ACCOUNTANT_OFFICE)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: NOT_OFFICE_MEMBER"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/manager-reassign:
+    post:
+      tags:
+        - Accountants
+      summary: Move one member’s clients to another
+      description: "A partner moves every client `fromUserId` manages to `toUserId` (null: back to the owners), in one write. `toUserId` must be an owner or bookkeeper of the office (422 VALIDATION_FAILED, details.reason NOT_OFFICE_MEMBER). Staff get 403 READ_ONLY_PROFILE, details.reason NOT_OWNER. MUT-1549 (ADR-512 d4). Additive since 1.387.0-mut1549."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReassignManagerRequest"
+      responses:
+        "200":
+          description: How many clients moved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReassignManagerResult"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No office, or off on this server (ACCOUNTANT_OFFICE)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: NOT_OFFICE_MEMBER"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/accountant-office/members/{userId}/scope:
+    put:
+      tags:
+        - Accountants
+      summary: Open every client to a staff member
+      description: "A partner switches `allClients` on for a bookkeeper of the office (the auditor): they then open every client, not only the ones they manage. Off again: only theirs. Not a bookkeeper of the office: 422 VALIDATION_FAILED, details.reason NOT_OFFICE_STAFF. Staff get 403 READ_ONLY_PROFILE, details.reason NOT_OWNER. MUT-1549 (ADR-512 d4). Additive since 1.387.0-mut1549."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: userId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OfficeMemberScopeRequest"
+      responses:
+        "200":
+          description: The member’s scope now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfficeMemberScope"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No office, or off on this server (ACCOUNTANT_OFFICE)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: NOT_OFFICE_STAFF"
           content:
             application/json:
               schema:

@@ -11,6 +11,8 @@ export interface ClientRecord {
   notes: string | null;
   /** MUT-1410 writes it: when the accountant last opened this client's identity (the client's later changes are marked for them). */
   identitySeenAt: Date | null;
+  /** MUT-1549 (ADR-512 d4): the office member who manages the client; null = the office's owners. Office desks only. */
+  managerUserId: string | null;
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -61,4 +63,15 @@ export interface ClientRecordRepository {
   rangesOf(key: DeskKey): Promise<Map<NumberingCategory, NumberRange>>;
   /** Replaces the desk's ranges with this full set (the caller has validated it). */
   setRanges(key: DeskKey, ranges: NumberingRanges, at: Date): Promise<void>;
+  /** MUT-1549: sets or clears the client's manager on an office desk (the row is created when absent). The version stays. */
+  setManager(key: DeskKey, organizationId: string, managerUserId: string | null, at: Date): Promise<ClientRecord>;
+  /** MUT-1549: the clients (profile ids) this member manages in the office. */
+  managedBy(officeId: string, userId: string): Promise<string[]>;
+  /** MUT-1549: every client one member manages moves to another (null: back to the owners), in one write; how many moved. */
+  reassignManager(officeId: string, fromUserId: string, toUserId: string | null, at: Date): Promise<number>;
+  /** MUT-1549 (design §15.2): a member leaves the office: their clients go back to the owners and their scope goes. */
+  dropMember(officeId: string, userId: string): Promise<void>;
+  /** MUT-1549: whether an office owner let this staff member open every client. */
+  allClientsOf(officeId: string, userId: string): Promise<boolean>;
+  setAllClients(officeId: string, userId: string, allClients: boolean, at: Date): Promise<void>;
 }

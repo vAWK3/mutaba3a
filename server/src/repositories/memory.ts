@@ -4050,7 +4050,12 @@ export class MemoryLedgerStore implements LedgerStore {
       this.members.set(key, membership);
       return { membership: { ...membership }, created: true };
     },
-    revoke: async (userId, organizationId) => this.members.delete(membershipKey(userId, organizationId)),
+    revoke: async (userId, organizationId) => {
+      const removed = this.members.delete(membershipKey(userId, organizationId));
+      // MUT-1549: a member who leaves an office hands its clients back to the owners.
+      if (removed) void this.clientRecords.dropMember(organizationId, userId);
+      return removed;
+    },
     grantOwner: async (userId, organizationId, at, maxOwners, audit) => {
       const organization = this.orgs.get(organizationId);
       if (!organization) return { kind: 'not_found' };
@@ -4082,6 +4087,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const decision = removeOwnerDecision(organization, input, roleOf(input.actorId), roleOf(input.userId));
       if (decision.kind !== 'removed') return decision;
       this.members.delete(membershipKey(input.userId, input.organizationId));
+      void this.clientRecords.dropMember(input.organizationId, input.userId);
       await this.audit.append(ownerRemovedAudit(input, decision.reason));
       // MUT-834 (A4): removing the receiver, or the receiver leaving, ends a pending handover to them.
       const handover = this.ownerInvitesOn(input.organizationId).find((i) => i.kind === 'HANDOVER' && i.status === 'PENDING' && i.targetUserId === input.userId);
@@ -4127,6 +4133,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const refusal = removeMemberRefusal(organization, input.userId, existing?.role ?? null, owners);
       if (refusal) return refusal;
       this.members.delete(key);
+      void this.clientRecords.dropMember(input.organizationId, input.userId);
       this.events.push({ id: randomUUID(), createdAt: input.at, ...input.audit, metadata: { ...(input.audit.metadata ?? {}), role: existing!.role } });
       return { kind: 'removed', role: existing!.role };
     },

@@ -195,3 +195,20 @@ features:
     expect:
       - The accountant has an office in the profile chip (their own Business profile, or a new one named from the office name)
       - Every client, number, note and range is as before, with the flag on and with it off
+  - id: office-staff-managed-clients
+    title: Office staff see only the clients they manage; another client's address is not found (MUT-1549)
+    tier: secondary
+    tickets: [MUT-1549]
+    # Server only in MUT-1549 (PUT /v1/clients/{id}/manager, POST /v1/clients/manager-reassign, the staff scope); the
+    # portal's manager picker comes with the portal tickets, which automate this. Proven on the API by
+    # server/src/__tests__/routes-accountant-office.test.ts.
+    manual: true
+    steps:
+      - With ACCOUNTANT_OFFICE on, as an office partner with two clients and a staff member, make the staff member manager of one client
+      - Sign in as the staff member and open Client books
+      - Open the other client's book by its address
+      - As the partner, open all clients to the staff member; then close it again
+    expect:
+      - The staff member's Client books lists only the managed client
+      - The other client's address shows the profile's not-found
+      - With all clients open the staff member sees both; closed again, only the managed one

@@ -233,6 +233,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.107.0': 'dc246a03d2becfe370b51cf03156ccc4c52dcc150bc006a3e753871c3832a9c0',
   // MUT-1732 (epic MUT-1403): accountant_thread_started (place), portal, ios, android; `serverEvents` documents accountant_thread_notice (channel, outcome, deferred).
   '2.108.0': '8941c9c226105a6359da06caab042dd6680dfa9f77514485536a04308a58f1f4',
+  // MUT-1549: client_manager_set (cleared) and client_manager_reassigned (moved), portal only.
+  '2.110.0': '36b19d1f19877d640ccc13c7181b1c6737c36d2d2881402af4384881b6215527',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -490,6 +492,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       bill_term_days_changed: ['portal', 'ios', 'android'],
       payment_account_added: ['portal', 'ios', 'android'],
       payment_account_picked: ['portal', 'ios', 'android'],
+      client_manager_set: ['portal'],
+      client_manager_reassigned: ['portal'],
       client_search_used: ['portal', 'ios', 'android'],
       tax_identity_answered: ['portal', 'ios', 'android'],
       tax_identity_later: ['portal', 'ios', 'android'],

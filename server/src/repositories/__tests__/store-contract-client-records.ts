@@ -126,6 +126,46 @@ export function describeLedgerStoreClientRecordContract(name: string, makeStore:
       expect((await store.clientRecords.rangesOf(by(user.id))).size).toBe(0);
     });
 
+    describe('MUT-1549 (ADR-512 d4): managers and all clients', () => {
+      async function officeOf(store: LedgerStore, userId: string) {
+        const created = await store.organizations.createOwned(userId, { name: 'Dar Accounting', slug: `p-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', profileType: 'BUSINESS', at: T0 }, 20, { actorId: userId, requestId: null });
+        if (created.kind !== 'created') throw new Error('cap');
+        return created.organization.id;
+      }
+
+      it('setManager creates or updates the office record without a version change; managedBy and reassign follow it', async () => {
+        const store = await makeStore();
+        const { user, ids } = await setup(store);
+        const { user: staff } = await store.users.create(userInput());
+        const { user: other } = await store.users.create(userInput());
+        const officeId = await officeOf(store, user.id);
+        const key = deskKey(user.id, officeId, true);
+        await store.clientRecords.put(key, ids[0]!, { clientNumber: 5 }, null, T0);
+        expect(await store.clientRecords.setManager(key, ids[0]!, staff.id, plus(1))).toMatchObject({ managerUserId: staff.id, clientNumber: 5, version: 1 });
+        expect(await store.clientRecords.setManager(key, ids[1]!, staff.id, plus(2))).toMatchObject({ managerUserId: staff.id, officeOrganizationId: officeId });
+        expect((await store.clientRecords.managedBy(officeId, staff.id)).sort()).toEqual([ids[0], ids[1]].sort());
+        expect(await store.clientRecords.reassignManager(officeId, staff.id, other.id, plus(3))).toBe(2);
+        expect(await store.clientRecords.managedBy(officeId, staff.id)).toEqual([]);
+        expect(await store.clientRecords.reassignManager(officeId, other.id, null, plus(4))).toBe(2);
+        expect((await store.clientRecords.get(key, ids[0]!))?.managerUserId).toBeNull();
+      });
+
+      it('allClients is off until set; a member who leaves the office loses their clients and their scope', async () => {
+        const store = await makeStore();
+        const { user, ids } = await setup(store, 1);
+        const { user: staff } = await store.users.create(userInput());
+        const officeId = await officeOf(store, user.id);
+        expect(await store.clientRecords.allClientsOf(officeId, staff.id)).toBe(false);
+        await store.memberships.grant(staff.id, officeId, T0);
+        await store.clientRecords.setAllClients(officeId, staff.id, true, T0);
+        expect(await store.clientRecords.allClientsOf(officeId, staff.id)).toBe(true);
+        await store.clientRecords.setManager(deskKey(user.id, officeId, true), ids[0]!, staff.id, T0);
+        expect(await store.memberships.revoke(staff.id, officeId)).toBe(true);
+        expect(await store.clientRecords.allClientsOf(officeId, staff.id)).toBe(false);
+        expect(await store.clientRecords.managedBy(officeId, staff.id)).toEqual([]);
+      });
+    });
+
     describe('MUT-1547 (ADR-512): the office key', () => {
       async function office(store: LedgerStore, userId: string) {
         const created = await store.organizations.createOwned(userId, { name: 'Dar Accounting', slug: `p-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', profileType: 'BUSINESS', at: T0 }, 20, { actorId: userId, requestId: null });

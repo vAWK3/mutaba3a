@@ -292,6 +292,9 @@ export async function clientBooksOf(store: LedgerStore, userId: string, cap: num
   const identityOf = new Map(identities.map((i) => [i.organizationId, i]));
   const ranges = effectiveRanges(overrides, defaultPack().clientNumbering.defaults);
   const acceptedAt = new Map(grants.filter((g) => g.status === 'ACTIVE').map((g) => [g.organizationId, g.acceptedAt]));
+  // MUT-1549: each client's manager, from the office's records (one read) while ACCOUNTANT_OFFICE is on.
+  const officeDesk = accountantOffice && readIds.length > 0 ? await deskOfPerson(store, userId, true) : null;
+  const managerOf = officeDesk?.byOffice ? new Map((await store.clientRecords.listFor(officeDesk)).map((r) => [r.organizationId, r.managerUserId])) : null;
   const withStats = rows.map((row) => {
     const readable = row.status === 'active' && !row.needsPlan;
     const stats = readable ? activity.get(row.profileId) : undefined;
@@ -313,6 +316,7 @@ export async function clientBooksOf(store: LedgerStore, userId: string, cap: num
       withoutReceipt: readable ? serializeWithoutCurrencies(withoutReceipt.get(row.profileId) ?? []) : null,
       needsReceiptCount: readable ? (needsReceiptCount.get(row.profileId) ?? 0) : null,
       viaPartnerLink: viaLink.has(ownerOfRow.get(row.profileId) ?? ''),
+      ...(managerOf ? { managerUserId: readable ? (managerOf.get(row.profileId) ?? null) : null } : {}),
       ...(identityOn && readable ? clientRecordFieldsOf(recordOf.get(row.profileId), identityOf.get(row.profileId), ranges, acceptedAt.get(row.profileId) ?? null) : {}),
     };
   });

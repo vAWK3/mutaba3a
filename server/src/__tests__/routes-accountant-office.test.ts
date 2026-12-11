@@ -162,3 +162,99 @@ describe('what the client owner sees (MUT-1548)', () => {
     expect(onOffice[0]).toMatchObject({ actorId: partner.userId, metadata: { clientProfileId: profileId } });
   });
 });
+
+describe('account managers (MUT-1549)', () => {
+  const setManager = (h: H, p: Person, profileId: string, managerUserId: string | null) => h.app.request(`/v1/clients/${profileId}/manager`, json({ managerUserId }, p.auth, 'PUT'));
+  const reassign = (h: H, p: Person, body: unknown) => h.app.request('/v1/clients/manager-reassign', json(body, p.auth));
+  const scope = (h: H, p: Person, userId: string, allClients: boolean) => h.app.request(`/v1/accountant-office/members/${userId}/scope`, json({ allClients }, p.auth, 'PUT'));
+  const nextNumberStatus = async (h: H, p: Person, profileId: string) => (await h.app.request(`/v1/clients/${profileId}/next-number`, { headers: p.auth })).status;
+
+  /** An office with two clients, its owner holding team access, and one staff member (BOOKKEEPER). */
+  async function officeWithStaff(h: H) {
+    const base = await officeWithClient(h);
+    await teamAccess(h, base.accountant.userId);
+    const secondOwner = await person(h, { displayName: 'Maha Owner' });
+    const second = await businessOf(h, secondOwner, 'Second Studio');
+    await shared(h, secondOwner, second, base.accountant);
+    const staff = await person(h, { displayName: 'Omar Staff' });
+    expect((await h.store.memberships.grant(staff.userId, base.officeId, h.now())).membership.role).toBe('BOOKKEEPER');
+    return { ...base, second, staff };
+  }
+
+  it('staff open and list only the clients they manage; another client’s URL is the profile’s 404', async () => {
+    const h = harness();
+    const { profileId, second, accountant, staff } = await officeWithStaff(h);
+    expect(await expensesStatus(h, staff, profileId)).toBe(404);
+    const set = await setManager(h, accountant, profileId, staff.userId);
+    expect(set.status).toBe(200);
+    expect(await read(set)).toEqual({ profileId, managerUserId: staff.userId });
+    expect(await expensesStatus(h, staff, profileId)).toBe(200);
+    expect(await expensesStatus(h, staff, second)).toBe(404);
+    expect(await clientIds(h, staff)).toEqual([profileId]);
+    expect(await nextNumberStatus(h, staff, second)).toBe(404);
+    // Owners always open every client, and the desk rows name the manager.
+    expect(await expensesStatus(h, accountant, second)).toBe(200);
+    const rows = (await read(await h.app.request('/v1/clients', { headers: accountant.auth }))).items as Array<{ profileId: string; managerUserId?: string | null }>;
+    expect(Object.fromEntries(rows.map((r) => [r.profileId, r.managerUserId]))).toEqual({ [profileId]: staff.userId, [second]: null });
+    const audit = (await h.store.audit.listByOrganization((await me(h, accountant)).office.profileId, 200)).filter((e) => e.action === 'office.client_manager_set');
+    expect(audit[0]).toMatchObject({ actorId: accountant.userId, metadata: { clientProfileId: profileId, managerUserId: staff.userId } });
+  });
+
+  it('only partners name managers: staff 403; a manager outside the office 422; a client not the office’s 404', async () => {
+    const h = harness();
+    const { profileId, accountant, staff } = await officeWithStaff(h);
+    const byStaff = await setManager(h, staff, profileId, staff.userId);
+    expect(byStaff.status).toBe(403);
+    expect((await read(byStaff)).error.details).toMatchObject({ reason: 'NOT_OWNER' });
+    const outsider = await person(h);
+    const refused = await setManager(h, accountant, profileId, outsider.userId);
+    expect(refused.status).toBe(422);
+    expect((await read(refused)).error.details).toMatchObject({ reason: 'NOT_OFFICE_MEMBER' });
+    const elsewhere = await businessOf(h, outsider, 'Not a client');
+    expect((await setManager(h, accountant, elsewhere, staff.userId)).status).toBe(404);
+    expect((await setManager(h, outsider, profileId, null)).status).toBe(404);
+  });
+
+  it('all clients: a partner opens every client to a staff member, and closes it again', async () => {
+    const h = harness();
+    const { profileId, second, accountant, staff } = await officeWithStaff(h);
+    expect((await scope(h, accountant, accountant.userId, true)).status).toBe(422);
+    expect((await scope(h, staff, staff.userId, true)).status).toBe(403);
+    const opened = await scope(h, accountant, staff.userId, true);
+    expect(opened.status).toBe(200);
+    expect(await read(opened)).toEqual({ userId: staff.userId, allClients: true });
+    expect(await expensesStatus(h, staff, profileId)).toBe(200);
+    expect(await expensesStatus(h, staff, second)).toBe(200);
+    expect((await clientIds(h, staff)).sort()).toEqual([profileId, second].sort());
+    expect((await scope(h, accountant, staff.userId, false)).status).toBe(200);
+    expect(await expensesStatus(h, staff, second)).toBe(404);
+  });
+
+  it('reassign moves one member’s clients in one write; a member who leaves hands theirs back to the owners', async () => {
+    const h = harness();
+    const { profileId, second, accountant, staff, officeId } = await officeWithStaff(h);
+    const other = await person(h);
+    await h.store.memberships.grant(other.userId, officeId, h.now());
+    await setManager(h, accountant, profileId, staff.userId);
+    await setManager(h, accountant, second, staff.userId);
+    const moved = await reassign(h, accountant, { fromUserId: staff.userId, toUserId: other.userId });
+    expect(moved.status).toBe(200);
+    expect(await read(moved)).toEqual({ moved: 2 });
+    expect(await expensesStatus(h, staff, profileId)).toBe(404);
+    expect((await clientIds(h, other)).sort()).toEqual([profileId, second].sort());
+    expect((await reassign(h, accountant, { fromUserId: other.userId, toUserId: crypto.randomUUID() })).status).toBe(422);
+    await scope(h, accountant, other.userId, true);
+    expect(await h.store.memberships.revoke(other.userId, officeId)).toBe(true);
+    const rows = (await read(await h.app.request('/v1/clients', { headers: accountant.auth }))).items as Array<{ managerUserId?: string | null }>;
+    expect(rows.map((r) => r.managerUserId)).toEqual([null, null]);
+    expect(await h.store.clientRecords.allClientsOf(officeId, other.userId)).toBe(false);
+  });
+
+  it('with ACCOUNTANT_OFFICE off the manager routes are 404', async () => {
+    const h = harness(false);
+    const p = await person(h);
+    expect((await setManager(h, p, crypto.randomUUID(), null)).status).toBe(404);
+    expect((await reassign(h, p, { fromUserId: p.userId, toUserId: null })).status).toBe(404);
+    expect((await scope(h, p, p.userId, true)).status).toBe(404);
+  });
+});

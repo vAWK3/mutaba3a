@@ -1914,6 +1914,7 @@ export const AccountantClientWithStatsSchema = AccountantClientSchema.extend({
   identitySeenAt: z.string().datetime().nullable().optional().openapi({ description: 'MUT-1407: when you last opened this client’s identity (stamped by MUT-1410); null when never.' }),
   identity: ClientIdentitySchema.nullable().optional().openapi({ description: 'MUT-1407: the client’s tax identity; null while the profile has none. The ID number only as its last 4.' }),
   viaPartnerLink: z.boolean().openapi({ description: 'MUT-583: the profile’s owner signed up through your partner link (source PARTNER_LINK, not VOID) and you are an active partner; false otherwise (accounts you created or pilot testers get no badge). Since 1.239.0.' }),
+  managerUserId: z.string().uuid().nullable().optional().openapi({ description: 'MUT-1549 (ADR-512 d4): the office member who manages this client; null = the owners. Present only while ACCOUNTANT_OFFICE is on and you work in an office. Additive since 1.387.0-mut1549.' }),
 }).openapi('AccountantClientWithStats');
 
 export const AccountantClientListSchema = z.object({ items: z.array(AccountantClientWithStatsSchema) }).openapi('AccountantClientList');

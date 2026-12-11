@@ -3567,7 +3567,11 @@ export class PrismaLedgerStore implements LedgerStore {
       }
     },
     revoke: async (userId, organizationId) =>
-      (await this.prisma.membership.deleteMany({ where: { userId, organizationId } })).count > 0,
+      this.prisma.$transaction(async (tx) => {
+        const { count } = await tx.membership.deleteMany({ where: { userId, organizationId } });
+        if (count > 0) await dropOfficeMember(tx, organizationId, userId);
+        return count > 0;
+      }),
     grantOwner: (userId, organizationId, at, maxOwners, audit) =>
       translate(() =>
         this.prisma.$transaction(async (tx) => {
@@ -3608,6 +3612,8 @@ export class PrismaLedgerStore implements LedgerStore {
           const decision = removeOwnerDecision(organization, input, await roleOf(input.actorId), await roleOf(input.userId));
           if (decision.kind !== 'removed') return decision;
           await tx.membership.deleteMany({ where: { userId: input.userId, organizationId: input.organizationId } });
+          // MUT-1549: a member who leaves an office hands its clients back to the owners.
+          await dropOfficeMember(tx, input.organizationId, input.userId);
           // MUT-834 (A4): removing the receiver, or the receiver leaving, ends a pending handover to them.
           const handover = await tx.ownerInvite.findFirst({ where: { organizationId: input.organizationId, kind: 'HANDOVER', status: 'PENDING', targetUserId: input.userId } });
           if (handover) await tx.ownerInvite.update({ where: { id: handover.id }, data: { status: 'CANCELLED', endedAt: input.at } });
@@ -3662,6 +3668,8 @@ export class PrismaLedgerStore implements LedgerStore {
           const refusal = removeMemberRefusal(organization, input.userId, current, members.filter((m) => m.role === 'OWNER').length);
           if (refusal) return refusal;
           await tx.membership.deleteMany({ where: { userId: input.userId, organizationId: input.organizationId } });
+          // MUT-1549: a member who leaves an office hands its clients back to the owners.
+          await dropOfficeMember(tx, input.organizationId, input.userId);
           await tx.auditEvent.createMany({ data: auditRows([{ ...input.audit, metadata: { ...(input.audit.metadata ?? {}), role: current! } }], input.at) });
           return { kind: 'removed' as const, role: current! };
         }),
@@ -10372,3 +10380,8 @@ function chequesByOwner(rows: readonly ChequeRecord[], key: 'paymentId' | 'billP
   return out;
 }
 
+/** MUT-1549 (design §15.5): the member's managed clients go back to the office's owners and their scope goes. */
+async function dropOfficeMember(tx: Prisma.TransactionClient, officeId: string, userId: string): Promise<void> {
+  await tx.accountantClientRecord.updateMany({ where: { officeOrganizationId: officeId, managerUserId: userId }, data: { managerUserId: null } });
+  await tx.officeMemberScope.deleteMany({ where: { officeOrganizationId: officeId, userId } });
+}

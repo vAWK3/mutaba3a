@@ -409,6 +409,10 @@ const ACCOUNTANT_OPERATIONS = [
   'PUT /v1/clients/{profileId}/record',
   // MUT-1548: an accountant sets up their office (session-only, no profile header).
   'PUT /v1/accountant-office',
+  // MUT-1549: account managers and a staff member's all clients (session-only).
+  'PUT /v1/clients/{profileId}/manager',
+  'POST /v1/clients/manager-reassign',
+  'PUT /v1/accountant-office/members/{userId}/scope',
   // MUT-1410: the accountant's door to a client's tax identity (session-only, the client named in the path).
   'GET /v1/clients/{profileId}/tax-identity',
   'PUT /v1/clients/{profileId}/tax-identity',
