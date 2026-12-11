@@ -137,6 +137,9 @@
 - `employees.svg` (Claude Design, Basel's pick, byte for byte) → `EmployeesIcon` on the profile page's Employees row; inventory row added (multi-part, not RTL-mirrored, tie-shaped nuqta).
 - `MalafatAccountScreens.test.tsx` reads the Members section on the firm's settings page; `MembersPage.test.tsx` reaches Firm through the chip's door and the page.
 
+## 2026-12-11 — Books check period: merged with mac-main (MUT-1654)
+- Merged origin/mac-main (R8 pairs, letterhead, pilot recap). Local mode format 36 (`booksCheckWindow` on a person, migration `addBooksCheckWindow`, fingerprint and fixture updated); API 1.378.0-mut1654, events contract 2.99.0 (pin renumbered); snapshot keeps the widest window with siblings.
+
 ## 2026-12-10 — Books check period: This month / Last 3 months / Last 12 months for every rule (MUT-1654, epic MUT-1650, ADR-497 D11, API 1.378.0-mut1654, contract 2.99.0 (renumbered when merging mac-main))
 - **Server:** `server/src/books-check/window.ts` (`MONTH | M3 | M12`, `windowFrom`, `filterByWindow`). The run keeps the widest window: the snapshot's `needsReceiptIds` ask for 12 months (R4 reads the same query, still minus bill payments), every rule's finding carries `subjectOn`, and `ENGINE_VERSION` is 4. The stored `run.counts` are the default window's (M3), so Home's count and the reminder never move. `GET /v1/books-check/latest?window=` filters findings, `dismissed` and (for a window other than M3) the counts by `subjectOn`; undated findings (R9, R13) are in every window. Dismissals and fingerprints are unchanged.
 - **Preference:** `users.booksCheckWindow` (migration `20261210230000_mut1654_books_check_window`, nullable, NULL = M3), `PATCH /v1/me/books-check-window {window}` beside `PATCH /v1/me/locale` (person-level, gate `open`, no audit row), `store.users.setBooksCheckWindow` (guard: identity write). `latest` with no `window` answers the person's choice and echoes the effective `window`.

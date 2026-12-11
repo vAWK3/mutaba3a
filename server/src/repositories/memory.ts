@@ -421,7 +421,7 @@ import { DOC_TYPE_RANK, SIGN_IMAGE_SLOT, type DealerType } from '../issuing/type
  * 34 (MUT-1443, ADR-493): a new `cheques` map; `recs` gained an optional `bouncedChequeId`.
  * 35 (MUT-1639, ADR-501): `paymentAccounts` gained `issuer`.
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 35;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 36;
 
 /**
  * The business-data half of a `MemoryLedgerStore`'s fields (MUT-286) — every
