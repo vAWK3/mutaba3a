@@ -6338,3 +6338,5 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `store-contract-client-records.ts` (memory and Prisma): setManager keeps the version; managedBy, reassignManager; allClients; revoke unassigns and drops the scope.
 - `route-security.test.ts`, `analytics-taxonomy.test.ts` (2.110.0 pinned).
 - Release-QA: `portal.client-books.office-staff-managed-clients` (manual until the portal's manager picker).
+## MUT-724 Malafat Bookkeeper role and re-role audit
+- Server: `routes-member-sync.test.ts` (BOOKKEEPER accepted; one `membership.role_changed` per sync re-role with `source: malafat_sync`; no row when unchanged), `routes-malafat-sign-in.test.ts` (Bookkeeper sign-in gets the BOOKKEEPER membership). No release-QA flow: server contract only.

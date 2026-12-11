@@ -35,7 +35,7 @@ import { prismaMomentProfiles } from './prisma-moment-profiles.js';
 import { prismaProductNews } from './prisma-product-news.js';
 import { prismaSupport } from './prisma-support.js';
 import { prismaSecurity } from './prisma-security.js';
-import { membershipRoleOf } from '../malafat-members.js';
+import { memberSyncRoleChangeAudit, membershipRoleOf, SYSTEM_ACTOR } from '../malafat-members.js';
 import { randomUUID } from 'node:crypto';
 import { initialState, toClearStates } from '../cheques/states.js';
 import { owedVatFields } from '../income/compose.js';
@@ -3748,7 +3748,7 @@ export class PrismaLedgerStore implements LedgerStore {
   };
 
   readonly externalIdentities: ExternalIdentityRepository = {
-    syncMembers: ({ organizationId, tenantId, members, at, audit }) =>
+    syncMembers: ({ organizationId, tenantId, members, at, audit, roleAudit }) =>
       translate(() =>
         this.prisma.$transaction(async (tx) => {
           // The firm's row lock serializes two syncs of one firm, so a diff is never computed over a half-written one.
@@ -3757,6 +3757,7 @@ export class PrismaLedgerStore implements LedgerStore {
           const existing = new Map((await tx.externalIdentity.findMany({ where: { provider: 'MALAFAT', tenantId } })).map((r) => [r.subject, r]));
           const listed = new Map(members.map((m) => [m.subject, m]));
           const result: MemberSyncResult = { added: 0, changed: 0, removed: 0, pending: 0 };
+          const roleChanges: AuditEventInput[] = [];
           for (const m of listed.values()) {
             const seat = existing.get(m.subject);
             if (!seat || seat.removedAt) result.added++;
@@ -3766,8 +3767,12 @@ export class PrismaLedgerStore implements LedgerStore {
               create: { provider: 'MALAFAT', tenantId, subject: m.subject, organizationId, email: m.email, malafatRole: m.role, createdAt: at, updatedAt: at },
               update: { email: m.email, malafatRole: m.role, organizationId, removedAt: null, updatedAt: at },
             });
-            if (row.userId) await upsertSeatMembershipInTx(tx, row.userId, organizationId, membershipRoleOf(m.role), at);
-            else result.pending++;
+            if (row.userId) {
+              const role = membershipRoleOf(m.role);
+              const before = await tx.membership.findUnique({ where: { userId_organizationId: { userId: row.userId, organizationId } }, select: { role: true } });
+              await upsertSeatMembershipInTx(tx, row.userId, organizationId, role, at);
+              if (before && before.role !== role) roleChanges.push(memberSyncRoleChangeAudit(organizationId, row.userId, before.role, role, roleAudit ?? SYSTEM_ACTOR));
+            } else result.pending++;
           }
           for (const seat of existing.values()) {
             if (seat.removedAt || listed.has(seat.subject)) continue;
@@ -3779,7 +3784,8 @@ export class PrismaLedgerStore implements LedgerStore {
             }
           }
           if (!org.memberSyncAt) await tx.organization.update({ where: { id: organizationId }, data: { memberSyncAt: at } });
-          if (audit.length > 0) await tx.auditEvent.createMany({ data: auditRows([...audit], at) });
+          const rows = [...audit, ...roleChanges];
+          if (rows.length > 0) await tx.auditEvent.createMany({ data: auditRows(rows, at) });
           return result;
         }),
       ),

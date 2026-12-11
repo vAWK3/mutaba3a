@@ -7070,7 +7070,7 @@ export const SyncMembersRequestSchema = z
         z.object({
           subject: z.string().trim().min(1).max(255).openapi({ description: 'The Malafat user id: stable, never the email' }),
           email: z.string().trim().email().max(320),
-          role: z.enum(['PARTNER', 'OFFICE_ADMIN', 'ASSOCIATE', 'INTERN']).openapi({ description: 'PARTNER → OWNER, BOOKKEEPER → BOOKKEEPER (the money-only role, MUT-713), OFFICE_ADMIN, ASSOCIATE and INTERN → SUBMITTER (MUT-712: the office admin was a BOOKKEEPER)' }),
+          role: z.enum(['PARTNER', 'BOOKKEEPER', 'OFFICE_ADMIN', 'ASSOCIATE', 'INTERN']).openapi({ description: 'PARTNER → OWNER, BOOKKEEPER → BOOKKEEPER (the money-only role, MUT-713), OFFICE_ADMIN, ASSOCIATE and INTERN → SUBMITTER (MUT-712: the office admin was a BOOKKEEPER)' }),
         }),
       )
       .max(MEMBER_SYNC_MAX)

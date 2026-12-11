@@ -5734,6 +5734,7 @@ components:
                 type: string
                 enum:
                   - PARTNER
+                  - BOOKKEEPER
                   - OFFICE_ADMIN
                   - ASSOCIATE
                   - INTERN

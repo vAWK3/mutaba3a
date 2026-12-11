@@ -162,6 +162,14 @@
 - `HostedProfile.team` (additive). `firm` unchanged until MUT-960.
 - Limits (B4): business.members 0→2, firm.partners 2→3, new `accountant` row (= Firm) last in LIMITED_PLANS; GET /v1/plans lists `PUBLIC_PLANS` (no accountant). Portal: the operator's Team switch sends `team_access_granted`.
 - Files: server/src/{firm,features,errors,serializers,schemas,app}.ts, auth/{firm-roles,middleware}.ts, billing/{plans,plan-limits}.ts, routes/{firm-members,me,profiles,plans}.ts, repositories/{prisma,memory,ports}.ts; src/hosted/i18n/*, OperatorFeaturesSection.tsx, portalAnalytics.ts; docs/analytics/events.json. Tests: team-access.test.ts, routes-firm-members.test.ts (MUT-959 block).
+## 2026-12-11 — Malafat can send the Bookkeeper role; each re-role is audited (MUT-724, MUT-723)
+- Why: Partners and Bookkeepers issue on Malafat firms (MUT-713, ADR-513). The member map already sent BOOKKEEPER to BOOKKEEPER, but `PUT /v1/integration/members` and Sign in with Malafat's userinfo refused the role, and a sync re-role left no per-person trace.
+- `server/src/schemas.ts` (member-sync enum), `server/src/malafat/sign-in-client.ts` (userinfo enum, now `MALAFAT_ROLES`): BOOKKEEPER accepted. OFFICE_ADMIN stays SUBMITTER.
+- `syncMembers` (Prisma and memory stores): one `membership.role_changed` row `{from, to, source: malafat_sync}` per linked person whose membership role changes, attributed to the org API key, in the sync's transaction; unchanged roles and pending seats write none. `memberSyncRoleChangeAudit` in `malafat-members.ts`.
+- `server/openapi/openapi.yaml` and `src/hosted/api/schema.d.ts` regenerated. No migration, no flag, no event.
+- MUT-723: the design brief `.claude/designs/mut-713-firm-invoicing.md`, `.claude/designs/mut-713/` and ADR-513 (from `plan/mut-713`) land with this branch.
+- Tests: `routes-member-sync.test.ts` (Bookkeeper accepted, one audit row, repeat sync writes none), `routes-malafat-sign-in.test.ts` (Bookkeeper signs in with the BOOKKEEPER membership).
+
 ## 2026-12-11 — The website's guide pages draw the new guides' pictures
 - Why: release QA (`web-built.help.promoted-guide-pages`) found four guides on the website with no art: add-a-client-and-read-a-statement, record-and-pay-a-bill, attach-a-receipt-on-the-portal and use-mtb3a-on-the-web (MUT-1523, MUT-1524, MUT-1455). Their scenes were drawn and generated but never added to `GuideScene`'s map, which only the portal's map had.
 - `src/pages/landing/help/GuideScene.tsx`: the 18 scenes (4 heroes, 14 steps); `guide-web-1` has one drawing for both directions.
