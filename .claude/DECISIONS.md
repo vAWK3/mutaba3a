@@ -9832,3 +9832,68 @@ MUT-721's "only Firm profiles bind to Malafat" is overridden: Malafat binds to a
 **Built (MUT-1726, §17.1).** The link is `accountant_client_records.customerId` (unique per office) with `customerLinkedAt` stamped once, so automatic linking never undoes an unlink. No SQL backfill: matching by ID number needs the session pepper, so the server links at office set-up (idempotent) and at accept. `client_customer_linked` is a server event (log line), since two of its three causes happen on the server.
 
 **Built (MUT-1727, §17.2).** A client's fee is a RECURRING agreement on the office's books marked with `officeClientId`, charged every 1, 2 or 12 months (`intervalMonths`), so charges stay unique per service month and every ledger read (owed, statements, payments) works unchanged. A fee is never versioned in place: a change stops the current fee after its last charged month and starts a new one after the period it covered, which keeps each period charged once at the price in force when it was billed. Fees and one-off charges post owed income only, on a per-customer, per-currency matter «خدمات محاسبة». `client_fee_billed` is emitted where the office reads its fees or billing; a period another read posts first is not counted (the `retainer.charged` audit row is the full record).
+
+## ADR-514: MTB3A is the suite's core: it hosts partner apps (Malafat, Sondok, HR) through one provider list, one scope model, one add-on catalog, one sign-in and one billing (suite plan, epics MUT-1747 and MUT-1748), 2026-12-12
+
+**Status:** Accepted (Basel, 2026-12-12). Plan page: Confluence MTB3A "Suite plan: MTB3A as the core, with Malafat, Sondok and HR as partner apps (2026-12-12)". Renumber at merge if ADR-514 is taken.
+
+**Context.** MTB3A already serves Malafat as a partner (integration bind, delegated OAuth ADR-254, vendored contract). Sondok (POS) and an HR app are next. Each partner so far brought its own add-ons (Malafat `ADDON_REGISTRY` in Firestore, MTB3A `PLAN_FEATURES` / `UserFeatureGrant` / `EntitlementGrant`), its own sign-in direction (Malafat is the OIDC provider for MTB3A, MAL-1539) and its own billing. Basel: MTB3A is the financial backbone of every product, and the apps must play nicely together.
+
+**Decision.**
+1. **Providers.** `IntegrationProvider` gains `SONDOK` and `HR` beside `MALAFAT` (MUT-1750). The HR value is a neutral code; the brand comes later (MUT-1692).
+2. **Scopes.** Scope sets are per partner app and apply alike to API keys, delegated OAuth and device credentials (MUT-1752). New families: `hr:read`, `hr:write`; `ledger:post` is planned here and built with MUT-1290.
+3. **Device credentials** (MUT-1176) are generalized to any partner app's devices (a Sondok till, later an HR kiosk) and move to High priority.
+4. **One entitlement catalog** in MTB3A (MUT-1751): per-profile entitlements every app reads by key (`hr.work_hours` first). Partner apps may cache; MTB3A wins on conflict; an unknown key grants nothing.
+5. **Sign in with MTB3A** is the default in every app (MUT-1753). MTB3A becomes the identity provider; Malafat's provider role (MAL-1539) is retired once Malafat signs in with MTB3A (MAL-1691).
+6. **Billing.** MTB3A bills every app; Malafat is an add-on sold through MTB3A (MUT-1748, MAL-1690).
+7. **Lanes.** Lane A, the ledger (MUT-1277), and lane B, the platform (items 1–5), run in parallel; the partner posting API (MUT-1290) follows once both are in.
+
+**Overrides.** MUT-1277 G5 ("no partner postings"): partners post through `ledger:post` (MUT-1290). The Malafat-as-provider direction of MAL-1539 (ADR-254 keeps its delegated-OAuth mechanics).
+
+**Consequences.** Every new partner is a provider value, a scope set and catalog keys, with no new mechanism. Malafat's Firestore add-ons become a cache (MAL-1689). Moving existing Malafat subscriptions to MTB3A billing needs its own rulings (MAL-1690).
+
+## ADR-515: HR is a module inside the MTB3A server, sold as the add-on `hr.work_hours`; one employee record extends MUT-989's `Employee`; employees exist on their own, each with a supervisor or "No supervisor" (MUT-1643; overrides MUT-1643's "not now" and MUT-989's out-of-scope hours), 2026-12-12
+
+**Status:** Accepted (Basel, 2026-12-12; MUT-1687 and MUT-1688 closed as decided). Renumber at merge if taken.
+
+**Context.** MUT-1643 (2026-12-10/11) shaped an HR app "like Sondok" and parked it; MUT-989 copied Malafat's HR Desk employee checklist and payslips into MTB3A and left hours out of scope. Basel now moves Malafat's Work Hours to MTB3A first, with Sader law firm as the first customer, and wants Malafat to keep using it.
+
+**Decision.**
+1. HR's server side lives in this server (`server/src/hr/` beside `server/src/payroll/`), behind the `hr.work_hours` entitlement. Its branded employee app comes later (MUT-1770); v1 surfaces are the MTB3A portal and phone plus Malafat web and Flutter.
+2. **One employee table:** MUT-989's `Employee`, extended with an optional MTB3A user link, an optional partner user ref (Malafat `User.id` under the profile's MALAFAT connection), a supervisor (another employee) or `noSupervisor`, and active/ended (MUT-1754). No second employee table in MTB3A, Malafat or the HR app.
+3. Employees exist on their own: some Malafat users aren't employees, and some HR employers never use Malafat.
+4. Every timesheet needs approval: by the employee's supervisor, or the profile's owners when "No supervisor".
+5. Work sessions port Malafat's Work Hours rules (check in/out, manual entries with approval, auto-close) with their tests (MUT-1755). Malafat's `WorkSession` table is retired after Sader's history moves (MUT-1762, MAL-1688).
+6. v1 is employees, check-in/out and the monthly cycle (ADR-516). Schedules, holidays, leave, sick leave and shifts are `hr-v2`; the kiosk, branded app and onboarding/termination are `hr-v3`; pay calculation is `hr-v4`.
+
+**Overrides.** MUT-1643's "not now" (the module starts now). MUT-989's out-of-scope list for hours and timesheets.
+
+**Consequences.** HR tickets carry the `hr-app` label so they can move to their own Jira project (MUT-1763) without changing the code's home. Personal-data rules of ADR-393/ADR-396 apply to every new field.
+
+## ADR-516: The monthly hours cycle: the month closes on the 1st at 09:00 Israel time, the supervisor approves, approval locks it (later changes are audited amendments), the owner sends it to the accountant office or by XLSX/PDF email, a reminder on the 5th (next working day on Shabbat or a holiday), and the month ends Paid with a payslip and proof of payment (MUT-1756, MUT-1757, MUT-1758), 2026-12-12
+
+**Status:** Accepted (Basel, 2026-12-12; the timings are his). Renumber at merge if taken.
+
+**Decision.**
+1. **1st, 09:00 Asia/Jerusalem:** each active employee's previous month becomes one timesheet; its approver gets a push and an email.
+2. **Approval locks the month.** A change after approval is an amendment (who, when, why, before/after) that needs approval again; a sent month shows a new version to resend.
+3. **Send:** to the profile's accountant office in MTB3A (MUT-1368's office model; appears on the desk), or by email to an address the owner sets, with XLSX and PDF attached. Only approved months can be sent.
+4. **5th, 09:00 Asia/Jerusalem:** a reminder to the owners if an approved month is unsent or a timesheet still awaits approval; Shabbat or a holiday moves it to the next working day.
+5. **Close:** the payslip is filed by the accountant or the owner (MUT-1575's upload), proof of payment is any document, and the month shows Paid. One status line per employee per month.
+6. The cycle uses today's payroll tables and does not wait for the ledger. Its payroll-run event posts to the ledger once MUT-1290 exists (MUT-1689).
+7. Record-keeping rules from MUT-1690 must be met before the lock is switched on for customers.
+
+**Consequences.** Two scheduled jobs (1st, 5th) join the cron fleet, both idempotent per profile and month. Email bodies carry no hours, ID numbers or salaries; files are generated on the server.
+
+## ADR-517: Payroll phase A: pay is calculated in the accountant's payroll software and imported (or the accountant files payslips); salary figures may be stored on the payroll month, never on the employee (MUT-1761; amends ADR-396), 2026-12-12
+
+**Status:** Accepted (Basel, 2026-12-12). Renumber at merge if taken.
+
+**Context.** ADR-396 keeps salary and bank fields off the employee. The monthly cycle needs each month's net, gross and employer cost to show Paid, feed the Salaries expense and later post a payroll run. Basel: start with the accountant's software; MTB3A calculates pay itself later, after talking to the accountant.
+
+**Decision.**
+1. Phase A: the accountant uploads payslip PDFs (MUT-1575, MUT-997), or MTB3A imports the payroll run file their software exports (the pilot accountant's format first). Re-imports are idempotent; a corrected run replaces the previous one with an audit line.
+2. Net, gross and employer cost are stored **on the payroll month record**, not on `Employee`. ADR-396's rule for the employee row stands.
+3. Pay calculation in MTB3A is `hr-v4` (MUT-1772), a regulated product of its own, scoped after the accountant consultation.
+
+**Amends.** ADR-396 (salary figures now exist per month, under the same sealing, audited-read and no-logs rules).
