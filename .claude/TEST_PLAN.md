@@ -6229,6 +6229,8 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `routes-document-first.test.ts`: list rows carry `firstReceipt`, null without a receipt. `BillChip.test.tsx`: label in ar/en/he, nothing for other kinds.
 - Not run: recorded QA; Prisma contract run against Postgres (CI `test:db`).
 - MUT-1365 (portal R8 and Also in): `BooksCheckR8.test.tsx` (group, pair card, keepIn-driven buttons, one-owner, Keep in both sides with body and events, Undo, Both are right, CHANGED and NOT_OPEN rows, free plan count), `ReviewAlsoIn.test.tsx` (chip, Open vs Confirm, drawer notice and events, Keep here, Remove), `booksCheckRules.test.ts` (R8 pair row, group order). QA: `books-check.r8-pair`, `books-check.r8-both-right`, `review.also-in-profile`. Not run: recorded QA.
+
+
 ## Issued documents direction B (MUT-1614)
 | Area | File | Covers |
 |---|---|---|
@@ -6238,3 +6240,6 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 | MUT-1615 | `server/src/__tests__/routes-issuing-letterhead-preview.test.ts` | 404 off, draft sample without a number, unsaved choices, stamp current vs none, neutral sample, 422 |
 | MUT-1615 | `src/hosted/pages/invoicing/__tests__/LetterheadDesign.test.tsx`, `InvoicingSteps.test.tsx`, `PdfPages.test.tsx` | debounce, sample switch, phone full screen, retry; style/colour/hand line/images/analytics; defaults carry accent, signLine, signerName; PdfPages thumbnail and signal |
 | QA | flow `portal.invoicing.letterhead-style` | spec in `qa/specs/portal/invoicing.spec.ts` |
+
+
+- MUT-1365 (portal R8 and Also in): `BooksCheckR8.test.tsx` (group, pair card, keepIn-driven buttons, one-owner, Keep in both sides with body and events, Undo, Both are right, CHANGED and NOT_OPEN rows, free plan count), `ReviewAlsoIn.test.tsx` (chip, Open vs Confirm, drawer notice and events, Keep here, Remove), `booksCheckRules.test.ts` (R8 pair row, group order). QA: `books-check.r8-pair`, `books-check.r8-both-right`, `review.also-in-profile`. Not run: recorded QA.
