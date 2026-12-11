@@ -320,6 +320,7 @@ import type {
   ReceiptThumbnailStatus,
   ReceiptSuggestion,
   ExpenseRecord,
+  VendorFiling,
   ExpenseRepository,
   NeedsReceiptFilter,
   WithoutReceiptFilter,
@@ -5161,6 +5162,18 @@ export class PrismaLedgerStore implements LedgerStore {
         _count: { _all: true },
       });
       return Object.fromEntries(rows.flatMap((r) => (r.categoryId === null ? [] : [[r.categoryId, r._count._all] as const])));
+    },
+    vendorFilingsBy: async ({ userId, profileIds, vendorKeys, since }) => {
+      if (profileIds.length === 0 || vendorKeys.length === 0) return [];
+      const keys = [...vendorKeys];
+      const rows = await this.prisma.expense.findMany({
+        where: { organizationId: { in: [...profileIds] }, createdByUserId: userId, deletedAt: null, occurredOn: { gte: since }, vendorRef: { names: { some: { nameKey: { in: keys } } } } },
+        distinct: ['organizationId', 'vendorId'],
+        select: { organizationId: true, vendorRef: { select: { names: { where: { nameKey: { in: keys } }, select: { nameKey: true } } } } },
+      });
+      const pairs = new Map<string, VendorFiling>();
+      for (const r of rows) for (const n of r.vendorRef?.names ?? []) pairs.set(`${r.organizationId}:${n.nameKey}`, { profileId: r.organizationId, vendorKey: n.nameKey });
+      return [...pairs.values()];
     },
   };
 

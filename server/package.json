@@ -32,6 +32,8 @@
     "openapi:check": "tsx src/scripts/export-openapi.ts --check",
     "guides:sync": "tsx src/scripts/support-guides.ts",
     "guides:check": "tsx src/scripts/support-guides.ts --check",
+    "help:sync": "tsx src/scripts/help-pages.ts",
+    "help:check": "tsx src/scripts/help-pages.ts --check",
     "eval:support": "tsx src/support/__evals__/run.ts",
     "provision": "tsx src/scripts/provision.ts",
     "provision:user": "tsx src/scripts/users.ts create",
