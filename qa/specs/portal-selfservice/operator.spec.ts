@@ -98,8 +98,9 @@ test('With open sign-up the console has no Signups tab; Accounts › Signups is 
     person = await pendingSignup('open');
     expect(await signsIn(person, SIGNUP_PASSWORD)).toBe(true);
   });
-  await step('Open Operator from You › Account: Accounts first, and no Signups tab', async () => {
-    await page.goto('/you/account');
+  await step('Open Operator from Settings › About: Accounts first, and no Signups tab', async () => {
+    // MUT-1577: the operator console's way in is in Settings › About
+    await page.goto('/settings/about');
     await page.getByRole('link', { name: /^Operator/ }).click();
     await expect(page).toHaveURL(/\/operator\/accounts$/);
     await expect(page.getByRole('link', { name: 'Accounts' })).toBeVisible();
@@ -148,8 +149,9 @@ test('The same in Arabic on a 375 px phone', { tag: '@portal-selfservice.operato
   await page.setViewportSize({ width: 375, height: 812 });
   await chooseLanguage(page, 'ar');
   await operator(page, 'ar');
-  await step('Open المشغّل from You › Account: right to left, nothing scrolls sideways', async () => {
-    await page.goto('/you/account');
+  await step('Open المشغّل from Settings › About: right to left, nothing scrolls sideways', async () => {
+    // MUT-1577: the operator console's way in is in Settings › About
+    await page.goto('/settings/about');
     await page.getByRole('link', { name: /^المشغّل/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'المشغّل' })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
