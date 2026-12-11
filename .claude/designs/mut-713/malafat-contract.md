@@ -20,7 +20,7 @@ All MTB3A changes are behind `MALAFAT_FIRM_ISSUING` (default off) and additive.
 `TWO_STEP_REQUIRED`, `ISSUING_SETUP_INCOMPLETE` (+ `details.missing`), `HAS_DOCUMENT` (an invoiced record: credit note only), `ROLE`, `MATTER_REQUIRED`, `PROJECT_CUSTOMER_MISMATCH`.
 
 ## Documents (MUT-1739)
-`GET /v1/issued-documents?externalProjectId=<matter uuid>` (or `externalCustomerId`, `projectId`, `customerId`), person token, Partners and Bookkeepers. `GET /v1/issued-documents/{id}/pdf` returns a signed link valid 10 minutes; open it, never store it.
+`GET /v1/issued-documents` with `externalProjectId=<matter uuid>`, `externalCustomerId=<client uuid>`, `projectId` or `customerId` (they combine; an id MTB3A never linked returns an empty page, not 404), person token, Partners and Bookkeepers (a Submitter is 403 `ROLE`). `GET /v1/issued-documents/{id}/pdf` on that token returns JSON `{url, expiresAt}`: a signed link to a view copy ("copy", no copy recorded) that works 10 minutes. Open it, never store it. The link is a public `GET /v1/document-views/...`, signed with the session pepper; 404 once expired or forged.
 
 ## Brand pack (MUT-1740)
 `PUT /v1/integration/brand-pack` with the org key and the optional scope `firm:write`:

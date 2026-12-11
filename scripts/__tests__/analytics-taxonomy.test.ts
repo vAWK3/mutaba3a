@@ -241,6 +241,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.112.0': '8c4c0b8946e376709f3244d2b0146524d7a412c8c8f8d27d63a4a14e1c1133f0',
   // MUT-1740 (epic MUT-713): `serverEvents` documents firm_brand_synced (field_count, images_changed).
   '2.113.0': '44ba9094e07fedc366875cc232a0eea0e9082383c88a273545f4e70b01d48488',
+  // MUT-1739 merge: firm_document_opened (doc_type, surface) joins the union.
+  '2.114.0': '2b9c4af35c5f604d3e877d2bedbd545de162afe65385abb382d0a4d8cd224058',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

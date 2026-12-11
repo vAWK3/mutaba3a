@@ -7948,6 +7948,8 @@ export type CancelPaymentRequestResult =
 export interface IssuedDocumentFilter {
   docType?: IssuedDocType;
   customerId?: string;
+  /** MUT-1739: the matter (project) the document is for. */
+  projectId?: string;
   /** MUT-664: the client page's Documents tab filters. */
   currency?: string;
   /** documentDate on or after. */
