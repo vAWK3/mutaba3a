@@ -155,6 +155,14 @@ state, and `deploy.sh` never touches it. The rules are in
      security add-generic-password -U -s release-kit -a barmajiyat/SENTRY_AUTH_TOKEN -w
      ```
 
+   The same token uploads the **API's** source maps (MUTABA3A-API-4). `scripts/deploy.sh` hands it to
+   `docker build` as a BuildKit secret (`--secret id=sentry_auth_token`), and the Dockerfile's builder stage runs
+   `sentry-cli sourcemaps upload dist` under the release `mutaba3a-api@<version>+<short sha>`, which is the release
+   the running API reports. The token is in no layer, build arg or environment. A release with error reporting on
+   and no token stops before the build; an upload that fails, or finds no map, fails the image build. CI builds the
+   image without the secret and skips the step. To check a release: open any event of it in Sentry (the frames show
+   TypeScript, not `dist/*.js`), or run `sentry-cli sourcemaps explain <event id>`.
+
    Store neither in the repo, a tfvars file or the Flutter `.env`.
 4. **Apply the projects, keys, alerts and spike protection:**
 

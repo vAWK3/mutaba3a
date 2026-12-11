@@ -22,7 +22,20 @@ RUN npm ci --no-audit --no-fund
 COPY tsconfig.json tsconfig.build.json ./
 COPY src ./src
 # tsc needs more than Node's default 2 GB heap for this codebase (api 0.26.0 ran out at 2 GB).
-RUN NODE_OPTIONS=--max-old-space-size=4096 npm run build && npm prune --omit=dev
+RUN NODE_OPTIONS=--max-old-space-size=4096 npm run build
+# MUTABA3A-API-4: Debug IDs go into dist/ and its source maps go to Sentry, filed under the release the running API
+# reports (SENTRY_RELEASE = mutaba3a-api@<version>+<short sha>, set by scripts/deploy.sh), so a crash shows the
+# TypeScript source. The token comes from a BuildKit secret (docker build --secret id=sentry_auth_token), never an
+# ARG or ENV, so no layer holds it. Without it (CI, a local build) this step does nothing. An upload that fails, or
+# finds no map, fails the build: a release never ships stacks nobody can read.
+ARG SENTRY_RELEASE
+RUN --mount=type=secret,id=sentry_auth_token \
+    if [ -s /run/secrets/sentry_auth_token ]; then \
+      test -n "${SENTRY_RELEASE}" && \
+      SENTRY_AUTH_TOKEN="$(cat /run/secrets/sentry_auth_token)" SENTRY_URL=https://de.sentry.io SENTRY_ORG=barmajiyat-ltd SENTRY_PROJECT=mutaba3a-api \
+        npx --yes @sentry/cli@4.8.0 sourcemaps upload dist --release "${SENTRY_RELEASE}" --wait; \
+    else echo "no sentry_auth_token secret: source maps not uploaded"; fi
+RUN npm prune --omit=dev
 
 FROM node:22-alpine AS runtime
 ENV NODE_ENV=production
