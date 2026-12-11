@@ -120,6 +120,32 @@ describe('PdfPages', () => {
     expect(fetchPdf).toHaveBeenCalledTimes(2);
   });
 
+  it('thumbnail (MUT-1615): drawn without being a button or taking focus', async () => {
+    fakeDocument(1);
+    localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <HostedLanguageProvider>
+          <PdfPages queryKey={['thumb']} fetchPdf={pdfBlob} label="" thumbnail />
+        </HostedLanguageProvider>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(document.querySelectorAll('canvas')).toHaveLength(1));
+    const root = document.querySelector('.hp-pdf') as HTMLElement;
+    expect(root).toHaveAttribute('aria-hidden', 'true');
+    expect(root.getAttribute('tabindex')).toBeNull();
+    expect(root.getAttribute('role')).toBeNull();
+  });
+
+  it('fetchPdf receives an abort signal (MUT-1615)', async () => {
+    fakeDocument(1);
+    const fetchPdf = vi.fn<(signal?: AbortSignal) => Promise<Blob>>().mockImplementation(pdfBlob);
+    renderPages(fetchPdf as unknown as () => Promise<Blob>);
+    await waitFor(() => expect(fetchPdf).toHaveBeenCalled());
+    expect(fetchPdf.mock.calls[0]![0]).toBeInstanceOf(AbortSignal);
+  });
+
   it('offline with nothing cached shows the title only', async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     renderPages(() => Promise.reject(new Error('offline')));

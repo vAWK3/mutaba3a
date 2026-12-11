@@ -7494,6 +7494,21 @@ const IssueLineRequestSchema = z.object({
   vatExempt: z.boolean().optional().openapi({ description: 'No VAT on this line' }),
 });
 
+/** MUT-1615: the unsaved letterhead choices the preview PDF draws, on a fixed sample document. */
+export const LetterheadPreviewRequestSchema = z
+  .object({
+    style: z.enum(DOCUMENT_STYLES),
+    accent: z.enum(ACCENT_KEYS).nullable().optional().openapi({ description: 'null or absent = the style’s default' }),
+    language: DocumentLanguageSchema,
+    signLine: z.boolean().optional(),
+    signerName: z.string().trim().max(SIGNER_NAME_MAX_LENGTH).nullable().optional(),
+    sample: z.enum(['TAX_INVOICE', 'RECEIPT', 'PAYMENT_REQUEST']).optional().openapi({ description: 'The sample document type; default TAX_INVOICE' }),
+    logo: z.enum(['current', 'none']).optional().openapi({ description: 'current (default) prints the saved logo' }),
+    signature: z.enum(['current', 'none']).optional().openapi({ description: 'current (default) prints the saved signature image, under the signer name' }),
+    stamp: z.enum(['current', 'none']).optional().openapi({ description: 'current (default) prints the saved stamp image' }),
+  })
+  .openapi('LetterheadPreviewRequest');
+
 export const IssueDocumentRequestSchema = z
   .object({
     docType: IssuedDocTypeSchema,

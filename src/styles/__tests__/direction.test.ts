@@ -88,6 +88,8 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/invoicing/InvoicingSteps.tsx': { ltr: 6, auto: 5 },
   // MUT-646: the letterhead reads in the document's language, not the portal's: English left to right, Hebrew and Arabic right to left
   'src/hosted/pages/invoicing/Letterhead.tsx': { ltr: 1, rtl: 1 },
+  // MUT-1615: the signer name is typed in the language of the name
+  'src/hosted/pages/invoicing/LetterheadDesign.tsx': { auto: 1 },
   // MUT-569: the file names (OPENFRMT…zip, INI.TXT, BKMVDATA.zip, report.html) read left to right.
   'src/hosted/pages/invoicing/UniformFileExport.tsx': { ltr: 1 },
   'src/hosted/pages/invoicing/UniformFileSend.tsx': { ltr: 1 }, // MUT-1321: the sent range's dates

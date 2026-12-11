@@ -210,6 +210,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.94.0': 'fbe3ca0083cb9966b5abb48546d9f8b9d9e717108fae2b5f4f742389eadabc15',
   // MUT-1696 (epic MUT-1101): notice_pilot_recap and notice_pilot_starter in the moment enums; pilot_recap_viewed place gains `sheet`.
   '2.95.0': '09c1228e035736492248f8f833bd18d40a7a58ce5d09cff3dcd35f9c39589721',
+  // MUT-1615 (epic MUT-1611): letterhead_style_changed, letterhead_accent_changed, letterhead_signature_set, letterhead_preview_opened (portal).
+  '2.98.0': 'd99285c516dd90f1d5ee720b1ddd268c92b063bb6db3761b97a5d29dd7f363e4',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -436,6 +438,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       document_preview_opened: ['portal', 'ios', 'android'],
       documents_bulk_sent: ['portal', 'ios', 'android'],
       documents_zip_downloaded: ['portal', 'ios', 'android'],
+      letterhead_style_changed: ['portal'],
+      letterhead_accent_changed: ['portal'],
+      letterhead_signature_set: ['portal'],
+      letterhead_preview_opened: ['portal'],
       documents_zip_refused: ['portal', 'ios', 'android'],
       issues_elsewhere_info_opened: ['portal', 'ios', 'android'],
       business_details_answered: ['portal', 'ios', 'android'],

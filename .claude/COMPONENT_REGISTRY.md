@@ -44,6 +44,10 @@
 
 ## PdfPages (MUT-1610)
 `src/hosted/components/PdfPages.tsx`: `PdfPages({ queryKey, fetchPdf, label, onOpen })` draws every page of a PDF on the page (pdf.js, lazy chunk via `components/pdf/loadPdfjs.ts`, the only file that may import `pdfjs-dist`). Bytes cached for the session; states loading, failed + Retry, offline title-only. Reusable for bills and receipts. Test: `PdfPages.test.tsx`.
+MUT-1615 adds `keepPrevious` (the last page stays, dimmed with `data-stale`, while the next PDF loads), `thumbnail` (aria-hidden, no focus or click) and `fetchPdf(signal)` (aborted when the query is cancelled).
+
+## LetterheadPreview / LetterheadDesign (MUT-1615)
+`src/hosted/pages/invoicing/LetterheadPreview.tsx`: the real PDF for the unsaved letterhead choices (sample switch, 300 ms debounce, phone full-screen). `LetterheadDesign.tsx`: style cards, accent swatches, signature card (`ImagePlate` per image). Shared bits (`ACCENT_KEYS`, `previewBodyOf`, `useDebounced`, `documentLookOn`) in `letterheadAccents.ts`. Tests: `LetterheadDesign.test.tsx`.
 
 ## Invoice inbox (MUT-507, ADR-448)
 

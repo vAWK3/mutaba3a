@@ -147,6 +147,76 @@ test('only a business profile whose owner issues documents has the way in', { ta
 });
 
 /** MUT-740 (ADR-287): the issuer's country. Israel is the only live pack; any other country saves nothing. */
+const STAMP = LOGO;
+
+test('letterhead style: pick a style and a colour, add a signature and a stamp, the real PDF follows, and the choices are saved', { tag: '@portal.invoicing.letterhead-style' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], invoicing: 'details', documentLook: true });
+  const paper = page.getByTestId('letterhead');
+  const previews = () => api.calls('POST', /^\/v1\/issuing\/letterhead\/preview\/pdf$/);
+
+  await step('Open the invoicing setup and the Defaults step', async () => {
+    await api.open(page, setupPath);
+    await paper.getByRole('button', { name: /^Step 3:/ }).click();
+    await expect(page.getByTestId('letterhead-design')).toBeVisible();
+    await expect(page.getByTestId('letterhead-preview')).toBeVisible();
+  });
+
+  await step('The preview is the real PDF: the first request carries Professional, English and the sample invoice', async () => {
+    await expect.poll(() => previews().length).toBeGreaterThan(0);
+    expect(previews()[0]?.body).toMatchObject({ style: 'PROFESSIONAL', sample: 'TAX_INVOICE' });
+    await expect(page.locator('.hp-pdf canvas').first()).toBeVisible();
+  });
+
+  await step('Choose Modern: its default colour (green) is picked and the preview asks again', async () => {
+    await page.getByTestId('style-modern').click();
+    await expect(page.getByTestId('style-modern')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByTestId('accent-green')).toHaveAttribute('aria-checked', 'true');
+    await expect.poll(() => previews().at(-1)?.body).toMatchObject({ style: 'MODERN' });
+  });
+
+  await step('Choose Wine: the name under Colour says Wine and the preview asks with wine', async () => {
+    await page.getByTestId('accent-wine').click();
+    await expect(page.getByTestId('accent-name')).toHaveText('Wine');
+    await expect.poll(() => previews().at(-1)?.body).toMatchObject({ style: 'MODERN', accent: 'wine' });
+  });
+
+  await step('Turn on the line to sign by hand and type the signer name', async () => {
+    await page.getByRole('switch', { name: 'Line to sign by hand' }).click();
+    await page.getByLabel('Signer name').fill('Dana Levi');
+    await expect.poll(() => previews().at(-1)?.body).toMatchObject({ signLine: true, signerName: 'Dana Levi' });
+  });
+
+  await step('Choose a signature image and a stamp image: each is saved at once', async () => {
+    await page.getByTestId('signature-file').setInputFiles(LOGO);
+    await expect.poll(() => api.last('PUT', /^\/v1\/issuer\/signature$/)).toBeTruthy();
+    await page.getByTestId('stamp-file').setInputFiles(STAMP);
+    await expect.poll(() => api.last('PUT', /^\/v1\/issuer\/stamp$/)).toBeTruthy();
+    await expect(page.getByRole('button', { name: 'Remove stamp' })).toBeVisible();
+  });
+
+  await step('Remove the stamp', async () => {
+    await page.getByRole('button', { name: 'Remove stamp' }).click();
+    await expect.poll(() => api.last('DELETE', /^\/v1\/issuer\/stamp$/)).toBeTruthy();
+    await expect(page.getByRole('button', { name: 'Remove stamp' })).toHaveCount(0);
+  });
+
+  await step('Choose Next: the defaults are saved with the style, colour, hand line and signer name', async () => {
+    await page.getByRole('button', { name: 'Next' }).click();
+    const put = api.last('PUT', /^\/v1\/issuer\/defaults$/);
+    expect(put?.body).toMatchObject({ documentStyle: 'MODERN', accent: 'wine', signLine: true, signerName: 'Dana Levi' });
+  });
+
+  await step('At phone width the preview opens full screen from a tap and closes with Close', async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await paper.getByRole('button', { name: /^Step 3:/ }).click();
+    await page.getByRole('img', { name: /Modern/ }).first().click();
+    await expect(page.getByTestId('letterhead-preview-full')).toBeVisible();
+    await page.getByRole('button', { name: 'Close' }).click();
+    await expect(page.getByTestId('letterhead-preview-full')).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+  });
+});
+
 test('choosing a country whose invoicing is not available yet shows why and saves nothing', { tag: '@portal.invoicing.country-not-live' }, async ({ page, step }) => {
   const api = seeded();
 

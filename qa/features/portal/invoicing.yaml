@@ -41,6 +41,28 @@ features:
       - Style, ink and language change the letterhead at once (Modern, blue, left to right with "Tax invoice"); Next saves PUT /v1/issuer/defaults with If-Match
       - Typing 1043 shows "Tax invoice 1043" on the paper; Next saves PUT /v1/issuing/numbering and the page says the letterhead is ready, 4 of 5 complete
       - In Arabic the page reads right to left and the regions are named الخطوة 1 … 5
+  - id: letterhead-style
+    title: Choose the letterhead's style, colour, signature and stamp beside the real PDF, then save them as the defaults (MUT-1615)
+    tier: secondary
+    tickets: [MUT-1615]
+    paths:
+      - server/src/issuing/sample.ts
+    steps:
+      - Open the invoicing setup on Nour Studio (second look on) and choose the Defaults step
+      - Read the preview, then choose Modern
+      - Choose the Wine colour
+      - Turn on the line to sign by hand and type the signer name Dana Levi
+      - Choose a signature image and a stamp image, then remove the stamp
+      - Choose Next
+      - At 390 px wide open the Defaults step again, tap the preview and close it
+    expect:
+      - The left column is the real PDF of a sample tax invoice, asked of POST /v1/issuing/letterhead/preview/pdf with the unsaved choices
+      - Modern is checked and its default colour (green) is picked; the preview is asked again with style MODERN
+      - Wine is checked, the name under Colour says Wine and the preview is asked with accent wine
+      - The preview is asked with the hand line and the signer name
+      - Each image saves at once with PUT /v1/issuer/signature and /v1/issuer/stamp; Remove stamp sends DELETE /v1/issuer/stamp
+      - Next saves PUT /v1/issuer/defaults with documentStyle MODERN, accent wine, signLine true and signerName Dana Levi
+      - At phone width the tap opens the PDF full screen over the page and Close brings the step back, with no horizontal overflow
   - id: setup-hidden
     title: Only a business profile whose owner issues documents has the way in
     tier: secondary

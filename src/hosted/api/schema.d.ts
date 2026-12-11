@@ -24629,6 +24629,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/issuing/letterhead/preview/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The PDF a sample document prints like with these unsaved letterhead choices
+         * @description MUT-1615 (DOCUMENT_LOOK_V2; 404 while it is off). A fixed sample, marked as a draft: the profile's saved business details (or a neutral sample), the posted style, accent, language, signer name and sign-by-hand line, and its saved logo, signature and stamp unless `none`. It takes no number, counts no copy and is never signed. Since 1.374.0-mut1615.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LetterheadPreviewRequest"];
+                };
+            };
+            responses: {
+                /** @description The PDF */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/pdf": string;
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/issued-documents/{documentId}/pdf": {
         parameters: {
             query?: never;
@@ -61396,6 +61484,38 @@ export interface components {
         };
         CancelPaymentRequest: {
             reason?: string | null;
+        };
+        LetterheadPreviewRequest: {
+            /** @enum {string} */
+            style: "PROFESSIONAL" | "MODERN" | "MINIMAL";
+            /**
+             * @description null or absent = the style’s default
+             * @enum {string|null}
+             */
+            accent?: "blue" | "graphite" | "green" | "violet" | "wine" | "copper" | null;
+            language: components["schemas"]["DocumentLanguage"];
+            signLine?: boolean;
+            signerName?: string | null;
+            /**
+             * @description The sample document type; default TAX_INVOICE
+             * @enum {string}
+             */
+            sample?: "TAX_INVOICE" | "RECEIPT" | "PAYMENT_REQUEST";
+            /**
+             * @description current (default) prints the saved logo
+             * @enum {string}
+             */
+            logo?: "current" | "none";
+            /**
+             * @description current (default) prints the saved signature image, under the signer name
+             * @enum {string}
+             */
+            signature?: "current" | "none";
+            /**
+             * @description current (default) prints the saved stamp image
+             * @enum {string}
+             */
+            stamp?: "current" | "none";
         };
         /** @description MUT-1184: SEND records a copy handed to a recipient (a partner app on the owner's session); it needs a GIVEN consent for that contact or an inline one, else 409 DIGITAL_CONSENT_REQUIRED. */
         IssuedCopyRequest: {
