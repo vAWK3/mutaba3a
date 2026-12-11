@@ -3,6 +3,10 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — Account-menu axe leftover closed (MUT-897, TD-142)
+- The account menu and its Language row went with the You page (MUT-425), so `aria-required-children` no longer has that source: removed from `KNOWN_AXE_VIOLATIONS.portalSignedIn` (`qa/support/axe.ts`, now `[]`). The one remaining way to trip it, the empty «Add to group» panel (a `role="menu"` with no items), is now a plain note without the menu role.
+- Files: `src/hosted/components/groups/InGroupsLine.tsx`, `qa/support/axe.ts`, test `groups/__tests__/InGroupsLine.menu.test.tsx`. Not run: a Playwright axe pass (no QA recordings in this sprint); the refile menu's search box inside its `role="menu"` is unchanged.
+
 ## 2026-12-11 — Add matter / Add client failures get their own messages (MUT-851, TD-176)
 - A refused Add matter says «This client is archived» (422 reason `CUSTOMER_ARCHIVED`); a name over 200 characters says so (matters and clients); everything else keeps «Couldn't add…». The name input stops at 200 (`EntityTypeahead` `maxLength`), and under an archived client the matter picker offers no Add row and shows the archived line in its live hint instead.
 - Files: new `src/hosted/components/addPickerErrors.ts` (`addFailureKey`, `NAME_MAX_LENGTH`), `ClientPicker.tsx`, `ProjectPicker.tsx`, `src/components/ui/EntityTypeahead.tsx`, `hosted/i18n/{en,ar,he}.json` (`hosted.matters.archivedClient|nameTooLong`, `hosted.clients.nameTooLong`); tests in `ProjectPicker`, `ClientPicker`, `addPickerErrors`.

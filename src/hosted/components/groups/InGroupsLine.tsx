@@ -71,7 +71,8 @@ export function InGroupsLine({ profileId, expense, readOnly = false }: { profile
           {t('hosted.groups.inGroups.add')}
         </button>
         {open && (
-          <div ref={panelRef} className="hp-popover hp-grow-from-start hp-in-groups-menu" role="menu" aria-label={t('hosted.groups.inGroups.menu')}>
+          // MUT-897: a menu needs menu items; with no other group the panel is a plain note, not an empty menu.
+          <div ref={panelRef} className="hp-popover hp-grow-from-start hp-in-groups-menu" role={others.length === 0 ? undefined : 'menu'} aria-label={others.length === 0 ? undefined : t('hosted.groups.inGroups.menu')}>
             {others.length === 0 ? (
               <p className="hp-menu-note hp-muted">{t('hosted.groups.inGroups.noOther')}</p>
             ) : (
