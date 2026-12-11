@@ -8,7 +8,7 @@ import { ReceiptPreview } from '../../components/ReceiptPreview';
 import { formatDecimal } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
 import { minorStringToDecimal } from '../../format/minor';
-import { actionOf, chipOf, placeInWalk, reviewPathOf } from '../../data/reviewRows';
+import { actionOf, chipLabel, chipOf, placeInWalk, reviewPathOf } from '../../data/reviewRows';
 import { useReceipt } from '../../data/receiptQueries';
 import { useMe } from '../../session/me';
 import { DocumentKindChip } from './DocumentKindChip';
@@ -29,6 +29,8 @@ export interface ReviewDrawerProps {
   onClose: () => void;
   onConfirm: () => void;
   onFile: () => void;
+  /** MUT-1365: delete this copy (it is in another profile too). */
+  onRemove: () => void;
   onRoute: (change: { direction?: 'IN' | 'OUT'; profileId?: string }) => void;
   onKind: (next: NonNullable<ReviewItem['documentKind']>) => void;
 }
@@ -36,7 +38,7 @@ export interface ReviewDrawerProps {
 /** The keys that walk the list must not fire while someone types or picks in a field. */
 const inField = (target: EventTarget | null): boolean => target instanceof HTMLElement && ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName);
 
-export function ReviewDrawer({ profileId, item, items, busy, onWalk, onClose, onConfirm, onFile, onRoute, onKind }: ReviewDrawerProps) {
+export function ReviewDrawer({ profileId, item, items, busy, onWalk, onClose, onConfirm, onFile, onRemove, onRoute, onKind }: ReviewDrawerProps) {
   const { t, language } = useLanguage();
   const me = useMe();
   const place = placeInWalk(items, item.id);
@@ -60,7 +62,25 @@ export function ReviewDrawer({ profileId, item, items, busy, onWalk, onClose, on
     return () => window.removeEventListener('keydown', onKey);
   }, [onWalk, onConfirm, action, busy]);
 
-  const footer = (
+  const alsoIn = item.alsoIn && item.opens.kind === 'RECEIPT' ? item.alsoIn : null;
+  const footer = alsoIn ? (
+    <div className="hp-review-drawer-foot">
+      <Button variant="secondary" onClick={onRemove} disabled={busy}>
+        {t('hosted.review.alsoIn.remove')}
+      </Button>
+      {item.missing.length === 0 ? (
+        <Button onClick={onConfirm} disabled={busy}>
+          {t('hosted.review.alsoIn.keep')}
+        </Button>
+      ) : (
+        target && (
+          <Link to={target.to} {...(target.search ? { search: target.search } : {})} className="hp-review-open">
+            {t('hosted.review.action.open')}
+          </Link>
+        )
+      )}
+    </div>
+  ) : (
     <div className="hp-review-drawer-foot">
       {action === 'confirm' && (
         <Button onClick={onConfirm} disabled={busy}>
@@ -103,7 +123,15 @@ export function ReviewDrawer({ profileId, item, items, busy, onWalk, onClose, on
                 <bdi>{amount}</bdi>
               </p>
             )}
-            {chip && <span className={`hp-review-chip hp-review-chip-${chip}`}>{t(`hosted.review.chip.${chip}`)}</span>}
+            {alsoIn && (
+              <p className="hp-review-also" role="note">
+                <span>{t('hosted.review.alsoIn.chip', { p: alsoIn.profileName })}</span>
+                <Link to={`/p/${alsoIn.profileId}/expenses/receipts`} className="hp-review-open">
+                  {t('hosted.review.alsoIn.open')}
+                </Link>
+              </p>
+            )}
+            {chip && chip !== 'ALSO_IN' && <span className={`hp-review-chip hp-review-chip-${chip}`}>{chipLabel(t, item, chip)}</span>}
             {/* Key on the item so a re-route cross-fades the strip while the original stays still. */}
             <fieldset key={`${item.kind}:${item.direction}:${item.profileId}`} className="hp-review-route" disabled={busy}>
               <legend>{t('hosted.review.question')}</legend>

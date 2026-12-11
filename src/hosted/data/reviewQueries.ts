@@ -82,3 +82,12 @@ export function useFileEntry(profileId: string) {
     onSettled: refresh,
   });
 }
+
+/** MUT-1365: Remove on a copy that is already in another profile: the receipt is deleted here (the server keeps it 30 days). */
+export function useRemoveItem(profileId: string) {
+  const refresh = useRefresh(profileId);
+  return useMutation({
+    mutationFn: (item: ReviewItem) => api.deleteLibraryReceipt(profileId, item.opens.id),
+    onSettled: refresh,
+  });
+}
