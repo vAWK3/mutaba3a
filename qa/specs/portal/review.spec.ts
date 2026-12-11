@@ -5,17 +5,17 @@ import { CLAUDE_PARTY, PARTIES, PROFILE, REVIEW, ReviewApi } from '../../support
 
 test('Open an item in the wide drawer, walk with › and J, confirm with Enter', { tag: '@portal.review.drawer-walk' }, async ({ page, step }) => {
   const api = new ReviewApi();
-  await step('Open To review and the first receipt', async () => {
+  await step('Open To review and the stationery receipt, second in the grouped list', async () => {
     await api.open(page);
-    // MUT-1491, MUT-1630: the list is grouped by its question, so the one asking Income or expense comes first
-    await page.getByRole('button', { name: /^Receipt / }).first().click();
-    await expect(page.getByText('1 of 4')).toBeVisible();
+    // MUT-1491, MUT-1630: the list is grouped by its question, so the receipt asking Income or expense comes first
+    await page.getByRole('button', { name: `Receipt ${PARTIES[0]}` }).click();
+    await expect(page.getByText('2 of 4')).toBeVisible();
   });
   await step('Press › then K', async () => {
     await page.getByRole('button', { name: 'Next' }).click();
-    await expect(page.getByText('2 of 4')).toBeVisible();
+    await expect(page.getByText('3 of 4')).toBeVisible();
     await page.keyboard.press('k');
-    await expect(page.getByText('1 of 4')).toBeVisible();
+    await expect(page.getByText('2 of 4')).toBeVisible();
   });
   await step('Press Enter: confirmed, the next item shows', async () => {
     await page.keyboard.press('Enter');
