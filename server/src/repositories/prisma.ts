@@ -28,6 +28,7 @@ import { prismaBooksCheck } from './prisma-books-check.js';
 import { booksCheckWindowOf as parseBooksCheckWindow, type BooksCheckWindow } from '../books-check/window.js';
 import { prismaConsents } from './prisma-consents.js';
 import { prismaClientRecords } from './prisma-client-records.js';
+import { prismaOfficeEntries } from './prisma-office-entries.js';
 import { prismaTaxIdentities, syncTaxIdentityFromIssuer } from './prisma-tax-identities.js';
 import { prismaMoments } from './prisma-moments.js';
 import { prismaGoalFacts } from './prisma-goal-facts.js';
@@ -1157,6 +1158,7 @@ export class PrismaLedgerStore implements LedgerStore {
                 status: 'PENDING',
                 tokenDigest: input.tokenDigest,
                 inviteExpiresAt: input.expiresAt,
+                canWrite: input.canWrite ?? true,
                 createdAt: input.at,
               },
             });
@@ -1201,6 +1203,18 @@ export class PrismaLedgerStore implements LedgerStore {
       this.prisma.accountantGrant.count({
         where: { AND: [liveClientGrantWhere(accountantUserId), { OR: [{ acceptedAt: { lt: acceptedAt ?? new Date(0) } }, { acceptedAt: acceptedAt ?? new Date(0), id: { lt: id } }] }] },
       }),
+    setCanWrite: async ({ organizationId, grantId, canWrite, at, auditFor }) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx) => {
+          const before = await tx.accountantGrant.findFirst({ where: { id: grantId, organizationId, status: { in: ['PENDING', 'ACTIVE'] } } });
+          if (!before) return null;
+          if (before.canWrite === canWrite) return toAccountantGrant(before);
+          const grant = toAccountantGrant(await tx.accountantGrant.update({ where: { id: grantId }, data: { canWrite } }));
+          const audit = auditFor(grant);
+          if (audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(audit, at) });
+          return grant;
+        }),
+      ),
     setContactPhone: async (accountantUserId, organizationId, phone) =>
       (await this.prisma.accountantGrant.updateMany({ where: { organizationId, accountantUserId, status: 'ACTIVE' }, data: { contactPhone: phone } })).count > 0,
     dismiss: async ({ organizationId, accountantUserId, at }) =>
@@ -6431,6 +6445,7 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly taxIdentities = prismaTaxIdentities(() => this.prisma);
   /** MUT-1407 (ADR-474): accountants' client numbers, notes and numbering ranges. */
   readonly clientRecords = prismaClientRecords(() => this.prisma);
+  readonly officeEntries = prismaOfficeEntries(() => this.prisma);
   readonly moments = prismaMoments(() => this.prisma);
   /** MUT-1232 (ADR-444): when people did the things the goals count. */
   readonly goalFacts = prismaGoalFacts(() => this.prisma);
@@ -7845,6 +7860,7 @@ function toAccountantGrant(row: Prisma.AccountantGrantGetPayload<object>): Accou
     dismissedAt: row.dismissedAt,
     lastViewedAt: row.lastViewedAt,
     contactPhone: row.contactPhone,
+    canWrite: row.canWrite,
     createdAt: row.createdAt,
   };
 }

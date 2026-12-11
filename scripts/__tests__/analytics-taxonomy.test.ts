@@ -233,8 +233,12 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.107.0': 'dc246a03d2becfe370b51cf03156ccc4c52dcc150bc006a3e753871c3832a9c0',
   // MUT-1732 (epic MUT-1403): accountant_thread_started (place), portal, ios, android; `serverEvents` documents accountant_thread_notice (channel, outcome, deferred).
   '2.108.0': '8941c9c226105a6359da06caab042dd6680dfa9f77514485536a04308a58f1f4',
+  // MUT-959: team_access_granted, portal (pinned late by MUT-1725: the 2.109.0 bump shipped without its pin).
+  '2.109.0': '2c60cb729ed46bbb43f3fa80c3b37892b52b7af8f01f2dc77cc5cb5cea7d2e46',
   // MUT-1549: client_manager_set (cleared) and client_manager_reassigned (moved), portal only.
   '2.110.0': '36b19d1f19877d640ccc13c7181b1c6737c36d2d2881402af4384881b6215527',
+  // MUT-1725 (epic MUT-1368): accountant_entry_recorded (area), accountant_entry_amended (area, deleted), accountant_write_switched (on), portal, ios, android.
+  '2.111.0': '5e6a509de508685e702eb7e89951de3d84a176c3a4cf3460e1e8267975ac773a',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -493,7 +497,11 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       payment_account_added: ['portal', 'ios', 'android'],
       payment_account_picked: ['portal', 'ios', 'android'],
       client_manager_set: ['portal'],
+      team_access_granted: ['portal'],
       client_manager_reassigned: ['portal'],
+      accountant_entry_recorded: ['portal', 'ios', 'android'],
+      accountant_entry_amended: ['portal', 'ios', 'android'],
+      accountant_write_switched: ['portal', 'ios', 'android'],
       client_search_used: ['portal', 'ios', 'android'],
       tax_identity_answered: ['portal', 'ios', 'android'],
       tax_identity_later: ['portal', 'ios', 'android'],

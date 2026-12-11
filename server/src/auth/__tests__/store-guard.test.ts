@@ -328,6 +328,8 @@ describe('STORE_ACCESS', () => {
       'oauth.rotateRefresh',
       'oauth.touchGrant',
       'oauth.upsertCimdClient',
+      // MUT-1725: the office's writer-of-record rows, noted only by the guard after an office write.
+      'officeEntries.note',
       'organizations.create',
       // MUT-300, MUT-960: the admin team switch.
       'organizations.setTeam',

@@ -61,6 +61,9 @@ export type GrantAuditAction =
   | 'accountant.revoked'
   | 'accountant.left'
   | 'accountant.viewed'
+  // MUT-1725 (ADR-512 d5): the owner's write switch.
+  | 'accountant.write_on'
+  | 'accountant.write_off'
   // MUT-762 (accountant channel): an approved accountant's customers. Only `customer_created` is written by MUT-764; the others by MUT-765/766.
   | 'accountant.customer_created'
   | 'accountant.customer_activated'
@@ -107,6 +110,18 @@ export interface AccountantClientRow {
   endedAt: string | null;
   /** MUT-565 (ADR-251): active, but past the books the accountant may read without the plan: every read answers 402. */
   needsPlan: boolean;
+  /** MUT-1725 (ADR-512 d5): the grant's write level; published only while ACCOUNTANT_WRITE is on (`withWriteLevel`). */
+  canWrite?: boolean;
+}
+
+/** MUT-1725: client rows as published: `canWrite` only while ACCOUNTANT_WRITE is on, so off answers exactly as before. */
+export function withWriteLevel<T extends { canWrite?: boolean }>(rows: readonly T[], on: boolean): T[] {
+  if (on) return [...rows];
+  return rows.map((r) => {
+    const row = { ...r };
+    delete row.canWrite;
+    return row;
+  });
 }
 
 /** MUT-762 (desk v2): the last filed (CONFIRMED) VAT period, as the desk words it. */
@@ -196,6 +211,7 @@ function clientRowOf(grant: AccountantGrantRecord, facts: ClientProfileFacts, lo
     endedReason,
     endedAt: endedReason && endedAt ? endedAt.toISOString() : null,
     needsPlan: endedReason ? false : locked,
+    canWrite: !endedReason && grant.canWrite,
   };
   return { row, order: (endedReason ? (endedAt ?? shared) : shared).getTime() };
 }

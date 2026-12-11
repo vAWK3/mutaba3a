@@ -1,3 +1,4 @@
+import type { OfficeEntryRepository } from '../office-writes/entries.js';
 import type { SupportRepository } from '../support/records.js';
 import type { BooksCheckWindow } from '../books-check/window.js';
 import type { TaxIdentityRepository } from '../tax-identity/records.js';
@@ -3926,6 +3927,8 @@ export interface LedgerStore {
   taxIdentities: TaxIdentityRepository;
   /** MUT-1407 (ADR-474): an accountant's client numbers, private notes and numbering ranges (session only; the routes check the grant first). */
   clientRecords: ClientRecordRepository;
+  /** MUT-1725 (ADR-512 d5): the writer of record for what an office wrote in a client's books. */
+  officeEntries: OfficeEntryRepository;
   /** MUT-1112 (ADR-386): each person's latest answer to a person-scope consent, and the anonymous answer counts. */
   consents: ConsentRepository;
   /** MUT-1224 (ADR-441): the moments ledger (person-scoped) and the operator's per-moment switches. */
@@ -4236,6 +4239,8 @@ export interface AccountantGrantRecord {
   lastViewedAt: Date | null;
   /** MUT-762: the accountant's own phone note for this client; the owner never sees it. */
   contactPhone: string | null;
+  /** MUT-1725 (ADR-512 d5): the office records and amends in the client's books (with ACCOUNTANT_WRITE on). */
+  canWrite: boolean;
   createdAt: Date;
 }
 
@@ -4249,6 +4254,8 @@ export interface InviteAccountantInput {
   expiresAt: Date;
   /** The most live grants (ACTIVE, or PENDING and unexpired) one profile may hold. */
   max: number;
+  /** MUT-1725: the owner's write switch on the invite; absent = on. */
+  canWrite?: boolean;
   /** Written in the invite's transaction. */
   auditFor(grant: AccountantGrantRecord): AuditEventInput[];
 }
@@ -4627,6 +4634,11 @@ export interface AccountantGrantRepository {
   listForAccountant(accountantUserId: string): Promise<AccountantGrantRecord[]>;
   /** MUT-762: sets (or clears) the accountant's phone note on their ACTIVE grant on the profile; false when they hold none. */
   setContactPhone(accountantUserId: string, organizationId: string, phone: string | null): Promise<boolean>;
+  /**
+   * MUT-1725 (ADR-512 d5): the owner's write switch on a PENDING or ACTIVE grant on their profile, with `auditFor(grant)`
+   * when it changed. Null when there is no such grant.
+   */
+  setCanWrite(input: { organizationId: string; grantId: string; canWrite: boolean; at: Date; auditFor(grant: AccountantGrantRecord): AuditEventInput[] }): Promise<AccountantGrantRecord | null>;
   /**
    * Conditional: only a PENDING grant with this digest, unexpired at `at`, becomes ACTIVE for `accountantUserId`
    * (token nulled), with `auditFor(grant)`. Null when it lost: unknown, used, ended, expired, a concurrent accept, or

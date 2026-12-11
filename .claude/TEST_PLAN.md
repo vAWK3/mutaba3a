@@ -6319,3 +6319,8 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `store-contract-client-records.ts` (memory and Prisma): setManager keeps the version; managedBy, reassignManager; allClients; revoke unassigns and drops the scope.
 - `route-security.test.ts`, `analytics-taxonomy.test.ts` (2.110.0 pinned).
 - Release-QA: `portal.client-books.office-staff-managed-clients` (manual until the portal's manager picker).
+
+## MUT-1725 — the office writes in its clients' books (2026-12-11)
+- `server/src/__tests__/routes-accountant-write.test.ts` (10): record and amend an expense with createdBy on detail, list and the entries feed; owner entries carry none; a writing grant sees an expense without a receipt; income received and owed and a customer, each Added by the office; audit `accountant.recorded|amended|deleted` with area and officeId; month close and reopen by the office, the closed month refusing; issuing, conversions and move refused ACCOUNTANT_READ_ONLY; the write switch (default on, invite read-only, owner-only, read-only restores the narrow, desk row); flag off = read-only, no `canWrite`, switch route 404.
+- Updated: route-security (new owner route, delegated by its path's profile), store-guard (`officeEntries` classified; `note` operator-only), client-rows (`canWrite`), analytics-taxonomy (2.109.0 + 2.111.0 pins, funnel events).
+- Not covered: Prisma `office_entries` contract test against Postgres (CI test:db), createdBy on payments/receivables detail.

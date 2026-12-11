@@ -1805,6 +1805,8 @@ export const AccountantClientSchema = z
      * Always false on an ended row and while the plan is switched off. Since 1.108.0-mut565.
      */
     needsPlan: z.boolean(),
+    /** MUT-1725 (ADR-512 d5): the office records and amends in this client's books (the owner's switch in Sharing); false on an ended row. Present only while ACCOUNTANT_WRITE is on. Additive since 1.388.0-mut1725. */
+    canWrite: z.boolean().optional(),
   })
   .openapi('AccountantClient');
 
@@ -2545,8 +2547,13 @@ export const AccountantGrantSchema = z
     leftAt: z.string().datetime().nullable().optional(),
     /** MUT-1548 (ADR-512 d4): the office that holds the access (its name), while ACCOUNTANT_OFFICE is on and the grant has one. Staff are never named. Additive since 1.386.0-mut1548. */
     office: z.object({ name: z.string() }).optional(),
+    /** MUT-1725 (ADR-512 d5): the accountant records and amends in this profile's expenses, receipts, income, owed and customers; never issuing, Sharing or settings. Present only while ACCOUNTANT_WRITE is on. Additive since 1.388.0-mut1725. */
+    canWrite: z.boolean().optional(),
   })
   .openapi('AccountantGrant');
+
+/** MUT-1725: the owner's write switch on an accountant's access. */
+export const SetAccountantWriteRequestSchema = z.object({ canWrite: z.boolean() }).strict().openapi('SetAccountantWriteRequest');
 
 export const AccountantGrantListSchema = z
   .object({ items: z.array(AccountantGrantSchema), limit: z.number().int().openapi({ description: 'The most pending and active accountants one profile may have (409 ACCOUNTANT_LIMIT past it)' }) })
@@ -2557,6 +2564,8 @@ export const InviteAccountantRequestSchema = z
     email: z.string().trim().max(254).email(),
     /** The invite mail's language (and the account's, if the accountant signs up from it). The inviter's when omitted. */
     locale: UserLocaleSchema.optional(),
+    /** MUT-1725 (ADR-512 d5): whether the accountant may record and amend; on when omitted. Kept while ACCOUNTANT_WRITE is off; it takes effect when it is on. Additive since 1.388.0-mut1725. */
+    canWrite: z.boolean().optional(),
   })
   .openapi('InviteAccountantRequest');
 
@@ -3583,6 +3592,12 @@ export const DocumentsPreferenceSchema = z.enum(DOCUMENTS_PREFERENCES).openapi('
 
 export const CustomerKindSchema = z.enum(['PERSON', 'BUSINESS']).openapi('CustomerKind');
 
+/**
+ * MUT-1725 (ADR-512 d5): an entry an accountant's office recorded or amended in this profile's books: the office's name
+ * (null if it has none on record), never the person. Absent on entries the profile's own people wrote. Since 1.388.0-mut1725.
+ */
+export const OfficeWriterSchema = z.object({ kind: z.literal('office'), name: z.string().nullable() }).openapi('OfficeWriter');
+
 export const CustomerSchema = z
   .object({
     id: uuid,
@@ -3608,6 +3623,8 @@ export const CustomerSchema = z
     version: z.number().int().min(1),
     createdAt: z.string().datetime(),
     updatedAt: z.string().datetime(),
+    /** MUT-1725 (ADR-512 d5): "Added by ‹office›": present when an accountant's office recorded or amended it. Since 1.388.0-mut1725. */
+    createdBy: OfficeWriterSchema.optional(),
   })
   .openapi('Customer');
 
@@ -5734,6 +5751,8 @@ export const ExpenseSchema = z
     createdAt: z.string().datetime(),
     updatedAt: z.string().datetime(),
     cheque: chequeOutput,
+    /** MUT-1725 (ADR-512 d5): "Added by ‹office›": present when an accountant's office recorded or amended it. Since 1.388.0-mut1725. */
+    createdBy: OfficeWriterSchema.optional(),
   })
   .openapi('Expense');
 
@@ -6806,6 +6825,8 @@ const entryEnvelope = {
   profileId: uuid,
   /** When it was logged: the default order, newest first. Not the money date (`occurredOn`). */
   createdAt: z.string().datetime(),
+  /** MUT-1725: "Added by ‹office›", when an accountant's office wrote it. */
+  createdBy: OfficeWriterSchema.optional(),
 };
 
 export const EntrySchema = z

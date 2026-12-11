@@ -825,6 +825,12 @@ variable "accountant_office" {
   default     = false
 }
 
+variable "accountant_write" {
+  description = "MUT-1725 (epic MUT-1368, ADR-512 d5): sets ACCOUNTANT_WRITE=true: an office with a writing grant (accountant_grants.canWrite, on by default) records and amends a client's expenses, receipts, income, payments, owed, customers, vendors and categories through the profile routes; issuing, sharing, members, billing, settings and tax identity stay refused. Needs the MUT-1725 migration applied. false (default) = an accountant only reads, exactly as before. Turn on only on Basel's command, with the one notice to client owners (docs/operations/before-release.md)."
+  type        = bool
+  default     = false
+}
+
 variable "payroll" {
   description = "MUT-992 (epic MUT-989, ADR-395, ADR-396): sets PAYROLL=true: owners and their accountants keep employees and their documents. false (default) = every payroll route answers 404. Needs the MUT-992 migrations applied first; PAYROLL_PII_KEY is generated in payroll.tf. Turned on only at the release, on Basel's command (docs/operations/before-release.md, MUT-1000)."
   type        = bool

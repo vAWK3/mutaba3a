@@ -985,6 +985,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1725 (ADR-512 d5): an office with a writing grant records and amends in a client's books; off = read-only.
+        dynamic "env" {
+          for_each = var.accountant_write ? { ACCOUNTANT_WRITE = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-992 (ADR-395): payroll (employees and their documents); off = every payroll route answers 404.
         dynamic "env" {
           for_each = var.payroll ? { PAYROLL = "true" } : {}

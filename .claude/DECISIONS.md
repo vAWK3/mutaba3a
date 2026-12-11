@@ -9794,3 +9794,5 @@ Context: MUT-1663 put `cohort` on the eleven pilot events, but the pilot dashboa
 7. **Dark launch:** `ACCOUNTANT_OFFICE`, `ACCOUNTANT_WRITE`, `CLIENT_FEES` (default off). Off = today exactly.
 
 **Rejected.** A separate office entity outside profiles (two staff models, Basel B1). `/v1/clients/{id}/expenses…` write doors (duplicates every write route). A membership for the accountant on the client profile (ADR-245's reasons stand: every membership reader would have to learn to skip it). Fees as a new schedule engine (the retainer engine already posts idempotent charges with versions).
+
+**Built (MUT-1725, d5).** The writer of record is a side table, `office_entries` (one row per expense, receipt, income, owed or customer the office wrote: office, recording and amending person), noted centrally by the accountant store guard after each office write, instead of `actingOfficeId`/`updatedByUserId` columns on each money table: one place covers every allowlisted write, and no money table or its contract changes. Reads add `createdBy {kind: 'office', name}`. The audit row is appended after the write, not in its transaction (tech debt filed).

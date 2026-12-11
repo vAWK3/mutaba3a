@@ -26,7 +26,7 @@ import { invoiceInboxKindAllowed } from '../income-invoices/gate.js';
 import { ownsProfile, profileOwnerOf } from '../personal-profile.js';
 import { customersPayByTransferOf, hostedProfileFor } from '../serializers.js';
 import { MAX_OWNED_PROFILES, ownedProfileCap } from './profiles.js';
-import { clientBooksOf } from '../accountants/grants.js';
+import { clientBooksOf, withWriteLevel } from '../accountants/grants.js';
 import { officeViewOf } from '../accountants/office.js';
 import { receiptAiViewFor } from '../receipts/ai/view.js';
 import { teamRefusal, withOwnerTeamAccess, withOwnerTeamAccessOne } from '../firm.js';
@@ -72,7 +72,7 @@ export function meRoutes(store: LedgerStore, terms: CurrentTerms | null, billing
     }),
     async (c) => {
       const { user, via } = c.get('identity');
-      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'), c.get('documentSms'), c.get('cheques'), c.get('documentLook'), c.get('accountantThreads'), c.get('accountantOffice'));
+      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'), c.get('documentSms'), c.get('cheques'), c.get('documentLook'), c.get('accountantThreads'), c.get('accountantOffice'), c.get('accountantWrite'));
       return c.json(via ? delegatedMe(me, via) : me, 200);
     },
   );
@@ -218,6 +218,8 @@ export async function buildMe(
   accountantThreadsOn = false,
   /** MUT-1548 (ACCOUNTANT_OFFICE, ADR-512): `office` in Me, `accountantOffice` on each profile, and the desk lists the office's clients. */
   accountantOfficeOn = false,
+  /** MUT-1725 (ACCOUNTANT_WRITE, ADR-512 d5): each client row's `canWrite`. */
+  accountantWriteOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
   const loaded = await memberProfilesForBilling(store, user.id);
@@ -393,7 +395,7 @@ export async function buildMe(
     ...(unreadAccountantMessages.byProfile ? { accountantUnread: unreadAccountantMessages.byProfile } : {}),
     // MUT-1151: only when there are some (absent = none); never in a delegated Me.
     ...(securityAlerts.length > 0 ? { securityAlerts: securityAlerts.map(securityAlertView) } : {}),
-    ...(clients ? { clients: clients.rows, clientBooks: clientBooksSummaryOf(clients.activeCount, plan, accountantPlan) } : {}),
+    ...(clients ? { clients: withWriteLevel(clients.rows, accountantWriteOn), clientBooks: clientBooksSummaryOf(clients.activeCount, plan, accountantPlan) } : {}),
     ...(accountantOfficeOn ? { office: await officeViewOf(store, user.id) } : {}),
     // MUT-834: only when there are some (absent = none); never in a delegated Me.
     ...(handoverOffers.length > 0 ? { handoverOffers } : {}),

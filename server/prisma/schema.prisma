@@ -280,6 +280,9 @@ model Organization {
   accountantOfficeAt DateTime?
   /// MUT-1547: as an office, the client grants it holds, its client records and its numbering ranges.
   officeGrants          AccountantGrant[]          @relation("GrantOffice")
+  /// MUT-1725: entries an office wrote in this profile's books, and (as the office) those it wrote in its clients'.
+  officeEntries         OfficeEntry[]              @relation("OfficeEntryClient")
+  officeEntriesWritten  OfficeEntry[]              @relation("OfficeEntryOffice")
   officeClientRecords   AccountantClientRecord[]   @relation("ClientRecordOffice")
   officeNumberingRanges AccountantNumberingRange[] @relation("NumberingRangeOffice")
   /// MUT-1549: scopes the office's owners set for its staff.
@@ -615,6 +618,8 @@ model User {
   /// MUT-559 (ADR-245): the profiles this person reads as an accountant, and the invites they sent as an owner.
   accountantGrants       AccountantGrant[]        @relation("AccountantGrants")
   accountantInvitesSent  AccountantGrant[]        @relation("AccountantInvitesSent")
+  officeEntriesRecorded  OfficeEntry[]            @relation("OfficeEntryRecordedBy")
+  officeEntriesAmended   OfficeEntry[]            @relation("OfficeEntryAmendedBy")
   /// MUT-306: firm invitations this person sent as an owner, and those they accepted or declined.
   firmInvitationsSent    FirmInvitation[]         @relation("FirmInvitationsSent")
   firmInvitationsDecided FirmInvitation[]         @relation("FirmInvitationsDecided")
@@ -2877,6 +2882,29 @@ enum AccountantGrantStatus {
 /// only by selectProfile (auth/middleware.ts) after a membership miss. Two partial unique indexes live in the migration
 /// (Prisma cannot declare them): one PENDING/ACTIVE invite per profile and address, one ACTIVE grant per profile and
 /// accountant.
+/// MUT-1725 (ADR-512 d5): the writer of record for an entry an office wrote in a client's books (auth/store-guard.ts
+/// stamps it after each office write). One row per entity; the client reads only the office's name (B12).
+model OfficeEntry {
+  id                   String        @id @default(uuid()) @db.Uuid
+  organizationId       String        @db.Uuid
+  organization         Organization  @relation("OfficeEntryClient", fields: [organizationId], references: [id], onDelete: Cascade)
+  /// expense | payment | receivable | customer | receipt
+  entityType           String        @db.VarChar(16)
+  entityId             String        @db.Uuid
+  officeOrganizationId String?       @db.Uuid
+  office               Organization? @relation("OfficeEntryOffice", fields: [officeOrganizationId], references: [id], onDelete: SetNull)
+  createdByUserId      String?       @db.Uuid
+  createdBy            User?         @relation("OfficeEntryRecordedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  updatedByUserId      String?       @db.Uuid
+  updatedBy            User?         @relation("OfficeEntryAmendedBy", fields: [updatedByUserId], references: [id], onDelete: SetNull)
+  recordedAt           DateTime?
+  amendedAt            DateTime?
+
+  @@unique([entityType, entityId])
+  @@index([organizationId, entityType])
+  @@map("office_entries")
+}
+
 model AccountantGrant {
   id               String                @id @default(uuid()) @db.Uuid
   organizationId   String                @db.Uuid
@@ -2910,6 +2938,9 @@ model AccountantGrant {
   lastViewedAt     DateTime?
   /// MUT-762 (desk v2): the accountant's own phone note for this client; seen by the accountant only, never by the owner.
   contactPhone     String?               @db.VarChar(32)
+  /// MUT-1725 (ADR-512 d5): the office records and amends in the allowlisted areas (with ACCOUNTANT_WRITE on). New
+  /// invites default on (the owner's switch on the invite and in Sharing); existing grants became writing (Basel 2026-12-11).
+  canWrite         Boolean               @default(true)
   createdAt        DateTime
 
   @@index([organizationId])

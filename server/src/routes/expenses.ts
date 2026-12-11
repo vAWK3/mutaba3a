@@ -1,3 +1,4 @@
+import { officeWriterField, officeWritersOf } from '../office-writes/writers.js';
 import { auditCheque, chequeFromBody, chequeOf, serializeCheque, type ChequeBody } from '../cheques/service.js';
 import { requestUsage } from '../usage/request.js';
 import { removeThumbnail } from '../receipts/thumbnails/keys.js';
@@ -190,8 +191,10 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       const page = await store.expenses.list(organization.id, filter, { limit: q.limit, cursor });
       const context = await contextWithAccounts(organization);
       // MUT-1664: the receipt each row shows, one query for the page.
-      const firstReceipts = await store.expenseReceipts.firstReadyByExpenseIds(organization.id, page.items.map((e) => e.id));
-      return c.json({ items: page.items.map((e) => ({ ...serializeExpense(e, context), firstReceipt: firstReceipts.get(e.id) ?? null })), nextCursor: page.nextCursor ? encodeExpenseCursor(page.nextCursor) : null }, 200);
+      const ids = page.items.map((e) => e.id);
+      // MUT-1725: "Added by ‹office›" on the rows an accountant's office wrote (one read for the page).
+      const [firstReceipts, writers] = await Promise.all([store.expenseReceipts.firstReadyByExpenseIds(organization.id, ids), officeWritersOf(store, organization.id, 'expense', ids)]);
+      return c.json({ items: page.items.map((e) => ({ ...serializeExpense(e, context), ...officeWriterField(writers, e.id), firstReceipt: firstReceipts.get(e.id) ?? null })), nextCursor: page.nextCursor ? encodeExpenseCursor(page.nextCursor) : null }, 200);
     },
   );
 
@@ -238,7 +241,8 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       const receipts = await store.expenseReceipts.listByExpense(organization.id, expense.id);
       // MUT-1443: a cheque-paid expense carries its cheque.
       const cheque = expense.paidWith === 'CHEQUE' ? chequeOf(await store.cheques.forExpenses(organization.id, [expense.id]), expense.id) : null;
-      return c.json({ ...serializeExpense(expense, await contextWithAccounts(organization)), cheque, receipts: receipts.map(serializeExpenseReceipt) }, 200);
+      const writers = await officeWritersOf(store, organization.id, 'expense', [expense.id]);
+      return c.json({ ...serializeExpense(expense, await contextWithAccounts(organization)), ...officeWriterField(writers, expense.id), cheque, receipts: receipts.map(serializeExpenseReceipt) }, 200);
     },
   );
 

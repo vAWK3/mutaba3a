@@ -3,6 +3,18 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — The office writes in its clients' books (MUT-1725, epic MUT-1368, ADR-512 d5)
+- API 1.388.0-mut1725 (additive; collides by number with the billing line at merge), analytics contract 2.111.0 (`accountant_entry_recorded` {area}, `accountant_entry_amended` {area, deleted}, `accountant_write_switched` {on}; portal, ios, android). Dark behind `ACCOUNTANT_WRITE` (Terraform `accountant_write`, default false); off = exactly as before.
+- Migration `20261212010000_mut1725_office_writes`: `accountant_grants.canWrite` (default true: existing grants become writing grants, as decided) and `office_entries` (writer of record per expense, receipt, income, owed, customer: office, recording and amending person, times; unique per entity; SET NULL on people, cascade on the profile).
+- Access: a writing grant (flag on and `canWrite`) adds the write scopes of expenses, payments, capture (income), attachments and customers (`writability.ts` `accountantScopes`, `officeMayWrite`, BOOKKEEPER-equivalent money); `assertAccountantMayCall` admits those writes, plus `GET|POST /v1/close` and `/v1/close/reopen` (the office closes and reopens like the owner, decision #8). Issuing, Sharing, settings, conversions and moving an expense or receipt to another profile stay 403 ACCOUNTANT_READ_ONLY. A writing grant sees every expense (the ADR-258 receipt narrow lifts). Malafat-fed areas stay read-only (the profile's writer of record).
+- Store guard (`accountantStoreGuard(officeWrite)`): the office's writes pass by domain; after each, the guard notes `office_entries` and appends `accountant.recorded|amended|deleted` on the client (metadata area, officeId, grantId). Not in the write's own transaction (noted as debt).
+- Reads: `createdBy {kind: 'office', name}` on the entries feed, expenses list/detail and customers list/detail; never the staff member.
+- Grants: `canWrite` on Sharing rows, `/v1/clients`, `/v1/me.clients` (flag on only); invite takes `canWrite` (default true); `PUT /v1/profiles/{id}/accountants/{grantId}/write` (owner only, audited `accountant.write_on|write_off`, 404 with the flag off).
+- Selecting a client as accountant now reads the client owner's team access (so team gates such as month close match the owner's).
+- Folded in: the analytics-taxonomy funnel test fix (`team_access_granted` in the funnel list; the missing 2.109.0 pin).
+- Not here: the owner notice for existing grants (operator product-news, before-release.md), `createdBy` on payment and receivable detail routes, portal and phone UI.
+- Files: server/src/auth/{writability,middleware,store-guard,delegation}.ts, office-writes/{entries,writers}.ts, repositories/{memory,prisma,ports,memory-office-entries,prisma-office-entries}.ts, accountants/grants.ts, routes/{accountants,me,month-close,expenses,customers}.ts, entries/feed-page.ts, schemas.ts, config/app/app-shell/index.ts, terraform, migration, `__tests__/routes-accountant-write.test.ts`.
+
 ## 2026-12-11 — Account manager per client; staff open only their clients (MUT-1549, epic MUT-1368, ADR-512 d4)
 - API 1.387.0-mut1549 (additive; collides by number with the billing line at merge), analytics contract 2.110.0 (`client_manager_set`, `client_manager_reassigned`, portal). Dark behind `ACCOUNTANT_OFFICE`.
 - Migration `20261212000000_mut1549_client_managers`: `accountant_client_records.managerUserId` (SET NULL) + index (office, manager); `office_member_scopes (officeOrganizationId, userId, allClients)`.
