@@ -176,6 +176,10 @@
   /* Borders and dividers */
   --border: var(--m-line);
   --border-strong: color-mix(in oklab, var(--m-line) 70%, var(--m-ink2));
+  /* A control's or a card's boundary (MUT-942, WCAG 1.4.11): a darker line that keeps 3:1 on --bg, --surface and
+     --input-bg in light and dark (brand.test.ts). --border-strong stays the hover/edge line for non-controls (1.9:1 / 2.9:1). */
+  --border-control: color-mix(in oklab, var(--m-line) 40%, var(--m-ink2));
+  --border-control-hover: color-mix(in oklab, var(--m-line) 20%, var(--m-ink2));
   --border-subtle: color-mix(in oklab, var(--m-line) 60%, transparent);
   --divider: color-mix(in oklab, var(--m-line) 80%, transparent);
 
@@ -268,8 +272,8 @@
 
   /* Inputs */
   --input-bg: var(--m-field-bg);
-  --input-border: var(--border);
-  --input-border-hover: var(--border-strong);
+  --input-border: var(--border-control);
+  --input-border-hover: var(--border-control-hover);
   --input-border-focus: var(--m-focus);
   --input-placeholder: var(--placeholder);
 

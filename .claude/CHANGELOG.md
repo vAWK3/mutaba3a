@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — Field and card borders reach 3:1 (MUT-942, TD-080)
+- New tokens `--border-control` (`line` 40% / `ink2` 60%) and `--border-control-hover` (20% / 80%) in `theme.css`. `--input-border` and `.card`'s border use them; hover is darker than rest (it was `--border-strong`, lighter than the new edge). Light: field edge `#E6E2ED` (1.18:1 on the page) → `#8C869B` (3.2:1 page, 3.4 surface, 3.1 field); dark: `#4B435A` (1.78:1) → `#8B849B` (4.7:1 page, 4.0 surface, 3.4 field). `--border` (dividers, row groups) and `--border-strong` are unchanged. `--border-strong` alone reaches only 1.9:1 light / 2.9:1 dark, so it could not be the pick.
+- Pairs asserted for all four theme states in `src/styles/__tests__/brand.test.ts`. DESIGN.md: new "Control edges" row. Before/after swatch for Basel: `side-session-notes/…/mut-942-before-after.html`.
+- Files: `src/styles/theme.css`, `src/index.css`, `DESIGN.md`, `brand.test.ts`.
+
 ## 2026-12-11 — One heading scale, real heading weights (MUT-943, TD-079)
 - App headings (`index.css` h1–h6) and every heading rule in the app, landing and help CSS now ask for 700 (`--weight-bold`), the weight the Thmanyah files draw (600 computed but drew 700); three small headings that asked 500 from the Serif face (which ships 400/700) now say 400. No pixel changes.
 - One documented scale, two densities (DESIGN.md › Type, comments in `theme.css` and `index.css`): marketing `.h1`–`.h6` classes (32 / 20 / 16), the app's bare elements one step down (h1/h2 20, h3–h6 16). DESIGN.md's table no longer claims h1/h2 are 32 in the app or that headline is 500.

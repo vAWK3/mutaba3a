@@ -759,6 +759,27 @@ describe('contrast', () => {
     expect(contrast(tokens.color('--focus'), tokens.color('--bg'))).toBeGreaterThanOrEqual(3);
   });
 
+  it.each(STATES)('a field\'s and a card\'s boundary keeps 3:1 on every ground it sits on, hover included (%s, MUT-942)', (_name, state) => {
+    const tokens = new Tokens(theme, state);
+    const failing: string[] = [];
+    for (const edge of ['--input-border', '--input-border-hover', '--border-control']) {
+      for (const ground of ['--bg', '--surface', '--input-bg']) {
+        const value = contrast(tokens.color(edge), tokens.color(ground), tokens.color('--bg'));
+        if (value < 3) failing.push(`${edge} on ${ground}: ${value.toFixed(2)}`);
+      }
+    }
+    expect(failing).toEqual([]);
+    // the hover edge is darker than the resting one, never lighter
+    expect(contrast(tokens.color('--input-border-hover'), tokens.color('--bg'))).toBeGreaterThan(contrast(tokens.color('--input-border'), tokens.color('--bg')));
+  });
+
+  it('inputs and .card take their edge from --border-control', () => {
+    expect(theme.declarations.find((d) => d.prop === '--input-border' && d.file === THEME_CSS)?.value).toBe('var(--border-control)');
+    let card = '';
+    parseCss(repoPath('src/index.css')).walkRules('.card', (rule) => rule.walkDecls('border', (decl) => void (card = decl.value)));
+    expect(card).toBe('1px solid var(--border-control)');
+  });
+
   it.each(STATES)('purple text uses primary-hover (%s)', (_name, state) => {
     const tokens = new Tokens(theme, state);
     expect([tokens.resolve('--accent-text'), tokens.resolve('--link')]).toEqual([

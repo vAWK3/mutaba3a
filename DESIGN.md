@@ -25,7 +25,8 @@ Pick by role, never by hex. Components read `theme.css` tokens. `hosted.css` rea
 | Surface | `--surface`, `--surface-hover`, `--surface-2` | `surface`, `fieldBg` | drawers, cards, row groups; hover; the current row and fields |
 | Text | `--text`, `--muted` / `--text-secondary` | `ink`, `ink2` | body text; secondary lines, hints, captions (`ink2` is 7:1 on every light ground) |
 | Placeholder | `--placeholder` | 85% `ink2` toward `fieldBg` | input hints only: the one exemption from 7:1 (ADR-058), so a hint never reads as a typed value |
-| Lines | `--border`, `--divider`, `--border-strong` | `line` | row-group borders, dividers between rows, a hovered input |
+| Lines | `--border`, `--divider`, `--border-strong` | `line` | row-group borders, dividers between rows |
+| Control edges | `--border-control`, `--border-control-hover` (`--input-border`, `.card`) | `line` mixed 40% / 20% with `ink2` | a field's and a card's boundary and a hovered field: 3:1 on `--bg`, `--surface` and `--input-bg` in light and dark (WCAG 1.4.11, asserted in `brand.test.ts`) |
 | Accent (fill) | `--accent`, `--accent-solid` | `primary`, `primaryHover` | decoration and fills. A filled button is `--accent-solid` (`primaryHover`, 7.14:1 under cream) |
 | Accent (text) | `--accent-text`, `--link` | `primaryHover` | links, text buttons (`.hp-link-button`), selected-tab labels. `--accent` as text is only 4.78:1, so never use it for text |
 | Selected | `--accent-subtle` + `--on-accent-subtle` | `lavender` + `lavenderInk` | the selected nav item, chips, the open row, the saved-row tint |
