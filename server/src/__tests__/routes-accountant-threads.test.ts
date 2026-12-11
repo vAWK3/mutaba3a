@@ -208,13 +208,18 @@ describe('block, rate and cadence (AC6)', () => {
   it('cadence counts only messages that start a conversation; a reply after the client wrote is free of it', async () => {
     const d = await desk();
     const thread = await open(d);
+    const tick = () => d.h.setNow(new Date(d.h.now().getTime() + MIN));
     expect((await accountantWrites(d, thread.id, 'first')).status).toBe(201);
+    tick();
     // No client message since: a second start the same day is over ADR-393's one a day.
     const second = await accountantWrites(d, thread.id, 'again');
     expect(second.status).toBe(429);
     expect((await read(second)).error.details).toMatchObject({ reason: 'CADENCE_DAY' });
+    tick();
     expect((await clientWrites(d, d.owner, thread.id)).status).toBe(201);
+    tick();
     expect((await accountantWrites(d, thread.id, 'thanks')).status).toBe(201);
+    tick();
     // Another message with no client message since starts again: the cadence counts it.
     expect((await accountantWrites(d, thread.id, 'and one more thing')).status).toBe(429);
   });
@@ -286,13 +291,13 @@ describe('the accountant\'s push and mail stay byte for byte (AC8, comment 17064
     await drain(d);
     const rows = await d.store.accountantMessages.rowsOf(sendId);
     const own = (userId: string) => rows.find((r) => r.recipientUserId === userId)!.messageId;
-    const roles = normalizer({ [own(d.owner.userId)]: 'OWNER_MESSAGE', [own(d.coOwner.userId)]: 'CO_OWNER_MESSAGE', [d.owner.userId]: 'OWNER', [d.coOwner.userId]: 'CO_OWNER', [d.accountant.userId]: 'ACCOUNTANT', [d.book]: 'BOOK', [sendId]: 'SEND' });
+    const roles = normalizer({ [own(d.owner.userId)]: 'OWNER_MESSAGE', [own(d.coOwner.userId)]: 'CO_OWNER_MESSAGE', [d.owner.userId]: 'OWNER', [d.coOwner.userId]: 'CO_OWNER', [d.accountant.userId]: 'ACCOUNTANT', [d.book]: 'BOOK', [sendId]: 'SEND', [d.accountant.email]: 'ACCOUNTANT_EMAIL', [d.coOwner.email]: 'CO_OWNER_EMAIL', [d.owner.email]: 'OWNER_EMAIL' });
     const push = d.sender.deliveries.filter((p) => p.token === 'owner-phone').map((p) => ({ ...p, data: Object.fromEntries(Object.entries(p.data).map(([k, v]) => [k, roles(v)])) }));
     const mail = d.h.transport.list({ to: d.coOwner.email }).filter((m) => m.template === 'accountant-message');
     expect(mail).toHaveLength(1);
     expect(mail[0]!.idempotencyKey).toBe(createHash('sha256').update(`acct-msg:${own(d.coOwner.userId)}:EMAIL`).digest('hex'));
-    const { id: _id, at: _at, idempotencyKey: _key, to: _to, ...rest } = mail[0]!;
-    void _id, void _at, void _key, void _to;
+    const rest: Record<string, unknown> = { ...mail[0]! };
+    for (const k of ['id', 'at', 'idempotencyKey', 'to']) delete rest[k];
     return { d, push, mail: JSON.parse(roles(JSON.stringify(rest))), rows };
   }
 
