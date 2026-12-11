@@ -310,6 +310,31 @@ export function describeLedgerStoreReceiptReadingContract(name: string, makeStor
       expect(await store.vendors.findByRegistration(w.b.id, '520022732')).toBeNull();
       expect(await store.vendors.findByRegistration(w.a.id, '12')).toBeNull();
     });
+    it('MUT-1363: profilesHoldingHashes answers live READY receipts of the named profiles only, oldest first, one row per holder', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const hash = `${unique()}${unique()}`.padEnd(64, 'c').slice(0, 64);
+      const ready = async (organizationId: string, ms: number, withHash: string | null = hash) => {
+        const r = await store.expenseReceipts.create({ organizationId, expenseId: null, filename: 'scan.jpg', mimeType: 'image/jpeg', sizeBytes: 2048, receivedOn: '2026-10-28', uploadedByUserId: w.user.id, requestId: null }, at(ms));
+        await store.expenseReceipts.setKey(organizationId, r.id, `org/${organizationId}/expense-receipts/${r.id}`);
+        await store.expenseReceipts.complete(organizationId, r.id, at(ms));
+        if (withHash) await store.expenseReceipts.setContentHash(r.id, withHash);
+        return r.id;
+      };
+      const later = await ready(w.b.id, 20);
+      const first = await ready(w.a.id, 10);
+      const gone = await ready(w.a.id, 5);
+      await store.expenseReceipts.softDelete(w.a.id, gone, at(30));
+      const pendingOne = await w.started({ organizationId: w.b.id });
+      await store.expenseReceipts.setContentHash(pendingOne.id, hash);
+      await ready(w.a.id, 40, 'd'.repeat(64));
+      const rows = await store.expenseReceipts.profilesHoldingHashes([w.a.id, w.b.id], [hash]);
+      expect(rows.map((r) => r.id)).toEqual([first, later]);
+      expect(rows.map((r) => r.organizationId)).toEqual([w.a.id, w.b.id]);
+      expect((await store.expenseReceipts.profilesHoldingHashes([w.b.id], [hash])).map((r) => r.id)).toEqual([later]);
+      expect(await store.expenseReceipts.profilesHoldingHashes([], [hash])).toEqual([]);
+      expect(await store.expenseReceipts.profilesHoldingHashes([w.a.id], [])).toEqual([]);
+    });
     it('MUT-1092: setContentHash writes a null hash once without a version bump; getForJob and listUnhashed see the rest', async () => {
       const store = await makeStore();
       const w = await world(store);

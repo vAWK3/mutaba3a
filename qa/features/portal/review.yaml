@@ -68,3 +68,15 @@ features:
     expect:
       - The row and the drawer say «From Claude»; the address stays on To review
       - File here files it as an expense and it leaves the list
+  - id: also-in-profile
+    title: A receipt already in another profile says Also in {profile}; Open, then Keep here files it once
+    tier: secondary
+    tickets: [MUT-1365]
+    steps:
+      - Open To review with a Shufersal receipt that is also in Personal
+      - Read the row, then press Open
+      - Press Keep here
+    expect:
+      - The row carries the chip Also in Personal and Open instead of Confirm
+      - The drawer says Also in Personal with Keep here and Remove
+      - Keep here confirms the row once and it leaves the list

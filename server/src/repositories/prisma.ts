@@ -496,6 +496,7 @@ export class PrismaLedgerStore implements LedgerStore {
         }),
       ),
     countOwnedBy: (userId) => this.prisma.organization.count({ where: ownedBy(userId) }),
+    listOwnedBy: (userId) => this.prisma.organization.findMany({ where: ownedBy(userId), orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
     updateOwned: (id, ownerUserId, expectedVersion, patch, preset, at, audit) =>
       translate(() =>
         this.prisma.$transaction(async (tx) => {
@@ -5933,6 +5934,15 @@ export class PrismaLedgerStore implements LedgerStore {
         select: { contentSha256: true },
       });
       return new Set(rows.map((r) => r.contentSha256).filter((h): h is string => h !== null));
+    },
+    profilesHoldingHashes: async (organizationIds, hashes) => {
+      if (organizationIds.length === 0 || hashes.length === 0) return [];
+      const rows = await this.prisma.expenseReceipt.findMany({
+        where: { organizationId: { in: [...organizationIds] }, deletedAt: null, status: 'READY', contentSha256: { in: [...hashes] } },
+        select: { id: true, organizationId: true, contentSha256: true, createdAt: true },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      });
+      return rows.flatMap((r) => (r.contentSha256 === null ? [] : [{ id: r.id, organizationId: r.organizationId, contentSha256: r.contentSha256, createdAt: r.createdAt }]));
     },
     listUnhashed: async (limit, afterId) =>
       (

@@ -16,6 +16,8 @@ type Item = Record<string, unknown> & { id: string; direction: string; version: 
 
 export const PARTIES = ['Al-Quds Stationery', 'Shufersal', 'Pharma Plus', 'Haddad Café'] as const;
 export const CLAUDE_PARTY = 'Nablus Garage';
+/** MUT-1365: the other profile that already holds the second receipt's file. */
+export const ALSO_IN = { profileId: '00000000-0000-4000-8000-0000000000bb', profileName: 'Personal' } as const;
 
 function receipt(n: number, party: string, over: Record<string, unknown> = {}): Item {
   return {
@@ -31,7 +33,8 @@ export class ReviewApi {
   readonly log: Logged[] = [];
   items: Item[] = [receipt(1, PARTIES[0]), receipt(2, PARTIES[1]), receipt(3, PARTIES[2]), receipt(4, PARTIES[3], { direction: 'UNKNOWN', missing: ['DIRECTION'], source: 'EMAIL' })];
   /** MUT-1648: `claude` adds an expense Claude logged (MCP capture): an unsorted entry that files from the drawer. */
-  constructor(private readonly options: { off?: boolean; claude?: boolean } = {}) {
+  constructor(private readonly options: { off?: boolean; claude?: boolean; alsoIn?: boolean } = {}) {
+    if (options.alsoIn) this.items[1] = { ...this.items[1]!, alsoIn: ALSO_IN } as Item;
     if (options.claude) {
       this.items.push({
         id: `entry:${uuid(5)}`, source: 'CLAUDE', kind: 'ENTRY', direction: 'OUT', profileId: PROFILE,

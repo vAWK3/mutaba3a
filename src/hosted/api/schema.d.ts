@@ -13916,7 +13916,7 @@ export interface paths {
         put?: never;
         /**
          * Apply one finding’s fix (MUT-1094)
-         * @description Runs the finding’s action through the existing rules (filing limit, POSTED_BY_BILL, versions); never approves. 409 BOOKS_CHECK_STALE when its records changed since the check (the finding becomes STALE; `details.reason` CHANGED) or when it is not open any more (`details.reason` NOT_OPEN, applied or dismissed already, nothing moved). MUT-1219: an optional body `{expenseId}` files a SUGGESTED R5 (FILE_ONTO) onto that one of its `candidates` instead of the top one; an id that is not a candidate, a body on another action, or another expense on an EXACT one is 422 VALIDATION_FAILED (reason NOT_A_CANDIDATE). The Idempotency-Key covers the body. Since 1.310.0-mut1219. Since 1.288.0-mut1094.
+         * @description Runs the finding’s action through the existing rules (filing limit, POSTED_BY_BILL, versions); never approves. 409 BOOKS_CHECK_STALE when its records changed since the check (the finding becomes STALE; `details.reason` CHANGED) or when it is not open any more (`details.reason` NOT_OPEN, applied or dismissed already, nothing moved). MUT-1219: an optional body `{expenseId}` files a SUGGESTED R5 (FILE_ONTO) onto that one of its `candidates` instead of the top one; an id that is not a candidate, a body on another action, or another expense on an EXACT one is 422 VALIDATION_FAILED (reason NOT_A_CANDIDATE). The Idempotency-Key covers the body. Since 1.310.0-mut1219. MUT-1364 (R8, KEEP_ONE_OF_PAIR): `{keepIn: here|other}` is required (422 reason KEEP_IN_REQUIRED; on another action 422 NOT_A_PAIR). The copy on the other side is deleted (30-day Undo), in whichever profile it is: 403 READ_ONLY_PROFILE reason NOT_OWNER when the caller does not own that profile, 409 PERIOD_CLOSED when its month is closed there, 409 POSTED_BY_BILL, 409 BOOKS_CHECK_STALE when either side changed or the two are no longer the same person’s profiles. Since 1.375.0-mut1364. Since 1.288.0-mut1094.
          */
         post: {
             parameters: {
@@ -14018,7 +14018,7 @@ export interface paths {
         put?: never;
         /**
          * Dismiss a finding (MUT-1094)
-         * @description Hidden from the next checks until its records change. Since 1.288.0-mut1094.
+         * @description Hidden from the next checks until its records change. MUT-1364: an R8 pair (“Both are right”) is dismissed in the other profile too when the caller owns it; Restore takes back both. Since 1.375.0-mut1364. Since 1.288.0-mut1094.
          */
         post: {
             parameters: {
@@ -58373,6 +58373,7 @@ export interface components {
             R5: number;
             R6: number;
             R7: number;
+            R8: number;
             R9: number;
             R10: number;
             R11: number;
@@ -58423,14 +58424,28 @@ export interface components {
              * @enum {string}
              */
             status: "OPEN" | "APPLIED" | "DISMISSED" | "STALE" | "UNDONE";
+            /** @description MUT-1364: on an R8 finding only, the profile holding the other copy. Never its amount, vendor or date. Since 1.375.0-mut1364. */
+            otherProfile?: {
+                /** Format: uuid */
+                id: string;
+                /** @description The other profile’s name, only when the caller owns it; null otherwise (“another profile”). */
+                name: string | null;
+                /** @description The sides the caller may keep: `here` deletes the other profile’s copy (the caller owns that profile), `other` deletes this one’s (the caller owns this profile). Empty: only Both are right. */
+                keepIn: ("here" | "other")[];
+                /** @description `keepIn` is not empty. */
+                actionable: boolean;
+            };
         };
         /**
-         * @description R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R9 business type missing (since 1.340.0-mut1409) · R10 expense with no answer to How was it paid? · R11 bill past its due date · R12 paid bill with no קבלה · R13 cheque with no image (dark until the cheque model) (R10-R13 since 1.354.0-mut1422)
+         * @description R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R8 the same file or purchase in two of the person’s own profiles (since 1.375.0-mut1364) · R9 business type missing (since 1.340.0-mut1409) · R10 expense with no answer to How was it paid? · R11 bill past its due date · R12 paid bill with no קבלה · R13 cheque with no image (dark until the cheque model) (R10-R13 since 1.354.0-mut1422)
          * @enum {string}
          */
-        BooksCheckRule: "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7" | "R9" | "R10" | "R11" | "R12" | "R13";
-        /** @enum {string} */
-        BooksCheckAction: "DELETE_COPY" | "FILE_TOGETHER" | "REVIEW" | "ADD_RECEIPT" | "FILE_ONTO" | "DELETE_EXTRA" | "SET_FIELD" | "OPEN_EXPENSE" | "OPEN_BUSINESS_DETAILS" | "ANSWER_PAID_WITH" | "PAY_BILL" | "ADD_BILL_RECEIPT" | "ADD_CHEQUE_IMAGE";
+        BooksCheckRule: "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7" | "R8" | "R9" | "R10" | "R11" | "R12" | "R13";
+        /**
+         * @description KEEP_ONE_OF_PAIR (R8, since 1.375.0-mut1364): apply with `keepIn` here or other; the copy on the other side is deleted.
+         * @enum {string}
+         */
+        BooksCheckAction: "DELETE_COPY" | "FILE_TOGETHER" | "REVIEW" | "ADD_RECEIPT" | "FILE_ONTO" | "DELETE_EXTRA" | "SET_FIELD" | "OPEN_EXPENSE" | "OPEN_BUSINESS_DETAILS" | "ANSWER_PAID_WITH" | "PAY_BILL" | "ADD_BILL_RECEIPT" | "ADD_CHEQUE_IMAGE" | "KEEP_ONE_OF_PAIR";
         /** @description An expense a receipt may belong to, best first. `slip` and `fx` matches are never EXACT. With no vendor to compare, an `exact` match is EXACT only on the same or an adjacent day (since 1.313.0-mut1143). */
         BooksCheckCandidate: {
             /** Format: uuid */
@@ -58531,6 +58546,11 @@ export interface components {
              * @description MUT-1219: one of the finding’s candidates (SUGGESTED R5).
              */
             expenseId?: string;
+            /**
+             * @description MUT-1364: R8’s side to keep (required on KEEP_ONE_OF_PAIR, refused on any other action). Since 1.375.0-mut1364.
+             * @enum {string}
+             */
+            keepIn?: "here" | "other";
         };
         BooksCheckDismissed: {
             finding: components["schemas"]["BooksCheckFinding"];
@@ -62045,8 +62065,13 @@ export interface components {
             readState: "READING" | "READ" | "FAILED";
             /** @description What the row lacks, in the order it shows it: the first is its one chip. Empty = the row confirms as it is. */
             missing: ("DIRECTION" | "PROFILE" | "AMOUNT" | "DATE" | "NUMBER" | "PARTY" | "PAID_HOW")[];
-            /** @description Reserved for MUT-1363: another profile of the person holds the same file. Null today. */
+            /** @description MUT-1363: another profile of the same person already holds this exact file (a receipt row; the oldest such profile). Name only, and only a profile the caller owns. Null when the file is not hashed yet, nothing matches, or the row is not a receipt. `profileId` since 1.374.0-mut1363. */
             alsoIn: {
+                /**
+                 * Format: uuid
+                 * @description Since 1.374.0-mut1363.
+                 */
+                profileId: string;
                 profileName: string;
             } | null;
             /** @description A statement's or a batch's row count. */
