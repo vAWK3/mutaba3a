@@ -109,6 +109,40 @@ export function pilotRecapOf(billing: Partial<Pick<BillingOverview, 'pilotRecap'
   return ((billing?.pilotRecap ?? null) as PilotRecap | null) ?? null;
 }
 
+// ---- The recap sheet (MUT-1697, moments catalog 1.9.0) -----------------------------------------------------------
+
+/** The stages the 7-day recap sheet can open in: from 7 days before the end to the end day (the server's `stage`). */
+export const PILOT_RECAP_SHEET_STAGES = ['d7', 'd1', 'end'] as const;
+
+export interface PilotRecapSheet {
+  recap: PilotRecap;
+  /** The Home line's own state, whose text titles the sheet. */
+  notice: PilotEndNotice;
+  /** A co-owner: set to the creator's name, no plan action. Null for the creator. */
+  manager: string | null;
+}
+
+/**
+ * The `pilot_recap_due` detector: PILOT_END is on, the pilot's `stage` is d7, d1 or end, the recap would show a card, and
+ * the person has neither paid nor been revoked (then there is no running pilot). The server's ledger keeps it to once
+ * per person (`ONCE_MOMENTS`). A co-owner gets the shared recap and the creator's name.
+ */
+export function pilotRecapSheetOf(billing: BillingOverview | null | undefined, me: Pick<Me, 'profiles' | 'user'>, now: Date): PilotRecapSheet | null {
+  if (!billing || !pilotEndOn(billing)) return null;
+  const notice = pilotEndNoticeOf(billing, me, now);
+  if (!notice) return null;
+  const inWindow = (stage: PilotStage | null | undefined) => PILOT_RECAP_SHEET_STAGES.some((s) => s === stage);
+  const pilot = billingPilotOf(billing);
+  if (pilot) {
+    const recap = pilotRecapOf(billing);
+    return notice.kind === 'running' && inWindow(pilot.stage) && recapShownOf(recap) ? { recap, notice, manager: null } : null;
+  }
+  const shared = (billing.sharedPilotRecap ?? null) as Schemas['BillingSharedPilotRecap'] | null;
+  const owned = coOwnedPilotOf(me);
+  if (notice.kind === 'coOwner' && shared && owned && inWindow(shared.stage) && recapShownOf(shared)) return { recap: shared, notice, manager: owned.manager };
+  return null;
+}
+
 // ---- Hiding the Home line for 3 days --------------------------------------------------------------------------
 
 const HIDE_STORE = 'mutaba3a-pilot-line-hidden';

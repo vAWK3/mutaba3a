@@ -6226,3 +6226,6 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `store-contract-expenses.ts` (memory and Prisma): `firstReadyByExpenseIds` picks proof of payment over unread over bill, drops deleted receipts, is scoped to the profile, empty input.
 - `routes-document-first.test.ts`: list rows carry `firstReceipt`, null without a receipt. `BillChip.test.tsx`: label in ar/en/he, nothing for other kinds.
 - Not run: recorded QA; Prisma contract run against Postgres (CI `test:db`).
+## Pilot recap sheet (MUT-1697 M1)
+- `pilotEnd.test.ts` (`pilotRecapSheetOf`: stages, PILOT_END off, empty recap, no pilot, co-owner), `pilotRecapSheet.test.tsx` (candidate named, title and figures, Later/Choose a plan/Esc answers, co-owner Done, not chosen, PILOT_END off), `portalMoments.test.ts` facts.
+- QA: `portal.pilot.recap-moment` (spec written, not run: the machine was AMBER, recording left to QA).

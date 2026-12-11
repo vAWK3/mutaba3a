@@ -3,6 +3,12 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — The recap sheet at 7 days (MUT-1697 M1, epic MUT-1101; behind PILOT_END)
+- Portal: `notice.pilot_recap` as a drawer over Home, once per person (the ledger, MUT-1696). Title is the Home line's sentence for the stage (`usePilotNoticeText`, extracted from `PilotEndLine`); the person's numbers in the figure type; the creator gets Choose a plan (the line's own `openUpgrade` path, answer `accept`) and Later; a co-owner gets "Managed by {name}" and Done (the shared recap, `sharedPilotRecap`). Esc, scrim and Done answer `ignored`. Entrance: the drawer's own (pilot-sheet), rows rising 50 ms apart; reduced motion shows the final pose. No new copy, all strings shipped (ar, en, he).
+- `pilot_recap_viewed` carries `place: sheet` once per opening (contract 2.94.0). Needs the `moments` feature: without the arbiter there is no ledger, so no sheet.
+- M2 (`notice.pilot_starter`) is not built: it waits for the Claude Design D2 motion.
+- Files: `src/hosted/shell/PilotRecapMoment.tsx`, `components/usePilotNoticeText.ts`, `components/PilotEndLine.tsx`, `data/pilotEnd.ts`, `moments/portalMoments.ts`, `moments/MomentsProvider.tsx`, `shell/HostedShell.tsx`, `hosted.css`, tests, `qa/features/portal/pilot.yaml` (`recap-moment`), `qa/specs/portal/pilot-end.spec.ts`, `qa/support/portalApi.ts`.
+
 ## 2026-12-11 — Pilot-end moments in the catalog: recap at 7 days, now on Starter (MUT-1696, epic MUT-1101; moments catalog 1.9.0, contract 2.94.0)
 - `notice.pilot_recap` and `notice.pilot_starter` (class `service`, phone + portal, interrupting, client detectors `pilot_recap_due` and `pilot_starter_due`, goal `moment_accepted`). Detected by the clients only while PILOT_END is on; the server decides nothing new.
 - Once per person across devices: `ONCE_MOMENTS` in `choose.ts` skips either sheet (reason `done`) when the ledger holds a `shown` or `answered` row for it on any channel; a `suppressed` row does not count. Not a catalog field, so the phone's catalog parser sees no new key.
