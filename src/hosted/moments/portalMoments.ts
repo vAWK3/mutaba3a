@@ -31,6 +31,8 @@ export const PORTAL_SURFACE_MOMENT_IDS = [
   'ask.invite_accountant',
   'ask.business_type',
   'notice.trial',
+  'notice.pilot_recap',
+  'notice.pilot_starter',
 ] as const;
 
 /** MUT-609: the invite-your-accountant offer, a tip-shaped card the server decides (`inviteAccountantEligible`). */

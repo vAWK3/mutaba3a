@@ -6,7 +6,7 @@
 ## 2026-12-11 — The letterhead picker with a live PDF preview, behind DOCUMENT_LOOK_V2 (MUT-1615, epic MUT-1611)
 - Server: `POST /v1/issuing/letterhead/preview/pdf` renders a fixed sample document (tax invoice, receipt or payment request; he/ar/en; the saved business details or a neutral sample) in the unsaved choices (style, accent, language, hand line, signer name, and the saved or no logo, signature, stamp) as a DRAFT PDF. No number is taken, nothing is stored or signed. 404 while `DOCUMENT_LOOK_V2` is off. `/v1/me` features gains `document_look`. API 1.377.0-mut1615.
 - Portal (only with `document_look`): the Defaults step shows the picker (three style cards with thumbnails drawn by the real renderer, six accent swatches with names, the signature card: signature image, signer name, stamp image, line to sign by hand) beside the real PDF, redrawn 300 ms after the last change; images save at once. On a phone the preview opens full screen. The HTML letterhead mock stays for the other steps and with the flag off.
-- `PdfPages` gains `keepPrevious`, `thumbnail`, an abort signal for `fetchPdf`, `data-stale`. Analytics contract 2.95.0: `letterhead_style_changed`, `letterhead_accent_changed`, `letterhead_signature_set`, `letterhead_preview_opened`.
+- `PdfPages` gains `keepPrevious`, `thumbnail`, an abort signal for `fetchPdf`, `data-stale`. Analytics contract 2.98.0: `letterhead_style_changed`, `letterhead_accent_changed`, `letterhead_signature_set`, `letterhead_preview_opened`.
 - Arabic and Hebrew text are the ux.md copy-deck drafts (the arabic-copy-pass has not run; Basel or a native reviewer approves).
 - Files: `server/src/issuing/sample.ts`, `server/src/routes/{issuing,me}.ts`, `server/src/{schemas,app,app-shell}.ts`, `server/src/auth/middleware.ts`, `src/hosted/pages/invoicing/{LetterheadDesign,LetterheadPreview,letterheadAccents,InvoicingSteps,InvoicingSetupPage,setupSteps}`, `src/hosted/components/PdfPages.tsx`, `src/hosted/{api/client,data/issuingQueries,analytics/portalAnalytics}`, i18n ar/en/he, `docs/analytics/events.json`; tests and `qa/features/portal/invoicing.yaml` (`letterhead-style`).
 
@@ -17,6 +17,12 @@
 - The PDF colour reader in tests now reads pdfkit's `scn` operators; before, the MUT-640 ink check read no colours at all.
 - Files: `server/src/issuing/pdf/{look.ts,styles.ts,styles-v1.ts,model.ts,labels.ts,render.ts}`, `server/src/{config.ts,app.ts,index.ts}`, `server/.env.example`, `server/infrastructure/terraform/{main.tf,variables.tf}`, `docs/operations/before-release.md`, tests `server/src/issuing/pdf/__tests__/{look.test.ts,gate-fixture.ts,gate.test.ts,pdf-inspection.ts}`, look strips and renderer in `.claude/designs/mut-1611/spike/`.
 
+## 2026-12-11 — Pilot-end moments in the catalog: recap at 7 days, now on Starter (MUT-1696, epic MUT-1101; moments catalog 1.9.0, contract 2.95.0)
+- `notice.pilot_recap` and `notice.pilot_starter` (class `service`, phone + portal, interrupting, client detectors `pilot_recap_due` and `pilot_starter_due`, goal `moment_accepted`). Detected by the clients only while PILOT_END is on; the server decides nothing new.
+- Once per person across devices: `ONCE_MOMENTS` in `choose.ts` skips either sheet (reason `done`) when the ledger holds a `shown` or `answered` row for it on any channel; a `suppressed` row does not count. Not a catalog field, so the phone's catalog parser sees no new key.
+- Analytics: both ids in the `moment` enums of `moment_shown` and `moment_answered`; `pilot_recap_viewed.place` gains `sheet`.
+- Phone catalog pin: sha256 row for 1.9.0 in `scripts/__tests__/moments-catalog.test.ts`. The portal lists the ids in `PORTAL_SURFACE_MOMENT_IDS` (not drawn until MUT-1697, so named in `exclude`).
+- Files: `server/src/moments/catalog.json`, `catalog.ts`, `choose.ts`, `docs/analytics/events.json`, `docs/moments/README.md`, `src/hosted/moments/portalMoments.ts`, `scripts/__tests__/moments-catalog.test.ts`.
 
 ## 2026-12-11 — The documents month menu lists only months with documents (MUT-1700, epic MUT-1585, API 1.376.0)
 - `GET /v1/issued-documents/counts` gains `months`: each month (`YYYY-MM` of the document date) with a document under the list's other filters (search, type, customer, Not sent), newest first, with its count. It never takes `from`/`to` or the chip, so choosing a month narrows the chips but not the menu. New store method `issuing.months` (memory: `countMonths`; Postgres: one `GROUP BY` over `issued_document_states`, the same WHERE as `counts`), registered in the store guard as an `issuing` read.
@@ -25,7 +31,7 @@
 - Not run locally: the Prisma contract (`test:db`, no local Postgres); CI runs it.
 - Files: `server/src/issuing/document-states.ts`, `server/src/repositories/{ports,memory,prisma}.ts`, `server/src/auth/store-guard.ts`, `server/src/routes/issuing.ts`, `server/src/schemas.ts`, `server/src/app.ts`, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`, `src/hosted/data/issuedListQuery.ts`, `src/hosted/pages/views/IssuedDocumentsTable.tsx`, tests (`document-states`, `store-contract-issued-states`, `routes-issuing-states`, `documentsListSearch`, `IssuedDocumentsList`, `IssuedBulkSend`).
 ## 2026-12-11 — MUT-1362 merged into main; analytics contract renumbered to 2.94.0
-- MUT-1663 took 2.93.0 on mac-main first, so the MUT-1363/MUT-1364 event changes ship together as contract 2.94.0 (the 2.92.0/2.93.0 numbers in the entries below were their branch numbers). 2.92.0 stays MUT-1696's.
+- MUT-1663 took 2.93.0 on mac-main first, so the MUT-1363/MUT-1364 event changes ship together as contract 2.94.0 (the 2.92.0/2.93.0 numbers in the entries below were their branch numbers). MUT-1696 takes 2.95.0 on its rebase.
 - Files: `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`.
 
 ## 2026-12-11 — Portal: «Also in {profile}» on To review and R8 pair cards in Books check (MUT-1365, epic MUT-1362; layout A)
@@ -59,7 +65,7 @@
 ## 2026-12-11 — The six pilot events carry the cohort (MUT-1663, epic MUT-751, contract 2.93.0)
 - `pilot_billing_opened`, `pilot_plans_viewed`, `pilot_contact_tapped`, `pilot_first_scan_saved`, `pilot_first_invoice_issued` and `pilot_usage_near_cap` gain `cohort` (`dec_2026` | `other`, the pilot-end events' enum), so PostHog can separate the Dec-2026 testers. The slug is still never sent; an unlisted cohort is `other`. ADR-298 D1 amended with an override log.
 - Portal: `trackPilotEvent` now requires `cohort` (`PilotEventProperties`), so no pilot event can leave without it; `PilotBilling.tsx` and `PilotMilestones.tsx` pass `pilotCohortOf(pilot.cohort)`. Phone (mutaba3a-flutter, same branch name): `pilot_billing_section.dart` and `pilot_moments.dart` pass `pilotCohortValue`, contract copy 2.93.0.
-- 2.92.0 is MUT-1696's (not yet merged); whichever lands second renumbers.
+- 2.95.0 is MUT-1696's (not yet merged); whichever lands second renumbers.
 - Files: `docs/analytics/events.json`, `src/hosted/analytics/portalAnalytics.ts`, `src/hosted/components/PilotBilling.tsx`, `src/hosted/shell/PilotMilestones.tsx`, tests (`analytics-taxonomy`, `BillingDrawer.pilot`, `PilotMilestones`), `qa/specs/portal/usage-analytics.spec.ts`, `qa/features/portal/usage-analytics.yaml`, `.claude/DECISIONS.md`, `.claude/designs/pilot-events-cohort.md`.
 - Left: the PostHog pilot dashboard (1200002) gets its `cohort = dec_2026` filters after the web release.
 
