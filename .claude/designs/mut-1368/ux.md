@@ -29,6 +29,8 @@ Names reuse what already ships where a key exists (marked *existing*). Arabic us
 | Team | الفريق | Team | צוות | Office profile settings section |
 | Partner / staff | شريك / موظف | Partner / Staff | שותף / עובד | Not «محاسب» for staff: in an accounting office everyone is one (D9) |
 | Writing switch (client side) | يضيف ويعدّل | Can add and edit | יכול להוסיף ולערוך | |
+| Client type (ADR-474 `BusinessType`) | شركة · مشتغل مرخّص · مشتغل معفى · شراكة · جمعية *(existing `taxIdentity.types.*`)* | Company · Licensed dealer · Exempt dealer · Partnership · Nonprofit | חברה · עוסק מורשה · עוסק פטור · שותפות · עמותה *(existing)* | Desk split and filter, a Type column |
+| Office invitation | دعوة العملاء · بريد المكتب · رابط الدعوة | Client invitations · Office email · Invite link | הזמנות לקוחות · אימייל המשרד · קישור הזמנה | Belongs to the office profile, never a person |
 | Writer mark | أضافها ‹المكتب› / عدّلها ‹المكتب› | Added by ‹office› / Edited by ‹office› | נוסף ע"י ‹משרד› / נערך ע"י ‹משרד› | Pattern of existing `employees.by` |
 
 ### 1.2 Where things live (ADR-472, B3; final)
@@ -114,7 +116,7 @@ More sheet (Reports, Client books) → desk list (All / My clients for owners; s
 ### F4 Team → set manager / invite / move clients (portal)
 - **Set manager (one client):** desk Manager ▾ cell (A, C) or Manager ▾ in the band (all) → drawer listing office members with role and client count, plus «بلا مسؤول».
 - **Bulk:** tick rows (owners only) → dark bar «‹n› محدد · تعيين المسؤول» → same drawer. Team › «نقل العملاء» moves all of one member's clients at once (the holiday / leaver case). B has no row ticks; Move clients covers bulk there.
-- **Invite:** Team › Staff › Invite → drawer: email, role (Partner / Staff), «كل العملاء» switch (Q3, pending Basel, marked in the wireframe). Limit reached: Invite stays, the drawer shows «وصلت إلى الحد: 5» (data line) and the plan's upgrade path is the existing plan-limit 409 flow.
+- **Invite:** Team › Staff › Invite → drawer: email, role (Partner / Staff), «كل العملاء» switch (decided, Basel 2026-12-11; also a switch per staff row in Team). Limit reached: Invite stays, the drawer shows «وصلت إلى الحد: 5» (data line) and the plan's upgrade path is the existing plan-limit 409 flow.
 - **Remove:** in-place confirm in the row: «إزالة لينا؟ 5 عملاء بلا مسؤول.» (consequence with a number, DESIGN.md).
 - Partners count «2 من 3», staff «3 من 5» are data lines (allowed).
 
@@ -199,6 +201,10 @@ No screen in any alternative carries a money total: the desk shows chips only, F
 | sharing.canWrite | يضيف ويعدّل | Can add and edit | יכול להוסיף ולערוך |
 | errors.save | تعذّر الحفظ. تحقّق من الاتصال وحاول مجدداً. | Couldn't save. Check your connection and try again. | לא ניתן לשמור. בדקו את החיבור ונסו שוב. |
 | common.offline | بلا اتصال | Offline | אין חיבור |
+| desk.cols.type | النوع | Type | סוג |
+| taxIdentity.types.* *(existing)* | شركة / مشتغل مرخّص / مشتغل معفى / شراكة / جمعية | Company / Licensed dealer / Exempt dealer / Partnership / Nonprofit | חברה / עוסק מורשה / עוסק פטור / שותפות / עמותה |
+| team.invites / officeEmail / inviteLink / copy | دعوة العملاء / بريد المكتب / رابط الدعوة / نسخ | Client invitations / Office email / Invite link / Copy | הזמנות לקוחות / אימייל המשרד / קישור הזמנה / העתקה |
+| sharing.inviteAccountant / officeEmailOrLink | دعوة محاسب / بريد المكتب أو رابط دعوته | Invite an accountant / Office's email or invite link | הזמנת רואה חשבון / האימייל או קישור ההזמנה של המשרד |
 | common.notFound | هذه الصفحة غير موجودة | Not found | הדף לא נמצא |
 | clientBooks.prev / next | العميل السابق: {client} / العميل التالي: {client} | Previous client: {client} / Next client: {client} | הלקוח הקודם: {client} / הלקוח הבא: {client} |
 | clientBooks.position | {a} من {b} | {a} of {b} | {a} מתוך {b} |
@@ -253,7 +259,7 @@ Arabic plurals ({n} إيصالات / عملاء) go through the existing plural 
 - **Q-A (copy):** brief asked for «دفاتر الزبائن»; the shipped key says «دفاتر العملاء». This UX keeps «العملاء» (D1). Confirm with Basel if he meant to rename.
 - **Q-B (phone offline):** does the Flutter expense sheet already queue offline saves? If yes, the waiting-to-send mark; if no, keep the draft and disable Save with «بلا اتصال».
 - **§17.2 amended by D6:** owed-to-the-office figure moves from the desk row to Fees; desk shows only «أتعاب متأخرة».
-- **Q3 (auditor "All clients")** shown as a switch in the invite drawer, tagged pending.
+- **Q3 (auditor "All clients")** decided: a switch per staff member (invite drawer and Team rows).
 - **Fee without a link:** blocked in the drawer (link first). Alternative: allow and post to an auto-created customer. Recommend blocked, since the link is made automatically in nearly every case.
 
 ## 10. QA scenario mapping (§22)
@@ -304,8 +310,15 @@ Each finding names its principle. **Applied** = changed in `wireframes.html`. **
 4. **Press feedback** on rows and band buttons, off under reduced motion.
 5. A's card is marked as his pick, and its cost line now says the list is out of sight while in a book, with the arrows as the way across. Nothing else in A changed: the desk table, Fees, Team, office books, client-owner screens and states are as he saw them.
 
+### Corrections and answers from Basel, 2026-12-11 (after the pick)
+
+6. **Access belongs to the office profile, by invitation** ("accountant is scoped to profile, not to user"). The client owner's Sharing lists the office by name and «+ دعوة محاسب» invites an office by its email or invite link; the pending row shows the office, never a person. The desk never says "shared with ‹person›". Team gains a «دعوة العملاء» section with the office's email and invite link; staff reach clients only through the office (members), with no per-person client invites. Brief §14.0 and ADR-512 d4 say the same.
+7. **Clients split by business type** (ADR-474 `BusinessType`). The desk has a type segment beside All / My clients (All · Company · Licensed dealer · Exempt dealer · Partnership · Nonprofit, each with its count of the person's own clients) and a Type column; the phone list has the same segment as a scrolling row, and the type under each client's name. The ‹ › arrows and the «n من m» position follow the type filter too (Company: «1 من 2»). The seeded 12 clients span all five types (4 licensed dealers, 3 exempt dealers, 2 companies, 2 partnerships, 1 nonprofit; the nonprofit «جمعية الأمل الخيرية» replaces the yoga studio). Labels reuse the shipped `hosted.taxIdentity.types.*` keys: Arabic «مشتغل مرخّص» / «مشتغل معفى», not «عوسك مورشه» / «عوسك فطور» as the request spelled them; changing those is an app-wide copy change for the Arabic pass, not this epic.
+8. **"All clients" is decided:** the pending tag is gone; Team shows a switch on each staff row (Iyad on by default), and the invite drawer has the same switch.
+9. **Basel's six answers are final** and are written into shape.md (Decided), Part II (§13.5 creator's plan only, §14.2, §15.2, §16.1, §16.3, §17.5) and ADR-512. None of them changes a screen beyond item 8.
+
 ## 14. Hand-off to the moments-designer
 
-- **State inventory:** §4 (unchanged by the refinement, plus: the band's arrows have first / middle / last / single-client states; single client hides them).
-- **Placeholders:** §8, plus `[D? motion: book opens from row / steps from arrow side]` (AD9) and `[D? haptic: expense saved]` (AD12).
+- **State inventory:** §4, plus: the band's arrows have first / middle / last / single-client states (single client hides them); the desk's type segment has a type with no clients (table with headers and no rows); Team's all-clients switch on/off; the client owner's Sharing has an office invite pending.
+- **Placeholders:** §8, plus `[D? icon: mail]` and `[D? icon: link]` (Team's office invitation rows), `[D? logo: office]` (the client owner's Sharing), plus `[D? motion: book opens from row / steps from arrow side]` (AD9) and `[D? haptic: expense saved]` (AD12).
 - **Wireframe:** `wireframes.html`, alternative A (the other two stay for reference).

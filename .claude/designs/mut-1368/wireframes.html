@@ -168,6 +168,8 @@ label.l{font-size:13px;color:var(--ink2);display:block;margin-bottom:4px}
 .p-sec{margin:14px 16px 6px;font-size:13px;color:var(--ink2)}
 .p-field{margin:0 16px 10px}
 .p-seg{margin:0 16px 10px;display:flex}
+.p-types{margin:0 0 10px;padding:0 16px;overflow-x:auto;white-space:nowrap}
+.p-types .seg button{font-size:13px;padding:4px 10px}
 .p-seg .seg{width:100%}.p-seg .seg button{flex:1}
 </style>
 </head>
@@ -206,7 +208,7 @@ label.l{font-size:13px;color:var(--ink2);display:block;margin-bottom:4px}
       run: 'سجّل كمستحق ({n})', posted: 'سُجّل', period: 'الفترة', vat: 'ضريبة القيمة المضافة', replies: 'ردود العملاء', toFile: 'إيصالات للتسجيل',
       open: 'فتح', prevC: 'العميل السابق', nextC: 'العميل التالي', switchTo: 'تبديل الدفتر', officeRow: '{o} · المكتب', settings: 'الإعدادات',
       thesis: 'الفكرة', best: 'الأفضل في', cost: 'الكلفة', learns: 'يتعلّم من', recommended: 'موصى به', chosen: 'اختيار باسل · 11 كانون الأول', legend: 'المربعات المنقطة D? أماكن لأيقونات أو صور يصممها Claude Design لاحقاً؛ مرّر المؤشر لقراءة ما يملأها. لا أيقونات مرسومة هنا.',
-      chooseCust: 'اختر زبوناً', addedOn: 'أضافها {o} · {d} {t}', moreSheet: 'المزيد', ways: 'طرق التسجيل', perService: 'لكل خدمة'
+      chooseCust: 'اختر زبوناً', colType: 'النوع', COMPANY: 'شركة', LICENSED: 'مشتغل مرخّص', EXEMPT: 'مشتغل معفى', PARTNERSHIP: 'شراكة', NONPROFIT: 'جمعية', invClients: 'دعوة العملاء', officeEmail: 'بريد المكتب', inviteLink: 'رابط الدعوة', copy: 'نسخ', inviteAcct: 'دعوة محاسب', pendingAcc: 'بانتظار القبول', officeEmailOrLink: 'بريد المكتب أو رابط دعوته', addedOn: 'أضافها {o} · {d} {t}', moreSheet: 'المزيد', ways: 'طرق التسجيل', perService: 'لكل خدمة'
     },
     en: {
       page: "MUT-1368 · The accountant's office: three alternatives", alt: 'Alternative', surf: 'Surface', office: 'Office', owner: 'Business owner',
@@ -230,7 +232,7 @@ label.l{font-size:13px;color:var(--ink2);display:block;margin-bottom:4px}
       run: 'Record as owed ({n})', posted: 'Recorded', period: 'Period', vat: 'VAT', replies: 'Client replies', toFile: 'Receipts to record',
       open: 'Open', prevC: 'Previous client', nextC: 'Next client', switchTo: 'Switch book', officeRow: '{o} · office', settings: 'Settings',
       thesis: 'Thesis', best: 'Best at', cost: 'Costs', learns: 'Learns from', recommended: 'Recommended', chosen: "Basel's pick · 11 December", legend: 'Dashed D? boxes mark where a Claude Design icon or image goes; hover to read what fills it. No icons are drawn here.',
-      chooseCust: 'Choose a customer', addedOn: 'Added by {o} · {d} {t}', moreSheet: 'More', ways: 'Ways to log', perService: 'Per service'
+      chooseCust: 'Choose a customer', colType: 'Type', COMPANY: 'Company', LICENSED: 'Licensed dealer', EXEMPT: 'Exempt dealer', PARTNERSHIP: 'Partnership', NONPROFIT: 'Nonprofit', invClients: 'Client invitations', officeEmail: 'Office email', inviteLink: 'Invite link', copy: 'Copy', inviteAcct: 'Invite an accountant', pendingAcc: 'Pending', officeEmailOrLink: "Office's email or invite link", addedOn: 'Added by {o} · {d} {t}', moreSheet: 'More', ways: 'Ways to log', perService: 'Per service'
     }
   };
 
@@ -250,27 +252,29 @@ label.l{font-size:13px;color:var(--ink2);display:block;margin-bottom:4px}
   };
 
   var OFFICE = 'مكتب حداد وخوري';
-  var MEM = [
+  var MEM;
+  function seedMembers() { return [
     { id: 'sami', n: 'سامي حداد', r: 'partner', me: true },
     { id: 'rana', n: 'رنا خوري', r: 'partner' },
     { id: 'iyad', n: 'إياد منصور', r: 'staff', all: true },
     { id: 'lina', n: 'لينا عودة', r: 'staff' },
     { id: 'maryam', n: 'مريم سليمان', r: 'staff' }
-  ];
+  ]; }
+  MEM = seedMembers();
   function seedClients() {
     return [
-      { id: '1001', n: 'مطعم الزيتونة', m: 'lina', att: ['due', 3], fee: [450, 1], cu: 'مطعم الزيتونة', ow: 450, nx: [1, 0] },
-      { id: '1002', n: 'كراج أبو علي', m: 'rana', att: ['file', 4], fee: [700, 2], cu: 'كراج أبو علي', ow: 0, nx: [1, 0] },
-      { id: '1003', n: "צבע ושות' בע\"מ", m: 'sami', att: null, fee: [3500, 12], cu: "צבע ושות'", ow: 0, nx: [1, 3] },
-      { id: '1004', n: 'صيدلية النور', m: 'lina', att: ['late', 2], fee: [600, 1], cu: 'صيدلية النور', ow: 1200, late: true, nx: [1, 0] },
-      { id: '1005', n: 'מאפיית הגליל', m: 'maryam', att: ['reply'], fee: [500, 2], cu: 'מאפיית הגליל', ow: 0, nx: [1, 1] },
-      { id: '1006', n: 'استوديو رنين للتصميم', m: 'lina', att: ['ro'], ro: 'off', fee: [350, 1], cu: 'رنين للتصميم', ow: 350, nx: [1, 0] },
-      { id: '1007', n: 'ورشة نجارة الأخوين', m: 'sami', att: null, fee: [650, 2], cu: null, ow: 0, nx: null },
-      { id: '1008', n: 'עו"ד מיכל לוי', m: 'rana', att: null, fee: [400, 1], cu: 'מיכל לוי', ow: 0, nx: [1, 0] },
-      { id: '1009', n: 'مخبز السنابل', m: 'lina', att: ['ro'], ro: 'plan', fee: null, cu: 'مخبز السنابل', ow: 900, late: true, nx: null },
-      { id: '1010', n: 'شركة البناء الحديث م.ض', m: 'sami', att: ['file', 12], fee: [1200, 1], cu: 'البناء الحديث', ow: 0, nx: [1, 0] },
-      { id: '1011', n: 'סטודיו יוגה שקד', m: 'maryam', att: null, fee: [2400, 12], cu: 'יוגה שקד', ow: 0, nx: [1, 5] },
-      { id: '1012', n: 'محل ورود ياسمين', m: null, att: null, fee: null, cu: 'ورود ياسمين', ow: 0, nx: null }
+      { id: '1001', tp: 'LICENSED', n: 'مطعم الزيتونة', m: 'lina', att: ['due', 3], fee: [450, 1], cu: 'مطعم الزيتونة', ow: 450, nx: [1, 0] },
+      { id: '1002', tp: 'LICENSED', n: 'كراج أبو علي', m: 'rana', att: ['file', 4], fee: [700, 2], cu: 'كراج أبو علي', ow: 0, nx: [1, 0] },
+      { id: '1003', tp: 'COMPANY', n: "צבע ושות' בע\"מ", m: 'sami', att: null, fee: [3500, 12], cu: "צבע ושות'", ow: 0, nx: [1, 3] },
+      { id: '1004', tp: 'LICENSED', n: 'صيدلية النور', m: 'lina', att: ['late', 2], fee: [600, 1], cu: 'صيدلية النور', ow: 1200, late: true, nx: [1, 0] },
+      { id: '1005', tp: 'PARTNERSHIP', n: 'מאפיית הגליל', m: 'maryam', att: ['reply'], fee: [500, 2], cu: 'מאפיית הגליל', ow: 0, nx: [1, 1] },
+      { id: '1006', tp: 'EXEMPT', n: 'استوديو رنين للتصميم', m: 'lina', att: ['ro'], ro: 'off', fee: [350, 1], cu: 'رنين للتصميم', ow: 350, nx: [1, 0] },
+      { id: '1007', tp: 'PARTNERSHIP', n: 'ورشة نجارة الأخوين', m: 'sami', att: null, fee: [650, 2], cu: null, ow: 0, nx: null },
+      { id: '1008', tp: 'LICENSED', n: 'עו"ד מיכל לוי', m: 'rana', att: null, fee: [400, 1], cu: 'מיכל לוי', ow: 0, nx: [1, 0] },
+      { id: '1009', tp: 'EXEMPT', n: 'مخبز السنابل', m: 'lina', att: ['ro'], ro: 'plan', fee: null, cu: 'مخبز السنابل', ow: 900, late: true, nx: null },
+      { id: '1010', tp: 'COMPANY', n: 'شركة البناء الحديث م.ض', m: 'sami', att: ['file', 12], fee: [1200, 1], cu: 'البناء الحديث', ow: 0, nx: [1, 0] },
+      { id: '1011', tp: 'NONPROFIT', n: 'جمعية الأمل الخيرية', m: 'maryam', att: null, fee: [2400, 12], cu: 'جمعية الأمل', ow: 0, nx: [1, 5] },
+      { id: '1012', tp: 'EXEMPT', n: 'محل ورود ياسمين', m: null, att: null, fee: null, cu: 'ورود ياسمين', ow: 0, nx: null }
     ];
   }
   function seedEntries() {
@@ -286,7 +290,7 @@ label.l{font-size:13px;color:var(--ink2);display:block;margin-bottom:4px}
   var S = {
     alt: 'A', lang: 'ar', theme: 'light', surf: 'office', st: 'normal',
     clients: seedClients(), entries: seedEntries(), sel: {}, posted: {},
-    d: { scr: 'desk', tab: 'clients', client: '1001', drawer: null, pop: null, filter: 'all', flash: null, edit: null, feeClient: null, cad: 1, cust: null, mgrFor: null, member: null },
+    d: { scr: 'desk', tab: 'clients', client: '1001', drawer: null, pop: null, filter: 'all', type: 'all', flash: null, edit: null, feeClient: null, cad: 1, cust: null, mgrFor: null, member: null },
     p: { scr: 'more', client: '1001', flash: null, filter: 'all', tab: 'todo' },
     c: { d: 'exp', p: 'exp', write: true, open: null }
   };
@@ -321,9 +325,19 @@ label.l{font-size:13px;color:var(--ink2);display:block;margin-bottom:4px}
   function visibleClients() {
     if (S.st === 'empty') return [];
     var list = S.clients;
+    if (S.d.type && S.d.type !== 'all') list = list.filter(function (c) { return c.tp === S.d.type; });
     if (isStaff()) return list.filter(function (c) { return c.m === 'lina'; });
     if (S.d.filter === 'mine') return list.filter(function (c) { return c.m === 'sami'; });
     return list;
+  }
+  var TYPES = ['COMPANY', 'LICENSED', 'EXEMPT', 'PARTNERSHIP', 'NONPROFIT'];
+  /* Basel 2026-12-11: clients split by business type (ADR-474 BusinessType); counts are of the person's own clients */
+  function typeSeg() {
+    var base = S.st === 'empty' ? [] : S.clients.filter(function (c) { return isStaff() ? c.m === 'lina' : (S.d.filter !== 'mine' || c.m === 'sami'); });
+    var opts = [['all', t('all') + ' <span class="num">' + base.length + '</span>']].concat(TYPES.map(function (k) {
+      return [k, t(k) + ' <span class="num">' + base.filter(function (c) { return c.tp === k; }).length + '</span>'];
+    }));
+    return seg('D:type', opts, S.d.type || 'all');
   }
   function roOf(c) {
     if (!c) return null;
@@ -407,19 +421,20 @@ label.l{font-size:13px;color:var(--ink2);display:block;margin-bottom:4px}
     var h = '<div class="head" style="margin-top:0">';
     if (!isStaff()) h += seg('D:filter', [['all', t('all')], ['mine', t('mine')]], S.d.filter);
     h += '<span class="field" style="min-width:320px">' + ph('icon: search') + t('search') + '</span></div>';
+    h += '<div class="head" style="margin-top:-6px">' + typeSeg() + '</div>';
     var n = Object.keys(S.sel).filter(function (k) { return S.sel[k]; }).length;
     if (n) h += '<div class="bulk"><span>' + t('selected', { n: n }) + '</span><span class="sp"></span><button class="btn sm" type="button" data-a="D:bulk">' + t('setManager') + '</button></div>';
     return h;
   }
   function clientTable() {
     var rows = visibleClients();
-    if (!rows.length) return emptyDesk();
+    if (!rows.length && (S.st === 'empty' || !S.d.type || S.d.type === 'all')) return emptyDesk();
     var owner = !isStaff();
-    var h = filterRow() + '<table><thead><tr>' + (owner ? '<th style="width:40px"></th>' : '') + '<th style="width:70px">' + t('colNo') + '</th><th>' + t('colClient') + '</th><th></th><th>' + t('colManager') + '</th></tr></thead><tbody>';
+    var h = filterRow() + '<table><thead><tr>' + (owner ? '<th style="width:40px"></th>' : '') + '<th style="width:70px">' + t('colNo') + '</th><th>' + t('colClient') + '</th><th>' + t('colType') + '</th><th></th><th>' + t('colManager') + '</th></tr></thead><tbody>';
     rows.forEach(function (c) {
       h += '<tr class="click' + (S.d.flash === c.id ? ' flash' : '') + '" data-a="D:open:' + c.id + '">' +
         (owner ? '<td><button class="cb" role="checkbox" type="button" aria-checked="' + !!S.sel[c.id] + '" aria-label="' + esc(c.n) + '" data-a="D:sel:' + c.id + '">' + (S.sel[c.id] ? '✓' : '') + '</button></td>' : '') +
-        '<td class="num">' + c.id + '</td><td>' + bdi(c.n) + '</td><td>' + attChip(c) + '</td><td>' +
+        '<td class="num">' + c.id + '</td><td>' + bdi(c.n) + '</td><td class="small muted">' + t(c.tp) + '</td><td>' + attChip(c) + '</td><td>' +
         (owner ? '<button class="link" type="button" data-a="D:mgr:' + c.id + '">' + mgrName(c) + ' ▾</button>' : mgrName(c)) + '</td></tr>';
     });
     return h + '</tbody></table>';
@@ -566,12 +581,15 @@ label.l{font-size:13px;color:var(--ink2);display:block;margin-bottom:4px}
         }
         return '<div class="rowline"><span class="avatar" style="width:36px;height:36px" title="[D? avatar]">D?</span><span class="sp">' + bdi(m.n) + (m.me ? ' <span class="muted small">· ' + t('you') + '</span>' : '') + '<div class="small muted">' + (m.all ? t('allClients') : t('nClients', { n: n })) + '</div></span>' +
           (m.r === 'staff' && n ? '<button class="link" type="button" data-a="D:move:' + m.id + '">' + t('moveClients') + '</button>' : '') +
+          (m.r === 'staff' ? '<span class="small muted">' + t('allClients') + '</span><button class="switch" role="switch" type="button" aria-checked="' + !!m.all + '" aria-label="' + esc(t('allClients') + ': ' + m.n) + '" data-a="D:all:' + m.id + '"></button>' : '') +
           (m.me ? '' : '<button class="link" type="button" data-a="D:member:' + m.id + '">' + t('remove') + '</button>') + '</div>';
       }).join('');
     }
     return '<div class="content" style="max-width:820px"><div class="head"><button class="link" type="button" data-a="D:desk">' + BK() + ' ' + t('deskTitle') + '</button></div>' +
       '<div class="head"><h2>' + bdi(t('settingsOf', { o: OFFICE })) + '</h2></div>' +
       '<div class="tabs" style="margin-bottom:14px">' + ['settings', 'sharing', 'team'].map(function (k) { return '<button type="button" class="' + (k === 'team' ? 'on' : '') + '" data-a="D:noop">' + t(k) + '</button>'; }).join('') + '</div>' +
+      '<div class="section"><h3>' + t('invClients') + '</h3><div class="rowline">' + ph('icon: mail') + '<span class="sp">' + t('officeEmail') + '<div class="small muted" dir="ltr" style="text-align:start">clients@haddad-khoury.co.il</div></span></div>' +
+      '<div class="rowline">' + ph('icon: link') + '<span class="sp">' + t('inviteLink') + '<div class="small muted" dir="ltr" style="text-align:start">mtb3a.com/o/haddad-khoury</div></span><button class="link" type="button" data-a="D:noop">' + t('copy') + '</button></div></div><br>' +
       '<div class="section"><div class="head" style="margin:0"><h3 style="margin:0">' + t('partners') + '</h3><span class="muted small num">' + t('of', { a: partners.length, b: 3 }) + '</span></div>' + rows(partners) + '</div><br>' +
       '<div class="section"><div class="head" style="margin:0"><h3 style="margin:0">' + t('staff') + '</h3><span class="muted small num">' + t('of', { a: staff.length, b: 5 }) + '</span><span class="sp"></span><button class="btn sm primary" type="button" data-a="D:invite">' + t('invite') + '</button></div>' + rows(staff) + '</div></div>';
   }
@@ -580,7 +598,7 @@ label.l{font-size:13px;color:var(--ink2);display:block;margin-bottom:4px}
     return '<div class="scrim" data-a="D:close"></div><div class="drawer" role="dialog" aria-label="' + t('invite') + '"><header>' + t('invite') + '<button class="x" type="button" data-a="D:close" aria-label="' + t('cancel') + '">✕</button></header><div class="body">' +
       '<div><label class="l">' + t('email') + '</label><div class="field" dir="ltr">nour@haddad-khoury.co.il</div></div>' +
       '<div><label class="l">' + t('role') + '</label>' + seg('D:noop', [['p', t('partner')], ['s', t('staffOne')]], 's') + '</div>' +
-      '<div class="rowline"><span class="sp">' + t('allClients') + ' <span class="badge b-warn">Q3</span></span><button class="switch" role="switch" aria-checked="false" type="button" data-a="D:noop" aria-label="' + t('allClients') + '"></button></div>' +
+      '<div class="rowline"><span class="sp">' + t('allClients') + '</span><button class="switch" role="switch" aria-checked="false" type="button" data-a="D:noop" aria-label="' + t('allClients') + '"></button></div>' +
       '</div><footer><span class="left"></span><button class="btn" type="button" data-a="D:close">' + t('cancel') + '</button><button class="btn primary" type="button" data-a="D:close">' + t('invite') + '</button></footer></div>';
   }
   function moveDrawer() {
@@ -664,7 +682,10 @@ label.l{font-size:13px;color:var(--ink2);display:block;margin-bottom:4px}
       return h + '<div class="content" style="max-width:820px"><div class="head"><h2>' + bdi(t('settingsOf', { o: c.n })) + '</h2></div>' +
         '<div class="tabs" style="margin-bottom:14px"><button type="button" data-a="C:noop">' + t('settings') + '</button><button type="button" class="on" data-a="C:noop">' + t('sharing') + '</button></div>' +
         '<div class="section"><h3>' + t('accountants') + '</h3><div class="rowline">' + ph('logo: office') + '<span class="sp">' + bdi(OFFICE) + '<div class="small muted">' + t('canWrite') + '</div></span>' +
-        '<button class="switch" role="switch" type="button" aria-checked="' + S.c.write + '" aria-label="' + t('canWrite') + '" data-a="C:write"></button></div></div></div>';
+        '<button class="switch" role="switch" type="button" aria-checked="' + S.c.write + '" aria-label="' + t('canWrite') + '" data-a="C:write"></button></div>' +
+        (S.c.inv === 'sent' ? '<div class="rowline">' + ph('logo: office') + '<span class="sp">' + bdi('مكتب الناصرة للمحاسبة') + '<div class="small muted">' + t('canWrite') + '</div></span><span class="badge b-neu">' + t('pendingAcc') + '</span></div>' : '') +
+        (S.c.inv === 'open' ? '<div class="rowline"><div class="field sp" dir="ltr">office@nasra-cpa.co.il</div><button class="btn sm primary" type="button" data-a="C:inv:sent">' + t('invite') + '</button></div><p class="small muted" style="margin:4px 0 0">' + t('officeEmailOrLink') + '</p>' :
+          S.c.inv === 'sent' ? '' : '<div class="rowline"><button class="link" type="button" data-a="C:inv:open">+ ' + t('inviteAcct') + '</button></div>') + '</div></div>';
     }
     h += '<div class="content"><div class="head"><h2>' + t('expenses') + '</h2><span class="field">' + mon(11) + ' 2026 ▾</span><span class="sp"></span><button class="btn primary" type="button" data-a="C:noop">' + t('record') + '</button></div>';
     h += '<table><thead><tr><th>' + t('date') + '</th><th>' + t('vendor') + '</th><th>' + t('category') + '</th><th>' + t('amount') + '</th><th style="width:70px"></th></tr></thead><tbody>';
@@ -686,7 +707,7 @@ label.l{font-size:13px;color:var(--ink2);display:block;margin-bottom:4px}
   function pRowsClients(list) {
     if (!list.length) return '<div class="empty">' + ph('still: empty desk') + '<h3>' + t('emptyTitle') + '</h3><p class="muted small">' + t('emptyOr') + '</p></div>';
     return '<div class="p-list">' + list.map(function (c) {
-      return '<button class="p-row" type="button" data-a="P:open:' + c.id + '"><span class="g"><div>' + bdi(c.n) + '</div><div class="small muted"><span class="num">' + c.id + '</span> · ' + (mem(c.m) ? bdi(mem(c.m).n) : t('noManager')) + '</div></span>' + attChip(c) + '</button>';
+      return '<button class="p-row" type="button" data-a="P:open:' + c.id + '"><span class="g"><div>' + bdi(c.n) + '</div><div class="small muted"><span class="num">' + c.id + '</span> · ' + t(c.tp) + ' · ' + (mem(c.m) ? bdi(mem(c.m).n) : t('noManager')) + '</div></span>' + attChip(c) + '</button>';
     }).join('') + '</div>';
   }
   function phoneOffice() {
@@ -703,6 +724,7 @@ label.l{font-size:13px;color:var(--ink2);display:block;margin-bottom:4px}
       if (S.alt === 'C' && !isStaff()) h += '<div class="p-seg">' + seg('P:tab', [['todo', t('todo')], ['clients', t('clients')]], p.tab) + '</div>';
       else if (!isStaff()) h += '<div class="p-seg">' + seg('D:filter', [['all', t('all')], ['mine', t('mine')]], S.d.filter) + '</div>';
       h += '<div class="p-field"><div class="field">' + ph('icon: search') + t('search') + '</div></div>';
+      if (S.st !== 'empty') h += '<div class="p-types">' + typeSeg() + '</div>';
       var list = visibleClients();
       if (S.alt === 'C' && p.tab === 'todo' && !isStaff()) list = list.filter(function (x) { return x.att && !roOf(x); });
       return h + pRowsClients(list) + '<div style="height:40px"></div>';
@@ -766,7 +788,7 @@ label.l{font-size:13px;color:var(--ink2);display:block;margin-bottom:4px}
   }
 
   function resetSurfaces() {
-    S.d = { scr: 'desk', tab: S.alt === 'C' ? 'todo' : 'clients', client: '1001', drawer: null, pop: null, filter: 'all', flash: null, edit: null, feeClient: null, cad: 1, cust: null, mgrFor: null, member: null, officeTab: 'income' };
+    S.d = { scr: 'desk', tab: S.alt === 'C' ? 'todo' : 'clients', client: '1001', drawer: null, pop: null, filter: 'all', type: 'all', flash: null, edit: null, feeClient: null, cad: 1, cust: null, mgrFor: null, member: null, officeTab: 'income' };
     S.p = { scr: 'more', client: '1001', flash: null, tab: 'todo' };
     S.sel = {};
     S.posted = {};
@@ -775,9 +797,11 @@ label.l{font-size:13px;color:var(--ink2);display:block;margin-bottom:4px}
     S.st = st;
     S.entries = seedEntries();
     S.clients = seedClients();
+    MEM = seedMembers();
     S.c.write = true;
     S.c.p = 'exp';
     S.c.open = null;
+    S.c.inv = null;
     resetSurfaces();
     if (S.surf === 'client') { if (st === 'off') S.c.write = false; S.c.d = st === 'off' ? 'sharing' : 'exp'; return; }
     if (st === 'off') { openBoth('1006'); }
@@ -812,6 +836,9 @@ label.l{font-size:13px;color:var(--ink2);display:block;margin-bottom:4px}
     if (g === 'surf') { S.surf = k; applyState('normal'); return; }
     if (g === 'st') { applyState(k); return; }
     if (g === 'D' && k === 'filter') { S.d.filter = v; return; }
+    if (g === 'D' && k === 'type') { S.d.type = v; return; }
+    if (g === 'D' && k === 'all') { var mm = mem(v); if (mm) mm.all = !mm.all; return; }
+    if (g === 'C' && k === 'inv') { S.c.inv = v || 'open'; return; }
     if (g === 'D' && k === 'cad') { S.d.cad = Number(v); return; }
     if (g === 'P' && k === 'tab') { S.p.tab = v; return; }
     var d = S.d, p = S.p;

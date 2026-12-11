@@ -1,6 +1,6 @@
 # MUT-1368 Shape (epic-ops planner, 2026-12-11)
 
-Kept below Basel's epic text in Jira. Decisions already made by Basel are marked **decided** with their source; recommendations waiting for him are marked *pending Basel*.
+Kept below Basel's epic text in Jira. Decisions already made by Basel are marked **decided** with their source; his six answers of 2026-12-11 closed the open questions below.
 
 ## Problem
 
@@ -56,11 +56,11 @@ The Malafat repo (contract notes only); website and pricing page numbers beyond 
 - **Billing changes** on live subscriptions (Firm organisation binding, co-owner coverage). Before/after coverage counts.
 - **Contract**: the phone still reads `firm`; two-step removal.
 
-## Open product questions (recommended answer first)
+## Product questions (decided by Basel, 2026-12-11)
 
-1. *pending Basel* Existing grants on the day writing ships: become writing, with one notice to each client owner and a switch to turn it off in Sharing. Alternative: stay read-only until the owner turns writing on.
-2. *pending Basel* A shared profile's coverage (MUT-839): covered by the best plan among its owners, not only the creator's.
-3. *pending Basel* The auditor case: a staff member may be given "all clients" by an owner (no per-client manager needed). Alternative: managed clients only, as decided on 2026-12-09.
-4. *pending Basel* An accountant with no business profile when the office ships: MTB3A creates the office profile for them from the office name given at accountant set-up.
-5. *pending Basel* Billing a fee creates owed income only (the office issues its own invoice elsewhere or from Documents); a batch "issue all" comes later.
-6. *pending Basel* With writing on, the office sees every expense of the client, not only those with a receipt (ADR-258's narrow lifts for writing grants), so it can find and fix what it recorded.
+1. **Decided** (Basel 2026-12-11): Existing grants become writing, with one notice to each client owner and a switch to turn it off in Sharing.
+2. **Decided** (Basel 2026-12-11): A co-owned profile is covered by its creator's plan only (MUT-839 won't do); MUT-846 warns co-owners whenever that coverage is ending.
+3. **Decided** (Basel 2026-12-11): A staff member may be given "all clients" by an owner (a switch per staff member), for the auditor.
+4. **Decided** (Basel 2026-12-11): Set-up creates the office profile from the office name given at accountant set-up.
+5. **Decided** (Basel 2026-12-11): Billing a fee creates owed income only (the office issues its own invoice elsewhere or from Documents); a batch "issue all" comes later.
+6. **Decided** (Basel 2026-12-11): With writing on, the office sees every expense of the client, not only those with a receipt (ADR-258's narrow lifts for writing grants).
