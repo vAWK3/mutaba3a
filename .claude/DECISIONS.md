@@ -9764,3 +9764,10 @@ Context: MUT-1663 put `cohort` on the eleven pilot events, but the pilot dashboa
 2. `local_marker_clicked` (`action`: signup, app, sign_in, dismiss; `place`: bar, settings) is sent on the welcome's own cookieless instance (`countPublicPage`): nothing stored, no person id, release builds only (the gate behind `POSTHOG_KEY`). Contract 2.105.0.
 3. The bar fetches nothing until a person follows a link; the phone app link is the website's get-the-app page, a plain link.
 
+### ADR-160 / ADR-284 / ADR-184 addendum (MUT-1721, epic MUT-1368, 2026-12-11): the trial is 30 days and starts with Starter on (Basel, MUT-1368 B8, MUT-1721 comment 17077; overrides ADR-284's "no trial with Starter on" for new sign-ups; a note under ADR-512)
+
+- `TRIAL_DAYS` 14 → 30. `TRIAL_LOCK_DAYS` is `TRIAL_DAYS + 16` (46): the pre-Starter read-only window and the `ended` mail's stage keep their 16 days. With Starter on nothing locks; at day 30 the account is on Starter (`starterOrReadOnly`), with the Business-cap choice for more than one business.
+- A self-service sign-up (`signupAccountOutcome`, also the phone's device sign-up) and a co-owner invite's sign-up (`OWNER_INVITE_SIGNUP_TRIAL`) set `trialStartsAt` whatever `STARTER_PLAN` says. Held addresses (PENDING_REVIEW), the operator's release onto Starter, accountant-given trials (ADR-469) and Malafat sign-in keep their rules.
+- Trial mails: `ending-soon` on days 27–30, `ended` (names Starter) on days 30–43, `locking-soon` days 43–46 (never with Starter on).
+- Event `trial_started {plan: 'business', days}` is the API's second server event (`docs/analytics/events.json` `serverEvents`), a PostHog capture from a production API only, a log line elsewhere.
+

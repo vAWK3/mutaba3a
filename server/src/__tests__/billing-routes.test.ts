@@ -183,14 +183,14 @@ describe('GET /v1/billing (MUT-362)', () => {
     expect((await read(await coOwner.get())).coveredProfileIds).toEqual([coOwner.personalId]);
   });
 
-  it('shows the trial: its start, end (day 14) and lock date (day 30)', async () => {
+  it('shows the trial: its start, end (day 30) and lock date (day 46)', async () => {
     const h = harness();
     const u = await person(h);
     await h.store.billing.setTrialStart(u.userId, new Date(NOW.getTime() - 5 * DAY));
     expect((await read(await u.get())).trial).toEqual({
       startedAt: new Date(NOW.getTime() - 5 * DAY).toISOString(),
-      endsAt: new Date(NOW.getTime() + 9 * DAY).toISOString(),
-      lockAt: new Date(NOW.getTime() + 25 * DAY).toISOString(),
+      endsAt: new Date(NOW.getTime() + 25 * DAY).toISOString(),
+      lockAt: new Date(NOW.getTime() + 41 * DAY).toISOString(),
     });
   });
 
@@ -246,7 +246,7 @@ describe('GET /v1/billing currentPlan (MUT-702)', () => {
     const u = await person(h);
     await h.store.billing.setTrialStart(u.userId, new Date(NOW.getTime() - 3 * DAY));
     expect((await read(await u.get())).currentPlan).toBe('business');
-    await h.store.billing.setTrialStart(u.userId, new Date(NOW.getTime() - 20 * DAY));
+    await h.store.billing.setTrialStart(u.userId, new Date(NOW.getTime() - 36 * DAY));
     expect((await read(await u.get())).currentPlan).toBeNull();
   });
 
@@ -350,7 +350,7 @@ describe('POST /v1/billing/checkout-session (MUT-362)', () => {
     expect((await u.post(CHECKOUT, checkoutBody())).status).toBe(200);
     expect(h.checkout.checkoutSessions[0]!.subscription_data).toEqual({
       metadata: { mutaba3a_user_id: u.userId },
-      trial_end: Math.floor((NOW.getTime() + 10 * DAY) / 1000),
+      trial_end: Math.floor((NOW.getTime() + 26 * DAY) / 1000),
     });
   });
 
@@ -562,7 +562,7 @@ describe('the launch offer (MUT-525)', () => {
     expect(res.status).toBe(200);
     const params = h.checkout.checkoutSessions[0]!;
     expect(params.discounts).toEqual([{ coupon: 'mtb3a_launch_yearly_2026' }]);
-    expect(params.subscription_data).toEqual({ metadata: { mutaba3a_user_id: u.userId, mutaba3a_offer: 'launch-2026' }, trial_end: Math.floor((NOW.getTime() + 10 * DAY) / 1000) });
+    expect(params.subscription_data).toEqual({ metadata: { mutaba3a_user_id: u.userId, mutaba3a_offer: 'launch-2026' }, trial_end: Math.floor((NOW.getTime() + 26 * DAY) / 1000) });
     expect((params.custom_text?.submit as { message: string } | undefined)?.message).toMatch(/^عرض الإطلاق: \u2068₪195\u2069/);
     expect(h.checkout.couponReads).toEqual(['fresh:mtb3a_launch_yearly_2026']);
     expect((await billingAudit(h, u.personalId))[0]!.metadata).toMatchObject({ interval: 'year', offer: 'launch-2026' });

@@ -191,7 +191,7 @@ describe('resolveEntitlement', () => {
     });
 
     it('an expired checkout (incomplete_expired) is not paying, so the old trial still locks', () => {
-      const neverPaid = facts({ subscriptions: [sub({ status: 'incomplete_expired' })], trialStarts: new Map([[OWNER, daysFromNow(-40)]]) });
+      const neverPaid = facts({ subscriptions: [sub({ status: 'incomplete_expired' })], trialStarts: new Map([[OWNER, daysFromNow(-60)]]) });
       expect(resolveEntitlement(BUSINESS, neverPaid, NOW).state).toBe('LOCKED');
     });
 

@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — A new sign-up gets a 30-day Business trial, then Starter (MUT-1721, epic MUT-1368)
+- Why: Basel's B8 (MUT-1368) and MUT-1721 comment 17077: self-service and co-owner-invite sign-ups start on Business for 30 days; with Starter on (production) both passed a null trial on purpose.
+- `server/src/billing/entitlement.ts`: `TRIAL_DAYS` 30, `TRIAL_LOCK_DAYS` = `TRIAL_DAYS + 16`. `auth/self-service.ts` `signupAccountOutcome` no longer reads `starter`; `routes/owner-invites.ts` passes the trial with Starter on; `routes/account-setup.ts` and `routes/device-sessions.ts` follow.
+- `server/src/billing/trial-events.ts` (new), `app.ts`, `index.ts`: `trial_started {plan, days}` (log line, PostHog from production); `docs/analytics/events.json` `serverEvents`.
+- Portal: the welcome headline says 30 days in ar/en/he and `BillingDrawer.tsx`'s constant follows. QA: `qa/specs/portal-live/billing.spec.ts` and its catalog entries use the new numbers.
+- Tests: entitlement (day 29 trial, day 31 Starter, lock on day 46), trial mail stages shifted 16 days, self-service outcome, owner-invite sign-up with Starter on, open sign-up.
+
 ## 2026-12-11 — Closing Help after a guide gives focus back to the ? (MUT-1243 follow-up)
 - Why: release QA (`portal.help.page-help`) found focus lost after Help → a guide → back → Esc. A guide replaces Help and Help is rebuilt on the way back, so each drawer's trigger was a button inside the drawer it replaced, gone by the time it closed.
 - `src/components/ui/drawer/useDrawerFocus.ts`: each open panel keeps a return chain (its trigger, then the chain of the drawer that held the trigger, at most 8). On close, focus goes to the first one still on the page. A trigger that is still there wins as before.
