@@ -4622,6 +4622,12 @@ export class MemoryLedgerStore implements LedgerStore {
       const c = this.custs.get(id);
       return c && c.organizationId === organizationId ? { ...c } : null;
     },
+    findByName: async (organizationId, name) => {
+      const found = [...this.custs.values()]
+        .filter((c) => c.organizationId === organizationId && c.status === 'ACTIVE' && c.name === name)
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1))[0];
+      return found ? { ...found } : null;
+    },
     findByTaxId: async (organizationId, taxId) => {
       const found = [...this.custs.values()]
         .filter((c) => c.organizationId === organizationId && c.status === 'ACTIVE' && c.taxId === taxId)
@@ -7502,7 +7508,7 @@ export class MemoryLedgerStore implements LedgerStore {
     note: (input) => this.officeEntryRows.note(input),
     listFor: (organizationId, entityType, entityIds) => this.officeEntryRows.listFor(organizationId, entityType, entityIds),
   };
-  readonly clientRecords: MemoryClientRecords = new MemoryClientRecords({ person: (userId) => this.people.has(userId), profile: (organizationId) => this.orgs.has(organizationId) });
+  readonly clientRecords: MemoryClientRecords = new MemoryClientRecords({ person: (userId) => this.people.has(userId), profile: (organizationId) => this.orgs.has(organizationId), customer: (customerId) => this.custs.has(customerId) });
   /** MUT-1224 (ADR-441): the moments ledger and switches. */
   readonly moments = new MemoryMoments();
   /** MUT-1232 (ADR-444): when people did the things the goals count, from the same maps the Postgres reads join. */

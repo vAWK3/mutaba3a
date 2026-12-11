@@ -1281,6 +1281,8 @@ model Customer {
   statementLinks StatementLink[]
   /// MUT-507 slice 5: set when this client is the profile's walk-in client.
   walkInOf       WalkInCustomer?
+  /// MUT-1726: the office client book billed as this customer (on an office's books).
+  clientBooks    AccountantClientRecord[] @relation("ClientRecordCustomer")
 
   @@index([organizationId, createdAt, id])
   /// MUT-507: the invoice inbox finds the client by the registration number it read.
@@ -3358,6 +3360,12 @@ model AccountantClientRecord {
   /// MUT-1549 (ADR-512 d4): the office member who manages this client (staff open only the clients they manage); null = the owners.
   managerUserId    String?      @db.Uuid
   manager          User?        @relation("ClientRecordManager", fields: [managerUserId], references: [id], onDelete: SetNull)
+  /// MUT-1726 (ADR-512, design §17.1): the customer on the office's books this client is billed as; unique per office.
+  customerId       String?      @db.Uuid
+  customer         Customer?    @relation("ClientRecordCustomer", fields: [customerId], references: [id], onDelete: SetNull)
+  /// MUT-1726: when the link was first decided (matched, created or set by hand). Set = never linked by itself again,
+  /// so an unlink stays unlinked.
+  customerLinkedAt DateTime?
   version          Int          @default(1)
   createdAt        DateTime
   updatedAt        DateTime
@@ -3366,6 +3374,7 @@ model AccountantClientRecord {
   @@unique([officeOrganizationId, organizationId])
   @@index([organizationId])
   @@index([officeOrganizationId, managerUserId])
+  @@unique([officeOrganizationId, customerId])
   @@map("accountant_client_records")
 }
 

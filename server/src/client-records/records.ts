@@ -13,6 +13,10 @@ export interface ClientRecord {
   identitySeenAt: Date | null;
   /** MUT-1549 (ADR-512 d4): the office member who manages the client; null = the office's owners. Office desks only. */
   managerUserId: string | null;
+  /** MUT-1726 (design §17.1): the customer on the office's books this client is billed as; null when none. */
+  customerId: string | null;
+  /** MUT-1726: when the link was first decided; set = never linked by itself again (an unlink stays unlinked). */
+  customerLinkedAt: Date | null;
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -30,6 +34,8 @@ export type ClientRecordPutResult =
   | { kind: 'not_found' }
   /** The number is held by another of the accountant's clients (`heldBy`: that profile's id). */
   | { kind: 'taken'; heldBy: string };
+
+export type CustomerLinkResult = { kind: 'set'; record: ClientRecord } | { kind: 'taken'; heldBy: string };
 
 /**
  * MUT-1547 (ADR-512): whose desk a record or a range belongs to. With `byOffice` (ACCOUNTANT_OFFICE on and the office
@@ -71,6 +77,14 @@ export interface ClientRecordRepository {
   reassignManager(officeId: string, fromUserId: string, toUserId: string | null, at: Date): Promise<number>;
   /** MUT-1549 (design §15.2): a member leaves the office: their clients go back to the owners and their scope goes. */
   dropMember(officeId: string, userId: string): Promise<void>;
+  /**
+   * MUT-1726: links the client to a customer on the office's books (null unlinks; the customer stays) and stamps
+   * `customerLinkedAt` when it has none. The row is created when absent; the version stays. A customer already linked
+   * to another of the office's clients is `taken` (unique per office).
+   */
+  setCustomerLink(key: DeskKey, organizationId: string, customerId: string | null, at: Date): Promise<CustomerLinkResult>;
+  /** MUT-1726: of these customers on the office's books, the client book (profile id) each is linked to. */
+  clientsOfCustomers(officeId: string, customerIds: readonly string[]): Promise<Map<string, string>>;
   /** MUT-1549: whether an office owner let this staff member open every client. */
   allClientsOf(officeId: string, userId: string): Promise<boolean>;
   setAllClients(officeId: string, userId: string, allClients: boolean, at: Date): Promise<void>;

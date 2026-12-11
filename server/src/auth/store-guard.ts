@@ -368,7 +368,7 @@ export const STORE_ACCESS: StoreAccess = {
   // MUT-131: partitioned by user, not organization — an API key has no person behind it (MUT-66's rationale for inboxEntries, below).
   userIdempotency: { claim: 'sessionOnly', get: 'sessionOnly', complete: 'sessionOnly', fail: 'sessionOnly' },
   // MUT-507: findByTaxId is the invoice inbox's client lookup, a read like getById.
-  customers: { create: { write: 'customers' }, getById: 'read', list: 'read', update: { write: 'customers' }, archive: { write: 'customers' }, findByTaxId: 'read' },
+  customers: { create: { write: 'customers' }, getById: 'read', list: 'read', update: { write: 'customers' }, archive: { write: 'customers' }, findByTaxId: 'read', findByName: 'read' },
   projects: {
     create: { write: 'projects' },
     getById: 'read',
@@ -1074,6 +1074,10 @@ export const STORE_ACCESS: StoreAccess = {
     dropMember: 'sessionOnly',
     allClientsOf: 'sessionOnly',
     setAllClients: 'sessionOnly',
+    // MUT-1726: the office links a client book to a customer on its books; a customer read names the client book it bills
+    // (a read of the profile's own rows: the office's).
+    setCustomerLink: 'sessionOnly',
+    clientsOfCustomers: 'read',
     rangesOf: 'sessionOnly',
     setRanges: 'sessionOnly',
   },

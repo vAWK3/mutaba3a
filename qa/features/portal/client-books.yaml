@@ -255,3 +255,22 @@ features:
       - The closed month refuses an expense dated in it; reopened, it saves
       - The owner sees "Added by Dar Accounting" on each, and the audit names the office
       - With writing off, the office's next save is refused and the client book is read-only again
+  - id: customer-link
+    title: Each client book is billed as a customer on the office's books, linked by itself and changeable (MUT-1726, scenario 7 link part)
+    tier: secondary
+    tickets: [MUT-1726]
+    # Server only in MUT-1726 (accountant_client_records.customerId, auto-link at office set-up and at accept,
+    # PUT /v1/clients/{id}/customer-link, desk rows' customerId and officeOwed, customers' clientBook). The Bill clients
+    # page (MUT-1730) automates this in the portal. Proven on the API by server/src/__tests__/routes-client-customer-link.test.ts.
+    manual: true
+    steps:
+      - With ACCOUNTANT_OFFICE on, as an accountant with two client books (one with a company number that an office customer already has), set up the office
+      - Open the office's Customers and each client's row on Client books
+      - Take on a new client book through an invite
+      - Record owed income on the office for a linked client's customer
+      - Link one client to another office customer, then unlink it; set up the office again
+    expect:
+      - The client with the matching number is linked to that customer; the other to a new Business customer named as the client
+      - The new client book gets its own new customer at accept
+      - The office customer shows its client book; the desk row shows the office's owed amount for that client, per currency
+      - The relinked client shows the other customer; unlinked it shows none, the customer stays, and set-up does not link it again

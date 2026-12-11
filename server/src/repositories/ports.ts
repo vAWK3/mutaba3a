@@ -1218,6 +1218,8 @@ export interface CustomerRepository {
    * normalizes too: `pack.taxId.normalize`); null when none. An archived customer is never returned.
    */
   findByTaxId(organizationId: string, taxId: string): Promise<CustomerRecord | null>;
+  /** MUT-1726: the profile's oldest ACTIVE customer with exactly this name (the office links a client book by its legal name). */
+  findByName(organizationId: string, name: string): Promise<CustomerRecord | null>;
 }
 
 export interface ProjectRepository {

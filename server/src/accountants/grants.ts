@@ -9,6 +9,9 @@ import { deskOfPerson } from '../client-records/service.js';
 import { deskGrantsOf } from './office.js';
 import { defaultPack } from '../jurisdictions/index.js';
 import { serializeWithoutCurrencies } from '../routes/without-bucket.js';
+import { formatMoney, type Currency } from '../money.js';
+import { customerBalances } from '../statements/balances.js';
+import { ledgerEntries } from '../statements/lines.js';
 import type { AccountantGrantRecord, AuditEventInput, ClientActivity, ClientActivityWindow, ClientDeskCounts, LedgerStore, Organization, VatPeriodRecord } from '../repositories/ports.js';
 
 /**
@@ -271,7 +274,7 @@ export async function clientBooksOf(
   partnerLinkReferees?: PartnerLinkReferees,
   clientIdentity?: boolean,
   accountantOffice?: boolean,
-): Promise<ClientBooks<AccountantClientRow & { entriesThisMonth: number | null; lastActivityAt: string | null } & DeskFields & { viaPartnerLink: boolean } & Partial<ClientRecordFields>>>;
+): Promise<ClientBooks<AccountantClientRow & { entriesThisMonth: number | null; lastActivityAt: string | null } & DeskFields & { viaPartnerLink: boolean } & Partial<ClientRecordFields> & { customerId?: string | null; officeOwed?: OfficeOwed[] | null }>>;
 export async function clientBooksOf(store: LedgerStore, userId: string, cap: number | null = null, activityAt?: Date, partnerLinkReferees?: PartnerLinkReferees, clientIdentity = false, accountantOffice = false) {
   // MUT-1548: the office's books while ACCOUNTANT_OFFICE is on (accountants/office.ts).
   const grants = await deskGrantsOf(store, userId, accountantOffice);
@@ -310,7 +313,11 @@ export async function clientBooksOf(store: LedgerStore, userId: string, cap: num
   const acceptedAt = new Map(grants.filter((g) => g.status === 'ACTIVE').map((g) => [g.organizationId, g.acceptedAt]));
   // MUT-1549: each client's manager, from the office's records (one read) while ACCOUNTANT_OFFICE is on.
   const officeDesk = accountantOffice && readIds.length > 0 ? await deskOfPerson(store, userId, true) : null;
-  const managerOf = officeDesk?.byOffice ? new Map((await store.clientRecords.listFor(officeDesk)).map((r) => [r.organizationId, r.managerUserId])) : null;
+  const officeRecords = officeDesk?.byOffice ? await store.clientRecords.listFor(officeDesk) : null;
+  const managerOf = officeRecords ? new Map(officeRecords.map((r) => [r.organizationId, r.managerUserId])) : null;
+  // MUT-1726: each client's customer on the office's books, and the office's balance with it (one ledger read).
+  const customerOf = officeRecords ? new Map(officeRecords.map((r) => [r.organizationId, r.customerId])) : null;
+  const officeOwed = customerOf && officeDesk?.officeId ? await officeBalancesOf(store, officeDesk.officeId, [...customerOf.values()], activityAt) : null;
   const withStats = rows.map((row) => {
     const readable = row.status === 'active' && !row.needsPlan;
     const stats = readable ? activity.get(row.profileId) : undefined;
@@ -333,10 +340,36 @@ export async function clientBooksOf(store: LedgerStore, userId: string, cap: num
       needsReceiptCount: readable ? (needsReceiptCount.get(row.profileId) ?? 0) : null,
       viaPartnerLink: viaLink.has(ownerOfRow.get(row.profileId) ?? ''),
       ...(managerOf ? { managerUserId: readable ? (managerOf.get(row.profileId) ?? null) : null } : {}),
+      ...(customerOf ? officeLinkFields(readable ? (customerOf.get(row.profileId) ?? null) : null, officeOwed) : {}),
       ...(identityOn && readable ? clientRecordFieldsOf(recordOf.get(row.profileId), identityOf.get(row.profileId), ranges, acceptedAt.get(row.profileId) ?? null) : {}),
     };
   });
   return { rows: withStats, activeCount: active.length };
+}
+
+/** MUT-1726: the office's balance with a customer, per currency (charges less credits and payments; negative = in credit). */
+export interface OfficeOwed {
+  currency: Currency;
+  balance: string;
+}
+
+/** MUT-1726: the office's balance with each of these customers, as of the office's own today; zero balances left out. */
+async function officeBalancesOf(store: LedgerStore, officeId: string, customerIds: ReadonlyArray<string | null>, at: Date): Promise<Map<string, OfficeOwed[]>> {
+  const wanted = new Set(customerIds.filter((id): id is string => id !== null));
+  const office = wanted.size > 0 ? await store.organizations.getById(officeId) : null;
+  if (!office) return new Map();
+  const rows = await store.receivables.periodSources(officeId, null);
+  const byCustomer = new Map<string, OfficeOwed[]>();
+  for (const b of customerBalances(ledgerEntries(rows, { asOf: monthWindowTodayOf(office, at), timezone: office.timezone }))) {
+    if (!wanted.has(b.customerId) || b.balanceMinor === 0n) continue;
+    byCustomer.set(b.customerId, [...(byCustomer.get(b.customerId) ?? []), { currency: b.currency as Currency, balance: formatMoney({ minor: b.balanceMinor, currency: b.currency as Currency }) }]);
+  }
+  return byCustomer;
+}
+
+/** MUT-1726: a desk row's `customerId` and `officeOwed` (null when unlinked). */
+function officeLinkFields(customerId: string | null, owed: ReadonlyMap<string, OfficeOwed[]> | null): { customerId: string | null; officeOwed: OfficeOwed[] | null } {
+  return { customerId, officeOwed: customerId ? (owed?.get(customerId) ?? []) : null };
 }
 
 /** One ACTIVE grant as the accountant sees it (what accepting answers). Null if the profile is gone. */

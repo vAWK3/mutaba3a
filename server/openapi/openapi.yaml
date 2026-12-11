@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.388.0-mut1725
+  version: 1.389.0-mut1726
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -2917,6 +2917,17 @@ components:
               nullable: true
               format: uuid
               description: "MUT-1549 (ADR-512 d4): the office member who manages this client; null = the owners. Present only while ACCOUNTANT_OFFICE is on and you work in an office. Additive since 1.387.0-mut1549."
+            customerId:
+              type: string
+              nullable: true
+              format: uuid
+              description: "MUT-1726 (design §17.1): the customer on the office’s books this client is billed as (PUT /v1/clients/{profileId}/customer-link); null when unlinked, and for an ended or locked row. Same presence as managerUserId. Additive since 1.389.0-mut1726."
+            officeOwed:
+              type: array
+              nullable: true
+              items:
+                $ref: "#/components/schemas/OfficeOwed"
+              description: "MUT-1726 (design §17.2): the office’s balance with that customer per currency, as on its statement (negative = in credit); never summed across currencies; empty when nothing is owed; null when unlinked. Same presence as customerId. Additive since 1.389.0-mut1726."
           required:
             - entriesThisMonth
             - lastActivityAt
@@ -3031,6 +3042,17 @@ components:
       enum:
         - SERVICES
         - LIBERAL_PROFESSION
+    OfficeOwed:
+      type: object
+      properties:
+        currency:
+          $ref: "#/components/schemas/Currency"
+        balance:
+          type: string
+          example: "1500.00"
+      required:
+        - currency
+        - balance
     ClientContact:
       type: object
       properties:
@@ -10961,6 +10983,14 @@ components:
           format: date-time
         createdBy:
           $ref: "#/components/schemas/OfficeWriter"
+        clientBook:
+          type: object
+          properties:
+            profileId:
+              type: string
+              format: uuid
+          required:
+            - profileId
       required:
         - id
         - name
@@ -34805,6 +34835,30 @@ components:
           type: boolean
       required:
         - allClients
+      additionalProperties: false
+    ClientCustomerLink:
+      type: object
+      properties:
+        profileId:
+          type: string
+          format: uuid
+        customerId:
+          type: string
+          nullable: true
+          format: uuid
+      required:
+        - profileId
+        - customerId
+    SetCustomerLinkRequest:
+      type: object
+      properties:
+        customerId:
+          type: string
+          nullable: true
+          format: uuid
+          description: A customer on the office’s books; null unlinks (the customer stays).
+      required:
+        - customerId
       additionalProperties: false
     ClientTaxIdentity:
       allOf:
@@ -72035,6 +72089,53 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: "VALIDATION_FAILED: NOT_OFFICE_STAFF"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/customer-link:
+    put:
+      tags:
+        - Accountants
+      summary: Link a client to a customer on the office’s books
+      description: "The customer the office bills this client as. A member of the office who opens the client sets it; null unlinks (the customer stays, and the client is not linked by itself again). Clients are linked by themselves when the office takes them on: by registration number, else by legal name, else a new customer. A customer that is not an active one of the office’s is 422 VALIDATION_FAILED, details.reason CUSTOMER_NOT_FOUND; one already linked to another client of the office is 409 CONFLICT, details.reason CUSTOMER_LINKED with details.heldBy (that client’s profile id). MUT-1726 (ADR-512, design §17.1). Additive since 1.389.0-mut1726."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetCustomerLinkRequest"
+      responses:
+        "200":
+          description: The client’s customer now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientCustomerLink"
+        "404":
+          description: Not one of the office’s clients you open, or off on this server (ACCOUNTANT_OFFICE)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT: CUSTOMER_LINKED"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: CUSTOMER_NOT_FOUND"
           content:
             application/json:
               schema:

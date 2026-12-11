@@ -2087,6 +2087,13 @@
         "images_changed": { "type": "boolean", "description": "true when the logo, the signature or the stamp changed." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
+    },
+    "client_customer_linked": {
+      "description": "MUT-1726 (epic MUT-1368, ADR-512, contract 2.112.0): an office client book was linked to a customer on the office's books: by itself when the office took the client on or was set up, or by hand. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile, no surface, locale or app_version; never a name, a number or an id.",
+      "properties": {
+        "how": { "type": "enum", "values": ["matched", "created", "manual"], "description": "matched = an office customer with the client's registration number or legal name; created = a new customer from the client's tax identity; manual = an office member picked it." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
     }
   }
 }

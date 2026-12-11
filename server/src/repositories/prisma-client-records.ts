@@ -15,6 +15,8 @@ export function toClientRecord(row: AccountantClientRecord): ClientRecord {
     notes: row.notes,
     identitySeenAt: row.identitySeenAt,
     managerUserId: row.managerUserId,
+    customerId: row.customerId,
+    customerLinkedAt: row.customerLinkedAt,
     version: row.version,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -90,6 +92,34 @@ export function prismaClientRecords(db: () => PrismaClient): ClientRecordReposit
           update: { managerUserId, updatedAt: at, ...officeData(key) },
         }),
       ),
+
+    setCustomerLink: async (key, organizationId, customerId, at) => {
+      try {
+        return await db().$transaction(async (tx) => {
+          const current = await tx.accountantClientRecord.findUnique({ where: recordWhere(key, organizationId), select: { customerLinkedAt: true } });
+          const linkedAt = current?.customerLinkedAt ?? at;
+          const row = await tx.accountantClientRecord.upsert({
+            where: recordWhere(key, organizationId),
+            create: { accountantUserId: key.accountantUserId, organizationId, ...officeData(key), customerId, customerLinkedAt: linkedAt, createdAt: at, updatedAt: at },
+            update: { customerId, customerLinkedAt: linkedAt, updatedAt: at, ...officeData(key) },
+          });
+          return { kind: 'set' as const, record: toClientRecord(row) };
+        });
+      } catch (error) {
+        // The customer is another client's in this office (the per-office unique index).
+        if (isUniqueViolation(error) && customerId !== null && key.officeId !== null) {
+          const holder = await db().accountantClientRecord.findFirst({ where: { officeOrganizationId: key.officeId, customerId, NOT: { organizationId } }, select: { organizationId: true } });
+          if (holder) return { kind: 'taken' as const, heldBy: holder.organizationId };
+        }
+        throw error;
+      }
+    },
+
+    clientsOfCustomers: async (officeId, customerIds) => {
+      if (customerIds.length === 0) return new Map();
+      const rows = await db().accountantClientRecord.findMany({ where: { officeOrganizationId: officeId, customerId: { in: [...customerIds] } }, select: { customerId: true, organizationId: true } });
+      return new Map(rows.map((r) => [r.customerId as string, r.organizationId]));
+    },
 
     managedBy: async (officeId, userId) =>
       (await db().accountantClientRecord.findMany({ where: { officeOrganizationId: officeId, managerUserId: userId }, select: { organizationId: true } })).map((r) => r.organizationId),
