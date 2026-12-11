@@ -208,10 +208,13 @@ test.describe('guide pages (MUT-678)', () => {
       await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
       await expect(page.locator('#root h1')).toHaveText(tax.title.he);
     });
-    await step('/he/help/issue-first-invoice stays noindex and offers Arabic and English', async () => {
+    // MUT-1709: issue-first-invoice has its own Hebrew now, so its Hebrew page is a real one (a page with no
+    // Hebrew, keep-receipts-for-your-accountant, stays noindex: web-built.help.receipts-cluster)
+    await step('/he/help/issue-first-invoice is its own Hebrew page: right to left, its Hebrew title, indexable', async () => {
       await page.goto('/he/help/issue-first-invoice');
-      await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
-      await expect(page.locator('[data-part="help-not-in-language"] a')).toHaveCount(2);
+      await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+      await expect(page.locator('#root h1')).toHaveText(guide('issue-first-invoice').title.he);
+      await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
     });
   });
 
@@ -221,7 +224,8 @@ test.describe('guide pages (MUT-678)', () => {
       .filter((name) => name.endsWith('.json'))
       .map((name) => name.replace(/\.json$/, ''))
       .filter((id) => !['tax-authority', 'issue-first-invoice', 'accountant-access'].includes(id) && guide(id).surfaces.includes('web'));
-    expect(promoted).toHaveLength(13);
+    // MUT-1523, MUT-1524, MUT-1455 and the phone bundle promoted more
+    expect(promoted).toHaveLength(17);
     for (const id of promoted) {
       const g = guide(id);
       await step(`Open /help/${id} and /en/help/${id}: title, lead, one list item per step with its art`, async () => {
