@@ -9778,3 +9778,19 @@ Context: MUT-1663 put `cohort` on the eleven pilot events, but the pilot dashboa
 2. `local_marker_clicked` (`action`: signup, app, sign_in, dismiss; `place`: bar, settings) is sent on the welcome's own cookieless instance (`countPublicPage`): nothing stored, no person id, release builds only (the gate behind `POSTHOG_KEY`). Contract 2.105.0.
 3. The bar fetches nothing until a person follows a link; the phone app link is the website's get-the-app page, a plain link.
 
+
+## ADR-513: Invoicing on Malafat firms: MTB3A issues and stores, Malafat edits setup and shows documents; Partners and Bookkeepers issue; delegated issuing needs a signed Malafat step-up (MUT-713, MUT-723; overrides MUT-568 D1 / ADR-260's Malafat exclusion, amends ADR-254, ADR-274 d5, ADR-367), 2026-12-11
+
+**Status:** Proposed (plan branch `plan/mut-713`; renumber at merge if ADR-513 is taken). Brief: `.claude/designs/mut-713-firm-invoicing.md`. Product decisions: Basel 2026-11-23 (MUT-723), 2026-11-29 (MUT-305 R2), 2026-12-04 (MUT-723 comments), 2026-12-11 ("partners and bookeeps is the rule to keep and follow").
+
+**Override log.** MUT-568 D1 (issuing off on Malafat firms; `issuingProfileOf` 404 on `via`, `writerOfRecord MALAFAT`, `isMalafatFirm`) → on behind `MALAFAT_FIRM_ISSUING` (Basel 2026-11-23). The 2026-11-23 "only Partners issue" → Partners and Bookkeepers issue and issue credit notes (Basel 2026-11-29, confirmed 2026-12-11). ADR-254 (issuing not in the delegated allowlist; session-only issuing scopes) → issuing scopes allowed to the delegated principal on its tenant's profile. ADR-274 d5 (`requireTwoFactor` needs a session) → a delegated call passes with a valid Malafat step-up assertion.
+
+1. **Switch.** `MALAFAT_FIRM_ISSUING` (default false). Off = today.
+2. **Who.** `FIRM_ROLE_MATRIX.issuing` decides (OWNER, BOOKKEEPER; SUBMITTER none, reads included). Setup stays `ownsProfile` (Partner).
+3. **Two-step.** Portal and phone: MTB3A's own (`requireTwoFactor`). Delegated: header `X-Malafat-Step-Up`, ES256 JWS signed with the integration's registered step-up key; `aud mtb3a-issuing`, `sub` = token user, `tid` = tenant, `exp` ≤ 5 min, `auth_time` ≤ 12 h, `jti` single-use. Else 403 `TWO_STEP_REQUIRED`.
+4. **Matter.** Issued documents carry `projectId`; a free-standing document on a Malafat firm needs the client and a matter of that client.
+5. **Setup managed in Malafat; branding read from Malafat's brand pack** (Basel 2026-12-11 after the layout pick: "branding is already setup in malafat, it shouldn't be setup again here"). Reads add `managedBy: MALAFAT`; session setup writes are 409 `MANAGED_IN_MALAFAT`. Branding (name and address per language, contacts, logo, signature, stamp, footer, letterhead style) comes only from Malafat's push of its `BrandPack` (`PUT /v1/integration/brand-pack`, key scope `firm:write`, versioned) and applies from the next document (snapshot, ADR-260). Items the brand pack lacks (tax number, dealer type, registered name, bank details, numbering, Tax Authority) are written by a delegated Partner from Malafat's invoicing section. Missing items carry `fixUrl` deep links built from link templates Malafat sends. Push over pull: issuing must not depend on Malafat being up, and Malafat has no brand endpoint.
+6. **Malafat stores nothing.** It lists documents by client and matter and opens short-lived signed PDF links.
+7. **Invoiced records** change only by a credit note (`409 HAS_DOCUMENT`, ADR-367 d3 unchanged).
+
+**Rejected.** A two-step claim on the delegated access token (lives as long as the token; not fresh). Issuing with the org API key (one leaked key would issue for every partner; ADR-254's reason). Storing invoicing setup in Malafat and pushing it (two writers of the setup). MTB3A pulling the brand pack at issue time (another app inside the issuing transaction; Malafat credentials per tenant in MTB3A). A Malafat-only role check (MTB3A's matrix is the single source).
