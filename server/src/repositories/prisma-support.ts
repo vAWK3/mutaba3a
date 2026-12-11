@@ -1,5 +1,5 @@
 import { Prisma, type PrismaClient, type SupportCall, type SupportMessage, type SupportSavedReply, type SupportSettings, type SupportThread } from '@prisma/client';
-import { DEFAULT_CALL_ALLOWANCE, defaultSupportSettings, SUPPORT_CALL_PLANS, type SupportCallAllowance, type SupportReplyName, type SupportSettingsRecord } from '../support/settings.js';
+import { DEFAULT_CALL_ALLOWANCE, defaultSupportSettings, type SUPPORT_CALL_PLANS, type SupportCallAllowance, type SupportReplyName, type SupportSettingsRecord } from '../support/settings.js';
 import type { SupportCallRecord, SupportMessageRecord, SupportRepository, SupportSavedReplyRecord, SupportThreadPatch, SupportThreadRecord } from '../support/records.js';
 import type { JsonObject, UserLocale } from './ports.js';
 

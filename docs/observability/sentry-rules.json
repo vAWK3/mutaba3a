@@ -1,5 +1,5 @@
 {
-  "version": "1.5.0",
+  "version": "1.6.0",
   "region": "de.sentry.io",
   "surfaces": ["api", "portal", "landing", "capture-app"],
   "sdk": {
@@ -19,6 +19,7 @@
     "ATTACHMENTS_NOT_CONFIGURED",
     "BILLING_NOT_CONFIGURED",
     "MAILER_NOT_CONFIGURED",
+    "SMS_NOT_CONFIGURED",
     "JOBS_NOT_CONFIGURED",
     "OAUTH_NOT_CONFIGURED",
     "SIGNING_NOT_CONFIGURED",

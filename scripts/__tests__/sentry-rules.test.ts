@@ -49,6 +49,11 @@ const PINNED_VERSIONS: Record<string, { rules: string; fixtures: string }> = {
     rules: '4507d19b2a3268f7d33c22f717c796841293bd732261416bbb4e6f451c3a5741',
     fixtures: '569146a28df32f98aea3f8f5b977adcf86b98baa8156741dcd4e2d506259d86b',
   },
+  // MUT-1436: serverIgnoredCodes gains SMS_NOT_CONFIGURED (the document SMS channel, off without a provider).
+  '1.6.0': {
+    rules: '84b379f85494175293630c4da356ade9ecd5b4981f17eb3f0a8646dfb1532824',
+    fixtures: '8e6422ff12008aa1f381ebe21838c543e40839f320fc42eab00d0d26a55096e7',
+  },
 };
 
 const SURFACES = ['api', 'portal', 'landing', 'capture-app'];
@@ -493,7 +498,7 @@ describe('Sentry scrub contract (ADR-091)', () => {
   it('requires the SDK options that keep reports content-free, frame locals included (D10)', () => {
     expect(rules.sdk).toEqual(REQUIRED_SDK);
     expect(rules.serverReportsStatusAtLeast).toBe(500);
-    expect(rules.serverIgnoredCodes).toEqual(['ATTACHMENTS_NOT_CONFIGURED', 'BILLING_NOT_CONFIGURED', 'MAILER_NOT_CONFIGURED', 'JOBS_NOT_CONFIGURED', 'OAUTH_NOT_CONFIGURED', 'SIGNING_NOT_CONFIGURED', 'FX_RATES_UNAVAILABLE']);
+    expect(rules.serverIgnoredCodes).toEqual(['ATTACHMENTS_NOT_CONFIGURED', 'BILLING_NOT_CONFIGURED', 'MAILER_NOT_CONFIGURED', 'SMS_NOT_CONFIGURED', 'JOBS_NOT_CONFIGURED', 'OAUTH_NOT_CONFIGURED', 'SIGNING_NOT_CONFIGURED', 'FX_RATES_UNAVAILABLE']);
     expect(rules.serverPrismaErrorFormat).toBe('minimal');
   });
 
