@@ -9626,7 +9626,7 @@ The gate is at issuing, not at `PUT /v1/issuer`: `setupMissing` returns `DETAILS
 
 **Consequences:** the calendar is not integrated: no sync, no cancellation from Google. Quotas follow the desk's data, so the numbers can be set from the contact log without a release.
 
-## ADR-503: The pilot cohort rides on every event of a pilot tester (MUT-1694, epic MUT-1101; amends ADR-298 D1, ADR-388, MUT-1663), 2026-12-11
+## ADR-505: The pilot cohort rides on every event of a pilot tester (MUT-1694, epic MUT-1101; amends ADR-298 D1, ADR-388, MUT-1663), 2026-12-11
 
 Context: MUT-1663 put `cohort` on the eleven pilot events, but the pilot dashboard (PostHog 1200002) still cannot split any other event (documents issued, receipts, accountant use) by tester group, so testers mix with everyone else who opted in. MUT-1644 and MUT-1694 name this as the blocker for the per-tester and per-platform tiles.
 
@@ -9640,7 +9640,7 @@ Context: MUT-1663 put `cohort` on the eleven pilot events, but the pilot dashboa
 
 
 
-## ADR-504: The "now on Starter" sheet is detected from the grace's end and kept to once by the ledger, not by the first-seen call (MUT-1697 M2, epic MUT-1101; builds on ADR-440, ADR-443)
+## ADR-506: The "now on Starter" sheet is detected from the grace's end and kept to once by the ledger, not by the first-seen call (MUT-1697 M2, epic MUT-1101; builds on ADR-440, ADR-443)
 
 **Date:** 2026-12-11. **Status:** Accepted (builder's technical choice, dark behind `PILOT_END`).
 
