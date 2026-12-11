@@ -17,7 +17,7 @@ const doc = (n: number) => ({
   id: id(n), docType: 'TAX_INVOICE', number: n, displayNumber: String(n), documentDate: '2026-11-05', issuedAt: '2026-11-05T10:00:00Z', currency: 'ILS', customer: { name: `Client ${n}` }, lines: [], gross: '100.00', subtotal: '100.00', vat: '0.00', net: '100.00', discount: '0.00',
   receivableId: null, allocationNumber: null, paymentRequest: null, pricesIncludeVat: true, settled: '0.00', settlement: 'OPEN', outstanding: '100.00', dueDate: null, overdue: false, delivery: { state: 'NOT_SENT', at: null, channel: null, to: null, emailState: null },
 });
-const COUNTS = { all: 120, unpaid: 120, overdue: 0, paid: 0, cancelled: 0, notSent: 100 };
+const COUNTS = { all: 120, unpaid: 120, overdue: 0, paid: 0, cancelled: 0, notSent: 100, months: [{ month: '2026-11', count: 120 }] };
 
 function setup(features: string[], extra: Record<string, Handler> = {}, hasMore = false) {
   const stub = stubApi({

@@ -61341,6 +61341,12 @@ export interface components {
             cancelled: number;
             /** @description Null while sending documents is off (no Not sent filter). */
             notSent: number | null;
+            /** @description MUT-1700: the months (YYYY-MM of the document date) that have a document under the same filters, never `from`/`to` or the chip, newest first; with notSent=true only documents not sent. The month menu lists these. Since 1.376.0-mut1700. */
+            months: {
+                /** @example 2026-11 */
+                month: string;
+                count: number;
+            }[];
         };
         /** @description MUT-1641: a document's log, oldest first: issued, sent, failed or bounced sends, shares, downloads, payments and their reversals, credit notes, a cancellation. Read from the rows its state stands on. Since 1.362.0-mut1641. */
         IssuedDocumentEvents: {

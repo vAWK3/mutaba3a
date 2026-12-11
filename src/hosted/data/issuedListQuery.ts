@@ -22,14 +22,11 @@ export function countFiltersOf(query: Omit<IssuedDocumentsQuery, 'cursor'>): Omi
   return rest;
 }
 
-/** How many months back the month menu offers (this month first). */
-const MONTHS_BACK = 12;
-
-/** The month menu's values: this month and the previous ones, newest first (YYYY-MM, in the profile's day). */
-export function recentMonths(today: string, count = MONTHS_BACK): string[] {
-  const [year, month] = today.split('-').map(Number) as [number, number];
-  return Array.from({ length: count }, (_, i) => {
-    const d = new Date(Date.UTC(year, month - 1 - i, 1));
-    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
-  });
+/**
+ * MUT-1700: the month menu's values: the months that have a document under the other filters (the counts' `months`,
+ * newest first). A month already chosen stays listed, so the filter in force is always shown.
+ */
+export function menuMonths(months: readonly { month: string }[] | undefined, chosen: string | undefined): string[] {
+  const values = (months ?? []).map((m) => m.month);
+  return chosen && !values.includes(chosen) ? [chosen, ...values].sort((a, b) => b.localeCompare(a)) : values;
 }
