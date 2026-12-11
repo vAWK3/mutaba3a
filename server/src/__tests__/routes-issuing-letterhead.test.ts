@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ISSUER_LOGO_MAX_BYTES } from '../routes/issuing.js';
+import { ISSUER_LOGO_MAX_BYTES, renderIssuedWithLogo } from '../routes/issuing.js';
+import type { IssuedDocumentRecord } from '../repositories/ports.js';
 import { ADMIN, issuingHarness, businessOf, idem, json, person, read, shared, type AccountantHarness } from './helpers/accountants.js';
 
 /**
@@ -7,9 +8,10 @@ import { ADMIN, issuingHarness, businessOf, idem, json, person, read, shared, ty
  * defaults (an older client that sends none keeps them); the signature and stamp images mirror the logo's routes; each
  * issued document freezes all of them in its issuer JSON.
  */
-const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth' };
+const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' };
 /** What an older phone build sends: no accent, no signer, no line. */
 const OLD_DEFAULTS = { documentStyle: 'MODERN', ink: 'BLACK', defaultLanguage: 'he', pricesIncludeVat: false };
+const PNG_2 = new Uint8Array(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC', 'base64'));
 const PNG = new Uint8Array(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'));
 
 async function profile(h: AccountantHarness) {
@@ -147,6 +149,35 @@ describe('letterhead data (MUT-1633)', () => {
     const first = await read(await h.app.request(`/v1/issued-documents/${doc.id}`, { headers: w.on }));
     expect(first.issuer).toMatchObject({ accent: 'wine', signatureId, stampId });
   });
+
+  it('MUT-1618: a copy loads the signature and stamp its snapshot names, not the profile’s current ones', async () => {
+    const h = issuingHarness();
+    const w = await profile(h);
+    const version = await ready(h, w.on);
+    await defaults(h, w.on, { ...OLD_DEFAULTS, signLine: true, signerName: 'Basel Sader' }, version);
+    expect((await putImage(h, w.on, '/v1/issuer/signature', PNG)).status).toBe(204);
+    expect((await putImage(h, w.on, '/v1/issuer/stamp', PNG)).status).toBe(204);
+    const doc = await issue(h, w);
+    // The profile moves on: a new signature, no stamp.
+    expect((await putImage(h, w.on, '/v1/issuer/signature', PNG_2)).status).toBe(204);
+    await h.app.request('/v1/issuer/stamp', { method: 'DELETE', headers: w.on });
+
+    const seen: Array<{ signatureImage?: Uint8Array | null; stampImage?: Uint8Array | null }> = [];
+    const spy = async (_d: IssuedDocumentRecord, o: { signatureImage?: Uint8Array | null; stampImage?: Uint8Array | null }) => {
+      seen.push(o);
+      return new Uint8Array();
+    };
+    const record = (await h.store.issuing.getById(w.profileId, doc.id))!;
+    await renderIssuedWithLogo(h.store, null, spy as never, record, { mark: 'COPY', originalNumber: null });
+    expect(Buffer.from(seen[0]!.signatureImage!)).toEqual(Buffer.from(PNG));
+    expect(Buffer.from(seen[0]!.stampImage!)).toEqual(Buffer.from(PNG));
+
+    // A document from before the images (no snapshot keys) loads none, though the profile has a signature now.
+    const bare = Object.fromEntries(Object.entries(record.issuer).filter(([key]) => key !== 'signatureId' && key !== 'stampId'));
+    const old: IssuedDocumentRecord = { ...record, issuer: bare };
+    await renderIssuedWithLogo(h.store, null, spy as never, old, { mark: 'COPY', originalNumber: null });
+    expect(seen[1]).toMatchObject({ signatureImage: null, stampImage: null });
+  }, 30_000);
 
   it('AC4: with no accent picked, a document takes the style’s default, or blue while an older phone set BLUE ink', async () => {
     const h = issuingHarness();

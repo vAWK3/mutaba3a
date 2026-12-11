@@ -230,7 +230,7 @@ describe('MUT-1061 a batch', () => {
     expect(await read(await h.app.request(url, { headers: p.as() }))).toEqual({ state: 'reading', total: 3, matched: 0, needYou: 0 });
     const { run } = await h.store.booksCheck.startRun({ organizationId: p.profileId, trigger: 'BATCH', uploadBatchId: batchId, engineVersion: ENGINE_VERSION, requestedByUserId: null, startedAt: h.clock.now }, new Date(0));
     const finding = { rule: 'R5' as const, confidence: 'SUGGESTED' as const, subjectKey: `R5:r:${ids[0]}:e:x`, dataFingerprint: 'f'.repeat(64), subjectOn: null, refs: { receiptIds: [ids[0]!], expenseIds: [], candidates: [] }, action: 'FILE_ONTO' as const, actionArgs: {} };
-    await h.store.booksCheck.finishRun(run.id, [finding], { byRule: { R1: 0, R2: 0, R3: 2, R4: 0, R5: 1, R6: 0, R7: 0, R9: 0, R10: 0, R11: 0, R12: 0, R13: 0 }, exact: 0, suggested: 3, fxSkipped: 0 }, h.clock.now);
+    await h.store.booksCheck.finishRun(run.id, [finding], { byRule: { R1: 0, R2: 0, R3: 2, R4: 0, R5: 1, R6: 0, R7: 0, R8: 0, R9: 0, R10: 0, R11: 0, R12: 0, R13: 0 }, exact: 0, suggested: 3, fxSkipped: 0 }, h.clock.now);
     expect(await read(await h.app.request(url, { headers: p.as() }))).toEqual({ state: 'done', total: 3, matched: 1, needYou: 2 });
     expect((await h.app.request('/v1/books-check/batches/0b0e5c2a-1d47-4d8f-9a3e-2f6c1b7d9e10', { headers: p.as() })).status).toBe(404);
   });
@@ -524,7 +524,7 @@ describe('MUT-1219 the report and receipt checks carry what the views draw', () 
 });
 
 describe('MUT-1654 the period picker (ADR-497 D11)', () => {
-  const byRule = { R1: 0, R2: 0, R3: 0, R4: 3, R5: 0, R6: 0, R7: 0, R9: 0, R10: 0, R11: 0, R12: 0, R13: 0 };
+  const byRule = { R1: 0, R2: 0, R3: 0, R4: 3, R5: 0, R6: 0, R7: 0, R8: 0, R9: 0, R10: 0, R11: 0, R12: 0, R13: 0 };
   const r4 = (id: string, on: string | null) => ({ rule: 'R4' as const, confidence: 'SUGGESTED' as const, subjectKey: `R4:e:${id}`, dataFingerprint: 'f'.repeat(64), subjectOn: on, refs: { receiptIds: [], expenseIds: [], candidates: [] }, action: 'ADD_RECEIPT' as const, actionArgs: {} });
 
   /** Clock 2026-12-03: this month starts 2026-12-01, 3 months back 2026-09-01, 12 months back 2025-12-01. */

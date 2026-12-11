@@ -42,6 +42,8 @@ function planHarness(options: { on?: boolean; maxClients?: number; checkout?: Fa
     // MUT-314's period download is one more accountant GET; switched on so the door's matrix reaches it.
     periodDownloads: true,
     booksCheck: { fx: null },
+    // MUT-1443: cheques are dark-launched (404 while off); switched on so the door answers 402 on them too.
+    cheques: true,
     accountantPlan: { ...PLAN_ON, on: options.on ?? true, maxClients: options.maxClients ?? 100 },
     billingCountries: COUNTRIES,
     ...(options.checkout || options.plan

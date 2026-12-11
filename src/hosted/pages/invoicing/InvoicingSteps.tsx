@@ -22,6 +22,8 @@ import { isTwoFactorRefusal } from '../../twoFactor/twoFactor';
 import { useAccountDrawers } from '../../shell/AccountDrawers';
 import { GuideButton } from '../../components/GuideButton';
 import { Scene, type SceneName } from '../../components/Scene';
+import { LetterheadDesign } from './LetterheadDesign';
+import { documentLookOn, isAccentKey, type AccentKey } from './letterheadAccents';
 
 /** MUT-660: the documents preference choices, in the order the client page offers them. */
 const DOCUMENTS_PREFERENCES: readonly DocumentsPreference[] = ['TAX_INVOICE_FIRST', 'PAYMENT_REQUEST_FIRST', 'ON_PAYMENT', 'NO_DOCUMENT'];
@@ -284,7 +286,7 @@ export function LogoStep({ profileId, hasLogo, onPreview, onDone }: StepProps & 
 }
 
 /** Step 3: what new documents start with. Needs the details first: they share one record and its version. */
-export function DefaultsStep({ profileId, issuer, onPreview, onDone }: StepProps & { issuer: IssuerDetails | null }) {
+export function DefaultsStep({ profileId, issuer, hasSignature = false, hasStamp = false, imagesKey = '', onImagesChanged, onPreview, onDone }: StepProps & { issuer: IssuerDetails | null; hasSignature?: boolean; hasStamp?: boolean; imagesKey?: string; onImagesChanged?: () => void }) {
   const t = useT();
   const save = useSaveIssuerDefaults(profileId);
   const styles = useIssuingStyles(profileId);
@@ -293,9 +295,14 @@ export function DefaultsStep({ profileId, issuer, onPreview, onDone }: StepProps
   const detailsOn = businessDetailsOn(useMeOrNull());
   // MUT-1582: "Offer to email after issuing" only while sending is on (DOCUMENT_SEND).
   const sendOn = useMeOrNull()?.user.features.includes('document_send') === true;
+  // MUT-1615 (DOCUMENT_LOOK_V2): the picker with a live PDF preview replaces the style and ink controls.
+  const lookOn = documentLookOn(useMeOrNull());
   const [form, setForm] = useState({
     documentStyle: (issuer?.documentStyle ?? 'PROFESSIONAL') as PaperModel['style'],
     ink: (issuer?.ink ?? DEFAULT_INK) as PaperModel['ink'],
+    accent: (isAccentKey(issuer?.accent) ? issuer?.accent : null) as AccentKey | null,
+    signLine: issuer?.signLine ?? false,
+    signerName: issuer?.signerName ?? '',
     defaultLanguage: (issuer?.defaultLanguage ?? 'he') as PaperModel['language'],
     pricesIncludeVat: issuer?.pricesIncludeVat ?? false,
     paymentTermsDays: issuer?.paymentTermsDays == null ? '' : String(issuer.paymentTermsDays),
@@ -318,7 +325,8 @@ export function DefaultsStep({ profileId, issuer, onPreview, onDone }: StepProps
     event.preventDefault();
     if (daysInvalid && !detailsOn) return;
     const terms = detailsOn ? { paymentTermsDays: issuer.paymentTermsDays ?? null, bankDetails: issuer.bankDetails ?? null } : { paymentTermsDays: days, bankDetails: form.bankDetails.trim() || null };
-    const body = { documentStyle: form.documentStyle, ink: form.ink, defaultLanguage: form.defaultLanguage, pricesIncludeVat: form.pricesIncludeVat, ...terms, footerNote: form.footerNote.trim() || null, offerAfterSave: form.offerAfterSave, ...(sendOn ? { offerSendAfterIssue: form.offerSendAfterIssue } : {}), defaultDocumentsPreference: form.defaultDocumentsPreference };
+    const look = lookOn ? { accent: form.accent, signLine: form.signLine, signerName: form.signerName.trim() || null } : {};
+    const body = { ...look, documentStyle: form.documentStyle, ink: form.ink, defaultLanguage: form.defaultLanguage, pricesIncludeVat: form.pricesIncludeVat, ...terms, footerNote: form.footerNote.trim() || null, offerAfterSave: form.offerAfterSave, ...(sendOn ? { offerSendAfterIssue: form.offerSendAfterIssue } : {}), defaultDocumentsPreference: form.defaultDocumentsPreference };
     save.mutate({ version: issuer.version, body }, { onSuccess: onDone });
   };
 
@@ -329,6 +337,22 @@ export function DefaultsStep({ profileId, issuer, onPreview, onDone }: StepProps
   );
   return (
     <form className="hp-setup-form" onSubmit={submit} noValidate>
+      {lookOn ? (
+        <LetterheadDesign
+          profileId={profileId}
+          choice={{ style: form.documentStyle, accent: form.accent, language: form.defaultLanguage, signLine: form.signLine, signerName: form.signerName }}
+          onChange={(patch) => {
+            const next = { ...(patch.style ? { documentStyle: patch.style } : {}), ...('accent' in patch ? { accent: patch.accent } : {}), ...('signLine' in patch ? { signLine: patch.signLine } : {}), ...('signerName' in patch ? { signerName: patch.signerName } : {}) };
+            setForm({ ...form, ...next });
+            onPreview(patch);
+          }}
+          hasSignature={hasSignature}
+          hasStamp={hasStamp}
+          imagesKey={imagesKey}
+          onImagesChanged={onImagesChanged}
+        />
+      ) : (
+        <>
       {labelled('issuer-style-label', t('hosted.invoicing.defaults.style'))}
       <SegmentedControl
         labelledBy="issuer-style-label"
@@ -338,6 +362,8 @@ export function DefaultsStep({ profileId, issuer, onPreview, onDone }: StepProps
       />
       {labelled('issuer-ink-label', t('hosted.invoicing.defaults.ink'))}
       <SegmentedControl labelledBy="issuer-ink-label" value={form.ink} options={INKS.map((value) => ({ value, label: t(`hosted.invoicing.defaults.inks.${value}`) }))} onChange={(value) => change('ink', value, { ink: value })} />
+        </>
+      )}
       {labelled('issuer-language-label', t('hosted.invoicing.defaults.language'))}
       <SegmentedControl
         labelledBy="issuer-language-label"

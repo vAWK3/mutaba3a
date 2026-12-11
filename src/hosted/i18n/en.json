@@ -1422,6 +1422,7 @@
         "paywith": "How was it paid?",
         "cheque": "Cheques without a photo",
         "copy": "Copies and doubles",
+        "profiles": "In two profiles",
         "match": "Receipts for recorded expenses",
         "unfiled": "Receipt with no expense",
         "noreceipt": "Expense with no receipt",
@@ -1432,6 +1433,8 @@
         "R11": "Due {date}",
         "R12": "Paid {date}, no receipt",
         "R1": "Same file",
+        "R8r": "Same file",
+        "R8e": "Same amount, close dates",
         "R2": "Same number · {no}",
         "R5x": "By recorded exchange",
         "R5s": "By estimated rate",
@@ -1461,6 +1464,16 @@
         "R7v": "Choose vendor",
         "R7vat": "Add VAT",
         "R9": "Set"
+      },
+      "r8": {
+        "here": "This profile",
+        "other": "Other profile",
+        "another": "another profile",
+        "keepIn": "Keep in {p}",
+        "keepHere": "Keep here",
+        "both": "Both are right",
+        "toastKept": "Copy in {p} deleted",
+        "stale": "No longer applies"
       },
       "dismiss": "Dismiss",
       "notMatch": "Not a match",
@@ -4367,6 +4380,40 @@
         "offerAfterSave": "After saving income, offer to issue its document",
         "offerSendAfterIssue": "Offer to email after issuing",
         "documentsPreference": "Documents for clients with no preference"
+      },
+      "design": {
+        "colour": "Colour",
+        "colours": {
+          "blue": "Blue",
+          "graphite": "Graphite",
+          "green": "Green",
+          "violet": "Violet",
+          "wine": "Wine",
+          "copper": "Copper"
+        },
+        "default": "Default",
+        "signature": "Signature",
+        "signatureImage": "Signature image",
+        "signerName": "Signer name",
+        "signByHand": "Line to sign by hand",
+        "stampImage": "Stamp image",
+        "choose": "Choose a file",
+        "replace": "Replace",
+        "remove": "Remove",
+        "stampRemove": "Remove stamp",
+        "uploading": "Uploading…",
+        "preview": "Preview",
+        "previewLabel": "Preview, {style}, {colour}, {sample}",
+        "previewError": "The preview didn't load",
+        "offline": "No connection",
+        "retry": "Try again",
+        "sample": {
+          "inv": "Tax invoice",
+          "rcpt": "Receipt",
+          "req": "Payment request"
+        },
+        "open": "Open the preview",
+        "close": "Close"
       },
       "numbering": {
         "question": "Are you already issuing documents from another system?",
@@ -7484,6 +7531,13 @@
           "other": "{count} need a look"
         },
         "failed": "Couldn't save. Try again.",
+        "alsoIn": {
+          "chip": "Also in {p}",
+          "open": "Open",
+          "keep": "Keep here",
+          "remove": "Remove",
+          "removed": "Removed"
+        },
         "moved": "Moved to Expenses",
         "movedIncome": "Moved to Income",
         "empty": "Nothing to review",

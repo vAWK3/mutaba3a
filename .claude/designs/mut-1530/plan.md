@@ -1,5 +1,11 @@
 # MUT-1530 plan: phone and iPad navigation per profile kind
 
+> **Superseded (2026-12-11):** the "Last saved" strip, its reserved room above the bar and the
+> entries sheet opened from it (MUT-1538) were dropped by Basel on 2026-12-09 for the grabber design:
+> a swipe up on the bar, the grabber tap or the Saved chip opens the feed sheet «ما سجّلته» (MUT-1554,
+> ChipSpec/SheetSpec), with the `ProfileChip` in its header; iPad's feed card carries the same chip.
+> MUT-1538 closed as won't do. Read every strip mention below as history. ADR-487 points 3 and 6 are current.
+
 epic-ops planner (plan-mut-1530), 2026-12-09. This round covers MUT-1531, MUT-1532, MUT-1533 and
 MUT-1536, plus two tickets split out or added by the planner (MUT-1537 events, MUT-1538 Last
 saved). MUT-1535 (rename to "More") is planned already. MUT-1534 (audit)
@@ -219,6 +225,7 @@ Already planned in its description; untouched by this round.
   which moves to MUT-1538.
 
 ### MUT-1538: Last saved strip and entries sheet on Capture (new)
+- **Won't do (2026-12-11): superseded by MUT-1554** (see the note at the top). Kept as history.
 - **Build:** sonnet. **Size:** M. **Depends on:** MUT-1536.
 - **The picked treatment** (MUT-1536, Bar Pages option 1): a 40 pt glass "Last saved" strip between
   Save and the bar. It shows the last saved entry (label, what, amount, profile dot, 24 h time). Its

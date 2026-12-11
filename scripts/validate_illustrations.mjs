@@ -57,6 +57,8 @@ export const MOMENTS = [
   // left to right, so each ships a -rtl drawing.
   { name: 'bills-empty', pair: false, tier: 'minimal', rtl: true },
   { name: 'bill-paid', pair: false, tier: 'minimal', rtl: true },
+  // MUT-1585: the empty documents list; the sheet (`doc`) drops into the tray. Reads left to right: a -rtl drawing.
+  { name: 'documents-empty', pair: false, tier: 'minimal', rtl: true },
   // MUT-665: the statement drawer's two layout glyphs, quiet and selected (the nuqta marks the pick).
   { name: 'statement-layout-client', pair: false, tier: 'minimal', rtl: true },
   { name: 'statement-layout-client-selected', pair: false, tier: 'minimal', rtl: true },

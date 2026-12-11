@@ -22,10 +22,10 @@ features:
       - src/hosted/shell/ProfileSheet.tsx
     steps:
       - Open the portal for the first time, with nobody signed in, and choose Try it on this device on the welcome (MUT-513)
-      - Open You › Account, then You › App
+      - Open Settings from the You island
     expect:
       - The Personal profile's Owed (المستحق) opens in Arabic, right to left, with no sign-in form
-      - The account reads "على هذا الجهاز" (On this device); You › Account offers Sign in, Your data and What is MTB3A?, You › App Language and the terms, and no sign-out, password, Malafat or store link
+      - The account reads "على هذا الجهاز" (On this device); Settings offers Language first, then Sign in, Privacy, About and Help, and no Security, Plan, sign-out, password, Malafat or store link
       - The nav has the same four destinations as signed in: المستحق، المدفوع، المصروف، العملاء (MUT-424)
       - Exactly one request reached the server, the first-visit check of /v1/me
   - id: received-persists

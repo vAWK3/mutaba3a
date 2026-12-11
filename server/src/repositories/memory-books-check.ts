@@ -67,6 +67,26 @@ export class MemoryBooksCheck implements BooksCheckRepository {
     return { receipts, expenses, conversions, vendors, bills };
   };
 
+  siblingRows: BooksCheckRepository['siblingRows'] = async (organizationIds, filter) => {
+    if (organizationIds.length === 0) return [];
+    const hashes = new Set(filter.hashes);
+    const amounts = new Set(filter.amounts);
+    const out: Awaited<ReturnType<BooksCheckRepository['siblingRows']>> = [];
+    for (const organizationId of organizationIds) {
+      const expenses = amounts.size === 0 ? [] : [...this.sources.expenses()].filter((e) => e.organizationId === organizationId && e.deletedAt === null && e.occurredOn >= filter.bounds.expensesFrom && amounts.has(e.amountMinor)).map((e) => ({ ...e }));
+      const inWindow = new Set([...this.sources.expenses()].filter((e) => e.organizationId === organizationId && e.deletedAt === null && e.occurredOn >= filter.bounds.expensesFrom).map((e) => e.id));
+      const ids = new Set(expenses.map((e) => e.id));
+      const live = [...this.sources.receipts()].filter((r) => r.organizationId === organizationId && r.deletedAt === null && r.status === 'READY');
+      const receipts = hashes.size === 0 ? [] : live
+        .filter((r) => r.contentSha256 && hashes.has(r.contentSha256))
+        .filter((r) => r.filingStatus === 'TO_REVIEW' || r.createdAt >= filter.bounds.receiptsCreatedSince || (r.expenseId !== null && inWindow.has(r.expenseId)))
+        .map((r) => ({ ...r }));
+      const receiptsOnExpenses = live.filter((r) => r.expenseId !== null && ids.has(r.expenseId)).map((r) => ({ id: r.id, expenseId: r.expenseId! }));
+      out.push({ organizationId, receipts, expenses, receiptsOnExpenses });
+    }
+    return out;
+  };
+
   dismissals: BooksCheckRepository['dismissals'] = async (organizationId) =>
     [...this.#dismissals.values()].filter((d) => d.organizationId === organizationId).map(({ subjectKey, dataFingerprint }) => ({ subjectKey, dataFingerprint }));
 

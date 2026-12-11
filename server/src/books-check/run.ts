@@ -11,7 +11,8 @@ import { DEFAULT_BOOKS_CHECK_WINDOW, filterByWindow } from './window.js';
 export const RUN_STALE_AFTER_MS = 5 * 60_000;
 
 export interface BooksCheckRunDeps {
-  store: Pick<LedgerStore, 'booksCheck' | 'expenses'>;
+  /** MUT-1364: `organizations` finds the person's other profiles for R8 (siblings.ts). */
+  store: Pick<LedgerStore, 'booksCheck' | 'expenses' | 'organizations'>;
   /** MUT-1409: the tax identity states, when CLIENT_IDENTITY is on (R9 reads them); null = the rule is skipped. */
   taxIdentities?: Pick<LedgerStore['taxIdentities'], 'statesOf'> | null;
   /** MUT-1422 (BOOKS_CHECK_PAID_WITH_SINCE): R10 looks at expenses entered on or after this day; absent or null = R10 is off. */

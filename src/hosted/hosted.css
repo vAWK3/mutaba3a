@@ -842,7 +842,7 @@ button.hp-profile-row[aria-disabled="true"] .hp-profile-row-name { color: var(--
   .hp-page { padding: var(--hp-chrome-top) var(--hp-gutter) var(--hp-chrome-bottom); }
   .hp-fade-bottom { display: block; bottom: 0; height: var(--hp-chrome-bottom); background: linear-gradient(to top, var(--bg), transparent); }
   .hp-special { inset-inline-start: auto; inset-inline-end: calc(var(--hp-chrome-gap) + var(--hp-chrome-object) + var(--space-2)); }
-  .hp-special.hp-corner-first { inset-inline-end: var(--hp-chrome-gap); }
+  .hp-special.hp-corner-first { inset-inline-start: auto; inset-inline-end: var(--hp-chrome-gap); }
   .hp-chrome-bar {
     position: absolute;
     bottom: calc(var(--hp-chrome-gap) + env(safe-area-inset-bottom));
@@ -1871,15 +1871,15 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-client-docs { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .hp-client-docs > .btn { align-self: center; }
 .hp-client-docs-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
-.hp-client-docs-count { margin: 0; font-variant-numeric: tabular-nums; }
+.hp-client-docs-count { margin: 0; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .hp-client-doc-tile-button { appearance: none; background: none; border: 0; font: inherit; text-align: start; cursor: pointer; width: 100%; min-height: 44px; }
 .hp-client-doc-tile-face { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--space-1); aspect-ratio: 4 / 3; padding: var(--space-3); background: var(--surface-2, var(--surface)); border-start-start-radius: inherit; border-start-end-radius: inherit; }
 .hp-client-doc-tile-type { color: var(--text-secondary); font-size: var(--text-label); }
-.hp-client-doc-tile-number { font-family: var(--font-mono, monospace); font-size: var(--text-lg, 1.125rem); font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
+.hp-client-doc-tile-number { font-family: var(--font-mono); font-size: var(--text-headline); font-weight: 500; font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
 .hp-client-doc-preview { display: flex; flex-direction: column; gap: var(--space-3); touch-action: pan-y; }
 .hp-client-doc-steps { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .hp-client-doc-steps .btn { min-width: 44px; min-height: 44px; }
-.hp-client-doc-position { font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.hp-client-doc-position { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-secondary); }
 .hp-client-doc-file { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); }
 .hp-client-doc-file-name { overflow-wrap: anywhere; }
 .hp-client-doc-tile-button:active { transform: scale(0.98); }
@@ -2227,7 +2227,7 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-doc-chip[aria-pressed='true'] { background: var(--accent-2-subtle); border-color: var(--accent-2); }
 .hp-doc-chip:disabled { opacity: 0.5; cursor: default; }
 .hp-doc-chip:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.hp-doc-chip-count { color: var(--muted); font-variant-numeric: tabular-nums; }
+.hp-doc-chip-count { color: var(--muted); font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .hp-doc-chips-divider { inline-size: 1px; block-size: 24px; background: var(--divider); margin-inline: var(--space-1); }
 .hp-issued-row-delivery { color: var(--muted); }
 .hp-issued-check { inline-size: 44px; text-align: center; }
@@ -2242,6 +2242,7 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-issued-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); }
 .hp-issued-toolbar select { min-height: 44px; }
 .hp-issued-sort { background: transparent; border: 0; color: inherit; font: inherit; font-weight: inherit; cursor: pointer; padding: 0; min-height: 44px; }
+.hp-issued-sort-mark { display: inline-flex; vertical-align: middle; margin-inline-start: var(--space-1); }
 .hp-issued-sort:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 /* Needs a sort-direction icon (Claude Design): until it is in the set the sorted header is only bold. */
 .hp-issued-table th[aria-sort='ascending'] .hp-issued-sort, .hp-issued-table th[aria-sort='descending'] .hp-issued-sort { font-weight: var(--weight-semibold, 600); }
@@ -2632,6 +2633,17 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 @keyframes hp-milestone-settle { from { scale: 1.06; } to { scale: 1; } }
 @keyframes hp-milestone-dot { from { scale: 0; } to { scale: 1; } }
 
+/* MUT-1697: the recap sheet. Numbers are the picture: each count in the figure type (Plex Mono, tabular), the sentence around it
+   in body. The drawer's own entrance stands for the pilot-sheet motion; the rows rise 14px and fade in (350ms spring) 50ms apart
+   from 180ms, the Welcome's step motion. Nothing moves after. Reduced motion: the final pose. */
+.hp-pilot-recap-sheet { display: grid; gap: var(--space-4); }
+.hp-pilot-recap-sheet-manager { margin: 0; color: var(--text-secondary); }
+.hp-pilot-figures { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
+.hp-pilot-figure-row { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: var(--space-2); font-size: var(--text-body); }
+.hp-pilot-figure { font-family: var(--font-mono); font-size: var(--text-figure); font-weight: var(--weight-medium); line-height: 1.1; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: no-preference) {
+  .hp-pilot-figure-row { animation: hp-pilot-step-rise 350ms var(--ease-spring) both; animation-delay: calc(180ms + var(--hp-row, 0) * 50ms); }
+}
 @keyframes hp-pilot-step-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes hp-pilot-nuqta-pop { from { transform: scale(0); } to { transform: scale(1); } }
 .hp-pick-business { display: grid; gap: var(--space-3); }
@@ -2963,6 +2975,12 @@ html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir
 .hp-posted-by-bill-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--surface-2); margin: var(--space-2) 0 0; }
 .hp-receipt-save-as { margin-block-end: var(--space-4); }
 
+/* MUT-1585 documents-empty (Claude Design): the sheet drops into the tray, 18 px, 600 ms, once; the nuqta stays on it. `translate`, not `transform`: the sheet keeps its tilt. */
+.hp-documents-empty .hp-scene { display: block; margin-inline: auto; margin-block-end: var(--space-3); }
+.hp-documents-empty .hp-scene--drop-in [data-part="nuqta"] { animation: none; }
+.hp-documents-empty .hp-scene--drop-in [data-part="doc"] { animation: hp-doc-drop 600ms var(--ease-spring) both; }
+@keyframes hp-doc-drop { from { opacity: 0; translate: 0 -18px; } to { opacity: 1; translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .hp-documents-empty .hp-scene--drop-in [data-part="doc"] { animation: none; } }
 /* MUT-309 art and motion (Claude Design, 2026-11-29: .claude/designs/mut-309-motion-notes.md) */
 /* 3. bills-empty: only the nuqta drops, 18 px on the spring, 600 ms, once */
 .hp-bills-empty { --scene-drop-distance: 18px; --scene-drop-duration: 600ms; --scene-drop-ease: var(--ease-spring); }
@@ -3362,6 +3380,7 @@ div.hp-msg-row-main { cursor: default; }
 .hp-pdf:focus-visible { outline: 2px solid var(--focus-ring, currentColor); outline-offset: 2px; }
 .hp-pdf-page canvas { display: block; background: var(--qr-plate); border-radius: var(--radius-sm); box-shadow: var(--shadow-1); }
 .hp-pdf-skeleton { background: var(--qr-plate); border-radius: var(--radius-sm); box-shadow: var(--shadow-1); animation: hp-pdf-pulse 1.4s ease-in-out infinite; }
+.hp-pdf[data-stale] { opacity: 0.55; transition: opacity 120ms ease; }
 .hp-pdf-failed { cursor: default; justify-items: start; padding: var(--space-4); border: 1px solid var(--divider); border-radius: var(--radius-md); }
 .hp-pdf-title { margin: 0; font-weight: 600; }
 @keyframes hp-pdf-pulse { 50% { opacity: 0.6; } }

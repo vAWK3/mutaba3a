@@ -1,5 +1,5 @@
 {
-  "version": "2.92.0",
+  "version": "2.99.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -669,38 +669,48 @@
     },
     "pilot_billing_opened": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-758 (pilot): only while GET /v1/billing returns `pilot` (an operator grant with a cohort); the cohort itself is never sent (free text). Billing was opened with the Pilot panel. Once per opening.",
+      "description": "MUT-758 (pilot): only while GET /v1/billing returns `pilot` (an operator grant with a cohort); the cohort is sent as its contract value (`cohort`, 2.93.0, MUT-1663), never the free-text slug. Billing was opened with the Pilot panel. Once per opening.",
       "properties": {
-        "days_left": { "type": "integer", "description": "Whole days until `pilot.endsAt`, rounded down." }
+        "days_left": { "type": "integer", "description": "Whole days until `pilot.endsAt`, rounded down." },
+        "cohort": { "type": "enum", "values": ["dec_2026", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
       }
     },
     "pilot_plans_viewed": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-758 (pilot): only while GET /v1/billing returns `pilot` (an operator grant with a cohort); the cohort itself is never sent (free text). The panel's plans (Expected prices and limits) came into view. Once per opening."
+      "description": "MUT-758 (pilot): only while GET /v1/billing returns `pilot` (an operator grant with a cohort); the cohort is sent as its contract value (`cohort`, 2.93.0, MUT-1663), never the free-text slug. The panel's plans (Expected prices and limits) came into view. Once per opening.",
+      "properties": {
+        "cohort": { "type": "enum", "values": ["dec_2026", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
+      }
     },
     "pilot_contact_tapped": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-758 (pilot): only while GET /v1/billing returns `pilot` (an operator grant with a cohort); the cohort itself is never sent (free text). The panel's Write to us link was pressed."
+      "description": "MUT-758 (pilot): only while GET /v1/billing returns `pilot` (an operator grant with a cohort); the cohort is sent as its contract value (`cohort`, 2.93.0, MUT-1663), never the free-text slug. The panel's Write to us link was pressed.",
+      "properties": {
+        "cohort": { "type": "enum", "values": ["dec_2026", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
+      }
     },
     "pilot_first_scan_saved": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-758 (pilot): only while GET /v1/billing returns `pilot` (an operator grant with a cohort); the cohort itself is never sent (free text). A scan was saved while `pilot.firstScanAt` was null: the tester's first scan. Once per account (the next billing read has the date).",
+      "description": "MUT-758 (pilot): only while GET /v1/billing returns `pilot` (an operator grant with a cohort); the cohort is sent as its contract value (`cohort`, 2.93.0, MUT-1663), never the free-text slug. A scan was saved while `pilot.firstScanAt` was null: the tester's first scan. Once per account (the next billing read has the date).",
       "properties": {
-        "hours_since_start": { "type": "integer", "description": "Whole hours from `pilot.startedAt` to the scan." }
+        "hours_since_start": { "type": "integer", "description": "Whole hours from `pilot.startedAt` to the scan." },
+        "cohort": { "type": "enum", "values": ["dec_2026", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
       }
     },
     "pilot_first_invoice_issued": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-758 (pilot): only while GET /v1/billing returns `pilot` (an operator grant with a cohort); the cohort itself is never sent (free text). A document (any type) was issued while `pilot.firstInvoiceAt` was null: the tester's first invoice. Once per account.",
+      "description": "MUT-758 (pilot): only while GET /v1/billing returns `pilot` (an operator grant with a cohort); the cohort is sent as its contract value (`cohort`, 2.93.0, MUT-1663), never the free-text slug. A document (any type) was issued while `pilot.firstInvoiceAt` was null: the tester's first invoice. Once per account.",
       "properties": {
-        "hours_since_start": { "type": "integer", "description": "Whole hours from `pilot.startedAt` to the issue." }
+        "hours_since_start": { "type": "integer", "description": "Whole hours from `pilot.startedAt` to the issue." },
+        "cohort": { "type": "enum", "values": ["dec_2026", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
       }
     },
     "pilot_usage_near_cap": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-758 (pilot): only while GET /v1/billing returns `pilot` (an operator grant with a cohort); the cohort itself is never sent (free text). A usage line in the panel reached 90% of its Business limit (it turns butter; nothing is refused). Once per opening per line.",
+      "description": "MUT-758 (pilot): only while GET /v1/billing returns `pilot` (an operator grant with a cohort); the cohort is sent as its contract value (`cohort`, 2.93.0, MUT-1663), never the free-text slug. A usage line in the panel reached 90% of its Business limit (it turns butter; nothing is refused). Once per opening per line.",
       "properties": {
-        "limit": { "type": "enum", "values": ["documents", "scans", "businesses", "partners"], "description": "Which line." }
+        "limit": { "type": "enum", "values": ["documents", "scans", "businesses", "partners"], "description": "Which line." },
+        "cohort": { "type": "enum", "values": ["dec_2026", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
       }
     },
     "pilot_end_mail_opened": {
@@ -715,7 +725,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1109: the pilot recap (transactions, allocation numbers, time saved) came into view while GET /v1/billing returns `pilot` or `pilotEnded`. Once per opening.",
       "properties": {
-        "place": { "type": "enum", "values": ["banner", "panel", "phone"], "description": "Where: the Home line, the Billing panel, or the phone." },
+        "place": { "type": "enum", "values": ["banner", "panel", "phone", "sheet"], "description": "Where: the Home line, the Billing panel, the phone, or the recap sheet (the notice.pilot_recap moment, MUT-1696)." },
         "stage": { "type": "enum", "values": ["d30", "d14", "d7", "d1", "end", "grace", "grace_over"], "description": "The pilot-end stage the person was in (billing/pilot-end.ts): days before the end, the last day, the 7-day grace, or after the grace." },
         "cohort": { "type": "enum", "values": ["dec_2026", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
       }
@@ -960,7 +970,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1226 / MUT-1225 (epic MUT-1222, ADR-441, ADR-443): a moment from the arbiter was fully on screen for 1 second. Once per showing; a moment closed sooner is not counted. Counts which moment, never who or what was behind it.",
       "properties": {
-        "moment": { "type": "enum", "values": ["gate_update_forced", "gate_terms", "gate_closing", "gate_app_lock_unlock", "consent_usage_analytics", "consent_notifications_desk", "ask_notifications", "ask_rhythm", "ask_daily_checkin", "gate_update_soft", "notice_plan_limit", "service_backoff_line", "service_get_started", "push_daily_checkin", "push_reminder", "accountant_message", "push_accountant_message", "celebration_milestone", "celebration_streak", "celebration_pilot_milestone", "tip_scan", "tip_bank_texts", "tip_portal", "ask_app_lock", "ask_passkey", "ask_second_way_in", "tip_issue_offer", "tip_voice", "tip_widgets", "tip_malafat", "tip_co_owners", "tip_tax_authority", "tip_claude", "tip_invoicing", "ask_invite_accountant", "ask_business_type", "notice_trial"], "description": "The catalog id (server/src/moments/catalog.json) with its dots as underscores." },
+        "moment": { "type": "enum", "values": ["gate_update_forced", "gate_terms", "gate_closing", "gate_app_lock_unlock", "consent_usage_analytics", "consent_notifications_desk", "ask_notifications", "ask_rhythm", "ask_daily_checkin", "gate_update_soft", "notice_plan_limit", "service_backoff_line", "service_get_started", "push_daily_checkin", "push_reminder", "accountant_message", "push_accountant_message", "celebration_milestone", "celebration_streak", "celebration_pilot_milestone", "tip_scan", "tip_bank_texts", "tip_portal", "ask_app_lock", "ask_passkey", "ask_second_way_in", "tip_issue_offer", "tip_voice", "tip_widgets", "tip_malafat", "tip_co_owners", "tip_tax_authority", "tip_claude", "tip_invoicing", "ask_invite_accountant", "ask_business_type", "notice_trial", "notice_pilot_recap", "notice_pilot_starter"], "description": "The catalog id (server/src/moments/catalog.json) with its dots as underscores." },
         "moment_class": { "type": "enum", "values": ["required", "consent", "service", "accountant", "celebration", "discovery", "commercial"], "description": "The moment's class." },
         "channel": { "type": "enum", "values": ["phone", "portal"], "description": "Where it was shown: the phone app or the portal (the shared surface says which app)." },
         "slot": { "type": "enum", "values": ["after_save", "idle", "launch"], "description": "The slot the client asked in." }
@@ -970,7 +980,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1226 / MUT-1225 (epic MUT-1222, ADR-443): the person answered a moment (the same answer the ledger records). A consent moment's Share is accept and Don't share is stop.",
       "properties": {
-        "moment": { "type": "enum", "values": ["gate_update_forced", "gate_terms", "gate_closing", "gate_app_lock_unlock", "consent_usage_analytics", "consent_notifications_desk", "ask_notifications", "ask_rhythm", "ask_daily_checkin", "gate_update_soft", "notice_plan_limit", "service_backoff_line", "service_get_started", "push_daily_checkin", "push_reminder", "accountant_message", "push_accountant_message", "celebration_milestone", "celebration_streak", "celebration_pilot_milestone", "tip_scan", "tip_bank_texts", "tip_portal", "ask_app_lock", "ask_passkey", "ask_second_way_in", "tip_issue_offer", "tip_voice", "tip_widgets", "tip_malafat", "tip_co_owners", "tip_tax_authority", "tip_claude", "tip_invoicing", "ask_invite_accountant", "ask_business_type", "notice_trial"], "description": "The catalog id with its dots as underscores." },
+        "moment": { "type": "enum", "values": ["gate_update_forced", "gate_terms", "gate_closing", "gate_app_lock_unlock", "consent_usage_analytics", "consent_notifications_desk", "ask_notifications", "ask_rhythm", "ask_daily_checkin", "gate_update_soft", "notice_plan_limit", "service_backoff_line", "service_get_started", "push_daily_checkin", "push_reminder", "accountant_message", "push_accountant_message", "celebration_milestone", "celebration_streak", "celebration_pilot_milestone", "tip_scan", "tip_bank_texts", "tip_portal", "ask_app_lock", "ask_passkey", "ask_second_way_in", "tip_issue_offer", "tip_voice", "tip_widgets", "tip_malafat", "tip_co_owners", "tip_tax_authority", "tip_claude", "tip_invoicing", "ask_invite_accountant", "ask_business_type", "notice_trial", "notice_pilot_recap", "notice_pilot_starter"], "description": "The catalog id with its dots as underscores." },
         "answer": { "type": "enum", "values": ["later", "accept", "stop", "keep", "fewer", "turn_off", "ignored", "fewer_like_this", "undo"], "description": "The ledger's answer: the server's MomentEventInput answer list." }
       }
     },
@@ -1156,8 +1166,9 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1094: one finding's fix was applied (the server answered 200). Never the receipt, the expense, an amount or a vendor.",
       "properties": {
-        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r9", "r10", "r11", "r12", "r13"], "description": "The rule: r1 copy, r2 two documents of one payment, r3 receipt not filed, r4 expense with no receipt, r5 receipt and expense match, r6 duplicate expenses, r7 data quality, r9 business type missing, r10 How was it paid? left open, r11 bill past due, r12 paid bill with no receipt, r13 cheque with no image." },
+        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "r12", "r13"], "description": "The rule: r1 copy, r2 two documents of one payment, r3 receipt not filed, r4 expense with no receipt, r5 receipt and expense match, r6 duplicate expenses, r7 data quality, r8 the same file or purchase in two of the person's own profiles (MUT-1364, 2.94.0), r9 business type missing, r10 How was it paid? left open, r11 bill past due, r12 paid bill with no receipt, r13 cheque with no image." },
         "confidence": { "type": "enum", "values": ["exact", "suggested"], "description": "How sure the check was." },
+        "keep_side": { "type": "enum", "values": ["here", "other"], "description": "MUT-1364 (2.94.0): r8 only, the profile the person kept: here = the profile the report is in (the other profile's copy was deleted), other = the other profile. Never the profile's name." },
         "place": { "type": "enum", "values": ["review"], "description": "MUT-1053/1054 (2.41.0): where on the portal it happened when not in the report: review = the receipt review's question. Absent from the report. Named place because surface is a shared property." }
       }
     },
@@ -1176,7 +1187,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1094: a finding was dismissed (the server answered 200).",
       "properties": {
-        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r9", "r10", "r11", "r12", "r13"], "description": "The rule: r1 copy, r2 two documents of one payment, r3 receipt not filed, r4 expense with no receipt, r5 receipt and expense match, r6 duplicate expenses, r7 data quality, r9 business type missing, r10 How was it paid? left open, r11 bill past due, r12 paid bill with no receipt, r13 cheque with no image." },
+        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "r12", "r13"], "description": "The rule: r1 copy, r2 two documents of one payment, r3 receipt not filed, r4 expense with no receipt, r5 receipt and expense match, r6 duplicate expenses, r7 data quality, r8 the same file or purchase in two of the person's own profiles (MUT-1364, 2.94.0), r9 business type missing, r10 How was it paid? left open, r11 bill past due, r12 paid bill with no receipt, r13 cheque with no image." },
         "place": { "type": "enum", "values": ["review"], "description": "MUT-1053/1054 (2.41.0): where on the portal it happened when not in the report: review = the receipt review's question. Absent from the report. Named place because surface is a shared property." }
       }
     },
@@ -1433,6 +1444,13 @@
         "place": { "type": "enum", "values": ["home", "expenses", "income", "list", "bar"], "description": "The door: Home's waiting lane, a filtered line on Expenses or Income, the list itself, or the phone's top-bar To review." },
         "count": { "type": "integer", "description": "How many items were waiting." },
         "unknown_count": { "type": "integer", "description": "How many of them lacked their direction." }
+      }
+    },
+    "review_also_in_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1363 (epic MUT-1362, contract 2.94.0): the person opened the \"Also in\" notice on a To review receipt (the same file is already in another of their profiles). Where, never the profile's name or the file.",
+      "properties": {
+        "place": { "type": "enum", "values": ["row", "drawer"], "description": "row = the chip on the list row; drawer = the notice in the receipt's drawer. Named place because surface is a shared property." }
       }
     },
     "review_item_opened": {
@@ -1758,6 +1776,33 @@
           "description": "too_many: past the file cap; too_large: past the size cap; other: any other failure."
         }
       }
+    },
+    "letterhead_style_changed": {
+      "emitters": ["portal"],
+      "description": "MUT-1615 (epic MUT-1611, contract 2.94.0): the document style was picked in the letterhead picker. Closed lists only.",
+      "properties": {
+        "style": { "type": "enum", "values": ["professional", "modern", "minimal"], "description": "The style picked." },
+        "from": { "type": "enum", "values": ["professional", "modern", "minimal"], "description": "The style it was before." }
+      }
+    },
+    "letterhead_accent_changed": {
+      "emitters": ["portal"],
+      "description": "MUT-1615 (epic MUT-1611, contract 2.94.0): an accent colour was picked in the letterhead picker.",
+      "properties": {
+        "accent": { "type": "enum", "values": ["blue", "graphite", "green", "violet", "wine", "copper"], "description": "The preset picked." }
+      }
+    },
+    "letterhead_signature_set": {
+      "emitters": ["portal"],
+      "description": "MUT-1615 (epic MUT-1611, contract 2.94.0): a signature image, a stamp image or the line to sign by hand was turned on or off. Never the image or the signer's name.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["image", "stamp", "line"], "description": "image = the signature image; stamp = the stamp image; line = the line to sign by hand." },
+        "on": { "type": "boolean", "description": "It is now set (true) or removed (false)." }
+      }
+    },
+    "letterhead_preview_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-1615 (epic MUT-1611, contract 2.94.0): the letterhead preview was opened full screen (phone width). Once per opening."
     }
   }
 }

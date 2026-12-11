@@ -296,6 +296,8 @@ export function libraryReceipt(n: number, r: Partial<StubLibraryReceipt> = {}): 
 }
 
 /** A8: real 1×1 images, so an <img> of a signed receipt URL actually decodes in the browser. */
+/** MUT-1615: the letterhead preview answers a real one-page PDF (pdf.js draws it). */
+const LETTERHEAD_PDF = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../fixtures/invoicing/letterhead-sample.pdf'));
 const PNG_1PX = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const JPEG_1PX = Buffer.from('/9j/4AAQSkZJRgABAQAASABIAAD/4QBMRXhpZgAATU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAAaADAAQAAAABAAAAAQAAAAD/7QA4UGhvdG9zaG9wIDMuMAA4QklNBAQAAAAAAAA4QklNBCUAAAAAABDUHYzZjwCyBOmACZjs+EJ+/8AAEQgAAQABAwEiAAIRAQMRAf/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/EAB8BAAMBAQEBAQEBAQEAAAAAAAABAgMEBQYHCAkKC//EALURAAIBAgQEAwQHBQQEAAECdwABAgMRBAUhMQYSQVEHYXETIjKBCBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoKDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uLj5OXm5+jp6vLz9PX29/j5+v/bAEMAAgICAgICAwICAwUDAwMFBgUFBQUGCAYGBgYGCAoICAgICAgKCgoKCgoKCgwMDAwMDA4ODg4ODw8PDw8PDw8PD//bAEMBAgICBAQEBwQEBxALCQsQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEP/dAAQAAf/aAAwDAQACEQMRAD8A+mKKKK/Kz/QA/9k=', 'base64');
 
@@ -530,6 +532,8 @@ export interface FakeApiSeed {
   paymentAccounts?: StubPaymentAccount[];
   /** MUT-1578 (BUSINESS_DETAILS on, ADR-488): `/v1/me` names `business_details`; payment accounts carry the transfer fields and the print mark. */
   businessDetails?: boolean;
+  /** MUT-1615: the second document look is on (`/v1/me` features names `document_look`; the letterhead preview PDF and the signature and stamp images answer). */
+  documentLook?: boolean;
   /** MUT-1580: GET /v1/issuing/due-suggestion answers this (days after the document date and its source); none when absent. */
   dueSuggestion?: { days: number | null; source: 'CUSTOMER' | 'PROFILE' | 'TERMS' | 'NONE' };
   /** MUT-783 (MUT-782): the owner's VAT period on home, which turns the feature on. Absent: every vat-periods call answers 404, as with VAT_PERIOD_REMINDERS off. */
@@ -743,6 +747,8 @@ interface StubIssuedOwed {
 interface StubIssuing {
   issuer: (Record<string, Json> & { version: number }) | null;
   logo: { type: string; bytes: Buffer } | null;
+  /** MUT-1615: the signature and stamp images. */
+  signImages: { signature: { type: string; bytes: Buffer } | null; stamp: { type: string; bytes: Buffer } | null };
   introSeen: boolean;
   numbering: boolean;
   defaults: boolean;
@@ -1156,6 +1162,7 @@ export class FakeApi {
   /** MUT-1472: the profile's payment accounts. */
   private readonly accounts: Required<StubPaymentAccount>[];
   private readonly businessDetails: boolean;
+  private readonly documentLook: boolean;
   private readonly dueSuggestion: { days: number | null; source: string };
   private readonly issuerBankDetails: string | null;
 
@@ -1163,6 +1170,7 @@ export class FakeApi {
     this.booksCheck = seed.booksCheck ? new BooksCheckStub(seed.booksCheck) : null;
     this.identity = seed.identity ? new IdentityStub(seed.identity) : null;
     this.businessDetails = seed.businessDetails === true;
+    this.documentLook = seed.documentLook === true;
     this.dueSuggestion = seed.dueSuggestion ?? { days: null, source: 'NONE' };
     // MUT-1053/1054: a fix moves the library the way the server does: a match files the receipt, a copy leaves, Undo reverses both.
     if (this.booksCheck) {
@@ -1462,7 +1470,7 @@ export class FakeApi {
     return {
       ...body,
       // MUT-577: seeding accountants also gives this person the operator's accountant_access feature
-      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.businessDetails ? ['business_details'] : [])] },
+      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.businessDetails ? ['business_details'] : []), ...(this.documentLook ? ['document_look'] : [])] },
       // MUT-1464: present only while the desk is on
       ...(this.support ? { supportUnread: this.support.threads.some((t) => t.unread) } : {}),
       // MUT-559: present only while the server has accountant access on (the portal's gate, MUT-561 D8)
@@ -1579,6 +1587,8 @@ export class FakeApi {
       const named = new Set((query.get('candidates') ?? '').split(','));
       const consentDue = shouldAsk(USAGE_CONSENT_ENTRY, this.usageAnswer);
       const checkinDue = named.has('ask.daily_checkin') && this.checkin?.offerDue === true;
+      // MUT-1697: the pilot recap sheet is a client moment: due when the portal names it (its own detector, `pilotRecapSheetOf`).
+      const pilotRecapDue = named.has('notice.pilot_recap');
       const tipsLevel = this.reminders?.prefs.tipsLevel ?? 'normal';
       const slotOk = this.tipSlot === 'both' || this.tipSlot === query.get('slot');
       const tipDue = tipsLevel !== 'off' && slotOk && this.featurePrompt !== null && this.featurePrompt.answer === null && this.expenses.filter((x) => !(x as { receipts?: unknown[] }).receipts?.length).length >= 5;
@@ -1586,6 +1596,7 @@ export class FakeApi {
       const inviteDue = this.inviteOffer !== null && this.inviteOffer.answer === null && tipsLevel !== 'off' && inviteProfile !== null && (this.inviteOffer.slot === 'both' || this.inviteOffer.slot === query.get('slot'));
       const ordered: Array<{ id: string; due: boolean; class: string; source: Record<string, unknown>; payload: Record<string, unknown> }> = [
         { id: 'consent.usage_analytics', due: consentDue, class: 'consent', source: { kind: 'consent', consentId: 'usage_analytics' }, payload: {} },
+        { id: 'notice.pilot_recap', due: pilotRecapDue, class: 'service', source: { kind: 'client', detector: 'pilot_recap_due' }, payload: {} },
         { id: 'ask.daily_checkin', due: checkinDue, class: 'service', source: { kind: 'prompt', key: 'dailyCheckin', scope: 'user' }, payload: {} },
         { id: this.featurePrompt?.momentId ?? 'tip.scan', due: tipDue, class: 'discovery', source: { kind: 'prompt', key: this.featurePrompt?.key ?? 'feature.scan', scope: 'user' }, payload: { guideId: this.featurePrompt?.guideId ?? null } },
         { id: 'ask.invite_accountant', due: inviteDue, class: 'discovery', source: { kind: 'prompt', key: 'inviteAccountant', scope: 'profile' }, payload: { profileId: inviteProfile } },
@@ -2618,7 +2629,7 @@ export class FakeApi {
     if (!this.issuing || !profile || profile.stub.type === 'PERSONAL') return notFound();
     let state = this.issuing.get(profileId!);
     if (!state) {
-      state = { issuer: null, logo: profile.stub.hasLogo ? { type: 'image/png', bytes: PNG_1PX } : null, introSeen: false, numbering: false, defaults: false, starts: {}, docs: [], owed: new Map(), external: [] };
+      state = { issuer: null, logo: profile.stub.hasLogo ? { type: 'image/png', bytes: PNG_1PX } : null, signImages: { signature: null, stamp: null }, introSeen: false, numbering: false, defaults: false, starts: {}, docs: [], owed: new Map(), external: [] };
       if (this.invoicingReady) {
         state.issuer = { ...ISSUER_DEFAULTS, bankDetails: this.issuerBankDetails, offerAfterSave: this.offerAfterSave, legalName: 'Nour Studio Ltd.', vatId: '516123452', dealerType: 'COMPANY', address: '12 Hermon St', city: 'Nazareth', phone: this.issuerWithoutContact ? null : '0501234567', email: null, website: null, version: 1 };
         Object.assign(state, { introSeen: true, numbering: true, defaults: true });
@@ -2646,6 +2657,8 @@ export class FakeApi {
         fields: gapsOf(),
         introSeen: state.introSeen,
         hasLogo: !!state.logo,
+        hasSignature: !!state.signImages.signature,
+        hasStamp: !!state.signImages.stamp,
         country: (state.issuer?.country as string | undefined) ?? null,
         countryLocked: this.countryLocked,
         liveJurisdictions: ['IL'],
@@ -2665,6 +2678,7 @@ export class FakeApi {
         state.starts = { ...state.starts, ...((body.starts ?? {}) as Record<string, number>) };
         return setup();
       }
+      if (id === 'letterhead' && sub === 'preview' && subId === 'pdf' && method === 'POST') return this.documentLook ? { status: 200, contentType: 'application/pdf', body: LETTERHEAD_PDF } : notFound();
       if (id === 'due-suggestion' && method === 'GET') return json(this.dueSuggestion);
       if (id === 'styles' && method === 'GET') return json({ styles: [{ key: 'PROFESSIONAL' }, { key: 'MODERN' }, { key: 'MINIMAL' }] });
       if (id === 'uniform-file' && sub === 'transmissions') return this.uniformSendsAnswer(e, profileId!, subId);
@@ -2699,6 +2713,18 @@ export class FakeApi {
       state.defaults = true;
       return json(state.issuer);
     }
+    if ((id === 'signature' || id === 'stamp') && this.documentLook) {
+      if (method === 'PUT') {
+        state.signImages[id] = { type: e.headers['content-type'] ?? 'image/png', bytes: e.raw ?? PNG_1PX };
+        return { status: 204, body: '' };
+      }
+      if (method === 'DELETE') {
+        state.signImages[id] = null;
+        return { status: 204, body: '' };
+      }
+      const image = state.signImages[id];
+      if (method === 'GET') return image ? { status: 200, contentType: image.type, body: image.bytes } : notFound();
+    }
     if (id === 'logo') {
       if (method === 'PUT') {
         state.logo = { type: e.headers['content-type'] ?? 'image/png', bytes: e.raw ?? PNG_1PX };
@@ -2718,7 +2744,22 @@ export class FakeApi {
     const { method } = e;
     const pdf = { status: 200, contentType: 'application/pdf', body: '%PDF-1.4 qa' };
     // MUT-662: a payment request carries its derived status and its PR-0007 number, as the server's serializer does.
-    const withFacts = (d: Record<string, Json>) => {
+    // MUT-1605 / MUT-1641: every issued document carries its state (settlement, outstanding, due date, delivery),
+    // as the server's serializer does; a seed that sets any of them keeps its own value.
+    const stateOf = (d: Record<string, Json>): Record<string, Json> => {
+      const owed = typeof d.receivableId === 'string' ? state.owed.get(d.receivableId) : undefined;
+      const settlement = d.cancellation ? 'CANCELLED' : owed ? (owed.outstanding === 0 ? 'PAID' : owed.outstanding < owed.gross ? 'PARTLY_PAID' : 'OPEN') : null;
+      return {
+        settled: owed ? toDecimal(owed.gross - owed.outstanding) : null,
+        settlement,
+        outstanding: owed ? toDecimal(owed.outstanding) : null,
+        dueDate: null,
+        overdue: false,
+        delivery: { state: 'NOT_SENT', at: null, channel: null, to: null, emailState: null, sendCount: 0 },
+      };
+    };
+    const withFacts = (raw: Record<string, Json>) => {
+      const d = { ...stateOf(raw), ...raw };
       const displayNumber = d.docType === 'PAYMENT_REQUEST' ? `PR-${String(d.number).padStart(4, '0')}` : String(d.number);
       if (d.docType !== 'PAYMENT_REQUEST') return { ...d, displayNumber, paymentRequest: null };
       const linked = state.docs.filter((x) => x.originalId === d.id && (x.docType === 'TAX_INVOICE_RECEIPT' || x.docType === 'RECEIPT')).reverse();
@@ -2749,6 +2790,11 @@ export class FakeApi {
       const creditNote = facts ? { outstanding: toDecimal(facts.outstanding), paid: toDecimal(facts.paid), maximum: toDecimal(facts.maximum) } : null;
       const automatic = this.automaticAllocation(String(e.headers['x-mutaba3a-profile']));
       return json({ ...totals, creditNote, allocation: this.needsAllocation(body, totals.net) ? { mode: automatic ? 'AUTOMATIC' : 'MANUAL', nextNumber: this.nextNumber(state, String(body.docType)), documentDate: body.documentDate, net: totals.net, customerTaxId: '516123452', requestUrl: 'https://www.gov.il/he/departments/israel_tax_authority/govil-landing-page', automaticOn: this.automaticOn(), automaticAvailable: !!this.taxAuthority } : null });
+    }
+    if (method === 'GET' && id === 'counts') {
+      const all = state.docs.map(withFacts);
+      const by = (v: string) => all.filter((d) => d.settlement === v).length;
+      return json({ all: all.length, unpaid: by('OPEN') + by('PARTLY_PAID'), overdue: 0, paid: by('PAID'), cancelled: by('CANCELLED'), notSent: all.length });
     }
     if (method === 'GET' && id && !sub) {
       const d = state.docs.find((x) => x.id === id);

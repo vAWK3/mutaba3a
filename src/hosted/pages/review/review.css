@@ -6,9 +6,10 @@
 .hp-review-main { display: flex; flex-direction: column; min-inline-size: 0; }
 .hp-review-title { font-weight: 600; color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hp-review-sub { color: var(--muted); font-size: var(--text-label); }
-.hp-review-amount { text-align: end; font-variant-numeric: tabular-nums; }
-.hp-review-chip { display: inline-block; padding: var(--space-0-5, 2px) var(--space-2); border-radius: var(--radius-sm); font-size: var(--text-label); background: var(--surface-subtle, var(--border)); color: var(--muted); white-space: nowrap; }
+.hp-review-amount { text-align: end; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.hp-review-chip { display: inline-block; padding: var(--space-0-5) var(--space-2); border-radius: var(--radius-sm); font-size: var(--text-label); background: var(--surface-2); color: var(--text-secondary); white-space: nowrap; }
 .hp-review-chip-DIRECTION, .hp-review-chip-PROFILE { background: var(--warning-subtle); color: inherit; }
+.hp-review-chip-ALSO_IN { background: var(--m-lavender); color: var(--m-lavender-ink); }
 .hp-review-act { display: flex; gap: var(--space-2); align-items: center; justify-content: flex-end; }
 .hp-review-open { display: inline-flex; align-items: center; min-block-size: 2.75rem; padding-inline: var(--space-2); font-weight: 600; }
 .hp-review-group { margin-block-end: var(--space-4); }
@@ -24,15 +25,15 @@
 /* MUT-1630: the review drawer, its walk, the route strip, and the motion of the moments pass (no haptics or sound on the portal). */
 .hp-review-title-btn { background: none; border: 0; padding: 0; text-align: start; cursor: pointer; font: inherit; font-weight: 600; min-block-size: 2.75rem; }
 .hp-review-drawer-body { display: flex; flex-direction: column; gap: var(--space-3); animation: hp-review-advance 200ms var(--ease-spring, ease-out); }
-.hp-review-walk { display: flex; align-items: center; justify-content: center; gap: var(--space-3); font-variant-numeric: tabular-nums; }
-.hp-review-walk-btn { min-inline-size: 2.75rem; min-block-size: 2.75rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: transparent; color: inherit; font-size: 1.25rem; cursor: pointer; }
+.hp-review-walk { display: flex; align-items: center; justify-content: center; gap: var(--space-3); font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.hp-review-walk-btn { min-inline-size: 2.75rem; min-block-size: 2.75rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: transparent; color: inherit; font-size: var(--text-headline); cursor: pointer; }
 .hp-review-walk-btn:disabled { opacity: .4; cursor: default; }
 [dir='rtl'] .hp-review-walk-btn { transform: scaleX(-1); }
 .hp-review-drawer-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
 .hp-review-drawer-grid:not(:has(.hp-review-original)) { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 760px) { .hp-review-drawer-grid { grid-template-columns: minmax(0, 1fr); } }
 .hp-review-drawer-read { display: flex; flex-direction: column; gap: var(--space-2); align-items: flex-start; }
-.hp-review-drawer-amount { margin: 0; font-size: var(--text-title, 1.5rem); font-weight: 600; font-variant-numeric: tabular-nums; }
+.hp-review-drawer-amount { margin: 0; font-family: var(--font-mono); font-size: var(--text-headline); font-weight: 500; font-variant-numeric: tabular-nums; }
 .hp-review-route { border: 0; padding: 0; margin: var(--space-2) 0 0; min-inline-size: 0; animation: hp-review-fade 150ms ease-out; }
 .hp-review-route legend { font-size: var(--text-label); color: var(--muted); padding: 0; margin-block-end: var(--space-1); }
 .hp-review-route-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
@@ -54,3 +55,6 @@
   .hp-review-row .btn-primary:active, .hp-review-row .btn-secondary:active { transform: none; }
 }
 @keyframes hp-review-fade-out { to { opacity: 0; } }
+
+/* MUT-1365: the «Also in {profile}» notice in the drawer. */
+.hp-review-also { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-lg); background: var(--m-lavender); color: var(--m-lavender-ink); font-weight: var(--weight-medium); }

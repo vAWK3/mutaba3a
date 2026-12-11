@@ -9,7 +9,7 @@ import type { ReviewItem } from '../../api/client';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
 import { REVIEW_VIEWS, afterConfirm, groupReview, isConfirmable, walkTo, type ReviewView } from '../../data/reviewRows';
-import { useConfirmItems, useFileEntry, useReview, useReviewCounts, useReviewInbox, useRouteItem, useSetDocumentKind } from '../../data/reviewQueries';
+import { useConfirmItems, useFileEntry, useRemoveItem, useReview, useReviewCounts, useReviewInbox, useRouteItem, useSetDocumentKind } from '../../data/reviewQueries';
 import { useOnline } from '../../data/useOnline';
 import { useProfile, useWriteGate } from '../../session/me';
 import { PageHeader } from '../views/shared';
@@ -53,8 +53,9 @@ function ReviewBody({ view, open, setView, setOpen }: { view: ReviewView; open: 
   const route = useRouteItem(profile.id);
   const file = useFileEntry(profile.id);
   const setKind = useSetDocumentKind(profile.id);
+  const remove = useRemoveItem(profile.id);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-  const busy = !writable || !online || confirm.isPending || route.isPending || file.isPending || setKind.isPending;
+  const busy = !writable || !online || confirm.isPending || route.isPending || file.isPending || setKind.isPending || remove.isPending;
 
   const opened = useRef(false);
   useEffect(() => {
@@ -65,6 +66,15 @@ function ReviewBody({ view, open, setView, setOpen }: { view: ReviewView; open: 
 
   const items = list.data ?? [];
   const openItem = open ? items.find((i) => i.id === open) : undefined;
+
+  // MUT-1365: the «Also in» notice was seen in the drawer: once per item, never its profile or file.
+  const alsoInSeen = useRef<string | null>(null);
+  const alsoInOpenId = openItem?.alsoIn ? openItem.id : null;
+  useEffect(() => {
+    if (alsoInOpenId === null || alsoInSeen.current === alsoInOpenId) return;
+    alsoInSeen.current = alsoInOpenId;
+    void trackPortal('review_also_in_opened', { place: 'drawer' });
+  }, [alsoInOpenId]);
   const chosen = items.filter((i) => selected.has(i.id) && isConfirmable(i));
 
   const settle = (results: Array<{ status: string }>) => {
@@ -116,6 +126,17 @@ function ReviewBody({ view, open, setView, setOpen }: { view: ReviewView; open: 
       onError: () => showToast(t('hosted.review.failed')),
     });
   };
+  const removeItem = (item: ReviewItem) => {
+    const next = open === item.id ? afterConfirm(items, item.id) : null;
+    remove.mutate(item, {
+      onSuccess: () => {
+        if (open === item.id) setOpen(next?.id);
+        showToast(t('hosted.review.alsoIn.removed'), { tone: 'info' });
+        void trackPortal('review_item_dismissed', { source: eventSource(item) });
+      },
+      onError: () => showToast(t('hosted.review.failed')),
+    });
+  };
   const changeKind = (item: ReviewItem, documentKind: NonNullable<ReviewItem['documentKind']>) =>
     setKind.mutate(
       { item, documentKind },
@@ -154,6 +175,7 @@ function ReviewBody({ view, open, setView, setOpen }: { view: ReviewView; open: 
           onClose={() => setOpen(undefined)}
           onConfirm={() => confirmItems([openItem])}
           onFile={() => fileItem(openItem)}
+          onRemove={() => removeItem(openItem)}
           onRoute={(change) => routeItem(openItem, change)}
           onKind={(next) => changeKind(openItem, next)}
         />
@@ -188,6 +210,7 @@ function ReviewBody({ view, open, setView, setOpen }: { view: ReviewView; open: 
               leaving={leaving.has(item.id)}
               onOpenDrawer={() => setOpen(item.id)}
               onFile={() => fileItem(item)}
+              onAlsoIn={() => void trackPortal('review_also_in_opened', { place: 'row' })}
               onKind={(next) => changeKind(item, next)}
               onOpened={() => void trackPortal('review_item_opened', { source: eventSource(item), kind: eventKind(item) })}
             />

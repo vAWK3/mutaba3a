@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../errors.js';
-import { accountKindFor, assertAccountFits, checkedBankCode, checkedLabel, checkedTail, looksLikeAccountNumber, statementAccountKind } from '../rules.js';
+import { accountKindFor, assertAccountFits, checkedBankCode, checkedIssuer, checkedLabel, checkedTail, looksLikeAccountNumber, statementAccountKind } from '../rules.js';
 
 /** MUT-1472 (ADR-482): last 4 digits only; the kind an account must be for each payment method and use. */
 function reasonOf(fn: () => unknown): string | undefined {
@@ -108,5 +108,20 @@ describe('statementAccountKind', () => {
     expect(statementAccountKind('card')).toBe('CARD');
     expect(statementAccountKind('bank')).toBe('BANK');
     expect(statementAccountKind('unknown')).toBeNull();
+  });
+});
+
+/** MUT-1639 (ADR-501): who issued a card. */
+describe('checkedIssuer', () => {
+  it('trims, empty is none, and a card takes one', () => {
+    expect(checkedIssuer('CARD', '  Isracard ')).toBe('Isracard');
+    expect(checkedIssuer('CARD', '  ')).toBeNull();
+    expect(checkedIssuer('CARD', undefined)).toBeNull();
+    expect(checkedIssuer('BANK', null)).toBeNull();
+  });
+  it('refuses a bank account issuer, a number and an overlong name', () => {
+    expect(reasonOf(() => checkedIssuer('BANK', 'Isracard'))).toBe('ISSUER_ONLY_FOR_CARD');
+    expect(reasonOf(() => checkedIssuer('CARD', '4580 1234 5678 9012'))).toBe('LOOKS_LIKE_ACCOUNT_NUMBER');
+    expect(reasonOf(() => checkedIssuer('CARD', 'x'.repeat(41)))).toBe('ISSUER_TOO_LONG');
   });
 });

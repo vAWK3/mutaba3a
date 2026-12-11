@@ -32,8 +32,8 @@ test('Before Stripe or the GA prices are set, Billing says subscriptions open so
     }),
   );
 
-  const drawer = await step('Open Billing from You › Account', async () => {
-    await openYou(page, 'account');
+  const drawer = await step('Open Billing from Settings › Plan', async () => {
+    await openYou(page, 'plan');
     await youRow(page, 'Billing').click();
     return page.getByRole('dialog', { name: 'Billing' });
   });

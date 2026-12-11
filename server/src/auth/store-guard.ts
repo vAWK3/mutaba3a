@@ -51,6 +51,8 @@ export const STORE_ACCESS: StoreAccess = {
     // person behind it, so it can neither create nor change one, and `create` (firms, Malafat tenants) stays operator-only.
     createOwned: 'sessionOnly',
     countOwnedBy: 'sessionOnly',
+    // MUT-1363: the person's other profiles, for the To review row's "Also in" chip (names only; siblings.ts keeps to what the caller owns).
+    listOwnedBy: 'read',
     updateOwned: 'sessionOnly',
     typeChangeImpact: 'sessionOnly',
     // MUT-300: the owner's own request (ownership is the route's ownedBy check); enabling, declining and the listing are the operator's.
@@ -582,6 +584,8 @@ export const STORE_ACCESS: StoreAccess = {
     getForJob: 'operator',
     // MUT-1073: the email intake's duplicate check, on the store beneath the guard (a job, not a person).
     existingContentHashes: 'operator',
+    // MUT-1363: which of the person's other profiles hold the same file, for the To review chip; one batched read, no amounts or names.
+    profilesHoldingHashes: { read: 'expenses' },
     // MUT-1078: the fingerprint of a receipt, written and looked up by the read job and the email intake (jobs, not a person).
     setFingerprint: 'operator',
     findApprovedByFingerprint: 'operator',
@@ -656,6 +660,7 @@ export const STORE_ACCESS: StoreAccess = {
     paymentRequestFacts: { read: 'issuing' },
     // MUT-1641: the list's chip counts and a document's log.
     counts: { read: 'issuing' },
+    months: { read: 'issuing' },
     documentEvents: { read: 'issuing' },
     // MUT-1607: the due-date suggestion reads the newest invoices' offsets.
     dueHistory: { read: 'issuing' },
@@ -1052,6 +1057,8 @@ export const STORE_ACCESS: StoreAccess = {
   // the routes are PERSON only and decide who may). Applying a finding (MUT-1094) writes through the expense routes' methods.
   booksCheck: {
     snapshot: { read: 'expenses' },
+    // MUT-1364 (R8, ADR-502): the rows of the person's other profiles that can match; the run passes siblings.ts's set only.
+    siblingRows: { read: 'expenses' },
     dismissals: { read: 'expenses' },
     startRun: 'control',
     finishRun: 'control',

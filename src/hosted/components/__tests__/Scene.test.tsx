@@ -139,7 +139,7 @@ describe('Scene', () => {
       document.documentElement.dir = '';
     });
 
-    it.each(['bills-empty', 'bill-paid'] as const)('%s is drawn, with its own -rtl drawing', (name) => {
+    it.each(['bills-empty', 'bill-paid', 'documents-empty'] as const)('%s is drawn, with its own -rtl drawing', (name) => {
       expect(SCENE_NAMES).toContain(name);
       expect(sceneArtFor(name)).toEqual({ name, placeholder: false });
       expect(sceneArtFor(name, 'rtl')).toEqual({ name: `${name}-rtl`, placeholder: false });
@@ -149,6 +149,16 @@ describe('Scene', () => {
       const { container } = render(<Scene name="bills-empty" />);
       expect(container.innerHTML).not.toMatch(/#[0-9a-f]{6}/i);
       expect(container.querySelector('[data-part="nuqta"]')).toHaveAttribute('fill', 'var(--m-peach-strong)');
+    });
+
+    it('documents-empty (MUT-1585) paints with tokens only, names its parts, and its drop-in plays on the sheet, not the nuqta', () => {
+      const { container } = render(<Scene name="documents-empty" motion="drop-in" />);
+      expect(container.innerHTML).not.toMatch(/#[0-9a-f]{6}/i);
+      for (const part of ['backdrop', 'tray-back', 'doc', 'tray', 'nuqta']) expect(container.querySelector(`[data-part="${part}"]`)).not.toBeNull();
+      expect(container.querySelector('[data-part="tray"]')?.innerHTML).toContain('var(--m-mint)');
+      const css = readFileSync(join(process.cwd(), 'src/hosted/hosted.css'), 'utf8');
+      expect(css).toMatch(/\.hp-documents-empty \.hp-scene--drop-in \[data-part="doc"\] \{ animation: hp-doc-drop/);
+      expect(css).toMatch(/@keyframes hp-doc-drop \{[^}]*translate:/);
     });
 
     it("bill-paid names its parts for the motion (paper, stamp, check) and takes the bill-paid motion's class", () => {

@@ -41,9 +41,9 @@ const DAY_S = 24 * 60 * 60;
 
 async function openBilling(page: import('@playwright/test').Page, personalId: string) {
   await page.goto(`/p/${personalId}`);
-  // MUT-425: Billing is a row on You › Account (was the account menu)
-  await openYou(page, 'account');
-  // the account page's banner has its own Billing button, so the row is picked by its class
+  // MUT-1577: Billing is the one row of Settings › Plan (was a row on You › Account)
+  await openYou(page, 'plan');
+  // the page's banner has its own Billing button, so the row is picked by its class
   await page.locator('button.hp-you-row').filter({ hasText: /^(Billing|الاشتراك)/ }).click();
   return page.getByRole('dialog', { name: /^Billing$|^الاشتراك$/ });
 }
@@ -52,7 +52,7 @@ test('Subscribe in shekels from Israel as a business, pay with a test card, and 
   const person = await provisionPerson('en', 'ils');
   await signIn(page, person);
 
-  const drawer = await step('Open Billing from You › Account', async () => openBilling(page, person.personalId));
+  const drawer = await step('Open Billing from Settings › Plan', async () => openBilling(page, person.personalId));
   await step('Read where I stand, the prices and the rules before anything else', async () => {
     await expect(drawer.getByRole('button', { name: 'Subscribe' })).toBeVisible();
     await expect(drawer.getByText('₪29.00')).toBeVisible();

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.373.0-mut1654
+  version: 1.378.0-mut1654
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -9871,6 +9871,8 @@ components:
           type: integer
         R7:
           type: integer
+        R8:
+          type: integer
         R9:
           type: integer
         R10:
@@ -9889,6 +9891,7 @@ components:
         - R5
         - R6
         - R7
+        - R8
         - R9
         - R10
         - R11
@@ -9996,6 +9999,33 @@ components:
             - STALE
             - UNDONE
           description: "MUT-1094: OPEN in the report; APPLIED, DISMISSED or UNDONE after those actions. Additive since 1.288.0-mut1094."
+        otherProfile:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+              nullable: true
+              description: The other profile’s name, only when the caller owns it; null otherwise (“another profile”).
+            keepIn:
+              type: array
+              items:
+                type: string
+                enum:
+                  - here
+                  - other
+              description: "The sides the caller may keep: `here` deletes the other profile’s copy (the caller owns that profile), `other` deletes this one’s (the caller owns this profile). Empty: only Both are right."
+            actionable:
+              type: boolean
+              description: "`keepIn` is not empty."
+          required:
+            - id
+            - name
+            - keepIn
+            - actionable
+          description: "MUT-1364: on an R8 finding only, the profile holding the other copy. Never its amount, vendor or date. Since 1.375.0-mut1364."
       required:
         - id
         - rule
@@ -10017,12 +10047,13 @@ components:
         - R5
         - R6
         - R7
+        - R8
         - R9
         - R10
         - R11
         - R12
         - R13
-      description: R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R9 business type missing (since 1.340.0-mut1409) · R10 expense with no answer to How was it paid? · R11 bill past its due date · R12 paid bill with no קבלה · R13 cheque with no image (dark until the cheque model) (R10-R13 since 1.354.0-mut1422)
+      description: R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R8 the same file or purchase in two of the person’s own profiles (since 1.375.0-mut1364) · R9 business type missing (since 1.340.0-mut1409) · R10 expense with no answer to How was it paid? · R11 bill past its due date · R12 paid bill with no קבלה · R13 cheque with no image (dark until the cheque model) (R10-R13 since 1.354.0-mut1422)
     BooksCheckAction:
       type: string
       enum:
@@ -10039,6 +10070,8 @@ components:
         - PAY_BILL
         - ADD_BILL_RECEIPT
         - ADD_CHEQUE_IMAGE
+        - KEEP_ONE_OF_PAIR
+      description: "KEEP_ONE_OF_PAIR (R8, since 1.375.0-mut1364): apply with `keepIn` here or other; the copy on the other side is deleted."
     BooksCheckCandidate:
       type: object
       properties:
@@ -10271,6 +10304,12 @@ components:
           type: string
           format: uuid
           description: "MUT-1219: one of the finding’s candidates (SUGGESTED R5)."
+        keepIn:
+          type: string
+          enum:
+            - here
+            - other
+          description: "MUT-1364: R8’s side to keep (required on KEEP_ONE_OF_PAIR, refused on any other action). Since 1.375.0-mut1364."
       additionalProperties: false
     BooksCheckDismissed:
       type: object
@@ -14736,6 +14775,10 @@ components:
           pattern: ^\d{4}$
           description: The last 4 digits, never more.
           example: "4417"
+        issuer:
+          type: string
+          nullable: true
+          description: 'MUT-1639: CARD only, who issued the card (≤ 40, e.g. "Isracard"); never a number. Present on cards (null when not given), absent on bank accounts. Since 1.373.0-mut1639.'
         bankCode:
           type: string
           nullable: true
@@ -14809,6 +14852,11 @@ components:
           nullable: true
           maxLength: 200
           description: Up to 40 characters (LABEL_TOO_LONG). 5 or more digits in a row (spaces, dashes, dots ignored) answer 422 LOOKS_LIKE_ACCOUNT_NUMBER. Empty is none.
+        issuer:
+          type: string
+          nullable: true
+          maxLength: 200
+          description: "MUT-1639: CARD only (ISSUER_ONLY_FOR_CARD), up to 40 characters (ISSUER_TOO_LONG), never a number (LOOKS_LIKE_ACCOUNT_NUMBER). Empty is none. Since 1.373.0-mut1639."
         bankCode:
           type: string
           nullable: true
@@ -14861,6 +14909,11 @@ components:
           nullable: true
           maxLength: 200
           description: Up to 40 characters (LABEL_TOO_LONG). 5 or more digits in a row (spaces, dashes, dots ignored) answer 422 LOOKS_LIKE_ACCOUNT_NUMBER. Empty is none.
+        issuer:
+          type: string
+          nullable: true
+          maxLength: 200
+          description: "MUT-1639: CARD only (ISSUER_ONLY_FOR_CARD), up to 40 characters (ISSUER_TOO_LONG), never a number (LOOKS_LIKE_ACCOUNT_NUMBER). Empty is none. Since 1.373.0-mut1639."
         bankCode:
           type: string
           nullable: true
@@ -17170,6 +17223,21 @@ components:
           type: integer
           nullable: true
           description: Null while sending documents is off (no Not sent filter).
+        months:
+          type: array
+          items:
+            type: object
+            properties:
+              month:
+                type: string
+                pattern: ^\d{4}-\d{2}$
+                example: 2026-11
+              count:
+                type: integer
+            required:
+              - month
+              - count
+          description: "MUT-1700: the months (YYYY-MM of the document date) that have a document under the same filters, never `from`/`to` or the chip, newest first; with notSent=true only documents not sent. The month menu lists these. Since 1.376.0-mut1700."
       required:
         - all
         - unpaid
@@ -17177,6 +17245,7 @@ components:
         - paid
         - cancelled
         - notSent
+        - months
       description: "MUT-1641: how many documents each status chip holds, for the same filters as the list. Counts only, never money (ADR-004). With notSent=true every count is of documents not sent. Since 1.362.0-mut1641."
     IssuedDocumentEvents:
       type: object
@@ -17259,6 +17328,63 @@ components:
           type: string
           nullable: true
           maxLength: 300
+    LetterheadPreviewRequest:
+      type: object
+      properties:
+        style:
+          type: string
+          enum:
+            - PROFESSIONAL
+            - MODERN
+            - MINIMAL
+        accent:
+          type: string
+          nullable: true
+          enum:
+            - blue
+            - graphite
+            - green
+            - violet
+            - wine
+            - copper
+            - null
+          description: null or absent = the style’s default
+        language:
+          $ref: "#/components/schemas/DocumentLanguage"
+        signLine:
+          type: boolean
+        signerName:
+          type: string
+          nullable: true
+          maxLength: 80
+        sample:
+          type: string
+          enum:
+            - TAX_INVOICE
+            - RECEIPT
+            - PAYMENT_REQUEST
+          description: The sample document type; default TAX_INVOICE
+        logo:
+          type: string
+          enum:
+            - current
+            - none
+          description: current (default) prints the saved logo
+        signature:
+          type: string
+          enum:
+            - current
+            - none
+          description: current (default) prints the saved signature image, under the signer name
+        stamp:
+          type: string
+          enum:
+            - current
+            - none
+          description: current (default) prints the saved stamp image
+      required:
+        - style
+        - language
     IssuedCopyRequest:
       oneOf:
         - type: object
@@ -18903,11 +19029,16 @@ components:
           type: object
           nullable: true
           properties:
+            profileId:
+              type: string
+              format: uuid
+              description: Since 1.374.0-mut1363.
             profileName:
               type: string
           required:
+            - profileId
             - profileName
-          description: "Reserved for MUT-1363: another profile of the person holds the same file. Null today."
+          description: "MUT-1363: another profile of the same person already holds this exact file (a receipt row; the oldest such profile). Name only, and only a profile the caller owns. Null when the file is not hashed yet, nothing matches, or the row is not a receipt. `profileId` since 1.374.0-mut1363."
         rows:
           type: integer
           nullable: true
@@ -43052,7 +43183,7 @@ paths:
       tags:
         - Books check
       summary: Apply one finding’s fix (MUT-1094)
-      description: "Runs the finding’s action through the existing rules (filing limit, POSTED_BY_BILL, versions); never approves. 409 BOOKS_CHECK_STALE when its records changed since the check (the finding becomes STALE; `details.reason` CHANGED) or when it is not open any more (`details.reason` NOT_OPEN, applied or dismissed already, nothing moved). MUT-1219: an optional body `{expenseId}` files a SUGGESTED R5 (FILE_ONTO) onto that one of its `candidates` instead of the top one; an id that is not a candidate, a body on another action, or another expense on an EXACT one is 422 VALIDATION_FAILED (reason NOT_A_CANDIDATE). The Idempotency-Key covers the body. Since 1.310.0-mut1219. Since 1.288.0-mut1094."
+      description: "Runs the finding’s action through the existing rules (filing limit, POSTED_BY_BILL, versions); never approves. 409 BOOKS_CHECK_STALE when its records changed since the check (the finding becomes STALE; `details.reason` CHANGED) or when it is not open any more (`details.reason` NOT_OPEN, applied or dismissed already, nothing moved). MUT-1219: an optional body `{expenseId}` files a SUGGESTED R5 (FILE_ONTO) onto that one of its `candidates` instead of the top one; an id that is not a candidate, a body on another action, or another expense on an EXACT one is 422 VALIDATION_FAILED (reason NOT_A_CANDIDATE). The Idempotency-Key covers the body. Since 1.310.0-mut1219. MUT-1364 (R8, KEEP_ONE_OF_PAIR): `{keepIn: here|other}` is required (422 reason KEEP_IN_REQUIRED; on another action 422 NOT_A_PAIR). The copy on the other side is deleted (30-day Undo), in whichever profile it is: 403 READ_ONLY_PROFILE reason NOT_OWNER when the caller does not own that profile, 409 PERIOD_CLOSED when its month is closed there, 409 POSTED_BY_BILL, 409 BOOKS_CHECK_STALE when either side changed or the two are no longer the same person’s profiles. Since 1.375.0-mut1364. Since 1.288.0-mut1094."
       security:
         - session: []
         - deviceSession: []
@@ -43126,7 +43257,7 @@ paths:
       tags:
         - Books check
       summary: Dismiss a finding (MUT-1094)
-      description: Hidden from the next checks until its records change. Since 1.288.0-mut1094.
+      description: "Hidden from the next checks until its records change. MUT-1364: an R8 pair (“Both are right”) is dismissed in the other profile too when the caller owns it; Restore takes back both. Since 1.375.0-mut1364. Since 1.288.0-mut1094."
       security:
         - session: []
         - deviceSession: []
@@ -50981,6 +51112,60 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/IssueDocumentRequest"
+      responses:
+        "200":
+          description: The PDF
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issuing/letterhead/preview/pdf:
+    post:
+      tags:
+        - Issuing
+      summary: The PDF a sample document prints like with these unsaved letterhead choices
+      description: "MUT-1615 (DOCUMENT_LOOK_V2; 404 while it is off). A fixed sample, marked as a draft: the profile's saved business details (or a neutral sample), the posted style, accent, language, signer name and sign-by-hand line, and its saved logo, signature and stamp unless `none`. It takes no number, counts no copy and is never signed. Since 1.374.0-mut1615."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LetterheadPreviewRequest"
       responses:
         "200":
           description: The PDF

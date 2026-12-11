@@ -6,7 +6,7 @@
  * Pure data, no imports: the portal and landing (MUT-149/150) import this module into the browser bundle.
  */
 export const SENTRY_RULES = {
-  version: '1.5.0',
+  version: '1.6.0',
   sdk: {
     sendDefaultPii: false,
     sampleRate: 1,
@@ -25,6 +25,7 @@ export const SENTRY_RULES = {
     'ATTACHMENTS_NOT_CONFIGURED',
     'BILLING_NOT_CONFIGURED',
     'MAILER_NOT_CONFIGURED',
+    'SMS_NOT_CONFIGURED',
     'JOBS_NOT_CONFIGURED',
     'OAUTH_NOT_CONFIGURED',
     'SIGNING_NOT_CONFIGURED',

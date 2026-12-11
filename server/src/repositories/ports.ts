@@ -31,7 +31,7 @@ import type { LimitedPlan, LimitField, LimitsTable, NewPlanLimitChange, PlanLimi
 import type { PlanName } from '../billing/plans.js';
 import type { DocumentsDueInput, DocumentsPreference } from '../issuing/documents-due.js';
 import type { PaymentRequestFacts } from '../issuing/payment-request.js';
-import type { IssuedDocumentCounts, StatusFilter } from '../issuing/document-states.js';
+import type { IssuedDocumentCounts, IssuedMonthCount, StatusFilter } from '../issuing/document-states.js';
 import type { IssuedSort } from '../issuing/list-filter.js';
 import type { DocumentEvent } from '../issuing/document-events.js';
 import type { UsageDoor, UsageKind, UsageMeter, UsagePlan } from '../usage/kinds.js';
@@ -346,6 +346,8 @@ export interface OrganizationRepository {
   createOwned(ownerUserId: string, input: CreateOwnedOrganizationInput, cap: number, audit: OwnedProfileAudit): Promise<CreateOwnedOrganizationResult>;
   /** Profiles the user owns: `ownerUserId`, or a MUT-120 profile the old revision wrote before post-roll stamped it (qa-reconcile D1). */
   countOwnedBy(userId: string): Promise<number>;
+  /** MUT-1363: the profiles the user created (`profileOwnerOf`), oldest first. A person owns a handful at most (MAX_OWNED_PROFILES). */
+  listOwnedBy(userId: string): Promise<Organization[]>;
   /**
    * MUT-182 (eng review D4): the one versioned write behind PATCH
    * /v1/profiles/{id}. In one transaction, holding the organization's row
@@ -6384,6 +6386,9 @@ export type PaymentAccountKind = 'CARD' | 'BANK';
 /**
  * One card or bank account of a profile, known by its last 4 digits only (never a full number, expiry or CVV).
  * Archived, never deleted: the expenses, payments and statements that name it keep reading its tail.
+ *
+ * MUT-1639 (ADR-501): this is the one shared entity. Seams for the cheque release, not wired yet: MUT-1623 (an ISSUED
+ * cheque's `paymentAccountId`, a BANK account of the same profile), MUT-1543 (cheque books), MUT-1556 (feed connections).
  */
 export interface PaymentAccountRecord {
   id: string;
@@ -6398,6 +6403,8 @@ export interface PaymentAccountRecord {
   currency: string | null;
   /** At most one live default per kind (partial unique index). */
   isDefault: boolean;
+  /** MUT-1639: CARD only, who issued the card; absent on a device's older records (reads none). */
+  issuer?: string | null;
   /** MUT-1606 (ADR-488): a bank outside the Israeli list, by name. BANK only. */
   bankName: string | null;
   /** MUT-1606 (ADR-488): the full transfer details, non-null only while `onDocuments` (CHECK). Never logged. */
@@ -6454,6 +6461,8 @@ export interface CreatePaymentAccountInput {
   /** True clears the kind's earlier default in the same transaction. */
   isDefault: boolean;
   createdByUserId: string | null;
+  /** MUT-1639: CARD only. */
+  issuer?: string | null;
   /** MUT-1606: absent = none. Full details only with `onDocuments` (the route checks; the CHECK refuses otherwise). */
   transfer?: Partial<PaymentAccountTransferFields>;
   /** MUT-1606: true clears the profile's earlier printed account, and its full details, in the same transaction. */
@@ -6467,6 +6476,8 @@ export interface CreatePaymentAccountInput {
  */
 export interface UpdatePaymentAccountPatch {
   label?: string | null;
+  /** MUT-1639: CARD only (the route checks). */
+  issuer?: string | null;
   bankCode?: string | null;
   currency?: string | null;
   isDefault?: boolean;
@@ -6911,6 +6922,12 @@ export interface ExpenseReceiptRepository {
    * duplicate check: the same file forwarded twice files once). Any uploader; any filing status.
    */
   existingContentHashes(organizationId: string, hashes: readonly string[], since: Date): Promise<Set<string>>;
+  /**
+   * MUT-1363 (epic MUT-1362): which of `organizationIds` hold a live READY receipt with one of `hashes`, for the To review
+   * row's "Also in" chip. One query for a whole page. Oldest first (createdAt, id); a hash held in several profiles has
+   * one row per profile. Reads another profile's rows: the caller passes only profiles the person owns (`siblings.ts`).
+   */
+  profilesHoldingHashes(organizationIds: readonly string[], hashes: readonly string[]): Promise<{ organizationId: string; contentSha256: string; createdAt: Date; id: string }[]>;
   /**
    * MUT-1092: live READY receipts with no hash yet, oldest first, after `afterId`, for the backfill script. Any profile.
    */
@@ -8003,6 +8020,8 @@ export interface IssuingRepository {
    * chip; `withNotSent` false (sending off) leaves the toggle out and the count null. Equal to the list's totals.
    */
   counts(organizationId: string, filter: Omit<IssuedDocumentFilter, 'status'>, options: { today: IsoDate; notSent?: boolean; withNotSent: boolean }): Promise<IssuedDocumentCounts>;
+  /** MUT-1700: the months that have a document under the list's other filters (never the month itself or a chip), newest first; `notSent` keeps only documents not sent. */
+  months(organizationId: string, filter: Omit<IssuedDocumentFilter, 'status' | 'from' | 'to'>, options: { today: IsoDate; notSent: boolean }): Promise<IssuedMonthCount[]>;
   /** MUT-1641 (M5): the document's log (`documentEventsOf`), oldest first; null for an unknown document. */
   documentEvents(organizationId: string, documentId: string): Promise<DocumentEvent[] | null>;
 }
@@ -9137,6 +9156,25 @@ export interface BooksCheckSnapshotBounds {
   receiptsCreatedSince: Date;
 }
 
+/** MUT-1364 (R8, ADR-502): what can match in the person's other profiles: these file hashes, these amounts, the same window. */
+export interface BooksCheckSiblingFilter {
+  hashes: readonly string[];
+  /** Minor units; the engine narrows to (currency, amount) itself. */
+  amounts: readonly bigint[];
+  bounds: Pick<BooksCheckSnapshotBounds, 'expensesFrom' | 'receiptsCreatedSince'>;
+}
+
+/** MUT-1364: one sibling profile's rows that can match, and which live READY receipts sit on those expenses. */
+export interface BooksCheckSiblingRows {
+  organizationId: string;
+  /** Live READY receipts with one of the hashes, under the snapshot's receipt rule (To review, recent, or on an expense in the window). */
+  receipts: ExpenseReceiptRecord[];
+  /** Live expenses dated on or after `expensesFrom` with one of the amounts. */
+  expenses: ExpenseRecord[];
+  /** Live READY receipts filed on those expenses (ids only, for "both carry a receipt"). */
+  receiptsOnExpenses: Array<{ id: string; expenseId: string }>;
+}
+
 export interface BooksCheckRunRecord {
   id: string;
   organizationId: string;
@@ -9169,12 +9207,16 @@ export interface BooksCheckFindingRecord {
   fixAllId: string | null;
 }
 
-/** MUT-1094: one step an apply took, and what reverses it (`version` = the record's version right after the step). */
-export type BooksCheckUndoStep =
+/**
+ * MUT-1094: one step an apply took, and what reverses it (`version` = the record's version right after the step).
+ * MUT-1364: `organizationId` names the profile of a step R8 took in the pair's other profile; absent = the finding's own.
+ */
+export type BooksCheckUndoStep = (
   | { op: 'unfile'; receiptId: string; expenseId: string; version: number }
   | { op: 'restoreReceipt'; receiptId: string; version: number }
   | { op: 'restoreExpense'; expenseId: string; version: number; receipts: Array<{ id: string; version: number }> }
-  | { op: 'patch'; expenseId: string; version: number; before: Record<string, string | number | null> };
+  | { op: 'patch'; expenseId: string; version: number; before: Record<string, string | number | null> }
+) & { organizationId?: string };
 
 export interface BooksCheckFixAllRecord {
   id: string;
@@ -9215,6 +9257,11 @@ export interface StartBooksCheckRunInput {
 export interface BooksCheckRepository {
   /** One profile's rows for a run, in a few indexed reads (no row per row). */
   snapshot(organizationId: string, bounds: BooksCheckSnapshotBounds): Promise<BooksCheckSnapshotRows>;
+  /**
+   * MUT-1364 (R8): the rows of `organizationIds` (the person's other profiles, siblings.ts) that can match this profile's:
+   * two indexed reads per call, whatever the number of profiles. Another profile's rows: the caller passes siblings only.
+   */
+  siblingRows(organizationIds: readonly string[], filter: BooksCheckSiblingFilter): Promise<BooksCheckSiblingRows[]>;
   /** The profile's dismissed subjects and the fingerprint each was dismissed at. */
   dismissals(organizationId: string): Promise<Array<{ subjectKey: string; dataFingerprint: string }>>;
   /**

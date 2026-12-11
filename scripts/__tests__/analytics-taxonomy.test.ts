@@ -204,8 +204,16 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.90.0': '96469234e0fef275d82cd7a2f989b2dd3a0d32c633e1952a462e0dc938c87008',
   // MUT-1245 (epic MUT-1238): support_call_picked (kind) and support_call_link_opened (portal and phone).
   '2.91.0': '688b529c1742165b519a28ee6fc1d9b5ce61826c8a1264c078043b23ae1871f6',
+  // MUT-1663 (epic MUT-751): cohort on the six pilot events (billing opened, plans viewed, contact, first scan, first invoice, near cap). 2.95.0 is MUT-1696's.
+  '2.93.0': '313c890729f6c1e0be747635f73dc9c497e8d96f38934ec7b32b8ab25a5e54ee',
+  // MUT-1363/MUT-1364 (epic MUT-1362): review_also_in_opened (place); books_check_finding_applied and _dismissed gain rule r8; applied gains keep_side (here, other).
+  '2.94.0': 'fbe3ca0083cb9966b5abb48546d9f8b9d9e717108fae2b5f4f742389eadabc15',
+  // MUT-1696 (epic MUT-1101): notice_pilot_recap and notice_pilot_starter in the moment enums; pilot_recap_viewed place gains `sheet`.
+  '2.95.0': '09c1228e035736492248f8f833bd18d40a7a58ce5d09cff3dcd35f9c39589721',
+  // MUT-1615 (epic MUT-1611): letterhead_style_changed, letterhead_accent_changed, letterhead_signature_set, letterhead_preview_opened (portal).
+  '2.98.0': 'd99285c516dd90f1d5ee720b1ddd268c92b063bb6db3761b97a5d29dd7f363e4',
   // MUT-1654 (epic MUT-1650): books_check_window_changed {window}, portal only.
-  '2.92.0': 'e62f95c796d801ff8bfca851e25ead031805e3f3ac6d6424013721fbd099558d',
+  '2.99.0': '047ccff2e554384b5e5a9c9611aec5ab048ae6e3f7ca49a41f032febba34f3c9',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -416,6 +424,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-1489 (contract 2.65.0): To review.
       review_opened: ['portal', 'ios', 'android'],
       review_item_opened: ['portal', 'ios', 'android'],
+      review_also_in_opened: ['portal', 'ios', 'android'],
       review_item_confirmed: ['portal', 'ios', 'android'],
       review_item_rerouted: ['portal', 'ios', 'android'],
       review_item_dismissed: ['portal', 'ios', 'android'],
@@ -431,6 +440,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       document_preview_opened: ['portal', 'ios', 'android'],
       documents_bulk_sent: ['portal', 'ios', 'android'],
       documents_zip_downloaded: ['portal', 'ios', 'android'],
+      letterhead_style_changed: ['portal'],
+      letterhead_accent_changed: ['portal'],
+      letterhead_signature_set: ['portal'],
+      letterhead_preview_opened: ['portal'],
       documents_zip_refused: ['portal', 'ios', 'android'],
       issues_elsewhere_info_opened: ['portal', 'ios', 'android'],
       business_details_answered: ['portal', 'ios', 'android'],
@@ -641,20 +654,22 @@ describe('docs/analytics/events.json (ADR-090)', () => {
   });
 
   it('MUT-758: the pilot events carry only counts and a closed list, never a free-text cohort', () => {
+    // MUT-1663 (2.93.0): the cohort's closed list, the same one the pilot-end events carry.
+    const COHORT = ['dec_2026', 'other'];
     const shape = (event: string) =>
       Object.fromEntries(Object.entries(contract.events?.[event]?.properties ?? {}).map(([name, p]) => [name, p.type === 'enum' ? p.values : p.type]));
-    expect(shape('pilot_billing_opened')).toEqual({ days_left: 'integer' });
-    expect(shape('pilot_plans_viewed')).toEqual({});
-    expect(shape('pilot_contact_tapped')).toEqual({});
-    expect(shape('pilot_first_scan_saved')).toEqual({ hours_since_start: 'integer' });
-    expect(shape('pilot_first_invoice_issued')).toEqual({ hours_since_start: 'integer' });
-    expect(shape('pilot_usage_near_cap')).toEqual({ limit: ['documents', 'scans', 'businesses', 'partners'] });
+    expect(shape('pilot_billing_opened')).toEqual({ days_left: 'integer', cohort: COHORT });
+    expect(shape('pilot_plans_viewed')).toEqual({ cohort: COHORT });
+    expect(shape('pilot_contact_tapped')).toEqual({ cohort: COHORT });
+    expect(shape('pilot_first_scan_saved')).toEqual({ hours_since_start: 'integer', cohort: COHORT });
+    expect(shape('pilot_first_invoice_issued')).toEqual({ hours_since_start: 'integer', cohort: COHORT });
+    expect(shape('pilot_usage_near_cap')).toEqual({ limit: ['documents', 'scans', 'businesses', 'partners'], cohort: COHORT });
     // MUT-1109 (ADR-388 amends ADR-298): the pilot-end funnel carries the cohort, but only from a closed list (an unlisted cohort is `other`).
     const stages = ['d30', 'd14', 'd7', 'd1', 'end', 'grace', 'grace_over'];
     const cohorts = ['dec_2026', 'other'];
     const offers = ['pilot', 'launch', 'none'];
     expect(shape('pilot_end_mail_opened')).toEqual({ stage: stages, cohort: cohorts });
-    expect(shape('pilot_recap_viewed')).toEqual({ place: ['banner', 'panel', 'phone'], stage: stages, cohort: cohorts });
+    expect(shape('pilot_recap_viewed')).toEqual({ place: ['banner', 'panel', 'phone', 'sheet'], stage: stages, cohort: cohorts });
     expect(shape('pilot_checkout_started')).toEqual({ plan: ['solo', 'business', 'firm'], interval: ['month', 'year'], offer: offers, stage: stages, cohort: cohorts });
     expect(shape('pilot_converted')).toEqual({ plan: ['solo', 'business', 'firm'], interval: ['month', 'year'], offer: offers, stage: stages, cohort: cohorts });
     expect(shape('pilot_dropped_to_starter')).toEqual({ cohort: cohorts });
