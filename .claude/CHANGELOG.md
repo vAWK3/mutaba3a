@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — Help pages published after the accountant's review (MUT-695, MUT-696, MUT-697)
+- Basel confirmed the accountant approved the December review packet (`docs/help/review/2026-12-accountant-review.md`). The 13 draft pages in `src/content/help/pages/` are now `published`.
+- `src/content/help/reviews.json` records the review (2026-12-11, reviewer `accountant`) for the 10 pages that cite tax rules, so `scripts/help-review` passes and their "last reviewed" date shows.
+- `forwardReceiptsByEmail.test.ts` now expects the page in the production build.
+
 ## 2026-12-11 — The client starts a conversation; the accountant hears of a client's message; conversations in Your data (MUT-1732 = MUT-1427 S2b, epic MUT-1403, ADR-508)
 - Branch carries MUT-1711 (server) and MUT-1712 (portal) merged; merge order 1711 → 1712 → 1732. API 1.382.0-mut1732, analytics contract 2.108.0. No migration.
 - Start: `POST /v1/threads {profileId, grantId}` (owner, ACTIVE grant, accountant on the accountant side; else 404; 201 opened, 200 there) and `startable` on `GET /v1/threads` (grants with no conversation yet). `support/threads.ts` `startableOf`, `clientOpensThread`. Portal: `doorTarget(threads, startable)` gains `start`; the chip's «من محاسبك», the profile page row and the list drawer start the conversation and open it empty with the composer (`useStartConversation`, event `accountant_thread_started`). No new screen, no new copy on the portal.
