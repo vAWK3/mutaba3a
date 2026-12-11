@@ -256,7 +256,7 @@ test('turning sharing off in one tab silences another open tab', { tag: '@portal
   });
 
   await step("The second tab's switch reads off too", async () => {
-    await openYou(other, 'app');
+    await openYou(other, 'privacy');
     await expect(other.getByRole('switch', { name: TURN_ON })).toHaveAttribute('aria-checked', 'false');
   });
 });
