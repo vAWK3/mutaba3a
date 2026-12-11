@@ -212,3 +212,25 @@ features:
       - The staff member's Client books lists only the managed client
       - The other client's address shows the profile's not-found
       - With all clients open the staff member sees both; closed again, only the managed one
+  - id: office-desk-managers
+    title: An office partner sees each client's manager, changes it from the drawer and moves a member's clients (MUT-1552)
+    tier: secondary
+    tickets: [MUT-1552]
+    steps:
+      - Open Client books as an office partner
+      - Give a client to a staff member from the client drawer
+      - Move all of that member's clients back to the partners
+    expect:
+      - A Manager column names each client's manager, Partners when none
+      - The drawer's Manager picker sends PUT /v1/clients/<id>/manager and the row follows
+      - Move clients sends POST /v1/clients/manager-reassign and says how many moved
+  - id: office-desk-staff
+    title: Office staff open on My clients and cannot reassign (MUT-1552)
+    tier: secondary
+    tickets: [MUT-1552]
+    steps:
+      - Open Client books as office staff
+      - Look for reassign and a manager picker
+    expect:
+      - My clients is on and lists only the clients they manage
+      - No Move clients, and the drawer shows the manager's name, not a picker

@@ -5651,7 +5651,19 @@
         "active": "نشط",
         "ended": "لم يعد مشاركًا"
       },
+      "manager": {
+        "label": "العملاء",
+        "mine": "عملائي",
+        "all": "كل العملاء",
+        "partners": "الشركاء",
+        "reassign": "نقل العملاء",
+        "from": "من",
+        "to": "إلى",
+        "apply": "نقل",
+        "moved": "تم نقل {count}"
+      },
       "cols": {
+        "manager": "المسؤول",
         "customer": "العميل",
         "state": "الحالة",
         "receipts": "الإيصالات",
