@@ -6230,6 +6230,21 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - Not run: recorded QA; Prisma contract run against Postgres (CI `test:db`).
 - MUT-1365 (portal R8 and Also in): `BooksCheckR8.test.tsx` (group, pair card, keepIn-driven buttons, one-owner, Keep in both sides with body and events, Undo, Both are right, CHANGED and NOT_OPEN rows, free plan count), `ReviewAlsoIn.test.tsx` (chip, Open vs Confirm, drawer notice and events, Keep here, Remove), `booksCheckRules.test.ts` (R8 pair row, group order). QA: `books-check.r8-pair`, `books-check.r8-both-right`, `review.also-in-profile`. Not run: recorded QA.
 
+
+## Issued documents direction B (MUT-1614)
+| Area | File | Covers |
+|---|---|---|
+| Look gate | `server/src/issuing/pdf/__tests__/look.test.ts` | 3 styles × he/ar/en, signed and unsigned: one page, no `.notdef`, every word, RTL order, only palette colours; snapshot accent (wine) and BLUE → blue; no logo / logo only / long names and lines; 40 lines: header repeats, closing on the last page, "continued" on 2+; draft and signed marks; payment request notice, cheque receipt, credit note; en dash and Arabic comma positions; contrast ≥ 4.5 for all six accents; flag off prints the first look |
+| Colour reader | `server/src/issuing/pdf/__tests__/pdf-inspection.ts` | reads `rg/RG/scn/SCN/sc/SC`, so the MUT-640 ink check in `gate.test.ts` now actually reads colours |
+| Visual gate | `server/src/issuing/pdf/__tests__/visual.test.ts` | 17 PNG baselines in `__visual__/` (UPDATE_VISUAL=1 to change), structure, greyscale |
+| QA | flow `portal.invoicing.document-look` | spec in `qa/specs/portal/invoicing.spec.ts` (MUT-1616) |
+| MUT-1615 | `server/src/__tests__/routes-issuing-letterhead-preview.test.ts` | 404 off, draft sample without a number, unsaved choices, stamp current vs none, neutral sample, 422 |
+| MUT-1615 | `src/hosted/pages/invoicing/__tests__/LetterheadDesign.test.tsx`, `InvoicingSteps.test.tsx`, `PdfPages.test.tsx` | debounce, sample switch, phone full screen, retry; style/colour/hand line/images/analytics; defaults carry accent, signLine, signerName; PdfPages thumbnail and signal |
+| QA | flow `portal.invoicing.letterhead-style` | spec in `qa/specs/portal/invoicing.spec.ts` |
+
+
+- MUT-1365 (portal R8 and Also in): `BooksCheckR8.test.tsx` (group, pair card, keepIn-driven buttons, one-owner, Keep in both sides with body and events, Undo, Both are right, CHANGED and NOT_OPEN rows, free plan count), `ReviewAlsoIn.test.tsx` (chip, Open vs Confirm, drawer notice and events, Keep here, Remove), `booksCheckRules.test.ts` (R8 pair row, group order). QA: `books-check.r8-pair`, `books-check.r8-both-right`, `review.also-in-profile`. Not run: recorded QA.
+
 ## Pilot recap sheet (MUT-1697 M1)
 - `pilotEnd.test.ts` (`pilotRecapSheetOf`: stages, PILOT_END off, empty recap, no pilot, co-owner), `pilotRecapSheet.test.tsx` (candidate named, title and figures, Later/Choose a plan/Esc answers, co-owner Done, not chosen, PILOT_END off), `portalMoments.test.ts` facts.
 - QA: `portal.pilot.recap-moment` (spec written, not run: the machine was AMBER, recording left to QA).

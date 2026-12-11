@@ -9539,6 +9539,8 @@ obsolete (`UserMenu` is gone). Events: `language_changed` gains phone emitters, 
 
 **Consequences.** The phone keeps sending `ink`/`documentStyle` and keeps working: the new defaults fields are optional and unchanged when omitted. The gate test's colour assertion changes with MUT-1614. Accents must read in greyscale. Design docs: `.claude/designs/mut-1611/`.
 
+**Built (MUT-1614, 2026-12-11).** Direction B prints behind `DOCUMENT_LOOK_V2` (server env, Terraform `document_look_v2`, default off); off prints the first look (`pdf/styles-v1.ts`), deleted with the switch. Notes: amount columns align right in every language (D-PDF5 forces RTL text right anyway); the muted and hairline colours are mixes of the accent with white, so the gate's palette is text ink, white, accent, tint, muted and hairline; copper's accent is 6.8:1 on white (the 4.5 rule holds, not the 7 that ux.md stated); bidi slips at an en dash or Arabic comma are fixed by splitting those marks into their own runs (`isolateNeutrals`), since `fontRuns` strips LRM/RLM.
+
 ## MUT-1617 (2026-12-10): required business details are enforced at issue time
 The gate is at issuing, not at `PUT /v1/issuer`: `setupMissing` returns `DETAILS` when the saved row lacks an address, a city, or both phone and email, and the 409 `ISSUING_SETUP_INCOMPLETE` body adds `details.fields`. The save stays permissive so older clients that save partial details are not broken; older phone builds handle the same 409 as before. One function, `detailsGaps`, serves the gate and the setup status. Epic MUT-1611 plan decision 8.
 
@@ -9626,7 +9628,7 @@ The gate is at issuing, not at `PUT /v1/issuer`: `setupMissing` returns `DETAILS
 
 Context: MUT-1663 put `cohort` on the eleven pilot events, but the pilot dashboard (PostHog 1200002) still cannot split any other event (documents issued, receipts, accountant use) by tester group, so testers mix with everyone else who opted in. MUT-1644 and MUT-1694 name this as the blocker for the per-tester and per-platform tiles.
 
-1. **A fifth shared property, `pilot_cohort`** (enum `dec_2026`, `other`; contract 2.97.0), stamped on every event by the guard while the person is on a pilot (a running pilot, its grace, or a co-owner of a tester's profile), absent otherwise. Same closed list and mapping as `cohort` on the pilot events (`pilotCohortOf`); the free-text slug is never sent.
+1. **A fifth shared property, `pilot_cohort`** (enum `dec_2026`, `other`; contract 2.100.0), stamped on every event by the guard while the person is on a pilot (a running pilot, its grace, or a co-owner of a tester's profile), absent otherwise. Same closed list and mapping as `cohort` on the pilot events (`pilotCohortOf`); the free-text slug is never sent.
 2. **Memory only.** The portal reads the cohort from the billing read and keeps it in a module variable (`setTesterCohort`); nothing is stored on the device, no `identify`, no person profile (ADR-090 rules 2 and 3 stand). It is stamped by `guardEvent`, not registered as an SDK super property.
 3. **Events before the billing read, and everyone off a pilot, carry none.** "No `pilot_cohort`" in PostHog means not a known tester.
 4. **Per tester** stays the random install id (PostHog distinct id); **per platform** is the shared `surface`. Basel's own accounts are a separate series only if the operator gives them their own cohort value (a new value adds a minor), otherwise they read as `dec_2026` or `other`.

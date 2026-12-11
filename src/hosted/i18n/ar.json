@@ -4651,6 +4651,40 @@
         "offerSendAfterIssue": "اعرض الإرسال بالبريد بعد الإصدار",
         "documentsPreference": "المستندات لزبون بلا تفضيل"
       },
+      "design": {
+        "colour": "اللون",
+        "colours": {
+          "blue": "أزرق",
+          "graphite": "رمادي داكن",
+          "green": "أخضر",
+          "violet": "بنفسجي",
+          "wine": "خمري",
+          "copper": "نحاسي"
+        },
+        "default": "الافتراضي",
+        "signature": "التوقيع",
+        "signatureImage": "صورة التوقيع",
+        "signerName": "اسم الموقِّع",
+        "signByHand": "سطر للتوقيع باليد",
+        "stampImage": "صورة الختم",
+        "choose": "اختيار ملف",
+        "replace": "استبدال",
+        "remove": "إزالة",
+        "stampRemove": "إزالة الختم",
+        "uploading": "جارٍ الرفع…",
+        "preview": "معاينة",
+        "previewLabel": "معاينة، {style}، {colour}، {sample}",
+        "previewError": "تعذّر عرض المعاينة",
+        "offline": "لا يوجد اتصال",
+        "retry": "إعادة المحاولة",
+        "sample": {
+          "inv": "فاتورة ضريبية",
+          "rcpt": "إيصال",
+          "req": "طلب دفع"
+        },
+        "open": "فتح المعاينة",
+        "close": "إغلاق"
+      },
       "numbering": {
         "question": "هل تُصدر المستندات حالياً من نظام آخر؟",
         "no": "لا، أبدأ من 1",

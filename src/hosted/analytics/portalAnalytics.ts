@@ -28,7 +28,13 @@ export type UsageChoice = 'on' | 'off';
 export type UsagePrompt = 'first_run' | 'settings';
 /** MUT-1491 (contract 2.65.0, epic MUT-1402): To review. Counts and closed lists only; never an amount, a name or file text. */
 export type ReviewEvent = 'review_opened' | 'review_item_opened' | 'review_item_confirmed' | 'review_item_rerouted' | 'review_item_dismissed' | 'review_undo' | 'review_also_in_opened';
-export type PortalEvent = ReviewEvent | 'receipt_kind_corrected' | 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | RhythmEvent | MemberEvent | ReceiptEmailEvent | InvoiceCopiesEvent | CoOwnerEvent | PayrollEvent | 'expense_decided' | 'month_closed' | 'month_reopened' | AccountantMessageEvent | 'vat_summary_opened' | StatementEvent | 'save_moment_closed' | MomentEvent | BooksCheckEvent | 'receipt_preview_opened' | ReceiptsLibraryEvent | AccountantTrialEvent | 'income_view_opened' | 'expense_view_opened' | 'expense_paid_answered' | 'bill_term_days_changed' | 'payment_account_added' | 'payment_account_picked' | 'bill_receipt_asked' | 'bill_receipt_added' | 'bill_receipt_later' | EmptyGuideEvent | SupportEvent | TaxIdentityEvent | ClientSearchEvent | 'issued_document_action' | ClientIdentityEvent | 'document_sent' | BusinessDetailsEvent | HelpEvent | 'settings_opened' | 'setting_info_opened' | 'customer_saved' | 'send_after_issue_opened' | 'send_after_issue_closed' | 'language_changed' | ClientDocumentsEvent | AllocationStepEvent | PilotReadEvent | DocumentFirstEvent | DocumentsListEvent | 'profile_settings_opened' | 'more_item_opened';
+export type PortalEvent = ReviewEvent | 'receipt_kind_corrected' | 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | RhythmEvent | MemberEvent | ReceiptEmailEvent | InvoiceCopiesEvent | CoOwnerEvent | PayrollEvent | 'expense_decided' | 'month_closed' | 'month_reopened' | AccountantMessageEvent | 'vat_summary_opened' | StatementEvent | 'save_moment_closed' | MomentEvent | BooksCheckEvent | 'receipt_preview_opened' | ReceiptsLibraryEvent | AccountantTrialEvent | 'income_view_opened' | 'expense_view_opened' | 'expense_paid_answered' | 'bill_term_days_changed' | 'payment_account_added' | 'payment_account_picked' | 'bill_receipt_asked' | 'bill_receipt_added' | 'bill_receipt_later' | EmptyGuideEvent | SupportEvent | TaxIdentityEvent | ClientSearchEvent | 'issued_document_action' | ClientIdentityEvent | 'document_sent' | BusinessDetailsEvent | HelpEvent | 'settings_opened' | 'setting_info_opened' | 'customer_saved' | 'send_after_issue_opened' | 'send_after_issue_closed' | 'language_changed' | ClientDocumentsEvent | AllocationStepEvent | PilotReadEvent | DocumentFirstEvent | DocumentsListEvent | 'profile_settings_opened' | 'more_item_opened' | LetterheadEvent;
+
+/** MUT-1615 (contract 2.94.0, epic MUT-1611): the letterhead picker. Closed lists and booleans only; never an image or the signer's name. */
+export type LetterheadEvent = 'letterhead_style_changed' | 'letterhead_accent_changed' | 'letterhead_signature_set' | 'letterhead_preview_opened';
+export function trackLetterhead(event: LetterheadEvent, properties: Record<string, string | boolean> = {}): void {
+  void trackPortal(event, properties);
+}
 
 /** MUT-1652 (contract 2.87.0, epic MUT-1650): the document-first pages. A bucketed count, where, or which bucket; never an amount, a vendor or a month. */
 export type DocumentFirstEvent = 'needs_receipt_month_waived' | 'needs_receipt_unwaived' | 'no_receipt_bucket_opened';
@@ -53,7 +59,7 @@ export function trackReceipts(event: ReceiptsLibraryEvent, properties: Record<st
 /** MUT-1578 (contract 2.66.0, plan mut-1580-1578): the (i) on "I issue my invoices in another program", the transfer question answered or put off, and the printed account moved. Never a bank or a digit. */
 /** MUT-1642: the manual allocation-number step at issue (pilot: whether testers get stuck). */
 /**
- * MUT-1695 (contract 2.96.0, epic MUT-1101): what the pilot read needs beside the first-invoice milestone. A document
+ * MUT-1695 (contract 2.99.0, epic MUT-1101): what the pilot read needs beside the first-invoice milestone. A document
  * issued (type, where its allocation number came from), an issue refused (type, the server's reason from a closed
  * list), a receipt file stored, the uniform file downloaded. Never a number, a client, an amount or a message.
  */
@@ -201,7 +207,7 @@ interface PostHogLike {
 }
 
 let sdk: PostHogLike | null = null;
-/** MUT-1694 (contract 2.97.0): the pilot tester's cohort, kept in memory only (never stored) and stamped on every event by the guard. */
+/** MUT-1694 (contract 2.100.0): the pilot tester's cohort, kept in memory only (never stored) and stamped on every event by the guard. */
 let testerCohort: string | undefined;
 /** The billing read shows a pilot (running, in its grace, or a co-owner's): its operator slug becomes the contract's `pilot_cohort`; null clears it. */
 export function setTesterCohort(slug: string | null): void {

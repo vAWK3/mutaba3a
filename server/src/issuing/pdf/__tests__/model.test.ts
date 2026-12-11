@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+import type { IssuedDocumentRecord, JsonObject } from '../../../repositories/ports.js';
+import { buildViewModel, INKS, type PdfRenderOptions } from '../model.js';
+
+/** MUT-1618: the signature area's data (ux.md §6). Layouts come with MUT-1614; the model always carries it. */
+const IMG = new Uint8Array([1, 2, 3]);
+const STAMP = new Uint8Array([4, 5, 6]);
+
+function doc(language: string, issuer: JsonObject = {}): IssuedDocumentRecord {
+  return {
+    id: '00000000-0000-4000-8000-000000000001',
+    organizationId: '00000000-0000-4000-8000-000000000002',
+    docType: 'TAX_INVOICE',
+    number: 7,
+    documentDate: '2026-12-08',
+    issuedAt: new Date('2026-12-08T10:00:00Z'),
+    currency: 'ILS',
+    subtotalMinor: 100_000n,
+    discountMinor: 0n,
+    netMinor: 100_000n,
+    vatRateBasisPoints: 1800,
+    vatMinor: 18_000n,
+    grossMinor: 118_000n,
+    pricesIncludeVat: false,
+    issuer: { legalName: 'Barmajiyat Ltd.', dealerType: 'COMPANY', ...issuer },
+    customer: { name: 'Acme' },
+    lines: [],
+    language,
+    style: 'MODERN',
+    ink: 'BLACK',
+  } as unknown as IssuedDocumentRecord;
+}
+
+const options = (over: Partial<PdfRenderOptions> = {}): PdfRenderOptions => ({ mark: 'ORIGINAL', originalNumber: null, logo: null, ...over });
+const full = { signatureId: 's1', stampId: 't1', signerName: 'Basel Sader', signLine: true };
+const sig = (d: IssuedDocumentRecord, o: PdfRenderOptions) => buildViewModel(d, INKS.BLACK, o).signature;
+
+describe('view model: signature area (MUT-1618)', () => {
+  it.each([
+    ['he', 'נחתם דיגיטלית', 'טיוטה · לא נחתם', 'חתימה'],
+    ['ar', 'موقّع رقميًا', 'مسودة · غير موقّعة', 'التوقيع'],
+    ['en', 'Digitally signed', 'Draft · not signed', 'Signature'],
+  ])('%s: labels for the signed copy, the draft and the hand line', (language, signed, draft, line) => {
+    const d = doc(language, full);
+    expect(sig(d, options({ mark: 'ORIGINAL' })).digital).toEqual({ state: 'signed', label: signed, name: 'Barmajiyat Ltd.', date: '08/12/2026' });
+    expect(sig(d, options({ mark: 'COPY' })).digital.state).toBe('signed');
+    expect(sig(d, options({ mark: 'DRAFT' })).digital).toMatchObject({ state: 'draft', label: draft });
+    expect(sig(d, options()).handLine).toEqual({ label: line });
+  });
+
+  it('carries image, signer, stamp and hand line when all are set', () => {
+    const s = sig(doc('he', full), options({ signatureImage: IMG, stampImage: STAMP }));
+    expect(s.image).toEqual(Buffer.from(IMG));
+    expect(s.signerName).toBe('Basel Sader');
+    expect(s.stamp).toEqual(Buffer.from(STAMP));
+    expect(s.handLine).not.toBeNull();
+  });
+
+  it('a stamp with no signature image is allowed; the signer name needs an image to sit under', () => {
+    const s = sig(doc('he', { stampId: 't1', signerName: 'Basel Sader' }), options({ stampImage: STAMP }));
+    expect(s.stamp).not.toBeNull();
+    expect(s.image).toBeNull();
+    expect(s.signerName).toBeNull();
+    expect(s.handLine).toBeNull();
+  });
+
+  it('a signature image without a stamp, and with the hand line off', () => {
+    const s = sig(doc('he', { signatureId: 's1', signLine: false }), options({ signatureImage: IMG }));
+    expect(s.image).not.toBeNull();
+    expect(s.stamp).toBeNull();
+    expect(s.handLine).toBeNull();
+  });
+
+  it('an image the snapshot does not name is never printed, whatever the caller passes', () => {
+    const s = sig(doc('he', {}), options({ signatureImage: IMG, stampImage: STAMP }));
+    expect(s).toMatchObject({ image: null, stamp: null, signerName: null, handLine: null });
+  });
+
+  it('a document from before MUT-1633 (no keys) has the digital mark only', () => {
+    const s = sig(doc('en'), options());
+    expect(s).toEqual({ digital: { state: 'signed', label: 'Digitally signed', name: 'Barmajiyat Ltd.', date: '08/12/2026' }, image: null, signerName: null, stamp: null, handLine: null });
+  });
+});

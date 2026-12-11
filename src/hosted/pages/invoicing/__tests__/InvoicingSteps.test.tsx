@@ -12,14 +12,14 @@ import he from '../../../i18n/he.json';
 import { Letterhead } from '../Letterhead';
 import { afterTaxAuthority, endsSoon, wholeNumber, type PaperModel } from '../setupSteps';
 
-const api = vi.hoisted(() => ({ identity: vi.fn(), lookup: vi.fn(), saveIssuer: vi.fn(), saveDefaults: vi.fn(), numbering: vi.fn(), saveLogo: vi.fn(), removeLogo: vi.fn(), taxStatus: vi.fn(), taxConnect: vi.fn(), taxDisconnect: vi.fn() }));
+const api = vi.hoisted(() => ({ identity: vi.fn(), lookup: vi.fn(), saveIssuer: vi.fn(), saveDefaults: vi.fn(), numbering: vi.fn(), saveLogo: vi.fn(), removeLogo: vi.fn(), letterheadPdf: vi.fn(), taxStatus: vi.fn(), taxConnect: vi.fn(), taxDisconnect: vi.fn() }));
 const drawers = vi.hoisted(() => ({ openBilling: vi.fn(), openTwoFactor: vi.fn(), openGuide: vi.fn() }));
 vi.mock('../../../shell/AccountDrawers', () => ({ useAccountDrawers: () => drawers }));
 vi.mock('../../../api/client', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../../api/client')>();
   return {
     ...real,
-    api: { ...real.api, taxIdentity: api.identity, businessLookup: api.lookup, saveIssuer: api.saveIssuer, saveIssuerDefaults: api.saveDefaults, answerNumbering: api.numbering, saveIssuerLogo: api.saveLogo, removeIssuerLogo: api.removeLogo, taxAuthorityStatus: api.taxStatus, taxAuthorityConnect: api.taxConnect, taxAuthorityDisconnect: api.taxDisconnect, issuingStyles: async () => ({ styles: [{ key: 'PROFESSIONAL' }, { key: 'MODERN' }, { key: 'MINIMAL' }] }) },
+    api: { ...real.api, taxIdentity: api.identity, businessLookup: api.lookup, saveIssuer: api.saveIssuer, saveIssuerDefaults: api.saveDefaults, answerNumbering: api.numbering, saveIssuerLogo: api.saveLogo, removeIssuerLogo: api.removeLogo, letterheadPreviewPdf: api.letterheadPdf, taxAuthorityStatus: api.taxStatus, taxAuthorityConnect: api.taxConnect, taxAuthorityDisconnect: api.taxDisconnect, issuingStyles: async () => ({ styles: [{ key: 'PROFESSIONAL' }, { key: 'MODERN' }, { key: 'MINIMAL' }] }) },
   };
 });
 
@@ -219,6 +219,27 @@ describe('invoicing setup steps (MUT-646)', () => {
     await userEvent.type(screen.getByLabelText('Payment terms, in days'), '30');
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(api.saveDefaults).toHaveBeenCalledWith('p1', 1, { documentStyle: 'MODERN', ink: 'BLUE', defaultLanguage: 'en', pricesIncludeVat: false, paymentTermsDays: 30, bankDetails: null, footerNote: null, offerAfterSave: true, defaultDocumentsPreference: 'ON_PAYMENT' });
+  });
+
+  it('defaults with document_look on (MUT-1615): the picker replaces style and ink, and accent, hand line and signer name are saved', async () => {
+    const m = meOf();
+    m.user.features = [...m.user.features, 'document_look'];
+    api.letterheadPdf.mockRejectedValue(new Error('no pdf in this test'));
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+    api.saveDefaults.mockResolvedValue({ ...ISSUER, version: 2 });
+    wrap(
+      <MeProvider me={m}>
+        <DefaultsStep profileId="p1" issuer={ISSUER} onPreview={() => undefined} onDone={() => undefined} />
+      </MeProvider>,
+    );
+    expect(screen.queryByRole('radio', { name: 'Blue' })).toBeNull();
+    await userEvent.click(screen.getByTestId('style-modern'));
+    await userEvent.click(screen.getByTestId('accent-wine'));
+    await userEvent.click(screen.getByRole('switch', { name: 'Line to sign by hand' }));
+    await userEvent.type(screen.getByLabelText('Signer name'), 'Dana Levi');
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(api.saveDefaults).toHaveBeenCalledWith('p1', 1, expect.objectContaining({ documentStyle: 'MODERN', accent: 'wine', signLine: true, signerName: 'Dana Levi' }));
+    vi.unstubAllGlobals();
   });
 
   it('defaults with the business details on (MUT-1580): no payment terms or bank box; the stored values go back unchanged', async () => {

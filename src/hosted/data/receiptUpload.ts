@@ -90,7 +90,7 @@ export async function uploadReceiptFile(steps: ReceiptUploadSteps, file: File): 
   }
 }
 
-/** MUT-1695 (contract 2.96.0): a receipt file stored counts once, where it went (never the file or its name). */
+/** MUT-1695 (contract 2.99.0): a receipt file stored counts once, where it went (never the file or its name). */
 async function filed(to: 'review' | 'expense', upload: Promise<ExpenseReceipt>): Promise<ExpenseReceipt> {
   const receipt = await upload;
   void trackPortal('receipt_filed', { to });

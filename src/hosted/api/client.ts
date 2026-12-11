@@ -157,6 +157,9 @@ export type IssuerDetails = Schemas['IssuerDetails'];
 export type IssuerDetailsRequest = Schemas['IssuerDetailsRequest'];
 export type IssuerDefaultsRequest = Schemas['IssuerDefaultsRequest'];
 export type IssuingSetup = Schemas['IssuingSetup'];
+/** MUT-1615: the letterhead picker's preview request, and which of the two sign images a call is about. */
+export type LetterheadPreviewRequest = Schemas['LetterheadPreviewRequest'];
+export type SignImageKind = 'signature' | 'stamp';
 export type IssuingNumberingRequest = Schemas['IssuingNumberingRequest'];
 export type IssuingSettings = Schemas['IssuingSettings'];
 export type IssuedDocument = Schemas['IssuedDocument'];
@@ -1256,6 +1259,13 @@ export const api = {
   /** A PNG or JPEG of at most 256 KB (413 beyond; 422 LOGO_NOT_AN_IMAGE when it isn't one). */
   saveIssuerLogo: (profileId: string, file: Blob) => request<void>('PUT', '/v1/issuer/logo', { profileId, file }),
   removeIssuerLogo: (profileId: string) => request<void>('DELETE', '/v1/issuer/logo', { profileId }),
+  /** MUT-1615 (MUT-1633 routes): the signature and stamp images, a PNG or JPEG of at most 256 KB like the logo. */
+  saveIssuerSignImage: (profileId: string, kind: SignImageKind, file: Blob) => request<void>('PUT', `/v1/issuer/${kind}`, { profileId, file }),
+  removeIssuerSignImage: (profileId: string, kind: SignImageKind) => request<void>('DELETE', `/v1/issuer/${kind}`, { profileId }),
+  issuerSignImage: async (profileId: string, kind: SignImageKind, signal?: AbortSignal) => (await send('GET', `/v1/issuer/${kind}`, { profileId, signal, accept: 'image/png, image/jpeg' })).blob(),
+  /** MUT-1615: a fixed sample document in the unsaved letterhead choices, as a draft PDF (404 while the second look is off). */
+  letterheadPreviewPdf: async (profileId: string, body: LetterheadPreviewRequest, signal?: AbortSignal) =>
+    (await send('POST', '/v1/issuing/letterhead/preview/pdf', { profileId, body, signal, accept: 'application/pdf' })).blob(),
   /** MUT-570: issued documents. Every call is 404 where issuing is off for the profile. */
   /** MUT-571: the profile's Tax Authority connection; 404 where this server has none configured. */
   taxAuthorityStatus: (profileId: string, signal?: AbortSignal) => request<TaxAuthorityStatus>('GET', '/v1/issuing/tax-authority', { profileId, signal }),
