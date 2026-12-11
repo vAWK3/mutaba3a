@@ -216,7 +216,7 @@ test('A Malafat-fed profile cannot be edited here, and at the cap New profile sa
   await step('A link to edit the firm opens its page as facts, with no form', async () => {
     await page.goto(`/p/${owned[0].id}?editProfile=${FIRM}`);
     await expect(page).toHaveURL(new RegExp(`/profiles/${FIRM}/details$`));
-    await expect(settings(page)).toContainText('Managed by the firm');
+    await expect(settings(page)).toContainText('Connected to Malafat');
     await expect(settings(page).getByLabel('Name')).toHaveCount(0);
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });

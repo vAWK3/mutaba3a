@@ -44,7 +44,7 @@
         "employees": "الموظفون",
         "categories": "التصنيفات",
         "members": "الأعضاء",
-        "firm": "المكتب"
+        "firm": "الفريق"
       },
       "ownersCount": {
         "zero": "{count} مالك",
@@ -55,7 +55,7 @@
         "other": "{count} مالك"
       },
       "back": "رجوع",
-      "managedByFirm": "يديره المكتب",
+      "managedByFirm": "مرتبط بـ Malafat",
       "gone": "لم يعد هذا الملف لك",
       "offline": "غير متصل",
       "editCategories": "تعديل التصنيفات",
@@ -388,7 +388,7 @@
           "personal": "شخصي",
           "member": "عضو"
         },
-        "firm": "المكتب"
+        "firm": "الفريق"
       },
       "attention": "رد جديد"
     },
@@ -1820,11 +1820,11 @@
     },
     "firm": {
       "banner": {
-        "text": "ميزات المكتب مفعّلة لملف {profile}.",
+        "text": "الفريق مفعّل لملف {profile}.",
         "dismiss": "إغلاق"
       },
-      "title": "المكتب",
-      "sectionsLabel": "أقسام المكتب"
+      "title": "الفريق",
+      "sectionsLabel": "أقسام الفريق"
     },
     "local": {
       "continueLead": "أو احتفظ بسجلاتك في هذا المتصفح، بدون حساب.",
@@ -4421,8 +4421,8 @@
       "revokeAsk": "سحب الدعوة المرسلة إلى {name}؟",
       "remove": "إزالة",
       "removeAsk": "إزالة {name}؟",
-      "leave": "مغادرة المكتب",
-      "leaveAsk": "مغادرة هذا المكتب؟",
+      "leave": "مغادرة الفريق",
+      "leaveAsk": "مغادرة هذا الفريق؟",
       "lastOwner": "آخر مالك",
       "saved": "تم الحفظ",
       "undo": "تراجع",
@@ -4436,7 +4436,7 @@
         "other": "دعوات كثيرة. حاول بعد {count} دقيقة."
       },
       "limit": {
-        "title": "يشمل برنامج المؤسسة {max} أعضاء",
+        "title": "يشمل هذا البرنامج {max} أعضاء",
         "line": "بلغت الحد: {n} من {max}",
         "revoke": "اسحب دعوة"
       }

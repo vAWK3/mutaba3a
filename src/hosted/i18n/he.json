@@ -44,7 +44,7 @@
         "employees": "עובדים",
         "categories": "קטגוריות",
         "members": "חברים",
-        "firm": "משרד"
+        "firm": "צוות"
       },
       "ownersCount": {
         "one": "רק את/ה",
@@ -52,7 +52,7 @@
         "other": "{count} בעלים"
       },
       "back": "חזרה",
-      "managedByFirm": "מנוהל על ידי המשרד",
+      "managedByFirm": "מחובר ל-Malafat",
       "gone": "הפרופיל הזה כבר לא שלך",
       "offline": "לא מחובר",
       "editCategories": "עריכת קטגוריות",
@@ -373,7 +373,7 @@
           "personal": "אישי",
           "member": "חבר"
         },
-        "firm": "עסק"
+        "firm": "צוות"
       },
       "attention": "תשובה חדשה"
     },
@@ -1785,11 +1785,11 @@
     },
     "firm": {
       "banner": {
-        "text": "תכונות העסק מופעלות לפרופיל {profile}.",
+        "text": "הצוות מופעל לפרופיל {profile}.",
         "dismiss": "סגירה"
       },
-      "title": "משרד",
-      "sectionsLabel": "מחלקות המשרד"
+      "title": "צוות",
+      "sectionsLabel": "מחלקות הצוות"
     },
     "local": {
       "continueLead": "או שמירת הרשומות בדפדפן הזה, בלי חשבון.",
@@ -4255,8 +4255,8 @@
       "revokeAsk": "ביטול ההזמנה של {name}?",
       "remove": "הסרה",
       "removeAsk": "להסיר את {name}?",
-      "leave": "עזיבת העסק",
-      "leaveAsk": "לעזוב את העסק הזה?",
+      "leave": "עזיבת הצוות",
+      "leaveAsk": "לעזוב את הצוות הזה?",
       "lastOwner": "בעלים אחרונים",
       "saved": "נשמר",
       "undo": "ביטול פעולה",
@@ -4267,7 +4267,7 @@
         "other": "יותר מדי הזמנות. נסו שוב בעוד {count} דקות."
       },
       "limit": {
-        "title": "מסלול Firm כולל {max} חברים",
+        "title": "המסלול הזה כולל {max} חברים",
         "line": "הגעתם למגבלה: {n} מתוך {max}",
         "revoke": "ביטול הזמנה"
       }

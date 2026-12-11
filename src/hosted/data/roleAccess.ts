@@ -16,16 +16,20 @@ export function isSubmitter(profile: RoleProfile): boolean {
 }
 
 /**
- * DR2: a submitter's nav is Expenses only. MUT-1430: Firm left the pill for the profile chip's sheet (`maySeeFirmPage`).
+ * DR2: a submitter's nav is Expenses only. MUT-1430: Firm left the pill for the profile chip's sheet (`maySeeTeamPage`).
  */
 export function destinationsFor(profile: RoleProfile): ReadonlyArray<(typeof DESTINATIONS)[number]> {
   if (isSubmitter(profile)) return DESTINATIONS.filter((d) => d.key === 'expenses');
   return DESTINATIONS;
 }
 
-/** MUT-1130: the Firm page (Members) is for an owner, and read-only for a bookkeeper. The server's role, never a list here. */
-export function maySeeFirmPage(profile: RoleProfile): boolean {
-  return profile.role === 'OWNER' || profile.role === 'BOOKKEEPER';
+/**
+ * MUT-1130, MUT-961 (ADR-512): the Team page (Members, Month close, VAT) is for an owner, and read-only for a
+ * bookkeeper. A Business owner whose profile has a team (`team`, the owner's `team_access`) is an owner here even
+ * where no role applies. The server's role and flag, never a list here.
+ */
+export function maySeeTeamPage(profile: Pick<HostedProfile, 'role'> & Partial<Pick<HostedProfile, 'team' | 'owned'>>): boolean {
+  return profile.role === 'OWNER' || profile.role === 'BOOKKEEPER' || (profile.team === true && profile.owned === true);
 }
 
 /** MUT-1130: only an owner invites, re-roles and removes (the server answers 403 ROLE_NOT_PERMITTED to anyone else). */
