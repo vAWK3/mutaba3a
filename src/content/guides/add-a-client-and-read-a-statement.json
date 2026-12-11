@@ -3,12 +3,12 @@
   "surfaces": ["portal", "web"],
   "features": ["customers", "customer"],
   "title": {
-    "ar": "أضِف زبونًا واقرأ كشف حسابه",
+    "ar": "أضف زبونًا واقرأ كشف حسابه",
     "en": "Add a client and read their statement",
     "he": "הוספת לקוח וקריאת דף החשבון שלו"
   },
   "lead": {
-    "ar": "أضِف زبونًا، ثم نزّل كشف حساب بما فُوتِر عليه وما دفعه.",
+    "ar": "أضف زبونًا، ثم حمّل كشف حساب بما فوترته له وما دفعه.",
     "en": "Add a client, then download a statement of what they were billed and what they paid.",
     "he": "הוסיפו לקוח, ואז הורידו דף חשבון עם מה שחויב ומה ששילם."
   },
@@ -48,7 +48,7 @@
     }
   ],
   "note": {
-    "ar": "يمكنك أيضًا إضافة زبون أثناء تسجيل دخل: اختر «إضافة زبون» في حقل الزبون.",
+    "ar": "يمكنك أيضًا إضافة زبون أثناء تسجيل الدخل: اختر «إضافة زبون» في حقل الزبون.",
     "en": "You can also add a client while recording income: choose Add client in the Client field.",
     "he": "אפשר גם להוסיף לקוח בזמן רישום הכנסה: בחרו «הוספת לקוח» בשדה הלקוח."
   },
