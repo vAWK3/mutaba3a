@@ -235,6 +235,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.108.0': '8941c9c226105a6359da06caab042dd6680dfa9f77514485536a04308a58f1f4',
   // MUT-1549: client_manager_set (cleared) and client_manager_reassigned (moved), portal only.
   '2.110.0': '36b19d1f19877d640ccc13c7181b1c6737c36d2d2881402af4384881b6215527',
+  // MUT-1368 merge: the epic's branches each claimed 2.110.0 for their own events; the union is 2.111.0 (accountant_plan_subscribed, coverage_ending_viewed, office_set_up, office_member_invited, office_member_joined, team_access_granted, client_alert_routed, trial_started).
+  '2.111.0': 'f354c54a723d4c03716eb22c448238f971d9da0d4966d1014ab019c954102b2b',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -576,6 +578,13 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       receipt_filed: ['portal', 'ios', 'android'],
       uniform_file_downloaded: ['portal'],
       accountant_plan_offer_shown: ['portal', 'ios', 'android'],
+      // MUT-1368 merge: events whose branches did not list their emitters.
+      accountant_plan_subscribed: ['portal'],
+      coverage_ending_viewed: ['portal'],
+      office_set_up: ['portal'],
+      office_member_invited: ['portal'],
+      office_member_joined: ['portal'],
+      team_access_granted: ['portal'],
       // MUT-1353 (2.45.0): the accountant's trial on the desk and in the client's Billing.
       desk_trial_given: ['portal'],
       desk_trial_changed: ['portal'],
