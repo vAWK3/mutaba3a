@@ -906,8 +906,8 @@ test('Invoice date and Added apply together', { tag: '@portal.receipts.filter-tw
 
   await step('AC1: a custom Invoice date from September to October', async () => {
     await chip(page, 'Invoice date').click();
-    await page.getByLabel('From').fill('2026-09-01');
-    await page.getByLabel('To').fill('2026-10-31');
+    await page.getByRole('textbox', { name: /^From\b/ }).fill('2026-09-01');
+    await page.getByRole('textbox', { name: /^To\b/ }).fill('2026-10-31');
     await expect(page.locator('tbody tr')).toHaveCount(2);
     await page.keyboard.press('Escape');
   });

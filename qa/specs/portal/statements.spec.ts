@@ -113,8 +113,8 @@ test('An accountant on a client\'s Needs receipt picks the VAT period and the li
     const period = page.getByLabel('Period');
     await expect(period.locator('option', { hasText: 'VAT period' })).toHaveCount(1);
     await period.selectOption({ label: 'VAT period' });
-    await expect(page.getByLabel('From')).toHaveValue('2026-11-01');
-    await expect(page.getByLabel('To')).toHaveValue('2026-12-31');
+    await expect(page.getByRole('textbox', { name: /^From\b/ })).toHaveValue('2026-11-01');
+    await expect(page.getByRole('textbox', { name: /^To\b/ })).toHaveValue('2026-12-31');
   });
 });
 
@@ -196,7 +196,8 @@ test('The statements archive: a table with no Status column, a mark only when so
   await step('Open file opens the original in a new tab', async () => {
     const popup = page.waitForEvent('popup');
     await page.getByRole('row').filter({ hasText: 'Account ••0377' }).getByRole('button', { name: 'Open file' }).click();
-    expect((await popup).url()).toContain('qa-statement.pdf');
+    // The tab opens at once (no popup blocker) and goes to the file once its link is fetched
+    await (await popup).waitForURL(/qa-statement\.pdf/);
     expect(api.calls('GET', /\/file$/)).toHaveLength(1);
   });
 

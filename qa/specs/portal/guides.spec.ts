@@ -90,7 +90,7 @@ test('The guide opens over the issue drawer from the allocation panel, and closi
     await api.open(page, `/p/${OFFICE_A}/documents/issued`);
     await page.getByTestId('issue-open').click();
     await issue.getByLabel('Client').fill('Client 1');
-    await page.getByRole('option', { name: /Client 1/ }).click();
+    await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
     await issue.getByLabel('Description').fill('Annual retainer');
     await issue.getByRole('textbox', { name: 'Price', exact: true }).fill('6000');
     await expect(panel).toBeVisible();

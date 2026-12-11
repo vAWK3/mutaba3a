@@ -260,7 +260,7 @@ test('document look: a signature and a stamp, each of the three styles in its de
     await page.goto(`/p/${OFFICE_A}/documents/issued`);
     await page.getByTestId('issue-open').click();
     await drawer.getByLabel('Client').fill('Client 1');
-    await page.getByRole('option', { name: /Client 1/ }).click();
+    await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
     await drawer.getByLabel('Description').fill('Flutter development, sprint 3');
     await drawer.getByLabel('Quantity').fill('40');
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('450');
@@ -285,7 +285,7 @@ test('document look: a signature and a stamp, each of the three styles in its de
     await page.goto(`/p/${OFFICE_A}/documents/issued`);
     await page.getByTestId('issue-open').click();
     await drawer.getByLabel('Client').fill('Client 1');
-    await page.getByRole('option', { name: /Client 1/ }).click();
+    await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
     await drawer.getByLabel('Description').fill('Hosting');
     await drawer.getByLabel('Quantity').fill('1');
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('1300');
@@ -365,7 +365,7 @@ test('issue a tax invoice: client, lines, live totals, then the document with it
 
   await step('Choose Client 1, describe two lines; the totals come from the server as they are typed', async () => {
     await drawer.getByLabel('Client').fill('Client 1');
-    await page.getByRole('option', { name: /Client 1/ }).click();
+    await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
     await drawer.getByLabel('Description').fill('Flutter development, sprint 3');
     await drawer.getByLabel('Quantity').fill('40');
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('450');
@@ -441,7 +441,7 @@ test('a payment request: issued as PR-0001, settled by two invoice-receipts, and
     await api.open(page, `/p/${OFFICE_A}/documents/issued`);
     await page.getByTestId('issue-open').click();
     await drawer.getByLabel('Client').fill('Client 1');
-    await page.getByRole('option', { name: /Client 1/ }).click();
+    await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
     await drawer.getByRole('radio', { name: 'Payment request' }).click();
     await expect(drawer.getByTestId('issue-payment-request-note')).toContainText('Not a tax document');
     await drawer.getByLabel('Description').fill('Website, phase 2');
@@ -484,10 +484,11 @@ test('a payment request: issued as PR-0001, settled by two invoice-receipts, and
   });
 
   await step('AC5 Another request, cancelled with a reason: Cancelled, CX-0001, and the list says so', async () => {
-    await page.getByRole('link', { name: 'Issued documents' }).click();
+    // MUT-1653: PR-0001 is open in the side panel over the list; close it to issue another
+    await page.getByRole('dialog', { name: 'Payment request PR-0001' }).getByRole('button', { name: 'Close' }).click();
     await page.getByTestId('issue-open').click();
     await drawer.getByLabel('Client').fill('Client 1');
-    await page.getByRole('option', { name: /Client 1/ }).click();
+    await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
     await drawer.getByRole('radio', { name: 'Payment request' }).click();
     await drawer.getByLabel('Description').fill('Sent twice');
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('500');
@@ -748,7 +749,7 @@ test('download the uniform file (מבנה אחיד) for this year: the zip, and 
     await page.getByTestId('issue-open').click();
     await expect(drawer).toBeVisible();
     await drawer.getByLabel('Client').fill('Client 1');
-    await page.getByRole('option', { name: /Client 1/ }).click();
+    await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
     await drawer.getByLabel('Description').fill('Flutter development, sprint 3');
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('450');
     await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
@@ -759,13 +760,13 @@ test('download the uniform file (מבנה אחיד) for this year: the zip, and 
     await api.open(page, setupPath);
     await expect(card).toBeVisible();
     await expect(card.getByRole('radio', { name: 'Last year' })).toBeChecked();
-    await expect(card.getByLabel('From')).toBeDisabled();
+    await expect(card.getByRole('textbox', { name: /^From\b/ })).toBeDisabled();
   });
 
   await step('Choose Other dates and put To before From: it is refused in place and nothing downloads', async () => {
     await card.getByRole('radio', { name: 'Other dates' }).click();
-    await card.getByLabel('From').fill('2026-12-01');
-    await card.getByLabel('To').fill('2026-11-01');
+    await card.getByRole('textbox', { name: /^From\b/ }).fill('2026-12-01');
+    await card.getByRole('textbox', { name: /^To\b/ }).fill('2026-11-01');
     await expect(card.getByText('“To” comes before “From”.')).toBeVisible();
     await expect(card.getByRole('button', { name: 'Download the file' })).toBeDisabled();
     expect(api.last('GET', /^\/v1\/issuing\/uniform-file$/)).toBeFalsy();
@@ -978,7 +979,7 @@ async function issueThousand(page: import('@playwright/test').Page, api: FakeApi
   await api.open(page, `/p/${OFFICE_A}/documents/issued`);
   await page.getByTestId('issue-open').click();
   await drawer.getByLabel('Client').fill('Client 1');
-  await page.getByRole('option', { name: /Client 1/ }).click();
+  await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
   await drawer.getByRole('radio', { name: docType, exact: true }).click();
   await drawer.getByLabel('Description').fill('Website build');
   await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('1000');
@@ -1099,7 +1100,7 @@ test('a number requested by hand is entered before issuing; the invoice number i
     await api.open(page, `/p/${OFFICE_A}/documents/issued`);
     await page.getByTestId('issue-open').click();
     await drawer.getByLabel('Client').fill('Client 1');
-    await page.getByRole('option', { name: /Client 1/ }).click();
+    await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
     await drawer.getByLabel('Description').fill('Annual retainer');
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('6000');
     await expect(panel.getByRole('heading', { name: 'This invoice needs an allocation number' })).toBeVisible();
@@ -1157,7 +1158,7 @@ test('a number requested by hand is entered before issuing; the invoice number i
     await page.getByTestId('issue-open').click();
     const ar = page.getByRole('dialog', { name: 'إصدار مستند' });
     await ar.getByLabel('الزبون').fill('Client 1');
-    await page.getByRole('option', { name: /Client 1/ }).click();
+    await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
     await ar.getByLabel('الوصف').fill('Annual retainer');
     await ar.getByRole('textbox', { name: 'السعر', exact: true }).fill('6000');
     await expect(ar.getByTestId('issue-allocation').getByRole('heading', { name: 'تحتاج هذه الفاتورة إلى رقم تخصيص' })).toBeVisible();
@@ -1356,7 +1357,7 @@ const issueSixThousand = async (page: import('@playwright/test').Page, language:
   const drawer = page.getByRole('dialog', { name: language === 'ar' ? 'إصدار مستند' : 'Issue a document' });
   await page.getByTestId('issue-open').click();
   await drawer.getByLabel(language === 'ar' ? 'الزبون' : 'Client').fill('Client 1');
-  await page.getByRole('option', { name: /Client 1/ }).click();
+  await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
   await drawer.getByLabel(language === 'ar' ? 'الوصف' : 'Description').fill('Annual retainer');
   await drawer.getByRole('textbox', { name: language === 'ar' ? 'السعر' : 'Price', exact: true }).fill('6000');
   return drawer;
@@ -1617,7 +1618,7 @@ async function openIssue(page: import('@playwright/test').Page, api: FakeApi) {
   await page.getByTestId('issue-open').click();
   const drawer = issueDrawer(page);
   await drawer.getByLabel('Client').fill('Client 1');
-  await page.getByRole('option', { name: /Client 1/ }).click();
+  await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
   await drawer.getByLabel('Description').fill('Flutter development');
   await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('450');
   return drawer;

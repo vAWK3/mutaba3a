@@ -57,7 +57,7 @@ test('A bookkeeper issues a payment request and cancels it', { tag: '@portal.fir
   });
   await step('Issue a payment request of 500 for Client 1', async () => {
     await drawer.getByLabel('Client').fill('Client 1');
-    await page.getByRole('option', { name: /Client 1/ }).click();
+    await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
     await drawer.getByRole('radio', { name: 'Payment request' }).click();
     await drawer.getByLabel('Description').fill('Sent twice');
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('500');

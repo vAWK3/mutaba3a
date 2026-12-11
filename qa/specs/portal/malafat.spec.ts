@@ -31,7 +31,7 @@ test('Settings › Ways to log offers Malafat, and its switch turns suggestions 
     await expect(link).toHaveAttribute('href', /\/en\/contact\?topic=mutaba3a&utm_source=mutaba3a&utm_medium=portal&utm_campaign=malafat-upsell&utm_content=settings/);
     await expect(link).toHaveAttribute('target', '_blank');
     await expect(menu.getByRole('switch', { name: EN.menuSwitch })).toHaveAttribute('aria-checked', 'true');
-    await expectOnlyKnownAxeViolations(page, 'portalSignedIn', '.hp-you');
+    await expectOnlyKnownAxeViolations(page, 'portalSignedIn', '.hp-settings');
   });
 
   await step('Turn Malafat suggestions off, in place', async () => {
