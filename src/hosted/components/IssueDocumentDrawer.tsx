@@ -22,6 +22,11 @@ import { TRANSFER_LINE_TYPES, formReady, transferLineAsked, printsIban, transfer
 import { EMPTY_TRANSFER_FORM, OTHER_BANK, answerOf, businessDetailsOn, isPrinted, transferAccountsOf, transferFields } from '../data/transferRules';
 import { TransferLine } from './TransferLine';
 import { ClientPicker } from './ClientPicker';
+import { ProjectPicker } from './ProjectPicker';
+import { MalafatFixLink, useMalafatReturn } from './MalafatFix';
+import { MalafatMissing } from './MalafatMissing';
+import { firstFix, isManagedInMalafat } from '../data/malafatFirm';
+import { useProjectDirectory } from '../data/queries';
 import { allocationDigits } from './expenseForm/useHostedExpenseForm';
 import { minorDigitsToDecimal } from '../lib/receiptSuggestion';
 import { ManualAllocationPanel } from './ManualAllocationPanel';
@@ -117,6 +122,22 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const exempt = issuer.data?.dealerType === 'EXEMPT';
 
   const [customerId, setCustomerId] = useState(start.customerId ?? '');
+  // MUT-727 (ux F3): on a Malafat firm a free-standing document needs a client and a matter; the matter fills the client, and a client change clears a matter of another client.
+  const managed = isManagedInMalafat(setup.data);
+  const needsMatter = managed && !start.fromEntry && !start.originalId && !start.appliesToDocumentId;
+  const [matterId, setMatterId] = useState('');
+  const matters = useProjectDirectory(profile.id);
+  const clientMatters = useProjectDirectory(profile.id, customerId || undefined);
+  const pickMatter = (id: string) => {
+    setMatterId(id);
+    const owner = id ? matters.data?.get(id)?.customerId : null;
+    if (owner) setCustomerId(owner);
+  };
+  const pickClient = (id: string) => {
+    setCustomerId(id);
+    if (matterId && matters.data?.get(matterId)?.customerId !== id) setMatterId('');
+  };
+  useMalafatReturn(profile.id, managed);
   const [docType, setDocType] = useState<IssuedDocType>(start.docType ?? (exempt ? 'RECEIPT' : 'TAX_INVOICE'));
   const [lines, setLines] = useState<Line[]>(start.lines ?? [{ ...EMPTY_LINE, unitPrice: start.amount ?? '' }]);
   const [openLine, setOpenLine] = useState<number | null>(null);
@@ -144,7 +165,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   // An exempt dealer issues receipts only (the issuer is loaded before this form renders, so the first type is right).
   // MUT-660 (N1): money received with no client takes its invoice-receipt with no client (linked to the entry).
   const noClientEntry = start.fromEntry?.kind === 'received' && !start.customerId;
-  const needsCustomer = docType !== 'RECEIPT' && !noClientEntry;
+  const needsCustomer = (docType !== 'RECEIPT' && !noClientEntry) || needsMatter;
 
   const suggestion = useDueSuggestion(profile.id, customerId || null, hasDueDate);
   const suggestedDays = start.dueDays ?? suggestion.data?.days ?? null;
@@ -179,6 +200,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           currency: 'ILS',
           language: language_,
           ...(customerId ? { customerId } : {}),
+          ...(needsMatter && matterId ? { projectId: matterId } : {}),
           ...(hasDueDate && dueDate ? { dueDate } : {}),
           ...(transferRequest !== undefined ? { transfer: transferRequest } : {}),
           ...(start.originalId && docType === 'CREDIT_NOTE' ? { originalId: start.originalId } : {}),
@@ -241,7 +263,9 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const acceptGift = useAcceptGift(profile.id);
   const held = useRef<IssueDocumentRequest | null>(null);
   // MUT-710 (D10): the two-step refusal is the prompt at the top, never the general failure.
-  const refusalText = isTwoFactorRefusal(refusal) || planLimitOf(refusal) ? null : refusal instanceof ApiError ? refusalMessage(refusal, t) : refusal ? t('hosted.issue.failed') : null;
+  // MUT-727: a Malafat firm's missing items show in the banner (the setup is re-read), not as a refusal line.
+  const incompleteOnMalafat = managed && refusal instanceof ApiError && apiErrorReason(refusal) === 'ISSUING_SETUP_INCOMPLETE';
+  const refusalText = isTwoFactorRefusal(refusal) || planLimitOf(refusal) || incompleteOnMalafat ? null : refusal instanceof ApiError ? refusalMessage(refusal, t) : refusal ? t('hosted.issue.failed') : null;
 
   // MUT-711 (ADR-273): the preview says the invoice needs an allocation number MTB3A can't request. Issue waits for a
   // well-formed number, sent with the invoice number it was requested for (a preview, never a reservation).
@@ -292,7 +316,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setTried(true);
-    if (!body || awaitingAllocation || awaitingPaidChoice || transferBlocked) return;
+    if (!body || awaitingAllocation || awaitingPaidChoice || transferBlocked || (needsMatter && !matterId)) return;
     let chosen = withPaidPart(body);
     const writesAccount = lineShown && ((transferChoice.kind === 'other' && transferChoice.printNext) || (transferChoice.kind === 'added' && transferChoice.saveNext));
     if (writesAccount) {
@@ -333,6 +357,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           onIssued(doc);
         },
         onError: (error) => {
+          if (managed && error instanceof ApiError && apiErrorReason(error) === 'ISSUING_SETUP_INCOMPLETE') void queryClient.invalidateQueries({ queryKey: setupKey(profile.id) });
           if (error instanceof ApiError) void trackPortal('document_issue_refused', { doc_type: docType.toLowerCase(), code: issueRefusalCode(apiErrorReason(error) ?? error.code) });
           // AC3: another document took the number; the one entered was requested for it, so it can't be used.
           if (error instanceof ApiError && apiErrorReason(error) === 'ALLOCATION_NUMBER_MOVED') {
@@ -364,6 +389,10 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   // The entry fixes the client and the amount: those stay as they are (the server refuses a mismatch).
   const linked = !!start.fromEntry;
   const blocked = setup.data ? !setup.data.canIssue : false;
+  // MUT-727 (ux F4): what a Malafat firm lacks is fixed in Malafat: the form stays usable under the banner, and the footer offers the fix.
+  const missingInMalafat = managed && blocked;
+  const fix = missingInMalafat ? firstFix(setup.data?.missingItems) : null;
+  const closed = blocked && !managed;
 
   return (
     <Drawer
@@ -373,7 +402,16 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
       closeLabel={t('common.close')}
       readOnly={!writable}
       footer={
-        blocked ? undefined : (
+        closed ? undefined : missingInMalafat ? (
+          <div className="hp-issue-footer">
+            <div className="drawer-footer-right">
+              <Button type="button" variant="secondary" onClick={onClose}>
+                {t('common.cancel')}
+              </Button>
+              {fix && <MalafatFixLink item={fix} items={setup.data?.missingItems} place="drawer" variant="primary" />}
+            </div>
+          </div>
+        ) : (
           <div className="hp-issue-footer">
             <p className="hp-issue-final">{t('hosted.issue.final')}</p>
             {/* Refused, the footer's own Upgrade to Solo button is the one offer; the line doesn't repeat it as a link. */}
@@ -432,7 +470,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
         )
       }
     >
-      {blocked ? (
+      {closed ? (
         <div className="hp-issue-blocked" role="status" data-testid="issue-blocked">
           <p>{t('hosted.invoicing.blocked', { steps: setup.data!.missing.map((m) => t(`hosted.invoicing.steps.${m === 'DETAILS' ? 'details' : 'numbering'}`)).join(' · ') })}</p>
           <Link className="hp-link" to={`/p/${profile.id}/you/invoicing`}>
@@ -441,6 +479,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
         </div>
       ) : (
         <form id={formId} className="hp-issue-form" onSubmit={(event) => void submit(event)} noValidate data-refused={planLimit ? 'true' : undefined}>
+          {missingInMalafat && <MalafatMissing items={setup.data?.missingItems} />}
           {planLimit && <PlanLimitNotice limit={planLimit} withUpgrade={false} />}
           <TwoFactorIssuingPrompt error={issue.error} />
           {needsCustomer && (
@@ -452,12 +491,23 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
                 id={`${formId}-client`}
                 profileId={profile.id}
                 value={customerId}
-                onChange={setCustomerId}
+                onChange={needsMatter ? pickClient : setCustomerId}
                 disabled={linked}
                 placeholder={t('hosted.issue.clientPlaceholder')}
-                canCreate={canAddClient(profile, writable)}
+                canCreate={canAddClient(profile, writable) && !managed}
               />
               {tried && !customerId && <p className="input-error-message">{t('hosted.issue.clientRequired')}</p>}
+              {needsMatter && !customerId && <p className="hp-muted">{t('hosted.malafat.clientNotListed')}</p>}
+            </div>
+          )}
+          {needsMatter && (
+            <div className="hp-issue-field">
+              <label htmlFor={`${formId}-matter`} className="hp-issue-label">
+                {t('hosted.malafat.matter')}
+              </label>
+              <ProjectPicker id={`${formId}-matter`} profileId={profile.id} customerId={customerId || undefined} value={matterId} onChange={pickMatter} placeholder={t('hosted.malafat.matterSearch')} />
+              {tried && !matterId && <p className="input-error-message">{t('hosted.malafat.matterRequired')}</p>}
+              {customerId && clientMatters.data?.size === 0 && <p className="hp-muted">{t('hosted.malafat.noMatters')}</p>}
             </div>
           )}
 
@@ -662,7 +712,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             </p>
           )}
           {/* MUT-1617: the details the server still lacks (`fields`) are flagged on the Details step it opens. */}
-          {refusal instanceof ApiError && apiErrorReason(refusal) === 'ISSUING_SETUP_INCOMPLETE' && (
+          {!managed && refusal instanceof ApiError && apiErrorReason(refusal) === 'ISSUING_SETUP_INCOMPLETE' && (
             <Link className="hp-link" to={`/p/${profile.id}/you/invoicing`} search={{ step: 'details' }} onClick={() => void queryClient.invalidateQueries({ queryKey: setupKey(profile.id) })}>
               {t('hosted.issue.openSetup')}
             </Link>
@@ -711,6 +761,8 @@ function refusalMessage(error: ApiError, t: (key: string, vars?: Record<string, 
     'ORIGINAL_PAID',
     'EXCEEDS_OUTSTANDING',
     'ISSUING_SETUP_INCOMPLETE',
+    'MATTER_REQUIRED',
+    'PROJECT_CUSTOMER_MISMATCH',
     'DATE_BEFORE_ORIGINAL',
     'QUANTITY_INVALID',
     'DISCOUNT_INVALID',

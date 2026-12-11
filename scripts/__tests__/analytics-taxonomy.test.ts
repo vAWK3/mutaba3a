@@ -243,6 +243,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.113.0': '44ba9094e07fedc366875cc232a0eea0e9082383c88a273545f4e70b01d48488',
   // MUT-1739 merge: firm_document_opened (doc_type, surface) joins the union.
   '2.114.0': '2b9c4af35c5f604d3e877d2bedbd545de162afe65385abb382d0a4d8cd224058',
+  // MUT-727 (epic MUT-713): `events` documents malafat_fix_opened (item, source, place) and malafat_setup_returned (missing_before, missing_after).
+  '2.115.0': 'ae0c656adf4ade10b72b1a855036ab16168767a1270da8db66523f1a0d9e35bf',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

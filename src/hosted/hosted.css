@@ -3613,3 +3613,24 @@ div.hp-msg-row-main { cursor: default; }
 .hp-conv-controls { display: grid; gap: var(--space-2); justify-items: end; }
 .hp-conv-more { display: inline-grid; place-items: center; inline-size: 44px; block-size: 44px; border: 0; border-radius: var(--radius-pill); background: none; color: var(--muted); cursor: pointer; }
 .hp-conv-controls .hp-you-group, .hp-conv-controls > div { justify-self: stretch; }
+
+/* MUT-727 (epic MUT-713, ux F1/F4): a Malafat firm's invoicing, read-only: missing items first, then the two groups Malafat has; the issue drawer's banner. */
+.hp-mf { display: grid; gap: var(--space-4); }
+.hp-mf-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; }
+.hp-mf-managed { font-weight: var(--weight-medium); }
+.hp-mf-group h3 { margin: 0 0 var(--space-2); font-size: var(--text-body); }
+.hp-mf-rows { display: grid; margin: 0; }
+.hp-mf-row { display: grid; grid-template-columns: minmax(7rem, 12rem) minmax(0, 1fr); align-items: center; gap: var(--space-3); min-height: 44px; border-block-end: 1px solid var(--border); }
+.hp-mf-row dt { color: var(--muted); font-size: var(--text-label); }
+.hp-mf-row dd { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hp-mf-row[data-flash] { animation: saved-flash-fade 1.5s ease-out forwards; }
+@media (prefers-reduced-motion: reduce) { .hp-mf-row[data-flash] { animation: none; background-color: var(--accent-subtle); } }
+.hp-mf-logo { display: inline-flex; padding: var(--space-1); border-radius: var(--radius-sm); background: var(--hp-logo-plate, transparent); }
+.hp-mf-logo img { display: block; max-height: 32px; max-width: 120px; }
+.hp-mf-banner-body { display: grid; gap: var(--space-1); min-width: 0; flex: 1; }
+.hp-mf-banner-body p { margin: 0; }
+.hp-mf-list { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.hp-mf-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 44px; }
+.hp-mf-fix { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 44px; }
+.hp-mf-fix-icon { flex: none; }
+@media (max-width: 480px) { .hp-mf-row { grid-template-columns: minmax(0, 1fr); gap: 0; padding-block: var(--space-1); } }

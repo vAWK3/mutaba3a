@@ -18,6 +18,8 @@ import { Letterhead } from './Letterhead';
 import { LetterheadPreview } from './LetterheadPreview';
 import { documentLookOn, isAccentKey } from './letterheadAccents';
 import { UniformFileExport } from './UniformFileExport';
+import { MalafatInvoicing } from './MalafatInvoicing';
+import { isManagedInMalafat, onMalafatFirm } from '../../data/malafatFirm';
 import { afterTaxAuthority, DEFAULT_INK, REQUIRED_STEPS, SETUP_STEPS, type PaperModel, type SetupStep } from './setupSteps';
 
 /**
@@ -57,7 +59,7 @@ export function InvoicingSetupPage({ profile, initialStep, embedded = false }: {
           <h1 className="hp-sharing-title">{t('hosted.invoicing.title', { profile: isolate(profile.name) })}</h1>
         </>
       )}
-      {profile.type === 'BUSINESS' && (!noIssuing || inbox === 'on') && <IssuesElsewhereSection profile={profile} />}
+      {profile.type === 'BUSINESS' && !onMalafatFirm(profile) && (!noIssuing || inbox === 'on') && <IssuesElsewhereSection profile={profile} />}
       {noIssuing ? (
         inbox === 'checking' && <Skeleton />
       ) : failed ? (
@@ -75,6 +77,12 @@ export function InvoicingSetupPage({ profile, initialStep, embedded = false }: {
         </div>
       ) : !ready ? (
         <Skeleton />
+      ) : isManagedInMalafat(setup.data) ? (
+        // MUT-727: a firm Malafat manages: read-only, with Fix in Malafat for what is missing.
+        <>
+          <MalafatInvoicing profile={profile} setup={setup.data} issuer={issuer.data ?? null} />
+          {issuer.data && <UniformFileExport profile={profile} />}
+        </>
       ) : elsewhere ? (
         // MUT-1296: nothing is issued here, so no intro or steps; the uniform file still exports what was issued.
         issuer.data && <UniformFileExport profile={profile} />

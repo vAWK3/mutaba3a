@@ -1,5 +1,5 @@
 {
-  "version": "2.114.0",
+  "version": "2.115.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1659,6 +1659,23 @@
         "international": { "type": "boolean", "description": "true when the IBAN prints." },
         "due_source": { "type": "enum", "values": ["customer", "profile", "terms", "none"], "description": "Where the suggested due date came from (GET /v1/issuing/due-suggestion source)." },
         "due_changed": { "type": "boolean", "description": "true when the person changed the suggested due date." }
+      }
+    },
+    "malafat_fix_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-727 (epic MUT-713, ADR-513, contract 2.115.0): a Partner pressed Fix in Malafat beside an item a Malafat firm lacks to issue (the link opens Malafat on that field). Never a value, a name or the link.",
+      "properties": {
+        "item": { "type": "enum", "values": ["firm_name", "address", "vat_id", "dealer_type", "numbering", "footer"], "description": "The missing item." },
+        "source": { "type": "enum", "values": ["brand", "invoicing"], "description": "brand = Malafat's firm branding; invoicing = Malafat's invoicing section." },
+        "place": { "type": "enum", "values": ["setup", "drawer", "toast", "owed"], "description": "Where the link sat: the Invoicing page, the issue drawer, the save toast, an Owed row." }
+      }
+    },
+    "malafat_setup_returned": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-727 (epic MUT-713, ADR-513, contract 2.115.0): the person came back from Malafat and MTB3A re-read the invoicing setup. Counts only.",
+      "properties": {
+        "missing_before": { "type": "integer", "description": "Required items missing when the person left for Malafat." },
+        "missing_after": { "type": "integer", "description": "Required items still missing after the re-read." }
       }
     },
     "cheque_recorded": {

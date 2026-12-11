@@ -6,6 +6,7 @@ import { parseSetupStepSearch } from '../../components/setupHint';
 import { backOf, type ProfileSection } from '../../shell/youRoutes';
 import { employeesOpen, parseEmployeesSearch } from '../employees/employeeRules';
 import { parseSharingSearch, sharingOpen } from '../sharing/sharingRules';
+import { mayAskOnMalafatFirm } from '../../data/malafatFirm';
 
 /**
  * MUT-1657 (You area, ux §1.2 + R1): the rows of one profile's settings page, in order. Who and what it is, who can see
@@ -35,7 +36,8 @@ export function profilePageRows(me: Me, profile: HostedProfile, gates: ProfileSe
   section('business', !gates.local && !personal && !isSubmitter(profile) && businessDetailsOpen(me, profile));
   section('owners', !gates.local && !personal && ownersSectionVisible(profile));
   section('accountant', !personal && sharingOpen(me, profile, gates.local));
-  section('invoicing', !gates.local && !personal && owner && gates.invoicing);
+  // MUT-727: on a Malafat firm the Invoicing section is read-only for a Bookkeeper too (the server's gate answers).
+  section('invoicing', !gates.local && !personal && (owner || mayAskOnMalafatFirm(profile)) && gates.invoicing);
   section('employees', employeesOpen(me, profile, gates.local));
   section('categories', owner && gates.writable && !isSubmitter(profile));
   if (maySeeTeamPage(profile)) rows.push({ kind: 'team' });

@@ -2,7 +2,7 @@ import { BILLING_KEY } from './billingQueries';
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, api, type IssuedDocumentsQuery, type IssueDocumentRequest, type IssuedDocType, type IssuedDocument, type SendIssuedDocumentRequest, type SentIssuedDocument } from '../api/client';
 import { profileKey } from '../session/me';
-import { issuesElsewhere, setupKey, useIssuer, useIssuingSetup } from './issuingQueries';
+import { issuesElsewhere, issuingEligible, setupKey, useIssuer, useIssuingSetup } from './issuingQueries';
 import { useMeOrNull } from '../session/me';
 import type { DocumentsPreference, HostedProfile } from '../api/client';
 
@@ -190,7 +190,7 @@ export async function viewPdfInTab(fetchPdf: () => Promise<Blob>, { title, loadi
  */
 export function useIssueAfterSave(profile: HostedProfile): { offer: boolean; exempt: boolean; defaultPreference: DocumentsPreference } {
   const me = useMeOrNull();
-  const eligible = !!me?.user.features.includes('invoicing') && profile.owned === true && profile.type === 'BUSINESS' && !issuesElsewhere(profile);
+  const eligible = issuingEligible(profile, me) && !issuesElsewhere(profile);
   const setup = useIssuingSetup(profile.id, eligible);
   const issuer = useIssuer(profile.id, eligible && !!setup.data?.canIssue);
   // An exempt dealer issues receipts only (review fix).
@@ -204,7 +204,7 @@ export function useIssueAfterSave(profile: HostedProfile): { offer: boolean; exe
  */
 export function useIssueWithPayment(profile: HostedProfile): { canIssue: boolean; defaultPreference: DocumentsPreference } {
   const me = useMeOrNull();
-  const eligible = !!me?.user.features.includes('invoicing') && profile.owned === true && profile.type === 'BUSINESS' && !issuesElsewhere(profile);
+  const eligible = issuingEligible(profile, me) && !issuesElsewhere(profile);
   const setup = useIssuingSetup(profile.id, eligible);
   const issuer = useIssuer(profile.id, eligible && !!setup.data?.canIssue);
   return { canIssue: eligible && !!setup.data?.canIssue, defaultPreference: issuer.data?.defaultDocumentsPreference ?? 'ON_PAYMENT' };
