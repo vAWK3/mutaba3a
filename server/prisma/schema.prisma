@@ -428,6 +428,8 @@ model User {
   /// MUT-675 (ADR-344): when the person dismissed the Get started card, on any device; NULL = not dismissed. The first
   /// dismissal's time is kept. The steps themselves are derived from real facts and never stored.
   getStartedDismissedAt           DateTime?
+  /// MUT-1654 (ADR-497 D11): the Books check period the person last chose: 'MONTH' | 'M3' | 'M12'; NULL = the default (M3).
+  booksCheckWindow                String?    @db.VarChar(5)
   /// ADR-279: promotional mail (the come-back offer): 'OFF' once opted out; NULL = the default (on).
   offerMail                       String?    @db.VarChar(8)
   /// MUT-615 (ADR-384): the reminder mail categories a person turned off: `{ accountantNotices?, periodNotices?, dailyCheckin?: 'OFF' }`;

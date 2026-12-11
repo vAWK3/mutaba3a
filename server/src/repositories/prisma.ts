@@ -25,6 +25,7 @@ import { CLIENT_NAME_SCAN_MAX, clientByName } from '../income-invoices/match.js'
 import type { ApproveIncomeInvoicesInput, ApproveIncomeInvoicesResult, ExternalEntryKind, InboxApprovalCustomer, InboxApprovalItem, InboxApprovalMade, InboxApprovalRefusal, InboxPaymentFields, IncomeInvoiceApprovalRepository, IncomeInvoiceOutcome } from './ports.js';
 import { prismaBillingInvoices } from './prisma-billing-invoices.js';
 import { prismaBooksCheck } from './prisma-books-check.js';
+import { booksCheckWindowOf as parseBooksCheckWindow, type BooksCheckWindow } from '../books-check/window.js';
 import { prismaConsents } from './prisma-consents.js';
 import { prismaClientRecords } from './prisma-client-records.js';
 import { prismaTaxIdentities, syncTaxIdentityFromIssuer } from './prisma-tax-identities.js';
@@ -787,6 +788,10 @@ export class PrismaLedgerStore implements LedgerStore {
       }),
     setOfferMail: async (id, choice, at) => {
       const { count } = await this.prisma.user.updateMany({ where: { id }, data: { offerMail: choice, updatedAt: at } });
+      return count === 0 ? null : mapNullable(await this.prisma.user.findUnique({ where: { id } }), toUser);
+    },
+    setBooksCheckWindow: async (id, window, at) => {
+      const { count } = await this.prisma.user.updateMany({ where: { id }, data: { booksCheckWindow: window, updatedAt: at } });
       return count === 0 ? null : mapNullable(await this.prisma.user.findUnique({ where: { id } }), toUser);
     },
     setLocale: async (id, locale, at) => {
@@ -9002,6 +9007,7 @@ function toUser(row: Prisma.UserGetPayload<object>): UserRecord {
     accountantAt: row.accountantAt,
     monthlySummaryMail: monthlySummaryChoiceOf(row.monthlySummaryMail),
     getStartedDismissedAt: row.getStartedDismissedAt,
+    booksCheckWindow: booksCheckWindowOf(row.booksCheckWindow),
     phone: row.phone,
     offerMail: row.offerMail === 'OFF' ? 'OFF' : null,
     mailPrefs: mailPrefsOf(row.mailPrefs),
@@ -9014,6 +9020,11 @@ function toUser(row: Prisma.UserGetPayload<object>): UserRecord {
 /** MUT-535: an unknown stored value reads as the default rather than failing every read of the person. */
 function monthlySummaryChoiceOf(value: string | null): MonthlySummaryChoice | null {
   return value !== null && (MONTHLY_SUMMARY_CHOICES as readonly string[]).includes(value) ? (value as MonthlySummaryChoice) : null;
+}
+
+/** MUT-1654: an unknown stored value reads as the default. */
+function booksCheckWindowOf(value: string | null): BooksCheckWindow | null {
+  return parseBooksCheckWindow(value);
 }
 
 function closureOf(row: Prisma.UserGetPayload<object>): UserRecord['closure'] {

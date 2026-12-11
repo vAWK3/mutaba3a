@@ -185,11 +185,11 @@ const UnreadableRowSchema = z
 
 /** MUT-1495 (ADR-510 d5): what the archive shows, kept when the read finishes. */
 const StatementSummaryFields = {
-  periodFrom: z.string().nullable().openapi({ format: 'date', description: 'The first transaction date, once DONE. Since 1.378.0-mut1495.' }),
+  periodFrom: z.string().nullable().openapi({ format: 'date', description: 'The first transaction date, once DONE. Since 1.379.0-mut1495.' }),
   periodTo: z.string().nullable().openapi({ format: 'date', description: 'The last transaction date, once DONE.' }),
   total: z.string().regex(/^-?\d+$/).nullable().openapi({ description: 'The signed sum of the rows in `currency`, in minor units (negative: net money out); rows in another currency are not in it. Null until DONE or with no rows.' }),
   currency: z.enum(['ILS', 'USD', 'EUR', 'JOD']).nullable().openapi({ description: 'The currency `total` is in.' }),
-  hasFile: z.boolean().openapi({ description: 'The original file is stored (GET …/file). False once deleted, and for a statement confirmed before 1.378.0-mut1495 (its file went at Confirm).' }),
+  hasFile: z.boolean().openapi({ description: 'The original file is stored (GET …/file). False once deleted, and for a statement confirmed before 1.379.0-mut1495 (its file went at Confirm).' }),
 };
 
 const StatementReadSchema = z
@@ -924,7 +924,7 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
       summary: 'A short-lived signed link to the statement’s original file (MUT-1495)',
       description:
         `Valid for ${STATEMENT_FILE_URL_TTL_SECONDS} seconds. Only the profile's members (an accountant reads). 404 FILE_GONE when no file is stored (\`hasFile\` false). ` +
-        'The file and the link are never logged. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.378.0-mut1495.',
+        'The file and the link are never logged. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.379.0-mut1495.',
       security: PERSON,
       middleware: [requireScope('expenses:read')] as const,
       request: { params: ReadIdParamSchema, query: FileQuerySchema },
@@ -951,7 +951,7 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
       summary: 'A short-lived signed link to the statement’s first page as a small image (MUT-1495)',
       description:
         'A WebP, at most 480 px on its longest side, made the first time it is asked for and kept beside the file (removed with it). ' +
-        `Valid for ${STATEMENT_FILE_URL_TTL_SECONDS} seconds. 404 FILE_GONE when no file is stored; 404 THUMBNAIL_UNAVAILABLE when this server makes none or the file can't be drawn (show a plain tile). Since 1.378.0-mut1495.`,
+        `Valid for ${STATEMENT_FILE_URL_TTL_SECONDS} seconds. 404 FILE_GONE when no file is stored; 404 THUMBNAIL_UNAVAILABLE when this server makes none or the file can't be drawn (show a plain tile). Since 1.379.0-mut1495.`,
       security: PERSON,
       middleware: [requireScope('expenses:read')] as const,
       request: { params: ReadIdParamSchema },

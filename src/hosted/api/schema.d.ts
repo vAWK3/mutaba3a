@@ -669,6 +669,76 @@ export interface paths {
         };
         trace?: never;
     };
+    "/v1/me/books-check-window": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Remember the person's Books check period (MUT-1654, D11)
+         * @description MONTH, M3 or M12: the period the Books check shows when `GET /v1/books-check/latest` is asked with no `window`. Per person, so every device and every profile (an accountant's client books too) opens on it. Idempotent by construction, so no Idempotency-Key. Writes no audit row: a preference is not an event a firm sees. Home's count and the reminder always read M3. Since 1.373.0-mut1654.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BooksCheckWindowChange"];
+                };
+            };
+            responses: {
+                /** @description The period now stored */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BooksCheckWindowChange"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Invalid body */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/v1/me/terms-acceptance": {
         parameters: {
             query?: never;
@@ -13688,7 +13758,10 @@ export interface paths {
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description MUT-1654 (D11): the period to show. Absent = the one the person chose last (PATCH /v1/me/books-check-window), else M3. Home's count and the reminder ask for M3. */
+                    window?: components["schemas"]["BooksCheckWindow"] & unknown;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -32886,7 +32959,7 @@ export interface paths {
         };
         /**
          * A short-lived signed link to the statement’s original file (MUT-1495)
-         * @description Valid for 300 seconds. Only the profile's members (an accountant reads). 404 FILE_GONE when no file is stored (`hasFile` false). The file and the link are never logged. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.378.0-mut1495.
+         * @description Valid for 300 seconds. Only the profile's members (an accountant reads). 404 FILE_GONE when no file is stored (`hasFile` false). The file and the link are never logged. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.379.0-mut1495.
          */
         get: {
             parameters: {
@@ -32974,7 +33047,7 @@ export interface paths {
         };
         /**
          * A short-lived signed link to the statement’s first page as a small image (MUT-1495)
-         * @description A WebP, at most 480 px on its longest side, made the first time it is asked for and kept beside the file (removed with it). Valid for 300 seconds. 404 FILE_GONE when no file is stored; 404 THUMBNAIL_UNAVAILABLE when this server makes none or the file can't be drawn (show a plain tile). Since 1.378.0-mut1495.
+         * @description A WebP, at most 480 px on its longest side, made the first time it is asked for and kept beside the file (removed with it). Valid for 300 seconds. 404 FILE_GONE when no file is stored; 404 THUMBNAIL_UNAVAILABLE when this server makes none or the file can't be drawn (show a plain tile). Since 1.379.0-mut1495.
          */
         get: {
             parameters: {
@@ -55339,6 +55412,14 @@ export interface components {
         UserLocaleChange: {
             locale: components["schemas"]["UserLocale"];
         };
+        BooksCheckWindowChange: {
+            window: components["schemas"]["BooksCheckWindow"];
+        };
+        /**
+         * @description MONTH = this month; M3 = the last three full months and this one (the default); M12 = the last twelve full months and this one. Applied to each finding's own day.
+         * @enum {string}
+         */
+        BooksCheckWindow: "MONTH" | "M3" | "M12";
         TermsAcceptanceRequest: {
             version: components["schemas"]["TermsVersion"];
             locale: components["schemas"]["UserLocale"];
@@ -58639,6 +58720,7 @@ export interface components {
         BooksCheckLatest: {
             /** @enum {string} */
             access: "full" | "counts";
+            window: components["schemas"]["BooksCheckWindow"] & unknown;
             /**
              * @description The plan that opens findings and fixes; null with full access.
              * @enum {string|null}
@@ -63322,7 +63404,7 @@ export interface components {
             createdAt: string;
             /**
              * Format: date
-             * @description The first transaction date, once DONE. Since 1.378.0-mut1495.
+             * @description The first transaction date, once DONE. Since 1.379.0-mut1495.
              */
             periodFrom: string | null;
             /**
@@ -63337,7 +63419,7 @@ export interface components {
              * @enum {string|null}
              */
             currency: "ILS" | "USD" | "EUR" | "JOD" | null;
-            /** @description The original file is stored (GET …/file). False once deleted, and for a statement confirmed before 1.378.0-mut1495 (its file went at Confirm). */
+            /** @description The original file is stored (GET …/file). False once deleted, and for a statement confirmed before 1.379.0-mut1495 (its file went at Confirm). */
             hasFile: boolean;
             reading: {
                 /** @enum {string} */
@@ -63513,7 +63595,7 @@ export interface components {
             createdAt: string;
             /**
              * Format: date
-             * @description The first transaction date, once DONE. Since 1.378.0-mut1495.
+             * @description The first transaction date, once DONE. Since 1.379.0-mut1495.
              */
             periodFrom: string | null;
             /**
@@ -63528,7 +63610,7 @@ export interface components {
              * @enum {string|null}
              */
             currency: "ILS" | "USD" | "EUR" | "JOD" | null;
-            /** @description The original file is stored (GET …/file). False once deleted, and for a statement confirmed before 1.378.0-mut1495 (its file went at Confirm). */
+            /** @description The original file is stored (GET …/file). False once deleted, and for a statement confirmed before 1.379.0-mut1495 (its file went at Confirm). */
             hasFile: boolean;
         };
         UpdateStatementReadRequest: {

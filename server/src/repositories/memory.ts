@@ -425,7 +425,7 @@ import { DOC_TYPE_RANK, SIGN_IMAGE_SLOT, type DealerType } from '../issuing/type
  * 34 (MUT-1443, ADR-493): a new `cheques` map; `recs` gained an optional `bouncedChequeId`.
  * 35 (MUT-1639, ADR-501): `paymentAccounts` gained `issuer`.
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 35;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 36;
 
 /**
  * The business-data half of a `MemoryLedgerStore`'s fields (MUT-286) — every
@@ -1053,6 +1053,12 @@ export class MemoryLedgerStore implements LedgerStore {
       const u = this.people.get(id);
       if (!u) return null;
       Object.assign(u, { offerMail: choice, updatedAt: at });
+      return { ...u };
+    },
+    setBooksCheckWindow: async (id, window, at) => {
+      const u = this.people.get(id);
+      if (!u) return null;
+      Object.assign(u, { booksCheckWindow: window, updatedAt: at });
       return { ...u };
     },
     setLocale: async (id, locale, at) => {
@@ -3839,6 +3845,7 @@ export class MemoryLedgerStore implements LedgerStore {
       accountantAt: null,
       monthlySummaryMail: null,
       getStartedDismissedAt: null,
+      booksCheckWindow: null,
       phone: null,
       offerMail: null,
       createdAt: input.at,

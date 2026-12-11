@@ -17,6 +17,8 @@ export { outputFile };
 
 /** The attribute a prerendered page's #root carries: main.tsx loads its chunk before mounting, the bundle guard checks its head. */
 export const PRERENDERED_ATTR = 'data-prerendered';
+/** How the browser took over a prerendered page (MUT-1043); the same name as MOUNT_ATTR in src/pages/landing/hydration.ts. */
+export const MOUNT_ATTR = 'data-mount';
 
 /** One language's dictionary, composed from its per-feature files (as src/lib/i18n/translations/compose.ts does). */
 export function loadDictionary(translationsDir, language) {
@@ -170,6 +172,23 @@ export function renderedProblems(rootHtml) {
   const text = rootHtml.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   if (text.length < 40) problems.push('has almost no text');
   return problems;
+}
+
+/**
+ * The local file URLs (src, href, srcset) a rendered page uses that the build does not have (MUT-1043): a page
+ * rendered outside the client build would point at source paths that 404 once deployed. Page links are left out:
+ * only paths with a file extension count.
+ */
+export function missingLocalUrls(rootHtml, exists) {
+  const urls = new Set();
+  for (const [, attr, value] of rootHtml.matchAll(/\b(src|href|srcset)="([^"]*)"/g)) {
+    const candidates = attr === 'srcset' ? value.split(',').map((part) => part.trim().split(/\s+/)[0]) : [value];
+    for (const url of candidates) {
+      const path = url.replace(/&amp;/g, '&').split(/[?#]/)[0];
+      if (path.startsWith('/') && !path.startsWith('//') && /\.[a-z0-9]+$/i.test(path)) urls.add(path);
+    }
+  }
+  return [...urls].filter((path) => !exists(path));
 }
 
 /** Runs `worker` over `items`, at most `limit` at a time, in order of start. */
