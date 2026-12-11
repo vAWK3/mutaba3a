@@ -534,6 +534,8 @@ export interface FakeApiSeed {
   businessDetails?: boolean;
   /** MUT-1615: the second document look is on (`/v1/me` features names `document_look`; the letterhead preview PDF and the signature and stamp images answer). */
   documentLook?: boolean;
+  /** MUT-995: the account's payroll feature, so an owned business profile has its Employees section (no employee routes). */
+  payroll?: boolean;
   /** MUT-1580: GET /v1/issuing/due-suggestion answers this (days after the document date and its source); none when absent. */
   dueSuggestion?: { days: number | null; source: 'CUSTOMER' | 'PROFILE' | 'TERMS' | 'NONE' };
   /** MUT-783 (MUT-782): the owner's VAT period on home, which turns the feature on. Absent: every vat-periods call answers 404, as with VAT_PERIOD_REMINDERS off. */
@@ -1193,6 +1195,7 @@ export class FakeApi {
   private readonly accounts: Required<StubPaymentAccount>[];
   private readonly businessDetails: boolean;
   private readonly documentLook: boolean;
+  private readonly payroll: boolean;
   private readonly dueSuggestion: { days: number | null; source: string };
   private readonly issuerBankDetails: string | null;
 
@@ -1201,6 +1204,7 @@ export class FakeApi {
     this.identity = seed.identity ? new IdentityStub(seed.identity) : null;
     this.businessDetails = seed.businessDetails === true;
     this.documentLook = seed.documentLook === true;
+    this.payroll = seed.payroll === true;
     this.dueSuggestion = seed.dueSuggestion ?? { days: null, source: 'NONE' };
     // MUT-1053/1054: a fix moves the library the way the server does: a match files the receipt, a copy leaves, Undo reverses both.
     if (this.booksCheck) {
@@ -1502,7 +1506,7 @@ export class FakeApi {
     return {
       ...body,
       // MUT-577: seeding accountants also gives this person the operator's accountant_access feature
-      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.documentFeatures?.send ? ['document_send'] : []), ...(this.documentFeatures?.actions ? ['document_actions'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.businessDetails ? ['business_details'] : []), ...(this.documentLook ? ['document_look'] : [])] },
+      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.documentFeatures?.send ? ['document_send'] : []), ...(this.documentFeatures?.actions ? ['document_actions'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.businessDetails ? ['business_details'] : []), ...(this.documentLook ? ['document_look'] : []), ...(this.payroll ? ['payroll'] : [])] },
       // MUT-1464: present only while the desk is on
       ...(this.support ? { supportUnread: this.support.threads.some((t) => t.unread) } : {}),
       // MUT-559: present only while the server has accountant access on (the portal's gate, MUT-561 D8)
@@ -2809,7 +2813,8 @@ export class FakeApi {
       return {
         settled: owed ? toDecimal(owed.gross - owed.outstanding) : null,
         settlement,
-        outstanding: owed ? toDecimal(owed.outstanding) : null,
+        // as server/src/issuing/settlement.ts: a cancelled document owes nothing
+        outstanding: owed ? (d.cancellation ? '0.00' : toDecimal(owed.outstanding)) : null,
         dueDate: null,
         overdue: false,
         delivery: { state: 'NOT_SENT', at: null, channel: null, to: null, emailState: null, sendCount: 0 },

@@ -7906,6 +7906,776 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/threads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A profile's conversations with its accountants (MUT-1711)
+         * @description For an owner of the profile; anyone else gets 404. Latest message first; page with `cursor` = `nextCursor`. 404 while ACCOUNTANT_THREADS is off. Since 1.381.0-mut1711.
+         */
+        get: {
+            parameters: {
+                query: {
+                    profileId: string;
+                    cursor?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The conversations */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThreadList"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Start the conversation with one of your accountants (MUT-1732)
+         * @description For an owner of the profile, on an ACTIVE accountant grant whose accountant can read the books now (`startable` in GET /v1/threads); otherwise 404. One per profile and accountant: 201 when it was opened now (empty), 200 when it was there. Needs an Idempotency-Key. Since 1.382.0-mut1732.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StartThreadRequest"];
+                };
+            };
+            responses: {
+                /** @description It was there */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThreadDetail"];
+                    };
+                };
+                /** @description Opened */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThreadDetail"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/threads/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One conversation with its messages (MUT-1711)
+         * @description For an owner of its profile; anyone else gets 404. Reading it does not mark it read (POST …/seen does). Since 1.381.0-mut1711.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The conversation */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThreadDetail"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/threads/{id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write to the accountant in a conversation (MUT-1711)
+         * @description In the accountant's app at once; their push and email at most once per 15 minutes per conversation, not in quiet hours (`deferredUntil`, since 1.382.0-mut1732). Needs an Idempotency-Key. 409 THREAD_ENDED once the accountant's access ended (the conversation stays, read-only). 429 RATE_LIMITED (reason THREAD_RATE, Retry-After) past 20 an hour in a conversation. Since 1.381.0-mut1711.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ThreadMessageRequest"];
+                };
+            };
+            responses: {
+                /** @description Written */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThreadWriteResponse"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description THREAD_ENDED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/threads/{id}/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a conversation read (MUT-1711)
+         * @description Up to now, for the caller only (each co-owner has their own unread). Idempotent. Since 1.381.0-mut1711.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Marked */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/accountant-message-blocks/{accountantUserId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Block one accountant's messages (MUT-1711)
+         * @description For an accountant on one of your profiles (an ACTIVE grant or a conversation); anyone else is 404. Their writes then answer 403 THREAD_BLOCKED and nothing reaches you outside the app; their access to your books does not change. Needs an Idempotency-Key. Since 1.381.0-mut1711.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    accountantUserId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The block now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AccountantBlock"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Unblock one accountant's messages (MUT-1711)
+         * @description Undoes a block; a mute you set stays. Needs an Idempotency-Key. Since 1.381.0-mut1711.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    accountantUserId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The block now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AccountantBlock"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/threads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The accountant's conversations with every client (MUT-1711)
+         * @description Your conversations on the client books you can read now: unread first (a client wrote after your last read), then latest message. Page with `cursor` = `nextCursor`. Not an accountant: 404. Since 1.381.0-mut1711.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    cursor?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The inbox */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AccountantInbox"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/threads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your conversation with one client, with its messages (MUT-1711)
+         * @description While your grant on the client is ACTIVE and the book readable; otherwise, or when there is none yet, 404 (POST opens it). Since 1.381.0-mut1711.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The conversation */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThreadDetail"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Open your conversation with one client (MUT-1711)
+         * @description One per client and accountant: 201 when it was opened now, 200 when it was there. While your grant is ACTIVE and the book readable; otherwise 404. Needs an Idempotency-Key. Since 1.381.0-mut1711.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description It was there */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThreadDetail"];
+                    };
+                };
+                /** @description Opened */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThreadDetail"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/threads/{id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write to a client in your conversation (MUT-1711)
+         * @description In the client's app at once; push and email as your sends go (not in quiet hours: `deferredUntil`). Needs an Idempotency-Key. 403 THREAD_BLOCKED when the client blocked you. 429 RATE_LIMITED: THREAD_RATE (30 an hour, Retry-After), or, for a message that starts a conversation (no client message since your last), CADENCE_DAY, CADENCE_WEEK or DAILY_SENDS, counted with your sends. Since 1.381.0-mut1711.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ThreadMessageRequest"];
+                };
+            };
+            responses: {
+                /** @description Written */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThreadWriteResponse"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description THREAD_BLOCKED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/threads/{id}/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark your conversation with a client read (MUT-1711)
+         * @description Up to now. Idempotent. Since 1.381.0-mut1711.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Marked */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/profiles/{profileId}/reporting-rhythm": {
         parameters: {
             query?: never;
@@ -55106,6 +55876,11 @@ export interface components {
             };
             supportUnread?: boolean;
             unreadAccountantMessages?: number;
+            accountantUnread?: {
+                /** Format: uuid */
+                profileId: string;
+                count: number;
+            }[];
             securityAlerts?: components["schemas"]["SecurityAlert"][];
             consents?: components["schemas"]["ConsentState"][];
         };
@@ -56626,6 +57401,114 @@ export interface components {
                 failed: number;
                 skipped: number;
             };
+        };
+        ThreadList: {
+            threads: components["schemas"]["ThreadSummary"][];
+            nextCursor: string | null;
+            /** @description MUT-1732: the profile's accountants with an ACTIVE grant and no conversation yet; empty after the first page. Since 1.382.0-mut1732. */
+            startable: components["schemas"]["StartableAccountant"][];
+        };
+        ThreadSummary: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "accountant";
+            /** Format: uuid */
+            profileId: string;
+            /**
+             * Format: uuid
+             * @description Null once the accountant's account is gone.
+             */
+            accountantUserId: string | null;
+            accountantName: string | null;
+            /**
+             * @description ended: the accountant's access ended; the client reads it, a write answers 409 THREAD_ENDED.
+             * @enum {string}
+             */
+            state: "open" | "ended";
+            /** Format: date-time */
+            lastMessageAt: string;
+            /** @description The other side wrote after the caller's last read. */
+            unread: boolean;
+            /** @description The client's view only: the caller blocked this accountant. */
+            youBlocked?: boolean;
+            /** @description The accountant's view only: an owner of the profile blocked them, so a write answers 403 THREAD_BLOCKED. */
+            blocked?: boolean;
+            /** @description The client's view only, on the one conversation: the caller muted this accountant (no push or email; the app keeps every message). Since 1.382.0-mut1732. */
+            muted?: boolean;
+        };
+        StartableAccountant: {
+            /**
+             * Format: uuid
+             * @description The ACTIVE grant to start the conversation on (POST /v1/threads).
+             */
+            grantId: string;
+            accountantName: string | null;
+        };
+        ThreadDetail: components["schemas"]["ThreadSummary"] & {
+            messages: components["schemas"]["ThreadMessage"][];
+        };
+        ThreadMessage: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description client = an owner of the profile; accountant = the accountant.
+             * @enum {string}
+             */
+            from: "client" | "accountant";
+            /** @description The caller wrote it. */
+            mine: boolean;
+            /** @description The accountant's name when they wrote it; null for a client's message. */
+            authorName: string | null;
+            body: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description The accountant's own message came from a send to several client books. Only on the accountant's side; absent for a client. */
+            broadcast?: boolean;
+        };
+        StartThreadRequest: {
+            /** Format: uuid */
+            profileId: string;
+            /**
+             * Format: uuid
+             * @description An ACTIVE accountant grant on the profile (`startable[].grantId`).
+             */
+            grantId: string;
+        };
+        ThreadWriteResponse: {
+            message: components["schemas"]["ThreadMessage"];
+            /**
+             * Format: date-time
+             * @description When the other side's push and email go (quiet hours, 21:00-08:30 Asia/Jerusalem); null when now. The app shows the message at once either way.
+             */
+            deferredUntil: string | null;
+        };
+        ThreadMessageRequest: {
+            body: string;
+        };
+        AccountantBlock: {
+            /** Format: uuid */
+            accountantUserId: string;
+            blocked: boolean;
+        };
+        AccountantInbox: {
+            threads: components["schemas"]["AccountantInboxItem"][];
+            nextCursor: string | null;
+        };
+        AccountantInboxItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            profileId: string;
+            profileName: string;
+            /** Format: date-time */
+            lastMessageAt: string;
+            unread: boolean;
+            /**
+             * @description Who wrote last; accountant means waiting on the client.
+             * @enum {string}
+             */
+            lastFrom: "client" | "accountant";
         };
         ReportingRhythm: {
             kind: components["schemas"]["ReportingRhythmKind"];
@@ -62499,6 +63382,21 @@ export interface components {
             maps: {
                 [key: string]: unknown;
             };
+            /** @description MUT-1732: the profile's conversations with its accountants, for an owner while ACCOUNTANT_THREADS is on; absent otherwise. Beside `maps`: a restore ignores it. Since 1.382.0-mut1732. */
+            conversations?: {
+                /** Format: uuid */
+                profileId: string;
+                accountantName: string | null;
+                messages: {
+                    /** @enum {string} */
+                    from: "client" | "accountant";
+                    mine: boolean;
+                    authorName: string | null;
+                    body: string;
+                    /** Format: date-time */
+                    createdAt: string;
+                }[];
+            }[];
         };
         PeriodDownloadTicket: {
             /**

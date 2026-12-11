@@ -364,10 +364,10 @@ test('A reminder mail’s mail-off page asks first, turns that category off, and
     await expect(page.getByRole('heading', { name: 'Turned on: Periods' })).toBeVisible();
   });
 
-  await step('A link that no longer works points at You › Notifications', async () => {
+  await step('A link that no longer works points at Settings › Notifications', async () => {
     await api.open(page, '/mail-off?mail=accountant-notices#dead.token');
     await page.getByRole('button', { name: 'Turn it off' }).click();
-    await expect(page.getByRole('main').getByText(/You › Notifications/)).toBeVisible();
+    await expect(page.getByRole('main').getByText(/Settings › Notifications/)).toBeVisible();
   });
 });
 

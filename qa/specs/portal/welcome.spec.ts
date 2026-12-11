@@ -182,8 +182,9 @@ test('You › Account › What is MTB3A? reopens the welcome, and Continue on th
     await expect(page.getByRole('navigation', { name: 'Sections' })).toBeVisible();
   });
 
-  await step('Open You › Account and choose What is MTB3A?', async () => {
-    await openYou(page, 'account');
+  await step('Open Settings › About and choose What is MTB3A?', async () => {
+    // MUT-1577: What is MTB3A? sits in About
+    await openYou(page, 'about');
     await youRow(page, 'What is MTB3A?').click();
     await expect(page).toHaveURL(/\/welcome$/);
     await expect(welcomeHeading(page, WELCOME_EN)).toBeVisible();

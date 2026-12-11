@@ -8,7 +8,7 @@ import type { AttachmentStorage } from '../attachments/storage.js';
 import { ApiError } from '../errors.js';
 import { pullStream } from '../http/pull-stream.js';
 import type { Logger } from '../logger.js';
-import { HOSTED_EXPORT_ORIGIN, recordsFileChunks } from '../records-file/codec.js';
+import { HOSTED_EXPORT_ORIGIN, recordsFileChunks, type ExportedConversation } from '../records-file/codec.js';
 import { profileExportPages } from '../records-file/export.js';
 import { CURRENT_STORE_SNAPSHOT_VERSION } from '../repositories/memory.js';
 import type { LedgerStore } from '../repositories/ports.js';
@@ -23,6 +23,16 @@ const RecordsFileSchema = z
     savedAt: z.string().datetime(),
     origin: z.literal(HOSTED_EXPORT_ORIGIN),
     maps: z.record(z.string(), z.unknown()),
+    conversations: z
+      .array(
+        z.object({
+          profileId: z.string().uuid(),
+          accountantName: z.string().nullable(),
+          messages: z.array(z.object({ from: z.enum(['client', 'accountant']), mine: z.boolean(), authorName: z.string().nullable(), body: z.string(), createdAt: z.string().datetime() })),
+        }),
+      )
+      .optional()
+      .openapi({ description: "MUT-1732: the profile's conversations with its accountants, for an owner while ACCOUNTANT_THREADS is on; absent otherwise. Beside `maps`: a restore ignores it. Since 1.382.0-mut1732." }),
   })
   .openapi('RecordsFile');
 
@@ -32,6 +42,8 @@ export interface RecordsExportOptions {
   /** MUT-56: false while ATTACHMENT_SCAN is off. */
   scanning?: boolean;
   logger: Pick<Logger, 'error' | 'info'>;
+  /** MUT-1732: ACCOUNTANT_THREADS; on, an owner's file also carries the profile's conversations with its accountants. */
+  threads?: boolean;
 }
 
 /**
@@ -66,7 +78,8 @@ export function recordsExportRoutes(store: LedgerStore, options: RecordsExportOp
       await postDueItems(posting.store, organization, todayFor(organization, now), now, posting.actor);
       await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'records.exported', entityType: 'organization', entityId: organization.id, metadata: { formatVersion: CURRENT_STORE_SNAPSHOT_VERSION }, requestId: c.get('requestId') });
 
-      const chunks = recordsFileChunks({ formatVersion: CURRENT_STORE_SNAPSHOT_VERSION, savedAt: now, origin: HOSTED_EXPORT_ORIGIN }, profileExportPages(store, { person: user, organization, membership }));
+      const talks = options.threads ? () => conversationsOf(store, organization.id, user.id) : undefined;
+      const chunks = recordsFileChunks({ formatVersion: CURRENT_STORE_SNAPSHOT_VERSION, savedAt: now, origin: HOSTED_EXPORT_ORIGIN }, profileExportPages(store, { person: user, organization, membership }), talks);
       const requestId = c.get('requestId');
       // MUT-501: a cancelled download is quiet (info); only a real failure before any cancel logs an error.
       const body = pullStream(encoded(chunks), {
@@ -102,6 +115,27 @@ export function recordsExportRoutes(store: LedgerStore, options: RecordsExportOp
   );
 
   return app;
+}
+
+/**
+ * MUT-1732 (MUT-1711 AC13): the profile's accountant conversations, as an owner reads them (a member who is not an owner
+ * gets none: conversations are the owners'). Notes never; only messages.
+ */
+async function conversationsOf(store: LedgerStore, organizationId: string, userId: string): Promise<ExportedConversation[]> {
+  const owners = await store.memberships.listOwnersOf([organizationId]);
+  if (!owners.some((o) => o.organizationId === organizationId && o.userId === userId)) return [];
+  const threads = (await store.support.listForProfile({ organizationId, limit: 100, after: null })).filter((t) => t.kind === 'accountant');
+  const out: ExportedConversation[] = [];
+  for (const thread of [...threads].reverse()) {
+    const messages = (await store.support.messages(thread.id, { includeNotes: false })).filter((m) => m.kind === 'message');
+    const accountantName = messages.findLast((m) => m.authorKind === 'accountant')?.authorName ?? null;
+    out.push({
+      profileId: organizationId,
+      accountantName,
+      messages: messages.map((m) => ({ from: m.authorKind === 'accountant' ? 'accountant' : 'client', mine: m.authorUserId === userId, authorName: m.authorKind === 'accountant' ? m.authorName : null, body: m.body, createdAt: m.createdAt.toISOString() })),
+    });
+  }
+  return out;
 }
 
 /** The file's text chunks as bytes, one page at a time; `return()` stops the pages behind it. */

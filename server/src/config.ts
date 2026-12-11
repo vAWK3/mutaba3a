@@ -523,6 +523,11 @@ const envSchema = z.object({
   /** MUT-980 (epic MUT-977): accountant messages (templates, preview; sends from MUT-981). Off: every route answers 404. */
   ACCOUNTANT_MESSAGES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1711 (MUT-1427 S1, ADR-508): accountant-client conversations on the support thread model (needs ACCOUNTANT_MESSAGES).
+   * Off: every thread route answers 404 before auth, and accountant messages work exactly as before.
+   */
+  ACCOUNTANT_THREADS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1060 (epic MUT-1055, ADR-432): the books check (its report routes, `booksCheck` in /v1/me, `checks` on receipts).
    * Ships dark: only "true" turns it on. Off: every books-check route answers 404.
    */

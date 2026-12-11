@@ -969,6 +969,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1711 (ADR-508): accountant-client conversations on the support thread model (needs accountant_messages); off = every thread route answers 404.
+        dynamic "env" {
+          for_each = var.accountant_threads ? { ACCOUNTANT_THREADS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-992 (ADR-395): payroll (employees and their documents); off = every payroll route answers 404.
         dynamic "env" {
           for_each = var.payroll ? { PAYROLL = "true" } : {}

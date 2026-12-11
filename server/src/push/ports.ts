@@ -15,7 +15,11 @@ import type { PushPlatform } from '../repositories/ports.js';
  * (`vars.stage` 0 = P1, 1 = due soon, 2 = late; MUT-1245: 3 = a call booked, 4 = a call in 30 minutes; `vars.category` = the index in SUPPORT_CATEGORIES). `support_reply` = a staff
  * reply to the person (MUT-1463: sent beside the reply mail, for an account requester; `vars.category` = the index, `data.threadId`; never the reply text). Neither carries a message's text.
  */
-export type PushKind = 'unclaimed_digest' | 'daily_checkin' | 'accountant_message' | 'pilot_end' | 'accountant_trial' | 'support_alert' | 'support_reply' | 'test';
+/**
+ * MUT-1732: `accountant_thread_reply` = a client wrote in a conversation, to the accountant (the deck line only, never the
+ * text or a name; `data.threadId`, `data.profileId`). The phone already accepts this kind (MUT-1713).
+ */
+export type PushKind = 'unclaimed_digest' | 'daily_checkin' | 'accountant_message' | 'accountant_thread_reply' | 'pilot_end' | 'accountant_trial' | 'support_alert' | 'support_reply' | 'test';
 
 /** What a feature asks for; the words are chosen per person's locale by push/messages.ts. */
 export interface PushRequest {

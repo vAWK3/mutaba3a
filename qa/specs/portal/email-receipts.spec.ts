@@ -236,7 +236,7 @@ test('Where the feature is off the strip and the row are not there', { tag: '@po
     await expect(page.getByRole('list', { name: 'Receipts' })).toBeVisible();
     await expect(page.getByRole('button', { name: /Receipts by email/ })).toHaveCount(0);
     await api.open(page, `/p/${PROFILE}/settings/ways`);
-    await expect(page.getByRole('button', { name: 'Billing' }).first()).toBeVisible();
+    await expect(page.locator('nav.hp-settings-list a[href*="/settings/ways"]')).toHaveAttribute('aria-current', 'page');
     await expect(page.getByRole('button', { name: /Receipts by email/ })).toHaveCount(0);
   });
 });

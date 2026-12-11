@@ -121,6 +121,8 @@ describe('STORE_ACCESS', () => {
       'accountantMessages.finishDelivery',
       'accountantMessages.materialize',
       'accountantMessages.prune',
+      // MUT-1711: the move onto threads is the dispatcher's.
+      'accountantMessages.toThreads',
       'apiKeys.create',
       'bankStatementReads.claim',
       'bankStatementReads.finish',

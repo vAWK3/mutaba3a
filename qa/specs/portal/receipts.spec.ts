@@ -674,7 +674,7 @@ test('AI reading: Read on a half-empty receipt fills the gaps, marked to check, 
   });
 });
 
-test('AI reading: Not now hides the offer, and You › App has the switch with the month\'s count', { tag: '@portal.receipts.ai-switch' }, async ({ page, step }) => {
+test('AI reading: Not now hides the offer, and Settings › Privacy & data has the switch with the month\'s count', { tag: '@portal.receipts.ai-switch' }, async ({ page, step }) => {
   const api = aiWorld({ agreed: true, cap: { used: 3, limit: 100 } });
   const offer = page.getByRole('group', { name: 'Fill the gaps with AI' });
 
@@ -687,8 +687,8 @@ test('AI reading: Not now hides the offer, and You › App has the switch with t
     expect(api.calls('PUT', /^\/v1\/me\/receipt-ai$/)).toHaveLength(0);
   });
 
-  await step('Under You › App, "Read receipts with AI" is off', async () => {
-    await openYou(page, 'app');
+  await step('Under Settings › Privacy & data, "Read receipts with AI" is off', async () => {
+    await openYou(page, 'privacy');
     await expect(page.getByRole('switch', { name: /Read receipts with AI/ })).toHaveAttribute('aria-checked', 'false');
   });
 
@@ -715,7 +715,7 @@ test('AI reading: turning it on asks the agreement first; Agree and turn on reco
 
   await step('Under You › App, turn on "Read receipts with AI"', async () => {
     await api.open(page, `${BASE}/receipts`);
-    await openYou(page, 'app');
+    await openYou(page, 'privacy');
     await toggle.click();
   });
 
@@ -767,9 +767,9 @@ test('AI reading: turning it off never asks and saves at once', { tag: '@portal.
   const api = aiWorld({ on: true, cap: { used: 3, limit: 100 } });
   const toggle = page.getByRole('switch', { name: /Read receipts with AI/ });
 
-  await step('Under You › App, "Read receipts with AI" is on', async () => {
+  await step('Under Settings › Privacy & data, "Read receipts with AI" is on', async () => {
     await api.open(page, `${BASE}/receipts`);
-    await openYou(page, 'app');
+    await openYou(page, 'privacy');
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
   });
 
@@ -906,8 +906,8 @@ test('Invoice date and Added apply together', { tag: '@portal.receipts.filter-tw
 
   await step('AC1: a custom Invoice date from September to October', async () => {
     await chip(page, 'Invoice date').click();
-    await page.getByLabel('From').fill('2026-09-01');
-    await page.getByLabel('To').fill('2026-10-31');
+    await page.getByRole('textbox', { name: /^From\b/ }).fill('2026-09-01');
+    await page.getByRole('textbox', { name: /^To\b/ }).fill('2026-10-31');
     await expect(page.locator('tbody tr')).toHaveCount(2);
     await page.keyboard.press('Escape');
   });

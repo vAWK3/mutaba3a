@@ -105,7 +105,7 @@ test('Issue a document first from Income: a tax invoice-receipt for a client nam
   await step('Pick a tax invoice-receipt for Client 1, 1,180, and issue it', async () => {
     await drawer.getByRole('radio', { name: 'Tax invoice-receipt' }).click();
     await drawer.getByLabel('Client').fill('Client 1');
-    await page.getByRole('option', { name: /Client 1/ }).click();
+    await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
     await drawer.getByLabel('Description').fill('Work');
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('1180');
     await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
@@ -135,7 +135,8 @@ test('Record income first, then issue its document from the offer: the document 
     await expect(toast).toContainText('Saved');
   });
   await step('Issue its document from the offer', async () => {
-    await toast.getByRole('button', { name: /^Issue a/ }).click();
+    // The toast also offers a quiet Issue a receipt; the main action is the tax invoice-receipt
+    await toast.getByRole('button', { name: 'Issue a tax invoice-receipt' }).click();
     await expect(issue).toBeVisible();
     await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
     await expect(page.getByTestId('issued-doc-title')).toBeVisible();

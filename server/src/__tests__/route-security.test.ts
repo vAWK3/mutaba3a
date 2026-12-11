@@ -109,6 +109,8 @@ const CORRECTION_OPERATIONS = ['POST /v1/payments/{paymentId}/reverse', 'POST /v
 const BANK_STATEMENT_OPERATIONS = ['POST /v1/bank-statements/reads', 'GET /v1/bank-statements/reads', 'GET /v1/bank-statements/reads/{readId}', 'DELETE /v1/bank-statements/reads/{readId}', 'PUT /v1/bank-statements/reads/{readId}/choices',
   // MUT-1135: Confirm, Undo and Needs receipt.
   'POST /v1/bank-statements/reads/{readId}/confirm', 'POST /v1/bank-statements/reads/{readId}/confirm/undo',
+  // MUT-1495: a short-lived signed link to the statement's file and to its first page's thumbnail.
+  'GET /v1/bank-statements/reads/{readId}/file', 'GET /v1/bank-statements/reads/{readId}/thumbnail',
   // MUT-1472: which card or bank account the statement is from.
   'PATCH /v1/bank-statements/reads/{readId}', 'GET /v1/expenses/needs-receipt', 'GET /v1/expenses/vat-period', 'POST /v1/expenses/{expenseId}/receipt-waived',
   // MUT-1651 (ADR-497): the month's "No receipt", its undo, and the Without receipt / Without document buckets.
@@ -333,6 +335,20 @@ const ACCOUNTANT_OPERATIONS = [
   'POST /v1/me/accountant-messages/{id}/read',
   'GET /v1/me/accountant-message-mutes',
   'PUT /v1/me/accountant-message-mutes/{accountantUserId}',
+  // MUT-1711 (ADR-508): accountant-client conversations (session-only, no profile).
+  'GET /v1/threads',
+  // MUT-1732: the client starts a conversation by grant.
+  'POST /v1/threads',
+  'GET /v1/threads/{id}',
+  'POST /v1/threads/{id}/messages',
+  'POST /v1/threads/{id}/seen',
+  'POST /v1/me/accountant-message-blocks/{accountantUserId}',
+  'DELETE /v1/me/accountant-message-blocks/{accountantUserId}',
+  'GET /v1/clients/threads',
+  'GET /v1/clients/{profileId}/threads',
+  'POST /v1/clients/{profileId}/threads',
+  'POST /v1/clients/{profileId}/threads/{id}/messages',
+  'POST /v1/clients/{profileId}/threads/{id}/seen',
   // MUT-603 (ADR-382, ADR-383): the owner's rhythm, period status, soft asks and reminder preferences.
   'PUT /v1/profiles/{profileId}/reporting-rhythm',
   'GET /v1/profiles/{profileId}/period-status',
@@ -842,6 +858,8 @@ beforeAll(async () => {
     accountantProvisioning: true,
     vatPeriodReminders: true,
     accountantMessages: true,
+    // MUT-1711: and accountant-client conversations (ACCOUNTANT_THREADS), whose routes otherwise answer 404 first.
+    accountantThreads: true,
     // MUT-992: and payroll (PAYROLL), whose routes otherwise answer 404 first.
     payroll: { vault: new IdNumberVault('route-security-payroll-key-32-characters!', 'route-security-pepper-32-characters-long') },
     // MUT-1406: and the tax identity (CLIENT_IDENTITY), whose routes otherwise answer 404 first.

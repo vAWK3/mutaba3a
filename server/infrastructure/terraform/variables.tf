@@ -813,6 +813,12 @@ variable "accountant_messages" {
   default     = false
 }
 
+variable "accountant_threads" {
+  description = "MUT-1711 (MUT-1427 S1, epic MUT-1403, ADR-508): sets ACCOUNTANT_THREADS=true: accountant-client conversations on the support thread model (two-way, per profile), each accountant send also lands in the client's conversation, and the client's old message routes answer from the conversations. Needs accountant_messages on and the MUT-1711 migrations applied. false (default) = every thread route answers 404 and accountant messages work exactly as before. Turn on only with MUT-1712 (portal) and MUT-1713 (phone), on Basel's command."
+  type        = bool
+  default     = false
+}
+
 variable "payroll" {
   description = "MUT-992 (epic MUT-989, ADR-395, ADR-396): sets PAYROLL=true: owners and their accountants keep employees and their documents. false (default) = every payroll route answers 404. Needs the MUT-992 migrations applied first; PAYROLL_PII_KEY is generated in payroll.tf. Turned on only at the release, on Basel's command (docs/operations/before-release.md, MUT-1000)."
   type        = bool

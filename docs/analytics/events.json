@@ -1,5 +1,5 @@
 {
-  "version": "2.106.0",
+  "version": "2.108.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1879,6 +1879,36 @@
     "letterhead_preview_opened": {
       "emitters": ["portal"],
       "description": "MUT-1615 (epic MUT-1611, contract 2.94.0): the letterhead preview was opened full screen (phone width). Once per opening."
+    },
+    "accountant_thread_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1711 (epic MUT-1403, ADR-508, contract 2.107.0): a conversation between a client and their accountant was opened. Never the text, a name or the other side.",
+      "properties": {
+        "side": { "type": "enum", "values": ["client", "accountant"], "description": "Who opened it: client = an owner of the profile; accountant = the accountant with access to it." },
+        "place": { "type": "enum", "values": ["list", "inbox", "client_books", "push", "email", "link"], "description": "Where it was opened from: list = the client's conversations for a profile; inbox = the accountant's inbox of all clients; client_books = one client on the accountant's desk; push = the notification; email = the email's link; link = any other link." }
+      }
+    },
+    "accountant_thread_message_sent": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1711 (contract 2.107.0): the server accepted a message in a client-accountant conversation. Never the text, an amount or a name.",
+      "properties": {
+        "side": { "type": "enum", "values": ["client", "accountant"], "description": "Who wrote it: client = an owner of the profile; accountant = the accountant with access to it." },
+        "deferred": { "type": "boolean", "description": "true when its push and email wait for the morning (quiet hours, 21:00 to 08:30); the app shows it at once either way." }
+      }
+    },
+    "accountant_thread_blocked": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1711 (contract 2.107.0): a client blocked or unblocked one accountant's messages. Access to the books does not change. Never the accountant.",
+      "properties": {
+        "on": { "type": "boolean", "description": "true = blocked; false = unblocked." }
+      }
+    },
+    "accountant_thread_started": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1732 (epic MUT-1403, contract 2.108.0): a client opened a conversation with one of their accountants before either side had written. Never the text, a name or the accountant.",
+      "properties": {
+        "place": { "type": "enum", "values": ["chip", "profile", "list"], "description": "Where: chip = the profile chip's sheet; profile = the profile's Accountant section; list = the profile's conversations list (two or more accountants)." }
+      }
     }
   },
   "serverEvents": {
@@ -1887,6 +1917,23 @@
       "properties": {
         "outcome": { "type": "enum", "values": ["done", "skipped", "failed", "retry"], "description": "How the read ended." },
         "filled_count": { "type": "integer", "description": "How many suggestion fields the AI wrote." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "accountant_thread_message": {
+      "description": "MUT-1711 (epic MUT-1403, ADR-508, contract 2.107.0): one message written in a client-accountant conversation, sent only from a production API (ADR-236; anywhere else it is a log line, as receipt_ai_read). No person profile, no surface, locale or app_version; never the text, a name or an id.",
+      "properties": {
+        "from": { "type": "enum", "values": ["client", "accountant", "broadcast"], "description": "Who wrote it: client = an owner of the profile; accountant = the accountant in the conversation; broadcast = an accountant's send to many client books, landing in this conversation." },
+        "deferred": { "type": "boolean", "description": "true when its push and email wait for the morning (quiet hours)." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "accountant_thread_notice": {
+      "description": "MUT-1732 (epic MUT-1403, contract 2.108.0): what a client's message did with the accountant's push or email: one per channel the accountant can get. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile, no surface, locale or app_version; never the text, a name or an id.",
+      "properties": {
+        "channel": { "type": "enum", "values": ["push", "email"], "description": "Which notice." },
+        "outcome": { "type": "enum", "values": ["queued", "coalesced"], "description": "queued = a notice will go (now, or at 08:30 in quiet hours); coalesced = one for this conversation is waiting or went in the last 15 minutes, so none more." },
+        "deferred": { "type": "boolean", "description": "true when the notice waits for the morning (quiet hours, 21:00 to 08:30)." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     }

@@ -14,6 +14,10 @@ import { switchTarget } from './profileSwitch';
 import { profilePagePath } from './youRoutes';
 import type { ProfileSettingsEntry } from '../analytics/profileSettingsAnalytics';
 import { useTp } from '../../lib/i18n/plural';
+import { doorTarget } from '../conversations/conversationRules';
+import { useConversationDrawers } from '../conversations/useConversationDrawers';
+import { useConversationsOn, useProfileConversations, useStartConversation, useUnreadByProfile } from '../conversations/useConversations';
+import { useDotPhase } from '../support/useSupport';
 
 /**
  * The profile chip's sheet (MUT-1389, Model 2; MUT-1658): every profile with one mark (Yours, Co-owned, Personal, Member; a
@@ -55,6 +59,20 @@ function OpenSheet({ active }: { active: HostedProfile | null }) {
   const pathname = useLocation({ select: (location) => location.pathname });
   const panelRef = useRef<HTMLDivElement>(null);
   const [anchor] = useState(chipAnchor);
+  const conversations = useConversationDrawers();
+  const conversationsOn = useConversationsOn();
+  const unread = useUnreadByProfile();
+  // MUT-1712 (alternative A): «من محاسبك» with a count, never on Personal. MUT-1732: also with an active accountant and no
+  // conversation yet; the one there could be starts empty, with the composer.
+  const listed = useProfileConversations(active && conversationsOn && !active.isPersonalDefault && active.type !== 'PERSONAL' ? active.id : null).data;
+  const door = doorTarget(listed?.threads ?? [], listed?.startable ?? []);
+  const start = useStartConversation();
+  const openDoor = () => {
+    if (!active) return;
+    if (door.kind === 'thread') conversations.openThread(door.id, 'list');
+    else if (door.kind === 'start') start.mutate({ profileId: active.id, grantId: door.grantId, place: 'chip' });
+    else if (door.kind === 'list') conversations.openList(active.id);
+  };
   const [leaving, setLeaving] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -150,7 +168,12 @@ function OpenSheet({ active }: { active: HostedProfile | null }) {
                     <span dir="auto">{profile.name}</span>
                   </span>
                 }
-                tail={<span className="hp-profile-mark">{t(`hosted.shell.chip.mark.${profileMarkOf(profile)}`)}</span>}
+                tail={
+                  <>
+                    {(unread.get(profile.id) ?? 0) > 0 && !current && <ConversationDot />}
+                    <span className="hp-profile-mark">{t(`hosted.shell.chip.mark.${profileMarkOf(profile)}`)}</span>
+                  </>
+                }
                 profileRow
                 onClick={() => void navigate({ to: switchTarget(pathname, profile.id, profile) })}
               />
@@ -183,6 +206,13 @@ function OpenSheet({ active }: { active: HostedProfile | null }) {
             ))}
         </RowGroup>
         <RowGroup>
+          {active && door.kind !== 'none' && (
+            <RowButton
+              label={t('hosted.msg.client.title')}
+              tail={(unread.get(active.id) ?? 0) > 0 ? <span className="hp-profile-mark" data-testid="sheet-conversations-count">{unread.get(active.id)}</span> : undefined}
+              onClick={openDoor}
+            />
+          )}
           {active && <RowButton tone="action" label={t('hosted.shell.chip.settingsOf', { name: active.name })} onClick={() => openSettings(active, 'chip')} />}
           <RowButton tone="action" inert={!canCreate} label={t('hosted.shell.switcher.newProfile')} sub={newProfileSub} onClick={drawers.openNew} />
         </RowGroup>
@@ -191,3 +221,10 @@ function OpenSheet({ active }: { active: HostedProfile | null }) {
   );
 }
 
+
+/** The unread dot on another profile's row: settles in once; Reduce motion shows it at once (CSS). */
+function ConversationDot() {
+  const t = useT();
+  const phase = useDotPhase(true);
+  return <span className={`hp-support-unread-dot${phase === 'in' ? ' hp-dot-in' : ''}`} role="img" aria-label={t('hosted.msg.client.unread')} data-testid="sheet-profile-dot" />;
+}

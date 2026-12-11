@@ -17,11 +17,12 @@ const copy = (language: 'en' | 'ar') => (JSON.parse(fs.readFileSync(path.join(po
 const EN = copy('en');
 const AR = copy('ar');
 
-test('You › App offers Malafat, and its switch turns suggestions off', { tag: '@portal.malafat.menu' }, async ({ page, step }) => {
+test('Settings › Ways to log offers Malafat, and its switch turns suggestions off', { tag: '@portal.malafat.menu' }, async ({ page, step }) => {
   const stub = await openSignedInPortal(page, { profiles: [office(OFFICE_A, 'Nour Studio')], path: `/p/${OFFICE_A}` });
 
-  await step('Open You › App on an owned business profile', async () => {
-    await openYou(page, 'app');
+  // MUT-1577: Malafat sits in Settings › Ways to log
+  await step('Open Settings › Ways to log on an owned business profile', async () => {
+    await openYou(page, 'ways');
   });
 
   const menu = page.getByRole('main');
@@ -30,7 +31,7 @@ test('You › App offers Malafat, and its switch turns suggestions off', { tag: 
     await expect(link).toHaveAttribute('href', /\/en\/contact\?topic=mutaba3a&utm_source=mutaba3a&utm_medium=portal&utm_campaign=malafat-upsell&utm_content=settings/);
     await expect(link).toHaveAttribute('target', '_blank');
     await expect(menu.getByRole('switch', { name: EN.menuSwitch })).toHaveAttribute('aria-checked', 'true');
-    await expectOnlyKnownAxeViolations(page, 'portalSignedIn', '.hp-you');
+    await expectOnlyKnownAxeViolations(page, 'portalSignedIn', '.hp-settings');
   });
 
   await step('Turn Malafat suggestions off, in place', async () => {
@@ -142,10 +143,10 @@ test('someone already on Malafat sees no Malafat suggestion, on You › App or o
     await expect(page.getByRole('group', { name: EN.label })).toHaveCount(0);
   });
 
-  await step('Open You › App on that same office: no Malafat row', async () => {
-    await openYou(page, 'app');
+  await step('Open Settings › Ways to log on that same office: no Malafat row', async () => {
+    await openYou(page, 'ways');
     const menu = page.getByRole('main');
-    await expect(menu.getByRole('group', { name: 'Language' })).toBeVisible();
+    await expect(page).toHaveURL(/\/settings\/ways/);
     await expect(menu.getByText(/Malafat/)).toHaveCount(0);
   });
 });

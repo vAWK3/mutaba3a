@@ -260,6 +260,20 @@ export const STORE_ACCESS: StoreAccess = {
     countCallsOffered: 'operator',
     callReminderCandidates: 'operator',
     claimCallReminder: 'operator',
+    // MUT-1711 (ADR-508): conversations. The client's and the accountant's own (the policy in support/kinds/ decides who
+    // may read or write: 404 otherwise); /v1/me reads the per-profile unread for any principal that may read /v1/me.
+    createConversation: 'sessionOnly',
+    pairThread: 'sessionOnly',
+    getConversation: 'sessionOnly',
+    listForProfile: 'sessionOnly',
+    listForAccountant: 'sessionOnly',
+    appendConversationMessage: 'sessionOnly',
+    markRead: 'sessionOnly',
+    readsOf: 'sessionOnly',
+    unreadByProfile: 'read',
+    accountantMessagesOf: 'sessionOnly',
+    getConversationMessage: 'sessionOnly',
+    accountantConversationLog: 'sessionOnly',
   },
   productNews: { list: 'operator', get: 'operator', saveDraft: 'operator', approve: 'operator', markSent: 'operator', sentSince: 'sessionOnly', recipientsPage: 'operator' },
   // MUT-1151 (ADR-420): the attack detector writes beneath the guard (like sign-in); the person reads and dismisses their
@@ -963,6 +977,17 @@ export const STORE_ACCESS: StoreAccess = {
     mutedAmong: 'sessionOnly',
     pendingPushTimes: 'sessionOnly',
     prune: 'operator',
+    // MUT-1711: the move onto threads is the dispatcher's (a job); a thread write records its deliveries and reads blocks
+    // on the writer's own session; the old client routes read through the same session.
+    toThreads: 'operator',
+    recordDeliveries: 'sessionOnly',
+    coveredNotices: 'sessionOnly',
+    blockedAmong: 'sessionOnly',
+    setBlock: 'sessionOnly',
+    markReadUpTo: 'sessionOnly',
+    // /v1/me's unread count reads the accountant's own tests for any principal that may read /v1/me (keyed by their id).
+    listOwnTests: 'read',
+    threadMessageIdOf: 'sessionOnly',
   },
   // MUT-992 (epic MUT-989, ADR-395, ADR-396): a business's employees and their files. Session only, whoever's door: the
   // owner's (/v1/profiles/{id}/payroll, ownedProfileOf) and the accountant's (/v1/clients/{id}/payroll, an ACTIVE grant)

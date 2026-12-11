@@ -79,7 +79,7 @@ test('Sign out: a failure keeps you signed in and says so; then it ends the sess
     await youRow(page, 'Sign out').click();
     await expect(page.getByRole('alert')).toContainText("Couldn't sign out. Check your connection and try again.");
     // Still signed in, on the Sign out or close account screen where Sign out was pressed
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/you/account/end`));
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/settings/end`));
     await expect(youRow(page, 'Sign out')).toBeEnabled();
   });
 
@@ -96,7 +96,7 @@ test('Sign out: a failure keeps you signed in and says so; then it ends the sess
     await page.goto(`/p/${OFFICE_A}/payments`);
     await expect(page.getByRole('heading', { name: "This profile isn't available" })).toBeVisible();
     // No profile is open on this device, so the island is only You (MUT-426)
-    await expect(page.locator('.hp-island')).toHaveAttribute('aria-label', 'You');
+    await expect(page.locator('.hp-island')).toHaveAttribute('aria-label', 'Settings');
     await expect(page.getByText('PAY-0001')).toHaveCount(0);
     expect(api.calls('GET', /^\/v1\//)).toHaveLength(before);
   });

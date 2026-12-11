@@ -2,6 +2,8 @@ import { useT } from '../../lib/i18n/core';
 import type { HostedProfile } from '../api/client';
 import { useProfileDrawers } from './ProfileDrawers';
 import { ringColorOf } from './YouIsland';
+import { useUnreadByProfile } from '../conversations/useConversations';
+import { useDotPhase } from '../support/useSupport';
 
 /** The chip's id: the sheet returns focus to it, and `aria-controls` points the other way at the sheet's. */
 export const PROFILE_CHIP_ID = 'hp-profile-chip';
@@ -17,6 +19,8 @@ export function ProfileChip({ profile, glance }: { profile: HostedProfile; glanc
   const t = useT();
   const drawers = useProfileDrawers();
   const open = drawers.state.profiles === true;
+  const unread = useUnreadByProfile();
+  const dot = useDotPhase(!glance && (unread.get(profile.id) ?? 0) > 0);
   const name = glance ? t('hosted.shell.chip.allProfiles') : profile.name;
   return (
     <button
@@ -33,6 +37,7 @@ export function ProfileChip({ profile, glance }: { profile: HostedProfile; glanc
       <span className="hp-profile-chip-name" dir="auto">
         {name}
       </span>
+      {dot && <span className={`hp-support-unread-dot hp-dot-${dot}`} role="img" aria-label={t('hosted.msg.client.unread')} data-testid="chip-unread-dot" />}
       <span className="hp-profile-chip-caret" aria-hidden="true">
         ▾
       </span>

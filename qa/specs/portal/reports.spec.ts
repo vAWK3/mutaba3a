@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { MODE_KEY, OFFICE_A, OFFICE_B, customer, office } from '../../support/portal';
-import { switchLanguage } from '../../support/you';
+import { openReportsRow, switchLanguage } from '../../support/you';
 import { FakeApi, category, expense, payment, todayInJerusalem, type FakeApiSeed, type StubReportRecords } from '../../support/portalApi';
 
 /**
@@ -295,7 +295,7 @@ test('Signed out on this device, Reports runs on the records kept in the browser
 
   await step('Signed out, open Reports', async () => {
     await page.goto('/');
-    await page.getByRole('link', { name: 'Reports', exact: true }).click();
+    await (await openReportsRow(page)).click();
     await expect(page.getByRole('heading', { name: 'Your reports start with your first payment or expense' })).toBeVisible();
   });
 
@@ -306,8 +306,8 @@ test('Signed out on this device, Reports runs on the records kept in the browser
     await drawer.getByLabel('Amount').fill('250.00');
     await drawer.getByRole('button', { name: 'Save income' }).click();
     await expect(drawer).toBeHidden();
-    // MUT-448: the icon opens the Glance; its row opens this profile's own Reports
-    await page.getByRole('link', { name: 'Reports', exact: true }).click();
+    // MUT-448, MUT-1661: Reports in the More menu opens the Glance; its row opens this profile's own Reports
+    await (await openReportsRow(page)).click();
     await page.getByRole('list', { name: 'Your profiles' }).getByRole('link').first().click();
     await expect(hero(page).locator('.hp-report-received .sr-only')).toHaveText('₪250');
   });

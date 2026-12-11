@@ -10,6 +10,17 @@ import { staffNameOf, type SupportSettingsRecord } from './settings.js';
  */
 export const PREVIEW_LENGTH = 120;
 
+/**
+ * MUT-1711 (ADR-508): the desk reads `support` threads only (`deskWhere`), whose messages are written by a person, staff
+ * or the system. An `accountant` author belongs to a profile's conversation, and a `card` is reserved (MUT-1426, never
+ * written yet); neither is part of the desk's views.
+ */
+type DeskMessageRecord = SupportMessageRecord & {
+  authorKind: Exclude<SupportMessageRecord['authorKind'], 'accountant'>;
+  kind: Exclude<SupportMessageRecord['kind'], 'card'>;
+};
+const isDeskMessage = (m: SupportMessageRecord): m is DeskMessageRecord => m.authorKind !== 'accountant' && m.kind !== 'card';
+
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
 
 export function namesById(names: readonly SupportStaffName[], settings: SupportSettingsRecord): Map<string, string> {
@@ -57,7 +68,7 @@ export function personThreadView(
   calls: { list: readonly SupportCallRecord[]; accountPhone: string | null } = { list: [], accountPhone: null },
 ) {
   const team = replyName === 'team';
-  const visible = messages.filter((m) => m.kind !== 'note');
+  const visible = messages.filter(isDeskMessage).filter((m) => m.kind !== 'note');
   // MUT-1245: an on-site quote is staff-only (a note); the person never sees it, its amount or that it exists.
   const shown = calls.list.filter((c) => c.kind !== 'onsite').map((c) => personCallView(c, calls.accountPhone));
   const byMessage = new Map(shown.flatMap((c) => (c.messageId ? [[c.messageId, c] as const] : [])));
@@ -147,7 +158,7 @@ export function operatorSummary(thread: SupportThreadRecord, input: { now: Date;
 
 export function operatorMessages(messages: readonly SupportMessageRecord[], staffNames: Map<string, string>, requesterName: string | null, calls: readonly SupportCallRecord[] = []) {
   const byMessage = new Map(calls.flatMap((c) => (c.messageId ? [[c.messageId, c] as const] : [])));
-  return messages.map((m) => {
+  return messages.filter(isDeskMessage).map((m) => {
     const call = byMessage.get(m.id);
     return {
       id: m.id,
