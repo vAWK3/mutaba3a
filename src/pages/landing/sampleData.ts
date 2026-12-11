@@ -141,11 +141,3 @@ export const SAMPLE_INVOICE = {
   totalMinor: INVOICE_NET_MINOR + (INVOICE_NET_MINOR * INVOICE_VAT_PERCENT) / 100,
   currency: 'ILS' as Currency,
 };
-
-/** The Soon strip's card statement: lines read into entries. */
-export const SAMPLE_STATEMENT_PERIOD = { from: '2026-11-01', to: '2026-11-30' };
-export const SAMPLE_IMPORT_LINES = [
-  { id: 'imp1', date: '2026-11-12', nameKey: 'landing.sample.fuel', amountMinor: 31000, currency: 'ILS' as Currency },
-  { id: 'imp2', date: '2026-11-14', nameKey: 'landing.sample.hosting', amountMinor: 2400, currency: 'USD' as Currency },
-  { id: 'imp3', date: '2026-11-18', nameKey: 'landing.sample.vendor', amountMinor: 48650, currency: 'ILS' as Currency },
-];

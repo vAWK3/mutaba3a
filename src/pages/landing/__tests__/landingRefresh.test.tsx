@@ -53,7 +53,7 @@ describe('PhoneCapture slot', () => {
 });
 
 describe('LandingScene', () => {
-  it.each(['receipts', 'invoices', 'accountantShare', 'soon'] as const)('draws %s in its own direction, never mirrored', (name) => {
+  it.each(['receipts', 'invoices', 'accountantShare'] as const)('draws %s in its own direction, never mirrored', (name) => {
     const en = renderIn('en', <LandingScene name={name} size={96} />).container.innerHTML;
     document.body.innerHTML = '';
     const ar = renderIn('ar', <LandingScene name={name} size={96} />).container.innerHTML;
@@ -64,7 +64,7 @@ describe('LandingScene', () => {
   });
 
   it('is decoration: hidden from assistive technology', () => {
-    const { container } = renderIn('en', <LandingScene name="soon" size={80} />);
+    const { container } = renderIn('en', <LandingScene name="receipts" size={80} />);
     expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
   });
 });

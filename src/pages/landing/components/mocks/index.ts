@@ -5,4 +5,3 @@ export { ProfileSwitcherMock } from './ProfileSwitcherMock';
 export { HostedDevicesMock } from './HostedDevicesMock';
 export { ReceiptScanMock } from './ReceiptScanMock';
 export { InvoiceDocMock } from './InvoiceDocMock';
-export { StatementImportMock } from './SoonMocks';
