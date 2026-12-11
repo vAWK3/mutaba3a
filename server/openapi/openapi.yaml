@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.384.0-mut960
+  version: 1.385.0-mut963
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -40428,7 +40428,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: Bound to a different tenant, the tenant is bound to another organization, or this is a profile a person owns (CONFLICT, details.reason PERSONAL_PROFILE or OWNED_PROFILE) or not a firm (CONFLICT, details.reason NOT_A_FIRM, MUT-721)
+          description: "Bound to a different tenant, the tenant is bound to another organization, or this is a profile a person owns (CONFLICT, details.reason PERSONAL_PROFILE or OWNED_PROFILE) or a Personal profile (CONFLICT, details.reason PERSONAL_PROFILE; MUT-963: any Business profile may bind, no firm flag)"
           content:
             application/json:
               schema:

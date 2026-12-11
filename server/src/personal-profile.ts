@@ -56,11 +56,11 @@ export function canIssueOn(organization: Pick<Organization, 'ownerUserId' | 'per
 }
 
 /**
- * MUT-721 (ADR-367 d6): whether an organization may be connected to Malafat. The one place that reads it, so MUT-963
- * (business and firm unified) changes this alone: today only an organization with no profile type, a firm.
+ * MUT-721 (ADR-367 d6), MUT-963 (ADR-512): whether an organization may be connected to Malafat: any Business profile
+ * (a firm, an owned Business profile, an operator's firm), never a person's Personal profile. The one place that reads it.
  */
 export function canConnectToMalafat(organization: Pick<Organization, 'profileType' | 'personalOwnerUserId'>): boolean {
-  return profileTypeOf(organization) === null;
+  return organization.personalOwnerUserId === null && profileTypeOf(organization) !== 'PERSONAL';
 }
 
 /**

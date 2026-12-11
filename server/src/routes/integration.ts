@@ -138,7 +138,7 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
         200: { description: 'Already bound to this tenant', content: { 'application/json': { schema: BindIntegrationResponseSchema } } },
         201: { description: 'Bound', content: { 'application/json': { schema: BindIntegrationResponseSchema } } },
         409: {
-          description: 'Bound to a different tenant, the tenant is bound to another organization, or this is a profile a person owns (CONFLICT, details.reason PERSONAL_PROFILE or OWNED_PROFILE) or not a firm (CONFLICT, details.reason NOT_A_FIRM, MUT-721)',
+          description: 'Bound to a different tenant, the tenant is bound to another organization, or this is a profile a person owns (CONFLICT, details.reason PERSONAL_PROFILE or OWNED_PROFILE) or a Personal profile (CONFLICT, details.reason PERSONAL_PROFILE; MUT-963: any Business profile may bind, no firm flag)',
           content: { 'application/json': { schema: ErrorEnvelopeSchema } },
         },
         422: { description: 'Validation or idempotency-key failure', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
@@ -160,10 +160,10 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
         return c.json({ integration: serializeIntegration(existing), created: false }, 200);
       }
 
-      // MUT-721 (ADR-367 d6): only a Firm binds to Malafat, never a plain business profile. A binding that already existed
-      // (a reconnect) is left alone, so a firm connected before this rule is never locked out.
+      // MUT-721 (ADR-367 d6), MUT-963 (ADR-512): Malafat binds to a Business profile, never to a Personal one. A binding
+      // that already existed (a reconnect) is left alone.
       if (!existing && !canConnectToMalafat(organization)) {
-        throw new ApiError('CONFLICT', 'Only a firm profile can be connected to Malafat', { reason: 'NOT_A_FIRM' });
+        throw new ApiError('CONFLICT', 'A Personal profile cannot be connected to Malafat', { reason: 'PERSONAL_PROFILE' });
       }
 
       const takenBy = await store.integrations.findByProviderAndTenant(body.provider, body.externalTenantId);

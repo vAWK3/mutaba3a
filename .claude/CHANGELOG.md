@@ -3,6 +3,12 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — Malafat binds to any Business profile (MUT-963, epic MUT-1368, ADR-512)
+- Stacked on `feature/mut-960-retire-firm-flag` (883954ab9). `canConnectToMalafat` is now "not a Personal profile" (a firm, an operator's firm or a Business profile); `POST /v1/integration/bind` on a Personal profile answers 409 CONFLICT reason `PERSONAL_PROFILE` (the old `NOT_A_FIRM` reason is no longer sent here). A reconnect is still left alone. The bind never set `firmEnabledAt` (960 removed it).
+- Still true: a profile a person owns cannot hold an API key (middleware, admin), so an owned Business profile reaches Malafat through Sign in with Malafat, not a key; unchanged here.
+- API 1.385.0-mut963 (description only). Contract note for Malafat (MAL tickets): bind answers `PERSONAL_PROFILE` instead of `NOT_A_FIRM`; MUT-721/723/712/713 read "Business" where they say "firm" for binding.
+- Tests: `connect-to-malafat.test.ts`; routes-m2, malafat delegation, owned-profiles suites green; `openapi:check` clean.
+
 ## 2026-12-11 — The firm flag and the firm request are retired; team features follow the owner's team access (MUT-960, epic MUT-1368, ADR-512)
 - API 1.384.0-mut960. Local format 37 (`dropFirmFields`). Migration `20261211200000_mut960_retire_firm_flag` clears pending firm requests; the three columns stay until the next release drops them (follow-up ticket, contract step 2).
 - `teamFeaturesOn`: Malafat roster, else not personal and (an operator firm: no owner and no personal owner) or the owner's `team_access`. `firmEnabledAt` is no longer read or written (the Malafat delegation switch no longer sets it). Approval is the profile's own `requireApproval`; the month lock reads the owner's grant in `lockOpenPeriod`'s locked query.
