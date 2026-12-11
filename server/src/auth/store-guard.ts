@@ -1055,6 +1055,8 @@ export const STORE_ACCESS: StoreAccess = {
   // the routes are PERSON only and decide who may). Applying a finding (MUT-1094) writes through the expense routes' methods.
   booksCheck: {
     snapshot: { read: 'expenses' },
+    // MUT-1364 (R8, ADR-502): the rows of the person's other profiles that can match; the run passes siblings.ts's set only.
+    siblingRows: { read: 'expenses' },
     dismissals: { read: 'expenses' },
     startRun: 'control',
     finishRun: 'control',

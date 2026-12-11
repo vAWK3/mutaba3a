@@ -5914,12 +5914,12 @@ export const VendorSuggestionListSchema = z.object({ items: z.array(VendorSugges
 /** MUT-303: one receipt as GET /v1/receipts/{id} returns it: the receipt and its vendor's defaults (D6). */
 // ---- MUT-1060 (epic MUT-1055, ADR-432): the books check ----
 
-export const BooksCheckRuleSchema = z.enum(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R9', 'R10', 'R11', 'R12', 'R13']).openapi('BooksCheckRule', {
-  description: 'R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R9 business type missing (since 1.340.0-mut1409) · R10 expense with no answer to How was it paid? · R11 bill past its due date · R12 paid bill with no קבלה · R13 cheque with no image (dark until the cheque model) (R10-R13 since 1.354.0-mut1422)',
+export const BooksCheckRuleSchema = z.enum(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12', 'R13']).openapi('BooksCheckRule', {
+  description: 'R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R8 the same file or purchase in two of the person’s own profiles (since 1.375.0-mut1364) · R9 business type missing (since 1.340.0-mut1409) · R10 expense with no answer to How was it paid? · R11 bill past its due date · R12 paid bill with no קבלה · R13 cheque with no image (dark until the cheque model) (R10-R13 since 1.354.0-mut1422)',
 });
 export const BooksCheckActionSchema = z
-  .enum(['DELETE_COPY', 'FILE_TOGETHER', 'REVIEW', 'ADD_RECEIPT', 'FILE_ONTO', 'DELETE_EXTRA', 'SET_FIELD', 'OPEN_EXPENSE', 'OPEN_BUSINESS_DETAILS', 'ANSWER_PAID_WITH', 'PAY_BILL', 'ADD_BILL_RECEIPT', 'ADD_CHEQUE_IMAGE'])
-  .openapi('BooksCheckAction');
+  .enum(['DELETE_COPY', 'FILE_TOGETHER', 'REVIEW', 'ADD_RECEIPT', 'FILE_ONTO', 'DELETE_EXTRA', 'SET_FIELD', 'OPEN_EXPENSE', 'OPEN_BUSINESS_DETAILS', 'ANSWER_PAID_WITH', 'PAY_BILL', 'ADD_BILL_RECEIPT', 'ADD_CHEQUE_IMAGE', 'KEEP_ONE_OF_PAIR'])
+  .openapi('BooksCheckAction', { description: 'KEEP_ONE_OF_PAIR (R8, since 1.375.0-mut1364): apply with `keepIn` here or other; the copy on the other side is deleted.' });
 export const BooksCheckCandidateSchema = z
   .object({ expenseId: z.string().uuid(), score: z.number(), amountMatch: z.enum(['exact', 'conversion', 'notes', 'slip', 'fx']) })
   .openapi('BooksCheckCandidate', { description: 'An expense a receipt may belong to, best first. `slip` and `fx` matches are never EXACT. With no vendor to compare, an `exact` match is EXACT only on the same or an adjacent day (since 1.313.0-mut1143).' });

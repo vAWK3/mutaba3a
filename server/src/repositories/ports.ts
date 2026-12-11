@@ -9149,6 +9149,25 @@ export interface BooksCheckSnapshotBounds {
   receiptsCreatedSince: Date;
 }
 
+/** MUT-1364 (R8, ADR-502): what can match in the person's other profiles: these file hashes, these amounts, the same window. */
+export interface BooksCheckSiblingFilter {
+  hashes: readonly string[];
+  /** Minor units; the engine narrows to (currency, amount) itself. */
+  amounts: readonly bigint[];
+  bounds: Pick<BooksCheckSnapshotBounds, 'expensesFrom' | 'receiptsCreatedSince'>;
+}
+
+/** MUT-1364: one sibling profile's rows that can match, and which live READY receipts sit on those expenses. */
+export interface BooksCheckSiblingRows {
+  organizationId: string;
+  /** Live READY receipts with one of the hashes, under the snapshot's receipt rule (To review, recent, or on an expense in the window). */
+  receipts: ExpenseReceiptRecord[];
+  /** Live expenses dated on or after `expensesFrom` with one of the amounts. */
+  expenses: ExpenseRecord[];
+  /** Live READY receipts filed on those expenses (ids only, for "both carry a receipt"). */
+  receiptsOnExpenses: Array<{ id: string; expenseId: string }>;
+}
+
 export interface BooksCheckRunRecord {
   id: string;
   organizationId: string;
@@ -9181,12 +9200,16 @@ export interface BooksCheckFindingRecord {
   fixAllId: string | null;
 }
 
-/** MUT-1094: one step an apply took, and what reverses it (`version` = the record's version right after the step). */
-export type BooksCheckUndoStep =
+/**
+ * MUT-1094: one step an apply took, and what reverses it (`version` = the record's version right after the step).
+ * MUT-1364: `organizationId` names the profile of a step R8 took in the pair's other profile; absent = the finding's own.
+ */
+export type BooksCheckUndoStep = (
   | { op: 'unfile'; receiptId: string; expenseId: string; version: number }
   | { op: 'restoreReceipt'; receiptId: string; version: number }
   | { op: 'restoreExpense'; expenseId: string; version: number; receipts: Array<{ id: string; version: number }> }
-  | { op: 'patch'; expenseId: string; version: number; before: Record<string, string | number | null> };
+  | { op: 'patch'; expenseId: string; version: number; before: Record<string, string | number | null> }
+) & { organizationId?: string };
 
 export interface BooksCheckFixAllRecord {
   id: string;
@@ -9227,6 +9250,11 @@ export interface StartBooksCheckRunInput {
 export interface BooksCheckRepository {
   /** One profile's rows for a run, in a few indexed reads (no row per row). */
   snapshot(organizationId: string, bounds: BooksCheckSnapshotBounds): Promise<BooksCheckSnapshotRows>;
+  /**
+   * MUT-1364 (R8): the rows of `organizationIds` (the person's other profiles, siblings.ts) that can match this profile's:
+   * two indexed reads per call, whatever the number of profiles. Another profile's rows: the caller passes siblings only.
+   */
+  siblingRows(organizationIds: readonly string[], filter: BooksCheckSiblingFilter): Promise<BooksCheckSiblingRows[]>;
   /** The profile's dismissed subjects and the fingerprint each was dismissed at. */
   dismissals(organizationId: string): Promise<Array<{ subjectKey: string; dataFingerprint: string }>>;
   /**

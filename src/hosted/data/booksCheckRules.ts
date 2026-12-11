@@ -10,7 +10,7 @@ export const KINDS = ['copy', 'match', 'unfiled', 'noreceipt', 'billproof', 'bil
 export type Kind = (typeof KINDS)[number];
 
 /** Severity order of the groups: doubles overstate costs and VAT, then matches, then the rest (ux §5 decision 3). */
-export const KIND_OF_RULE: Record<BooksCheckRule, Kind> = { R1: 'copy', R6: 'copy', R2: 'match', R5: 'match', R3: 'unfiled', R4: 'noreceipt', R7: 'detail', R9: 'detail', R10: 'paywith', R11: 'billdue', R12: 'billproof', R13: 'cheque' };
+export const KIND_OF_RULE: Record<BooksCheckRule, Kind> = { R1: 'copy', R6: 'copy', R2: 'match', R5: 'match', R3: 'unfiled', R4: 'noreceipt', R7: 'detail', R8: 'copy', R9: 'detail', R10: 'paywith', R11: 'billdue', R12: 'billproof', R13: 'cheque' };
 
 /** Fix all takes only the sure copies, pairs and matches (the server's FIX_ALL_RULES, plan D3). */
 const FIX_ALL_RULES: ReadonlySet<BooksCheckRule> = new Set(['R1', 'R2', 'R5']);
@@ -198,6 +198,12 @@ export function rowOf(finding: BooksCheckFinding, subjects: BooksCheckSubjects =
       const side: Side = { role: 'invoice', of: 'expense', id, vendor: str(args.vendor), amountMinor: str(args.amountMinor), currency: str(args.currency), date: finding.rule === 'R11' ? str(args.dueOn) : str(args.paidOn) };
       const vars = { date: side.date ?? '' };
       return done(side, [side], { key: finding.rule, vars }, { type: 'bill', labelKey: `act.${finding.rule}`, billId: id, pane: finding.rule === 'R11' ? 'pay' : null });
+    }
+    case 'R8': {
+      // MUT-1364: the server's R8 pair (this profile's side only). MUT-1365 draws the pair card and its Keep in actions.
+      const receiptId = str(args.thisReceiptId);
+      const side = receiptId ? receipt(receiptId) : expense(str(args.thisExpenseId) ?? finding.expenseIds[0] ?? '');
+      return done(side, [side], null, { type: 'none' });
     }
     case 'R13':
       return done(null, [], null, { type: 'none' });

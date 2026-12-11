@@ -177,6 +177,13 @@ describe('MUT-1422: the expense gaps', () => {
     expect(row).toMatchObject({ kind: 'billproof', cause: { key: 'R12', vars: { date: '2026-11-25' } }, action: { type: 'bill', billId: id(900), pane: null } });
   });
 
+  it('MUT-1364: an R8 pair groups with the copies and has no button until MUT-1365 draws its Keep in', () => {
+    const row = rowOf(finding({ rule: 'R8', confidence: 'EXACT', action: 'KEEP_ONE_OF_PAIR', actionArgs: { otherProfileId: 'p-2', thisReceiptId: 'r-8', otherReceiptId: 'r-9' } }, 8));
+    expect(row.kind).toBe('copy');
+    expect(row.action).toEqual({ type: 'none' });
+    expect(row.headline?.id).toBe('r-8');
+  });
+
   it('R13 is dark: no button', () => {
     expect(rowOf(finding({ rule: 'R13', confidence: 'SUGGESTED', action: 'ADD_CHEQUE_IMAGE' }, 13)).action).toEqual({ type: 'none' });
   });

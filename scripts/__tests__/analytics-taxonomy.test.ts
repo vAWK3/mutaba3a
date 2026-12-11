@@ -206,6 +206,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.91.0': '688b529c1742165b519a28ee6fc1d9b5ce61826c8a1264c078043b23ae1871f6',
   // MUT-1363 (epic MUT-1362): review_also_in_opened (place), portal, ios, android.
   '2.92.0': '6ce99f844eb494db94933e043a37c8cfbbad981a433b4bf2d79cdb859e4e8fac',
+  // MUT-1364 (epic MUT-1362): books_check_finding_applied and _dismissed gain rule r8; applied gains keep_side (here, other).
+  '2.93.0': '3b556b65b5e35c92a08223e49647c3de04fed2faa6d4e12f80fb56313803a253',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
