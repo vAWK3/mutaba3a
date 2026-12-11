@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
  * owner-less operator firms). Ties to operator firms stay (compat). Reads the file, no database.
  */
 const SERVER = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
-const sql = readFileSync(join(SERVER, 'prisma/migrations/20261211200000_mut962_firm_person_plan/migration.sql'), 'utf8');
+const sql = readFileSync(join(SERVER, 'prisma/migrations/20261211210000_mut962_firm_person_plan/migration.sql'), 'utf8');
 const statements = sql
   .split('\n')
   .filter((line) => !line.trim().startsWith('--'))

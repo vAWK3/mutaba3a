@@ -62,7 +62,7 @@ export interface UsersCliDeps {
   err: (line: string) => void;
 }
 
-const COMMANDS = ['create', 'grant', 'transfer-owner', 'revoke', 'rotate', 'disable', 'enable', 'revoke-sessions', 'two-factor-reset', 'two-factor-coverage', 'security-incidents', 'security-incident-close', 'terms', 'firm-requests', 'firm-enable', 'firm-disable', 'firm-decline', 'billing-grant', 'billing-revoke', 'billing-grants', 'billing-link', 'billing-unlinked', 'billing-reconcile', 'billing-status', 'billing-uncovered', 'billing-trial-mail', 'billing-pilot-end-mail', 'billing-renewal-mail', 'billing-card-failed-mail', 'billing-comeback-mail', 'billing-monthly-summary-mail', 'signup-reviews', 'release-pending-signups', 'accounts-purge', 'feature-grant', 'feature-revoke', 'feature-list', 'operator-grant', 'operator-revoke', 'accountant-create', 'attachments-scan-report', 'attachments-rescan', 'push-test'] as const;
+const COMMANDS = ['create', 'grant', 'transfer-owner', 'revoke', 'rotate', 'disable', 'enable', 'revoke-sessions', 'two-factor-reset', 'two-factor-coverage', 'security-incidents', 'security-incident-close', 'terms', 'firm-enable', 'firm-disable', 'billing-grant', 'billing-revoke', 'billing-grants', 'billing-link', 'billing-unlinked', 'billing-reconcile', 'billing-status', 'billing-uncovered', 'billing-trial-mail', 'billing-pilot-end-mail', 'billing-renewal-mail', 'billing-card-failed-mail', 'billing-comeback-mail', 'billing-monthly-summary-mail', 'signup-reviews', 'release-pending-signups', 'accounts-purge', 'feature-grant', 'feature-revoke', 'feature-list', 'operator-grant', 'operator-revoke', 'accountant-create', 'attachments-scan-report', 'attachments-rescan', 'push-test'] as const;
 type Command = (typeof COMMANDS)[number];
 
 const USAGE = [
@@ -85,11 +85,9 @@ const USAGE = [
   '  security-incidents [--open]   (MUT-1151: npm run security:incidents; the incident register, newest first)',
   '  security-incident-close --id <uuid> --note <what was found and done>   (MUT-1151: npm run security:incident-close; closes one; docs/operations/incident-procedure.md)',
   '  terms   lists every user with the terms version they last accepted and the client release that showed it, flagging who is behind the current terms',
-  '  firm-requests   (pending requests for firm features, oldest first)',
   '  firm-enable  --organization-id <uuid> [--owner <email>[,<email>]]',
-  '          on in place; an owned Business profile needs no --owner (its owner is OWNER); an operator firm needs at least one member',
-  '  firm-disable --organization-id <uuid>',
-  '  firm-decline --organization-id <uuid>',
+  '          a team on (MUT-960): an owned Business profile needs no --owner (its owner gets team_access); an operator firm needs at least one member',
+  '  firm-disable --organization-id <uuid>   (an owned profile\'s owner loses team_access)',
   '  billing-grant  (--email <email> | --organization-id <uuid>) --tier SOLO|BUSINESS|FIRM|FREELANCER|ACCOUNTANT --reason <text> [--expires <ISO date-time>]',
   '                 [--cohort <slug> [--accountant <email>] [--watch-consent]]   a pilot (MUT-752): a person only, ends in 60 days unless --expires;',
   '                 --watch-consent records the tester\'s yes to watched sessions (MUT-777)',
@@ -285,29 +283,7 @@ interface FirmOrganization {
   name: string;
 }
 
-interface FirmRequestRow {
-  organizationId: string;
-  name: string;
-  requestedAt: string;
-  requestedByEmail: string | null;
-  owned: boolean;
-}
-
 const FIRM_HANDLERS: Record<Extract<Command, `firm-${string}`>, (ctx: HandlerContext) => Promise<void>> = {
-  'firm-requests': async ({ client, out }) => {
-    let cursor: string | null = null;
-    let printed = 0;
-    do {
-      const query: string = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
-      const page: { data: FirmRequestRow[]; nextCursor: string | null } = await client.call('GET', `/admin/v1/firm-requests${query}`);
-      for (const r of page.data) {
-        out(`${r.organizationId} ${r.name} — requested ${r.requestedAt} by ${r.requestedByEmail ?? 'an unknown user'} (${r.owned ? 'owned' : 'operator firm'})`);
-      }
-      printed += page.data.length;
-      cursor = page.nextCursor;
-    } while (cursor);
-    if (printed === 0) out('no pending firm requests');
-  },
   'firm-enable': async ({ client, need, optional, out }) => {
     const emails = (optional('owner') ?? '').split(',').map((e) => e.trim()).filter(Boolean);
     const ownerUserIds = [];
@@ -315,15 +291,11 @@ const FIRM_HANDLERS: Record<Extract<Command, `firm-${string}`>, (ctx: HandlerCon
     const organizationId = need('organization-id');
     const body = { firmEnabled: true, ...(ownerUserIds.length > 0 ? { ownerUserIds } : {}) };
     const { organization } = await client.call<{ organization: FirmOrganization }>('PATCH', `/admin/v1/organizations/${organizationId}`, body);
-    out(`${organization.id} ${organization.name}: firm features on`);
+    out(`${organization.id} ${organization.name}: team on`);
   },
   'firm-disable': async ({ client, need, out }) => {
     const { organization } = await client.call<{ organization: FirmOrganization }>('PATCH', `/admin/v1/organizations/${need('organization-id')}`, { firmEnabled: false });
-    out(`${organization.id} ${organization.name}: firm features off`);
-  },
-  'firm-decline': async ({ client, need, out }) => {
-    const { organization } = await client.call<{ organization: FirmOrganization }>('DELETE', `/admin/v1/organizations/${need('organization-id')}/firm-request`);
-    out(`${organization.id} ${organization.name}: firm request declined`);
+    out(`${organization.id} ${organization.name}: team off`);
   },
 };
 

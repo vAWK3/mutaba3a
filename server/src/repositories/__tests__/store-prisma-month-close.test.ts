@@ -30,7 +30,7 @@ if (!url) {
       const unique = Math.random().toString(36).slice(2, 10);
       const firm = await store.organizations.create({ name: 'Race', slug: `race-${unique}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
       const { user } = await store.users.create({ email: `r-${unique}@firm.ps`, displayName: 'R', passwordHash: 'x', locale: 'en', organizationId: firm.id, personal: { name: 'P', slug: `p-${unique}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at: new Date() });
-      await store.organizations.setFirm(firm.id, { enabled: true, ownerUserIds: [user.id] }, new Date(), { actorId: null, requestId: null });
+      await store.organizations.setTeam(firm.id, { enabled: true, ownerUserIds: [user.id] }, new Date(), { actorId: null, requestId: null });
 
       let release!: () => void;
       const gate = new Promise<void>((resolve) => (release = resolve));

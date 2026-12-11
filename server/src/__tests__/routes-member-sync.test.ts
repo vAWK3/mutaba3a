@@ -116,7 +116,6 @@ describe('partners own the Malafat firm (decision 7, AC: owner gates)', () => {
       // MUT-1296 (T15): the issues-elsewhere switch is a profile setting too.
       [`/v1/profiles/${firm.organizationId}`, json({ issuesInvoicesElsewhere: true }, { ...partner.cookie, 'if-match': '1' }, 'PATCH')],
       [`/v1/profiles/${firm.organizationId}/type-change?to=PERSONAL`, { headers: partner.cookie }],
-      [`/v1/profiles/${firm.organizationId}/firm-request`, json({}, { ...partner.cookie, 'idempotency-key': 'firm-req-000001' })],
       [`/v1/profiles/${firm.organizationId}/owners/${partner.userId}`, { method: 'DELETE', headers: { ...partner.cookie, 'idempotency-key': 'leave-0000000001' } }],
       [`/v1/profiles/${firm.organizationId}/owners/${associate.userId}`, { method: 'DELETE', headers: { ...partner.cookie, 'idempotency-key': 'remove-000000001' } }],
     ];
@@ -162,12 +161,12 @@ describe('a removal ends access on the next call (DF3)', () => {
   });
 });
 
-describe('the per-firm switch turns firm features on (ADR-254 §4.4)', () => {
-  it('sets firmEnabledAt when Malafat access is turned on', async () => {
+describe('the per-firm switch (ADR-254 §4.4, MUT-960)', () => {
+  it('writes nothing to the organization when Malafat access is turned on: its roster opens the team', async () => {
     const h = await delegatedHarness();
     const firm = await malafatFirm(h, { enabled: false });
-    expect((await h.store.organizations.getById(firm.organizationId))?.firmEnabledAt).toBeNull();
+    const before = await h.store.organizations.getById(firm.organizationId);
     await h.store.integrations.setDelegation({ id: firm.integrationId, enabled: true, by: null, at: h.now(), audit: [] });
-    expect((await h.store.organizations.getById(firm.organizationId))?.firmEnabledAt).toBeInstanceOf(Date);
+    expect((await h.store.organizations.getById(firm.organizationId))?.version).toBe(before?.version);
   });
 });

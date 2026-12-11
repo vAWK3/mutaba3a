@@ -124,7 +124,8 @@ export async function verdictProfilesOf(
   for (const entry of await store.memberships.listOwnersOf(held.map(({ organization }) => organization.id))) owners.set(entry.organizationId, (owners.get(entry.organizationId) ?? 0) + 1);
   return held.map(({ organization }) => {
     if (profileTypeOf(organization) === 'PERSONAL') return { organization, kind: 'PERSONAL', shared: false };
-    return { organization, kind: profileOwnerOf(organization) ? 'BUSINESS' : 'FIRM', shared: (owners.get(organization.id) ?? 0) > 1 };
+    // MUT-960 (ADR-512): one profile kind; an operator firm is a business too (FIRM is no longer sent).
+    return { organization, kind: 'BUSINESS', shared: (owners.get(organization.id) ?? 0) > 1 };
   });
 }
 

@@ -14,7 +14,6 @@ import { malafatDelegationActions } from '../operator/actions/malafatDelegation.
 import type { LedgerStore } from '../repositories/ports.js';
 import {
   AuditListSchema,
-  FirmRequestListSchema,
   OrganizationResponseSchema,
   UpdateOrganizationRequestSchema,
   CreateApiKeyRequestSchema,
@@ -290,9 +289,9 @@ export function adminRoutes(options: AdminOptions): OpenAPIHono<AppEnv> {
       method: 'patch',
       path: '/admin/v1/organizations/{organizationId}',
       tags: ['Admin'],
-      summary: 'Turn firm features on or off (MUT-300)',
+      summary: 'Turn a profile’s team on or off, for scripts and QA seeds (MUT-300, MUT-960)',
       description:
-        'Enabling works in place (ADR-099, MUT-300 eng review D4): an owned Business profile stays owned and its owner becomes OWNER; an operator firm needs `ownerUserIds` (422 without), each already a member (409 CONFLICT, details.reason NOT_A_MEMBER). Every other member becomes BOOKKEEPER, and a pending request is cleared. Disabling keeps roles. The same state again changes nothing. Refused on the built-in personal profile (409 PERSONAL_PROFILE) and on an owned Personal profile (409 NOT_BUSINESS).',
+        'MUT-960 (ADR-512) retired the firm flag; `firmEnabled` is now the team switch. On an owned Business profile it grants or revokes the owner’s `team_access` (which opens a team on every Business profile they own) and its owner and co-owners stay OWNER; an operator firm (always a team) needs `ownerUserIds` (422 without), each already a member (409 CONFLICT, details.reason NOT_A_MEMBER). Enabling makes every other member BOOKKEEPER; disabling keeps roles. The same state again changes nothing. Refused on the built-in personal profile (409 PERSONAL_PROFILE) and on an owned Personal profile (409 NOT_BUSINESS).',
       security: [{ adminToken: [] }],
       request: { params: OrganizationIdParam, body: { required: true, content: { 'application/json': { schema: UpdateOrganizationRequestSchema } } } },
       responses: {
@@ -308,7 +307,7 @@ export function adminRoutes(options: AdminOptions): OpenAPIHono<AppEnv> {
       const body = c.req.valid('json');
       const input = body.firmEnabled ? { enabled: true as const, ownerUserIds: body.ownerUserIds ?? [] } : { enabled: false as const };
       // Audited inside the write's transaction, so a failed audit can't leave an unrecorded change.
-      return c.json({ organization: serializeAdminOrganization(await firms.setFirm(organizationId, input, ctxOf(c))) }, 200);
+      return c.json({ organization: serializeAdminOrganization(await firms.setTeam(organizationId, input, ctxOf(c))) }, 200);
     },
   );
 
@@ -334,26 +333,6 @@ export function adminRoutes(options: AdminOptions): OpenAPIHono<AppEnv> {
       const { organizationId, userId } = c.req.valid('param');
       const membership = await firms.setRole(organizationId, userId, c.req.valid('json').role, ctxOf(c));
       return c.json({ membership: serializeMembership(membership) }, 200);
-    },
-  );
-
-  app.openapi(
-    createRoute({
-      method: 'delete',
-      path: '/admin/v1/organizations/{organizationId}/firm-request',
-      tags: ['Admin'],
-      summary: 'Decline a pending request for firm features (MUT-300)',
-      description: 'Clears the request (eng review D6), audited firm.request_declined. The owner sees the offer again and may ask again. 404 when nothing is pending.',
-      security: [{ adminToken: [] }],
-      request: { params: OrganizationIdParam },
-      responses: {
-        200: { description: 'Declined', content: { 'application/json': { schema: OrganizationResponseSchema } } },
-        404: { description: 'Unknown organization, or no pending request', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
-        ...adminErrors,
-      },
-    }),
-    async (c) => {
-      return c.json({ organization: serializeAdminOrganization(await firms.decline(c.req.valid('param').organizationId, ctxOf(c))) }, 200);
     },
   );
 
@@ -386,25 +365,6 @@ export function adminRoutes(options: AdminOptions): OpenAPIHono<AppEnv> {
       }
       const rates = await store.expenseReceipts.editRates({ from: start, to: end });
       return c.json({ from, to, ...rates }, 200);
-    },
-  );
-
-  app.openapi(
-    createRoute({
-      method: 'get',
-      path: '/admin/v1/firm-requests',
-      tags: ['Admin'],
-      summary: 'List pending requests for firm features, oldest first (MUT-300)',
-      security: [{ adminToken: [] }],
-      request: { query: z.object({ limit: z.coerce.number().int().optional(), cursor: z.string().optional() }) },
-      responses: {
-        200: { description: 'Pending requests', content: { 'application/json': { schema: FirmRequestListSchema } } },
-        422: { description: 'Validation failed', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
-        ...adminErrors,
-      },
-    }),
-    async (c) => {
-      return c.json(await firms.list(c.req.valid('query')), 200);
     },
   );
 

@@ -1,25 +1,32 @@
 import { canCoOwn, profileOwnerOf, profileTypeOf } from './personal-profile.js';
-import type { AuditEventInput, LedgerStore, FirmAudit, FirmInvitationDeadState, FirmInvitationRecord, MembershipRole, Organization, RemoveMemberResult, SetFirmInput, SetFirmResult, SetRoleResult } from './repositories/ports.js';
+import type { AuditEventInput, LedgerStore, FirmAudit, FirmInvitationDeadState, FirmInvitationRecord, MembershipRole, Organization, RemoveMemberResult, SetRoleResult, SetTeamResult } from './repositories/ports.js';
 
 /**
- * MUT-300 (ADR-099, amended by the eng review D3/D4/D6): the firm switch rules
- * both stores share, so the memory store and Postgres refuse, assign roles and
- * audit identically.
+ * MUT-300 (ADR-099, amended by the eng review D3/D4/D6), MUT-960 (ADR-512): the team switch rules both stores share,
+ * so the memory store and Postgres refuse, assign roles and audit identically. The firm flag (`firmEnabledAt`) and the
+ * owner's request for it are retired: a team is the owner's `team_access` (MUT-959), and a new member's role comes from
+ * their invitation, never from a default.
  */
 
-/** A new member of an organization with firm features on is a BOOKKEEPER (D3); elsewhere OWNER, which nothing reads. */
-export function roleForNewMembership(organization: Pick<Organization, 'firmEnabledAt'>): MembershipRole {
-  return organization.firmEnabledAt ? 'BOOKKEEPER' : 'OWNER';
+/**
+ * MUT-960: the role a membership created outside an invitation takes (a store grant, an operator's import), least
+ * privilege where a team is on (eng review D3): BOOKKEEPER on an owned profile whose owner holds `team_access`, and on
+ * an operator or Malafat firm that already has an OWNER (its first member owns it); otherwise OWNER. The operator
+ * changes a role with PUT …/members/{userId}/role. `roles` are the profile's current memberships' roles.
+ */
+export function roleForNewMembership(organization: TeamOrganization, roles: readonly MembershipRole[]): MembershipRole {
+  if (!teamFeaturesOn(organization)) return 'OWNER';
+  if (organization.ownerUserId) return 'BOOKKEEPER';
+  return roles.includes('OWNER') ? 'BOOKKEEPER' : 'OWNER';
 }
 
-type FirmOrganization = Pick<Organization, 'ownerUserId' | 'personalOwnerUserId' | 'profileType' | 'firmEnabledAt'>;
+type TeamSwitchOrganization = Pick<Organization, 'ownerUserId' | 'personalOwnerUserId' | 'profileType'>;
 
 /**
- * Why an enable is refused, checked before any write, or null. An owned
- * profile's own owner is its OWNER, so `ownerUserIds` is ignored there; an
- * operator firm needs at least one, each already a member.
+ * Why the admin team switch is refused, checked before any write, or null. An owned profile's own owner is its OWNER,
+ * so `ownerUserIds` is ignored there; an operator firm needs at least one, each already a member.
  */
-export function firmEnableRefusal(organization: FirmOrganization, ownerUserIds: string[], memberIds: ReadonlySet<string>): Exclude<SetFirmResult, { kind: 'updated' } | { kind: 'not_found' }> | null {
+export function teamEnableRefusal(organization: TeamSwitchOrganization, ownerUserIds: string[], memberIds: ReadonlySet<string>): Exclude<SetTeamResult, { kind: 'updated' } | { kind: 'not_found' }> | null {
   if (organization.personalOwnerUserId) return { kind: 'personal_profile' };
   if (profileOwnerOf(organization)) return profileTypeOf(organization) === 'BUSINESS' ? null : { kind: 'not_business' };
   if (ownerUserIds.length === 0) return { kind: 'owners_required' };
@@ -28,28 +35,26 @@ export function firmEnableRefusal(organization: FirmOrganization, ownerUserIds: 
 }
 
 /**
- * The users who become OWNER on enable: an owned profile's owner and its co-owners (MUT-373: `coOwnerIds`, its
+ * The users who stay or become OWNER on enable: an owned profile's owner and its co-owners (MUT-373: `coOwnerIds`, its
  * current OWNER members, so enabling never demotes one), or an operator firm's named owners — deduplicated, in order.
  */
-export function firmOwnersOf(organization: FirmOrganization, ownerUserIds: string[], coOwnerIds: readonly string[] = []): string[] {
+export function teamOwnersOf(organization: TeamSwitchOrganization, ownerUserIds: string[], coOwnerIds: readonly string[] = []): string[] {
   const owner = profileOwnerOf(organization);
   if (!owner) return [...new Set(ownerUserIds)];
   return [...new Set([owner, ...(canCoOwn(organization) ? coOwnerIds : [])])];
 }
 
-/** True when the organization is already in the state the input asks for (a no-op: nothing written, no audit). */
-export function firmUnchanged(organization: Pick<Organization, 'firmEnabledAt'>, input: SetFirmInput): boolean {
-  return (organization.firmEnabledAt !== null) === input.enabled;
-}
+/** MUT-960: the feature grant the admin team switch writes for an owned profile's owner. */
+export const TEAM_SWITCH_GRANTED_BY = 'admin';
 
-export type FirmAuditAction = 'firm.requested' | 'firm.enabled' | 'firm.disabled' | 'firm.request_declined' | 'firm.approval_changed';
+/** `firm.requested` and `firm.request_declined` are history (MUT-960 retired the request); audit lists still read them. */
+export type FirmAuditAction = 'firm.enabled' | 'firm.disabled' | 'firm.approval_changed';
 
-/** The one audit row each firm-switch write commits with: the owner's request is USER, every operator change ADMIN. */
+/** The one audit row each team-switch write commits with: the owner's approval switch is USER, every operator change ADMIN. */
 export function firmAuditRow(organizationId: string, action: FirmAuditAction, audit: FirmAudit, metadata?: AuditEventInput['metadata']): AuditEventInput {
   return {
     organizationId,
-    // MUT-307: the owner's own approval switch is USER too.
-    actorType: action === 'firm.requested' || action === 'firm.approval_changed' ? 'USER' : 'ADMIN',
+    actorType: action === 'firm.approval_changed' ? 'USER' : 'ADMIN',
     actorId: audit.actorId,
     action,
     entityType: 'organization',
@@ -62,7 +67,7 @@ export function firmAuditRow(organizationId: string, action: FirmAuditAction, au
 /** MUT-305: the audit action a role change writes (`metadata: { from, to }`). */
 export const ROLE_CHANGED_ACTION = 'membership.role_changed';
 
-type RoleChangeOrganization = Pick<Organization, 'ownerUserId' | 'personalOwnerUserId' | 'profileType' | 'firmEnabledAt' | 'memberSyncAt'>;
+type RoleChangeOrganization = Pick<Organization, 'ownerUserId' | 'personalOwnerUserId' | 'profileType' | 'memberSyncAt'>;
 
 /**
  * MUT-305 (§2.9): why a role change is refused, checked under the organization's lock before any write, or null.
@@ -100,7 +105,7 @@ export function roleChangedAudit(audit: AuditEventInput, from: MembershipRole, t
  * where the gate is asked (the auth middleware, the stores' locked re-checks, GET /v1/me) and carried on the record.
  * Absent reads false, so a record loaded without it never opens a team.
  */
-type TeamOrganization = Pick<Organization, 'firmEnabledAt' | 'memberSyncAt'> & Partial<Pick<Organization, 'ownerUserId' | 'personalOwnerUserId' | 'profileType'>> & { ownerTeamAccess?: boolean };
+type TeamOrganization = Pick<Organization, 'memberSyncAt' | 'ownerUserId' | 'personalOwnerUserId'> & Partial<Pick<Organization, 'profileType'>> & { ownerTeamAccess?: boolean };
 
 /** A personal profile (the built-in one, or one typed PERSONAL) never takes members, whatever its owner's flags say. */
 function personalProfile(organization: TeamOrganization): boolean {
@@ -108,14 +113,20 @@ function personalProfile(organization: TeamOrganization): boolean {
 }
 
 /**
- * MUT-306, MUT-959: the one test of whether a profile has team features (roles, invitations, members): a Business
- * profile whose owner holds `team_access`, or whose members Malafat syncs. Never a personal profile. Until MUT-960
- * retires it, a profile with `firmEnabledAt` keeps its team too (its owners were granted `team_access` by migration).
+ * MUT-306, MUT-959, MUT-960: the one test of whether a profile has team features (roles, invitations, members): a
+ * Business profile whose owner holds `team_access`, a profile whose members Malafat syncs, or an operator firm (no
+ * owner: the operator set its members up, so its roles always apply). Never a personal profile.
  */
 export function teamFeaturesOn(organization: TeamOrganization): boolean {
   if (organization.memberSyncAt !== null) return true;
   if (personalProfile(organization)) return false;
-  return organization.firmEnabledAt !== null || organization.ownerTeamAccess === true;
+  if (operatorFirm(organization)) return true;
+  return organization.ownerTeamAccess === true;
+}
+
+/** An organization no person owns: an operator firm. */
+function operatorFirm(organization: TeamOrganization): boolean {
+  return !organization.ownerUserId && !organization.personalOwnerUserId;
 }
 
 /**
@@ -131,12 +142,12 @@ export function teamRefusal(organization: TeamOrganization): { kind: 'managed_in
 
 /** Whether the owner's flag can change `teamFeaturesOn`'s answer: an owned, non-personal profile not already open. */
 function ownerFlagMatters(organization: TeamOrganization): boolean {
-  return Boolean(organization.ownerUserId) && !personalProfile(organization) && organization.memberSyncAt === null && organization.firmEnabledAt === null;
+  return Boolean(organization.ownerUserId) && !personalProfile(organization) && organization.memberSyncAt === null;
 }
 
 /**
  * MUT-959: the records with `ownerTeamAccess` read from their owners' feature grants, one read per distinct owner whose
- * flag matters (none for a personal profile, a Malafat roster or a firm). The records themselves are not changed.
+ * flag matters (none for a personal profile, a Malafat roster or an operator firm). The records themselves are not changed.
  */
 export async function withOwnerTeamAccess<T extends TeamOrganization>(store: Pick<LedgerStore, 'features'>, organizations: readonly T[]): Promise<Array<T & { ownerTeamAccess: boolean }>> {
   const owners = [...new Set(organizations.filter(ownerFlagMatters).map((o) => o.ownerUserId!))];
@@ -220,7 +231,7 @@ export function invitationDeadState(invitation: Pick<FirmInvitationRecord, 'stat
   }
 }
 
-type RemoveOrganization = Pick<Organization, 'ownerUserId' | 'personalOwnerUserId' | 'profileType' | 'firmEnabledAt' | 'memberSyncAt'>;
+type RemoveOrganization = Pick<Organization, 'ownerUserId' | 'personalOwnerUserId' | 'profileType' | 'memberSyncAt'>;
 
 /** MUT-306: why removing a member is refused, under the firm's lock, or null. The same rules as a role change away from OWNER. */
 export function removeMemberRefusal(organization: RemoveOrganization, userId: string, current: MembershipRole | null, ownerCount: number): Exclude<RemoveMemberResult, { kind: 'removed' }> | null {

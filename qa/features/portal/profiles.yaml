@@ -81,28 +81,12 @@ features:
       - New profile is aria-disabled with "You've used 6 of 6 profiles" and opens nothing
       - The Malafat firm's row is not a button and reads "Managed in Malafat. Change it there."; New profile is aria-disabled there too
       - The link opens the firm's page on Details as facts ("Managed by the firm"), with no form
-  - id: firm-request
-    title: The owner of a Business profile asks for firm features from its Details page; it then reads Requested, and a Personal profile never offers it (MUT-300)
-    tier: secondary
-    paths:
-      - src/hosted/components/FirmRequestSection.tsx
-    steps:
-      - Open Manage profiles and choose a Personal profile you own
-      - Go back and choose a Business profile you own
-      - Request firm features
-      - Reopen the portal and the same profile
-    expect:
-      - The Personal profile's Details has no firm request
-      - The Business profile's Details offers "Use this profile for a firm" with Request firm features
-      - POST /v1/profiles/{id}/firm-request goes once with an Idempotency-Key, and Details reads "Requested on …" with no button
-      - After the reload it still reads Requested
   - id: co-owner-write
     title: A co-owner sees the shared profile named for their partner, owns it fully, and its Owners section lists both; the Personal type stays locked (MUT-373)
     tier: secondary
     paths:
       - src/hosted/components/ProfileOwnersSection.tsx
       - src/hosted/data/profileRules.ts
-      - src/hosted/data/firmRequestLine.ts
     steps:
       - Open the profile chip's sheet on a profile Basel created and shared with you
       - Open Manage profiles and the shared profile, then its Owners

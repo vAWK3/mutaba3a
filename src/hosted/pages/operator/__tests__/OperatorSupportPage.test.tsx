@@ -95,7 +95,6 @@ function portal(path: string, routes: Record<string, Handler> = {}) {
   const api = stubApi({
     'GET /v1/me': () => ok(operator()),
     'GET /v1/operator/signup-reviews': () => ok({ data: [], nextCursor: null, stepUpUntil: null }),
-    'GET /v1/operator/firm-requests': () => ok({ data: [], nextCursor: null, stepUpUntil: null }),
     'GET /v1/operator/support/threads': () => ok({ threads: QUEUE, nextCursor: null }),
     [`GET /v1/operator/support/threads/${CALM}`]: () => ok(thread()),
     'GET /v1/operator/support/saved-replies': () => ok({ replies: [SAVED_REPLY] }),
