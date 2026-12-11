@@ -9526,6 +9526,8 @@ obsolete (`UserMenu` is gone). Events: `language_changed` gains phone emitters, 
 
 **Consequences.** The phone keeps sending `ink`/`documentStyle` and keeps working: the new defaults fields are optional and unchanged when omitted. The gate test's colour assertion changes with MUT-1614. Accents must read in greyscale. Design docs: `.claude/designs/mut-1611/`.
 
+**Built (MUT-1614, 2026-12-11).** Direction B prints behind `DOCUMENT_LOOK_V2` (server env, Terraform `document_look_v2`, default off); off prints the first look (`pdf/styles-v1.ts`), deleted with the switch. Notes: amount columns align right in every language (D-PDF5 forces RTL text right anyway); the muted and hairline colours are mixes of the accent with white, so the gate's palette is text ink, white, accent, tint, muted and hairline; copper's accent is 6.8:1 on white (the 4.5 rule holds, not the 7 that ux.md stated); bidi slips at an en dash or Arabic comma are fixed by splitting those marks into their own runs (`isolateNeutrals`), since `fontRuns` strips LRM/RLM.
+
 ## MUT-1617 (2026-12-10): required business details are enforced at issue time
 The gate is at issuing, not at `PUT /v1/issuer`: `setupMissing` returns `DETAILS` when the saved row lacks an address, a city, or both phone and email, and the 409 `ISSUING_SETUP_INCOMPLETE` body adds `details.fields`. The save stays permissive so older clients that save partial details are not broken; older phone builds handle the same 409 as before. One function, `detailsGaps`, serves the gate and the setup status. Epic MUT-1611 plan decision 8.
 

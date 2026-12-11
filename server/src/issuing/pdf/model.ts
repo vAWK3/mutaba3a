@@ -3,6 +3,7 @@ import { israeliBankByCode } from '../../banking/israeli-banks.js';
 import { roundHalfUpDiv } from '../../vat.js';
 import { CANCELLED_MARK, DOCUMENT_LANGUAGES, documentNumberLabel, PAYMENT_REQUEST_NOTICE, type DocumentLanguage } from '../labels.js';
 import { DOC_TYPE_TITLES, PDF_LABELS, type PdfLabels } from './labels.js';
+import { accentOf, type AccentKey } from '../types.js';
 
 /**
  * MUT-640: what a document prints, as plain view data, the same for every style. A style decides where things go and
@@ -55,6 +56,8 @@ export interface PdfViewModel {
   rtl: boolean;
   labels: PdfLabels;
   ink: string;
+  /** MUT-1614: the accent the document prints in (its snapshot; else its ink, BLACK → graphite, BLUE → blue). */
+  accent: AccentKey;
   title: string;
   /** D-PDF1: the Hebrew legal title on Arabic and English documents. */
   legalTitle: string | null;
@@ -201,6 +204,7 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
     rtl: language !== 'en',
     labels: l,
     ink,
+    accent: accentOf(issuer['accent'], doc.ink, doc.style),
     title: DOC_TYPE_TITLES[language][doc.docType],
     legalTitle: language === 'he' ? null : DOC_TYPE_TITLES.he[doc.docType],
     number: documentNumberLabel(doc.docType, doc.number),

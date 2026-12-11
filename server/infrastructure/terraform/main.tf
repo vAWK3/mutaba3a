@@ -1159,6 +1159,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1614 (epic MUT-1611): issued-document PDFs in the second look; off = the first look.
+        dynamic "env" {
+          for_each = var.document_look_v2 ? { DOCUMENT_LOOK_V2 = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1240 (ADR-470): the support desk's person-facing routes; off = they answer 404 (the operator's desk stays on).
         dynamic "env" {
           for_each = var.support_desk ? { SUPPORT_DESK_ENABLED = "true" } : {}

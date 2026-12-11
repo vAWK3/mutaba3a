@@ -56,6 +56,8 @@ export interface PdfLabels {
   digitallySigned: string;
   draftUnsigned: string;
   signHere: string;
+  /** MUT-1614: page 2 onwards, after the title in the running header (Arabic is a draft until the pass). */
+  continued: string;
 }
 
 export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
@@ -104,6 +106,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     digitallySigned: 'נחתם דיגיטלית',
     draftUnsigned: 'טיוטה · לא נחתם',
     signHere: 'חתימה',
+    continued: 'המשך',
   },
   ar: {
     no: 'رقم',
@@ -150,6 +153,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     digitallySigned: 'موقّع رقميًا',
     draftUnsigned: 'مسودة · غير موقّعة',
     signHere: 'التوقيع',
+    continued: 'تابع',
   },
   en: {
     no: 'No.',
@@ -196,6 +200,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     digitallySigned: 'Digitally signed',
     draftUnsigned: 'Draft · not signed',
     signHere: 'Signature',
+    continued: 'continued',
   },
 };
 

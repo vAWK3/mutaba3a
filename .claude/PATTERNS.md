@@ -3133,3 +3133,9 @@ stored columns kept up to date on every write path.
 
 ## A list cursor carries its sort (MUT-1635)
 A keyset cursor for a list with more than one order stores the sort and that sort's key (`encodeSortedCursor` / `decodeSortedCursor`); a cursor minted under another sort is refused instead of skipping or repeating rows. The order itself is one pure comparator (`compareIssued`) the memory store applies and the SQL mirrors; the store contract pages every sort and compares to the comparator.
+
+## Issued-document PDF look kit (MUT-1614)
+- Pieces live in `server/src/issuing/pdf/look.ts` (`lookKit`, panels, tables, bands); a style in `styles.ts` composes them. Colours only from `palette(accent)`.
+- RTL bidi: pass any text through the kit's `text`/`head` so `isolateNeutrals` puts an en/em dash, ellipsis, Arabic comma or semicolon in its own run; never use LRM/RLM (`fontRuns` strips them) and never `noWrap` on mixed RTL text (pdfmake garbles it).
+- Full-bleed colour goes in `background(page, size)` (bands) or a table with negative margins (Modern's header). The closing (totals, payment, transfer, notes, signature) is one `unbreakable` stack so it never splits across pages.
+- Tests read words, not phrases: mixed RTL text extracts in visual order.

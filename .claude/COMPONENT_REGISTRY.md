@@ -2975,3 +2975,6 @@ Tests: `src/lib/pricing/__tests__/plans.test.ts`, `src/pages/landing/__tests__/P
 
 ## IssuedSelectionBar and BulkSendDrawer (MUT-1595, epic MUT-1585)
 - `IssuedSelectionBar`: the documents list's floating bar (count, Select all, Clear, Download, Send). `BulkSendDrawer`: the confirmation, progress and result of a bulk send. State in `IssuedDocumentsTable`; pure parts in `data/issuedBulkSend.ts` and `data/issuedZip.ts`. The selection is `useReceiptSelection`.
+
+## Issued-document look kit (MUT-1614, epic MUT-1611)
+`server/src/issuing/pdf/look.ts`: `palette`, `mixWithWhite`, `isolateNeutrals`, `lookKit` (text/head/num/label/row), `heading`, `businessBlock`, `customerBlock`, `fromBlock`, `metaTable`, `figuresStrip`, `linesTable`, `totalsPanel`, `labelledGrid`, `transferPanel`, `paymentPanel`, `notesBlock`, `noticeBox`, `signatureArea`, `background`, `footerOverBand`, `runningHeader`, `lookFrame`. Used by `styles.ts` when `DOCUMENT_LOOK_V2` is on; the letterhead preview (MUT-1615) renders through the same path. Tests: `pdf/__tests__/look.test.ts`.
