@@ -162,12 +162,13 @@ describe('the seat limit (AC4: owner + 5 staff)', () => {
     expect((await invite(h, rana, firmId, 'staff4@studio.ps', 'SUBMITTER')).status).toBe(202);
   });
 
-  it('gives a firm whose owner is not on the Firm plan no staff seats (Business: 0)', async () => {
+  it('gives a firm whose owner is on the Business plan 2 staff seats (MUT-959, B4)', async () => {
     const { h, rana, firmId } = await firmHarness();
     expect((await h.app.request('/admin/v1/billing/grants', json({ userId: rana.userId, tier: 'BUSINESS', reason: 'x' }, ADMIN))).status).toBe(201);
+    for (const n of [1, 2]) expect((await invite(h, rana, firmId, `s${n}@studio.ps`)).status).toBe(202);
     const res = await invite(h, rana, firmId, 'a@studio.ps');
     expect(res.status).toBe(409);
-    expect(await errorOf(res)).toMatchObject({ code: 'PLAN_LIMIT', details: { limit: 'members', plan: 'business', cap: 0, nextPlan: 'firm' } });
+    expect(await errorOf(res)).toMatchObject({ code: 'PLAN_LIMIT', details: { limit: 'members', plan: 'business', cap: 2, nextPlan: 'firm' } });
     expect((await invite(h, rana, firmId, 'partner@studio.ps', 'OWNER')).status).toBe(202);
   });
 

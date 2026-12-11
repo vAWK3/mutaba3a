@@ -191,14 +191,14 @@ describe('an OWNER', () => {
   });
 });
 
-describe('roles are inert when firm features are off (firm-books-tests.md row 19)', () => {
-  it('a member whose stored role is SUBMITTER behaves as before once firm features are off', async () => {
+describe('a SUBMITTER keeps their role when team features go off (MUT-959 D6; overrides firm-books-tests.md row 19)', () => {
+  it('still sees only their own expenses and can’t take the records file once firm features are off', async () => {
     const { h, firm, rana, omar, addExpense } = await setup();
     await addExpense(rana, 'Court fee');
     expect((await h.app.request(`/admin/v1/organizations/${firm.id}`, json({ firmEnabled: false }, admin, 'PATCH'))).status).toBe(200);
-    expect((await read(await h.app.request('/v1/expenses', { headers: omar.on() }))).items).toHaveLength(1);
+    expect((await read(await h.app.request('/v1/expenses', { headers: omar.on() }))).items).toHaveLength(0);
     expect((await h.app.request('/v1/expense-categories', json({ name: 'Mine' }, omar.on(idem())))).status).toBe(201);
-    expect((await h.app.request('/v1/records-export', { headers: omar.on() })).status).toBe(200);
+    expect((await h.app.request('/v1/records-export', { headers: omar.on() })).status).toBe(403);
   });
 });
 

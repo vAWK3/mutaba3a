@@ -65,8 +65,10 @@ describe('firmRoleOf (R1)', () => {
     }
   });
 
-  it('is null everywhere else (roles inert, firm-books-tests.md row 19), and for an accountant', () => {
-    for (const role of FIRM_ROLES) expect(firmRoleOf(PLAIN, role)).toBeNull();
+  it('is null for an OWNER without team features and for an accountant; a BOOKKEEPER or SUBMITTER keeps theirs (MUT-959 D6, overrides firm-books-tests.md row 19)', () => {
+    expect(firmRoleOf(PLAIN, 'OWNER')).toBeNull();
+    expect(firmRoleOf(PLAIN, 'BOOKKEEPER')).toBe('BOOKKEEPER');
+    expect(firmRoleOf(PLAIN, 'SUBMITTER')).toBe('SUBMITTER');
     expect(firmRoleOf(FIRM, null)).toBeNull();
   });
 });

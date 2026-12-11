@@ -4429,7 +4429,7 @@ export interface paths {
                         "application/json": components["schemas"]["FirmInviteSent"];
                     };
                 };
-                /** @description ROLE_NOT_PERMITTED { domain: members }: not the firm’s OWNER */
+                /** @description ROLE_NOT_PERMITTED { domain: members }: not the firm’s OWNER; TEAM_ACCESS_REQUIRED: the owner lacks team access */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -4438,7 +4438,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description PLAN_LIMIT { limit: members }; CONFLICT reason NOT_FIRM or MANAGED_IN_MALAFAT */
+                /** @description PLAN_LIMIT { limit: members }; CONFLICT reason NOT_FIRM, PERSONAL_PROFILE, NOT_BUSINESS or MANAGED_IN_MALAFAT */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4506,7 +4506,7 @@ export interface paths {
                         "application/json": components["schemas"]["FirmInviteSent"];
                     };
                 };
-                /** @description ROLE_NOT_PERMITTED { domain: members } */
+                /** @description ROLE_NOT_PERMITTED { domain: members }; TEAM_ACCESS_REQUIRED: the owner lacks team access */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -4524,7 +4524,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description PLAN_LIMIT { limit: members }; CONFLICT reason NOT_FIRM or MANAGED_IN_MALAFAT */
+                /** @description PLAN_LIMIT { limit: members }; CONFLICT reason NOT_FIRM, PERSONAL_PROFILE, NOT_BUSINESS or MANAGED_IN_MALAFAT */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4581,7 +4581,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description ROLE_NOT_PERMITTED { domain: members } */
+                /** @description ROLE_NOT_PERMITTED { domain: members }; TEAM_ACCESS_REQUIRED: the owner lacks team access */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -4599,7 +4599,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT reason NOT_FIRM or MANAGED_IN_MALAFAT */
+                /** @description CONFLICT reason NOT_FIRM, PERSONAL_PROFILE, NOT_BUSINESS or MANAGED_IN_MALAFAT */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4648,7 +4648,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description ROLE_NOT_PERMITTED { domain: members } */
+                /** @description ROLE_NOT_PERMITTED { domain: members }; TEAM_ACCESS_REQUIRED: the owner lacks team access */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -4666,7 +4666,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT reason LAST_OWNER, CREATOR, NOT_FIRM or MANAGED_IN_MALAFAT */
+                /** @description CONFLICT reason LAST_OWNER, CREATOR, NOT_FIRM, PERSONAL_PROFILE, NOT_BUSINESS or MANAGED_IN_MALAFAT */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4707,7 +4707,7 @@ export interface paths {
                         "application/json": components["schemas"]["MemberRole"];
                     };
                 };
-                /** @description ROLE_NOT_PERMITTED { domain: members } */
+                /** @description ROLE_NOT_PERMITTED { domain: members }; TEAM_ACCESS_REQUIRED: the owner lacks team access */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -4725,7 +4725,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT reason LAST_OWNER, CREATOR, NOT_FIRM or MANAGED_IN_MALAFAT */
+                /** @description CONFLICT reason LAST_OWNER, CREATOR, NOT_FIRM, PERSONAL_PROFILE, NOT_BUSINESS or MANAGED_IN_MALAFAT */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4956,7 +4956,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT reason NOT_FIRM or MANAGED_IN_MALAFAT */
+                /** @description CONFLICT reason NOT_FIRM, PERSONAL_PROFILE, NOT_BUSINESS or MANAGED_IN_MALAFAT */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -5031,7 +5031,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT reason NOT_FIRM or MANAGED_IN_MALAFAT */
+                /** @description CONFLICT reason NOT_FIRM, PERSONAL_PROFILE, NOT_BUSINESS or MANAGED_IN_MALAFAT */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -55952,6 +55952,7 @@ export interface components {
             type: "PERSONAL" | "BUSINESS" | null;
             version: number;
             firm: boolean;
+            team: boolean;
             managedInMalafat: boolean;
             role: components["schemas"]["MembershipRole"];
             requireApproval: boolean;
@@ -66974,7 +66975,7 @@ export interface components {
             };
             scheduled: {
                 /** @enum {string} */
-                plan: "starter" | "solo" | "business" | "firm";
+                plan: "starter" | "solo" | "business" | "firm" | "accountant";
                 /** @enum {string} */
                 field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
                 value: number;
@@ -66985,7 +66986,7 @@ export interface components {
                 /** Format: uuid */
                 id: string;
                 /** @enum {string} */
-                plan: "starter" | "solo" | "business" | "firm";
+                plan: "starter" | "solo" | "business" | "firm" | "accountant";
                 /** @enum {string} */
                 field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
                 value: number;
@@ -67007,7 +67008,7 @@ export interface components {
                 /** Format: uuid */
                 id: string;
                 /** @enum {string} */
-                plan: "starter" | "solo" | "business" | "firm";
+                plan: "starter" | "solo" | "business" | "firm" | "accountant";
                 /** @enum {string} */
                 field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
                 value: number;
@@ -67032,7 +67033,7 @@ export interface components {
             };
             scheduled: {
                 /** @enum {string} */
-                plan: "starter" | "solo" | "business" | "firm";
+                plan: "starter" | "solo" | "business" | "firm" | "accountant";
                 /** @enum {string} */
                 field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
                 value: number;
@@ -67043,7 +67044,7 @@ export interface components {
                 /** Format: uuid */
                 id: string;
                 /** @enum {string} */
-                plan: "starter" | "solo" | "business" | "firm";
+                plan: "starter" | "solo" | "business" | "firm" | "accountant";
                 /** @enum {string} */
                 field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
                 value: number;

@@ -48,15 +48,15 @@ describe('the cap by plan', () => {
     }
   });
 
-  it.each(['BUSINESS', 'FIRM'] as const)('%s: two partners at cap − 1, at the cap, and one over', async (tier) => {
+  // MUT-959 (B4): Business 2 co-owners, Firm 3.
+  it.each([['BUSINESS', 2], ['FIRM', 3]] as const)('%s: its partners at cap − 1, at the cap, and one over', async (tier, partners) => {
     const h = harness();
     const { o, profileId } = await owner(h, tier);
-    expect((await profileIn(h, o, profileId)).ownerLimit).toBe(3);
-    expect((await invite(h, o, profileId, 'a@studio.ps')).status).toBe(201);
-    expect((await invite(h, o, profileId, 'b@studio.ps')).status).toBe(201);
-    const over = await invite(h, o, profileId, 'c@studio.ps');
+    expect((await profileIn(h, o, profileId)).ownerLimit).toBe(partners + 1);
+    for (let i = 0; i < partners; i += 1) expect((await invite(h, o, profileId, `p${i}@studio.ps`)).status).toBe(201);
+    const over = await invite(h, o, profileId, 'over@studio.ps');
     expect(over.status).toBe(409);
-    expect((await read(over)).error.details).toMatchObject({ reason: 'OWNER_LIMIT', limit: 3, plan: tier.toLowerCase() });
+    expect((await read(over)).error.details).toMatchObject({ reason: 'OWNER_LIMIT', limit: partners + 1, plan: tier.toLowerCase() });
   });
 
   it('with PAID_BUSINESS_CAPS off, every plan keeps the legacy three and no plan is named', async () => {
@@ -110,7 +110,7 @@ describe('ownerCapForPlan', () => {
     expect(ownerCapForPlan('starter', true, PLAN_LIMITS)).toBe(1);
     expect(ownerCapForPlan('solo', true, PLAN_LIMITS)).toBe(1);
     expect(ownerCapForPlan('business', true, PLAN_LIMITS)).toBe(3);
-    expect(ownerCapForPlan('firm', true, PLAN_LIMITS)).toBe(3);
+    expect(ownerCapForPlan('firm', true, PLAN_LIMITS)).toBe(4);
     expect(ownerCapForPlan('solo', false, PLAN_LIMITS)).toBeNull();
     expect(ownerCapForPlan('freelancer', true, PLAN_LIMITS)).toBeNull();
     expect(ownerCapForPlan('malafat', true, PLAN_LIMITS)).toBeNull();
