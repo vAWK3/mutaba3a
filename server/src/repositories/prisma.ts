@@ -1,5 +1,8 @@
 import { assertOpenPeriod, CLOSE_PENDING_IDS, closeAuditRow, periodLockApplies, watermarkAfterReopen } from '../close/period.js';
 import type { ReceiptAiState } from '../receipts/ai/consent.js';
+import { STATEMENT_RETENTION_MS } from '../bank-statements/retention.js';
+import { statementSummaryOf } from '../bank-statements/summary.js';
+import type { StatementReading } from '../bank-statements/types.js';
 import { userSubjectKey } from '../usage/subject.js';
 import { cantClaimCount, DESK_MIN_CANDIDATE_NET_MINOR } from '../accountants/desk-counts.js';
 import type { VatTreatment } from '../vat.js';
@@ -22,6 +25,7 @@ import { CLIENT_NAME_SCAN_MAX, clientByName } from '../income-invoices/match.js'
 import type { ApproveIncomeInvoicesInput, ApproveIncomeInvoicesResult, ExternalEntryKind, InboxApprovalCustomer, InboxApprovalItem, InboxApprovalMade, InboxApprovalRefusal, InboxPaymentFields, IncomeInvoiceApprovalRepository, IncomeInvoiceOutcome } from './ports.js';
 import { prismaBillingInvoices } from './prisma-billing-invoices.js';
 import { prismaBooksCheck } from './prisma-books-check.js';
+import { booksCheckWindowOf as parseBooksCheckWindow, type BooksCheckWindow } from '../books-check/window.js';
 import { prismaConsents } from './prisma-consents.js';
 import { prismaClientRecords } from './prisma-client-records.js';
 import { prismaTaxIdentities, syncTaxIdentityFromIssuer } from './prisma-tax-identities.js';
@@ -784,6 +788,10 @@ export class PrismaLedgerStore implements LedgerStore {
       }),
     setOfferMail: async (id, choice, at) => {
       const { count } = await this.prisma.user.updateMany({ where: { id }, data: { offerMail: choice, updatedAt: at } });
+      return count === 0 ? null : mapNullable(await this.prisma.user.findUnique({ where: { id } }), toUser);
+    },
+    setBooksCheckWindow: async (id, window, at) => {
+      const { count } = await this.prisma.user.updateMany({ where: { id }, data: { booksCheckWindow: window, updatedAt: at } });
       return count === 0 ? null : mapNullable(await this.prisma.user.findUnique({ where: { id } }), toUser);
     },
     setLocale: async (id, locale, at) => {
@@ -6489,7 +6497,7 @@ export class PrismaLedgerStore implements LedgerStore {
           const v = change.value;
           const data = {
             choice: v.choice, categoryId: v.categoryId, customerId: v.customerId, linkKind: v.link?.kind ?? null, linkId: v.link?.id ?? null,
-            description: v.description, occurredOn: v.occurredOn, sign: v.sign, updatedAt: at, updatedBy: by,
+            description: v.description, occurredOn: v.occurredOn, sign: v.sign, targetProfileId: v.targetProfileId ?? null, updatedAt: at, updatedBy: by,
           };
           await tx.bankStatementChoice.upsert({ where: { readId_rowKey: { readId, rowKey: change.rowKey } }, create: { readId, rowKey: change.rowKey, ...data }, update: data });
         }
@@ -6522,7 +6530,7 @@ export class PrismaLedgerStore implements LedgerStore {
         // One upload at a time per profile and file, so the same file sent twice at once is one read.
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`bank_statement_read:${input.organizationId}:${input.fileSha256}`}))`;
         const live = await tx.bankStatementRead.findFirst({
-          where: { organizationId: input.organizationId, fileSha256: input.fileSha256, status: { not: 'FAILED' }, expiresAt: { gt: input.at } },
+          where: { organizationId: input.organizationId, fileSha256: input.fileSha256, status: { not: 'FAILED' }, OR: [{ expiresAt: null }, { expiresAt: { gt: input.at } }] },
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         });
         if (live) return { kind: 'exists' as const, record: toStatementRead(live) };
@@ -6578,7 +6586,7 @@ export class PrismaLedgerStore implements LedgerStore {
           result: outcome.status === 'DONE' ? (outcome.result as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
           failReason: outcome.status === 'FAILED' ? outcome.failReason : null,
           windows: [], leaseUntil: null, version: { increment: 1 }, updatedAt: at,
-          ...(outcome.status === 'DONE' ? { pagesDone: outcome.pagesDone, pagesTotal: outcome.pagesTotal, paymentAccountId: outcome.paymentAccountId ?? null } : {}),
+          ...(outcome.status === 'DONE' ? { pagesDone: outcome.pagesDone, pagesTotal: outcome.pagesTotal, paymentAccountId: outcome.paymentAccountId ?? null, ...summaryColumns(outcome.result) } : {}),
         },
       });
       return count === 1 ? 'saved' : 'stale';
@@ -6603,7 +6611,7 @@ export class PrismaLedgerStore implements LedgerStore {
     listFor: async (organizationId, limit) =>
       (await this.prisma.bankStatementRead.findMany({ where: { organizationId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit })).map(toStatementRead),
     listExpired: async (at, limit) =>
-      (await this.prisma.bankStatementRead.findMany({ where: { expiresAt: { lte: at } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: limit })).map(toStatementRead),
+      (await this.prisma.bankStatementRead.findMany({ where: { expiresAt: { lte: at }, status: { not: 'CONFIRMED' } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: limit })).map(toStatementRead),
     remove: async (organizationId, id) => {
       const row = await this.prisma.bankStatementRead.findFirst({ where: { id, organizationId } });
       if (!row) return null;
@@ -8999,6 +9007,7 @@ function toUser(row: Prisma.UserGetPayload<object>): UserRecord {
     accountantAt: row.accountantAt,
     monthlySummaryMail: monthlySummaryChoiceOf(row.monthlySummaryMail),
     getStartedDismissedAt: row.getStartedDismissedAt,
+    booksCheckWindow: booksCheckWindowOf(row.booksCheckWindow),
     phone: row.phone,
     offerMail: row.offerMail === 'OFF' ? 'OFF' : null,
     mailPrefs: mailPrefsOf(row.mailPrefs),
@@ -9011,6 +9020,11 @@ function toUser(row: Prisma.UserGetPayload<object>): UserRecord {
 /** MUT-535: an unknown stored value reads as the default rather than failing every read of the person. */
 function monthlySummaryChoiceOf(value: string | null): MonthlySummaryChoice | null {
   return value !== null && (MONTHLY_SUMMARY_CHOICES as readonly string[]).includes(value) ? (value as MonthlySummaryChoice) : null;
+}
+
+/** MUT-1654: an unknown stored value reads as the default. */
+function booksCheckWindowOf(value: string | null): BooksCheckWindow | null {
+  return parseBooksCheckWindow(value);
 }
 
 function closureOf(row: Prisma.UserGetPayload<object>): UserRecord['closure'] {
@@ -9840,6 +9854,7 @@ function toStatementChoice(row: Prisma.BankStatementChoiceGetPayload<object>): S
     description: row.description,
     occurredOn: row.occurredOn as StatementChoiceRecord['occurredOn'],
     sign: row.sign as StatementChoiceRecord['sign'],
+    targetProfileId: row.targetProfileId,
     updatedAt: row.updatedAt,
   };
 }
@@ -9867,9 +9882,24 @@ function toStatementRead(row: Prisma.BankStatementReadGetPayload<object>): BankS
     version: row.version,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
+    periodFrom: row.periodFrom ? row.periodFrom.toISOString().slice(0, 10) : null,
+    periodTo: row.periodTo ? row.periodTo.toISOString().slice(0, 10) : null,
+    totalMinor: row.totalMinor === null ? null : row.totalMinor.toString(),
+    summaryCurrency: row.summaryCurrency,
     confirmId: row.confirmId,
     confirmedAt: row.confirmedAt,
     paymentAccountId: row.paymentAccountId,
+  };
+}
+
+/** MUT-1495 (ADR-510 d5): the summary columns of a finished read (bank-statements/summary.ts). */
+function summaryColumns(reading: StatementReading) {
+  const s = statementSummaryOf(reading);
+  return {
+    periodFrom: s.periodFrom ? new Date(`${s.periodFrom}T00:00:00.000Z`) : null,
+    periodTo: s.periodTo ? new Date(`${s.periodTo}T00:00:00.000Z`) : null,
+    totalMinor: s.totalMinor === null ? null : BigInt(s.totalMinor),
+    summaryCurrency: s.currency,
   };
 }
 
@@ -9924,43 +9954,50 @@ async function confirmStatementTx(tx: Tx, input: ConfirmStatementInput): Promise
   if ((row.status !== 'DONE' && row.status !== 'REVIEW') || !row.result) return { kind: 'not_ready', record: toStatementRead(row) };
   if (row.version !== input.expectedVersion) return { kind: 'stale', record: toStatementRead(row) };
   // MUT-1200 (D2, D11): an expense row dated in a closed month refuses the whole Confirm (nothing is written); income, links and skips are never locked.
-  const expenseDates = input.entries.flatMap((e) => (e.kind === 'expense' ? [e.expense.occurredOn] : []));
-  if (expenseDates.length > 0) await lockOpenPeriod(tx, organizationId, expenseDates);
+  // MUT-1358: checked in each row's own profile, in id order.
+  const datesByProfile = new Map<string, string[]>();
+  for (const e of input.entries) if (e.kind === 'expense') datesByProfile.set(e.targetProfileId ?? organizationId, [...(datesByProfile.get(e.targetProfileId ?? organizationId) ?? []), e.expense.occurredOn]);
+  for (const profileId of [...datesByProfile.keys()].sort()) await lockOpenPeriod(tx, profileId, datesByProfile.get(profileId)!);
 
   const confirm = await tx.bankStatementConfirm.create({
     data: { id: confirmId, organizationId, readId, statementMonth: input.statementMonth, requestKey: input.requestKey, counts: input.counts as unknown as Prisma.InputJsonValue, confirmedByUserId: userId, confirmedAt: at, paymentAccountId: input.paymentAccountId ?? null },
   });
-  const made: StatementConfirmMade = { confirmId, expenseIds: [], paymentIds: [], linkedExpenseIds: [] };
-  const keys: Array<{ rowKeySha256: string; entryKind: string; entryId: string | null }> = [];
+  const made: StatementConfirmMade = { confirmId, expenseIds: [], paymentIds: [], linkedExpenseIds: [], profileOf: {} };
+  const keys: Array<{ organizationId: string; rowKeySha256: string; entryKind: string; entryId: string | null }> = [];
   for (const entry of input.entries) {
+    // MUT-1358: a row goes to its own profile (absent: the upload's); the Confirm itself stays the upload's.
+    const target = entry.targetProfileId ?? organizationId;
     if (entry.kind === 'expense') {
-      const expense = await createExpenseRow(tx, { ...entry.expense, organizationId, createdByUserId: userId, captureSource: STATEMENT_CAPTURE_SOURCE, statementConfirmId: confirmId }, at);
+      const expense = await createExpenseRow(tx, { ...entry.expense, organizationId: target, createdByUserId: userId, captureSource: STATEMENT_CAPTURE_SOURCE, statementConfirmId: confirmId }, at);
       made.expenseIds.push(expense.id);
-      keys.push({ rowKeySha256: entry.rowKeySha256, entryKind: 'expense', entryId: expense.id });
+      made.profileOf![expense.id] = target;
+      keys.push({ organizationId: target, rowKeySha256: entry.rowKeySha256, entryKind: 'expense', entryId: expense.id });
     } else if (entry.kind === 'income') {
       const { payment } = await createPaymentTx(
         tx,
-        { ...entry.income, organizationId, createdByUserId: userId, captureSource: STATEMENT_CAPTURE_SOURCE, statementConfirmId: confirmId, reference: null, receiptNumber: null, replacesPaymentId: null, origin: 'CAPTURE', allocations: [], clientRequestKey: null },
+        { ...entry.income, organizationId: target, createdByUserId: userId, captureSource: STATEMENT_CAPTURE_SOURCE, statementConfirmId: confirmId, reference: null, receiptNumber: null, replacesPaymentId: null, origin: 'CAPTURE', allocations: [], clientRequestKey: null },
         at,
       );
       made.paymentIds.push(payment.id);
-      keys.push({ rowKeySha256: entry.rowKeySha256, entryKind: 'income', entryId: payment.id });
+      made.profileOf![payment.id] = target;
+      keys.push({ organizationId: target, rowKeySha256: entry.rowKeySha256, entryKind: 'income', entryId: payment.id });
     } else if (entry.kind === 'link') {
       // The expense's own lock, as an edit or a receipt takes it; a mark only (no version move: it is not an edit).
-      if (!(await lockLiveExpense(tx, organizationId, entry.expenseId))) throw new StatementLinkGone(entry.expenseId);
-      await tx.expense.updateMany({ where: { id: entry.expenseId, organizationId }, data: { statementLinkConfirmId: confirmId } });
+      if (!(await lockLiveExpense(tx, target, entry.expenseId))) throw new StatementLinkGone(entry.expenseId);
+      await tx.expense.updateMany({ where: { id: entry.expenseId, organizationId: target }, data: { statementLinkConfirmId: confirmId } });
       made.linkedExpenseIds.push(entry.expenseId);
-      keys.push({ rowKeySha256: entry.rowKeySha256, entryKind: 'link', entryId: entry.expenseId });
+      made.profileOf![entry.expenseId] = target;
+      keys.push({ organizationId: target, rowKeySha256: entry.rowKeySha256, entryKind: 'link', entryId: entry.expenseId });
     } else {
-      keys.push({ rowKeySha256: entry.rowKeySha256, entryKind: 'skip', entryId: null });
+      keys.push({ organizationId: target, rowKeySha256: entry.rowKeySha256, entryKind: 'skip', entryId: null });
     }
   }
   // A key already recorded stays its first Confirm's (Undo of this one must not take it away).
   await tx.bankStatementRowKey.createMany({
-    data: keys.map((k) => ({ organizationId, rowKeySha256: k.rowKeySha256, statementMonth: input.statementMonth, entryKind: k.entryKind, entryId: k.entryId, confirmedAt: at, confirmId })),
+    data: keys.map((k) => ({ organizationId: k.organizationId, rowKeySha256: k.rowKeySha256, statementMonth: input.statementMonth, entryKind: k.entryKind, entryId: k.entryId, confirmedAt: at, confirmId })),
     skipDuplicates: true,
   });
-  const updated = await tx.bankStatementRead.update({ where: { id: readId }, data: { status: 'CONFIRMED', confirmId, confirmedAt: at, windows: [], version: { increment: 1 }, updatedAt: at } });
+  const updated = await tx.bankStatementRead.update({ where: { id: readId }, data: { status: 'CONFIRMED', confirmId, confirmedAt: at, expiresAt: null, windows: [], version: { increment: 1 }, updatedAt: at } });
   const events = input.audit(made);
   if (events.length > 0) await tx.auditEvent.createMany({ data: auditRows(events, at) });
   return { kind: 'confirmed', record: toStatementRead(updated), confirm: toStatementConfirm(confirm), made };
@@ -9977,26 +10014,31 @@ async function undoStatementConfirmTx(tx: Tx, input: UndoStatementConfirmInput):
   const tooLate = () => new StatementUndoTooLate(toStatementRead(row));
 
   // The entries' own locks, in id order (an edit, a delete and a receipt take the expense's; an allocation the payment's).
-  const expenses = await tx.$queryRaw<Array<{ id: string; deletedAt: Date | null; version: number; receiptWaived: boolean }>>`
-    SELECT "id", "deletedAt", "version", "receiptWaived" FROM "expenses" WHERE "organizationId" = ${organizationId}::uuid AND "statementConfirmId" = ${confirmId}::uuid ORDER BY "id" FOR NO KEY UPDATE`;
+  const expenses = await tx.$queryRaw<Array<{ id: string; organizationId: string; deletedAt: Date | null; version: number; receiptWaived: boolean }>>`
+    SELECT "id", "organizationId"::text AS "organizationId", "deletedAt", "version", "receiptWaived" FROM "expenses" WHERE "statementConfirmId" = ${confirmId}::uuid ORDER BY "id" FOR NO KEY UPDATE`;
   if (expenses.some((e) => e.deletedAt !== null || e.version !== 1 || e.receiptWaived)) throw tooLate();
   const expenseIds = expenses.map((e) => e.id);
-  if (expenseIds.length > 0 && (await tx.expenseReceipt.count({ where: { organizationId, expenseId: { in: expenseIds }, deletedAt: null } })) > 0) throw tooLate();
-  const payments = await tx.$queryRaw<Array<{ id: string; status: string; origin: string; version: number; allocatedMinor: bigint }>>`
-    SELECT "id", "status"::text AS "status", "origin"::text AS "origin", "version", "allocatedMinor" FROM "payments" WHERE "organizationId" = ${organizationId}::uuid AND "statementConfirmId" = ${confirmId}::uuid ORDER BY "id" FOR UPDATE`;
+  if (expenseIds.length > 0 && (await tx.expenseReceipt.count({ where: { expenseId: { in: expenseIds }, deletedAt: null } })) > 0) throw tooLate();
+  const payments = await tx.$queryRaw<Array<{ id: string; organizationId: string; status: string; origin: string; version: number; allocatedMinor: bigint }>>`
+    SELECT "id", "organizationId"::text AS "organizationId", "status"::text AS "status", "origin"::text AS "origin", "version", "allocatedMinor" FROM "payments" WHERE "statementConfirmId" = ${confirmId}::uuid ORDER BY "id" FOR UPDATE`;
   if (payments.some((p) => p.status !== 'POSTED' || p.origin !== 'CAPTURE' || p.version !== 1 || p.allocatedMinor !== 0n)) throw tooLate();
   const paymentIds = payments.map((p) => p.id);
-  if (paymentIds.length > 0 && (await tx.externalInvoice.count({ where: { organizationId, entryKind: 'RECEIVED', entryId: { in: paymentIds }, removedAt: null } })) > 0) throw tooLate();
+  if (paymentIds.length > 0 && (await tx.externalInvoice.count({ where: { entryKind: 'RECEIVED', entryId: { in: paymentIds }, removedAt: null } })) > 0) throw tooLate();
 
   if (expenseIds.length > 0) await tx.expense.updateMany({ where: { id: { in: expenseIds } }, data: { deletedAt: at, version: { increment: 1 }, updatedAt: at } });
   // Reversed as an undone capture (MUT-61): gone from the feeds and statements as if never recorded; the number stays used.
   for (const id of paymentIds) if (!(await markReversedTx(tx, id, 1, CAPTURE_UNDO_REASON, null, at))) throw tooLate();
-  const linked = await tx.expense.findMany({ where: { organizationId, statementLinkConfirmId: confirmId }, select: { id: true }, orderBy: { id: 'asc' } });
-  await tx.expense.updateMany({ where: { organizationId, statementLinkConfirmId: confirmId }, data: { statementLinkConfirmId: null } });
-  await tx.bankStatementRowKey.deleteMany({ where: { organizationId, confirmId } });
+  // MUT-1358: the Confirm's entries may be in several profiles; its id is unique to this read, so no profile filter.
+  const linked = await tx.expense.findMany({ where: { statementLinkConfirmId: confirmId }, select: { id: true, organizationId: true }, orderBy: { id: 'asc' } });
+  await tx.expense.updateMany({ where: { statementLinkConfirmId: confirmId }, data: { statementLinkConfirmId: null } });
+  await tx.bankStatementRowKey.deleteMany({ where: { confirmId } });
   const confirm = await tx.bankStatementConfirm.update({ where: { id: confirmId }, data: { undoneAt: at } });
-  const updated = await tx.bankStatementRead.update({ where: { id: readId }, data: { status: 'REVIEW', confirmId: null, confirmedAt: null, version: { increment: 1 }, updatedAt: at } });
-  const made: StatementConfirmMade = { confirmId, expenseIds, paymentIds, linkedExpenseIds: linked.map((l) => l.id) };
+  const updated = await tx.bankStatementRead.update({ where: { id: readId }, data: { status: 'REVIEW', confirmId: null, confirmedAt: null, expiresAt: new Date(at.getTime() + STATEMENT_RETENTION_MS), version: { increment: 1 }, updatedAt: at } });
+  const profileOf: Record<string, string> = {};
+  for (const e of expenses) profileOf[e.id] = e.organizationId;
+  for (const p of payments) profileOf[p.id] = p.organizationId;
+  for (const l of linked) profileOf[l.id] = l.organizationId;
+  const made: StatementConfirmMade = { confirmId, expenseIds, paymentIds, linkedExpenseIds: linked.map((l) => l.id), profileOf };
   const events = input.audit(made);
   if (events.length > 0) await tx.auditEvent.createMany({ data: auditRows(events, at) });
   return { kind: 'undone', record: toStatementRead(updated), confirm: toStatementConfirm(confirm), made };

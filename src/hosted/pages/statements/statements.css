@@ -34,3 +34,28 @@
   .hp-stmt-item, .hp-stmt-needs-item { grid-template-columns: 1fr; }
   .hp-stmt-amount { align-items: flex-start; }
 }
+
+/* MUT-1496: the statements archive (table and grid, thumbnail, preview drawer). Tokens and logical properties only. */
+.hp-stmt-toolbar { display: flex; justify-content: flex-end; margin-block-end: var(--space-3); }
+.hp-stmt-issued { display: inline-flex; align-items: center; gap: var(--space-3); }
+.hp-stmt-account { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+.hp-stmt-mark-icon { inline-size: 12px; block-size: 12px; vertical-align: -2px; }
+.hp-stmt-thumb { display: flex; align-items: center; justify-content: center; inline-size: 2.25rem; block-size: 2.75rem; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; flex: none; }
+.hp-stmt-thumb img { inline-size: 100%; block-size: 100%; object-fit: cover; object-position: top; }
+.hp-stmt-thumb-plain { inline-size: 1.25rem; block-size: 1.25rem; color: var(--muted); }
+.hp-stmt-thumb-large { inline-size: 100%; block-size: auto; aspect-ratio: 3 / 4; border-radius: var(--radius-md); }
+.hp-stmt-thumb-large .hp-stmt-thumb-plain { inline-size: 2rem; block-size: 2rem; }
+.hp-stmt-thumb-button { display: inline-flex; padding: 0; border: 0; background: none; cursor: pointer; min-inline-size: 44px; min-block-size: 44px; align-items: center; justify-content: center; }
+.hp-stmt-row-actions { display: inline-flex; align-items: center; gap: var(--space-1); flex-wrap: wrap; justify-content: flex-end; }
+.hp-stmt-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: var(--space-3); }
+.hp-stmt-card { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; background: var(--surface); }
+.hp-stmt-card-thumb { display: block; padding: 0; border: 0; background: none; cursor: pointer; inline-size: 100%; }
+.hp-stmt-card-thumb .hp-stmt-thumb { border-radius: 0; border-width: 0 0 1px; }
+.hp-stmt-card-body { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3); flex: 1; }
+.hp-stmt-card-total { font-weight: 600; }
+.hp-stmt-card .hp-stmt-row-actions { justify-content: flex-start; padding: 0 var(--space-2) var(--space-2); }
+.hp-stmt-preview { display: flex; flex-direction: column; gap: var(--space-3); }
+.hp-stmt-facts { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-3); margin: 0; }
+.hp-stmt-facts dt { color: var(--muted); font-size: var(--text-label); }
+.hp-stmt-facts dd { margin: 0; }
+.hp-stmt-preview-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }

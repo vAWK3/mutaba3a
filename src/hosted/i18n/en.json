@@ -1426,6 +1426,7 @@
       "tabCount": "Books check · {n}",
       "checked": "Checked {d}",
       "again": "Check again",
+      "window": { "label": "Period", "MONTH": "This month", "M3": "Last 3 months", "M12": "Last 12 months" },
       "now": "Check now",
       "exactN": "{n} exact",
       "needN": "{n} need you",
@@ -1989,6 +1990,7 @@
           }
         },
         "starter": {
+          "heading": "You're now on Starter",
           "title": "On Starter",
           "allocation_api": "Allocation numbers by hand",
           "businesses": "{used} businesses → {cap}",
@@ -6519,6 +6521,22 @@
       "kindBank": "Account ••{last4}",
       "untitled": "Statement",
       "deletesOn": "Deleted on {date}",
+      "table": "Table",
+      "grid": "Grid",
+      "viewLabel": "View",
+      "issued": "Issued",
+      "period": "Period",
+      "account": "Account",
+      "total": "Total",
+      "openFile": "Open file",
+      "delete": "Delete",
+      "cancel": "Cancel",
+      "deleteConfirm": "Delete this statement and its file? The entries made from it stay.",
+      "deleteFailed": "Couldn't delete. Try again.",
+      "openFailed": "Couldn't open the file.",
+      "preview": "Preview",
+      "openStatement": "Open statement",
+      "noFile": "No file",
       "rowsToReview": {
         "one": "{count} row to review",
         "other": "{count} rows to review"
@@ -6569,6 +6587,8 @@
       "counts": "{e} expenses · {i} income · {l} linked · {s} skipped",
       "confirm": "Confirm",
       "confirmFailed": "Nothing was added. Try again.",
+      "profileLabel": "Profile",
+      "moveTo": "Move to {name}",
       "doneTitle": "Done",
       "fileDeleted": "The statement file is deleted.",
       "undo": "Undo",
@@ -6586,7 +6606,8 @@
       },
       "bulk": {
         "choice": "Set choice",
-        "category": "Set category"
+        "category": "Set category",
+        "profile": "Move to profile"
       },
       "failure": {
         "title": "Couldn't read this statement",

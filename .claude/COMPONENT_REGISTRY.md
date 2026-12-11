@@ -2996,3 +2996,8 @@ Tests: `src/lib/pricing/__tests__/plans.test.ts`, `src/pages/landing/__tests__/P
 
 ## Issued-document look kit (MUT-1614, epic MUT-1611)
 `server/src/issuing/pdf/look.ts`: `palette`, `mixWithWhite`, `isolateNeutrals`, `lookKit` (text/head/num/label/row), `heading`, `businessBlock`, `customerBlock`, `fromBlock`, `metaTable`, `figuresStrip`, `linesTable`, `totalsPanel`, `labelledGrid`, `transferPanel`, `paymentPanel`, `notesBlock`, `noticeBox`, `signatureArea`, `background`, `footerOverBand`, `runningHeader`, `lookFrame`. Used by `styles.ts` when `DOCUMENT_LOOK_V2` is on; the letterhead preview (MUT-1615) renders through the same path. Tests: `pdf/__tests__/look.test.ts`.
+- `PilotStarterMoment` (`src/hosted/shell/PilotStarterMoment.tsx`, MUT-1697 M2, moment `notice.pilot_starter`): the "You're now on Starter" drawer after the grace; reuses `Figures` (PilotRecapMoment), `StarterDrops` (PilotRecapCard) and `Scene motion="pilot-ended-settle"`. `usePilotStarter` (pilotQueries) is its data hook.
+- `PilotKeptScene` (`src/hosted/components/PilotKeptScene.tsx`, MUT-1699): the paid moment's 160 px scene in Billing's done phase; `Scene motion="pilot-kept"`, `hp-scene--restrained` for a firm.
+
+## StatementsArchive, StatementThumb, StatementMark (MUT-1496, epic MUT-1493)
+- `src/hosted/pages/statements/StatementsArchive.tsx`: the Statements list as a table (`HostedTable`) or a grid, with a preview `Drawer`, row actions and `InPlaceConfirm` delete. `StatementThumb` (first page, in-view lazy, plain tile fallback) and `StatementMark` (reading / failed / rows to review; nothing when confirmed) are exported for the phone-parity and the statement page to reuse. View choice: `statementList.ts` (`mtb3a.statements.view`, per device).

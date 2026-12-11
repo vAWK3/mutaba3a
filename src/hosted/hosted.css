@@ -2641,6 +2641,8 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
    in body. The drawer's own entrance stands for the pilot-sheet motion; the rows rise 14px and fade in (350ms spring) 50ms apart
    from 180ms, the Welcome's step motion. Nothing moves after. Reduced motion: the final pose. */
 .hp-pilot-recap-sheet { display: grid; gap: var(--space-4); }
+.hp-pilot-starter-sheet { --hp-settle-delay: 300ms; }
+.hp-pilot-starter-sheet .hp-pilot-ended-art { justify-self: center; }
 .hp-pilot-recap-sheet-manager { margin: 0; color: var(--text-secondary); }
 .hp-pilot-figures { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
 .hp-pilot-figure-row { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: var(--space-2); font-size: var(--text-body); }
@@ -2778,9 +2780,51 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 @keyframes hp-gm-limit { from { opacity: 1; } to { opacity: 0.55; } }
 @keyframes hp-gm-confetti { from { translate: var(--dx) var(--dy); scale: 0; opacity: 0; } to { translate: 0 0; scale: 1; opacity: 1; } }
 
+/* MUT-1699: the scene sits centred above the banner (the same 160 px slot ChangePlan gives plan-upgraded). */
+.hp-pilot-kept { display: grid; justify-items: center; }
+
+/* MUT-1699 (docs/design/motion/2026-12-11-pilot-end/ANIMATION-SPEC.md section 13, 1.2 s once): the desk's sheet and receipt settle,
+   the next month's dots appear (the art is mirrored for RTL, so the stagger needs no override), the nuqta lands on the
+   sheet, then the sparkles. Playful: overshoot on the dots, the nuqta's hop and the sparkles. `hp-scene--restrained` (a
+   firm): spring only, no sparkles. Individual transform properties; reduced motion shows the still (the art). */
+.hp-scene--pilot-kept [data-part="sheet"], .hp-scene--pilot-kept [data-part="receipt"] { animation: hp-pk-drop 420ms var(--ease-spring) both, hp-pu-fade 160ms linear both; }
+.hp-scene--pilot-kept [data-part="receipt"] { animation-delay: 80ms; }
+.hp-scene--pilot-kept [data-part="calendar-next"] > * { transform-box: fill-box; transform-origin: center; animation: hp-pu-pop 300ms var(--ease-overshoot) both; }
+.hp-scene--pilot-kept [data-part="next-1"] { animation-delay: 420ms; }
+.hp-scene--pilot-kept [data-part="next-2"] { animation-delay: 480ms; }
+.hp-scene--pilot-kept [data-part="next-3"] { animation-delay: 540ms; }
+.hp-scene--pilot-kept [data-part="nuqta"] { transform-box: fill-box; transform-origin: center; animation: hp-pk-land 360ms var(--ease-spring) 680ms both, hp-pk-grow 360ms var(--ease-overshoot) 680ms both, hp-pu-fade 80ms linear 680ms both; }
+.hp-scene--pilot-kept [data-part="sparkles"] > * { transform-box: fill-box; transform-origin: center; animation: hp-pu-sparkle 280ms var(--ease-overshoot) 880ms both; }
+.hp-scene--pilot-kept [data-part="sparkles"] > :nth-child(2) { animation-delay: 920ms; }
+.hp-scene--pilot-kept.hp-scene--restrained [data-part="calendar-next"] > * { animation-timing-function: var(--ease-spring); }
+.hp-scene--pilot-kept.hp-scene--restrained [data-part="nuqta"] { animation: hp-pk-land 360ms var(--ease-spring) 680ms both, hp-pk-grow 360ms var(--ease-spring) 680ms both, hp-pu-fade 80ms linear 680ms both; }
+.hp-scene--pilot-kept.hp-scene--restrained [data-part="sparkles"] { opacity: 0; }
+.hp-scene--pilot-kept.hp-scene--restrained [data-part="sparkles"] > * { animation: none; }
+@keyframes hp-pk-drop { from { translate: 0 -8px; } to { translate: 0 0; } }
+@keyframes hp-pk-land { from { translate: 0 -18px; } to { translate: 0 0; } }
+@keyframes hp-pk-grow { from { scale: 0.4; } to { scale: 1; } }
+
+/* MUT-1697 M2 (ANIMATION-SPEC section 14, 0.86 s once, spring only, both tones): the records go into the box, back to
+   front (calendar, receipt, sheet); the box settles under the load (2 px at most); the nuqta lands last. The sparkles are
+   never shown here. The track starts when the drawer's open transition ends (the page's own delay, `--hp-settle-delay`). */
+.hp-scene--pilot-ended-settle [data-part="sparkles"] { opacity: 0; }
+.hp-scene--pilot-ended-settle [data-part="calendar"], .hp-scene--pilot-ended-settle [data-part="receipt"], .hp-scene--pilot-ended-settle [data-part="sheet"] { animation: hp-pe-drop 360ms var(--ease-spring) var(--hp-settle-delay, 0ms) both; }
+.hp-scene--pilot-ended-settle [data-part="receipt"] { animation-delay: calc(var(--hp-settle-delay, 0ms) + 60ms); }
+.hp-scene--pilot-ended-settle [data-part="sheet"] { animation-delay: calc(var(--hp-settle-delay, 0ms) + 120ms); }
+.hp-scene--pilot-ended-settle [data-part="box"] { transform-box: fill-box; transform-origin: 50% 100%; animation: hp-pe-box 320ms linear calc(var(--hp-settle-delay, 0ms) + 360ms) both; }
+.hp-scene--pilot-ended-settle [data-part="nuqta"] { transform-box: fill-box; transform-origin: center; animation: hp-pe-nuqta 260ms var(--ease-spring) calc(var(--hp-settle-delay, 0ms) + 600ms) both, hp-pu-fade 80ms linear calc(var(--hp-settle-delay, 0ms) + 600ms) both; }
+@keyframes hp-pe-drop { from { translate: 0 -12px; } to { translate: 0 0; } }
+@keyframes hp-pe-box {
+  0% { scale: 1 1; animation-timing-function: var(--ease-spring); }
+  37.5% { scale: 1.01 0.964; animation-timing-function: var(--ease-spring); }
+  100% { scale: 1 1; }
+}
+@keyframes hp-pe-nuqta { from { translate: 0 -8px; scale: 0.6; } to { translate: 0 0; scale: 1; } }
+
+
 @media (prefers-reduced-motion: reduce) {
-  .hp-scene--plan-upgraded *, .hp-scene--gift-month *, .hp-scene--bill-paid * { animation: none !important; }
-  .hp-scene--plan-upgraded, .hp-scene--gift-month, .hp-scene--bill-paid { animation: hp-pu-fade 150ms linear both; }
+  .hp-scene--plan-upgraded *, .hp-scene--gift-month *, .hp-scene--bill-paid *, .hp-scene--pilot-kept *, .hp-scene--pilot-ended-settle * { animation: none !important; }
+  .hp-scene--plan-upgraded, .hp-scene--gift-month, .hp-scene--bill-paid, .hp-scene--pilot-kept, .hp-scene--pilot-ended-settle { animation: hp-pu-fade 150ms linear both; }
 }
 
 /* MUT-734 (wireframe mut-734 A): Change plan, the list and the preview in one pane; the scheduled line with Undo. */

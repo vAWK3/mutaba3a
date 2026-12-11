@@ -1,4 +1,5 @@
 import { ApiError, api, type CreateReceiptUploadResponse, type ExpenseReceipt } from '../api/client';
+import { trackPortal } from '../analytics/portalAnalytics';
 import { localFiles } from './download';
 import { isLocalBlobUrl } from '../session/localBackendContract';
 import type { ReceiptMimeType } from './receiptFileRules';
@@ -89,20 +90,27 @@ export async function uploadReceiptFile(steps: ReceiptUploadSteps, file: File): 
   }
 }
 
+/** MUT-1695 (contract 2.99.0): a receipt file stored counts once, where it went (never the file or its name). */
+async function filed(to: 'review' | 'expense', upload: Promise<ExpenseReceipt>): Promise<ExpenseReceipt> {
+  const receipt = await upload;
+  void trackPortal('receipt_filed', { to });
+  return receipt;
+}
+
 function fileBody(file: File) {
   return { filename: file.name, mimeType: file.type as ReceiptMimeType, sizeBytes: file.size };
 }
 
 /** A receipt onto an existing expense (MUT-44 §3), FILED from the start. */
 export function uploadExpenseReceipt(profileId: string, expenseId: string, file: File): Promise<ExpenseReceipt> {
-  return uploadReceiptFile(
+  return filed('expense', uploadReceiptFile(
     {
       start: () => api.startReceipt(profileId, expenseId, fileBody(file)),
       complete: (receiptId) => api.completeReceipt(profileId, expenseId, receiptId),
       remove: (receiptId) => api.deleteReceipt(profileId, expenseId, receiptId),
     },
     file,
-  );
+  ));
 }
 
 /**
@@ -110,12 +118,12 @@ export function uploadExpenseReceipt(profileId: string, expenseId: string, file:
  * for every file of a drop of three or more, lets the server check the batch as one (MUT-1092/1061).
  */
 export function uploadLibraryReceipt(profileId: string, file: File, idempotencyKey: string, batchId?: string): Promise<ExpenseReceipt> {
-  return uploadReceiptFile(
+  return filed('review', uploadReceiptFile(
     {
       start: () => api.startLibraryUpload(profileId, { ...fileBody(file), ...(batchId ? { batchId } : {}) }, idempotencyKey),
       complete: (receiptId) => api.completeLibraryReceipt(profileId, receiptId),
       remove: (receiptId) => api.deleteLibraryReceipt(profileId, receiptId),
     },
     file,
-  );
+  ));
 }

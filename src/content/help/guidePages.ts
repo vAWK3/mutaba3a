@@ -28,6 +28,11 @@ export const GUIDE_CLUSTERS: Readonly<Record<string, HelpCluster>> = {
   'see-what-you-kept': 'documents',
   'invoices-issued-elsewhere': 'documents',
   'connect-claude': 'documents',
+  // MUT-1523, MUT-1524, MUT-1455 (epic MUT-672).
+  'attach-a-receipt-on-the-portal': 'receipts',
+  'use-mtb3a-on-the-web': 'receipts',
+  'add-a-client-and-read-a-statement': 'documents',
+  'record-and-pay-a-bill': 'receipts',
 };
 
 export type GuidePageResult = { ok: true; page: HelpPage | null } | { ok: false; problems: string[] };

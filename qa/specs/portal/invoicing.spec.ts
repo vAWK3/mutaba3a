@@ -315,9 +315,13 @@ test('choosing a country whose invoicing is not available yet shows why and save
     expect(api.last('PUT', /^\/v1\/issuer$/)).toBeFalsy();
   });
 
-  await step('Choose Israel again: the notice goes and Next is on', async () => {
+  await step('Choose Israel again: the notice goes (Next then waits only for the details)', async () => {
     await page.getByLabel('Country').selectOption('IL');
     await expect(page.getByTestId('country-not-live')).toHaveCount(0);
+    // MUT-1617: Next also waits for the address, the city and a phone or an email, so give it those.
+    await page.getByLabel('Address').fill('הרמון 12, נצרת');
+    await page.getByLabel('City').fill('נצרת');
+    await page.getByLabel('Phone').fill('0501234567');
     await expect(page.getByRole('button', { name: 'Next' })).toBeEnabled();
   });
 });
@@ -461,7 +465,7 @@ test('a payment request: issued as PR-0001, settled by two invoice-receipts, and
     expect(api.last('POST', /^\/v1\/issued-documents$/)?.body).toMatchObject({ docType: 'TAX_INVOICE_RECEIPT', appliesToDocumentId: expect.any(String), payment: { method: 'BANK' } });
     await page.getByRole('link', { name: 'Issued documents' }).click();
     await page.getByRole('link', { name: /Payment request PR-0001/ }).click();
-    await expect(page.getByTestId('issued-status')).toHaveText('Partly paid');
+    await expect(page.getByTestId('issued-panel').getByTestId('issued-status')).toHaveText('Partly paid');
     await expect(page.getByTestId('payment-request-block')).toContainText('Tax invoice-receipt 1');
   });
 
@@ -475,7 +479,7 @@ test('a payment request: issued as PR-0001, settled by two invoice-receipts, and
     await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
     await page.getByRole('link', { name: 'Issued documents' }).click();
     await page.getByRole('link', { name: /Payment request PR-0001/ }).click();
-    await expect(page.getByTestId('issued-status')).toHaveText('Settled');
+    await expect(page.getByTestId('issued-panel').getByTestId('issued-status')).toHaveText('Settled');
     await expect(page.getByTestId('payment-request-pay')).toHaveCount(0);
   });
 
@@ -492,7 +496,7 @@ test('a payment request: issued as PR-0001, settled by two invoice-receipts, and
     await page.getByTestId('payment-request-cancel').click();
     await page.getByLabel('Reason (optional)').fill('sent twice');
     await page.getByTestId('payment-request-cancel-confirm').click();
-    await expect(page.getByTestId('issued-status')).toHaveText('Cancelled');
+    await expect(page.getByTestId('issued-panel').getByTestId('issued-status')).toHaveText('Cancelled');
     await expect(page.getByTestId('payment-request-cancelled')).toContainText('CX-0001');
     expect(api.last('POST', /\/cancel$/)?.body).toMatchObject({ reason: 'sent twice' });
     await page.getByRole('link', { name: 'Issued documents' }).click();
@@ -1626,7 +1630,7 @@ test('the transfer line starts with the printed account in full, sent with the p
   let drawer: Awaited<ReturnType<typeof openIssue>>;
   await step('Open Issue a document and fill a client and a line', async () => {
     drawer = await openIssue(page, api);
-    await expect(drawer.getByText('532 · 284417')).toBeVisible();
+    await expect(drawer.getByText('Transfer details · Hapoalim 12 532 · 284417')).toBeVisible();
   });
   await step('Press Issue: the transfer carries the printed account', async () => {
     await pressIssue(page);
@@ -1785,7 +1789,7 @@ test('Style and defaults asks no payment terms and no bank box, and the preview 
   const api = transferWorld();
   await step('Open the profile chip’s sheet › Invoicing › Style and defaults', async () => {
     await api.open(page, setupPath);
-    await page.getByRole('heading', { level: 2, name: 'Style and defaults' }).click();
+    await page.getByRole('button', { name: /^Step 3:/ }).click();
   });
   await step('No payment terms and no bank details field', async () => {
     await expect(page.getByLabel('Payment terms, in days')).toHaveCount(0);

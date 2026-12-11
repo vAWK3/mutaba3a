@@ -428,6 +428,8 @@ model User {
   /// MUT-675 (ADR-344): when the person dismissed the Get started card, on any device; NULL = not dismissed. The first
   /// dismissal's time is kept. The steps themselves are derived from real facts and never stored.
   getStartedDismissedAt           DateTime?
+  /// MUT-1654 (ADR-497 D11): the Books check period the person last chose: 'MONTH' | 'M3' | 'M12'; NULL = the default (M3).
+  booksCheckWindow                String?    @db.VarChar(5)
   /// ADR-279: promotional mail (the come-back offer): 'OFF' once opted out; NULL = the default (on).
   offerMail                       String?    @db.VarChar(8)
   /// MUT-615 (ADR-384): the reminder mail categories a person turned off: `{ accountantNotices?, periodNotices?, dailyCheckin?: 'OFF' }`;
@@ -3861,8 +3863,8 @@ model VatPeriodRecord {
 
 /// MUT-791: a bank or card statement being read into its transactions (epic MUT-790). The file is read two pages at a
 /// time (each window's OCR lines kept in `windows` until the last one is read), then `result` holds the rows and the rows
-/// it could not read, and `windows` is emptied. The file and the row go at `expiresAt` (7 days) or when deleted; MUT-793's
-/// Confirm deletes them too. Statement text lives only here and in the file: never in a log, Sentry or PostHog.
+/// it could not read, and `windows` is emptied. The file and the row go at `expiresAt` (7 days) or when deleted; a CONFIRMED read has no `expiresAt` (ADR-510).
+/// MUT-793's Confirm used to delete the file; it no longer does. Statement text lives only here and in the file: never in a log, Sentry or PostHog.
 model BankStatementRead {
   id               String       @id @db.Uuid
   organizationId   String       @db.Uuid
@@ -3892,10 +3894,17 @@ model BankStatementRead {
   windows          Json         @default("[]")
   /// The reading (bank-statements/types.ts StatementReading) once DONE.
   result           Json?
-  expiresAt        DateTime
+  /// NULL while CONFIRMED (MUT-1495, ADR-510: kept until the person deletes it); Undo sets it to 7 days on.
+  expiresAt        DateTime?
   version          Int          @default(1)
   createdAt        DateTime
   updatedAt        DateTime
+  /// MUT-1495 (ADR-510 d5): the archive list's summary, kept when the read finishes (bank-statements/summary.ts).
+  periodFrom       DateTime?    @db.Date
+  periodTo         DateTime?    @db.Date
+  /// The signed sum of the rows in `summaryCurrency`, minor units (negative: net money out).
+  totalMinor       BigInt?
+  summaryCurrency  String?      @db.VarChar(3)
   /// MUT-1135: the Confirm that wrote it to the books, while CONFIRMED (cleared by Undo).
   confirmId        String?      @db.Uuid
   confirmedAt      DateTime?
@@ -3919,8 +3928,8 @@ model BankStatementChoice {
   read        BankStatementRead @relation(fields: [readId], references: [id], onDelete: Cascade)
   /// The row's key (bank-statements/read.ts rowKeyOf).
   rowKey      String            @db.VarChar(64)
-  /// 'EXPENSE' | 'INCOME' | 'LINK' | 'SKIP'
-  choice      String            @db.VarChar(8)
+  /// 'EXPENSE' | 'INCOME' | 'LINK' | 'SKIP'; null: only the row's profile was chosen (MUT-1358).
+  choice      String?           @db.VarChar(8)
   categoryId  String?           @db.Uuid
   customerId  String?           @db.Uuid
   /// Only 'expense' today (the entry a LINK points to).
@@ -3930,6 +3939,8 @@ model BankStatementChoice {
   occurredOn  String?           @db.VarChar(10)
   /// 'IN' | 'OUT': only for a row the reader could not sign.
   sign        String?           @db.VarChar(3)
+  /// MUT-1358 (ADR-504): the profile the row goes to when it is not the upload's (no foreign key: checked at Confirm).
+  targetProfileId String?       @db.Uuid
   updatedAt   DateTime
   /// The user who set it (no foreign key: the row is gone within 7 days).
   updatedBy   String?           @db.Uuid

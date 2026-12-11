@@ -280,6 +280,8 @@ export type CreateReceiptUploadRequest = Schemas['CreateReceiptUploadRequest'];
 export type CreateReceiptUploadResponse = Schemas['CreateReceiptUploadResponse'];
 /** MUT-1062 (epic MUT-1055): the books check's report and its one-tap fixes. */
 export type BooksCheckLatest = Schemas['BooksCheckLatest'];
+/** MUT-1654 (ADR-497 D11): the Books check period: this month, the last 3 months (the default), the last 12. */
+export type BooksCheckWindow = Schemas['BooksCheckWindow'];
 export type BooksCheckRun = Schemas['BooksCheckRun'];
 export type BooksCheckFinding = Schemas['BooksCheckFinding'];
 export type BooksCheckRule = Schemas['BooksCheckRule'];
@@ -303,6 +305,8 @@ export type ReceiptVariant = 'original' | 'thumbnail';
 export type StatementRead = Schemas['StatementRead'];
 export type StatementList = Schemas['StatementList'];
 export type StatementListItem = Schemas['StatementListItem'];
+/** MUT-1495/1496: a short-lived signed link to a statement's file or its first-page thumbnail. */
+export type StatementFileLink = Schemas['StatementFileLink'];
 export type StatementTransaction = Schemas['StatementTransaction'];
 export type StatementUndecidedRow = Schemas['StatementUndecidedRow'];
 export type StatementUnreadableRow = Schemas['StatementUnreadableRow'];
@@ -1215,6 +1219,8 @@ export const api = {
   setActiveBusinesses: (organizationIds: string[]) => request<Schemas['ActiveBusinesses']>('PUT', '/v1/billing/active-businesses', { body: { organizationIds } }),
   /** MUT-755 (ADR-296): the pilot Welcome was closed (Later, its action or ✕); idempotent, the first instant is kept. */
   pilotWelcomeSeen: () => request<Schemas['PilotWelcomeSeen']>('POST', '/v1/billing/pilot-welcome'),
+  /** MUT-1215 (ADR-440): a client saw the grace end; the first call answers `first: true` (that client sends `pilot_dropped_to_starter`), later ones `false`. */
+  pilotDroppedSeen: () => request<Schemas['PilotDroppedSeen']>('POST', '/v1/billing/pilot-dropped-seen'),
   /** MUT-777 (ADR-333): the tester's one yes to watched sessions; idempotent, the first yes is kept. */
   pilotWatchConsent: () => request<Schemas['PilotWatchConsent']>('POST', '/v1/billing/pilot-watch-consent'),
   /** MUT-734: what a change to `plan` would do (the amount charged now, or the date and the businesses to keep). */
@@ -1507,7 +1513,10 @@ export const api = {
   approveReceipt: (profileId: string, receiptId: string, body: ApproveReceiptRequest, idempotencyKey: string) =>
     request<ApproveReceiptResponse>('POST', `/v1/receipts/${encodeURIComponent(receiptId)}/approve`, { profileId, body, idempotencyKey }),
   // The books check (MUT-1062 over MUT-1060/1061/1094/1219): session-only; 404 with the server switch off, 403 for a firm's submitter.
-  booksCheckLatest: (profileId: string, signal?: AbortSignal) => request<BooksCheckLatest>('GET', '/v1/books-check/latest', { profileId, signal }),
+  // `window` absent = the person's remembered period (the report's own page); Home's count asks for M3 so it never moves.
+  booksCheckLatest: (profileId: string, signal?: AbortSignal, window?: BooksCheckWindow) =>
+    request<BooksCheckLatest>('GET', '/v1/books-check/latest', { profileId, signal, ...(window ? { query: { window } } : {}) }),
+  setBooksCheckWindow: (window: BooksCheckWindow) => request<{ window: BooksCheckWindow }>('PATCH', '/v1/me/books-check-window', { body: { window } }),
   booksCheckRun: (profileId: string) => request<{ run: BooksCheckRun }>('POST', '/v1/books-check/runs', { profileId }),
   booksCheckBatch: (profileId: string, batchId: string, signal?: AbortSignal) =>
     request<BooksCheckBatch>('GET', `/v1/books-check/batches/${encodeURIComponent(batchId)}`, { profileId, signal }),
@@ -1568,6 +1577,9 @@ export const api = {
   confirmStatement: (profileId: string, readId: string, idempotencyKey: string) =>
     request<StatementConfirmResult>('POST', `/v1/bank-statements/reads/${encodeURIComponent(readId)}/confirm`, { profileId, idempotencyKey }),
   undoStatement: (profileId: string, readId: string) => request<StatementRead>('POST', `/v1/bank-statements/reads/${encodeURIComponent(readId)}/confirm/undo`, { profileId }),
+  statementFile: (profileId: string, readId: string, disposition: 'inline' | 'attachment' = 'inline') =>
+    request<StatementFileLink>('GET', `/v1/bank-statements/reads/${encodeURIComponent(readId)}/file`, { profileId, query: { disposition } }),
+  statementThumbnail: (profileId: string, readId: string) => request<StatementFileLink>('GET', `/v1/bank-statements/reads/${encodeURIComponent(readId)}/thumbnail`, { profileId }),
   deleteStatement: (profileId: string, readId: string) => request<void>('DELETE', `/v1/bank-statements/reads/${encodeURIComponent(readId)}`, { profileId }),
   needsReceipt: (profileId: string, cursor?: string, filter: { vendorId?: string; from?: string; to?: string } = {}) =>
     request<NeedsReceiptPage>('GET', '/v1/expenses/needs-receipt', { profileId, query: { limit: 100, ...filter, ...(cursor ? { cursor } : {}) } }),

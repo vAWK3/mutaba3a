@@ -1,4 +1,5 @@
 import type { SupportRepository } from '../support/records.js';
+import type { BooksCheckWindow } from '../books-check/window.js';
 import type { TaxIdentityRepository } from '../tax-identity/records.js';
 import type { ClientRecordRepository } from '../client-records/records.js';
 import type { ReceiptAiState } from '../receipts/ai/consent.js';
@@ -2208,6 +2209,8 @@ export interface UserRecord {
   monthlySummaryMail: MonthlySummaryChoice | null;
   /** MUT-675: when the person dismissed the Get started card; null = not dismissed. */
   getStartedDismissedAt: Date | null;
+  /** MUT-1654 (ADR-497 D11): the Books check period the person last chose; null = the default (M3). */
+  booksCheckWindow: BooksCheckWindow | null;
   /** MUT-762: the person's own phone number as typed (validated by routes/phone.ts); null = none. Personal data: never logged. */
   phone: string | null;
   /** ADR-279: promotional mail (the come-back offer); 'OFF' once the person opted out, null = the default (on). */
@@ -2389,6 +2392,8 @@ export interface UserRepository {
   updateTrialPrompt(id: string, action: TrialPromptAction, at: Date): Promise<UserRecord | null>;
   /** MUT-684 (D18): sets the person's language (the one mails and pushes read). Null for an unknown user. */
   setLocale(id: string, locale: UserLocale, at: Date): Promise<UserRecord | null>;
+  /** MUT-1654: remember the person's Books check period (last write wins); null when the person does not exist. */
+  setBooksCheckWindow(id: string, window: BooksCheckWindow, at: Date): Promise<UserRecord | null>;
   /**
    * MUT-237: a signed-in person changes their own password. One transaction under the same row-lock
    * discipline ADR-088 §7a added for `--lock`/redeem: sets the password (clearing any lockout), revokes
@@ -8771,10 +8776,17 @@ export interface BankStatementReadRecord {
   /** The windows read so far; empty once the read ends. */
   windows: StatementWindowRecord[];
   result: StatementReading | null;
-  expiresAt: Date;
+  /** Null once CONFIRMED (ADR-510: kept until the person deletes it); Undo sets it again. */
+  expiresAt: Date | null;
   version: number;
   createdAt: Date;
   updatedAt: Date;
+  /** MUT-1495: first and last transaction date (YYYY-MM-DD), once DONE. Optional: absent reads null. */
+  periodFrom?: string | null;
+  periodTo?: string | null;
+  /** MUT-1495: the signed sum, in minor units, of the rows in `summaryCurrency` (negative: net money out). */
+  totalMinor?: string | null;
+  summaryCurrency?: string | null;
   /** MUT-1135: the Confirm that wrote it to the books, while CONFIRMED. Optional: absent reads null. */
   confirmId?: string | null;
   confirmedAt?: Date | null;
@@ -8812,7 +8824,8 @@ export type StatementChoice = 'EXPENSE' | 'INCOME' | 'LINK' | 'SKIP';
 
 export interface StatementChoiceRecord {
   rowKey: string;
-  choice: StatementChoice;
+  /** Null: only the row's profile was chosen (MUT-1358); what to do with the row is still the suggestion for that profile. */
+  choice: StatementChoice | null;
   categoryId: string | null;
   customerId: string | null;
   /** The entry a LINK points to. */
@@ -8821,6 +8834,8 @@ export interface StatementChoiceRecord {
   occurredOn: IsoDate | null;
   /** Only for a row the reader could not sign: IN is money in, OUT money out. */
   sign: 'IN' | 'OUT' | null;
+  /** MUT-1358 (ADR-504): the profile the row goes to when it is not the upload's. Null: the upload's profile. */
+  targetProfileId?: string | null;
   updatedAt: Date;
 }
 
@@ -8854,7 +8869,18 @@ export interface StatementConfirmCounts {
   skipped: number;
   /** Rows skipped because an earlier statement already took them. */
   duplicates: number;
+  /** MUT-1358 (ADR-504): per profile, when any row went to a profile other than the upload's. Absent: all in the upload's. */
+  profiles?: StatementProfileCounts[];
 }
+
+/** MUT-1358: what one Confirm did in one profile, counted. */
+export type StatementProfileCounts = {
+  profileId: string;
+  addedExpense: number;
+  addedIncome: number;
+  linked: number;
+  skipped: number;
+};
 
 /** MUT-1135: one Confirm of a statement read; outlives the read. */
 export interface StatementConfirmRecord {
@@ -8874,11 +8900,12 @@ export interface StatementConfirmRecord {
 }
 
 /** MUT-1135: what Confirm writes for one row. The store adds the profile, the person, the capture source and the Confirm's id. */
-export type StatementConfirmEntry =
+export type StatementConfirmEntry = { targetProfileId?: string } & (
   | { kind: 'expense'; rowKeySha256: string; expense: Omit<CreateExpenseInput, 'organizationId' | 'createdByUserId' | 'captureSource' | 'statementConfirmId'> }
   | { kind: 'income'; rowKeySha256: string; income: Omit<CaptureReceivedInput, 'organizationId' | 'createdByUserId' | 'captureSource' | 'statementConfirmId' | 'clientRequestKey'> }
   | { kind: 'link'; rowKeySha256: string; expenseId: string }
-  | { kind: 'skip'; rowKeySha256: string };
+  | { kind: 'skip'; rowKeySha256: string }
+);
 
 /** What a Confirm made, for its audit rows. */
 export interface StatementConfirmMade {
@@ -8886,6 +8913,8 @@ export interface StatementConfirmMade {
   expenseIds: string[];
   paymentIds: string[];
   linkedExpenseIds: string[];
+  /** MUT-1358: the profile each entry above is in, by id. Absent: all in the upload's profile. */
+  profileOf?: Record<string, string>;
 }
 
 export interface ConfirmStatementInput {

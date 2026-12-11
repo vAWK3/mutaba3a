@@ -212,10 +212,22 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.95.0': '09c1228e035736492248f8f833bd18d40a7a58ce5d09cff3dcd35f9c39589721',
   // MUT-1615 (epic MUT-1611): letterhead_style_changed, letterhead_accent_changed, letterhead_signature_set, letterhead_preview_opened (portal).
   '2.98.0': 'd99285c516dd90f1d5ee720b1ddd268c92b063bb6db3761b97a5d29dd7f363e4',
+  // MUT-1695 (epic MUT-1101): document_issued, document_issue_refused, receipt_filed, uniform_file_downloaded; `serverEvents` documents receipt_ai_read.
+  '2.99.0': '0785c305503fe13397f395db2dd629471846cba6e8054ea363083e931910676c',
+  // MUT-1694 (epic MUT-1101): the shared property `pilot_cohort`, stamped on every event of a pilot tester.
+  '2.100.0': 'cfae4276d8266b6cabc5ac13859e12429fe6798b902f01a51e745483fe1351b3',
+  // MUT-1654 (epic MUT-1650): books_check_window_changed {window}, portal only.
+  '2.101.0': '00b2ca28f43f184f5770f8b434270ea48aeb68f6eb56a6e387c7e3667acfa542',
+  // MUT-1358 (epic MUT-1369): statement_rows_moved (portal); statement_confirmed gains profiles. Renumbered from 2.99.0 onto mac-main's 2.101.0.
+  '2.102.0': 'e1a7f074ed00baf006d674332edcc05284f802385fa15931a5026b26a58bbc23',
+  // MUT-1523, MUT-1524, MUT-1455 (epic MUT-672): four guide ids in the guide enums; the empty Clients page joins the empty_guide events. Renumbered from 2.102.0 onto main's MUT-1358 contract.
+  '2.103.0': 'df97498e2698434178654e3ed565c2613f3e744bbfdd3405ac7ff597be4c5a11',
+  // MUT-1496 (epic MUT-1493): statement_view_changed, statement_file_opened, statement_preview_opened, statement_deleted (portal only). Renumbered from 2.103.0 onto mac-main's guides contract.
+  '2.104.0': '47c260c77d666573609ce2dc7fab47e785a41d7ddaf9b3abaa6675f9f5aa86d1',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
-const GUIDE_VALUES = ['tax_authority', 'issue_first_invoice', 'accountant_access', 'record_income_and_expenses', 'owed_and_payments', 'receipts_by_email', 'add_a_co_owner', 'books_check_after_upload', 'convert_between_currencies', 'see_what_you_kept', 'see_where_your_money_went', 'invoices_issued_elsewhere', 'connect_claude', 'scan_a_receipt', 'share_a_bank_text'];
+const GUIDE_VALUES = ['tax_authority', 'issue_first_invoice', 'accountant_access', 'record_income_and_expenses', 'owed_and_payments', 'receipts_by_email', 'add_a_co_owner', 'books_check_after_upload', 'convert_between_currencies', 'see_what_you_kept', 'see_where_your_money_went', 'invoices_issued_elsewhere', 'connect_claude', 'scan_a_receipt', 'share_a_bank_text', 'attach_a_receipt_on_the_portal', 'use_mtb3a_on_the_web', 'add_a_client_and_read_a_statement', 'record_and_pay_a_bill'];
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;
 const FORBIDDEN_EMITTERS = ['server', 'web', 'desktop'];
@@ -223,10 +235,10 @@ const FORBIDDEN_EMITTERS = ['server', 'web', 'desktop'];
 const PROPERTY_TYPES = ['enum', 'boolean', 'integer', 'currency', 'semver'];
 const CURRENCY_CODE = /^[A-Z]{3}$/;
 const POSTHOG_BUILT_INS = ['$pageview'];
-const SHARED_PROPERTIES = ['surface', 'app_version', 'locale', 'environment'];
+const SHARED_PROPERTIES = ['surface', 'app_version', 'locale', 'environment', 'pilot_cohort'];
 /** `semver` is a version number, never a way to smuggle digits: only the build version may use it. */
 const SEMVER_PROPERTIES = ['app_version'];
-const CONTRACT_KEYS = ['version', 'currencies', 'sharedProperties', 'events'];
+const CONTRACT_KEYS = ['version', 'currencies', 'sharedProperties', 'events', 'serverEvents'];
 const EVENT_KEYS = ['emitters', 'description', 'properties'];
 const PROPERTY_KEYS = ['type', 'values', 'description'];
 /** Whole snake_case tokens a property name may never contain, so `paid` passes and `client_id` fails. */
@@ -246,6 +258,8 @@ type Contract = {
   currencies?: unknown;
   sharedProperties?: Record<string, Property>;
   events?: Record<string, EventDefinition>;
+  /** MUT-1695: what the API itself sends (not an app event): no emitters, no shared properties. */
+  serverEvents?: Record<string, { description?: unknown; properties?: Record<string, Property> }>;
   [key: string]: unknown;
 };
 
@@ -339,6 +353,12 @@ function contractProblems(contract: Contract): string[] {
   const events = contract.events ?? {};
   if (Object.keys(events).length === 0) problems.push('no events');
   for (const [event, definition] of Object.entries(events)) problems.push(...eventProblems(event, definition, shared));
+  for (const [event, definition] of Object.entries(contract.serverEvents ?? {})) {
+    problems.push(...eventNameProblems(event));
+    if (event in events) problems.push(`${event}: is both an app event and a server event`);
+    if (typeof definition.description !== 'string' || definition.description.trim() === '') problems.push(`${event}: needs a description`);
+    for (const [name, property] of Object.entries(definition.properties ?? {})) problems.push(...propertyProblems(event, name, property));
+  }
   return problems;
 }
 
@@ -360,6 +380,7 @@ function validContract(): Contract {
       app_version: { type: 'semver' },
       locale: { type: 'enum', values: ['ar', 'en'] },
       environment: { type: 'enum', values: ['production', 'development'] },
+      pilot_cohort: { type: 'enum', values: ['dec_2026', 'other'] },
     },
     events: {
       income_recorded: {
@@ -531,6 +552,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       sign_in_code_signed_in: ['portal', 'ios', 'android'],
       share_link_opened: ['portal'],
       period_downloaded: ['portal', 'ios', 'android'],
+      document_issued: ['portal', 'ios', 'android'],
+      document_issue_refused: ['portal', 'ios', 'android'],
+      receipt_filed: ['portal', 'ios', 'android'],
+      uniform_file_downloaded: ['portal'],
       accountant_plan_offer_shown: ['portal', 'ios', 'android'],
       // MUT-1353 (2.45.0): the accountant's trial on the desk and in the client's Billing.
       desk_trial_given: ['portal'],
@@ -590,6 +615,13 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       tips_level_changed: ['portal', 'ios', 'android'],
       // MUT-1135 (epic MUT-790): a statement's Confirm, its Undo, and No receipt (MUT-793/794/795 send them).
       statement_confirmed: ['portal', 'ios', 'android'],
+      // MUT-1358 (epic MUT-1369): rows sent to another profile in a statement's review.
+      statement_rows_moved: ['portal'],
+      // MUT-1496 (epic MUT-1493): the statements archive, portal only until the phone follows (MUT-1497).
+      statement_view_changed: ['portal'],
+      statement_file_opened: ['portal'],
+      statement_preview_opened: ['portal'],
+      statement_deleted: ['portal'],
       // MUT-1384 (epic MUT-1238): the support desk's three client events.
       support_ask_opened: ['portal', 'ios', 'android'],
       support_message_sent: ['portal', 'ios', 'android'],
@@ -642,6 +674,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       acct_msg_test_sent: ['portal'],
       client_acct_msg_opened: ['portal', 'ios', 'android'],
       client_acct_msg_muted: ['portal', 'ios', 'android'],
+      // MUT-1654: the period picker's event is the portal's alone until the phone has the picker.
+      books_check_window_changed: ['portal'],
       // MUT-1060 (epic MUT-1055): the books check (MUT-1062/1063 send them; MUT-1094 the fixes).
       ...Object.fromEntries(
         ['books_check_run', 'books_check_report_opened', 'books_check_finding_applied', 'books_check_fix_all', 'books_check_fix_all_undone', 'books_check_finding_dismissed', 'books_check_teaser_seen', 'books_check_upgrade_clicked', 'books_check_returned'].map((e) => [e, ['portal', 'ios', 'android']]),
@@ -734,6 +768,38 @@ describe('docs/analytics/events.json (ADR-090)', () => {
   });
 });
 
+describe('MUT-1695: the pilot read events and the API own event', () => {
+  const shape = (event: string) =>
+    Object.fromEntries(Object.entries(contract.events?.[event]?.properties ?? {}).map(([name, p]) => [name, p.type === 'enum' ? p.values : p.type]));
+  const DOC_TYPES = ['tax_invoice', 'tax_invoice_receipt', 'receipt', 'credit_note', 'payment_request'];
+
+  it('document_issued, document_issue_refused, receipt_filed and uniform_file_downloaded carry closed lists only', () => {
+    expect(shape('document_issued')).toEqual({ doc_type: DOC_TYPES, allocation: ['api', 'manual', 'none'] });
+    expect(shape('document_issue_refused').doc_type).toEqual(DOC_TYPES);
+    expect(shape('document_issue_refused').code).toContain('allocation_number_required');
+    expect((shape('document_issue_refused').code as string[]).at(-1)).toBe('other');
+    expect(shape('receipt_filed')).toEqual({ to: ['review', 'expense'] });
+    expect(contract.events?.uniform_file_downloaded?.emitters).toEqual(['portal']);
+    expect(shape('uniform_file_downloaded')).toEqual({});
+  });
+
+  it('receipt_ai_read is a server event: documented, never an app event, and the API sends exactly the documented fields', () => {
+    expect(contract.events?.receipt_ai_read).toBeUndefined();
+    const documented = Object.keys(contract.serverEvents?.receipt_ai_read?.properties ?? {}).sort();
+    expect(documented).toEqual(['environment', 'filled_count', 'outcome']);
+    const source = readFileSync('server/src/receipts/ai/posthog-events.ts', 'utf8');
+    for (const field of ['outcome', 'reason', 'model', 'filled_count', 'recheck', 'environment']) expect(source).toContain(`${field}: `);
+  });
+});
+
+describe('MUT-1694: the pilot cohort on every event', () => {
+  it('is a shared property with the same closed list as the pilot events', () => {
+    const shared = (contract.sharedProperties ?? {}) as Record<string, Property>;
+    expect(shared.pilot_cohort).toMatchObject({ type: 'enum', values: ['dec_2026', 'other'] });
+    expect(contract.events?.pilot_recap_viewed?.properties?.cohort?.values).toEqual(shared.pilot_cohort.values);
+  });
+});
+
 describe('contract rules', () => {
   it('accepts the valid base contract, including a property named paid', () => {
     expect(contractProblems(validContract())).toEqual([]);
@@ -758,7 +824,7 @@ describe('contract rules', () => {
     expect(contractProblems({ ...base, sharedProperties: shared })).toContain(`shared property "${name}" is missing`);
   });
 
-  it('refuses a fourth shared property', () => {
+  it('refuses a sixth shared property', () => {
     const base = validContract();
     const sharedProperties = { ...base.sharedProperties, theme: { type: 'enum', values: ['dark'] } };
     expect(contractProblems({ ...base, sharedProperties })).toContain('shared property "theme" is not allowed');

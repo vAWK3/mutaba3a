@@ -1,6 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
-import { StrictMode, lazy, type ComponentType } from "react";
-import { createRoot } from "react-dom/client";
+import { StrictMode, lazy, useEffect } from "react";
+import { createRoot, hydrateRoot } from "react-dom/client";
 
 // Theme tokens and the Brand v2 fonts (theme.css imports brand/fonts.css; MUT-102)
 import "./styles/theme.css";
@@ -9,8 +9,8 @@ import "./index.css";
 // The one place outside the website's pages that may import its error reports (MUT-150, ADR-024)
 // eslint-disable-next-line no-restricted-imports
 import { LANDING_SENTRY_ENABLED, startLandingErrorReporting } from "./pages/landing/observability/landingErrorReporting";
-import { LandingShell } from "./pages/landing/LandingShell";
-import { HelpShell } from "./pages/landing/help/HelpShell";
+import { WebsiteApp, type WebsitePages } from "./websiteApp";
+import { MOUNT_ATTR, hydratesCleanly, type WebsiteMount } from "./pages/landing/hydration";
 import { landingPage, type LandingPageAddress } from "./pages/landing/marketingPath";
 import { ErrorBoundary } from "./components/ui/ErrorBoundary";
 import { telemetryOn } from "./lib/telemetry/pageTelemetry";
@@ -34,16 +34,7 @@ startLandingErrorReporting({ enabled: LANDING_SENTRY_ENABLED && telemetryOn("sen
 // MUTABA3A-LANDING-3: a page or section file that won't load (a deploy replaced it) reloads the website once
 installStaleChunkReload();
 
-interface Pages {
-  LandingPage: ComponentType;
-  PrivacyPolicyPage: ComponentType<{ search?: string }>;
-  TermsPage: ComponentType<{ path: string; search?: string }>;
-  PartnerTermsPage: ComponentType<{ search?: string }>;
-  HelpIndexPage: ComponentType;
-  HelpArticlePage: ComponentType<{ slug: string }>;
-}
-
-const LAZY_PAGES: Pages = {
+const LAZY_PAGES: WebsitePages = {
   LandingPage: lazy(loadLandingPage),
   PrivacyPolicyPage: lazy(loadPrivacyPolicyPage),
   TermsPage: lazy(loadTermsPage),
@@ -53,37 +44,10 @@ const LAZY_PAGES: Pages = {
 };
 
 /**
- * The website is the landing page, the privacy policy and the terms, in Arabic at the root and in English
- * under /en/ (MUT-691 D2), and the help centre at /help, /en/help and /he/help (MUT-692). The free web app at /app and the desktop apps are retired (MUT-445). Netlify
- * answers any other path with the 404 page (MUT-691 D3); reaching here anyway (a dev server) goes home.
- */
-function App({ address, pages }: { address: LandingPageAddress | null; pages: Pages }) {
-  if (!address) {
-    window.location.replace("/");
-    return null;
-  }
-  const { route, path, language } = address;
-  const page = { path, language };
-  const { LandingPage, PrivacyPolicyPage, TermsPage, PartnerTermsPage, HelpIndexPage, HelpArticlePage } = pages;
-
-  // MUT-692: help pages take their language from the URL alone (Hebrew included), outside the landing's providers
-  if (route === "/help") return <HelpShell language={language}><HelpIndexPage /></HelpShell>;
-  if (route === "/help/:slug") return <HelpShell language={language}><HelpArticlePage slug={path.slice("/help/".length)} /></HelpShell>;
-
-  if (route === "/") return <LandingShell page={page}><LandingPage /></LandingShell>;
-  if (route === "/privacy") return <LandingShell page={page}><PrivacyPolicyPage search={window.location.search} /></LandingShell>;
-  // MUT-585: the partner program's terms
-  if (route === "/partner-terms") return <LandingShell page={page}><PartnerTermsPage search={window.location.search} /></LandingShell>;
-  // MUT-324: /terms is the latest terms, /terms/<version> each released version, frozen;
-  // ?lang is the language the portal records for the reader
-  return <LandingShell page={page}><TermsPage path={path} search={window.location.search} /></LandingShell>;
-}
-
-/**
  * A prerendered page (MUT-691) already shows its text. Rendering it through the lazy chunk would swap that
- * text for the splash until the chunk loads, so its chunk loads first and React mounts it directly.
+ * text for the splash until the chunk loads, so its chunk loads first and React hydrates it (MUT-1043).
  */
-async function pagesFor(address: LandingPageAddress | null, root: HTMLElement): Promise<Pages> {
+async function pagesFor(address: LandingPageAddress | null, root: HTMLElement): Promise<WebsitePages> {
   if (!address || !root.hasAttribute("data-prerendered")) return LAZY_PAGES;
   try {
     if (address.route === "/") return { ...LAZY_PAGES, LandingPage: (await loadLandingPage()).default };
@@ -101,13 +65,36 @@ async function pagesFor(address: LandingPageAddress | null, root: HTMLElement): 
 const root = document.getElementById("root")!;
 // The one list of website pages (MUT-150 eng D7, the MUT-691 registry): error reports start and send only on these
 const address = landingPage(window.location.pathname);
+const search = window.location.search;
 
-void pagesFor(address, root).then((pages) =>
+/** Marks the page hydrated once React has taken it over without re-rendering it (MUT-1043; the prerender checks it). */
+function HydrationMark() {
+  useEffect(() => {
+    if (root.getAttribute(MOUNT_ATTR) !== "mismatch") root.setAttribute(MOUNT_ATTR, "hydrated" satisfies WebsiteMount);
+  }, []);
+  return null;
+}
+
+void pagesFor(address, root).then((pages) => {
+  const app = <WebsiteApp address={address} pages={pages} search={search} />;
+  // MUT-1043: a prerendered page whose first render matches is hydrated, not rebuilt; anything else mounts fresh
+  if (address && pages !== LAZY_PAGES && hydratesCleanly(address, search)) {
+    hydrateRoot(
+      root,
+      <StrictMode>
+        <ErrorBoundary>
+          {app}
+          <HydrationMark />
+        </ErrorBoundary>
+      </StrictMode>,
+      { onRecoverableError: () => root.setAttribute(MOUNT_ATTR, "mismatch" satisfies WebsiteMount) },
+    );
+    return;
+  }
+  root.setAttribute(MOUNT_ATTR, "rendered" satisfies WebsiteMount);
   createRoot(root).render(
     <StrictMode>
-      <ErrorBoundary>
-        <App address={address} pages={pages} />
-      </ErrorBoundary>
+      <ErrorBoundary>{app}</ErrorBoundary>
     </StrictMode>,
-  ),
-);
+  );
+});

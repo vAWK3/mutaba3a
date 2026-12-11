@@ -7,6 +7,7 @@ import { invalidateExpenses } from './expenseQueries';
 import { uploadExpenseReceipt } from './receiptUpload';
 import { fetchAllNeedsReceipt } from './needsReceiptPages';
 import { applyOptimistic } from './statementReview';
+import { useSignedFile } from './signedFile';
 
 /**
  * MUT-793/794 (epic MUT-790): the portal's bank-statement hooks. Everything keys under `['p', profileId, 'bank-statements', …]`
@@ -210,6 +211,32 @@ export function useWaiveReceipt(profileId: string) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: needsReceiptKey(profileId) });
       invalidateExpenses(queryClient, profileId);
+    },
+  });
+}
+
+/**
+ * MUT-1496: a statement's first page as a small image (signed, 300 s), fetched only while `enabled` (the card is in view).
+ * A 404 (FILE_GONE, THUMBNAIL_UNAVAILABLE) ends the query with no data: the caller shows its plain tile.
+ */
+export function useStatementThumbnail(profileId: string, readId: string, enabled = true) {
+  return useSignedFile(statementsKey(profileId, 'thumbnail', readId), () => api.statementThumbnail(profileId, readId), enabled);
+}
+
+/** MUT-1496: the original file in a new tab. The tab opens at the click (a popup blocker allows that) and is pointed at the signed link when it arrives. */
+export function useOpenStatementFile(profileId: string) {
+  return useMutation({
+    mutationFn: async (readId: string) => {
+      const tab = window.open('', '_blank');
+      if (tab) tab.opener = null;
+      try {
+        const link = await api.statementFile(profileId, readId, 'inline');
+        if (tab) tab.location.href = link.url;
+        else window.location.assign(link.url);
+      } catch (error) {
+        tab?.close();
+        throw error;
+      }
     },
   });
 }

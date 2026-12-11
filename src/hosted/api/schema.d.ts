@@ -669,6 +669,76 @@ export interface paths {
         };
         trace?: never;
     };
+    "/v1/me/books-check-window": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Remember the person's Books check period (MUT-1654, D11)
+         * @description MONTH, M3 or M12: the period the Books check shows when `GET /v1/books-check/latest` is asked with no `window`. Per person, so every device and every profile (an accountant's client books too) opens on it. Idempotent by construction, so no Idempotency-Key. Writes no audit row: a preference is not an event a firm sees. Home's count and the reminder always read M3. Since 1.373.0-mut1654.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BooksCheckWindowChange"];
+                };
+            };
+            responses: {
+                /** @description The period now stored */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BooksCheckWindowChange"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Invalid body */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/v1/me/terms-acceptance": {
         parameters: {
             query?: never;
@@ -13688,7 +13758,10 @@ export interface paths {
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description MUT-1654 (D11): the period to show. Absent = the one the person chose last (PATCH /v1/me/books-check-window), else M3. Home's count and the reminder ask for M3. */
+                    window?: components["schemas"]["BooksCheckWindow"] & unknown;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -32211,7 +32284,7 @@ export interface paths {
         };
         /**
          * The profile’s stored statement reads, newest first (MUT-793)
-         * @description At most 50, each with its status and, once read, its kind, account tail and row count. A read is stored until it is confirmed and swept, or 7 days. 403 ROLE_NOT_PERMITTED for a firm’s submitter.
+         * @description At most 50, each with its status and, once read, its kind, account tail and row count. An unconfirmed read is stored for 7 days; a confirmed one until it is deleted (ADR-510). Each carries its period, total, currency and whether its file is stored (MUT-1495). 403 ROLE_NOT_PERMITTED for a firm’s submitter.
          */
         get: {
             parameters: {
@@ -32263,7 +32336,7 @@ export interface paths {
         put?: never;
         /**
          * Upload a bank or card statement to be read into its transactions (MUT-791)
-         * @description The raw PDF or photo (at most 10 MB, at most 20 pages). Answers 202 with the read; poll GET …/reads/{readId} until DONE or FAILED. The same file sent again to the same profile answers 200 with the read already there. One read counts as one scan (409 PLAN_LIMIT at the plan’s cap). Nothing is saved as an income or an expense. The read and its file are deleted after 7 days.
+         * @description The raw PDF or photo (at most 10 MB, at most 20 pages). Answers 202 with the read; poll GET …/reads/{readId} until DONE or FAILED. The same file sent again to the same profile answers 200 with the read already there. One read counts as one scan (409 PLAN_LIMIT at the plan’s cap). Nothing is saved as an income or an expense. Until it is confirmed, the read and its file are deleted after 7 days; once confirmed they are kept until you delete them.
          */
         post: {
             parameters: {
@@ -32440,7 +32513,10 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        /** Delete a statement read and its file now (MUT-791) */
+        /**
+         * Delete a statement read, its file and its thumbnail now, in any state (MUT-791, ADR-510)
+         * @description A confirmed statement too. The entries made from it stay. 404 when there is no such read.
+         */
         delete: {
             parameters: {
                 query?: never;
@@ -32698,7 +32774,7 @@ export interface paths {
         put?: never;
         /**
          * Write a reviewed statement to the books, in one transaction (MUT-1135)
-         * @description Every row as chosen (else as suggested): EXPENSE and INCOME rows become entries made from the statement (`captureSource` `statement`), each in its own currency and amount, never converted; LINK rows mark the chosen expense and attach nothing; SKIP rows write nothing but their row key. Every row’s key is stored hashed, so next month’s statement flags it as a duplicate. A failure anywhere writes nothing. The statement file is deleted now; the rows stay until the 7-day sweep, so Undo can bring the review back. Answers counts only. Needs Idempotency-Key: the same key again answers the same counts and writes nothing. 409 ALREADY_CONFIRMED (another Confirm), STATEMENT_NOT_READY, VERSION_MISMATCH (a choice was saved meanwhile), PERIOD_CLOSED (an expense row is dated in a closed month, MUT-1200: nothing is written; income, links and skips are never locked); 422 with a `reason` when a row can’t be written as chosen. Entries made here count against no plan cap (the read was counted at upload). 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant.
+         * @description Every row as chosen (else as suggested): EXPENSE and INCOME rows become entries made from the statement (`captureSource` `statement`), each in its own currency and amount, never converted; LINK rows mark the chosen expense and attach nothing; SKIP rows write nothing but their row key. Every row’s key is stored hashed, so next month’s statement flags it as a duplicate. A failure anywhere writes nothing. The read, its rows and its file are then kept until you delete them (ADR-510; the file used to go at Confirm), and Undo can still bring the review back. Answers counts only. Needs Idempotency-Key: the same key again answers the same counts and writes nothing. 409 ALREADY_CONFIRMED (another Confirm), STATEMENT_NOT_READY, VERSION_MISMATCH (a choice was saved meanwhile), PERIOD_CLOSED (an expense row is dated in a closed month, MUT-1200: nothing is written; income, links and skips are never locked); 422 with a `reason` when a row can’t be written as chosen. Entries made here count against no plan cap (the read was counted at upload). 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant.
          */
         post: {
             parameters: {
@@ -32796,7 +32872,7 @@ export interface paths {
         put?: never;
         /**
          * Take back what Confirm wrote, while none of it was touched (MUT-1135)
-         * @description Deletes exactly the expenses Confirm made, takes back the income it recorded (as an undone capture), removes its LINK marks and the row keys it stored, and puts the read back to REVIEW with its choices. Only while every entry it made is untouched: not edited, deleted, marked No receipt, given a receipt, an invoice or an allocation (409 UNDO_TOO_LATE otherwise; nothing changes). The server checks the entries, not the time. 409 STATEMENT_NOT_CONFIRMED when the read is not confirmed; 404 once the read is gone (day 7). Needs Idempotency-Key. Answers the read.
+         * @description Deletes exactly the expenses Confirm made, takes back the income it recorded (as an undone capture), removes its LINK marks and the row keys it stored, and puts the read back to REVIEW with its choices. Only while every entry it made is untouched: not edited, deleted, marked No receipt, given a receipt, an invoice or an allocation (409 UNDO_TOO_LATE otherwise; nothing changes). The server checks the entries, not the time. 409 STATEMENT_NOT_CONFIRMED when the read is not confirmed; Undo gives the read its 7 days again; 404 once the read is gone (deleted, or swept after 7 days). Needs Idempotency-Key. Answers the read.
          */
         post: {
             parameters: {
@@ -32868,6 +32944,171 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bank-statements/reads/{readId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A short-lived signed link to the statement’s original file (MUT-1495)
+         * @description Valid for 300 seconds. Only the profile's members (an accountant reads). 404 FILE_GONE when no file is stored (`hasFile` false). The file and the link are never logged. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.379.0-mut1495.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    disposition?: "inline" | "attachment";
+                };
+                header?: never;
+                path: {
+                    readId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The link */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StatementFileLink"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bank-statements/reads/{readId}/thumbnail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A short-lived signed link to the statement’s first page as a small image (MUT-1495)
+         * @description A WebP, at most 480 px on its longest side, made the first time it is asked for and kept beside the file (removed with it). Valid for 300 seconds. 404 FILE_GONE when no file is stored; 404 THUMBNAIL_UNAVAILABLE when this server makes none or the file can't be drawn (show a plain tile). Since 1.379.0-mut1495.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    readId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The link */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StatementFileLink"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -55171,6 +55412,14 @@ export interface components {
         UserLocaleChange: {
             locale: components["schemas"]["UserLocale"];
         };
+        BooksCheckWindowChange: {
+            window: components["schemas"]["BooksCheckWindow"];
+        };
+        /**
+         * @description MONTH = this month; M3 = the last three full months and this one (the default); M12 = the last twelve full months and this one. Applied to each finding's own day.
+         * @enum {string}
+         */
+        BooksCheckWindow: "MONTH" | "M3" | "M12";
         TermsAcceptanceRequest: {
             version: components["schemas"]["TermsVersion"];
             locale: components["schemas"]["UserLocale"];
@@ -58471,6 +58720,7 @@ export interface components {
         BooksCheckLatest: {
             /** @enum {string} */
             access: "full" | "counts";
+            window: components["schemas"]["BooksCheckWindow"] & unknown;
             /**
              * @description The plan that opens findings and fixes; null with full access.
              * @enum {string|null}
@@ -63145,10 +63395,32 @@ export interface components {
             failReason: string | null;
             pagesTotal: number | null;
             pagesDone: number;
-            /** Format: date-time */
-            expiresAt: string;
+            /**
+             * Format: date-time
+             * @description When an unconfirmed read and its file are deleted. Null once CONFIRMED: kept until deleted (ADR-510). Undo sets it again.
+             */
+            expiresAt: string | null;
             /** Format: date-time */
             createdAt: string;
+            /**
+             * Format: date
+             * @description The first transaction date, once DONE. Since 1.379.0-mut1495.
+             */
+            periodFrom: string | null;
+            /**
+             * Format: date
+             * @description The last transaction date, once DONE.
+             */
+            periodTo: string | null;
+            /** @description The signed sum of the rows in `currency`, in minor units (negative: net money out); rows in another currency are not in it. Null until DONE or with no rows. */
+            total: string | null;
+            /**
+             * @description The currency `total` is in.
+             * @enum {string|null}
+             */
+            currency: "ILS" | "USD" | "EUR" | "JOD" | null;
+            /** @description The original file is stored (GET …/file). False once deleted, and for a statement confirmed before 1.379.0-mut1495 (its file went at Confirm). */
+            hasFile: boolean;
             reading: {
                 /** @enum {string} */
                 kind: "card" | "bank" | "unknown";
@@ -63169,6 +63441,8 @@ export interface components {
                     matches: boolean;
                 }[];
             } | null;
+            /** @description MUT-1358: the profiles a row may go to: this one and the others where the person writes expenses. Show the picker only with 2 or more. Since 1.380.0-mut1358. */
+            targets: components["schemas"]["StatementTarget"][];
             /**
              * Format: uuid
              * @description MUT-1472: the card or bank account this statement is from: linked when the read finished (a live account of the reading’s kind with its last 4 digits), or by PATCH. Since 1.337.0-mut1472.
@@ -63209,6 +63483,11 @@ export interface components {
             /** @description Entries that look like the same purchase (MUT-437’s matcher), best first, at most 5. */
             matches: components["schemas"]["StatementRowMatch"][];
             choice: components["schemas"]["StatementChoice"];
+            /**
+             * Format: uuid
+             * @description MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.380.0-mut1358.
+             */
+            suggestedProfileId: string | null;
         };
         StatementSuggestion: {
             /** @enum {string} */
@@ -63247,8 +63526,11 @@ export interface components {
         };
         /** @description What the person chose; it wins over the suggestion. Null: they have not. */
         StatementChoice: {
-            /** @enum {string} */
-            choice: "EXPENSE" | "INCOME" | "LINK" | "SKIP";
+            /**
+             * @description Null: only the row’s profile was chosen (`targetProfileId`); the suggestion for that profile decides.
+             * @enum {string|null}
+             */
+            choice: "EXPENSE" | "INCOME" | "LINK" | "SKIP" | null;
             /** Format: uuid */
             categoryId: string | null;
             /** Format: uuid */
@@ -63264,6 +63546,11 @@ export interface components {
             occurredOn: string | null;
             /** @enum {string|null} */
             sign: "IN" | "OUT" | null;
+            /**
+             * Format: uuid
+             * @description MUT-1358: the profile the row goes to; null: the upload’s. Since 1.380.0-mut1358.
+             */
+            targetProfileId: string | null;
             /** Format: date-time */
             updatedAt: string;
         } | null;
@@ -63291,6 +63578,16 @@ export interface components {
             /** @description Entries that look like the same purchase (MUT-437’s matcher), best first, at most 5. */
             matches: components["schemas"]["StatementRowMatch"][];
             choice: components["schemas"]["StatementChoice"];
+            /**
+             * Format: uuid
+             * @description MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.380.0-mut1358.
+             */
+            suggestedProfileId: string | null;
+        };
+        StatementTarget: {
+            /** Format: uuid */
+            id: string;
+            name: string;
         };
         StatementList: {
             items: components["schemas"]["StatementListItem"][];
@@ -63314,10 +63611,32 @@ export interface components {
              * @description MUT-1472: the card or bank account it is from (resolve with GET /v1/payment-accounts). Since 1.337.0-mut1472.
              */
             paymentAccountId: string | null;
-            /** Format: date-time */
-            expiresAt: string;
+            /**
+             * Format: date-time
+             * @description Null once CONFIRMED: kept until deleted (ADR-510).
+             */
+            expiresAt: string | null;
             /** Format: date-time */
             createdAt: string;
+            /**
+             * Format: date
+             * @description The first transaction date, once DONE. Since 1.379.0-mut1495.
+             */
+            periodFrom: string | null;
+            /**
+             * Format: date
+             * @description The last transaction date, once DONE.
+             */
+            periodTo: string | null;
+            /** @description The signed sum of the rows in `currency`, in minor units (negative: net money out); rows in another currency are not in it. Null until DONE or with no rows. */
+            total: string | null;
+            /**
+             * @description The currency `total` is in.
+             * @enum {string|null}
+             */
+            currency: "ILS" | "USD" | "EUR" | "JOD" | null;
+            /** @description The original file is stored (GET …/file). False once deleted, and for a statement confirmed before 1.379.0-mut1495 (its file went at Confirm). */
+            hasFile: boolean;
         };
         UpdateStatementReadRequest: {
             /**
@@ -63338,10 +63657,15 @@ export interface components {
             choices: {
                 rowKey: string;
                 /**
-                 * @description Null puts the row back on its suggestion.
+                 * @description Null puts the row back on its suggestion. Absent: only `targetProfileId` (MUT-1358): the row goes to that profile and its suggestion there decides.
                  * @enum {string|null}
                  */
-                choice: "EXPENSE" | "INCOME" | "LINK" | "SKIP" | null;
+                choice?: "EXPENSE" | "INCOME" | "LINK" | "SKIP" | null;
+                /**
+                 * Format: uuid
+                 * @description MUT-1358 (ADR-504): send the row to another profile where the person writes expenses (an owned, co-owned or bookkept one); 422 TARGET_NOT_ALLOWED otherwise. Absent or the upload’s own profile: the upload’s. The category, client and link of the choice are checked against that profile. Since 1.380.0-mut1358.
+                 */
+                targetProfileId?: string;
                 /** Format: uuid */
                 categoryId?: string;
                 /** Format: uuid */
@@ -63381,6 +63705,24 @@ export interface components {
             skipped: number;
             /** @description Rows skipped because an earlier statement already took them. */
             duplicates: number;
+            /** @description MUT-1358: the same counts per profile, present only when a row went to a profile other than the upload’s. Since 1.380.0-mut1358. */
+            profiles?: components["schemas"]["StatementProfileCounts"][];
+        };
+        StatementProfileCounts: {
+            /** Format: uuid */
+            profileId: string;
+            addedExpense: number;
+            addedIncome: number;
+            linked: number;
+            skipped: number;
+        };
+        StatementFileLink: {
+            /** Format: uri */
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** @enum {string} */
+            mimeType: "application/pdf" | "image/jpeg" | "image/png" | "image/webp";
         };
         StatementReadJobResult: {
             /** @enum {string} */

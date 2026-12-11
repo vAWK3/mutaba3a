@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.377.0-mut1615
+  version: 1.380.0-mut1358
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -1426,6 +1426,21 @@ components:
       required:
         - locale
       additionalProperties: false
+    BooksCheckWindowChange:
+      type: object
+      properties:
+        window:
+          $ref: "#/components/schemas/BooksCheckWindow"
+      required:
+        - window
+      additionalProperties: false
+    BooksCheckWindow:
+      type: string
+      enum:
+        - MONTH
+        - M3
+        - M12
+      description: MONTH = this month; M3 = the last three full months and this one (the default); M12 = the last twelve full months and this one. Applied to each finding's own day.
     TermsAcceptanceRequest:
       type: object
       properties:
@@ -9890,6 +9905,10 @@ components:
           enum:
             - full
             - counts
+        window:
+          allOf:
+            - $ref: "#/components/schemas/BooksCheckWindow"
+            - description: "MUT-1654: the period `run.counts`, `findings` and `dismissed` are filtered to, by each finding's own day."
         nextPlan:
           type: string
           nullable: true
@@ -9921,6 +9940,7 @@ components:
           $ref: "#/components/schemas/BooksCheckSubjects"
       required:
         - access
+        - window
         - nextPlan
         - run
         - running
@@ -21585,10 +21605,40 @@ components:
           type: integer
         expiresAt:
           type: string
+          nullable: true
           format: date-time
+          description: "When an unconfirmed read and its file are deleted. Null once CONFIRMED: kept until deleted (ADR-510). Undo sets it again."
         createdAt:
           type: string
           format: date-time
+        periodFrom:
+          type: string
+          nullable: true
+          format: date
+          description: The first transaction date, once DONE. Since 1.379.0-mut1495.
+        periodTo:
+          type: string
+          nullable: true
+          format: date
+          description: The last transaction date, once DONE.
+        total:
+          type: string
+          nullable: true
+          pattern: ^-?\d+$
+          description: "The signed sum of the rows in `currency`, in minor units (negative: net money out); rows in another currency are not in it. Null until DONE or with no rows."
+        currency:
+          type: string
+          nullable: true
+          enum:
+            - ILS
+            - USD
+            - EUR
+            - JOD
+            - null
+          description: The currency `total` is in.
+        hasFile:
+          type: boolean
+          description: The original file is stored (GET …/file). False once deleted, and for a statement confirmed before 1.379.0-mut1495 (its file went at Confirm).
         reading:
           type: object
           nullable: true
@@ -21656,6 +21706,11 @@ components:
             - unreadable
             - undecided
             - checks
+        targets:
+          type: array
+          items:
+            $ref: "#/components/schemas/StatementTarget"
+          description: "MUT-1358: the profiles a row may go to: this one and the others where the person writes expenses. Show the picker only with 2 or more. Since 1.380.0-mut1358."
         paymentAccountId:
           type: string
           nullable: true
@@ -21691,7 +21746,13 @@ components:
         - pagesDone
         - expiresAt
         - createdAt
+        - periodFrom
+        - periodTo
+        - total
+        - currency
+        - hasFile
         - reading
+        - targets
         - paymentAccountId
         - paymentAccount
         - accountSuggestion
@@ -21764,6 +21825,11 @@ components:
           description: Entries that look like the same purchase (MUT-437’s matcher), best first, at most 5.
         choice:
           $ref: "#/components/schemas/StatementChoice"
+        suggestedProfileId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.380.0-mut1358."
       required:
         - page
         - date
@@ -21778,6 +21844,7 @@ components:
         - suggestion
         - matches
         - choice
+        - suggestedProfileId
     StatementSuggestion:
       type: object
       properties:
@@ -21876,11 +21943,14 @@ components:
       properties:
         choice:
           type: string
+          nullable: true
           enum:
             - EXPENSE
             - INCOME
             - LINK
             - SKIP
+            - null
+          description: "Null: only the row’s profile was chosen (`targetProfileId`); the suggestion for that profile decides."
         categoryId:
           type: string
           nullable: true
@@ -21917,6 +21987,11 @@ components:
             - IN
             - OUT
             - null
+        targetProfileId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-1358: the profile the row goes to; null: the upload’s. Since 1.380.0-mut1358."
         updatedAt:
           type: string
           format: date-time
@@ -21928,6 +22003,7 @@ components:
         - description
         - occurredOn
         - sign
+        - targetProfileId
         - updatedAt
       description: "What the person chose; it wins over the suggestion. Null: they have not."
     StatementUnreadableRow:
@@ -21983,6 +22059,11 @@ components:
           description: Entries that look like the same purchase (MUT-437’s matcher), best first, at most 5.
         choice:
           $ref: "#/components/schemas/StatementChoice"
+        suggestedProfileId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.380.0-mut1358."
       required:
         - page
         - date
@@ -21993,6 +22074,18 @@ components:
         - suggestion
         - matches
         - choice
+        - suggestedProfileId
+    StatementTarget:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+      required:
+        - id
+        - name
     StatementList:
       type: object
       properties:
@@ -22049,10 +22142,40 @@ components:
           description: "MUT-1472: the card or bank account it is from (resolve with GET /v1/payment-accounts). Since 1.337.0-mut1472."
         expiresAt:
           type: string
+          nullable: true
           format: date-time
+          description: "Null once CONFIRMED: kept until deleted (ADR-510)."
         createdAt:
           type: string
           format: date-time
+        periodFrom:
+          type: string
+          nullable: true
+          format: date
+          description: The first transaction date, once DONE. Since 1.379.0-mut1495.
+        periodTo:
+          type: string
+          nullable: true
+          format: date
+          description: The last transaction date, once DONE.
+        total:
+          type: string
+          nullable: true
+          pattern: ^-?\d+$
+          description: "The signed sum of the rows in `currency`, in minor units (negative: net money out); rows in another currency are not in it. Null until DONE or with no rows."
+        currency:
+          type: string
+          nullable: true
+          enum:
+            - ILS
+            - USD
+            - EUR
+            - JOD
+            - null
+          description: The currency `total` is in.
+        hasFile:
+          type: boolean
+          description: The original file is stored (GET …/file). False once deleted, and for a statement confirmed before 1.379.0-mut1495 (its file went at Confirm).
       required:
         - id
         - status
@@ -22066,6 +22189,11 @@ components:
         - paymentAccountId
         - expiresAt
         - createdAt
+        - periodFrom
+        - periodTo
+        - total
+        - currency
+        - hasFile
     UpdateStatementReadRequest:
       type: object
       properties:
@@ -22117,7 +22245,11 @@ components:
                   - LINK
                   - SKIP
                   - null
-                description: Null puts the row back on its suggestion.
+                description: "Null puts the row back on its suggestion. Absent: only `targetProfileId` (MUT-1358): the row goes to that profile and its suggestion there decides."
+              targetProfileId:
+                type: string
+                format: uuid
+                description: "MUT-1358 (ADR-504): send the row to another profile where the person writes expenses (an owned, co-owned or bookkept one); 422 TARGET_NOT_ALLOWED otherwise. Absent or the upload’s own profile: the upload’s. The category, client and link of the choice are checked against that profile. Since 1.380.0-mut1358."
               categoryId:
                 type: string
                 format: uuid
@@ -22152,7 +22284,6 @@ components:
                 description: "Only for a row in `undecided`: money in or out."
             required:
               - rowKey
-              - choice
             additionalProperties: false
           minItems: 1
           maxItems: 2000
@@ -22198,12 +22329,57 @@ components:
         duplicates:
           type: integer
           description: Rows skipped because an earlier statement already took them.
+        profiles:
+          type: array
+          items:
+            $ref: "#/components/schemas/StatementProfileCounts"
+          description: "MUT-1358: the same counts per profile, present only when a row went to a profile other than the upload’s. Since 1.380.0-mut1358."
       required:
         - addedExpense
         - addedIncome
         - linked
         - skipped
         - duplicates
+    StatementProfileCounts:
+      type: object
+      properties:
+        profileId:
+          type: string
+          format: uuid
+        addedExpense:
+          type: integer
+        addedIncome:
+          type: integer
+        linked:
+          type: integer
+        skipped:
+          type: integer
+      required:
+        - profileId
+        - addedExpense
+        - addedIncome
+        - linked
+        - skipped
+    StatementFileLink:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+        expiresAt:
+          type: string
+          format: date-time
+        mimeType:
+          type: string
+          enum:
+            - application/pdf
+            - image/jpeg
+            - image/png
+            - image/webp
+      required:
+        - url
+        - expiresAt
+        - mimeType
     StatementReadJobResult:
       type: object
       properties:
@@ -34473,6 +34649,46 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/books-check-window:
+    patch:
+      tags:
+        - Sessions
+      summary: Remember the person's Books check period (MUT-1654, D11)
+      description: "MONTH, M3 or M12: the period the Books check shows when `GET /v1/books-check/latest` is asked with no `window`. Per person, so every device and every profile (an accountant's client books too) opens on it. Idempotent by construction, so no Idempotency-Key. Writes no audit row: a preference is not an event a firm sees. Home's count and the reminder always read M3. Since 1.373.0-mut1654."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BooksCheckWindowChange"
+      responses:
+        "200":
+          description: The period now stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BooksCheckWindowChange"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Invalid body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/me/terms-acceptance:
     post:
       tags:
@@ -42982,6 +43198,15 @@ paths:
       security:
         - session: []
         - deviceSession: []
+      parameters:
+        - schema:
+            allOf:
+              - $ref: "#/components/schemas/BooksCheckWindow"
+              - description: "MUT-1654 (D11): the period to show. Absent = the one the person chose last (PATCH /v1/me/books-check-window), else M3. Home's count and the reminder ask for M3."
+          required: false
+          description: "MUT-1654 (D11): the period to show. Absent = the one the person chose last (PATCH /v1/me/books-check-window), else M3. Home's count and the reminder ask for M3."
+          name: window
+          in: query
       responses:
         "200":
           description: The report
@@ -55976,7 +56201,7 @@ paths:
       tags:
         - Bank statements
       summary: Upload a bank or card statement to be read into its transactions (MUT-791)
-      description: The raw PDF or photo (at most 10 MB, at most 20 pages). Answers 202 with the read; poll GET …/reads/{readId} until DONE or FAILED. The same file sent again to the same profile answers 200 with the read already there. One read counts as one scan (409 PLAN_LIMIT at the plan’s cap). Nothing is saved as an income or an expense. The read and its file are deleted after 7 days.
+      description: The raw PDF or photo (at most 10 MB, at most 20 pages). Answers 202 with the read; poll GET …/reads/{readId} until DONE or FAILED. The same file sent again to the same profile answers 200 with the read already there. One read counts as one scan (409 PLAN_LIMIT at the plan’s cap). Nothing is saved as an income or an expense. Until it is confirmed, the read and its file are deleted after 7 days; once confirmed they are kept until you delete them.
       security:
         - session: []
         - deviceSession: []
@@ -56054,7 +56279,7 @@ paths:
       tags:
         - Bank statements
       summary: The profile’s stored statement reads, newest first (MUT-793)
-      description: At most 50, each with its status and, once read, its kind, account tail and row count. A read is stored until it is confirmed and swept, or 7 days. 403 ROLE_NOT_PERMITTED for a firm’s submitter.
+      description: At most 50, each with its status and, once read, its kind, account tail and row count. An unconfirmed read is stored for 7 days; a confirmed one until it is deleted (ADR-510). Each carries its period, total, currency and whether its file is stored (MUT-1495). 403 ROLE_NOT_PERMITTED for a firm’s submitter.
       security:
         - session: []
         - deviceSession: []
@@ -56197,7 +56422,8 @@ paths:
     delete:
       tags:
         - Bank statements
-      summary: Delete a statement read and its file now (MUT-791)
+      summary: Delete a statement read, its file and its thumbnail now, in any state (MUT-791, ADR-510)
+      description: A confirmed statement too. The entries made from it stay. 404 when there is no such read.
       security:
         - session: []
         - deviceSession: []
@@ -56312,7 +56538,7 @@ paths:
       tags:
         - Bank statements
       summary: Write a reviewed statement to the books, in one transaction (MUT-1135)
-      description: "Every row as chosen (else as suggested): EXPENSE and INCOME rows become entries made from the statement (`captureSource` `statement`), each in its own currency and amount, never converted; LINK rows mark the chosen expense and attach nothing; SKIP rows write nothing but their row key. Every row’s key is stored hashed, so next month’s statement flags it as a duplicate. A failure anywhere writes nothing. The statement file is deleted now; the rows stay until the 7-day sweep, so Undo can bring the review back. Answers counts only. Needs Idempotency-Key: the same key again answers the same counts and writes nothing. 409 ALREADY_CONFIRMED (another Confirm), STATEMENT_NOT_READY, VERSION_MISMATCH (a choice was saved meanwhile), PERIOD_CLOSED (an expense row is dated in a closed month, MUT-1200: nothing is written; income, links and skips are never locked); 422 with a `reason` when a row can’t be written as chosen. Entries made here count against no plan cap (the read was counted at upload). 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant."
+      description: "Every row as chosen (else as suggested): EXPENSE and INCOME rows become entries made from the statement (`captureSource` `statement`), each in its own currency and amount, never converted; LINK rows mark the chosen expense and attach nothing; SKIP rows write nothing but their row key. Every row’s key is stored hashed, so next month’s statement flags it as a duplicate. A failure anywhere writes nothing. The read, its rows and its file are then kept until you delete them (ADR-510; the file used to go at Confirm), and Undo can still bring the review back. Answers counts only. Needs Idempotency-Key: the same key again answers the same counts and writes nothing. 409 ALREADY_CONFIRMED (another Confirm), STATEMENT_NOT_READY, VERSION_MISMATCH (a choice was saved meanwhile), PERIOD_CLOSED (an expense row is dated in a closed month, MUT-1200: nothing is written; income, links and skips are never locked); 422 with a `reason` when a row can’t be written as chosen. Entries made here count against no plan cap (the read was counted at upload). 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant."
       security:
         - session: []
         - deviceSession: []
@@ -56380,7 +56606,7 @@ paths:
       tags:
         - Bank statements
       summary: Take back what Confirm wrote, while none of it was touched (MUT-1135)
-      description: "Deletes exactly the expenses Confirm made, takes back the income it recorded (as an undone capture), removes its LINK marks and the row keys it stored, and puts the read back to REVIEW with its choices. Only while every entry it made is untouched: not edited, deleted, marked No receipt, given a receipt, an invoice or an allocation (409 UNDO_TOO_LATE otherwise; nothing changes). The server checks the entries, not the time. 409 STATEMENT_NOT_CONFIRMED when the read is not confirmed; 404 once the read is gone (day 7). Needs Idempotency-Key. Answers the read."
+      description: "Deletes exactly the expenses Confirm made, takes back the income it recorded (as an undone capture), removes its LINK marks and the row keys it stored, and puts the read back to REVIEW with its choices. Only while every entry it made is untouched: not edited, deleted, marked No receipt, given a receipt, an invoice or an allocation (409 UNDO_TOO_LATE otherwise; nothing changes). The server checks the entries, not the time. 409 STATEMENT_NOT_CONFIRMED when the read is not confirmed; Undo gives the read its 7 days again; 404 once the read is gone (deleted, or swept after 7 days). Needs Idempotency-Key. Answers the read."
       security:
         - session: []
         - deviceSession: []
@@ -56427,6 +56653,115 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
           description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/bank-statements/reads/{readId}/file:
+    get:
+      tags:
+        - Bank statements
+      summary: A short-lived signed link to the statement’s original file (MUT-1495)
+      description: Valid for 300 seconds. Only the profile's members (an accountant reads). 404 FILE_GONE when no file is stored (`hasFile` false). The file and the link are never logged. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.379.0-mut1495.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: readId
+          in: path
+        - schema:
+            type: string
+            enum:
+              - inline
+              - attachment
+            default: inline
+          required: false
+          name: disposition
+          in: query
+      responses:
+        "200":
+          description: The link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatementFileLink"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/bank-statements/reads/{readId}/thumbnail:
+    get:
+      tags:
+        - Bank statements
+      summary: A short-lived signed link to the statement’s first page as a small image (MUT-1495)
+      description: A WebP, at most 480 px on its longest side, made the first time it is asked for and kept beside the file (removed with it). Valid for 300 seconds. 404 FILE_GONE when no file is stored; 404 THUMBNAIL_UNAVAILABLE when this server makes none or the file can't be drawn (show a plain tile). Since 1.379.0-mut1495.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: readId
+          in: path
+      responses:
+        "200":
+          description: The link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatementFileLink"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
           content:
             application/json:
               schema:

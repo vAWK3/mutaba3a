@@ -3,6 +3,9 @@ import { ApiError } from '../../api/client';
 import { fail, ok, stubApi } from '../../__tests__/harness';
 import { putWithProgress, uploadExpenseReceipt } from '../receiptUpload';
 
+const { trackPortal } = vi.hoisted(() => ({ trackPortal: vi.fn(async () => {}) }));
+vi.mock('../../analytics/portalAnalytics', async (original) => ({ ...(await original<typeof import('../../analytics/portalAnalytics')>()), trackPortal }));
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -28,6 +31,17 @@ describe('uploadExpenseReceipt (MUT-491 R1)', () => {
     expect(api.calls.map((c) => `${c.method} ${c.url.pathname}`)).toEqual([`POST ${base}`, `PUT /b/${R}`, `POST ${base}/${R}/complete`]);
     expect(api.calls[0].body).toEqual({ filename: 'taxi.pdf', mimeType: 'application/pdf', sizeBytes: 4 });
     expect(api.fetchMock.mock.calls[1][1]).toMatchObject({ credentials: 'omit' });
+  });
+
+  it('MUT-1695: counts receipt_filed once the file is stored, and not when it fails', async () => {
+    trackPortal.mockClear();
+    stubApi({ [`POST ${base}`]: started, [`PUT /b/${R}`]: () => new Response(null, { status: 403 }), [`DELETE ${base}/${R}`]: deleted });
+    await expect(uploadExpenseReceipt(P, E, file)).rejects.toBeInstanceOf(ApiError);
+    expect(trackPortal).not.toHaveBeenCalled();
+    stubApi({ [`POST ${base}`]: started, [`PUT /b/${R}`]: putOk, [`POST ${base}/${R}/complete`]: () => ok({ id: R, status: 'READY' }) });
+    await uploadExpenseReceipt(P, E, file);
+    expect(trackPortal).toHaveBeenCalledTimes(1);
+    expect(trackPortal).toHaveBeenCalledWith('receipt_filed', { to: 'expense' });
   });
 
   it('a failed PUT deletes the PENDING row, then throws', async () => {

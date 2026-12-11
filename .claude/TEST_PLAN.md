@@ -158,6 +158,7 @@ the M1 exit criterion, the e2e scripts above are the Money v1 one.
 Built under a disk hold: only `npm run seo:test` ran. Needs `npm ci`, then through heavy: `npm run lint`, `npm run typecheck`, `npx vitest run scripts/__tests__/prerender-guard.test.ts scripts/__tests__/check-bundles.test.ts scripts/__tests__/vite-config.test.ts scripts/__tests__/i18n-keys.test.ts src/pages/landing src/lib/i18n --maxWorkers=3`, `npm run build:web`, `npx tsx scripts/check-bundles.ts --dist dist-web`.
 - Pure: `scripts/prerender/__tests__/seo.test.mjs` (registry, hreflang per page languages, head, sitemap, robots, 404, plan, serve-dist resolver, netlify.toml has no fallback).
 - Guard: `scripts/__tests__/prerender-guard.test.ts`. Routing and language: `marketingPath.test.ts`, `LandingProviders.test.tsx`.
+- MUT-1043 (2026-12-11, ADR-507): `src/pages/landing/__tests__/hydration.test.tsx` (`hydratesCleanly` per visit; six pages hydrate their server render with no recoverable error and keep their element), `scripts/prerender/__tests__/hydration.test.mjs` (`missingLocalUrls`, the mount attribute; run with `npx tsx --test`), `scripts/__tests__/legacy-noindex.test.ts` (noindex on the legacy host only). `npm run build:web` fails a page that does not hydrate in Chromium.
 - Release-QA app `web-built` (builds, then serves dist-web on :5189): `web-built.seo.{rendered-without-js,english-url,sitemap-and-robots,unknown-404}`, never run.
 
 ---
@@ -6228,6 +6229,14 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `store-contract-expenses.ts` (memory and Prisma): `firstReadyByExpenseIds` picks proof of payment over unread over bill, drops deleted receipts, is scoped to the profile, empty input.
 - `routes-document-first.test.ts`: list rows carry `firstReceipt`, null without a receipt. `BillChip.test.tsx`: label in ar/en/he, nothing for other kinds.
 - Not run: recorded QA; Prisma contract run against Postgres (CI `test:db`).
+
+
+
+## Books check period (MUT-1654)
+- `books-check/__tests__/window.test.ts`: window starts (month, 3, 12), year edge, first-day inclusion, undated findings in every window, unknown stored value.
+- `routes-books-check.test.ts` (MUT-1654): default M3, MONTH and M12 filter every finding by its own day and the counts follow, `PATCH /v1/me/books-check-window` is remembered and an explicit M3 (Home) never moves, counts-only plan gets the window's counts and no finding, 422 for an unknown window.
+- `BooksCheck.test.tsx` (picker): remembered period shown, one PATCH on change, report asked again; counts ask for `window=M3`.
+- Not run: recorded QA of `portal.books-check.window` (entry and spec `portal.books-check.window` written, not run: builder sprint, recording left to QA); the Postgres store contract (no `booksCheckWindow` case beyond the memory store).
 - MUT-1365 (portal R8 and Also in): `BooksCheckR8.test.tsx` (group, pair card, keepIn-driven buttons, one-owner, Keep in both sides with body and events, Undo, Both are right, CHANGED and NOT_OPEN rows, free plan count), `ReviewAlsoIn.test.tsx` (chip, Open vs Confirm, drawer notice and events, Keep here, Remove), `booksCheckRules.test.ts` (R8 pair row, group order). QA: `books-check.r8-pair`, `books-check.r8-both-right`, `review.also-in-profile`. Not run: recorded QA.
 
 
@@ -6252,3 +6261,25 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 ## MCP suggest_profiles and how_to (MUT-1390, MUT-1157)
 - `profile-suggestion.test.ts` (single profile, mixed, unknown, Arabic and Hebrew spellings as typed, currencies), `mcp-suggest-profiles.test.ts` (scope, writable filter, co-owner own filings only, cap of 50, rate limit, telemetry), `help.test.ts` (published only, locale fallback, empty result), `mcp-help-tools.test.ts` (tool, scope, rate limit), `store-contract-expenses.ts` (`vendorFilingsBy`).
 - QA: `portal-selfservice.mcp.suggest-profiles`, `portal-selfservice.mcp.how-to`.
+
+## Statements archive API (MUT-1495, ADR-510)
+- `routes-bank-statement-archive.test.ts` (file kept after Confirm, sweep skips confirmed and deletes unconfirmed, 7-day expiry and Undo, same upload reopens a confirmed read, list summary fields, file link 300 s and profile scoping, FILE_GONE, thumbnail drawn once and removed with the file, THUMBNAIL_UNAVAILABLE, nothing sensitive in logs, DELETE keeps entries), `summary.test.ts` (period, currency, signed total, mixed currency, empty). `routes-bank-statement-confirm.test.ts` now expects the file kept.
+- Not run here: the Prisma store against Postgres (`test:db`); the migration SQL was run by hand on a scratch database.
+- QA: the table and grid flow is added with MUT-1496's build.
+## MUT-1697 M2 / MUT-1699 M3 (2026-12-11)
+- `moments/__tests__/pilotStarterSheet.test.tsx`: the Starter sheet (named once the grace is over, content, report and `pilot_dropped_to_starter`, Later, Choose a plan, never while the pilot runs or in the grace).
+- `components/__tests__/PilotEnd.test.tsx` "the paid moment": playful, restrained for a firm, RTL art, none for a normal Checkout.
+- Release-QA: `portal.pilot.starter-moment`, `portal.pilot.pilot-kept` (passed once on a dev server).
+
+## MUT-1358 / MUT-1359 — statement rows to profiles (2026-12-11, ADR-504)
+- `server/src/bank-statements/__tests__/confirm.test.ts`: the confirm plan per target profile (entries, row keys, LINK marks per target; counts per profile only when a row moved).
+- `server/src/repositories/__tests__/store-contract-statement-{choices,confirm}.ts` (both stores): a choice with only a target, confirm across profiles in one transaction, undo all or nothing.
+- `server/src/__tests__/routes-bank-statement-split.test.ts`: `targets` and `suggestedProfileId` on the read, 422 `TARGET_NOT_ALLOWED` (a profile they cannot write to, an accountant's read-only book), matches and categories against the target, an old client with no target unchanged, the closed month checked per target, per-profile counts, Undo across profiles, one scan metered to the upload's profile.
+- `src/hosted/pages/__tests__/Statements.test.tsx` (MUT-1359): no picker with one target; picker and suggested move send the profile alone; bulk Move to profile; per-profile footer counts and summary; `statement_rows_moved`.
+- `scripts/__tests__/analytics-taxonomy.test.ts`: contract 2.102.0 pinned.
+- Release-QA: `portal.statements.split-profiles` (qa/specs/portal/statements.spec.ts, fake API `qa/support/statementsApi.ts` with `split`); written, not recorded (builder sprint).
+
+## Statements archive in the portal (MUT-1496)
+- `src/hosted/pages/__tests__/StatementsArchive.test.tsx`: no Status column; marks only for reading, failed and review; period and total in the statement's currency, a dash when none; thumbnail drawn or plain tile, none requested without a file; Open file sends the new tab to the signed link; Delete asks in the row, Cancel changes nothing, confirm calls DELETE; read-only role has no Delete; Grid shows a card per statement and is remembered; the thumbnail opens the drawer.
+- `scripts/__tests__/analytics-taxonomy.test.ts`: contract 2.104.0 pinned, the four events portal-only.
+- Release-QA: `portal.statements.archive` (qa/specs/portal/statements.spec.ts, fake API `archive` option); written, not run (builder sprint, no recordings).
