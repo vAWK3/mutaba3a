@@ -336,7 +336,10 @@ test('with sharing on, a pilot tester’s Billing counts the pilot events with t
     await page.route('**/v1/billing', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(pilotBilling(endsAt, 'dec-2026')) }));
     await page.goto(`/p/${OFFICE_A}/payments?billing=true`);
     await expect(page.getByRole('dialog', { name: 'Billing' }).getByTestId('pilot-plans')).toBeVisible();
-    expect((await nextEvent(analytics, 'pilot_billing_opened')).properties).toMatchObject({ cohort: 'dec_2026' });
+    // nextEvent finds the first one sent (step 1's `other`); this opening is the second
+    const opened = () => analytics.events().filter((e) => e.event === 'pilot_billing_opened');
+    await expect.poll(() => opened().length, { timeout: 15_000 }).toBe(2);
+    expect(opened()[1]!.properties).toMatchObject({ cohort: 'dec_2026' });
     expect(JSON.stringify(analytics.events().filter((e) => e.event.startsWith('pilot_')))).not.toContain('dec-2026');
   });
 });
