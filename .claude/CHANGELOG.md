@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — DateField: a real value input, one onBlur, range message and Clear (MUT-588, from mini-crm-95's checkpoint 06a0758d6)
+- A real hidden `YYYY-MM-DD` input (`date-input-value`) sits behind the field. The forwarded ref, `name` and a genuine `change` event (set through the native setter, then `input`) belong to it, so react-hook-form and `event.target.value` read the ISO value and never the text on screen. `DateField` gains `onChange(event)` beside `onValueChange`; `DateInput` passes the real event through (no more fake event object).
+- `onBlur` fires once, when focus leaves the whole widget (field, button, panel), target the value input. This fixes `StatementPage`'s row date (`e.target.value` would have been the display text). Before it fires the value input is set to what the field now holds.
+- Outside min/max the visible field carries a translated `setCustomValidity` (`common.dateField.between|onOrAfter|onOrBefore`, en/ar/he), so a form does not submit, as the native input did. `min`/`max` stay as attributes on the field. Clear shows for every field that is not `required`; a required field cannot be emptied by typing. What a person typed gives way to the value when the parent keeps a different one (a clamp).
+- The input is no longer `role=combobox` (a plain text field with `aria-haspopup=dialog`; the open button carries `aria-expanded`). Panel buttons take the `press` class.
+- Tests: `DateField.test.tsx` (hidden input, one blur, typed value on blur, range message, required), `Statements.test.tsx` (row date saves ISO on blur), new `InvoiceCell.date.test.tsx` (blur-to-finish still saves), `ExpenseDrawer`, `StatementDrawerPdf` queries adjusted for the hidden input and the date textboxes.
+
 ## 2026-12-11 — Our own DateField replaces every native date and month input (MUT-588)
 - New `DateField` (`components/ui/DateField.tsx`, `.css`) over pure `lib/dateGrid.ts`: typed or picked, `YYYY-MM-DD` / `YYYY-MM` values, Levantine months and Latin digits via `getLocale`, right-to-left aware keyboard grid, Saturday week start in Arabic, min/max disable cells (typing is never blocked), Today / This month / optional Clear, touch opens the panel without the keyboard. `DateInput` is now an event-shaped adapter over it (about 20 call sites unchanged; `date-input*` class names kept for the QA direction spec). `DateInput.css` removed.
 - Native month inputs in `ClientBookPage`, `OperatorProductNews`, `EmployeePayslips` became `DateField mode="month"`. ESLint `DATE_LOCALE_SYNTAX` now also refuses `type="month"`. `OperatorSupportCalls` keeps `datetime-local` (a time picker, out of scope).

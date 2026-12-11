@@ -5,6 +5,7 @@ import {
   useImperativeHandle,
   useRef,
   useState,
+  type ChangeEvent,
   type FocusEvent,
   type InputHTMLAttributes,
   type KeyboardEvent,
@@ -33,12 +34,22 @@ export type DateFieldMode = 'day' | 'month';
 
 export interface DateFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'dir' | 'value' | 'defaultValue' | 'onChange' | 'min' | 'max'> {
   value: string;
-  onValueChange: (value: string) => void;
+  /** The new value, as text. Same moment as `onChange`. */
+  onValueChange?: (value: string) => void;
+  /**
+   * A real change event from the hidden value input (the one `name` and the forwarded ref belong to), so a form
+   * library or `event.target.value` reads `YYYY-MM-DD` and never the text a person sees.
+   */
+  onChange?: (event: ChangeEvent<HTMLInputElement>) => void;
   mode?: DateFieldMode;
   min?: string;
   max?: string;
-  /** Offer Clear in the panel. */
-  clearable?: boolean;
+}
+
+/** Sets the value input as a person would, so React (and any form library) sees a real change event. */
+function emitValue(input: HTMLInputElement, value: string): void {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value);
+  input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
 /** Saturday in Arabic, Sunday elsewhere (the week the portal's Arabic readers count). */
@@ -49,10 +60,12 @@ const parse = (mode: DateFieldMode, text: string) => (mode === 'day' ? parseType
 const valid = (mode: DateFieldMode, value: string) => (mode === 'day' ? isRealDay(value) : isRealMonth(value));
 
 export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function DateField(
-  { value, onValueChange, mode = 'day', min, max, clearable = false, className = 'input', onBlur, onFocus, onClick, onKeyDown, disabled, readOnly, 'aria-describedby': describedBy, ...rest },
+  { value, onValueChange, onChange, name, mode = 'day', min, max, className = 'input', onBlur, onFocus, onClick, onKeyDown, disabled, readOnly, required, 'aria-describedby': describedBy, ...rest },
   ref,
 ) {
   const { language, t, direction } = useLanguage();
+  const valueRef = useRef<HTMLInputElement>(null);
+  const latest = useRef(value);
   const rtl = direction === 'rtl';
   const locale = getLocale(language);
   const weekStart = WEEK_START[language] ?? 0;
@@ -63,7 +76,7 @@ export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function D
   const inputRef = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLSpanElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  useImperativeHandle(ref, () => inputRef.current as HTMLInputElement);
+  useImperativeHandle(ref, () => valueRef.current as HTMLInputElement);
 
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
@@ -82,22 +95,47 @@ export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function D
   const faceFormat = dateFormat(mode === 'day' ? { dateStyle: 'medium' } : { month: 'long', year: 'numeric' });
   const at = (v: string) => new Date(`${mode === 'day' ? v : `${v}-01`}T00:00:00Z`);
   const face = current ? faceFormat.format(at(current)) : '';
+  // What a person typed shows until it is a date the parent then did not keep (a clamp, a refusal): then the value does.
+  const typedAs = draft === null ? null : parse(mode, draft);
+  const shown = draft !== null && (typedAs === null || typedAs === current) ? draft : current;
 
   const commit = (next: string) => {
-    if (next !== value) onValueChange(next);
+    if (next === value || !valueRef.current) return;
+    latest.current = next;
+    emitValue(valueRef.current, next);
   };
+  const onValueInput = (event: ChangeEvent<HTMLInputElement>) => {
+    onValueChange?.(event.target.value);
+    onChange?.(event);
+  };
+
+  // The browser's own range check, in the person's language: a form with a day outside min..max does not submit.
+  const rangeMessage = () => {
+    const from = bounds.min ? faceFormat.format(at(bounds.min)) : '';
+    const to = bounds.max ? faceFormat.format(at(bounds.max)) : '';
+    if (bounds.min && bounds.max) return t('common.dateField.between', { min: from, max: to });
+    return bounds.min ? t('common.dateField.onOrAfter', { min: from }) : t('common.dateField.onOrBefore', { max: to });
+  };
+  const outOfRange = current !== '' && !inRange(current, bounds.min, bounds.max);
+  const validity = outOfRange ? rangeMessage() : '';
+  useEffect(() => {
+    latest.current = value; // after every draw: a change the parent refused must not outlive it
+  });
+  useEffect(() => {
+    inputRef.current?.setCustomValidity(validity);
+  }, [validity]);
 
   // --- typing -------------------------------------------------------------------------------------------------
   const onText = (text: string) => {
     const focused = document.activeElement === inputRef.current;
     setDraft(focused ? text : null);
-    if (text.trim() === '') return commit('');
+    if (text.trim() === '') return required ? undefined : commit('');
     const parsed = parse(mode, text);
     if (parsed) commit(parsed);
   };
   const settleDraft = () => {
     if (draft === null) return;
-    const parsed = draft.trim() === '' ? '' : parse(mode, draft);
+    const parsed = draft.trim() === '' ? (required ? null : '') : parse(mode, draft);
     if (parsed !== null) commit(parsed);
     setDraft(null);
   };
@@ -200,13 +238,17 @@ export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function D
     }
   };
 
+  // onBlur fires once, when focus leaves the whole widget (field, button, panel); its target is the value input.
   const onRootBlur = (event: FocusEvent<HTMLSpanElement>) => {
-    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
+    if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+    setOpen(false);
+    const target = valueRef.current;
+    if (!onBlur || !target) return;
+    // A commit just made may not be redrawn yet; the value input must already say what the field now holds.
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(target, latest.current);
+    onBlur({ ...event, target, currentTarget: target } as unknown as FocusEvent<HTMLInputElement>);
   };
-  const onInputBlur = (event: FocusEvent<HTMLInputElement>) => {
-    settleDraft();
-    onBlur?.(event);
-  };
+  const onInputBlur = () => settleDraft();
 
   // A finger on the field opens the panel and leaves the keyboard down; a mouse or a keyboard edits as usual.
   const onInputPointerDown = (event: PointerEvent<HTMLInputElement>) => {
@@ -245,7 +287,7 @@ export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function D
         key={value}
         data-cell={value}
         tabIndex={value === cursor ? 0 : -1}
-        className={['date-field-cell', selected ? 'is-selected' : '', value === today ? 'is-today' : '', muted ? 'is-muted' : ''].filter(Boolean).join(' ')}
+        className={['date-field-cell', 'press', selected ? 'is-selected' : '', value === today ? 'is-today' : '', muted ? 'is-muted' : ''].filter(Boolean).join(' ')}
         aria-label={spoken}
         aria-pressed={selected}
         disabled={disabledCell}
@@ -262,11 +304,11 @@ export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function D
       <input
         {...rest}
         ref={inputRef}
+        required={required}
         type="text"
-        role="combobox"
         aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-controls={open ? panelId : undefined}
+        min={min}
+        max={max}
         aria-describedby={[describedBy, face ? spokenId : null].filter(Boolean).join(' ') || undefined}
         autoComplete="off"
         inputMode="numeric"
@@ -274,13 +316,25 @@ export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function D
         disabled={disabled}
         readOnly={readOnly}
         className={`${className} date-input-native`}
-        value={draft ?? current ?? ''}
+        value={shown}
         onChange={(event) => onText(event.target.value)}
         onKeyDown={onInputKeyDown}
         onBlur={onInputBlur}
         onFocus={onFocus}
         onClick={onInputClick}
         onPointerDown={onInputPointerDown}
+      />
+      <input
+        ref={valueRef}
+        type="text"
+        className="date-input-value"
+        name={name}
+        value={current}
+        onChange={onValueInput}
+        disabled={disabled}
+        tabIndex={-1}
+        aria-hidden="true"
+        data-testid="date-input-value"
       />
       <span className="date-input-face" aria-hidden="true" data-testid="date-input-face">
         {draft === null && isCalendarOrMonth(mode, current) ? face : ''}
@@ -290,19 +344,19 @@ export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function D
           {face}
         </span>
       )}
-      <button type="button" className="date-input-icon date-field-open" aria-label={label} aria-haspopup="dialog" aria-expanded={open} disabled={disabled || readOnly} onClick={() => (open ? closePanel(true) : openPanel(true))}>
+      <button type="button" className="date-input-icon date-field-open press" aria-label={label} aria-haspopup="dialog" aria-expanded={open} disabled={disabled || readOnly} onClick={() => (open ? closePanel(true) : openPanel(true))}>
         <CalendarIcon size={16} />
       </button>
       {open && (
         <div ref={panelRef} id={panelId} role="dialog" aria-label={label} className="date-field-panel" onKeyDown={onPanelKeyDown}>
           <div className="date-field-head">
-            <button type="button" className="date-field-nav" aria-label={t(mode === 'day' ? 'common.dateField.prevMonth' : 'common.dateField.prevYear')} disabled={prevDisabled} onClick={() => shiftView(-1)}>
+            <button type="button" className="date-field-nav press" aria-label={t(mode === 'day' ? 'common.dateField.prevMonth' : 'common.dateField.prevYear')} disabled={prevDisabled} onClick={() => shiftView(-1)}>
               <ChevronIcon size={16} className="date-field-chevron date-field-chevron-prev" />
             </button>
             <span className="date-field-title" aria-live="polite">
               {title}
             </span>
-            <button type="button" className="date-field-nav" aria-label={t(mode === 'day' ? 'common.dateField.nextMonth' : 'common.dateField.nextYear')} disabled={nextDisabled} onClick={() => shiftView(1)}>
+            <button type="button" className="date-field-nav press" aria-label={t(mode === 'day' ? 'common.dateField.nextMonth' : 'common.dateField.nextYear')} disabled={nextDisabled} onClick={() => shiftView(1)}>
               <ChevronIcon size={16} className="date-field-chevron" />
             </button>
           </div>
@@ -342,11 +396,11 @@ export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function D
             </div>
           )}
           <div className="date-field-foot">
-            <button type="button" className="hp-link-button" disabled={!withinBounds(today)} onClick={() => pick(today)}>
+            <button type="button" className="hp-link-button press" disabled={!withinBounds(today)} onClick={() => pick(today)}>
               {t(mode === 'day' ? 'common.dateField.today' : 'common.dateField.thisMonth')}
             </button>
-            {clearable && current && (
-              <button type="button" className="hp-link-button" onClick={() => pick('')}>
+            {!required && current && (
+              <button type="button" className="hp-link-button press" onClick={() => pick('')}>
                 {t('common.dateField.clear')}
               </button>
             )}

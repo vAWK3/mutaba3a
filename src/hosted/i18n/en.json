@@ -1,6 +1,9 @@
 {
   "common": {
     "dateField": {
+      "between": "Between {min} and {max}",
+      "onOrAfter": "{min} or later",
+      "onOrBefore": "{max} or earlier",
       "openDay": "Choose a date",
       "openMonth": "Choose a month",
       "prevMonth": "Previous month",

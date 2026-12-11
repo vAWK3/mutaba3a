@@ -1,6 +1,9 @@
 {
   "common": {
     "dateField": {
+      "between": "בין {min} ל־{max}",
+      "onOrAfter": "{min} ואילך",
+      "onOrBefore": "עד {max}",
       "openDay": "בחירת תאריך",
       "openMonth": "בחירת חודש",
       "prevMonth": "החודש הקודם",

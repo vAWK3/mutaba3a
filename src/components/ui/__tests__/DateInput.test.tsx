@@ -86,13 +86,17 @@ describe('DateInput', () => {
     const onChange = vi.fn();
     render(<DateInput aria-label="Date" name="due" defaultValue="" onChange={onChange} />, { wrapper: inLanguage('en') });
     fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-04-09' } });
-    expect(onChange.mock.calls[0][0].target).toMatchObject({ value: '2026-04-09', name: 'due' });
+    const target = onChange.mock.calls[0][0].target as HTMLInputElement;
+    expect(target).toBeInstanceOf(HTMLInputElement);
+    expect(target.value).toBe('2026-04-09');
+    expect(target.name).toBe('due');
   });
 
-  it('forwards its ref to the field', () => {
+  it('forwards its ref to the value input (YYYY-MM-DD), not the text', () => {
     const ref = { current: null as HTMLInputElement | null };
     render(<DateInput ref={ref} aria-label="Date" value="2026-01-05" onChange={noop} />, { wrapper: inLanguage('en') });
-    expect(ref.current).toBe(screen.getByLabelText('Date'));
+    expect(ref.current).toBe(screen.getByTestId('date-input-value'));
+    expect(ref.current!.value).toBe('2026-01-05');
   });
 });
 

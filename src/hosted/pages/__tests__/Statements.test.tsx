@@ -128,6 +128,30 @@ describe('Spent › Statements (MUT-793)', () => {
     expect(api.count(`POST /v1/bank-statements/reads/${READ}/confirm/undo`)).toBe(1);
   });
 
+  it('MUT-588: a row date saves as YYYY-MM-DD when focus leaves it, never as the text on screen', async () => {
+    const bodies: unknown[] = [];
+    const { user } = portal(`${BASE}/statements/${READ}`, {
+      routes: {
+        [`PUT /v1/bank-statements/reads/${READ}/choices`]: ({ body }) => {
+          bodies.push(body);
+          return ok(read({ version: 4 }));
+        },
+      },
+    });
+    await screen.findByRole('region', { name: 'To decide' });
+    const dates = screen.getAllByLabelText('Date') as HTMLInputElement[];
+    const field = dates.find((input) => input.value === '2026-11-03')!;
+    await user.click(field);
+    await user.clear(field);
+    await user.type(field, '10/11/2026');
+    expect(bodies).toEqual([]); // typing alone saves nothing
+    await user.tab();
+    await user.click(document.body);
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(JSON.stringify(bodies[0])).toContain('"occurredOn":"2026-11-10"');
+    expect(JSON.stringify(bodies[0])).not.toContain('10/11/2026');
+  });
+
   it('marks expense rows dated in a closed month, and a 409 PERIOD_CLOSED on Confirm shows the closed-month notice (MUT-1200)', async () => {
     const { user } = portal(`${BASE}/statements/${READ}`, {
       closedThrough: '2026-11',

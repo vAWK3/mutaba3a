@@ -107,7 +107,7 @@ describe('one Statement button, three formats (ADR-355 point 9)', () => {
     const dialog = await openDrawer();
     await user.click(within(dialog).getByRole('radio', { name: /Spreadsheet/ }));
     expect(within(dialog).queryByRole('combobox')).toBeNull();
-    expect(within(dialog).queryByRole('textbox')).toBeNull();
+    expect(within(dialog).queryByRole('textbox', { name: 'Note to the client' })).toBeNull();
     expect(within(dialog).queryByText('Live statement link')).toBeNull();
     expect(within(dialog).getByText('USD')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Download' })).toBeEnabled();

@@ -15,14 +15,13 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(function D
   const [uncontrolledValue, setUncontrolledValue] = useState(() => String(defaultValue ?? ''));
   const current = controlled ? String(value ?? '') : uncontrolledValue;
 
-  const handle = (next: string) => {
-    if (!controlled) setUncontrolledValue(next);
-    // What a native input's change event carries to a handler: the new value and the field's name.
-    const target = { value: next, name: name ?? '', id: rest.id ?? '' };
-    onChange?.({ target, currentTarget: target, type: 'change' } as unknown as ChangeEvent<HTMLInputElement>);
+  // The change event is DateField's own, from its value input: `target.value` is `YYYY-MM-DD`, `target.name` the name.
+  const handle = (event: ChangeEvent<HTMLInputElement>) => {
+    if (!controlled) setUncontrolledValue(event.target.value);
+    onChange?.(event);
   };
 
-  return <DateField {...rest} ref={ref} name={name} value={current} onValueChange={handle} min={asText(rest.min)} max={asText(rest.max)} />;
+  return <DateField {...rest} ref={ref} name={name} value={current} onChange={handle} min={asText(rest.min)} max={asText(rest.max)} />;
 });
 
 const asText = (bound: string | number | undefined) => (bound === undefined ? undefined : String(bound));

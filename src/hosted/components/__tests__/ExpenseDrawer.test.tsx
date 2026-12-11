@@ -324,9 +324,10 @@ describe('ExpenseDrawer (hosted)', () => {
     vi.setSystemTime(new Date('2026-10-13T22:30:00Z'));
     try {
       renderDrawer({ timezone: 'Asia/Jerusalem' });
-      expect(await screen.findByDisplayValue('2026-10-14')).toBeInTheDocument();
+      const date = (await screen.findAllByDisplayValue('2026-10-14')).find((input) => !input.hasAttribute('aria-hidden'))!; // a hidden value input holds the same text (MUT-588)
+      expect(date).toHaveValue('2026-10-14');
       // MUT-392: an expense may be dated ahead, up to the server's ten-year ceiling.
-      expect(screen.getByDisplayValue('2026-10-14')).toHaveAttribute('max', '2036-10-21');
+      expect(date).toHaveAttribute('max', '2036-10-21');
     } finally {
       vi.useRealTimers();
     }

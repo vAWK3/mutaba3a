@@ -157,7 +157,7 @@ describe('ConversionDrawer (hosted)', () => {
     vi.setSystemTime(new Date('2026-10-13T22:30:00Z'));
     try {
       renderDrawer({ timezone: 'Asia/Jerusalem' });
-      expect(await screen.findByDisplayValue('2026-10-14')).toBeInTheDocument();
+      expect((await screen.findAllByDisplayValue('2026-10-14')).length).toBeGreaterThan(0); // the visible field and the hidden value input (MUT-588)
     } finally {
       vi.useRealTimers();
     }

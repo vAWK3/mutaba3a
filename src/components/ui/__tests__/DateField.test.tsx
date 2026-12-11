@@ -156,9 +156,9 @@ describe('DateField: the calendar', () => {
     expect(within(panel()).getByRole('grid')).toHaveAccessibleName('December 2026');
   });
 
-  it('offers Today and, when clearable, Clear', async () => {
+  it('offers Today, and Clear unless the field is required', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    render(<Controlled initial="2026-01-05" clearable />, { wrapper: inLanguage('en') });
+    render(<Controlled initial="2026-01-05" />, { wrapper: inLanguage('en') });
     await user.click(screen.getByRole('button', { name: 'common.dateField.openDay' }));
     await user.click(screen.getByRole('button', { name: 'common.dateField.today' }));
     expect(out()).toBe('2026-11-24');
@@ -192,5 +192,80 @@ describe('DateField: month mode', () => {
     render(<Controlled initial="" mode="month" />, { wrapper: inLanguage('en') });
     fireEvent.change(field(), { target: { value: '03/2026' } });
     expect(out()).toBe('2026-03');
+  });
+});
+
+describe('DateField: the value input behind the field', () => {
+  it('sends a real change event from a hidden YYYY-MM-DD input that owns name and the ref', () => {
+    const onChange = vi.fn();
+    const ref = { current: null as HTMLInputElement | null };
+    function Host() {
+      const [v, setV] = useState('2026-11-24');
+      return <DateField aria-label="Date" name="occurredOn" ref={ref} value={v} onChange={(e) => { setV(e.target.value); onChange(e); }} />;
+    }
+    render(<Host />, { wrapper: inLanguage('ar') });
+    expect(ref.current).toBe(screen.getByTestId('date-input-value'));
+    expect(ref.current!.name).toBe('occurredOn');
+    expect(field().name).toBe('');
+    fireEvent.change(field(), { target: { value: '9/3/2026' } });
+    const event = onChange.mock.calls[0][0];
+    expect(event.target).toBe(ref.current);
+    expect(event.target.value).toBe('2026-03-09'); // never the "09/03/2026" text a person sees
+    expect(event.type).toBe('change');
+  });
+
+  it('fires onBlur once, when focus leaves the whole widget, its target the value input', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const seen: string[] = [];
+    render(
+      <>
+        <DateField aria-label="Date" value="2026-11-24" onBlur={(e) => seen.push(e.target.value)} />
+        <button>after</button>
+      </>,
+      { wrapper: inLanguage('en') },
+    );
+    await user.click(screen.getByLabelText('Date'));
+    await user.click(screen.getByRole('button', { name: 'common.dateField.openDay' })); // inside the widget
+    expect(seen).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'after' }));
+    expect(seen).toEqual(['2026-11-24']);
+  });
+
+  it('hands onBlur the value just typed, not the text on screen', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const seen: string[] = [];
+    function Host() {
+      const [v, setV] = useState('2026-11-24');
+      return (
+        <>
+          <DateField aria-label="Date" value={v} onValueChange={setV} onBlur={(e) => seen.push(e.target.value)} />
+          <button>after</button>
+        </>
+      );
+    }
+    render(<Host />, { wrapper: inLanguage('ar') });
+    await user.click(screen.getByLabelText('Date'));
+    await user.clear(field());
+    await user.type(field(), '01/12/2026');
+    await user.click(screen.getByRole('button', { name: 'after' }));
+    expect(seen).toEqual(['2026-12-01']);
+  });
+
+  it('blocks a form with a translated message outside min and max, and not inside', () => {
+    render(<Controlled min="2026-11-01" max="2026-11-30" initial="2026-12-05" />, { wrapper: inLanguage('en') });
+    expect(field().validity.customError).toBe(true);
+    expect(field().validationMessage).not.toBe('');
+    fireEvent.change(field(), { target: { value: '2026-11-10' } });
+    expect(field().validity.customError).toBe(false);
+  });
+
+  it('keeps Clear off a required field and does not empty it by typing', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    render(<Controlled required />, { wrapper: inLanguage('en') });
+    await user.click(screen.getByRole('button', { name: 'common.dateField.openDay' }));
+    expect(screen.queryByRole('button', { name: 'common.dateField.clear' })).toBeNull();
+    await user.keyboard('{Escape}');
+    fireEvent.change(field(), { target: { value: '' } });
+    expect(out()).toBe('2026-11-24');
   });
 });

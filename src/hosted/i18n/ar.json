@@ -1,6 +1,9 @@
 {
   "common": {
     "dateField": {
+      "between": "بين {min} و{max}",
+      "onOrAfter": "{min} أو بعده",
+      "onOrBefore": "{max} أو قبله",
       "openDay": "اختيار التاريخ",
       "openMonth": "اختيار الشهر",
       "prevMonth": "الشهر السابق",
