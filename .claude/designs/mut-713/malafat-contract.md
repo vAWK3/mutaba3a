@@ -5,11 +5,11 @@ All MTB3A changes are behind `MALAFAT_FIRM_ISSUING` (default off) and additive.
 | MAL ticket | Needs MTB3A | What Malafat builds |
 | --- | --- | --- |
 | MAL-1606 Bookkeeper role | MUT-724 (BOOKKEEPER accepted by `PUT /v1/integration/members`) | the role; send it on member sync; office admin keeps `OFFICE_ADMIN` (MTB3A maps it to SUBMITTER) |
-| MAL-1607 Invoicing setup screen | MUT-726 | partner-only section; read/write through MTB3A's issuer, numbering, logo and Tax Authority routes with the person token; Malafat stores nothing |
+| MAL-1607 Invoicing setup screen | MUT-726 | partner-only section for what the brand pack lacks: tax/company number, dealer type, optional registered name, bank details, defaults, numbering, Tax Authority; read/write through MTB3A with the person token; Malafat stores nothing |
 | MAL-1608 Issue documents | MUT-725, MUT-1738 (step-up) | issue actions for Partners and Bookkeepers; register the step-up public key; sign `X-Malafat-Step-Up` per issuing call |
 | MAL-1609 Documents on client and matter | MUT-1739 | list by `externalCustomerId` / `externalProjectId`; open short-lived signed PDF links |
-| MAL-1670 Push firm details | MUT-1740 | on firm-details save, `PUT /v1/integration/firm-details` with the org key (`firm:write`) |
-| MAL-1671 Deep links | none (MUT-727/728 use them) | stable URLs for the invoicing setup, a client, a matter and add-client, built from the tenant host and Malafat uuids |
+| MAL-1670 Push the brand pack | MUT-1740 | on connect and after every brand write, `PUT /v1/integration/brand-pack` with the org key (`firm:write`); logo scaled to ≤ 256 KB PNG |
+| MAL-1671 Deep links | MUT-1740 (`links` in the push) | `?tab=…&focus=<field>` on firm branding and the invoicing section, client, matter, add-client; survive sign-in |
 
 ## Step-up assertion (MUT-1738)
 - Register: `PUT /v1/integration/step-up-key` with the org API key, body `{ jwk }` (EC P-256 public key, `kid`). The previous key stays valid 24 h.
@@ -22,5 +22,7 @@ All MTB3A changes are behind `MALAFAT_FIRM_ISSUING` (default off) and additive.
 ## Documents (MUT-1739)
 `GET /v1/issued-documents?externalProjectId=<matter uuid>` (or `externalCustomerId`, `projectId`, `customerId`), person token, Partners and Bookkeepers. `GET /v1/issued-documents/{id}/pdf` returns a signed link valid 10 minutes; open it, never store it.
 
-## Firm details (MUT-1740)
-`PUT /v1/integration/firm-details` `{legalName, vatId, dealerType: "LICENSED"|"EXEMPT"|"COMPANY"|"NONPROFIT", address, city, phone, email}` with the org key and the optional scope `firm:write`. Applies from the next document; issued documents never change.
+## Brand pack (MUT-1740)
+`PUT /v1/integration/brand-pack` with the org key and the optional scope `firm:write`:
+`{version (Malafat updatedAt, ISO), firmName, address, locales: {ar?, he?, en?: {firmName, address}}, phone, email, website, logo?: {png (base64, ≤ 256 KB), sha256}, signature?: {png, sha256, signatoryName}, stamp?: {png, sha256}, disclaimer, letterheadStyle: "classic"|"modern"|"prestige", links: {brand: "https://<host>/admin/settings/firm-branding?tab={tab}&focus={field}", invoicing: "https://<host>/admin/settings/…?focus={field}"}}`.
+An older `version` is ignored (200, `applied: false`). Applies from the next document; issued documents never change. Details: `.claude/designs/mut-713/malafat-brand-pack.md`.
