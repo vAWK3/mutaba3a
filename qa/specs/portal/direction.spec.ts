@@ -372,6 +372,14 @@ test('A date field shows its day in the portalâ€™s language, never the browserâ€
   await step('Open a new expense in Arabic and set its date to 24 November 2026: it reads 24/11/2026, icon on the left', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses?newExpense=true`, 'ar');
     await page.locator('#expense-date').fill('2026-11-24');
+    // While it is edited the ISO text is left to right, and starts clear of the calendar button on the left
+    const clear = await page.locator('#expense-date').evaluate((input) => {
+      const icon = input.closest('.date-input')!.querySelector('.date-input-icon')!.getBoundingClientRect();
+      return input.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(input).paddingLeft) >= icon.right;
+    });
+    expect(clear).toBe(true);
+    // MUT-588: the field shows the ISO text while it is edited, the face once focus leaves it
+    await page.locator('#expense-date').blur();
     await expect(page.locator('#expense-date').locator('xpath=..').getByTestId('date-input-face')).toHaveText(/24.?\/11.?\/2026/);
     expect(await readDateField(page, 'expense-date')).toEqual({ value: '2026-11-24', face: '24/11/2026', nativeText: 'rgba(0, 0, 0, 0)', icon: 'left' });
     await attachScreenshot(page, 'ar-portal-date-field');
@@ -380,6 +388,8 @@ test('A date field shows its day in the portalâ€™s language, never the browserâ€
   await step('Open a new expense in English and set the same date: it reads Nov 24, 2026, icon on the right', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses?newExpense=true`, 'en');
     await page.locator('#expense-date').fill('2026-11-24');
+    // MUT-588: the field shows the ISO text while it is edited, the face once focus leaves it
+    await page.locator('#expense-date').blur();
     await expect(page.locator('#expense-date').locator('xpath=..').getByTestId('date-input-face')).toHaveText('Nov 24, 2026');
     expect(await readDateField(page, 'expense-date')).toEqual({ value: '2026-11-24', face: 'Nov 24, 2026', nativeText: 'rgba(0, 0, 0, 0)', icon: 'right' });
     await attachScreenshot(page, 'en-portal-date-field');
