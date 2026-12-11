@@ -3,6 +3,15 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-12 — Portal: issue documents on a Malafat firm, for Partners and Bookkeepers (MUT-727)
+- Why: epic MUT-713 (ADR-513; Basel 2026-12-11: layout A, Partners and Bookkeepers issue, branding comes from Malafat, missing items fixed in Malafat). Plan: `.claude/designs/mut-713-firm-invoicing.md`, `mut-713/ux.md`.
+- Who asks: `src/hosted/data/malafatFirm.ts` (`onMalafatFirm`, `mayAskOnMalafatFirm`: OWNER and BOOKKEEPER; `fixUrlOf`: https only). `invoicingWorthAsking`, `issuingEligible` (new), `invoicingAvailable`, the profile page's Invoicing row and `profilePageRows` let a Malafat firm's Partner or Bookkeeper ask the server; its 404 (MALAFAT_FIRM_ISSUING off) hides everything as before. A Submitter never asks.
+- Setup: `MalafatInvoicing` (read-only, "Managed in Malafat", status chip, missing items first, then Firm branding and Invoicing rows; a row fixed in Malafat tints once). `MalafatFixLink` opens the server's `fixUrl` in a new tab (a Partner's only); `useMalafatReturn` re-reads the setup and issuer when the tab regains focus. `GET /v1/issuing/setup` now carries `returnTo` = the profile's Invoicing page.
+- Issue drawer: `MalafatMissing` banner (items, links for a Partner, "A partner completes this in Malafat." for a Bookkeeper), the form stays usable, the footer offers Fix in Malafat in Issue's place; a free-standing document needs the client and the matter (`ProjectPicker`, the matter fills the client, a client change clears another client's matter, `projectId` sent); no Add client. The Owed row reads "Missing in Malafat" in Issue's place; the save toast names the first missing item (Fix in Malafat for a Partner).
+- Events (analytics 2.115.0): `malafat_fix_opened {item, source, place}`, `malafat_setup_returned {missing_before, missing_after}`.
+- QA: `qa/features/portal/invoicing-malafat.yaml`, `qa/specs/portal/invoicing-malafat.spec.ts`; FakeApi `malafatIssuing`.
+- Tests: `malafatFirm.test.ts`, `invoicingWorthAsking.test.ts`, `setupHint.test.ts`.
+
 ## 2026-12-12 — Documents read the firm's branding from Malafat's brand pack; missing items link back to Malafat (MUT-1740)
 - Why: epic MUT-713 (ADR-513 d5; Basel 2026-12-11: "branding is already setup in malafat, it shouldn't be setup again here"). Field map: `.claude/designs/mut-713/malafat-brand-pack.md`.
 - `PUT /v1/integration/brand-pack` (org key, new optional scope `firm:write`, listed in `GET /v1/integration` `optionalScopes`): versioned (a push not newer is 200 `applied: false`); images checked like an uploaded logo (PNG/JPEG by their bytes, ≤ 256 KB, sha256 must match; 422 naming the field) and kept once (same sha256 changes nothing); `letterheadStyle` mapped (classic/prestige → PROFESSIONAL, modern → MODERN); a disclaimer over 300 characters is not printed and named. One transaction (`brandPacks.apply`), audited `issuer.brand_synced_from_malafat {fields, version}`, event `firm_brand_synced {field_count, images_changed}` (analytics 2.113.0).

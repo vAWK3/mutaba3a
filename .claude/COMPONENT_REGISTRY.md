@@ -3007,3 +3007,6 @@ Tests: `src/lib/pricing/__tests__/plans.test.ts`, `src/pages/landing/__tests__/P
 
 ### MUT-1712 conversations (portal)
 `src/hosted/conversations/`: `ConversationDrawer` (client by `?thread=`, accountant by `?talk=`; bubbles, ⋯ mute and Block, quiet-hours line), `ConversationListDrawer` (`?talks=`), `ConversationsTab` (the desk's first Messages subtab), `ProfileConversationRow`, `ClientConversationRow`, `ConversationsRedirect`; hooks `useConversationsOn`, `useUnreadByProfile`, `useProfileConversations`, `useConversationInbox`, `useBlockAccountant`, `useConversationDrawers`; pure `conversationRules.ts`. Shared: `support/ReplyComposer` (the one composer, support and conversations). QA stub: `qa/support/conversationsStub.ts`.
+
+## MalafatFixLink, MalafatMissing, MalafatInvoicing (MUT-727, epic MUT-713)
+`src/hosted/components/MalafatFix.tsx` (`MalafatFixLink`: Fix in Malafat in a new tab, counts `malafat_fix_opened`; `useMalafatReturn`: re-read the setup when the tab regains focus), `MalafatMissing.tsx` (the banner of what a Malafat firm lacks; links for a Partner, who completes it for a Bookkeeper), `src/hosted/pages/invoicing/MalafatInvoicing.tsx` (the read-only setup of a managed firm), `src/hosted/data/malafatFirm.ts` (roles and link rules).

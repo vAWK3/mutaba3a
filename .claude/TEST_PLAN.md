@@ -6356,3 +6356,7 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 
 ## MUT-1739 Malafat reads a client's and a matter's documents
 - Server: `malafat-documents-read.test.ts`: list by projectId, externalProjectId, externalCustomerId, customerId (a document issued from a session shows, AC4); combined and disagreeing filters; unknown external id is an empty page and zero counts, never 404 (AC1); another tenant's external ids return nothing; Bookkeeper reads, Submitter 403 ROLE (AC2); delegated GET pdf returns a 10-minute link that records no copy and opens a "copy" PDF; expired, tampered, other-document and foreign-pepper links are 404; a session still gets the bytes (AC3). No release-QA flow: server contract only.
+
+## MUT-727 Portal: issuing on a Malafat firm
+- Unit: `data/__tests__/malafatFirm.test.ts` (who asks, https-only links, first fix), `invoicingWorthAsking.test.ts` (Partner and Bookkeeper ask, Submitter never, `issuingEligible`), `components/__tests__/setupHint.test.ts` (Malafat hint names the first missing item).
+- Release-QA: `portal.invoicing-malafat.{setup-fix,issue-free-standing,drawer-missing,bookkeeper-missing,submitter-none}` (FakeApi `malafatIssuing`).

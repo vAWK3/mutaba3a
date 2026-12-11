@@ -50,6 +50,8 @@ export interface StubProfile {
   /** MUT-1551: the profile is an accountant office (`accountantOffice` on the profile). */
   accountantOffice?: boolean;
   role?: 'OWNER' | 'BOOKKEEPER' | 'SUBMITTER';
+  /** MUT-727: Malafat names the firm's members (`managedInMalafat` on the profile); with FakeApi's `malafatIssuing`, its invoicing setup is managed there. */
+  managedInMalafat?: boolean;
   /** MUT-712: the person's money role on a Malafat firm: what /v1/me publishes. Default SUBMITTER (expenses only). */
   moneyRole?: 'PARTNER' | 'BOOKKEEPER' | 'SUBMITTER';
   /** MUT-373: who owns it, creator first; an owned profile defaults to the signed-in person alone. */
@@ -131,6 +133,7 @@ export function hostedProfile(p: StubProfile) {
     version: 1,
     // MUT-960: `firm` repeats `team`; the books-grade fields follow the type (`business`), as the server says.
     firm: p.firm ?? false,
+    managedInMalafat: p.managedInMalafat ?? false,
     team: p.firm ?? false,
     business: !(p.personalDefault ?? false) && p.type !== 'PERSONAL',
     ...(p.accountantOffice ? { accountantOffice: true } : {}),

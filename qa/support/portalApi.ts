@@ -634,6 +634,12 @@ export interface FakeApiSeed {
   documentFeatures?: { send?: boolean; actions?: boolean };
   /** MUT-646: issuing on for every business profile (the invoicing setup answers); off, every issuing call is 404. */
   invoicing?: boolean | 'ready' | 'details' | 'ready-no-contact';
+  /**
+   * MUT-727 (MALAFAT_FIRM_ISSUING on): every issuing call answers `managedBy: MALAFAT`; `missing` are the required items
+   * Malafat still lacks (the setup lists them, a Partner's with a Fix in Malafat link; issuing is refused until
+   * `fixInMalafat(item)` is called, as Malafat's save would). `matters` seeds projects with their clients.
+   */
+  malafatIssuing?: { missing?: Array<'firmName' | 'address' | 'vatId' | 'dealerType' | 'numbering'> };
   /** MUT-1578: the issuer's old free-text bank box (`bankDetails`), which Business details offers to review; null when absent. */
   issuerBankDetails?: string;
   /**
@@ -1153,6 +1159,8 @@ export class FakeApi {
   private readonly issuerWithoutContact: boolean;
   /** MUT-722: the details saved and the introduction read, the numbering still unanswered (the setup can't issue). */
   private readonly invoicingDetailsOnly: boolean;
+  /** MUT-727: the required items Malafat lacks; null = the firm is not managed in Malafat. */
+  private readonly malafatMissing: Set<string> | null;
   /** MUT-676: the Get started state: the steps that apply, those finished, and the person's Hide. */
   private usageAnswer: { version: number; choice: 'yes' | 'no'; source: 'prompt' | 'settings' | 'legacy' } | null;
   private receiptAi: { on: boolean; offer: boolean; agreed: boolean; cap: { used: number; limit: number; level: string; resetsOn: string } | null; aiRead: Record<string, unknown> } | null;
@@ -1302,6 +1310,7 @@ export class FakeApi {
     this.invoicingReady = seed.invoicing === 'ready' || seed.invoicing === 'ready-no-contact';
     this.issuerWithoutContact = seed.invoicing === 'ready-no-contact';
     this.invoicingDetailsOnly = seed.invoicing === 'details';
+    this.malafatMissing = seed.malafatIssuing ? new Set(seed.malafatIssuing.missing ?? []) : null;
     this.usageAnswer = seed.usageConsent ? (seed.usageConsent.choice ? { version: seed.usageConsent.version ?? 2, choice: seed.usageConsent.choice, source: seed.usageConsent.source ?? 'prompt' } : null) : { version: 2, choice: 'no', source: 'prompt' };
     this.receiptAi = seed.receiptAi
       ? { on: seed.receiptAi.on ?? false, offer: seed.receiptAi.offer ?? true, agreed: seed.receiptAi.agreed ?? seed.receiptAi.on ?? false, cap: seed.receiptAi.cap ? { level: 'ok', resetsOn: '2027-01-01', ...seed.receiptAi.cap } : null, aiRead: seed.receiptAi.aiRead ?? {} }
@@ -1918,6 +1927,11 @@ export class FakeApi {
   }
 
   /** Sign in with every /v1 call answered by this API (and openSignedInPortal's defaults behind it). */
+  /** MUT-727: the person completed `item` in Malafat (its save pushed the brand pack or wrote the invoicing item). */
+  fixInMalafat(item: 'firmName' | 'address' | 'vatId' | 'dealerType' | 'numbering'): void {
+    this.malafatMissing?.delete(item);
+  }
+
   async open(page: Page, path: string, language: 'en' | 'ar' | 'he' = 'en', options: { chooseLanguage?: boolean; mode?: 'remote' | 'local' | null } = {}) {
     await page.context().route(`${STORAGE}/**`, (route) => this.serveStorage(route));
     return openSignedInPortal(page, {
@@ -2705,12 +2719,17 @@ export class FakeApi {
       const has = (key: string) => typeof state.issuer?.[key] === 'string' && (state.issuer[key] as string).trim() !== '';
       return [...(has('address') ? [] : ['address']), ...(has('city') ? [] : ['city']), ...(has('phone') || has('email') ? [] : ['phone|email'])];
     };
-    const missingOf = () => [...(state.issuer && gapsOf().length === 0 ? [] : ['DETAILS']), ...(state.numbering ? [] : ['NUMBERING'])];
+    const managed = this.malafatMissing;
+    const missingOf = () => (managed ? [...(managed.has('numbering') ? ['NUMBERING'] : []), ...([...managed].some((m) => m !== 'numbering') ? ['DETAILS'] : [])] : [...(state.issuer && gapsOf().length === 0 ? [] : ['DETAILS']), ...(state.numbering ? [] : ['NUMBERING'])]);
+    // MUT-727: what the server's `missingItems` says; a Partner's carry Malafat's link back to this portal.
+    const partner = profile.stub.role === 'OWNER' || profile.stub.role === undefined;
+    const missingItems = () =>
+      [...(managed ?? [])].map((item) => ({ item, source: item === 'firmName' || item === 'address' ? 'brand' : 'invoicing', required: true, ...(partner ? { fixUrl: `https://haddad.malafat.app/admin/settings/${item === 'firmName' || item === 'address' ? 'firm-branding?tab=identity' : 'invoicing?tab=invoicing'}&focus=${item}&returnTo=${encodeURIComponent(e.query.get('returnTo') ?? '')}` } : {}) }));
     const setup = () => {
       const missing = missingOf();
       const done = (ok: boolean) => (ok ? 'done' : 'todo');
       return json({
-        steps: { details: done(!!state.issuer && gapsOf().length === 0), logo: done(!!state.logo), defaults: done(state.defaults), numbering: done(state.numbering), taxAuthority: this.automaticAllocation(profileId!) ? 'done' : 'later' },
+        steps: { details: done(!!state.issuer && gapsOf().length === 0 && !(managed && [...managed].some((m) => m !== 'numbering'))), logo: done(!!state.logo), defaults: done(state.defaults), numbering: done(state.numbering && !managed?.has('numbering')), taxAuthority: this.automaticAllocation(profileId!) ? 'done' : 'later' },
         canIssue: missing.length === 0,
         missing,
         fields: gapsOf(),
@@ -2721,6 +2740,7 @@ export class FakeApi {
         country: (state.issuer?.country as string | undefined) ?? null,
         countryLocked: this.countryLocked,
         liveJurisdictions: ['IL'],
+        ...(managed ? { managedBy: 'MALAFAT', missingItems: missingItems() } : {}),
       });
     };
     const { method } = e;
@@ -2899,6 +2919,12 @@ export class FakeApi {
     if (method === 'POST' && !id) {
       if (missing.length) return json({ error: { code: 'CONFLICT', message: 'setup', details: { reason: 'ISSUING_SETUP_INCOMPLETE', missing, fields } } }, 409);
       const body = e.body as Record<string, Json>;
+      // MUT-727 (ADR-513 d4): on a Malafat firm a free-standing document needs its matter, a project of the document's client.
+      if (this.malafatMissing && !body.fromEntry && !body.originalId && !body.appliesToDocumentId) {
+        if (!body.projectId) return json({ error: { code: 'VALIDATION_FAILED', message: 'matter', details: { reason: 'MATTER_REQUIRED', field: 'projectId' } } }, 422);
+        const matter = this.projects.find((p) => p.id === body.projectId);
+        if (!matter || matter.customerId !== body.customerId) return json({ error: { code: 'VALIDATION_FAILED', message: 'matter', details: { reason: 'PROJECT_CUSTOMER_MISMATCH', field: 'projectId' } } }, 422);
+      }
       const docType = String(body.docType);
       const totals = this.composeDoc(body);
       const number = this.nextNumber(state, docType);
