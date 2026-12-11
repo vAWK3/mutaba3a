@@ -28,7 +28,7 @@ export function trackConversation(event: AccountantThreadEvent, properties: Reco
 export function useConversationsOn(): boolean {
   const me = useMeOrNull();
   const local = useIsLocalMode();
-  return !local && !!me?.user.features.includes('accountant_threads');
+  return !local && !!me && (me.user.features as readonly string[]).includes('accountant_threads');
 }
 
 /** `/v1/me` `accountantUnread`: the accountants' messages the person has not read, per profile (absent while the flag is off). */
