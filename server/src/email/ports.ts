@@ -35,6 +35,8 @@ export const TEMPLATE_IDS = [
   'account-closing',
   'passkey-added',
   'offer-renewing-soon',
+  // MUT-846 (ADR-512): a co-owner is told the creator's plan that covers a shared profile is ending.
+  'coowner-coverage-ending',
   'card-failed',
   'card-failed-reminder',
   'comeback-offer',
@@ -300,6 +302,8 @@ export interface TemplateVars {
    * accounts/closure.ts deletionDayOf) unless they sign in and keep it.
    */
   'account-closing': { deleteOn: CalendarDay; signInLink: string };
+  /** MUT-846 (ADR-512 override log: a calendar day, never a money date): the shared profile's coverage by its creator ends on `endsOn`. */
+  'coowner-coverage-ending': { profileName: string; endsOn: CalendarDay; signInLink: string };
   /**
    * MUT-414: a passkey was added to the account, named as the Passkeys list names it. No time: the mail goes out as
    * the passkey is added and says so (ADR-159 §5, no dates in mail).

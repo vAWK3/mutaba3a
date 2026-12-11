@@ -27,6 +27,12 @@
     "loadingSlow": "Still loading…"
   },
   "hosted": {
+    "coverageEnding": {
+      "label": "Plan ending",
+      "closing": "The plan covering this profile ends on {date}: the person who created it closed their account",
+      "cancelling": "The plan covering this profile ends on {date}: the person who created it cancelled",
+      "lapsing": "The plan covering this profile ends on {date}: the person who created it has a payment overdue"
+    },
     "localMarker": {
       "text": "Saved on this device only, not on your phone",
       "create": "Create an account",

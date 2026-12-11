@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.382.0-mut1732
+  version: 1.383.0-mut846
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -714,6 +714,20 @@ components:
           nullable: true
         offerSendAfterIssue:
           type: boolean
+        coverageEnding:
+          type: object
+          properties:
+            reason:
+              type: string
+              enum:
+                - closing
+                - cancelling
+                - lapsing
+            endsAt:
+              type: string
+          required:
+            - reason
+            - endsAt
         taxIdentityState:
           $ref: "#/components/schemas/TaxIdentityState"
         billing:

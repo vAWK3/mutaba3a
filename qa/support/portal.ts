@@ -60,6 +60,8 @@ export interface StubProfile {
   ownerLimit?: number;
   /** MUT-373: the person's built-in personal profile. */
   personalDefault?: boolean;
+  /** MUT-846: the creator's plan is ending (a co-owned profile, /v1/me `coverageEnding`); absent while covered. */
+  coverageEnding?: { reason: 'closing' | 'cancelling' | 'lapsing'; endsAt: string };
   /** MUT-358/362: the profile's billing entitlement as /v1/me reports it; absent = the field is left out. */
   billing?: { state: 'ACTIVE' | 'GRACE' | 'READ_ONLY' | 'LOCKED'; source: 'MALAFAT' | 'OPERATOR' | 'STRIPE' | 'TRIAL' | 'NONE'; tier: 'SOLO' | 'BUSINESS' | 'FIRM' | 'FREELANCER' | null; until: string | null };
   /** MUT-646/MUT-788: the profile has an issuer logo (/v1/me `hasLogo`); FakeApi (`invoicing` on) serves the picture. */
@@ -98,6 +100,7 @@ export function hostedProfile(p: StubProfile) {
   return {
     id: p.id,
     name: p.name,
+    ...(p.coverageEnding ? { coverageEnding: p.coverageEnding } : {}),
     source: 'hosted',
     defaultCurrency: 'ILS',
     timezone: 'Asia/Jerusalem',

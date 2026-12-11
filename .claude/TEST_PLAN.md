@@ -6301,3 +6301,8 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - Unit: `src/hosted/conversations/__tests__/conversationRules.test.ts` (filters, counts, door target). Server: `channels.test.ts` (a mute now skips push and email).
 - Release-QA: `qa/features/portal/accountant-threads.yaml` + `qa/specs/portal/accountant-threads.spec.ts` (reply-reaches-accountant, mute-keeps-thread, block-stops-writes, after-21-defers, old-messages-migrated, grant-ends-client-keeps; support-list-clean is manual).
 - Owed: component tests for `ConversationDrawer` states (blocked, ended, 429), `routes-accountant-threads.test.ts` cases for `lastFrom`, `blocked`, `youBlocked`, `broadcast`; the existing support thread, You row, and Settings tests must still pass.
+
+## Co-owner coverage ending (MUT-846, 2026-12-11)
+- Server: `coverage-ending.test.ts` (closing / cancelling / lapsing / continuing, Accountant plan ignored, one mail per co-owner and day, none to the creator or on profiles they only belong to); mail templates in the three `email/__tests__` suites.
+- Portal: `CoverageEndingLine.test.tsx`; QA `portal.coverage-ending.line`.
+- Not covered: the closure route and the Stripe-sync hook end to end (both call the tested functions; best effort, never change their answer).

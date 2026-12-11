@@ -1,3 +1,4 @@
+import { coverageEndingOf, warnCoOwners } from './billing/coverage-ending.js';
 import { usagePruneRoutes } from './routes/usage-prune.js';
 import { momentsGoalsJobRoutes } from './routes/moments-goals-job.js';
 import { momentsLearnJobRoutes } from './routes/moments-learn-job.js';
@@ -770,7 +771,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.382.0-mut1732';
+export const API_VERSION = '1.383.0-mut846';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1539,6 +1540,13 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
         sync: createStripeSync({ store: deps.store, webhookGateway: deps.stripe.webhookGateway, reconcileGateway: deps.stripe.reconcileGateway, ...(deps.stripe.checkoutGateway ? { invoiceTaxNumbers: deps.stripe.checkoutGateway, customerEmails: deps.stripe.checkoutGateway } : {}), ...(taxFollowsAddress ? { taxFollowsAddress } : {}), onSubscriptionChanged: async (payer, change) => {
             await releaseHeldFor(payer);
             await sendReceiptsAddressMail({ on: emailReceipts.on, store: deps.store, mailer, logger: deps.logger }, payer, change).catch((err: unknown) => deps.logger.error({ err, code: 'receipts_address_mail_failed' }, 'receipts address mail not sent'));
+            // MUT-846: a webhook that sets a plan to end, or past due, may end the creator's coverage of a shared profile.
+            if (change.fromWebhook) {
+              await (async () => {
+                const ending = await coverageEndingOf(deps.store, payer, now());
+                if (ending) await warnCoOwners({ store: deps.store, mailer, logger: deps.logger, signInLink: `${sessions.portalOrigin}/` }, payer, ending);
+              })().catch((err: unknown) => deps.logger.error({ err, code: 'coowner_coverage_mail_failed' }, 'co-owner coverage mail not sent'));
+            }
           }, logger: deps.logger, now }),
       }
     : null;

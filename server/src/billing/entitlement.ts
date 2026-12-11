@@ -368,6 +368,6 @@ function tierRank(tier: BillingTier): number {
   return tier === 'ACCOUNTANT' ? 0 : RANK[tier];
 }
 
-function addDays(date: Date, days: number): Date {
+export function addDays(date: Date, days: number): Date {
   return new Date(date.getTime() + days * DAY_MS);
 }

@@ -1661,6 +1661,12 @@ export const HostedProfileSchema = z
      */
     offerSendAfterIssue: z.boolean().optional(),
     /**
+     * MUT-846: on GET /v1/me, a shared profile (a Business profile the caller co-owns, not created) whose creator's
+     * plan is ending: closing their account, cancelling, or lapsing. `endsAt` is the day the coverage ends. Absent while
+     * it is covered. Additive since 1.383.0-mut846.
+     */
+    coverageEnding: z.object({ reason: z.enum(['closing', 'cancelling', 'lapsing']), endsAt: z.string() }).optional(),
+    /**
      * MUT-1406 (ADR-474): a business profile's tax identity: MISSING (never answered, or nothing chosen), LATER (the owner
      * chose Later), ANSWERED (a business type was given). On GET /v1/me only, while CLIENT_IDENTITY is on; absent on
      * personal profiles and everywhere else. Additive since 1.327.0-mut1406.
