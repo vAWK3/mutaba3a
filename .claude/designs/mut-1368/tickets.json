@@ -1,0 +1,236 @@
+[
+ {
+  "key": "MUT-959",
+  "summary": "Unify business and firm 1/5: team_access flag, team gate, plan members/co-owners and the accountant limits row",
+  "parent": "MUT-1368",
+  "description": "**Goal:** A Business owner holding `team_access` can have a team; plans say how many (members/co-owners Starter 0/0, Solo 0/0, Business 2/2, Firm 5/3, Accountant 5/3).\n\n**Repo:** mini-crm server/ · **Surface:** API\n\nBrief: `.claude/designs/unify-business-firm.md` Part II (§13, Part I §2a), ADR-512 (proposed), branch `plan/mut-1368` (mini-crm). Shape on MUT-1368.\n\n**Acceptance criteria**\n1. `team_access` is a per-user flag in `features.ts` FEATURES, granted on the operator's per-user feature screen (label/sub/turn-off copy `hosted.operator.features.team_access.*` ar/en/he).\n2. `teamFeaturesOn(org, ownerHasTeamAccess)`: on for a BUSINESS profile whose owner holds `team_access`, or whose members Malafat syncs; never for a personal profile (409 `PERSONAL_PROFILE`/`NOT_BUSINESS`).\n3. Without the flag an invite answers 403 with a stable reason `TEAM_ACCESS_REQUIRED`; removing the flag keeps existing members, stops new invites (D6).\n4. PLAN_LIMITS / limits data: business members 0→2, firm partners 2→3; a new `accountant` row seeded equal to Firm with partners 3, members 5; `LIMITED_PLANS` and `LIMIT_FIELDS` carry it; the operator limits screen shows it.\n5. Members limit enforced as today (`firm-members.ts` `seatsOf`): the 3rd member on Business is 409 `PLAN_LIMIT` `limit: members` naming Firm; owners never take a seat.\n6. Existing firm owners are granted `team_access` by migration so nothing closes.\n7. Events: `team_access_granted`, `team_member_invited {role}` (existing name if present).\n\n**QA scenarios:** extend `portal.members` (Part I scenarios 1–2) and `portal.plans`.\n\n**Depends on:** none (first build ticket; its branch starts from `plan/mut-1368` so the docs land with it).\n\n**Size:** M\n\n**Build:** opus: auth/permissions gate change on live profiles.\n\n**Flag:** none\n\nDesign: no UI layout decision (server/data or existing component).\n\nGuardrails: ar/en/he, RTL, minimal copy (no explainer text), i18n keys only, analytics events in `docs/analytics/events.json` ship with the ticket, tests first (TDD), contract bump + `openapi:check` for API changes, root suite after server changes (src/hosted/local imports server code).",
+  "plan": "Files: `server/src/features.ts` (add flag), `server/src/firm.ts` (`teamFeaturesOn` signature, `teamRefusal`), `server/src/auth/firm-roles.ts` (`firmRoleOf` passes owner flag), callers in `auth/middleware.ts:577`, `auth/writability.ts:127`, `auth/store-guard.ts:1342` (load owner's grant once per request, cache on the auth context), `routes/firm-members.ts` (403 reason), `billing/plans.ts:111-116` + `billing/plan-limits.ts` (`LIMITED_PLANS`, accountant row, bounds), operator features screen copy in `src/i18n` ar/en/he. Migration: insert `user_feature_grants(team_access)` for owners of every org with `firmEnabledAt` not null (idempotent). Tests: firm.test (gate truth table incl. personal, Malafat sync), firm-members route (403/409), plan-limits resolver (accountant row), migration test. No contract change except the 403 reason enum in OpenAPI. Risk: the owner lookup per request; use the existing `profileOwnerOf` and one `hasFeature` read memoized per request.",
+  "target": "Planned",
+  "labels": []
+ },
+ {
+  "key": "MUT-960",
+  "summary": "Unify business and firm 2/5: retire the firm flag and request flow (team from team_access, books fields from Business type)",
+  "parent": "MUT-1368",
+  "description": "**Goal:** Nothing reads `firmEnabledAt`; the firm request and the operator Firms screen are gone; books-grade fields follow the Business type.\n\n**Repo:** mini-crm server/ (+ portal removal of the request) · **Surface:** API, portal\n\nBrief: `.claude/designs/unify-business-firm.md` Part II (§Part I §2b, §4), ADR-512 (proposed), branch `plan/mut-1368` (mini-crm). Shape on MUT-1368.\n\n**Acceptance criteria**\n1. Audit list of the 26 non-test files (planner's audit on the epic) all switched: teams via `teamFeaturesOn` (MUT-959), approval/month close as per-profile settings, VAT/allocation fields and vendor VAT defaults and desk counts by Business type.\n2. `roleForNewMembership` removed: the role comes from the invitation. Absorbs MUT-843 (the grant race disappears with the default).\n3. Contract step 1: `firm` on `HostedProfile` and `/v1/me` keeps being sent (computed as `teamFeaturesOn`) until the phone ticket ships; step 2 (removal) is a follow-up ticket after the minimum phone build moves.\n4. `POST /v1/profiles/{id}/firm-request`, `/v1/operator/firm-requests/*`, `OperatorFirmsPage`, `FirmRequestSection` removed; the operator account page stops showing firm.\n5. Columns `firmEnabledAt`, `firmRequestedAt`, `firmRequestedByUserId` stop being read/written; drop migration in the next release (follow-up ticket created at merge).\n6. Existing firms keep roles, approval, closed months, VAT fields (before/after test on a seeded firm).\n7. `VERDICT_PROFILE_KINDS` drops FIRM; history still reads.\n\n**QA scenarios:** extend `portal.firm-roles`, `portal.approval`, `portal.close` (Part I scenarios 3–4).\n\n**Depends on:** MUT-959\n\n**Size:** L\n\n**Build:** opus: live-data migration and permission rewiring across 26 files.\n\n**Flag:** none\n\nDesign: no UI layout decision (server/data or existing component).\n\nGuardrails: ar/en/he, RTL, minimal copy (no explainer text), i18n keys only, analytics events in `docs/analytics/events.json` ship with the ticket, tests first (TDD), contract bump + `openapi:check` for API changes, root suite after server changes (src/hosted/local imports server code).",
+  "plan": "Start with `rg -l 'firmEnabledAt|teamFeaturesOn|firmRoleOf|roleForNewMembership' server/src src/hosted` and tick each: expenses/approval.ts, expense-move.ts, routes/expenses.ts, receipts.ts, vendors.ts, vendors/receipt-defaults.ts, serializers.ts (`firm` → computed; `expenseContextOf` by type), month-close.ts, close/period.ts, project-entries.ts, receipt-email/access.ts, period-pack/access.ts, accountants/grants.ts, records-file/export.ts, operator/actions/{firms,accounts}.ts, repositories prisma.ts/memory.ts/ports.ts (`setFirm` gone; Malafat enable stops setting it), local migrations. Portal: delete FirmRequestSection + mount in ProfileEditForm, OperatorFirmsPage + route, `firmRequestState` in profileRules.ts. Tests: store-contract-firm adjusted, firm-roles test, a before/after migration test. Rollback: columns stay one release.",
+  "target": "Planned",
+  "labels": []
+ },
+ {
+  "key": "MUT-961",
+  "summary": "Unify business and firm 3/5: portal wording and the business Team section",
+  "parent": "MUT-1368",
+  "description": "**Goal:** No 'firm' wording in the portal except the plan name and Malafat's own word; a Business owner with `team_access` finds Team in the profile's settings page.\n\n**Repo:** mini-crm src/hosted · **Surface:** portal\n\nBrief: `.claude/designs/unify-business-firm.md` Part II (§Part I §5, §18), ADR-512 (proposed), branch `plan/mut-1368` (mini-crm). Shape on MUT-1368.\n\n**Acceptance criteria**\n1. Team section on the profile settings page (ADR-472/MUT-1657) reuses `MembersPage` content; `/p/:id/firm` keeps working (redirect or same page).\n2. The chip sheet's Firm row becomes the profile's Team/approval/close entries for owners and bookkeepers (`maySeeFirmPage` renamed by meaning).\n3. Plan page rows show members and co-owners from `GET /v1/plans`.\n4. Labels: 'Firm profile' → 'Business'; 'Malafat firm' → 'Connected to Malafat' (ar «الفريق» for Team; he צוות); Arabic through arabic-copy-pass.\n5. Events unchanged; ar/en/he; RTL.\n\n**QA scenarios:** extend `portal.members`, `portal.profile`, `portal.plans`.\n\n**Depends on:** MUT-959, MUT-960\n\n**Size:** S\n\n**Build:** sonnet\n\n**Flag:** none\n\nDesign: no UI layout decision (server/data or existing component).\n\nGuardrails: ar/en/he, RTL, minimal copy (no explainer text), i18n keys only, analytics events in `docs/analytics/events.json` ship with the ticket, tests first (TDD), contract bump + `openapi:check` for API changes, root suite after server changes (src/hosted/local imports server code).",
+  "plan": "Files: src/hosted/pages/members/*, pages/profile/profileSections.ts:41 and ProfilePage.tsx:143, shell/ProfileSheet.tsx, data/roleAccess.ts:27, pages/you plan rows, i18n ar/en/he. Keep routes (ADR-192 E1). Tests: profileSections unit, roleAccess unit, spec in qa/specs/portal/members.spec.ts.",
+  "target": "Planned",
+  "labels": []
+ },
+ {
+  "key": "MUT-1723",
+  "summary": "Phone: stop reading `firm`; team and profile kind follow team access and Business type",
+  "parent": "MUT-1368",
+  "description": "**Goal:** The phone no longer depends on `Profile.firm`, so the API can drop it.\n\n**Repo:** mutaba3a-flutter · **Surface:** phone\n\nBrief: `.claude/designs/unify-business-firm.md` Part II (§Part I §4–5), ADR-512 (proposed), branch `plan/mut-1368` (mini-crm). Shape on MUT-1368.\n\n**Acceptance criteria**\n1. `profile_kind.dart`, `invoice_eligibility.dart:26`, reminders (`owed_source.dart`, `reminder_providers.dart`), `voice_onboarding_providers.dart`, `capture_providers.dart`, `receipt_review_sheet.dart` read role/type/`isMalafatLinked` instead of `firm`.\n2. `Profile.firm` stays parsed (default false) for one release, then removed.\n3. Wording: 'Firm' labels become Business / Connected to Malafat (ar/en/he).\n4. No behaviour change for a firm owner, bookkeeper or submitter (existing QA flows still pass).\n\n**QA scenarios:** re-run `ios.profiles` and `ios.approval` only (directly affected).\n\n**Depends on:** MUT-960 (server keeps sending `firm` computed)\n\n**Size:** M\n\n**Build:** sonnet\n\n**Flag:** none\n\nDesign: no UI layout decision (server/data or existing component).\n\nGuardrails: ar/en/he, RTL, minimal copy (no explainer text), i18n keys only, analytics events in `docs/analytics/events.json` ship with the ticket, tests first (TDD), contract bump + `openapi:check` for API changes, root suite after server changes (src/hosted/local imports server code).",
+  "plan": "Flutter: lib/domain/models/auth.dart:511, lib/domain/services/{profile_kind,invoice_eligibility}.dart, reminders providers, capture providers, receipt_review_sheet.dart. Tests: unit tests for profile_kind and invoice_eligibility truth tables. Format only touched files.",
+  "target": "Planned",
+  "labels": []
+ },
+ {
+  "key": "MUT-962",
+  "summary": "Unify business and firm 4/5: Firm plan becomes person-level, migrate subscriptions",
+  "parent": "MUT-1368",
+  "description": "**Goal:** A Firm subscription covers the payer's profiles like every other tier.\n\n**Repo:** mini-crm server/ · **Surface:** API, billing\n\nBrief: `.claude/designs/unify-business-firm.md` Part II (§13.4), ADR-512 (proposed), branch `plan/mut-1368` (mini-crm). Shape on MUT-1368.\n\n**Acceptance criteria**\n1. Audit every FIRM subscription and `FIRM_WITHOUT_ORG` note (script output attached to the ticket).\n2. `subscriptionCovers`/`grantCovers` (entitlement.ts:315/335) stop special-casing `organizationId`; the mirror stops writing it (mirror.ts:85-90).\n3. Operator-provisioned firms (no `ownerUserId`) get an owner before the switch, else keep coverage via a compat branch noted for removal.\n4. Before/after coverage per profile equal (test on a production copy); rollback noted.\n5. DECISIONS entry amending ADR-160 binding.\n\n**QA scenarios:** `portal.billing` scenario: a Firm subscriber with two businesses has both covered.\n\n**Depends on:** MUT-959\n\n**Size:** M\n\n**Build:** opus: live subscriptions and entitlement.\n\n**Flag:** none\n\nDesign: no UI layout decision (server/data or existing component).\n\nGuardrails: ar/en/he, RTL, minimal copy (no explainer text), i18n keys only, analytics events in `docs/analytics/events.json` ship with the ticket, tests first (TDD), contract bump + `openapi:check` for API changes, root suite after server changes (src/hosted/local imports server code).",
+  "plan": "Files: billing/entitlement.ts, billing/stripe/mirror.ts, billing/{comeback,plan-change}.ts, routes/billing.ts, personal-profile.ts `profileOwnerOf`. Migration: set `organizationId` null after recording; Stripe metadata `mutaba3a_organization_id` ignored. Tests: entitlement.test cases, mirror tests.",
+  "target": "Planned",
+  "labels": []
+ },
+ {
+  "key": "MUT-963",
+  "summary": "Unify business and firm 5/5: Malafat binds to Business, re-word MUT-721 and MUT-723",
+  "parent": "MUT-1368",
+  "description": "**Goal:** Malafat binds to any owned Business profile, never Personal.\n\n**Repo:** mini-crm server/ · **Surface:** API\n\nBrief: `.claude/designs/unify-business-firm.md` Part II (§Part I §2, §7), ADR-512 (proposed), branch `plan/mut-1368` (mini-crm). Shape on MUT-1368.\n\n**Acceptance criteria**\n1. Binding to a Business profile works without any firm flag; Personal refused.\n2. MUT-721/723/712/713 wording updated by comment; contract notes for MAL tickets.\n3. Malafat enable no longer sets `firmEnabledAt`.\n\n**QA scenarios:** extend `portal.malafat` binding scenario.\n\n**Depends on:** MUT-960\n\n**Size:** S\n\n**Build:** sonnet\n\n**Flag:** none\n\nDesign: no UI layout decision (server/data or existing component).\n\nGuardrails: ar/en/he, RTL, minimal copy (no explainer text), i18n keys only, analytics events in `docs/analytics/events.json` ship with the ticket, tests first (TDD), contract bump + `openapi:check` for API changes, root suite after server changes (src/hosted/local imports server code).",
+  "plan": "Files: Malafat integration enable in repositories/prisma.ts:3733 and the bind route; tests in malafat suites.",
+  "target": "Planned",
+  "labels": []
+ },
+ {
+  "key": "MUT-839",
+  "summary": "Co-owner coverage: a shared profile is covered by the best plan among its owners",
+  "parent": "MUT-1368",
+  "description": "**Goal:** A co-owner's own plan can cover the shared profile (*pending Basel*, inbox item; recommended).\n\n**Repo:** mini-crm server/ · **Surface:** API, billing\n\nBrief: `.claude/designs/unify-business-firm.md` Part II (§13.5), ADR-512 (proposed), branch `plan/mut-1368` (mini-crm). Shape on MUT-1368.\n\n**Acceptance criteria**\n1. `ProfileFacts` carries every OWNER membership's user; coverage = best plan among owners; the profile counts toward that owner's `businesses`.\n2. `entitlement.test.ts` updated; DECISIONS entry.\n3. If Basel picks 'creator only', the ticket closes as won't do with the test documenting it.\n\n**QA scenarios:** `portal.billing`: co-owner with Business covers a profile whose creator is on Starter.\n\n**Depends on:** MUT-962\n\n**Size:** M\n\n**Build:** opus: entitlement rules.\n\n**Flag:** none\n\nDesign: no UI layout decision (server/data or existing component).\n\nGuardrails: ar/en/he, RTL, minimal copy (no explainer text), i18n keys only, analytics events in `docs/analytics/events.json` ship with the ticket, tests first (TDD), contract bump + `openapi:check` for API changes, root suite after server changes (src/hosted/local imports server code).",
+  "plan": "Files: billing/entitlement.ts (`profileFacts`, coverage), personal-profile.ts `ownedProfilesOf` (include co-owned), usage/plan-of.ts. Tests: truth table creator/co-owner/both.",
+  "target": "Planned",
+  "labels": []
+ },
+ {
+  "key": "MUT-846",
+  "summary": "Tell co-owners when no remaining owner covers their shared profile",
+  "parent": "MUT-1368",
+  "description": "**Goal:** Co-owners learn before a shared profile turns read-only.\n\n**Repo:** mini-crm server/ + src/hosted · **Surface:** API, mail, portal\n\nBrief: `.claude/designs/unify-business-firm.md` Part II (§13.5), ADR-512 (proposed), branch `plan/mut-1368` (mini-crm). Shape on MUT-1368.\n\n**Acceptance criteria**\n1. At account close, when no remaining owner's plan covers the profile, each co-owner gets a mail (new template ar/en/he) with the end date.\n2. A banner on the shared profile names the date (existing banner component, status only when wrong).\n3. No mail when another owner covers it.\n\n**QA scenarios:** `portal.shared` scenario.\n\n**Depends on:** MUT-839\n\n**Size:** S\n\n**Build:** sonnet\n\n**Flag:** none\n\nDesign: no UI layout decision (server/data or existing component).\n\nGuardrails: ar/en/he, RTL, minimal copy (no explainer text), i18n keys only, analytics events in `docs/analytics/events.json` ship with the ticket, tests first (TDD), contract bump + `openapi:check` for API changes, root suite after server changes (src/hosted/local imports server code).",
+  "plan": "Files: account close flow, mail templates, portal banner. Tests: close with/without covering owner.",
+  "target": "Planned",
+  "labels": []
+ },
+ {
+  "key": "MUT-1721",
+  "summary": "New self-service and owner-invite sign-ups get a 30-day Business trial, then Starter",
+  "parent": "MUT-1368",
+  "description": "**Goal:** Every new self-service or owner-invite co-owner account starts on Business for 30 days, then Starter.\n\n**Repo:** mini-crm server/ · **Surface:** API, mail\n\nBrief: `.claude/designs/unify-business-firm.md` Part II (§13.7), ADR-512 (proposed), branch `plan/mut-1368` (mini-crm). Shape on MUT-1368.\n\n**Acceptance criteria**\n1. `signupAccountOutcome` (auth/self-service.ts) and owner-invites (routes/owner-invites.ts:544) set `trialStartsAt` even with `STARTER_PLAN` on.\n2. `TRIAL_DAYS` 14→30 (entitlement.ts:77); trial mails re-dated (day 11/27 schedule checked); portal and phone trial lines show the right dates.\n3. At day 30 the account falls to Starter, never locked; the Business-cap choice still shown when more than one business.\n4. Accountant-given trials (ADR-469) unchanged.\n5. DECISIONS entry; event `trial_started {plan, days}`.\n\n**QA scenarios:** extend `portal.starter` / `portal.pilot`: sign-up shows Business, 30 days.\n\n**Depends on:** none\n\n**Size:** S\n\n**Build:** sonnet\n\n**Flag:** none\n\nDesign: no UI layout decision (server/data or existing component).\n\nGuardrails: ar/en/he, RTL, minimal copy (no explainer text), i18n keys only, analytics events in `docs/analytics/events.json` ship with the ticket, tests first (TDD), contract bump + `openapi:check` for API changes, root suite after server changes (src/hosted/local imports server code).",
+  "plan": "Files: auth/self-service.ts, routes/owner-invites.ts, billing/entitlement.ts constants, trial mail scheduler. Tests: entitlement at day 29/31 with STARTER_PLAN on.",
+  "target": "Planned",
+  "labels": []
+ },
+ {
+  "key": "MUT-1722",
+  "summary": "Malafat covers only its connected profile, capped at Firm limits",
+  "parent": "MUT-1368",
+  "description": "**Goal:** A Malafat profile has Firm's caps; the person's other profiles follow their own plan.\n\n**Repo:** mini-crm server/ · **Surface:** API, billing\n\nBrief: `.claude/designs/unify-business-firm.md` Part II (§13.6), ADR-512 (proposed), branch `plan/mut-1368` (mini-crm). Shape on MUT-1368.\n\n**Acceptance criteria**\n1. Rule 1 (`MALAFAT → ACTIVE`) carries the Firm limits row; caps enforced like Firm (documents, scans, AI reads, email receipts, SMS, members 5, co-owners 3).\n2. The Malafat profile does not count toward the person's `businesses`; `currentPlanOf` ignores it.\n3. DECISIONS entry amending ADR-160 rule 1.\n\n**QA scenarios:** `portal.malafat` scenario: at Firm's document cap a Malafat profile is refused.\n\n**Depends on:** MUT-959\n\n**Size:** S\n\n**Build:** opus: entitlement rules on a live integration.\n\n**Flag:** none\n\nDesign: no UI layout decision (server/data or existing component).\n\nGuardrails: ar/en/he, RTL, minimal copy (no explainer text), i18n keys only, analytics events in `docs/analytics/events.json` ship with the ticket, tests first (TDD), contract bump + `openapi:check` for API changes, root suite after server changes (src/hosted/local imports server code).",
+  "plan": "Files: billing/entitlement.ts rule 1, plan-limit.ts cap lookup, usage/plan-of.ts. Tests.",
+  "target": "Planned",
+  "labels": []
+ },
+ {
+  "key": "MUT-1724",
+  "summary": "Accountant plan v0: subscribed at 0, covers the office's own books at its limits row, client books uncapped",
+  "parent": "MUT-1368",
+  "description": "**Goal:** An approved accountant subscribes to the Accountant plan at ₪0 with no card; it entitles their own Business profiles at the accountant row; client books are never capped.\n\n**Repo:** mini-crm server/ (+ small portal Billing line) · **Surface:** API, billing\n\nBrief: `.claude/designs/unify-business-firm.md` Part II (§13.2–13.3), ADR-512 (proposed), branch `plan/mut-1368` (mini-crm). Shape on MUT-1368.\n\n**Acceptance criteria**\n1. Stripe product `tier: accountant` gets `accountant_pilot_monthly_{ils,usd}` at 0; checkout `plan: accountant` uses `payment_method_collection: if_required` (no card).\n2. `profileFacts` no longer strips ACCOUNTANT for the subscriber's own profiles; limits come from the `accountant` row; ranks: ACCOUNTANT ≥ FIRM for offers/upgrade prompts.\n3. `clientCapOf` returns null always; `ACCOUNTANT_PLAN` cap env retired (`assertClientReadable` becomes a no-op, then removed).\n4. Offered at the end of accountant set-up and in You › Plan; Billing shows 'Accountant · 0'.\n5. MUT-747 keeps the real price (after the pilot).\n6. Events: `accountant_plan_subscribed`.\n\n**QA scenarios:** `portal.billing` scenario 10 of the brief.\n\n**Depends on:** MUT-959, MUT-962\n\n**Size:** M\n\n**Build:** opus: billing tier semantics and Stripe.\n\n**Flag:** none\n\nDesign: no UI layout decision (server/data or existing component).\n\nGuardrails: ar/en/he, RTL, minimal copy (no explainer text), i18n keys only, analytics events in `docs/analytics/events.json` ship with the ticket, tests first (TDD), contract bump + `openapi:check` for API changes, root suite after server changes (src/hosted/local imports server code).",
+  "plan": "Files: billing/entitlement.ts:176-188, billing/accountant-plan.ts, billing/checkout.ts, stripe/mirror.ts (ACCOUNTANT_ORG_IGNORED stays), auth/middleware.ts assertClientReadable, config.ts ACCOUNTANT_PLAN*. Operator: none (Stripe price created by Basel; before-release step in docs/operations/before-release.md). Tests: entitlement with accountant subscription; checkout no-card.",
+  "target": "Planned",
+  "labels": []
+ },
+ {
+  "key": "MUT-1547",
+  "summary": "Accountant office 1: the office is a Business profile; grants, client records and ranges move to it (schema + migration)",
+  "parent": "MUT-1368",
+  "description": "**Goal:** Every accountant grant, client record and numbering range belongs to an office (a Business profile), not a login.\n\n**Repo:** mini-crm server/ · **Surface:** API, data\n\nBrief: `.claude/designs/unify-business-firm.md` Part II (§14), ADR-512 (proposed), branch `plan/mut-1368` (mini-crm). Shape on MUT-1368.\n\n**Acceptance criteria**\n1. `organizations.accountantOfficeAt`; `accountant_grants.officeOrganizationId`; `accountant_client_records` and `accountant_numbering_ranges` re-keyed by `officeOrganizationId` (copy, switch reads, old keys dropped next release).\n2. Migration: each accountant with an ACTIVE/PENDING grant gets an office: their one owned Business profile, else a new Business profile from their accountant set-up's office name (*pending Basel* inbox item; recommended).\n3. Every existing client, number, note and range intact (row counts before/after per accountant); reversible until the drop.\n4. Behind `ACCOUNTANT_OFFICE` (off = reads by accountant user as today).\n5. ADR-512 copied into DECISIONS by this ticket if MUT-959 has not landed it.\n\n**QA scenarios:** `portal.client-books` migration scenario 13 (seeded accountant keeps everything).\n\n**Depends on:** MUT-959, MUT-960\n\n**Size:** L\n\n**Build:** opus: live-data migration of accountant data.\n\n**Flag:** none\n\nDesign: no UI layout decision (server/data or existing component).\n\nGuardrails: ar/en/he, RTL, minimal copy (no explainer text), i18n keys only, analytics events in `docs/analytics/events.json` ship with the ticket, tests first (TDD), contract bump + `openapi:check` for API changes, root suite after server changes (src/hosted/local imports server code).",
+  "plan": "Prisma migration with backfill SQL; repositories prisma.ts/memory.ts/ports.ts accountantGrants/clientRecords/numberingRanges gain office-keyed methods; `client-records/service.ts` `clientDoor` resolves office. Verify on pilot rows with profile-rows.sh. Tests: migration test, store-contract for office keys.",
+  "target": "Planned",
+  "labels": [
+   "accountant-office"
+  ]
+ },
+ {
+  "key": "MUT-1548",
+  "summary": "Accountant office 2: office members work the desk (access, /v1/me office, set-up)",
+  "parent": "MUT-1368",
+  "description": "**Goal:** Members of an office (with `team_access` on its owner) open the office's client books; set-up names or creates the office.\n\n**Repo:** mini-crm server/ · **Surface:** API\n\nBrief: `.claude/designs/unify-business-firm.md` Part II (§14.3, 15.3, 20), ADR-512 (proposed), branch `plan/mut-1368` (mini-crm). Shape on MUT-1368.\n\n**Acceptance criteria**\n1. `selectProfile` accountant branch: admits a member of an office holding an ACTIVE grant on the named profile; owners (partners) open all clients; BOOKKEEPER staff per MUT-1549; SUBMITTER never; else 404.\n2. `/v1/me.office {profileId, role}`; `/v1/clients` lists the office's clients.\n3. Set-up API: name the office (create Business profile with tax identity) or pick an owned Business profile; sets `accountantOfficeAt`.\n4. Members are managed through the existing profile members routes (no new members API); members limit = the payer's plan row (Accountant 5).\n5. Client owner sees the office name, never staff; audit on the client profile names the office.\n6. Staff count recorded daily (metered, no limit beyond the plan).\n\n**QA scenarios:** `portal.accountant-desk`: partner and staff open the desk.\n\n**Depends on:** MUT-1547\n\n**Size:** M\n\n**Build:** opus: auth entry point.\n\n**Flag:** none\n\nDesign: no UI layout decision (server/data or existing component).\n\nGuardrails: ar/en/he, RTL, minimal copy (no explainer text), i18n keys only, analytics events in `docs/analytics/events.json` ship with the ticket, tests first (TDD), contract bump + `openapi:check` for API changes, root suite after server changes (src/hosted/local imports server code).",
+  "plan": "Files: auth/middleware.ts selectProfile/namedClient/clientAccess (565-632), resolveProfileAccess (644), routes/accountants.ts (/v1/me clients, /v1/clients), setup route (accountant step), serializers. Tests: access truth table (owner/bookkeeper/submitter/non-member/revoked grant).",
+  "target": "Planned",
+  "labels": [
+   "accountant-office"
+  ]
+ },
+ {
+  "key": "MUT-1549",
+  "summary": "Accountant office 3: account manager per client; staff open only their clients",
+  "parent": "MUT-1368",
+  "description": "**Goal:** Each client has at most one manager; staff open only the clients they manage (or all, if an owner allows — pending Basel).\n\n**Repo:** mini-crm server/ · **Surface:** API\n\nBrief: `.claude/designs/unify-business-firm.md` Part II (§15), ADR-512 (proposed), branch `plan/mut-1368` (mini-crm). Shape on MUT-1368.\n\n**Acceptance criteria**\n1. `accountant_client_records.managerUserId` (office member or null); `PUT /v1/clients/{id}/manager` owners only; non-member refused 422.\n2. Staff who are not the manager get 404 on that client (books, packs, downloads, messages); owners always open.\n3. *Pending Basel:* `office_member_scopes.allClients` for a staff member, owner-set.\n4. Removing a member unassigns their clients; `POST /v1/clients/manager-reassign` moves one member's clients to another in one transaction.\n5. Audit; OpenAPI; events `client_manager_set`, `client_manager_reassigned`.\n\n**QA scenarios:** `portal.client-books`: staff sees only managed clients; URL to another client is not found.\n\n**Depends on:** MUT-1548\n\n**Size:** M\n\n**Build:** opus: access control on every accountant route.\n\n**Flag:** none\n\nDesign: no UI layout decision (server/data or existing component).\n\nGuardrails: ar/en/he, RTL, minimal copy (no explainer text), i18n keys only, analytics events in `docs/analytics/events.json` ship with the ticket, tests first (TDD), contract bump + `openapi:check` for API changes, root suite after server changes (src/hosted/local imports server code).",
+  "plan": "Guard lives in the one accountant admission point (selectProfile) plus `clientDoor` for /v1/clients doors and period-pack/access.ts. Tests: guard on every accountant route (table-driven over the route list).",
+  "target": "Planned",
+  "labels": [
+   "accountant-office"
+  ]
+ },
+ {
+  "key": "MUT-1550",
+  "summary": "Accountant office 4: a client's alerts go to its manager (owners when none)",
+  "parent": "MUT-1368",
+  "description": "**Goal:** Each client alert reaches one responsible person.\n\n**Repo:** mini-crm server/ · **Surface:** API, push, mail\n\nBrief: `.claude/designs/unify-business-firm.md` Part II (§15.6), ADR-512 (proposed), branch `plan/mut-1368` (mini-crm). Shape on MUT-1368.\n\n**Acceptance criteria**\n1. Message replies (MUT-977), VAT-period reviews (MUT-782), receipts-by-email, books-check notices route to the manager, else every office owner.\n2. Reassigning moves new alerts, not history; nothing sent twice; quiet hours unchanged.\n3. Events: `client_alert_routed {kind, to: manager|owner}`.\n\n**QA scenarios:** `portal.accountant-messages`: reply notifies the manager only.\n\n**Depends on:** MUT-1549\n\n**Size:** M\n\n**Build:** sonnet\n\n**Flag:** none\n\nDesign: no UI layout decision (server/data or existing component).\n\nGuardrails: ar/en/he, RTL, minimal copy (no explainer text), i18n keys only, analytics events in `docs/analytics/events.json` ship with the ticket, tests first (TDD), contract bump + `openapi:check` for API changes, root suite after server changes (src/hosted/local imports server code).",
+  "plan": "Files: notification dispatch for each alert kind; one `recipientsForClient(officeId, clientId)` helper. Tests per kind.",
+  "target": "Planned",
+  "labels": [
+   "accountant-office"
+  ]
+ },
+ {
+  "key": "MUT-1725",
+  "summary": "Office writes in client books: grant write level, area allowlist, writer of record",
+  "parent": "MUT-1368",
+  "description": "**Goal:** An office with a writing grant records and amends a client's expenses, receipts, income, payments, owed, customers, vendors, categories; never issuing, sharing, settings, billing or tax identity.\n\n**Repo:** mini-crm server/ · **Surface:** API\n\nBrief: `.claude/designs/unify-business-firm.md` Part II (§16), ADR-512 (proposed), branch `plan/mut-1368` (mini-crm). Shape on MUT-1368.\n\n**Acceptance criteria**\n1. `accountant_grants.canWrite` (new invites default on, owner switch in invite and Sharing API); existing grants per Basel's inbox answer (recommended on + one notice).\n2. `accountantScopes(grant)` adds `:write` for allowlisted domains; `assertAccountantMayCall` and `accountantStoreGuard` admit them; an untagged write stays refused; issuing/sharing/members/billing/settings/tax-identity/Malafat refused 403 `ACCOUNTANT_READ_ONLY`.\n3. Rows carry `createdByUserId`/`updatedByUserId` and `actingOfficeId` (added on Income, Customer, Attachment where missing); reads expose `createdBy {kind:'office', name}`.\n4. Audit `accountant.recorded|amended|deleted` on the client profile with the office id.\n5. Client's plan caps and lapse apply; closed month refuses until reopened (decision #8 allows reopening).\n6. *Pending Basel:* writing grants see all expenses (ADR-258 narrow lifted).\n7. Behind `ACCOUNTANT_WRITE`; contract bump; events `accountant_entry_recorded|amended {area}`.\n\n**QA scenarios:** `portal.client-books` scenarios 4–6 of the brief (server side covered by API tests; UI by the portal ticket).\n\n**Depends on:** MUT-1548\n\n**Size:** L\n\n**Build:** opus: permissions on client data.\n\n**Flag:** none\n\nDesign: no UI layout decision (server/data or existing component).\n\nGuardrails: ar/en/he, RTL, minimal copy (no explainer text), i18n keys only, analytics events in `docs/analytics/events.json` ship with the ticket, tests first (TDD), contract bump + `openapi:check` for API changes, root suite after server changes (src/hosted/local imports server code).",
+  "plan": "Files: auth/writability.ts (ACCOUNTANT_DOMAINS, accountantScopes, accountantMayRead→MayCall), auth/middleware.ts:413, auth/store-guard.ts (~1470, accountantExpenseView), money-roles/canIssueOn accountant-aware branch (BOOKKEEPER-equivalent), schema columns + migration, serializers, sharing routes (canWrite). Tests: a table over every route tag: allowed writes succeed, refused ones 403; store-guard unit tests; audit rows.",
+  "target": "Planned",
+  "labels": [
+   "accountant-office"
+  ]
+ },
+ {
+  "key": "MUT-1726",
+  "summary": "Bill clients 1: each client book is linked to an office customer",
+  "parent": "MUT-1368",
+  "description": "**Goal:** Every office client record points to one customer on the office's books, made for them.\n\n**Repo:** mini-crm server/ · **Surface:** API, data\n\nBrief: `.claude/designs/unify-business-firm.md` Part II (§17.1–17.2), ADR-512 (proposed), branch `plan/mut-1368` (mini-crm). Shape on MUT-1368.\n\n**Acceptance criteria**\n1. `accountant_client_records.customerId` (unique per office).\n2. On grant accept (and by backfill for existing clients): match an office customer by tax-ID digest, else exact name, else create one from the client's tax identity (legal name, business number, kind BUSINESS).\n3. `PUT /v1/clients/{id}/customer-link` relink/unlink (unlink keeps the customer); `/v1/clients` rows carry `customerId` and the office's owed figure for that customer.\n4. Office customer reads expose `clientBook {profileId}`.\n5. Events `client_customer_linked {how: matched|created|manual}`.\n\n**QA scenarios:** `portal.client-books` scenario 7 (link part).\n\n**Depends on:** MUT-1547\n\n**Size:** M\n\n**Build:** opus: cross-profile data link and backfill.\n\n**Flag:** none\n\nDesign: no UI layout decision (server/data or existing component).\n\nGuardrails: ar/en/he, RTL, minimal copy (no explainer text), i18n keys only, analytics events in `docs/analytics/events.json` ship with the ticket, tests first (TDD), contract bump + `openapi:check` for API changes, root suite after server changes (src/hosted/local imports server code).",
+  "plan": "Files: accountants/grants.ts accept path, client-records/service.ts, routes/client-records.ts, customers serializer, tax-identity digest helper (pii/sealed-id.ts). Backfill migration idempotent. Tests: match by digest/name/create; relink; unique.",
+  "target": "Planned",
+  "labels": [
+   "accountant-office",
+   "bill-clients"
+  ]
+ },
+ {
+  "key": "MUT-1727",
+  "summary": "Bill clients 2: client fees (monthly, every two months, yearly) and per-service charges post owed income on the office's books",
+  "parent": "MUT-1368",
+  "description": "**Goal:** The office sets a fee per client and MTB3A posts owed income on the billing day.\n\n**Repo:** mini-crm server/ · **Surface:** API, money\n\nBrief: `.claude/designs/unify-business-firm.md` Part II (§17.3–17.6), ADR-512 (proposed), branch `plan/mut-1368` (mini-crm). Shape on MUT-1368.\n\n**Acceptance criteria**\n1. `agreements.intervalMonths` (1, 2, 12; CHECK; default 1); `chargeMonths` steps by the interval; versions keep price changes.\n2. `GET|PUT /v1/clients/{id}/fee` creates/updates a RECURRING agreement on the office profile for the linked customer (one auto-created matter per client, hidden from the projects UI).\n3. `POST /v1/clients/{id}/charges` one-off owed entry with a label.\n4. `GET /v1/clients/billing`: per client fee, cadence, next billing, owed to the office.\n5. Posting is idempotent per service period; money in minor units with currency (ADR-004); never issues a document (*pending Basel*: owed only).\n6. Behind `CLIENT_FEES`; events `client_fee_set {cadence}`, `client_fee_billed`, `client_charge_added`.\n\n**QA scenarios:** `portal.client-books` scenario 7 (fees), 8.\n\n**Depends on:** MUT-1726\n\n**Size:** L\n\n**Build:** opus: money posting correctness.\n\n**Flag:** none\n\nDesign: no UI layout decision (server/data or existing component).\n\nGuardrails: ar/en/he, RTL, minimal copy (no explainer text), i18n keys only, analytics events in `docs/analytics/events.json` ship with the ticket, tests first (TDD), contract bump + `openapi:check` for API changes, root suite after server changes (src/hosted/local imports server code).",
+  "plan": "Files: prisma schema + migration, retainers/{schedule,create,terms}.ts, issuing/documents-due.ts (skip auto-issue), new routes in routes/client-records.ts or routes/client-billing.ts. Tests: schedule with interval 2 and 12 across year boundary, version change mid-period, idempotency, cancel.",
+  "target": "Planned",
+  "labels": [
+   "accountant-office",
+   "bill-clients"
+  ]
+ },
+ {
+  "key": "MUT-1551",
+  "summary": "Portal: office set-up and the office Team section (partners, staff, managers) with a desk shortcut",
+  "parent": "MUT-1368",
+  "description": "**Goal:** An approved accountant names their office, and its owners manage the team from the office profile's settings.\n\n**Repo:** mini-crm src/hosted · **Surface:** portal\n\nBrief: `.claude/designs/unify-business-firm.md` Part II (§14, 18), ADR-512 (proposed), branch `plan/mut-1368` (mini-crm). Shape on MUT-1368.\n\n**Acceptance criteria**\n1. Accountant set-up: name the office (or pick an owned business); the office appears in the chip.\n2. Team section on the office profile settings page (reuses the business Team section from MUT-961) shows each member's managed-client count; invite, remove, resend; owners only.\n3. Desk shortcut opens it; staff see the list only.\n4. ar/en/he, RTL, empty/loading/error; events `office_member_invited`, `office_member_joined`.\n\n**QA scenarios:** `portal.accountant-desk` scenario 1 of the brief.\n\n**Depends on:** MUT-1548, MUT-961, Basel's pick\n\n**Size:** M\n\n**Build:** sonnet\n\n**Flag:** none\n\nDesign: wireframes `.claude/designs/mut-1368/wireframes.html` (Basel's pick pending, inbox item); no Claude Design asset yet (moments pass after the pick). **Waits for Basel's pick: stays in Backlog until then.**\n\nGuardrails: ar/en/he, RTL, minimal copy (no explainer text), i18n keys only, analytics events in `docs/analytics/events.json` ship with the ticket, tests first (TDD), contract bump + `openapi:check` for API changes, root suite after server changes (src/hosted/local imports server code).",
+  "plan": "Files: src/hosted/pages/setup (accountant step), pages/profile sections, pages/members, client-books shortcut. Spec in qa/specs/portal/accountant-desk.spec.ts.",
+  "target": "Backlog",
+  "labels": [
+   "accountant-office"
+  ]
+ },
+ {
+  "key": "MUT-1552",
+  "summary": "Portal: desk as the accountant's default view, manager column, My clients, picker and bulk reassign",
+  "parent": "MUT-1368",
+  "description": "**Goal:** Office members land on their clients; who looks after whom is visible and settable.\n\n**Repo:** mini-crm src/hosted · **Surface:** portal\n\nBrief: `.claude/designs/unify-business-firm.md` Part II (§15, 19), ADR-512 (proposed), branch `plan/mut-1368` (mini-crm). Shape on MUT-1368.\n\n**Acceptance criteria**\n1. After sign-in a desk member lands on Client books; Back from a client book returns to it.\n2. Manager column, 'My clients' filter (default for staff), picker in the client drawer (owners), clear, bulk reassign.\n3. Staff see only their clients (server-enforced).\n4. ar/en/he, RTL; events fire.\n\n**QA scenarios:** `portal.client-books` scenario 2.\n\n**Depends on:** MUT-1549, Basel's pick\n\n**Size:** M\n\n**Build:** sonnet\n\n**Flag:** none\n\nDesign: wireframes `.claude/designs/mut-1368/wireframes.html` (Basel's pick pending, inbox item); no Claude Design asset yet (moments pass after the pick). **Waits for Basel's pick: stays in Backlog until then.**\n\nGuardrails: ar/en/he, RTL, minimal copy (no explainer text), i18n keys only, analytics events in `docs/analytics/events.json` ship with the ticket, tests first (TDD), contract bump + `openapi:check` for API changes, root suite after server changes (src/hosted/local imports server code).",
+  "plan": "Files: pages/client-books/{ClientBooksPage,DeskList,DeskCells,ClientDrawer}.tsx, clientBooksRules.ts, router landing rule. Spec in client-books.spec.ts.",
+  "target": "Backlog",
+  "labels": [
+   "accountant-office"
+  ]
+ },
+ {
+  "key": "MUT-1728",
+  "summary": "Portal: work in a client's book (acting-for marker, record and amend), 'Added by' for the client, Sharing write switch",
+  "parent": "MUT-1368",
+  "description": "**Goal:** The office records and fixes entries in a client book in the portal; the client sees who did it and can turn writing off.\n\n**Repo:** mini-crm src/hosted · **Surface:** portal\n\nBrief: `.claude/designs/unify-business-firm.md` Part II (§16, 19), ADR-512 (proposed), branch `plan/mut-1368` (mini-crm). Shape on MUT-1368.\n\n**Acceptance criteria**\n1. Inside a client book: acting-for marker with the client's name and a way back; the normal Expenses/Income/Customers drawers work; no issue-document action, no Sharing, no settings.\n2. Closed month: the edit is refused with the reopen action where allowed.\n3. Client side: rows and history show 'Added by ‹office›' / 'Edited by ‹office›'; Sharing shows the office with a write switch.\n4. Reads `canWrite`; `ACCOUNTANT_READ_ONLY` handled only for refused areas.\n5. ar/en/he, RTL, light/dark; events from the server.\n\n**QA scenarios:** `portal.client-books` scenarios 4–6.\n\n**Depends on:** MUT-1725, Basel's pick\n\n**Size:** L\n\n**Build:** sonnet\n\n**Flag:** none\n\nDesign: wireframes `.claude/designs/mut-1368/wireframes.html` (Basel's pick pending, inbox item); no Claude Design asset yet (moments pass after the pick). **Waits for Basel's pick: stays in Backlog until then.**\n\nGuardrails: ar/en/he, RTL, minimal copy (no explainer text), i18n keys only, analytics events in `docs/analytics/events.json` ship with the ticket, tests first (TDD), contract bump + `openapi:check` for API changes, root suite after server changes (src/hosted/local imports server code).",
+  "plan": "Files: pages/client-books/ClientBookPage.tsx and the shared drawers' read-only switches, shell chip band, pages/you/sharing. Spec.",
+  "target": "Backlog",
+  "labels": [
+   "accountant-office"
+  ]
+ },
+ {
+  "key": "MUT-1730",
+  "summary": "Portal: Bill clients (linked customer, fee and cadence, one-off charges)",
+  "parent": "MUT-1368",
+  "description": "**Goal:** The office bills each client from one place, with the client book and the office customer visibly linked.\n\n**Repo:** mini-crm src/hosted · **Surface:** portal\n\nBrief: `.claude/designs/unify-business-firm.md` Part II (§17), ADR-512 (proposed), branch `plan/mut-1368` (mini-crm). Shape on MUT-1368.\n\n**Acceptance criteria**\n1. Bill clients view per the pick: per client the linked customer (relink/unlink), fee and cadence, next billing, owed to the office; set fee; add a one-off charge (drawers).\n2. The office customer page shows 'Client book ›'; the desk row shows the office's owed figure for the client.\n3. No totals strip; per-row amounts with currency.\n4. ar/en/he, RTL; events from the server.\n\n**QA scenarios:** `portal.client-books` scenarios 7–8.\n\n**Depends on:** MUT-1727, Basel's pick\n\n**Size:** M\n\n**Build:** sonnet\n\n**Flag:** none\n\nDesign: wireframes `.claude/designs/mut-1368/wireframes.html` (Basel's pick pending, inbox item); no Claude Design asset yet (moments pass after the pick). **Waits for Basel's pick: stays in Backlog until then.**\n\nGuardrails: ar/en/he, RTL, minimal copy (no explainer text), i18n keys only, analytics events in `docs/analytics/events.json` ship with the ticket, tests first (TDD), contract bump + `openapi:check` for API changes, root suite after server changes (src/hosted/local imports server code).",
+  "plan": "Files: pages/client-books (new BillClients view and drawers), customers page link. Spec.",
+  "target": "Backlog",
+  "labels": [
+   "accountant-office",
+   "bill-clients"
+  ]
+ },
+ {
+  "key": "MUT-1729",
+  "summary": "Phone: record an expense in a client's book from More › Client books; 'Added by' for the client",
+  "parent": "MUT-1368",
+  "description": "**Goal:** The essentials on the phone: open a client book, record an expense from a receipt, see the acting-for marker; clients see 'Added by ‹office›'.\n\n**Repo:** mutaba3a-flutter · **Surface:** phone\n\nBrief: `.claude/designs/unify-business-firm.md` Part II (§16, 19), ADR-512 (proposed), branch `plan/mut-1368` (mini-crm). Shape on MUT-1368.\n\n**Acceptance criteria**\n1. Client books in More opens the desk list; a client book shows the acting-for marker; Capture records into it when writing is on.\n2. Client side: 'Added by ‹office›' on rows; Sharing shows the write switch.\n3. ar/en/he; Dynamic Type; one QA flow recorded on the QA iPhone.\n\n**QA scenarios:** extend `ios.accountant-desk` (scenario 4, ios).\n\n**Depends on:** MUT-1725, Basel's pick\n\n**Size:** M\n\n**Build:** sonnet\n\n**Flag:** none\n\nDesign: wireframes `.claude/designs/mut-1368/wireframes.html` (Basel's pick pending, inbox item); no Claude Design asset yet (moments pass after the pick). **Waits for Basel's pick: stays in Backlog until then.**\n\nGuardrails: ar/en/he, RTL, minimal copy (no explainer text), i18n keys only, analytics events in `docs/analytics/events.json` ship with the ticket, tests first (TDD), contract bump + `openapi:check` for API changes, root suite after server changes (src/hosted/local imports server code).",
+  "plan": "Files: lib/presentation/screens/client_books/*, capture providers (target profile), client_books_repository. Flow in integration_test/qa/accountant-desk_*.",
+  "target": "Backlog",
+  "labels": [
+   "accountant-office"
+  ]
+ }
+]
