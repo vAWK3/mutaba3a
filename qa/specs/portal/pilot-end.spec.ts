@@ -312,3 +312,48 @@ test('The first open after the grace shows "You\'re now on Starter" once', { tag
   });
 });
 
+test('A pilot tester\'s confirmed payment opens Billing on the pilot-kept scene', { tag: '@portal.pilot.pilot-kept' }, async ({ page, step }) => {
+  const paid = { tier: 'BUSINESS', status: 'active', interval: 'year', currency: 'ILS', currentPeriodEnd: iso(365), cancelAtPeriodEnd: false, renewsAtListPrice: true, offer: null };
+  const remember = () => page.evaluate(() => sessionStorage.setItem('mutaba3a-pilot-checkout', JSON.stringify({ plan: 'business', interval: 'year', offer: 'pilot', cohort: 'dec_2026', stage: 'd7' })));
+  const comeBack = async (api: FakeApi, language: 'en' | 'ar', fresh = true, pilotStart = true) => {
+    await api.open(page, `/p/${OFFICE_A}`, language, fresh ? undefined : { chooseLanguage: false });
+    if (pilotStart) await remember();
+    await page.goto(`/p/${OFFICE_A}?billing=true&checkout=success`);
+  };
+  const personal = () => seed({ subscription: paid, currentPlan: 'business' }, { ...office(OFFICE_A, 'Nour Studio'), billing: { state: 'ACTIVE', source: 'STRIPE', tier: 'BUSINESS', until: iso(365) } });
+
+  await step('A pilot tester with a personal profile comes back from Checkout', async () => {
+    await comeBack(personal(), 'en');
+    const kept = page.getByTestId('pilot-kept');
+    await expect(kept).toBeVisible({ timeout: 20_000 });
+    await expect(kept).toHaveAttribute('data-tone', 'playful');
+    await expect(kept.locator('[data-part="sparkles"]')).toHaveCount(1);
+    await expect(page.getByRole('dialog', { name: 'Billing' })).toBeVisible();
+  });
+
+  await step('Reload: the scene does not come back', async () => {
+    await page.goto(`/p/${OFFICE_A}?billing=true&checkout=success`);
+    await expect(page.getByRole('dialog', { name: 'Billing' })).toBeVisible();
+    await expect(page.getByTestId('pilot-kept')).toHaveCount(0);
+  });
+
+  await step('A firm profile gets the same scene without sparkles', async () => {
+    const firm = { ...office(OFFICE_A, 'Nour Firm'), firm: true, billing: { state: 'ACTIVE', source: 'STRIPE', tier: 'FIRM', until: iso(365) } } as StubProfile;
+    await comeBack(seed({ subscription: { ...paid, tier: 'FIRM' }, currentPlan: 'firm' }, firm), 'en', false);
+    await expect(page.getByTestId('pilot-kept')).toHaveAttribute('data-tone', 'restrained', { timeout: 20_000 });
+  });
+
+  await step('A Checkout that did not start from a pilot keeps only the banner', async () => {
+    await comeBack(personal(), 'en', false, false);
+    await expect(page.getByRole('dialog', { name: 'Billing' })).toBeVisible();
+    await expect(page.getByTestId('pilot-kept')).toHaveCount(0);
+  });
+
+  await step('In Arabic at 375 px', async () => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await comeBack(personal(), 'ar', false);
+    await expect(page.getByTestId('pilot-kept').locator('[data-scene-art="pilot-kept-rtl"]')).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expectNoHorizontalOverflow(page, 'the pilot-kept moment in Arabic at 375 px');
+  });
+});

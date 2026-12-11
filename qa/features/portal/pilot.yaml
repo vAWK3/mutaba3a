@@ -138,3 +138,22 @@ features:
       - A sheet titled "You're now on Starter" with the pilot-ended scene, 137 transactions recorded, the Starter list with 40 documents a month → 3, "Nothing is deleted.", Choose a plan and Later
       - The sheet is gone and does not come back after the reload
       - «أنت الآن على برنامج البداية», right to left, no horizontal scroll
+  - id: pilot-kept
+    title: When a pilot tester's payment confirms, Billing opens on the pilot-kept scene (playful for a personal profile, no sparkles for a firm) above the plan's headline, once
+    tier: secondary
+    tickets: [MUT-1699]
+    paths:
+      - src/hosted/components/BillingDrawer.tsx
+      - src/hosted/components/PilotKeptScene.tsx
+      - src/components/illustrations/generated/PilotKeptScene.tsx
+      - src/components/illustrations/generated/PilotKeptRtlScene.tsx
+    steps:
+      - A pilot tester comes back from Checkout with a personal profile
+      - Come back again after a firm profile's payment
+      - Come back from a Checkout that did not start from a pilot
+      - Open it in Arabic at 375 px
+    expect:
+      - The 160 px pilot-kept scene with its sparkles above the plan's "is active" banner
+      - The same scene with no sparkles for the firm profile
+      - Only the banner, no scene, for a normal paid Checkout
+      - The scene mirrored for right to left, no horizontal scroll
