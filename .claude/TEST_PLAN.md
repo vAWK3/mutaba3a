@@ -6235,7 +6235,7 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `books-check/__tests__/window.test.ts`: window starts (month, 3, 12), year edge, first-day inclusion, undated findings in every window, unknown stored value.
 - `routes-books-check.test.ts` (MUT-1654): default M3, MONTH and M12 filter every finding by its own day and the counts follow, `PATCH /v1/me/books-check-window` is remembered and an explicit M3 (Home) never moves, counts-only plan gets the window's counts and no finding, 422 for an unknown window.
 - `BooksCheck.test.tsx` (picker): remembered period shown, one PATCH on change, report asked again; counts ask for `window=M3`.
-- Not run: recorded QA of `portal.books-check.window` (entry added, no spec yet); the Postgres store contract (no `booksCheckWindow` case beyond the memory store).
+- Not run: recorded QA of `portal.books-check.window` (entry and spec `portal.books-check.window` written, not run: builder sprint, recording left to QA); the Postgres store contract (no `booksCheckWindow` case beyond the memory store).
 - MUT-1365 (portal R8 and Also in): `BooksCheckR8.test.tsx` (group, pair card, keepIn-driven buttons, one-owner, Keep in both sides with body and events, Undo, Both are right, CHANGED and NOT_OPEN rows, free plan count), `ReviewAlsoIn.test.tsx` (chip, Open vs Confirm, drawer notice and events, Keep here, Remove), `booksCheckRules.test.ts` (R8 pair row, group order). QA: `books-check.r8-pair`, `books-check.r8-both-right`, `review.also-in-profile`. Not run: recorded QA.
 
 
