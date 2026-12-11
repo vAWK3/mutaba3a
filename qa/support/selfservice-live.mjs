@@ -213,6 +213,8 @@ async function main() {
       PLAN_CHECKOUT: 'true',
       PAID_BUSINESS_CAPS: 'true',
       PAID_HARD_CAPS: 'true',
+      // MUT-1606/1578: on in production (business_details = true): Your business asks the transfer question.
+      BUSINESS_DETAILS: 'true',
       TWO_FACTOR_ISSUING_GATE_ENABLED: 'true',
       ACCOUNTANT_PROVISIONING: 'true',
       // MUT-580 (ADR-374): the accountant partner program (dark in production until the partner pages ship).
