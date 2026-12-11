@@ -24,6 +24,7 @@ import { SaveMomentHost } from '../components/SaveMoment/SaveMoment';
 import { TipSaveCardHost } from '../moments/TipCard';
 import { PilotMilestones } from './PilotMilestones';
 import { PilotRecapMoment } from './PilotRecapMoment';
+import { PilotStarterMoment } from './PilotStarterMoment';
 import { TesterCohort } from './TesterCohort';
 import { ProfileChip } from './ProfileChip';
 import { SpecialCorner } from './SpecialCorner';
@@ -184,6 +185,7 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
       {!local && <TesterCohort />}
       {/* MUT-1697: the recap sheet at 7 days, once; nothing unless the arbiter chose it. */}
       {profile && !local && <PilotRecapMoment />}
+      {profile && !local && <PilotStarterMoment />}
       {/* MUT-628: the save confirmation over the expense and income drawers (signed in or on this device). */}
       <SaveMomentHost />
       {/* MUT-1248: the tip card after a save (after main, so landmark navigation reaches it); nothing unless the arbiter chose a tip for after_save. */}

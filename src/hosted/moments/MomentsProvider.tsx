@@ -16,7 +16,7 @@ import { trialWelcomeOfferPending } from '../session/trialWelcomeOffer';
 import { destinationOf } from '../shell/destinations';
 import { usePilotMilestones } from '../data/pilotMilestoneQueue';
 import { pilotRecapSheetOf } from '../data/pilotEnd';
-import { usePilot } from '../data/pilotQueries';
+import { usePilot, usePilotStarter } from '../data/pilotQueries';
 import { blockedByDeepLink, entryOf, landingOf, leftLanding } from './momentLanding';
 import { recordNotSeen, recordShown } from './momentLedger';
 import { MomentsOnContext } from './momentGate';
@@ -83,6 +83,7 @@ function useRenderFacts(hasProfile: boolean): RenderFacts {
   const usageAsk = usePortalUsage((state) => state.ask && state.owner !== null && state.choice !== 'unavailable');
   const checkin = useDailyCheckin(onHome && !local);
   const { billing } = usePilot();
+  const starter = usePilotStarter(true, true);
   const pilotQueued = usePilotMilestones((state) => state.queue.length > 0);
   const saving = useSaveMomentActive();
   const now = new Date();
@@ -97,6 +98,7 @@ function useRenderFacts(hasProfile: boolean): RenderFacts {
     checkinOfferDue: !local && checkin.data?.enabled !== false && checkin.data?.offerDue === true,
     trialWelcomeDue: hasProfile && !local && trialWelcomeOfferPending() && trialWelcomeDue(me, now),
     pilotRecapDue: !local && pilotRecapSheetOf(billing, me, now) !== null,
+    pilotStarterDue: !local && starter.sheet !== null,
     pilotQueued,
     saving,
   };

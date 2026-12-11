@@ -1053,6 +1053,7 @@ export class FakeApi {
   /** MUT-361: what /v1/me says about the lapse gate. */
   billingStanding: 'open' | 'read-only' | 'locked' | null;
   private readonly billingOverview: Json | null;
+  private pilotDroppedSeenAt: string | null = null;
   /** MUT-731: the Starter state (null: the person isn't on Starter). */
   starter: (StarterSeed & { documents: number; scans: number }) | null;
   /** MUT-705: the paid plan's state (null: the person isn't on Solo, Business or Firm). */
@@ -1589,6 +1590,8 @@ export class FakeApi {
       const checkinDue = named.has('ask.daily_checkin') && this.checkin?.offerDue === true;
       // MUT-1697: the pilot recap sheet is a client moment: due when the portal names it (its own detector, `pilotRecapSheetOf`).
       const pilotRecapDue = named.has('notice.pilot_recap');
+      // MUT-1697 M2: the "now on Starter" sheet, due when the portal names it (`pilotStarterSheetOf`).
+      const pilotStarterDue = named.has('notice.pilot_starter');
       const tipsLevel = this.reminders?.prefs.tipsLevel ?? 'normal';
       const slotOk = this.tipSlot === 'both' || this.tipSlot === query.get('slot');
       const tipDue = tipsLevel !== 'off' && slotOk && this.featurePrompt !== null && this.featurePrompt.answer === null && this.expenses.filter((x) => !(x as { receipts?: unknown[] }).receipts?.length).length >= 5;
@@ -1597,6 +1600,7 @@ export class FakeApi {
       const ordered: Array<{ id: string; due: boolean; class: string; source: Record<string, unknown>; payload: Record<string, unknown> }> = [
         { id: 'consent.usage_analytics', due: consentDue, class: 'consent', source: { kind: 'consent', consentId: 'usage_analytics' }, payload: {} },
         { id: 'notice.pilot_recap', due: pilotRecapDue, class: 'service', source: { kind: 'client', detector: 'pilot_recap_due' }, payload: {} },
+        { id: 'notice.pilot_starter', due: pilotStarterDue, class: 'service', source: { kind: 'client', detector: 'pilot_starter_due' }, payload: {} },
         { id: 'ask.daily_checkin', due: checkinDue, class: 'service', source: { kind: 'prompt', key: 'dailyCheckin', scope: 'user' }, payload: {} },
         { id: this.featurePrompt?.momentId ?? 'tip.scan', due: tipDue, class: 'discovery', source: { kind: 'prompt', key: this.featurePrompt?.key ?? 'feature.scan', scope: 'user' }, payload: { guideId: this.featurePrompt?.guideId ?? null } },
         { id: 'ask.invite_accountant', due: inviteDue, class: 'discovery', source: { kind: 'prompt', key: 'inviteAccountant', scope: 'profile' }, payload: { profileId: inviteProfile } },
@@ -2090,6 +2094,12 @@ export class FakeApi {
       if (answered) return answered;
     }
     if (resource === 'billing' && method === 'GET' && !id) return json(this.billingOverview ?? BILLING_OFF);
+    // MUT-1697 M2: the first call after the grace says `first`, as the server's `pilot-dropped-seen` does.
+    if (resource === 'billing' && id === 'pilot-dropped-seen' && method === 'POST') {
+      const first = !this.pilotDroppedSeenAt;
+      this.pilotDroppedSeenAt ??= new Date().toISOString();
+      return json({ first, droppedSeenAt: this.pilotDroppedSeenAt });
+    }
     // MUT-731: Starter's limits at their doors, as the server refuses them (409 PLAN_LIMIT; nothing done).
     const refusal = this.paid ? this.paidRefusal(e, resource, id) : this.starter ? this.starterRefusal(e, resource, id) : null;
     if (refusal) return refusal;

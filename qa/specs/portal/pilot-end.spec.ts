@@ -27,7 +27,8 @@ const RECAP = { from: iso(-40), to: iso(0), transactions: 137, allocationNumbers
 
 interface Shape {
   pilot?: { stage: string; endsAt: string } | null;
-  ended?: { endedAt: string; graceEndsAt: string; stage: string } | null;
+  ended?: { endedAt: string; graceEndsAt: string; stage: string; droppedSeenAt?: string | null } | null;
+  subscription?: Record<string, unknown> | null;
   shared?: { stage: string; endsAt: string };
   recap?: typeof RECAP & { starterDrops: Array<{ key: string; used: number; starterCap: number }> };
   currentPlan?: string;
@@ -36,7 +37,7 @@ interface Shape {
 function billing(shape: Shape) {
   return {
     configured: true,
-    subscription: null,
+    subscription: shape.subscription ?? null,
     canManage: false,
     trial: null,
     catalog: { ILS: { month: 8900, year: 89000 }, USD: null },
@@ -269,3 +270,45 @@ test('Seven days before the end the recap opens once as a sheet', { tag: '@porta
     await expectNoHorizontalOverflow(page, 'the recap sheet in Arabic at 375 px');
   });
 });
+
+const STARTER_DROPS = [
+  { key: 'allocation_api', used: 4, starterCap: 0 },
+  { key: 'documents', used: 40, starterCap: 3 },
+];
+const starterOwn = (): StubProfile => ({ ...office(OFFICE_A, 'Nour Studio'), billing: { state: 'ACTIVE', source: 'STARTER', tier: 'STARTER', until: null } });
+const afterGrace = () => seed({ ended: { endedAt: iso(-9), graceEndsAt: iso(-2), stage: 'grace_over', droppedSeenAt: null }, currentPlan: 'starter', recap: { ...RECAP, starterDrops: STARTER_DROPS } }, starterOwn(), true);
+
+test('The first open after the grace shows "You\'re now on Starter" once', { tag: '@portal.pilot.starter-moment' }, async ({ page, step }) => {
+  await step('A tester whose grace ended two days ago opens MTB3A', async () => {
+    await afterGrace().open(page, `/p/${OFFICE_A}`, 'en');
+    const sheet = page.getByTestId('pilot-starter-sheet');
+    await expect(sheet).toBeVisible();
+    await expect(page.getByRole('dialog')).toContainText("You're now on Starter");
+    await expect(sheet.locator('[data-scene="pilot-ended"]')).toBeVisible();
+    await expect(sheet.getByTestId('pilot-recap-sheet-transactions')).toContainText('137 transactions recorded');
+    await expect(sheet.getByTestId('pilot-recap-drops')).toContainText('Allocation numbers by hand');
+    await expect(sheet.getByTestId('pilot-recap-drops')).toContainText('40 documents a month → 3');
+    await expect(sheet.getByText('Nothing is deleted.')).toBeVisible();
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Choose a plan' })).toBeVisible();
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Later' })).toBeVisible();
+  });
+
+  await step('Press Later, then reload', async () => {
+    await page.getByRole('button', { name: 'Later' }).click();
+    await expect(page.getByTestId('pilot-starter-sheet')).toHaveCount(0);
+    await page.evaluate(() => sessionStorage.clear());
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByTestId('pilot-starter-sheet')).toHaveCount(0, { timeout: 5_000 });
+  });
+
+  await step('In Arabic at 375 px', async () => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.evaluate(() => sessionStorage.clear());
+    await afterGrace().open(page, `/p/${OFFICE_A}`, 'ar');
+    await expect(page.getByRole('dialog')).toContainText('أنت الآن على برنامج البداية');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expectNoHorizontalOverflow(page, 'the Starter sheet in Arabic at 375 px');
+  });
+});
+

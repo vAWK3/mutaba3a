@@ -143,6 +143,34 @@ export function pilotRecapSheetOf(billing: BillingOverview | null | undefined, m
   return null;
 }
 
+// ---- The "now on Starter" sheet (MUT-1697 M2, moments catalog 1.9.0) ---------------------------------------------
+
+export interface PilotStarterSheet {
+  /** What the pilot recorded, when anything was counted; the sheet's figures. */
+  recap: PilotRecap | null;
+  /** What Starter no longer includes, only what the person used. */
+  drops: PilotRecap['starterDrops'];
+}
+
+/**
+ * The `pilot_starter_due` detector: PILOT_END is on and the pilot's grace is over (`pilotEnded.stage` is `grace_over`, shown
+ * for 30 days) with no pilot running. The server's ledger keeps it to once per person across devices (`ONCE_MOMENTS`), and
+ * a person who paid or was revoked has no `pilotEnded` in that stage. Creators only: a co-owner's read has no `pilotEnded`.
+ */
+export function pilotStarterSheetOf(billing: BillingOverview | null | undefined): PilotStarterSheet | null {
+  if (!billing || !pilotEndOn(billing) || billingPilotOf(billing)) return null;
+  if (billingPilotEndedOf(billing)?.stage !== 'grace_over') return null;
+  const recap = pilotRecapOf(billing);
+  return { recap: recapShownOf(recap) ? recap : null, drops: recap?.starterDrops ?? [] };
+}
+
+/** MUT-1215: the grace is over and no client has reported it yet: this one reports it (and sends `pilot_dropped_to_starter` on `first: true`). */
+export function droppedSeenPending(billing: BillingOverview | null | undefined): boolean {
+  if (!billing || !pilotEndOn(billing) || billingPilotOf(billing)) return false;
+  const ended = billingPilotEndedOf(billing);
+  return ended?.stage === 'grace_over' && ended.droppedSeenAt === null;
+}
+
 /**
  * MUT-1694: the operator slug of the pilot this person is on, if any, for the `pilot_cohort` stamped on every event:
  * a running pilot, one in its grace or just ended, or the shared pilot a co-owner's profile sits under. Null for everyone else.
@@ -206,6 +234,15 @@ export function rememberPilotCheckout(memory: PilotCheckoutMemory): void {
     sessionStorage.setItem(CHECKOUT_STORE, JSON.stringify(memory));
   } catch {
     // The conversion event is a convenience; nothing else depends on it.
+  }
+}
+
+/** MUT-1699: whether the Checkout that is returning started from a pilot conversion (read, not taken: `pilot_converted` takes it). */
+export function pilotCheckoutPending(): boolean {
+  try {
+    return sessionStorage.getItem(CHECKOUT_STORE) !== null;
+  } catch {
+    return false;
   }
 }
 

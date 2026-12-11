@@ -11,7 +11,7 @@ const catalog = JSON.parse(readFileSync('server/src/moments/catalog.json', 'utf8
   moments: Array<{ id: string; surfaces: string[]; interrupting: boolean; source: { kind: string; key?: string } }>;
 };
 
-const NOTHING: RenderFacts = { profileId: null, onHome: true, homeView: 'todo', drawerOpen: false, usageAsk: false, passkeyDue: false, businessTypeDue: false, checkinOfferDue: false, trialWelcomeDue: false, pilotRecapDue: false, pilotQueued: false, saving: false };
+const NOTHING: RenderFacts = { profileId: null, onHome: true, homeView: 'todo', drawerOpen: false, usageAsk: false, passkeyDue: false, businessTypeDue: false, checkinOfferDue: false, trialWelcomeDue: false, pilotRecapDue: false, pilotStarterDue: false, pilotQueued: false, saving: false };
 const facts = (over: Partial<RenderFacts>): RenderFacts => ({ ...NOTHING, ...over });
 /** MUT-1209: every feature tip the portal draws, in catalog order. */
 const TIPS = ['tip.scan', 'tip.malafat', 'tip.co_owners', 'tip.tax_authority', 'tip.claude', 'tip.invoicing'];
