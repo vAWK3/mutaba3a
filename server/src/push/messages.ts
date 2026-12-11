@@ -69,6 +69,12 @@ const COPY: Record<PushKind, Record<UserLocale, (v: Vars) => PushCopy>> = {
     en: () => ({ title: EN_TITLE, body: 'New message from your accountant' }),
     he: () => ({ title: HE_TITLE, body: 'הודעה חדשה מרואה החשבון' }),
   },
+  // MUT-1732 (draft until approved, arabic-copy-pass): a client wrote; a lock screen never shows the client, the text or an amount.
+  accountant_thread_reply: {
+    ar: () => ({ title: AR_TITLE, body: 'رسالة جديدة من عميل' }),
+    en: () => ({ title: EN_TITLE, body: 'New message from a client' }),
+    he: () => ({ title: HE_TITLE, body: 'הודעה חדשה מלקוח' }),
+  },
   pilot_end: { ar: (v) => pilotEndCopy('ar', v.days ?? 1), en: (v) => pilotEndCopy('en', v.days ?? 1), he: (v) => pilotEndCopy('he', v.days ?? 1) },
   accountant_trial: { ar: (v) => accountantTrialCopy('ar', v.days ?? 0), en: (v) => accountantTrialCopy('en', v.days ?? 0), he: (v) => accountantTrialCopy('he', v.days ?? 0) },
   // MUT-1374 (ADR-476): the category and the stage only, never a message's text.

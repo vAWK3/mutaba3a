@@ -2207,6 +2207,12 @@ export const MeSchema = z
     /** MUT-981: unread messages from the person's accountants; absent when there are none. Additive since 1.266.0-mut981. */
     unreadAccountantMessages: z.number().int().optional(),
     /**
+     * MUT-1711 (ADR-508): per profile the person owns, the accountants' messages in its conversations they have not read
+     * (profiles with none left out). Present only while ACCOUNTANT_THREADS is on (`accountant_threads` in features);
+     * absent in a delegated Me. Additive since 1.381.0-mut1711.
+     */
+    accountantUnread: z.array(z.object({ profileId: z.string().uuid(), count: z.number().int() })).optional(),
+    /**
      * MUT-1151 (ADR-420): the newest unseen security alerts (at most 3, newest first); absent when there are none and in
      * a delegated Me. POST /v1/me/security-alerts/seen marks them seen. Additive since 1.280.0-mut710.
      */

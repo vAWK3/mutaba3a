@@ -17,9 +17,9 @@ describe('the channel matrix', () => {
     expect(plan({ claimed: false, hasPush: false })).toEqual({ APP: 'SENT', PUSH: 'SKIPPED NO_DEVICE', EMAIL: 'PENDING' });
     expect(plan({ claimed: false })).toEqual({ APP: 'SENT', PUSH: 'PENDING', EMAIL: 'PENDING' });
   });
-  it('a muted client: the app (and push) still, never email', () => {
-    expect(plan({ hasPush: false, muted: true })).toEqual({ APP: 'SENT', PUSH: 'SKIPPED NO_DEVICE', EMAIL: 'SKIPPED MUTED' });
-    expect(plan({ muted: true })).toEqual({ APP: 'SENT', PUSH: 'PENDING', EMAIL: 'SKIPPED HAS_PUSH' });
+  it('a muted client: the app only, never push or email (MUT-1712)', () => {
+    expect(plan({ hasPush: false, muted: true })).toEqual({ APP: 'SENT', PUSH: 'SKIPPED MUTED', EMAIL: 'SKIPPED MUTED' });
+    expect(plan({ muted: true })).toEqual({ APP: 'SENT', PUSH: 'SKIPPED MUTED', EMAIL: 'SKIPPED MUTED' });
   });
   it('accountant notices mail off (MUT-615), or no address: no email', () => {
     expect(plan({ hasPush: false, mailWanted: false })).toEqual({ APP: 'SENT', PUSH: 'SKIPPED NO_DEVICE', EMAIL: 'SKIPPED MAIL_OFF' });

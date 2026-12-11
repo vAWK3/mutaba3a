@@ -4,6 +4,7 @@ import { useT } from '../../../lib/i18n/core';
 import type { AccountantClientWithStats, ClientTaxIdentity } from '../../api/client';
 import { trackClientDrawerOpened, trackValueCopied, type CopiedField } from '../../analytics/clientIdentityAnalytics';
 import { CopyValueButton } from '../../components/CopyValueButton';
+import { ClientConversationRow } from '../../conversations/ClientConversationRow';
 import { Drawer } from '../../components/Drawer';
 import { QueryView, Skeleton } from '../../components/QueryView';
 import { useClientIdentity, useMarkClientIdentitySeen, useRevealClientId } from '../../data/clientIdentityQueries';
@@ -24,6 +25,7 @@ export function ClientDrawer({ row, onClose }: { row: DeskRow; onClose: () => vo
   const identity = useClientIdentity(client.profileId);
   return (
     <Drawer title={row.name} onClose={onClose} closeLabel={t('common.close')} footer={<Footer profileId={client.profileId} />}>
+      <ClientConversationRow profileId={client.profileId} />
       <QueryView queries={[identity]} data={identity.data} loading={<Skeleton rows={4} />}>
         {(data) => <Loaded client={client} identity={data} />}
       </QueryView>

@@ -32,6 +32,7 @@ import { TemplateEditor } from './messages/TemplateEditor';
 import { SendFlow } from './messages/SendFlow';
 import { SendDetail } from './messages/SendLists';
 import { useAccountantMessagesOn } from '../../data/accountantMessageQueries';
+import { useConversationInbox, useConversationsOn } from '../../conversations/useConversations';
 import { useClientVatPeriods } from '../../data/vatPeriodQueries';
 import { Scene as VatScene } from '../../components/Scene';
 import { VatPeriodDrawer } from './VatPeriodDrawer';
@@ -126,6 +127,8 @@ export function ClientBooksPage() {
   // MUT-982 (design A): the Messages tab, only while the server's switch is on and this person is an accountant.
   const messagesOn = useAccountantMessagesOn(isAccountantRole(me)).data != null;
   const messagesView = messagesOn && search.view === 'messages';
+  // MUT-1712: with ACCOUNTANT_THREADS on, Messages opens on Conversations (the first subtab).
+  const conversationsOn = useConversationsOn();
   const addButton = approved ? (
     <Button type="button" onClick={() => goTo({ newCustomer: true })}>
       {t('hosted.desk.add')}
@@ -230,10 +233,10 @@ export function ClientBooksPage() {
           partner={isPartner}
           messages={messagesOn}
           clients={books.data ? rows.length : null}
-          onPick={(view) => goTo(view === 'clients' ? {} : view === 'partner' ? { view: 'partner' } : { view: 'messages', tab: 'templates' })}
+          onPick={(view) => goTo(view === 'clients' ? {} : view === 'partner' ? { view: 'partner' } : { view: 'messages', tab: conversationsOn ? 'conversations' : 'templates' })}
         />
       )}
-      {partnerView ? <PartnerTab /> : messagesView ? <MessagesTab tab={search.tab ?? 'templates'} goTo={goTo} /> : clientsView}
+      {partnerView ? <PartnerTab /> : messagesView ? <MessagesTab tab={search.tab === 'conversations' && !conversationsOn ? 'templates' : (search.tab ?? 'templates')} goTo={goTo} conversations={conversationsOn} /> : clientsView}
       {messagesOn && search.send && (
         <SendFlow
           tpl={search.tpl}
@@ -272,6 +275,10 @@ function ClientBooksTabs({
   onPick: (view: 'clients' | 'messages' | 'partner') => void;
 }) {
   const { t } = useLanguage();
+  // MUT-1712: a dot on Messages while a client's message is unread.
+  const conversationsOn = useConversationsOn();
+  const inbox = useConversationInbox(conversationsOn && messages);
+  const unreadConversation = inbox.data?.pages.some((page) => page.threads.some((item) => item.unread)) === true;
   return (
     <div className="hp-tabs hp-client-books-tabs" role="tablist" aria-label={t('hosted.clientBooks.title')}>
       <button type="button" role="tab" className="hp-tab press" aria-selected={view === 'clients'} onClick={() => onPick('clients')}>
@@ -281,6 +288,7 @@ function ClientBooksTabs({
       {messages && (
         <button type="button" role="tab" className="hp-tab press" aria-selected={view === 'messages'} onClick={() => onPick('messages')} data-testid="messages-tab-button">
           {t('hosted.msg.title')}
+          {unreadConversation && <span className="hp-section-tab-dot" role="img" aria-label={t('hosted.msg.client.unread')} data-testid="messages-tab-dot" />}
         </button>
       )}
       {partner && (

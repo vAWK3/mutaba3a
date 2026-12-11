@@ -3004,3 +3004,6 @@ Tests: `src/lib/pricing/__tests__/plans.test.ts`, `src/pages/landing/__tests__/P
 
 ## StatementsArchive, StatementThumb, StatementMark (MUT-1496, epic MUT-1493)
 - `src/hosted/pages/statements/StatementsArchive.tsx`: the Statements list as a table (`HostedTable`) or a grid, with a preview `Drawer`, row actions and `InPlaceConfirm` delete. `StatementThumb` (first page, in-view lazy, plain tile fallback) and `StatementMark` (reading / failed / rows to review; nothing when confirmed) are exported for the phone-parity and the statement page to reuse. View choice: `statementList.ts` (`mtb3a.statements.view`, per device).
+
+### MUT-1712 conversations (portal)
+`src/hosted/conversations/`: `ConversationDrawer` (client by `?thread=`, accountant by `?talk=`; bubbles, ⋯ mute and Block, quiet-hours line), `ConversationListDrawer` (`?talks=`), `ConversationsTab` (the desk's first Messages subtab), `ProfileConversationRow`, `ClientConversationRow`, `ConversationsRedirect`; hooks `useConversationsOn`, `useUnreadByProfile`, `useProfileConversations`, `useConversationInbox`, `useBlockAccountant`, `useConversationDrawers`; pure `conversationRules.ts`. Shared: `support/ReplyComposer` (the one composer, support and conversations). QA stub: `qa/support/conversationsStub.ts`.

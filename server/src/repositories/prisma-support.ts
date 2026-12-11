@@ -1,6 +1,6 @@
 import { Prisma, type PrismaClient, type SupportCall, type SupportMessage, type SupportSavedReply, type SupportSettings, type SupportThread } from '@prisma/client';
 import { DEFAULT_CALL_ALLOWANCE, defaultSupportSettings, type SUPPORT_CALL_PLANS, type SupportCallAllowance, type SupportReplyName, type SupportSettingsRecord } from '../support/settings.js';
-import type { SupportCallRecord, SupportMessageRecord, SupportRepository, SupportSavedReplyRecord, SupportThreadPatch, SupportThreadRecord } from '../support/records.js';
+import type { ConversationKind, ConversationThreadRecord, SupportCallRecord, SupportMessageRecord, SupportRepository, SupportSavedReplyRecord, SupportThreadPatch, SupportThreadRecord } from '../support/records.js';
 import type { JsonObject, UserLocale } from './ports.js';
 
 /**
@@ -8,6 +8,13 @@ import type { JsonObject, UserLocale } from './ports.js';
  * transaction; the hour's audited read is one conditional upsert (two tabs never both claim it).
  */
 const SETTINGS_ID = 1;
+
+/**
+ * MUT-1711 (ADR-508): every desk query reads `kind = support` only. Accountant conversations, document inquiries and
+ * access requests share the table and are never in the queue, the person's Help list, the nudges, the numbers, the
+ * purge or an operator's read (support-desk-isolation.test.ts).
+ */
+export const deskWhere = { kind: 'support' } as const satisfies Prisma.SupportThreadWhereInput;
 
 function toThread(row: SupportThread): SupportThreadRecord {
   return {
@@ -23,7 +30,8 @@ function toThread(row: SupportThread): SupportThreadRecord {
     ownerId: row.ownerId,
     channel: row.channel,
     context: (row.context as JsonObject | null) ?? null,
-    replyBy: row.replyBy,
+    // The CHECK support_threads_reply_by_kind_check: a support thread (the only kind read here) always has one.
+    replyBy: row.replyBy!,
     firstReplyAt: row.firstReplyAt,
     lastMessageAt: row.lastMessageAt,
     personSeenAt: row.personSeenAt,
@@ -47,8 +55,26 @@ const toMessage = (row: SupportMessage): SupportMessageRecord => ({
   body: row.body,
   draftUsed: row.draftUsed,
   externalId: row.externalId,
+  authorName: row.authorName,
+  sendId: row.sendId,
   createdAt: row.createdAt,
 });
+
+const toConversation = (row: SupportThread): ConversationThreadRecord => ({
+  id: row.id,
+  kind: row.kind as ConversationKind,
+  organizationId: row.organizationId!,
+  counterpartyUserId: row.counterpartyUserId,
+  subjectType: row.subjectType,
+  subjectId: row.subjectId,
+  parentThreadId: row.parentThreadId,
+  locale: row.locale as UserLocale,
+  channel: row.channel,
+  lastMessageAt: row.lastMessageAt,
+  createdAt: row.createdAt,
+  updatedAt: row.updatedAt,
+});
+const conversationWhere = { kind: { not: 'support' } } as const satisfies Prisma.SupportThreadWhereInput;
 
 const toReply = (row: SupportSavedReply): SupportSavedReplyRecord => ({ id: row.id, title: row.title, body: (row.body ?? {}) as SupportSavedReplyRecord['body'], createdAt: row.createdAt, updatedAt: row.updatedAt });
 
@@ -115,14 +141,14 @@ export function prismaSupport(db: () => PrismaClient): SupportRepository {
     },
 
     getThread: async (id) => {
-      const row = await db().supportThread.findUnique({ where: { id } });
+      const row = await db().supportThread.findFirst({ where: { id, ...deskWhere } });
       return row ? toThread(row) : null;
     },
 
     listMine: async ({ userId, limit, after }) =>
       (
         await db().supportThread.findMany({
-          where: { userId, ...(after ? { OR: [{ lastMessageAt: { lt: after.lastMessageAt } }, { lastMessageAt: after.lastMessageAt, id: { lt: after.id } }] } : {}) },
+          where: { userId, ...deskWhere, ...(after ? { OR: [{ lastMessageAt: { lt: after.lastMessageAt } }, { lastMessageAt: after.lastMessageAt, id: { lt: after.id } }] } : {}) },
           orderBy: [{ lastMessageAt: 'desc' }, { id: 'desc' }],
           take: limit,
         })
@@ -133,7 +159,7 @@ export function prismaSupport(db: () => PrismaClient): SupportRepository {
       const [row] = await db().$queryRaw<Array<{ unread: boolean }>>`
         SELECT EXISTS (
           SELECT 1 FROM "support_threads" t
-          WHERE t."userId" = ${userId}::uuid
+          WHERE t."userId" = ${userId}::uuid AND t."kind" = 'support'
             AND EXISTS (
               SELECT 1 FROM "support_messages" m
               WHERE m."threadId" = t."id" AND m."authorKind" = 'staff' AND m."kind" = 'reply'
@@ -147,6 +173,7 @@ export function prismaSupport(db: () => PrismaClient): SupportRepository {
       (
         await db().supportThread.findMany({
           where: {
+            ...deskWhere,
             status: { in: [...statuses] },
             ...(ownerId !== undefined ? { ownerId } : unassigned ? { ownerId: null } : {}),
             ...(priority ? { priority } : {}),
@@ -170,7 +197,7 @@ export function prismaSupport(db: () => PrismaClient): SupportRepository {
       }),
 
     byReplyTokenHash: async (hash) => {
-      const row = await db().supportThread.findUnique({ where: { replyTokenHash: hash } });
+      const row = await db().supportThread.findFirst({ where: { replyTokenHash: hash, ...deskWhere } });
       return row ? toThread(row) : null;
     },
 
@@ -222,7 +249,7 @@ export function prismaSupport(db: () => PrismaClient): SupportRepository {
     operators: async () =>
       (await db().user.findMany({ where: { operatorAt: { not: null }, status: 'ACTIVE' }, select: { id: true, email: true, locale: true }, orderBy: { email: 'asc' } })).map((u) => ({ userId: u.id, email: u.email, locale: u.locale as UserLocale })),
 
-    nudgeCandidates: async () => (await db().supportThread.findMany({ where: { status: 'open', OR: [{ nudgedAt: null }, { lateNudgedAt: null }] }, orderBy: [{ replyBy: 'asc' }, { id: 'asc' }] })).map(toThread),
+    nudgeCandidates: async () => (await db().supportThread.findMany({ where: { ...deskWhere, status: 'open', OR: [{ nudgedAt: null }, { lateNudgedAt: null }] }, orderBy: [{ replyBy: 'asc' }, { id: 'asc' }] })).map(toThread),
 
     claimNudge: async ({ threadId, stage, at }) => {
       if (stage === 'due_soon') return (await db().supportThread.updateMany({ where: { id: threadId, status: 'open', nudgedAt: null }, data: { nudgedAt: at } })).count > 0;
@@ -234,14 +261,16 @@ export function prismaSupport(db: () => PrismaClient): SupportRepository {
     metricRows: async ({ from, to }) => {
       const range = { gte: from, lt: to };
       const [opened, closed, staffReplies] = await Promise.all([
-        db().supportThread.findMany({ where: { createdAt: range }, select: { createdAt: true, channel: true, category: true, priority: true, replyBy: true, firstReplyAt: true } }),
-        db().supportThread.findMany({ where: { status: 'closed', closedAt: range, outcome: { not: null } }, select: { outcome: true } }),
-        db().supportMessage.count({ where: { kind: 'reply', authorKind: 'staff', createdAt: range } }),
+        db().supportThread.findMany({ where: { ...deskWhere, createdAt: range }, select: { createdAt: true, channel: true, category: true, priority: true, replyBy: true, firstReplyAt: true } }),
+        db().supportThread.findMany({ where: { ...deskWhere, status: 'closed', closedAt: range, outcome: { not: null } }, select: { outcome: true } }),
+        db().supportMessage.count({ where: { kind: 'reply', authorKind: 'staff', createdAt: range, thread: deskWhere } }),
       ]);
-      return { opened, closedOutcomes: closed.flatMap((t) => (t.outcome ? [t.outcome] : [])), staffReplies };
+      // The desk's threads always carry a promise (`replyBy`); only a profile's conversations leave it null.
+      return { opened: opened.map((t) => ({ ...t, replyBy: t.replyBy! })), closedOutcomes: closed.flatMap((t) => (t.outcome ? [t.outcome] : [])), staffReplies };
     },
 
-    purgeBefore: async (cutoff) => (await db().supportThread.deleteMany({ where: { lastMessageAt: { lt: cutoff } } })).count,
+    // MUT-1711: the desk's 24-month retention is the desk's; a conversation stays while its profile does (cascade).
+    purgeBefore: async (cutoff) => (await db().supportThread.deleteMany({ where: { ...deskWhere, lastMessageAt: { lt: cutoff } } })).count,
 
     // MUT-1245 (ADR-500): calls. The offer's message, the thread's patch and the call are one transaction.
     offerCall: async ({ threadId, message, patch, call }) =>
@@ -272,11 +301,166 @@ export function prismaSupport(db: () => PrismaClient): SupportRepository {
     },
 
     countCallsOffered: async ({ userId, from, to }) =>
-      db().supportCall.count({ where: { kind: { in: ['online', 'callback'] }, status: { not: 'cancelled' }, exception: false, createdAt: { gte: from, lt: to }, thread: { userId } } }),
+      db().supportCall.count({ where: { kind: { in: ['online', 'callback'] }, status: { not: 'cancelled' }, exception: false, createdAt: { gte: from, lt: to }, thread: { userId, ...deskWhere } } }),
 
     callReminderCandidates: async ({ from, to }) =>
       (await db().supportCall.findMany({ where: { status: 'booked', remindedAt: null, slotAt: { gte: from, lte: to } }, orderBy: [{ slotAt: 'asc' }, { id: 'asc' }] })).map(toCall),
 
     claimCallReminder: async ({ callId, at }) => (await db().supportCall.updateMany({ where: { id: callId, status: 'booked', remindedAt: null }, data: { remindedAt: at } })).count > 0,
+
+    // ---- MUT-1711 (ADR-508): conversations ----
+
+    createConversation: async (input) =>
+      toConversation(
+        await db().supportThread.create({
+          data: {
+            kind: input.kind,
+            organizationId: input.organizationId,
+            counterpartyUserId: input.counterpartyUserId,
+            subjectType: input.subjectType ?? null,
+            subjectId: input.subjectId ?? null,
+            parentThreadId: input.parentThreadId ?? null,
+            locale: input.locale,
+            category: 'other',
+            priority: 'P3',
+            channel: input.channel,
+            replyBy: null,
+            lastMessageAt: input.at,
+            createdAt: input.at,
+            updatedAt: input.at,
+          },
+        }),
+      ),
+
+    pairThread: async ({ organizationId, counterpartyUserId, locale, channel, at }) => {
+      const where = { kind: 'accountant' as const, organizationId, counterpartyUserId };
+      const found = await db().supportThread.findFirst({ where });
+      if (found) return { thread: toConversation(found), created: false };
+      // The partial unique index (one per pair) settles a race: the loser inserts nothing and reads the winner's.
+      const inserted = await db().$executeRaw`
+        INSERT INTO "support_threads" ("id", "kind", "organizationId", "counterpartyUserId", "locale", "category", "priority", "status", "channel", "lastMessageAt", "createdAt", "updatedAt")
+        VALUES (gen_random_uuid(), 'accountant', ${organizationId}::uuid, ${counterpartyUserId}::uuid, ${locale}, 'other', 'P3', 'open', ${channel}::"SupportChannel", ${at}, ${at}, ${at})
+        ON CONFLICT ("organizationId", "counterpartyUserId") WHERE "kind" = 'accountant' DO NOTHING`;
+      const row = await db().supportThread.findFirstOrThrow({ where });
+      return { thread: toConversation(row), created: inserted > 0 };
+    },
+
+    getConversation: async (id) => {
+      const row = await db().supportThread.findFirst({ where: { id, ...conversationWhere } });
+      return row ? toConversation(row) : null;
+    },
+
+    listForProfile: async ({ organizationId, limit, after }) =>
+      (
+        await db().supportThread.findMany({
+          where: { organizationId, ...conversationWhere, ...(after ? { OR: [{ lastMessageAt: { lt: after.lastMessageAt } }, { lastMessageAt: after.lastMessageAt, id: { lt: after.id } }] } : {}) },
+          orderBy: [{ lastMessageAt: 'desc' }, { id: 'desc' }],
+          take: limit,
+        })
+      ).map(toConversation),
+
+    // One query: the accountant's pair threads on the readable profiles, each with whether the client side wrote after
+    // their read (support_threads_counterpartyUserId_kind_lastMessageAt_idx, then support_messages_threadId_createdAt_idx),
+    // MUT-1732: the profile's name and the last message's author in the same query; then the page's threads in one more.
+    listForAccountant: async ({ accountantUserId, organizationIds, limit, after }) => {
+      if (organizationIds.length === 0) return [];
+      const rows = await db().$queryRaw<Array<{ id: string; unread: boolean; profileName: string | null; lastAuthor: string | null }>>`
+        SELECT x."id"::text AS "id", x."unread", x."profileName", x."lastAuthor" FROM (
+          SELECT t."id", t."lastMessageAt", o."name" AS "profileName", EXISTS (
+            SELECT 1 FROM "support_messages" m
+            LEFT JOIN "support_thread_reads" r ON r."threadId" = t."id" AND r."userId" = ${accountantUserId}::uuid
+            WHERE m."threadId" = t."id" AND m."authorKind" = 'person' AND (r."seenAt" IS NULL OR m."createdAt" > r."seenAt")
+          ) AS "unread", (
+            SELECT l."authorKind"::text FROM "support_messages" l
+            WHERE l."threadId" = t."id" AND l."kind" = 'message'
+            ORDER BY l."createdAt" DESC, l."id" DESC LIMIT 1
+          ) AS "lastAuthor"
+          FROM "support_threads" t
+          LEFT JOIN "organizations" o ON o."id" = t."organizationId"
+          WHERE t."counterpartyUserId" = ${accountantUserId}::uuid AND t."kind" = 'accountant' AND t."organizationId" = ANY (${[...organizationIds]}::uuid[])
+        ) x
+        WHERE ${after === null} OR (x."unread"::int, x."lastMessageAt", x."id") < (${after ? (after.unread ? 1 : 0) : 0}::int, ${after?.lastMessageAt ?? new Date(0)}, ${after?.id ?? '00000000-0000-0000-0000-000000000000'}::uuid)
+        ORDER BY x."unread" DESC, x."lastMessageAt" DESC, x."id" DESC
+        LIMIT ${limit}`;
+      if (rows.length === 0) return [];
+      const threads = await db().supportThread.findMany({ where: { id: { in: rows.map((r) => r.id) } } });
+      const byId = new Map(threads.map((t) => [t.id, toConversation(t)]));
+      return rows.flatMap((r) => (byId.has(r.id) ? [{ thread: byId.get(r.id)!, unread: r.unread, profileName: r.profileName ?? '', lastFrom: r.lastAuthor === 'accountant' ? ('accountant' as const) : ('client' as const) }] : []));
+    },
+
+    appendConversationMessage: async ({ threadId, message, writerUserId }) =>
+      db().$transaction(async (tx) => {
+        const exists = await tx.supportThread.findFirst({ where: { id: threadId, ...conversationWhere }, select: { id: true } });
+        if (!exists) return null;
+        const created = await tx.supportMessage.create({ data: { ...message, threadId } });
+        const thread = await tx.supportThread.update({ where: { id: threadId }, data: { lastMessageAt: message.createdAt, updatedAt: message.createdAt } });
+        if (writerUserId) await markReadTx(tx, threadId, writerUserId, message.createdAt);
+        return { thread: toConversation(thread), message: toMessage(created) };
+      }),
+
+    markRead: async ({ threadId, userId, at }) => {
+      await markReadTx(db(), threadId, userId, at);
+    },
+
+    readsOf: async (userId, threadIds) => {
+      if (threadIds.length === 0) return new Map();
+      const rows = await db().supportThreadRead.findMany({ where: { userId, threadId: { in: [...threadIds] } } });
+      return new Map(rows.map((r) => [r.threadId, r.seenAt]));
+    },
+
+    unreadByProfile: async ({ userId, organizationIds, authorKinds }) => {
+      if (organizationIds.length === 0 || authorKinds.length === 0) return [];
+      const rows = await db().$queryRaw<Array<{ organizationId: string; n: bigint }>>`
+        SELECT t."organizationId"::text AS "organizationId", count(m."id") AS n
+        FROM "support_threads" t
+        JOIN "support_messages" m ON m."threadId" = t."id" AND m."authorKind"::text = ANY (${[...authorKinds]}::text[])
+        LEFT JOIN "support_thread_reads" r ON r."threadId" = t."id" AND r."userId" = ${userId}::uuid
+        WHERE t."kind" = 'accountant' AND t."organizationId" = ANY (${[...organizationIds]}::uuid[]) AND (r."seenAt" IS NULL OR m."createdAt" > r."seenAt")
+        GROUP BY t."organizationId"`;
+      return rows.filter((r) => r.n > 0n).map((r) => ({ organizationId: r.organizationId, count: Number(r.n) }));
+    },
+
+    accountantMessagesOf: async ({ organizationIds, limit, before }) => {
+      if (organizationIds.length === 0) return [];
+      const rows = await db().supportMessage.findMany({
+        where: {
+          authorKind: 'accountant',
+          thread: { kind: 'accountant', organizationId: { in: [...organizationIds] } },
+          ...(before ? { OR: [{ createdAt: { lt: before.createdAt } }, { createdAt: before.createdAt, id: { lt: before.id } }] } : {}),
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: limit,
+        include: { thread: true },
+      });
+      return rows.map(({ thread, ...m }) => ({ message: toMessage(m), thread: toConversation(thread) }));
+    },
+
+    getConversationMessage: async (id) => {
+      const row = await db().supportMessage.findFirst({ where: { id, thread: conversationWhere }, include: { thread: true } });
+      if (!row) return null;
+      const { thread, ...m } = row;
+      return { message: toMessage(m), thread: toConversation(thread) };
+    },
+
+    accountantConversationLog: async ({ accountantUserId, since }) => {
+      const rows = await db().$queryRaw<Array<{ threadId: string; organizationId: string; authorKind: string; sendId: string | null; createdAt: Date }>>`
+        SELECT m."threadId"::text AS "threadId", t."organizationId"::text AS "organizationId", m."authorKind"::text AS "authorKind", m."sendId"::text AS "sendId", m."createdAt"
+        FROM "support_threads" t
+        JOIN LATERAL (
+          (SELECT * FROM "support_messages" WHERE "threadId" = t."id" AND "createdAt" < ${since} ORDER BY "createdAt" DESC, "id" DESC LIMIT 1)
+          UNION ALL
+          (SELECT * FROM "support_messages" WHERE "threadId" = t."id" AND "createdAt" >= ${since})
+        ) m ON true
+        WHERE t."counterpartyUserId" = ${accountantUserId}::uuid AND t."kind" = 'accountant' AND t."lastMessageAt" >= ${since}
+        ORDER BY m."createdAt", m."id"`;
+      return rows.map((r) => ({ threadId: r.threadId, organizationId: r.organizationId, authorKind: r.authorKind as SupportMessageRecord['authorKind'], sendId: r.sendId, createdAt: r.createdAt }));
+    },
   };
+}
+
+/** MUT-1711: a person's read of a non-support thread only moves forward (two tabs, two devices). */
+async function markReadTx(tx: Pick<PrismaClient, '$executeRaw'>, threadId: string, userId: string, at: Date): Promise<void> {
+  await tx.$executeRaw`
+    INSERT INTO "support_thread_reads" ("threadId", "userId", "seenAt") VALUES (${threadId}::uuid, ${userId}::uuid, ${at})
+    ON CONFLICT ("threadId", "userId") DO UPDATE SET "seenAt" = EXCLUDED."seenAt" WHERE "support_thread_reads"."seenAt" < EXCLUDED."seenAt"`;
 }

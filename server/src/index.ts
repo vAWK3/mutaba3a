@@ -348,6 +348,7 @@ const app = createApp({
   push: pushService,
   vatPeriodReminders: config.VAT_PERIOD_REMINDERS,
   accountantMessages: config.ACCOUNTANT_MESSAGES,
+  accountantThreads: config.ACCOUNTANT_THREADS,
   // MUT-1060: the books check, dark unless BOOKS_CHECK; historical FX from the same provider as /v1/fx-rates (MUT-1093).
   // MUT-1061: a batch's check is a task on the read queue (its own job route, the same invoker); locally, inline.
   booksCheck: config.BOOKS_CHECK

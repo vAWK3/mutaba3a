@@ -6887,9 +6887,27 @@
       "plans": "Plans",
       "profileLimit": "You already own as many profiles as one person can."
     },
+    "conv": {
+      "write": "Write a message",
+      "quiet": "Push and email go at {time}",
+      "block": "Block",
+      "unblock": "Unblock",
+      "blockedToast": "Messages from {name} blocked",
+      "undo": "Undo",
+      "blockedFooter": "Messages from {name} are blocked",
+      "ended": "Access ended",
+      "emptyAccountant": "No conversations yet",
+      "waiting": "Waiting on client",
+      "notReaching": "Your messages don't reach this client",
+      "notReachingChip": "Not reaching",
+      "broadcast": "Sent to several clients",
+      "gone": "You can no longer open {name}",
+      "open": "Conversation"
+    },
     "msg": {
       "title": "Messages",
       "tabs": {
+        "conversations": "Conversations",
         "scheduled": "Scheduled",
         "sent": "Sent",
         "templates": "Templates"
@@ -7049,7 +7067,7 @@
         "unread": "Unread",
         "more": "More",
         "back": "Messages",
-        "mute": "Email and WhatsApp",
+        "mute": "Notifications and email",
         "mutes": "Accountant messages",
         "loadFailed": "Couldn't load",
         "gone": "Message not found"

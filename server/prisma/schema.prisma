@@ -547,6 +547,8 @@ model User {
   accountantMessagesReceived AccountantMessage[]     @relation("AccountantMessageRecipient")
   accountantMessageMutes     AccountantMessageMute[] @relation("AccountantMessageMuteRecipient")
   accountantMessageMutedBy   AccountantMessageMute[] @relation("AccountantMessageMuteAccountant")
+  /// MUT-1711 (ADR-508): each delivery row names its reader (the deliveries outlive the per-owner message rows).
+  accountantMessageDeliveries AccountantMessageDelivery[]
   /// MUT-1073: emails this person's senders forwarded.
   inboundEmails       InboundEmail[]
   /// MUT-66: this person's unsorted captures, owned by them and by no profile.
@@ -648,6 +650,10 @@ model User {
   supportMessages         SupportMessage[]      @relation("SupportMessageAuthor")
   supportCallsOffered     SupportCall[]         @relation("SupportCallOfferedBy")
   supportThreadViews      SupportThreadView[]
+  /// MUT-1711 (ADR-508): the conversations this person is the accountant side of (SET NULL: the thread stays with the
+  /// client, read-only), and what they last read in each non-support thread.
+  supportThreadsAsCounterparty SupportThread[]    @relation("SupportThreadCounterparty")
+  supportThreadReads      SupportThreadRead[]
 
   /// MUT-763: the accountant's daily creation count, and the unclaimed list. The partial unclaimed-sweep index is raw SQL in the migration.
   @@index([provisionedByUserId, provisionedAt])
@@ -4319,6 +4325,8 @@ model AccountantMessageSend {
   sentAt               DateTime?
   cancelledAt          DateTime?
   messages             AccountantMessage[]
+  /// MUT-1711: the thread messages this send wrote (SET NULL when the send is pruned).
+  threadMessages       SupportMessage[]
 
   @@index([status, scheduledFor])
   @@index([accountantUserId, createdAt])
@@ -4346,7 +4354,6 @@ model AccountantMessage {
   missingVars      String[]
   readAt           DateTime?
   createdAt        DateTime
-  deliveries       AccountantMessageDelivery[]
 
   @@unique([sendId, organizationId, recipientUserId])
   @@index([recipientUserId, createdAt])
@@ -4355,10 +4362,16 @@ model AccountantMessage {
 }
 
 /// MUT-981: one channel of one message. APP is SENT when the message is written; PUSH and EMAIL wait as PENDING
-/// (after `notBefore` in quiet hours) for the dispatcher. One row per (message, channel): a delivery is never doubled.
+/// (after `notBefore` in quiet hours) for the dispatcher. One row per (message, reader, channel): never doubled.
+/// MUT-1711 (ADR-508, expand step): `messageId` is the thread message (support_messages) once the backfill has run, or
+/// the per-owner accountant_messages row a send wrote while ACCOUNTANT_THREADS was off; it has no foreign key until the
+/// contract step (MUT-1715) drops accountant_messages. `legacyMessageId` is the per-owner row whose text, language and
+/// id the push and the mail carry (byte for byte as before); null for a message written in a thread only.
 model AccountantMessageDelivery {
-  messageId   String            @db.Uuid
-  message     AccountantMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  messageId       String   @db.Uuid
+  recipientUserId String   @db.Uuid
+  recipient       User     @relation(fields: [recipientUserId], references: [id], onDelete: Cascade)
+  legacyMessageId String?  @db.Uuid
   /// APP | PUSH | EMAIL | WHATSAPP (CHECK)
   channel     String            @db.VarChar(10)
   /// PENDING | SENT | FAILED | SKIPPED (CHECK)
@@ -4372,19 +4385,24 @@ model AccountantMessageDelivery {
   providerRef String?           @db.VarChar(128)
   updatedAt   DateTime
 
-  @@id([messageId, channel])
+  @@id([messageId, recipientUserId, channel])
   @@index([status, notBefore])
+  @@index([recipientUserId, channel, status])
+  @@index([legacyMessageId])
   @@map("accountant_message_deliveries")
 }
 
 /// MUT-981: a client (a person) muted one accountant's messages on email (and WhatsApp, MUT-988). The app always gets them.
+/// MUT-1711 (ADR-508): `blockedAt` = the client blocked this accountant: their thread writes answer 403 THREAD_BLOCKED and no
+/// push or email reaches the client; the grant is untouched. A row made by the block alone has source BLOCK.
 model AccountantMessageMute {
   recipientUserId  String   @db.Uuid
   recipient        User     @relation("AccountantMessageMuteRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
   accountantUserId String   @db.Uuid
   accountant       User     @relation("AccountantMessageMuteAccountant", fields: [accountantUserId], references: [id], onDelete: Cascade)
-  /// SETTINGS | EMAIL (the one-click link)
+  /// SETTINGS | EMAIL (the one-click link) | BLOCK (made by a block, gone with the unblock)
   source           String   @db.VarChar(16)
+  blockedAt        DateTime?
   createdAt        DateTime
 
   @@id([recipientUserId, accountantUserId])
@@ -4886,12 +4904,25 @@ enum SupportAuthorKind {
   person
   staff
   system
+  /// MUT-1711 (ADR-508): the accountant of an `accountant` thread.
+  accountant
 }
 
 enum SupportMessageKind {
   message
   reply
   note
+  /// MUT-1711 (ADR-508): reserved for MUT-1426's grant card; never written yet.
+  card
+}
+
+/// MUT-1711 (ADR-508): what a thread is. `support` is the desk's (person-scoped, with a reply-by promise); the others are
+/// profile-scoped conversations the desk never sees (every desk query filters `kind = support`).
+enum SupportThreadKind {
+  support
+  accountant
+  document_inquiry
+  access_request
 }
 
 /// MUT-1240: one support conversation. A signed-in person's thread has `userId`; a signed-out ask has only
@@ -4899,6 +4930,15 @@ enum SupportMessageKind {
 /// thread reopens. `context` is the allow-listed context pack (support/context-pack.ts); NULL = the person removed it.
 model SupportThread {
   id             String          @id @default(uuid()) @db.Uuid
+  /// MUT-1711 (ADR-508): CHECKs in the migration: a non-support thread has an organization, no user and no reply-by; a
+  /// support thread always has a reply-by. One `accountant` thread per (organization, counterparty) (partial unique index).
+  kind           SupportThreadKind @default(support)
+  /// The accountant (kind accountant, document_inquiry) or the staff member (access_request); null for support, and once
+  /// the accountant's account is deleted (the thread stays with the client, read-only).
+  counterpartyUserId String?     @db.Uuid
+  subjectType    String?         @db.VarChar(24)
+  subjectId      String?         @db.Uuid
+  parentThreadId String?         @db.Uuid
   userId         String?         @db.Uuid
   organizationId String?         @db.Uuid
   requesterEmail String?         @db.VarChar(254)
@@ -4910,7 +4950,7 @@ model SupportThread {
   ownerId        String?         @db.Uuid
   channel        SupportChannel
   context        Json?
-  replyBy        DateTime
+  replyBy        DateTime?
   firstReplyAt   DateTime?
   lastMessageAt  DateTime
   personSeenAt   DateTime?
@@ -4931,10 +4971,16 @@ model SupportThread {
   messages     SupportMessage[]
   views        SupportThreadView[]
   calls        SupportCall[]
+  counterparty User?           @relation("SupportThreadCounterparty", fields: [counterpartyUserId], references: [id], onDelete: SetNull)
+  parent       SupportThread?  @relation("SupportThreadParent", fields: [parentThreadId], references: [id], onDelete: SetNull)
+  children     SupportThread[] @relation("SupportThreadParent")
+  reads        SupportThreadRead[]
 
   @@index([status, replyBy])
   @@index([ownerId, status])
   @@index([userId, lastMessageAt(sort: Desc)])
+  @@index([organizationId, kind, lastMessageAt(sort: Desc)])
+  @@index([counterpartyUserId, kind, lastMessageAt(sort: Desc)])
   @@map("support_threads")
 }
 
@@ -4949,14 +4995,35 @@ model SupportMessage {
   draftUsed    Boolean            @default(false)
   /// MUT-1242: the Message-ID of the mail this message came from; never stored twice.
   externalId   String?            @unique @db.VarChar(300)
+  /// MUT-1711 (ADR-508): the accountant's name when they wrote it (their account may go; `authorUserId` then goes null).
+  authorName   String?            @db.VarChar(120)
+  /// MUT-1711: the accountant's send (broadcast) that wrote it; SET NULL when the send is pruned.
+  sendId       String?            @db.Uuid
   createdAt    DateTime
 
   thread SupportThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
   author User?         @relation("SupportMessageAuthor", fields: [authorUserId], references: [id], onDelete: SetNull)
+  send   AccountantMessageSend? @relation(fields: [sendId], references: [id], onDelete: SetNull)
   call   SupportCall?
 
   @@index([threadId, createdAt])
+  @@index([sendId])
   @@map("support_messages")
+}
+
+/// MUT-1711 (ADR-508): what one person last read in a non-support thread (a profile's co-owners each have their own
+/// unread; the accountant too). Support threads keep `personSeenAt`.
+model SupportThreadRead {
+  threadId String   @db.Uuid
+  userId   String   @db.Uuid
+  seenAt   DateTime
+
+  thread SupportThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  user   User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([threadId, userId])
+  @@index([userId])
+  @@map("support_thread_reads")
 }
 
 /// MUT-1240 (plan D4): when an operator last had an audited read of a thread, so the audit gets at most one
