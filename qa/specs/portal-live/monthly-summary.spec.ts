@@ -114,8 +114,9 @@ test('You › Notifications’ Monthly summary email switch - off, then on, kept
   const person = await step('A trialist with last month recorded opens You › Notifications', async () => {
     const p = await finishSignupInPage(page, await requestSignup('en', 'summaryswitch'), 'en');
     await record(page, p.personalId, '/v1/income', { kind: 'received', amount: '400.00', currency: 'ILS', occurredOn: month.day(5) });
-    // A new signup lands on the trial's welcome step (MUT-418); the person answers it first.
-    await page.getByRole('dialog', { name: 'Your free trial' }).getByRole('button', { name: 'Not now' }).click();
+    // A new signup on a trial lands on its welcome step (MUT-418); with Starter on (MUT-1101) there is none.
+    const trial = page.getByRole('dialog', { name: 'Your free trial' });
+    if (await trial.waitFor({ timeout: 5_000 }).then(() => true, () => false)) await trial.getByRole('button', { name: 'Not now' }).click();
     await openYou(page, 'notifications');
     return p;
   });
