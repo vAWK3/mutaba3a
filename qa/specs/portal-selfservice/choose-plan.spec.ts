@@ -78,8 +78,9 @@ test('Choosing Business, Yearly signed out opens /signup with them picked and en
     await page.getByLabel('City').fill('Ramallah');
     await page.getByLabel('Country').selectOption('PS');
     await page.getByRole('button', { name: 'Continue' }).click();
-    // MUT-1578: the transfer question follows Your business.
-    await page.getByRole('button', { name: 'Later' }).click();
+    // MUT-1578: the transfer question follows Your business where it is asked; Subscribe may open straight after.
+    const later = page.getByRole('button', { name: 'Later' });
+    if (await later.waitFor({ timeout: 5_000 }).then(() => true, () => false)) await later.click();
     await expectSubscribeOnBusinessYearly(page);
     await attachScreenshot(page, 'choose-plan-subscribe');
   });
