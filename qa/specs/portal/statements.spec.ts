@@ -1,5 +1,5 @@
 import { test, expect } from '../../support/qa';
-import { OTHER_PROFILE, PROFILE, READ_ID, StatementsApi } from '../../support/statementsApi';
+import { ARCHIVED_ID, OTHER_PROFILE, PROFILE, READ_ID, StatementsApi } from '../../support/statementsApi';
 
 /**
  * Spent › Statements (MUT-793, layout A "Review table in Spent, one Confirm") and Needs receipt (MUT-794), over MUT-791,
@@ -167,5 +167,57 @@ test('With one profile to write in, the statement review has no Profile picker',
     await api.open(page, `${SPENT}/statements/${READ_ID}`);
     await expect(page.getByTestId('statement-counts')).toBeVisible();
     await expect(page.getByRole('combobox', { name: 'Profile' })).toHaveCount(0);
+  });
+});
+
+test('The statements archive: a table with no Status column, a mark only when something is wrong, Open file, Delete, the grid', { tag: '@portal.statements.archive' }, async ({ page, context, step }) => {
+  const api = new StatementsApi({ archive: true });
+  await context.route('http://localhost/qa-statement.pdf', (route) => route.fulfill({ status: 200, contentType: 'application/pdf', body: '%PDF-1.4 qa' }));
+  await api.open(page, `${SPENT}/statements`);
+
+  await step('The table has Issued, Period, Account and Total and no Status column', async () => {
+    const table = page.getByRole('table', { name: 'Statements' });
+    await expect(table.getByRole('columnheader', { name: 'Issued' })).toBeVisible();
+    await expect(table.getByRole('columnheader', { name: 'Total' })).toBeVisible();
+    await expect(table.getByRole('columnheader', { name: 'Status' })).toHaveCount(0);
+  });
+
+  await step('The statement with rows to decide carries a mark; the confirmed one shows none', async () => {
+    await expect(page.getByText('4 rows to review')).toBeVisible();
+    await expect(page.getByText('Confirmed')).toHaveCount(0);
+    const kept = page.getByRole('row').filter({ hasText: 'Account ••0377' });
+    await expect(kept).toContainText('$1,840.00');
+    await expect(kept).not.toContainText('review');
+  });
+
+  await step('Open file opens the original in a new tab', async () => {
+    const popup = page.waitForEvent('popup');
+    await page.getByRole('row').filter({ hasText: 'Account ••0377' }).getByRole('button', { name: 'Open file' }).click();
+    expect((await popup).url()).toContain('qa-statement.pdf');
+    expect(api.calls('GET', /\/file$/)).toHaveLength(1);
+  });
+
+  await step('The thumbnail opens a preview drawer with Open statement', async () => {
+    await page.getByRole('row').filter({ hasText: 'Account ••0377' }).getByRole('button', { name: 'Preview' }).click();
+    const drawer = page.getByRole('dialog');
+    await expect(drawer.getByRole('link', { name: 'Open statement' })).toBeVisible();
+    await drawer.getByRole('button', { name: 'Close' }).click();
+  });
+
+  await step('The grid shows a card per statement and is kept for this device', async () => {
+    await page.getByRole('radio', { name: 'Grid' }).click();
+    await expect(page.getByRole('list', { name: 'Statements' }).getByRole('listitem')).toHaveCount(2);
+    await page.reload();
+    await expect(page.getByRole('list', { name: 'Statements' })).toBeVisible();
+    await page.getByRole('radio', { name: 'Table' }).click();
+  });
+
+  await step('Delete asks in the row, then removes the statement; its entries are not touched', async () => {
+    const kept = page.getByRole('row').filter({ hasText: 'Account ••0377' });
+    await kept.getByRole('button', { name: 'Delete' }).click();
+    await expect(page.getByText('Delete this statement and its file? The entries made from it stay.')).toBeVisible();
+    await page.getByRole('group').getByRole('button', { name: 'Delete' }).click();
+    await expect(page.getByText('Account ••0377')).toHaveCount(0);
+    expect(api.calls('DELETE', new RegExp(`/reads/${ARCHIVED_ID}$`))).toHaveLength(1);
   });
 });

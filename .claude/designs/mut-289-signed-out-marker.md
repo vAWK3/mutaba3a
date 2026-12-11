@@ -43,5 +43,5 @@ Portal only (`src/hosted/shell`, a new `LocalMarker.tsx`, one i18n block, `event
 ## As built (2026-12-11)
 - Open questions taken at their proposed defaults: the bar sits under the top bar on every width (actions wrap to a second row on a phone); «Get the phone app» is one link to the website's get-the-app page (`__GET_APP_URL__`, MUT-1419), which picks the store, and is left out of a build without that page.
 - The Settings entry is the You › Settings list (the old lone Sign in row), not the profile sheet: Create an account, Get the phone app, Sign in.
-- Counting: signed out there is no consent to give (MUT-155 asks only signed in), so `local_marker_clicked {action, place}` goes the welcome's cookieless way (ADR-230), recorded as ADR-511. Contract 2.103.0.
+- Counting: signed out there is no consent to give (MUT-155 asks only signed in), so `local_marker_clicked {action, place}` goes the welcome's cookieless way (ADR-230), recorded as ADR-511. Contract 2.105.0.
 - MUT-187's card lived in the retired free web app (/app, MUT-445); nothing in the portal to remove.

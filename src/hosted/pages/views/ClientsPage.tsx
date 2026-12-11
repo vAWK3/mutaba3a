@@ -1,3 +1,5 @@
+import { EmptyGuide } from '../../components/emptyGuide/EmptyGuide';
+import type { EmptyGuideState } from '../../components/emptyGuide/useEmptyGuide';
 import { Button } from '../../../components/ui/Button';
 import { AddClientDrawer } from '../../components/AddClientDrawer';
 import { useMemo, useState, useRef } from 'react';
@@ -69,6 +71,8 @@ export function ClientsPage({ filters, setFilters }: { filters: ClientsFilters; 
   const balances = useCustomerBalances(profile.id);
   const data = directory.data && summary.data && balances.data ? { customers: directory.data, summary: summary.data, balances: balances.data } : undefined;
   const searchBox = useRef<HTMLDivElement>(null);
+  // MUT-1455: the empty page's guide row (MUT-1432). `empty` only for an unfiltered, loaded, writable, empty list.
+  const guideState: EmptyGuideState = !data || filters.q ? 'unknown' : data.customers.size > 0 ? 'data' : writable ? 'empty' : 'unknown';
 
   return (
     <>
@@ -92,6 +96,7 @@ export function ClientsPage({ filters, setFilters }: { filters: ClientsFilters; 
           </>
         )}
       </QueryView>
+      <EmptyGuide page="customers" state={guideState} />
       {filters.newClient && writable && <AddClientDrawer profileId={profile.id} onClose={() => setFilters({ ...filters, newClient: undefined })} />}
     </>
   );

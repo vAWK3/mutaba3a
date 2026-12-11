@@ -9761,6 +9761,6 @@ Context: MUT-1663 put `cohort` on the eleven pilot events, but the pilot dashboa
 
 **Decisions:**
 1. MUT-155's usage consent is asked and kept only for a signed-in person (HostedShell: "Never signed out"). A signed-out person has no consent to give, so routing the bar's clicks through it would count nothing.
-2. `local_marker_clicked` (`action`: signup, app, sign_in, dismiss; `place`: bar, settings) is sent on the welcome's own cookieless instance (`countPublicPage`): nothing stored, no person id, release builds only (the gate behind `POSTHOG_KEY`). Contract 2.103.0.
+2. `local_marker_clicked` (`action`: signup, app, sign_in, dismiss; `place`: bar, settings) is sent on the welcome's own cookieless instance (`countPublicPage`): nothing stored, no person id, release builds only (the gate behind `POSTHOG_KEY`). Contract 2.105.0.
 3. The bar fetches nothing until a person follows a link; the phone app link is the website's get-the-app page, a plain link.
 

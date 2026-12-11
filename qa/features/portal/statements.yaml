@@ -5,6 +5,8 @@ tier: secondary
 paths:
   - src/hosted/pages/statements/StatementsPage.tsx
   - src/hosted/pages/statements/StatementPage.tsx
+  - src/hosted/pages/statements/StatementsArchive.tsx
+  - src/hosted/pages/statements/statementList.ts
   - src/hosted/pages/statements/NeedsReceiptPage.tsx
   - src/hosted/pages/statements/rules.ts
   - src/hosted/pages/home/StatementGroups.tsx
@@ -84,3 +86,20 @@ features:
       - A move is saved on the row with the profile alone (PUT choices with targetProfileId) and the footer counts per profile
       - The summary counts per profile and links Needs receipt for the profile that received expenses
       - With one profile to write in, the review shows no Profile picker
+  - id: archive
+    title: The statements archive, a table with a mark only when something is wrong, thumbnails and preview, Open file, Delete, the grid (MUT-1496)
+    tier: secondary
+    tickets: [MUT-1496, MUT-1495]
+    steps:
+      - Open Spent › Statements with a confirmed statement kept from before
+      - Look at the columns and the marks
+      - Press Open file on the kept statement
+      - Press its thumbnail, then close the drawer
+      - Switch to Grid, reload, switch back to Table
+      - Press Delete on the kept statement and confirm
+    expect:
+      - The table has Issued, Period, Account and Total and no Status column; only a statement reading, failed or with rows to review carries a mark, a confirmed one none
+      - Open file opens the original in a new tab from a short-lived link
+      - The thumbnail opens a drawer with Open statement, Open file and Delete
+      - The grid shows a card per statement and stays chosen on this device
+      - Delete asks in the row, removes the statement and its file, and leaves the entries it made

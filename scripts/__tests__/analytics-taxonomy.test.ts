@@ -220,12 +220,16 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.101.0': '00b2ca28f43f184f5770f8b434270ea48aeb68f6eb56a6e387c7e3667acfa542',
   // MUT-1358 (epic MUT-1369): statement_rows_moved (portal); statement_confirmed gains profiles. Renumbered from 2.99.0 onto mac-main's 2.101.0.
   '2.102.0': 'e1a7f074ed00baf006d674332edcc05284f802385fa15931a5026b26a58bbc23',
+  // MUT-1523, MUT-1524, MUT-1455 (epic MUT-672): four guide ids in the guide enums; the empty Clients page joins the empty_guide events. Renumbered from 2.102.0 onto main's MUT-1358 contract.
+  '2.103.0': 'df97498e2698434178654e3ed565c2613f3e744bbfdd3405ac7ff597be4c5a11',
+  // MUT-1496 (epic MUT-1493): statement_view_changed, statement_file_opened, statement_preview_opened, statement_deleted (portal only). Renumbered from 2.103.0 onto mac-main's guides contract.
+  '2.104.0': '47c260c77d666573609ce2dc7fab47e785a41d7ddaf9b3abaa6675f9f5aa86d1',
   // MUT-289 (epic MUT-1373): local_marker_clicked (action, place), portal, cookieless while signed out (ADR-511).
-  '2.103.0': '3720698450ba44fa5f632fbacaf727299084b2e1af2b9b702967ab8f790da5ed',
+  '2.105.0': '2f34db55bbb129d8f46e128efb82d73abbe692a6b2f1988f616bf6a681cad3ea',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
-const GUIDE_VALUES = ['tax_authority', 'issue_first_invoice', 'accountant_access', 'record_income_and_expenses', 'owed_and_payments', 'receipts_by_email', 'add_a_co_owner', 'books_check_after_upload', 'convert_between_currencies', 'see_what_you_kept', 'see_where_your_money_went', 'invoices_issued_elsewhere', 'connect_claude', 'scan_a_receipt', 'share_a_bank_text'];
+const GUIDE_VALUES = ['tax_authority', 'issue_first_invoice', 'accountant_access', 'record_income_and_expenses', 'owed_and_payments', 'receipts_by_email', 'add_a_co_owner', 'books_check_after_upload', 'convert_between_currencies', 'see_what_you_kept', 'see_where_your_money_went', 'invoices_issued_elsewhere', 'connect_claude', 'scan_a_receipt', 'share_a_bank_text', 'attach_a_receipt_on_the_portal', 'use_mtb3a_on_the_web', 'add_a_client_and_read_a_statement', 'record_and_pay_a_bill'];
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;
 const FORBIDDEN_EMITTERS = ['server', 'web', 'desktop'];
@@ -616,6 +620,11 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       statement_confirmed: ['portal', 'ios', 'android'],
       // MUT-1358 (epic MUT-1369): rows sent to another profile in a statement's review.
       statement_rows_moved: ['portal'],
+      // MUT-1496 (epic MUT-1493): the statements archive, portal only until the phone follows (MUT-1497).
+      statement_view_changed: ['portal'],
+      statement_file_opened: ['portal'],
+      statement_preview_opened: ['portal'],
+      statement_deleted: ['portal'],
       // MUT-1384 (epic MUT-1238): the support desk's three client events.
       support_ask_opened: ['portal', 'ios', 'android'],
       support_message_sent: ['portal', 'ios', 'android'],

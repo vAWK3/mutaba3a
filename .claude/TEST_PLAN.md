@@ -6278,3 +6278,8 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `src/hosted/pages/__tests__/Statements.test.tsx` (MUT-1359): no picker with one target; picker and suggested move send the profile alone; bulk Move to profile; per-profile footer counts and summary; `statement_rows_moved`.
 - `scripts/__tests__/analytics-taxonomy.test.ts`: contract 2.102.0 pinned.
 - Release-QA: `portal.statements.split-profiles` (qa/specs/portal/statements.spec.ts, fake API `qa/support/statementsApi.ts` with `split`); written, not recorded (builder sprint).
+
+## Statements archive in the portal (MUT-1496)
+- `src/hosted/pages/__tests__/StatementsArchive.test.tsx`: no Status column; marks only for reading, failed and review; period and total in the statement's currency, a dash when none; thumbnail drawn or plain tile, none requested without a file; Open file sends the new tab to the signed link; Delete asks in the row, Cancel changes nothing, confirm calls DELETE; read-only role has no Delete; Grid shows a card per statement and is remembered; the thumbnail opens the drawer.
+- `scripts/__tests__/analytics-taxonomy.test.ts`: contract 2.104.0 pinned, the four events portal-only.
+- Release-QA: `portal.statements.archive` (qa/specs/portal/statements.spec.ts, fake API `archive` option); written, not run (builder sprint, no recordings).

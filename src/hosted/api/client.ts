@@ -305,6 +305,8 @@ export type ReceiptVariant = 'original' | 'thumbnail';
 export type StatementRead = Schemas['StatementRead'];
 export type StatementList = Schemas['StatementList'];
 export type StatementListItem = Schemas['StatementListItem'];
+/** MUT-1495/1496: a short-lived signed link to a statement's file or its first-page thumbnail. */
+export type StatementFileLink = Schemas['StatementFileLink'];
 export type StatementTransaction = Schemas['StatementTransaction'];
 export type StatementUndecidedRow = Schemas['StatementUndecidedRow'];
 export type StatementUnreadableRow = Schemas['StatementUnreadableRow'];
@@ -1575,6 +1577,9 @@ export const api = {
   confirmStatement: (profileId: string, readId: string, idempotencyKey: string) =>
     request<StatementConfirmResult>('POST', `/v1/bank-statements/reads/${encodeURIComponent(readId)}/confirm`, { profileId, idempotencyKey }),
   undoStatement: (profileId: string, readId: string) => request<StatementRead>('POST', `/v1/bank-statements/reads/${encodeURIComponent(readId)}/confirm/undo`, { profileId }),
+  statementFile: (profileId: string, readId: string, disposition: 'inline' | 'attachment' = 'inline') =>
+    request<StatementFileLink>('GET', `/v1/bank-statements/reads/${encodeURIComponent(readId)}/file`, { profileId, query: { disposition } }),
+  statementThumbnail: (profileId: string, readId: string) => request<StatementFileLink>('GET', `/v1/bank-statements/reads/${encodeURIComponent(readId)}/thumbnail`, { profileId }),
   deleteStatement: (profileId: string, readId: string) => request<void>('DELETE', `/v1/bank-statements/reads/${encodeURIComponent(readId)}`, { profileId }),
   needsReceipt: (profileId: string, cursor?: string, filter: { vendorId?: string; from?: string; to?: string } = {}) =>
     request<NeedsReceiptPage>('GET', '/v1/expenses/needs-receipt', { profileId, query: { limit: 100, ...filter, ...(cursor ? { cursor } : {}) } }),

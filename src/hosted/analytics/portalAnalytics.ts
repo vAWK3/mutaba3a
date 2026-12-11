@@ -161,7 +161,9 @@ export type ReceiptEmailEvent = 'receipt_email_sheet_opened' | 'receipt_email_ad
 /** MUT-1297 (contract 2.42.0): the invoice copies address copied (`place`: row | drawer) and turned on or off (`on`). Never the address. */
 export type InvoiceCopiesEvent = 'invoice_copies_address_copied' | 'invoice_copies_switched';
 /** MUT-793/794 (contract 2.24.0, MUT-1135): a statement's Confirm (row counts only), its Undo, and an expense marked No receipt. */
-export type StatementEvent = 'statement_confirmed' | 'statement_confirm_undone' | 'needs_receipt_waived' | 'statement_rows_moved';
+export type StatementEvent = 'statement_confirmed' | 'statement_confirm_undone' | 'needs_receipt_waived' | 'statement_rows_moved' | StatementArchiveEvent;
+/** MUT-1496 (contract 2.104.0, epic MUT-1493): the statements archive. A closed list each; never an amount, a name or a file. */
+export type StatementArchiveEvent = 'statement_view_changed' | 'statement_file_opened' | 'statement_preview_opened' | 'statement_deleted';
 
 /**
  * MUT-995 (epic MUT-989, contract 2.28.0, ux.md §7): payroll. Counts only: never a name, an ID number, a file name, a
@@ -300,7 +302,7 @@ export type PublicPageEvent =
   // MUT-365 (contract 2.44.0): the /signup plan picker. Only the contract's enums; never the email.
   | { event: 'pricing_viewed'; properties: { offer: boolean } }
   | { event: 'pricing_period_switched'; properties: { period: 'month' | 'year' } }
-  // MUT-289 (contract 2.103.0): the signed-out bar and its Settings rows (ADR-511)
+  // MUT-289 (contract 2.105.0): the signed-out bar and its Settings rows (ADR-511)
   | { event: 'local_marker_clicked'; properties: { action: 'signup' | 'app' | 'sign_in' | 'dismiss'; place: 'bar' | 'settings' } }
   | { event: 'pricing_plan_chosen'; properties: { plan: 'starter' | 'solo' | 'business' | 'firm'; period: 'month' | 'year'; currency: 'ILS' | 'USD'; offer: boolean } };
 

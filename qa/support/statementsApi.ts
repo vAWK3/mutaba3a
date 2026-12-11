@@ -10,6 +10,8 @@ import { OFFICE_A, OFFICE_B, openSignedInPortal, type StubProfile } from './port
 export const PROFILE = OFFICE_A;
 export const READ_ID = 'a0000000-0000-4000-8000-000000000001';
 export const UPLOADED_ID = 'a0000000-0000-4000-8000-000000000002';
+/** MUT-1496: a confirmed statement kept with its file. */
+export const ARCHIVED_ID = 'a0000000-0000-4000-8000-000000000009';
 /** MUT-1358: the second profile the person writes expenses in (with `split`). */
 export const OTHER_PROFILE = OFFICE_B;
 const CATEGORY = 'c0000000-0000-4000-8000-00000000000a';
@@ -43,6 +45,8 @@ export interface StatementsOptions {
   shared?: boolean;
   /** MUT-1358: a second profile to write in (`targets` has two), and SUPER-PHARM's vendor was filed only there. */
   split?: boolean;
+  /** MUT-1496: a second, confirmed statement with its file in the list (the archive); Open file and Delete work on it. */
+  archive?: boolean;
 }
 
 export class StatementsApi {
@@ -54,6 +58,7 @@ export class StatementsApi {
   private polls = 0;
   private needs: { id: string; title: string }[];
   private waived = new Set<string>();
+  private archived = true;
 
   constructor(readonly options: StatementsOptions = {}) {
     this.needs = Array.from({ length: options.needs ?? 0 }, (_, i) => ({ id: `e0000000-0000-4000-8000-0000000001${i}0`.slice(0, 36), title: ['SUPER-PHARM', 'PAPER SHOP', 'GAS STATION'][i] ?? `Entry ${i}` }));
@@ -116,8 +121,16 @@ export class StatementsApi {
       return json({ items: [{ id: CATEGORY, name: 'Groceries', color: null, archived: false, version: 1, createdAt: STAMP, updatedAt: STAMP }, { id: OTHER_CATEGORY, name: 'Travel', color: null, archived: false, version: 1, createdAt: STAMP, updatedAt: STAMP }] });
     }
     if (key === 'GET /v1/bank-statements/reads') {
-      const item = (id: string) => ({ id, status: this.status, failReason: null, pagesTotal: 2, pagesDone: 2, kind: 'card', accountTail: '4821', statementDate: '2026-12-02', rows: 4, expiresAt: '2026-12-10T00:00:00.000Z', createdAt: STAMP });
-      return json({ items: this.uploaded ? [item(UPLOADED_ID), item(READ_ID)] : [item(READ_ID)] });
+      const item = (id: string) => ({ id, status: this.status, failReason: null, pagesTotal: 2, pagesDone: 2, kind: 'card', accountTail: '4821', statementDate: '2026-12-02', rows: 4, paymentAccountId: null, expiresAt: this.status === 'CONFIRMED' ? null : '2026-12-10T00:00:00.000Z', createdAt: STAMP, periodFrom: '2026-11-03', periodTo: '2026-12-01', total: '-421530', currency: 'ILS', hasFile: true });
+      const kept = { id: ARCHIVED_ID, status: 'CONFIRMED', failReason: null, pagesTotal: 2, pagesDone: 2, kind: 'bank', accountTail: '0377', statementDate: '2026-10-31', rows: 0, paymentAccountId: null, expiresAt: null, createdAt: STAMP, periodFrom: '2026-10-01', periodTo: '2026-10-31', total: '184000', currency: 'USD', hasFile: true };
+      const items = [...(this.uploaded ? [item(UPLOADED_ID)] : []), item(READ_ID), ...(this.options.archive && this.archived ? [kept] : [])];
+      return json({ items });
+    }
+    if (method === 'GET' && path === `/v1/bank-statements/reads/${ARCHIVED_ID}/file`) return json({ url: 'http://localhost/qa-statement.pdf', expiresAt: '2099-01-01T00:00:00.000Z', mimeType: 'application/pdf' });
+    if (method === 'GET' && path === `/v1/bank-statements/reads/${ARCHIVED_ID}/thumbnail`) return error(404, 'NOT_FOUND', { reason: 'THUMBNAIL_UNAVAILABLE' });
+    if (method === 'DELETE' && path === `/v1/bank-statements/reads/${ARCHIVED_ID}`) {
+      this.archived = false;
+      return { status: 204, contentType: 'application/json', body: '' };
     }
     if (key === 'POST /v1/bank-statements/reads') {
       const again = this.uploaded;

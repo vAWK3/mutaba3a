@@ -1,0 +1,60 @@
+{
+  "id": "add-a-client-and-read-a-statement",
+  "surfaces": ["portal", "web"],
+  "features": ["customers", "customer"],
+  "title": {
+    "ar": "أضِف زبونًا واقرأ كشف حسابه",
+    "en": "Add a client and read their statement",
+    "he": "הוספת לקוח וקריאת דף החשבון שלו"
+  },
+  "lead": {
+    "ar": "أضِف زبونًا، ثم نزّل كشف حساب بما فُوتِر عليه وما دفعه.",
+    "en": "Add a client, then download a statement of what they were billed and what they paid.",
+    "he": "הוסיפו לקוח, ואז הורידו דף חשבון עם מה שחויב ומה ששילם."
+  },
+  "hero": "guide-clients-hero",
+  "steps": [
+    {
+      "text": {
+        "ar": "افتح «الزبائن» واضغط «إضافة زبون».",
+        "en": "Open Clients and press Add client.",
+        "he": "פתחו «לקוחות» ולחצו «הוספת לקוח»."
+      },
+      "scene": "guide-clients-1"
+    },
+    {
+      "text": {
+        "ar": "افتح الزبون من القائمة.",
+        "en": "Open the client from the list.",
+        "he": "פתחו את הלקוח מהרשימה."
+      },
+      "scene": "guide-clients-2"
+    },
+    {
+      "text": {
+        "ar": "اضغط «كشف الحساب» واختر «الصيغة» والفترة.",
+        "en": "Press Statement and choose the Format and the period.",
+        "he": "לחצו «דף חשבון» ובחרו «פורמט» ותקופה."
+      },
+      "scene": "guide-clients-3"
+    },
+    {
+      "text": {
+        "ar": "اضغط «تحميل».",
+        "en": "Press Download.",
+        "he": "לחצו «הורדה»."
+      },
+      "scene": "guide-clients-4"
+    }
+  ],
+  "note": {
+    "ar": "يمكنك أيضًا إضافة زبون أثناء تسجيل دخل: اختر «إضافة زبون» في حقل الزبون.",
+    "en": "You can also add a client while recording income: choose Add client in the Client field.",
+    "he": "אפשר גם להוסיף לקוח בזמן רישום הכנסה: בחרו «הוספת לקוח» בשדה הלקוח."
+  },
+  "ifStuck": {
+    "ar": "إن تعذّر تجهيز الكشف فاختر فترة أقصر.",
+    "en": "If the statement can't be prepared, choose a shorter period.",
+    "he": "אם אי אפשר להכין את דף החשבון, בחרו תקופה קצרה יותר."
+  }
+}

@@ -8,7 +8,7 @@ export type EmptyGuidePage = (typeof EMPTY_GUIDE_PAGES)[number];
 export const PAGE_GUIDES: Readonly<Record<EmptyGuidePage, string | null>> = {
   income: 'issue-first-invoice',
   expenses: 'receipts-by-email',
-  customers: null,
+  customers: 'add-a-client-and-read-a-statement',
   reports: 'see-where-your-money-went',
 };
 
