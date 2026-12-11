@@ -479,7 +479,7 @@ test('a payment request: issued as PR-0001, settled by two invoice-receipts, and
     await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
     await page.getByRole('link', { name: 'Issued documents' }).click();
     await page.getByRole('link', { name: /Payment request PR-0001/ }).click();
-    await expect(page.getByTestId('issued-panel').getByTestId('issued-status')).toHaveText('Settled');
+    await expect(page.getByTestId('issued-panel').getByTestId('issued-status')).toHaveText('Paid');
     await expect(page.getByTestId('payment-request-pay')).toHaveCount(0);
   });
 

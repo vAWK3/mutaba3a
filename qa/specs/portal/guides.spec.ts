@@ -274,7 +274,8 @@ test('Every promoted guide opens in its drawer by its link, reads in Arabic then
     .filter((name) => name.endsWith('.json'))
     .map((name) => name.replace(/\.json$/, ''))
     .filter((id) => !LIVE_BEFORE.includes(id) && guideFile(id).surfaces.includes('portal'));
-  expect(ids).toHaveLength(10);
+  // MUT-1523, MUT-1524, MUT-1455 promoted three more
+  expect(ids).toHaveLength(13);
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')] });
 
   for (const id of ids) {

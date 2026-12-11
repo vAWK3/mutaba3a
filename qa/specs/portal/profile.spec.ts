@@ -109,7 +109,8 @@ test('Another profile’s settings page names it, shows no chip, and Back return
 });
 
 test('The old addresses land in their section of the profile’s settings page', { tag: '@portal.profile.profile-settings-legacy-redirects' }, async ({ page, step }) => {
-  const api = new FakeApi({ profiles: [shared, personal], accountants: { [OFFICE_A]: [] }, businessDetails: true, identity: {}, invoicing: 'ready' });
+  // payroll: the Employees section shows only with the account's payroll feature (MUT-995)
+  const api = new FakeApi({ profiles: [shared, personal], accountants: { [OFFICE_A]: [] }, businessDetails: true, identity: {}, invoicing: 'ready', payroll: true });
   const cases: Array<[string, RegExp]> = [
     [`/p/${OFFICE_A}/you/sharing?invite=true`, new RegExp(`/p/${OFFICE_A}/profiles/${OFFICE_A}/accountant\\?.*invite=true`)],
     [`/p/${OFFICE_A}/you/invoicing`, new RegExp(`/p/${OFFICE_A}/profiles/${OFFICE_A}/invoicing`)],

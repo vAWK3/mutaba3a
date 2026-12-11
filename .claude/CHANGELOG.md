@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — Closing Help after a guide gives focus back to the ? (MUT-1243 follow-up)
+- Why: release QA (`portal.help.page-help`) found focus lost after Help → a guide → back → Esc. A guide replaces Help and Help is rebuilt on the way back, so each drawer's trigger was a button inside the drawer it replaced, gone by the time it closed.
+- `src/components/ui/drawer/useDrawerFocus.ts`: each open panel keeps a return chain (its trigger, then the chain of the drawer that held the trigger, at most 8). On close, focus goes to the first one still on the page. A trigger that is still there wins as before.
+- Tests: `DrawerFrame.test.tsx` (swapped drawers return focus to the first opener); drawer and Help suites 55 passed.
+
 ## 2026-12-11 — Date fields in Arabic and Hebrew keep the typed date clear of the calendar button (MUT-588 follow-up)
 - Why: release QA (`portal.direction.date-fields`) showed the calendar button over the first digits while a date was edited in Arabic. The field is `dir="ltr"` for the ISO digits, so its `padding-inline-end` room was on the right, while the button sits at the page's inline end, on the left in a right-to-left page.
 - `src/components/ui/DateField.css`: in a right-to-left page the field keeps the button's room on its left.

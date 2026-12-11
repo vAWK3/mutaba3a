@@ -13,7 +13,8 @@ test('Review a statement in one table and Confirm once, then Undo and Confirm ag
 
   await step('Open the statement waiting for review', async () => {
     await api.open(page, `${SPENT}/statements`);
-    await page.getByRole('link', { name: /Card ••4821/ }).click();
+    // MUT-1496: the archive is a table; a statement's review opens from its row's date link
+    await page.getByRole('row', { name: /Card ••4821/ }).getByRole('link').first().click();
     await expect(page).toHaveURL(new RegExp(`/statements/${READ_ID}$`));
   });
 
@@ -104,7 +105,8 @@ test('An accountant on a client\'s Needs receipt picks the VAT period and the li
   await step('Open the client\'s Needs receipt', async () => {
     await api.open(page, `${SPENT}?view=needs`);
     await expect(page.getByTestId('needs-receipt-row')).toHaveCount(2);
-    expect(api.calls('GET', /^\/v1\/expenses\/vat-period$/)).toHaveLength(1);
+    // The dev server mounts twice (StrictMode) and aborts the first read, as it does the lists' own
+    expect(api.calls('GET', /^\/v1\/expenses\/vat-period$/).length).toBeGreaterThan(0);
   });
 
   await step('Period offers VAT period; picking it asks for that range', async () => {
@@ -184,7 +186,8 @@ test('The statements archive: a table with no Status column, a mark only when so
 
   await step('The statement with rows to decide carries a mark; the confirmed one shows none', async () => {
     await expect(page.getByText('4 rows to review')).toBeVisible();
-    await expect(page.getByText('Confirmed')).toHaveCount(0);
+    // exact: the step's own caption on the page says "the confirmed one"
+    await expect(page.getByText('Confirmed', { exact: true })).toHaveCount(0);
     const kept = page.getByRole('row').filter({ hasText: 'Account ••0377' });
     await expect(kept).toContainText('$1,840.00');
     await expect(kept).not.toContainText('review');

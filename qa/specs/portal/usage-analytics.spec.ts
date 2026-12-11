@@ -175,8 +175,8 @@ test('turning sharing off sends one last note, then nothing, and forgets the ID'
     await openPortalSharing(page, seed(), analytics);
   });
 
-  await step('Open You › App and turn off "Share usage counts"', async () => {
-    await openYou(page, 'app');
+  await step('Open Settings › Privacy & data and turn off "Share usage counts"', async () => {
+    await openYou(page, 'privacy');
     const toggle = page.getByRole('switch', { name: TURN_ON });
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
     await toggle.click();
@@ -238,8 +238,8 @@ test('turning sharing off in one tab silences another open tab', { tag: '@portal
     await expect.poll(() => analytics.events().filter((e) => e.event === 'portal_opened').length).toBe(2);
   });
 
-  await step('In the first tab, turn off "Share usage counts" on You › App', async () => {
-    await openYou(page, 'app');
+  await step('In the first tab, turn off "Share usage counts" in Settings › Privacy & data', async () => {
+    await openYou(page, 'privacy');
     await page.getByRole('switch', { name: TURN_ON }).click();
     await nextEvent(analytics, 'analytics_opted_out');
   });
