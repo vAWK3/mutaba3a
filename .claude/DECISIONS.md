@@ -9801,3 +9801,6 @@ Context: MUT-1663 put `cohort` on the eleven pilot events, but the pilot dashboa
 7. **Dark launch:** `ACCOUNTANT_OFFICE`, `ACCOUNTANT_WRITE`, `CLIENT_FEES` (default off). Off = today exactly.
 
 **Rejected.** A separate office entity outside profiles (two staff models, Basel B1). `/v1/clients/{id}/expenses…` write doors (duplicates every write route). A membership for the accountant on the client profile (ADR-245's reasons stand: every membership reader would have to learn to skip it). Fees as a new schedule engine (the retainer engine already posts idempotent charges with versions).
+
+### MUT-963 addendum to ADR-512 (2026-12-11)
+MUT-721's "only Firm profiles bind to Malafat" is overridden: Malafat binds to any non-Personal profile (`canConnectToMalafat`); a Personal profile is refused with 409 `PERSONAL_PROFILE`. Replaces `NOT_A_FIRM` on the bind door only; bills keep their own code until retired.
