@@ -17,6 +17,9 @@ export interface PdfRenderOptions {
   originalNumber: number | string | null;
   /** The business's logo (PNG or JPEG), when it has one. */
   logo: Uint8Array | null;
+  /** MUT-1618: the signature and stamp images the document's own snapshot names (loaded by the caller, like the logo). */
+  signatureImage?: Uint8Array | null;
+  stampImage?: Uint8Array | null;
   /** MUT-662: a payment request's cancellation number, printed on its later copies ("Cancelled · CX-0002"). */
   cancelledAs?: number | null;
 }
@@ -35,6 +38,18 @@ export interface PdfLine {
   exempt: boolean;
 }
 
+/**
+ * MUT-1618 (ux.md §6): the signature area's data. A style draws it (MUT-1614); the model always carries it.
+ * `digital` is the visible mark: signed on every copy that leaves, "not signed" on a draft or the setup preview.
+ */
+export interface PdfSignature {
+  digital: { state: 'signed' | 'draft'; label: string; name: string; date: string };
+  image: Buffer | null;
+  signerName: string | null;
+  stamp: Buffer | null;
+  handLine: { label: string } | null;
+}
+
 export interface PdfViewModel {
   language: DocumentLanguage;
   rtl: boolean;
@@ -49,6 +64,7 @@ export interface PdfViewModel {
   mark: string;
   isDraft: boolean;
   logo: Buffer | null;
+  signature: PdfSignature;
   issuer: { name: string; idLine: string | null; address: string | null; contact: string[] };
   customer: { name: string; attn: string | null; idLine: string | null; address: string | null } | null;
   /** Date, due date, allocation number, the original it refers to. */
@@ -112,6 +128,20 @@ function transferBlock(doc: IssuedDocumentRecord, language: DocumentLanguage, l:
     ...(str(t['iban']) ? [{ label: l.transfer.iban, value: str(t['iban']) as string, words: false }] : []),
   ];
   return rows.length ? { heading: l.transfer.heading, rows } : null;
+}
+
+/** MUT-1618: from the document's own snapshot (a document from before MUT-1633 has none of the keys: digital mark only). */
+function signatureBlock(doc: IssuedDocumentRecord, l: PdfLabels, options: PdfRenderOptions): PdfSignature {
+  const issuer = doc.issuer;
+  const image = options.signatureImage && str(issuer['signatureId']) ? Buffer.from(options.signatureImage) : null;
+  const draft = options.mark === 'DRAFT';
+  return {
+    digital: { state: draft ? 'draft' : 'signed', label: draft ? l.draftUnsigned : l.digitallySigned, name: str(issuer['legalName']) ?? '', date: formatDate(doc.documentDate) },
+    image,
+    signerName: image ? str(issuer['signerName']) : null,
+    stamp: options.stampImage && str(issuer['stampId']) ? Buffer.from(options.stampImage) : null,
+    handLine: issuer['signLine'] === true ? { label: l.signHere } : null,
+  };
 }
 
 export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: PdfRenderOptions): PdfViewModel {
@@ -178,6 +208,7 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
     mark: options.mark === 'ORIGINAL' ? l.original : options.mark === 'COPY' ? l.copy : l.draft,
     isDraft: options.mark === 'DRAFT',
     logo: options.logo ? Buffer.from(options.logo) : null,
+    signature: signatureBlock(doc, l, options),
     issuer: {
       name: str(issuer['legalName']) ?? '',
       idLine: str(issuer['vatId']) ? `${dealer ? l.issuerId[dealer] : l.customerId} ${str(issuer['vatId'])}` : null,

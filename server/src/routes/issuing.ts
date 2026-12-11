@@ -135,15 +135,19 @@ const issuerSnapshot = (issuer: IssuerDetailsRecord, setup: Pick<IssuingSetupRec
  * can't read (it passed the upload's checks but is broken inside) costs the logo, never the copy the customer is owed.
  * MUT-644: also the operator's archive of a closed profile (routes/issuing-retention.ts).
  */
-export async function renderIssuedWithLogo(store: LedgerStore, issuedPdf: IssuedPdf | null, render: IssuedPdfRenderer, doc: IssuedDocumentRecord, options: Omit<Parameters<IssuedPdfRenderer>[1], 'logo'>): Promise<Uint8Array> {
+export async function renderIssuedWithLogo(store: LedgerStore, issuedPdf: IssuedPdf | null, render: IssuedPdfRenderer, doc: IssuedDocumentRecord, options: Omit<Parameters<IssuedPdfRenderer>[1], 'logo' | 'signatureImage' | 'stampImage'>): Promise<Uint8Array> {
   const logoId = doc.issuer.logoId;
   const logo = typeof logoId === 'string' ? ((await store.issuing.getLogo(doc.organizationId, logoId))?.bytes ?? null) : null;
-  if (!logo) return render(doc, { ...options, logo: null });
+  // MUT-1618: the signature and stamp the snapshot names, never the profile's current ones.
+  const signImage = async (kind: 'signature' | 'stamp', id: unknown) => (typeof id === 'string' ? ((await store.issuing.getSignImage(doc.organizationId, kind, id))?.bytes ?? null) : null);
+  const signatureImage = await signImage('signature', doc.issuer.signatureId);
+  const stampImage = await signImage('stamp', doc.issuer.stampId);
+  if (!logo && !signatureImage && !stampImage) return render(doc, { ...options, logo: null, signatureImage: null, stampImage: null });
   try {
-    return await render(doc, { ...options, logo });
+    return await render(doc, { ...options, logo, signatureImage, stampImage });
   } catch (error) {
     issuedPdf?.logoFailed?.({ organizationId: doc.organizationId, documentId: doc.id, error });
-    return render(doc, { ...options, logo: null });
+    return render(doc, { ...options, logo: null, signatureImage: null, stampImage: null });
   }
 }
 
@@ -330,7 +334,7 @@ type IssueRequest = z.infer<typeof IssueDocumentRequestSchema>;
  * these routes in the browser, where Node's fonts and files don't exist: it passes none, and the PDF routes aren't
  * registered there (it has no issuing either). Typed here so the browser bundle never imports the renderer.
  */
-export type IssuedPdfRenderer = (doc: IssuedDocumentRecord, options: { mark: 'ORIGINAL' | 'COPY' | 'DRAFT'; originalNumber: number | string | null; logo: Uint8Array | null; cancelledAs?: number | null }) => Promise<Uint8Array>;
+export type IssuedPdfRenderer = (doc: IssuedDocumentRecord, options: { mark: 'ORIGINAL' | 'COPY' | 'DRAFT'; originalNumber: number | string | null; logo: Uint8Array | null; signatureImage?: Uint8Array | null; stampImage?: Uint8Array | null; cancelledAs?: number | null }) => Promise<Uint8Array>;
 export interface IssuedPdf {
   render: IssuedPdfRenderer;
   /**
@@ -582,7 +586,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     return expected;
   }
 
-  const renderPdf = (render: IssuedPdfRenderer, doc: IssuedDocumentRecord, options: Omit<Parameters<IssuedPdfRenderer>[1], 'logo'>) => renderIssuedWithLogo(store, issuedPdf, render, doc, options);
+  const renderPdf = (render: IssuedPdfRenderer, doc: IssuedDocumentRecord, options: Omit<Parameters<IssuedPdfRenderer>[1], 'logo' | 'signatureImage' | 'stampImage'>) => renderIssuedWithLogo(store, issuedPdf, render, doc, options);
 
   /** The request's shape rules per type, then the pure compose (both the preview and the issue run this). */
   /** A credit note's tax invoice: it credits at that invoice's rate and can't be dated before it (review fix 1). */

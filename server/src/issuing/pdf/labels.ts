@@ -52,6 +52,10 @@ export interface PdfLabels {
   page: (n: number, of: number) => string;
   /** MUT-641: the signature panel's reason: the software signs on behalf of the business named on the document. */
   signedOnBehalf: (business: string, id: string | null) => string;
+  /** MUT-1618: the visible digital-signature mark's two states, and the sign-by-hand line's caption (Arabic is a draft until the pass). */
+  digitallySigned: string;
+  draftUnsigned: string;
+  signHere: string;
 }
 
 export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
@@ -97,6 +101,9 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     footer: 'הופק באמצעות MTB3A',
     page: (n, of) => `עמוד ${n} מתוך ${of}`,
     signedOnBehalf: (business, id) => `נחתם דיגיטלית על ידי MTB3A בשם ${business}${id ? ` (${id})` : ''}`,
+    digitallySigned: 'נחתם דיגיטלית',
+    draftUnsigned: 'טיוטה · לא נחתם',
+    signHere: 'חתימה',
   },
   ar: {
     no: 'رقم',
@@ -140,6 +147,9 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     footer: 'صدر عبر MTB3A',
     page: (n, of) => `صفحة ${n} من ${of}`,
     signedOnBehalf: (business, id) => `وُقّع رقميًا من MTB3A نيابةً عن ${business}${id ? ` (${id})` : ''}`,
+    digitallySigned: 'موقّع رقميًا',
+    draftUnsigned: 'مسودة · غير موقّعة',
+    signHere: 'التوقيع',
   },
   en: {
     no: 'No.',
@@ -183,6 +193,9 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     footer: 'Issued with MTB3A',
     page: (n, of) => `Page ${n} of ${of}`,
     signedOnBehalf: (business, id) => `Digitally signed by MTB3A on behalf of ${business}${id ? ` (${id})` : ''}`,
+    digitallySigned: 'Digitally signed',
+    draftUnsigned: 'Draft · not signed',
+    signHere: 'Signature',
   },
 };
 
