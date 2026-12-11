@@ -63,6 +63,25 @@ features:
       - Each image saves at once with PUT /v1/issuer/signature and /v1/issuer/stamp; Remove stamp sends DELETE /v1/issuer/stamp
       - Next saves PUT /v1/issuer/defaults with documentStyle MODERN, accent wine, signLine true and signerName Dana Levi
       - At phone width the tap opens the PDF full screen over the page and Close brings the step back, with no horizontal overflow
+  - id: document-look
+    title: The three document styles in their default colour, with a signature and a stamp, on a Hebrew and an Arabic tax invoice (MUT-1616)
+    tier: secondary
+    tickets: [MUT-1616]
+    paths:
+      - server/src/issuing/pdf/**
+      - src/hosted/pages/invoicing/**
+    steps:
+      - Open the invoicing setup on Nour Studio (second look on) and the Defaults step
+      - Upload a signature image and a stamp image
+      - Set the style to Professional, then Modern, then Minimal
+      - Choose Hebrew and Next
+      - Issue a tax invoice and open its PDF
+      - Choose Arabic in the setup, Next, issue a second tax invoice and open its PDF
+    expect:
+      - The preview is the real PDF; each image saves at once with PUT /v1/issuer/signature and /v1/issuer/stamp
+      - Each style is checked with its default colour (blue, green, graphite) and the preview asks for that style
+      - Next saves PUT /v1/issuer/defaults with documentStyle MODERN and defaultLanguage he, then ar
+      - Each issued tax invoice opens its PDF in a new tab (the band, heading, signature area and footer are guarded pixel by pixel by the server's visual tests)
   - id: setup-hidden
     title: Only a business profile whose owner issues documents has the way in
     tier: secondary
