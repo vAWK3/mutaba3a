@@ -9639,3 +9639,27 @@ The gate is at issuing, not at `PUT /v1/issuer`: `setupMissing` returns `DETAILS
 6. **Telemetry.** `mcp_tool_called {tool, outcome, lines?, suggested?}` for every MCP tool through a structured log sink (`mcp/telemetry.ts`, the `receipts/ai/telemetry.ts` pattern): counts and enums only, never a vendor, amount or name. Usage metering stays with MUT-885.
 
 **Consequences:** read-only, no migration, no OpenAPI change, no flag. The history query reads the `(organizationId, vendorId)` index on expenses.
+
+## ADR-505: The pilot cohort rides on every event of a pilot tester (MUT-1694, epic MUT-1101; amends ADR-298 D1, ADR-388, MUT-1663), 2026-12-11
+
+Context: MUT-1663 put `cohort` on the eleven pilot events, but the pilot dashboard (PostHog 1200002) still cannot split any other event (documents issued, receipts, accountant use) by tester group, so testers mix with everyone else who opted in. MUT-1644 and MUT-1694 name this as the blocker for the per-tester and per-platform tiles.
+
+1. **A fifth shared property, `pilot_cohort`** (enum `dec_2026`, `other`; contract 2.100.0), stamped on every event by the guard while the person is on a pilot (a running pilot, its grace, or a co-owner of a tester's profile), absent otherwise. Same closed list and mapping as `cohort` on the pilot events (`pilotCohortOf`); the free-text slug is never sent.
+2. **Memory only.** The portal reads the cohort from the billing read and keeps it in a module variable (`setTesterCohort`); nothing is stored on the device, no `identify`, no person profile (ADR-090 rules 2 and 3 stand). It is stamped by `guardEvent`, not registered as an SDK super property.
+3. **Events before the billing read, and everyone off a pilot, carry none.** "No `pilot_cohort`" in PostHog means not a known tester.
+4. **Per tester** stays the random install id (PostHog distinct id); **per platform** is the shared `surface`. Basel's own accounts are a separate series only if the operator gives them their own cohort value (a new value adds a minor), otherwise they read as `dec_2026` or `other`.
+5. **Phone:** the same property on the phone's events from its copy of this contract (the Flutter builder).
+
+**Override log:** README rule 2 said "no super properties beyond the four shared ones"; it now says five, with the reason above. ADR-298 D1 ("the cohort is never sent") was already amended for the pilot events (ADR-388, MUT-1663); this extends the amendment to every event, for a pilot tester only. Basel to confirm: this widens what an opted-in tester's events disclose (their cohort), not who they are.
+
+
+
+## ADR-506: The "now on Starter" sheet is detected from the grace's end and kept to once by the ledger, not by the first-seen call (MUT-1697 M2, epic MUT-1101; builds on ADR-440, ADR-443)
+
+**Date:** 2026-12-11. **Status:** Accepted (builder's technical choice, dark behind `PILOT_END`).
+
+**Decisions:**
+1. `notice.pilot_starter` is due while `pilotEnded.stage` is `grace_over` (shown 30 days) with no running pilot, not only on the one load where `POST /v1/billing/pilot-dropped-seen` answers `first: true`: a first call whose sheet is then lost (another sheet took the tab's one slot) would otherwise never come back. The server's once-per-person ledger (`ONCE_MOMENTS`) keeps it to one showing across devices.
+2. The portal still reports the grace's end (one call per page load, from the engine only) and sends `pilot_dropped_to_starter` on `first: true`, as ADR-440 asks.
+3. After the grace the grant no longer covers anyone (`source: STARTER`), so `usePilot` does not read billing for them. `usePilotStarter` reads it for an owner whose profiles are all on Starter, only with the moments engine on. A free user who never had a pilot costs one cached GET /v1/billing per session; a server-side hint in `/v1/me` would remove it (tech debt).
+4. Creators only: a co-owner's billing read carries no `pilotEnded`, and the server records nothing for them.
