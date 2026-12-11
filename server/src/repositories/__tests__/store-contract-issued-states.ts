@@ -256,6 +256,26 @@ export function describeLedgerStoreIssuedStatesContract(name: string, makeStore:
       }
     });
 
+    it('lists the months that have documents, newest first, with the search and not sent but never the month (MUT-1700)', async () => {
+      const store = await makeStore();
+      const { org, other } = await seedStatusFixtures(store);
+      const byMonth = async (filter: IssuedDocumentFilter) => {
+        const out = new Map<string, number>();
+        let cursor: { createdAt: Date; id: string } | null = null;
+        do {
+          const page = await store.issuing.list(org.id, filter, { limit: 50, cursor });
+          for (const d of page.items) out.set(d.documentDate.slice(0, 7), (out.get(d.documentDate.slice(0, 7)) ?? 0) + 1);
+          cursor = page.nextCursor;
+        } while (cursor);
+        return [...out].sort(([a], [b]) => b.localeCompare(a)).map(([month, count]) => ({ month, count }));
+      };
+      expect(await store.issuing.months(org.id, {}, { today: '2026-12-10', notSent: false })).toEqual([{ month: '2026-11', count: 20 }]);
+      for (const q of ['acme', '680', 'zzz']) expect(await store.issuing.months(org.id, { q }, { today: '2026-12-10', notSent: false }), q).toEqual(await byMonth({ q }));
+      expect(await store.issuing.months(org.id, {}, { today: '2026-12-10', notSent: true })).toEqual(await byMonth({ status: { today: '2026-12-10', notSent: true } }));
+      expect(await store.issuing.months(org.id, { docType: 'PAYMENT_REQUEST' }, { today: '2026-12-10', notSent: false })).toEqual(await byMonth({ docType: 'PAYMENT_REQUEST' }));
+      expect(await store.issuing.months(other.id, {}, { today: '2026-12-10', notSent: false })).toEqual([{ month: '2026-11', count: 1 }]);
+    });
+
     it('sorts by date or amount and pages every sort with no row missing or repeated (MUT-1635)', async () => {
       const store = await makeStore();
       const { org } = await seedStatusFixtures(store);

@@ -27,7 +27,7 @@ export const USAGE_RECORD_KEY = 'mutaba3a-portal-usage';
 export type UsageChoice = 'on' | 'off';
 export type UsagePrompt = 'first_run' | 'settings';
 /** MUT-1491 (contract 2.65.0, epic MUT-1402): To review. Counts and closed lists only; never an amount, a name or file text. */
-export type ReviewEvent = 'review_opened' | 'review_item_opened' | 'review_item_confirmed' | 'review_item_rerouted' | 'review_item_dismissed' | 'review_undo';
+export type ReviewEvent = 'review_opened' | 'review_item_opened' | 'review_item_confirmed' | 'review_item_rerouted' | 'review_item_dismissed' | 'review_undo' | 'review_also_in_opened';
 export type PortalEvent = ReviewEvent | 'receipt_kind_corrected' | 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | RhythmEvent | MemberEvent | ReceiptEmailEvent | InvoiceCopiesEvent | CoOwnerEvent | PayrollEvent | 'expense_decided' | 'month_closed' | 'month_reopened' | AccountantMessageEvent | 'vat_summary_opened' | StatementEvent | 'save_moment_closed' | MomentEvent | BooksCheckEvent | 'receipt_preview_opened' | ReceiptsLibraryEvent | AccountantTrialEvent | 'income_view_opened' | 'expense_view_opened' | 'expense_paid_answered' | 'bill_term_days_changed' | 'payment_account_added' | 'payment_account_picked' | 'bill_receipt_asked' | 'bill_receipt_added' | 'bill_receipt_later' | EmptyGuideEvent | SupportEvent | TaxIdentityEvent | ClientSearchEvent | 'issued_document_action' | ClientIdentityEvent | 'document_sent' | BusinessDetailsEvent | HelpEvent | 'settings_opened' | 'setting_info_opened' | 'customer_saved' | 'send_after_issue_opened' | 'send_after_issue_closed' | 'language_changed' | ClientDocumentsEvent | AllocationStepEvent | DocumentFirstEvent | DocumentsListEvent | 'profile_settings_opened' | 'more_item_opened';
 
 /** MUT-1652 (contract 2.87.0, epic MUT-1650): the document-first pages. A bucketed count, where, or which bucket; never an amount, a vendor or a month. */
@@ -87,9 +87,10 @@ export function trackReceiptPreviewOpened(type: 'image' | 'pdf', hasThumb: boole
  */
 export type PlanEvent = 'plan_cap_reached' | 'plan_upgrade_offered' | 'plan_upgrade_chosen' | 'starter_continue_chosen' | 'plan_change_previewed' | 'plan_change_confirmed' | 'plan_change_undone' | 'plan_gift_shown' | 'plan_gift_accepted' | 'onboarding_plan_shown' | 'onboarding_plan_chosen';
 /**
- * MUT-758 (ADR-298, contract 2.13.0): the free pilot's events, tagged by the `pilot_` prefix and never carrying the
- * cohort. Billing opened (`days_left`), plans viewed, Write to us pressed, the first scan and first invoice
- * (`hours_since_start`), and a usage line at 90% (`limit`). Release-only and opt-in like every portal event.
+ * MUT-758 (ADR-298, contract 2.13.0): the free pilot's events, tagged by the `pilot_` prefix. Billing opened
+ * (`days_left`), plans viewed, Write to us pressed, the first scan and first invoice (`hours_since_start`), and a usage
+ * line at 90% (`limit`). MUT-1663 (contract 2.93.0): every one carries `cohort` (`pilotCohortOf`), never the slug.
+ * Release-only and opt-in like every portal event.
  */
 export type PilotEvent = 'pilot_billing_opened' | 'pilot_plans_viewed' | 'pilot_contact_tapped' | 'pilot_first_scan_saved' | 'pilot_first_invoice_issued' | 'pilot_usage_near_cap' | PilotEndEvent;
 /**
@@ -584,7 +585,9 @@ export function trackPlanEvent(event: PlanEvent, properties: Record<string, stri
 }
 
 /** MUT-758: counts a pilot event. Once-per-opening and once-per-account are the callers' (the panel, the milestones). */
-export function trackPilotEvent(event: PilotEvent, properties: Record<string, string | number> = {}): void {
+/** Every pilot event carries the cohort's contract value (MUT-1663, ADR-298 D1 as amended); typed so none can leave without it. */
+export type PilotEventProperties = { cohort: string } & Record<string, string | number>;
+export function trackPilotEvent(event: PilotEvent, properties: PilotEventProperties): void {
   void trackPortal(event, properties);
 }
 
