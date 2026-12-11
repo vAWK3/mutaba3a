@@ -1,4 +1,4 @@
-import { isHelpFeature } from './features';
+import { isHelpFeature } from './features.ts';
 import type { Guide, GuideSurface } from './types';
 
 export type { Guide, GuideSource, GuideStep, GuideSurface, LocalizedText } from './types';
