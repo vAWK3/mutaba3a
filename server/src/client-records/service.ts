@@ -1,4 +1,5 @@
 import type { AccountantPlanConfig } from '../billing/accountant-plan.js';
+import { officeClientGrant } from '../accountants/office.js';
 import { assertClientReadable } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
 import { defaultPack } from '../jurisdictions/index.js';
@@ -13,8 +14,9 @@ import { deskKey, type ClientRecord, type ClientRecordWrite, type DeskKey } from
 const notFound = () => new ApiError('NOT_FOUND', 'Not found');
 
 /** The accountant's ACTIVE grant on the profile, readable under the Accountant plan; anything else is one 404 (or 402 past the free client books). MUT-1410 reads the grant (its accept time starts the "Changed by the client" marks). */
-export async function clientDoor(store: LedgerStore, baseStore: LedgerStore, plan: AccountantPlanConfig, userId: string, profileId: string, now: Date): Promise<AccountantGrantRecord> {
-  const grant = await store.accountantGrants.findActive(userId, profileId);
+export async function clientDoor(store: LedgerStore, baseStore: LedgerStore, plan: AccountantPlanConfig, userId: string, profileId: string, now: Date, officeOn = false): Promise<AccountantGrantRecord> {
+  // MUT-1548: through the office the person works in while ACCOUNTANT_OFFICE is on (as selectProfile).
+  const grant = officeOn ? await officeClientGrant(store, userId, profileId) : await store.accountantGrants.findActive(userId, profileId);
   if (!grant) throw notFound();
   await assertClientReadable(baseStore, plan, grant, userId, now);
   return grant;
@@ -30,7 +32,10 @@ export function deskOfGrant(userId: string, grant: Pick<AccountantGrantRecord, '
 
 /** MUT-1547: the person's desk outside any one client (ranges, the desk list): their office, else their own. */
 export async function deskOfPerson(store: LedgerStore, userId: string, officeOn: boolean): Promise<DeskKey> {
-  return deskKey(userId, await store.accountantGrants.officeOf(userId), officeOn);
+  const owned = await store.accountantGrants.officeOf(userId);
+  // MUT-1548: on, a partner who owns no office works in the one they are a member of.
+  const officeId = owned ?? (officeOn ? ((await store.accountantGrants.officeMembershipOf(userId))?.officeId ?? null) : null);
+  return deskKey(userId, officeId, officeOn);
 }
 
 /** The ranges in force for the desk: its own per category, else the jurisdiction's default. */

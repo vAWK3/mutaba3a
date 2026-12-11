@@ -101,7 +101,7 @@ export function clientRecordRoutes(options: { store: LedgerStore; baseStore: Led
     async (c) => {
       const { profileId } = c.req.valid('param');
       const { user } = c.get('identity');
-      const grant = await clientDoor(store, baseStore, plan, user.id, profileId, c.get('now')());
+      const grant = await clientDoor(store, baseStore, plan, user.id, profileId, c.get('now')(), c.get('accountantOffice'));
       return c.json(await proposeNumber(store, deskOfGrant(user.id, grant, c.get('accountantOffice')), profileId), 200);
     },
   );
@@ -126,7 +126,7 @@ export function clientRecordRoutes(options: { store: LedgerStore; baseStore: Led
       const body = c.req.valid('json');
       const { user } = c.get('identity');
       const at = c.get('now')();
-      const grant = await clientDoor(store, baseStore, plan, user.id, profileId, at);
+      const grant = await clientDoor(store, baseStore, plan, user.id, profileId, at, c.get('accountantOffice'));
       const notes = body.notes === undefined ? undefined : (body.notes?.trim() || null);
       const write = { ...(body.clientNumber !== undefined ? { clientNumber: body.clientNumber } : {}), ...(notes !== undefined ? { notes } : {}) };
       const record = await saveRecord(store, deskOfGrant(user.id, grant, c.get('accountantOffice')), profileId, write, expectedVersionOf(c), at);

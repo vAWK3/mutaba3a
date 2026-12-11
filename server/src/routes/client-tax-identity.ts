@@ -59,7 +59,7 @@ export function clientTaxIdentityRoutes(options: ClientTaxIdentityRouteOptions):
   const app = new OpenAPIHono<AppEnv>();
   const tags = ['Client tax identity'];
 
-  const door = (c: Context<AppEnv>, profileId: string) => accountantTaxIdentityDoor(store, baseStore, plan, c.get('identity').user.id, profileId, c.get('now')());
+  const door = (c: Context<AppEnv>, profileId: string) => accountantTaxIdentityDoor(store, baseStore, plan, c.get('identity').user.id, profileId, c.get('now')(), c.get('accountantOffice'));
   // MUT-1547: the stamp lives on the desk's record (the grant's office while ACCOUNTANT_OFFICE is on).
   const deskOf = (c: Context<AppEnv>, actor: { userId: string; grant: AccountantGrantRecord }) => deskOfGrant(actor.userId, actor.grant, c.get('accountantOffice'));
   const seenAtOf = async (key: DeskKey, profileId: string) => (await store.clientRecords.get(key, profileId))?.identitySeenAt ?? null;

@@ -1646,6 +1646,11 @@ export const HostedProfileSchema = z
      */
     coverageEnding: z.object({ reason: z.enum(['closing', 'cancelling', 'lapsing']), endsAt: z.string() }).optional(),
     /**
+     * MUT-1548 (ADR-512): whether the profile is an accountant's office. On GET /v1/me only, while ACCOUNTANT_OFFICE is on.
+     * Additive since 1.386.0-mut1548.
+     */
+    accountantOffice: z.boolean().optional(),
+    /**
      * MUT-1406 (ADR-474): a business profile's tax identity: MISSING (never answered, or nothing chosen), LATER (the owner
      * chose Later), ANSWERED (a business type was given). On GET /v1/me only, while CLIENT_IDENTITY is on; absent on
      * personal profiles and everywhere else. Additive since 1.327.0-mut1406.
@@ -2198,6 +2203,11 @@ export const MeSchema = z
      */
     accountantUnread: z.array(z.object({ profileId: z.string().uuid(), count: z.number().int() })).optional(),
     /**
+     * MUT-1548 (ADR-512): the accountant office the person works in (OWNER = partner, BOOKKEEPER/SUBMITTER = staff), or
+     * null. Present only while ACCOUNTANT_OFFICE is on. Set one up with PUT /v1/accountant-office. Additive since 1.386.0-mut1548.
+     */
+    office: z.object({ profileId: z.string().uuid(), role: z.enum(['OWNER', 'BOOKKEEPER', 'SUBMITTER']) }).nullable().optional(),
+    /**
      * MUT-1151 (ADR-420): the newest unseen security alerts (at most 3, newest first); absent when there are none and in
      * a delegated Me. POST /v1/me/security-alerts/seen marks them seen. Additive since 1.280.0-mut710.
      */
@@ -2543,6 +2553,8 @@ export const AccountantGrantSchema = z
     lastViewedAt: z.string().datetime().nullable(),
     /** MUT-612 (since 1.247.0): when the accountant left, on a `left` row (listed for 30 days, no action); null otherwise. */
     leftAt: z.string().datetime().nullable().optional(),
+    /** MUT-1548 (ADR-512 d4): the office that holds the access (its name), while ACCOUNTANT_OFFICE is on and the grant has one. Staff are never named. Additive since 1.386.0-mut1548. */
+    office: z.object({ name: z.string() }).optional(),
   })
   .openapi('AccountantGrant');
 

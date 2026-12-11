@@ -869,6 +869,9 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-1547 (ADR-512): the person's own office, from their session (the desk's key, and set-up adopting one).
     officeOf: 'sessionOnly',
     adoptOffice: 'sessionOnly',
+    findActiveViaOffice: 'sessionOnly',
+    listForOffice: 'sessionOnly',
+    officeMembershipOf: 'sessionOnly',
   },
   /**
    * MUT-1098 (ADR-387): the main owner invites and cancels, and the invitee accepts, from their own session (the routes

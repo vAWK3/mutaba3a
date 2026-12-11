@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.385.0-mut1724
+  version: 1.386.0-mut1548
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -461,6 +461,22 @@ components:
             required:
               - profileId
               - count
+        office:
+          type: object
+          nullable: true
+          properties:
+            profileId:
+              type: string
+              format: uuid
+            role:
+              type: string
+              enum:
+                - OWNER
+                - BOOKKEEPER
+                - SUBMITTER
+          required:
+            - profileId
+            - role
         securityAlerts:
           type: array
           items:
@@ -719,20 +735,8 @@ components:
           nullable: true
         offerSendAfterIssue:
           type: boolean
-        coverageEnding:
-          type: object
-          properties:
-            reason:
-              type: string
-              enum:
-                - closing
-                - cancelling
-                - lapsing
-            endsAt:
-              type: string
-          required:
-            - reason
-            - endsAt
+        accountantOffice:
+          type: boolean
         taxIdentityState:
           $ref: "#/components/schemas/TaxIdentityState"
         billing:
@@ -2618,6 +2622,13 @@ components:
           type: string
           nullable: true
           format: date-time
+        office:
+          type: object
+          properties:
+            name:
+              type: string
+          required:
+            - name
       required:
         - id
         - email
@@ -34324,6 +34335,62 @@ components:
           maxLength: 2000
           description: Your private notes (at most 2,000 characters). Null or empty clears them; absent keeps them.
       additionalProperties: false
+    AccountantOfficeView:
+      type: object
+      properties:
+        office:
+          type: object
+          properties:
+            profileId:
+              type: string
+              format: uuid
+            role:
+              type: string
+              enum:
+                - OWNER
+                - BOOKKEEPER
+                - SUBMITTER
+          required:
+            - profileId
+            - role
+      required:
+        - office
+    SetUpOfficeRequest:
+      anyOf:
+        - type: object
+          properties:
+            profileId:
+              type: string
+              format: uuid
+          required:
+            - profileId
+          additionalProperties: false
+        - type: object
+          properties:
+            name:
+              type: string
+              minLength: 1
+              maxLength: 80
+            defaultCurrency:
+              $ref: "#/components/schemas/Currency"
+            timezone:
+              type: string
+              minLength: 1
+            taxIdentity:
+              type: object
+              properties:
+                businessType:
+                  $ref: "#/components/schemas/BusinessType"
+                incomeTaxTrack:
+                  $ref: "#/components/schemas/IncomeTaxTrack"
+              required:
+                - businessType
+              additionalProperties: false
+          required:
+            - name
+            - defaultCurrency
+            - timezone
+          additionalProperties: false
     ClientTaxIdentity:
       allOf:
         - $ref: "#/components/schemas/TaxIdentity"
@@ -71076,6 +71143,52 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
           description: "CONFLICT: CLIENT_NUMBER_TAKEN or VERSION_MISMATCH"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/accountant-office:
+    put:
+      tags:
+        - Accountants
+      summary: Set up your office
+      description: "Name one of your own Business profiles as your office (`profileId`), or a new one (`name`, `defaultCurrency`, `timezone`, and the tax identity's `taxIdentity` while CLIENT_IDENTITY is on). Your client books, numbers and notes move to the office; its partners (owners) and staff (members) work the desk. Repeating it with your office is 200 and changes nothing. One office per person: another one is 409 CONFLICT, details.reason OFFICE_EXISTS. A profile that is not your own Business profile is 422 VALIDATION_FAILED, details.reason NOT_OWNED_BUSINESS. 403 ACCOUNTANT_NOT_APPROVED when you hold no client books and the operator has not approved you. A new profile counts toward your profiles (409 PROFILE_LIMIT). MUT-1548 (ADR-512). Additive since 1.386.0-mut1548."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetUpOfficeRequest"
+      responses:
+        "200":
+          description: Your office
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountantOfficeView"
+        "403":
+          description: ACCOUNTANT_NOT_APPROVED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Off on this server (ACCOUNTANT_OFFICE)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT: OFFICE_EXISTS or PROFILE_LIMIT"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: NOT_OWNED_BUSINESS"
           content:
             application/json:
               schema:
