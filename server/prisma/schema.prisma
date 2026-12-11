@@ -3863,8 +3863,8 @@ model VatPeriodRecord {
 
 /// MUT-791: a bank or card statement being read into its transactions (epic MUT-790). The file is read two pages at a
 /// time (each window's OCR lines kept in `windows` until the last one is read), then `result` holds the rows and the rows
-/// it could not read, and `windows` is emptied. The file and the row go at `expiresAt` (7 days) or when deleted; MUT-793's
-/// Confirm deletes them too. Statement text lives only here and in the file: never in a log, Sentry or PostHog.
+/// it could not read, and `windows` is emptied. The file and the row go at `expiresAt` (7 days) or when deleted; a CONFIRMED read has no `expiresAt` (ADR-510).
+/// MUT-793's Confirm used to delete the file; it no longer does. Statement text lives only here and in the file: never in a log, Sentry or PostHog.
 model BankStatementRead {
   id               String       @id @db.Uuid
   organizationId   String       @db.Uuid
@@ -3894,10 +3894,17 @@ model BankStatementRead {
   windows          Json         @default("[]")
   /// The reading (bank-statements/types.ts StatementReading) once DONE.
   result           Json?
-  expiresAt        DateTime
+  /// NULL while CONFIRMED (MUT-1495, ADR-510: kept until the person deletes it); Undo sets it to 7 days on.
+  expiresAt        DateTime?
   version          Int          @default(1)
   createdAt        DateTime
   updatedAt        DateTime
+  /// MUT-1495 (ADR-510 d5): the archive list's summary, kept when the read finishes (bank-statements/summary.ts).
+  periodFrom       DateTime?    @db.Date
+  periodTo         DateTime?    @db.Date
+  /// The signed sum of the rows in `summaryCurrency`, minor units (negative: net money out).
+  totalMinor       BigInt?
+  summaryCurrency  String?      @db.VarChar(3)
   /// MUT-1135: the Confirm that wrote it to the books, while CONFIRMED (cleared by Undo).
   confirmId        String?      @db.Uuid
   confirmedAt      DateTime?

@@ -149,7 +149,8 @@ function StatementRow({ item, profileId }: { item: StatementListItem; profileId:
         {item.statementDate && <span className="hp-stmt-sub">{formatDay(item.statementDate, language)}</span>}
       </Link>
       {status}
-      <span className="hp-stmt-sub">{t('hosted.statements.deletesOn', { date: formatDay(item.expiresAt.slice(0, 10), language) })}</span>
+      {/* ADR-510: a confirmed statement has no deletion date (MUT-1495). */}
+      {item.expiresAt && <span className="hp-stmt-sub">{t('hosted.statements.deletesOn', { date: formatDay(item.expiresAt.slice(0, 10), language) })}</span>}
     </li>
   );
 }

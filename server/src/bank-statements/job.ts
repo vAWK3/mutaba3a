@@ -4,6 +4,7 @@ import { OcrReadError, scrubbed, type OcrClient, type OcrReadErrorCode } from '.
 import type { ReadDispatcher } from '../receipts/reading/dispatcher.js';
 import type { BankStatementReadRecord, LedgerStore, StatementWindowRecord } from '../repositories/ports.js';
 import { readStatement } from './read.js';
+import { statementThumbnailKey } from './retention.js';
 import { statementAccountKind } from '../payment-accounts/rules.js';
 
 /**
@@ -20,8 +21,7 @@ export const STATEMENT_READ_LEASE_MS = 90_000;
 export const MAX_WINDOW_ATTEMPTS = 3;
 /** Or once this long has passed since the window's first claim. */
 export const WINDOW_GIVE_UP_MS = 30 * 60_000;
-/** Basel (2026-11-29, decision 4): an unconfirmed read and its file are deleted after 7 days. */
-export const STATEMENT_RETENTION_MS = 7 * 24 * 60 * 60_000;
+export { STATEMENT_RETENTION_MS } from './retention.js';
 /** A statement reading more rows than this is refused (`too_many_rows`): far past three months of any account. */
 export const MAX_STATEMENT_ROWS = 2_000;
 /** Reads one sweep looks at, and expired reads it deletes; the next sweep (5 min) takes the rest. */
@@ -153,7 +153,7 @@ export function createStatementReader(options: StatementReaderOptions): Statemen
     return scrubbed('store_failed', sweepUnscrubbed);
   }
 
-  /** Asks again for reads whose lease lapsed, gives up on the exhausted, and deletes expired reads with their files. */
+  /** Asks again for reads whose lease lapsed, gives up on the exhausted, and deletes expired (never confirmed) reads with their files. */
   async function sweepUnscrubbed(): Promise<StatementSweepSummary> {
     const at = now();
     const summary: StatementSweepSummary = { enqueued: 0, failed: 0, expired: 0, enqueueErrors: 0 };
@@ -165,7 +165,11 @@ export function createStatementReader(options: StatementReaderOptions): Statemen
     }
     for (const record of await reads.listExpired(at, STATEMENT_SWEEP_BATCH)) {
       // The file first: a row left behind is swept again; a file left behind would be kept by nothing.
-      if (record.storageKey) await storage.remove(record.storageKey);
+      // ADR-510: only unconfirmed reads reach here (a confirmed read has no expiry); its thumbnail goes with its file.
+      if (record.storageKey) {
+        await storage.remove(record.storageKey);
+        await storage.remove(statementThumbnailKey(record.storageKey));
+      }
       if (await reads.remove(record.organizationId, record.id)) summary.expired += 1;
     }
     logger.info({ ...summary }, 'statement read sweep');

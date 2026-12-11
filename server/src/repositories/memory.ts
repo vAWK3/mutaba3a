@@ -53,6 +53,9 @@ import { mergeReminderPrefs, resolveReminderPrefs } from '../reminders/prefs.js'
 import { categoryNameKey } from '../expenses/names.js';
 import { presetKeyForName } from '../expenses/presets.js';
 import { compareByCreatedAtThenId, isAfterCursor } from '../pagination.js';
+import { STATEMENT_RETENTION_MS } from '../bank-statements/retention.js';
+import { statementSummaryOf } from '../bank-statements/summary.js';
+import type { StatementReading } from '../bank-statements/types.js';
 import { compareForOperatorList, isAfterOperatorCursor, matchesOperatorQuery } from '../operator/account-list.js';
 import { subscriptionChangeAudit, subscriptionChanged } from './billing-audit.js';
 import { isDueForPurge } from '../accounts/closure.js';
@@ -484,6 +487,12 @@ export interface LocalSnapshot {
 /** MUT-1102: pilot_end_notices' unique key (userId, grantId, stage, channel). */
 function pilotEndNoticeKey(n: Pick<PilotEndNoticeRecord, 'userId' | 'grantId' | 'stage' | 'channel'>): string {
   return `${n.userId}:${n.grantId}:${n.stage}:${n.channel}`;
+}
+
+/** MUT-1495 (ADR-510 d5): the summary fields of a finished read (bank-statements/summary.ts). */
+function memorySummary(reading: StatementReading) {
+  const s = statementSummaryOf(reading);
+  return { periodFrom: s.periodFrom, periodTo: s.periodTo, totalMinor: s.totalMinor, summaryCurrency: s.currency };
 }
 
 export class MemoryLedgerStore implements LedgerStore {
@@ -7609,7 +7618,7 @@ export class MemoryLedgerStore implements LedgerStore {
         ...(input.paymentAccountId ? { paymentAccountId: input.paymentAccountId } : {}),
       };
       this.statementConfirmMap.set(confirmId, confirm);
-      Object.assign(r, { status: 'CONFIRMED', confirmId, confirmedAt: at, windows: [], version: r.version + 1, updatedAt: at });
+      Object.assign(r, { status: 'CONFIRMED', confirmId, confirmedAt: at, expiresAt: null, windows: [], version: r.version + 1, updatedAt: at });
       for (const event of input.audit(made)) void this.audit.append(event);
       return { kind: 'confirmed', record: this.statementReadCopy(r), confirm: structuredClone(confirm), made };
     },
@@ -7638,7 +7647,7 @@ export class MemoryLedgerStore implements LedgerStore {
       for (const [id, k] of this.statementRowKeyMap) if (k.confirmId === confirmId) this.statementRowKeyMap.delete(id);
       const confirm = this.statementConfirmMap.get(confirmId)!;
       confirm.undoneAt = at;
-      Object.assign(r, { status: 'REVIEW', confirmId: null, confirmedAt: null, version: r.version + 1, updatedAt: at });
+      Object.assign(r, { status: 'REVIEW', confirmId: null, confirmedAt: null, expiresAt: new Date(at.getTime() + STATEMENT_RETENTION_MS), version: r.version + 1, updatedAt: at });
       const made: StatementConfirmMade = {
         confirmId, expenseIds: expenses.map((e) => e.id).sort(), paymentIds: payments.map((p) => p.id).sort(), linkedExpenseIds: linked.map((e) => e.id).sort(),
         profileOf: Object.fromEntries([...expenses, ...payments, ...linked].map((e) => [e.id, e.organizationId] as const)),
@@ -7680,7 +7689,7 @@ export class MemoryLedgerStore implements LedgerStore {
     create: async (input) => {
       if (!this.orgs.has(input.organizationId)) throw new ForeignKeyViolation('bank_statement_reads.organizationId');
       const live = [...this.statementReadMap.values()].find(
-        (r) => r.organizationId === input.organizationId && r.fileSha256 === input.fileSha256 && r.status !== 'FAILED' && r.expiresAt > input.at,
+        (r) => r.organizationId === input.organizationId && r.fileSha256 === input.fileSha256 && r.status !== 'FAILED' && (r.expiresAt === null || r.expiresAt > input.at),
       );
       if (live) return { kind: 'exists', record: this.statementReadCopy(live) };
       const record: BankStatementReadRecord = {
@@ -7717,7 +7726,7 @@ export class MemoryLedgerStore implements LedgerStore {
       Object.assign(r, {
         status: outcome.status, result: outcome.status === 'DONE' ? structuredClone(outcome.result) : null, failReason: outcome.status === 'FAILED' ? outcome.failReason : null,
         windows: [], leaseUntil: null, version: r.version + 1, updatedAt: at,
-        ...(outcome.status === 'DONE' ? { pagesDone: outcome.pagesDone, pagesTotal: outcome.pagesTotal, paymentAccountId: outcome.paymentAccountId ?? null } : {}),
+        ...(outcome.status === 'DONE' ? { pagesDone: outcome.pagesDone, pagesTotal: outcome.pagesTotal, paymentAccountId: outcome.paymentAccountId ?? null, ...memorySummary(outcome.result) } : {}),
       });
       return 'saved';
     },
@@ -7746,7 +7755,7 @@ export class MemoryLedgerStore implements LedgerStore {
         .map((r) => this.statementReadCopy(r)),
     listExpired: async (at, limit) =>
       [...this.statementReadMap.values()]
-        .filter((r) => r.expiresAt <= at)
+        .filter((r) => r.expiresAt !== null && r.expiresAt <= at && r.status !== 'CONFIRMED')
         .sort(compareByCreatedAtThenId)
         .slice(0, limit)
         .map((r) => this.statementReadCopy(r)),

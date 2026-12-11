@@ -497,7 +497,7 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
         <h2>
           <bdi>{titleOf(read, t)}</bdi>
         </h2>
-        <span className="hp-stmt-sub">{t('hosted.statements.deletesOn', { date: formatDay(read.expiresAt.slice(0, 10), language) })}</span>
+        {read.expiresAt && <span className="hp-stmt-sub">{t('hosted.statements.deletesOn', { date: formatDay(read.expiresAt.slice(0, 10), language) })}</span>}
         <StatementAccountLine read={read} editable={editable} />
       </div>
       {mismatch && (
