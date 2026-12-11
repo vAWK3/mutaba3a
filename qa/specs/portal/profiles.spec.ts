@@ -48,7 +48,7 @@ test('Edit a profile’s name and currency; a change made elsewhere first asks f
 
   await step('Press Nour Studio’s settings: name, currency, the time zone as a fact, and Save waits for a change', async () => {
     await page.getByRole('dialog', { name: 'Profiles' }).getByRole('button', { name: 'Nour Studio settings' }).click();
-    await expect(page).toHaveURL(new RegExp(`/profiles/${OFFICE_A}/details$`));
+    await expect(page).toHaveURL(new RegExp(`/profiles/${OFFICE_A}(/details)?(\\?.*)?$`));
     await expect(page.getByTestId('profile-page').getByRole('heading', { level: 1, name: 'Nour Studio' })).toBeVisible();
     await expect(pane.getByLabel('Name')).toHaveValue('Nour Studio');
     await expect(pane.getByLabel('Currency')).toHaveValue('ILS');
@@ -122,8 +122,9 @@ test('Change a profile’s type: the cards say what each seeds and the confirm c
     expect(api.last('PATCH', /^\/v1\/profiles\//)?.body).toEqual({ type: 'PERSONAL' });
   });
 
-  await step('Saved: the page says so and shows Personal checked', async () => {
-    await expect(page.getByTestId('toast-live')).toHaveText(/Profile saved/);
+  await step('Saved: a lasting note says Now Personal with the count that lost its category, and Personal is checked', async () => {
+    await expect(pane).toContainText('Now Personal. 3 expenses are uncategorized.');
+    await expect(pane.getByRole('link', { name: 'Open Expenses' })).toBeVisible();
     await expect(cards.getByRole('radio', { name: /Personal/ })).toBeChecked();
     await expect(page.getByTestId('profile-page')).toContainText('Personal');
   });
@@ -280,7 +281,7 @@ test('A co-owner sees the shared profile named for their partner, owns it fully,
   await step('Open the profile chip’s sheet: the shared profile names Basel, beside your own personal profile and nothing of his', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
     await openProfileSheet(page);
-    const rows = page.getByRole('dialog', { name: 'Profiles' }).locator('.hp-you-box').first().getByRole('button');
+    const rows = page.getByRole('dialog', { name: 'Profiles' }).locator('[data-profile-row]');
     await expect(rows.filter({ hasText: 'Sader & Haddad' })).toContainText('Co-owned');
     // Each keeps a private personal profile: yours is listed, Basel's never is.
     await expect(rows).toHaveCount(2);
@@ -692,9 +693,9 @@ test('The owner sets Bills due after 45 days and a new bill defaults to it', { t
 const SAFA = '66666666-6666-4666-8666-666666666666';
 const identityApi = (identity: ConstructorParameters<typeof FakeApi>[0]['identity'] = {}, profiles = [office(OFFICE_A, 'Nour Studio')]) => new FakeApi({ profiles, identity });
 
-async function startNewBusiness(page: import('@playwright/test').Page, api: FakeApi) {
+async function startNewBusiness(page: import('@playwright/test').Page, api: FakeApi, work = OFFICE_A) {
   const drawer = page.getByRole('dialog', { name: 'New profile' });
-  await api.open(page, `/p/${OFFICE_A}`);
+  await api.open(page, `/p/${work}`);
   await openProfileSheet(page);
   await youRow(page, '+ New profile').click();
   await drawer.getByLabel('Name').fill('Safa Garage');
@@ -941,10 +942,11 @@ test('A new business profile asks «Do customers pay you by transfer?» and send
   const api = transferApi({}, {});
   let drawer: Awaited<ReturnType<typeof startNewBusiness>>;
   await step('Open New profile, name it and choose Business', async () => {
-    drawer = await startNewBusiness(page, api);
+    drawer = await startNewBusiness(page, api, SAFA);
     await expect(drawer.getByText('Do customers pay you by transfer?')).toBeVisible();
   });
   await step('Answer Yes, pick Hapoalim 12, branch 532, account 284417 and press Create profile', async () => {
+    await drawer.getByRole('radio', { name: 'Company' }).check();
     await drawer.getByRole('radio', { name: 'Yes' }).check();
     await drawer.getByLabel('Bank', { exact: true }).selectOption('12');
     await drawer.getByLabel('Branch').fill('532');

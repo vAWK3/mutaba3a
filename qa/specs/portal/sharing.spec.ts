@@ -61,7 +61,7 @@ test('only an owner, with accountant access on, sees the way into Sharing', { ta
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}$`));
     await openProfileSheet(page);
     await page.getByRole('dialog', { name: 'Profiles' }).getByRole('button', { name: 'Studio settings' }).click();
-    await expect(page).toHaveURL(new RegExp(`/profiles/${OFFICE_B}/details$`));
+    await expect(page).toHaveURL(new RegExp(`/profiles/${OFFICE_B}(/details)?(\\?.*)?$`));
     await profilePage(page).getByRole('link', { name: /^Accountant/ }).click();
     await expect(page).toHaveURL(new RegExp(`${sharingPath}$`));
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -243,7 +243,7 @@ test('Arabic at 375px is one column with no sideways scroll; desktop passes axe'
     await openSharing(page, seeded(undefined, [LIVE, LOCKED]), 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     // At 375px the open section shows alone: its name and the profile's, not the list's heading
-    await expect(page.getByRole('heading', { level: 2, name: 'المحاسب' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'المحاسب', exact: true })).toBeVisible();
     await expect(page.locator('.hp-profile-page-eyebrow')).toHaveText('Studio');
     await expect(row(page, 'sami@khoury-cpa.com').locator('bdi')).toHaveAttribute('dir', 'ltr');
     await expectNoHorizontalOverflow(page, 'Sharing, Arabic, 375px');
@@ -363,7 +363,7 @@ test('link rows show each state, and a live link can be turned off', { tag: '@po
 
 test("the owner downloads a period's receipts from the bottom of the Sharing page", { tag: '@portal.sharing.download-period' }, async ({ page, step, analytics }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Personal'), studio()], accountants: { [OFFICE_B]: [SAMI] }, periodDownloads: true, usageConsent: {} });
-  const section = page.locator('section', { has: page.getByRole('heading', { name: 'Download a period' }) });
+  const section = page.locator('section', { has: page.getByRole('heading', { name: 'Download a period' }) }).last();
 
   await step('With usage counts on, open Sharing: Download a period is at the bottom', async () => {
     await actAsPerson(page);

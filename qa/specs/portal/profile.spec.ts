@@ -28,7 +28,7 @@ function pane(page: import('@playwright/test').Page) {
 }
 
 test('Owners of a business profile sit third on its settings page and list Main owner and You', { tag: '@portal.profile.profile-owners-two-clicks-from-sheet' }, async ({ page, step }) => {
-  const api = new FakeApi({ profiles: [shared, personal] });
+  const api = new FakeApi({ profiles: [shared, personal], businessDetails: true, identity: {} });
 
   await step('Open the business profile’s settings page', async () => {
     await api.open(page, pagePath(OFFICE_A, OFFICE_A));
@@ -46,7 +46,7 @@ test('Owners of a business profile sit third on its settings page and list Main 
   await step('Press Owners: the owners are listed with Main owner and You', async () => {
     await sectionList(page).getByRole('link', { name: /^Owners/ }).click();
     await expect(page).toHaveURL(new RegExp(`/profiles/${OFFICE_A}/owners`));
-    await expect(pane(page).getByRole('heading', { name: 'Owners', level: 2 })).toBeVisible();
+    await expect(pane(page).getByRole('heading', { name: 'Owners', level: 3 })).toBeVisible();
     const owners = pane(page).getByRole('listitem');
     await expect(owners.filter({ hasText: 'Nour Haddad' })).toContainText('Main owner');
     await expect(owners.filter({ hasText: 'Nour Haddad' })).toContainText('You');
@@ -109,7 +109,7 @@ test('Another profile’s settings page names it, shows no chip, and Back return
 });
 
 test('The old addresses land in their section of the profile’s settings page', { tag: '@portal.profile.profile-settings-legacy-redirects' }, async ({ page, step }) => {
-  const api = new FakeApi({ profiles: [shared, personal] });
+  const api = new FakeApi({ profiles: [shared, personal], accountants: { [OFFICE_A]: [] }, businessDetails: true, identity: {}, invoicing: 'ready' });
   const cases: Array<[string, RegExp]> = [
     [`/p/${OFFICE_A}/you/sharing?invite=true`, new RegExp(`/p/${OFFICE_A}/profiles/${OFFICE_A}/accountant\\?.*invite=true`)],
     [`/p/${OFFICE_A}/you/invoicing`, new RegExp(`/p/${OFFICE_A}/profiles/${OFFICE_A}/invoicing`)],
