@@ -296,6 +296,8 @@ export function libraryReceipt(n: number, r: Partial<StubLibraryReceipt> = {}): 
 }
 
 /** A8: real 1×1 images, so an <img> of a signed receipt URL actually decodes in the browser. */
+/** MUT-1615: the letterhead preview answers a real one-page PDF (pdf.js draws it). */
+const LETTERHEAD_PDF = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../fixtures/invoicing/letterhead-sample.pdf'));
 const PNG_1PX = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const JPEG_1PX = Buffer.from('/9j/4AAQSkZJRgABAQAASABIAAD/4QBMRXhpZgAATU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAAaADAAQAAAABAAAAAQAAAAD/7QA4UGhvdG9zaG9wIDMuMAA4QklNBAQAAAAAAAA4QklNBCUAAAAAABDUHYzZjwCyBOmACZjs+EJ+/8AAEQgAAQABAwEiAAIRAQMRAf/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/EAB8BAAMBAQEBAQEBAQEAAAAAAAABAgMEBQYHCAkKC//EALURAAIBAgQEAwQHBQQEAAECdwABAgMRBAUhMQYSQVEHYXETIjKBCBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoKDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uLj5OXm5+jp6vLz9PX29/j5+v/bAEMAAgICAgICAwICAwUDAwMFBgUFBQUGCAYGBgYGCAoICAgICAgKCgoKCgoKCgwMDAwMDA4ODg4ODw8PDw8PDw8PD//bAEMBAgICBAQEBwQEBxALCQsQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEP/dAAQAAf/aAAwDAQACEQMRAD8A+mKKKK/Kz/QA/9k=', 'base64');
 
@@ -530,6 +532,8 @@ export interface FakeApiSeed {
   paymentAccounts?: StubPaymentAccount[];
   /** MUT-1578 (BUSINESS_DETAILS on, ADR-488): `/v1/me` names `business_details`; payment accounts carry the transfer fields and the print mark. */
   businessDetails?: boolean;
+  /** MUT-1615: the second document look is on (`/v1/me` features names `document_look`; the letterhead preview PDF and the signature and stamp images answer). */
+  documentLook?: boolean;
   /** MUT-1580: GET /v1/issuing/due-suggestion answers this (days after the document date and its source); none when absent. */
   dueSuggestion?: { days: number | null; source: 'CUSTOMER' | 'PROFILE' | 'TERMS' | 'NONE' };
   /** MUT-783 (MUT-782): the owner's VAT period on home, which turns the feature on. Absent: every vat-periods call answers 404, as with VAT_PERIOD_REMINDERS off. */
@@ -743,6 +747,8 @@ interface StubIssuedOwed {
 interface StubIssuing {
   issuer: (Record<string, Json> & { version: number }) | null;
   logo: { type: string; bytes: Buffer } | null;
+  /** MUT-1615: the signature and stamp images. */
+  signImages: { signature: { type: string; bytes: Buffer } | null; stamp: { type: string; bytes: Buffer } | null };
   introSeen: boolean;
   numbering: boolean;
   defaults: boolean;
@@ -1156,6 +1162,7 @@ export class FakeApi {
   /** MUT-1472: the profile's payment accounts. */
   private readonly accounts: Required<StubPaymentAccount>[];
   private readonly businessDetails: boolean;
+  private readonly documentLook: boolean;
   private readonly dueSuggestion: { days: number | null; source: string };
   private readonly issuerBankDetails: string | null;
 
@@ -1163,6 +1170,7 @@ export class FakeApi {
     this.booksCheck = seed.booksCheck ? new BooksCheckStub(seed.booksCheck) : null;
     this.identity = seed.identity ? new IdentityStub(seed.identity) : null;
     this.businessDetails = seed.businessDetails === true;
+    this.documentLook = seed.documentLook === true;
     this.dueSuggestion = seed.dueSuggestion ?? { days: null, source: 'NONE' };
     // MUT-1053/1054: a fix moves the library the way the server does: a match files the receipt, a copy leaves, Undo reverses both.
     if (this.booksCheck) {
@@ -1462,7 +1470,7 @@ export class FakeApi {
     return {
       ...body,
       // MUT-577: seeding accountants also gives this person the operator's accountant_access feature
-      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.businessDetails ? ['business_details'] : [])] },
+      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.businessDetails ? ['business_details'] : []), ...(this.documentLook ? ['document_look'] : [])] },
       // MUT-1464: present only while the desk is on
       ...(this.support ? { supportUnread: this.support.threads.some((t) => t.unread) } : {}),
       // MUT-559: present only while the server has accountant access on (the portal's gate, MUT-561 D8)
@@ -2618,7 +2626,7 @@ export class FakeApi {
     if (!this.issuing || !profile || profile.stub.type === 'PERSONAL') return notFound();
     let state = this.issuing.get(profileId!);
     if (!state) {
-      state = { issuer: null, logo: profile.stub.hasLogo ? { type: 'image/png', bytes: PNG_1PX } : null, introSeen: false, numbering: false, defaults: false, starts: {}, docs: [], owed: new Map(), external: [] };
+      state = { issuer: null, logo: profile.stub.hasLogo ? { type: 'image/png', bytes: PNG_1PX } : null, signImages: { signature: null, stamp: null }, introSeen: false, numbering: false, defaults: false, starts: {}, docs: [], owed: new Map(), external: [] };
       if (this.invoicingReady) {
         state.issuer = { ...ISSUER_DEFAULTS, bankDetails: this.issuerBankDetails, offerAfterSave: this.offerAfterSave, legalName: 'Nour Studio Ltd.', vatId: '516123452', dealerType: 'COMPANY', address: '12 Hermon St', city: 'Nazareth', phone: this.issuerWithoutContact ? null : '0501234567', email: null, website: null, version: 1 };
         Object.assign(state, { introSeen: true, numbering: true, defaults: true });
@@ -2646,6 +2654,8 @@ export class FakeApi {
         fields: gapsOf(),
         introSeen: state.introSeen,
         hasLogo: !!state.logo,
+        hasSignature: !!state.signImages.signature,
+        hasStamp: !!state.signImages.stamp,
         country: (state.issuer?.country as string | undefined) ?? null,
         countryLocked: this.countryLocked,
         liveJurisdictions: ['IL'],
@@ -2665,6 +2675,7 @@ export class FakeApi {
         state.starts = { ...state.starts, ...((body.starts ?? {}) as Record<string, number>) };
         return setup();
       }
+      if (id === 'letterhead' && sub === 'preview' && subId === 'pdf' && method === 'POST') return this.documentLook ? { status: 200, contentType: 'application/pdf', body: LETTERHEAD_PDF } : notFound();
       if (id === 'due-suggestion' && method === 'GET') return json(this.dueSuggestion);
       if (id === 'styles' && method === 'GET') return json({ styles: [{ key: 'PROFESSIONAL' }, { key: 'MODERN' }, { key: 'MINIMAL' }] });
       if (id === 'uniform-file' && sub === 'transmissions') return this.uniformSendsAnswer(e, profileId!, subId);
@@ -2698,6 +2709,18 @@ export class FakeApi {
       state.issuer = { ...state.issuer, paymentTermsDays: null, bankDetails: null, footerNote: null, ...body, version: state.issuer.version + 1 };
       state.defaults = true;
       return json(state.issuer);
+    }
+    if ((id === 'signature' || id === 'stamp') && this.documentLook) {
+      if (method === 'PUT') {
+        state.signImages[id] = { type: e.headers['content-type'] ?? 'image/png', bytes: e.raw ?? PNG_1PX };
+        return { status: 204, body: '' };
+      }
+      if (method === 'DELETE') {
+        state.signImages[id] = null;
+        return { status: 204, body: '' };
+      }
+      const image = state.signImages[id];
+      if (method === 'GET') return image ? { status: 200, contentType: image.type, body: image.bytes } : notFound();
     }
     if (id === 'logo') {
       if (method === 'PUT') {

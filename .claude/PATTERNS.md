@@ -3139,3 +3139,6 @@ A keyset cursor for a list with more than one order stores the sort and that sor
 - RTL bidi: pass any text through the kit's `text`/`head` so `isolateNeutrals` puts an en/em dash, ellipsis, Arabic comma or semicolon in its own run; never use LRM/RLM (`fontRuns` strips them) and never `noWrap` on mixed RTL text (pdfmake garbles it).
 - Full-bleed colour goes in `background(page, size)` (bands) or a table with negative margins (Modern's header). The closing (totals, payment, transfer, notes, signature) is one `unbreakable` stack so it never splits across pages.
 - Tests read words, not phrases: mixed RTL text extracts in visual order.
+
+## A preview is the real render (MUT-1615)
+When a person chooses how a printed document looks, draw the server's own PDF for the unsaved choices (a draft, nothing stored, no number) with `PdfPages`, debounced, instead of an HTML imitation. One renderer, no drift. Gate it with the same flag on the server (404) and in `/v1/me` features.

@@ -1,5 +1,5 @@
 {
-  "version": "2.93.0",
+  "version": "2.94.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1761,6 +1761,33 @@
           "description": "too_many: past the file cap; too_large: past the size cap; other: any other failure."
         }
       }
+    },
+    "letterhead_style_changed": {
+      "emitters": ["portal"],
+      "description": "MUT-1615 (epic MUT-1611, contract 2.94.0): the document style was picked in the letterhead picker. Closed lists only.",
+      "properties": {
+        "style": { "type": "enum", "values": ["professional", "modern", "minimal"], "description": "The style picked." },
+        "from": { "type": "enum", "values": ["professional", "modern", "minimal"], "description": "The style it was before." }
+      }
+    },
+    "letterhead_accent_changed": {
+      "emitters": ["portal"],
+      "description": "MUT-1615 (epic MUT-1611, contract 2.94.0): an accent colour was picked in the letterhead picker.",
+      "properties": {
+        "accent": { "type": "enum", "values": ["blue", "graphite", "green", "violet", "wine", "copper"], "description": "The preset picked." }
+      }
+    },
+    "letterhead_signature_set": {
+      "emitters": ["portal"],
+      "description": "MUT-1615 (epic MUT-1611, contract 2.94.0): a signature image, a stamp image or the line to sign by hand was turned on or off. Never the image or the signer's name.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["image", "stamp", "line"], "description": "image = the signature image; stamp = the stamp image; line = the line to sign by hand." },
+        "on": { "type": "boolean", "description": "It is now set (true) or removed (false)." }
+      }
+    },
+    "letterhead_preview_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-1615 (epic MUT-1611, contract 2.94.0): the letterhead preview was opened full screen (phone width). Once per opening."
     }
   }
 }

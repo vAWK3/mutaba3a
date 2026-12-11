@@ -4367,6 +4367,40 @@
         "offerSendAfterIssue": "Offer to email after issuing",
         "documentsPreference": "Documents for clients with no preference"
       },
+      "design": {
+        "colour": "Colour",
+        "colours": {
+          "blue": "Blue",
+          "graphite": "Graphite",
+          "green": "Green",
+          "violet": "Violet",
+          "wine": "Wine",
+          "copper": "Copper"
+        },
+        "default": "Default",
+        "signature": "Signature",
+        "signatureImage": "Signature image",
+        "signerName": "Signer name",
+        "signByHand": "Line to sign by hand",
+        "stampImage": "Stamp image",
+        "choose": "Choose a file",
+        "replace": "Replace",
+        "remove": "Remove",
+        "stampRemove": "Remove stamp",
+        "uploading": "Uploading…",
+        "preview": "Preview",
+        "previewLabel": "Preview, {style}, {colour}, {sample}",
+        "previewError": "The preview didn't load",
+        "offline": "No connection",
+        "retry": "Try again",
+        "sample": {
+          "inv": "Tax invoice",
+          "rcpt": "Receipt",
+          "req": "Payment request"
+        },
+        "open": "Open the preview",
+        "close": "Close"
+      },
       "numbering": {
         "question": "Are you already issuing documents from another system?",
         "no": "No, start from 1",

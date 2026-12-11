@@ -206,6 +206,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.91.0': '688b529c1742165b519a28ee6fc1d9b5ce61826c8a1264c078043b23ae1871f6',
   // MUT-1663 (epic MUT-751): cohort on the six pilot events (billing opened, plans viewed, contact, first scan, first invoice, near cap). 2.92.0 is MUT-1696's.
   '2.93.0': '313c890729f6c1e0be747635f73dc9c497e8d96f38934ec7b32b8ab25a5e54ee',
+  // MUT-1615 (epic MUT-1611): letterhead_style_changed, letterhead_accent_changed, letterhead_signature_set, letterhead_preview_opened (portal).
+  '2.94.0': 'f1feee80dc0465a618260a9cb4409cf5fe663f403dc3c0849bbabaaa8078fead',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -431,6 +433,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       document_preview_opened: ['portal', 'ios', 'android'],
       documents_bulk_sent: ['portal', 'ios', 'android'],
       documents_zip_downloaded: ['portal', 'ios', 'android'],
+      letterhead_style_changed: ['portal'],
+      letterhead_accent_changed: ['portal'],
+      letterhead_signature_set: ['portal'],
+      letterhead_preview_opened: ['portal'],
       documents_zip_refused: ['portal', 'ios', 'android'],
       issues_elsewhere_info_opened: ['portal', 'ios', 'android'],
       business_details_answered: ['portal', 'ios', 'android'],
