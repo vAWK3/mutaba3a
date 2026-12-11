@@ -76,10 +76,10 @@ test('On a live API a client’s statement for Last 3 months opens at the earlie
     expect(text).toContain('Statement,Ramallah Bakery\r\n');
     expect(text).toContain('Currency,ILS\r\n');
     expect(text).toContain('Opening balance,,,,,,,800.00\r\n');
-    // oldest first, each line carrying the running balance the server computed
-    expect(text).toMatch(new RegExp(`^${first},Owed,[^\\r\\n]*,1200\\.00,,2000\\.00\\r$`, 'm'));
-    expect(text).toMatch(new RegExp(`^${paid},Payment,[^\\r\\n]*,,500\\.00,1500\\.00\\r$`, 'm'));
-    expect(text).toMatch(new RegExp(`^${last},Owed,[^\\r\\n]*,300\\.00,,1800\\.00\\r$`, 'm'));
+    // oldest first, each line carrying the running balance the server computed; MUT-1206: accounting words
+    expect(text).toMatch(new RegExp(`^${first},Accounts receivable,[^\\r\\n]*,1200\\.00,,2000\\.00\\r$`, 'm'));
+    expect(text).toMatch(new RegExp(`^${paid},Cash receipts,[^\\r\\n]*,,500\\.00,1500\\.00\\r$`, 'm'));
+    expect(text).toMatch(new RegExp(`^${last},Accounts receivable,[^\\r\\n]*,300\\.00,,1800\\.00\\r$`, 'm'));
     expect(text).not.toContain(`${old},`);
     expect(text).toContain('Total,,,,,1500.00,500.00,1800.00\r\n');
     await expect(page.getByText('Statement downloaded.')).toBeVisible();
