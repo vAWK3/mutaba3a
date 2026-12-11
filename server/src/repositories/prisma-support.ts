@@ -265,7 +265,8 @@ export function prismaSupport(db: () => PrismaClient): SupportRepository {
         db().supportThread.findMany({ where: { ...deskWhere, status: 'closed', closedAt: range, outcome: { not: null } }, select: { outcome: true } }),
         db().supportMessage.count({ where: { kind: 'reply', authorKind: 'staff', createdAt: range, thread: deskWhere } }),
       ]);
-      return { opened, closedOutcomes: closed.flatMap((t) => (t.outcome ? [t.outcome] : [])), staffReplies };
+      // The desk's threads always carry a promise (`replyBy`); only a profile's conversations leave it null.
+      return { opened: opened.map((t) => ({ ...t, replyBy: t.replyBy! })), closedOutcomes: closed.flatMap((t) => (t.outcome ? [t.outcome] : [])), staffReplies };
     },
 
     // MUT-1711: the desk's 24-month retention is the desk's; a conversation stays while its profile does (cascade).
