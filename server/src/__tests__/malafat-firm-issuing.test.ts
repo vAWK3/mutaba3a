@@ -3,11 +3,13 @@ import pino from 'pino';
 import { Writable } from 'node:stream';
 import type { MalafatRole } from '../repositories/ports.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
-import { delegatedHarness, lawyer, malafatFirm, type DelegatedHarness, type MalafatFirm } from './helpers/delegated.js';
-import { json, read, type Person } from './helpers/oauth-agent.js';
-import { setUpFromMalafat } from './helpers/malafat-issuing.js';
+import { connectDelegated, delegatedHarness, lawyer, malafatFirm, type DelegatedHarness, type MalafatFirm } from './helpers/delegated.js';
+import { ADMIN, json, read, type Person } from './helpers/oauth-agent.js';
+import { asPartnerFromMalafat, FIRM_ISSUER, setUpFromMalafat } from './helpers/malafat-issuing.js';
 import { accountantHarness, businessOf, person as accountantPerson } from './helpers/accountants.js';
 import { stepOf, totpAt } from '../auth/totp.js';
+import { FakeTaxAuthority } from '../jurisdictions/il/tax-authority/__tests__/fake-client.js';
+import { TokenBox } from '../jurisdictions/il/tax-authority/token-box.js';
 
 /**
  * MUT-725 (epic MUT-713, ADR-513 d1-d4): issuing on a Malafat firm, behind MALAFAT_FIRM_ISSUING. Partners and
@@ -207,5 +209,49 @@ describe('two-step for a person who signs in only with Malafat (MUT-725 plan add
     const done = await h.app.request('/v1/me/two-factor/enrolment/confirm', json({ enrolmentToken: started.enrolmentToken, code: totpAt(started.secret, stepOf(h.now())), emailCode }, p.auth));
     expect(done.status, await done.clone().text()).toBe(201);
     expect((await h.app.request('/v1/issuer', json(ISSUER, p.on(profileId), 'PUT'))).status).toBe(200);
+  });
+});
+
+describe('what stays true on a Malafat firm (MUT-725 AC6, AC7)', () => {
+  it('AC6: a payment an issued receipt stands on is refused with 409 HAS_DOCUMENT on reverse (a credit note on an invoice: see above)', async () => {
+    const f = await firmFor();
+    await setUp(f);
+    const as = on(f.partner, f.firm);
+    const payment = await read(await f.h.app.request('/v1/income', json({ kind: 'received', amount: '500.00', currency: 'ILS', occurredOn: f.today, customerId: f.customer.id, projectId: f.project.id }, { ...as, ...idem() })));
+    const receipt = await issue(f.h, as, { docType: 'RECEIPT', documentDate: f.today, currency: 'ILS', language: 'ar', customerId: f.customer.id, fromEntry: { kind: 'received', id: payment.id }, lines: [{ description: 'Payment', kind: 'SERVICE', quantity: '1', unitPrice: '500.00' }] });
+    expect(receipt.status, await receipt.clone().text()).toBe(201);
+    const reverse = await f.h.app.request(`/v1/payments/${payment.id}/reverse`, json({ reason: 'Wrong amount' }, { ...as, ...idem() }));
+    expect(reverse.status, await reverse.clone().text()).toBe(409);
+    expect((await read(reverse)).error.details.reason).toBe('HAS_DOCUMENT');
+    expect(await f.h.store.payments.getById(f.firm.organizationId, payment.id)).toMatchObject({ status: 'POSTED' });
+  });
+
+  it('AC7: the Tax Authority allocation number is taken for a big invoice to a business on a Malafat firm', async () => {
+    const client = new FakeTaxAuthority();
+    const box = new TokenBox('route-test-secret-with-at-least-32-characters');
+    const log = recordingLogger();
+    const h = await delegatedHarness({ app: { malafatFirmIssuing: true, invoicingForAll: true, taxAuthority: { client, box, stateSecret: 'state-secret-for-tests', accountingSoftwareNumber: 987654321 } }, logger: log.logger });
+    const firm = await malafatFirm(h);
+    const partner = await lawyer(h, firm, 'PARTNER');
+    const key = { authorization: `Bearer ${firm.orgKey}` };
+    const as = on(partner, firm);
+    const { key: stepUpKey } = await setUpFromMalafat(h, firm, partner, { ...FIRM_ISSUER, vatId: '777777715' });
+    const customer = await read(await h.app.request('/v1/customers', json({ name: 'Acme Digital Ltd.', taxId: '516123452', externalReference: { provider: 'MALAFAT', externalId: `c-${++n}` } }, { ...key, ...idem() })));
+    const project = await read(await h.app.request('/v1/projects', json({ customerId: customer.id, name: 'Acme retainer', currency: 'ILS', externalReference: { provider: 'MALAFAT', externalId: `m-${++n}` } }, { ...key, ...idem() })));
+    const today = h.now().toISOString().slice(0, 10);
+    const big = { docType: 'TAX_INVOICE', documentDate: today, currency: 'ILS', language: 'he', customerId: customer.id, projectId: project.id, lines: line('6000.00') };
+    const notConnected = await issue(h, as, big);
+    expect(notConnected.status).toBe(409);
+    expect((await read(notConnected)).error.details).toMatchObject({ reason: 'TAX_AUTHORITY_NOT_CONNECTED' });
+    expect((await h.app.request(`/admin/v1/organizations/${firm.organizationId}/malafat-delegation`, json({ enabled: true, returnHosts: ['https://office.malafat.app'] }, ADMIN))).status).toBeLessThan(500);
+    const conn = await connectDelegated(h, partner, firm);
+    const startedRes = await h.app.request('/v1/issuing/tax-authority/connect', json({ returnTo: 'https://office.malafat.app/admin/settings/invoicing' }, await asPartnerFromMalafat(h, firm, partner, conn, stepUpKey)));
+    expect(startedRes.status, await startedRes.clone().text()).toBe(200);
+    const state = new URL((await read(startedRes)).authorizeUrl).searchParams.get('state')!;
+    expect((await h.app.request(`/v1/issuing/tax-authority/callback?code=good-code&state=${encodeURIComponent(state)}`)).status).toBe(302);
+    const res = await issue(h, as, big);
+    expect(res.status, await res.clone().text()).toBe(201);
+    expect(await read(res)).toMatchObject({ allocationNumber: '000100001', projectId: project.id });
+    expect(client.approvals).toHaveLength(1);
   });
 });

@@ -237,14 +237,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.110.0': '36b19d1f19877d640ccc13c7181b1c6737c36d2d2881402af4384881b6215527',
   // MUT-1368 merge: the epic's branches each claimed 2.110.0 for their own events; the union is 2.111.0 (accountant_plan_subscribed, coverage_ending_viewed, office_set_up, office_member_invited, office_member_joined, team_access_granted, client_alert_routed, trial_started).
   '2.111.0': 'f354c54a723d4c03716eb22c448238f971d9da0d4966d1014ab019c954102b2b',
-  // MUT-725, MUT-726 (epic MUT-713, ADR-513): `serverEvents` documents firm_document_issued (doc_type, surface, managed_by), issuing_refused (reason, surface) and issuing_setup_changed (managed_by, field).
-  '2.112.0': '8c4c0b8946e376709f3244d2b0146524d7a412c8c8f8d27d63a4a14e1c1133f0',
-  // MUT-1740 (epic MUT-713): `serverEvents` documents firm_brand_synced (field_count, images_changed).
-  '2.113.0': '44ba9094e07fedc366875cc232a0eea0e9082383c88a273545f4e70b01d48488',
-  // MUT-1739 merge: firm_document_opened (doc_type, surface) joins the union.
-  '2.114.0': '2b9c4af35c5f604d3e877d2bedbd545de162afe65385abb382d0a4d8cd224058',
+  // MUT-725, MUT-726, MUT-1739, MUT-1740 (epic MUT-713, ADR-513): `serverEvents` documents firm_brand_synced (field_count, images_changed), firm_document_opened (doc_type, surface), firm_document_issued (doc_type, surface, managed_by), issuing_refused (reason, surface) and issuing_setup_changed (managed_by, field).
+  '2.112.0': '5753eb2a873dc64866f33f9350197a3760e7bf9ed97928f480579031488c5e20',
   // MUT-727 (epic MUT-713): `events` documents malafat_fix_opened (item, source, place) and malafat_setup_returned (missing_before, missing_after).
-  '2.115.0': 'ae0c656adf4ade10b72b1a855036ab16168767a1270da8db66523f1a0d9e35bf',
+  '2.113.0': '1bb71127ce5d0ee0c5d17d48323f5cf428c58ef3d7129b678685dc9be1e435fd',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

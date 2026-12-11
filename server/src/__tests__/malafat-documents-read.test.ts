@@ -5,6 +5,7 @@ import { documentViewLinkPath } from '../issuing/send.js';
 import { inspectPdf, pageText } from '../issuing/pdf/__tests__/pdf-inspection.js';
 import { devDocumentSigner } from '../issuing/pdf/sign/index.js';
 import { connectDelegated, delegatedHarness, lawyer, malafatFirm } from './helpers/delegated.js';
+import { setUpFromMalafat } from './helpers/malafat-issuing.js';
 import { json, read } from './helpers/oauth-agent.js';
 
 /**
@@ -15,7 +16,6 @@ import { json, read } from './helpers/oauth-agent.js';
 
 let n = 0;
 const idem = () => ({ 'idempotency-key': `key-${++n}-${Math.random().toString(36).slice(2, 10)}` });
-const ISSUER = { legalName: 'Sader Law Office', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' };
 const SEC = 1000;
 
 async function setup(options: { role?: MalafatRole } = {}) {
@@ -26,8 +26,7 @@ async function setup(options: { role?: MalafatRole } = {}) {
   const conn = await connectDelegated(h, person, firm);
   const orgKey = { authorization: `Bearer ${firm.orgKey}` };
   const session = { ...partner.cookie, 'x-mutaba3a-profile': firm.organizationId };
-  expect((await h.app.request('/v1/issuer', json(ISSUER, session, 'PUT'))).status).toBe(200);
-  expect((await h.app.request('/v1/issuing/numbering', json({ alreadyIssuing: false }, session, 'PUT'))).status).toBe(200);
+  await setUpFromMalafat(h, firm, partner);
   const client = async (name: string) => {
     const externalId = `cust-${randomUUID()}`;
     const customer = await read(await h.app.request('/v1/customers', json({ name, externalReference: { provider: 'MALAFAT', externalId } }, { ...orgKey, ...idem() })));

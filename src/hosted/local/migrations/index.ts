@@ -398,6 +398,12 @@ export function addBooksCheckWindow(snapshot: StoredSnapshot): StoredSnapshot {
   return { ...snapshot, maps: { ...snapshot.maps, people: new Map([...people].map(([id, p]) => [id, { ...p, booksCheckWindow: null }])) } };
 }
 
+/** MUT-726, 37 → 38: a Malafat integration gains `returnHosts` (where a Tax Authority connect from Malafat may return); a device has no Malafat: none. */
+export function addReturnHosts(snapshot: StoredSnapshot): StoredSnapshot {
+  const ints = snapshot.maps.ints as Map<string, Omit<IntegrationRecord, 'returnHosts'>>;
+  return { ...snapshot, maps: { ...snapshot.maps, ints: new Map([...ints].map(([id, i]) => [id, { ...i, returnHosts: [] }])) } };
+}
+
 /**
  * MUT-960 (ADR-512), 36 → 37: the firm flag and its request are retired, so profiles drop `firmEnabledAt`,
  * `firmRequestedAt` and `firmRequestedByUserId` (a device never set them: an operator turned firm features on).
@@ -480,6 +486,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { from: 34, to: 35, migrate: addPaymentAccountIssuer },
   { from: 35, to: 36, migrate: addBooksCheckWindow },
   { from: 36, to: 37, migrate: dropFirmFields },
+  { from: 37, to: 38, migrate: addReturnHosts },
 ];
 
 /**
