@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ProfileMember } from '../../../api/client';
-import { defaultScope, hasManagers, managerChoices, managerName, matchesScope, officeOf } from '../managerRules';
+import { defaultScope, hasManagers, managedCounts, managerChoices, managerName, matchesScope, needsOfficeSetup, officeOf, officeOn, ownedBusinesses } from '../managerRules';
 
 const member = (over: Partial<ProfileMember>): ProfileMember => ({ name: 'Omar', role: 'BOOKKEEPER', malafatRole: null, pending: false, you: false, kind: 'member', userId: 'u1', ...over });
 
@@ -44,5 +44,30 @@ describe('manager rules (MUT-1552)', () => {
     expect(officeOf({ office: { profileId: 'p', role: 'OWNER' } })).toEqual({ profileId: 'p', role: 'OWNER' });
     expect(officeOf({ office: null })).toBeNull();
     expect(officeOf({})).toBeNull();
+  });
+
+  it('office set-up shows only for an approved accountant while the switch is on and no office exists (MUT-1551)', () => {
+    expect(officeOn({})).toBe(false);
+    expect(officeOn({ office: null })).toBe(true);
+    expect(needsOfficeSetup({ office: null }, true)).toBe(true);
+    expect(needsOfficeSetup({ office: null }, false)).toBe(false);
+    expect(needsOfficeSetup({}, true)).toBe(false);
+    expect(needsOfficeSetup({ office: { profileId: 'p', role: 'OWNER' } }, true)).toBe(false);
+  });
+
+  it('the offered profiles are the owned Business ones that are not an office yet', () => {
+    expect(
+      ownedBusinesses([
+        { id: 'a', name: 'Studio', type: 'BUSINESS', owned: true },
+        { id: 'b', name: 'Mine', type: 'PERSONAL', owned: true },
+        { id: 'c', name: 'Theirs', type: 'BUSINESS', owned: false },
+        { id: 'd', name: 'Office', type: 'BUSINESS', owned: true, accountantOffice: true },
+      ]),
+    ).toEqual([{ id: 'a', name: 'Studio' }]);
+  });
+
+  it('counts the clients each member manages', () => {
+    const rows = [{ client: { managerUserId: 'u1' } }, { client: { managerUserId: 'u1' } }, { client: { managerUserId: null } }, { client: null }];
+    expect(managedCounts(rows)).toEqual(new Map([['u1', 2]]));
   });
 });

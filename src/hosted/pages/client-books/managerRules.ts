@@ -42,3 +42,31 @@ export function managerChoices(members: readonly ProfileMember[]): Array<{ userI
 export function managerName(choices: ReadonlyArray<{ userId: string; name: string }>, userId: string | null | undefined): string | null {
   return userId ? (choices.find((c) => c.userId === userId)?.name ?? null) : null;
 }
+
+/** MUT-1551: ACCOUNTANT_OFFICE is on for this server when GET /v1/me carries `office` (null: on, none yet). */
+export function officeOn(me: unknown): boolean {
+  return (me as { office?: unknown } | undefined)?.office !== undefined;
+}
+
+/** The office set-up shows for an approved accountant while the switch is on and they have no office. */
+export function needsOfficeSetup(me: unknown, approved: boolean): boolean {
+  return approved && officeOn(me) && officeOf(me) === null;
+}
+
+/** The Business profiles the person owns that are not an office yet: the ones they can name as their office. */
+export function ownedBusinesses(profiles: ReadonlyArray<{ id: string; name: string; type: string; owned?: boolean | null; accountantOffice?: boolean | null }>): Array<{ id: string; name: string }> {
+  return profiles.filter((p) => p.type === 'BUSINESS' && p.owned === true && !p.accountantOffice).map((p) => ({ id: p.id, name: p.name }));
+}
+
+/** A new office's defaults (the app's home market); the profile's own settings change them. */
+export const OFFICE_DEFAULTS = { defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' } as const;
+
+/** How many clients each member manages, from the desk's rows. */
+export function managedCounts(items: ReadonlyArray<{ client: { managerUserId?: string | null } | null }>): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const row of items) {
+    const id = row.client?.managerUserId;
+    if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return counts;
+}

@@ -47,7 +47,8 @@ import { ClientNumbersRow, NumberRangesDrawer } from './ClientNumbers';
 import { changedByClientOf, registrationOf, sortRows, type DeskSort } from './clientIdentityRules';
 import { DeskList } from './DeskList';
 import { ManagerBar } from './ManagerBar';
-import { defaultScope, hasManagers, managerName, matchesScope, officeOf, type ManagerScope } from './managerRules';
+import { defaultScope, hasManagers, managerName, matchesScope, needsOfficeSetup, officeOf, ownedBusinesses, type ManagerScope } from './managerRules';
+import { OfficeSetupDrawer } from './OfficeSetupDrawer';
 import { useManagerChoices } from '../../data/clientManagerQueries';
 import { CountCell, Lit, MatchHint } from './DeskCells';
 import { fullIdQuery, matchedFieldEvent, matchedValue, type MatchField } from './clientSearch';
@@ -89,6 +90,7 @@ export function ClientBooksPage() {
   // MUT-1552: an office member's desk: My clients | All clients (staff open on theirs), a Manager column, and a partner's pickers.
   const office = officeOf(me);
   const [scope, setScope] = useState<ManagerScope>(() => defaultScope(office?.role));
+  const [settingUpOffice, setSettingUpOffice] = useState(false);
   const identityOn = clientIdentityOn(me);
   const summary = clientBooksOf(me);
   const [subscribing, setSubscribing] = useState(false);
@@ -236,8 +238,19 @@ export function ClientBooksPage() {
             {t('hosted.desk.identity.ranges.title')}
           </Button>
         )}
+        {!partnerView && !messagesView && office && (
+          <Link to="/p/$profileId/firm" params={{ profileId: office.profileId }} className="btn btn-secondary btn-md" data-testid="office-team-open">
+            {t('hosted.office.team')}
+          </Link>
+        )}
+        {!partnerView && !messagesView && approved && needsOfficeSetup(me, approved) && (
+          <Button type="button" variant="secondary" onClick={() => setSettingUpOffice(true)} data-testid="office-setup-open">
+            {t('hosted.office.setup.cta')}
+          </Button>
+        )}
         {!partnerView && !messagesView && addButton}
       </PageHeader>
+      {settingUpOffice && <OfficeSetupDrawer owned={ownedBusinesses(me.profiles)} onClose={() => setSettingUpOffice(false)} />}
       {(isPartner || messagesOn) && (
         <ClientBooksTabs
           view={partnerView ? 'partner' : messagesView ? 'messages' : 'clients'}

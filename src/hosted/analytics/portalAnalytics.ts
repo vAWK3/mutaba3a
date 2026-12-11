@@ -81,7 +81,7 @@ export type TaxIdentityEvent = 'tax_identity_answered' | 'tax_identity_later';
 export type ClientSearchEvent = 'client_search_used';
 /** MUT-1412 (contract 2.69.0): the accountant's client drawer and Full details (clientIdentityAnalytics.ts). */
 /** MUT-1552: an office partner's manager changes (contract 2.110.0). */
-export type ClientManagerEvent = 'client_manager_set' | 'client_manager_reassigned';
+export type ClientManagerEvent = 'client_manager_set' | 'client_manager_reassigned' | 'office_set_up' | 'office_member_invited' | 'office_member_joined';
 export type ClientIdentityEvent = 'client_drawer_opened' | 'client_details_opened' | 'client_number_set' | 'tax_identity_edited' | 'value_copied';
 export function trackClientSearch(matchedField: string, place: 'desk' | 'who'): void {
   void trackPortal('client_search_used', { matched_field: matchedField, place });

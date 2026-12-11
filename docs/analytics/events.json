@@ -371,6 +371,27 @@
         "moved": { "type": "integer", "description": "How many clients moved." }
       }
     },
+    "office_set_up": {
+      "emitters": ["portal"],
+      "description": "MUT-1551 (epic MUT-1368): an accountant named their office, when the server confirms it. No ids.",
+      "properties": {
+        "source": { "type": "enum", "values": ["new", "existing"], "description": "new = a new Business profile was created for the office; existing = one they own was named." }
+      }
+    },
+    "office_member_invited": {
+      "emitters": ["portal"],
+      "description": "MUT-1551: an office owner sent (or sent again) an invitation to join the office's team, when the server answers. Never the address.",
+      "properties": {
+        "role": { "type": "enum", "values": ["owner", "bookkeeper", "submitter"], "description": "The role the invitation offers, in lower case." }
+      }
+    },
+    "office_member_joined": {
+      "emitters": ["portal"],
+      "description": "MUT-1551: an invitee accepted an invitation to an accountant office's team.",
+      "properties": {
+        "role": { "type": "enum", "values": ["owner", "bookkeeper", "submitter"], "description": "The role they joined with, in lower case." }
+      }
+    },
     "client_search_used": {
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1408 (epic MUT-1400, contract 2.59.0): an accountant's search on the client books desk or in the send flow's Who step found a client; counted once per settled search. Never the query, a name or a number. MUT-1438 (contract 2.82.0): the phone sends it too; place is desk.",
