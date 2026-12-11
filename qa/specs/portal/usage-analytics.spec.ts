@@ -207,9 +207,10 @@ test('signing out sends nothing and keeps an accepted choice and the ID for the 
   });
 
   let before = 0;
-  await step('Sign out from You › Account: nothing is sent and the accepted choice stays on the browser', async () => {
-    before = analytics.requestCount();
+  await step('Sign out from Settings: nothing is sent and the accepted choice stays on the browser', async () => {
     await openYouEnd(page);
+    // Opening Settings counts its own usage (MUT-1577); signing out is what must send nothing
+    before = analytics.requestCount();
     await youRow(page, 'Sign out').click();
     await expect(page).toHaveURL(/\/sign-in\?reason=signed_out$/);
     await page.waitForTimeout(1_000);
