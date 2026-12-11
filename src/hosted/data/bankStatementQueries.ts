@@ -1,7 +1,6 @@
 import { useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, api, apiErrorReason, type StatementChoicesRequest, type StatementListItem, type StatementRead, type UpdateStatementReadRequest } from '../api/client';
-import { useLanguage } from '../../lib/i18n/core';
 import { profileKey } from '../session/me';
 import { useAttemptKey } from './attemptKey';
 import { invalidateExpenses } from './expenseQueries';
@@ -13,8 +12,8 @@ import { applyOptimistic } from './statementReview';
  * MUT-793/794 (epic MUT-790): the portal's bank-statement hooks. Everything keys under `['p', profileId, 'bank-statements', …]`
  * (and `needs-receipt`), so one invalidation refreshes a list. The list answering is how the portal learns the server
  * has statements on (a 404 means BANK_STATEMENTS is off, a 403 that this role has none): the Statements tab and the Home
- * links exist only then (ux.md F7). The portal ships in Arabic and English for this epic (Basel, 2026-12-03): the
- * Hebrew UI doesn't show it.
+ * links exist only then (ux.md F7). On for every language, Hebrew included (Basel, 2026-12-11; the Hebrew
+ * strings ship as drafted).
  */
 
 const LIST_STALE_MS = 15_000;
@@ -47,9 +46,7 @@ export function toReviewOf(items: readonly StatementListItem[]): StatementListIt
 }
 
 export function useStatementsAvailability(profileId: string): { availability: StatementsAvailability; toReview: StatementListItem[] } {
-  const { language } = useLanguage();
   const list = useStatementList(profileId);
-  if (language === 'he') return { availability: 'off', toReview: [] };
   if (list.isError && isOffError(list.error)) return { availability: 'off', toReview: [] };
   if (list.data) return { availability: 'on', toReview: toReviewOf(list.data) };
   if (list.isError) return { availability: 'on', toReview: [] };
