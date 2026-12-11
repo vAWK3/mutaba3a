@@ -9,6 +9,7 @@ All MTB3A changes are behind `MALAFAT_FIRM_ISSUING` (default off) and additive.
 | MAL-1608 Issue documents | MUT-725, MUT-1738 (step-up) | issue actions for Partners and Bookkeepers; register the step-up public key; sign `X-Malafat-Step-Up` per issuing call |
 | MAL-1609 Documents on client and matter | MUT-1739 | list by `externalCustomerId` / `externalProjectId`; open short-lived signed PDF links |
 | MAL-1670 Push firm details | MUT-1740 | on firm-details save, `PUT /v1/integration/firm-details` with the org key (`firm:write`) |
+| MAL-1671 Deep links | none (MUT-727/728 use them) | stable URLs for the invoicing setup, a client, a matter and add-client, built from the tenant host and Malafat uuids |
 
 ## Step-up assertion (MUT-1738)
 - Register: `PUT /v1/integration/step-up-key` with the org API key, body `{ jwk }` (EC P-256 public key, `kid`). The previous key stays valid 24 h.

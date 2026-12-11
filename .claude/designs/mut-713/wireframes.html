@@ -1,0 +1,682 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Malafat Firm Invoicing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#FCF6ED;--surface:#FFFCF7;--line:#E6E2ED;--field:#F4F2FB;--ink:#392F4B;--ink2:#564E68;
+  --primary:#795DBA;--accent:#5E439E;--onAccent:#FDF8F0;--lav:#E0D7FF;--lavInk:#4D387E;
+  --mint:#BAEBD4;--mintInk:#00513E;--rose:#FFCED5;--roseInk:#742B35;--butter:#F6E8B3;--butterInk:#67450A;
+  --peach:#FED4B9;--peachInk:#723300;--scrim:rgba(57,47,75,.28);--paper:#FFFFFF;
+  --shadow:0 18px 40px rgba(57,47,75,.16);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#221B2D;--surface:#2E273C;--line:#4B435A;--field:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;
+    --primary:#BCA9F7;--accent:#C8B7FF;--onAccent:#2B1F3F;--lav:#453A64;--lavInk:#DBCEFF;
+    --mint:#134E39;--mintInk:#A5E9CA;--rose:#62313A;--roseInk:#FFC2CB;--butter:#57451E;--butterInk:#F0DE99;
+    --peach:#5F371B;--peachInk:#FFCAA5;--scrim:rgba(0,0,0,.45);--paper:#F4EEE4;--shadow:0 18px 40px rgba(0,0,0,.45);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#221B2D;--surface:#2E273C;--line:#4B435A;--field:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;
+  --primary:#BCA9F7;--accent:#C8B7FF;--onAccent:#2B1F3F;--lav:#453A64;--lavInk:#DBCEFF;
+  --mint:#134E39;--mintInk:#A5E9CA;--rose:#62313A;--roseInk:#FFC2CB;--butter:#57451E;--butterInk:#F0DE99;
+  --peach:#5F371B;--peachInk:#FFCAA5;--scrim:rgba(0,0,0,.45);--paper:#F4EEE4;--shadow:0 18px 40px rgba(0,0,0,.45);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans Arabic",system-ui,sans-serif;}
+.num{font-family:"IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;unicode-bidi:isolate;direction:ltr;display:inline-block}
+button{font:inherit;color:inherit}
+a{color:var(--accent)}
+/* page chrome */
+.top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line);padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.top h1{font-size:17px;margin:0;font-weight:700}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:2px;background:var(--surface)}
+.seg button{border:0;background:none;padding:5px 12px;border-radius:999px;cursor:pointer;min-height:32px}
+.seg button[aria-pressed="true"]{background:var(--lav);color:var(--lavInk);font-weight:700}
+.screens{display:flex;flex-wrap:wrap;gap:6px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.screens button{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:6px 10px;cursor:pointer;font-size:13px}
+.screens button[aria-pressed="true"]{border-color:var(--primary);background:var(--lav);color:var(--lavInk);font-weight:700}
+.thesis{padding:12px 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;border-bottom:1px solid var(--line)}
+.thesis div{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:13px}
+.thesis b{display:block;font-size:12px;color:var(--ink2);font-weight:500}
+.thesis .rec{border-color:var(--mintInk)}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;padding:16px;align-items:start}
+@media (max-width:1180px){.stage{grid-template-columns:minmax(0,1fr)}}
+.label{font-size:12px;color:var(--ink2);margin:0 0 6px}
+.note{padding:0 16px 24px;font-size:13px;color:var(--ink2);max-width:1100px}
+.note li{margin:2px 0}
+/* desktop frame */
+.dwrap{overflow-x:auto;border-radius:16px}
+.desk{position:relative;min-width:860px;height:640px;background:var(--bg);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.chrome{display:flex;align-items:center;gap:10px;padding:12px 16px}
+.chip{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-weight:500;white-space:nowrap}
+.dot{width:10px;height:10px;border-radius:50%;background:#F5AB77}
+.pill{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:var(--surface);border:1px solid var(--line)}
+.pill span{padding:7px 14px;border-radius:999px;font-size:14px}
+.pill span.on{background:var(--lav);color:var(--lavInk);font-weight:700}
+.spacer{flex:1}
+.av{width:36px;height:36px;border-radius:50%;background:var(--lav);color:var(--lavInk);display:grid;place-items:center;font-size:13px;font-weight:700}
+.special{width:40px;height:40px;border-radius:50%;background:var(--butter);color:var(--butterInk);display:grid;place-items:center;font-size:12px}
+.main{padding:8px 28px}
+.main h2{font-size:20px;margin:6px 0 4px}
+.sub{color:var(--ink2);font-size:13px}
+.tabs{display:flex;gap:18px;border-bottom:1px solid var(--line);margin:10px 0 12px}
+.tabs span{padding:8px 0;font-size:14px;color:var(--ink2)}
+.tabs span.on{color:var(--accent);font-weight:700;box-shadow:inset 0 -2px 0 var(--accent)}
+table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:14px}
+th{font-weight:500;color:var(--ink2);text-align:start;font-size:12px;padding:8px 12px;border-bottom:1px solid var(--line)}
+td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 16px;border-radius:12px;border:1px solid transparent;background:var(--accent);color:var(--onAccent);font-weight:700;cursor:pointer;white-space:nowrap}
+.btn.sec{background:var(--surface);color:var(--ink);border-color:var(--line);font-weight:500}
+.btn.sm{min-height:32px;padding:0 10px;font-size:13px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.lnk{background:none;border:0;color:var(--accent);cursor:pointer;padding:0;min-height:32px;font-weight:500;text-decoration:underline;text-underline-offset:3px}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:500;background:var(--field);color:var(--ink2);white-space:nowrap}
+.b-ok{background:var(--mint);color:var(--mintInk)}
+.b-warn{background:var(--butter);color:var(--butterInk)}
+.b-err{background:var(--rose);color:var(--roseInk)}
+.b-lav{background:var(--lav);color:var(--lavInk)}
+.ic{display:inline-block;width:18px;height:18px;border:1.5px dashed var(--ink2);border-radius:5px;vertical-align:-4px;opacity:.7;flex:none}
+.ic.lg{width:28px;height:28px}
+.mm{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;border:1.5px dashed var(--peachInk);color:var(--peachInk);font-size:9px;font-weight:700;flex:none}
+.scrim{position:absolute;inset:0;background:var(--scrim)}
+.drawer{position:absolute;top:0;bottom:0;inset-inline-end:0;width:440px;background:var(--surface);box-shadow:var(--shadow);display:flex;flex-direction:column}
+.drawer.wide{width:560px}
+.dh{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.dh b{flex:1;font-size:16px}
+.x{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-size:14px;background:var(--bg)}
+.db{flex:1;overflow:auto;padding:14px 18px;display:flex;flex-direction:column;gap:12px}
+.df{border-top:1px solid var(--line);background:var(--bg);padding:12px 18px;display:flex;flex-direction:column;gap:8px}
+.df .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.final{font-size:12px;color:var(--ink2);margin:0}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:13px;color:var(--ink2)}
+.inp{min-height:40px;border:1px solid color-mix(in srgb,var(--line) 60%,var(--ink2));border-radius:12px;background:var(--field);padding:8px 12px;display:flex;align-items:center;gap:8px}
+.inp.ph{color:var(--ink2)}
+.inp.fixed{background:transparent;border-style:dashed}
+.inp.focus{outline:2px solid var(--primary);outline-offset:1px}
+.err{font-size:12px;color:var(--roseInk)}
+.hint{font-size:12px;color:var(--ink2)}
+.menu{border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:var(--shadow);overflow:hidden}
+.menu .opt{padding:9px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.menu .opt:last-child{border-bottom:0}
+.menu .opt:hover{background:var(--field)}
+.menu .opt small{display:block;color:var(--ink2);font-size:12px}
+.segc{display:flex;flex-wrap:wrap;gap:4px;padding:3px;border-radius:12px;background:var(--field)}
+.segc span{padding:6px 10px;border-radius:9px;font-size:13px}
+.segc span.on{background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.1);font-weight:700}
+.line{display:grid;grid-template-columns:1fr 70px 110px;gap:8px}
+.totals{display:grid;grid-template-columns:1fr auto;gap:2px 12px;font-size:14px;border-top:1px solid var(--line);padding-top:8px}
+.totals .g{font-weight:700}
+.banner{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;font-size:14px}
+.banner.warn{background:var(--butter);color:var(--butterInk)}
+.banner.err{background:var(--rose);color:var(--roseInk)}
+.banner.info{background:var(--lav);color:var(--lavInk)}
+.banner p{margin:0}
+.inert{opacity:.45;pointer-events:none;filter:saturate(.6)}
+.mhead{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg)}
+.mhead b{display:block}
+.mhead small{color:var(--ink2)}
+/* settings */
+.set{display:grid;grid-template-columns:220px minmax(0,1fr);gap:22px}
+.rows{border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}
+.rows .r{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:14px}
+.rows .r:last-child{border-bottom:0}
+.rows .r.cur{background:var(--lav);color:var(--lavInk);font-weight:700}
+.rows .r .v{margin-inline-start:auto;color:var(--ink2);font-size:12px;text-align:end}
+.chev::after{content:"›";margin-inline-start:6px;color:var(--ink2)}
+[dir="rtl"] .chev::after{content:"‹"}
+.managed{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-size:14px}
+.managed .grow{flex:1}
+.paper{background:var(--paper);color:#392F4B;border-radius:6px;border:1px solid var(--line);padding:14px;font-size:11px;box-shadow:0 4px 14px rgba(0,0,0,.08);min-height:190px}
+.paper .lp{width:34px;height:34px;border-radius:50%;border:1.5px dashed #564E68;display:grid;place-items:center;font-size:8px;color:#564E68}
+.paper .hdr{display:flex;gap:10px;align-items:center;border-bottom:2px solid #5E439E;padding-bottom:8px;margin-bottom:8px}
+.paper .bar{height:6px;background:#E6E2ED;border-radius:3px;margin:6px 0}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:18px;align-items:start}
+.steps .r .v .badge{margin-inline-start:6px}
+.section{margin-top:4px}
+.section h3{font-size:16px;margin:0 0 8px}
+.toast{position:absolute;bottom:16px;inset-inline-start:16px;background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 14px;font-size:13px;box-shadow:var(--shadow);max-width:360px}
+.toast small{display:block;opacity:.8}
+/* phone */
+.phone{width:360px;height:740px;border-radius:44px;border:10px solid #1d1726;background:var(--bg);position:relative;overflow:hidden;margin-inline:auto}
+.notch{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:110px;height:28px;border-radius:20px;background:#1d1726;z-index:9}
+.sb{height:44px;display:flex;align-items:flex-end;justify-content:space-between;padding:0 22px 4px;font-size:12px;font-weight:700}
+.pbar{display:flex;align-items:center;gap:8px;padding:6px 14px}
+.pbar .chip{height:36px;font-size:13px;padding:0 12px}
+.pt{font-size:22px;font-weight:700;padding:4px 16px 6px}
+.pbody{position:absolute;top:96px;bottom:74px;left:0;right:0;overflow:auto;padding:0 14px 14px;display:flex;flex-direction:column;gap:10px}
+.pbody.full{bottom:0}
+.tabbar{position:absolute;bottom:0;left:0;right:0;height:74px;border-top:1px solid var(--line);background:var(--surface);display:flex;justify-content:space-around;align-items:flex-start;padding-top:8px;font-size:11px;color:var(--ink2)}
+.tabbar span{display:flex;flex-direction:column;align-items:center;gap:3px}
+.tabbar span.on{color:var(--accent);font-weight:700}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:12px 14px}
+.card h4{margin:0 0 6px;font-size:13px;color:var(--ink2);font-weight:500}
+.prow{display:flex;align-items:center;gap:10px;min-height:48px;border-bottom:1px solid var(--line);padding:6px 0}
+.prow:last-child{border-bottom:0}
+.prow .t{flex:1;min-width:0}
+.prow .t b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prow .t small{color:var(--ink2);font-size:12px}
+.pin{position:absolute;bottom:0;left:0;right:0;padding:10px 14px 24px;background:var(--bg);border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.pin .btn{width:100%;min-height:48px}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--surface);border-radius:22px 22px 0 0;box-shadow:var(--shadow);padding:8px 16px 26px;display:flex;flex-direction:column;gap:10px;max-height:82%;overflow:auto}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:2px auto 4px}
+.navt{display:flex;align-items:center;gap:8px;padding:6px 10px}
+.navt b{flex:1;text-align:center;font-size:16px}
+.back{width:32px;height:32px;display:grid;place-items:center}
+.back::after{content:"‹"}
+[dir="rtl"] .back::after{content:"›"}
+.ptoast{position:absolute;left:12px;right:12px;bottom:86px;background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 12px;font-size:13px;display:flex;gap:10px;align-items:center}
+.ptoast .grow{flex:1}
+.ptoast .lnk{color:var(--lav)}
+.hl{outline:2px solid var(--primary);outline-offset:2px;border-radius:10px}
+.mini{font-size:12px;color:var(--ink2)}
+.phone .scrim{z-index:5}.phone .sheet{z-index:6}.phone .ptoast{z-index:4}
+.flash{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50}
+.flash.on{opacity:1}
+@media (prefers-reduced-motion: reduce){.flash{transition:none}}
+@media (max-width:420px){.phone{transform:scale(.9);transform-origin:top center;margin-bottom:-74px}}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1 id="ttl">MUT-713 · Invoicing on Malafat firms</h1>
+  <span class="seg" role="group" aria-label="Alternative" id="altSeg"></span>
+  <span class="seg" role="group" aria-label="Language" id="langSeg"></span>
+  <span class="seg" role="group" aria-label="Theme" id="themeSeg"></span>
+</div>
+<div class="screens" id="screens" role="group" aria-label="Screen"></div>
+<div class="thesis" id="thesis"></div>
+<div class="stage">
+  <div><p class="label" id="lblDesk"></p><div class="dwrap"><div class="desk" id="desk"></div></div></div>
+  <div><p class="label" id="lblPhone"></p><div class="phone" id="phoneF"></div></div>
+</div>
+<div class="note" id="note"></div>
+<div class="flash" id="flash" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+  var S = { alt: 'A', screen: 'setup', lang: 'ar', theme: 'light' };
+
+  var L = {
+    en: {
+      firm: 'Sader Law Office', home: 'Home', income: 'Income', expenses: 'Expenses', customers: 'Customers', more: 'More',
+      owed: 'Owed', documents: 'Documents', issued: 'Issued', files: 'Files', issueDoc: 'Issue a document',
+      colDoc: 'Document', colClient: 'Client', colMatter: 'Matter', colDate: 'Date', colAmount: 'Amount', colDue: 'Due', colStatus: 'Status',
+      client: 'Client', matter: 'Matter', matterSearch: 'Search matters', clientSearch: 'Search by name or number',
+      matterRequired: 'Choose the matter.', clientNotListed: 'Not listed? Add the client in Malafat.',
+      type: 'Document type', tInv: 'Tax invoice', tInvRec: 'Tax invoice-receipt', tRec: 'Receipt', tCredit: 'Credit note',
+      lines: 'Lines', desc: 'Description', qty: 'Qty', price: 'Price', net: 'Total before VAT', vat: 'VAT 18%', gross: 'Total',
+      date: 'Document date', final: 'An issued document cannot be edited; it is corrected by a credit note.',
+      preview: 'Preview the PDF', issueInv: 'Issue the tax invoice', cancel: 'Cancel', issueT: 'Issue a document',
+      managed: 'Managed in Malafat', openMal: 'Open in Malafat', ready: 'Ready to issue', unfinished: 'Setup unfinished in Malafat',
+      missing: 'Missing: Numbering', updated: 'Updated in Malafat 11 Dec, 14:05 · from the next document',
+      invoicing: 'Invoicing', sDetails: 'Business details', sLogo: 'Logo', sDefaults: 'Style and defaults', sNumbering: 'Numbering', sTA: 'Tax Authority',
+      complete: 'Complete', notYet: 'Not set', nextNo: 'Next number', taConn: 'Connected to the Tax Authority until 30 Jun 2027.',
+      details: 'Details', owners: 'Owners', accountant: 'Accountant', firmRow: 'Firm', members: 'Members', categories: 'Categories',
+      settingsOf: 'Sader Law Office', dealer: 'Licensed dealer', addr: '112 Paulus VI St, Nazareth',
+      styleVal: 'Classic · blue ink · Hebrew · prices include VAT · 30 days', logoSet: 'Set',
+      membersVal: '6 people', office: 'Office', malafatSec: 'Malafat',
+      twoStep: 'Two-step sign-in is required to issue documents.', setUp2: 'Set up two-step sign-in', twoShort: 'Two-step sign-in needed',
+      invoiced: 'Invoiced in tax invoice 1042. Corrected by a credit note.', credit: 'Issue a credit note',
+      issuedTitle: 'Tax invoice 1043 was issued', awaitingAlloc: 'Awaiting allocation number', download: 'Download the original', send: 'Send',
+      similar: 'Issue a similar document', unreachable: "MTB3A couldn't be reached. Nothing was issued.", retry: 'Try again',
+      recordPay: 'Record payment', issue: 'Issue', matters: 'Matters', agreed: 'Agreed', billed: 'Billed', received: 'Received', outstanding: 'Outstanding',
+      noDocsSub: 'Owed and Received only', recent: 'Recent', allMatters: 'All matters', whichMatter: 'Which matter?',
+      opensTab: 'Opens Malafat in a new tab', profile: 'Profile', you: 'You', capture: 'Capture', newDoc: 'New document', change: 'Change',
+      fixed: 'From the Owed', retainerDec: 'Retainer, December', hearing: 'Hearing fee, 4 Dec', stage2: 'Stage 2 fee',
+      overdue: 'Overdue', dueOn: 'Due', invBadge: 'Invoiced', paidOn: 'Paid', viewing: 'Viewing as',
+      partner: 'Leila Sader · Partner', bookkeeper: 'Mona Haddad · Bookkeeper', associate: 'Yousef Zoabi · Associate'
+    },
+    ar: {
+      firm: 'مكتب صادر للمحاماة', home: 'الرئيسية', income: 'الدخل', expenses: 'المصاريف', customers: 'الزبائن', more: 'المزيد',
+      owed: 'المستحق', documents: 'المستندات', issued: 'الصادرة', files: 'الملفات', issueDoc: 'إصدار مستند',
+      colDoc: 'المستند', colClient: 'الزبون', colMatter: 'الملف', colDate: 'التاريخ', colAmount: 'المبلغ', colDue: 'الاستحقاق', colStatus: 'الحالة',
+      client: 'الزبون', matter: 'الملف', matterSearch: 'ابحث عن ملف', clientSearch: 'ابحث بالاسم أو بالرقم',
+      matterRequired: 'اختر الملف.', clientNotListed: 'الزبون غير موجود؟ أضفه في Malafat.',
+      type: 'نوع المستند', tInv: 'فاتورة ضريبية', tInvRec: 'فاتورة ضريبية وإيصال', tRec: 'إيصال', tCredit: 'إشعار دائن',
+      lines: 'البنود', desc: 'الوصف', qty: 'الكمية', price: 'السعر', net: 'المجموع قبل الضريبة', vat: 'ضريبة القيمة المضافة 18%', gross: 'المجموع',
+      date: 'تاريخ المستند', final: 'لا يمكن تعديل المستند بعد إصداره، ويُصحَّح بإشعار دائن.',
+      preview: 'معاينة ملف PDF', issueInv: 'إصدار الفاتورة الضريبية', cancel: 'إلغاء', issueT: 'إصدار مستند',
+      managed: 'يُدار في Malafat', openMal: 'فتح في Malafat', ready: 'جاهز للإصدار', unfinished: 'الإعداد غير مكتمل في Malafat',
+      missing: 'ينقص: الترقيم', updated: 'حُدِّث في Malafat ‏11 كانون الأول، 14:05 · من المستند التالي',
+      invoicing: 'الفوترة', sDetails: 'بيانات المصلحة', sLogo: 'الشعار', sDefaults: 'مظهر المستندات وإعداداتها', sNumbering: 'الترقيم', sTA: 'سلطة الضرائب',
+      complete: 'مكتملة', notYet: 'غير محدد', nextNo: 'الرقم التالي', taConn: 'مرتبط بسلطة الضرائب حتى 30 حزيران 2027.',
+      details: 'التفاصيل', owners: 'المالكون', accountant: 'المحاسب الخارجي', firmRow: 'المكتب', members: 'الأعضاء', categories: 'الفئات',
+      settingsOf: 'مكتب صادر للمحاماة', dealer: 'مشتغل مرخّص', addr: 'شارع بولس السادس 112، الناصرة',
+      styleVal: 'كلاسيكي · حبر أزرق · عبري · الأسعار تشمل الضريبة · 30 يوماً', logoSet: 'مضاف',
+      membersVal: '6 أشخاص', office: 'المكتب', malafatSec: 'Malafat',
+      twoStep: 'الدخول بخطوتين مطلوب لإصدار المستندات.', setUp2: 'إعداد الدخول بخطوتين', twoShort: 'يلزم الدخول بخطوتين',
+      invoiced: 'صدرت عنه الفاتورة الضريبية 1042، ويُصحَّح بإشعار دائن.', credit: 'إصدار إشعار دائن',
+      issuedTitle: 'صدرت الفاتورة الضريبية 1043', awaitingAlloc: 'بانتظار رقم التخصيص', download: 'تحميل النسخة الأصلية', send: 'إرسال',
+      similar: 'إصدار مستند مماثل', unreachable: 'تعذّر الوصول إلى متابعة. لم يصدر أي مستند.', retry: 'إعادة المحاولة',
+      recordPay: 'تسجيل دفعة', issue: 'إصدار', matters: 'الملفات', agreed: 'المتفق عليه', billed: 'المفوتر', received: 'المقبوض', outstanding: 'المتبقي',
+      noDocsSub: 'المستحق والمقبوض فقط', recent: 'الأخيرة', allMatters: 'كل الملفات', whichMatter: 'أي ملف؟',
+      opensTab: 'يفتح Malafat في نافذة جديدة', profile: 'الملف الشخصي', you: 'أنت', capture: 'تسجيل', newDoc: 'مستند جديد', change: 'تغيير',
+      fixed: 'من المستحق', retainerDec: 'أتعاب شهرية، كانون الأول', hearing: 'أتعاب جلسة 4 كانون الأول', stage2: 'أتعاب المرحلة الثانية',
+      overdue: 'متأخر', dueOn: 'يستحق', invBadge: 'مفوتر', paidOn: 'مدفوع', viewing: 'العرض بصفة',
+      partner: 'ليلى صادر · شريك', bookkeeper: 'منى حداد · محاسب', associate: 'يوسف زعبي · شريك مشارك'
+    }
+  };
+  function t(k) { var v = L[S.lang][k]; return v === undefined ? k : v; }
+  function ar() { return S.lang === 'ar'; }
+  function money(n) { return '<span class="num">₪' + n + '</span>'; }
+
+  var M = {
+    m1: { en: 'Khoury v. Insurer · 2026/114', ar: 'خوري ضد شركة التأمين · 2026/114', c: 'c1' },
+    m2: { en: 'Khoury · Land registration · 2026/131', ar: 'خوري · تسجيل أرض · 2026/131', c: 'c1' },
+    m3: { en: 'Al-Jalil · Construction contract · 2026/087', ar: 'الجليل · عقد مقاولة · 2026/087', c: 'c2' },
+    m4: { en: 'Al-Jalil · Debt collection · 2025/302', ar: 'الجليل · تحصيل ديون · 2025/302', c: 'c2' },
+    m5: { en: 'Odeh · Estate · 2026/140', ar: 'عودة · حصر إرث · 2026/140', c: 'c3' }
+  };
+  var C = {
+    c1: { en: 'Sami Khoury', ar: 'سامي خوري' },
+    c2: { en: 'Al-Jalil Construction Ltd', ar: 'الجليل للإنشاءات م.ض' },
+    c3: { en: 'Rana Odeh', ar: 'رنا عودة' }
+  };
+  function mn(id) { return M[id][S.lang]; }
+  function cn(id) { return C[id][S.lang]; }
+  var D = {
+    d9: { en: '9 Dec', ar: '9 كانون الأول' }, d4: { en: '4 Dec', ar: '4 كانون الأول' }, d1: { en: '1 Dec', ar: '1 كانون الأول' },
+    d28: { en: '28 Nov', ar: '28 تشرين الثاني' }, d15: { en: '15 Dec', ar: '15 كانون الأول' }, d18: { en: '18 Dec', ar: '18 كانون الأول' },
+    d2: { en: '2 Dec', ar: '2 كانون الأول' }, d11: { en: '11 Dec 2026', ar: '11 كانون الأول 2026' }
+  };
+  function d(k) { return D[k][S.lang]; }
+
+  var SCREENS = [
+    ['setup', { en: '1 · Setup read-only', ar: '1 · الإعداد للقراءة' }],
+    ['setupTodo', { en: '2 · Setup unfinished', ar: '2 · إعداد غير مكتمل' }],
+    ['start', { en: '3 · Start free-standing', ar: '3 · مستند مستقل' }],
+    ['ready', { en: '4 · Ready to issue', ar: '4 · جاهز للإصدار' }],
+    ['twoStep', { en: '5 · Two-step off', ar: '5 · الخطوتان غير مفعّلتين' }],
+    ['setupBlocked', { en: '6 · Issue: setup unfinished', ar: '6 · إصدار: إعداد ناقص' }],
+    ['invoiced', { en: '7 · Invoiced record', ar: '7 · قيد مفوتر' }],
+    ['issued', { en: '8 · Issued', ar: '8 · صدر' }],
+    ['submitter', { en: '9 · Associate (submitter)', ar: '9 · شريك مشارك' }],
+    ['offline', { en: '10 · Unreachable', ar: '10 · تعذّر الاتصال' }]
+  ];
+
+  var ALTS = {
+    A: {
+      name: { en: 'A · In place', ar: 'أ · في مكانه' },
+      thesis: { en: 'Everything stays where it already is; on a Malafat firm the familiar screens only say different things.', ar: 'كل شيء في مكانه المعتاد؛ على مكتب Malafat تتغيّر الكلمات فقط.' },
+      d1: { en: 'Setup: the Invoicing section in its usual row, the five steps and the letterhead read-only, "Managed in Malafat" on top.', ar: 'الإعداد: قسم الفوترة في مكانه، الخطوات الخمس والترويسة للقراءة فقط، و«يُدار في Malafat» في أعلاه.' },
+      d2: { en: 'Free-standing: Documents › Issue a document; Client then Matter (picking a matter fills the client).', ar: 'مستند مستقل: المستندات › إصدار مستند؛ الزبون ثم الملف (اختيار الملف يملأ الزبون).' },
+      d3: { en: 'Unavailable: the drawer opens, the banner at the top says why, the form is inert, the footer is the fix.', ar: 'غير متاح: يفتح الدرج، الشريط في أعلاه يقول السبب، النموذج معطّل، والزر في الأسفل هو الحل.' },
+      costs: { en: 'Learns from: MUT-570/646 as built; Morning keeps settings in one place. Costs: a drawer may open only to say "not yet".', ar: 'مستلهم من: MUT-570/646 كما بُنيت؛ Morning. الكلفة: قد يفتح الدرج فقط ليقول «ليس بعد».' }
+    },
+    B: {
+      name: { en: 'B · On the matter', ar: 'ب · من الملف' },
+      thesis: { en: 'Issuing starts from the matter, and every Issue action says why before you press it.', ar: 'الإصدار يبدأ من الملف، وكل زر إصدار يقول السبب قبل الضغط.' },
+      d1: { en: 'Setup: one status row "Ready to issue · Managed in Malafat"; it opens a read-only drawer (phone: a sheet).', ar: 'الإعداد: سطر حالة واحد «جاهز للإصدار · يُدار في Malafat» يفتح درجاً للقراءة (الهاتف: لوحة).' },
+      d2: { en: 'Free-standing: Customers › client › Matters, the matter row\'s Issue; client and matter fixed.', ar: 'مستند مستقل: الزبائن › الزبون › الملفات، زر «إصدار» في صف الملف؛ الزبون والملف ثابتان.' },
+      d3: { en: 'Unavailable: the Issue action itself reads the reason and goes straight to the fix; the drawer never opens blocked.', ar: 'غير متاح: زر الإصدار نفسه يقول السبب ويأخذ إلى الحل مباشرة؛ الدرج لا يفتح وهو مقفل.' },
+      costs: { en: 'Learns from: Clio (bill from the matter); MUT-722 kept in place. Costs: two entry paths; a 375 px row has little room for a reason.', ar: 'مستلهم من: Clio؛ MUT-722. الكلفة: طريقان للدخول؛ صف الهاتف ضيق على السبب.' }
+    },
+    C: {
+      name: { en: 'C · One Malafat place', ar: 'ج · مكان واحد لـ Malafat' },
+      thesis: { en: 'One place says "this belongs to Malafat"; issuing is matter-first, and nothing stops you writing.', ar: 'مكان واحد يقول «هذا يتبع Malafat»؛ الإصدار يبدأ بالملف، ولا شيء يمنعك من الكتابة.' },
+      d1: { en: 'Setup: no Invoicing row; one "Malafat" section groups office details, members and invoicing, one Open in Malafat.', ar: 'الإعداد: لا صف فوترة؛ قسم «Malafat» واحد يجمع بيانات المكتب والأعضاء والفوترة، مع «فتح في Malafat» واحد.' },
+      d2: { en: 'Free-standing: Documents › Issue a document opens on a matter search; the client follows.', ar: 'مستند مستقل: المستندات › إصدار مستند يفتح على البحث عن ملف؛ الزبون يتبعه.' },
+      d3: { en: 'Unavailable: the drawer is fully usable; the footer states the reason, its primary is the fix, then Issue.', ar: 'غير متاح: الدرج قابل للتعبئة كاملاً؛ الأسفل يقول السبب والزر الرئيسي هو الحل، ثم الإصدار.' },
+      costs: { en: 'Learns from: PracticePanther (one record shown once); MUT-710 resume. Costs: a bookkeeper may write a document that cannot go out yet.', ar: 'مستلهم من: PracticePanther؛ MUT-710. الكلفة: قد يكتب المحاسب مستنداً لا يمكن إصداره بعد.' }
+    }
+  };
+
+  /* ---------- shared bits ---------- */
+  function slot(label) { return '<span class="ic" title="[icon slot: ' + label + ']" aria-hidden="true"></span>'; }
+  function mm() { return '<span class="mm" title="MalafatMark (existing)" aria-hidden="true">M</span>'; }
+  function managedLine(extra) {
+    return '<div class="managed">' + mm() + '<b class="grow">' + t('managed') + (extra ? ' · <span class="badge ' + extra[1] + '">' + extra[0] + '</span>' : '') + '</b>' +
+      '<button class="lnk" data-flash="opensTab">' + t('openMal') + ' ' + slot('external-link') + '</button></div>';
+  }
+  function chrome(active) {
+    var tabs = ['home', 'income', 'expenses', 'customers'].map(function (k) { return '<span class="' + (k === active ? 'on' : '') + '">' + t(k) + '</span>'; }).join('');
+    return '<div class="chrome"><span class="chip"><span class="dot"></span>' + t('firm') + ' ▾</span><span class="pill">' + tabs + '</span><span class="special">✦</span><span class="spacer"></span><span class="av">ل</span></div>';
+  }
+  function paper() {
+    return '<div class="paper" aria-label="letterhead"><div class="hdr"><span class="lp">LOGO</span><div><b>' + L.ar.firm + '</b><br>' + L.ar.addr + '<br><span class="num">515284931</span></div></div>' +
+      '<div class="bar" style="width:60%"></div><div class="bar"></div><div class="bar" style="width:80%"></div><div class="bar" style="width:40%"></div></div>';
+  }
+  function stepRows(todo) {
+    var rows = [
+      [t('sDetails'), t('firm') + ' · ' + t('dealer') + ' <span class="num">515284931</span>', 'b-ok', t('complete')],
+      [t('sLogo'), t('logoSet'), 'b-ok', t('complete')],
+      [t('sDefaults'), t('styleVal'), 'b-ok', t('complete')],
+      todo ? [t('sNumbering'), '—', 'b-warn', t('notYet')] : [t('sNumbering'), t('tInv') + ' <span class="num">1043</span> · ' + t('tRec') + ' <span class="num">2218</span> · ' + t('tCredit') + ' <span class="num">3009</span>', 'b-ok', t('complete')],
+      todo ? [t('sTA'), '—', 'b-warn', t('notYet')] : [t('sTA'), t('taConn'), 'b-ok', t('complete')]
+    ];
+    return '<div class="rows steps">' + rows.map(function (r) {
+      return '<div class="r" style="align-items:flex-start;flex-direction:column;gap:2px"><div style="display:flex;width:100%;align-items:center;gap:8px">' + slot('lock') + '<b style="flex:1">' + r[0] + '</b><span class="badge ' + r[2] + '">' + r[3] + '</span></div><span class="mini">' + r[1] + '</span></div>';
+    }).join('') + '</div>';
+  }
+
+  /* ---------- desktop pages ---------- */
+  function settingsNav(cur) {
+    var items = S.alt === 'C'
+      ? ['details', 'malafatSec', 'accountant', 'firmRow', 'categories']
+      : ['details', 'sDetails', 'owners', 'accountant', 'invoicing', 'firmRow', 'members', 'categories'];
+    return '<div class="rows">' + items.map(function (k) {
+      var v = '';
+      if (S.alt === 'B' && k === 'invoicing') v = '<span class="v">' + (S.screen === 'setupTodo' ? t('unfinished') : t('ready')) + '</span>';
+      return '<div class="r ' + (k === cur ? 'cur' : '') + '">' + t(k) + v + '</div>';
+    }).join('') + '</div>';
+  }
+  function deskSettings() {
+    var todo = S.screen === 'setupTodo';
+    var status = todo ? [t('unfinished') + ' · ' + t('missing'), 'b-warn'] : [t('ready'), 'b-ok'];
+    var head = chrome('') + '<div class="main"><h2>' + t('settingsOf') + '</h2><p class="sub">' + t('viewing') + ': ' + t('bookkeeper') + '</p>';
+    if (S.alt === 'A') {
+      return head + '<div class="set">' + settingsNav('invoicing') + '<div class="section"><h3>' + t('invoicing') + '</h3>' + managedLine(status) +
+        (todo ? '' : '<p class="hint" style="margin:6px 2px">' + t('updated') + '</p>') +
+        '<div class="cols" style="margin-top:10px">' + stepRows(todo) + paper() + '</div></div></div></div>';
+    }
+    if (S.alt === 'B') {
+      var body = '<div class="set">' + settingsNav('invoicing') + '<div class="section"><h3>' + t('details') + '</h3><div class="rows"><div class="r">' + t('firm') + '</div><div class="r">' + t('addr') + '</div></div></div></div></div>';
+      var dr = '<div class="scrim"></div><div class="drawer"><div class="dh">' + slot('lock') + '<b>' + t('invoicing') + '</b><span class="x">✕</span></div><div class="db">' +
+        managedLine(status) + (todo ? '' : '<p class="hint" style="margin:0">' + t('updated') + '</p>') + paper() +
+        '<div class="rows">' +
+        '<div class="r">' + t('sDetails') + '<span class="v">' + t('dealer') + ' <span class="num">515284931</span></span></div>' +
+        '<div class="r">' + t('nextNo') + '<span class="v">' + (todo ? '<span class="badge b-warn">' + t('notYet') + '</span>' : t('tInv') + ' <span class="num">1043</span>') + '</span></div>' +
+        '<div class="r">' + t('sTA') + '<span class="v">' + (todo ? '<span class="badge b-warn">' + t('notYet') + '</span>' : '<span class="badge b-ok">' + t('complete') + '</span>') + '</span></div>' +
+        '</div></div><div class="df"><div class="row"><button class="btn" data-flash="opensTab">' + t('openMal') + '</button></div></div></div>';
+      return head + body + dr;
+    }
+    // C
+    return head + '<div class="set">' + settingsNav('malafatSec') + '<div class="section"><h3>Malafat</h3>' + managedLine(null) +
+      '<div class="rows" style="margin-top:10px">' +
+      '<div class="r" style="flex-direction:column;align-items:flex-start"><b>' + t('office') + '</b><span class="mini">' + t('firm') + ' · ' + t('dealer') + ' <span class="num">515284931</span> · ' + t('addr') + '</span>' + (todo ? '' : '<span class="mini">' + t('updated') + '</span>') + '</div>' +
+      '<div class="r"><b>' + t('members') + '</b><span class="v">' + t('membersVal') + '</span></div>' +
+      '<div class="r" style="flex-direction:column;align-items:flex-start;gap:6px"><div style="display:flex;width:100%"><b style="flex:1">' + t('invoicing') + '</b><span class="badge ' + status[1] + '">' + status[0] + '</span></div>' +
+      '<span class="mini">' + (todo ? t('sNumbering') + ' · ' + t('sTA') + ': ' + t('notYet') : t('nextNo') + ': ' + t('tInv') + ' <span class="num">1043</span> · ' + t('taConn')) + '</span></div>' +
+      '</div><div style="max-width:260px;margin-top:10px">' + paper() + '</div></div></div></div>';
+  }
+
+  function docsTable(withIssueBtn, reason) {
+    var rows = [
+      [t('tInv') + ' <span class="num">1042</span>', cn('c1'), mn('m1'), d('d9'), money('3,540.00')],
+      [t('tInvRec') + ' <span class="num">1041</span>', cn('c3'), mn('m5'), d('d4'), money('2,360.00')],
+      [t('tRec') + ' <span class="num">2217</span>', cn('c2'), mn('m4'), d('d1'), money('11,800.00')],
+      [t('tCredit') + ' <span class="num">3008</span>', cn('c2'), mn('m4'), d('d28'), money('1,180.00')]
+    ];
+    var btn = '';
+    if (withIssueBtn) {
+      if (reason) {
+        btn = '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><button class="btn" data-go="' + (reason === 'two' ? 'fix2' : 'fixSetup') + '">' + t('issueDoc') + '</button><span class="mini">' + (reason === 'two' ? t('twoShort') + ' · <button class="lnk" data-go="fix2">' + t('setUp2') + '</button>' : t('unfinished') + ' · <button class="lnk" data-flash="opensTab">' + t('openMal') + '</button>') + '</span></div>';
+      } else btn = '<button class="btn" data-go="start">' + t('issueDoc') + '</button>';
+    }
+    return '<div style="display:flex;align-items:flex-end;gap:12px"><div style="flex:1"><h2>' + t('income') + '</h2></div>' + btn + '</div>' +
+      '<div class="tabs"><span>' + t('owed') + '</span><span class="on">' + t('documents') + '</span></div>' +
+      '<table><thead><tr><th>' + t('colDoc') + '</th><th>' + t('colClient') + '</th><th>' + t('colMatter') + '</th><th>' + t('colDate') + '</th><th>' + t('colAmount') + '</th></tr></thead><tbody>' +
+      rows.map(function (r) { return '<tr><td>' + slot('document type') + ' ' + r[0] + '</td><td>' + r[1] + '</td><td class="mini">' + r[2] + '</td><td>' + r[3] + '</td><td>' + r[4] + '</td></tr>'; }).join('') + '</tbody></table>';
+  }
+  function owedTable(mode) {
+    // mode: 'issue' | 'two' | 'setup' | 'none'
+    function act(inv) {
+      if (mode === 'none') return '';
+      if (inv) return '<span class="badge b-lav">' + t('invBadge') + '</span> <button class="lnk" data-go="invoiced">' + t('credit') + '</button>';
+      if (mode === 'two') return '<button class="lnk" data-go="fix2">' + t('twoShort') + '</button>';
+      if (mode === 'setup') return '<button class="lnk" data-flash="opensTab">' + t('unfinished') + '</button>';
+      return '<button class="lnk" data-go="ready">' + t('issue') + '</button>';
+    }
+    var rows = [
+      [cn('c2'), mn('m3'), t('retainerDec'), t('dueOn') + ' ' + d('d15'), money('5,310.00'), act(false)],
+      [cn('c1'), mn('m1'), t('hearing'), t('dueOn') + ' ' + d('d18'), money('3,540.00'), act(true)],
+      [cn('c3'), mn('m5'), t('stage2'), '<span class="badge b-err">' + t('overdue') + '</span> ' + d('d2'), money('2,360.00'), act(false)]
+    ];
+    return '<h2>' + t('income') + '</h2><div class="tabs"><span class="on">' + t('owed') + '</span>' + (mode === 'none' ? '' : '<span>' + t('documents') + '</span>') + '</div>' +
+      '<table><thead><tr><th>' + t('colClient') + '</th><th>' + t('colMatter') + '</th><th>' + t('desc') + '</th><th>' + t('colDue') + '</th><th>' + t('colAmount') + '</th><th></th></tr></thead><tbody>' +
+      rows.map(function (r) { return '<tr><td>' + r[0] + '</td><td class="mini">' + r[1] + '</td><td>' + r[2] + '</td><td>' + r[3] + '</td><td>' + r[4] + '</td><td>' + r[5] + '</td></tr>'; }).join('') + '</tbody></table>';
+  }
+  function clientPage(hlRow) {
+    var rows = [['m1', '12,000.00', '7,080.00', '3,540.00', '3,540.00'], ['m2', '6,500.00', '0.00', '0.00', '0.00']];
+    return '<h2>' + cn('c1') + '</h2><div class="tabs"><span>' + t('details') + '</span><span class="on">' + t('matters') + '</span><span>' + t('documents') + '</span></div>' +
+      '<table><thead><tr><th>' + t('colMatter') + '</th><th>' + t('agreed') + '</th><th>' + t('billed') + '</th><th>' + t('received') + '</th><th>' + t('outstanding') + '</th><th></th></tr></thead><tbody>' +
+      rows.map(function (r, i) { return '<tr><td>' + mn(r[0]) + '</td><td>' + money(r[1]) + '</td><td>' + money(r[2]) + '</td><td>' + money(r[3]) + '</td><td>' + money(r[4]) + '</td><td><button class="lnk ' + (hlRow && i === 0 ? 'hl' : '') + '" data-go="ready">' + t('issue') + '</button></td></tr>'; }).join('') + '</tbody></table>';
+  }
+
+  function issueForm(o) {
+    // o: {client, matter, fixed, menu, amount, inert, matterErr}
+    var cl, mt;
+    if (o.fixed) {
+      cl = '<div class="mhead"><b>' + mn(o.matter) + '</b><small>' + cn(o.client) + (o.fromOwed ? ' · ' + t('fixed') : '') + '</small></div>';
+      mt = '';
+    } else {
+      cl = '<div class="field"><label>' + t('client') + '</label><div class="inp ' + (o.client ? '' : 'ph') + '">' + (o.client ? cn(o.client) : t('clientSearch')) + '</div><span class="hint">' + t('clientNotListed') + '</span></div>';
+      mt = '<div class="field"><label>' + t('matter') + '</label><div class="inp ' + (o.matter ? '' : 'ph') + (o.menu ? ' focus' : '') + '">' + (o.matter ? mn(o.matter) : t('matterSearch')) + '</div>' +
+        (o.menu ? '<div class="menu">' + ['m1', 'm2'].map(function (m) { return '<div class="opt" data-go="ready">' + mn(m) + '<small>' + cn(M[m].c) + '</small></div>'; }).join('') + '</div>' : '') +
+        (o.matterErr ? '<span class="err">' + t('matterRequired') + '</span>' : '') + '</div>';
+    }
+    var amt = o.amount || '3,000.00';
+    var gross = o.gross || '3,540.00';
+    var vat = o.vat || '540.00';
+    return '<div class="' + (o.inert ? 'inert' : '') + '" style="display:flex;flex-direction:column;gap:12px">' + cl + mt +
+      '<div class="field"><label>' + t('type') + '</label><div class="segc"><span class="on">' + t('tInv') + '</span><span>' + t('tInvRec') + '</span><span>' + t('tRec') + '</span></div></div>' +
+      '<div class="field"><label>' + t('lines') + '</label><div class="line"><div class="inp">' + (o.lineText || t('hearing')) + '</div><div class="inp num">1</div><div class="inp">' + money(amt) + '</div></div></div>' +
+      '<div class="field"><label>' + t('date') + '</label><div class="inp">' + d('d11') + '</div></div>' +
+      '<div class="totals"><span>' + t('net') + '</span>' + money(amt) + '<span>' + t('vat') + '</span>' + money(vat) + '<span class="g">' + t('gross') + '</span><span class="g">' + money(gross) + '</span></div></div>';
+  }
+  function drawer(body, footer, wide) {
+    return '<div class="scrim"></div><div class="drawer ' + (wide ? 'wide' : '') + '"><div class="dh"><b>' + t('issueT') + '</b><span class="x">✕</span></div><div class="db">' + body + '</div>' + (footer ? '<div class="df">' + footer + '</div>' : '') + '</div>';
+  }
+  function footIssue(disabled) {
+    return '<p class="final">' + t('final') + '</p><div class="row"><button class="btn sec">' + t('preview') + '</button><button class="btn" data-go="issued" ' + (disabled ? 'disabled' : '') + '>' + t('issueInv') + '</button></div>';
+  }
+  var owedForm = { client: 'c2', matter: 'm3', fixed: true, fromOwed: true, amount: '4,500.00', vat: '810.00', gross: '5,310.00', lineText: '' };
+  function owedFormO(extra) { var o = {}; for (var k in owedForm) o[k] = owedForm[k]; o.lineText = t('retainerDec'); for (var j in (extra || {})) o[j] = extra[j]; return o; }
+
+  function deskBody() {
+    var a = S.alt, s = S.screen;
+    if (s === 'setup' || s === 'setupTodo') return deskSettings();
+    var page = '<div class="main">';
+    if (s === 'start') {
+      if (a === 'A') return chrome('income') + page + docsTable(true) + '</div>' + drawer(issueForm({ client: 'c1', matter: null, menu: true }), footIssue(true));
+      if (a === 'B') return chrome('customers') + page + clientPage(true) + '</div>';
+      return chrome('income') + page + docsTable(true) + '</div>' + drawer(
+        '<div class="field"><label>' + t('whichMatter') + '</label><div class="inp focus ph">' + t('matterSearch') + '</div></div><p class="mini" style="margin:0">' + t('recent') + '</p><div class="menu">' +
+        ['m1', 'm3', 'm5', 'm2', 'm4'].map(function (m) { return '<div class="opt" data-go="ready">' + mn(m) + '<small>' + cn(M[m].c) + '</small></div>'; }).join('') + '</div><span class="hint">' + t('clientNotListed') + '</span>', null);
+    }
+    if (s === 'ready') {
+      var base = a === 'B' ? chrome('customers') + page + clientPage(false) : chrome('income') + page + docsTable(true);
+      return base + '</div>' + drawer(issueForm({ client: 'c1', matter: 'm1', fixed: a !== 'A' }), footIssue(false));
+    }
+    if (s === 'twoStep' || s === 'setupBlocked') {
+      var two = s === 'twoStep';
+      if (a === 'B') return chrome('income') + page + owedTable(two ? 'two' : 'setup') + '</div>' +
+        '<div class="toast">' + (two ? t('twoShort') : t('unfinished')) + '<small>' + (two ? t('setUp2') : t('missing')) + '</small></div>';
+      var reasonBanner = two
+        ? '<div class="banner warn">' + slot('alert') + '<p><b>' + t('twoStep') + '</b></p></div>'
+        : '<div class="banner warn">' + slot('alert') + '<p><b>' + t('unfinished') + '</b><br>' + t('missing') + '</p></div>';
+      if (a === 'A') {
+        var f = '<div class="row"><button class="btn sec">' + t('cancel') + '</button>' + (two ? '<button class="btn" data-go="fix2">' + t('setUp2') + '</button>' : '<button class="btn" data-flash="opensTab">' + t('openMal') + '</button>') + '</div>';
+        return chrome('income') + page + owedTable('issue') + '</div>' + drawer(reasonBanner + issueForm(owedFormO({ inert: true })), f);
+      }
+      var fc = '<p class="final">' + (two ? t('twoStep') : t('unfinished') + ' · ' + t('missing')) + '</p><div class="row"><button class="btn sec">' + t('preview') + '</button>' +
+        (two ? '<button class="btn" data-go="fix2">' + t('setUp2') + '</button>' : '<button class="btn sec" data-flash="opensTab">' + t('openMal') + '</button><button class="btn" disabled>' + t('issueInv') + '</button>') + '</div>';
+      return chrome('income') + page + owedTable('issue') + '</div>' + drawer(issueForm(owedFormO()), fc);
+    }
+    if (s === 'invoiced') {
+      var body = '<div class="banner info">' + slot('lock') + '<p>' + t('invoiced') + '</p></div>' + issueForm({ client: 'c1', matter: 'm1', fixed: true, fromOwed: true, inert: true });
+      return chrome('income') + page + owedTable('issue') + '</div>' + drawer(body, '<div class="row"><button class="btn sec">' + t('cancel') + '</button><button class="btn" data-go="issued">' + t('credit') + '</button></div>');
+    }
+    if (s === 'issued') {
+      var doc = '<div class="mhead"><b>' + t('issuedTitle') + '</b><small>' + cn('c2') + ' · ' + mn('m3') + '</small></div>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div>' + paper() + '</div><div style="display:flex;flex-direction:column;gap:8px">' +
+        '<div><span class="mini">' + t('gross') + '</span><br><b>' + money('5,310.00') + '</b></div><span class="badge b-warn">' + t('awaitingAlloc') + '</span>' +
+        '<button class="btn sec">' + t('download') + '</button><button class="btn sec">' + t('send') + '</button><button class="lnk" data-go="invoiced">' + t('credit') + '</button><button class="lnk">' + t('similar') + '</button></div></div>' +
+        '<p class="mini">[D: still/motion doc-issued, MUT-570 batch 2]</p>';
+      return chrome('income') + page + docsTable(true) + '</div>' + drawer(doc, null, true);
+    }
+    if (s === 'submitter') return chrome('income') + page + '<p class="sub">' + t('viewing') + ': ' + t('associate') + '</p>' + owedTable('none') + '</div>';
+    if (s === 'offline') {
+      return chrome('income') + page + owedTable('issue') + '</div>' + drawer('<div class="banner err">' + slot('alert') + '<p>' + t('unreachable') + '</p><button class="btn sm sec" data-go="ready">' + t('retry') + '</button></div>' + issueForm(owedFormO()), footIssue(false));
+    }
+    return '';
+  }
+
+  /* ---------- phone ---------- */
+  function pshell(title, body, opts) {
+    opts = opts || {};
+    var bar = opts.nav ? '<div class="navt"><span class="back"></span><b>' + title + '</b><span style="width:32px"></span></div>' :
+      '<div class="pbar"><span class="chip"><span class="dot"></span>' + t('firm') + ' ▾</span><span class="spacer"></span><span class="av">ل</span></div>';
+    var tb = opts.tabs === false ? '' : '<div class="tabbar">' + [['home', 0], ['income', 1], ['capture', 0], ['customers', 0], ['more', 0]].map(function (x) { return '<span class="' + (x[0] === (opts.tab || 'income') ? 'on' : '') + '">' + slot(x[0]) + t(x[0]) + '</span>'; }).join('') + '</div>';
+    return '<div class="notch"></div><div class="sb"><span class="num">14:05</span><span>●●●</span></div>' + bar + (opts.nav ? '' : '<div class="pt">' + title + '</div>') +
+      '<div class="pbody ' + (opts.full ? 'full' : '') + '" style="' + (opts.nav ? 'top:96px' : 'top:140px') + (opts.pinH ? ';bottom:' + opts.pinH + 'px' : '') + '">' + body + '</div>' + (opts.after || '') + tb;
+  }
+  function pSteps(todo) {
+    var r = [[t('sDetails'), t('dealer') + ' 515284931', 1], [t('sLogo'), t('logoSet'), 1], [t('sDefaults'), t('styleVal'), 1],
+      [t('sNumbering'), todo ? t('notYet') : t('tInv') + ' 1043', !todo], [t('sTA'), todo ? t('notYet') : t('complete'), !todo]];
+    return '<div class="card">' + r.map(function (x) { return '<div class="prow">' + slot('lock') + '<div class="t"><b>' + x[0] + '</b><small>' + x[1] + '</small></div><span class="badge ' + (x[2] ? 'b-ok' : 'b-warn') + '">' + (x[2] ? t('complete') : t('notYet')) + '</span></div>'; }).join('') + '</div>';
+  }
+  function pManaged(status) {
+    return '<div class="card" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' + mm() + '<b style="flex:1">' + t('managed') + '</b>' + (status ? '<span class="badge ' + status[1] + '">' + status[0] + '</span>' : '') +
+      '<button class="lnk" data-flash="opensTab" style="width:100%;text-align:start">' + t('openMal') + '</button></div>';
+  }
+  function pDocList(btnReason) {
+    var rows = [[t('tInv') + ' 1042', cn('c1'), '3,540.00'], [t('tInvRec') + ' 1041', cn('c3'), '2,360.00'], [t('tRec') + ' 2217', cn('c2'), '11,800.00']];
+    return '<div class="segc"><span>' + t('owed') + '</span><span class="on">' + t('documents') + '</span></div>' +
+      '<div class="card">' + rows.map(function (r) { return '<div class="prow">' + slot('document') + '<div class="t"><b>' + r[0] + '</b><small>' + r[1] + '</small></div>' + money(r[2]) + '</div>'; }).join('') + '</div>';
+  }
+  function pOwed(mode) {
+    function act(inv) {
+      if (mode === 'none') return '';
+      if (inv) return '<span class="badge b-lav">' + t('invBadge') + '</span>';
+      if (mode === 'two') return '<button class="lnk" data-go="fix2" style="font-size:12px">' + t('twoShort') + '</button>';
+      if (mode === 'setup') return '<button class="lnk" data-flash="opensTab" style="font-size:12px">' + t('unfinished') + '</button>';
+      return '<button class="btn sm" data-go="ready">' + t('issue') + '</button>';
+    }
+    var rows = [[cn('c2'), mn('m3'), '5,310.00', act(false)], [cn('c1'), mn('m1'), '3,540.00', act(true)], [cn('c3'), mn('m5'), '2,360.00', act(false)]];
+    return '<div class="segc"><span class="on">' + t('owed') + '</span>' + (mode === 'none' ? '' : '<span>' + t('documents') + '</span>') + '</div><div class="card">' +
+      rows.map(function (r) { return '<div class="prow" style="flex-wrap:wrap"><div class="t"><b>' + r[0] + '</b><small>' + r[1] + '</small></div><div style="text-align:end">' + money(r[2]) + '<br>' + r[3] + '</div></div>'; }).join('') + '</div>';
+  }
+  function pIssueCards(o) {
+    o = o || {};
+    var head = o.fixed
+      ? '<div class="card"><h4>' + t('matter') + '</h4><b>' + mn(o.matter) + '</b><div class="mini">' + cn(o.client) + (o.fromOwed ? ' · ' + t('fixed') : '') + '</div></div>'
+      : '<div class="card"><h4>' + t('client') + '</h4><div class="prow"><div class="t"><b>' + (o.client ? cn(o.client) : t('clientSearch')) + '</b></div><button class="lnk">' + t('change') + '</button></div></div>' +
+        '<div class="card ' + (o.menu ? 'hl' : '') + '"><h4>' + t('matter') + '</h4>' + (o.matter ? '<b>' + mn(o.matter) + '</b>' :
+          (o.menu ? ['m1', 'm2'].map(function (m) { return '<div class="prow" data-go="ready" style="cursor:pointer"><div class="t"><b>' + mn(m) + '</b></div></div>'; }).join('') : '<span class="mini">' + t('matterSearch') + '</span>')) + '</div>';
+    return '<div class="' + (o.inert ? 'inert' : '') + '" style="display:flex;flex-direction:column;gap:10px">' + head +
+      '<div class="card"><h4>' + t('type') + '</h4><b>' + t('tInv') + '</b></div>' +
+      '<div class="card"><h4>' + t('lines') + '</h4><div class="prow"><div class="t"><b>' + (o.lineText || t('hearing')) + '</b></div>' + money(o.amount || '3,000.00') + '</div>' +
+      '<div class="prow"><div class="t"><b>' + t('gross') + '</b></div><b>' + money(o.gross || '3,540.00') + '</b></div></div></div>';
+  }
+  function pPin(inner) { return '<div class="pin">' + inner + '</div>'; }
+  function pIssueScreen(body, pin, pinH) { return pshell(t('newDoc'), body, { nav: true, tabs: false, after: pPin(pin), pinH: pinH || 120 }); }
+
+  function phoneBody() {
+    var a = S.alt, s = S.screen;
+    if (s === 'setup' || s === 'setupTodo') {
+      var todo = s === 'setupTodo';
+      var st = todo ? [t('unfinished'), 'b-warn'] : [t('ready'), 'b-ok'];
+      if (a === 'A') return pshell(t('invoicing'), pManaged(st) + (todo ? '<div class="mini">' + t('missing') + '</div>' : '<div class="mini">' + t('updated') + '</div>') + '<div style="transform:scale(.92);transform-origin:top center">' + paper() + '</div>' + pSteps(todo), { nav: true, tabs: false, full: true });
+      if (a === 'B') {
+        var list = '<div class="card">' + [t('details'), t('sDetails'), t('owners'), t('accountant')].map(function (x) { return '<div class="prow"><div class="t"><b>' + x + '</b></div><span class="chev"></span></div>'; }).join('') +
+          '<div class="prow hl"><div class="t"><b>' + t('invoicing') + '</b><small>' + st[0] + ' · ' + t('managed') + '</small></div><span class="chev"></span></div></div>';
+        var sheet = '<div class="sheet"><div class="grab"></div><b>' + t('invoicing') + '</b>' + pManaged(st) + paper() +
+          '<div class="card"><div class="prow"><div class="t"><b>' + t('nextNo') + '</b></div>' + (todo ? '<span class="badge b-warn">' + t('notYet') + '</span>' : t('tInv') + ' <span class="num">1043</span>') + '</div><div class="prow"><div class="t"><b>' + t('sTA') + '</b></div><span class="badge ' + (todo ? 'b-warn' : 'b-ok') + '">' + (todo ? t('notYet') : t('complete')) + '</span></div></div></div>';
+        return pshell(t('firm'), list, { nav: true, tabs: false, full: true, after: '<div class="scrim"></div>' + sheet });
+      }
+      return pshell(t('firm'), '<div class="card">' + [t('details'), t('accountant'), t('categories')].map(function (x) { return '<div class="prow"><div class="t"><b>' + x + '</b></div><span class="chev"></span></div>'; }).join('') + '</div>' +
+        '<div class="mini" style="padding:0 4px">Malafat</div>' + pManaged(null) +
+        '<div class="card"><div class="prow"><div class="t"><b>' + t('office') + '</b><small>' + t('addr') + '</small></div></div><div class="prow"><div class="t"><b>' + t('members') + '</b><small>' + t('membersVal') + '</small></div></div>' +
+        '<div class="prow"><div class="t"><b>' + t('invoicing') + '</b><small>' + (todo ? t('missing') : t('nextNo') + ': ' + t('tInv') + ' 1043') + '</small></div><span class="badge ' + st[1] + '">' + st[0] + '</span></div></div>', { nav: true, tabs: false, full: true });
+    }
+    if (s === 'start') {
+      if (a === 'A') return pIssueScreen(pIssueCards({ client: 'c1', menu: true }) + '<div class="mini">' + t('clientNotListed') + '</div>', '<button class="btn" disabled>' + t('issueInv') + '</button>');
+      if (a === 'B') return pshell(cn('c1'), '<div class="segc"><span>' + t('details') + '</span><span class="on">' + t('matters') + '</span><span>' + t('documents') + '</span></div><div class="card">' +
+        ['m1', 'm2'].map(function (m, i) { return '<div class="prow"><div class="t"><b>' + mn(m) + '</b><small>' + t('outstanding') + ' ' + money(i ? '0.00' : '3,540.00') + '</small></div><button class="btn sm ' + (i ? 'sec' : 'hl') + '" data-go="ready">' + t('issue') + '</button></div>'; }).join('') + '</div>', { nav: true, tab: 'customers' });
+      return pshell(t('documents'), pDocList(), { after: '<div class="scrim"></div><div class="sheet"><div class="grab"></div><b>' + t('whichMatter') + '</b><div class="inp ph">' + t('matterSearch') + '</div><div class="mini">' + t('recent') + '</div><div class="card">' +
+        ['m1', 'm3', 'm5', 'm2'].map(function (m) { return '<div class="prow" data-go="ready" style="cursor:pointer"><div class="t"><b>' + mn(m) + '</b><small>' + cn(M[m].c) + '</small></div></div>'; }).join('') + '</div><div class="mini">' + t('clientNotListed') + '</div></div>' });
+    }
+    if (s === 'ready') return pIssueScreen(pIssueCards({ client: 'c1', matter: 'm1', fixed: a !== 'A' }), '<button class="btn" data-go="issued">' + t('issueInv') + '</button><span class="final">' + t('final') + '</span>', 130);
+    if (s === 'twoStep' || s === 'setupBlocked') {
+      var two = s === 'twoStep';
+      var oo = { client: 'c2', matter: 'm3', fixed: true, fromOwed: true, lineText: t('retainerDec'), amount: '4,500.00', gross: '5,310.00' };
+      if (a === 'B') return pshell(t('income'), pOwed(two ? 'two' : 'setup'), { after: '<div class="ptoast"><span class="grow">' + (two ? t('twoShort') : t('unfinished')) + '</span><button class="lnk" ' + (two ? 'data-go="fix2">' + t('setUp2') : 'data-flash="opensTab">' + t('openMal')) + '</button></div>' });
+      var ban = '<div class="banner warn">' + slot('alert') + '<p><b>' + (two ? t('twoStep') : t('unfinished')) + '</b>' + (two ? '' : '<br>' + t('missing')) + '</p></div>';
+      if (a === 'A') { oo.inert = true; return pIssueScreen(pIssueCards(oo), ban + (two ? '<button class="btn" data-go="fix2">' + t('setUp2') + '</button>' : '<button class="btn" data-flash="opensTab">' + t('openMal') + '</button>'), 190); }
+      return pIssueScreen(pIssueCards(oo), '<span class="final"><b>' + (two ? t('twoShort') : t('unfinished') + ' · ' + t('missing')) + '</b></span>' + (two ? '<button class="btn" data-go="fix2">' + t('setUp2') + '</button>' : '<button class="btn sec" data-flash="opensTab">' + t('openMal') + '</button><button class="btn" disabled>' + t('issueInv') + '</button>'), two ? 130 : 180);
+    }
+    if (s === 'invoiced') return pshell(t('income'), pOwed('issue'), { after: '<div class="scrim"></div><div class="sheet"><div class="grab"></div><b>' + cn('c1') + '</b><span class="mini">' + mn('m1') + '</span><div style="font-size:22px">' + money('3,540.00') + '</div><div class="banner info">' + slot('lock') + '<p>' + t('invoiced') + '</p></div><button class="btn" data-go="issued">' + t('credit') + '</button><button class="btn sec">' + t('recordPay') + '</button></div>' });
+    if (s === 'issued') return pshell(t('tInv') + ' 1043', '<div class="card"><b>' + t('issuedTitle') + '</b><div class="mini">' + cn('c2') + ' · ' + mn('m3') + '</div><div style="font-size:24px;margin-top:4px">' + money('5,310.00') + '</div><span class="badge b-warn">' + t('awaitingAlloc') + '</span></div>' + paper() +
+      '<div class="mini">[D: still/motion doc-issued, MUT-570 batch 2]</div>', { nav: true, tabs: false, after: pPin('<button class="btn">' + t('send') + '</button><button class="btn sec">' + t('download') + '</button>'), pinH: 130 });
+    if (s === 'submitter') return pshell(t('income'), '<div class="mini">' + t('viewing') + ': ' + t('associate') + '</div>' + pOwed('none'));
+    if (s === 'offline') return pIssueScreen(pIssueCards({ client: 'c2', matter: 'm3', fixed: true, fromOwed: true, lineText: t('retainerDec'), amount: '4,500.00', gross: '5,310.00' }), '<div class="banner err">' + slot('alert') + '<p>' + t('unreachable') + '</p></div><button class="btn" data-go="ready">' + t('retry') + '</button>', 190);
+    return '';
+  }
+
+  var NOTES = {
+    setup: { en: 'Partner and Bookkeeper both see this read-only (today the section is owner-only: build change). Submitters have no Invoicing row. Open in Malafat opens the firm\'s Malafat setup page in a new tab (phone: Malafat app or browser).', ar: 'يرى الشريك والمحاسب هذا للقراءة فقط. لا يرى الشريك المشارك أو المتدرّب صف الفوترة.' },
+    setupTodo: { en: 'Setup unfinished in Malafat: the status names what is missing; the only action is Open in Malafat. MTB3A offers no edit.', ar: 'الإعداد ناقص في Malafat: الحالة تسمّي الناقص، والإجراء الوحيد «فتح في Malafat».' },
+    start: { en: 'Free-standing document on a Malafat firm: client AND matter are required. No "+ Add client": clients and matters are added in Malafat. Click a matter to continue.', ar: 'مستند مستقل: الزبون والملف مطلوبان. لا «إضافة زبون»: الزبائن والملفات تُضاف في Malafat. اضغط ملفاً للمتابعة.' },
+    ready: { en: 'Ready: Issue the tax invoice is one press; the server takes an Idempotency-Key. Click it to see the issued state.', ar: 'جاهز: ضغطة واحدة على «إصدار الفاتورة الضريبية».' },
+    twoStep: { en: 'two_step_required (MUT-710). Set up opens the two-step drawer over this one (?twoFactor=true); on return the issue action is back. A session older than two-step reads "Sign out and sign in again to issue" in the same place.', ar: 'two_step_required. «إعداد الدخول بخطوتين» يفتح درجه فوق هذا الدرج، ثم يعود الإصدار.' },
+    setupBlocked: { en: 'setup_incomplete on a Malafat firm: the fix is in Malafat, never MTB3A\'s own setup (today the drawer links to /you/invoicing: build change).', ar: 'setup_incomplete: الحل في Malafat وليس في إعداد متابعة.' },
+    invoiced: { en: 'invoiced_record: the record is read-only; one action, a credit note prefilled from 1042. Same in all three alternatives.', ar: 'invoiced_record: القيد للقراءة فقط؛ إجراء واحد هو الإشعار الدائن.' },
+    issued: { en: 'Issued: the document panel (?doc=). Allocation number shows as awaiting until it arrives. Malafat shows it on the matter by webhook. Same in all alternatives.', ar: 'صدر: لوحة المستند. رقم التخصيص «بانتظار» حتى يصل.' },
+    submitter: { en: 'Submitters (office admin, associates, interns): no Documents tab, no Issue on rows, no offer in the toast, nothing explaining why. Same in all alternatives.', ar: 'المُدخِلون: لا تبويب مستندات ولا زر إصدار ولا عرض بعد الحفظ.' },
+    offline: { en: 'Unreachable: the drawer keeps everything; Try again resends with the same Idempotency-Key, so nothing is issued twice.', ar: 'تعذّر الاتصال: الدرج يحفظ كل شيء؛ «إعادة المحاولة» بنفس المفتاح فلا يصدر المستند مرتين.' }
+  };
+
+  /* ---------- render ---------- */
+  function segButtons(el, items, key) {
+    el.innerHTML = items.map(function (it) { return '<button type="button" data-set="' + key + '" data-val="' + it[0] + '" aria-pressed="' + (S[key] === it[0]) + '">' + it[1] + '</button>'; }).join('');
+  }
+  function render() {
+    document.documentElement.lang = S.lang;
+    document.documentElement.dir = ar() ? 'rtl' : 'ltr';
+    document.documentElement.setAttribute('data-theme', S.theme);
+    segButtons(document.getElementById('altSeg'), [['A', 'A'], ['B', 'B'], ['C', 'C']], 'alt');
+    segButtons(document.getElementById('langSeg'), [['ar', 'عربي'], ['en', 'English']], 'lang');
+    segButtons(document.getElementById('themeSeg'), [['light', ar() ? 'فاتح' : 'Light'], ['dark', ar() ? 'داكن' : 'Dark']], 'theme');
+    document.getElementById('screens').innerHTML = SCREENS.map(function (sc) { return '<button type="button" data-set="screen" data-val="' + sc[0] + '" aria-pressed="' + (S.screen === sc[0]) + '">' + sc[1][S.lang] + '</button>'; }).join('');
+    var A = ALTS[S.alt];
+    document.getElementById('thesis').innerHTML =
+      '<div class="' + (S.alt === 'A' ? 'rec' : '') + '"><b>' + A.name[S.lang] + (S.alt === 'A' ? (ar() ? ' · المُوصى به' : ' · recommended') : '') + '</b>' + A.thesis[S.lang] + '</div>' +
+      '<div><b>' + (ar() ? 'قرار 1' : 'Decision 1') + '</b>' + A.d1[S.lang] + '</div>' +
+      '<div><b>' + (ar() ? 'قرار 2' : 'Decision 2') + '</b>' + A.d2[S.lang] + '</div>' +
+      '<div><b>' + (ar() ? 'قرار 3' : 'Decision 3') + '</b>' + A.d3[S.lang] + '</div>' +
+      '<div><b>' + (ar() ? 'المصدر والكلفة' : 'Source and cost') + '</b>' + A.costs[S.lang] + '</div>';
+    document.getElementById('lblDesk').textContent = ar() ? 'البوابة (سطح المكتب)' : 'Portal (desktop)';
+    document.getElementById('lblPhone').textContent = ar() ? 'الهاتف (Flutter)' : 'Phone (Flutter)';
+    var desk = document.getElementById('desk');
+    desk.setAttribute('dir', ar() ? 'rtl' : 'ltr');
+    desk.innerHTML = deskBody();
+    var ph = document.getElementById('phoneF');
+    ph.setAttribute('dir', ar() ? 'rtl' : 'ltr');
+    ph.innerHTML = phoneBody();
+    var n = NOTES[S.screen];
+    document.getElementById('note').innerHTML = '<p>' + (n ? n[S.lang] : '') + '</p>';
+  }
+  var flashTimer = null;
+  function flash(msg) {
+    var f = document.getElementById('flash');
+    f.textContent = msg; f.classList.add('on');
+    if (flashTimer) clearTimeout(flashTimer);
+    flashTimer = setTimeout(function () { f.classList.remove('on'); }, 1600);
+  }
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-set],[data-go],[data-flash]');
+    if (!el) return;
+    if (el.hasAttribute('data-set')) { S[el.getAttribute('data-set')] = el.getAttribute('data-val'); render(); return; }
+    if (el.hasAttribute('data-flash')) { flash(t(el.getAttribute('data-flash'))); return; }
+    var go = el.getAttribute('data-go');
+    if (go === 'fix2') { flash(ar() ? 'يفتح درج الدخول بخطوتين، ثم يعود الإصدار' : 'Opens the two-step drawer, then returns to Issue'); S.screen = 'ready'; render(); return; }
+    if (go === 'fixSetup') { flash(t('opensTab')); return; }
+    if (go && !el.disabled) { S.screen = go; render(); }
+  });
+  render();
+})();
+</script>
+</body>
+</html>
