@@ -184,12 +184,29 @@ tr:last-child td{border-bottom:0}
 .flash.on{opacity:1}
 @media (prefers-reduced-motion: reduce){.flash{transition:none}}
 @media (max-width:420px){.phone{transform:scale(.9);transform-origin:top center;margin-bottom:-74px}}
+.desk .main{height:calc(100% - 64px);overflow:auto;padding-bottom:24px}
+.miss{border:1px solid var(--butterInk);border-radius:12px;background:var(--surface);overflow:hidden}
+.miss .r{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 12px;border-bottom:1px solid var(--line);font-size:14px;flex-wrap:wrap}
+.miss .r:last-child{border-bottom:0}
+.grp h4{margin:12px 0 6px;font-size:13px;color:var(--ink2);font-weight:500;display:flex;gap:8px;align-items:center}
+.grp .rows .r{min-height:40px;font-size:13px}
+.grp .rows .r .k{flex:none;width:150px;color:var(--ink2)}
+.grp .rows .r .val{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tint{background:var(--lav)!important;color:var(--lavInk)}
+.tag{font-size:11px;padding:1px 6px;border-radius:6px;background:var(--field);color:var(--ink2);margin-inline-start:4px}
+.browser{position:absolute;inset:0;background:var(--bg);display:flex;flex-direction:column}
+.btabs{display:flex;gap:4px;padding:8px 10px 0;background:var(--field)}
+.btabs span{padding:6px 12px;border-radius:10px 10px 0 0;font-size:12px;color:var(--ink2)}
+.btabs span.on{background:var(--bg);color:var(--ink);font-weight:700}
+.url{margin:8px 10px;padding:6px 10px;border-radius:10px;background:var(--field);font:12px "IBM Plex Mono",monospace;direction:ltr;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.mal{flex:1;margin:0 10px 10px;border:2px dashed var(--peachInk);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.mal .cap{font-size:12px;color:var(--peachInk)}
+@media (prefers-reduced-motion: reduce){.tint{transition:none}}
 </style>
 </head>
 <body>
 <div class="top">
-  <h1 id="ttl">MUT-713 · Invoicing on Malafat firms</h1>
-  <span class="seg" role="group" aria-label="Alternative" id="altSeg"></span>
+  <h1 id="ttl">MUT-713 · A</h1>
   <span class="seg" role="group" aria-label="Language" id="langSeg"></span>
   <span class="seg" role="group" aria-label="Theme" id="themeSeg"></span>
 </div>
@@ -205,69 +222,67 @@ tr:last-child td{border-bottom:0}
 <script>
 (function () {
   'use strict';
-  var S = { alt: 'A', screen: 'setup', lang: 'ar', theme: 'light' };
+  var S = { screen: 'setup', lang: 'ar', theme: 'light' };
 
   var L = {
     en: {
-      firm: 'Sader Law Office', home: 'Home', income: 'Income', expenses: 'Expenses', customers: 'Customers', more: 'More',
-      owed: 'Owed', documents: 'Documents', issued: 'Issued', files: 'Files', issueDoc: 'Issue a document',
-      colDoc: 'Document', colClient: 'Client', colMatter: 'Matter', colDate: 'Date', colAmount: 'Amount', colDue: 'Due', colStatus: 'Status',
+      firm: 'Sader Law Office', home: 'Home', income: 'Income', expenses: 'Expenses', customers: 'Customers', more: 'More', capture: 'Capture',
+      owed: 'Owed', documents: 'Documents', issueDoc: 'Issue a document',
+      colDoc: 'Document', colClient: 'Client', colMatter: 'Matter', colDate: 'Date', colAmount: 'Amount', colDue: 'Due',
       client: 'Client', matter: 'Matter', matterSearch: 'Search matters', clientSearch: 'Search by name or number',
-      matterRequired: 'Choose the matter.', clientNotListed: 'Not listed? Add the client in Malafat.',
+      clientNotListed: 'Not listed? Add the client in Malafat.',
       type: 'Document type', tInv: 'Tax invoice', tInvRec: 'Tax invoice-receipt', tRec: 'Receipt', tCredit: 'Credit note',
-      lines: 'Lines', desc: 'Description', qty: 'Qty', price: 'Price', net: 'Total before VAT', vat: 'VAT 18%', gross: 'Total',
+      lines: 'Lines', desc: 'Description', net: 'Total before VAT', vat: 'VAT 18%', gross: 'Total',
       date: 'Document date', final: 'An issued document cannot be edited; it is corrected by a credit note.',
       preview: 'Preview the PDF', issueInv: 'Issue the tax invoice', cancel: 'Cancel', issueT: 'Issue a document',
-      managed: 'Managed in Malafat', openMal: 'Open in Malafat', ready: 'Ready to issue', unfinished: 'Setup unfinished in Malafat',
-      missing: 'Missing: Numbering', updated: 'Updated in Malafat 11 Dec, 14:05 · from the next document',
-      invoicing: 'Invoicing', sDetails: 'Business details', sLogo: 'Logo', sDefaults: 'Style and defaults', sNumbering: 'Numbering', sTA: 'Tax Authority',
-      complete: 'Complete', notYet: 'Not set', nextNo: 'Next number', taConn: 'Connected to the Tax Authority until 30 Jun 2027.',
-      details: 'Details', owners: 'Owners', accountant: 'Accountant', firmRow: 'Firm', members: 'Members', categories: 'Categories',
-      settingsOf: 'Sader Law Office', dealer: 'Licensed dealer', addr: '112 Paulus VI St, Nazareth',
-      styleVal: 'Classic · blue ink · Hebrew · prices include VAT · 30 days', logoSet: 'Set',
-      membersVal: '6 people', office: 'Office', malafatSec: 'Malafat',
-      twoStep: 'Two-step sign-in is required to issue documents.', setUp2: 'Set up two-step sign-in', twoShort: 'Two-step sign-in needed',
-      invoiced: 'Invoiced in tax invoice 1042. Corrected by a credit note.', credit: 'Issue a credit note',
+      managed: 'Managed in Malafat', fix: 'Fix in Malafat', ready: 'Ready to issue', missingN: '{n} missing', missing: 'Missing', notSet: 'Not set',
+      missingInMal: 'Missing in Malafat', askPartner: 'A partner completes this in Malafat.',
+      updated: 'Updated in Malafat 11 Dec, 14:05 · from the next document',
+      invoicing: 'Invoicing', groupBrand: 'Firm branding', groupInv: 'Invoicing',
+      iName: 'Firm name', iAddress: 'Address', iPhone: 'Phone', iEmail: 'Email', iWebsite: 'Website', iLogo: 'Logo', iSignature: 'Signature', iStamp: 'Stamp', iFooter: 'Document footer',
+      iTaxId: 'VAT file or company number', iDealer: 'Dealer type', iLegal: 'Registered name', iBank: 'Bank details', iDefaults: 'Document language and terms', iNumbering: 'Numbering', iTA: 'Tax Authority',
+      lAr: 'Arabic', lHe: 'Hebrew', lEn: 'English',
+      details: 'Details', sDetails: 'Business details', owners: 'Owners', accountant: 'Accountant', firmRow: 'Firm', members: 'Members', categories: 'Categories',
+      twoStep: 'Two-step sign-in is required to issue documents.', setUp2: 'Set up two-step sign-in',
+      invoiced: 'Invoiced in tax invoice 1042. Corrected by a credit note.', credit: 'Issue a credit note', invBadge: 'Invoiced',
       issuedTitle: 'Tax invoice 1043 was issued', awaitingAlloc: 'Awaiting allocation number', download: 'Download the original', send: 'Send',
       similar: 'Issue a similar document', unreachable: "MTB3A couldn't be reached. Nothing was issued.", retry: 'Try again',
-      recordPay: 'Record payment', issue: 'Issue', matters: 'Matters', agreed: 'Agreed', billed: 'Billed', received: 'Received', outstanding: 'Outstanding',
-      noDocsSub: 'Owed and Received only', recent: 'Recent', allMatters: 'All matters', whichMatter: 'Which matter?',
-      opensTab: 'Opens Malafat in a new tab', profile: 'Profile', you: 'You', capture: 'Capture', newDoc: 'New document', change: 'Change',
-      fixed: 'From the Owed', retainerDec: 'Retainer, December', hearing: 'Hearing fee, 4 Dec', stage2: 'Stage 2 fee',
-      overdue: 'Overdue', dueOn: 'Due', invBadge: 'Invoiced', paidOn: 'Paid', viewing: 'Viewing as',
-      partner: 'Leila Sader · Partner', bookkeeper: 'Mona Haddad · Bookkeeper', associate: 'Yousef Zoabi · Associate'
+      recordPay: 'Record payment', issue: 'Issue', matters: 'Matters', outstanding: 'Outstanding',
+      newDoc: 'New document', change: 'Change', fixed: 'From the Owed', retainerDec: 'Retainer, December', hearing: 'Hearing fee, 4 Dec', stage2: 'Stage 2 fee',
+      overdue: 'Overdue', dueOn: 'Due', viewing: 'Viewing as', save: 'Save', back2: 'Back to MTB3A', done: 'Done',
+      partner: 'Leila Sader · Partner', bookkeeper: 'Mona Haddad · Bookkeeper', associate: 'Yousef Zoabi · Associate',
+      malCap: "Malafat's own page (MAL-1671), not drawn here", malPage: 'Firm branding › Identity'
     },
     ar: {
-      firm: 'مكتب صادر للمحاماة', home: 'الرئيسية', income: 'الدخل', expenses: 'المصاريف', customers: 'الزبائن', more: 'المزيد',
-      owed: 'المستحق', documents: 'المستندات', issued: 'الصادرة', files: 'الملفات', issueDoc: 'إصدار مستند',
-      colDoc: 'المستند', colClient: 'الزبون', colMatter: 'الملف', colDate: 'التاريخ', colAmount: 'المبلغ', colDue: 'الاستحقاق', colStatus: 'الحالة',
+      firm: 'مكتب صادر للمحاماة', home: 'الرئيسية', income: 'الدخل', expenses: 'المصاريف', customers: 'الزبائن', more: 'المزيد', capture: 'تسجيل',
+      owed: 'المستحق', documents: 'المستندات', issueDoc: 'إصدار مستند',
+      colDoc: 'المستند', colClient: 'الزبون', colMatter: 'الملف', colDate: 'التاريخ', colAmount: 'المبلغ', colDue: 'الاستحقاق',
       client: 'الزبون', matter: 'الملف', matterSearch: 'ابحث عن ملف', clientSearch: 'ابحث بالاسم أو بالرقم',
-      matterRequired: 'اختر الملف.', clientNotListed: 'الزبون غير موجود؟ أضفه في Malafat.',
+      clientNotListed: 'الزبون غير موجود؟ أضفه في Malafat.',
       type: 'نوع المستند', tInv: 'فاتورة ضريبية', tInvRec: 'فاتورة ضريبية وإيصال', tRec: 'إيصال', tCredit: 'إشعار دائن',
-      lines: 'البنود', desc: 'الوصف', qty: 'الكمية', price: 'السعر', net: 'المجموع قبل الضريبة', vat: 'ضريبة القيمة المضافة 18%', gross: 'المجموع',
+      lines: 'البنود', desc: 'الوصف', net: 'المجموع قبل الضريبة', vat: 'ضريبة القيمة المضافة 18%', gross: 'المجموع',
       date: 'تاريخ المستند', final: 'لا يمكن تعديل المستند بعد إصداره، ويُصحَّح بإشعار دائن.',
       preview: 'معاينة ملف PDF', issueInv: 'إصدار الفاتورة الضريبية', cancel: 'إلغاء', issueT: 'إصدار مستند',
-      managed: 'يُدار في Malafat', openMal: 'فتح في Malafat', ready: 'جاهز للإصدار', unfinished: 'الإعداد غير مكتمل في Malafat',
-      missing: 'ينقص: الترقيم', updated: 'حُدِّث في Malafat ‏11 كانون الأول، 14:05 · من المستند التالي',
-      invoicing: 'الفوترة', sDetails: 'بيانات المصلحة', sLogo: 'الشعار', sDefaults: 'مظهر المستندات وإعداداتها', sNumbering: 'الترقيم', sTA: 'سلطة الضرائب',
-      complete: 'مكتملة', notYet: 'غير محدد', nextNo: 'الرقم التالي', taConn: 'مرتبط بسلطة الضرائب حتى 30 حزيران 2027.',
-      details: 'التفاصيل', owners: 'المالكون', accountant: 'المحاسب الخارجي', firmRow: 'المكتب', members: 'الأعضاء', categories: 'الفئات',
-      settingsOf: 'مكتب صادر للمحاماة', dealer: 'مشتغل مرخّص', addr: 'شارع بولس السادس 112، الناصرة',
-      styleVal: 'كلاسيكي · حبر أزرق · عبري · الأسعار تشمل الضريبة · 30 يوماً', logoSet: 'مضاف',
-      membersVal: '6 أشخاص', office: 'المكتب', malafatSec: 'Malafat',
-      twoStep: 'الدخول بخطوتين مطلوب لإصدار المستندات.', setUp2: 'إعداد الدخول بخطوتين', twoShort: 'يلزم الدخول بخطوتين',
-      invoiced: 'صدرت عنه الفاتورة الضريبية 1042، ويُصحَّح بإشعار دائن.', credit: 'إصدار إشعار دائن',
+      managed: 'يُدار في Malafat', fix: 'أكمِل في Malafat', ready: 'جاهز للإصدار', missingN: '{n} ناقصة', missing: 'ناقص', notSet: 'غير مضاف',
+      missingInMal: 'ناقص في Malafat', askPartner: 'يُكمله أحد الشركاء في Malafat.',
+      updated: 'حُدِّث في Malafat ‏11 كانون الأول، 14:05 · من المستند التالي',
+      invoicing: 'الفوترة', groupBrand: 'هوية المكتب', groupInv: 'الفوترة',
+      iName: 'اسم المكتب', iAddress: 'العنوان', iPhone: 'الهاتف', iEmail: 'البريد الإلكتروني', iWebsite: 'الموقع', iLogo: 'الشعار', iSignature: 'التوقيع', iStamp: 'الختم', iFooter: 'تذييل المستند',
+      iTaxId: 'رقم الملف الضريبي أو الشركة', iDealer: 'نوع المشتغل', iLegal: 'الاسم المسجّل', iBank: 'بيانات البنك', iDefaults: 'لغة المستند وشروطه', iNumbering: 'الترقيم', iTA: 'سلطة الضرائب',
+      lAr: 'عربي', lHe: 'עברית', lEn: 'English',
+      details: 'التفاصيل', sDetails: 'بيانات المصلحة', owners: 'المالكون', accountant: 'المحاسب الخارجي', firmRow: 'المكتب', members: 'الأعضاء', categories: 'الفئات',
+      twoStep: 'الدخول بخطوتين مطلوب لإصدار المستندات.', setUp2: 'إعداد الدخول بخطوتين',
+      invoiced: 'صدرت عنه الفاتورة الضريبية 1042، ويُصحَّح بإشعار دائن.', credit: 'إصدار إشعار دائن', invBadge: 'مفوتر',
       issuedTitle: 'صدرت الفاتورة الضريبية 1043', awaitingAlloc: 'بانتظار رقم التخصيص', download: 'تحميل النسخة الأصلية', send: 'إرسال',
       similar: 'إصدار مستند مماثل', unreachable: 'تعذّر الوصول إلى متابعة. لم يصدر أي مستند.', retry: 'إعادة المحاولة',
-      recordPay: 'تسجيل دفعة', issue: 'إصدار', matters: 'الملفات', agreed: 'المتفق عليه', billed: 'المفوتر', received: 'المقبوض', outstanding: 'المتبقي',
-      noDocsSub: 'المستحق والمقبوض فقط', recent: 'الأخيرة', allMatters: 'كل الملفات', whichMatter: 'أي ملف؟',
-      opensTab: 'يفتح Malafat في نافذة جديدة', profile: 'الملف الشخصي', you: 'أنت', capture: 'تسجيل', newDoc: 'مستند جديد', change: 'تغيير',
-      fixed: 'من المستحق', retainerDec: 'أتعاب شهرية، كانون الأول', hearing: 'أتعاب جلسة 4 كانون الأول', stage2: 'أتعاب المرحلة الثانية',
-      overdue: 'متأخر', dueOn: 'يستحق', invBadge: 'مفوتر', paidOn: 'مدفوع', viewing: 'العرض بصفة',
-      partner: 'ليلى صادر · شريك', bookkeeper: 'منى حداد · محاسب', associate: 'يوسف زعبي · شريك مشارك'
+      recordPay: 'تسجيل دفعة', issue: 'إصدار', matters: 'الملفات', outstanding: 'المتبقي',
+      newDoc: 'مستند جديد', change: 'تغيير', fixed: 'من المستحق', retainerDec: 'أتعاب شهرية، كانون الأول', hearing: 'أتعاب جلسة 4 كانون الأول', stage2: 'أتعاب المرحلة الثانية',
+      overdue: 'متأخر', dueOn: 'يستحق', viewing: 'العرض بصفة', save: 'حفظ', back2: 'العودة إلى متابعة', done: 'تم',
+      partner: 'ليلى صادر · شريك', bookkeeper: 'منى حداد · محاسب', associate: 'يوسف زعبي · شريك مشارك',
+      malCap: 'صفحة Malafat نفسها (MAL-1671)، غير مرسومة هنا', malPage: 'هوية المكتب › الهوية'
     }
   };
-  function t(k) { var v = L[S.lang][k]; return v === undefined ? k : v; }
+  function t(k, vars) { var v = L[S.lang][k]; if (v === undefined) v = k; if (vars) for (var x in vars) v = v.split('{' + x + '}').join(vars[x]); return v; }
   function ar() { return S.lang === 'ar'; }
   function money(n) { return '<span class="num">₪' + n + '</span>'; }
 
@@ -278,154 +293,162 @@ tr:last-child td{border-bottom:0}
     m4: { en: 'Al-Jalil · Debt collection · 2025/302', ar: 'الجليل · تحصيل ديون · 2025/302', c: 'c2' },
     m5: { en: 'Odeh · Estate · 2026/140', ar: 'عودة · حصر إرث · 2026/140', c: 'c3' }
   };
-  var C = {
-    c1: { en: 'Sami Khoury', ar: 'سامي خوري' },
-    c2: { en: 'Al-Jalil Construction Ltd', ar: 'الجليل للإنشاءات م.ض' },
-    c3: { en: 'Rana Odeh', ar: 'رنا عودة' }
-  };
+  var C = { c1: { en: 'Sami Khoury', ar: 'سامي خوري' }, c2: { en: 'Al-Jalil Construction Ltd', ar: 'الجليل للإنشاءات م.ض' }, c3: { en: 'Rana Odeh', ar: 'رنا عودة' } };
   function mn(id) { return M[id][S.lang]; }
   function cn(id) { return C[id][S.lang]; }
-  var D = {
-    d9: { en: '9 Dec', ar: '9 كانون الأول' }, d4: { en: '4 Dec', ar: '4 كانون الأول' }, d1: { en: '1 Dec', ar: '1 كانون الأول' },
-    d28: { en: '28 Nov', ar: '28 تشرين الثاني' }, d15: { en: '15 Dec', ar: '15 كانون الأول' }, d18: { en: '18 Dec', ar: '18 كانون الأول' },
-    d2: { en: '2 Dec', ar: '2 كانون الأول' }, d11: { en: '11 Dec 2026', ar: '11 كانون الأول 2026' }
-  };
+  var D = { d9: { en: '9 Dec', ar: '9 كانون الأول' }, d4: { en: '4 Dec', ar: '4 كانون الأول' }, d1: { en: '1 Dec', ar: '1 كانون الأول' },
+    d15: { en: '15 Dec', ar: '15 كانون الأول' }, d18: { en: '18 Dec', ar: '18 كانون الأول' }, d2: { en: '2 Dec', ar: '2 كانون الأول' }, d11: { en: '11 Dec 2026', ar: '11 كانون الأول 2026' } };
   function d(k) { return D[k][S.lang]; }
 
+  /* The setup items, grouped as Malafat groups them. val: shown value (null = not set). req: blocks issuing. */
+  function items() {
+    return {
+      brand: [
+        { id: 'name-ar', k: 'iName', lang: 'lAr', val: 'مكتب صادر للمحاماة', req: false, tab: 'identity' },
+        { id: 'name-he', k: 'iName', lang: 'lHe', val: 'משרד עורכי דין צאדר', req: true, tab: 'identity' },
+        { id: 'name-en', k: 'iName', lang: 'lEn', val: 'Sader Law Office', req: false, tab: 'identity' },
+        { id: 'address-ar', k: 'iAddress', lang: 'lAr', val: 'شارع بولس السادس 112، الناصرة', req: false, tab: 'identity' },
+        { id: 'address-he', k: 'iAddress', lang: 'lHe', val: 'רח׳ פאולוס השישי 112, נצרת', req: true, tab: 'identity' },
+        { id: 'address-en', k: 'iAddress', lang: 'lEn', val: '112 Paulus VI St, Nazareth', req: false, tab: 'identity' },
+        { id: 'phone', k: 'iPhone', val: '<span class="num">04-6012345</span>', tab: 'identity' },
+        { id: 'email', k: 'iEmail', val: '<span class="num">office@sader-law.example</span>', tab: 'identity' },
+        { id: 'website', k: 'iWebsite', val: null, tab: 'identity' },
+        { id: 'logo', k: 'iLogo', val: '<span class="lp" style="display:inline-grid;width:22px;height:22px;border-radius:50%;border:1.5px dashed currentColor;place-items:center;font-size:7px">LOGO</span>', tab: 'identity' },
+        { id: 'signature', k: 'iSignature', val: ar() ? 'ليلى صادر، محامية' : 'Leila Sader, Adv.', tab: 'documents' },
+        { id: 'stamp', k: 'iStamp', val: null, tab: 'documents' },
+        { id: 'disclaimer', k: 'iFooter', val: ar() ? 'عضو نقابة المحامين 51234' : 'Israel Bar member 51234', tab: 'documents' }
+      ],
+      inv: [
+        { id: 'taxId', k: 'iTaxId', val: '<span class="num">515284931</span>', req: true },
+        { id: 'dealerType', k: 'iDealer', val: ar() ? 'مشتغل مرخّص' : 'Licensed dealer', req: true },
+        { id: 'legalName', k: 'iLegal', val: null },
+        { id: 'bank', k: 'iBank', val: ar() ? 'لئومي · فرع 912 · 345678' : 'Leumi · branch 912 · 345678' },
+        { id: 'defaults', k: 'iDefaults', val: ar() ? 'عبري · الأسعار تشمل الضريبة · 30 يوماً' : 'Hebrew · prices include VAT · 30 days' },
+        { id: 'numbering', k: 'iNumbering', val: (ar() ? 'فاتورة ضريبية ' : 'Tax invoice ') + '<span class="num">1043</span>', req: true },
+        { id: 'taxAuthority', k: 'iTA', val: ar() ? 'مرتبط حتى 30 حزيران 2027' : 'Connected until 30 Jun 2027' }
+      ]
+    };
+  }
+  /* Which required items are missing in each screen, and which row was just fixed. */
+  function missingNow() {
+    var s = S.screen;
+    if (s === 'setupTodo' || s === 'setupBk' || s === 'handoff' || s === 'blocked' || s === 'blockedBk') return ['address-he', 'numbering'];
+    if (s === 'returned') return ['numbering'];
+    return [];
+  }
+  function justFixed() { return S.screen === 'returned' ? 'address-he' : null; }
+  function isBk() { return S.screen === 'setupBk' || S.screen === 'blockedBk'; }
+  function label(it) { return t(it.k) + (it.lang ? '<span class="tag">' + t(it.lang) + '</span>' : ''); }
+  function fixUrl(it, src) {
+    return 'https://sader.malafat.app/admin/' + (src === 'brand' ? 'settings/firm-branding?tab=' + it.tab + '&focus=' + it.id : 'settings/invoicing?focus=' + it.id) + '&returnTo=…';
+  }
+  function fixLink(it, src) {
+    if (isBk()) return '';
+    return '<button class="lnk" data-go="handoff" title="' + fixUrl(it, src) + '" aria-label="' + t('fix') + ': ' + t(it.k) + '">' + t('fix') + ' ' + slot('external-link') + '</button>';
+  }
+  function findItem(id) {
+    var all = items();
+    for (var i = 0; i < all.brand.length; i++) if (all.brand[i].id === id) return [all.brand[i], 'brand'];
+    for (var j = 0; j < all.inv.length; j++) if (all.inv[j].id === id) return [all.inv[j], 'inv'];
+    return null;
+  }
+
   var SCREENS = [
-    ['setup', { en: '1 · Setup read-only', ar: '1 · الإعداد للقراءة' }],
-    ['setupTodo', { en: '2 · Setup unfinished', ar: '2 · إعداد غير مكتمل' }],
-    ['start', { en: '3 · Start free-standing', ar: '3 · مستند مستقل' }],
-    ['ready', { en: '4 · Ready to issue', ar: '4 · جاهز للإصدار' }],
-    ['twoStep', { en: '5 · Two-step off', ar: '5 · الخطوتان غير مفعّلتين' }],
-    ['setupBlocked', { en: '6 · Issue: setup unfinished', ar: '6 · إصدار: إعداد ناقص' }],
-    ['invoiced', { en: '7 · Invoiced record', ar: '7 · قيد مفوتر' }],
-    ['issued', { en: '8 · Issued', ar: '8 · صدر' }],
-    ['submitter', { en: '9 · Associate (submitter)', ar: '9 · شريك مشارك' }],
-    ['offline', { en: '10 · Unreachable', ar: '10 · تعذّر الاتصال' }]
+    ['setup', { en: '1 · Setup: ready', ar: '1 · الإعداد: جاهز' }],
+    ['setupTodo', { en: '2 · Setup: missing (partner)', ar: '2 · الإعداد: ناقص (شريك)' }],
+    ['setupBk', { en: '3 · Setup: missing (bookkeeper)', ar: '3 · الإعداد: ناقص (محاسب)' }],
+    ['handoff', { en: '4 · Fix in Malafat', ar: '4 · أكمِل في Malafat' }],
+    ['returned', { en: '5 · Back from Malafat', ar: '5 · العودة من Malafat' }],
+    ['start', { en: '6 · Start free-standing', ar: '6 · مستند مستقل' }],
+    ['ready', { en: '7 · Ready to issue', ar: '7 · جاهز للإصدار' }],
+    ['twoStep', { en: '8 · Two-step off', ar: '8 · الدخول بخطوتين' }],
+    ['blocked', { en: '9 · Issue: missing in Malafat', ar: '9 · إصدار: ناقص في Malafat' }],
+    ['blockedBk', { en: '10 · Same, bookkeeper', ar: '10 · نفسه، محاسب' }],
+    ['invoiced', { en: '11 · Invoiced record', ar: '11 · قيد مفوتر' }],
+    ['issued', { en: '12 · Issued', ar: '12 · صدر' }],
+    ['submitter', { en: '13 · Associate', ar: '13 · شريك مشارك' }],
+    ['offline', { en: '14 · Unreachable', ar: '14 · تعذّر الاتصال' }]
   ];
 
-  var ALTS = {
-    A: {
-      name: { en: 'A · In place', ar: 'أ · في مكانه' },
-      thesis: { en: 'Everything stays where it already is; on a Malafat firm the familiar screens only say different things.', ar: 'كل شيء في مكانه المعتاد؛ على مكتب Malafat تتغيّر الكلمات فقط.' },
-      d1: { en: 'Setup: the Invoicing section in its usual row, the five steps and the letterhead read-only, "Managed in Malafat" on top.', ar: 'الإعداد: قسم الفوترة في مكانه، الخطوات الخمس والترويسة للقراءة فقط، و«يُدار في Malafat» في أعلاه.' },
-      d2: { en: 'Free-standing: Documents › Issue a document; Client then Matter (picking a matter fills the client).', ar: 'مستند مستقل: المستندات › إصدار مستند؛ الزبون ثم الملف (اختيار الملف يملأ الزبون).' },
-      d3: { en: 'Unavailable: the drawer opens, the banner at the top says why, the form is inert, the footer is the fix.', ar: 'غير متاح: يفتح الدرج، الشريط في أعلاه يقول السبب، النموذج معطّل، والزر في الأسفل هو الحل.' },
-      costs: { en: 'Learns from: MUT-570/646 as built; Morning keeps settings in one place. Costs: a drawer may open only to say "not yet".', ar: 'مستلهم من: MUT-570/646 كما بُنيت؛ Morning. الكلفة: قد يفتح الدرج فقط ليقول «ليس بعد».' }
-    },
-    B: {
-      name: { en: 'B · On the matter', ar: 'ب · من الملف' },
-      thesis: { en: 'Issuing starts from the matter, and every Issue action says why before you press it.', ar: 'الإصدار يبدأ من الملف، وكل زر إصدار يقول السبب قبل الضغط.' },
-      d1: { en: 'Setup: one status row "Ready to issue · Managed in Malafat"; it opens a read-only drawer (phone: a sheet).', ar: 'الإعداد: سطر حالة واحد «جاهز للإصدار · يُدار في Malafat» يفتح درجاً للقراءة (الهاتف: لوحة).' },
-      d2: { en: 'Free-standing: Customers › client › Matters, the matter row\'s Issue; client and matter fixed.', ar: 'مستند مستقل: الزبائن › الزبون › الملفات، زر «إصدار» في صف الملف؛ الزبون والملف ثابتان.' },
-      d3: { en: 'Unavailable: the Issue action itself reads the reason and goes straight to the fix; the drawer never opens blocked.', ar: 'غير متاح: زر الإصدار نفسه يقول السبب ويأخذ إلى الحل مباشرة؛ الدرج لا يفتح وهو مقفل.' },
-      costs: { en: 'Learns from: Clio (bill from the matter); MUT-722 kept in place. Costs: two entry paths; a 375 px row has little room for a reason.', ar: 'مستلهم من: Clio؛ MUT-722. الكلفة: طريقان للدخول؛ صف الهاتف ضيق على السبب.' }
-    },
-    C: {
-      name: { en: 'C · One Malafat place', ar: 'ج · مكان واحد لـ Malafat' },
-      thesis: { en: 'One place says "this belongs to Malafat"; issuing is matter-first, and nothing stops you writing.', ar: 'مكان واحد يقول «هذا يتبع Malafat»؛ الإصدار يبدأ بالملف، ولا شيء يمنعك من الكتابة.' },
-      d1: { en: 'Setup: no Invoicing row; one "Malafat" section groups office details, members and invoicing, one Open in Malafat.', ar: 'الإعداد: لا صف فوترة؛ قسم «Malafat» واحد يجمع بيانات المكتب والأعضاء والفوترة، مع «فتح في Malafat» واحد.' },
-      d2: { en: 'Free-standing: Documents › Issue a document opens on a matter search; the client follows.', ar: 'مستند مستقل: المستندات › إصدار مستند يفتح على البحث عن ملف؛ الزبون يتبعه.' },
-      d3: { en: 'Unavailable: the drawer is fully usable; the footer states the reason, its primary is the fix, then Issue.', ar: 'غير متاح: الدرج قابل للتعبئة كاملاً؛ الأسفل يقول السبب والزر الرئيسي هو الحل، ثم الإصدار.' },
-      costs: { en: 'Learns from: PracticePanther (one record shown once); MUT-710 resume. Costs: a bookkeeper may write a document that cannot go out yet.', ar: 'مستلهم من: PracticePanther؛ MUT-710. الكلفة: قد يكتب المحاسب مستنداً لا يمكن إصداره بعد.' }
-    }
-  };
-
   /* ---------- shared bits ---------- */
-  function slot(label) { return '<span class="ic" title="[icon slot: ' + label + ']" aria-hidden="true"></span>'; }
+  function slot(name) { return '<span class="ic" title="[icon slot: ' + name + ']" aria-hidden="true"></span>'; }
   function mm() { return '<span class="mm" title="MalafatMark (existing)" aria-hidden="true">M</span>'; }
-  function managedLine(extra) {
-    return '<div class="managed">' + mm() + '<b class="grow">' + t('managed') + (extra ? ' · <span class="badge ' + extra[1] + '">' + extra[0] + '</span>' : '') + '</b>' +
-      '<button class="lnk" data-flash="opensTab">' + t('openMal') + ' ' + slot('external-link') + '</button></div>';
+  function statusChip() {
+    var n = missingNow().length;
+    return n ? '<span class="badge b-warn">' + t('missingN', { n: n }) + '</span>' : '<span class="badge b-ok">' + t('ready') + '</span>';
   }
+  function managedLine() { return '<div class="managed">' + mm() + '<b class="grow">' + t('managed') + '</b>' + statusChip() + '</div>'; }
   function chrome(active) {
     var tabs = ['home', 'income', 'expenses', 'customers'].map(function (k) { return '<span class="' + (k === active ? 'on' : '') + '">' + t(k) + '</span>'; }).join('');
     return '<div class="chrome"><span class="chip"><span class="dot"></span>' + t('firm') + ' ▾</span><span class="pill">' + tabs + '</span><span class="special">✦</span><span class="spacer"></span><span class="av">ل</span></div>';
   }
   function paper() {
-    return '<div class="paper" aria-label="letterhead"><div class="hdr"><span class="lp">LOGO</span><div><b>' + L.ar.firm + '</b><br>' + L.ar.addr + '<br><span class="num">515284931</span></div></div>' +
-      '<div class="bar" style="width:60%"></div><div class="bar"></div><div class="bar" style="width:80%"></div><div class="bar" style="width:40%"></div></div>';
+    var miss = missingNow();
+    var he = miss.indexOf('address-he') < 0;
+    return '<div class="paper" aria-label="letterhead"><div class="hdr"><span class="lp">LOGO</span><div dir="rtl"><b>משרד עורכי דין צאדר</b><br>' +
+      (he ? 'רח׳ פאולוס השישי 112, נצרת' : '<span style="background:#F6E8B3;color:#67450A;padding:0 4px;border-radius:4px">' + t('missing') + '</span>') + '<br><span class="num">515284931</span></div></div>' +
+      '<div class="bar" style="width:60%"></div><div class="bar"></div><div class="bar" style="width:80%"></div><div class="bar" style="width:40%"></div>' +
+      '<div style="margin-top:12px;font-size:9px;color:#564E68;border-top:1px solid #E6E2ED;padding-top:4px">עו״ד ליילא צאדר · 51234</div></div>';
   }
-  function stepRows(todo) {
-    var rows = [
-      [t('sDetails'), t('firm') + ' · ' + t('dealer') + ' <span class="num">515284931</span>', 'b-ok', t('complete')],
-      [t('sLogo'), t('logoSet'), 'b-ok', t('complete')],
-      [t('sDefaults'), t('styleVal'), 'b-ok', t('complete')],
-      todo ? [t('sNumbering'), '—', 'b-warn', t('notYet')] : [t('sNumbering'), t('tInv') + ' <span class="num">1043</span> · ' + t('tRec') + ' <span class="num">2218</span> · ' + t('tCredit') + ' <span class="num">3009</span>', 'b-ok', t('complete')],
-      todo ? [t('sTA'), '—', 'b-warn', t('notYet')] : [t('sTA'), t('taConn'), 'b-ok', t('complete')]
-    ];
-    return '<div class="rows steps">' + rows.map(function (r) {
-      return '<div class="r" style="align-items:flex-start;flex-direction:column;gap:2px"><div style="display:flex;width:100%;align-items:center;gap:8px">' + slot('lock') + '<b style="flex:1">' + r[0] + '</b><span class="badge ' + r[2] + '">' + r[3] + '</span></div><span class="mini">' + r[1] + '</span></div>';
+  function missingList(compact) {
+    var miss = missingNow();
+    if (!miss.length) return '';
+    return '<div class="miss">' + miss.map(function (id) {
+      var f = findItem(id); var it = f[0]; var src = f[1];
+      return '<div class="r"><span class="badge b-warn">' + t('missing') + '</span><b>' + label(it) + '</b><span class="mini">' + (src === 'brand' ? t('groupBrand') : t('groupInv')) + '</span><span class="spacer"></span>' + fixLink(it, src) + '</div>';
+    }).join('') + (isBk() ? '<div class="r mini">' + t('askPartner') + '</div>' : '') + '</div>';
+  }
+  function groupRows(list, src) {
+    var miss = missingNow(); var fixedId = justFixed();
+    return '<div class="rows">' + list.map(function (it) {
+      var isMiss = miss.indexOf(it.id) >= 0;
+      var v = isMiss ? '<span class="badge b-warn">' + t('missing') + '</span>' : it.val === null ? '<span class="mini">' + t('notSet') + '</span>' : it.val;
+      var link = (isMiss || it.val === null) ? fixLink(it, src) : '';
+      return '<div class="r' + (it.id === fixedId ? ' tint' : '') + '"><span class="k">' + label(it) + '</span><span class="val">' + v + '</span>' + link + '</div>';
     }).join('') + '</div>';
+  }
+  function setupContent() {
+    var all = items();
+    return managedLine() + (S.screen === 'setup' ? '<p class="hint" style="margin:6px 2px">' + t('updated') + '</p>' : '') +
+      '<div style="margin-top:10px">' + missingList() + '</div>' +
+      '<div class="cols" style="margin-top:4px"><div class="grp"><h4>' + mm() + t('groupBrand') + '</h4>' + groupRows(all.brand, 'brand') +
+      '<h4>' + mm() + t('groupInv') + '</h4>' + groupRows(all.inv, 'inv') + '</div><div style="position:sticky;top:0;margin-top:34px">' + paper() + '</div></div>';
   }
 
-  /* ---------- desktop pages ---------- */
-  function settingsNav(cur) {
-    var items = S.alt === 'C'
-      ? ['details', 'malafatSec', 'accountant', 'firmRow', 'categories']
-      : ['details', 'sDetails', 'owners', 'accountant', 'invoicing', 'firmRow', 'members', 'categories'];
-    return '<div class="rows">' + items.map(function (k) {
-      var v = '';
-      if (S.alt === 'B' && k === 'invoicing') v = '<span class="v">' + (S.screen === 'setupTodo' ? t('unfinished') : t('ready')) + '</span>';
-      return '<div class="r ' + (k === cur ? 'cur' : '') + '">' + t(k) + v + '</div>';
-    }).join('') + '</div>';
+  /* ---------- desktop ---------- */
+  function settingsNav() {
+    var it = ['details', 'sDetails', 'owners', 'accountant', 'invoicing', 'firmRow', 'members', 'categories'];
+    return '<div class="rows" style="align-self:start">' + it.map(function (k) { return '<div class="r ' + (k === 'invoicing' ? 'cur' : '') + '">' + t(k) + '</div>'; }).join('') + '</div>';
   }
   function deskSettings() {
-    var todo = S.screen === 'setupTodo';
-    var status = todo ? [t('unfinished') + ' · ' + t('missing'), 'b-warn'] : [t('ready'), 'b-ok'];
-    var head = chrome('') + '<div class="main"><h2>' + t('settingsOf') + '</h2><p class="sub">' + t('viewing') + ': ' + t('bookkeeper') + '</p>';
-    if (S.alt === 'A') {
-      return head + '<div class="set">' + settingsNav('invoicing') + '<div class="section"><h3>' + t('invoicing') + '</h3>' + managedLine(status) +
-        (todo ? '' : '<p class="hint" style="margin:6px 2px">' + t('updated') + '</p>') +
-        '<div class="cols" style="margin-top:10px">' + stepRows(todo) + paper() + '</div></div></div></div>';
-    }
-    if (S.alt === 'B') {
-      var body = '<div class="set">' + settingsNav('invoicing') + '<div class="section"><h3>' + t('details') + '</h3><div class="rows"><div class="r">' + t('firm') + '</div><div class="r">' + t('addr') + '</div></div></div></div></div>';
-      var dr = '<div class="scrim"></div><div class="drawer"><div class="dh">' + slot('lock') + '<b>' + t('invoicing') + '</b><span class="x">✕</span></div><div class="db">' +
-        managedLine(status) + (todo ? '' : '<p class="hint" style="margin:0">' + t('updated') + '</p>') + paper() +
-        '<div class="rows">' +
-        '<div class="r">' + t('sDetails') + '<span class="v">' + t('dealer') + ' <span class="num">515284931</span></span></div>' +
-        '<div class="r">' + t('nextNo') + '<span class="v">' + (todo ? '<span class="badge b-warn">' + t('notYet') + '</span>' : t('tInv') + ' <span class="num">1043</span>') + '</span></div>' +
-        '<div class="r">' + t('sTA') + '<span class="v">' + (todo ? '<span class="badge b-warn">' + t('notYet') + '</span>' : '<span class="badge b-ok">' + t('complete') + '</span>') + '</span></div>' +
-        '</div></div><div class="df"><div class="row"><button class="btn" data-flash="opensTab">' + t('openMal') + '</button></div></div></div>';
-      return head + body + dr;
-    }
-    // C
-    return head + '<div class="set">' + settingsNav('malafatSec') + '<div class="section"><h3>Malafat</h3>' + managedLine(null) +
-      '<div class="rows" style="margin-top:10px">' +
-      '<div class="r" style="flex-direction:column;align-items:flex-start"><b>' + t('office') + '</b><span class="mini">' + t('firm') + ' · ' + t('dealer') + ' <span class="num">515284931</span> · ' + t('addr') + '</span>' + (todo ? '' : '<span class="mini">' + t('updated') + '</span>') + '</div>' +
-      '<div class="r"><b>' + t('members') + '</b><span class="v">' + t('membersVal') + '</span></div>' +
-      '<div class="r" style="flex-direction:column;align-items:flex-start;gap:6px"><div style="display:flex;width:100%"><b style="flex:1">' + t('invoicing') + '</b><span class="badge ' + status[1] + '">' + status[0] + '</span></div>' +
-      '<span class="mini">' + (todo ? t('sNumbering') + ' · ' + t('sTA') + ': ' + t('notYet') : t('nextNo') + ': ' + t('tInv') + ' <span class="num">1043</span> · ' + t('taConn')) + '</span></div>' +
-      '</div><div style="max-width:260px;margin-top:10px">' + paper() + '</div></div></div></div>';
+    return chrome('') + '<div class="main"><h2>' + t('firm') + '</h2><p class="sub">' + t('viewing') + ': ' + (isBk() ? t('bookkeeper') : t('partner')) + '</p>' +
+      '<div class="set">' + settingsNav() + '<div class="section"><h3>' + t('invoicing') + '</h3>' + setupContent() + '</div></div></div>';
   }
-
-  function docsTable(withIssueBtn, reason) {
+  function deskHandoff() {
+    var url = 'https://sader.malafat.app/admin/settings/firm-branding?tab=identity&focus=address-he&returnTo=https%3A%2F%2Fapp.mtb3a.com%2Fp%2F…%2Finvoicing';
+    return '<div class="browser"><div class="btabs"><span>MTB3A · ' + t('invoicing') + '</span><span class="on">Malafat · ' + t('malPage') + '</span></div><div class="url">' + url + '</div>' +
+      '<div class="mal"><span class="cap">' + t('malCap') + '</span><b>' + t('malPage') + '</b>' +
+      '<div class="field"><label>' + t('iAddress') + ' · עברית</label><div class="inp focus" dir="rtl">רח׳ פאולוס השישי 112, נצרת|</div></div>' +
+      '<div style="display:flex;gap:8px"><button class="btn sec">' + t('save') + '</button><button class="btn" data-go="returned">' + t('back2') + '</button></div>' +
+      '<span class="mini">' + (ar() ? '«العودة إلى متابعة» زر يقترح إضافته في Malafat عبر returnTo.' : '"Back to MTB3A" is proposed for Malafat via returnTo.') + '</span></div></div>';
+  }
+  function docsTable(reason) {
     var rows = [
       [t('tInv') + ' <span class="num">1042</span>', cn('c1'), mn('m1'), d('d9'), money('3,540.00')],
       [t('tInvRec') + ' <span class="num">1041</span>', cn('c3'), mn('m5'), d('d4'), money('2,360.00')],
-      [t('tRec') + ' <span class="num">2217</span>', cn('c2'), mn('m4'), d('d1'), money('11,800.00')],
-      [t('tCredit') + ' <span class="num">3008</span>', cn('c2'), mn('m4'), d('d28'), money('1,180.00')]
+      [t('tRec') + ' <span class="num">2217</span>', cn('c2'), mn('m4'), d('d1'), money('11,800.00')]
     ];
-    var btn = '';
-    if (withIssueBtn) {
-      if (reason) {
-        btn = '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><button class="btn" data-go="' + (reason === 'two' ? 'fix2' : 'fixSetup') + '">' + t('issueDoc') + '</button><span class="mini">' + (reason === 'two' ? t('twoShort') + ' · <button class="lnk" data-go="fix2">' + t('setUp2') + '</button>' : t('unfinished') + ' · <button class="lnk" data-flash="opensTab">' + t('openMal') + '</button>') + '</span></div>';
-      } else btn = '<button class="btn" data-go="start">' + t('issueDoc') + '</button>';
-    }
+    var btn = '<button class="btn" data-go="start">' + t('issueDoc') + '</button>';
     return '<div style="display:flex;align-items:flex-end;gap:12px"><div style="flex:1"><h2>' + t('income') + '</h2></div>' + btn + '</div>' +
       '<div class="tabs"><span>' + t('owed') + '</span><span class="on">' + t('documents') + '</span></div>' +
       '<table><thead><tr><th>' + t('colDoc') + '</th><th>' + t('colClient') + '</th><th>' + t('colMatter') + '</th><th>' + t('colDate') + '</th><th>' + t('colAmount') + '</th></tr></thead><tbody>' +
       rows.map(function (r) { return '<tr><td>' + slot('document type') + ' ' + r[0] + '</td><td>' + r[1] + '</td><td class="mini">' + r[2] + '</td><td>' + r[3] + '</td><td>' + r[4] + '</td></tr>'; }).join('') + '</tbody></table>';
   }
   function owedTable(mode) {
-    // mode: 'issue' | 'two' | 'setup' | 'none'
     function act(inv) {
       if (mode === 'none') return '';
       if (inv) return '<span class="badge b-lav">' + t('invBadge') + '</span> <button class="lnk" data-go="invoiced">' + t('credit') + '</button>';
-      if (mode === 'two') return '<button class="lnk" data-go="fix2">' + t('twoShort') + '</button>';
-      if (mode === 'setup') return '<button class="lnk" data-flash="opensTab">' + t('unfinished') + '</button>';
+      if (mode === 'missing') return '<button class="lnk" data-go="' + (S.screen === 'blockedBk' ? 'blockedBk' : 'blocked') + '">' + t('missingInMal') + '</button>';
       return '<button class="lnk" data-go="ready">' + t('issue') + '</button>';
     }
     var rows = [
@@ -437,76 +460,53 @@ tr:last-child td{border-bottom:0}
       '<table><thead><tr><th>' + t('colClient') + '</th><th>' + t('colMatter') + '</th><th>' + t('desc') + '</th><th>' + t('colDue') + '</th><th>' + t('colAmount') + '</th><th></th></tr></thead><tbody>' +
       rows.map(function (r) { return '<tr><td>' + r[0] + '</td><td class="mini">' + r[1] + '</td><td>' + r[2] + '</td><td>' + r[3] + '</td><td>' + r[4] + '</td><td>' + r[5] + '</td></tr>'; }).join('') + '</tbody></table>';
   }
-  function clientPage(hlRow) {
-    var rows = [['m1', '12,000.00', '7,080.00', '3,540.00', '3,540.00'], ['m2', '6,500.00', '0.00', '0.00', '0.00']];
-    return '<h2>' + cn('c1') + '</h2><div class="tabs"><span>' + t('details') + '</span><span class="on">' + t('matters') + '</span><span>' + t('documents') + '</span></div>' +
-      '<table><thead><tr><th>' + t('colMatter') + '</th><th>' + t('agreed') + '</th><th>' + t('billed') + '</th><th>' + t('received') + '</th><th>' + t('outstanding') + '</th><th></th></tr></thead><tbody>' +
-      rows.map(function (r, i) { return '<tr><td>' + mn(r[0]) + '</td><td>' + money(r[1]) + '</td><td>' + money(r[2]) + '</td><td>' + money(r[3]) + '</td><td>' + money(r[4]) + '</td><td><button class="lnk ' + (hlRow && i === 0 ? 'hl' : '') + '" data-go="ready">' + t('issue') + '</button></td></tr>'; }).join('') + '</tbody></table>';
-  }
-
   function issueForm(o) {
-    // o: {client, matter, fixed, menu, amount, inert, matterErr}
-    var cl, mt;
+    var cl, mt = '';
     if (o.fixed) {
       cl = '<div class="mhead"><b>' + mn(o.matter) + '</b><small>' + cn(o.client) + (o.fromOwed ? ' · ' + t('fixed') : '') + '</small></div>';
-      mt = '';
     } else {
       cl = '<div class="field"><label>' + t('client') + '</label><div class="inp ' + (o.client ? '' : 'ph') + '">' + (o.client ? cn(o.client) : t('clientSearch')) + '</div><span class="hint">' + t('clientNotListed') + '</span></div>';
       mt = '<div class="field"><label>' + t('matter') + '</label><div class="inp ' + (o.matter ? '' : 'ph') + (o.menu ? ' focus' : '') + '">' + (o.matter ? mn(o.matter) : t('matterSearch')) + '</div>' +
-        (o.menu ? '<div class="menu">' + ['m1', 'm2'].map(function (m) { return '<div class="opt" data-go="ready">' + mn(m) + '<small>' + cn(M[m].c) + '</small></div>'; }).join('') + '</div>' : '') +
-        (o.matterErr ? '<span class="err">' + t('matterRequired') + '</span>' : '') + '</div>';
+        (o.menu ? '<div class="menu">' + ['m1', 'm2'].map(function (m) { return '<div class="opt" data-go="ready">' + mn(m) + '<small>' + cn(M[m].c) + '</small></div>'; }).join('') + '</div>' : '') + '</div>';
     }
-    var amt = o.amount || '3,000.00';
-    var gross = o.gross || '3,540.00';
-    var vat = o.vat || '540.00';
     return '<div class="' + (o.inert ? 'inert' : '') + '" style="display:flex;flex-direction:column;gap:12px">' + cl + mt +
       '<div class="field"><label>' + t('type') + '</label><div class="segc"><span class="on">' + t('tInv') + '</span><span>' + t('tInvRec') + '</span><span>' + t('tRec') + '</span></div></div>' +
-      '<div class="field"><label>' + t('lines') + '</label><div class="line"><div class="inp">' + (o.lineText || t('hearing')) + '</div><div class="inp num">1</div><div class="inp">' + money(amt) + '</div></div></div>' +
+      '<div class="field"><label>' + t('lines') + '</label><div class="line"><div class="inp">' + (o.lineText || t('hearing')) + '</div><div class="inp num">1</div><div class="inp">' + money(o.amount || '3,000.00') + '</div></div></div>' +
       '<div class="field"><label>' + t('date') + '</label><div class="inp">' + d('d11') + '</div></div>' +
-      '<div class="totals"><span>' + t('net') + '</span>' + money(amt) + '<span>' + t('vat') + '</span>' + money(vat) + '<span class="g">' + t('gross') + '</span><span class="g">' + money(gross) + '</span></div></div>';
+      '<div class="totals"><span>' + t('net') + '</span>' + money(o.amount || '3,000.00') + '<span>' + t('vat') + '</span>' + money(o.vat || '540.00') + '<span class="g">' + t('gross') + '</span><span class="g">' + money(o.gross || '3,540.00') + '</span></div></div>';
   }
+  function owedO(extra) { var o = { client: 'c2', matter: 'm3', fixed: true, fromOwed: true, amount: '4,500.00', vat: '810.00', gross: '5,310.00', lineText: t('retainerDec') }; for (var k in (extra || {})) o[k] = extra[k]; return o; }
   function drawer(body, footer, wide) {
     return '<div class="scrim"></div><div class="drawer ' + (wide ? 'wide' : '') + '"><div class="dh"><b>' + t('issueT') + '</b><span class="x">✕</span></div><div class="db">' + body + '</div>' + (footer ? '<div class="df">' + footer + '</div>' : '') + '</div>';
   }
   function footIssue(disabled) {
     return '<p class="final">' + t('final') + '</p><div class="row"><button class="btn sec">' + t('preview') + '</button><button class="btn" data-go="issued" ' + (disabled ? 'disabled' : '') + '>' + t('issueInv') + '</button></div>';
   }
-  var owedForm = { client: 'c2', matter: 'm3', fixed: true, fromOwed: true, amount: '4,500.00', vat: '810.00', gross: '5,310.00', lineText: '' };
-  function owedFormO(extra) { var o = {}; for (var k in owedForm) o[k] = owedForm[k]; o.lineText = t('retainerDec'); for (var j in (extra || {})) o[j] = extra[j]; return o; }
+  function missBanner() {
+    var miss = missingNow();
+    return '<div class="banner warn" role="alert">' + slot('alert') + '<div style="flex:1"><p><b>' + t('missingInMal') + '</b></p>' +
+      miss.map(function (id) { var f = findItem(id); return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-height:32px"><span>' + label(f[0]) + '</span>' + fixLink(f[0], f[1]) + '</div>'; }).join('') +
+      (isBk() ? '<p class="mini" style="color:inherit">' + t('askPartner') + '</p>' : '') + '</div></div>';
+  }
 
   function deskBody() {
-    var a = S.alt, s = S.screen;
-    if (s === 'setup' || s === 'setupTodo') return deskSettings();
-    var page = '<div class="main">';
-    if (s === 'start') {
-      if (a === 'A') return chrome('income') + page + docsTable(true) + '</div>' + drawer(issueForm({ client: 'c1', matter: null, menu: true }), footIssue(true));
-      if (a === 'B') return chrome('customers') + page + clientPage(true) + '</div>';
-      return chrome('income') + page + docsTable(true) + '</div>' + drawer(
-        '<div class="field"><label>' + t('whichMatter') + '</label><div class="inp focus ph">' + t('matterSearch') + '</div></div><p class="mini" style="margin:0">' + t('recent') + '</p><div class="menu">' +
-        ['m1', 'm3', 'm5', 'm2', 'm4'].map(function (m) { return '<div class="opt" data-go="ready">' + mn(m) + '<small>' + cn(M[m].c) + '</small></div>'; }).join('') + '</div><span class="hint">' + t('clientNotListed') + '</span>', null);
+    var s = S.screen, page = '<div class="main">';
+    if (s === 'setup' || s === 'setupTodo' || s === 'setupBk' || s === 'returned') return deskSettings();
+    if (s === 'handoff') return deskHandoff();
+    if (s === 'start') return chrome('income') + page + docsTable() + '</div>' + drawer(issueForm({ client: 'c1', matter: null, menu: true }), footIssue(true));
+    if (s === 'ready') return chrome('income') + page + docsTable() + '</div>' + drawer(issueForm({ client: 'c1', matter: 'm1' }), footIssue(false));
+    if (s === 'twoStep') {
+      var f2 = '<div class="row"><button class="btn sec">' + t('cancel') + '</button><button class="btn" data-go="fix2">' + t('setUp2') + '</button></div>';
+      return chrome('income') + page + owedTable('issue') + '</div>' + drawer('<div class="banner warn" role="alert">' + slot('alert') + '<p><b>' + t('twoStep') + '</b></p></div>' + issueForm(owedO({ inert: true })), f2);
     }
-    if (s === 'ready') {
-      var base = a === 'B' ? chrome('customers') + page + clientPage(false) : chrome('income') + page + docsTable(true);
-      return base + '</div>' + drawer(issueForm({ client: 'c1', matter: 'm1', fixed: a !== 'A' }), footIssue(false));
-    }
-    if (s === 'twoStep' || s === 'setupBlocked') {
-      var two = s === 'twoStep';
-      if (a === 'B') return chrome('income') + page + owedTable(two ? 'two' : 'setup') + '</div>' +
-        '<div class="toast">' + (two ? t('twoShort') : t('unfinished')) + '<small>' + (two ? t('setUp2') : t('missing')) + '</small></div>';
-      var reasonBanner = two
-        ? '<div class="banner warn">' + slot('alert') + '<p><b>' + t('twoStep') + '</b></p></div>'
-        : '<div class="banner warn">' + slot('alert') + '<p><b>' + t('unfinished') + '</b><br>' + t('missing') + '</p></div>';
-      if (a === 'A') {
-        var f = '<div class="row"><button class="btn sec">' + t('cancel') + '</button>' + (two ? '<button class="btn" data-go="fix2">' + t('setUp2') + '</button>' : '<button class="btn" data-flash="opensTab">' + t('openMal') + '</button>') + '</div>';
-        return chrome('income') + page + owedTable('issue') + '</div>' + drawer(reasonBanner + issueForm(owedFormO({ inert: true })), f);
-      }
-      var fc = '<p class="final">' + (two ? t('twoStep') : t('unfinished') + ' · ' + t('missing')) + '</p><div class="row"><button class="btn sec">' + t('preview') + '</button>' +
-        (two ? '<button class="btn" data-go="fix2">' + t('setUp2') + '</button>' : '<button class="btn sec" data-flash="opensTab">' + t('openMal') + '</button><button class="btn" disabled>' + t('issueInv') + '</button>') + '</div>';
-      return chrome('income') + page + owedTable('issue') + '</div>' + drawer(issueForm(owedFormO()), fc);
+    if (s === 'blocked' || s === 'blockedBk') {
+      var fb = isBk() ? '<div class="row"><button class="btn sec">' + t('cancel') + '</button></div>'
+        : '<div class="row"><button class="btn sec">' + t('cancel') + '</button><button class="btn" data-go="handoff">' + t('fix') + ' ' + slot('external-link') + '</button></div>';
+      return chrome('income') + page + '<p class="sub">' + t('viewing') + ': ' + (isBk() ? t('bookkeeper') : t('partner')) + '</p>' + owedTable('missing') + '</div>' + drawer(missBanner() + issueForm(owedO()), fb);
     }
     if (s === 'invoiced') {
-      var body = '<div class="banner info">' + slot('lock') + '<p>' + t('invoiced') + '</p></div>' + issueForm({ client: 'c1', matter: 'm1', fixed: true, fromOwed: true, inert: true });
-      return chrome('income') + page + owedTable('issue') + '</div>' + drawer(body, '<div class="row"><button class="btn sec">' + t('cancel') + '</button><button class="btn" data-go="issued">' + t('credit') + '</button></div>');
+      return chrome('income') + page + owedTable('issue') + '</div>' + drawer('<div class="banner info">' + slot('lock') + '<p>' + t('invoiced') + '</p></div>' + issueForm({ client: 'c1', matter: 'm1', fixed: true, fromOwed: true, inert: true }),
+        '<div class="row"><button class="btn sec">' + t('cancel') + '</button><button class="btn" data-go="issued">' + t('credit') + '</button></div>');
     }
     if (s === 'issued') {
       var doc = '<div class="mhead"><b>' + t('issuedTitle') + '</b><small>' + cn('c2') + ' · ' + mn('m3') + '</small></div>' +
@@ -514,12 +514,10 @@ tr:last-child td{border-bottom:0}
         '<div><span class="mini">' + t('gross') + '</span><br><b>' + money('5,310.00') + '</b></div><span class="badge b-warn">' + t('awaitingAlloc') + '</span>' +
         '<button class="btn sec">' + t('download') + '</button><button class="btn sec">' + t('send') + '</button><button class="lnk" data-go="invoiced">' + t('credit') + '</button><button class="lnk">' + t('similar') + '</button></div></div>' +
         '<p class="mini">[D: still/motion doc-issued, MUT-570 batch 2]</p>';
-      return chrome('income') + page + docsTable(true) + '</div>' + drawer(doc, null, true);
+      return chrome('income') + page + docsTable() + '</div>' + drawer(doc, null, true);
     }
     if (s === 'submitter') return chrome('income') + page + '<p class="sub">' + t('viewing') + ': ' + t('associate') + '</p>' + owedTable('none') + '</div>';
-    if (s === 'offline') {
-      return chrome('income') + page + owedTable('issue') + '</div>' + drawer('<div class="banner err">' + slot('alert') + '<p>' + t('unreachable') + '</p><button class="btn sm sec" data-go="ready">' + t('retry') + '</button></div>' + issueForm(owedFormO()), footIssue(false));
-    }
+    if (s === 'offline') return chrome('income') + page + owedTable('issue') + '</div>' + drawer('<div class="banner err" role="alert">' + slot('alert') + '<p style="flex:1">' + t('unreachable') + '</p><button class="btn sm sec" data-go="ready">' + t('retry') + '</button></div>' + issueForm(owedO()), footIssue(false));
     return '';
   }
 
@@ -528,30 +526,32 @@ tr:last-child td{border-bottom:0}
     opts = opts || {};
     var bar = opts.nav ? '<div class="navt"><span class="back"></span><b>' + title + '</b><span style="width:32px"></span></div>' :
       '<div class="pbar"><span class="chip"><span class="dot"></span>' + t('firm') + ' ▾</span><span class="spacer"></span><span class="av">ل</span></div>';
-    var tb = opts.tabs === false ? '' : '<div class="tabbar">' + [['home', 0], ['income', 1], ['capture', 0], ['customers', 0], ['more', 0]].map(function (x) { return '<span class="' + (x[0] === (opts.tab || 'income') ? 'on' : '') + '">' + slot(x[0]) + t(x[0]) + '</span>'; }).join('') + '</div>';
+    var tb = opts.tabs === false ? '' : '<div class="tabbar">' + ['home', 'income', 'capture', 'customers', 'more'].map(function (x) { return '<span class="' + (x === 'income' ? 'on' : '') + '">' + slot(x) + t(x) + '</span>'; }).join('') + '</div>';
     return '<div class="notch"></div><div class="sb"><span class="num">14:05</span><span>●●●</span></div>' + bar + (opts.nav ? '' : '<div class="pt">' + title + '</div>') +
-      '<div class="pbody ' + (opts.full ? 'full' : '') + '" style="' + (opts.nav ? 'top:96px' : 'top:140px') + (opts.pinH ? ';bottom:' + opts.pinH + 'px' : '') + '">' + body + '</div>' + (opts.after || '') + tb;
+      '<div class="pbody ' + (opts.full ? 'full' : '') + '" style="top:' + (opts.nav ? 96 : 140) + 'px' + (opts.pinH ? ';bottom:' + opts.pinH + 'px' : '') + '">' + body + '</div>' + (opts.after || '') + tb;
   }
-  function pSteps(todo) {
-    var r = [[t('sDetails'), t('dealer') + ' 515284931', 1], [t('sLogo'), t('logoSet'), 1], [t('sDefaults'), t('styleVal'), 1],
-      [t('sNumbering'), todo ? t('notYet') : t('tInv') + ' 1043', !todo], [t('sTA'), todo ? t('notYet') : t('complete'), !todo]];
-    return '<div class="card">' + r.map(function (x) { return '<div class="prow">' + slot('lock') + '<div class="t"><b>' + x[0] + '</b><small>' + x[1] + '</small></div><span class="badge ' + (x[2] ? 'b-ok' : 'b-warn') + '">' + (x[2] ? t('complete') : t('notYet')) + '</span></div>'; }).join('') + '</div>';
+  function pGroup(titleKey, list, src) {
+    var miss = missingNow(); var fixedId = justFixed();
+    return '<div class="mini" style="padding:0 4px;display:flex;gap:6px;align-items:center">' + mm() + t(titleKey) + '</div><div class="card">' + list.map(function (it) {
+      var isMiss = miss.indexOf(it.id) >= 0;
+      var v = isMiss ? '<span class="badge b-warn">' + t('missing') + '</span>' : it.val === null ? t('notSet') : it.val;
+      return '<div class="prow' + (it.id === fixedId ? ' tint' : '') + '" style="flex-wrap:wrap"><div class="t"><b>' + label(it) + '</b><small>' + v + '</small></div>' + ((isMiss || it.val === null) ? fixLink(it, src) : '') + '</div>';
+    }).join('') + '</div>';
   }
-  function pManaged(status) {
-    return '<div class="card" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' + mm() + '<b style="flex:1">' + t('managed') + '</b>' + (status ? '<span class="badge ' + status[1] + '">' + status[0] + '</span>' : '') +
-      '<button class="lnk" data-flash="opensTab" style="width:100%;text-align:start">' + t('openMal') + '</button></div>';
-  }
-  function pDocList(btnReason) {
-    var rows = [[t('tInv') + ' 1042', cn('c1'), '3,540.00'], [t('tInvRec') + ' 1041', cn('c3'), '2,360.00'], [t('tRec') + ' 2217', cn('c2'), '11,800.00']];
-    return '<div class="segc"><span>' + t('owed') + '</span><span class="on">' + t('documents') + '</span></div>' +
-      '<div class="card">' + rows.map(function (r) { return '<div class="prow">' + slot('document') + '<div class="t"><b>' + r[0] + '</b><small>' + r[1] + '</small></div>' + money(r[2]) + '</div>'; }).join('') + '</div>';
+  function pSetup() {
+    var all = items();
+    var top = '<div class="card" style="display:flex;align-items:center;gap:8px">' + mm() + '<b style="flex:1">' + t('managed') + '</b>' + statusChip() + '</div>' +
+      (S.screen === 'setup' ? '<div class="mini">' + t('updated') + '</div>' : '');
+    var miss = missingNow().length ? '<div class="card" style="border-color:var(--butterInk)">' + missingNow().map(function (id) {
+      var f = findItem(id); return '<div class="prow" style="flex-wrap:wrap"><div class="t"><b>' + label(f[0]) + '</b><small>' + (f[1] === 'brand' ? t('groupBrand') : t('groupInv')) + '</small></div>' + fixLink(f[0], f[1]) + '</div>';
+    }).join('') + (isBk() ? '<div class="mini">' + t('askPartner') + '</div>' : '') + '</div>' : '';
+    return pshell(t('invoicing'), top + miss + paper() + pGroup('groupBrand', all.brand, 'brand') + pGroup('groupInv', all.inv, 'inv'), { nav: true, tabs: false, full: true });
   }
   function pOwed(mode) {
     function act(inv) {
       if (mode === 'none') return '';
       if (inv) return '<span class="badge b-lav">' + t('invBadge') + '</span>';
-      if (mode === 'two') return '<button class="lnk" data-go="fix2" style="font-size:12px">' + t('twoShort') + '</button>';
-      if (mode === 'setup') return '<button class="lnk" data-flash="opensTab" style="font-size:12px">' + t('unfinished') + '</button>';
+      if (mode === 'missing') return '<button class="lnk" data-go="' + S.screen + '" style="font-size:12px">' + t('missingInMal') + '</button>';
       return '<button class="btn sm" data-go="ready">' + t('issue') + '</button>';
     }
     var rows = [[cn('c2'), mn('m3'), '5,310.00', act(false)], [cn('c1'), mn('m1'), '3,540.00', act(true)], [cn('c3'), mn('m5'), '2,360.00', act(false)]];
@@ -564,97 +564,73 @@ tr:last-child td{border-bottom:0}
       ? '<div class="card"><h4>' + t('matter') + '</h4><b>' + mn(o.matter) + '</b><div class="mini">' + cn(o.client) + (o.fromOwed ? ' · ' + t('fixed') : '') + '</div></div>'
       : '<div class="card"><h4>' + t('client') + '</h4><div class="prow"><div class="t"><b>' + (o.client ? cn(o.client) : t('clientSearch')) + '</b></div><button class="lnk">' + t('change') + '</button></div></div>' +
         '<div class="card ' + (o.menu ? 'hl' : '') + '"><h4>' + t('matter') + '</h4>' + (o.matter ? '<b>' + mn(o.matter) + '</b>' :
-          (o.menu ? ['m1', 'm2'].map(function (m) { return '<div class="prow" data-go="ready" style="cursor:pointer"><div class="t"><b>' + mn(m) + '</b></div></div>'; }).join('') : '<span class="mini">' + t('matterSearch') + '</span>')) + '</div>';
-    return '<div class="' + (o.inert ? 'inert' : '') + '" style="display:flex;flex-direction:column;gap:10px">' + head +
+          ['m1', 'm2'].map(function (m) { return '<div class="prow" data-go="ready" style="cursor:pointer"><div class="t"><b>' + mn(m) + '</b></div></div>'; }).join('')) + '</div>';
+    return '<div class="' + (o.inert ? 'inert' : '') + '" style="display:flex;flex-direction:column;gap:10px">' + (o.pre || '') + head +
       '<div class="card"><h4>' + t('type') + '</h4><b>' + t('tInv') + '</b></div>' +
       '<div class="card"><h4>' + t('lines') + '</h4><div class="prow"><div class="t"><b>' + (o.lineText || t('hearing')) + '</b></div>' + money(o.amount || '3,000.00') + '</div>' +
       '<div class="prow"><div class="t"><b>' + t('gross') + '</b></div><b>' + money(o.gross || '3,540.00') + '</b></div></div></div>';
   }
-  function pPin(inner) { return '<div class="pin">' + inner + '</div>'; }
-  function pIssueScreen(body, pin, pinH) { return pshell(t('newDoc'), body, { nav: true, tabs: false, after: pPin(pin), pinH: pinH || 120 }); }
+  function pIssue(body, pin, pinH) { return pshell(t('newDoc'), body, { nav: true, tabs: false, after: '<div class="pin">' + pin + '</div>', pinH: pinH || 120 }); }
+  function pOwedO(extra) { var o = { client: 'c2', matter: 'm3', fixed: true, fromOwed: true, lineText: t('retainerDec'), amount: '4,500.00', gross: '5,310.00' }; for (var k in (extra || {})) o[k] = extra[k]; return o; }
 
   function phoneBody() {
-    var a = S.alt, s = S.screen;
-    if (s === 'setup' || s === 'setupTodo') {
-      var todo = s === 'setupTodo';
-      var st = todo ? [t('unfinished'), 'b-warn'] : [t('ready'), 'b-ok'];
-      if (a === 'A') return pshell(t('invoicing'), pManaged(st) + (todo ? '<div class="mini">' + t('missing') + '</div>' : '<div class="mini">' + t('updated') + '</div>') + '<div style="transform:scale(.92);transform-origin:top center">' + paper() + '</div>' + pSteps(todo), { nav: true, tabs: false, full: true });
-      if (a === 'B') {
-        var list = '<div class="card">' + [t('details'), t('sDetails'), t('owners'), t('accountant')].map(function (x) { return '<div class="prow"><div class="t"><b>' + x + '</b></div><span class="chev"></span></div>'; }).join('') +
-          '<div class="prow hl"><div class="t"><b>' + t('invoicing') + '</b><small>' + st[0] + ' · ' + t('managed') + '</small></div><span class="chev"></span></div></div>';
-        var sheet = '<div class="sheet"><div class="grab"></div><b>' + t('invoicing') + '</b>' + pManaged(st) + paper() +
-          '<div class="card"><div class="prow"><div class="t"><b>' + t('nextNo') + '</b></div>' + (todo ? '<span class="badge b-warn">' + t('notYet') + '</span>' : t('tInv') + ' <span class="num">1043</span>') + '</div><div class="prow"><div class="t"><b>' + t('sTA') + '</b></div><span class="badge ' + (todo ? 'b-warn' : 'b-ok') + '">' + (todo ? t('notYet') : t('complete')) + '</span></div></div></div>';
-        return pshell(t('firm'), list, { nav: true, tabs: false, full: true, after: '<div class="scrim"></div>' + sheet });
-      }
-      return pshell(t('firm'), '<div class="card">' + [t('details'), t('accountant'), t('categories')].map(function (x) { return '<div class="prow"><div class="t"><b>' + x + '</b></div><span class="chev"></span></div>'; }).join('') + '</div>' +
-        '<div class="mini" style="padding:0 4px">Malafat</div>' + pManaged(null) +
-        '<div class="card"><div class="prow"><div class="t"><b>' + t('office') + '</b><small>' + t('addr') + '</small></div></div><div class="prow"><div class="t"><b>' + t('members') + '</b><small>' + t('membersVal') + '</small></div></div>' +
-        '<div class="prow"><div class="t"><b>' + t('invoicing') + '</b><small>' + (todo ? t('missing') : t('nextNo') + ': ' + t('tInv') + ' 1043') + '</small></div><span class="badge ' + st[1] + '">' + st[0] + '</span></div></div>', { nav: true, tabs: false, full: true });
+    var s = S.screen;
+    if (s === 'setup' || s === 'setupTodo' || s === 'setupBk' || s === 'returned') return pSetup();
+    if (s === 'handoff') {
+      var sheet = '<div class="sheet" style="max-height:92%;height:92%"><div style="display:flex;align-items:center"><button class="lnk" data-go="returned">' + t('done') + '</button><span class="spacer"></span><span class="mini num">sader.malafat.app</span></div>' +
+        '<div class="mal" style="margin:0"><span class="cap">' + t('malCap') + '</span><b>' + t('malPage') + '</b><div class="field"><label>' + t('iAddress') + ' · עברית</label><div class="inp focus" dir="rtl">רח׳ פאולוס השישי 112, נצרת|</div></div>' +
+        '<button class="btn sec">' + t('save') + '</button><button class="btn" data-go="returned">' + t('back2') + '</button></div></div>';
+      return pshell(t('invoicing'), '', { nav: true, tabs: false, full: true, after: '<div class="scrim"></div>' + sheet });
     }
-    if (s === 'start') {
-      if (a === 'A') return pIssueScreen(pIssueCards({ client: 'c1', menu: true }) + '<div class="mini">' + t('clientNotListed') + '</div>', '<button class="btn" disabled>' + t('issueInv') + '</button>');
-      if (a === 'B') return pshell(cn('c1'), '<div class="segc"><span>' + t('details') + '</span><span class="on">' + t('matters') + '</span><span>' + t('documents') + '</span></div><div class="card">' +
-        ['m1', 'm2'].map(function (m, i) { return '<div class="prow"><div class="t"><b>' + mn(m) + '</b><small>' + t('outstanding') + ' ' + money(i ? '0.00' : '3,540.00') + '</small></div><button class="btn sm ' + (i ? 'sec' : 'hl') + '" data-go="ready">' + t('issue') + '</button></div>'; }).join('') + '</div>', { nav: true, tab: 'customers' });
-      return pshell(t('documents'), pDocList(), { after: '<div class="scrim"></div><div class="sheet"><div class="grab"></div><b>' + t('whichMatter') + '</b><div class="inp ph">' + t('matterSearch') + '</div><div class="mini">' + t('recent') + '</div><div class="card">' +
-        ['m1', 'm3', 'm5', 'm2'].map(function (m) { return '<div class="prow" data-go="ready" style="cursor:pointer"><div class="t"><b>' + mn(m) + '</b><small>' + cn(M[m].c) + '</small></div></div>'; }).join('') + '</div><div class="mini">' + t('clientNotListed') + '</div></div>' });
-    }
-    if (s === 'ready') return pIssueScreen(pIssueCards({ client: 'c1', matter: 'm1', fixed: a !== 'A' }), '<button class="btn" data-go="issued">' + t('issueInv') + '</button><span class="final">' + t('final') + '</span>', 130);
-    if (s === 'twoStep' || s === 'setupBlocked') {
-      var two = s === 'twoStep';
-      var oo = { client: 'c2', matter: 'm3', fixed: true, fromOwed: true, lineText: t('retainerDec'), amount: '4,500.00', gross: '5,310.00' };
-      if (a === 'B') return pshell(t('income'), pOwed(two ? 'two' : 'setup'), { after: '<div class="ptoast"><span class="grow">' + (two ? t('twoShort') : t('unfinished')) + '</span><button class="lnk" ' + (two ? 'data-go="fix2">' + t('setUp2') : 'data-flash="opensTab">' + t('openMal')) + '</button></div>' });
-      var ban = '<div class="banner warn">' + slot('alert') + '<p><b>' + (two ? t('twoStep') : t('unfinished')) + '</b>' + (two ? '' : '<br>' + t('missing')) + '</p></div>';
-      if (a === 'A') { oo.inert = true; return pIssueScreen(pIssueCards(oo), ban + (two ? '<button class="btn" data-go="fix2">' + t('setUp2') + '</button>' : '<button class="btn" data-flash="opensTab">' + t('openMal') + '</button>'), 190); }
-      return pIssueScreen(pIssueCards(oo), '<span class="final"><b>' + (two ? t('twoShort') : t('unfinished') + ' · ' + t('missing')) + '</b></span>' + (two ? '<button class="btn" data-go="fix2">' + t('setUp2') + '</button>' : '<button class="btn sec" data-flash="opensTab">' + t('openMal') + '</button><button class="btn" disabled>' + t('issueInv') + '</button>'), two ? 130 : 180);
+    if (s === 'start') return pIssue(pIssueCards({ client: 'c1', menu: true }) + '<div class="mini">' + t('clientNotListed') + '</div>', '<button class="btn" disabled>' + t('issueInv') + '</button>');
+    if (s === 'ready') return pIssue(pIssueCards({ client: 'c1', matter: 'm1' }), '<button class="btn" data-go="issued">' + t('issueInv') + '</button><span class="final">' + t('final') + '</span>', 130);
+    if (s === 'twoStep') return pIssue(pIssueCards(pOwedO({ inert: true })), '<div class="banner warn" role="alert">' + slot('alert') + '<p><b>' + t('twoStep') + '</b></p></div><button class="btn" data-go="fix2">' + t('setUp2') + '</button>', 170);
+    if (s === 'blocked' || s === 'blockedBk') {
+      return pIssue(pIssueCards(pOwedO({ pre: missBanner() })), isBk() ? '<button class="btn sec">' + t('cancel') + '</button>' : '<button class="btn" data-go="handoff">' + t('fix') + '</button>', isBk() ? 90 : 90);
     }
     if (s === 'invoiced') return pshell(t('income'), pOwed('issue'), { after: '<div class="scrim"></div><div class="sheet"><div class="grab"></div><b>' + cn('c1') + '</b><span class="mini">' + mn('m1') + '</span><div style="font-size:22px">' + money('3,540.00') + '</div><div class="banner info">' + slot('lock') + '<p>' + t('invoiced') + '</p></div><button class="btn" data-go="issued">' + t('credit') + '</button><button class="btn sec">' + t('recordPay') + '</button></div>' });
     if (s === 'issued') return pshell(t('tInv') + ' 1043', '<div class="card"><b>' + t('issuedTitle') + '</b><div class="mini">' + cn('c2') + ' · ' + mn('m3') + '</div><div style="font-size:24px;margin-top:4px">' + money('5,310.00') + '</div><span class="badge b-warn">' + t('awaitingAlloc') + '</span></div>' + paper() +
-      '<div class="mini">[D: still/motion doc-issued, MUT-570 batch 2]</div>', { nav: true, tabs: false, after: pPin('<button class="btn">' + t('send') + '</button><button class="btn sec">' + t('download') + '</button>'), pinH: 130 });
+      '<div class="mini">[D: still/motion doc-issued, MUT-570 batch 2]</div>', { nav: true, tabs: false, after: '<div class="pin"><button class="btn">' + t('send') + '</button><button class="btn sec">' + t('download') + '</button></div>', pinH: 130 });
     if (s === 'submitter') return pshell(t('income'), '<div class="mini">' + t('viewing') + ': ' + t('associate') + '</div>' + pOwed('none'));
-    if (s === 'offline') return pIssueScreen(pIssueCards({ client: 'c2', matter: 'm3', fixed: true, fromOwed: true, lineText: t('retainerDec'), amount: '4,500.00', gross: '5,310.00' }), '<div class="banner err">' + slot('alert') + '<p>' + t('unreachable') + '</p></div><button class="btn" data-go="ready">' + t('retry') + '</button>', 190);
+    if (s === 'offline') return pIssue(pIssueCards(pOwedO()), '<div class="banner err" role="alert">' + slot('alert') + '<p>' + t('unreachable') + '</p></div><button class="btn" data-go="ready">' + t('retry') + '</button>', 170);
     return '';
   }
 
   var NOTES = {
-    setup: { en: 'Partner and Bookkeeper both see this read-only (today the section is owner-only: build change). Submitters have no Invoicing row. Open in Malafat opens the firm\'s Malafat setup page in a new tab (phone: Malafat app or browser).', ar: 'يرى الشريك والمحاسب هذا للقراءة فقط. لا يرى الشريك المشارك أو المتدرّب صف الفوترة.' },
-    setupTodo: { en: 'Setup unfinished in Malafat: the status names what is missing; the only action is Open in Malafat. MTB3A offers no edit.', ar: 'الإعداد ناقص في Malafat: الحالة تسمّي الناقص، والإجراء الوحيد «فتح في Malafat».' },
-    start: { en: 'Free-standing document on a Malafat firm: client AND matter are required. No "+ Add client": clients and matters are added in Malafat. Click a matter to continue.', ar: 'مستند مستقل: الزبون والملف مطلوبان. لا «إضافة زبون»: الزبائن والملفات تُضاف في Malafat. اضغط ملفاً للمتابعة.' },
-    ready: { en: 'Ready: Issue the tax invoice is one press; the server takes an Idempotency-Key. Click it to see the issued state.', ar: 'جاهز: ضغطة واحدة على «إصدار الفاتورة الضريبية».' },
-    twoStep: { en: 'two_step_required (MUT-710). Set up opens the two-step drawer over this one (?twoFactor=true); on return the issue action is back. A session older than two-step reads "Sign out and sign in again to issue" in the same place.', ar: 'two_step_required. «إعداد الدخول بخطوتين» يفتح درجه فوق هذا الدرج، ثم يعود الإصدار.' },
-    setupBlocked: { en: 'setup_incomplete on a Malafat firm: the fix is in Malafat, never MTB3A\'s own setup (today the drawer links to /you/invoicing: build change).', ar: 'setup_incomplete: الحل في Malafat وليس في إعداد متابعة.' },
-    invoiced: { en: 'invoiced_record: the record is read-only; one action, a credit note prefilled from 1042. Same in all three alternatives.', ar: 'invoiced_record: القيد للقراءة فقط؛ إجراء واحد هو الإشعار الدائن.' },
-    issued: { en: 'Issued: the document panel (?doc=). Allocation number shows as awaiting until it arrives. Malafat shows it on the matter by webhook. Same in all alternatives.', ar: 'صدر: لوحة المستند. رقم التخصيص «بانتظار» حتى يصل.' },
-    submitter: { en: 'Submitters (office admin, associates, interns): no Documents tab, no Issue on rows, no offer in the toast, nothing explaining why. Same in all alternatives.', ar: 'المُدخِلون: لا تبويب مستندات ولا زر إصدار ولا عرض بعد الحفظ.' },
-    offline: { en: 'Unreachable: the drawer keeps everything; Try again resends with the same Idempotency-Key, so nothing is issued twice.', ar: 'تعذّر الاتصال: الدرج يحفظ كل شيء؛ «إعادة المحاولة» بنفس المفتاح فلا يصدر المستند مرتين.' }
+    setup: { en: 'Read-only for Partner and Bookkeeper; nothing is edited in MTB3A. Items are grouped as Malafat groups them; the letterhead shows what the next document prints. Optional items with no value read "Not set" and link to their field.', ar: 'للقراءة فقط للشريك والمحاسب؛ لا شيء يُعدَّل في متابعة. البنود مجمّعة كما في Malafat، والترويسة تُظهر ما سيُطبع على المستند التالي.' },
+    setupTodo: { en: 'Missing items come first, each with Fix in Malafat to its exact field (fixUrl from the server). Required: name and address in the document language, tax number, dealer type, numbering.', ar: 'الناقص أولاً، ولكل بند «أكمِل في Malafat» إلى حقله بالضبط.' },
+    setupBk: { en: 'Bookkeeper: Malafat lets only Partners edit invoicing (Partners and Office admins edit branding), so no links; one line names who fixes it. (Change beyond the pick: flagged.)', ar: 'المحاسب: لا روابط لأن Malafat لا يسمح له بالتعديل؛ سطر واحد يقول من يُكمله.' },
+    handoff: { en: 'Portal: a new tab on the exact Malafat tab and field (sign-in first if needed); MTB3A stays put. Phone: in-app browser sheet. "Back to MTB3A" needs returnTo on fixUrl (MAL-1671 addition); returning to the tab works without it.', ar: 'البوابة: نافذة جديدة على الحقل نفسه في Malafat؛ الهاتف: متصفح داخل التطبيق. زر العودة يحتاج returnTo.' },
+    returned: { en: 'Back: MTB3A re-reads on tab focus / sheet close; the fixed row tints once, the chip drops to 1 missing. No toast.', ar: 'عند العودة: إعادة قراءة، الصف المُكمَل يتلوّن مرة واحدة، والعدد ينقص. بلا إشعار.' },
+    start: { en: 'Free-standing: Client then Matter (required); picking a matter fills the client. No "+ Add client" on a Malafat firm. Click a matter.', ar: 'مستند مستقل: الزبون ثم الملف (مطلوب). اضغط ملفاً.' },
+    ready: { en: 'Ready: one press issues; Idempotency-Key per attempt.', ar: 'جاهز: ضغطة واحدة تُصدر.' },
+    twoStep: { en: 'Two-step off (MUT-710 as built): banner at the top, form inert, primary opens the two-step drawer over this one, then Issue.', ar: 'الدخول بخطوتين: الشريط في الأعلى والنموذج معطّل، والزر يفتح درج الإعداد.' },
+    blocked: { en: 'Missing in Malafat: the Owed row says it where Issue was; the drawer names each item (each its own link), the form stays usable, the primary opens the first item. After the re-read the same spot reads Issue the tax invoice.', ar: 'ناقص في Malafat: الصف يقولها مكان «إصدار»؛ الدرج يسمّي كل بند، والنموذج يبقى قابلاً للتعبئة، والزر يفتح أول بند.' },
+    blockedBk: { en: 'Bookkeeper: same list, no links, one line naming who fixes it; footer Cancel only.', ar: 'المحاسب: القائمة نفسها بلا روابط، وسطر يقول من يُكملها.' },
+    invoiced: { en: 'Invoiced record: read-only; the one action is a credit note prefilled from 1042.', ar: 'قيد مفوتر: للقراءة فقط؛ الإجراء الوحيد إشعار دائن.' },
+    issued: { en: 'Issued: allocation number shows as awaiting until it arrives; Malafat shows the document on the matter.', ar: 'صدر: رقم التخصيص «بانتظار» حتى يصل.' },
+    submitter: { en: 'Submitters: no Documents tab, no Issue, no offer, nothing explaining why.', ar: 'المُدخِلون: لا مستندات ولا إصدار.' },
+    offline: { en: 'Unreachable: everything kept; Try again reuses the Idempotency-Key.', ar: 'تعذّر الاتصال: كل شيء محفوظ؛ إعادة المحاولة بالمفتاح نفسه.' }
   };
 
   /* ---------- render ---------- */
-  function segButtons(el, items, key) {
-    el.innerHTML = items.map(function (it) { return '<button type="button" data-set="' + key + '" data-val="' + it[0] + '" aria-pressed="' + (S[key] === it[0]) + '">' + it[1] + '</button>'; }).join('');
+  function segButtons(el, list, key) {
+    el.innerHTML = list.map(function (it) { return '<button type="button" data-set="' + key + '" data-val="' + it[0] + '" aria-pressed="' + (S[key] === it[0]) + '">' + it[1] + '</button>'; }).join('');
   }
   function render() {
-    document.documentElement.lang = S.lang;
-    document.documentElement.dir = ar() ? 'rtl' : 'ltr';
-    document.documentElement.setAttribute('data-theme', S.theme);
-    segButtons(document.getElementById('altSeg'), [['A', 'A'], ['B', 'B'], ['C', 'C']], 'alt');
+    var root = document.documentElement;
+    root.lang = S.lang; root.dir = ar() ? 'rtl' : 'ltr'; root.setAttribute('data-theme', S.theme);
+    document.getElementById('ttl').textContent = ar() ? 'MUT-713 · الفوترة على مكاتب Malafat · البديل أ' : 'MUT-713 · Invoicing on Malafat firms · A';
     segButtons(document.getElementById('langSeg'), [['ar', 'عربي'], ['en', 'English']], 'lang');
     segButtons(document.getElementById('themeSeg'), [['light', ar() ? 'فاتح' : 'Light'], ['dark', ar() ? 'داكن' : 'Dark']], 'theme');
     document.getElementById('screens').innerHTML = SCREENS.map(function (sc) { return '<button type="button" data-set="screen" data-val="' + sc[0] + '" aria-pressed="' + (S.screen === sc[0]) + '">' + sc[1][S.lang] + '</button>'; }).join('');
-    var A = ALTS[S.alt];
-    document.getElementById('thesis').innerHTML =
-      '<div class="' + (S.alt === 'A' ? 'rec' : '') + '"><b>' + A.name[S.lang] + (S.alt === 'A' ? (ar() ? ' · المُوصى به' : ' · recommended') : '') + '</b>' + A.thesis[S.lang] + '</div>' +
-      '<div><b>' + (ar() ? 'قرار 1' : 'Decision 1') + '</b>' + A.d1[S.lang] + '</div>' +
-      '<div><b>' + (ar() ? 'قرار 2' : 'Decision 2') + '</b>' + A.d2[S.lang] + '</div>' +
-      '<div><b>' + (ar() ? 'قرار 3' : 'Decision 3') + '</b>' + A.d3[S.lang] + '</div>' +
-      '<div><b>' + (ar() ? 'المصدر والكلفة' : 'Source and cost') + '</b>' + A.costs[S.lang] + '</div>';
+    document.getElementById('thesis').innerHTML = ar()
+      ? '<div class="rec"><b>البديل أ · اختاره باسل 2026-12-11</b>كل شيء في مكانه؛ الإعداد يُقرأ من Malafat، والناقص يُكمَل هناك.</div><div><b>الإعداد</b>هوية المكتب والفوترة كما في Malafat، لكل بند قيمته أو «ناقص» مع «أكمِل في Malafat».</div><div><b>الإصدار المتعذّر</b>صف المستحق يقول «ناقص في Malafat»؛ الدرج يسمّي البنود والزر يفتح أولها.</div>'
+      : '<div class="rec"><b>A · picked by Basel 2026-12-11</b>Everything stays where it is; the setup is read from Malafat and what is missing is fixed there.</div><div><b>Setup</b>Firm branding and Invoicing as Malafat groups them; each item\'s value or Missing with Fix in Malafat.</div><div><b>Blocked issue</b>The Owed row reads "Missing in Malafat"; the drawer names the items and its primary opens the first.</div>';
     document.getElementById('lblDesk').textContent = ar() ? 'البوابة (سطح المكتب)' : 'Portal (desktop)';
     document.getElementById('lblPhone').textContent = ar() ? 'الهاتف (Flutter)' : 'Phone (Flutter)';
-    var desk = document.getElementById('desk');
-    desk.setAttribute('dir', ar() ? 'rtl' : 'ltr');
-    desk.innerHTML = deskBody();
-    var ph = document.getElementById('phoneF');
-    ph.setAttribute('dir', ar() ? 'rtl' : 'ltr');
-    ph.innerHTML = phoneBody();
+    var desk = document.getElementById('desk'); desk.setAttribute('dir', ar() ? 'rtl' : 'ltr'); desk.innerHTML = deskBody();
+    var ph = document.getElementById('phoneF'); ph.setAttribute('dir', ar() ? 'rtl' : 'ltr'); ph.innerHTML = phoneBody();
     var n = NOTES[S.screen];
     document.getElementById('note').innerHTML = '<p>' + (n ? n[S.lang] : '') + '</p>';
   }
@@ -666,14 +642,12 @@ tr:last-child td{border-bottom:0}
     flashTimer = setTimeout(function () { f.classList.remove('on'); }, 1600);
   }
   document.addEventListener('click', function (e) {
-    var el = e.target.closest('[data-set],[data-go],[data-flash]');
-    if (!el) return;
+    var el = e.target.closest('[data-set],[data-go]');
+    if (!el || el.disabled) return;
     if (el.hasAttribute('data-set')) { S[el.getAttribute('data-set')] = el.getAttribute('data-val'); render(); return; }
-    if (el.hasAttribute('data-flash')) { flash(t(el.getAttribute('data-flash'))); return; }
     var go = el.getAttribute('data-go');
     if (go === 'fix2') { flash(ar() ? 'يفتح درج الدخول بخطوتين، ثم يعود الإصدار' : 'Opens the two-step drawer, then returns to Issue'); S.screen = 'ready'; render(); return; }
-    if (go === 'fixSetup') { flash(t('opensTab')); return; }
-    if (go && !el.disabled) { S.screen = go; render(); }
+    S.screen = go; render();
   });
   render();
 })();
