@@ -231,6 +231,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   // MUT-1711 (epic MUT-1403, ADR-508): accountant_thread_opened (side, place), accountant_thread_message_sent (side, deferred),
   // accountant_thread_blocked (on), portal, ios, android; `serverEvents` documents accountant_thread_message (from, deferred).
   '2.107.0': 'dc246a03d2becfe370b51cf03156ccc4c52dcc150bc006a3e753871c3832a9c0',
+  // MUT-1732 (epic MUT-1403): accountant_thread_started (place), portal, ios, android; `serverEvents` documents accountant_thread_notice (channel, outcome, deferred).
+  '2.108.0': '8941c9c226105a6359da06caab042dd6680dfa9f77514485536a04308a58f1f4',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -474,6 +476,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       accountant_thread_opened: ['portal', 'ios', 'android'],
       accountant_thread_message_sent: ['portal', 'ios', 'android'],
       accountant_thread_blocked: ['portal', 'ios', 'android'],
+      accountant_thread_started: ['portal', 'ios', 'android'],
       documents_zip_refused: ['portal', 'ios', 'android'],
       issues_elsewhere_info_opened: ['portal', 'ios', 'android'],
       business_details_answered: ['portal', 'ios', 'android'],
