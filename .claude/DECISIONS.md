@@ -9329,14 +9329,16 @@ Number: renumber at merge if another branch took 487. Plan `.claude/designs/mut-
 **Decision:**
 1. **There is no global current profile.** Capture's profile is the recording profile. Each browsing page (Income, Expenses, Customers, the entries sheet, and the iPad Home feed card) has its own profile. Reports, Unsorted, reminders and the accountant desk stay cross-profile.
 2. **One switcher, the top-bar profile chip** (`ProfileChip`). It sits on the trailing edge of the top bar on Capture, on every page and in the sheet's header, and a tap opens the profile list (Personal first, role dot, check). On Capture the chip *is* the recording profile, with Unsorted and This profile in its list. Capture's pill under the amount is removed. **This overrides the 2026-11-20 rule "no profile pill in the header" (MUT-629 memory)** by Basel's word of 2026-12-09. `ActiveProfilePill` is deleted. The You pages (Account, Ways to log) carry no chip (ADR-472).
-3. **Reset (R):** a page opened from the bar starts on Capture's profile every time. A pick holds within the visit (detail and back), and a deep link or notification opens on the profile it names. The entries sheet starts on the profile of the entry its strip shows. `activeProfileIdProvider` and `receiptsProfileIdProvider` are retired for `pageProfileIdProvider(page)`.
+3. **Reset (R):** a page opened from the bar starts on Capture's profile every time. A pick holds within the visit (detail and back), and a deep link or notification opens on the profile it names. The feed sheet starts on Capture's profile (the Saved chip's entry when opened from the chip). `activeProfileIdProvider` and `receiptsProfileIdProvider` are retired for `pageProfileIdProvider(page)`.
 4. **The Expenses badge counts To review across all profiles** (keeps D3 of 2026-11-20). The Expenses chip's list shows each profile's count. One fetch: `receiptsToReviewByProfileProvider`, with the total as its sum.
 5. **The bar follows Capture's profile kind** (`kindOf`, one definition from `isPersonalBooks`; signed out counts as personal):
    - Business and firm: Income · Expenses · keypad · Customers · More.
    - Personal: Income · Expenses · keypad · More. The keypad stays centred and More takes the freed width. Income is hidden when the profile's income rules allow no Received.
    - A firm submitter: Expenses · keypad · More.
    - Unsorted keeps the default profile's bar.
-6. **The feed:** the Last saved strip above the bar opens the entries sheet (the MUT-1536 pick, Bar Pages option 1). iPad keeps the feed card beside Capture (MUT-968).
+6. **The feed:** a swipe up on Capture's bar (or a tap on its grabber, or the Saved chip after a save) opens the feed sheet «ما سجّلته» (MUT-1554, Bar Pages option 3; Claude Design ChipSpec/SheetSpec). The sheet header carries the `ProfileChip` (`ProfilePage.entries`, MUT-1532). iPad keeps the feed card beside Capture (MUT-968), which carries the same chip.
+
+**Override (2026-12-11, Basel's word of 2026-12-09):** points 3 and 6 first said a "Last saved" strip above the bar opens an entries sheet (MUT-1538). Basel dropped the strip and its reserved room for the grabber design ("de-clutter, add as little as possible"); MUT-1554 built it and MUT-1538 closed as won't do. `.claude/designs/mut-1530/` keeps the strip text as history under a superseded note.
 
 **Alternatives rejected:**
 - One global profile (QuickBooks-style): Basel ruled it out, because cross-profile pages would lie.

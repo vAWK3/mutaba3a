@@ -3,6 +3,10 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — MUT-1538 closed as won't do; ADR-487 matches the built feed (epic MUT-1530)
+- The "Last saved" strip (MUT-1538) was superseded by MUT-1554's grabber design (swipe up on the bar, grabber tap, Saved chip open «ما سجّلته»). ADR-487 points 3 and 6 now describe that, with an override log; `.claude/designs/mut-1530/plan.md` and `ux.md` carry a superseded note. Docs only.
+- Files: `.claude/DECISIONS.md`, `.claude/designs/mut-1530/plan.md`, `.claude/designs/mut-1530/ux.md`.
+
 ## 2026-12-11 — A leaving drawer is no longer found as a live one (MUT-1526)
 - Cause: the drawer's exit animation plays on a clone of the panel (`exitSnapshot.ts`), and the clone kept its `data-testid`s, so after issuing, the leaving drawer's disabled `issue-submit` was still found while the receipt drawer opened. The real drawer is already unmounted on `onIssued`. The clone now drops every `data-testid`, as it already drops ids (MUT-82).
 - Files: `src/components/ui/drawer/exitSnapshot.ts`, `__tests__/exitSnapshot.test.ts`.
