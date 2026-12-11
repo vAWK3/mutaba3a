@@ -28,6 +28,7 @@ import { prismaBooksCheck } from './prisma-books-check.js';
 import { booksCheckWindowOf as parseBooksCheckWindow, type BooksCheckWindow } from '../books-check/window.js';
 import { prismaConsents } from './prisma-consents.js';
 import { prismaClientRecords } from './prisma-client-records.js';
+import { prismaStepUp } from './prisma-step-up.js';
 import { prismaTaxIdentities, syncTaxIdentityFromIssuer } from './prisma-tax-identities.js';
 import { prismaMoments } from './prisma-moments.js';
 import { prismaGoalFacts } from './prisma-goal-facts.js';
@@ -6435,6 +6436,8 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly consents = prismaConsents(() => this.prisma);
   /** MUT-1406 (ADR-474): business profiles' tax identities. */
   readonly taxIdentities = prismaTaxIdentities(() => this.prisma);
+  /** MUT-1738 (ADR-513 d3): Malafat's step-up keys and spent assertion ids. */
+  readonly stepUp = prismaStepUp(() => this.prisma, auditRows);
   /** MUT-1407 (ADR-474): accountants' client numbers, notes and numbering ranges. */
   readonly clientRecords = prismaClientRecords(() => this.prisma);
   readonly moments = prismaMoments(() => this.prisma);

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.389.0-mut725
+  version: 1.390.0-mut1738
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -5775,6 +5775,33 @@ components:
         - provider
         - externalTenantId
         - displayName
+    StepUpKeyResponse:
+      type: object
+      properties:
+        kid:
+          type: string
+        created:
+          type: boolean
+          description: false when this kid was already registered with the same key
+        previousValidUntil:
+          type: string
+          nullable: true
+          format: date-time
+          description: Until when the key it replaced still verifies (24 hours); null when nothing was replaced
+      required:
+        - kid
+        - created
+        - previousValidUntil
+    StepUpKeyRequest:
+      type: object
+      properties:
+        jwk:
+          type: object
+          additionalProperties:
+            nullable: true
+          description: "A public EC P-256 JWK: `kty` EC, `crv` P-256, `x`, `y` (base64url, 43 characters) and a `kid` (1-128 characters). A private key (`d`) or another curve is 422."
+      required:
+        - jwk
     DisconnectIntegrationResponse:
       type: object
       properties:
@@ -40618,6 +40645,63 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/integration/step-up-key:
+    put:
+      tags:
+        - Integration
+      summary: Register the key Malafat signs its two-step assertions with (MUT-1738)
+      description: "ADR-513 d3. Every delegated call that changes issuing carries `X-Malafat-Step-Up`: a compact JWS (ES256) signed with this key, header `{alg: ES256, kid}`, claims `{iss: <OAuth client id>, aud: \"mtb3a-issuing\", sub: <the token's MTB3A user id>, tid: <Malafat tenant id>, amr: [\"otp\"|\"webauthn\"], auth_time, iat, exp, jti}`; `exp - iat` at most 300 s, `auth_time` within 12 hours, each `jti` used once (a retry needs a new assertion). A miss is 403 TWO_FACTOR_SETUP_REQUIRED `details.reason: TWO_STEP_REQUIRED`. Registering a new `kid` keeps the previous key valid for 24 hours (rotation). The same kid with the same key again changes nothing; with another key it is 409. Audited. Since 1.390.0-mut1738."
+      security:
+        - apiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StepUpKeyRequest"
+      responses:
+        "200":
+          description: Registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StepUpKeyResponse"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: This organization is not connected to Malafat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT reason KID_TAKEN: this kid names another key"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED reason STEP_UP_KEY_INVALID: not a public EC P-256 key"
           content:
             application/json:
               schema:

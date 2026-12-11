@@ -21,6 +21,7 @@ import { MemoryInvoiceCopies } from './memory-invoice-copies.js';
 import { MemoryBillingInvoices } from './memory-billing-invoices.js';
 import { MemoryBooksCheck } from './memory-books-check.js';
 import { MemoryConsents } from './memory-consents.js';
+import { MemoryStepUp } from './memory-step-up.js';
 import { MemoryTaxIdentities } from './memory-tax-identities.js';
 import { MemoryClientRecords } from './memory-client-records.js';
 import { dealerTypeOf } from '../tax-identity/business-type.js';
@@ -7417,6 +7418,8 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-1112 (ADR-386): consent answers and the anonymous counters. */
   readonly consents = new MemoryConsents();
   /** MUT-1406 (ADR-474): business profiles' tax identities; issuer details mirror their legal name and business type. */
+  /** MUT-1738 (ADR-513 d3): Malafat's step-up keys and spent assertion ids. */
+  readonly stepUp: MemoryStepUp = new MemoryStepUp((rows, at) => this.pushEvents(rows, at));
   readonly taxIdentities: MemoryTaxIdentities = new MemoryTaxIdentities({
     vatIdOf: (organizationId) => this.issuerMap.get(organizationId)?.vatId ?? null,
     mirror: (organizationId, legalName, dealerType, at) => {

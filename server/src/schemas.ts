@@ -7078,6 +7078,23 @@ export const SyncMembersRequestSchema = z
   })
   .openapi('SyncMembersRequest');
 
+/** MUT-1738 (ADR-513 d3): the public key Malafat signs its X-Malafat-Step-Up assertions with. */
+export const StepUpKeyRequestSchema = z
+  .object({
+    jwk: z
+      .record(z.string(), z.unknown())
+      .openapi({ description: 'A public EC P-256 JWK: `kty` EC, `crv` P-256, `x`, `y` (base64url, 43 characters) and a `kid` (1-128 characters). A private key (`d`) or another curve is 422.' }),
+  })
+  .openapi('StepUpKeyRequest');
+
+export const StepUpKeyResponseSchema = z
+  .object({
+    kid: z.string(),
+    created: z.boolean().openapi({ description: 'false when this kid was already registered with the same key' }),
+    previousValidUntil: z.string().datetime().nullable().openapi({ description: 'Until when the key it replaced still verifies (24 hours); null when nothing was replaced' }),
+  })
+  .openapi('StepUpKeyResponse');
+
 export const SyncMembersResponseSchema = z
   .object({
     added: z.number().int(),

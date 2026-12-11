@@ -107,6 +107,8 @@ export type AppEnv = {
     invoicingForAll: boolean;
     /** MUT-725 (ADR-513): issuing on Malafat firms (app-shell.ts, from MALAFAT_FIRM_ISSUING); off = 404 there, as before. */
     malafatFirmIssuing: boolean;
+    /** MUT-1738 (ADR-513 d3): set once a delegated call's Malafat step-up assertion passed (its `amr`, for the audit rows). */
+    stepUp?: { amr: string[] };
     invoicingJurisdictions: readonly string[];
     /** MUT-731: a paid plan can be bought on this server now (Checkout configured): PLAN_LIMIT's `canUpgrade`. */
     planCheckout: boolean;
