@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.391.0-mut726
+  version: 1.392.0-mut713
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -17731,6 +17731,20 @@ components:
       required:
         - style
         - language
+    IssuedDocumentViewLink:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+          description: A signed link to a copy of the PDF; open it, never store it.
+        expiresAt:
+          type: string
+          format: date-time
+          description: The link stops working then (10 minutes after it is made).
+      required:
+        - url
+        - expiresAt
     IssuedCopyRequest:
       oneOf:
         - type: object
@@ -51822,6 +51836,32 @@ paths:
           name: customerId
           in: query
         - schema:
+            type: string
+            format: uuid
+            description: "MUT-1739: the matter (project) the document is for. Since 1.391.0-mut1739."
+          required: false
+          description: "MUT-1739: the matter (project) the document is for. Since 1.391.0-mut1739."
+          name: projectId
+          in: query
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+            description: "MUT-1739: Malafat's id of the matter (the project's externalReference, provider MALAFAT); one this profile has not linked returns an empty page, not 404. Combines with projectId (both must name the same matter). Since 1.391.0-mut1739."
+          required: false
+          description: "MUT-1739: Malafat's id of the matter (the project's externalReference, provider MALAFAT); one this profile has not linked returns an empty page, not 404. Combines with projectId (both must name the same matter). Since 1.391.0-mut1739."
+          name: externalProjectId
+          in: query
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+            description: "MUT-1739: Malafat's id of the client (the customer's externalReference, provider MALAFAT); an unlinked one returns an empty page, not 404. Combines with customerId. Since 1.391.0-mut1739."
+          required: false
+          description: "MUT-1739: Malafat's id of the client (the customer's externalReference, provider MALAFAT); an unlinked one returns an empty page, not 404. Combines with customerId. Since 1.391.0-mut1739."
+          name: externalCustomerId
+          in: query
+        - schema:
             allOf:
               - $ref: "#/components/schemas/Currency"
               - description: MUT-664
@@ -51961,6 +52001,32 @@ paths:
             format: uuid
           required: false
           name: customerId
+          in: query
+        - schema:
+            type: string
+            format: uuid
+            description: "MUT-1739: the matter (project) the document is for. Since 1.391.0-mut1739."
+          required: false
+          description: "MUT-1739: the matter (project) the document is for. Since 1.391.0-mut1739."
+          name: projectId
+          in: query
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+            description: "MUT-1739: Malafat's id of the matter (the project's externalReference, provider MALAFAT); one this profile has not linked returns an empty page, not 404. Combines with projectId (both must name the same matter). Since 1.391.0-mut1739."
+          required: false
+          description: "MUT-1739: Malafat's id of the matter (the project's externalReference, provider MALAFAT); one this profile has not linked returns an empty page, not 404. Combines with projectId (both must name the same matter). Since 1.391.0-mut1739."
+          name: externalProjectId
+          in: query
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+            description: "MUT-1739: Malafat's id of the client (the customer's externalReference, provider MALAFAT); an unlinked one returns an empty page, not 404. Combines with customerId. Since 1.391.0-mut1739."
+          required: false
+          description: "MUT-1739: Malafat's id of the client (the customer's externalReference, provider MALAFAT); an unlinked one returns an empty page, not 404. Combines with customerId. Since 1.391.0-mut1739."
+          name: externalCustomerId
           in: query
         - schema:
             allOf:
@@ -52337,7 +52403,7 @@ paths:
       tags:
         - Issuing
       summary: View a document as a PDF (a copy, not counted)
-      description: 'D-PDF2: prints "copy" and records nothing. Downloading, emailing or sharing is POST, which counts the copy (the first is the original). MUT-641: digitally signed.'
+      description: 'D-PDF2: prints "copy" and records nothing. Downloading, emailing or sharing is POST, which counts the copy (the first is the original). MUT-641: digitally signed. MUT-1739 (flag MALAFAT_FIRM_ISSUING): on a delegated call (Malafat acting as the person) the answer is JSON `{url, expiresAt}`, a signed link to the same view copy that stops working after 10 minutes and records nothing; Malafat opens it and never stores it. 503 MAILER_NOT_CONFIGURED when this server has no public origin to build the link on. Since 1.391.0-mut1739.'
       security:
         - session: []
         - deviceSession: []
@@ -52351,12 +52417,15 @@ paths:
           in: path
       responses:
         "200":
-          description: The PDF
+          description: The PDF; on a Malafat (delegated) call a signed link to it instead, valid 10 minutes
           content:
             application/pdf:
               schema:
                 type: string
                 format: binary
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedDocumentViewLink"
         "401":
           description: Missing, malformed, unknown, revoked, expired or wrong-environment key
           content:
@@ -52464,6 +52533,60 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "429":
           description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "MUT-641: nothing was sent. SIGNING_UNAVAILABLE: signing failed for now (KMS or the time-stamp authority); try again shortly (a produced original stays owed). SIGNING_NOT_CONFIGURED: this server has no signer, or its certificate needs fixing (details.reason: CERTIFICATE_NOT_VALID, KEY_MISMATCH, CHAIN_INVALID, KEY_ALGORITHM, SIGNATURE_TOO_LARGE)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/document-views/{organizationId}/{documentId}/{expires}/{signature}:
+    get:
+      tags:
+        - Issuing
+      summary: "A view copy Malafat opened: its PDF"
+      description: MUT-1739. Public; the signed path is the credential and works 10 minutes from when it was made. Prints "copy", records nothing. An unknown, forged or expired link, or one while MALAFAT_FIRM_ISSUING is off, is 404. Since 1.391.0-mut1739.
+      security: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: organizationId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+        - schema:
+            type: integer
+            nullable: true
+            minimum: 0
+          required: false
+          name: expires
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 64
+          required: true
+          name: signature
+          in: path
+      responses:
+        "200":
+          description: The PDF
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: No such entity in this organization
           content:
             application/json:
               schema:

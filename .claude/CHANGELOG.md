@@ -13,6 +13,13 @@
 - Event `issuing_setup_changed {managed_by, field}` (analytics 2.112.0), counted from the audit actions of setup writes.
 - API 1.391.0-mut726. Test helper `helpers/malafat-issuing.ts` sets a firm up from Malafat (key, step-up, details, numbering; brand seeded beneath the routes until MUT-1740).
 - Tests: `malafat-setup-managed.test.ts`; MUT-725 and MUT-1738 suites now set up from Malafat.
+## 2026-12-11 — Malafat lists a client's and a matter's documents and opens their PDFs (MUT-1739)
+- Why: epic MUT-713 (ADR-513). Malafat shows each client's and matter's issued documents from MTB3A and opens the PDF without storing it.
+- `GET /v1/issued-documents` (and `/counts`) take `projectId`, `externalProjectId` and `externalCustomerId` besides `customerId`. The externals resolve through the profile's `externalReference` (provider MALAFAT, `store.externalReferences.findByExternalId`, the same lookup customers and projects use) into the customer / project filter; an unlinked id, or two filters that disagree, returns an empty page (never 404, never another profile's rows). `IssuedDocumentFilter.projectId` on the memory store and on the `issued_document_states` query (`d."projectId"`, the MUT-725 index).
+- `GET /v1/issued-documents/{id}/pdf` on a delegated call returns `{url, expiresAt}` (JSON) instead of bytes: a signed link valid 10 minutes, recording no copy and signing nothing until it is opened. The link is the new public `GET /v1/document-views/{org}/{doc}/{expires}/{signature}` (`issuing/send.ts`: its own HMAC domain `document-view-link`, since copy index 0 is a real copy and could not stand for "no copy"). It prints "copy", is 404 once expired, forged, or while MALAFAT_FIRM_ISSUING is off. Sessions still get the bytes.
+- Roles: unchanged, the issuing row of `FIRM_ROLE_MATRIX` (Partner, Bookkeeper read; a Submitter is 403 `ROLE`), no step-up for reads.
+- Server event `firm_document_opened {doc_type, surface}` (analytics 2.112.0; a log line off production, as MUT-725's).
+- No migration. API 1.391.0-mut1739; OpenAPI and `schema.d.ts` regenerated. Test: `server/src/__tests__/malafat-documents-read.test.ts`.
 
 ## 2026-12-11 — Malafat issues as the person, proven by a signed two-step assertion (MUT-1738)
 - Why: epic MUT-713 (ADR-513 d3). A delegated token carries no session, so MTB3A's two-step could never pass; a claim on the long-lived token would not prove a fresh two-step.

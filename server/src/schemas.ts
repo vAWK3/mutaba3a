@@ -7726,6 +7726,9 @@ export const IssuedDocumentPageSchema = z.object({ items: z.array(IssuedDocument
 export const ListIssuedDocumentsQuerySchema = z.object({
   docType: IssuedDocTypeSchema.optional(),
   customerId: uuid.optional(),
+  projectId: uuid.optional().openapi({ description: 'MUT-1739: the matter (project) the document is for. Since 1.391.0-mut1739.' }),
+  externalProjectId: z.string().trim().min(1).max(200).optional().openapi({ description: 'MUT-1739: Malafat\'s id of the matter (the project\'s externalReference, provider MALAFAT); one this profile has not linked returns an empty page, not 404. Combines with projectId (both must name the same matter). Since 1.391.0-mut1739.' }),
+  externalCustomerId: z.string().trim().min(1).max(200).optional().openapi({ description: 'MUT-1739: Malafat\'s id of the client (the customer\'s externalReference, provider MALAFAT); an unlinked one returns an empty page, not 404. Combines with customerId. Since 1.391.0-mut1739.' }),
   currency: CurrencySchema.optional().openapi({ description: 'MUT-664' }),
   from: IsoDateSchema.optional().openapi({ description: 'MUT-664: documentDate on or after' }),
   to: IsoDateSchema.optional().openapi({ description: 'MUT-664: documentDate on or before' }),
@@ -7737,6 +7740,10 @@ export const ListIssuedDocumentsQuerySchema = z.object({
   cursor: z.string().optional(),
 });
 export const IssuedDocumentIdParamSchema = z.object({ documentId: uuid });
+/** MUT-1739: what a delegated GET …/pdf returns instead of the bytes. */
+export const IssuedDocumentViewLinkSchema = z
+  .object({ url: z.string().url().openapi({ description: 'A signed link to a copy of the PDF; open it, never store it.' }), expiresAt: z.string().datetime().openapi({ description: 'The link stops working then (10 minutes after it is made).' }) })
+  .openapi('IssuedDocumentViewLink');
 
 /** MUT-1641 (M3): the list's filters minus `state`, for its chip counts. */
 export const IssuedDocumentCountsQuerySchema = ListIssuedDocumentsQuerySchema.omit({ state: true, sort: true, limit: true, cursor: true });

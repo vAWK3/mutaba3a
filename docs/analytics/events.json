@@ -2017,6 +2017,14 @@
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },
+    "firm_document_opened": {
+      "description": "MUT-1739 (epic MUT-713, ADR-513, contract 2.112.0): Malafat, acting as a person, asked for a link to open an issued document's PDF on a firm it manages (GET /v1/issued-documents/{id}/pdf on a delegated token), once per request, while MALAFAT_FIRM_ISSUING is on. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile; never the number, the client, an amount or a date.",
+      "properties": {
+        "doc_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt", "receipt", "credit_note", "payment_request"], "description": "The document's type." },
+        "surface": { "type": "enum", "values": ["malafat"], "description": "Always Malafat acting as the person: the link is made only for a delegated call." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
     "issuing_refused": {
       "description": "MUT-725 (epic MUT-713, ADR-513 d3, contract 2.112.0): an issuing call on a Malafat firm refused for a reason the apps show, once per refusal, while MALAFAT_FIRM_ISSUING is on. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile; never the message, a number or the client.",
       "properties": {

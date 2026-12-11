@@ -22,6 +22,8 @@ export interface IssuingEvents {
   refused(event: { reason: Lowercase<IssuingRefusalReason>; surface: IssuingSurface }): void;
   /** MUT-726: a change to a managed firm's invoicing setup (made from Malafat). */
   setupChanged(event: { managed_by: 'malafat'; field: SetupChangeField }): void;
+  /** MUT-1739: Malafat asked for a link to open a document's PDF. */
+  opened(event: { doc_type: Lowercase<IssuedDocType>; surface: IssuingSurface }): void;
 }
 
 /** MUT-726: what part of the setup changed. */
@@ -32,10 +34,11 @@ export function loggedIssuingEvents(logger: Pick<Logger, 'info'>): IssuingEvents
     issued: (e) => logger.info({ event: 'firm_document_issued', ...e }, 'firm_document_issued'),
     refused: (e) => logger.info({ event: 'issuing_refused', ...e }, 'issuing_refused'),
     setupChanged: (e) => logger.info({ event: 'issuing_setup_changed', ...e }, 'issuing_setup_changed'),
+    opened: (e) => logger.info({ event: 'firm_document_opened', ...e }, 'firm_document_opened'),
   };
 }
 
-export const SILENT_ISSUING_EVENTS: IssuingEvents = { issued: () => {}, refused: () => {}, setupChanged: () => {} };
+export const SILENT_ISSUING_EVENTS: IssuingEvents = { issued: () => {}, refused: () => {}, setupChanged: () => {}, opened: () => {} };
 
 /** Which app the call came from: Malafat acting as the person, the phone's device session, else the portal. */
 export function surfaceOf(auth: { via: unknown; session: { kind: string } | null }): IssuingSurface {
