@@ -921,6 +921,12 @@ variable "invoicing_for_all" {
   default     = false
 }
 
+variable "malafat_firm_issuing" {
+  description = "MUT-725 (ADR-513, epic MUT-713): sets MALAFAT_FIRM_ISSUING=true, so Partners and Bookkeepers of a firm Malafat syncs issue invoices, receipts and credit notes (portal, phone and, from MUT-1738, Malafat). false (default) = every issuing route answers 404 on a Malafat firm, as before. Turn on only after MUT-727 (portal) and MUT-728 (phone) ship."
+  type        = bool
+  default     = false
+}
+
 variable "uniform_file_registration_number" {
   description = "MUT-569 (ADR-272): UNIFORM_FILE_REGISTRATION_NUMBER, the 8-digit Instruction 36 registration certificate number in the uniform file (A000 1006). null (default) = the API's 00000000 until MUT-567 issues the certificate."
   type        = string

@@ -160,6 +160,9 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
   // MUT-1607: a document fact, printed with or without BUSINESS_DETAILS.
   if (doc.dueDate && (doc.docType === 'TAX_INVOICE' || doc.docType === 'PAYMENT_REQUEST')) meta.push({ label: l.due, value: formatDate(doc.dueDate) });
   if (doc.allocationNumber) meta.push({ label: l.allocation, value: doc.allocationNumber });
+  // MUT-725 (ADR-513 d4): the matter, as frozen in the customer snapshot at issue.
+  const matter = str(customer['matter']);
+  if (matter) meta.push({ label: l.matter, value: matter });
   if (options.originalNumber !== null) meta.push({ label: doc.docType === 'CREDIT_NOTE' ? l.creditFor : l.receiptFor, value: String(options.originalNumber) });
   const totals: LabelValue[] = [];
   const typed = doc.lines.map((line) => roundHalfUpDiv(line.quantityMilli * line.unitPriceMinor, 1000n) - line.discountMinor);

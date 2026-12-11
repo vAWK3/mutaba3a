@@ -233,6 +233,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.107.0': 'dc246a03d2becfe370b51cf03156ccc4c52dcc150bc006a3e753871c3832a9c0',
   // MUT-1732 (epic MUT-1403): accountant_thread_started (place), portal, ios, android; `serverEvents` documents accountant_thread_notice (channel, outcome, deferred).
   '2.108.0': '8941c9c226105a6359da06caab042dd6680dfa9f77514485536a04308a58f1f4',
+  // MUT-725 (epic MUT-713, ADR-513): `serverEvents` documents firm_document_issued (doc_type, surface, managed_by) and issuing_refused (reason, surface).
+  '2.109.0': 'f315c84fdbcb3922d57ba9d130bd52385b6b3e5d247b748609fb932b69f780bd',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

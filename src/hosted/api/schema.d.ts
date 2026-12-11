@@ -62282,6 +62282,11 @@ export interface components {
              * @description Required except for a receipt
              */
             customerId?: string | null;
+            /**
+             * Format: uuid
+             * @description MUT-725 (ADR-513 d4): the matter (a project of this profile whose client is `customerId`) the document is for; printed on it. Required on a free-standing document on a Malafat firm (422 MATTER_REQUIRED); a project of another client is 422 PROJECT_CUSTOMER_MISMATCH. Ignored when issued from an entry or as a credit note (they take the entry's or the original's). Since 1.383.0-mut725.
+             */
+            projectId?: string | null;
             /** @description A tax invoice: when its Owed falls due (default: the document date) */
             dueDate?: string;
             /**
@@ -62555,6 +62560,11 @@ export interface components {
              * @description MUT-643: a credit note whose paid part was refunded. Since 1.137.0-mut643.
              */
             refundId: string | null;
+            /**
+             * Format: uuid
+             * @description MUT-725 (ADR-513 d4): the matter (project) the document is for: its Owed's or Received's project when issued from an entry, a credit note's original's, else the request's `projectId`. Null when none. Since 1.383.0-mut725.
+             */
+            projectId: string | null;
             coreVersion: string;
             /** @description MUT-742 (ADR-287): the country (ISO 3166-1) whose jurisdiction pack the document was issued under. Documents issued before it read IL. Since 1.148.0-mut742. */
             jurisdiction: string;

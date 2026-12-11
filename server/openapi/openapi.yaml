@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.382.0-mut1732
+  version: 1.383.0-mut725
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -16789,6 +16789,11 @@ components:
           nullable: true
           format: uuid
           description: Required except for a receipt
+        projectId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-725 (ADR-513 d4): the matter (a project of this profile whose client is `customerId`) the document is for; printed on it. Required on a free-standing document on a Malafat firm (422 MATTER_REQUIRED); a project of another client is 422 PROJECT_CUSTOMER_MISMATCH. Ignored when issued from an entry or as a credit note (they take the entry's or the original's). Since 1.383.0-mut725."
         dueDate:
           type: string
           pattern: ^\d{4}-\d{2}-\d{2}$
@@ -17363,6 +17368,11 @@ components:
           nullable: true
           format: uuid
           description: "MUT-643: a credit note whose paid part was refunded. Since 1.137.0-mut643."
+        projectId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-725 (ADR-513 d4): the matter (project) the document is for: its Owed's or Received's project when issued from an entry, a credit note's original's, else the request's `projectId`. Null when none. Since 1.383.0-mut725."
         coreVersion:
           type: string
         jurisdiction:
@@ -17411,6 +17421,7 @@ components:
         - paymentId
         - shareReceivableId
         - refundId
+        - projectId
         - coreVersion
         - jurisdiction
         - jurisdictionPackVersion

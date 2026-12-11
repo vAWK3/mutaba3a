@@ -64,6 +64,8 @@ export interface CollectOptions {
   forLink: boolean;
   /** MUT-736: the server's INVOICING_FOR_ALL; with the owner's grant, whether the Income sheet carries invoice status. */
   invoicingForAll: boolean;
+  /** MUT-725: the server's MALAFAT_FIRM_ISSUING. Absent = off. */
+  malafatFirmIssuing?: boolean;
   /** MUT-1416: CLIENT_IDENTITY is on, so the Summary names the business's line of business. */
   clientIdentity?: boolean;
 }
@@ -211,7 +213,7 @@ export async function collectRows(store: LedgerStore, organization: Organization
       }),
     };
   });
-  const invoicing = report && (await invoicingOn(store, organization, options.invoicingForAll));
+  const invoicing = report && (await invoicingOn(store, organization, options.invoicingForAll, options.malafatFirmIssuing ?? false));
   const ctx = invoicing ? await store.issuing.incomeContext(organization.id, sortedPayments.map((p) => p.id)) : null;
   const incomeLines = sortedPayments.map(
     (record, i): IncomeLine => ({

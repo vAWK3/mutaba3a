@@ -432,6 +432,7 @@ const app = createApp({
   // MUT-1151 (ADR-420): the burst thresholds that open a credential-stuffing incident.
   attackThresholds: { ipFailures: config.ATTACK_IP_FAILURES, siteFailures: config.ATTACK_SITE_FAILURES },
   invoicingForAll: config.INVOICING_FOR_ALL,
+  malafatFirmIssuing: config.MALAFAT_FIRM_ISSUING,
   invoicingJurisdictions: config.INVOICING_JURISDICTIONS,
   soloTrialOfferSince: config.SOLO_TRIAL_OFFER_SINCE ?? null,
   // MUT-702 Part B: the plans on sale; a limit refusal offers the upgrade only while they are.

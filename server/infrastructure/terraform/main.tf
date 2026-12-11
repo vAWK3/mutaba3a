@@ -1260,6 +1260,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-725 (ADR-513): issuing on Malafat firms; off until MUT-727/728 ship (docs/operations/before-release.md).
+        dynamic "env" {
+          for_each = var.malafat_firm_issuing ? { MALAFAT_FIRM_ISSUING = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
 
         # MUT-436 (review D3/D5): agents may add to the inbox only once the phone decodes 'mcp' (its minimum build raised).
         dynamic "env" {

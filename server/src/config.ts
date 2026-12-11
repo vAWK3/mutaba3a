@@ -162,6 +162,12 @@ const envSchema = z.object({
    */
   INVOICING_FOR_ALL: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-725 (ADR-513 d1, epic MUT-713): issuing on Malafat firms, for Partners and Bookkeepers. Only exactly "true" turns
+   * it on. Off = today: every issuing route answers 404 on a firm Malafat syncs. Stays off until the portal and phone
+   * screens (MUT-727, MUT-728) ship: the phone keys its issue offer on the server's answers (before-release.md).
+   */
+  MALAFAT_FIRM_ISSUING: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-740 (ADR-287 D4): the countries whose invoicing rules are live here, a comma list of ISO 3166-1 alpha-2 codes.
    * A profile whose issuer country isn't listed cannot save issuer details or issue. Default Israel, the only pack
    * there is; anything that isn't a code refuses the boot.

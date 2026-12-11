@@ -7683,6 +7683,8 @@ export interface IssuedDocumentRecord {
   creditId: string | null;
   /** MUT-643: a credit note whose paid part went back to the client. */
   refundId: string | null;
+  /** MUT-725 (ADR-513 d4): the matter (project) the document is for; null when none, and before the column. */
+  projectId: string | null;
   coreVersion: string;
   /** MUT-742 (ADR-287): the country whose pack this was issued under, and that pack's version. Documents before it read IL and 1.0.0. */
   jurisdiction: string;
@@ -7743,6 +7745,8 @@ export interface IssueDocumentInput {
   /** Required for 305, 320 and 330 (the ledger row names a customer); a 400 may have none. */
   customerId: string | null;
   customer: JsonObject;
+  /** MUT-725 (ADR-513 d4): the matter the document is for (checked by the route); a free-standing document's new Owed and Received carry it too. */
+  projectId?: string | null;
   language: string;
   style: string;
   ink: string;
