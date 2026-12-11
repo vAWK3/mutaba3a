@@ -1943,6 +1943,14 @@
         "deferred": { "type": "boolean", "description": "true when the notice waits for the morning (quiet hours, 21:00 to 08:30)." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
+    },
+    "trial_started": {
+      "description": "MUT-1721 (ADR-512): the API's second PostHog event, sent only from a production API (ADR-236; anywhere else it is a log line). One per new account whose Business trial begins: a self-service sign-up, the phone's device sign-up, a co-owner invite's sign-up. No person profile, no surface, locale or app_version. An accountant-given trial (ADR-469) is not counted here.",
+      "properties": {
+        "plan": { "type": "enum", "values": ["business"], "description": "The plan the trial gives." },
+        "days": { "type": "integer", "description": "The trial's length in days (30)." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
     }
   }
 }

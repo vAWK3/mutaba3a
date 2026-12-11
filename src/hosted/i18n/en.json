@@ -1954,7 +1954,7 @@
       "mailSubject": "MTB3A billing",
       "welcome": {
         "title": "Your free trial",
-        "headline": "Your 14-day free trial has started",
+        "headline": "Your 30-day free trial has started",
         "endsOn": "It ends on {date}.",
         "pitch": "Add a card now so nothing stops. You won't be charged until {date}.",
         "addCard": "Add a card now (recommended)",

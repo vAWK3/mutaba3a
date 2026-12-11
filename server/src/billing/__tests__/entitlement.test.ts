@@ -166,22 +166,22 @@ describe('resolveEntitlement', () => {
   });
 
   // MUT-702 (ADR-275): a trial gets Business, in every trial state.
-  describe('TRIAL (D3: 14 days active, read-only until day 30, then locked)', () => {
+  describe('TRIAL (D3, MUT-1721: 30 days active, read-only until day 46, then locked)', () => {
     const started = (days: number) => facts({ trialStarts: new Map([[OWNER, daysFromNow(-days)]]) });
     const end = (days: number) => daysFromNow(TRIAL_DAYS - days);
     const lock = (days: number) => daysFromNow(TRIAL_LOCK_DAYS - days);
 
-    it('is ACTIVE from the start until just before day 14', () => {
+    it('is ACTIVE from the start until just before day 30', () => {
       expect(resolveEntitlement(BUSINESS, started(0), NOW)).toEqual({ state: 'ACTIVE', source: 'TRIAL', tier: 'BUSINESS', until: end(0) });
-      expect(resolveEntitlement(BUSINESS, started(13.99), NOW)).toMatchObject({ state: 'ACTIVE', source: 'TRIAL' });
+      expect(resolveEntitlement(BUSINESS, started(TRIAL_DAYS - 0.01), NOW)).toMatchObject({ state: 'ACTIVE', source: 'TRIAL' });
     });
 
-    it('is READ_ONLY from day 14 until the lock on day 30', () => {
-      expect(resolveEntitlement(BUSINESS, started(14), NOW)).toEqual({ state: 'READ_ONLY', source: 'TRIAL', tier: 'BUSINESS', until: lock(14) });
-      expect(resolveEntitlement(BUSINESS, started(29.99), NOW)).toMatchObject({ state: 'READ_ONLY', source: 'TRIAL' });
+    it('is READ_ONLY from day 30 until the lock on day 46', () => {
+      expect(resolveEntitlement(BUSINESS, started(TRIAL_DAYS), NOW)).toEqual({ state: 'READ_ONLY', source: 'TRIAL', tier: 'BUSINESS', until: lock(TRIAL_DAYS) });
+      expect(resolveEntitlement(BUSINESS, started(TRIAL_LOCK_DAYS - 0.01), NOW)).toMatchObject({ state: 'READ_ONLY', source: 'TRIAL' });
     });
 
-    it('is LOCKED from day 30', () => {
+    it('is LOCKED from day 46', () => {
       expect(resolveEntitlement(BUSINESS, started(TRIAL_LOCK_DAYS), NOW)).toEqual({ state: 'LOCKED', source: 'TRIAL', tier: 'BUSINESS', until: null });
     });
 
@@ -191,7 +191,7 @@ describe('resolveEntitlement', () => {
     });
 
     it('an expired checkout (incomplete_expired) is not paying, so the old trial still locks', () => {
-      const neverPaid = facts({ subscriptions: [sub({ status: 'incomplete_expired' })], trialStarts: new Map([[OWNER, daysFromNow(-40)]]) });
+      const neverPaid = facts({ subscriptions: [sub({ status: 'incomplete_expired' })], trialStarts: new Map([[OWNER, daysFromNow(-60)]]) });
       expect(resolveEntitlement(BUSINESS, neverPaid, NOW).state).toBe('LOCKED');
     });
 
@@ -253,13 +253,13 @@ describe('resolveEntitlement', () => {
 });
 
 describe('trialTimelineOf (MUT-361, read by MUT-419)', () => {
-  it('ends the trial on day 14 and locks on day 30', async () => {
+  it('ends the trial on day 30 and locks on day 46 (MUT-1721)', async () => {
     const { trialTimelineOf } = await import('../entitlement.js');
     const startedAt = new Date('2026-10-01T09:00:00.000Z');
     expect(trialTimelineOf(startedAt)).toEqual({
       startedAt,
-      endsAt: new Date('2026-10-15T09:00:00.000Z'),
-      lockAt: new Date('2026-10-31T09:00:00.000Z'),
+      endsAt: new Date('2026-10-31T09:00:00.000Z'),
+      lockAt: new Date('2026-11-16T09:00:00.000Z'),
     });
   });
 });

@@ -54,6 +54,7 @@ import { isRefusedInviteDomain } from './accountants.js';
 import { calendarDayOf, publicInviteGuard } from './invite-shared.js';
 import { PERSON } from './security.js';
 import { IdempotencyHeaderSchema } from './shared.js';
+import { businessTrialStarted, type TrialEvents } from '../billing/trial-events.js';
 
 /**
  * MUT-1098 (ADR-387, epic MUT-1097): a Business profile's main owner invites a partner to own it with them.
@@ -110,6 +111,8 @@ export interface OwnerInviteRouteOptions {
   logger: Logger;
   /** The signup bot check (the self-service verifier), action "signup". */
   turnstile: TurnstileVerifier;
+  /** MUT-1721: told when a co-owner invite's sign-up starts its trial. Absent = nothing. */
+  trialEvents?: TrialEvents;
 }
 
 const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
@@ -540,14 +543,15 @@ export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono
         displayName,
         personal: personalProfileFor(invite.locale, { defaultCurrency: body.defaultCurrency ?? organization.defaultCurrency, timezone: body.timezone ?? organization.timezone }),
         terms: termsAcceptanceOf(terms, body.termsLocale ?? invite.locale, 'cookie', body.clientRelease),
-        // MUT-1097 Q3 (recommended, pending Basel): the self-service trial, behind one constant.
-        trialStartsAt: OWNER_INVITE_SIGNUP_TRIAL && !store.billing.starterPlan ? at : null,
+        // MUT-1097 Q3, decided 2026-12-11 (MUT-1721): the self-service trial, also with Starter on (it takes over after).
+        trialStartsAt: OWNER_INVITE_SIGNUP_TRIAL ? at : null,
         requestId: c.get('requestId'),
       });
       if (result.kind === 'account_exists') throw accountExists();
       if (result.kind === 'unusable') throw inviteUnusable(result.reason);
       if (result.kind !== 'created') throw ownerInviteRefusalError(result);
       await sendAccepted(c, result.invite, result.user);
+      if (OWNER_INVITE_SIGNUP_TRIAL) options.trialEvents?.trialStarted(businessTrialStarted());
       return c.json({ email: result.user.email, status: 'ACTIVE' as const, profileId: organization.id, profileName: organization.name }, 201);
     },
   );

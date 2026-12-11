@@ -89,8 +89,8 @@ describe('the profile filter (T2): an ACCOUNTANT fact never reaches a profile', 
     expect(resolveEntitlement(PERSONAL, { subscriptions: [sub()], grants: [grant()], trialStarts }, NOW)).toEqual(before);
   });
 
-  it('a lapsed ACCOUNTANT subscription never flips everPaid: a trial past day 30 still locks', () => {
-    const trialled = new Map([[ME, daysFromNow(-40)]]);
+  it('a lapsed ACCOUNTANT subscription never flips everPaid: a trial past the lock (day 46) still locks', () => {
+    const trialled = new Map([[ME, daysFromNow(-60)]]);
     const locked = resolveEntitlement(PERSONAL, { subscriptions: [], grants: [], trialStarts: trialled }, NOW);
     expect(locked.state).toBe('LOCKED');
     expect(resolveEntitlement(PERSONAL, { subscriptions: [sub({ status: 'canceled' })], grants: [], trialStarts: trialled }, NOW)).toEqual(locked);
