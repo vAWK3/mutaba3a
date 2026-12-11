@@ -3145,3 +3145,6 @@ When a person chooses how a printed document looks, draw the server's own PDF fo
 
 ## Visual baselines for PDFs (MUT-1616)
 A look that must not drift is rendered to PNG with pdfjs-dist and @napi-rs/canvas and compared with a committed baseline (`visual-diff.ts`, 24 per channel, 0.1% of pixels). Change a baseline only with `UPDATE_VISUAL=1` and look at the PNG in the diff before committing. No pixelmatch.
+
+## Server push for an event the phone can't know (MUT-617)
+Add the event to `EVENT_PUSH` (moment id, the local reminder it replaces, nudge or not), a catalog moment (bump the catalog version, pin its sha, re-sync the phone copy), a copy line in `push/messages.ts` (ar/en/he, no name, count or amount), and call `eventPush.send` or `pushOwnersOf` / `pushAccountantsOf` right beside the event's mail. A skipped push is never held; the local reminder carries it. The phone learns what was pushed from `serverPushesSent` on push-plan and `data.replaces`.

@@ -6265,3 +6265,9 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `moments/__tests__/pilotStarterSheet.test.tsx`: the Starter sheet (named once the grace is over, content, report and `pilot_dropped_to_starter`, Later, Choose a plan, never while the pilot runs or in the grace).
 - `components/__tests__/PilotEnd.test.tsx` "the paid moment": playful, restrained for a firm, RTL art, none for a normal Checkout.
 - Release-QA: `portal.pilot.starter-moment`, `portal.pilot.pilot-kept` (passed once on a dev server).
+
+## MUT-617 (2026-12-11): server push for the four events
+- `push/__tests__/event-push.test.ts`: the gate (sent, quiet hours, per-day cap, local pushes counted, person's switches, days off and best time with `replaces`, off / operator switch / no phone, idempotent row), `insideBestTime`, who hears it, the four lines in ar/en/he without digits.
+- `__tests__/routes-event-push-mut617.test.ts`: accept (both paths' hook) reaches the owner's phone with no name; notices off or no phone sends nothing; Done reaches the accountant; ask reaches the owner once per ask; a push never changes the answer.
+- `receipts/__tests__/reader-on-read-mut617.test.ts`: `onRead` once on done, never on skipped.
+- Release-QA: the four flows need a real phone and APNs/FCM: `manual: true`.
