@@ -23,7 +23,8 @@ import { EMPTY_TRANSFER_FORM, OTHER_BANK, answerOf, businessDetailsOn, isPrinted
 import { TransferLine } from './TransferLine';
 import { ClientPicker } from './ClientPicker';
 import { ProjectPicker } from './ProjectPicker';
-import { MalafatFixLink, useMalafatReturn } from './MalafatFix';
+import { MalafatFixLink } from './MalafatFix';
+import { useMalafatReturn } from '../data/malafatReturn';
 import { MalafatMissing } from './MalafatMissing';
 import { firstFix, isManagedInMalafat } from '../data/malafatFirm';
 import { useProjectDirectory } from '../data/queries';

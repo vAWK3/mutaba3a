@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Badge } from '../../../components/ui/Badge';
 import { useT } from '../../../lib/i18n/core';
 import type { HostedProfile, IssuerDetails, IssuingSetup } from '../../api/client';
-import { useMalafatReturn } from '../../components/MalafatFix';
+import { useMalafatReturn } from '../../data/malafatReturn';
 import { MalafatMark } from '../../components/MalafatMark';
 import { MalafatMissing } from '../../components/MalafatMissing';
 import { useIssuerLogoUrl } from '../../data/issuingQueries';

@@ -1,7 +1,8 @@
 import { ErrorIcon } from '../../components/icons/generated';
 import { useT } from '../../lib/i18n/core';
 import { fixUrlOf, requiredMissing, type MissingItem } from '../data/malafatFirm';
-import { MalafatFixLink, type FixPlace } from './MalafatFix';
+import { MalafatFixLink } from './MalafatFix';
+import type { FixPlace } from '../data/malafatReturn';
 
 /**
  * MUT-727 (ux F4): what a Malafat firm still lacks to issue, in the issue drawer's banner slot. Each item links to its

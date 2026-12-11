@@ -199,7 +199,7 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
       ) : null}
       </>
     ),
-    [canIssue, finishSetup, profile.id, setupHint.step, t, nextOf, writable, elsewhere],
+    [canIssue, finishSetup, profile.id, setupHint.step, setupHint.malafat, t, nextOf, writable, elsewhere],
   );
   const external = useExternalInvoiceColumn('OWED', rows, grossOf, takesExternal, issueOffer);
   const columns = useMemo<Column<ReceivableRow>[]>(

@@ -541,6 +541,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       billing_offer_shown: ['portal'],
       billing_checkout_started: ['portal'],
       // MUT-1130: a firm owner invites; an invitee joins (portal and phone).
+      malafat_fix_opened: ['portal', 'ios', 'android'],
+      malafat_setup_returned: ['portal', 'ios', 'android'],
       member_invited: ['portal'],
       invite_accepted: ['portal', 'ios', 'android'],
       // MUT-1099 / MUT-1100: co-owners and the handover (portal and phone).

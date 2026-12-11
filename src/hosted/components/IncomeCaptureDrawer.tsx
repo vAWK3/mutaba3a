@@ -14,7 +14,7 @@ import { useAskDocumentsPreference } from './IssueOffer';
 import type { DocumentsPreference } from '../api/client';
 import { useSetupHint } from './setupHint';
 import { fixUrlOf } from '../data/malafatFirm';
-import { noteFixOpened } from './MalafatFix';
+import { noteFixOpened } from '../data/malafatReturn';
 import type { SetupStep } from '../pages/invoicing/setupSteps';
 import { useAttemptKey } from '../data/attemptKey';
 import { canAddClient, incomeAffordancesFor, type IncomeKind } from '../data/incomeAffordances';
