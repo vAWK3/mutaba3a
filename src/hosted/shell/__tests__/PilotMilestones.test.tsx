@@ -83,7 +83,7 @@ describe('the milestone card', () => {
     // MUT-758: the first scan is counted once, with the hours since the pilot's start.
     const firsts = trackPilotEvent.mock.calls.filter((c) => (c as unknown[])[0] === 'pilot_first_scan_saved');
     expect(firsts).toHaveLength(1);
-    expect((firsts[0] as unknown[])[1]).toEqual({ hours_since_start: expect.any(Number) });
+    expect((firsts[0] as unknown[])[1]).toEqual({ hours_since_start: expect.any(Number), cohort: 'dec_2026' });
 
     await user.click(within(card).getByRole('button', { name: 'Close' }));
     expect(screen.queryByTestId('milestone-scan')).not.toBeInTheDocument();

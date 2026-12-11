@@ -262,7 +262,7 @@ test('turning sharing off in one tab silences another open tab', { tag: '@portal
 });
 
 /** MUT-758 (ADR-298): GET /v1/billing answered as a pilot tester's (an operator grant with a cohort, Business usage). */
-function pilotBilling(endsAt: string) {
+function pilotBilling(endsAt: string, cohort = 'qa-secret-cohort') {
   const plan = (name: string, ils: number, usd: number, limits: [number, number, number, number]) => ({
     plan: name,
     expectedMonthly: { ILS: ils, USD: usd },
@@ -291,7 +291,7 @@ function pilotBilling(endsAt: string) {
       partners: { limit: 2 },
     },
     pilot: {
-      cohort: 'qa-secret-cohort',
+      cohort,
       startedAt: new Date(Date.now() - 10 * 86_400_000).toISOString(),
       endsAt,
       welcomeSeenAt: new Date().toISOString(),
@@ -305,16 +305,17 @@ function pilotBilling(endsAt: string) {
   };
 }
 
-test('with sharing on, a pilot tester’s Billing counts the pilot events, never the cohort', { tag: '@portal.usage-analytics.pilot-events' }, async ({ page, step, analytics }) => {
-  await step('Turn sharing on as a pilot tester with documents at 92% of Business’s limit, and open Billing', async () => {
+test('with sharing on, a pilot tester’s Billing counts the pilot events with the cohort’s contract value, never its slug', { tag: '@portal.usage-analytics.pilot-events' }, async ({ page, step, analytics }) => {
+  await step('Turn sharing on as a pilot tester in an unlisted cohort with documents at 92% of Business’s limit, and open Billing', async () => {
     await openPortalSharing(page, seed(), analytics);
     const endsAt = new Date(Date.now() + 30.5 * 86_400_000).toISOString();
     await page.route('**/v1/billing', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(pilotBilling(endsAt)) }));
     await page.goto(`/p/${OFFICE_A}/payments?billing=true`);
     await expect(page.getByRole('dialog', { name: 'Billing' }).getByTestId('pilot-plans')).toBeVisible();
-    expect((await nextEvent(analytics, 'pilot_billing_opened')).properties).toMatchObject({ days_left: 30 });
-    await nextEvent(analytics, 'pilot_plans_viewed');
-    expect((await nextEvent(analytics, 'pilot_usage_near_cap')).properties).toMatchObject({ limit: 'documents' });
+    // MUT-1663 (contract 2.93.0): an unlisted cohort is sent as `other`.
+    expect((await nextEvent(analytics, 'pilot_billing_opened')).properties).toMatchObject({ days_left: 30, cohort: 'other' });
+    expect((await nextEvent(analytics, 'pilot_plans_viewed')).properties).toMatchObject({ cohort: 'other' });
+    expect((await nextEvent(analytics, 'pilot_usage_near_cap')).properties).toMatchObject({ limit: 'documents', cohort: 'other' });
     const pilotEvents = analytics.events().filter((e) => e.event.startsWith('pilot_'));
     expect(pilotEvents.map((e) => e.event).sort()).toEqual(['pilot_billing_opened', 'pilot_plans_viewed', 'pilot_usage_near_cap']);
     expect(JSON.stringify(pilotEvents)).not.toContain('qa-secret-cohort');
@@ -324,7 +325,17 @@ test('with sharing on, a pilot tester’s Billing counts the pilot events, never
     const link = page.getByRole('link', { name: 'Write to us' });
     await link.evaluate((a) => a.addEventListener('click', (e) => e.preventDefault()));
     await link.click();
-    await nextEvent(analytics, 'pilot_contact_tapped');
+    expect((await nextEvent(analytics, 'pilot_contact_tapped')).properties).toMatchObject({ cohort: 'other' });
+  });
+
+  await step('Open Billing again as a tester in the Dec-2026 cohort', async () => {
+    const endsAt = new Date(Date.now() + 30.5 * 86_400_000).toISOString();
+    await page.unroute('**/v1/billing');
+    await page.route('**/v1/billing', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(pilotBilling(endsAt, 'dec-2026')) }));
+    await page.goto(`/p/${OFFICE_A}/payments?billing=true`);
+    await expect(page.getByRole('dialog', { name: 'Billing' }).getByTestId('pilot-plans')).toBeVisible();
+    expect((await nextEvent(analytics, 'pilot_billing_opened')).properties).toMatchObject({ cohort: 'dec_2026' });
+    expect(JSON.stringify(analytics.events().filter((e) => e.event.startsWith('pilot_')))).not.toContain('dec-2026');
   });
 });
 

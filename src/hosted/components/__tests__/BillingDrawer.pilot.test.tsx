@@ -59,16 +59,16 @@ function portal(billing: BillingOverview, entitlement: BillingEntitlement, local
 beforeEach(() => trackPilotEvent.mockClear());
 
 /** MUT-758 (ADR-298, contract 2.13.0): the panel's pilot events, through portalAnalytics (release-only, opt-in). */
-describe('Billing: the pilot events (MUT-758)', () => {
+describe('Billing: the pilot events (MUT-758, cohort MUT-1663)', () => {
   const sent = (event: string) => trackPilotEvent.mock.calls.filter((c) => (c as unknown[])[0] === event).map((c) => (c as unknown[])[1] ?? {});
 
   it('opening Billing counts once with the days left (rounded down), the plans viewed, and a line at 90%', async () => {
     const endsAt = new Date(Date.now() + 20.6 * DAY).toISOString();
     portal(overview({ pilot: pilot({ endsAt }), usage: businessUsage(225, 31) }), ent('ACTIVE', 'OPERATOR', endsAt));
     await screen.findByTestId('pilot-plans');
-    expect(sent('pilot_billing_opened')).toEqual([{ days_left: 20 }]);
-    expect(sent('pilot_plans_viewed')).toEqual([{}]);
-    expect(sent('pilot_usage_near_cap')).toEqual([{ limit: 'documents' }]);
+    expect(sent('pilot_billing_opened')).toEqual([{ days_left: 20, cohort: 'dec_2026' }]);
+    expect(sent('pilot_plans_viewed')).toEqual([{ cohort: 'dec_2026' }]);
+    expect(sent('pilot_usage_near_cap')).toEqual([{ limit: 'documents', cohort: 'dec_2026' }]);
     expect(trackPilotEvent.mock.calls.every((c) => !JSON.stringify(c).includes('dec-2026'))).toBe(true);
   });
 
@@ -77,7 +77,16 @@ describe('Billing: the pilot events (MUT-758)', () => {
     const link = await screen.findByRole('link', { name: 'Write to us' });
     link.addEventListener('click', (e) => e.preventDefault());
     await user.click(link);
-    expect(sent('pilot_contact_tapped')).toEqual([{}]);
+    expect(sent('pilot_contact_tapped')).toEqual([{ cohort: 'dec_2026' }]);
+  });
+
+  // MUT-1663 (contract 2.93.0): a cohort the contract doesn't list is sent as `other`, never its slug.
+  it('an unlisted cohort is sent as other', async () => {
+    portal(overview({ pilot: pilot({ cohort: 'acct-nasser' }), usage: businessUsage(225, 31) }), ent('ACTIVE', 'OPERATOR', iso(50)));
+    await screen.findByTestId('pilot-plans');
+    expect(sent('pilot_billing_opened')).toEqual([{ days_left: expect.any(Number), cohort: 'other' }]);
+    expect(sent('pilot_plans_viewed')).toEqual([{ cohort: 'other' }]);
+    expect(trackPilotEvent.mock.calls.every((c) => !JSON.stringify(c).includes('nasser'))).toBe(true);
   });
 
   it('nothing is counted for someone not on a pilot', async () => {

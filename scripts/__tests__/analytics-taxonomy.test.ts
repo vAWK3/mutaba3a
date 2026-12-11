@@ -204,6 +204,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.90.0': '96469234e0fef275d82cd7a2f989b2dd3a0d32c633e1952a462e0dc938c87008',
   // MUT-1245 (epic MUT-1238): support_call_picked (kind) and support_call_link_opened (portal and phone).
   '2.91.0': '688b529c1742165b519a28ee6fc1d9b5ce61826c8a1264c078043b23ae1871f6',
+  // MUT-1663 (epic MUT-751): cohort on the six pilot events (billing opened, plans viewed, contact, first scan, first invoice, near cap). 2.92.0 is MUT-1696's.
+  '2.93.0': '313c890729f6c1e0be747635f73dc9c497e8d96f38934ec7b32b8ab25a5e54ee',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -637,14 +639,16 @@ describe('docs/analytics/events.json (ADR-090)', () => {
   });
 
   it('MUT-758: the pilot events carry only counts and a closed list, never a free-text cohort', () => {
+    // MUT-1663 (2.93.0): the cohort's closed list, the same one the pilot-end events carry.
+    const COHORT = ['dec_2026', 'other'];
     const shape = (event: string) =>
       Object.fromEntries(Object.entries(contract.events?.[event]?.properties ?? {}).map(([name, p]) => [name, p.type === 'enum' ? p.values : p.type]));
-    expect(shape('pilot_billing_opened')).toEqual({ days_left: 'integer' });
-    expect(shape('pilot_plans_viewed')).toEqual({});
-    expect(shape('pilot_contact_tapped')).toEqual({});
-    expect(shape('pilot_first_scan_saved')).toEqual({ hours_since_start: 'integer' });
-    expect(shape('pilot_first_invoice_issued')).toEqual({ hours_since_start: 'integer' });
-    expect(shape('pilot_usage_near_cap')).toEqual({ limit: ['documents', 'scans', 'businesses', 'partners'] });
+    expect(shape('pilot_billing_opened')).toEqual({ days_left: 'integer', cohort: COHORT });
+    expect(shape('pilot_plans_viewed')).toEqual({ cohort: COHORT });
+    expect(shape('pilot_contact_tapped')).toEqual({ cohort: COHORT });
+    expect(shape('pilot_first_scan_saved')).toEqual({ hours_since_start: 'integer', cohort: COHORT });
+    expect(shape('pilot_first_invoice_issued')).toEqual({ hours_since_start: 'integer', cohort: COHORT });
+    expect(shape('pilot_usage_near_cap')).toEqual({ limit: ['documents', 'scans', 'businesses', 'partners'], cohort: COHORT });
     // MUT-1109 (ADR-388 amends ADR-298): the pilot-end funnel carries the cohort, but only from a closed list (an unlisted cohort is `other`).
     const stages = ['d30', 'd14', 'd7', 'd1', 'end', 'grace', 'grace_over'];
     const cohorts = ['dec_2026', 'other'];
