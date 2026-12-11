@@ -116,7 +116,7 @@ no holdout comparison for them.
 Two interrupting `service` sheets, once per person across devices, dark behind `PILOT_END` (the clients only detect them while the billing answer carries `pilot`/`pilotEnded`):
 
 - `notice.pilot_recap` (phone, portal; client detector `pilot_recap_due`): the recap at 7 days. Due when the pilot `stage` is d7, d1 or end, the recap card would show, and the person has neither paid nor been revoked; never shown before. The window runs from 7 days before the end to the end day, then expires (`suppressed`, reason `expired`). Co-owners are included.
-- `notice.pilot_starter` (phone, portal; client detector `pilot_starter_due`): "now on Starter". Due when `pilotEnded.stage` is `grace_over` and `POST /v1/billing/pilot-dropped-seen` answered `first: true` (MUT-1215): the client that gets `first: true` names the candidate.
+- `notice.pilot_starter` (phone, portal; client detector `pilot_starter_due`): "now on Starter". Due when `pilotEnded.stage` is `grace_over` and `POST /v1/billing/pilot-dropped-seen` answered `first: true` (MUT-1215): the client that gets `first: true` names the candidate. The portal (MUT-1697 M2, ADR-504) names it for as long as `pilotEnded.stage` is `grace_over` and lets the ledger keep it to once; it reports `pilot-dropped-seen` itself for the event.
 
 Class `service`, not `commercial`: the sheets say the date and what changes on the account, so Tips Off must not hide them. Changing the class later is a one-word catalog change. The recap's `pilot_recap_viewed` event carries `place: sheet`.
 

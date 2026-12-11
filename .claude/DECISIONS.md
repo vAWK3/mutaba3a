@@ -9636,3 +9636,14 @@ Context: MUT-1663 put `cohort` on the eleven pilot events, but the pilot dashboa
 
 **Override log:** README rule 2 said "no super properties beyond the four shared ones"; it now says five, with the reason above. ADR-298 D1 ("the cohort is never sent") was already amended for the pilot events (ADR-388, MUT-1663); this extends the amendment to every event, for a pilot tester only. Basel to confirm: this widens what an opted-in tester's events disclose (their cohort), not who they are.
 
+
+
+## ADR-504: The "now on Starter" sheet is detected from the grace's end and kept to once by the ledger, not by the first-seen call (MUT-1697 M2, epic MUT-1101; builds on ADR-440, ADR-443)
+
+**Date:** 2026-12-11. **Status:** Accepted (builder's technical choice, dark behind `PILOT_END`).
+
+**Decisions:**
+1. `notice.pilot_starter` is due while `pilotEnded.stage` is `grace_over` (shown 30 days) with no running pilot, not only on the one load where `POST /v1/billing/pilot-dropped-seen` answers `first: true`: a first call whose sheet is then lost (another sheet took the tab's one slot) would otherwise never come back. The server's once-per-person ledger (`ONCE_MOMENTS`) keeps it to one showing across devices.
+2. The portal still reports the grace's end (one call per page load, from the engine only) and sends `pilot_dropped_to_starter` on `first: true`, as ADR-440 asks.
+3. After the grace the grant no longer covers anyone (`source: STARTER`), so `usePilot` does not read billing for them. `usePilotStarter` reads it for an owner whose profiles are all on Starter, only with the moments engine on. A free user who never had a pilot costs one cached GET /v1/billing per session; a server-side hint in `/v1/me` would remove it (tech debt).
+4. Creators only: a co-owner's billing read carries no `pilotEnded`, and the server records nothing for them.
