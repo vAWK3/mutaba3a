@@ -497,7 +497,8 @@ test('a payment request: issued as PR-0001, settled by two invoice-receipts, and
     await page.getByTestId('payment-request-cancel').click();
     await page.getByLabel('Reason (optional)').fill('sent twice');
     await page.getByTestId('payment-request-cancel-confirm').click();
-    await expect(page.getByTestId('issued-panel').getByTestId('issued-status')).toHaveText('Cancelled');
+    // PR-0002 opens on its own page after issuing (no side panel there)
+    await expect(page.getByTestId('issued-status')).toHaveText('Cancelled');
     await expect(page.getByTestId('payment-request-cancelled')).toContainText('CX-0001');
     expect(api.last('POST', /\/cancel$/)?.body).toMatchObject({ reason: 'sent twice' });
     await page.getByRole('link', { name: 'Issued documents' }).click();
