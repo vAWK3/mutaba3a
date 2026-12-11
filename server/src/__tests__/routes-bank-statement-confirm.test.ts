@@ -58,7 +58,7 @@ async function opened() {
 const rowOf = (doc: Loose, description: string) => doc.reading.transactions.find((t: Loose) => t.description === description);
 
 describe('confirm (MUT-1135 AC1–AC5)', () => {
-  it('writes each row as suggested, answers counts only, deletes the file, and the read is CONFIRMED', async () => {
+  it('writes each row as suggested, answers counts only, keeps the file (ADR-510), and the read is CONFIRMED', async () => {
     const { h, on, id, storage, profileId } = await opened();
     expect(storage.objects.size).toBe(1);
     const res = await confirm(h, on, id);
@@ -67,7 +67,7 @@ describe('confirm (MUT-1135 AC1–AC5)', () => {
     expect(body).toEqual({ readId: id, confirmId: expect.any(String), status: 'CONFIRMED', statementMonth: '2026-11', counts: { addedExpense: 1, addedIncome: 1, linked: 0, skipped: 2, duplicates: 0 } });
     // Counts only: nothing the statement says.
     expect(JSON.stringify(body)).not.toMatch(/Coffee|Refund|450|4\.50/);
-    expect(storage.objects.size).toBe(0);
+    expect(storage.objects.size).toBe(1);
     const doc = await getRead(h, on, id);
     expect(doc.status).toBe('CONFIRMED');
     const [coffee] = await expenses(h, on);

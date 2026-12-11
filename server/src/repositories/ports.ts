@@ -8771,10 +8771,17 @@ export interface BankStatementReadRecord {
   /** The windows read so far; empty once the read ends. */
   windows: StatementWindowRecord[];
   result: StatementReading | null;
-  expiresAt: Date;
+  /** Null once CONFIRMED (ADR-510: kept until the person deletes it); Undo sets it again. */
+  expiresAt: Date | null;
   version: number;
   createdAt: Date;
   updatedAt: Date;
+  /** MUT-1495: first and last transaction date (YYYY-MM-DD), once DONE. Optional: absent reads null. */
+  periodFrom?: string | null;
+  periodTo?: string | null;
+  /** MUT-1495: the signed sum, in minor units, of the rows in `summaryCurrency` (negative: net money out). */
+  totalMinor?: string | null;
+  summaryCurrency?: string | null;
   /** MUT-1135: the Confirm that wrote it to the books, while CONFIRMED. Optional: absent reads null. */
   confirmId?: string | null;
   confirmedAt?: Date | null;

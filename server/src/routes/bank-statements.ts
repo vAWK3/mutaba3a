@@ -6,7 +6,9 @@ import { roleNotPermitted } from '../auth/firm-roles.js';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { MAX_ATTACHMENT_BYTES } from '../attachments/rules.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
-import { STATEMENT_RETENTION_MS, statementStorageKey, type StatementReader } from '../bank-statements/job.js';
+import { statementStorageKey, type StatementReader } from '../bank-statements/job.js';
+import { STATEMENT_RETENTION_MS, statementThumbnailKey } from '../bank-statements/retention.js';
+import type { RenderInWorker } from '../receipts/thumbnails/sandbox.js';
 import { dateRangeOf, paymentText, rowKeyHash, suggest, type RowResult, type SuggestCandidate } from '../bank-statements/suggest.js';
 import { planConfirm, statementMonthOf } from '../bank-statements/confirm.js';
 import { claimKeyFor, IDEMPOTENCY_HEADER, idempotent } from '../idempotency.js';
@@ -40,13 +42,16 @@ import { IfMatchHeaderSchema } from '../schemas.js';
  *   PUT    /v1/bank-statements/reads/{readId}/choices   MUT-792: the person's per-row choices (If-Match on `version`)
  *   POST   /v1/bank-statements/reads/{readId}/confirm        MUT-1135: write the rows to the books, one transaction (Idempotency-Key)
  *   POST   /v1/bank-statements/reads/{readId}/confirm/undo   MUT-1135: take back exactly what Confirm wrote, while untouched
- *   DELETE /v1/bank-statements/reads/{readId}   the read and its file, now
+ *   GET    /v1/bank-statements/reads/{readId}/file       MUT-1495: a short-lived signed link to the statement's file
+ *   GET    /v1/bank-statements/reads/{readId}/thumbnail  MUT-1495: the same for its first page as a small image
+ *   DELETE /v1/bank-statements/reads/{readId}   the read, its file and thumbnail, now, in any state (ADR-510)
  *   POST   /jobs/v1/bank-statements/read        Cloud Tasks: read the next two pages; no body: the sweep (Scheduler)
  *
  * MUT-792 suggests and stores the person's choices; MUT-1135's Confirm writes them to the books. Signed in only (hosted, outside
  * PORTAL_ROUTES: the signed-out portal has no OCR service). The same file sent again to the same profile is the same
  * read. One read counts as one scan on the plan's monthly scans (Basel, 2026-11-29). An unconfirmed read and its file
- * are deleted after 7 days. Statement text is never logged: errors carry fixed codes.
+ * are deleted after 7 days; a confirmed one is kept until the person deletes it (ADR-510). Statement text and the file are
+ * never logged: errors carry fixed codes.
  */
 export const STATEMENT_READ_JOB_PATH = '/jobs/v1/bank-statements/read';
 
@@ -55,9 +60,14 @@ export interface BankStatementRouteOptions {
   reader: StatementReader;
   /** Null: no audience or invoker is configured; the job route answers 503 JOBS_NOT_CONFIGURED. */
   verifier: ReadJobVerifier | null;
-  /** MUT-1135: where a failed file delete after Confirm is noted (ids and a code only). */
+  /** Ids and a code only, never the file or its text. */
   logger?: Logger;
+  /** MUT-1495: renders a statement's first page as a thumbnail (the receipts' worker sandbox). Null or absent: no thumbnails. */
+  render?: RenderInWorker | null;
 }
+
+/** MUT-1495: how long a signed link to a statement's file or thumbnail lives. */
+export const STATEMENT_FILE_URL_TTL_SECONDS = 300;
 
 /** MUT-1135: what Confirm answers: counts only, never an amount or a description (the no-totals rule). */
 const ConfirmCountsSchema = z
@@ -173,6 +183,15 @@ const UnreadableRowSchema = z
   })
   .openapi('StatementUnreadableRow');
 
+/** MUT-1495 (ADR-510 d5): what the archive shows, kept when the read finishes. */
+const StatementSummaryFields = {
+  periodFrom: z.string().nullable().openapi({ format: 'date', description: 'The first transaction date, once DONE. Since 1.378.0-mut1495.' }),
+  periodTo: z.string().nullable().openapi({ format: 'date', description: 'The last transaction date, once DONE.' }),
+  total: z.string().regex(/^-?\d+$/).nullable().openapi({ description: 'The signed sum of the rows in `currency`, in minor units (negative: net money out); rows in another currency are not in it. Null until DONE or with no rows.' }),
+  currency: z.enum(['ILS', 'USD', 'EUR', 'JOD']).nullable().openapi({ description: 'The currency `total` is in.' }),
+  hasFile: z.boolean().openapi({ description: 'The original file is stored (GET …/file). False once deleted, and for a statement confirmed before 1.378.0-mut1495 (its file went at Confirm).' }),
+};
+
 const StatementReadSchema = z
   .object({
     id: z.string().uuid(),
@@ -181,8 +200,9 @@ const StatementReadSchema = z
     failReason: z.string().nullable(),
     pagesTotal: z.number().int().nullable(),
     pagesDone: z.number().int(),
-    expiresAt: z.string().datetime(),
+    expiresAt: z.string().datetime().nullable().openapi({ description: 'When an unconfirmed read and its file are deleted. Null once CONFIRMED: kept until deleted (ADR-510). Undo sets it again.' }),
     createdAt: z.string().datetime(),
+    ...StatementSummaryFields,
     reading: z
       .object({
         kind: z.enum(['card', 'bank', 'unknown']),
@@ -240,8 +260,9 @@ const StatementListItemSchema = z
     statementDate: z.string().nullable(),
     rows: z.number().int().nullable().openapi({ description: 'Rows to review (read and undecided), once the read is DONE.' }),
     paymentAccountId: z.string().uuid().nullable().openapi({ description: 'MUT-1472: the card or bank account it is from (resolve with GET /v1/payment-accounts). Since 1.337.0-mut1472.' }),
-    expiresAt: z.string().datetime(),
+    expiresAt: z.string().datetime().nullable().openapi({ description: 'Null once CONFIRMED: kept until deleted (ADR-510).' }),
     createdAt: z.string().datetime(),
+    ...StatementSummaryFields,
   })
   .openapi('StatementListItem');
 const StatementListSchema = z.object({ items: z.array(StatementListItemSchema) }).openapi('StatementList');
@@ -293,6 +314,13 @@ function serializeChoice(c: StatementChoiceRecord) {
   };
 }
 
+/** MUT-1495: the summary fields the list and the read both carry. */
+function summaryOf(r: BankStatementReadRecord) {
+  const currency: 'ILS' | 'USD' | 'EUR' | 'JOD' | null =
+    r.summaryCurrency === 'ILS' || r.summaryCurrency === 'USD' || r.summaryCurrency === 'EUR' || r.summaryCurrency === 'JOD' ? r.summaryCurrency : null;
+  return { periodFrom: r.periodFrom ?? null, periodTo: r.periodTo ?? null, total: currency ? (r.totalMinor ?? null) : null, currency, hasFile: r.storageKey !== null };
+}
+
 /** The read without its rows' decisions: a read still reading, or failed (`reading` null). */
 export function serializeStatementRead(r: BankStatementReadRecord, reading: ReturnType<typeof decorate> | null = null, account: PaymentAccountSummary | null = null) {
   const linked = r.paymentAccountId ?? null;
@@ -303,8 +331,9 @@ export function serializeStatementRead(r: BankStatementReadRecord, reading: Retu
     failReason: r.failReason,
     pagesTotal: r.pagesTotal,
     pagesDone: r.pagesDone,
-    expiresAt: r.expiresAt.toISOString(),
+    expiresAt: r.expiresAt ? r.expiresAt.toISOString() : null,
     createdAt: r.createdAt.toISOString(),
+    ...summaryOf(r),
     reading,
     paymentAccountId: linked,
     paymentAccount: linked ? account : null,
@@ -452,7 +481,7 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
       description:
         'The raw PDF or photo (at most 10 MB, at most 20 pages). Answers 202 with the read; poll GET …/reads/{readId} until DONE or FAILED. ' +
         'The same file sent again to the same profile answers 200 with the read already there. One read counts as one scan (409 PLAN_LIMIT at the plan’s cap). ' +
-        'Nothing is saved as an income or an expense. The read and its file are deleted after 7 days.',
+        'Nothing is saved as an income or an expense. Until it is confirmed, the read and its file are deleted after 7 days; once confirmed they are kept until you delete them.',
       security: PERSON,
       middleware: [requireScope('expenses:write')] as const,
       request: { body: FILE_BODY },
@@ -512,7 +541,7 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
       path: '/v1/bank-statements/reads',
       tags: ['Bank statements'],
       summary: 'The profile’s stored statement reads, newest first (MUT-793)',
-      description: 'At most 50, each with its status and, once read, its kind, account tail and row count. A read is stored until it is confirmed and swept, or 7 days. 403 ROLE_NOT_PERMITTED for a firm’s submitter.',
+      description: 'At most 50, each with its status and, once read, its kind, account tail and row count. An unconfirmed read is stored for 7 days; a confirmed one until it is deleted (ADR-510). Each carries its period, total, currency and whether its file is stored (MUT-1495). 403 ROLE_NOT_PERMITTED for a firm’s submitter.',
       security: PERSON,
       middleware: [requireScope('expenses:read')] as const,
       responses: { 200: json('The reads', StatementListSchema), ...errorResponses },
@@ -521,7 +550,7 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
       const { organization } = sessionAuth(c);
       assertStatementRole(c);
       const now = c.get('now')();
-      const reads = (await store.bankStatementReads.listFor(organization.id, LIST_MAX)).filter((r) => r.expiresAt > now);
+      const reads = (await store.bankStatementReads.listFor(organization.id, LIST_MAX)).filter((r) => r.expiresAt === null || r.expiresAt > now);
       return c.json(
         {
           items: reads.map((r) => ({
@@ -535,8 +564,9 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
             statementDate: r.result?.statementDate ?? null,
             rows: r.result ? r.result.transactions.length + (r.result.undecided?.length ?? 0) : null,
             paymentAccountId: r.paymentAccountId ?? null,
-            expiresAt: r.expiresAt.toISOString(),
+            expiresAt: r.expiresAt ? r.expiresAt.toISOString() : null,
             createdAt: r.createdAt.toISOString(),
+            ...summaryOf(r),
           })),
         },
         200,
@@ -796,18 +826,6 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
     throw new ApiError('CONFLICT', 'This statement is already confirmed', { reason: 'ALREADY_CONFIRMED' });
   }
 
-  /** Confirm deletes the file at once; a failed delete is left to the 7-day sweep (the key stays on the read). */
-  async function removeFile(c: Context<AppEnv>, read: BankStatementReadRecord): Promise<void> {
-    if (!read.storageKey || !options.storage) return;
-    const { organization } = sessionAuth(c);
-    try {
-      await options.storage.remove(read.storageKey);
-      await store.bankStatementReads.fileRemoved(organization.id, read.id, read.storageKey);
-    } catch {
-      options.logger?.warn({ requestId: c.get('requestId'), readId: read.id, code: 'STATEMENT_FILE_REMOVE_FAILED' }, 'statement file kept for the sweep');
-    }
-  }
-
   app.openapi(
     createRoute({
       method: 'post',
@@ -817,7 +835,7 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
       description:
         'Every row as chosen (else as suggested): EXPENSE and INCOME rows become entries made from the statement (`captureSource` `statement`), each in its own currency and amount, never converted; ' +
         'LINK rows mark the chosen expense and attach nothing; SKIP rows write nothing but their row key. Every row’s key is stored hashed, so next month’s statement flags it as a duplicate. ' +
-        'A failure anywhere writes nothing. The statement file is deleted now; the rows stay until the 7-day sweep, so Undo can bring the review back. Answers counts only. ' +
+        'A failure anywhere writes nothing. The read, its rows and its file are then kept until you delete them (ADR-510; the file used to go at Confirm), and Undo can still bring the review back. Answers counts only. ' +
         'Needs Idempotency-Key: the same key again answers the same counts and writes nothing. 409 ALREADY_CONFIRMED (another Confirm), STATEMENT_NOT_READY, VERSION_MISMATCH (a choice was saved meanwhile), PERIOD_CLOSED (an expense row is dated in a closed month, MUT-1200: nothing is written; income, links and skips are never locked); ' +
         '422 with a `reason` when a row can’t be written as chosen. Entries made here count against no plan cap (the read was counted at upload). ' +
         '403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant.',
@@ -860,7 +878,6 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
           if (attempt === 0) continue;
           throw versionMismatch(result.record.version);
         }
-        await removeFile(c, read);
         return c.json({ readId, confirmId: result.confirm.id, status: 'CONFIRMED' as const, statementMonth: result.confirm.statementMonth, counts: result.confirm.counts }, 200);
       }
     },
@@ -875,7 +892,7 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
       description:
         'Deletes exactly the expenses Confirm made, takes back the income it recorded (as an undone capture), removes its LINK marks and the row keys it stored, and puts the read back to REVIEW with its choices. ' +
         'Only while every entry it made is untouched: not edited, deleted, marked No receipt, given a receipt, an invoice or an allocation (409 UNDO_TOO_LATE otherwise; nothing changes). The server checks the entries, not the time. ' +
-        '409 STATEMENT_NOT_CONFIRMED when the read is not confirmed; 404 once the read is gone (day 7). Needs Idempotency-Key. Answers the read.',
+        '409 STATEMENT_NOT_CONFIRMED when the read is not confirmed; Undo gives the read its 7 days again; 404 once the read is gone (deleted, or swept after 7 days). Needs Idempotency-Key. Answers the read.',
       security: PERSON,
       middleware: [requireScope('expenses:write'), idempotent(store, 'bank-statements.confirm-undo')] as const,
       request: { params: ReadIdParamSchema, headers: IdempotencyHeaderSchema },
@@ -893,12 +910,85 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
     },
   );
 
+  const FileLinkSchema = z
+    .object({ url: z.string().url(), expiresAt: z.string().datetime(), mimeType: z.enum(['application/pdf', 'image/jpeg', 'image/png', 'image/webp']) })
+    .openapi('StatementFileLink');
+  const FileQuerySchema = z.object({ disposition: z.enum(['inline', 'attachment']).default('inline') });
+  const fileGone = () => new ApiError('NOT_FOUND', 'The statement file is not stored', { reason: 'FILE_GONE' });
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/bank-statements/reads/{readId}/file',
+      tags: ['Bank statements'],
+      summary: 'A short-lived signed link to the statement’s original file (MUT-1495)',
+      description:
+        `Valid for ${STATEMENT_FILE_URL_TTL_SECONDS} seconds. Only the profile's members (an accountant reads). 404 FILE_GONE when no file is stored (\`hasFile\` false). ` +
+        'The file and the link are never logged. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.378.0-mut1495.',
+      security: PERSON,
+      middleware: [requireScope('expenses:read')] as const,
+      request: { params: ReadIdParamSchema, query: FileQuerySchema },
+      responses: { 200: json('The link', FileLinkSchema), ...notFoundResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { organization } = sessionAuth(c);
+      assertStatementRole(c);
+      const read = await store.bankStatementReads.get(organization.id, c.req.valid('param').readId);
+      if (!read) throw new ApiError('NOT_FOUND', 'No such statement read');
+      if (!read.storageKey) throw fileGone();
+      const mimeType = read.mimeType as 'application/pdf' | 'image/jpeg' | 'image/png';
+      const filename = `statement.${mimeType === 'application/pdf' ? 'pdf' : mimeType === 'image/png' ? 'png' : 'jpg'}`;
+      const signed = await storage().signDownload(read.storageKey, { filename, mimeType, ttlSeconds: STATEMENT_FILE_URL_TTL_SECONDS, now: c.get('now')(), disposition: c.req.valid('query').disposition });
+      return c.json({ url: signed.url, expiresAt: signed.expiresAt.toISOString(), mimeType }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/bank-statements/reads/{readId}/thumbnail',
+      tags: ['Bank statements'],
+      summary: 'A short-lived signed link to the statement’s first page as a small image (MUT-1495)',
+      description:
+        'A WebP, at most 480 px on its longest side, made the first time it is asked for and kept beside the file (removed with it). ' +
+        `Valid for ${STATEMENT_FILE_URL_TTL_SECONDS} seconds. 404 FILE_GONE when no file is stored; 404 THUMBNAIL_UNAVAILABLE when this server makes none or the file can't be drawn (show a plain tile). Since 1.378.0-mut1495.`,
+      security: PERSON,
+      middleware: [requireScope('expenses:read')] as const,
+      request: { params: ReadIdParamSchema },
+      responses: { 200: json('The link', FileLinkSchema), ...notFoundResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { organization } = sessionAuth(c);
+      assertStatementRole(c);
+      const read = await store.bankStatementReads.get(organization.id, c.req.valid('param').readId);
+      if (!read) throw new ApiError('NOT_FOUND', 'No such statement read');
+      if (!read.storageKey) throw fileGone();
+      const files = storage();
+      const key = statementThumbnailKey(read.storageKey);
+      if (!(await files.head(key))) {
+        const unavailable = () => new ApiError('NOT_FOUND', 'No thumbnail for this statement', { reason: 'THUMBNAIL_UNAVAILABLE' });
+        if (!options.render) throw unavailable();
+        const body = await files.read(read.storageKey);
+        if (!body) throw fileGone();
+        const rendered = await options.render(new Uint8Array(await new Response(body).arrayBuffer()), read.mimeType);
+        if (rendered.kind !== 'READY') {
+          options.logger?.info({ requestId: c.get('requestId'), readId: read.id, code: rendered.code }, 'statement thumbnail not made');
+          throw unavailable();
+        }
+        await files.write(key, rendered.webp, 'image/webp');
+      }
+      const signed = await files.signDownload(key, { filename: 'statement.webp', mimeType: 'image/webp', ttlSeconds: STATEMENT_FILE_URL_TTL_SECONDS, now: c.get('now')(), disposition: 'inline' });
+      return c.json({ url: signed.url, expiresAt: signed.expiresAt.toISOString(), mimeType: 'image/webp' as const }, 200);
+    },
+  );
+
   app.openapi(
     createRoute({
       method: 'delete',
       path: '/v1/bank-statements/reads/{readId}',
       tags: ['Bank statements'],
-      summary: 'Delete a statement read and its file now (MUT-791)',
+      summary: 'Delete a statement read, its file and its thumbnail now, in any state (MUT-791, ADR-510)',
+      description: 'A confirmed statement too. The entries made from it stay. 404 when there is no such read.',
       security: PERSON,
       middleware: [requireScope('expenses:write')] as const,
       request: { params: ReadIdParamSchema },
@@ -909,7 +999,11 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
       const readId = c.req.valid('param').readId;
       const removed = await store.bankStatementReads.remove(organization.id, readId);
       if (!removed) throw new ApiError('NOT_FOUND', 'No such statement read');
-      if (removed.storageKey) await storage().remove(removed.storageKey);
+      if (removed.storageKey) {
+        const files = storage();
+        await files.remove(removed.storageKey);
+        await files.remove(statementThumbnailKey(removed.storageKey)).catch(() => undefined);
+      }
       await audit(c, 'bank_statement.deleted', readId);
       return c.body(null, 204);
     },

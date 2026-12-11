@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUT-1496 Statements archive: three alternatives</title>
+<meta name="claude:search" content="Wireframes for a statements archive page: a table of bank and card statements with a switch to a grid of first-page thumbnails. Three alternatives (plain table, grouped by month, thumbnail rows with a preview drawer) shown at desktop and phone width, in Arabic and English, light and dark.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=IBM+Plex+Sans+Hebrew:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500;700&display=swap">
+<style>
+/* MUT-1496 wireframes. MTB3A roles (same primitives as mut-665-statement/wireframes.html); Plex stands in for Thmanyah.
+   One dataset everywhere. Icons are the repo's own set (assets/icons/source); the table icon is not in the set yet (dashed box). */
+:root{--bg:#FCF6ED;--surface:#FFFCF7;--field:#F4F2FB;--line:#E6E2ED;--ink:#392F4B;--ink2:#564E68;--primary:#795DBA;--primary-h:#5E439E;--on-primary:#FDF8F0;
+--lav:#E0D7FF;--lav-ink:#4D387E;--rose:#FFCED5;--rose-ink:#742B35;--butter:#F6E8B3;--butter-ink:#67450A;--mint:#BAEBD4;--mint-ink:#00513E;--frame:#D9D3E3;--page:#EFEAF6}
+[data-theme=dark]{--bg:#1E1A27;--surface:#272233;--field:#2F2A3C;--line:#3C3550;--ink:#F1ECF7;--ink2:#CFC8DD;--primary:#A58BE8;--primary-h:#BBA6F2;--on-primary:#1E1A27;
+--lav:#3A2F5C;--lav-ink:#D9CEFF;--rose:#5A2A33;--rose-ink:#FFD3D9;--butter:#4A3C14;--butter-ink:#F6E8B3;--mint:#173E31;--mint-ink:#BAEBD4;--frame:#4A4260;--page:#15121C}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 "IBM Plex Sans","IBM Plex Sans Arabic","IBM Plex Sans Hebrew",system-ui,sans-serif}
+[lang=ar] body,body.ar{font-family:"IBM Plex Sans Arabic","IBM Plex Sans",system-ui,sans-serif}
+.top{direction:ltr;position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.top h1{font-size:15px;margin:0;margin-inline-end:auto}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:none;color:var(--ink2);padding:8px 14px;font:inherit;font-size:13px;cursor:pointer;min-height:36px}
+.seg button[aria-pressed=true]{background:var(--lav);color:var(--lav-ink);font-weight:600}
+.wrap{padding:16px;max-width:1500px;margin:0 auto}
+.note{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin:0 0 16px;font-size:13px;color:var(--ink2)}
+.note b{color:var(--ink)}
+.rec{display:inline-block;background:var(--mint);color:var(--mint-ink);border-radius:999px;padding:1px 10px;font-size:12px;font-weight:600;margin-inline-start:6px}
+.frames{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.frame{border:1px solid var(--frame);border-radius:18px;background:var(--bg);overflow:hidden;flex:none}
+.frame.desk{width:900px}.frame.phone{width:375px}
+.cap{font-size:12px;color:var(--ink2);padding:6px 12px;border-bottom:1px solid var(--line);background:var(--surface)}
+.page{padding:16px}
+.phone .page{padding:12px}
+.hdr{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.hdr h2{font-size:20px;margin:0;margin-inline-end:auto}
+.tg{display:inline-flex;border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}
+.tg button{border:0;background:none;color:var(--ink2);width:44px;height:40px;display:grid;place-items:center;cursor:pointer}
+.tg button[aria-pressed=true]{background:var(--lav);color:var(--lav-ink)}
+.tg svg{width:20px;height:20px}
+.todraw{width:20px;height:20px;border:1.5px dashed currentColor;border-radius:5px;opacity:.7}
+.drop{border:1.5px dashed var(--line);border-radius:14px;background:var(--surface);padding:10px 14px;display:flex;align-items:center;gap:12px;margin-bottom:14px;font-size:13px}
+.drop svg{width:20px;height:20px;color:var(--primary)}
+.drop span{color:var(--ink2)}
+.btn{border:0;border-radius:12px;background:var(--primary);color:var(--on-primary);font:inherit;font-size:13px;font-weight:600;padding:8px 14px;min-height:36px;margin-inline-start:auto;cursor:pointer}
+.btn.sec{background:var(--field);color:var(--ink);border:1px solid var(--line);margin:0}
+.btn.dng{background:var(--rose-ink);color:var(--rose)}
+table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:14px}
+th{font-size:12px;font-weight:600;color:var(--ink2);text-align:start;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--bg)}
+td{padding:0 12px;height:56px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tr.row:hover td{background:var(--field)}
+td.num,th.num{text-align:end}
+.amt{font-family:"IBM Plex Mono",monospace;font-size:13px;white-space:nowrap}
+.amt b{display:block;font-weight:500}
+.sub{display:block;font-size:12px;color:var(--ink2)}
+.chip{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600}
+.c-warn{background:var(--butter);color:var(--butter-ink)}.c-err{background:var(--rose);color:var(--rose-ink)}.c-info{background:var(--lav);color:var(--lav-ink)}
+.link{border:0;background:none;color:var(--primary-h);font:inherit;font-size:13px;font-weight:600;cursor:pointer;padding:0 6px;min-height:44px}
+.link.dng{color:var(--rose-ink)}[data-theme=dark] .link.dng{color:#FFA9B5}
+.acts{white-space:nowrap;text-align:end}
+.confirm{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;background:var(--rose);color:var(--rose-ink);font-size:13px}
+.confirm span{flex:1 1 240px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.phone .grid{grid-template-columns:repeat(2,1fr);gap:10px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.thumb{aspect-ratio:3/2;background:var(--field);border-bottom:1px solid var(--line);position:relative;overflow:hidden;display:grid;place-items:center}
+.paper{width:46%;height:92%;margin-top:14%;background:#fff;border:1px solid var(--line);border-radius:4px 4px 0 0;padding:8px 7px;display:flex;flex-direction:column;gap:5px}
+.paper i{display:block;height:4px;background:#d9d6e2;border-radius:2px}.paper i:nth-child(1){width:55%;background:#b8a6e6}.paper i:nth-child(4){width:70%}.paper i:nth-child(6){width:40%}
+.plain{color:var(--ink2);display:grid;place-items:center;gap:6px;font-size:12px}.plain svg{width:28px;height:28px;opacity:.7}
+.reading{position:absolute;inset:auto 0 0 0;background:var(--lav);color:var(--lav-ink);font-size:12px;padding:4px 10px;font-weight:600}
+.cbody{padding:10px 12px;display:flex;flex-direction:column;gap:2px;flex:1}
+.cbody .t{font-weight:600;font-size:14px}
+.cfoot{display:flex;border-top:1px solid var(--line);padding:0 4px}
+.cfoot .link{flex:1;min-height:44px}
+.month{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:14px 2px 8px}
+.month h3{margin:0;font-size:13px;font-weight:600}.month span{font-size:12px;color:var(--ink2)}
+.list{list-style:none;margin:0;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.list li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 12px;border-bottom:1px solid var(--line);min-height:56px;align-items:center}
+.list li:last-child{border-bottom:0}
+.list .t{font-weight:600;font-size:14px}.list .r{text-align:end}
+.list .a{grid-column:1/-1;display:flex;gap:4px}
+.th{width:30px;height:38px;background:#fff;border:1px solid var(--line);border-radius:3px;display:inline-block;vertical-align:middle;margin-inline-end:10px;padding:5px 4px}
+.th i{display:block;height:3px;background:#d9d6e2;border-radius:2px;margin-bottom:3px}.th i:first-child{width:55%;background:#b8a6e6}
+.thplain{display:inline-grid;place-items:center;color:var(--ink2);background:var(--field)}.thplain svg{width:16px;height:16px}
+.cell{display:flex;align-items:center}
+.drawer{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-top:12px;box-shadow:0 8px 24px rgba(57,47,75,.15)}
+.drawer .dh{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);font-weight:600}
+.drawer .db{padding:14px;display:flex;gap:14px;flex-wrap:wrap}
+.drawer .big{width:200px;aspect-ratio:3/4;background:#fff;border:1px solid var(--line);border-radius:6px;padding:14px 12px}
+.drawer .big i{display:block;height:6px;background:#d9d6e2;border-radius:3px;margin-bottom:8px}.drawer .big i:first-child{width:50%;background:#b8a6e6}
+.drawer .meta{flex:1;min-width:150px;display:flex;flex-direction:column;gap:8px;font-size:13px}
+.state{text-align:center;padding:26px 12px;color:var(--ink2);font-size:13px}
+.state svg{width:30px;height:30px;color:var(--primary);display:block;margin:0 auto 8px}
+.states{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
+.states .frame{width:290px}
+.spec{font-size:13px;color:var(--ink2);margin:6px 0 0;padding-inline-start:18px}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>MUT-1496 · Statements archive · three alternatives</h1>
+  <div class="seg" id="alts" role="group" aria-label="Alternative"></div>
+  <div class="seg" id="langs" role="group" aria-label="Language"></div>
+  <div class="seg" id="themes" role="group" aria-label="Theme"></div>
+</div>
+<div class="wrap">
+  <div class="note" id="note"></div>
+  <div class="frames" id="frames"></div>
+  <div class="states" id="states"></div>
+</div>
+<script>
+/* ---------- icons: the repo's own set (assets/icons/source/*.svg), pasted as-is ---------- */
+const S='viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+const ICON={
+ grid:`<svg ${S}><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><circle cx="17.5" cy="17.5" r="2.6" fill="currentColor" stroke="none"/></svg>`,
+ table:`<span class="todraw" title="Not in our icon set: a table icon is drawn in Claude Design after you pick"></span>`,
+ statement:`<svg ${S}><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M4 8h16"/><path d="M7.5 12h5M16 12h.5M7.5 16h5"/><circle cx="16.3" cy="16" r="1.4" fill="currentColor" stroke="none"/></svg>`,
+ upload:`<svg ${S}><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/><path d="M12 3v8M7 8l5-5 5 5"/><circle cx="12" cy="15" r="1.6" fill="currentColor" stroke="none"/></svg>`,
+ ext:`<svg ${S}><path d="M18 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/><path d="M14 3h7v7M21 3l-7 7"/><circle cx="11.3" cy="12.7" r="1.5" fill="currentColor" stroke="none"/></svg>`,
+ error:`<svg ${S}><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5"/><circle cx="12" cy="16.5" r="1.5" fill="currentColor" stroke="none"/></svg>`
+};
+/* ---------- copy (ar default; en; he is the same shape, in the build) ---------- */
+const TXT={
+ en:{dir:'ltr',title:'Statements',drop:'Drop a statement here',hint:'PDF · 20 pages max',choose:'Choose file',issued:'Issued',period:'Period',account:'Account',total:'Total',status:'Status',
+  confirmed:'Confirmed',review:n=>n+' rows to review',reading:'Reading… 2 of 4 pages',failed:"Couldn't read",openFile:'Open file',del:'Delete',cancel:'Cancel',
+  confirmDel:'Delete this statement and its file? The expenses made from it stay.',noFile:'No file',table:'Table',grid:'Grid',
+  empty:'No statements yet',loading:'Loading statements',err:"Couldn't load statements",retry:'Retry',card:'Card',bank:'Account',
+  months:['January','February','March','April','May','June','July','August','September','October','November','December'],
+  mo:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],preview:'Statement',openStatement:'Open statement'},
+ ar:{dir:'rtl',title:'الكشوف',drop:'أفلت الكشف هنا',hint:'PDF · حتى 20 صفحة',choose:'اختر ملفًا',issued:'تاريخ الكشف',period:'الفترة',account:'الحساب',total:'المجموع',status:'الحالة',
+  confirmed:'مؤكَّد',review:n=>n+' صفوف للمراجعة',reading:'تتم القراءة… صفحتان من 4',failed:'تعذّرت القراءة',openFile:'افتح الملف',del:'احذف',cancel:'إلغاء',
+  confirmDel:'تحذف هذا الكشف وملفه؟ تبقى المصروفات التي أُنشئت منه.',noFile:'لا يوجد ملف',table:'جدول',grid:'شبكة',
+  empty:'لا كشوف بعد',loading:'تحميل الكشوف',err:'تعذّر تحميل الكشوف',retry:'أعد المحاولة',card:'بطاقة',bank:'حساب',
+  months:['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'],
+  mo:['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'],preview:'الكشف',openStatement:'افتح الكشف'}
+};
+/* ---------- one dataset: newest first; totals kept in their own currency ---------- */
+const DATA=[
+ {id:1,kind:'card',tail:'4821',issued:[2026,12,2],from:[2026,11,3],to:[2026,12,1],total:'−4,215.30',cur:'₪',status:'review',rows:7,file:true},
+ {id:2,kind:'card',tail:'4821',issued:[2026,11,2],from:[2026,10,3],to:[2026,11,1],total:'−6,102.80',cur:'₪',status:'confirmed',file:true},
+ {id:3,kind:'bank',tail:'0377',issued:[2026,11,30],from:[2026,11,1],to:[2026,11,30],total:'+1,840.00',cur:'$',status:'confirmed',file:true},
+ {id:4,kind:'card',tail:'9012',issued:[2026,12,10],from:null,to:null,total:null,cur:'',status:'reading',file:true},
+ {id:5,kind:'bank',tail:'0377',issued:[2026,10,31],from:[2026,10,1],to:[2026,10,31],total:'−912.40',cur:'€',status:'confirmed',file:false},
+ {id:6,kind:'card',tail:'9012',issued:[2026,12,9],from:null,to:null,total:null,cur:'',status:'failed',file:true}
+];
+let alt='A',lang='ar',theme='light';
+const $=s=>document.querySelector(s);
+const d=(a,T)=>a?a[2]+' '+T.mo[a[1]-1]+' '+a[0]:'—';
+const dShort=(a,T)=>a?a[2]+' '+T.mo[a[1]-1]:'—';
+const per=(x,T)=>x.from?dShort(x.from,T)+' – '+d(x.to,T):'—';
+const acct=(x,T)=>(x.kind==='card'?T.card:T.bank)+' ••'+x.tail;
+const chip=(x,T)=>x.status==='confirmed'?'':x.status==='review'?`<span class="chip c-warn">${T.review(x.rows)}</span>`:x.status==='failed'?`<span class="chip c-err">${T.failed}</span>`:`<span class="chip c-info">${T.reading}</span>`;
+const money=x=>x.total?`<span class="amt"><bdi>${x.total} ${x.cur}</bdi></span>`:'<span class="amt">—</span>';
+const thumbSmall=x=>x.file?`<span class="th"><i></i><i></i><i></i></span>`:`<span class="th thplain">${ICON.statement}</span>`;
+const acts=(x,T)=>`${x.file?`<button class="link">${T.openFile}</button>`:''}<button class="link dng" data-del="${x.id}">${T.del}</button>`;
+const header=(T,view,withToggle=true)=>`<div class="hdr"><h2>${T.title}</h2>${withToggle?toggle(T,view):''}</div>`;
+const toggle=(T,view)=>`<div class="tg" role="group"><button aria-pressed="${view==='table'}" data-v="table" title="${T.table}" aria-label="${T.table}">${ICON.table}</button><button aria-pressed="${view==='grid'}" data-v="grid" title="${T.grid}" aria-label="${T.grid}">${ICON.grid}</button></div>`;
+const drop=(T,small)=>`<div class="drop">${ICON.upload}<b>${T.drop}</b><span>${T.hint}</span><button class="btn${small?'':''}">${T.choose}</button></div>`;
+const confirmRow=(x,T,cols)=>`<tr><td colspan="${cols}" style="padding:0"><div class="confirm"><span>${T.confirmDel}</span><button class="btn sec" data-cancel>${T.cancel}</button><button class="btn dng" data-cancel>${T.del}</button></div></td></tr>`;
+
+/* ---------- Alternative A: the ticket as written ---------- */
+function tableA(T,phone){
+ if(phone) return `<ul class="list">${DATA.map(x=>`<li><div><span class="t"><bdi>${acct(x,T)}</bdi></span><span class="sub">${d(x.issued,T)} · ${per(x,T)}</span></div><div class="r">${money(x)}<br>${chip(x,T)}</div><div class="a">${acts(x,T)}</div></li>`).join('')}</ul>`;
+ return `<table><thead><tr><th>${T.issued}</th><th>${T.period}</th><th>${T.account}</th><th class="num">${T.total}</th><th>${T.status}</th><th></th></tr></thead><tbody>${DATA.map(x=>`<tr class="row" data-row="${x.id}"><td>${d(x.issued,T)}</td><td>${per(x,T)}</td><td><bdi>${acct(x,T)}</bdi></td><td class="num">${money(x)}</td><td>${chip(x,T)}</td><td class="acts">${acts(x,T)}</td></tr>`).join('')}</tbody></table>`;
+}
+function cardsA(T,phone,group){
+ const card=x=>`<div class="card"><div class="thumb">${x.file?`<div class="paper"><i></i><i></i><i></i><i></i><i></i><i></i></div>`:`<div class="plain">${ICON.statement}${T.noFile}</div>`}${x.status==='reading'?`<div class="reading">${T.reading}</div>`:''}</div><div class="cbody"><span class="t"><bdi>${acct(x,T)}</bdi></span><span class="sub">${per(x,T)}</span>${money(x)}<span>${chip(x,T)}</span></div><div class="cfoot">${acts(x,T)}</div></div>`;
+ return `<div class="grid">${DATA.map(card).join('')}</div>`;
+}
+function bodyA(T,phone,view){return header(T,view)+drop(T,true)+(view==='table'?tableA(T,phone):cardsA(T,phone));}
+
+/* ---------- Alternative B: grouped by statement month, with that month's totals per currency ---------- */
+const GROUPS=[['2026-12',[1,4,6]],['2026-11',[2,3]],['2026-10',[5]]];
+function bodyB(T,phone,view){
+ const monthName=k=>{const [y,m]=k.split('-');return T.months[+m-1]+' '+y};
+ const sums={'2026-12':'−4,215.30 ₪','2026-11':'−6,102.80 ₪ · +1,840.00 $','2026-10':'−912.40 €'};
+ let out=header(T,view)+drop(T,true);
+ for(const [k,ids] of GROUPS){
+  const rows=DATA.filter(x=>ids.includes(x.id));
+  out+=`<div class="month"><h3>${monthName(k)}</h3><span><bdi>${sums[k]}</bdi></span></div>`;
+  if(view==='grid') out+=cardsB(T,rows);
+  else if(phone) out+=`<ul class="list">${rows.map(x=>`<li><div><span class="t"><bdi>${acct(x,T)}</bdi></span><span class="sub">${per(x,T)}</span></div><div class="r">${money(x)}<br>${chip(x,T)}</div><div class="a">${acts(x,T)}</div></li>`).join('')}</ul>`;
+  else out+=`<table><tbody>${rows.map(x=>`<tr class="row"><td>${d(x.issued,T)}</td><td>${per(x,T)}</td><td><bdi>${acct(x,T)}</bdi></td><td class="num">${money(x)}</td><td>${chip(x,T)}</td><td class="acts">${acts(x,T)}</td></tr>`).join('')}</tbody></table>`;
+ }
+ return out;
+}
+function cardsB(T,rows){const keep=DATA;DATA.length=0;rows.forEach(r=>DATA.push(r));const h=cardsA(T,false);DATA.length=0;keep.length||0;ALL.forEach(r=>DATA.push(r));return h;}
+const ALL=DATA.slice();
+
+/* ---------- Alternative C: a thumbnail in each row, and a preview drawer (drawer-first) ---------- */
+function bodyC(T,phone,view,open){
+ let out=header(T,view)+drop(T,true);
+ if(view==='grid') out+=cardsA(T,phone);
+ else if(phone) out+=`<ul class="list">${DATA.map(x=>`<li><div class="cell">${thumbSmall(x)}<div><span class="t"><bdi>${acct(x,T)}</bdi></span><span class="sub">${per(x,T)}</span></div></div><div class="r">${money(x)}<br>${chip(x,T)}</div></li>`).join('')}</ul>`;
+ else out+=`<table><thead><tr><th>${T.issued}</th><th>${T.period}</th><th>${T.account}</th><th class="num">${T.total}</th><th>${T.status}</th><th></th></tr></thead><tbody>${DATA.map(x=>`<tr class="row"><td><div class="cell">${thumbSmall(x)}${d(x.issued,T)}</div></td><td>${per(x,T)}</td><td><bdi>${acct(x,T)}</bdi></td><td class="num">${money(x)}</td><td>${chip(x,T)}</td><td class="acts"><button class="link">${T.preview}</button></td></tr>`).join('')}</tbody></table>`;
+ const x=DATA[1];
+ out+=`<div class="drawer"><div class="dh">${ICON.statement}<bdi>${acct(x,T)}</bdi><span class="sub" style="margin-inline-start:auto">?preview=${x.id}</span></div><div class="db"><div class="big"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="meta"><span>${d(x.issued,T)}</span><span>${per(x,T)}</span>${money(x)}<button class="btn sec" style="margin:0">${ICON.ext.replace('<svg','<svg style="width:16px;height:16px;vertical-align:-3px;margin-inline-end:6px"')}${T.openFile}</button><button class="btn" style="margin:0">${T.openStatement}</button><button class="link dng" style="text-align:start">${T.del}</button></div></div></div>`;
+ return out;
+}
+
+const BODY={A:bodyA,B:bodyB,C:bodyC};
+const NOTES={
+ A:{en:`<b>A · Table, as the ticket says.</b> One table: Issued · Period · Account · Total · Status, nothing else; a status chip only when the statement is not Confirmed; Open file and Delete are always-visible text buttons at the row's end (they wrap under the meta on a phone). The toggle swaps in a grid of first-page cards with the same facts. Delete turns the row into the in-place confirm. The row opens the existing statement page.<span class="rec">Recommended</span><ul class="spec"><li>Fewest new parts: <code>HostedTable</code>, <code>Badge</code>, <code>InPlaceConfirm</code>, <code>SegmentedTabs</code>-style toggle.</li><li>Nothing to learn: the grid is the same list, drawn bigger.</li></ul>`,
+   ar:`<b>أ · جدول كما في التذكرة.</b> جدول واحد: تاريخ الكشف · الفترة · الحساب · المجموع · الحالة، ولا شيء غيرها. شارة الحالة لا تظهر إلا إن لم يكن الكشف مؤكَّدًا. «افتح الملف» و«احذف» زرّان نصّيان ظاهران دائمًا. التبديل يعرض شبكة بطاقات بالصفحة الأولى.`},
+ B:{en:`<b>B · Grouped by month.</b> The same table or grid, under a heading per statement month with that month's totals, one per currency (like Needs receipt's month heads). Good once there are a year of statements; a little heavier with six. Adds a grouping rule the ticket does not ask for.<ul class="spec"><li>Totals per currency in the heading, never summed across currencies (ADR-004).</li><li>Newest month first, newest statement first inside it.</li></ul>`,
+   ar:`<b>ب · مجمَّع حسب الشهر.</b> الجدول أو الشبكة نفسها تحت عنوان لكل شهر كشف مع مجاميعه، واحد لكل عملة. أنسب حين تتجمع كشوف سنة كاملة.`},
+ C:{en:`<b>C · Thumbnail in the row, preview drawer.</b> Every row starts with a small first-page thumbnail; tapping it (or the row's Statement button) opens a side drawer by URL key (<code>?preview=</code>) with a larger first page, the facts, Open file, Open statement and Delete. Drawer-first, but it adds a second way into a statement and a drawer the ticket does not list; the row still opens the statement page.<ul class="spec"><li>Thumbnails load lazily, one signed link each, so a long table costs more requests.</li></ul>`,
+   ar:`<b>ج · صورة مصغّرة في الصف ودرج معاينة.</b> كل صف يبدأ بصورة صغيرة للصفحة الأولى، والنقر عليها يفتح درجًا بمعاينة أكبر وأزرار الفتح والحذف.`}
+};
+function frame(cls,cap,html){return `<div class="frame ${cls}"><div class="cap">${cap}</div><div class="page" data-frame>${html}</div></div>`}
+const views={desk:'table',phone:'table'};
+function render(){
+ const T=TXT[lang];document.documentElement.lang=lang;document.documentElement.dir=T.dir;document.body.className=lang;document.documentElement.dataset.theme=theme;
+ $('#note').innerHTML=(NOTES[alt][lang]||NOTES[alt].en);
+ $('#frames').innerHTML=frame('desk','Desktop · 900 px',BODY[alt](T,false,views.desk))+frame('phone','Phone · 375 px',BODY[alt](T,true,views.phone));
+ $('#states').innerHTML=
+  frame('', 'Empty',`<div class="state">${ICON.statement}<b>${T.empty}</b></div>${drop(T,true)}`)+
+  frame('', 'Loading',`<div class="state"><b>${T.loading}</b></div>${[1,2,3].map(()=>'<div style="height:44px;border-radius:12px;background:var(--field);margin-bottom:8px"></div>').join('')}`)+
+  frame('', 'Error',`<div class="state" style="color:var(--rose-ink)">${ICON.error}<b>${T.err}</b><br><button class="btn sec" style="margin-top:8px">${T.retry}</button></div>`);
+ document.querySelectorAll('[data-frame]').forEach((f,i)=>{
+  const key=i===0?'desk':i===1?'phone':null;if(!key)return;
+  f.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{views[key]=b.dataset.v;render()});
+  f.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const tr=b.closest('tr,li,.card');if(tr.tagName==='TR'){tr.outerHTML=confirmRow(null,T,6)}else{const a=tr.querySelector('.a,.cfoot');tr.insertAdjacentHTML('beforeend',`<div class="confirm" style="grid-column:1/-1"><span>${T.confirmDel}</span><button class="btn sec" data-cancel>${T.cancel}</button><button class="btn dng" data-cancel>${T.del}</button></div>`);if(a)a.style.display='none'}f.querySelectorAll('[data-cancel]').forEach(c=>c.onclick=render)});
+ });
+}
+function seg(el,items,get,set){el.innerHTML=items.map(([v,l])=>`<button aria-pressed="${get()===v}" data-v="${v}">${l}</button>`).join('');el.querySelectorAll('button').forEach(b=>b.onclick=()=>{set(b.dataset.v);init()})}
+function init(){seg($('#alts'),[['A','A · Table'],['B','B · By month'],['C','C · Preview drawer']],()=>alt,v=>alt=v);seg($('#langs'),[['ar','العربية'],['en','English']],()=>lang,v=>lang=v);seg($('#themes'),[['light','Light'],['dark','Dark']],()=>theme,v=>theme=v);render()}
+init();
+</script>
+</body>
+</html>
