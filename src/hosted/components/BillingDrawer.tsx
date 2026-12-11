@@ -97,8 +97,8 @@ import { Scene } from './Scene';
 
 export type BillingStep = 'subscribe' | 'welcome' | 'switch' | 'cancel' | 'change';
 
-/** ADR-160 D3: the free trial's length, for the welcome's "has started" wording (the server's TRIAL_DAYS). */
-const TRIAL_LENGTH_DAYS = 14;
+/** ADR-160 D3, MUT-1721: the free trial's length, for the welcome's "has started" wording (the server's TRIAL_DAYS). */
+const TRIAL_LENGTH_DAYS = 30;
 
 export interface BillingDrawerProps {
   step: BillingStep | undefined;

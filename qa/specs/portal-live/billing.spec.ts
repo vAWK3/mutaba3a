@@ -222,7 +222,7 @@ test('Billing in Arabic on a 375 px phone', { tag: '@portal-live.billing.rtl-375
 
 /**
  * MUT-418: the first run after a real signup (memory outbox, fixture domains, Turnstile's test secret on this dev
- * API): "Your 14-day free trial has started", a card recommended and skippable, the trial kept when a card is added.
+ * API): "Your 30-day free trial has started", a card recommended and skippable, the trial kept when a card is added.
  */
 const PORTAL_LANGUAGE_KEY = 'mutaba3a-portal-language';
 
@@ -231,9 +231,9 @@ test('A new signup lands on the trial step; adding a card keeps the trial and th
   const signup = await requestSignup('en', 'start');
   const person = await step('Finish creating the account from the signup mail', async () => finishSignupInPage(page, signup, 'en'));
   const welcome = page.getByRole('dialog', { name: 'Your free trial' });
-  await step('Land on "Your 14-day free trial has started", with its end date and Add a card now (recommended)', async () => {
+  await step('Land on "Your 30-day free trial has started", with its end date and Add a card now (recommended)', async () => {
     await expect(page).toHaveURL(new RegExp(`/p/${person.personalId}(/expenses)?\\?billing=true&step=welcome$`));
-    await expect(welcome.getByRole('heading', { name: 'Your 14-day free trial has started' })).toBeVisible({ timeout: 30_000 });
+    await expect(welcome.getByRole('heading', { name: 'Your 30-day free trial has started' })).toBeVisible({ timeout: 30_000 });
     await expect(welcome.getByText(/^It ends on /)).toBeVisible();
     await expect(welcome.getByText(/You won't be charged until .+\./)).toBeVisible();
     await expect(welcome.getByRole('button', { name: 'Not now' })).toBeVisible();
@@ -292,7 +292,7 @@ test('The Home trial banner in Arabic on a 375 px phone: Not now, hide, the last
   const noOverflow = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   const welcome = page.getByRole('dialog', { name: 'تجربتك المجانية' });
   await step('The trial step opens in Arabic, right to left, and nothing overflows', async () => {
-    await expect(welcome.getByRole('heading', { name: 'بدأت تجربتك المجانية لمدة 14 يومًا' })).toBeVisible({ timeout: 30_000 });
+    await expect(welcome.getByRole('heading', { name: 'بدأت تجربتك المجانية لمدة 30 يومًا' })).toBeVisible({ timeout: 30_000 });
     await expect(welcome.getByRole('button', { name: 'أضف بطاقة الآن (موصى به)' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.dir)).toBe('rtl');
     await noOverflow();
@@ -305,7 +305,7 @@ test('The Home trial banner in Arabic on a 375 px phone: Not now, hide, the last
     // The signup's receipt tour ends on capture (MUT-788); the trial line is on Home.
     await page.goto(`/p/${person.personalId}`);
     await expect(page).toHaveURL(new RegExp(`/p/${person.personalId}$`));
-    await expect(banner.getByText(/14/).first()).toBeVisible();
+    await expect(banner.getByText(/30/).first()).toBeVisible();
     await expect(banner.getByRole('button', { name: 'أضف بطاقة' })).toBeVisible();
     await noOverflow();
   });
@@ -318,7 +318,7 @@ test('The Home trial banner in Arabic on a 375 px phone: Not now, hide, the last
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
   await step('In the trial’s last 3 days it comes back and can’t be hidden', async () => {
-    setTrialStartedDaysAgo(person.userId, 12);
+    setTrialStartedDaysAgo(person.userId, 28);
     await page.reload();
     await expect(banner.getByText('بقي يومان من تجربتك المجانية')).toBeVisible();
     await expect(banner.getByRole('button', { name: 'إخفاء لمدة 3 أيام' })).toHaveCount(0);
@@ -338,7 +338,7 @@ test('The Home trial banner in Arabic on a 375 px phone: Not now, hide, the last
   });
 });
 
-test('After the trial the API refuses writes and the portal is read-only; from day 30 only Subscribe and the records export answer', { tag: '@portal-live.billing.lapse-gate' }, async ({ page, step }) => {
+test('After the trial the API refuses writes and the portal is read-only; from day 46 only Subscribe and the records export answer', { tag: '@portal-live.billing.lapse-gate' }, async ({ page, step }) => {
   await page.addInitScript((key) => localStorage.setItem(key, 'en'), PORTAL_LANGUAGE_KEY);
   const signup = await requestSignup('en', 'lapse');
   const person = await step('Sign up and skip the card', async () => {
@@ -352,8 +352,8 @@ test('After the trial the API refuses writes and the portal is read-only; from d
   const asPerson = { 'x-mutaba3a-profile': person.personalId, origin };
   const banner = page.getByRole('region', { name: 'Your plan' });
 
-  await step('Twenty days later, open Expenses and try to record one anyway', async () => {
-    setTrialStartedDaysAgo(person.userId, 20);
+  await step('Thirty-six days later, open Expenses and try to record one anyway', async () => {
+    setTrialStartedDaysAgo(person.userId, 36);
     await page.goto(`/p/${person.personalId}/expenses`);
     await expect(banner.getByText('This profile is read-only')).toBeVisible();
     await expect(banner.getByText(/the profile locks/)).toBeVisible();
@@ -366,8 +366,8 @@ test('After the trial the API refuses writes and the portal is read-only; from d
     expect((await refused.json()).error).toMatchObject({ code: 'SUBSCRIPTION_LAPSED', details: { profileId: person.personalId, state: 'READ_ONLY', source: 'TRIAL' } });
   });
 
-  await step('Thirty-one days later, open the portal and download my records', async () => {
-    setTrialStartedDaysAgo(person.userId, 31);
+  await step('Forty-seven days later, open the portal and download my records', async () => {
+    setTrialStartedDaysAgo(person.userId, 47);
     await page.goto(`/p/${person.personalId}`);
     await expect(page.getByRole('heading', { name: 'Subscribe or download your records' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Subscribe' })).toBeVisible();
@@ -409,7 +409,7 @@ test.describe('the launch offer (MUT-525)', () => {
     await step('The launch coupon runs in Stripe: 50% once, on the Freelancer product, three days left', async () => createOfferCoupon());
     const person = await step('Sign up, press Not now, and move the trial to its last day (no trial to carry)', async () => {
       const p = await trialist(page, 'offer-yearly');
-      setTrialStartedDaysAgo(p.userId, 13);
+      setTrialStartedDaysAgo(p.userId, 29);
       await page.reload();
       return p;
     });
@@ -512,7 +512,7 @@ test.describe('the launch offer (MUT-525)', () => {
 
   test('Launch offer - with more than 48 hours of trial left the trial carries over and the first paid invoice is ₪145', { tag: '@portal-live.billing.launch-offer-trial-carry' }, async ({ page, step }) => {
     await step('The launch coupon runs in Stripe', async () => createOfferCoupon());
-    const person = await step('Sign up (14 days of trial) and press Not now', async () => trialist(page, 'offer-carry'));
+    const person = await step('Sign up (30 days of trial) and press Not now', async () => trialist(page, 'offer-carry'));
     const billing = await (await page.request.get('/v1/billing')).json();
     const trialEnd = Math.floor(Date.parse(billing.trial.endsAt) / 1000);
     const form = subscribeForm(page);

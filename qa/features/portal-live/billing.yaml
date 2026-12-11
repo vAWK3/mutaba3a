@@ -63,7 +63,7 @@ features:
       - '"No tax number needed", the summary shows $9.00 a month, and Continue to payment is enabled (MUT-418 comment 12451)'
       - Stripe's page charges $9.00 a month and asks for no business tax number
   - id: trial-start
-    title: A new signup lands on "Your 14-day free trial has started"; adding a card keeps the trial and the first charge is its end
+    title: A new signup lands on "Your 30-day free trial has started"; adding a card keeps the trial and the first charge is its end
     tier: core
     paths:
       - src/hosted/session/trialWelcomeOffer.ts
@@ -82,7 +82,7 @@ features:
       - Fill in the test card and an Israeli address, then add it (through Stripe's API with the trial's end, TD-201)
       - Go back to Home
     expect:
-      - The first sign-in lands on "Your 14-day free trial has started" with its end date, "You won't be charged until <date>.", Add a card now (recommended) and Not now (AC1)
+      - The first sign-in lands on "Your 30-day free trial has started" with its end date, "You won't be charged until <date>.", Add a card now (recommended) and Not now (AC1)
       - 'The Subscribe step shows ₪29.00 and "Your free trial continues: the first charge is on <date>"; Stripe''s page shows the free days first and asks a person for no tax number'
       - Back in the portal, "You're subscribed. Thank you." and "Card added. Your first charge is on <trial end>"; Stripe holds a trialing subscription whose trial_end is the trial end, and /v1/me says ACTIVE paid by Stripe (AC2)
       - Home shows neither the step nor the trial banner again
@@ -139,7 +139,7 @@ features:
       - The amount reads ₪29.00 inside Arabic text (<bdi>), and Continue to payment spans the footer (AC4, DR10)
   # MUT-361 (ADR-181): the lapse gate on the real API: the trial's days moved in the QA database.
   - id: lapse-gate
-    title: After the trial the API refuses writes and the portal is read-only; from day 30 only Subscribe and the records export answer
+    title: After the trial the API refuses writes and the portal is read-only; from day 46 only Subscribe and the records export answer
     tier: core
     paths:
       - server/src/billing/gate.ts
@@ -152,8 +152,8 @@ features:
       - src/hosted/queryClient.ts
     steps:
       - Sign up and skip the card
-      - Twenty days later, open Expenses and try to record one anyway
-      - Thirty-one days later, open the portal and download my records
+      - Thirty-six days later, open Expenses and try to record one anyway
+      - Forty-seven days later, open the portal and download my records
     expect:
       - On day 20 the banner says the profile is read-only, there's no Record expense, and the API answers a write with 402 SUBSCRIPTION_LAPSED
       - On day 31 only "Subscribe or download your records" shows, the API refuses a list read with 402, and Download my records saves the file
@@ -213,7 +213,7 @@ features:
     paths:
       - server/src/billing/checkout.ts
     steps:
-      - The launch coupon runs in Stripe; sign up (14 days of trial) and press Not now
+      - The launch coupon runs in Stripe; sign up (30 days of trial) and press Not now
       - Open Subscribe, choose Israel, continue to Stripe's page and fill in the test card
       - Add the card (through Stripe's API, with the trial's end and the coupon)
       - End the trial in Stripe (its API's trial_end=now bills the first paid period at once)

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { CURRENT_TERMS } from '../legal.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
+import { TRIAL_DAYS } from '../billing/entitlement.js';
+import type { TrialEvents, TrialStartedEvent } from '../billing/trial-events.js';
+import { MemoryLedgerStore } from '../repositories/memory.js';
 import { accountantHarness, businessOf, DAY, idem, json, person, read, SAME_ORIGIN, type AccountantHarness, type Loose, type Person } from './helpers/accountants.js';
 
 /**
@@ -320,6 +323,19 @@ describe('POST /v1/owner-invites/decline', () => {
 });
 
 describe('POST /v1/owner-invites/signup', () => {
+  it('MUT-1721: with Starter on the new account still starts the 30-day Business trial, and trial_started says so', async () => {
+    const started: TrialStartedEvent[] = [];
+    const trialEvents: TrialEvents = { trialStarted: (event) => void started.push(event) };
+    const h = accountantHarness({ ownerInvites: true, store: new MemoryLedgerStore({ starterPlan: true }), trialEvents });
+    const { owner, profileId } = await mainOwnerWithBusiness(h);
+    await inviteOwner(h, owner, profileId, 'trial.partner@studio.ps');
+    expect((await signup(h, tokenFor(h, 'trial.partner@studio.ps'))).status).toBe(201);
+    const user = (await h.store.users.findByEmail('trial.partner@studio.ps'))!;
+    const facts = await h.store.billing.factsFor({ ownerUserIds: [user.id], organizationIds: [] });
+    expect(facts.trialStarts.get(user.id)).toEqual(h.now());
+    expect(started).toEqual([{ plan: 'business', days: TRIAL_DAYS }]);
+  });
+
   it('creates an ACTIVE account on the invited address, already an owner; the main owner gets the note', async () => {
     const h = on();
     const { owner, profileId } = await mainOwnerWithBusiness(h);

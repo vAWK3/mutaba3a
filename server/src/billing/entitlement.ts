@@ -73,9 +73,13 @@ export interface Entitlement {
   planLimit?: boolean;
 }
 
-/** D3: the trial runs 14 days from `trialStartedAt`; the account is read-only after that and locked from day 30. */
-export const TRIAL_DAYS = 14;
-export const TRIAL_LOCK_DAYS = 30;
+/**
+ * D3, MUT-1721 (ADR-512, B8): the trial runs 30 days from `trialStartedAt` (it was 14), then Starter (or read-only, then
+ * locked, with Starter off). The lock stays 16 days after the end, as it was (14 → 30), so the pre-Starter path keeps
+ * its read-only window and the `ended` mail its stage.
+ */
+export const TRIAL_DAYS = 30;
+export const TRIAL_LOCK_DAYS = TRIAL_DAYS + 16;
 /**
  * MUT-360 review: a covering status counts only until its period ends plus this many days. A mirror that stopped
  * syncing (deleted customer, untagged product, revoked key) then ends in read-only, never in "paid for ever".
@@ -85,9 +89,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface TrialTimeline {
   startedAt: Date;
-  /** Day 14: the trial ends and the person's own profiles go read-only (unless something else covers them). */
+  /** Day 30 (`TRIAL_DAYS`): the trial ends; the person's own profiles go to Starter, or read-only with Starter off. */
   endsAt: Date;
-  /** Day 30: a person who never paid is locked out, except Subscribe and Download my records. */
+  /** `TRIAL_LOCK_DAYS`: with Starter off, a person who never paid is locked out, except Subscribe and Download my records. */
   lockAt: Date;
 }
 

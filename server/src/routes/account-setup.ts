@@ -30,6 +30,7 @@ import {
 import { twoFactorRequired, type TwoFactorFlow } from '../auth/two-factor-flow.js';
 import { staleTerms, termsAcceptanceOf, termsAcceptedAudit, termsAcceptedEvent } from '../terms-acceptance.js';
 import { draftForSignupLink, PARTNER_PROGRAM_OFF, type PartnerProgramConfig } from '../partners/program.js';
+import { businessTrialStarted, type TrialEvents } from '../billing/trial-events.js';
 
 /**
  * The two public routes a setup link reaches (MUT-235, ADR-088). MUT-366: a
@@ -64,6 +65,8 @@ export interface AccountSetupRouteOptions {
   checkout?: Pick<CheckoutGateway, 'customerIdOf' | 'setCustomerEmail'> | null;
   /** MUT-580: the partner program's switches (a SIGNUP link's partner link attributes the account). Absent = off. */
   partnerProgram?: PartnerProgramConfig;
+  /** MUT-1721: told when a sign-up starts its trial. Absent = nothing. */
+  trialEvents?: TrialEvents;
 }
 
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
@@ -348,7 +351,7 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
     const acceptance = termsAcceptanceOf(terms, body.termsLocale ?? link.locale, 'cookie', body.clientRelease);
     const requestId = c.get('requestId');
     const at = c.get('now')();
-    const outcome = signupAccountOutcome(link, at, { starter: store.billing.starterPlan, openSignup });
+    const outcome = signupAccountOutcome(link, at, { openSignup });
     // MUT-580 (ADR-374): the partner link the sign-up came through, if it still opens (read now, written with the account).
     const referral = await draftForSignupLink(store, options.partnerProgram ?? PARTNER_PROGRAM_OFF, settings.pepper, link, at);
     const created = await store.accountSetup.redeemSignup({
@@ -373,6 +376,7 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
     });
     if (!created) throw unusable(await stateAfterLosing(body.token, at));
     if (outcome.status === 'PENDING_REVIEW') await afterPendingSignup(created.user);
+    if (outcome.trialStartsAt) options.trialEvents?.trialStarted(businessTrialStarted());
     // MUT-582: only while the program is on, and a VOID referral (self, colleague) is not one; never the partner or the code.
     const referredFlag = options.partnerProgram?.on ? { referred: referral !== null && referral.status !== 'VOID' } : {};
     return { email: created.user.email, status: redeemedStatus(created.user.status), ...referredFlag };
