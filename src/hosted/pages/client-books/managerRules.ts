@@ -54,7 +54,7 @@ export function needsOfficeSetup(me: unknown, approved: boolean): boolean {
 }
 
 /** The Business profiles the person owns that are not an office yet: the ones they can name as their office. */
-export function ownedBusinesses(profiles: ReadonlyArray<{ id: string; name: string; type: string; owned?: boolean | null; accountantOffice?: boolean | null }>): Array<{ id: string; name: string }> {
+export function ownedBusinesses(profiles: ReadonlyArray<{ id: string; name: string; type: string | null; owned?: boolean | null; accountantOffice?: boolean | null }>): Array<{ id: string; name: string }> {
   return profiles.filter((p) => p.type === 'BUSINESS' && p.owned === true && !p.accountantOffice).map((p) => ({ id: p.id, name: p.name }));
 }
 

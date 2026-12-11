@@ -233,7 +233,7 @@ describe('POST /v1/me/closure (MUT-333)', () => {
   it('a locked person can close and keep their account (MUT-361: open in the lapse gate)', async () => {
     const h = harness({ billingGate: true });
     const p = await person(h);
-    await h.store.billing.setTrialStart(p.userId, new Date(T0.getTime() - 31 * DAY));
+    await h.store.billing.setTrialStart(p.userId, new Date(T0.getTime() - 47 * DAY));
     const { auth } = await deviceSession(h, p);
     expect((await me(h, auth)).billingStanding).toBe('locked');
     expect((await close(h, auth, p.password)).status).toBe(200);

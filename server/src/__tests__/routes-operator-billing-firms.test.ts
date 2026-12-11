@@ -213,7 +213,7 @@ describe('MUT-462 the console’s rules hold for every new route', () => {
     const h = harness({ billingGate: true });
     const op = await operator(h);
     const p = await person(h);
-    await h.store.billing.setTrialStart(op.id, new Date(h.clock.now.getTime() - 31 * 24 * 60 * 60_000));
+    await h.store.billing.setTrialStart(op.id, new Date(h.clock.now.getTime() - 47 * 24 * 60 * 60_000));
     const token = op.token;
     expect((await read(await get(h, '/v1/inbox', token))).error.code).toBe('SUBSCRIPTION_LAPSED');
     expect((await get(h, accountPath(p.id, 'billing-grants'), token)).status).toBe(200);

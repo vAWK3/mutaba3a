@@ -537,7 +537,7 @@ describe('billing verbs (MUT-358)', () => {
     const mailer = createMailer({ transport: outbox, store, logger: pino({ level: 'silent' }), now: () => new Date(), fromAddress: 'no-reply@mail.example.test', replyTo: null, limits: { daily: 500, securityReserve: 50, perRecipient: 3 } });
     const h = harness({ store, mailer, stripe: { webhookGateway: stripe, reconcileGateway: stripe }, billingGate: true });
     const user = await person(h, 'nour@studio.ps');
-    await h.store.billing.setTrialStart(user.id, new Date(Date.now() - 20 * 24 * 3_600_000));
+    await h.store.billing.setTrialStart(user.id, new Date(Date.now() - 36 * 24 * 3_600_000));
 
     expect(await h.run(['billing-trial-mail', '--dry-run'])).toBe(0);
     expect(h.out).toContain('would send  ended  nour@studio.ps');
@@ -571,7 +571,7 @@ describe('billing verbs (MUT-358)', () => {
     const mailer = createMailer({ transport: outbox, store, logger: pino({ level: 'silent' }), now: () => new Date(), fromAddress: 'no-reply@mail.example.test', replyTo: null, limits: { daily: 500, securityReserve: 50, perRecipient: 3 } });
     const h = harness({ store, mailer, stripe: { webhookGateway: stripe, reconcileGateway: stripe }, billingGate: true });
     const user = await person(h, 'omar@studio.ps');
-    await h.store.billing.setTrialStart(user.id, new Date(Date.now() - 12 * 24 * 3_600_000));
+    await h.store.billing.setTrialStart(user.id, new Date(Date.now() - 28 * 24 * 3_600_000));
 
     expect(await h.run(['billing-trial-mail'])).toBe(0);
     expect(h.out).toContain('sent  ending-soon  omar@studio.ps');
