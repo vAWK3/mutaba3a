@@ -3,6 +3,7 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+<<<<<<< HEAD
 ## 2026-12-11 — Bank and card statements on in the Hebrew portal (MUT-1706, release 0.15.0)
 - Basel 2026-12-11 overrides the ar + en-only call for statements (MUT-793, 2026-12-04): statements are on for everybody, Hebrew included, and the drafted Hebrew strings in `he.json` ship as they are, no review pass (native review filed as tech-debt MUT-1707).
 - `useStatementsAvailability` no longer returns `off` for `language === 'he'`; Statements tab, Needs receipt and the Home links follow the server's list answer in every language. The unused `useLanguage` import is gone. No other Hebrew-only hiding existed in `src/hosted`.
@@ -21,6 +22,14 @@
 - Arabic is a draft until Basel or a native reviewer approves it; the second-model pass was not run. Hebrew landing still waits for MUT-689.
 - QA: `web.landing.refresh-chapters` rewritten (no Soon, share-first receipts/accountant), order selectors in `just-forward` and `starter-free-plan` follow the new order.
 - Files: `src/pages/landing/{LandingPage.tsx,LandingRefresh.css,sampleData.ts,components/{ForwardSection,LandingScene,index}.tsx|ts,components/mocks/index.ts}`, `src/lib/i18n/translations/{en,ar}/landing.json`, landing tests, `qa/specs/web/landing.spec.ts`, `qa/features/web/landing.yaml`.
+=======
+## 2026-12-11 — MCP `suggest_profiles` and `how_to` tools (MUT-1390, MUT-1157; epics MUT-432, MUT-672)
+- `suggest_profiles` (read scope): up to 50 lines (vendor, amount, currency, date) answered with `suggestedProfileId` (or null), `reason: vendor_history | none` and the MUT-437 look-alikes with their profile's name. One pure rule, `suggestProfileForVendor` (`expenses/profile-suggestion.ts`), over `writableExpenseProfiles` (`expenses/writable-profiles.ts`) and the new store port `expenses.vendorFilingsBy` (the person's own filings only). Never names a profile `add_expense` would refuse; `add_expense` still requires `destination`. ADR-503.
+- `how_to(question, locale)` (read scope): the best-matching published help pages and guides with steps, public URL and in-app link; ar, en, he, falls back to en; unknown question = empty list. Index built at API build time (`help:sync` / `help:check`, `help/help-pages.generated.ts`). Same OAuth, scope and rate-limit rules as the other tools.
+- `mcp_tool_called {tool, outcome, lines?, suggested?}` for every MCP tool through a structured log sink (`mcp/telemetry.ts`); counts and enums only. No analytics contract change (the API has no PostHog client).
+- Read-only, no migration, no OpenAPI change, no flag.
+- Files: `server/src/{expenses/profile-suggestion,expenses/writable-profiles,help/index,help/help-pages.generated,mcp/read-tools,mcp/help-tools,mcp/context,mcp/server,mcp/telemetry,routes/mcp,app,index,auth/store-guard,scripts/help-pages}.ts`, repositories memory/ports/prisma, `server/package.json`; tests; `qa/features/portal-selfservice/mcp.yaml` (`suggest-profiles`, `how-to`), `qa/specs/portal-selfservice/mcp.spec.ts`.
+>>>>>>> feature/mut-1157-how-to
 
 ## 2026-12-11 — Visual and structure tests for the three document styles (MUT-1616, epic MUT-1611)
 - `server/src/issuing/pdf/__tests__/visual.test.ts` renders 17 cases to PNG (pdfjs-dist + @napi-rs/canvas) and compares each with a committed baseline in `__visual__/` through `visual-diff.ts` (a pixel differs when a channel moves by more than 24; the page fails above 0.1%). Cases: each style × he/ar/en, payment request, receipt by cheque, credit note, stamp without signature, no logo, two pages, the old snapshot (BLUE ink, no accent). `UPDATE_VISUAL=1` is the only way a baseline changes; a mismatch writes `<name>.actual.png` (git-ignored). Takes about 3 s.

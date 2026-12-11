@@ -5920,6 +5920,12 @@ export type MoveExpenseResult =
   | { kind: 'receipts_changed'; currentVersion: number }
   | { kind: 'receipt_not_ready' };
 
+/** MUT-1390: one profile a person filed a vendor in, the vendor named by its comparison key. */
+export interface VendorFiling {
+  profileId: string;
+  vendorKey: string;
+}
+
 export interface ExpenseRepository {
   create(input: CreateExpenseInput, at: Date): Promise<ExpenseRecord>;
   /** Live expenses only; a deleted one reads null, and so does one without a READY receipt under `withReceipt`, or (MUT-305) another person's under `createdByUserId`. */
@@ -5941,6 +5947,12 @@ export interface ExpenseRepository {
   totalsByCurrency(organizationId: string, filter: ExpenseFilter): Promise<ExpenseCurrencyTotal[]>;
   /** MUT-964: live expenses matching `filter` per category id (categories with none are absent; uncategorized expenses are not counted). */
   countsByCategory(organizationId: string, filter: ExpenseFilter): Promise<Record<string, number>>;
+  /**
+   * MUT-1390 (profile suggestion): the distinct (profile, vendor name key) pairs among the expenses `userId` created in
+   * `profileIds` on or after `since` whose vendor has one of `vendorKeys` among its names (vendors/keys.ts vendorNameKey).
+   * Only that person's own filings: another co-owner's expenses never count. No rows, no amounts.
+   */
+  vendorFilingsBy(params: { userId: string; profileIds: readonly string[]; vendorKeys: readonly string[]; since: IsoDate }): Promise<VendorFiling[]>;
   /**
    * MUT-589 (ADR-255): re-home a live expense and every receipt on it to `targetOrganizationId`, in one transaction.
    * Locks the expense, then its receipts (the order a delete and a completion take). Refuses, writing nothing, when the

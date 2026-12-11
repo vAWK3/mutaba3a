@@ -10,6 +10,9 @@ paths:
   - server/src/expenses/similarity.ts
   - server/src/auth/store-guard.ts
   - server/src/inbox/file-expense.ts
+  - server/src/expenses/profile-suggestion.ts
+  - server/src/expenses/writable-profiles.ts
+  - server/src/help/**
 features:
   - id: read-tools
     title: A connected Claude lists my profiles and finds an expense I already recorded
@@ -116,3 +119,31 @@ features:
     expect:
       - Claude gets both expenses back as look-alikes, Aroma first, and nothing is recorded
       - Expenses still lists only the two 18.00 expenses
+  - id: suggest-profiles
+    title: Claude suggests the profile for each line from where I filed that vendor before
+    tier: secondary
+    # MUT-1390 (ADR-503): one rule shared with the statements' per-row profile.
+    paths:
+      - server/src/mcp/read-tools.ts
+      - server/src/expenses/profile-suggestion.ts
+      - server/src/expenses/writable-profiles.ts
+    steps:
+      - Record an expense for a vendor in the business profile "Rana Studio"
+      - Claude asks for a profile suggestion for two lines, that vendor and an unknown one
+    expect:
+      - The known vendor's line gets Rana Studio as the suggestion
+      - The unknown vendor's line gets none
+  - id: how-to
+    title: Claude answers "how do I…" from MTB3A's own help, and says nothing when it has no answer
+    tier: secondary
+    # MUT-1157: published help pages and guides only.
+    paths:
+      - server/src/mcp/help-tools.ts
+      - server/src/help/index.ts
+    steps:
+      - Connect an agent
+      - Claude asks how to invite an accountant, in English
+      - Claude asks something MTB3A has no help for
+    expect:
+      - The answer is the accountant-invite guide with its steps and its help page address when the website is configured
+      - The unrelated question answers an empty list, not an error
