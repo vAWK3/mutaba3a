@@ -3474,6 +3474,39 @@ model UniformFileTransmission {
 }
 
 /// MUT-646: every logo a profile ever uploaded, never changed or removed, so an issued document always prints its own.
+/// MUT-1740 (ADR-513 d5): Malafat's brand pack for a firm it syncs, as last pushed (PUT /v1/integration/brand-pack).
+/// Laid over the issuer details at issue time; issued documents keep their snapshot (ADR-260).
+model IssuerBrandPack {
+  organizationId String   @id @db.Uuid
+  /// Malafat's updatedAt for the pack; an older push is ignored.
+  version        DateTime
+  firmName       String   @db.VarChar(200)
+  address        String?  @db.VarChar(300)
+  phone          String?  @db.VarChar(40)
+  email          String?  @db.VarChar(254)
+  website        String?  @db.VarChar(200)
+  footerNote     String?  @db.VarChar(300)
+  footerTooLong  Boolean  @default(false)
+  documentStyle  String?  @db.VarChar(32)
+  signatoryName  String?  @db.VarChar(120)
+  /// Malafat's link templates ({brand, invoicing}) for "Fix in Malafat".
+  links          Json
+  updatedAt      DateTime
+
+  @@map("issuer_brand_packs")
+}
+
+/// MUT-1740: the firm's name and address per document language, from the brand pack.
+model IssuerBrandLocale {
+  organizationId String  @db.Uuid
+  locale         String  @db.VarChar(2)
+  firmName       String? @db.VarChar(200)
+  address        String? @db.VarChar(300)
+
+  @@id([organizationId, locale])
+  @@map("issuer_brand_locales")
+}
+
 model IssuerLogo {
   id             String   @id @default(uuid()) @db.Uuid
   organizationId String   @db.Uuid

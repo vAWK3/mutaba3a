@@ -26,6 +26,8 @@ export const SCOPES = [
   'audit:read',
   // MUT-717 (ADR-367): Malafat reads a connected firm's expenses and receipts, never writes them.
   'expenses:read',
+  // MUT-1740 (ADR-513 d5): Malafat pushes a firm's brand pack (PUT /v1/integration/brand-pack).
+  'firm:write',
 ] as const;
 
 /** A scope an API key may hold: the published vocabulary above. */
@@ -62,7 +64,7 @@ export const MALAFAT_REQUIRED_SCOPES: readonly KeyScope[] = [
 ];
 
 /** MUT-717: scopes Malafat's integration uses when present, reported by GET /v1/integration but never required (a key issued before it keeps working). */
-export const MALAFAT_OPTIONAL_SCOPES: readonly KeyScope[] = ['expenses:read'];
+export const MALAFAT_OPTIONAL_SCOPES: readonly KeyScope[] = ['expenses:read', 'firm:write'];
 
 export function isKeyScope(value: string): value is KeyScope {
   return (SCOPES as readonly string[]).includes(value);

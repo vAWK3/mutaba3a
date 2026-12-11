@@ -3,6 +3,15 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-12 — Documents read the firm's branding from Malafat's brand pack; missing items link back to Malafat (MUT-1740)
+- Why: epic MUT-713 (ADR-513 d5; Basel 2026-12-11: "branding is already setup in malafat, it shouldn't be setup again here"). Field map: `.claude/designs/mut-713/malafat-brand-pack.md`.
+- `PUT /v1/integration/brand-pack` (org key, new optional scope `firm:write`, listed in `GET /v1/integration` `optionalScopes`): versioned (a push not newer is 200 `applied: false`); images checked like an uploaded logo (PNG/JPEG by their bytes, ≤ 256 KB, sha256 must match; 422 naming the field) and kept once (same sha256 changes nothing); `letterheadStyle` mapped (classic/prestige → PROFESSIONAL, modern → MODERN); a disclaimer over 300 characters is not printed and named. One transaction (`brandPacks.apply`), audited `issuer.brand_synced_from_malafat {fields, version}`, event `firm_brand_synced {field_count, images_changed}` (analytics 2.113.0).
+- Storage: migration `20261212040000_mut1740_brand_pack`: `issuer_brand_packs` (the pack, its version and Malafat's link templates) and `issuer_brand_locales` (name and address per ar/he/en); both purged with the profile. The logo, signature and stamp go to the existing immutable image tables.
+- Printing (`server/src/issuing/malafat-brand.ts`): a managed firm's document lays the pack over its details in the document's language: name = the registered name when Malafat's invoicing section filled it, else the language's firm name, else the default; address likewise; contacts, footer, style and signatory from the pack. The issuer snapshot keeps it (ADR-260): an older document never changes. `PUT /v1/issuer` on a managed firm may leave `legalName` empty (it became optional in the schema; required elsewhere, 422 `LEGAL_NAME_REQUIRED`).
+- Missing items: `GET /v1/issuing/setup?language=&returnTo=` on a managed firm adds `missingItems: [{item, source, required, fixUrl?}]` (firmName, address, vatId, dealerType, numbering; footer not required), `canIssue` and `missing` follow them; `fixUrl` from Malafat's templates, for a Partner only, with `returnTo` when it is a page of this portal. An issue refused `ISSUING_SETUP_INCOMPLETE` carries the same `missingItems`.
+- API 1.392.0-mut1740. The MUT-726 test helper now seeds branding with the push.
+- Tests: `malafat-brand-pack.test.ts`; MUT-725/726/1738 suites on the push.
+
 ## 2026-12-11 — A Malafat firm's invoicing setup is managed in Malafat (MUT-726)
 - Why: epic MUT-713 (ADR-513 d5, Basel 2026-12-11): MTB3A stores the setup; Malafat's Partner edits it from Malafat; branding comes only from Malafat's brand pack (MUT-1740).
 - `server/src/issuing/managed-by.ts`: `managedByOf` (a Malafat firm while MALAFAT_FIRM_ISSUING is on), the brand/invoicing field split, `MANAGED_IN_MALAFAT` and `FROM_BRAND_PACK` refusals.

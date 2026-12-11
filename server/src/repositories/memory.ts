@@ -22,6 +22,8 @@ import { MemoryBillingInvoices } from './memory-billing-invoices.js';
 import { MemoryBooksCheck } from './memory-books-check.js';
 import { MemoryConsents } from './memory-consents.js';
 import { MemoryStepUp } from './memory-step-up.js';
+import { brandPackChanges } from '../issuing/malafat-brand.js';
+import type { BrandPackRecord, BrandPackRepository } from './ports.js';
 import { MemoryTaxIdentities } from './memory-tax-identities.js';
 import { MemoryClientRecords } from './memory-client-records.js';
 import { dealerTypeOf } from '../tax-identity/business-type.js';
@@ -7426,6 +7428,51 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-1112 (ADR-386): consent answers and the anonymous counters. */
   readonly consents = new MemoryConsents();
   /** MUT-1406 (ADR-474): business profiles' tax identities; issuer details mirror their legal name and business type. */
+  /** MUT-1740 (ADR-513 d5): Malafat's brand packs, by profile. */
+  private readonly brandPackMap = new Map<string, BrandPackRecord>();
+
+  readonly brandPacks: BrandPackRepository = {
+    get: async (organizationId) => {
+      const r = this.brandPackMap.get(organizationId);
+      return r ? structuredClone(r) : null;
+    },
+    apply: async ({ pack, images, at, audit }) => {
+      const before = this.brandPackMap.get(pack.organizationId) ?? null;
+      if (before && pack.version.getTime() <= before.version.getTime()) return { applied: false };
+      const setup = this.setupRow(pack.organizationId);
+      const changed: Array<'logo' | 'signature' | 'stamp'> = [];
+      const current = (slot: 'logo' | 'signature' | 'stamp') => {
+        if (slot === 'logo') return setup.logoId ? this.issuerLogoMap.get(setup.logoId) : undefined;
+        const id = setup[SIGN_IMAGE_SLOT[slot]];
+        return id ? this.issuerSignImageMap.get(id) : undefined;
+      };
+      for (const slot of ['logo', 'signature', 'stamp'] as const) {
+        const image = images[slot];
+        const was = current(slot);
+        if (image === null) {
+          if (was) changed.push(slot);
+          if (slot === 'logo') setup.logoId = null;
+          else setup[SIGN_IMAGE_SLOT[slot]] = null;
+          continue;
+        }
+        if (was?.sha256 === image.sha256) continue;
+        changed.push(slot);
+        const id = randomUUID();
+        if (slot === 'logo') {
+          this.issuerLogoMap.set(id, { id, organizationId: pack.organizationId, ...image, bytes: new Uint8Array(image.bytes), createdAt: at });
+          setup.logoId = id;
+        } else {
+          this.issuerSignImageMap.set(id, { id, organizationId: pack.organizationId, kind: slot, ...image, bytes: new Uint8Array(image.bytes), createdAt: at });
+          setup[SIGN_IMAGE_SLOT[slot]] = id;
+        }
+      }
+      const fields = brandPackChanges(before, pack, changed);
+      this.brandPackMap.set(pack.organizationId, { ...structuredClone(pack), updatedAt: at });
+      this.pushEvents(audit(fields), at);
+      return { applied: true, fields };
+    },
+  };
+
   /** MUT-1738 (ADR-513 d3): Malafat's step-up keys and spent assertion ids. */
   readonly stepUp: MemoryStepUp = new MemoryStepUp((rows, at) => this.pushEvents(rows, at));
   readonly taxIdentities: MemoryTaxIdentities = new MemoryTaxIdentities({

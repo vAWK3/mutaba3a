@@ -7078,6 +7078,34 @@ export const SyncMembersRequestSchema = z
   })
   .openapi('SyncMembersRequest');
 
+/** MUT-1740 (ADR-513 d5): Malafat's brand pack, pushed on connect and after every brand write. */
+const BrandImageSchema = z.object({
+  png: z.string().max(1_000_000).openapi({ description: 'The image, base64 (PNG or JPEG; at most 256 KB decoded)' }),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/).openapi({ description: 'Hex SHA-256 of the decoded bytes; the same as the kept image changes nothing' }),
+});
+const BrandLocaleSchema = z.object({ firmName: z.string().max(200).nullable().optional(), address: z.string().max(300).nullable().optional() });
+export const BrandPackRequestSchema = z
+  .object({
+    version: z.string().datetime({ offset: true }).openapi({ description: 'Malafat’s `updatedAt` for the pack; a push not newer than the kept one is ignored (200 `applied: false`)' }),
+    firmName: z.string().trim().min(1).max(200),
+    address: z.string().max(300).nullable().optional(),
+    locales: z.object({ ar: BrandLocaleSchema.optional(), he: BrandLocaleSchema.optional(), en: BrandLocaleSchema.optional() }).optional().openapi({ description: 'The name and address per document language; a language left out prints the defaults' }),
+    phone: z.string().max(40).nullable().optional(),
+    email: z.string().email().max(254).nullable().optional(),
+    website: z.string().max(200).nullable().optional(),
+    logo: BrandImageSchema.nullable().optional().openapi({ description: 'Absent or null: no logo' }),
+    signature: BrandImageSchema.extend({ signatoryName: z.string().max(120).nullable().optional() }).nullable().optional().openapi({ description: 'Only when Malafat has the signature on; absent or null: none' }),
+    stamp: BrandImageSchema.nullable().optional(),
+    disclaimer: z.string().max(5000).nullable().optional().openapi({ description: 'Printed as the footer; over 300 characters it is not printed and `missing` names it (item footer, not required)' }),
+    letterheadStyle: z.string().max(32).nullable().optional().openapi({ description: 'classic | modern | prestige; mapped to MTB3A’s style where one matches, else the profile keeps its own' }),
+    links: z.object({ brand: z.string().url().max(500), invoicing: z.string().url().max(500) }).openapi({ description: 'https templates with `{tab}` and `{field}`, for "Fix in Malafat"' }),
+  })
+  .openapi('BrandPackRequest');
+
+export const BrandPackResponseSchema = z
+  .object({ applied: z.boolean().openapi({ description: 'false when the push was not newer than the kept pack (nothing changed)' }), fields: z.array(z.string()).openapi({ description: 'What changed' }) })
+  .openapi('BrandPackResponse');
+
 /** MUT-1738 (ADR-513 d3): the public key Malafat signs its X-Malafat-Step-Up assertions with. */
 export const StepUpKeyRequestSchema = z
   .object({
@@ -7218,7 +7246,7 @@ export const DocumentLanguageSchema = z.enum(['ar', 'he', 'en']).openapi('Docume
 
 export const IssuerDetailsRequestSchema = z
   .object({
-    legalName: z.string().trim().min(1).max(200),
+    legalName: z.string().trim().max(200).optional().openapi({ description: 'The name printed on documents (required). MUT-1740: on a firm managed in Malafat it is the optional registered name: empty or absent, documents print the firm name from Malafat’s brand pack in their language.' }),
     vatId: z.string().regex(/^\d{9}$/, '9 digits').openapi({ description: 'VAT file number or company number (ח.פ./ע.מ.), 9 digits. For an Israeli business the check digit must be right (422 VAT_ID_INVALID).' }),
     country: z.string().regex(/^[A-Z]{2}$/).optional().openapi({ description: 'MUT-740: ISO 3166-1 alpha-2, the country whose invoicing rules the profile follows. Absent: the current country, or IL on first save. A country that is not live (see /v1/issuing/setup liveJurisdictions) is 422 JURISDICTION_NOT_LIVE; changing it after the first document is 409 COUNTRY_LOCKED. Additive since 1.147.0-mut740.' }),
     dealerType: DealerTypeSchema,
@@ -7479,6 +7507,21 @@ export const DueSuggestionSchema = z
   .openapi('DueSuggestion', { description: 'MUT-1607: the due date a new tax invoice or payment request starts with. Since 1.345.0-mut1607.' });
 
 const SetupStepSchema = z.enum(['done', 'todo', 'later']);
+/** MUT-1740: GET /v1/issuing/setup's query on a firm managed in Malafat. */
+export const IssuingSetupQuerySchema = z.object({
+  language: z.enum(['ar', 'he', 'en']).optional().openapi({ description: 'The document language `missingItems` is for; default the default document language' }),
+  returnTo: z.string().max(2000).optional().openapi({ description: 'A page of this portal; added to each `fixUrl` so Malafat can send the person back' }),
+});
+
+const MissingItemSchema = z
+  .object({
+    item: z.enum(['firmName', 'address', 'vatId', 'dealerType', 'numbering', 'footer']),
+    source: z.enum(['brand', 'invoicing']).openapi({ description: 'brand = Malafat’s firm branding; invoicing = Malafat’s invoicing section' }),
+    required: z.boolean().openapi({ description: 'false for what does not stop issuing (a footer too long to print)' }),
+    fixUrl: z.string().optional().openapi({ description: 'Malafat’s page for it; for a Partner only, when Malafat sent its link templates' }),
+  })
+  .openapi('IssuingMissingItem');
+
 export const IssuingSetupSchema = z
   .object({
     steps: z.object({ details: SetupStepSchema, logo: SetupStepSchema, defaults: SetupStepSchema, numbering: SetupStepSchema, taxAuthority: SetupStepSchema }),
@@ -7492,6 +7535,7 @@ export const IssuingSetupSchema = z
     country: z.string().nullable().openapi({ description: 'MUT-740: the issuer details’ country; null before they are saved' }),
     countryLocked: z.boolean().openapi({ description: 'MUT-740: a document has been issued, so the country can no longer change (409 COUNTRY_LOCKED). Additive since 1.147.0-mut740.' }),
     liveJurisdictions: z.array(z.string()).openapi({ description: 'MUT-740: the countries whose invoicing rules are live on this server; clients offer issuing only for these. Additive since 1.147.0-mut740.' }),
+    missingItems: z.array(MissingItemSchema).optional().openapi({ description: 'MUT-1740: on a firm managed in Malafat, what is missing to issue (and the footer, when too long). Since 1.392.0-mut1740.' }),
     managedBy: z.literal('MALAFAT').optional().openapi({ description: 'MUT-726 (ADR-513 d5): this firm’s invoicing setup is managed in Malafat (read-only here; Malafat’s Partner edits it). Absent elsewhere. Since 1.391.0-mut726.' }),
   })
   .openapi('IssuingSetup');

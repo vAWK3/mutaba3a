@@ -76,8 +76,8 @@ describe('session-only scopes (MUT-42 D4)', () => {
     'summaries:read', 'audit:read',
   ];
 
-  it('leaves the key vocabulary Malafat sees as it was, plus the optional expenses:read (MUT-717)', () => {
-    expect([...SCOPES]).toEqual([...KEY_VOCABULARY, 'expenses:read']);
+  it('leaves the key vocabulary Malafat sees as it was, plus the optional expenses:read (MUT-717) and firm:write (MUT-1740)', () => {
+    expect([...SCOPES]).toEqual([...KEY_VOCABULARY, 'expenses:read', 'firm:write']);
     expect([...MALAFAT_REQUIRED_SCOPES]).toEqual(KEY_VOCABULARY);
   });
 
