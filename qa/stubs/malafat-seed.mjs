@@ -16,6 +16,7 @@
  *   node qa/stubs/malafat-seed.mjs [--api http://localhost:8791] [--portal <portal origin>] [--admin-token …]
  *   node qa/stubs/malafat-seed.mjs --grant [--api …] [--admin-token …]
  *   node qa/stubs/malafat-seed.mjs --issuing [--api …] [--portal …]
+ *   node qa/stubs/malafat-seed.mjs --fix-server <port> [--api …]
  *
  * `--issuing` (MUT-727, epic MUT-713): the same firm, set up the way Malafat sets up invoicing on a firm it manages, for the
  * portal's and the phone's issuing QA. Needs everything above plus an API started with MALAFAT_FIRM_ISSUING=true (the
@@ -50,6 +51,7 @@ const { values } = parseArgs({
     grant: { type: 'boolean', default: false },
     issuing: { type: 'boolean', default: false },
     missing: { type: 'string' },
+    'fix-server': { type: 'string' },
   },
 });
 const API = values.api.replace(/\/$/, '');
@@ -212,23 +214,8 @@ async function issuingSetup(organizationId, cookie, connected) {
   await call('PUT', '/v1/integration/step-up-key', { headers: org, body: { jwk } });
   mkdirSync(new URL('../.state/', import.meta.url), { recursive: true });
   writeFileSync(new URL('../.state/malafat-step-up-key.json', import.meta.url), JSON.stringify({ kid, privateJwk: pair.privateKey.export({ format: 'jwk' }), clientId: connected.clientId, tenant: OFFICE.tenant_id }, null, 2));
-  // The brand pack (no stamp), Malafat's links with the firm's host.
-  const links = { brand: `${RETURN_HOST}/admin/settings/firm-branding?tab={tab}&focus={field}`, invoicing: `${RETURN_HOST}/admin/settings/invoicing?focus={field}` };
-  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
-  const pack = {
-    version: new Date().toISOString(),
-    firmName: 'Sader Law Office',
-    address: values.missing === 'address' ? '' : 'Main St 1, Nazareth',
-    locales: values.missing === 'address' ? {} : { ar: { firmName: 'مكتب صادر للمحاماة', address: 'الشارع الرئيسي 1، الناصرة' }, he: { firmName: 'משרד עורכי דין סאדר', address: 'הרחוב הראשי 1, נצרת' } },
-    phone: '0501234567',
-    email: 'office@sader.law',
-    website: 'https://sader.law',
-    disclaimer: 'Thank you.',
-    letterheadStyle: 'modern',
-    logo: { png: png.toString('base64'), sha256: createHash('sha256').update(png).digest('hex') },
-    links,
-  };
-  await call('PUT', '/v1/integration/brand-pack', { headers: org, body: pack });
+  await call('PUT', '/v1/integration/brand-pack', { headers: org, body: brandPack(values.missing) });
+  writeFileSync(new URL('../.state/malafat-org-key.json', import.meta.url), JSON.stringify({ orgKey, tenant: OFFICE.tenant_id }));
   // The invoicing items and the numbering answer, saved by the Partner from Malafat (delegated token + a fresh step-up each).
   const me = await call('GET', '/v1/me', { headers: { cookie } });
   const asPartner = () => {
@@ -247,6 +234,58 @@ async function issuingSetup(organizationId, cookie, connected) {
   console.log(`[malafat-seed] issuing: firm ${organizationId} ready${values.missing ? ` except ${values.missing}` : ''}; Partner ${PEOPLE.linked.email}, Bookkeeper ${BOOKKEEPER.email}, Submitter ${PEOPLE.new.email} (all Sign in with Malafat); client Haddad, matter "Haddad v. State"; step-up key in qa/.state/malafat-step-up-key.json`);
 }
 
+/** The firm's brand pack as Malafat pushes it (no stamp), Malafat's links with the firm's host; `missing: 'address'` leaves the address out. */
+function brandPack(missing) {
+  const links = { brand: `${RETURN_HOST}/admin/settings/firm-branding?tab={tab}&focus={field}`, invoicing: `${RETURN_HOST}/admin/settings/invoicing?focus={field}` };
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  return {
+    version: new Date().toISOString(),
+    firmName: 'Sader Law Office',
+    address: missing === 'address' ? '' : 'Main St 1, Nazareth',
+    locales: missing === 'address' ? {} : { ar: { firmName: 'مكتب صادر للمحاماة', address: 'الشارع الرئيسي 1، الناصرة' }, he: { firmName: 'משרד עורכי דין סאדר', address: 'הרחוב הראשי 1, נצרת' } },
+    phone: '0501234567',
+    email: 'office@sader.law',
+    website: 'https://sader.law',
+    disclaimer: 'Thank you.',
+    letterheadStyle: 'modern',
+    logo: { png: png.toString('base64'), sha256: createHash('sha256').update(png).digest('hex') },
+    links,
+  };
+}
+
+/**
+ * `--fix-server <port>` (the phone's issuing QA, MUT-728): stands in for Malafat's own settings page on an already seeded
+ * database. POST /fix/address pushes the brand pack with the address (what the Partner does in Malafat), POST /reset/address
+ * pushes it without again. Uses the organization key `--issuing` kept in qa/.state/malafat-org-key.json. Runs until stopped.
+ */
+async function fixServer(port) {
+  const { createServer } = await import('node:http');
+  const { readFileSync } = await import('node:fs');
+  const { orgKey: key } = JSON.parse(readFileSync(new URL('../.state/malafat-org-key.json', import.meta.url), 'utf8'));
+  const push = (missing) => call('PUT', '/v1/integration/brand-pack', { headers: { authorization: `Bearer ${key}` }, body: brandPack(missing) });
+  createServer(async (req, res) => {
+    res.setHeader('access-control-allow-origin', '*');
+    try {
+      if (req.method === 'POST' && req.url === '/fix/address') await push(undefined);
+      else if (req.method === 'POST' && req.url === '/reset/address') await push('address');
+      else if (req.url === '/health') {
+        res.end('ok');
+        return;
+      } else {
+        res.statusCode = 404;
+        res.end('not found');
+        return;
+      }
+      res.end('done');
+    } catch (error) {
+      res.statusCode = 500;
+      res.end(String(error.message));
+    }
+  }).listen(Number(port), '127.0.0.1', () => console.log(`[malafat-seed] fix server on http://127.0.0.1:${port}`));
+  await new Promise(() => {});
+}
+
+if (values['fix-server']) await fixServer(values['fix-server']);
 if (values.grant) await grantAgain();
 
 const organizationId = await firm();
