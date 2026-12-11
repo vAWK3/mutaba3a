@@ -77,7 +77,7 @@ describe('GET /v1/summaries/verdict', () => {
     expect(res.status).toBe(200);
     const body = await read(res);
     expect(body).toMatchObject({ from: '2026-10-01', to: '2026-10-31', asOf: '2026-10-20', base: 'ILS', rates: { date: '2026-10-19', source: 'live' }, unavailable: [] });
-    expect(line(body, s.firm)).toMatchObject({ kind: 'FIRM', shared: false, currencies: [{ currency: 'ILS', received: '4200.00', spent: '0.00', net: '4200.00' }] });
+    expect(line(body, s.firm)).toMatchObject({ kind: 'BUSINESS', shared: false, currencies: [{ currency: 'ILS', received: '4200.00', spent: '0.00', net: '4200.00' }] });
     expect(line(body, s.personal)).toMatchObject({ kind: 'PERSONAL', currencies: [{ currency: 'ILS', received: '0.00', spent: '600.00', net: '-600.00' }] });
     expect(line(body, s.firm).history).toHaveLength(12);
     expect(body.total).toMatchObject({ label: 'kept', currencies: [{ currency: 'ILS', net: '3600.00' }], converted: '3600.00', inCurrencyOnly: null, sharedInFull: false });

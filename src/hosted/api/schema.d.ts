@@ -60387,7 +60387,7 @@ export interface components {
                 profileId: string;
                 name: string;
                 /**
-                 * @description BUSINESS and FIRM lines show net; a PERSONAL line is shown as spent (+ came in)
+                 * @description A BUSINESS line shows net; a PERSONAL line is shown as spent (+ came in). FIRM is no longer sent (MUT-960) and reads as BUSINESS.
                  * @enum {string}
                  */
                 kind: "BUSINESS" | "PERSONAL" | "FIRM";

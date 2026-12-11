@@ -6478,7 +6478,7 @@ export const VerdictSchema = z
       z.object({
         profileId: uuid,
         name: z.string(),
-        kind: z.enum(VERDICT_PROFILE_KINDS).openapi({ description: 'BUSINESS and FIRM lines show net; a PERSONAL line is shown as spent (+ came in)' }),
+        kind: z.enum(VERDICT_PROFILE_KINDS).openapi({ description: 'A BUSINESS line shows net; a PERSONAL line is shown as spent (+ came in). FIRM is no longer sent (MUT-960) and reads as BUSINESS.' }),
         shared: z.boolean().openapi({ description: 'More than one owner; its whole net counts in the total (R6)' }),
         currencies: z.array(z.object({ currency: CurrencySchema, ...flowStrings })),
         converted: z.object(flowStrings).nullable(),
