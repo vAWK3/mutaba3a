@@ -105,7 +105,7 @@ test('Issue a document first from Income: a tax invoice-receipt for a client nam
   await step('Pick a tax invoice-receipt for Client 1, 1,180, and issue it', async () => {
     await drawer.getByRole('radio', { name: 'Tax invoice-receipt' }).click();
     await drawer.getByLabel('Client').fill('Client 1');
-    await drawer.getByRole('option', { name: /Client 1/ }).click();
+    await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
     await drawer.getByLabel('Description').fill('Work');
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('1180');
     await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
