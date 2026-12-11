@@ -186,7 +186,8 @@ test('The statements archive: a table with no Status column, a mark only when so
 
   await step('The statement with rows to decide carries a mark; the confirmed one shows none', async () => {
     await expect(page.getByText('4 rows to review')).toBeVisible();
-    await expect(page.getByText('Confirmed')).toHaveCount(0);
+    // exact: the step's own caption on the page says "the confirmed one"
+    await expect(page.getByText('Confirmed', { exact: true })).toHaveCount(0);
     const kept = page.getByRole('row').filter({ hasText: 'Account ••0377' });
     await expect(kept).toContainText('$1,840.00');
     await expect(kept).not.toContainText('review');
