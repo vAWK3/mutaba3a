@@ -875,9 +875,9 @@ test('Your settings shows you’re an operator, your passkeys, the step-up, and 
     await expect(flag()).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByRole('region', { name: 'Confirmation' })).toContainText(/Confirmed with your passkey until \d{1,2}:\d{2}/);
   });
-  await step('Manage passkeys opens You › Account with the Passkeys drawer', async () => {
+  await step('Manage passkeys opens Settings › Sign-in & security with the Passkeys drawer', async () => {
     await page.getByRole('region', { name: 'Passkeys' }).getByRole('link', { name: /Manage passkeys/ }).click();
-    await expect(page).toHaveURL(/\/you\/account\?passkeys=true$/);
+    await expect(page).toHaveURL(/\/settings\/security\?passkeys=true$/);
     await expect(page.getByRole('dialog').getByRole('listitem')).toHaveCount(1);
   });
 });
