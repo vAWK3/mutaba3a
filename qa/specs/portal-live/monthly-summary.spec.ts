@@ -57,7 +57,7 @@ test('The monthly summary - last month per currency, the same Owed as the overvi
   const mail = await step('The monthly job runs: one mail with last month per currency', async () => {
     const m = await mailedOnce(person.email);
     expect(m.subject).toBe(`Your ${month.en} in MTB3A`);
-    expect(m.text).toContain(`Came in during ${month.en}: ₪12,400 · $900`);
+    expect(m.text).toContain(`Received in ${month.en}: ₪12,400 · $900`);
     expect(m.text).toContain('Still owed: ₪3,200');
     expect(m.text).toContain('Overdue: ₪3,200 (1 entry)');
     return m;
