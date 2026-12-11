@@ -1,6 +1,6 @@
 # MUT-1446 Spike: accountant–client threads and access requests on the support thread model
 
-Epic MUT-1403. Builds: MUT-1427 (two-way messages), MUT-1426 (consented access), MUT-1561 (document inquiries). ADR: ADR-507 (draft).
+Epic MUT-1403. Builds: MUT-1427 (two-way messages), MUT-1426 (consented access), MUT-1561 (document inquiries). ADR: ADR-508 (draft).
 Written 2026-12-11. Planning only; no product code. Sources read: `server/src/support/*`, `server/prisma/schema.prisma` (`SupportThread`, `SupportMessage`, `AccountantMessage*`, `AccountantGrant`), `server/src/accountant-messages/{rules,dispatch}.ts`, `server/src/reminders/quiet-hours.ts`, ADR-245, 343, 392–394, 395, 424, 470–472, 476, 477, 485; MUT-977 plan; Jira MUT-1403, 1405, 1426, 1427, 1446, 1547, 1550, 1561.
 
 ## 1. Answer
