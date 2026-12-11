@@ -6262,6 +6262,10 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `profile-suggestion.test.ts` (single profile, mixed, unknown, Arabic and Hebrew spellings as typed, currencies), `mcp-suggest-profiles.test.ts` (scope, writable filter, co-owner own filings only, cap of 50, rate limit, telemetry), `help.test.ts` (published only, locale fallback, empty result), `mcp-help-tools.test.ts` (tool, scope, rate limit), `store-contract-expenses.ts` (`vendorFilingsBy`).
 - QA: `portal-selfservice.mcp.suggest-profiles`, `portal-selfservice.mcp.how-to`.
 
+## Statements archive API (MUT-1495, ADR-510)
+- `routes-bank-statement-archive.test.ts` (file kept after Confirm, sweep skips confirmed and deletes unconfirmed, 7-day expiry and Undo, same upload reopens a confirmed read, list summary fields, file link 300 s and profile scoping, FILE_GONE, thumbnail drawn once and removed with the file, THUMBNAIL_UNAVAILABLE, nothing sensitive in logs, DELETE keeps entries), `summary.test.ts` (period, currency, signed total, mixed currency, empty). `routes-bank-statement-confirm.test.ts` now expects the file kept.
+- Not run here: the Prisma store against Postgres (`test:db`); the migration SQL was run by hand on a scratch database.
+- QA: the table and grid flow is added with MUT-1496's build.
 ## MUT-1697 M2 / MUT-1699 M3 (2026-12-11)
 - `moments/__tests__/pilotStarterSheet.test.tsx`: the Starter sheet (named once the grace is over, content, report and `pilot_dropped_to_starter`, Later, Choose a plan, never while the pilot runs or in the grace).
 - `components/__tests__/PilotEnd.test.tsx` "the paid moment": playful, restrained for a firm, RTL art, none for a normal Checkout.

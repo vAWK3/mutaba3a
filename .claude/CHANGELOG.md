@@ -33,6 +33,18 @@
 - Portal emitters: `IssueDocumentDrawer` (issued, refused), `receiptUpload.ts` (filed), `UniformFileExport`.
 - Not done here: the phone's emitters (the Flutter builder, same contract); expense source values beyond email|upload (scan, statement, Claude) are not in `expense_recorded.source` yet; the defined-but-never-seen list from MUT-1644 is ticketed per event, not checked here.
 - Files: `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`, `src/hosted/analytics/portalAnalytics.ts`, `components/IssueDocumentDrawer.tsx`, `data/receiptUpload.ts`, `pages/invoicing/UniformFileExport.tsx`, tests.
+## 2026-12-11 — Statements archive API: confirmed reads kept, summary, file and thumbnail (MUT-1495, epic MUT-1493, API 1.378.0-mut1495)
+- A CONFIRMED read has no expiry (`expires_at` NULL); the 5-minute sweep skips it and still deletes unconfirmed reads after 7 days. Confirm no longer deletes the file. Undo sets a fresh 7 days. DELETE removes file, thumbnail and row in any state; entries made from the statement stay.
+- The list and detail carry `periodFrom`, `periodTo`, `total` (signed sum of the rows in the statement currency), `currency`, `hasFile`. Migration `20261211120000_mut1495_statement_archive` (nullable `expires_at`, four summary columns, backfill from `result`, confirmed rows get NULL expiry).
+- New `GET /v1/bank-statements/reads/{readId}/file` (signed link, 300 s) and `…/thumbnail` (first page, lazy, cached beside the file via the MUT-1332 sandbox renderer). Neither the file nor its link is logged.
+- Portal: the pages show "deletes on" only while a read has an expiry; types regenerated.
+- Files: `server/src/bank-statements/{retention,summary,job}.ts`, `server/src/routes/bank-statements.ts`, `server/src/repositories/{ports,memory,prisma}.ts`, `server/prisma/**`, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`, `src/hosted/pages/statements/*`.
+- MUT-1496 plan and three wireframe alternatives: `.claude/designs/mut-1496-statements-archive/` (pick pending on the Epic Inbox).
+
+## 2026-12-11 — Confirmed statements are kept until deleted: decision and privacy wording (MUT-1494, epic MUT-1493)
+- ADR-510 overrides ADR-362 D4 and ADR-391 d7: a CONFIRMED read keeps its file, rows and summary until the person deletes it; unconfirmed reads keep the 7-day rule. Includes the override log, erasure on account deletion, delete-any-time, and a storage-cost estimate (typical ≈ $0.00002 a month; no per-plan cap, any cap is data).
+- Privacy policy: new section `landing.privacyPolicy.statements` (en, ar; Hebrew wording on the Review Desk, no Hebrew policy exists yet). The date line is untouched (the MUT-617 session edits the same page). Terms unchanged. Wording pending Basel's read (Review Desk `mut-1494`).
+- Files: `.claude/DECISIONS.md`, `src/lib/i18n/translations/{en,ar}/landing.json`, `src/pages/landing/PrivacyPolicyPage.tsx`, `src/pages/landing/__tests__/PrivacyPolicyPage.test.tsx`.
 
 ## 2026-12-11 — Bank and card statements on in the Hebrew portal (MUT-1706, release 0.15.0)
 - Basel 2026-12-11 overrides the ar + en-only call for statements (MUT-793, 2026-12-04): statements are on for everybody, Hebrew included, and the drafted Hebrew strings in `he.json` ship as they are, no review pass (native review filed as tech-debt MUT-1707).
