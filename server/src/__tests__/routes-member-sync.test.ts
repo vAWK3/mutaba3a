@@ -49,6 +49,20 @@ describe('PUT /v1/integration/members', () => {
     expect((await h.store.organizations.getById(firm.organizationId))?.memberSyncAt).toBeInstanceOf(Date);
   });
 
+  it('accepts BOOKKEEPER, and each linked re-role writes one membership.role_changed row with its source (MUT-724)', async () => {
+    const { h, firm } = await setup();
+    await sync(h, firm, [{ subject: 'm-1', email: 'rana@sader.law', role: 'PARTNER' }, { subject: 'm-2', email: 'omar@sader.law', role: 'ASSOCIATE' }]);
+    const omar = await seated(h, firm, 'm-2');
+    const res = await sync(h, firm, [{ subject: 'm-1', email: 'rana@sader.law', role: 'PARTNER' }, { subject: 'm-2', email: 'omar@sader.law', role: 'BOOKKEEPER' }]);
+    expect(res.status).toBe(200);
+    expect((await h.store.memberships.find(omar.userId, firm.organizationId))?.role).toBe('BOOKKEEPER');
+    const rows = () => h.store.audit.list(firm.organizationId, {}, { limit: 100, cursor: null }).then((r) => r.items.filter((e) => e.action === 'membership.role_changed' && e.entityId === omar.userId));
+    expect(await rows()).toHaveLength(1);
+    expect((await rows())[0]).toMatchObject({ actorType: 'API_KEY', metadata: { from: 'SUBMITTER', to: 'BOOKKEEPER', source: 'malafat_sync' } });
+    await sync(h, firm, [{ subject: 'm-1', email: 'rana@sader.law', role: 'PARTNER' }, { subject: 'm-2', email: 'omar@sader.law', role: 'BOOKKEEPER' }]);
+    expect(await rows()).toHaveLength(1);
+  });
+
   it('two first sign-ins claim a seat once', async () => {
     const { h, firm } = await setup();
     await sync(h, firm, [{ subject: 'm-1', email: 'rana@sader.law', role: 'PARTNER' }]);

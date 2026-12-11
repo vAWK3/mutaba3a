@@ -480,6 +480,8 @@ export interface MemberSyncInput {
   at: Date;
   /** One summary row, written with the sync. */
   audit: AuditEventInput[];
+  /** Who a re-role is attributed to; each linked person whose membership role changes gets one `membership.role_changed` row (MUT-724). */
+  roleAudit?: Pick<AuditEventInput, 'actorType' | 'actorId' | 'requestId'>;
 }
 
 export interface MemberSyncResult {

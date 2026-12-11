@@ -6301,3 +6301,6 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - Unit: `src/hosted/conversations/__tests__/conversationRules.test.ts` (filters, counts, door target). Server: `channels.test.ts` (a mute now skips push and email).
 - Release-QA: `qa/features/portal/accountant-threads.yaml` + `qa/specs/portal/accountant-threads.spec.ts` (reply-reaches-accountant, mute-keeps-thread, block-stops-writes, after-21-defers, old-messages-migrated, grant-ends-client-keeps; support-list-clean is manual).
 - Owed: component tests for `ConversationDrawer` states (blocked, ended, 429), `routes-accountant-threads.test.ts` cases for `lastFrom`, `blocked`, `youBlocked`, `broadcast`; the existing support thread, You row, and Settings tests must still pass.
+
+## MUT-724 Malafat Bookkeeper role and re-role audit
+- Server: `routes-member-sync.test.ts` (BOOKKEEPER accepted; one `membership.role_changed` per sync re-role with `source: malafat_sync`; no row when unchanged), `routes-malafat-sign-in.test.ts` (Bookkeeper sign-in gets the BOOKKEEPER membership). No release-QA flow: server contract only.

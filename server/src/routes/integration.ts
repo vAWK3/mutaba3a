@@ -97,6 +97,7 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
         tenantId: integration.externalTenantId,
         members,
         at: c.get('now')(),
+        roleAudit: { actorType: 'API_KEY', actorId: apiKey.id, requestId: c.get('requestId') },
         audit: [
           {
             organizationId: organization.id,

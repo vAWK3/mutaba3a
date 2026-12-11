@@ -57870,7 +57870,7 @@ export interface components {
                  * @description PARTNER → OWNER, BOOKKEEPER → BOOKKEEPER (the money-only role, MUT-713), OFFICE_ADMIN, ASSOCIATE and INTERN → SUBMITTER (MUT-712: the office admin was a BOOKKEEPER)
                  * @enum {string}
                  */
-                role: "PARTNER" | "OFFICE_ADMIN" | "ASSOCIATE" | "INTERN";
+                role: "PARTNER" | "BOOKKEEPER" | "OFFICE_ADMIN" | "ASSOCIATE" | "INTERN";
             }[];
         };
         BindIntegrationResponse: {

@@ -364,7 +364,7 @@ import { isBusinessProfile, issuesElsewhereWrite, payByTransferWrite, ownedProfi
 import { grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
 import { firmAuditRow, firmEnableRefusal, firmOwnersOf, firmUnchanged, invitationDeadState, isLiveInvitation, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, teamRefusal } from '../firm.js';
 import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerCapOf, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
-import { membershipRoleOf } from '../malafat-members.js';
+import { memberSyncRoleChangeAudit, membershipRoleOf, SYSTEM_ACTOR } from '../malafat-members.js';
 import { resolveClaim } from './idempotency-claim.js';
 import { OPEN_PROPOSAL_STATUSES } from '../proposals/transitions.js';
 import { assertExpenseVatColumns } from '../expenses/vat.js';
@@ -4172,11 +4172,12 @@ export class MemoryLedgerStore implements LedgerStore {
   };
 
   readonly externalIdentities: ExternalIdentityRepository = {
-    syncMembers: async ({ organizationId, tenantId, members, at, audit }) => {
+    syncMembers: async ({ organizationId, tenantId, members, at, audit, roleAudit }) => {
       const org = this.orgs.get(organizationId);
       if (!org) throw new ForeignKeyViolation('external_identities.organizationId');
       const listed = new Map(members.map((m) => [m.subject, m]));
       const result: MemberSyncResult = { added: 0, changed: 0, removed: 0, pending: 0 };
+      const roleChanges: AuditEventInput[] = [];
       for (const m of listed.values()) {
         const key = seatKey('MALAFAT', tenantId, m.subject);
         const seat = this.seats.get(key);
@@ -4189,8 +4190,12 @@ export class MemoryLedgerStore implements LedgerStore {
           Object.assign(seat, { email: m.email, malafatRole: m.role, organizationId, removedAt: null, updatedAt: at });
         }
         const current = this.seats.get(key)!;
-        if (current.userId) this.seatMembership(current.userId, organizationId, membershipRoleOf(m.role), at);
-        else result.pending++;
+        if (current.userId) {
+          const role = membershipRoleOf(m.role);
+          const before = this.members.get(membershipKey(current.userId, organizationId))?.role;
+          this.seatMembership(current.userId, organizationId, role, at);
+          if (before && before !== role) roleChanges.push(memberSyncRoleChangeAudit(organizationId, current.userId, before, role, roleAudit ?? SYSTEM_ACTOR));
+        } else result.pending++;
       }
       for (const seat of this.seats.values()) {
         if (seat.tenantId !== tenantId || seat.removedAt || listed.has(seat.subject)) continue;
@@ -4203,7 +4208,7 @@ export class MemoryLedgerStore implements LedgerStore {
         }
       }
       if (!org.memberSyncAt) org.memberSyncAt = at;
-      this.pushEvents(audit, at);
+      this.pushEvents([...audit, ...roleChanges], at);
       return result;
     },
     findBySubject: async (provider, tenantId, subject) => cloneSeat(this.seats.get(seatKey(provider, tenantId, subject))),
