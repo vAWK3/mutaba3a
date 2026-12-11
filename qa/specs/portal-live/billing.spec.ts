@@ -48,37 +48,49 @@ async function openBilling(page: import('@playwright/test').Page, personalId: st
   return page.getByRole('dialog', { name: /^Billing$|^الاشتراك$/ });
 }
 
-test('Subscribe in shekels from Israel as a business, pay with a test card, and come back subscribed', { tag: '@portal-live.billing.subscribe' }, async ({ page, step }) => {
+/**
+ * MUT-1101 (pilot end) with Starter on (production `starter_plan = true`): a new person is ACTIVE on the free Starter plan,
+ * so Billing offers See plans, and Subscribe sells Solo, Business and Firm (MUT-702 Part B). These two flows buy Solo, the
+ * money path a person takes today; the Freelancer flows below are kept for MUT-707's move and rewritten under MUT-1734.
+ */
+async function seePlans(page: import('@playwright/test').Page, personalId: string) {
+  const drawer = await openBilling(page, personalId);
+  await expect(drawer.getByText("You're on Starter, free")).toBeVisible();
+  await page.getByRole('button', { name: 'See plans' }).click();
+  return page.getByRole('dialog', { name: 'Subscribe' });
+}
+
+async function fillAddress(form: import('@playwright/test').Locator, country: string, line1: string, city: string, postal: string) {
+  await form.getByRole('combobox', { name: 'Country' }).fill(country);
+  await form.getByRole('textbox', { name: 'Address' }).fill(line1);
+  await form.getByRole('textbox', { name: 'City' }).fill(city);
+  await form.getByRole('textbox', { name: 'Postal code' }).fill(postal);
+}
+
+test('Subscribe to Solo in shekels from Israel on Starter, pay with a test card, and come back subscribed', { tag: '@portal-live.billing.subscribe' }, async ({ page, step }) => {
   const person = await provisionPerson('en', 'ils');
   await signIn(page, person);
 
-  const drawer = await step('Open Billing from Settings › Plan', async () => openBilling(page, person.personalId));
-  await step('Read where I stand, the prices and the rules before anything else', async () => {
-    await expect(drawer.getByRole('button', { name: 'Subscribe' })).toBeVisible();
-    await expect(drawer.getByText('₪29.00')).toBeVisible();
-    await expect(drawer.getByText('$9.00')).toBeVisible();
-    await expect(drawer.getByText('Prices exclude VAT; VAT is added where the law requires it.')).toBeVisible();
+  const plans = await step('Open Billing on Starter and choose See plans: Solo is picked', async () => {
+    const form = await seePlans(page, person.personalId);
+    await expect(form.getByRole('radio', { name: /^Solo/ })).toBeChecked();
+    return form;
   });
-  await step('Press Subscribe and choose Israel, for a business, monthly', async () => {
-    await drawer.getByRole('button', { name: 'Subscribe' }).click();
-    const form = page.getByRole('dialog', { name: 'Subscribe to Freelancer' });
-    await form.getByRole('combobox', { name: 'Billing address country' }).selectOption('IL');
-    await form.getByRole('radio', { name: /For a business/ }).check();
-    await expect(form.getByText('₪29.00')).toBeVisible();
-    await expect(form.getByText(/Next you'll enter your card on Stripe's secure page/)).toBeVisible();
+  await step('Give an Israeli address: Solo reads ₪39.00 + VAT a month', async () => {
+    await fillAddress(plans, 'Israel', 'Az-Zahra St. 18', 'Jerusalem', '9100000');
+    await expect(plans.getByRole('radio', { name: /^Solo · ₪39\.00 \+ VAT a month/ })).toBeChecked();
+    await expect(page.getByRole('button', { name: 'Continue to payment' })).toBeEnabled();
   });
   await step('Continue to Stripe’s payment page', async () => {
     await page.getByRole('button', { name: 'Continue to payment' }).click();
     await page.waitForURL(/checkout\.stripe\.com/, { timeout: 60_000 });
-    await expect(page.getByText(/29\.00/).first()).toBeVisible();
+    await expect(page.getByText(/39\.00/).first()).toBeVisible();
   });
-  await step('Fill in the test card, an Israeli address and the business tax number', async () => {
-    await fillStripeCheckout(page, { name: 'Rana Saleh', country: 'IL', taxNumber: '516000000' });
-    await expect(((await stripeFormFrame(page)) ?? page).getByRole('textbox', { name: 'Business tax number · الرقم الضريبي' })).toHaveValue('516000000');
-    await expect(((await stripeFormFrame(page)) ?? page).getByText(/Prices exclude VAT; VAT is added where the law requires it\./)).toBeVisible();
+  await step('Fill in the test card and an Israeli address', async () => {
+    await fillStripeCheckout(page, { name: 'Rana Saleh', country: 'IL' });
   });
   await step('Pay (through Stripe’s API: its page blocks automated payment, TD-201)', async () => {
-    await payCheckoutByApi(page, person, 'freelancer_list_monthly_ils');
+    await payCheckoutByApi(page, person, 'solo_list_monthly_ils');
   });
   await step('Come back to the portal: confirming, then subscribed', async () => {
     await page.waitForURL(/checkout=success/, { timeout: 90_000 });
@@ -88,27 +100,22 @@ test('Subscribe in shekels from Israel as a business, pay with a test card, and 
   });
 });
 
-test('Subscribe in dollars from the Emirates as a business with a tax ID', { tag: '@portal-live.billing.subscribe-usd' }, async ({ page, step }) => {
+test('Subscribe to Solo yearly in dollars from the Emirates on Starter', { tag: '@portal-live.billing.subscribe-usd' }, async ({ page, step }) => {
   const person = await provisionPerson('en', 'usd');
   await signIn(page, person);
-  const drawer = await step('Open Billing and press Subscribe', async () => {
-    const d = await openBilling(page, person.personalId);
-    await d.getByRole('button', { name: 'Subscribe' }).click();
-    return page.getByRole('dialog', { name: 'Subscribe to Freelancer' });
+  const plans = await step('Open Billing on Starter and choose See plans', async () => seePlans(page, person.personalId));
+  await step('Give an address in the Emirates and choose Yearly: Solo in dollars', async () => {
+    await fillAddress(plans, 'United Arab Emirates', 'Sheikh Zayed Rd 1', 'Dubai', '00000');
+    await plans.getByRole('radio', { name: /^Yearly/ }).check();
+    await expect(plans.getByRole('radio', { name: /^Solo · \$/ })).toBeChecked();
+    await expect(page.getByRole('button', { name: 'Continue to payment' })).toBeEnabled();
   });
-  await step('Choose the Emirates, for a business, yearly', async () => {
-    await drawer.getByRole('combobox', { name: 'Billing address country' }).selectOption('AE');
-    await drawer.getByRole('radio', { name: /For a business/ }).check();
-    await drawer.getByRole('radio', { name: 'Yearly · 2 months free' }).click();
-    await expect(drawer.getByText('$90.00')).toBeVisible();
-  });
-  await step('Fill in Stripe’s page with the test card and a UAE TRN', async () => {
+  await step('Fill in Stripe’s page with the test card', async () => {
     await page.getByRole('button', { name: 'Continue to payment' }).click();
-    await fillStripeCheckout(page, { name: 'Rana Saleh', country: 'AE', taxId: { type: 'ae_trn', value: '123456789012345' } });
-    await expect(page.getByText(/90\.00/).first()).toBeVisible();
+    await fillStripeCheckout(page, { name: 'Rana Saleh', country: 'AE' });
   });
   await step('Pay (through Stripe’s API: its page blocks automated payment, TD-201)', async () => {
-    await payCheckoutByApi(page, person, 'freelancer_list_yearly_usd');
+    await payCheckoutByApi(page, person, 'solo_list_yearly_usd');
   });
   await step('Come back subscribed', async () => {
     await page.waitForURL(/checkout=success/, { timeout: 90_000 });

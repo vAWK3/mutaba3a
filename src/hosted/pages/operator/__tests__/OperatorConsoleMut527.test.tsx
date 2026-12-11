@@ -248,7 +248,7 @@ describe('no passkey: one note on every operator page', () => {
   for (const path of ['/operator/signups', '/operator/accounts', '/operator/firms', '/operator/you']) {
     it(`${path} says operator changes need a passkey, with the way to add one`, async () => {
       portal({ path, own: mine({ passkeyCount: 0, passkeyLastUsedAt: null }) });
-      const note = await screen.findByText(/Operator changes need a passkey\. Add one in You › Account › Passkeys, then come back\./);
+      const note = await screen.findByText(/Operator changes need a passkey\. Add one in Settings › Sign-in & security › Passkeys, then come back\./);
       expect(within(note.closest('.hp-banner') as HTMLElement).getByRole('link', { name: 'Add a passkey' })).toHaveAttribute('href', '/settings/security?passkeys=true');
       expect(screen.getAllByText(/Operator changes need a passkey/)).toHaveLength(1);
     });

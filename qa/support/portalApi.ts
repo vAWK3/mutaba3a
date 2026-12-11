@@ -2813,7 +2813,8 @@ export class FakeApi {
       return {
         settled: owed ? toDecimal(owed.gross - owed.outstanding) : null,
         settlement,
-        outstanding: owed ? toDecimal(owed.outstanding) : null,
+        // as server/src/issuing/settlement.ts: a cancelled document owes nothing
+        outstanding: owed ? (d.cancellation ? '0.00' : toDecimal(owed.outstanding)) : null,
         dueDate: null,
         overdue: false,
         delivery: { state: 'NOT_SENT', at: null, channel: null, to: null, emailState: null, sendCount: 0 },
