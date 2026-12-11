@@ -3,6 +3,15 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — Team access is the owner's flag; Business has 2 members, Firm 3 co-owners, an Accountant limits row (MUT-959, epic MUT-1368, ADR-512)
+- API 1.383.0-mut959, analytics contract 2.109.0. Migration `20261211180000_mut959_team_access_for_firm_owners` grants `team_access` to the owner of every profile with `firmEnabledAt` (idempotent; reopens a revoked grant).
+- `team_access` joins FEATURES (operator's per-user switch; copy `hosted.operator.features.team_access.*` ar/en/he, Arabic draft until reviewed). `firm.ts` `teamFeaturesOn` = Malafat roster, or a non-personal profile with `firmEnabledAt` (until MUT-960) or `ownerTeamAccess`. `Organization.ownerTeamAccess` is not a column: `withOwnerTeamAccess` reads the owners' grants (auth middleware once per request, /v1/me and the profile routes, the stores' locked re-checks in both stores).
+- `firmRoleOf`: BOOKKEEPER and SUBMITTER always apply (D6: members keep their access when the flag is removed; fails safe on a record read without the flag); OWNER only while team features are on.
+- Members routes answer `teamGateReason`: 403 `TEAM_ACCESS_REQUIRED` (new error code) for an owned Business profile whose owner lacks the flag, 409 PERSONAL_PROFILE / NOT_BUSINESS for personal profiles, NOT_FIRM for an operator firm with firm features off, MANAGED_IN_MALAFAT.
+- `HostedProfile.team` (additive). `firm` unchanged until MUT-960.
+- Limits (B4): business.members 0→2, firm.partners 2→3, new `accountant` row (= Firm) last in LIMITED_PLANS; GET /v1/plans lists `PUBLIC_PLANS` (no accountant). Portal: the operator's Team switch sends `team_access_granted`.
+- Files: server/src/{firm,features,errors,serializers,schemas,app}.ts, auth/{firm-roles,middleware}.ts, billing/{plans,plan-limits}.ts, routes/{firm-members,me,profiles,plans}.ts, repositories/{prisma,memory,ports}.ts; src/hosted/i18n/*, OperatorFeaturesSection.tsx, portalAnalytics.ts; docs/analytics/events.json. Tests: team-access.test.ts, routes-firm-members.test.ts (MUT-959 block).
+
 ## 2026-12-11 — The client starts a conversation; the accountant hears of a client's message; conversations in Your data (MUT-1732 = MUT-1427 S2b, epic MUT-1403, ADR-508)
 - Branch carries MUT-1711 (server) and MUT-1712 (portal) merged; merge order 1711 → 1712 → 1732. API 1.382.0-mut1732, analytics contract 2.108.0. No migration.
 - Start: `POST /v1/threads {profileId, grantId}` (owner, ACTIVE grant, accountant on the accountant side; else 404; 201 opened, 200 there) and `startable` on `GET /v1/threads` (grants with no conversation yet). `support/threads.ts` `startableOf`, `clientOpensThread`. Portal: `doorTarget(threads, startable)` gains `start`; the chip's «من محاسبك», the profile page row and the list drawer start the conversation and open it empty with the composer (`useStartConversation`, event `accountant_thread_started`). No new screen, no new copy on the portal.

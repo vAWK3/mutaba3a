@@ -69,7 +69,7 @@ import { mergeReminderPrefs, resolveReminderPrefs } from '../reminders/prefs.js'
 import type { TermsLocale } from '../legal.js';
 import { OPEN_PROPOSAL_STATUSES } from '../proposals/transitions.js';
 import { issuesElsewhereWrite, payByTransferWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, profileOwnerOf, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
-import { firmAuditRow, firmEnableRefusal, firmOwnersOf, firmUnchanged, invitationDeadState, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, teamRefusal } from '../firm.js';
+import { firmAuditRow, firmEnableRefusal, firmOwnersOf, firmUnchanged, invitationDeadState, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, teamRefusal, withOwnerTeamAccessOne } from '../firm.js';
 import { grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
 import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerCapOf, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
 import type { DealerType } from '../issuing/types.js';
@@ -1024,7 +1024,7 @@ export class PrismaLedgerStore implements LedgerStore {
       translate(() =>
         this.prisma.$transaction(async (tx) => {
           await lockOrganization(tx, input.organizationId);
-          const organization = await tx.organization.findUnique({ where: { id: input.organizationId } });
+          const organization = await teamOrganizationIn(tx, input.organizationId);
           if (!organization) return { kind: 'not_found' as const };
           const team = teamRefusal(organization);
           if (team) return team;
@@ -1072,7 +1072,7 @@ export class PrismaLedgerStore implements LedgerStore {
       translate(() =>
         this.prisma.$transaction(async (tx) => {
           await lockOrganization(tx, input.organizationId);
-          const organization = await tx.organization.findUnique({ where: { id: input.organizationId } });
+          const organization = await teamOrganizationIn(tx, input.organizationId);
           const found = await tx.firmInvitation.findFirst({ where: { id: input.invitationId, organizationId: input.organizationId, status: 'PENDING' } });
           if (!organization || !found) return { kind: 'not_found' as const };
           const team = teamRefusal(organization);
@@ -1106,7 +1106,7 @@ export class PrismaLedgerStore implements LedgerStore {
           await lockOrganization(tx, first.organizationId);
           const found = await tx.firmInvitation.findUnique({ where: { id: invitationId } });
           const person = await tx.user.findUnique({ where: { id: userId }, select: { email: true } });
-          const organization = await tx.organization.findUnique({ where: { id: first.organizationId } });
+          const organization = await teamOrganizationIn(tx, first.organizationId);
           if (!found || !person || !organization) return { kind: 'not_found' };
           if (person.email !== found.email) return { kind: 'email_mismatch' };
           const dead = invitationDeadState(found, at);
@@ -3632,7 +3632,7 @@ export class PrismaLedgerStore implements LedgerStore {
       translate(() =>
         this.prisma.$transaction(async (tx) => {
           await lockOrganization(tx, input.organizationId);
-          const organization = await tx.organization.findUnique({ where: { id: input.organizationId } });
+          const organization = await teamOrganizationIn(tx, input.organizationId);
           if (!organization) return { kind: 'not_found' as const };
           const members = await tx.membership.findMany({ where: { organizationId: input.organizationId }, select: { userId: true, role: true } });
           const current = members.find((m) => m.userId === input.userId)?.role ?? null;
@@ -3651,7 +3651,7 @@ export class PrismaLedgerStore implements LedgerStore {
       translate(() =>
         this.prisma.$transaction(async (tx) => {
           await lockOrganization(tx, input.organizationId);
-          const organization = await tx.organization.findUnique({ where: { id: input.organizationId } });
+          const organization = await teamOrganizationIn(tx, input.organizationId);
           if (!organization) return { kind: 'not_found' as const };
           const members = await tx.membership.findMany({ where: { organizationId: input.organizationId }, select: { userId: true, role: true } });
           const current = members.find((m) => m.userId === input.userId)?.role ?? null;
@@ -7892,6 +7892,14 @@ async function handOverTx(tx: Tx, input: { organizationId: string; fromUserId: s
 async function assertOpenUnderOrgLock(tx: Tx, organizationId: string, dates: ReadonlyArray<string | null | undefined>): Promise<void> {
   const [row] = await tx.$queryRaw<Array<{ closedThroughMonth: string | null }>>`SELECT "closedThroughMonth" FROM organizations WHERE id = ${organizationId}::uuid`;
   assertOpenPeriod(row?.closedThroughMonth ?? null, dates);
+}
+
+/** MUT-959: the organization as the team gate reads it under the lock: with its owner's `team_access` (firm.ts). */
+async function teamOrganizationIn(tx: Tx, organizationId: string) {
+  const organization = await tx.organization.findUnique({ where: { id: organizationId } });
+  if (!organization) return null;
+  const features = { activeFor: async (userId: string) => (await tx.userFeatureGrant.findMany({ where: { userId, revokedAt: null, feature: { in: [...FEATURES] } }, select: { feature: true } })).map((r) => r.feature) };
+  return withOwnerTeamAccessOne({ features } as Pick<LedgerStore, 'features'>, organization);
 }
 
 async function lockOrganization(tx: Tx, organizationId: string): Promise<void> {

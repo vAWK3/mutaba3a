@@ -110,13 +110,13 @@ describe('the owner invites (AC1, D3, D10)', () => {
     expect((await h.app.request('/v1/members', { headers: omar.on(firmId) })).status).toBe(403);
   });
 
-  it('refuses a profile without team features (NOT_FIRM) and a Malafat-synced firm (MANAGED_IN_MALAFAT)', async () => {
+  it('refuses a Business profile whose owner lacks team access (403 TEAM_ACCESS_REQUIRED, MUT-959) and a Malafat-synced firm (MANAGED_IN_MALAFAT)', async () => {
     const h = accountantHarness();
     const rana = await person(h);
     const plain = await businessOf(h, rana, 'Plain Studio');
     const res = await invite(h, rana, plain, 'x@studio.ps');
-    expect(res.status).toBe(409);
-    expect(await errorOf(res)).toMatchObject({ code: 'CONFLICT', details: { reason: 'NOT_FIRM' } });
+    expect(res.status).toBe(403);
+    expect(await errorOf(res)).toMatchObject({ code: 'TEAM_ACCESS_REQUIRED', details: { reason: 'TEAM_ACCESS_REQUIRED' } });
 
     const { h: h2, rana: owner, firmId } = await firmHarness();
     await h2.store.externalIdentities.syncMembers({ organizationId: firmId, tenantId: 'tenant-1', members: [], at: T0, audit: [] });
@@ -395,5 +395,78 @@ describe('rate limits (AC8)', () => {
     await onFirmPlan(h2, owner);
     expect((await invite(h2, owner, firm2, 'a@studio.ps')).status).toBe(202);
     expect((await invite(h2, owner, firm2, 'b@studio.ps')).status).toBe(429);
+  });
+});
+
+// ---- MUT-959 (ADR-512, unify business and firm 1/5): team access is the owner's `team_access` feature --------------
+
+const grantTeam = (h: AccountantHarness, p: Person) => h.app.request(`/admin/v1/users/${p.userId}/features/team_access`, { method: 'PUT', headers: ADMIN });
+const revokeTeam = (h: AccountantHarness, p: Person) => h.app.request(`/admin/v1/users/${p.userId}/features/team_access`, { method: 'DELETE', headers: ADMIN });
+const profileOf = async (h: AccountantHarness, p: Person, id: string) => ((await read(await h.app.request('/v1/me', { headers: p.auth }))).profiles as Loose[]).find((x) => x.id === id)!;
+
+async function onBusinessPlan(h: AccountantHarness, owner: Person) {
+  expect((await h.app.request('/admin/v1/billing/grants', json({ userId: owner.userId, tier: 'BUSINESS', reason: 'MUT-959 test' }, ADMIN))).status).toBe(201);
+}
+
+describe('MUT-959: team access opens a team on a plain Business profile', () => {
+  it('lets an owner holding team_access invite with no firm request or operator step; /v1/me says team', async () => {
+    const h = accountantHarness();
+    const rana = await person(h, { displayName: 'Rana Saleh' });
+    const studio = await businessOf(h, rana, 'Saleh Studio');
+    expect(await profileOf(h, rana, studio)).toMatchObject({ team: false, firm: false, role: null });
+    expect((await grantTeam(h, rana)).status).toBe(200);
+    expect(await profileOf(h, rana, studio)).toMatchObject({ team: true, firm: false, role: 'OWNER' });
+    await onBusinessPlan(h, rana);
+    const lina = await joined(h, rana, studio, 'BOOKKEEPER', 'Lina Odeh');
+    expect(await profileOf(h, lina, studio)).toMatchObject({ team: true, role: 'BOOKKEEPER' });
+  });
+
+  it('never opens a team on a personal profile, whatever the owner holds (409 PERSONAL_PROFILE)', async () => {
+    const h = accountantHarness();
+    const rana = await person(h);
+    expect((await grantTeam(h, rana)).status).toBe(200);
+    const me = await read(await h.app.request('/v1/me', { headers: rana.auth }));
+    const personal = (me.profiles as Loose[]).find((p) => p.isPersonalDefault)!;
+    expect(personal.team).toBe(false);
+    const res = await invite(h, rana, personal.id as string, 'x@studio.ps');
+    expect(res.status).toBe(409);
+    expect(await errorOf(res)).toMatchObject({ code: 'CONFLICT', details: { reason: 'PERSONAL_PROFILE' } });
+  });
+
+  it('holds Business to 2 members: the third is 409 PLAN_LIMIT members naming Firm; owners take no seat', async () => {
+    const h = accountantHarness();
+    const rana = await person(h);
+    const studio = await businessOf(h, rana, 'Saleh Studio');
+    await grantTeam(h, rana);
+    await onBusinessPlan(h, rana);
+    await joined(h, rana, studio, 'BOOKKEEPER', 'Lina Odeh');
+    expect((await invite(h, rana, studio, 'omar@studio.ps', 'SUBMITTER')).status).toBe(202);
+    const third = await invite(h, rana, studio, 'sami@studio.ps', 'SUBMITTER');
+    expect(third.status).toBe(409);
+    expect(await errorOf(third)).toMatchObject({ code: 'PLAN_LIMIT', details: { limit: 'members', nextPlan: 'firm' } });
+  });
+
+  it('keeps members and their roles when the owner\'s team access is removed, and stops new invites (D6)', async () => {
+    const h = accountantHarness();
+    const rana = await person(h);
+    const studio = await businessOf(h, rana, 'Saleh Studio');
+    await grantTeam(h, rana);
+    await onBusinessPlan(h, rana);
+    const omar = await joined(h, rana, studio, 'SUBMITTER', 'Omar Haddad');
+    expect((await revokeTeam(h, rana)).status).toBe(200);
+
+    // The submitter is still a submitter: the members list stays closed to them, as before.
+    expect(await profileOf(h, omar, studio)).toMatchObject({ role: 'SUBMITTER' });
+    expect((await h.app.request('/v1/members', { headers: omar.on(studio) })).status).toBe(403);
+    const again = await invite(h, rana, studio, 'x@studio.ps');
+    expect(again.status).toBe(403);
+    expect(await errorOf(again)).toMatchObject({ code: 'TEAM_ACCESS_REQUIRED' });
+  });
+
+  it('keeps an existing firm\'s team open without the flag until MUT-960 retires it', async () => {
+    const { h, rana, firmId } = await firmHarness();
+    await onFirmPlan(h, rana);
+    expect(await profileOf(h, rana, firmId)).toMatchObject({ team: true, firm: true, role: 'OWNER' });
+    expect((await invite(h, rana, firmId, 'x@studio.ps')).status).toBe(202);
   });
 });

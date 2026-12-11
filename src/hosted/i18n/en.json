@@ -3142,6 +3142,11 @@
           "label": "Trial up to 90 days",
           "sub": "Their accountant can extend the trial to 90 days.",
           "confirmOff": "{email}'s trial goes back to a 60-day limit."
+        },
+        "team_access": {
+          "label": "Team",
+          "sub": "They can invite people to their businesses with a role.",
+          "confirmOff": "{email} can't invite anyone new."
         }
       },
       "firms": {

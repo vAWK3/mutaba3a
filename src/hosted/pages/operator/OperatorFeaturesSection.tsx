@@ -4,6 +4,7 @@ import { useLanguage, useT } from '../../../lib/i18n/core';
 import { api, ApiError, apiErrorReason, type OperatorAccount } from '../../api/client';
 import { ErrorIcon } from '../../../components/icons/generated';
 import { RowGroup, RowSwitch } from '../../components/YouRows';
+import { trackPortal } from '../../analytics/portalAnalytics';
 import { patchOperatorAccount } from '../../data/operatorQueries';
 import { formatInstant } from '../../format/dates';
 import { useFeatureText } from '../../operator/featureNames';
@@ -60,6 +61,7 @@ function FeatureRow({ account, feature, stepUpUntil }: { account: OperatorAccoun
       const result = await run.run(() => api.setOperatorFeature(account.id, feature, next));
       if (!result) return;
       patchOperatorAccount(queryClient, account.id, { features: next ? [...account.features.filter((f) => f !== feature), feature] : account.features.filter((f) => f !== feature) });
+      if (next && feature === 'team_access') void trackPortal('team_access_granted', {});
       setConfirmingOff(false);
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) {

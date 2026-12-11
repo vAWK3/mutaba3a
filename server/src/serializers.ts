@@ -4,6 +4,7 @@ import { maskApiKey } from './auth/api-key.js';
 import { addressOf } from './organization-address.js';
 import { sessionAccessFor, WRITABILITY_MATRIX, type ProfileWriter } from './auth/writability.js';
 import { firmRoleOf } from './auth/firm-roles.js';
+import { teamFeaturesOn } from './firm.js';
 import { incomeCaptureRulesFor } from './income/compose.js';
 import { profileOwnersOf } from './co-owners.js';
 import { ownerCapOf, ownerInvitesOf } from './co-owner-invites.js';
@@ -160,6 +161,8 @@ export function hostedProfileFor(
     // MUT-300: firm features are on in place (eng review D4), so an owned profile can be a firm too. The role only
     // means something while they are; the request is the owner's to see.
     firm,
+    // MUT-959 (ADR-512): team features are on here (the owner's `team_access`, Malafat's roster, or a firm until MUT-960).
+    team: teamFeaturesOn(organization),
     managedInMalafat: organization.memberSyncAt !== null,
     // MUT-305 (R1): wherever roles apply, a Malafat-synced firm included (MUT-300 published it on firms only).
     role,

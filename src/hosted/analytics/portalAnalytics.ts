@@ -175,7 +175,8 @@ export type StatementArchiveEvent = 'statement_view_changed' | 'statement_file_o
  */
 export type PayrollEvent = 'payroll_employee_added' | 'payroll_employee_ended' | 'payroll_document_uploaded' | 'payroll_link_created' | 'payroll_link_revoked' | 'payroll_payslip_uploaded' | 'payroll_bulk_confirmed';
 /** MUT-1130 (contract 2.23.0): a firm owner invited someone (`member_invited`, `role`), and an invitee joined (`invite_accepted`, `days_to_accept`). */
-export type MemberEvent = 'member_invited' | 'invite_accepted';
+/** MUT-959: an operator turned team access on for a person (the server answered 200). Never the person. */
+export type MemberEvent = 'member_invited' | 'invite_accepted' | 'team_access_granted';
 /** MUT-1099 (contract 2.29.0): co-owners and the handover (MUT-834, Q2 = B). Never the address, a name or the profile. */
 export type CoOwnerEvent =
   | 'co_owner_invited'

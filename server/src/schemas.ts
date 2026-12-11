@@ -1619,6 +1619,11 @@ export const HostedProfileSchema = z
     version: z.number().int().min(1),
     /** MUT-300 (ADR-099): true while an operator has firm features on for this profile, owned or not. Additive since 1.41.0-mut300. */
     firm: z.boolean(),
+    /**
+     * MUT-959 (ADR-512): team features are on here: roles, invitations and members (the owner's `team_access`, a
+     * Malafat roster, or a firm until MUT-960 retires `firm`). Never on a personal profile. Additive since 1.383.0-mut959.
+     */
+    team: z.boolean(),
     /** MUT-596: true for a firm whose members Malafat syncs (MUT-594): its name, members, clients and income are Malafat's, even for a partner who owns it. Additive since 1.113.0-mut596. */
     managedInMalafat: z.boolean(),
     /** MUT-300: the caller's role while `firm` is true; null otherwise. Additive since 1.41.0-mut300. MUT-305 (R1): also on a firm whose members Malafat syncs, since roles apply there. */

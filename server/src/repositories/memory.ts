@@ -1223,6 +1223,15 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-306: firm invitations. Every method is synchronous inside, so each is one step, like the Postgres transaction under the firm's lock. */
   private readonly firmInvitationMap = new Map<string, FirmInvitationRecord>();
 
+  /** MUT-959: the organization as the team gate reads it: with its owner's `team_access`, read synchronously (no await between check and write). */
+  private teamOrg(organizationId: string): (Organization & { ownerTeamAccess: boolean }) | undefined {
+    const organization = this.orgs.get(organizationId);
+    if (!organization) return undefined;
+    const owner = organization.ownerUserId;
+    const holds = owner !== null && [...this.featureGrants.values()].some((g) => g.userId === owner && g.feature === 'team_access' && g.revokedAt === null);
+    return { ...organization, ownerTeamAccess: holds };
+  }
+
   /** The firm's staff seats in use at `at` (firm.ts `staffSeatsUsed`). */
   private staffSeatsOf(organizationId: string, at: Date, exceptInvitationId: string | null = null): number {
     const roles = [...this.members.values()].filter((m) => m.organizationId === organizationId).map((m) => m.role);
@@ -1232,7 +1241,7 @@ export class MemoryLedgerStore implements LedgerStore {
 
   readonly firmInvitations: FirmInvitationRepository = {
     create: async (input) => {
-      const organization = this.orgs.get(input.organizationId);
+      const organization = this.teamOrg(input.organizationId);
       if (!organization) return { kind: 'not_found' };
       const team = teamRefusal(organization);
       if (team) return team;
@@ -1258,7 +1267,7 @@ export class MemoryLedgerStore implements LedgerStore {
       return { kind: 'created', invitation: { ...invitation } };
     },
     resend: async (input) => {
-      const organization = this.orgs.get(input.organizationId);
+      const organization = this.teamOrg(input.organizationId);
       const invitation = this.firmInvitationMap.get(input.invitationId);
       if (!organization || !invitation || invitation.organizationId !== input.organizationId || invitation.status !== 'PENDING') return { kind: 'not_found' };
       const team = teamRefusal(organization);
@@ -1290,7 +1299,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (person.email !== invitation.email) return { kind: 'email_mismatch' };
       const dead = invitationDeadState(invitation, at);
       if (dead) return { kind: 'unusable', state: dead };
-      const organization = this.orgs.get(invitation.organizationId);
+      const organization = this.teamOrg(invitation.organizationId);
       if (!organization) return { kind: 'not_found' };
       if (decision === 'decline') {
         Object.assign(invitation, { status: 'DECLINED', decidedAt: at, decidedByUserId: userId });
@@ -4064,7 +4073,7 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     // MUT-305 (§2.9): single-threaded, so the owner count read here can't change before the write.
     setRole: async (input) => {
-      const organization = this.orgs.get(input.organizationId);
+      const organization = this.teamOrg(input.organizationId);
       if (!organization) return { kind: 'not_found' };
       const key = membershipKey(input.userId, input.organizationId);
       const existing = this.members.get(key) ?? null;
@@ -4080,7 +4089,7 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     // MUT-306: single-threaded, like setRole, so the owner count can't change before the delete.
     removeMember: async (input) => {
-      const organization = this.orgs.get(input.organizationId);
+      const organization = this.teamOrg(input.organizationId);
       if (!organization) return { kind: 'not_found' };
       const key = membershipKey(input.userId, input.organizationId);
       const existing = this.members.get(key) ?? null;

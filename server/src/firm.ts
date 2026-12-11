@@ -1,5 +1,5 @@
 import { canCoOwn, profileOwnerOf, profileTypeOf } from './personal-profile.js';
-import type { AuditEventInput, FirmAudit, FirmInvitationDeadState, FirmInvitationRecord, MembershipRole, Organization, RemoveMemberResult, SetFirmInput, SetFirmResult, SetRoleResult } from './repositories/ports.js';
+import type { AuditEventInput, LedgerStore, FirmAudit, FirmInvitationDeadState, FirmInvitationRecord, MembershipRole, Organization, RemoveMemberResult, SetFirmInput, SetFirmResult, SetRoleResult } from './repositories/ports.js';
 
 /**
  * MUT-300 (ADR-099, amended by the eng review D3/D4/D6): the firm switch rules
@@ -95,25 +95,76 @@ export function roleChangedAudit(audit: AuditEventInput, from: MembershipRole, t
 
 // ---- MUT-306: invitations, members and the staff seats (ADR-099 amendment "invites") ----------------------------
 
-type TeamOrganization = Pick<Organization, 'firmEnabledAt' | 'memberSyncAt'>;
+/**
+ * MUT-959 (ADR-512, unify business and firm): `ownerTeamAccess` is the profile owner's `team_access` feature, read once
+ * where the gate is asked (the auth middleware, the stores' locked re-checks, GET /v1/me) and carried on the record.
+ * Absent reads false, so a record loaded without it never opens a team.
+ */
+type TeamOrganization = Pick<Organization, 'firmEnabledAt' | 'memberSyncAt'> & Partial<Pick<Organization, 'ownerUserId' | 'personalOwnerUserId' | 'profileType'>> & { ownerTeamAccess?: boolean };
+
+/** A personal profile (the built-in one, or one typed PERSONAL) never takes members, whatever its owner's flags say. */
+function personalProfile(organization: TeamOrganization): boolean {
+  return Boolean(organization.personalOwnerUserId) || (Boolean(organization.ownerUserId) && organization.profileType === 'PERSONAL');
+}
 
 /**
- * MUT-306 (MUT-298 plan, risk 1): the one test of whether a profile has team features (roles, invitations, members).
- * Today: firm features are on, or Malafat syncs the firm's members (the `firmRoleOf` rule). MUT-960 (unify business and
- * firm) changes this function and nothing else: every firm check MUT-306 adds goes through it.
+ * MUT-306, MUT-959: the one test of whether a profile has team features (roles, invitations, members): a Business
+ * profile whose owner holds `team_access`, or whose members Malafat syncs. Never a personal profile. Until MUT-960
+ * retires it, a profile with `firmEnabledAt` keeps its team too (its owners were granted `team_access` by migration).
  */
 export function teamFeaturesOn(organization: TeamOrganization): boolean {
-  return organization.firmEnabledAt !== null || organization.memberSyncAt !== null;
+  if (organization.memberSyncAt !== null) return true;
+  if (personalProfile(organization)) return false;
+  return organization.firmEnabledAt !== null || organization.ownerTeamAccess === true;
 }
 
 /**
  * MUT-306: why an owner can't manage this profile's members here, or null. Malafat's roster wins over everything
- * (MANAGED_IN_MALAFAT, MUT-594); a profile without team features has no members to manage (NOT_FIRM).
+ * (MANAGED_IN_MALAFAT, MUT-594); a profile without team features has no members to manage (NOT_FIRM). The stores'
+ * locked re-checks use this shape; routes answer with `teamGateError`, which says why.
  */
 export function teamRefusal(organization: TeamOrganization): { kind: 'managed_in_malafat' } | { kind: 'not_firm' } | null {
   if (organization.memberSyncAt !== null) return { kind: 'managed_in_malafat' };
   if (!teamFeaturesOn(organization)) return { kind: 'not_firm' };
   return null;
+}
+
+/** Whether the owner's flag can change `teamFeaturesOn`'s answer: an owned, non-personal profile not already open. */
+function ownerFlagMatters(organization: TeamOrganization): boolean {
+  return Boolean(organization.ownerUserId) && !personalProfile(organization) && organization.memberSyncAt === null && organization.firmEnabledAt === null;
+}
+
+/**
+ * MUT-959: the records with `ownerTeamAccess` read from their owners' feature grants, one read per distinct owner whose
+ * flag matters (none for a personal profile, a Malafat roster or a firm). The records themselves are not changed.
+ */
+export async function withOwnerTeamAccess<T extends TeamOrganization>(store: Pick<LedgerStore, 'features'>, organizations: readonly T[]): Promise<Array<T & { ownerTeamAccess: boolean }>> {
+  const owners = [...new Set(organizations.filter(ownerFlagMatters).map((o) => o.ownerUserId!))];
+  const holders = new Set<string>();
+  await Promise.all(owners.map(async (owner) => {
+    if ((await store.features.activeFor(owner)).includes('team_access')) holders.add(owner);
+  }));
+  return organizations.map((o) => ({ ...o, ownerTeamAccess: ownerFlagMatters(o) ? holders.has(o.ownerUserId!) : o.ownerTeamAccess === true }));
+}
+
+/** One record's `withOwnerTeamAccess`. */
+export async function withOwnerTeamAccessOne<T extends TeamOrganization>(store: Pick<LedgerStore, 'features'>, organization: T): Promise<T & { ownerTeamAccess: boolean }> {
+  return (await withOwnerTeamAccess(store, [organization]))[0]!;
+}
+
+export type TeamGateReason = 'MANAGED_IN_MALAFAT' | 'PERSONAL_PROFILE' | 'NOT_BUSINESS' | 'TEAM_ACCESS_REQUIRED' | 'NOT_FIRM';
+
+/**
+ * MUT-959: why members can't be managed here, as the API says it, or null. A personal profile is 409 PERSONAL_PROFILE
+ * (the built-in one) or NOT_BUSINESS (an owned one typed Personal); an owned Business profile whose owner lacks
+ * `team_access` is TEAM_ACCESS_REQUIRED (403); an operator firm without firm features stays NOT_FIRM.
+ */
+export function teamGateReason(organization: TeamOrganization): TeamGateReason | null {
+  if (organization.memberSyncAt !== null) return 'MANAGED_IN_MALAFAT';
+  if (organization.personalOwnerUserId) return 'PERSONAL_PROFILE';
+  if (personalProfile(organization)) return 'NOT_BUSINESS';
+  if (teamFeaturesOn(organization)) return null;
+  return organization.ownerUserId ? 'TEAM_ACCESS_REQUIRED' : 'NOT_FIRM';
 }
 
 /** MUT-306: an invitation's link works for 7 days from its sending (or its last resend). */

@@ -1,6 +1,6 @@
 import { giftUntil } from '../usage/gift.js';
 import { usageMonthOf } from '../usage/month.js';
-import { PLAN_LIMITS, type FreePlanName, type PlanLimits, type PlanName } from './plans.js';
+import { PLAN_LIMITS, type AccountantLimitsPlan, type FreePlanName, type PlanLimits, type PlanName } from './plans.js';
 
 /**
  * MUT-950 (epic MUT-949): plan limits as data. The numbers of PLAN_LIMITS are the fallback; stored change rows, with
@@ -9,8 +9,11 @@ import { PLAN_LIMITS, type FreePlanName, type PlanLimits, type PlanName } from '
  * allowance shrinks under a meter that is already running.
  */
 
-export type LimitedPlan = PlanName | FreePlanName;
-export const LIMITED_PLANS = ['starter', 'solo', 'business', 'firm'] as const satisfies readonly LimitedPlan[];
+/** MUT-959: `accountant` is last, so the "never lower up the plans" rule holds it at least at Firm. */
+export type LimitedPlan = PlanName | FreePlanName | AccountantLimitsPlan;
+export const LIMITED_PLANS = ['starter', 'solo', 'business', 'firm', 'accountant'] as const satisfies readonly LimitedPlan[];
+/** MUT-959: the plans the website lists (GET /v1/plans): every limited plan but the Accountant plan, which is offered only to approved accountants. */
+export const PUBLIC_PLANS = ['starter', 'solo', 'business', 'firm'] as const satisfies readonly LimitedPlan[];
 export type LimitField = keyof PlanLimits;
 export const LIMIT_FIELDS = ['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth', 'aiReadsPerMonth', 'emailReceiptsPerMonth', 'accountantMessagesPerMonth', 'documentSmsPerMonth', 'members', 'employees'] as const satisfies readonly LimitField[];
 
