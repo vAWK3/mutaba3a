@@ -13,6 +13,7 @@ export const ThreadMessageSchema = z
     authorName: z.string().nullable().openapi({ description: "The accountant's name when they wrote it; null for a client's message." }),
     body: z.string(),
     createdAt: Iso,
+    broadcast: z.boolean().optional().openapi({ description: "The accountant's own message came from a send to several client books. Only on the accountant's side; absent for a client." }),
   })
   .openapi('ThreadMessage');
 
@@ -26,6 +27,8 @@ export const ThreadSummarySchema = z
     state: z.enum(['open', 'ended']).openapi({ description: "ended: the accountant's access ended; the client reads it, a write answers 409 THREAD_ENDED." }),
     lastMessageAt: Iso,
     unread: z.boolean().openapi({ description: "The other side wrote after the caller's last read." }),
+    youBlocked: z.boolean().optional().openapi({ description: "The client's view only: the caller blocked this accountant." }),
+    blocked: z.boolean().optional().openapi({ description: 'The accountant\'s view only: an owner of the profile blocked them, so a write answers 403 THREAD_BLOCKED.' }),
   })
   .openapi('ThreadSummary');
 
@@ -40,7 +43,7 @@ export const ThreadListQuerySchema = z.object({
 });
 
 export const AccountantInboxItemSchema = z
-  .object({ id: Uuid, profileId: Uuid, profileName: z.string(), lastMessageAt: Iso, unread: z.boolean() })
+  .object({ id: Uuid, profileId: Uuid, profileName: z.string(), lastMessageAt: Iso, unread: z.boolean(), lastFrom: z.enum(['client', 'accountant']).openapi({ description: 'Who wrote last; accountant means waiting on the client.' }) })
   .openapi('AccountantInboxItem');
 
 export const AccountantInboxSchema = z.object({ threads: z.array(AccountantInboxItemSchema), nextCursor: z.string().nullable() }).openapi('AccountantInbox');

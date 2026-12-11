@@ -173,6 +173,8 @@ async function deliverPush(deps: DispatchDeps, d: ClaimedAccountantMessageDelive
   if (!deps.push.enabled) return { status: 'SKIPPED', reason: 'NO_DEVICE', providerRef: null };
   // MUT-1711: a client who blocked the accountant gets nothing outside the app (a block exists only with ACCOUNTANT_THREADS).
   if (d.accountantUserId && (await deps.store.accountantMessages.blockedAmong(d.accountantUserId, [d.recipientUserId])).has(d.recipientUserId)) return { status: 'SKIPPED', reason: 'MUTED', providerRef: null };
+  // MUT-1712: a mute made after the send stops the push too.
+  if (d.accountantUserId && (await deps.store.accountantMessages.mutedAmong(d.accountantUserId, [d.recipientUserId])).has(d.recipientUserId)) return { status: 'SKIPPED', reason: 'MUTED', providerRef: null };
   // `contentId`: the reader's own row while one exists, so the push is exactly what it was (MUT-1711 snapshot test).
   const result = await deps.push.notifyUser(d.recipientUserId, { kind: 'accountant_message', vars: {}, data: { messageId: d.contentId }, momentId: 'push.accountant_message', eventKey: d.contentId }, deps.now);
   if (result.sent > 0) return { status: 'SENT', reason: null, providerRef: null };

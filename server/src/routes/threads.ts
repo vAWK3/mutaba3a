@@ -9,6 +9,7 @@ import type { Logger } from '../logger.js';
 import type { PushService } from '../push/service.js';
 import type { LedgerStore, UserLocale } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema } from '../schemas.js';
+import { clientSideOf } from '../support/kinds/accountant.js';
 import type { ThreadLimiters } from '../support/kinds/accountant-rules.js';
 import type { ThreadEvents } from '../support/kinds/events.js';
 import type { ThreadAccess } from '../support/kinds/policy.js';
@@ -125,6 +126,7 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
     authorName: m.authorKind === 'accountant' ? m.authorName : null,
     body: m.body,
     createdAt: m.createdAt.toISOString(),
+    ...(m.authorKind === 'accountant' && m.authorUserId === userId && m.sendId !== null ? { broadcast: true } : {}),
   });
 
   /** The thread as the caller sees it: the other side's messages after their read make it unread. */
@@ -150,7 +152,9 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
 
   async function detailOf(thread: ConversationThreadRecord, access: ThreadAccess, userId: string) {
     const messages = await store.support.messages(thread.id, { includeNotes: false });
-    return { ...(await summaryOf(thread, access, userId, messages)), messages: messages.filter((m) => m.kind === 'message').map((m) => messageView(m, userId)) };
+    const youBlocked = access.side === 'client' && thread.counterpartyUserId ? (await baseStore.accountantMessages.blockedAmong(thread.counterpartyUserId, [userId])).has(userId) : undefined;
+    const blocked = access.side === 'accountant' ? (await baseStore.accountantMessages.blockedAmong(userId, await clientSideOf(resolver, thread.organizationId))).size > 0 : undefined;
+    return { ...(await summaryOf(thread, access, userId, messages)), ...(blocked === undefined ? {} : { blocked }), ...(youBlocked === undefined ? {} : { youBlocked }), messages: messages.filter((m) => m.kind === 'message').map((m) => messageView(m, userId)) };
   }
 
   const retryAfterOf = (c: Context<AppEnv>) => (seconds: number) => c.header('Retry-After', String(seconds));
@@ -306,7 +310,15 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
       const rows = await store.support.listForAccountant({ accountantUserId: userId, organizationIds: books, limit: limit + 1, after });
       const page = rows.slice(0, limit);
       const names = await Promise.all(page.map((r) => baseStore.organizations.getById(r.thread.organizationId)));
-      const threads = page.map((r, i) => ({ id: r.thread.id, profileId: r.thread.organizationId, profileName: names[i]?.name ?? '', lastMessageAt: r.thread.lastMessageAt.toISOString(), unread: r.unread }));
+      const lasts = await Promise.all(page.map((r) => store.support.messages(r.thread.id, { includeNotes: false })));
+      const threads = page.map((r, i) => ({
+        id: r.thread.id,
+        profileId: r.thread.organizationId,
+        profileName: names[i]?.name ?? '',
+        lastMessageAt: r.thread.lastMessageAt.toISOString(),
+        unread: r.unread,
+        lastFrom: lasts[i]!.findLast((m) => m.kind === 'message')?.authorKind === 'accountant' ? ('accountant' as const) : ('client' as const),
+      }));
       const last = page.at(-1);
       return c.json({ threads, nextCursor: rows.length > page.length && last ? encodeCursor([last.unread, last.thread.lastMessageAt.toISOString(), last.thread.id]) : null }, 200);
     },

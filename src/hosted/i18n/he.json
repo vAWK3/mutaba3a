@@ -6686,9 +6686,27 @@
       "changePassword": "שינוי סיסמה",
       "itWasMe": "זה הייתי אני"
     },
+    "conv": {
+      "write": "כתבו הודעה",
+      "quiet": "ההתראה והמייל יישלחו ב-{time}",
+      "block": "חסימה",
+      "unblock": "ביטול החסימה",
+      "blockedToast": "הודעות מ-{name} נחסמו",
+      "undo": "ביטול",
+      "blockedFooter": "הודעות מ-{name} חסומות",
+      "ended": "הגישה הסתיימה",
+      "emptyAccountant": "אין עדיין שיחות",
+      "waiting": "ממתין ללקוח",
+      "notReaching": "ההודעות שלך לא מגיעות ללקוח הזה",
+      "notReachingChip": "לא מגיעות",
+      "broadcast": "נשלחה לכמה לקוחות",
+      "gone": "כבר אין לך גישה ל«{name}»",
+      "open": "שיחה"
+    },
     "msg": {
       "title": "הודעות",
       "tabs": {
+        "conversations": "שיחות",
         "scheduled": "מתוזמנות",
         "sent": "נשלחו",
         "templates": "תבניות"
@@ -6848,7 +6866,7 @@
         "unread": "לא נקראו",
         "more": "עוד",
         "back": "הודעות",
-        "mute": "מייל ו-WhatsApp",
+        "mute": "התראות ומייל",
         "mutes": "הודעות מרואה החשבון",
         "loadFailed": "הטעינה נכשלה",
         "gone": "ההודעה לא נמצאה"

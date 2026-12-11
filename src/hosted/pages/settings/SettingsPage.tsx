@@ -7,6 +7,7 @@ import { useMediaQuery } from '../../../lib/motion/mediaQuery';
 import type { HostedProfile } from '../../api/client';
 import { trackSettingsOpened } from '../../analytics/settingsAnalytics';
 import { LanguageControl } from '../../components/Brand';
+import { useConversationsOn } from '../../conversations/useConversations';
 import { YouAccountantMessagesRow } from '../../components/YouAccountantMessagesRow';
 import { RowGroup, RowNavLink } from '../../components/YouRows';
 import { useGetStarted } from '../../data/getStartedQueries';
@@ -38,6 +39,7 @@ const LIST_GROUPS = ['security', 'plan', 'notifications', 'privacy', 'ways', 'ab
 export function SettingsPage({ group, profile, search }: { group: SettingsGroup | null; profile: HostedProfile | null; search: YouSearch }) {
   const t = useT();
   const local = useIsLocalMode();
+  const conversationsOn = useConversationsOn();
   const profileId = profile?.id ?? null;
   const steps = useGetStarted();
   // MUT-1384 (AC14): the Help row carries the island's reply dot
@@ -79,7 +81,7 @@ export function SettingsPage({ group, profile, search }: { group: SettingsGroup 
             <Fragment key={g}>
               <GroupLink group={g} profileId={profileId} profile={profile} kept={kept} current={shown === g} />
               {/* MUT-1658 (ux R1, D8): what the person's accountants sent, after Notifications */}
-              {g === 'notifications' && !local && <YouAccountantMessagesRow />}
+              {g === 'notifications' && !local && !conversationsOn && <YouAccountantMessagesRow />}
             </Fragment>
           ))}
           <RowNavLink label={t('hosted.settings.help')} to={settingsPath(profileId, 'help')} search={kept} current={shown === 'help'} {...(helpDot ? { dot: { phase: helpDot, label: t('hosted.shell.attention') } } : {})} />
