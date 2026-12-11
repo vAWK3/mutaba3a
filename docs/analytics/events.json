@@ -753,6 +753,13 @@
         "cohort": { "type": "enum", "values": ["dec_2026", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
       }
     },
+    "coverage_ending_viewed": {
+      "emitters": ["portal"],
+      "description": "MUT-846: a co-owner's shared profile showed the line that its creator's plan is ending. Once per page view.",
+      "properties": {
+        "reason": { "type": "enum", "values": ["closing", "cancelling", "lapsing"], "description": "Why: the creator closed their account, cancelled, or their plan lapsed." }
+      }
+    },
     "pilot_end_mail_opened": {
       "emitters": ["portal"],
       "description": "MUT-1109 (epic MUT-1101, ADR-388): the portal opened from a pilot-end mail or the operator's WhatsApp link (`?pilot_mail=<stage>`). The server sends no events (ADR-090), so mails sent are counted from the notices the job writes, shown in Operator › Pilot ending. Once per page view. `cohort` is the operator-set slug, never personal.",

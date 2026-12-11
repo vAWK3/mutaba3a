@@ -21,6 +21,13 @@
 - Basel confirmed the accountant approved the December review packet (`docs/help/review/2026-12-accountant-review.md`). The 13 draft pages in `src/content/help/pages/` are now `published`.
 - `src/content/help/reviews.json` records the review (2026-12-11, reviewer `accountant`) for the 10 pages that cite tax rules, so `scripts/help-review` passes and their "last reviewed" date shows.
 - `forwardReceiptsByEmail.test.ts` now expects the page in the production build.
+## 2026-12-11 — Co-owners are warned when the creator's plan is ending (MUT-846, epic MUT-1368, ADR-512)
+- Basel 2026-12-11 (Jira 17118): MUT-839 won't do; the creator's plan covers a shared profile. When it is ending (the creator closes their account, cancels, or the plan lapses) every co-owner gets a mail (ar/en/he, `coowner-coverage-ending`, with the end day) and a butter line on the profile's Home until it is covered again. No mail while the creator's plan continues.
+- `billing/coverage-ending.ts`: pure `creatorCoverageEnding` (closing = deletion day or an earlier plan end; cancelling = every live plan set to end → the latest period end; lapsing = every live plan past due → period end + 7 days), `warnCoOwners` (idempotency key `coowner-coverage:<org>:<person>:<day>`, so a webhook and a reconcile never double it), `coverageEndingForProfile`. The Accountant plan never counts. No scheduler job: hooks on the account closing and on the Stripe sync's `onSubscriptionChanged` (webhooks only).
+- `GET /v1/me`: `profiles[].coverageEnding {reason, endsAt}` for a co-owner on a profile someone else created; absent otherwise. API 1.383.0-mut846 (additive).
+- Portal: `CoverageEndingLine` in Home's notices; analytics `coverage_ending_viewed {reason}`; i18n ar/en/he (Arabic is a draft until Basel or a native reviewer approves).
+- Tests: `billing/__tests__/coverage-ending.test.ts`, `CoverageEndingLine.test.tsx`; QA `portal.coverage-ending.line` (passed once on a vite dev server).
+- Files: server/src/billing/coverage-ending.ts, routes/account-closure.ts, routes/me.ts, app.ts, schemas.ts, email/*, src/hosted/components/CoverageEndingLine.tsx, qa/*.
 
 ## 2026-12-11 — The client starts a conversation; the accountant hears of a client's message; conversations in Your data (MUT-1732 = MUT-1427 S2b, epic MUT-1403, ADR-508)
 - Branch carries MUT-1711 (server) and MUT-1712 (portal) merged; merge order 1711 → 1712 → 1732. API 1.382.0-mut1732, analytics contract 2.108.0. No migration.
