@@ -5420,7 +5420,19 @@
         "active": "פעיל",
         "ended": "כבר לא משותף"
       },
+      "manager": {
+        "label": "לקוחות",
+        "mine": "הלקוחות שלי",
+        "all": "כל הלקוחות",
+        "partners": "שותפים",
+        "reassign": "העבר לקוחות",
+        "from": "מ",
+        "to": "אל",
+        "apply": "העבר",
+        "moved": "הועברו {count}"
+      },
       "cols": {
+        "manager": "אחראי",
         "customer": "לקוח",
         "state": "מצב",
         "receipts": "קבלות",

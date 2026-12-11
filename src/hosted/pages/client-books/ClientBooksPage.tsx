@@ -46,6 +46,9 @@ import { ClientDrawer } from './ClientDrawer';
 import { ClientNumbersRow, NumberRangesDrawer } from './ClientNumbers';
 import { changedByClientOf, registrationOf, sortRows, type DeskSort } from './clientIdentityRules';
 import { DeskList } from './DeskList';
+import { ManagerBar } from './ManagerBar';
+import { defaultScope, hasManagers, managerName, matchesScope, officeOf, type ManagerScope } from './managerRules';
+import { useManagerChoices } from '../../data/clientManagerQueries';
 import { CountCell, Lit, MatchHint } from './DeskCells';
 import { fullIdQuery, matchedFieldEvent, matchedValue, type MatchField } from './clientSearch';
 import { PAYROLL_FEATURE, monthCount, monthName } from '../employees/employeeRules';
@@ -83,6 +86,9 @@ export function ClientBooksPage() {
   const isPhone = useMediaQuery(PHONE_QUERY);
   const [today] = useState(() => new Date());
   const me = useMe();
+  // MUT-1552: an office member's desk: My clients | All clients (staff open on theirs), a Manager column, and a partner's pickers.
+  const office = officeOf(me);
+  const [scope, setScope] = useState<ManagerScope>(() => defaultScope(office?.role));
   const identityOn = clientIdentityOn(me);
   const summary = clientBooksOf(me);
   const [subscribing, setSubscribing] = useState(false);
@@ -114,6 +120,9 @@ export function ClientBooksPage() {
     () => buildDeskRows(books.data?.items ?? [], customers?.items ?? [], new Set(activatingKey ? activatingKey.split(',') : [])),
     [books.data, customers, activatingKey],
   );
+  const managed = office !== null && hasManagers(rows);
+  const isPartnerOfOffice = office?.role === 'OWNER';
+  const { choices: managers } = useManagerChoices(managed ? office.profileId : null);
   const goTo = (next: DeskSearch, replace = false) => void navigate({ to: '/client-books', search: next, replace });
   const closeDrawers = () => goTo({}, true);
   const customerRow = search.customer ? rows.find((row) => row.customer?.userId === search.customer) : undefined;
@@ -156,6 +165,7 @@ export function ClientBooksPage() {
         }}
       />
       {identityOn && rows.length > 0 && <ClientNumbersRow onEdit={() => goTo({ ranges: true })} />}
+      {managed && rows.length > 0 && <ManagerBar scope={scope} onScope={setScope} reassign={isPartnerOfOffice ? { choices: managers } : null} />}
       {approved && rows.length > 0 && <DeskChips rows={rows} filter={filter} onFilter={setFilter} />}
       {filingChips && vatItems && <FilingChips items={vatItems} filter={filing} onFilter={setFiling} />}
       {vatChips && vatItems && <VatChips items={vatItems} filter={vatFilter} onFilter={setVatFilter} />}
@@ -184,6 +194,7 @@ export function ClientBooksPage() {
             items={items}
             query={query}
             filter={approved ? filter : 'all'}
+            manager={managed ? { scope, userId: me.user.id, choices: managers } : null}
             vatBy={vatBy}
             vatFilter={vatChips ? vatFilter : 'all'}
             filing={filingChips ? filing : 'all'}
@@ -200,7 +211,7 @@ export function ClientBooksPage() {
       </QueryView>
       {search.newCustomer && approved && <AddCustomerDrawer onClose={closeDrawers} />}
       {vatRow?.client && vatBy?.has(vatRow.client.profileId) && <VatPeriodDrawer profileId={vatRow.client.profileId} name={vatRow.name} item={vatBy?.get(vatRow.client.profileId)} onClose={closeDrawers} />}
-      {clientRow?.client && <ClientDrawer key={clientRow.key} row={clientRow} onClose={closeDrawers} />}
+      {clientRow?.client && <ClientDrawer key={clientRow.key} row={clientRow} onClose={closeDrawers} manager={managed ? { choices: managers, canEdit: isPartnerOfOffice } : null} />}
       {identityOn && search.ranges && <NumberRangesDrawer onClose={closeDrawers} />}
       {contactRow?.client && <ClientContactDrawer key={contactRow.key} row={contactRow} onClose={closeDrawers} />}
       {customerRow?.customer && <CustomerDrawer key={customerRow.key} row={customerRow} pane={search.pane} onClose={closeDrawers} onPane={(pane) => goTo({ customer: search.customer!, ...(pane ? { pane } : {}) }, true)} />}
@@ -375,6 +386,8 @@ interface TableProps {
   items: DeskRow[];
   query: string;
   filter: DeskFilter;
+  /** MUT-1552: an office member's desk: the My clients | All clients scope and the names for the Manager column. */
+  manager: { scope: ManagerScope; userId: string; choices: ReadonlyArray<{ userId: string; name: string }> } | null;
   vatBy: ReadonlyMap<string, ClientVat> | null;
   vatFilter: VatFilter;
   filing: FilingFilter;
@@ -404,7 +417,7 @@ function hintOf(row: DeskRow, field: MatchField | undefined, onColumn: ReadonlyS
   return matchedValue(row.client, field);
 }
 
-function ClientBooksTable({ identity, onClient, items, query, filter, vatBy, vatFilter, filing, isPhone, now, onContact, onVat, onSubscribe, onOpen }: TableProps) {
+function ClientBooksTable({ identity, onClient, items, query, filter, manager, vatBy, vatFilter, filing, isPhone, now, onContact, onVat, onSubscribe, onOpen }: TableProps) {
   const { t, language } = useLanguage();
   const tp = useTp();
   // MUT-1412: the table sorts by No. or Client name on a tap of the header; a second tap returns to the desk's own order.
@@ -427,12 +440,13 @@ function ClientBooksTable({ identity, onClient, items, query, filter, vatBy, vat
     const shown = items.filter(
       (row) =>
         matchesDeskFilter(row, filter) &&
+        (manager === null || matchesScope(row, manager.scope, manager.userId)) &&
         matchOf.has(row.key) &&
         (vatFilter === 'all' || matchesVatFilter(row.client ? vatBy?.get(row.client.profileId) : undefined, vatFilter)) &&
         (filing === 'all' || matchesFiling(row.client ? vatBy?.get(row.client.profileId) : undefined, filing)),
     );
     return sort === 'urgency' ? sortByUrgency(shown, vatBy, now) : sortRows(shown, sort);
-  }, [items, matchOf, filter, vatBy, vatFilter, filing, now, sort]);
+  }, [items, matchOf, filter, manager, vatBy, vatFilter, filing, now, sort]);
   const searched = query.trim() !== '';
   const lookingUp = idQuery !== null && !localHit && online && lookup.isFetching;
   const idOffline = idQuery !== null && !localHit && !online;
@@ -575,6 +589,20 @@ function ClientBooksTable({ identity, onClient, items, query, filter, vatBy, vat
                   </>
                 );
               },
+            },
+          ] satisfies Column<DeskRow>[])
+        : []),
+      ...(manager
+        ? ([
+            {
+              key: 'manager',
+              header: t('hosted.desk.cols.manager'),
+              cell: (row) =>
+                row.client && row.state !== 'ended' && !needsPlan(row.client) ? (
+                  <bdi dir="auto" data-testid="desk-manager">{managerName(manager.choices, row.client.managerUserId) ?? t('hosted.desk.manager.partners')}</bdi>
+                ) : (
+                  <span className="hp-muted">—</span>
+                ),
             },
           ] satisfies Column<DeskRow>[])
         : []),
@@ -734,7 +762,7 @@ function ClientBooksTable({ identity, onClient, items, query, filter, vatBy, vat
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `tp` follows `t`; `itemOf` closes over `vatBy`
-    [t, tp, language, onSubscribe, onOpen, onContact, vatBy, onVat, now, payslips, matchOf, searched, identity, onClient, sort],
+    [t, tp, language, onSubscribe, onOpen, onContact, vatBy, onVat, now, payslips, matchOf, searched, identity, onClient, sort, manager],
   );
   if (rows.length === 0) return <p className="hp-muted" role="status">{lookingUp ? t('hosted.desk.lookingUp') : idOffline ? t('hosted.taxIdentity.offline') : query.trim() ? t('hosted.clientBooks.searchEmpty', { query: query.trim() }) : t('hosted.desk.noMatch')}</p>;
   if (isPhone) return <DeskList rows={rows} vatBy={vatBy} now={now} label={t('hosted.clientBooks.title')} onContact={onContact} payslips={payslips} hints={new Map(rows.map((row) => [row.key, searched ? hintOf(row, matchOf.get(row.key)) : null]))} />;
@@ -745,6 +773,7 @@ function ClientBooksTable({ identity, onClient, items, query, filter, vatBy, vat
       rowKey={(row) => row.key}
       label={t('hosted.clientBooks.title')}
       rowClassName={(row) => rowClass(row, itemOf(row), now)}
+      rowAttrs={(row) => ({ 'data-client-row': row.client?.profileId ?? row.key })}
     />
   );
 }

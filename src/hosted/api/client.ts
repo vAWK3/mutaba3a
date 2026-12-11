@@ -1748,6 +1748,10 @@ export const api = {
   clientNumbering: (signal?: AbortSignal) => request<ClientNumbering>('GET', '/v1/clients/numbering', { signal }),
   setClientNumbering: (body: UpdateClientNumberingRequest) => request<ClientNumbering>('PUT', '/v1/clients/numbering', { body }),
   removeClientBook: (profileId: string) => request<void>('DELETE', `/v1/clients/${encodeURIComponent(profileId)}`),
+  // MUT-1549 (ADR-512 d4): an office partner names a client's account manager, or moves one member's clients to another.
+  setClientManager: (profileId: string, managerUserId: string | null) =>
+    request<{ profileId: string; managerUserId: string | null }>('PUT', `/v1/clients/${encodeURIComponent(profileId)}/manager`, { body: { managerUserId } }),
+  reassignClientManagers: (body: { fromUserId: string; toUserId: string | null }) => request<{ moved: number }>('POST', '/v1/clients/manager-reassign', { body }),
   // MUT-762 (desk v2): the accountant's own phone note for a client, and the person's own phone. Both answer 422 VALIDATION_FAILED for a bad number.
   setClientContactPhone: (profileId: string, contactPhone: string | null) =>
     request<{ contactPhone: string | null }>('PATCH', `/v1/clients/${encodeURIComponent(profileId)}`, { body: { contactPhone } }),

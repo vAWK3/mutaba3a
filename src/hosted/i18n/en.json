@@ -5288,7 +5288,19 @@
         "active": "Active",
         "ended": "No longer shared"
       },
+      "manager": {
+        "label": "Clients",
+        "mine": "My clients",
+        "all": "All clients",
+        "partners": "Partners",
+        "reassign": "Move clients",
+        "from": "From",
+        "to": "To",
+        "apply": "Move",
+        "moved": "{count} moved"
+      },
       "cols": {
+        "manager": "Manager",
         "customer": "Client",
         "state": "State",
         "receipts": "Receipts",

@@ -13,6 +13,7 @@ import { isProfilePagePath, isYouPath } from '../shell/youRoutes';
 import { useProfileDrawers } from '../shell/ProfileDrawers';
 import { MeProvider, ProfileProvider, meQuery, useMe } from './me';
 import { isAccountantRole } from '../pages/client-books/clientBooksRules';
+import { officeOf } from '../pages/client-books/managerRules';
 import { useLostAccess } from './lostAccess';
 import { useIsLocalMode, useMode } from './mode';
 import { WelcomePage } from '../pages/auth/WelcomePage';
@@ -142,7 +143,8 @@ export function HomeRedirect() {
   const me = useMe();
   const overlay = pickShellOverlay(useSearch({ strict: false }) as Record<string, unknown>);
   // An accountant lands on the desk; their own books sit behind the desk's "My books". A mail's drawer link keeps its profile.
-  if (isAccountantRole(me) && Object.keys(overlay).length === 0) return <Navigate to="/client-books" replace />;
+  // MUT-1552: an office member lands on the desk as well, whatever their role; the office is one of their profiles.
+  if ((isAccountantRole(me) || officeOf(me) !== null) && Object.keys(overlay).length === 0) return <Navigate to="/client-books" replace />;
   return <FirstProfileRedirect to="" />;
 }
 
