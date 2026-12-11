@@ -7,7 +7,8 @@ test('Open an item in the wide drawer, walk with › and J, confirm with Enter',
   const api = new ReviewApi();
   await step('Open To review and the first receipt', async () => {
     await api.open(page);
-    await page.getByRole('button', { name: `Receipt ${PARTIES[0]}` }).click();
+    // MUT-1491, MUT-1630: the list is grouped by its question, so the one asking Income or expense comes first
+    await page.getByRole('button', { name: /^Receipt / }).first().click();
     await expect(page.getByText('1 of 4')).toBeVisible();
   });
   await step('Press › then K', async () => {
