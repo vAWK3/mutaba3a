@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — Events for the pilot read: document issued, refusals by code, receipt filed, uniform file; receipt_ai_read defined (MUT-1695, epic MUT-1101, contract 2.95.0)
+- New events (portal, and the phone where the flow exists): `document_issued` (`doc_type`, `allocation` api|manual|none), `document_issue_refused` (`doc_type`, `code` from a closed list of server reasons, else `other`), `receipt_filed` (`to` review|expense; a receipt that arrives by email is the server's and is not counted), `uniform_file_downloaded` (portal only).
+- `serverEvents` (new top-level key) documents `receipt_ai_read`, which the API already sent (MUT-1018, production API only). It is not an app event: `events` still refuses a server emitter (ADR-090). The test holds the documented fields to the API's sender.
+- Portal emitters: `IssueDocumentDrawer` (issued, refused), `receiptUpload.ts` (filed), `UniformFileExport`.
+- Not done here: the phone's emitters (the Flutter builder, same contract); expense source values beyond email|upload (scan, statement, Claude) are not in `expense_recorded.source` yet; the defined-but-never-seen list from MUT-1644 is ticketed per event, not checked here.
+- Files: `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`, `src/hosted/analytics/portalAnalytics.ts`, `components/IssueDocumentDrawer.tsx`, `data/receiptUpload.ts`, `pages/invoicing/UniformFileExport.tsx`, tests.
+
 ## 2026-12-11 — The recap sheet at 7 days (MUT-1697 M1, epic MUT-1101; behind PILOT_END)
 - Portal: `notice.pilot_recap` as a drawer over Home, once per person (the ledger, MUT-1696). Title is the Home line's sentence for the stage (`usePilotNoticeText`, extracted from `PilotEndLine`); the person's numbers in the figure type; the creator gets Choose a plan (the line's own `openUpgrade` path, answer `accept`) and Later; a co-owner gets "Managed by {name}" and Done (the shared recap, `sharedPilotRecap`). Esc, scrim and Done answer `ignored`. Entrance: the drawer's own (pilot-sheet), rows rising 50 ms apart; reduced motion shows the final pose. No new copy, all strings shipped (ar, en, he).
 - `pilot_recap_viewed` carries `place: sheet` once per opening (contract 2.94.0). Needs the `moments` feature: without the arbiter there is no ledger, so no sheet.
