@@ -66,7 +66,7 @@ test('Add income, Received: amount, client and method go to the server, and the 
     await pickClient(page, 'Client (optional)', 'Client 1');
     await drawer.getByRole('button', { name: /More details/ }).click();
     await drawer.getByRole('radio', { name: 'Bank transfer' }).click();
-    await expect(drawer.getByLabel('Date')).toHaveValue(todayInJerusalem());
+    await expect(drawer.getByLabel('Date', { exact: true })).toHaveValue(todayInJerusalem());
   });
 
   await step('Save income', async () => {
@@ -188,7 +188,7 @@ test('Add income dated more than ten years back is refused at the date field, no
     await drawer.getByLabel('Amount').fill('1,200');
     await pickClient(page, 'Client (optional)', 'Client 1');
     await drawer.getByRole('button', { name: /More details/ }).click();
-    await drawer.getByLabel('Date').fill('2001-03-04');
+    await drawer.getByLabel('Date', { exact: true }).fill('2001-03-04');
   });
 
   await step('Save income; the server refuses the date as more than ten years ago', async () => {
@@ -202,7 +202,7 @@ test('Add income dated more than ten years back is refused at the date field, no
   await step('The drawer stays open with the entry as typed', async () => {
     await expect(drawer).toBeVisible();
     await expect(drawer.getByLabel('Amount')).toHaveValue('1,200');
-    await expect(drawer.getByLabel('Date')).toHaveValue('2001-03-04');
+    await expect(drawer.getByLabel('Date', { exact: true })).toHaveValue('2001-03-04');
   });
 });
 
@@ -410,12 +410,12 @@ test('An Owed entry’s date is changed from the Owed list; the Date column show
     await expect(page).toHaveURL(new RegExp(`income=${owed.id}`));
     await expect(drawer).toBeVisible();
     await expect(drawer.getByText('Due Nov 15, 2026 — stays as it is')).toBeVisible();
-    await expect(drawer.getByLabel('Date')).toHaveValue('2026-10-08');
+    await expect(drawer.getByLabel('Date', { exact: true })).toHaveValue('2026-10-08');
     await expect(drawer.getByLabel('Amount')).toHaveCount(0);
   });
 
   await step('Pick a date last month and save', async () => {
-    await drawer.getByLabel('Date').fill('2026-09-20');
+    await drawer.getByLabel('Date', { exact: true }).fill('2026-09-20');
     await drawer.getByRole('button', { name: 'Save' }).click();
     await expect(drawer).toHaveCount(0);
     await expect(page).not.toHaveURL(/income=/);
@@ -521,18 +521,18 @@ test('An Owed entry moves past its due date and the due date moves with it; ten 
   await step('Open the Owed entry (due Nov 15, 2026)', async () => {
     await api.open(page, `/p/${OFFICE_A}/receivables?income=${owed.id}`);
     await expect(drawer.getByText('Due Nov 15, 2026 — stays as it is')).toBeVisible();
-    await expect(drawer.getByLabel('Date')).toHaveAttribute('max', ceilingOf(todayInJerusalem()));
+    await expect(drawer.getByLabel('Date', { exact: true })).toHaveAttribute('max', ceilingOf(todayInJerusalem()));
   });
 
   await step('Type a day more than ten years ahead and save', async () => {
-    await drawer.getByLabel('Date').fill(dayAfter(ceilingOf(todayInJerusalem())));
+    await drawer.getByLabel('Date', { exact: true }).fill(dayAfter(ceilingOf(todayInJerusalem())));
     await drawer.getByRole('button', { name: 'Save' }).click();
     await expect(drawer.getByText(/The date can.t be more than ten years ahead/)).toBeVisible();
     expect(api.calls('PATCH', /^\/v1\/income\//)).toHaveLength(0);
   });
 
   await step('Type 2026-12-01 and save', async () => {
-    await drawer.getByLabel('Date').fill('2026-12-01');
+    await drawer.getByLabel('Date', { exact: true }).fill('2026-12-01');
     await expect(drawer.getByText('Due Jan 15, 2027 — moves with the new date')).toBeVisible();
     await drawer.getByRole('button', { name: 'Save' }).click();
     await expect(drawer).toHaveCount(0);
@@ -547,19 +547,19 @@ test('A date changed on another device is refused on Save; the drawer refills wi
 
   await step('Open the Owed entry; meanwhile it is re-dated elsewhere', async () => {
     await api.open(page, `/p/${OFFICE_A}/receivables?income=${owed.id}`);
-    await expect(drawer.getByLabel('Date')).toHaveValue('2026-10-08');
+    await expect(drawer.getByLabel('Date', { exact: true })).toHaveValue('2026-10-08');
     api.redatedElsewhere(owed.id, '2026-10-05');
   });
 
   await step('Pick a day and save: refused, and the other device’s day is shown', async () => {
-    await drawer.getByLabel('Date').fill('2026-09-30');
+    await drawer.getByLabel('Date', { exact: true }).fill('2026-09-30');
     await drawer.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('alert')).toContainText('This changed elsewhere');
-    await expect(drawer.getByLabel('Date')).toHaveValue('2026-10-05');
+    await expect(drawer.getByLabel('Date', { exact: true })).toHaveValue('2026-10-05');
   });
 
   await step('Pick the day again and save: it goes through at the new version', async () => {
-    await drawer.getByLabel('Date').fill('2026-09-30');
+    await drawer.getByLabel('Date', { exact: true }).fill('2026-09-30');
     await drawer.getByRole('button', { name: 'Save' }).click();
     await expect(drawer).toHaveCount(0);
     expect(api.last('PATCH', /^\/v1\/income\//)?.headers['if-match']).toBe('2');

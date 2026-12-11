@@ -900,7 +900,7 @@ test('The FAQ asks in the page order and answers receipts read, the accountant a
       await open(entry.q);
       await expect(page.getByText(entry.a)).toBeVisible();
     }
-    await expect(faq).toContainText('you check them before saving');
+    await expect(faq).toContainText('you check it before saving');
     await expect(faq).toContainText('Supplier bills show what is due');
     await expect(faq).toContainText('Invite them by email to read a profile');
     await expect(faq).toContainText('two-step sign-in');

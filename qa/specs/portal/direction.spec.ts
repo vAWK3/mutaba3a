@@ -187,10 +187,11 @@ test('Hebrew: sign-in is right to left, the switch offers all three languages in
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   });
 
-  await step('The switch reads عربي · עברית · EN, with Hebrew pressed', async () => {
-    const buttons = page.getByRole('group').locator('button[lang]');
-    await expect(buttons).toHaveText(['عربي', 'עברית', 'EN']);
-    await expect(page.getByRole('button', { name: 'עברית' })).toHaveAttribute('aria-pressed', 'true');
+  // MUT-1577, MUT-1626: the language control is a radio group of endonyms
+  await step('The language control reads العربية · עברית · English, with Hebrew chosen', async () => {
+    const options = page.getByRole('radiogroup', { name: 'שפה' }).getByRole('radio');
+    await expect(options).toHaveText(['العربية', 'עברית', 'English']);
+    await expect(page.getByRole('radio', { name: 'עברית' })).toHaveAttribute('aria-checked', 'true');
   });
 
   await step('Type an email: the fields are left to right and sit on the right', async () => {

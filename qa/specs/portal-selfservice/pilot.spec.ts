@@ -16,7 +16,7 @@ const DAY = 86_400_000;
 const longDay = (iso: string) => new Intl.DateTimeFormat('en', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso));
 
 async function openBilling(page: Page) {
-  await openYou(page, 'account');
+  await openYou(page, 'plan');
   await youRow(page, 'Billing').click();
   return page.getByRole('dialog', { name: 'Billing' });
 }
