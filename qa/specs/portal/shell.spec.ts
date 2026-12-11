@@ -454,7 +454,7 @@ test('an account with no profile yet is offered New profile and Sign out', { tag
 });
 
 test('once firm features are on, home shows one note that Dismiss keeps gone, in English and Arabic', { tag: '@portal.shell.firm-enabled-banner' }, async ({ page, step }) => {
-  const TEXT = "Firm features are on for Khatib Law.";
+  const TEXT = "Team is on for Khatib Law.";
   const api = new FakeApi({ profiles: [{ ...office(OFFICE_A, 'Khatib Law'), firm: true }, { ...office(OFFICE_B, 'Sader Office'), firm: true }] });
 
   await step('Sign in to the firm profile: home shows the note', async () => {
@@ -477,7 +477,7 @@ test('once firm features are on, home shows one note that Dismiss keeps gone, in
   await step('In Arabic, on the other firm profile: right to left, and the note in Arabic', async () => {
     await api.open(page, `/p/${OFFICE_B}`, 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(page.getByRole('note').filter({ hasText: 'ميزات المكتب مفعّلة لملف Sader Office' })).toBeVisible();
+    await expect(page.getByRole('note').filter({ hasText: 'الفريق مفعّل لملف Sader Office' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'إغلاق' })).toBeVisible();
   });
 });

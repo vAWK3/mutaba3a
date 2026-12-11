@@ -117,7 +117,7 @@ function Loaded({ work, edited, section, search }: { work: HostedProfile; edited
         </header>
         <RowGroup>
           {rows.map((row) => (
-            <PageRow key={row.kind === 'section' ? row.id : 'firm'} row={row} work={work} edited={edited} kept={kept} current={row.kind === 'section' && row.id === shown && !(narrow && section === null)} value={row.kind === 'section' ? valueOf(row.id) : undefined} />
+            <PageRow key={row.kind === 'section' ? row.id : 'team'} row={row} work={work} edited={edited} kept={kept} current={row.kind === 'section' && row.id === shown && !(narrow && section === null)} value={row.kind === 'section' ? valueOf(row.id) : undefined} />
           ))}
         </RowGroup>
       </nav>
@@ -141,7 +141,7 @@ function Loaded({ work, edited, section, search }: { work: HostedProfile; edited
 
 function PageRow({ row, work, edited, kept, current, value }: { row: ProfilePageRow; work: HostedProfile; edited: HostedProfile; kept: Record<string, unknown>; current: boolean; value?: string }) {
   const t = useT();
-  if (row.kind === 'firm') return <RowNavLink label={t('hosted.profilePage.sections.firm')} to={`/p/${edited.id}/firm`} />;
+  if (row.kind === 'team') return <RowNavLink label={t('hosted.profilePage.sections.firm')} to={`/p/${edited.id}/firm`} />;
   // The Employees row carries Basel's Claude Design icon (MUT-1404); the other sections' rows carry none.
   const lead =
     row.id === 'employees' ? (

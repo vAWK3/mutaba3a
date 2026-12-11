@@ -3,6 +3,14 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — Portal wording and the business Team section (MUT-961, epic MUT-1368, ADR-512)
+- Stacked on `feature/mut-959-team-access` (9931b7cb0); MUT-960 (retire the firm switch) is still the Opus builder's, so `firm` and the operator Firm pages are untouched.
+- The profile settings page's Firm row and the chip's Firm entry are **Team** (ar «الفريق», he צוות); `maySeeFirmPage` → `maySeeTeamPage`, which also opens for a Business owner whose profile has `team` (the owner's `team_access`) where no role applies; `/p/:id/firm` keeps working. Row kind `firm` → `team`.
+- Labels: «Managed by the firm» → «Connected to Malafat»; the banner, Leave, the seat-limit notice and the sections label say Team / plan instead of Firm; the sign-up plan rows say co-owners (members already came from `limits.members`). Arabic is a draft until Basel or a native reviewer approves.
+- Portal copy of the server's `TEAM_ACCESS_REQUIRED` (959) added to `serverErrorCodes.ts`.
+- Tests: roleAccess, members, VAT, FirmOnBanner suites updated; QA portal.members / profile / profiles / plans / shell specs re-run green on a vite dev server. The full `src/hosted` suite had one failure from before this ticket (AccountantMessages "mutes one accountant", MUT-1712 renamed its label).
+- Files: src/hosted/data/roleAccess.ts, pages/profile/*, shell/profileSwitch.ts, i18n/*.json, api/serverErrorCodes.ts, qa/*.
+
 ## 2026-12-11 — Team access is the owner's flag; Business has 2 members, Firm 3 co-owners, an Accountant limits row (MUT-959, epic MUT-1368, ADR-512)
 - API 1.383.0-mut959, analytics contract 2.109.0. Migration `20261211180000_mut959_team_access_for_firm_owners` grants `team_access` to the owner of every profile with `firmEnabledAt` (idempotent; reopens a revoked grant).
 - `team_access` joins FEATURES (operator's per-user switch; copy `hosted.operator.features.team_access.*` ar/en/he, Arabic draft until reviewed). `firm.ts` `teamFeaturesOn` = Malafat roster, or a non-personal profile with `firmEnabledAt` (until MUT-960) or `ownerTeamAccess`. `Organization.ownerTeamAccess` is not a column: `withOwnerTeamAccess` reads the owners' grants (auth middleware once per request, /v1/me and the profile routes, the stores' locked re-checks in both stores).

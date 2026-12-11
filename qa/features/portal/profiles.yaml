@@ -80,7 +80,7 @@ features:
     expect:
       - New profile is aria-disabled with "You've used 6 of 6 profiles" and opens nothing
       - The Malafat firm's row is not a button and reads "Managed in Malafat. Change it there."; New profile is aria-disabled there too
-      - The link opens the firm's page on Details as facts ("Managed by the firm"), with no form
+      - The link opens the firm's page on Details as facts ("Connected to Malafat"), with no form
   - id: firm-request
     title: The owner of a Business profile asks for firm features from its Details page; it then reads Requested, and a Personal profile never offers it (MUT-300)
     tier: secondary
