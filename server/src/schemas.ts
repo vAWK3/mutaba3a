@@ -79,23 +79,8 @@ export const OrganizationSchema = z
   })
   .openapi('Organization');
 
-/**
- * MUT-300 (ADR-099): the organization as the operator sees it, with the firm
- * switch. Only admin routes answer with it: the firm block names the
- * requesting user, so Malafat's `/v1/integration` keeps the plain
- * `Organization`. Additive since 1.41.0-mut300.
- */
-export const AdminOrganizationSchema = OrganizationSchema.extend({
-  firm: z
-    .object({
-      /** Firm features are on from this instant; null = off. */
-      enabledAt: z.string().datetime().nullable(),
-      /** The owner's pending request; null when none is pending. */
-      requestedAt: z.string().datetime().nullable(),
-      requestedByUserId: z.string().uuid().nullable(),
-    })
-    .openapi('OrganizationFirm'),
-}).openapi('AdminOrganization');
+/** MUT-300 (ADR-099): the organization as the admin routes answer it. MUT-960 removed its firm block (the flag is retired). */
+export const AdminOrganizationSchema = OrganizationSchema.extend({}).openapi('AdminOrganization');
 
 /** MUT-300 (ADR-099): a member's role in a firm. Read only while the organization's firm features are on. */
 export const MembershipRoleSchema = z.enum(['OWNER', 'BOOKKEEPER', 'SUBMITTER']).openapi('MembershipRole');
@@ -106,8 +91,9 @@ export const OrganizationMemberSchema = z
   .openapi('OrganizationMember');
 
 /**
- * MUT-300 (eng review D4): turn firm features on in place, or off. `ownerUserIds` names an operator firm's owners
- * (at least one, each already a member; 422 without); it is ignored on an owned profile, whose owner is the OWNER.
+ * MUT-300 (eng review D4), MUT-960: the admin team switch (scripts and QA seeds), named `firmEnabled` from the retired
+ * firm flag. On an owned Business profile it grants or revokes the owner's `team_access`; `ownerUserIds` names an
+ * operator firm's owners (at least one, each already a member; 422 without) and is ignored on an owned profile.
  */
 export const UpdateOrganizationRequestSchema = z
   .union([
@@ -117,28 +103,6 @@ export const UpdateOrganizationRequestSchema = z
   .openapi('UpdateOrganizationRequest');
 
 export const OrganizationResponseSchema = z.object({ organization: AdminOrganizationSchema }).openapi('OrganizationResponse');
-
-/** MUT-300: one pending request for firm features, as the operator lists them. */
-export const FirmRequestSchema = z
-  .object({
-    organizationId: z.string().uuid(),
-    name: z.string(),
-    requestedAt: z.string().datetime(),
-    requestedByUserId: z.string().uuid(),
-    requestedByEmail: z.string().nullable(),
-    /** True on a profile a person owns (enabled in place, D4); false on an operator firm. */
-    owned: z.boolean(),
-  })
-  .openapi('FirmRequest');
-
-export const FirmRequestListSchema = z
-  .object({ data: z.array(FirmRequestSchema), nextCursor: z.string().nullable() })
-  .openapi('FirmRequestList');
-
-/** MUT-300: what POST /v1/profiles/{profileId}/firm-request answers, the first time and on every repeat. */
-export const FirmRequestResponseSchema = z
-  .object({ firmRequest: z.object({ requestedAt: z.string().datetime() }) })
-  .openapi('FirmRequestResponse');
 
 /** Never includes the secret or its hash. */
 export const ApiKeySummarySchema = z
@@ -322,7 +286,7 @@ export const AuditListSchema = z.object({ events: z.array(AuditEventSchema) }).o
 const ProfilePlanTierSchema = z.enum(['FREELANCER', 'SOLO', 'BUSINESS', 'FIRM']);
 /**
  * MUT-1724 (ADR-512 §13.2): what can cover a profile: the profile plans plus ACCOUNTANT (the subscriber's own Business
- * profiles only). Additive since 1.384.0-mut1724.
+ * profiles only). Additive since 1.385.0-mut1724.
  */
 const CoveringTierSchema = z.enum([...ProfilePlanTierSchema.options, 'ACCOUNTANT']);
 
@@ -716,7 +680,7 @@ export const BillingUsageSchema = z
   .object({
     month: z.string().openapi({ example: '2026-12', description: 'The Asia/Jerusalem calendar month (YYYY-MM).' }),
     resetsOn: z.string().openapi({ example: '2027-01-01', description: 'The day the monthly meters start again.' }),
-    plan: z.enum(['starter', 'solo', 'business', 'firm', 'accountant', 'freelancer', 'malafat', 'none']).openapi({ description: 'The plan the limits are read from: the payer’s (`none` when nothing covers them). `accountant` since 1.384.0-mut1724.' }),
+    plan: z.enum(['starter', 'solo', 'business', 'firm', 'accountant', 'freelancer', 'malafat', 'none']).openapi({ description: 'The plan the limits are read from: the payer’s (`none` when nothing covers them). `accountant` since 1.385.0-mut1724.' }),
     meters: z.array(
       z.object({
         meter: z.enum(['documents', 'scans']),
@@ -1622,24 +1586,29 @@ export const HostedProfileSchema = z
     type: z.enum(['PERSONAL', 'BUSINESS']).nullable(),
     /** MUT-182: send as If-Match on PATCH /v1/profiles/{id}. */
     version: z.number().int().min(1),
-    /** MUT-300 (ADR-099): true while an operator has firm features on for this profile, owned or not. Additive since 1.41.0-mut300. */
+    /** MUT-300 (ADR-099). Deprecated by MUT-960 (ADR-512): the firm flag is retired, and this repeats `team` for older clients until it is removed. */
     firm: z.boolean(),
     /**
      * MUT-959 (ADR-512): team features are on here: roles, invitations and members (the owner's `team_access`, a
-     * Malafat roster, or a firm until MUT-960 retires `firm`). Never on a personal profile. Additive since 1.383.0-mut959.
+     * Malafat roster, or an operator firm). Never on a personal profile. Additive since 1.383.0-mut959.
      */
     team: z.boolean(),
+    /**
+     * MUT-960 (ADR-512): a business profile (anything but a Personal one): the books-grade fields (VAT, the allocation
+     * number, vendor VAT defaults) are its own, for every member. Replaces `firm` for those. Additive since 1.384.0-mut960.
+     */
+    business: z.boolean(),
     /** MUT-596: true for a firm whose members Malafat syncs (MUT-594): its name, members, clients and income are Malafat's, even for a partner who owns it. Additive since 1.113.0-mut596. */
     managedInMalafat: z.boolean(),
     /** MUT-300: the caller's role while `firm` is true; null otherwise. Additive since 1.41.0-mut300. MUT-305 (R1): also on a firm whose members Malafat syncs, since roles apply there. */
     role: MembershipRoleSchema.nullable(),
-    /** MUT-307: the firm requires approval of submitters' expenses (team features on and the owner's switch on). Additive since 1.290.0-mut307. */
+    /** MUT-307: a submitter's expense waits for approval here (the owner's switch; MUT-960: a per-profile setting). Additive since 1.290.0-mut307. */
     requireApproval: z.boolean(),
     /** MUT-312: every month up to and including this one (YYYY-MM) is closed; null when none. Additive since 1.291.0-mut312. */
     closedThroughMonth: z.string().nullable(),
-    /** MUT-300: the owner's pending request for firm features; null when none is pending, and always null for anyone but the owner. Additive since 1.41.0-mut300. */
+    /** MUT-300. Deprecated by MUT-960: the firm request is retired; always null until it is removed. */
     firmRequestedAt: z.string().datetime().nullable(),
-    /** MUT-373 (design review DR13): who asked for firm features, with `firmRequestedAt`; `name` null when unknown (no display name, or they left). Additive since 1.43.0-mut373. */
+    /** MUT-373 (design review DR13). Deprecated by MUT-960: always null until it is removed. */
     firmRequestedBy: z.object({ userId: z.string().uuid(), name: z.string().nullable() }).nullable(),
     /** MUT-788: when the profile was created; the portal's Get-started card shows for 14 days from it. */
     createdAt: z.string().datetime(),
@@ -3243,8 +3212,6 @@ export const OperatorAccountSchema = UserSummarySchema.extend({
       personal: z.boolean(),
       /** A profile they created (billing follows the creator, MUT-358); false on a firm they belong to or a co-owned one. */
       owned: z.boolean(),
-      firmEnabledAt: z.string().datetime().nullable(),
-      firmRequestedAt: z.string().datetime().nullable(),
       /** As /v1/me reports it for this profile. */
       billing: BillingEntitlementSchema,
     }),
@@ -3283,33 +3250,6 @@ export const OperatorCreateBillingGrantRequestSchema = z
   .object({ tier: BillingTierSchema, reason: z.string().trim().min(1).max(200), expiresAt: z.string().datetime().optional(), ...PilotGrantFields })
   .strict()
   .openapi('OperatorCreateBillingGrantRequest');
-
-/** MUT-462 (16A): the pending firm requests, as /admin/v1/firm-requests lists them, and when the step-up lapses. */
-export const OperatorFirmRequestListSchema = FirmRequestListSchema.extend({ stepUpUntil: z.string().datetime().nullable() }).openapi('OperatorFirmRequestList');
-
-/** MUT-462 (16A, outside finding O7): one pending request and the people the operator may name as owners. */
-export const OperatorFirmRequestDetailSchema = z
-  .object({
-    request: FirmRequestSchema,
-    members: z.array(
-      z.object({
-        userId: z.string().uuid(),
-        email: z.string(),
-        displayName: z.string(),
-        role: z.enum(['OWNER', 'BOOKKEEPER', 'SUBMITTER']),
-        /** A disabled or waiting member can't be named an owner who signs in: the console shows them inert. */
-        status: UserStatusSchema,
-      }),
-    ),
-    stepUpUntil: z.string().datetime().nullable(),
-  })
-  .openapi('OperatorFirmRequestDetail');
-
-/** MUT-462: enable firm features for a pending request. `ownerUserIds` names an operator firm's owners (an owned profile keeps its own). */
-export const OperatorEnableFirmRequestSchema = z
-  .object({ ownerUserIds: z.array(z.string().uuid()).max(50).optional() })
-  .strict()
-  .openapi('OperatorEnableFirmRequest');
 
 /** MUT-461 (design 4A): the admin route's `{ user }`, plus what the disable ended, for the result's own counts. */
 export const OperatorAccountStatusResponseSchema = UserStatusResponseSchema.extend({
@@ -6543,7 +6483,7 @@ export const VerdictSchema = z
       z.object({
         profileId: uuid,
         name: z.string(),
-        kind: z.enum(VERDICT_PROFILE_KINDS).openapi({ description: 'BUSINESS and FIRM lines show net; a PERSONAL line is shown as spent (+ came in)' }),
+        kind: z.enum(VERDICT_PROFILE_KINDS).openapi({ description: 'A BUSINESS line shows net; a PERSONAL line is shown as spent (+ came in). FIRM is no longer sent (MUT-960) and reads as BUSINESS.' }),
         shared: z.boolean().openapi({ description: 'More than one owner; its whole net counts in the total (R6)' }),
         currencies: z.array(z.object({ currency: CurrencySchema, ...flowStrings })),
         converted: z.object(flowStrings).nullable(),

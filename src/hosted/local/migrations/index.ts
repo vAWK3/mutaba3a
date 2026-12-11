@@ -398,6 +398,17 @@ export function addBooksCheckWindow(snapshot: StoredSnapshot): StoredSnapshot {
   return { ...snapshot, maps: { ...snapshot.maps, people: new Map([...people].map(([id, p]) => [id, { ...p, booksCheckWindow: null }])) } };
 }
 
+/**
+ * MUT-960 (ADR-512), 36 → 37: the firm flag and its request are retired, so profiles drop `firmEnabledAt`,
+ * `firmRequestedAt` and `firmRequestedByUserId` (a device never set them: an operator turned firm features on).
+ */
+export function dropFirmFields(snapshot: StoredSnapshot): StoredSnapshot {
+  const RETIRED = ['firmEnabledAt', 'firmRequestedAt', 'firmRequestedByUserId'];
+  const orgs = snapshot.maps.orgs as Map<string, Organization>;
+  const strip = (org: Organization): Organization => Object.fromEntries(Object.entries(org).filter(([field]) => !RETIRED.includes(field))) as unknown as Organization;
+  return { ...snapshot, maps: { ...snapshot.maps, orgs: new Map([...orgs].map(([id, o]) => [id, strip(o)])) } };
+}
+
 /** MUT-642, 20 → 21: a customer gains a VAT/company number and an address, both unknown on a device: null. */
 function addCustomerTaxId(snapshot: StoredSnapshot): StoredSnapshot {
   const custs = snapshot.maps.custs as Map<string, Omit<CustomerRecord, 'taxId' | 'address'>>;
@@ -468,6 +479,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { from: 33, to: 34, migrate: addCheques },
   { from: 34, to: 35, migrate: addPaymentAccountIssuer },
   { from: 35, to: 36, migrate: addBooksCheckWindow },
+  { from: 36, to: 37, migrate: dropFirmFields },
 ];
 
 /**

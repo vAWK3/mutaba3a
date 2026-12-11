@@ -28718,95 +28718,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/profiles/{profileId}/firm-request": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Ask for firm features on a Business profile you own
-         * @description MUT-300 (ADR-099): records the request for an operator, who turns firm features on in place: the profile stays yours. Idempotent: a repeat answers with the first request. Refused on your built-in personal profile (409 CONFLICT, details.reason PERSONAL_PROFILE), on a profile typed PERSONAL (NOT_BUSINESS) and once firm features are on (ALREADY_FIRM).
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header: {
-                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
-                    "idempotency-key": string;
-                };
-                path: {
-                    profileId: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Requested (now or earlier) */
-                202: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["FirmRequestResponse"];
-                    };
-                };
-                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-                /** @description READ_ONLY_PROFILE with details.reason NOT_OWNER: a profile the caller belongs to but does not own */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-                /** @description No such entity in this organization */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-                /** @description Conflict; `details.reason` says which (see the API description) */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-                /** @description Rate limited */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/profiles/{profileId}/owners/{userId}": {
         parameters: {
             query?: never;
@@ -38377,8 +38288,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Turn firm features on or off (MUT-300)
-         * @description Enabling works in place (ADR-099, MUT-300 eng review D4): an owned Business profile stays owned and its owner becomes OWNER; an operator firm needs `ownerUserIds` (422 without), each already a member (409 CONFLICT, details.reason NOT_A_MEMBER). Every other member becomes BOOKKEEPER, and a pending request is cleared. Disabling keeps roles. The same state again changes nothing. Refused on the built-in personal profile (409 PERSONAL_PROFILE) and on an owned Personal profile (409 NOT_BUSINESS).
+         * Turn a profile’s team on or off, for scripts and QA seeds (MUT-300, MUT-960)
+         * @description MUT-960 (ADR-512) retired the firm flag; `firmEnabled` is now the team switch. On an owned Business profile it grants or revokes the owner’s `team_access` (which opens a team on every Business profile they own) and its owner and co-owners stay OWNER; an operator firm (always a team) needs `ownerUserIds` (422 without), each already a member (409 CONFLICT, details.reason NOT_A_MEMBER). Enabling makes every other member BOOKKEEPER; disabling keeps roles. The same state again changes nothing. Refused on the built-in personal profile (409 PERSONAL_PROFILE) and on an owned Personal profile (409 NOT_BUSINESS).
          */
         patch: {
             parameters: {
@@ -38724,65 +38635,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/admin/v1/organizations/{organizationId}/firm-request": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Decline a pending request for firm features (MUT-300)
-         * @description Clears the request (eng review D6), audited firm.request_declined. The owner sees the offer again and may ask again. 404 when nothing is pending.
-         */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    organizationId: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Declined */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["OrganizationResponse"];
-                    };
-                };
-                /** @description Missing or invalid admin token */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-                /** @description Unknown organization, or no pending request */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/admin/v1/receipts/edit-rates": {
         parameters: {
             query?: never;
@@ -38815,63 +38667,6 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["ReceiptEditRates"];
-                    };
-                };
-                /** @description Missing or invalid admin token */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-                /** @description Validation failed */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/v1/firm-requests": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List pending requests for firm features, oldest first (MUT-300) */
-        get: {
-            parameters: {
-                query?: {
-                    limit?: number | null;
-                    cursor?: string;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Pending requests */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["FirmRequestList"];
                     };
                 };
                 /** @description Missing or invalid admin token */
@@ -42028,301 +41823,6 @@ export interface paths {
                 };
             };
         };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/operator/firm-requests": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Pending requests for firm features, oldest first, as the admin list, plus when the step-up lapses (MUT-462) */
-        get: {
-            parameters: {
-                query?: {
-                    limit?: number | null;
-                    cursor?: string;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Pending requests */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["OperatorFirmRequestList"];
-                    };
-                };
-                /** @description Not signed in */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-                /** @description CROSS_SITE_REQUEST; or, on a write, RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-                /** @description Not an operator (or, on a decision, no review for this user) */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-                /** @description Validation failed */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/operator/firm-requests/{organizationId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** One pending request and the profile’s members, to name its owners (MUT-462) */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    organizationId: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The request and its members */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["OperatorFirmRequestDetail"];
-                    };
-                };
-                /** @description Not signed in */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-                /** @description CROSS_SITE_REQUEST; or, on a write, RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-                /** @description Not an operator, or NOT_FOUND with details.reason FIRM_REQUEST_NOT_FOUND: nothing pending on this profile */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/operator/firm-requests/{organizationId}/enable": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Turn firm features on for a pending request: the named owners become OWNER, everyone else BOOKKEEPER (MUT-462)
-         * @description As PATCH /admin/v1/organizations/{id} with firmEnabled true: an owned Business profile is enabled in place and keeps its owners (`ownerUserIds` is not needed); an operator firm needs at least one, each already a member.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    organizationId: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": components["schemas"]["OperatorEnableFirmRequest"];
-                };
-            };
-            responses: {
-                /** @description Enabled */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["OrganizationResponse"];
-                    };
-                };
-                /** @description Not signed in */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-                /** @description CROSS_SITE_REQUEST; or, on a write, RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-                /** @description Not an operator, or NOT_FOUND with details.reason FIRM_REQUEST_NOT_FOUND: nothing pending on this profile */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-                /** @description CONFLICT with details.reason PERSONAL_PROFILE, NOT_BUSINESS or NOT_A_MEMBER */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-                /** @description Validation failed, or an operator firm with no owner named (details.field ownerUserIds) */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/operator/firm-requests/{organizationId}/decline": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Decline a pending request for firm features: the profile stays as it was, and the owner may ask again (MUT-462) */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    organizationId: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Declined */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["OrganizationResponse"];
-                    };
-                };
-                /** @description Not signed in */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-                /** @description CROSS_SITE_REQUEST; or, on a write, RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-                /** @description Not an operator, or NOT_FOUND with details.reason FIRM_REQUEST_NOT_FOUND: nothing pending on this profile */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-            };
-        };
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -55953,6 +55453,7 @@ export interface components {
             version: number;
             firm: boolean;
             team: boolean;
+            business: boolean;
             managedInMalafat: boolean;
             role: components["schemas"]["MembershipRole"];
             requireApproval: boolean;
@@ -60886,7 +60387,7 @@ export interface components {
                 profileId: string;
                 name: string;
                 /**
-                 * @description BUSINESS and FIRM lines show net; a PERSONAL line is shown as spent (+ came in)
+                 * @description A BUSINESS line shows net; a PERSONAL line is shown as spent (+ came in). FIRM is no longer sent (MUT-960) and reads as BUSINESS.
                  * @enum {string}
                  */
                 kind: "BUSINESS" | "PERSONAL" | "FIRM";
@@ -63234,12 +62735,6 @@ export interface components {
             /** @enum {string} */
             preset: "lawFirm" | "personal" | "general";
         };
-        FirmRequestResponse: {
-            firmRequest: {
-                /** Format: date-time */
-                requestedAt: string;
-            };
-        };
         RemoveProfileOwnerResponse: {
             /** @enum {string} */
             result: "left" | "removed";
@@ -63706,7 +63201,7 @@ export interface components {
              */
             resetsOn: string;
             /**
-             * @description The plan the limits are read from: the payer’s (`none` when nothing covers them). `accountant` since 1.384.0-mut1724.
+             * @description The plan the limits are read from: the payer’s (`none` when nothing covers them). `accountant` since 1.385.0-mut1724.
              * @enum {string}
              */
             plan: "starter" | "solo" | "business" | "firm" | "accountant" | "freelancer" | "malafat" | "none";
@@ -65621,17 +65116,7 @@ export interface components {
              */
             source: "live" | "stale";
         };
-        AdminOrganization: components["schemas"]["Organization"] & {
-            firm: components["schemas"]["OrganizationFirm"];
-        };
-        OrganizationFirm: {
-            /** Format: date-time */
-            enabledAt: string | null;
-            /** Format: date-time */
-            requestedAt: string | null;
-            /** Format: uuid */
-            requestedByUserId: string | null;
-        };
+        AdminOrganization: components["schemas"]["Organization"] & Record<string, never>;
         CreateOrganizationRequest: {
             name: string;
             slug?: string;
@@ -65854,21 +65339,6 @@ export interface components {
                 };
                 aiEmpty: number;
             };
-        };
-        FirmRequestList: {
-            data: components["schemas"]["FirmRequest"][];
-            nextCursor: string | null;
-        };
-        FirmRequest: {
-            /** Format: uuid */
-            organizationId: string;
-            name: string;
-            /** Format: date-time */
-            requestedAt: string;
-            /** Format: uuid */
-            requestedByUserId: string;
-            requestedByEmail: string | null;
-            owned: boolean;
         };
         OperatorMalafatDelegation: {
             /** Format: uuid */
@@ -66225,10 +65695,6 @@ export interface components {
                 role: "OWNER" | "BOOKKEEPER" | "SUBMITTER";
                 personal: boolean;
                 owned: boolean;
-                /** Format: date-time */
-                firmEnabledAt: string | null;
-                /** Format: date-time */
-                firmRequestedAt: string | null;
                 billing: components["schemas"]["BillingEntitlement"];
             }[];
             signupDomain: {
@@ -66310,27 +65776,6 @@ export interface components {
         RevokeEntitlementGrantResponse: {
             grant: components["schemas"]["EntitlementGrant"];
             revoked: boolean;
-        };
-        OperatorFirmRequestList: components["schemas"]["FirmRequestList"] & {
-            /** Format: date-time */
-            stepUpUntil: string | null;
-        };
-        OperatorFirmRequestDetail: {
-            request: components["schemas"]["FirmRequest"];
-            members: {
-                /** Format: uuid */
-                userId: string;
-                email: string;
-                displayName: string;
-                /** @enum {string} */
-                role: "OWNER" | "BOOKKEEPER" | "SUBMITTER";
-                status: components["schemas"]["UserStatus"];
-            }[];
-            /** Format: date-time */
-            stepUpUntil: string | null;
-        };
-        OperatorEnableFirmRequest: {
-            ownerUserIds?: string[];
         };
         OperatorUsageOverview: {
             month: string;

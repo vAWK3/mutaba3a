@@ -16,7 +16,7 @@ export function describeLedgerStoreBillsMonthCloseContract(name: string, makeSto
     async function world(store: LedgerStore) {
       const firm = await store.organizations.create({ name: 'Firm', slug: `firm-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
       const { user } = await store.users.create({ email: `b-${unique()}@firm.ps`, displayName: 'Sami', passwordHash: 'x', locale: 'en', organizationId: firm.id, personal: { name: 'Personal', slug: `personal-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at: at(0) });
-      await store.organizations.setFirm(firm.id, { enabled: true, ownerUserIds: [user.id] }, at(0), { actorId: null, requestId: null });
+      await store.organizations.setTeam(firm.id, { enabled: true, ownerUserIds: [user.id] }, at(0), { actorId: null, requestId: null });
       const vendor = (await store.vendors.resolve({ organizationId: firm.id, name: `Supplier ${unique()}` }, at(0)))!;
       const bill = (issueDate: string, over: Partial<CreateBillInput> = {}): CreateBillInput => ({
         organizationId: firm.id, vendorId: vendor.id, vendor: vendor.canonicalName, currency: 'ILS', grossMinor: 117000n, vatTreatment: 'STANDARD_RATED', vatRateBasisPoints: 1700,

@@ -16,7 +16,6 @@ import { ME_KEY, meQuery, useMe } from '../session/me';
 import { billingGateOf } from '../data/trialPrompt';
 import { ReadOnlyFields } from './Drawer';
 import { LockIcon } from '../../components/icons/generated';
-import { FirmRequestSection } from './FirmRequestSection';
 import { ProfileBanner } from './ProfileBanner';
 import { ProfileFieldError } from './ProfileFieldError';
 import { ProfileTypeCards } from './ProfileTypeCards';
@@ -280,7 +279,6 @@ export function ProfileEditForm({ profile, onSaved, onLeave }: ProfileEditFormPr
       )}
       {footer && <div className="hp-page-actions">{footer}</div>}
       {/* MUT-300: outside the form, so asking for firm features never submits or dirties it */}
-      {step.kind !== 'confirm' && !readOnly && <FirmRequestSection profileId={profile.id} />}
     </>
   );
 }

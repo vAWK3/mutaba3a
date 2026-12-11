@@ -435,7 +435,7 @@ describe('MUT-557: GET /v1/receipts/{id} says when the review needs an allocatio
 
   const firmSetup = async () => {
     const s = await setup();
-    await s.h.store.organizations.setFirm(s.org.id, { enabled: true, ownerUserIds: [s.userId] }, s.h.clock.now, { actorId: null, requestId: null });
+    await s.h.store.organizations.setTeam(s.org.id, { enabled: true, ownerUserIds: [s.userId] }, s.h.clock.now, { actorId: null, requestId: null });
     return s;
   };
 
@@ -456,10 +456,12 @@ describe('MUT-557: GET /v1/receipts/{id} says when the review needs an allocatio
     expect((await detail(h, as(), receipt.id)).allocationNumberExpected).toBe(false);
   });
 
-  it('never without firm features', async () => {
-    const { h, as } = await setup();
+  it('on any Business profile, team or not, and never on a personal one (MUT-960: books-grade fields follow the type)', async () => {
+    const { h, as, personalProfileId } = await setup();
     const receipt = await upload(h, as(), { ...FILE, suggested: big });
-    expect((await detail(h, as(), receipt.id)).allocationNumberExpected).toBe(false);
+    expect((await detail(h, as(), receipt.id)).allocationNumberExpected).toBe(true);
+    const personal = await upload(h, as(personalProfileId), { ...FILE, suggested: big });
+    expect((await detail(h, as(personalProfileId), personal.id)).allocationNumberExpected).toBe(false);
   });
 
   it('never on a Personal profile', async () => {

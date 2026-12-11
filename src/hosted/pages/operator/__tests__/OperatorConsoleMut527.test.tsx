@@ -83,7 +83,6 @@ function portal({ who = operator(), own = mine(), people = PEOPLE, stepUpUntil =
   const api = stubApi({
     'GET /v1/me': () => ok(who),
     'GET /v1/operator/signup-reviews': () => ok({ data: [], nextCursor: null, stepUpUntil }),
-    'GET /v1/operator/firm-requests': () => ok({ data: [], nextCursor: null, stepUpUntil }),
     'GET /v1/operator/accounts': listHandler(people, stepUpUntil),
     [`GET /v1/operator/accounts/${OPERATOR_ID}`]: () => ok({ account: current, stepUpUntil }),
     [`GET /v1/operator/accounts/${OPERATOR_ID}/billing-grants`]: () => ok({ grants: [], stepUpUntil }),
@@ -245,7 +244,7 @@ describe('Your settings (the You tab)', () => {
 });
 
 describe('no passkey: one note on every operator page', () => {
-  for (const path of ['/operator/signups', '/operator/accounts', '/operator/firms', '/operator/you']) {
+  for (const path of ['/operator/signups', '/operator/accounts', '/operator/you']) {
     it(`${path} says operator changes need a passkey, with the way to add one`, async () => {
       portal({ path, own: mine({ passkeyCount: 0, passkeyLastUsedAt: null }) });
       const note = await screen.findByText(/Operator changes need a passkey\. Add one in Settings › Sign-in & security › Passkeys, then come back\./);

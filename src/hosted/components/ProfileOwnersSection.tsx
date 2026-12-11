@@ -19,7 +19,7 @@ import { useToast } from './Toast';
  * MUT-373 (ADR-163): who owns a Business profile, in its edit pane between the form and firm features (design
  * review DR1). The main owner removes a co-owner from that person's row; a co-owner leaves from the foot of the section
  * (AD1). Both confirm in place, under what they act on, with the person or profile named in full (AD2, AD3). It
- * reads the profile from `/v1/me`, like FirmRequestSection, so an owner removed elsewhere drops out at the next read.
+ * reads the profile from `/v1/me`, so an owner removed elsewhere drops out at the next read.
  * Hidden signed out (one person owns everything on this device).
  *
  * MUT-1099 (layout A, "Owners, in place"; MUT-1098, MUT-834 Q2 = B): with OWNER_INVITES on (`ownerInvites` is an array)

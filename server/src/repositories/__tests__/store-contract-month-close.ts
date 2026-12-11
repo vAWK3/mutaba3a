@@ -15,7 +15,7 @@ export function describeLedgerStoreMonthCloseContract(name: string, makeStore: (
     const firm = await store.organizations.create({ name: 'Firm', slug: `firm-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
     const other = await store.organizations.create({ name: 'Other', slug: `other-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
     const { user } = await store.users.create({ email: `p-${unique()}@firm.ps`, displayName: 'Sami', passwordHash: 'x', locale: 'en', organizationId: firm.id, personal: { name: 'Personal', slug: `personal-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at: at(0) });
-    await store.organizations.setFirm(firm.id, { enabled: true, ownerUserIds: [user.id] }, at(0), { actorId: null, requestId: null });
+    await store.organizations.setTeam(firm.id, { enabled: true, ownerUserIds: [user.id] }, at(0), { actorId: null, requestId: null });
     const expense = (occurredOn: string, over: Partial<CreateExpenseInput> = {}): CreateExpenseInput => ({
       organizationId: firm.id, occurredOn, amountMinor: 1_000n, currency: 'ILS', title: 'Court fee', vendor: null, categoryId: null, customerId: null, projectId: null, notes: null,
       vatTreatment: null, vatRateBasisPoints: null, netMinor: null, vatMinor: null, allocationNumber: null, createdByUserId: user.id, ...over,

@@ -62,8 +62,9 @@ export function profile(overrides: Partial<HostedProfile> = {}): HostedProfile {
     owned: false,
     type: null,
     version: 1,
-    // MUT-300: firm features off, no role, nothing requested.
+    // MUT-300, MUT-960: no team, no role, nothing requested (`firm` repeats `team` until it is removed).
     firm: false,
+    team: false,
     managedInMalafat: false,
     role: null,
     firmRequestedAt: null,
@@ -81,6 +82,8 @@ export function profile(overrides: Partial<HostedProfile> = {}): HostedProfile {
     // MUT-1296: issues its invoices here unless a test says otherwise.
     issuesInvoicesElsewhere: false,
     ...overrides,
+    // MUT-960: books-grade fields follow the type, as the server says: everything but a personal profile is a business.
+    business: overrides.business ?? (!overrides.isPersonalDefault && overrides.type !== 'PERSONAL'),
   };
 }
 
