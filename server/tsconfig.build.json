@@ -3,7 +3,8 @@
   "compilerOptions": {
     "noEmit": false,
     "declaration": false,
-    "sourceMap": true
+    "sourceMap": true,
+    "inlineSources": true
   },
   "exclude": ["src/**/__tests__/**", "src/**/*.test.ts", "src/test/**", "src/**/__evals__/**"]
 }

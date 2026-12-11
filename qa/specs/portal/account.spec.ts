@@ -222,7 +222,7 @@ test('Close my account says issued invoices and receipts are kept 7 years, in En
 
   await step('Read the Kept section', async () => {
     await expect(dialog.getByRole('heading', { name: 'Kept' })).toBeVisible();
-    const line = dialog.getByText(/^Invoices and receipts you issued are kept for 7 years, as tax law requires\.$/);
+    const line = dialog.getByText(/^Invoices and receipts you issued are kept for 7 full tax years after the year you issued them, as tax law requires\.$/);
     await line.scrollIntoViewIfNeeded();
     await expect(line).toBeVisible();
   });

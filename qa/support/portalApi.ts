@@ -2879,7 +2879,14 @@ export class FakeApi {
     if (method === 'GET' && id === 'counts') {
       const all = matching((k) => e.query.get(k), false);
       const by = (v: string) => all.filter((d) => d.settlement === v).length;
-      return json({ all: all.length, unpaid: by('OPEN') + by('PARTLY_PAID'), overdue: all.filter((d) => d.overdue === true).length, paid: by('PAID'), cancelled: by('CANCELLED'), notSent: this.documentFeatures?.send ? all.filter((d) => (d.delivery as { state: string }).state === 'NOT_SENT').length : null });
+      // MUT-1700: the months with documents under the list's other filters, never the month itself, newest first
+      const perMonth = new Map<string, number>();
+      for (const d of matching((k) => (k === 'from' || k === 'to' ? undefined : e.query.get(k)), false)) {
+        const month = String(d.documentDate).slice(0, 7);
+        perMonth.set(month, (perMonth.get(month) ?? 0) + 1);
+      }
+      const months = [...perMonth].sort(([a], [b]) => b.localeCompare(a)).map(([month, count]) => ({ month, count }));
+      return json({ all: all.length, unpaid: by('OPEN') + by('PARTLY_PAID'), overdue: all.filter((d) => d.overdue === true).length, paid: by('PAID'), cancelled: by('CANCELLED'), notSent: this.documentFeatures?.send ? all.filter((d) => (d.delivery as { state: string }).state === 'NOT_SENT').length : null, months });
     }
     if (method === 'GET' && id && !sub) {
       const d = state.docs.find((x) => x.id === id);

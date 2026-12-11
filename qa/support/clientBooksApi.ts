@@ -360,6 +360,11 @@ export class ClientBooksApi {
     if (path.startsWith('/v1/accountant/customers')) return this.customerRoute(method, path, body);
     // MUT-783: the desk's VAT periods
     if (path.startsWith('/v1/clients/') && path.includes('vat-period')) return this.vatRoute(method, path, body);
+    // MUT-1412, MUT-1631: the desk's client-number ranges; saved: true keeps the "keep or edit" row off the desk
+    if (key === 'GET /v1/clients/numbering') {
+      const ranges = { COMPANY: { start: 100, end: 199 }, LICENSED: { start: 200, end: 299 }, EXEMPT: { start: 300, end: 399 }, PARTNERSHIP: { start: 400, end: 499 }, NONPROFIT: { start: 500, end: 599 }, OTHER: { start: 600, end: 699 } };
+      return json({ ranges, saved: true, defaults: ranges });
+    }
     // The desk
     if (key === 'GET /v1/clients') {
       const asked = (this.log.at(-1) as { query?: URLSearchParams } | undefined)?.query?.get('idNumber');

@@ -14,7 +14,7 @@ const CARRIED = '55555555-5555-4555-8555-555555555555';
 
 async function openBilling(page: import('@playwright/test').Page, language: 'en' | 'ar' = 'en') {
   const name = language === 'ar' ? 'الاشتراك' : 'Billing';
-  await openYou(page, 'account');
+  await openYou(page, 'plan');
   await youRow(page, name).click();
   return page.getByRole('dialog', { name });
 }

@@ -42,7 +42,7 @@ test('Log a conversion: the drawer shows the implied rate, refuses one currency 
   await step('Choose Log exchange: 1000 USD to 3700 ILS shows the rate', async () => {
     await page.getByRole('button', { name: 'Log exchange' }).first().click();
     await expect(page).toHaveURL(/newConversion=true/);
-    await expect(drawer.getByLabel('Date')).toHaveValue(todayInJerusalem());
+    await expect(drawer.getByRole('textbox', { name: /^Date\b/ })).toHaveValue(todayInJerusalem());
     await drawer.getByLabel('From amount').fill('1000');
     await drawer.getByLabel('To amount').fill('3700');
     await expect(drawer.getByText('Implied rate: 1 USD = 3.7000 ILS')).toBeVisible();

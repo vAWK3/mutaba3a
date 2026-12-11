@@ -380,6 +380,7 @@ import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference, type DuePayment
 import { numberGaps } from '../issuing/gaps.js';
 import { DOC_TYPE_RANK, SIGN_IMAGE_SLOT, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
 import { subscriptionChangeAudit, subscriptionChanged } from './billing-audit.js';
+import { withReadRetry } from './prisma-read-retry.js';
 import { createdAtCursorOf, mergeByMoneyDate, mergeNewestFirst, moneyDateCursorOf, moneyDateKeyOf } from '../entries/merge.js';
 
 /** MUT-571 */
@@ -466,7 +467,8 @@ export class PrismaLedgerStore implements LedgerStore {
 
   static connect(databaseUrl: string, options: { starterPlan?: boolean; pilotEnd?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean; onPlanLimitsError?: (error: unknown) => void } = {}): PrismaLedgerStore {
     // ADR-091 (MUT-148): a minimal error never prints the query input into a log line or an error report.
-    return new PrismaLedgerStore(new PrismaClient({ datasources: { db: { url: databaseUrl } }, errorFormat: SENTRY_RULES.serverPrismaErrorFormat }), options);
+    // MUTABA3A-API-4: a read is retried once when Postgres closed an idle connection (P1017).
+    return new PrismaLedgerStore(withReadRetry(new PrismaClient({ datasources: { db: { url: databaseUrl } }, errorFormat: SENTRY_RULES.serverPrismaErrorFormat })), options);
   }
 
   async disconnect(): Promise<void> {
