@@ -1,5 +1,5 @@
 {
-  "version": "2.105.0",
+  "version": "2.106.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -274,23 +274,23 @@
       "emitters": ["portal"],
       "description": "MUT-1432 (epic MUT-1404, contract 2.50.0): an empty page showed its one guide row. Once per page shown. Never an amount or a name.",
       "properties": {
-        "page": { "type": "enum", "values": ["income", "expenses", "customers", "reports"], "description": "The empty page." },
-        "guide": { "type": "enum", "values": ["issue_first_invoice", "receipts_by_email", "add_a_client_and_read_a_statement", "see_where_your_money_went"], "description": "The guide the row offers: its id with dashes as underscores." }
+        "page": { "type": "enum", "values": ["income", "expenses", "customers", "bills", "reports"], "description": "The empty page." },
+        "guide": { "type": "enum", "values": ["issue_first_invoice", "receipts_by_email", "add_a_client_and_read_a_statement", "record_and_pay_a_bill", "see_where_your_money_went"], "description": "The guide the row offers: its id with dashes as underscores." }
       }
     },
     "empty_guide_opened": {
       "emitters": ["portal"],
       "description": "MUT-1432: the person pressed the empty page's guide row (its drawer follows, with guide_opened source empty_page).",
       "properties": {
-        "page": { "type": "enum", "values": ["income", "expenses", "customers", "reports"], "description": "The empty page." },
-        "guide": { "type": "enum", "values": ["issue_first_invoice", "receipts_by_email", "add_a_client_and_read_a_statement", "see_where_your_money_went"], "description": "The guide the row offers." }
+        "page": { "type": "enum", "values": ["income", "expenses", "customers", "bills", "reports"], "description": "The empty page." },
+        "guide": { "type": "enum", "values": ["issue_first_invoice", "receipts_by_email", "add_a_client_and_read_a_statement", "record_and_pay_a_bill", "see_where_your_money_went"], "description": "The guide the row offers." }
       }
     },
     "empty_guide_hidden": {
       "emitters": ["portal"],
       "description": "MUT-1432: the person pressed Hide guide on an empty page's guide row. Undo is not counted.",
       "properties": {
-        "page": { "type": "enum", "values": ["income", "expenses", "customers", "reports"], "description": "The empty page." }
+        "page": { "type": "enum", "values": ["income", "expenses", "customers", "bills", "reports"], "description": "The empty page." }
       }
     },
     "expense_view_opened": {

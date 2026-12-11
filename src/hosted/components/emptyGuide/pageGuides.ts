@@ -2,13 +2,14 @@
  * MUT-1432 (help pattern, MUT-1445): which guide an empty page offers in its one quiet row. One table, no per-page logic,
  * so the Help drawer's topic registry (MUT-1243) can import it. A page without a fitting guide shows no row.
  */
-export const EMPTY_GUIDE_PAGES = ['income', 'expenses', 'customers', 'reports'] as const;
+export const EMPTY_GUIDE_PAGES = ['income', 'expenses', 'customers', 'bills', 'reports'] as const;
 export type EmptyGuidePage = (typeof EMPTY_GUIDE_PAGES)[number];
 
 export const PAGE_GUIDES: Readonly<Record<EmptyGuidePage, string | null>> = {
   income: 'issue-first-invoice',
   expenses: 'receipts-by-email',
   customers: 'add-a-client-and-read-a-statement',
+  bills: 'record-and-pay-a-bill',
   reports: 'see-where-your-money-went',
 };
 

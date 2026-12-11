@@ -3,6 +3,12 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — The Bills empty page offers its guide (MUT-1455, epic MUT-672)
+- The empty Bills page (unfiltered open list, no currency chosen, writable) shows the one quiet guide row for `record-and-pay-a-bill`, like Expenses, Clients and Reports (MUT-1432). `bills` joins `EMPTY_GUIDE_PAGES` and `PAGE_GUIDES`; the person-key `emptyGuide.bills` is accepted (`server/src/prompts/policy.ts`, route description, `openapi.yaml`, `schema.d.ts` regenerated, no endpoint change).
+- Contract 2.106.0: `bills` in the page enum of `empty_guide_shown`, `empty_guide_opened`, `empty_guide_hidden`; `record_and_pay_a_bill` in the guide enum of the first two. Portal only; the phone's copy stays at 2.104.0 (it sends none of these).
+- Tests: policy (`emptyGuide.bills`), new `pageGuides.test.ts` (every table entry is a portal guide file; Clients and Bills guides), analytics taxonomy pin; hosted `tsc`, eslint, `openapi:check` clean. Server `tsc` shows only stale-Prisma-client errors in the worktree, unrelated. No release-QA flow added.
+- Projects guide (MUT-1455): still waits for `projects_v2` (MUT-1431).
+
 ## 2026-12-11 — Signed out, a bar says the records are on this device only and offers an account, the phone app and Sign in (MUT-289, epic MUT-1373, ADR-511, contract 2.105.0)
 - `src/hosted/shell/LocalMarker.tsx`: in the shell's main, only while signed out (`useIsLocalMode`, which follows the welcome's Try it on this device): "Saved on this device only, not on your phone", Create an account (/signup), Get the phone app (the get-the-app page, new tab; left out without one), Sign in (/sign-in), and a close. Dismiss is kept in `sessionStorage` (`mtb3a.localMarker.dismissed`), so it is back next session. Nothing is fetched until a link is followed.
 - Settings: the lone Sign in row is now `LocalOfferRows` (Create an account, Get the phone app, Sign in), so a dismissed bar is no dead end.
