@@ -39,10 +39,10 @@ export interface FeatureEntry {
 
 /** In priority order: the first eligible entry wins. */
 export const FEATURE_CATALOG: readonly FeatureEntry[] = [
-  // The portal's scan guide is MUT-1523; the phone's portal guide is MUT-1524.
-  { id: 'scan', momentId: 'tip.scan', surfaces: ['portal', 'phone'], guides: { phone: 'scan-a-receipt' } },
+  // MUT-1523: the portal's scan tip opens the portal receipt guide. MUT-1524: the phone's portal tip opens the web guide.
+  { id: 'scan', momentId: 'tip.scan', surfaces: ['portal', 'phone'], guides: { portal: 'attach-a-receipt-on-the-portal', phone: 'scan-a-receipt' } },
   { id: 'bankTexts', momentId: 'tip.bank_texts', surfaces: ['phone'], guides: { phone: 'share-a-bank-text' } },
-  { id: 'portal', momentId: 'tip.portal', surfaces: ['phone'], guides: {} },
+  { id: 'portal', momentId: 'tip.portal', surfaces: ['phone'], guides: { phone: 'use-mtb3a-on-the-web' } },
   // MUT-1209: the six catalog tips. A guide is linked only on the surfaces its file lists (MUT-1522).
   { id: 'widgets', momentId: 'tip.widgets', surfaces: ['phone'], guides: {}, momentsOnly: true },
   { id: 'malafat', momentId: 'tip.malafat', surfaces: ['portal', 'phone'], guides: {}, momentsOnly: true },
