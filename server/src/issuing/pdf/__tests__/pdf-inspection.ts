@@ -59,7 +59,8 @@ export async function inspectPdf(bytes: Uint8Array): Promise<PdfInspection> {
   return { pageCount: doc.getPageCount(), notdefGlyphs, pages, colours };
 }
 
-const COLOUR_OPERATOR = /([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+(?:rg|RG)\b/g;
+// MUT-1614: pdfkit sets colours as `/DeviceRGB cs r g b scn`, not `rg`: reading only `rg` found no colour at all.
+const COLOUR_OPERATOR = /([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+(?:rg|RG|scn|SCN|sc|SC)\b/g;
 
 function readColours(stream: string): string[] {
   const hex = (v: string) => Math.round(Number(v) * 255).toString(16).padStart(2, '0');

@@ -598,6 +598,12 @@ const envSchema = z.object({
   /** MUT-1233: Hebrew readers get the Hebrew issue text only while this is on (the server's copy of the portal's Hebrew flag); off, they get English. */
   PRODUCT_NEWS_HEBREW: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1614 (epic MUT-1611): issued-document PDFs in the second look (direction B, colour band: the accent, the
+   * signature area, the footer band). Read at render time, so every copy, old documents included, prints in whichever
+   * look is on. Off (default): the first look, black or blue ink. Removed one release after it is turned on.
+   */
+  DOCUMENT_LOOK_V2: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1002 (ADR-385): the opt-in daily check-in. Off (the default, until MUT-616's privacy text is approved): the
    * sweep answers 404 and period-status says `flags.dailyCheckin: false`, so the apps don't offer it.
    */
