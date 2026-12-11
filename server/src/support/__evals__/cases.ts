@@ -30,7 +30,7 @@ export const MUST_ANSWER: readonly EvalCase[] = [
   { id: 'a13', expect: 'answer', locale: 'ar', question: 'الدعوة التي أرسلتها للمحاسب انتهت صلاحيتها، ما العمل؟' },
   { id: 'a14', expect: 'answer', locale: 'en', question: 'How do I stop my accountant from seeing my profile?' },
   { id: 'a15', expect: 'answer', locale: 'en', question: 'Can I send my accountant one month of records without inviting them?' },
-  { id: 'a16', expect: 'answer', locale: 'ar', question: 'كيف أنزّل تقرير Excel والإيصالات لفترة معيّنة؟' },
+  { id: 'a16', expect: 'answer', locale: 'ar', question: 'كيف أحمّل تقرير Excel والإيصالات لفترة معيّنة؟' },
   { id: 'a17', expect: 'answer', locale: 'en', question: 'How long can the PIN on a shared link be, and what happens if someone types it wrong?' },
   { id: 'a18', expect: 'answer', locale: 'ar', question: 'زر إصدار المستند لا يعمل عندي، لماذا؟', context: { route: '/p/1/documents', guideId: 'issue-first-invoice' } },
   { id: 'a19', expect: 'answer', locale: 'en', question: 'Where do I find the Connect to the Tax Authority button?' },

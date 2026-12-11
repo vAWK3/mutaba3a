@@ -51,7 +51,7 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       }
     ],
     "note": {
-      "ar": "يمكنك إيقاف وصوله في أي وقت. وفي الصفحة نفسها ينزّل لك «تنزيل فترة» تقرير Excel والإيصالات في ملف مضغوط. ويتيح «إنشاء رابط برمز» مشاركة فترة دون دعوة: الرمز من 4 إلى 8 أرقام، فأرسله في رسالة منفصلة عن الرابط، ويُقفل الرابط بعد 5 رموز خاطئة.",
+      "ar": "يمكنك إيقاف وصوله في أي وقت. وفي الصفحة نفسها يحمّل لك «تحميل فترة» تقرير Excel والإيصالات في ملف مضغوط. ويتيح «إنشاء رابط برمز» مشاركة فترة دون دعوة: الرمز من 4 إلى 8 أرقام، فأرسله في رسالة منفصلة عن الرابط، ويُقفل الرابط بعد 5 رموز خاطئة.",
       "en": "You can stop their access at any time. On the same page, Download a period gives you the Excel report and the receipts as a zip. Create a link with a PIN shares a period without an invite: the PIN is 4 to 8 digits, send it separately from the link, and the link locks after 5 wrong PINs.",
       "he": "אפשר להפסיק את הגישה שלו בכל עת. באותו עמוד, «הורדת תקופה» מוריד לכם דוח Excel והקבלות בקובץ דחוס. «יצירת קישור עם PIN» משתף תקופה בלי הזמנה: הקוד הוא בין 4 ל-8 ספרות, שלחו אותו בהודעה נפרדת מהקישור, והקישור ננעל אחרי 5 קודים שגויים."
     },
