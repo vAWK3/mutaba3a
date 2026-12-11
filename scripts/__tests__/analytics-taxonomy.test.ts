@@ -206,8 +206,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.91.0': '688b529c1742165b519a28ee6fc1d9b5ce61826c8a1264c078043b23ae1871f6',
   // MUT-1663 (epic MUT-751): cohort on the six pilot events (billing opened, plans viewed, contact, first scan, first invoice, near cap). 2.92.0 is MUT-1696's.
   '2.93.0': '313c890729f6c1e0be747635f73dc9c497e8d96f38934ec7b32b8ab25a5e54ee',
+  // MUT-1363/MUT-1364 (epic MUT-1362): review_also_in_opened (place); books_check_finding_applied and _dismissed gain rule r8; applied gains keep_side (here, other).
+  '2.94.0': 'fbe3ca0083cb9966b5abb48546d9f8b9d9e717108fae2b5f4f742389eadabc15',
   // MUT-1615 (epic MUT-1611): letterhead_style_changed, letterhead_accent_changed, letterhead_signature_set, letterhead_preview_opened (portal).
-  '2.94.0': 'f1feee80dc0465a618260a9cb4409cf5fe663f403dc3c0849bbabaaa8078fead',
+  '2.95.0': '5b464d95b2dde4c21b07079a765fb26bcef5f16316a4fdd3286b1a39b6638e5f',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -418,6 +420,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-1489 (contract 2.65.0): To review.
       review_opened: ['portal', 'ios', 'android'],
       review_item_opened: ['portal', 'ios', 'android'],
+      review_also_in_opened: ['portal', 'ios', 'android'],
       review_item_confirmed: ['portal', 'ios', 'android'],
       review_item_rerouted: ['portal', 'ios', 'android'],
       review_item_dismissed: ['portal', 'ios', 'android'],

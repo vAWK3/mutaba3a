@@ -1,5 +1,5 @@
 {
-  "version": "2.94.0",
+  "version": "2.95.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1166,8 +1166,9 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1094: one finding's fix was applied (the server answered 200). Never the receipt, the expense, an amount or a vendor.",
       "properties": {
-        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r9", "r10", "r11", "r12", "r13"], "description": "The rule: r1 copy, r2 two documents of one payment, r3 receipt not filed, r4 expense with no receipt, r5 receipt and expense match, r6 duplicate expenses, r7 data quality, r9 business type missing, r10 How was it paid? left open, r11 bill past due, r12 paid bill with no receipt, r13 cheque with no image." },
+        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "r12", "r13"], "description": "The rule: r1 copy, r2 two documents of one payment, r3 receipt not filed, r4 expense with no receipt, r5 receipt and expense match, r6 duplicate expenses, r7 data quality, r8 the same file or purchase in two of the person's own profiles (MUT-1364, 2.94.0), r9 business type missing, r10 How was it paid? left open, r11 bill past due, r12 paid bill with no receipt, r13 cheque with no image." },
         "confidence": { "type": "enum", "values": ["exact", "suggested"], "description": "How sure the check was." },
+        "keep_side": { "type": "enum", "values": ["here", "other"], "description": "MUT-1364 (2.94.0): r8 only, the profile the person kept: here = the profile the report is in (the other profile's copy was deleted), other = the other profile. Never the profile's name." },
         "place": { "type": "enum", "values": ["review"], "description": "MUT-1053/1054 (2.41.0): where on the portal it happened when not in the report: review = the receipt review's question. Absent from the report. Named place because surface is a shared property." }
       }
     },
@@ -1186,7 +1187,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1094: a finding was dismissed (the server answered 200).",
       "properties": {
-        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r9", "r10", "r11", "r12", "r13"], "description": "The rule: r1 copy, r2 two documents of one payment, r3 receipt not filed, r4 expense with no receipt, r5 receipt and expense match, r6 duplicate expenses, r7 data quality, r9 business type missing, r10 How was it paid? left open, r11 bill past due, r12 paid bill with no receipt, r13 cheque with no image." },
+        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "r12", "r13"], "description": "The rule: r1 copy, r2 two documents of one payment, r3 receipt not filed, r4 expense with no receipt, r5 receipt and expense match, r6 duplicate expenses, r7 data quality, r8 the same file or purchase in two of the person's own profiles (MUT-1364, 2.94.0), r9 business type missing, r10 How was it paid? left open, r11 bill past due, r12 paid bill with no receipt, r13 cheque with no image." },
         "place": { "type": "enum", "values": ["review"], "description": "MUT-1053/1054 (2.41.0): where on the portal it happened when not in the report: review = the receipt review's question. Absent from the report. Named place because surface is a shared property." }
       }
     },
@@ -1436,6 +1437,13 @@
         "place": { "type": "enum", "values": ["home", "expenses", "income", "list", "bar"], "description": "The door: Home's waiting lane, a filtered line on Expenses or Income, the list itself, or the phone's top-bar To review." },
         "count": { "type": "integer", "description": "How many items were waiting." },
         "unknown_count": { "type": "integer", "description": "How many of them lacked their direction." }
+      }
+    },
+    "review_also_in_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1363 (epic MUT-1362, contract 2.94.0): the person opened the \"Also in\" notice on a To review receipt (the same file is already in another of their profiles). Where, never the profile's name or the file.",
+      "properties": {
+        "place": { "type": "enum", "values": ["row", "drawer"], "description": "row = the chip on the list row; drawer = the notice in the receipt's drawer. Named place because surface is a shared property." }
       }
     },
     "review_item_opened": {

@@ -1,8 +1,9 @@
 import { receiptGaps } from '../gaps.js';
 import { sourceCursorOf } from '../cursor.js';
 import type { ExpenseReceiptRecord } from '../../repositories/ports.js';
+import { ownedSiblings } from '../../books-check/siblings.js';
 import { collect } from './collect.js';
-import { NO_COUNTS, type ReviewItem, type ReviewKind, type ReviewReadState, type ReviewSource, type ReviewSourceKind } from '../types.js';
+import { NO_COUNTS, type ReviewItem, type ReviewKind, type ReviewReadState, type ReviewScope, type ReviewSource, type ReviewSourceKind } from '../types.js';
 
 export const RECEIPT_PREFIX = 'receipt';
 
@@ -45,6 +46,29 @@ export function receiptItem(r: ExpenseReceiptRecord): ReviewItem {
 }
 
 /**
+ * MUT-1363: the "Also in" chip. One read of the person's other profiles and one batched receipt query for the whole page,
+ * never per row. Only profiles the caller owns are looked at (`ownedSiblings`), so a name never reaches someone who doesn't
+ * own that profile. A row whose hash is not stored yet stays null and picks it up on the next fetch.
+ */
+async function withAlsoIn(scope: ReviewScope, items: ReviewItem[], hashes: ReadonlyMap<string, string>): Promise<ReviewItem[]> {
+  const wanted = [...new Set(items.flatMap((i) => hashes.get(i.id) ?? []))];
+  if (wanted.length === 0) return items;
+  const siblings = await ownedSiblings(scope.store, scope.organization, scope.userId);
+  if (siblings.length === 0) return items;
+  const names = new Map(siblings.map((s) => [s.id, s.name]));
+  const held = await scope.store.expenseReceipts.profilesHoldingHashes([...names.keys()], wanted);
+  // Oldest first, so the first row per hash is the oldest holder.
+  const firstHolder = new Map<string, string>();
+  for (const h of held) if (!firstHolder.has(h.contentSha256)) firstHolder.set(h.contentSha256, h.organizationId);
+  return items.map((item) => {
+    const hash = hashes.get(item.id);
+    const profileId = hash ? firstHolder.get(hash) : undefined;
+    const profileName = profileId ? names.get(profileId) : undefined;
+    return profileId && profileName !== undefined ? { ...item, alsoIn: { profileId, profileName } } : item;
+  });
+}
+
+/**
  * Receipts waiting To review (scan, upload, share, email): READY, live, `filingStatus` TO_REVIEW, on the library's own
  * keyset (createdAt, id). The store narrows a firm submitter to their own uploads (`ownRowsView`).
  */
@@ -54,10 +78,13 @@ export const receiptSource: ReviewSource = {
   async list(scope, cursor, limit, filter) {
     // Every receipt is a RECEIPT, money out, with its direction known: nothing for another kind or IN/UNKNOWN.
     if (filter.direction && filter.direction !== 'OUT') return [];
+    // The file hash of each row read, by receipt id: `ReviewItem` never carries it (never on the wire), but the chip needs it.
+    const hashes = new Map<string, string>();
     // The kind (a bill, a tax invoice) is the row's, not a column the store can filter by: page until the page is full.
-    return collect(
+    const items = await collect(
       async (next: { createdAt: Date; id: string } | null) => {
         const page = await scope.store.expenseReceipts.list(scope.organization.id, { filingStatus: 'TO_REVIEW' }, { limit: limit + 1, cursor: next });
+        for (const r of page.items) if (r.contentSha256) hashes.set(`${RECEIPT_PREFIX}:${r.id}`, r.contentSha256);
         return { rows: page.items, next: page.nextCursor };
       },
       receiptItem,
@@ -65,6 +92,7 @@ export const receiptSource: ReviewSource = {
       limit,
       filter,
     );
+    return withAlsoIn(scope, items, hashes);
   },
   async count(scope) {
     const { toReview } = await scope.store.expenseReceipts.countByFilingStatus(scope.organization.id);
