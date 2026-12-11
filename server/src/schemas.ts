@@ -1748,6 +1748,10 @@ export const TrialPromptChangeSchema = z
 /** MUT-684 (D18): the signed-in person's language pick, kept on the account so mails and pushes follow it. */
 export const UserLocaleChangeSchema = z.object({ locale: UserLocaleSchema }).strict().openapi('UserLocaleChange');
 
+/** MUT-1654 (ADR-497 D11): the Books check period a person chose, kept on the account. */
+export const BooksCheckWindowSchema = z.enum(['MONTH', 'M3', 'M12']).openapi('BooksCheckWindow', { description: 'MONTH = this month; M3 = the last three full months and this one (the default); M12 = the last twelve full months and this one. Applied to each finding\'s own day.' });
+export const BooksCheckWindowChangeSchema = z.object({ window: BooksCheckWindowSchema }).strict().openapi('BooksCheckWindowChange');
+
 /** MUT-370 (D2, D3): the "Add a passkey" suggestion, as the server decides it. */
 export const PasskeyPromptSchema = z
   .object({

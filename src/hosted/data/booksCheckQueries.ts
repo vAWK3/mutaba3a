@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { ApiError, api, apiErrorReason, type BooksCheckBatch, type BooksCheckFinding, type BooksCheckLatest, type HostedProfile } from '../api/client';
+import { ApiError, api, apiErrorReason, type BooksCheckBatch, type BooksCheckFinding, type BooksCheckLatest, type BooksCheckWindow, type HostedProfile } from '../api/client';
 import { profileKey, useMeOrNull } from '../session/me';
 import { useIsLocalMode } from '../session/mode';
 import { isSubmitter } from './roleAccess';
@@ -42,10 +42,17 @@ export function useBooksCheckEnabled(profile: Pick<HostedProfile, 'role'>): bool
   return access !== null && !local && !isSubmitter(profile);
 }
 
-export function useBooksCheckLatest(profileId: string, enabled = true) {
+/** Home's count, the tabs' counts and the reminder always read this period, whatever the person chose (MUT-1654, D11). */
+export const COUNT_WINDOW: BooksCheckWindow = 'M3';
+
+/**
+ * The report. No `window` = the person's remembered period (the page); a count passes COUNT_WINDOW. Both keys sit under
+ * `[…, 'latest']`, so one invalidation refreshes them together.
+ */
+export function useBooksCheckLatest(profileId: string, enabled = true, window?: BooksCheckWindow) {
   return useQuery({
-    queryKey: booksCheckKey(profileId, 'latest'),
-    queryFn: ({ signal }) => api.booksCheckLatest(profileId, signal),
+    queryKey: window ? booksCheckKey(profileId, 'latest', window) : booksCheckKey(profileId, 'latest'),
+    queryFn: ({ signal }) => api.booksCheckLatest(profileId, signal, window),
     enabled,
     staleTime: LATEST_STALE_MS,
     // A running check shows its report as it lands.
@@ -55,7 +62,7 @@ export function useBooksCheckLatest(profileId: string, enabled = true) {
 
 /** What the tab, Home and the strip show: the open findings that need the person, or the teaser's total. Null while unknown or off. */
 export function useBooksCheckCount(profileId: string, enabled: boolean): number | null {
-  const latest = useBooksCheckLatest(profileId, enabled);
+  const latest = useBooksCheckLatest(profileId, enabled, COUNT_WINDOW);
   return needCountOf(latest.data);
 }
 
@@ -117,7 +124,23 @@ function withoutFinding(latest: BooksCheckLatest | undefined, ids: ReadonlySet<s
 
 /** Takes the rows out of the cached report at once, so the list and the counts move in the same frame. */
 export function dropFromReport(queryClient: QueryClient, profileId: string, ids: readonly string[]) {
-  queryClient.setQueryData<BooksCheckLatest>(booksCheckKey(profileId, 'latest'), (latest) => withoutFinding(latest, new Set(ids)));
+  queryClient.setQueriesData<BooksCheckLatest>({ queryKey: booksCheckKey(profileId, 'latest') }, (latest) => withoutFinding(latest, new Set(ids)));
+}
+
+/**
+ * The person's period (MUT-1654, D11): the server remembers it, so every device and every client's books open on it.
+ * A change is one PATCH, then the report is asked again; `pending` is what to show while it goes.
+ */
+export function useBooksCheckWindow(profileId: string, onChanged?: (window: BooksCheckWindow) => void) {
+  const queryClient = useQueryClient();
+  const change = useMutation({
+    mutationFn: (window: BooksCheckWindow) => api.setBooksCheckWindow(window),
+    onSuccess: (_stored, window) => {
+      onChanged?.(window);
+      void queryClient.invalidateQueries({ queryKey: booksCheckKey(profileId, 'latest') });
+    },
+  });
+  return { change: change.mutate, pending: change.isPending ? change.variables : null };
 }
 
 export function useRunBooksCheck(profileId: string) {

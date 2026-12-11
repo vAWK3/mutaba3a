@@ -6228,6 +6228,14 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `store-contract-expenses.ts` (memory and Prisma): `firstReadyByExpenseIds` picks proof of payment over unread over bill, drops deleted receipts, is scoped to the profile, empty input.
 - `routes-document-first.test.ts`: list rows carry `firstReceipt`, null without a receipt. `BillChip.test.tsx`: label in ar/en/he, nothing for other kinds.
 - Not run: recorded QA; Prisma contract run against Postgres (CI `test:db`).
+
+
+
+## Books check period (MUT-1654)
+- `books-check/__tests__/window.test.ts`: window starts (month, 3, 12), year edge, first-day inclusion, undated findings in every window, unknown stored value.
+- `routes-books-check.test.ts` (MUT-1654): default M3, MONTH and M12 filter every finding by its own day and the counts follow, `PATCH /v1/me/books-check-window` is remembered and an explicit M3 (Home) never moves, counts-only plan gets the window's counts and no finding, 422 for an unknown window.
+- `BooksCheck.test.tsx` (picker): remembered period shown, one PATCH on change, report asked again; counts ask for `window=M3`.
+- Not run: recorded QA of `portal.books-check.window` (entry and spec `portal.books-check.window` written, not run: builder sprint, recording left to QA); the Postgres store contract (no `booksCheckWindow` case beyond the memory store).
 - MUT-1365 (portal R8 and Also in): `BooksCheckR8.test.tsx` (group, pair card, keepIn-driven buttons, one-owner, Keep in both sides with body and events, Undo, Both are right, CHANGED and NOT_OPEN rows, free plan count), `ReviewAlsoIn.test.tsx` (chip, Open vs Confirm, drawer notice and events, Keep here, Remove), `booksCheckRules.test.ts` (R8 pair row, group order). QA: `books-check.r8-pair`, `books-check.r8-both-right`, `review.also-in-profile`. Not run: recorded QA.
 
 
@@ -6252,3 +6260,8 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 ## MCP suggest_profiles and how_to (MUT-1390, MUT-1157)
 - `profile-suggestion.test.ts` (single profile, mixed, unknown, Arabic and Hebrew spellings as typed, currencies), `mcp-suggest-profiles.test.ts` (scope, writable filter, co-owner own filings only, cap of 50, rate limit, telemetry), `help.test.ts` (published only, locale fallback, empty result), `mcp-help-tools.test.ts` (tool, scope, rate limit), `store-contract-expenses.ts` (`vendorFilingsBy`).
 - QA: `portal-selfservice.mcp.suggest-profiles`, `portal-selfservice.mcp.how-to`.
+
+## MUT-1697 M2 / MUT-1699 M3 (2026-12-11)
+- `moments/__tests__/pilotStarterSheet.test.tsx`: the Starter sheet (named once the grace is over, content, report and `pilot_dropped_to_starter`, Later, Choose a plan, never while the pilot runs or in the grace).
+- `components/__tests__/PilotEnd.test.tsx` "the paid moment": playful, restrained for a firm, RTL art, none for a normal Checkout.
+- Release-QA: `portal.pilot.starter-moment`, `portal.pilot.pilot-kept` (passed once on a dev server).

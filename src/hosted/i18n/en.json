@@ -1409,6 +1409,7 @@
       "tabCount": "Books check · {n}",
       "checked": "Checked {d}",
       "again": "Check again",
+      "window": { "label": "Period", "MONTH": "This month", "M3": "Last 3 months", "M12": "Last 12 months" },
       "now": "Check now",
       "exactN": "{n} exact",
       "needN": "{n} need you",
@@ -1972,6 +1973,7 @@
           }
         },
         "starter": {
+          "heading": "You're now on Starter",
           "title": "On Starter",
           "allocation_api": "Allocation numbers by hand",
           "businesses": "{used} businesses → {cap}",

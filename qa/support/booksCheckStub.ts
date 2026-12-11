@@ -48,7 +48,18 @@ const FIX_ALL = new Set(['R1', 'R2', 'R5']);
 const STAMP = '2026-12-02T14:32:00.000Z';
 const RUN_ID = 'aaaaaaaa-0000-4000-8000-000000000001';
 
+type Window = 'MONTH' | 'M3' | 'M12';
+const MONTHS_BACK: Record<Window, number> = { MONTH: 0, M3: 3, M12: 12 };
+/** MUT-1654: the first day of a period (this month and the N before), in the QA machine's local calendar. */
+function windowFrom(window: Window): string {
+  const now = new Date();
+  const first = new Date(now.getFullYear(), now.getMonth() - MONTHS_BACK[window], 1);
+  return `${first.getFullYear()}-${String(first.getMonth() + 1).padStart(2, '0')}-01`;
+}
+
 export class BooksCheckStub {
+  /** MUT-1654: the person's remembered period (PATCH /v1/me/books-check-window); a finding is listed when its day is in it. */
+  window: Window = 'M3';
   readonly access: 'full' | 'counts';
   readonly batches = new Map<string, { total: number; matched: number; needYou: number }>();
   private ran: boolean;
@@ -65,6 +76,14 @@ export class BooksCheckStub {
   }
 
   /** An upload carrying a batch id: the batch is known, with what the check says of it. */
+  /** PATCH /v1/me/books-check-window. */
+  setWindow(body: unknown) {
+    const next = (body as { window?: string } | undefined)?.window;
+    if (next !== 'MONTH' && next !== 'M3' && next !== 'M12') return json({ error: { code: 'VALIDATION_ERROR', message: 'window', details: null, requestId: 'qa' } }, 422);
+    this.window = next;
+    return json({ window: next });
+  }
+
   noteUpload(batchId: unknown) {
     if (typeof batchId === 'string' && this.seed.batch) this.batches.set(batchId, this.seed.batch);
   }
@@ -74,8 +93,12 @@ export class BooksCheckStub {
   }
 
   private of(status: Status) {
-    return this.seed.findings.filter((f) => this.status.get(f.id) === status);
+    const from = windowFrom(this.shown);
+    return this.seed.findings.filter((f) => this.status.get(f.id) === status && (f.subjectOn === null || f.subjectOn >= from));
   }
+
+  /** The period the current request reads: its `window` query, else the remembered one (Home's count asks for M3). */
+  private shown: Window = 'M3';
 
   private run() {
     const open = this.of('OPEN');
@@ -108,10 +131,12 @@ export class BooksCheckStub {
   }
 
   /** The answer to one /v1/books-check call, or undefined for a path that is not one of them. */
-  answer(e: { method: string; path: string; body: unknown }) {
+  answer(e: { method: string; path: string; body: unknown; query?: URLSearchParams }) {
+    const asked = e.query?.get('window');
+    this.shown = asked === 'MONTH' || asked === 'M3' || asked === 'M12' ? asked : this.window;
     const path = e.path.replace('/v1/books-check', '');
     if (e.method === 'GET' && path === '/latest') {
-      const base = { access: this.access, nextPlan: this.access === 'counts' ? 'solo' : null, run: this.ran ? this.run() : null, running: false };
+      const base = { access: this.access, window: this.shown, nextPlan: this.access === 'counts' ? 'solo' : null, run: this.ran ? this.run() : null, running: false };
       if (this.access === 'counts') return json(base);
       return json({ ...base, findings: this.ran ? this.of('OPEN').map((f) => this.wire(f, 'OPEN')) : [], dismissed: this.of('DISMISSED').map((f) => this.wire(f, 'DISMISSED')), ...(this.ran ? { subjects: this.seed.subjects } : {}) });
     }

@@ -346,3 +346,36 @@ test('Both are right dismisses a pair and the check does not ask again', { tag: 
     await expect(page.getByRole('button', { name: 'Dismissed · 1' })).toBeVisible();
   });
 });
+
+test('The Books check period is chosen at the top and remembered; a finding 5 months old shows on 12 months only', { tag: '@portal.books-check.window' }, async ({ page, step }) => {
+  const base = booksCheckWorld();
+  const fiveMonthsAgo = new Date();
+  fiveMonthsAgo.setMonth(fiveMonthsAgo.getMonth() - 5, 15);
+  const old = fiveMonthsAgo.toISOString().slice(0, 10);
+  const api = world({ findings: base.findings.map((f) => (f.id === BC.aws ? { ...f, subjectOn: old } : f)) });
+  const period = (name: string) => page.getByRole('tablist', { name: 'Period' }).getByRole('tab', { name });
+  const aws = () => page.getByRole('button', { name: /AWS.*Exact/ });
+
+  await step('Open Expenses › Books check: Last 3 months is picked and the 5-month-old finding is not listed', async () => {
+    await api.open(page, `${BASE}/check`);
+    await expect(page.getByRole('button', { name: /Netlify.*Exact/ })).toBeVisible();
+    await expect(aws()).toHaveCount(0);
+  });
+
+  await step('Pick Last 12 months: the finding is listed', async () => {
+    await period('Last 12 months').click();
+    await expect(aws()).toBeVisible();
+    expect(api.calls('PATCH', /^\/v1\/me\/books-check-window$/).map((c) => c.body)).toEqual([{ window: 'M12' }]);
+  });
+
+  await step('Reload: Last 12 months is still picked', async () => {
+    await page.reload();
+    await expect(aws()).toBeVisible();
+    await expect(period('Last 12 months')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  await step('Pick Last 3 months again: the finding leaves', async () => {
+    await period('Last 3 months').click();
+    await expect(aws()).toHaveCount(0);
+  });
+});

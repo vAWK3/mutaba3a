@@ -79,7 +79,8 @@ import { addressOf, draftOf, EMPTY_ADDRESS, plansOnOffer, priceLinesOf, savedAdd
 import { PriceLinesCard } from './PriceLinesCard';
 import { ContinueFreeOnStarter, PickActiveBusiness, StarterBilling } from './StarterPlan';
 import { billingPilotEndedOf, billingPilotOf } from '../data/pilot';
-import { coOwnedPilotOf, nextDayOf, parsePilotMail, pilotEndOn, pilotEventContext, pilotRecapOf, pilotTierOf, rememberPilotCheckout, takePilotCheckout, type PilotMailStage } from '../data/pilotEnd';
+import { PilotKeptScene } from './PilotKeptScene';
+import { coOwnedPilotOf, pilotCheckoutPending, nextDayOf, parsePilotMail, pilotEndOn, pilotEventContext, pilotRecapOf, pilotTierOf, rememberPilotCheckout, takePilotCheckout, type PilotMailStage } from '../data/pilotEnd';
 import { PilotRecapCard } from './PilotRecapCard';
 import { usageLinesOf } from '../data/usageLines';
 import { PilotBilling } from './PilotBilling';
@@ -132,6 +133,8 @@ export function BillingDrawer({ step, wantedPlan, wantedInterval, checkout, port
   useCardRetryOnReturn(cardUpdated);
   usePilotMailLanding(pilotMail, billing.data);
   usePilotConverted(phase);
+  // MUT-1699: a pilot tester's confirmed payment opens on the pilot-kept scene; read at mount, before `pilot_converted` takes the memory.
+  const [pilotKept] = useState(() => checkout === 'success' && pilotCheckoutPending());
   // MUT-1106: a pilot tester's mail or button opens the plan they were granted, not the smallest that fits.
   const pilotPlan = billing.data && billingPilotOf(billing.data) ? pilotTierOf(billing.data) : billing.data && billingPilotEndedOf(billing.data) ? pilotTierOf(billing.data) : null;
   const subscribe = useSubscribeForm(billing.data, wantedPlan ?? pilotPlan ?? undefined, wantedInterval);
@@ -271,6 +274,7 @@ export function BillingDrawer({ step, wantedPlan, wantedInterval, checkout, port
       <StatusView
         billing={billing.data}
         phase={phase}
+        pilotKept={pilotKept}
         cancelled={checkout === 'cancelled'}
         switched={switched}
         outcome={outcome}
@@ -435,6 +439,7 @@ function usePortalReturn(returned: boolean, billing: BillingOverview | undefined
 function StatusView({
   billing,
   phase,
+  pilotKept,
   cancelled,
   switched,
   outcome,
@@ -447,6 +452,8 @@ function StatusView({
 }: {
   billing: BillingOverview;
   phase: Phase;
+  /** The confirmed return of a pilot tester's Checkout: the paid moment (MUT-1699). */
+  pilotKept: boolean;
   cancelled: boolean;
   switched: YearlySwitchResult | null;
   outcome: CancelOutcome | null;
@@ -515,6 +522,7 @@ function StatusView({
       <p className="sr-only" role="status" aria-live="polite">
         {announcement}
       </p>
+      {phase === 'done' && pilotKept && <PilotKeptScene />}
       {phase === 'done' && <Banner tone="ok" text={subscribed} live={false} />}
       {phase === 'slow' && <Banner tone="info" text={t('hosted.billing.states.slow')} live={false} />}
       {cancelled && phase === null && <Banner tone="info" text={t('hosted.billing.states.cancelled')} live={false} />}

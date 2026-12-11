@@ -392,6 +392,12 @@ export function addPaymentAccountIssuer(snapshot: StoredSnapshot): StoredSnapsho
   return { ...snapshot, maps: { ...snapshot.maps, paymentAccounts: new Map([...accounts].map(([id, a]) => [id, { ...a, issuer: null }])) } };
 }
 
+/** MUT-1654, 35 → 36: a person gains `booksCheckWindow` (the Books check period they chose); null is the default, Last 3 months. */
+export function addBooksCheckWindow(snapshot: StoredSnapshot): StoredSnapshot {
+  const people = snapshot.maps.people as Map<string, Omit<UserRecord, 'booksCheckWindow'>>;
+  return { ...snapshot, maps: { ...snapshot.maps, people: new Map([...people].map(([id, p]) => [id, { ...p, booksCheckWindow: null }])) } };
+}
+
 /** MUT-642, 20 → 21: a customer gains a VAT/company number and an address, both unknown on a device: null. */
 function addCustomerTaxId(snapshot: StoredSnapshot): StoredSnapshot {
   const custs = snapshot.maps.custs as Map<string, Omit<CustomerRecord, 'taxId' | 'address'>>;
@@ -461,6 +467,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { from: 32, to: 33, migrate: addCustomerKind },
   { from: 33, to: 34, migrate: addCheques },
   { from: 34, to: 35, migrate: addPaymentAccountIssuer },
+  { from: 35, to: 36, migrate: addBooksCheckWindow },
 ];
 
 /**

@@ -30,22 +30,29 @@ function Card({ billing, recap, ended }: { billing: BillingOverview; recap: Pilo
         {recap.allocationNumbers > 0 && <li data-testid="pilot-recap-allocations">{tp('hosted.billing.pilotEnd.recap.allocations', recap.allocationNumbers)}</li>}
         {time && <li data-testid="pilot-recap-time">{tp(`hosted.billing.pilotEnd.recap.${time.unit}`, time.n)}</li>}
       </ul>
-      {ended && recap.starterDrops.length > 0 && (
-        <div data-testid="pilot-recap-drops">
-          <h4 className="hp-starter-heading">{t('hosted.billing.pilotEnd.starter.title')}</h4>
-          <ul className="hp-pilot-recap-list">
-            {recap.starterDrops.map((drop) => (
-              <li key={drop.key}>
-                {drop.key === 'allocation_api'
-                  ? t('hosted.billing.pilotEnd.starter.allocation_api')
-                  : t(`hosted.billing.pilotEnd.starter.${drop.key}`, { used: String(drop.used), cap: String(drop.starterCap) })}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {ended && <StarterDrops drops={recap.starterDrops} />}
       {ended && <p className="hp-starter-fine">{t('hosted.billing.pilotEnd.starter.kept')}</p>}
     </section>
+  );
+}
+
+/** "On Starter": what the plan no longer includes, only what the person used, as used → limit. Nothing when they used none of it. */
+export function StarterDrops({ drops }: { drops: PilotRecap['starterDrops'] }) {
+  const t = useT();
+  if (drops.length === 0) return null;
+  return (
+    <div data-testid="pilot-recap-drops">
+      <h4 className="hp-starter-heading">{t('hosted.billing.pilotEnd.starter.title')}</h4>
+      <ul className="hp-pilot-recap-list">
+        {drops.map((drop) => (
+          <li key={drop.key}>
+            {drop.key === 'allocation_api'
+              ? t('hosted.billing.pilotEnd.starter.allocation_api')
+              : t(`hosted.billing.pilotEnd.starter.${drop.key}`, { used: String(drop.used), cap: String(drop.starterCap) })}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
