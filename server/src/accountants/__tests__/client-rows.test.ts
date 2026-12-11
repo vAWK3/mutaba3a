@@ -18,6 +18,7 @@ function grant(organizationId: string, over: Partial<AccountantGrantRecord> = {}
     locale: 'en',
     invitedByUserId: null,
     accountantUserId: ACC,
+    officeOrganizationId: null,
     status: 'ACTIVE',
     tokenDigest: null,
     inviteExpiresAt: at(20),

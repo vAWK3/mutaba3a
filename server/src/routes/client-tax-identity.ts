@@ -6,7 +6,9 @@ import { ACCOUNTANT_PLAN_OFF, type AccountantPlanConfig } from '../billing/accou
 import type { Mailer, TaxIdentityMailField } from '../email/ports.js';
 import type { Logger } from '../logger.js';
 import type { SealedIdVault } from '../pii/sealed-id.js';
-import type { LedgerStore } from '../repositories/ports.js';
+import type { AccountantGrantRecord, LedgerStore } from '../repositories/ports.js';
+import { deskOfGrant } from '../client-records/service.js';
+import type { DeskKey } from '../client-records/records.js';
 import { ErrorEnvelopeSchema, ProfileIdParamSchema } from '../schemas.js';
 import { accountantTaxIdentityDoor, serializeClientTaxIdentity } from '../tax-identity/accountant.js';
 import { notifyOwnersTaxIdentityChanged } from '../tax-identity/changed-mail.js';
@@ -58,7 +60,9 @@ export function clientTaxIdentityRoutes(options: ClientTaxIdentityRouteOptions):
   const tags = ['Client tax identity'];
 
   const door = (c: Context<AppEnv>, profileId: string) => accountantTaxIdentityDoor(store, baseStore, plan, c.get('identity').user.id, profileId, c.get('now')());
-  const seenAtOf = async (userId: string, profileId: string) => (await store.clientRecords.get(userId, profileId))?.identitySeenAt ?? null;
+  // MUT-1547: the stamp lives on the desk's record (the grant's office while ACCOUNTANT_OFFICE is on).
+  const deskOf = (c: Context<AppEnv>, actor: { userId: string; grant: AccountantGrantRecord }) => deskOfGrant(actor.userId, actor.grant, c.get('accountantOffice'));
+  const seenAtOf = async (key: DeskKey, profileId: string) => (await store.clientRecords.get(key, profileId))?.identitySeenAt ?? null;
   const audit = (c: Context<AppEnv>, organizationId: string, userId: string, action: string, metadata: Record<string, string | string[]>) =>
     store.audit.append({ organizationId, actorType: 'USER', actorId: userId, action, entityType: 'tax_identity', entityId: organizationId, metadata: { ...metadata, as: 'accountant' }, requestId: c.get('requestId') });
 
@@ -74,8 +78,9 @@ export function clientTaxIdentityRoutes(options: ClientTaxIdentityRouteOptions):
       responses: { 200: { description: 'The tax identity', content: { 'application/json': { schema: ClientTaxIdentitySchema } } }, ...DOOR_ERRORS },
     }),
     async (c) => {
-      const { organization, grant, userId } = await door(c, c.req.valid('param').profileId);
-      const [record, seenAt] = await Promise.all([store.taxIdentities.get(organization.id), seenAtOf(userId, organization.id)]);
+      const actor = await door(c, c.req.valid('param').profileId);
+      const { organization, grant } = actor;
+      const [record, seenAt] = await Promise.all([store.taxIdentities.get(organization.id), seenAtOf(deskOf(c, actor), organization.id)]);
       return c.json(serializeClientTaxIdentity(record, seenAt, grant), 200);
     },
   );
@@ -104,7 +109,7 @@ export function clientTaxIdentityRoutes(options: ClientTaxIdentityRouteOptions):
         await audit(c, organization.id, userId, 'tax_identity.updated', { fields: written.changedFields });
         await mailOwners(c, organization, userId, written.changedFields as TaxIdentityMailField[], written.record.version);
       }
-      return c.json(serializeClientTaxIdentity(written.record, await seenAtOf(userId, organization.id), grant, written.warnings), 200);
+      return c.json(serializeClientTaxIdentity(written.record, await seenAtOf(deskOf(c, { userId, grant }), organization.id), grant, written.warnings), 200);
     },
   );
 
@@ -147,8 +152,8 @@ export function clientTaxIdentityRoutes(options: ClientTaxIdentityRouteOptions):
       responses: { 204: { description: 'Stamped' }, ...DOOR_ERRORS },
     }),
     async (c) => {
-      const { organization, userId } = await door(c, c.req.valid('param').profileId);
-      await store.clientRecords.markIdentitySeen(userId, organization.id, c.get('now')());
+      const actor = await door(c, c.req.valid('param').profileId);
+      await store.clientRecords.markIdentitySeen(deskOf(c, actor), actor.organization.id, c.get('now')());
       return c.body(null, 204);
     },
   );

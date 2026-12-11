@@ -6312,3 +6312,8 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - Portal: `BillingDrawer.mut1724.test.tsx` (line while ACTIVE/GRACE, offer to an approved accountant without it, nothing without access; the Checkout return counts `accountant_plan_subscribed` once, a profile plan's return counts nothing).
 - Release-QA: `portal-live.billing.accountant-plan-zero` (needs the ₪0 `accountant_pilot_monthly_ils` price in Stripe test).
 - Owed: the offer at the end of accountant set-up, when that set-up exists (MUT-1547); phone parsing of `accountant`.
+## MUT-1547 — the office key (2026-12-11)
+- `server/src/repositories/__tests__/migration-mut1547.test.ts` (test:db, fresh DBs): older of two Business profiles, a new office named from the desk's office name (trimmed, personal currency), pending invite, expired invite skipped, Malafat-only accountant gets a new office, keys filled and old keys unchanged, second run changes nothing, number unique per office, rollback.
+- `store-contract-client-records.ts` (memory and Prisma): every call by `DeskKey`; "the office key": adopt, refusal of a second office, dual-key writes, number unique per office.
+- `routes-client-records.test.ts` "the office (MUT-1547)": flag on reads by the office, flag off by the person, both keys written.
+- Release-QA: `portal.client-books.office-migration` (manual).

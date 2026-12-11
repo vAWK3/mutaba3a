@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { closureDeadline, GRACE_MS } from '../../accounts/closure.js';
 import type { NumberingRanges } from '../../client-records/numbering.js';
 import { IL_CLIENT_NUMBERING_DEFAULTS } from '../../jurisdictions/il/client-numbering.js';
+import { deskKey, type DeskKey } from '../../client-records/records.js';
 import type { CreateUserInput, LedgerStore } from '../ports.js';
+
+/** The accountant's own key (no office): what every MUT-1407 case runs on. */
+const by = (userId: string): DeskKey => deskKey(userId, null, false);
 
 /**
  * MUT-1407 storage contract (epic MUT-1400, ADR-474): an accountant's client records and numbering ranges. Create and
@@ -39,50 +43,50 @@ export function describeLedgerStoreClientRecordContract(name: string, makeStore:
     it('creates, versions by If-Match, keeps what a write leaves out, and clears with null', async () => {
       const store = await makeStore();
       const { user, ids } = await setup(store);
-      const created = await store.clientRecords.put(user.id, ids[0]!, { clientNumber: 204, notes: 'calls on Sundays' }, null, T0);
+      const created = await store.clientRecords.put(by(user.id), ids[0]!, { clientNumber: 204, notes: 'calls on Sundays' }, null, T0);
       expect(created).toMatchObject({ kind: 'created', record: { clientNumber: 204, notes: 'calls on Sundays', version: 1, identitySeenAt: null } });
-      expect(await store.clientRecords.put(user.id, ids[0]!, { notes: 'x' }, null, T0)).toMatchObject({ kind: 'stale', record: { version: 1 } });
-      expect(await store.clientRecords.put(user.id, ids[0]!, { notes: 'x' }, 7, T0)).toMatchObject({ kind: 'stale' });
-      expect(await store.clientRecords.put(user.id, ids[1]!, { notes: 'x' }, 1, T0)).toEqual({ kind: 'not_found' });
-      const updated = await store.clientRecords.put(user.id, ids[0]!, { notes: 'new' }, 1, plus(1000));
+      expect(await store.clientRecords.put(by(user.id), ids[0]!, { notes: 'x' }, null, T0)).toMatchObject({ kind: 'stale', record: { version: 1 } });
+      expect(await store.clientRecords.put(by(user.id), ids[0]!, { notes: 'x' }, 7, T0)).toMatchObject({ kind: 'stale' });
+      expect(await store.clientRecords.put(by(user.id), ids[1]!, { notes: 'x' }, 1, T0)).toEqual({ kind: 'not_found' });
+      const updated = await store.clientRecords.put(by(user.id), ids[0]!, { notes: 'new' }, 1, plus(1000));
       expect(updated).toMatchObject({ kind: 'updated', record: { clientNumber: 204, notes: 'new', version: 2, updatedAt: plus(1000) } });
-      const cleared = await store.clientRecords.put(user.id, ids[0]!, { clientNumber: null, notes: null }, 2, plus(2000));
+      const cleared = await store.clientRecords.put(by(user.id), ids[0]!, { clientNumber: null, notes: null }, 2, plus(2000));
       expect(cleared).toMatchObject({ kind: 'updated', record: { clientNumber: null, notes: null, version: 3 } });
-      expect(await store.clientRecords.get(user.id, ids[0]!)).toMatchObject({ version: 3, clientNumber: null });
-      expect(await store.clientRecords.get(user.id, ids[2]!)).toBeNull();
+      expect(await store.clientRecords.get(by(user.id), ids[0]!)).toMatchObject({ version: 3, clientNumber: null });
+      expect(await store.clientRecords.get(by(user.id), ids[2]!)).toBeNull();
     });
 
     it('a number is unique per accountant: a second client refused with its holder, another accountant free, none repeats', async () => {
       const store = await makeStore();
       const { user, ids } = await setup(store);
       const { user: colleague } = await store.users.create(userInput());
-      await store.clientRecords.put(user.id, ids[0]!, { clientNumber: 100 }, null, T0);
-      expect(await store.clientRecords.put(user.id, ids[1]!, { clientNumber: 100 }, null, T0)).toEqual({ kind: 'taken', heldBy: ids[0] });
-      expect(await store.clientRecords.get(user.id, ids[1]!)).toBeNull();
-      expect(await store.clientRecords.put(colleague.id, ids[1]!, { clientNumber: 100 }, null, T0)).toMatchObject({ kind: 'created' });
+      await store.clientRecords.put(by(user.id), ids[0]!, { clientNumber: 100 }, null, T0);
+      expect(await store.clientRecords.put(by(user.id), ids[1]!, { clientNumber: 100 }, null, T0)).toEqual({ kind: 'taken', heldBy: ids[0] });
+      expect(await store.clientRecords.get(by(user.id), ids[1]!)).toBeNull();
+      expect(await store.clientRecords.put(by(colleague.id), ids[1]!, { clientNumber: 100 }, null, T0)).toMatchObject({ kind: 'created' });
       // The same client keeps its own number; two records with no number are fine.
-      expect(await store.clientRecords.put(user.id, ids[0]!, { clientNumber: 100, notes: 'same' }, 1, T0)).toMatchObject({ kind: 'updated' });
-      await store.clientRecords.put(user.id, ids[1]!, { notes: 'a' }, null, T0);
-      await store.clientRecords.put(user.id, ids[2]!, { notes: 'b' }, null, T0);
-      expect((await store.clientRecords.listFor(user.id)).map((r) => r.clientNumber).sort()).toEqual([100, null, null]);
+      expect(await store.clientRecords.put(by(user.id), ids[0]!, { clientNumber: 100, notes: 'same' }, 1, T0)).toMatchObject({ kind: 'updated' });
+      await store.clientRecords.put(by(user.id), ids[1]!, { notes: 'a' }, null, T0);
+      await store.clientRecords.put(by(user.id), ids[2]!, { notes: 'b' }, null, T0);
+      expect((await store.clientRecords.listFor(by(user.id))).map((r) => r.clientNumber).sort()).toEqual([100, null, null]);
     });
 
     it('two concurrent writes of one number: one wins, the other is taken', async () => {
       const store = await makeStore();
       const { user, ids } = await setup(store);
-      const results = await Promise.all([store.clientRecords.put(user.id, ids[0]!, { clientNumber: 205 }, null, T0), store.clientRecords.put(user.id, ids[1]!, { clientNumber: 205 }, null, T0)]);
+      const results = await Promise.all([store.clientRecords.put(by(user.id), ids[0]!, { clientNumber: 205 }, null, T0), store.clientRecords.put(by(user.id), ids[1]!, { clientNumber: 205 }, null, T0)]);
       expect(results.map((r) => r.kind).sort()).toEqual(['created', 'taken']);
-      const records = await store.clientRecords.listFor(user.id);
+      const records = await store.clientRecords.listFor(by(user.id));
       expect(records.filter((r) => r.clientNumber === 205)).toHaveLength(1);
     });
 
     it('marks the identity seen without changing the version, creating the row when absent', async () => {
       const store = await makeStore();
       const { user, ids } = await setup(store);
-      const first = await store.clientRecords.markIdentitySeen(user.id, ids[0]!, T0);
+      const first = await store.clientRecords.markIdentitySeen(by(user.id), ids[0]!, T0);
       expect(first).toMatchObject({ identitySeenAt: T0, clientNumber: null, version: 1 });
-      await store.clientRecords.put(user.id, ids[0]!, { clientNumber: 301 }, 1, plus(1000));
-      const again = await store.clientRecords.markIdentitySeen(user.id, ids[0]!, plus(5000));
+      await store.clientRecords.put(by(user.id), ids[0]!, { clientNumber: 301 }, 1, plus(1000));
+      const again = await store.clientRecords.markIdentitySeen(by(user.id), ids[0]!, plus(5000));
       expect(again).toMatchObject({ identitySeenAt: plus(5000), clientNumber: 301, version: 2 });
     });
 
@@ -90,23 +94,23 @@ export function describeLedgerStoreClientRecordContract(name: string, makeStore:
       const store = await makeStore();
       const { user } = await setup(store, 0);
       const { user: colleague } = await store.users.create(userInput());
-      expect((await store.clientRecords.rangesOf(user.id)).size).toBe(0);
+      expect((await store.clientRecords.rangesOf(by(user.id))).size).toBe(0);
       const mine: NumberingRanges = { ...IL_CLIENT_NUMBERING_DEFAULTS, COMPANY: { start: 1000, end: 1999 } };
-      await store.clientRecords.setRanges(user.id, mine, T0);
-      const got = await store.clientRecords.rangesOf(user.id);
+      await store.clientRecords.setRanges(by(user.id), mine, T0);
+      const got = await store.clientRecords.rangesOf(by(user.id));
       expect(got.size).toBe(6);
       expect(got.get('COMPANY')).toEqual({ start: 1000, end: 1999 });
-      await store.clientRecords.setRanges(user.id, { ...mine, COMPANY: { start: 100, end: 199 } }, plus(1000));
-      expect((await store.clientRecords.rangesOf(user.id)).get('COMPANY')).toEqual({ start: 100, end: 199 });
-      expect((await store.clientRecords.rangesOf(colleague.id)).size).toBe(0);
+      await store.clientRecords.setRanges(by(user.id), { ...mine, COMPANY: { start: 100, end: 199 } }, plus(1000));
+      expect((await store.clientRecords.rangesOf(by(user.id))).get('COMPANY')).toEqual({ start: 100, end: 199 });
+      expect((await store.clientRecords.rangesOf(by(colleague.id))).size).toBe(0);
     });
 
     it('the accountant’s closure purge takes their records and ranges; a deleted profile takes every accountant’s record of it', async () => {
       const store = await makeStore();
       const { user, other, ids } = await setup(store, 2);
-      await store.clientRecords.put(user.id, ids[0]!, { clientNumber: 111, notes: 'secret' }, null, T0);
-      await store.clientRecords.put(user.id, ids[1]!, { clientNumber: 112 }, null, T0);
-      await store.clientRecords.setRanges(user.id, IL_CLIENT_NUMBERING_DEFAULTS, T0);
+      await store.clientRecords.put(by(user.id), ids[0]!, { clientNumber: 111, notes: 'secret' }, null, T0);
+      await store.clientRecords.put(by(user.id), ids[1]!, { clientNumber: 112 }, null, T0);
+      await store.clientRecords.setRanges(by(user.id), IL_CLIENT_NUMBERING_DEFAULTS, T0);
       const close = async (userId: string, at: Date) => {
         const session = await store.sessions.create({ userId, tokenDigest: `${unique()}${unique()}`.padEnd(64, '0'), kind: 'cookie', at, idleExpiresAt: plus(86_400_000), absoluteExpiresAt: plus(86_400_000), userAgent: null });
         await store.users.requestClosure({ userId, at, deleteAfter: closureDeadline(at), endedSubscriptionIds: [], exceptSessionId: session.id, audit: [] });
@@ -116,10 +120,74 @@ export function describeLedgerStoreClientRecordContract(name: string, makeStore:
       };
       // The profiles' owner closes their account: the profiles go, and the accountant's records of them with them.
       await close(other.id, T0);
-      expect(await store.clientRecords.listFor(user.id)).toEqual([]);
-      expect((await store.clientRecords.rangesOf(user.id)).size).toBe(6);
+      expect(await store.clientRecords.listFor(by(user.id))).toEqual([]);
+      expect((await store.clientRecords.rangesOf(by(user.id))).size).toBe(6);
       await close(user.id, T0);
-      expect((await store.clientRecords.rangesOf(user.id)).size).toBe(0);
+      expect((await store.clientRecords.rangesOf(by(user.id))).size).toBe(0);
+    });
+
+    describe('MUT-1547 (ADR-512): the office key', () => {
+      async function office(store: LedgerStore, userId: string) {
+        const created = await store.organizations.createOwned(userId, { name: 'Dar Accounting', slug: `p-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', profileType: 'BUSINESS', at: T0 }, 20, { actorId: userId, requestId: null });
+        if (created.kind !== 'created') throw new Error('cap');
+        return created.organization.id;
+      }
+
+      it('adopting an office gives it to the accountant’s records and ranges; both keys then read the same rows', async () => {
+        const store = await makeStore();
+        const { user, ids } = await setup(store);
+        await store.clientRecords.put(by(user.id), ids[0]!, { clientNumber: 101, notes: 'kept' }, null, T0);
+        await store.clientRecords.setRanges(by(user.id), IL_CLIENT_NUMBERING_DEFAULTS, T0);
+        const officeId = await office(store, user.id);
+        expect(await store.accountantGrants.officeOf(user.id)).toBeNull();
+        expect(await store.accountantGrants.adoptOffice({ accountantUserId: user.id, organizationId: officeId, at: T0 })).toBe(true);
+        expect(await store.accountantGrants.officeOf(user.id)).toBe(officeId);
+        const byOffice = deskKey(user.id, officeId, true);
+        expect(await store.clientRecords.get(byOffice, ids[0]!)).toMatchObject({ clientNumber: 101, notes: 'kept', officeOrganizationId: officeId, version: 1 });
+        expect((await store.clientRecords.rangesOf(byOffice)).size).toBe(6);
+        expect(await store.clientRecords.listFor(by(user.id))).toHaveLength(1);
+      });
+
+      it('adoptOffice refuses a profile that is not the accountant’s own Business profile, and a second office', async () => {
+        const store = await makeStore();
+        const { user, other, ids } = await setup(store, 1);
+        expect(await store.accountantGrants.adoptOffice({ accountantUserId: user.id, organizationId: ids[0]!, at: T0 })).toBe(false);
+        const first = await office(store, user.id);
+        const second = await office(store, user.id);
+        expect(await store.accountantGrants.adoptOffice({ accountantUserId: user.id, organizationId: first, at: T0 })).toBe(true);
+        expect(await store.accountantGrants.adoptOffice({ accountantUserId: user.id, organizationId: first, at: plus(1000) })).toBe(true);
+        expect(await store.accountantGrants.adoptOffice({ accountantUserId: user.id, organizationId: second, at: T0 })).toBe(false);
+        expect(await store.accountantGrants.adoptOffice({ accountantUserId: other.id, organizationId: first, at: T0 })).toBe(false);
+        expect(await store.accountantGrants.officeOf(user.id)).toBe(first);
+      });
+
+      it('writes by either key keep both: an office write is found by the accountant, an accountant write by the office', async () => {
+        const store = await makeStore();
+        const { user, ids } = await setup(store);
+        const officeId = await office(store, user.id);
+        const byOffice = deskKey(user.id, officeId, true);
+        const byPerson = deskKey(user.id, officeId, false);
+        expect(await store.clientRecords.put(byOffice, ids[0]!, { clientNumber: 7 }, null, T0)).toMatchObject({ kind: 'created', record: { accountantUserId: user.id, officeOrganizationId: officeId } });
+        expect(await store.clientRecords.get(byPerson, ids[0]!)).toMatchObject({ clientNumber: 7 });
+        await store.clientRecords.put(byPerson, ids[1]!, { notes: 'flag off' }, null, T0);
+        expect(await store.clientRecords.get(byOffice, ids[1]!)).toMatchObject({ notes: 'flag off', officeOrganizationId: officeId });
+        await store.clientRecords.markIdentitySeen(byOffice, ids[2]!, plus(1000));
+        expect(await store.clientRecords.get(byPerson, ids[2]!)).toMatchObject({ identitySeenAt: plus(1000), officeOrganizationId: officeId });
+        await store.clientRecords.setRanges(byOffice, { ...IL_CLIENT_NUMBERING_DEFAULTS, COMPANY: { start: 900, end: 999 } }, T0);
+        expect((await store.clientRecords.rangesOf(byPerson)).get('COMPANY')).toEqual({ start: 900, end: 999 });
+        expect((await store.clientRecords.listFor(byOffice)).map((r) => r.organizationId).sort()).toEqual([...ids].sort());
+      });
+
+      it('a number is unique per office: a colleague in the same office is refused with its holder', async () => {
+        const store = await makeStore();
+        const { user, ids } = await setup(store);
+        const { user: colleague } = await store.users.create(userInput());
+        const officeId = await office(store, user.id);
+        await store.clientRecords.put(deskKey(user.id, officeId, true), ids[0]!, { clientNumber: 100 }, null, T0);
+        expect(await store.clientRecords.put(deskKey(colleague.id, officeId, true), ids[1]!, { clientNumber: 100 }, null, T0)).toEqual({ kind: 'taken', heldBy: ids[0] });
+        // The colleague's office record is the office's: the same row, whoever reads it.
+        expect(await store.clientRecords.get(deskKey(colleague.id, officeId, true), ids[0]!)).toMatchObject({ clientNumber: 100, accountantUserId: user.id });
+      });
     });
   });
 }

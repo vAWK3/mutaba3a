@@ -275,7 +275,13 @@ model Organization {
   entitlementGrants    EntitlementGrant[]
 
   /// MUT-559 (ADR-245): accountants invited to read this profile.
-  accountantGrants   AccountantGrant[]
+  accountantGrants   AccountantGrant[] @relation("GrantProfile")
+  /// MUT-1547 (ADR-512): set when this Business profile is an accountant's office; null = not an office.
+  accountantOfficeAt DateTime?
+  /// MUT-1547: as an office, the client grants it holds, its client records and its numbering ranges.
+  officeGrants          AccountantGrant[]          @relation("GrantOffice")
+  officeClientRecords   AccountantClientRecord[]   @relation("ClientRecordOffice")
+  officeNumberingRanges AccountantNumberingRange[] @relation("NumberingRangeOffice")
   /// MUT-306: staff invited to this firm (pending until accepted; the membership is created on accept).
   firmInvitations    FirmInvitation[]
   /// MUT-1098 (ADR-387): invites to own this profile.
@@ -290,7 +296,7 @@ model Organization {
   /// MUT-1406 (ADR-474): a business profile's tax identity (ON DELETE CASCADE); personal profiles have none.
   taxIdentity        ProfileTaxIdentity?
   /// MUT-1407: each accountant's number, notes and identity-seen stamp for this profile.
-  accountantClientRecords AccountantClientRecord[]
+  accountantClientRecords AccountantClientRecord[] @relation("ClientRecordProfile")
   /// MUT-992: the business's employees and their checklist items (ON DELETE CASCADE).
   employees          Employee[]
   employeeChecklistItems EmployeeChecklistItem[]
@@ -2868,7 +2874,11 @@ enum AccountantGrantStatus {
 model AccountantGrant {
   id               String                @id @default(uuid()) @db.Uuid
   organizationId   String                @db.Uuid
-  organization     Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization     Organization          @relation("GrantProfile", fields: [organizationId], references: [id], onDelete: Cascade)
+  /// MUT-1547 (ADR-512): the office (the accountant's Business profile) that holds this access; null until the
+  /// accountant has one. `accountantUserId` stays as who accepted.
+  officeOrganizationId String?           @db.Uuid
+  office               Organization?     @relation("GrantOffice", fields: [officeOrganizationId], references: [id], onDelete: SetNull)
   /// Normalised (trim, NFKC, lower-case), like users.email.
   inviteEmail      String
   /// 'en' | 'ar': the invite mail's language, and the account's when the accountant signs up from it.
@@ -2898,6 +2908,7 @@ model AccountantGrant {
 
   @@index([organizationId])
   @@index([accountantUserId, status])
+  @@index([officeOrganizationId, status])
   @@map("accountant_grants")
 }
 
@@ -3266,7 +3277,11 @@ model AccountantClientRecord {
   accountantUserId String       @db.Uuid
   accountant       User         @relation(fields: [accountantUserId], references: [id], onDelete: Cascade)
   organizationId   String       @db.Uuid
-  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization     Organization @relation("ClientRecordProfile", fields: [organizationId], references: [id], onDelete: Cascade)
+  /// MUT-1547 (ADR-512): the office this record belongs to (the second key, read while ACCOUNTANT_OFFICE is on). A number
+  /// is unique per office too (partial unique index in the migration).
+  officeOrganizationId String?       @db.Uuid
+  office               Organization? @relation("ClientRecordOffice", fields: [officeOrganizationId], references: [id], onDelete: SetNull)
   clientNumber     Int?
   notes            String?      @db.VarChar(2000)
   /// MUT-1410: when the accountant last opened the client's identity.
@@ -3276,6 +3291,7 @@ model AccountantClientRecord {
   updatedAt        DateTime
 
   @@id([accountantUserId, organizationId])
+  @@unique([officeOrganizationId, organizationId])
   @@index([organizationId])
   @@map("accountant_client_records")
 }
@@ -3285,12 +3301,16 @@ model AccountantClientRecord {
 model AccountantNumberingRange {
   accountantUserId String   @db.Uuid
   accountant       User     @relation(fields: [accountantUserId], references: [id], onDelete: Cascade)
+  /// MUT-1547 (ADR-512): the office these ranges belong to (the second key).
+  officeOrganizationId String?       @db.Uuid
+  office               Organization? @relation("NumberingRangeOffice", fields: [officeOrganizationId], references: [id], onDelete: SetNull)
   category         String   @db.VarChar(16)
   rangeStart       Int
   rangeEnd         Int
   updatedAt        DateTime
 
   @@id([accountantUserId, category])
+  @@unique([officeOrganizationId, category])
   @@map("accountant_numbering_ranges")
 }
 
