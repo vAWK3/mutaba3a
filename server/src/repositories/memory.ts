@@ -1342,7 +1342,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if ([...this.accountantGrantMap.values()].some((g) => g.tokenDigest === input.tokenDigest)) throw new UniqueViolation('accountant_grants.tokenDigest');
       const grant: AccountantGrantRecord = {
         id: randomUUID(), organizationId: input.organizationId, inviteEmail: input.inviteEmail, locale: input.locale, invitedByUserId: input.invitedByUserId,
-        accountantUserId: null, status: 'PENDING', tokenDigest: input.tokenDigest, inviteExpiresAt: input.expiresAt, acceptedAt: null, revokedAt: null, dismissedAt: null, lastViewedAt: null, contactPhone: null, createdAt: input.at,
+        accountantUserId: null, officeOrganizationId: null, status: 'PENDING', tokenDigest: input.tokenDigest, inviteExpiresAt: input.expiresAt, acceptedAt: null, revokedAt: null, dismissedAt: null, lastViewedAt: null, contactPhone: null, createdAt: input.at,
       };
       this.accountantGrantMap.set(grant.id, grant);
       this.pushEvents(input.auditFor({ ...grant }), input.at);
@@ -1394,7 +1394,7 @@ export class MemoryLedgerStore implements LedgerStore {
       // MUT-565: one synchronous block, so the count and the claim can't interleave with another accept.
       const active = [...this.accountantGrantMap.values()].filter((g) => this.isLiveClientGrant(g, accountantUserId)).length;
       if (maxActive !== undefined && maxActive !== null && active >= maxActive) return { kind: 'cap_reached', active };
-      Object.assign(grant, { status: 'ACTIVE', accountantUserId, acceptedAt: at, tokenDigest: null });
+      Object.assign(grant, { status: 'ACTIVE', accountantUserId, acceptedAt: at, tokenDigest: null, officeOrganizationId: this.accountantOfficeIdOf(accountantUserId) });
       this.pushEvents(auditFor({ ...grant }), at);
       return { kind: 'accepted', grant: { ...grant } };
     },
@@ -1445,7 +1445,25 @@ export class MemoryLedgerStore implements LedgerStore {
       grant.lastViewedAt = at;
       this.pushEvents(audit, at);
     },
+    officeOf: async (accountantUserId) => this.accountantOfficeIdOf(accountantUserId),
+    adoptOffice: async ({ accountantUserId, organizationId, at }) => {
+      const target = this.orgs.get(organizationId);
+      if (!target || target.ownerUserId !== accountantUserId || target.personalOwnerUserId !== null || target.profileType !== 'BUSINESS') return false;
+      const current = this.accountantOfficeIdOf(accountantUserId);
+      if (current !== null && current !== organizationId) return false;
+      if (!target.accountantOfficeAt) target.accountantOfficeAt = at;
+      for (const g of this.accountantGrantMap.values()) if (g.accountantUserId === accountantUserId && g.officeOrganizationId === null) g.officeOrganizationId = organizationId;
+      this.clientRecords.adoptOffice(accountantUserId, organizationId);
+      return true;
+    },
   };
+
+  /** MUT-1547 (ADR-512): the Business profile the accountant created that is marked their office (the oldest). */
+  private accountantOfficeIdOf(accountantUserId: string): string | null {
+    const offices = [...this.orgs.values()].filter((o) => o.ownerUserId === accountantUserId && o.accountantOfficeAt);
+    offices.sort((a, b) => a.accountantOfficeAt!.getTime() - b.accountantOfficeAt!.getTime() || a.id.localeCompare(b.id));
+    return offices[0]?.id ?? null;
+  }
 
   /**
    * MUT-1098 (ADR-387): owner invites. Each method checks everything before its first write and never awaits between
@@ -2001,6 +2019,7 @@ export class MemoryLedgerStore implements LedgerStore {
         locale: input.locale,
         invitedByUserId: null,
         accountantUserId: input.accountantUserId,
+        officeOrganizationId: this.accountantOfficeIdOf(input.accountantUserId),
         status: 'ACTIVE',
         tokenDigest: null,
         inviteExpiresAt: input.at,
@@ -8085,6 +8104,8 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const [key, grant] of this.grants) if (grant.organizationId !== null && deleted.has(grant.organizationId)) this.grants.delete(key);
     // MUT-559: ON DELETE CASCADE, as in Postgres.
     for (const [key, grant] of this.accountantGrantMap) if (deleted.has(grant.organizationId)) this.accountantGrantMap.delete(key);
+    // MUT-1547: a deleted office leaves its grants without an office (SET NULL).
+    for (const grant of this.accountantGrantMap.values()) if (grant.officeOrganizationId !== null && deleted.has(grant.officeOrganizationId)) grant.officeOrganizationId = null;
     // MUT-1098: ON DELETE CASCADE, as in Postgres.
     for (const [key, invite] of this.ownerInviteMap) if (deleted.has(invite.organizationId)) this.ownerInviteMap.delete(key);
     // MUT-782: ON DELETE CASCADE, the profile's VAT period choice and records.

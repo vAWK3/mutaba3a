@@ -498,7 +498,7 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       if (idNumber !== undefined && (!c.get('clientIdentity') || !options.clientIdentityVault)) throw new ApiError('NOT_FOUND', 'Not found');
       const plan = await planOf(userId, now);
       const viaLink = (owners: readonly string[]) => partnerLinkRefereesOf(store, partnerConfig, userId, owners);
-      const rows = (await clientBooksOf(store, userId, plan ? clientCapOf(plan, planConfig) : null, now, viaLink, c.get('clientIdentity'))).rows;
+      const rows = (await clientBooksOf(store, userId, plan ? clientCapOf(plan, planConfig) : null, now, viaLink, c.get('clientIdentity'), c.get('accountantOffice'))).rows;
       if (idNumber === undefined) return c.json({ items: rows }, 200);
       return c.json({ items: await rowsWithId(userId, idNumber, rows, now, c) }, 200);
     },

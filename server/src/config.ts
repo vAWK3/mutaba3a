@@ -528,6 +528,11 @@ const envSchema = z.object({
    */
   ACCOUNTANT_THREADS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1547 (ADR-512, epic MUT-1368): an accountant's client records and numbering ranges belong to their office (their
+   * Business profile). Off: read by the accountant exactly as before (both keys are written either way).
+   */
+  ACCOUNTANT_OFFICE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1060 (epic MUT-1055, ADR-432): the books check (its report routes, `booksCheck` in /v1/me, `checks` on receipts).
    * Ships dark: only "true" turns it on. Off: every books-check route answers 404.
    */

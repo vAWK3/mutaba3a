@@ -180,3 +180,18 @@ features:
       - The side shows Needs receipt with its count
       - Without receipt shows each currency's total and its category bars with %
       - No expense row without a receipt is shown
+  - id: office-migration
+    title: After the office migration an accountant keeps every client, number, note and range, now under their office (MUT-1547, scenario 13)
+    tier: secondary
+    tickets: [MUT-1547]
+    # Server data only: the portal specs run on a stub API, so this is checked on the QA server (the MUT-1547 migration
+    # applied, ACCOUNTANT_OFFICE on and off). The migration itself is proven by server/src/repositories/__tests__/migration-mut1547.test.ts.
+    manual: true
+    steps:
+      - Before the migration, sign in as a seeded accountant with clients, numbers, notes and edited ranges; note the desk
+      - Apply the migration and turn ACCOUNTANT_OFFICE on
+      - Open Client books, a client's drawer and the numbering ranges
+      - Turn ACCOUNTANT_OFFICE off and open them again
+    expect:
+      - The accountant has an office in the profile chip (their own Business profile, or a new one named from the office name)
+      - Every client, number, note and range is as before, with the flag on and with it off

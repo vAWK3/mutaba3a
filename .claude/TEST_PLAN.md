@@ -6301,3 +6301,9 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - Unit: `src/hosted/conversations/__tests__/conversationRules.test.ts` (filters, counts, door target). Server: `channels.test.ts` (a mute now skips push and email).
 - Release-QA: `qa/features/portal/accountant-threads.yaml` + `qa/specs/portal/accountant-threads.spec.ts` (reply-reaches-accountant, mute-keeps-thread, block-stops-writes, after-21-defers, old-messages-migrated, grant-ends-client-keeps; support-list-clean is manual).
 - Owed: component tests for `ConversationDrawer` states (blocked, ended, 429), `routes-accountant-threads.test.ts` cases for `lastFrom`, `blocked`, `youBlocked`, `broadcast`; the existing support thread, You row, and Settings tests must still pass.
+
+## MUT-1547 — the office key (2026-12-11)
+- `server/src/repositories/__tests__/migration-mut1547.test.ts` (test:db, fresh DBs): older of two Business profiles, a new office named from the desk's office name (trimmed, personal currency), pending invite, expired invite skipped, Malafat-only accountant gets a new office, keys filled and old keys unchanged, second run changes nothing, number unique per office, rollback.
+- `store-contract-client-records.ts` (memory and Prisma): every call by `DeskKey`; "the office key": adopt, refusal of a second office, dual-key writes, number unique per office.
+- `routes-client-records.test.ts` "the office (MUT-1547)": flag on reads by the office, flag off by the person, both keys written.
+- Release-QA: `portal.client-books.office-migration` (manual).

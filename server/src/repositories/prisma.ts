@@ -1295,6 +1295,20 @@ export class PrismaLedgerStore implements LedgerStore {
         if (count > 0 && audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(audit, at) });
       });
     },
+    officeOf: (accountantUserId) => accountantOfficeIdOf(this.prisma, accountantUserId),
+    adoptOffice: ({ accountantUserId, organizationId, at }) =>
+      this.prisma.$transaction(async (tx) => {
+        const target = await tx.organization.findFirst({ where: { id: organizationId, ownerUserId: accountantUserId, personalOwnerUserId: null, profileType: 'BUSINESS' }, select: { id: true, accountantOfficeAt: true } });
+        if (!target) return false;
+        const current = await accountantOfficeIdOf(tx, accountantUserId);
+        if (current !== null && current !== organizationId) return false;
+        if (target.accountantOfficeAt === null) await tx.organization.update({ where: { id: organizationId }, data: { accountantOfficeAt: at } });
+        const office = { officeOrganizationId: organizationId };
+        await tx.accountantGrant.updateMany({ where: { accountantUserId, officeOrganizationId: null }, data: office });
+        await tx.accountantClientRecord.updateMany({ where: { accountantUserId, officeOrganizationId: null }, data: office });
+        await tx.accountantNumberingRange.updateMany({ where: { accountantUserId, officeOrganizationId: null }, data: office });
+        return true;
+      }),
   };
 
   /**
@@ -1910,6 +1924,7 @@ export class PrismaLedgerStore implements LedgerStore {
                   locale: input.locale,
                   invitedByUserId: null,
                   accountantUserId: input.accountantUserId,
+                  officeOrganizationId: await accountantOfficeIdOf(tx, input.accountantUserId),
                   status: 'ACTIVE',
                   tokenDigest: null,
                   inviteExpiresAt: input.at,
@@ -7626,9 +7641,15 @@ async function claimAccountantGrant(tx: Tx, tokenDigest: string, accountantUserI
   if (await tx.accountantGrant.findFirst({ where: { organizationId: found.organizationId, accountantUserId, status: 'ACTIVE' }, select: { id: true } })) return null;
   const { count } = await tx.accountantGrant.updateMany({
     where: { id: found.id, status: 'PENDING', tokenDigest, inviteExpiresAt: { gt: at } },
-    data: { status: 'ACTIVE', accountantUserId, acceptedAt: at, tokenDigest: null },
+    data: { status: 'ACTIVE', accountantUserId, acceptedAt: at, tokenDigest: null, officeOrganizationId: await accountantOfficeIdOf(tx, accountantUserId) },
   });
   return count === 0 ? null : toAccountantGrant(await tx.accountantGrant.findUniqueOrThrow({ where: { id: found.id } }));
+}
+
+/** MUT-1547 (ADR-512): the accountant's office: the Business profile they created that is marked one (the oldest). */
+async function accountantOfficeIdOf(tx: Pick<Tx, 'organization'>, accountantUserId: string): Promise<string | null> {
+  const row = await tx.organization.findFirst({ where: { ownerUserId: accountantUserId, accountantOfficeAt: { not: null } }, orderBy: [{ accountantOfficeAt: 'asc' }, { id: 'asc' }], select: { id: true } });
+  return row?.id ?? null;
 }
 
 function toStatementLink(row: Prisma.StatementLinkGetPayload<object>): StatementLinkRecord {
@@ -7783,6 +7804,7 @@ function toAccountantGrant(row: Prisma.AccountantGrantGetPayload<object>): Accou
     locale: row.locale as UserLocale,
     invitedByUserId: row.invitedByUserId,
     accountantUserId: row.accountantUserId,
+    officeOrganizationId: row.officeOrganizationId,
     status: row.status,
     tokenDigest: row.tokenDigest,
     inviteExpiresAt: row.inviteExpiresAt,

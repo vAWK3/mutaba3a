@@ -106,6 +106,11 @@ export interface Organization {
    * (`withOwnerTeamAccess`) and carried on the record for the request. Absent reads false (firm.ts `teamFeaturesOn`).
    */
   ownerTeamAccess?: boolean;
+  /**
+   * MUT-1547 (ADR-512): when this Business profile became an accountant's office; null = not an office. Optional: absent
+   * reads null (the memory store writes it only for an office; a local snapshot never carries it).
+   */
+  accountantOfficeAt?: Date | null;
   createdAt: Date;
 }
 
@@ -4215,8 +4220,10 @@ export interface AccountantGrantRecord {
   locale: UserLocale;
   /** The owner who invited; null once their account is deleted. */
   invitedByUserId: string | null;
-  /** Set on accept. */
+  /** Set on accept: who accepted (MUT-1547: the audit, and the office-of-one fallback). */
   accountantUserId: string | null;
+  /** MUT-1547 (ADR-512): the office that holds this access; null until the accountant has one. */
+  officeOrganizationId: string | null;
   status: AccountantGrantStatus;
   /** HMAC of the invite token; null once accepted or ended. */
   tokenDigest: string | null;
@@ -4651,6 +4658,18 @@ export interface AccountantGrantRepository {
   dismiss(input: { organizationId: string; accountantUserId: string; at: Date }): Promise<number>;
   /** Stamps lastViewedAt and appends `audit` (the caller throttles); only on an ACTIVE grant, else nothing is written. */
   touchViewed(input: { grantId: string; at: Date; audit: AuditEventInput[] }): Promise<void>;
+  /**
+   * MUT-1547 (ADR-512): the accountant's office: the Business profile they created that is marked an office (the oldest,
+   * should there be more). Null when they have none. A grant that becomes ACTIVE (accept, provision) names it.
+   */
+  officeOf(accountantUserId: string): Promise<string | null>;
+  /**
+   * MUT-1547: makes the accountant's own Business profile their office (stamps `accountantOfficeAt` unless set) and gives
+   * the office key to their grants, client records and ranges that have none: the migration's backfill for one person,
+   * in one transaction. False (nothing written) when the profile is not a Business profile they created, or they already
+   * have another office.
+   */
+  adoptOffice(input: { accountantUserId: string; organizationId: string; at: Date }): Promise<boolean>;
 }
 
 // ---- MUT-1098 (ADR-387): owner invites (co-owners; HANDOVER reserved for MUT-834) ------------------------------------

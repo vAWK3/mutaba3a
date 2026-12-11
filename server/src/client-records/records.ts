@@ -3,6 +3,8 @@ import type { NumberingCategory, NumberingRanges, NumberRange } from './numberin
 /** MUT-1407 (epic MUT-1400, ADR-474): what one accountant keeps about one client book: its number, private notes, and when they last opened its identity. */
 export interface ClientRecord {
   accountantUserId: string;
+  /** MUT-1547 (ADR-512): the office this record belongs to (the second key); null until the accountant has an office. */
+  officeOrganizationId: string | null;
   organizationId: string;
   clientNumber: number | null;
   /** The accountant's own notes; never logged, never in an audit row, never shown to the profile's owners. */
@@ -28,19 +30,35 @@ export type ClientRecordPutResult =
   | { kind: 'taken'; heldBy: string };
 
 /**
+ * MUT-1547 (ADR-512): whose desk a record or a range belongs to. With `byOffice` (ACCOUNTANT_OFFICE on and the office
+ * known) rows are read and matched by the office; otherwise by the accountant, as before. A known office is written on
+ * every row either way, and the accountant on every new row, so both keys stay whole until the old one is dropped.
+ */
+export interface DeskKey {
+  accountantUserId: string;
+  officeId: string | null;
+  byOffice: boolean;
+}
+
+/** The desk key of one accountant: by the office when `on` and they have one, else by the accountant. */
+export function deskKey(accountantUserId: string, officeId: string | null, on: boolean): DeskKey {
+  return { accountantUserId, officeId, byOffice: on && officeId !== null };
+}
+
+/**
  * MUT-1407 (ADR-474). Session only. The routes check that the person may read the profile (an ACTIVE grant) before any
- * call; the store holds the uniqueness of a number per accountant (a partial unique index, one definition in memory).
+ * call; the store holds the uniqueness of a number per desk (partial unique indexes, one definition in memory).
  */
 export interface ClientRecordRepository {
-  get(accountantUserId: string, organizationId: string): Promise<ClientRecord | null>;
-  /** Every record of the accountant (one read for the whole desk list and for the numbers in use). */
-  listFor(accountantUserId: string): Promise<ClientRecord[]>;
+  get(key: DeskKey, organizationId: string): Promise<ClientRecord | null>;
+  /** Every record of the desk (one read for the whole desk list and for the numbers in use). */
+  listFor(key: DeskKey): Promise<ClientRecord[]>;
   /** `expectedVersion` null creates the row (stale when one exists); otherwise the write applies only at that version. */
-  put(accountantUserId: string, organizationId: string, write: ClientRecordWrite, expectedVersion: number | null, at: Date): Promise<ClientRecordPutResult>;
+  put(key: DeskKey, organizationId: string, write: ClientRecordWrite, expectedVersion: number | null, at: Date): Promise<ClientRecordPutResult>;
   /** The accountant opened the client's identity: stamps `identitySeenAt` (the row is created when absent). The version stays. */
-  markIdentitySeen(accountantUserId: string, organizationId: string, at: Date): Promise<ClientRecord>;
-  /** The accountant's own ranges, by category; a category with none uses the pack default. */
-  rangesOf(accountantUserId: string): Promise<Map<NumberingCategory, NumberRange>>;
-  /** Replaces the accountant's ranges with this full set (the caller has validated it). */
-  setRanges(accountantUserId: string, ranges: NumberingRanges, at: Date): Promise<void>;
+  markIdentitySeen(key: DeskKey, organizationId: string, at: Date): Promise<ClientRecord>;
+  /** The desk's own ranges, by category; a category with none uses the pack default. */
+  rangesOf(key: DeskKey): Promise<Map<NumberingCategory, NumberRange>>;
+  /** Replaces the desk's ranges with this full set (the caller has validated it). */
+  setRanges(key: DeskKey, ranges: NumberingRanges, at: Date): Promise<void>;
 }
