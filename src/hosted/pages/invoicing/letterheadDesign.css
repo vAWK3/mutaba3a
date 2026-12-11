@@ -40,3 +40,7 @@
 .hp-design-preview .segmented-control { display: flex; inline-size: 100%; max-inline-size: 100%; }
 .hp-design-preview .segmented-control-option { flex: 1 1 0; min-inline-size: 0; padding-inline: var(--space-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hp-design, .hp-design-preview, .hp-design-preview-card { min-inline-size: 0; }
+/* A page drawn at the old width never pushes the layout: it shrinks to its box until it is drawn again (QA, MUT-1615). */
+.hp-pdf, .hp-pdf-page { max-inline-size: 100%; overflow: hidden; }
+.hp-pdf-page canvas { max-inline-size: 100%; block-size: auto; }
+.hp-style-card { min-inline-size: 0; overflow: hidden; }
