@@ -162,8 +162,8 @@ describe('locked (MUT-361)', () => {
   it('reads in Arabic, right to left', async () => {
     localStorage.setItem(PORTAL_LANGUAGE_KEY, 'ar');
     portal(`/p/${ORG_B}`, { billing: ent('LOCKED', 'TRIAL'), standing: 'locked', locale: 'ar' });
-    expect(await screen.findByRole('heading', { name: 'اشترك أو نزّل سجلاتك' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'نزّل سجلاتي' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'اشترك أو حمّل سجلاتك' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'حمّل سجلاتي' })).toBeInTheDocument();
     expect(document.documentElement.dir).toBe('rtl');
   });
 });

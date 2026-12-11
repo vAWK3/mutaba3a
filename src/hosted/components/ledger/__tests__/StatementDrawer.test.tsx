@@ -151,8 +151,8 @@ describe('downloading the statement (MUT-9)', () => {
     const { user } = portal(`/p/${ORG_A}/clients/${C1}?statement=true`);
     const dialog = await screen.findByRole('dialog', { name: 'كشف حساب' });
     await spreadsheet(user, dialog);
-    await user.click(within(dialog).getByRole('button', { name: 'تنزيل' }));
-    await screen.findByText('تم تنزيل كشف الحساب.');
+    await user.click(within(dialog).getByRole('button', { name: 'تحميل' }));
+    await screen.findByText('تم تحميل كشف الحساب.');
     const csv = new TextDecoder().decode(await readBytes(saved()[0] as Blob));
     expect(csv).toContain('كشف حساب,Al-Quds Bakery\r\n');
     expect(csv).toContain('التاريخ,النوع,الرقم,الملف,التفاصيل,المبلغ المفوتَر,المقبوضات,الرصيد\r\n');

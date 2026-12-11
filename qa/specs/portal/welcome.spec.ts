@@ -38,7 +38,7 @@ test('A first visit with nobody signed in shows the welcome in Arabic, not the a
     await expect(device.getByRole('listitem')).toHaveText([
       'تبقى في هذا المتصفح فقط، بلا حساب.',
       'مسح بيانات هذا الموقع يمحوها.',
-      'احفظ نسخة منها من بياناتك › تنزيل سجلاتي.',
+      'احفظ نسخة منها من بياناتك › تحميل سجلاتي.',
       'لا تنتقل إلى حساب لاحقًا.',
     ]);
     await expect(device).not.toContainText('هاتف');

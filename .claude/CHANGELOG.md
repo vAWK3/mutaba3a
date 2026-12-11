@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — Arabic "download" is «تحميل» everywhere (MUT-1703, epic MUT-1585)
+- Basel's pick: every Arabic download label and message says «تحميل» / «حمّل» (was «تنزيل» / «نزّل» in places, «تحميل» in others). Portal (`src/hosted/i18n/ar.json`, including the period download's done status «نزل» → «حمّل»), landing, the statement link page, email templates, the help article and the accountant-access guide (support bundle and phone bundle re-pinned), plus the phone app (`app_ar.arb`, same branch name in mutaba3a-flutter). The zip button stays «تحميل (zip)».
+- Not changed: published legal terms (versioned; a change is a new version with re-acceptance), past release notes, internal docs.
+- Files: the above plus their tests and `qa/specs/portal/{billing,client-statement,welcome}.spec.ts`, `scripts/__tests__/phone-guides.test.ts`.
+
 ## 2026-12-11 — Visual and structure tests for the three document styles (MUT-1616, epic MUT-1611)
 - `server/src/issuing/pdf/__tests__/visual.test.ts` renders 17 cases to PNG (pdfjs-dist + @napi-rs/canvas) and compares each with a committed baseline in `__visual__/` through `visual-diff.ts` (a pixel differs when a channel moves by more than 24; the page fails above 0.1%). Cases: each style × he/ar/en, payment request, receipt by cheque, credit note, stamp without signature, no logo, two pages, the old snapshot (BLUE ink, no accent). `UPDATE_VISUAL=1` is the only way a baseline changes; a mismatch writes `<name>.actual.png` (git-ignored). Takes about 3 s.
 - Structure checks (details present, optional fields absent, draft and copy marks, hand-line label, stamp drawn, amounts left to right, flag off still prints the first look) and greyscale checks (a dark text tone against light paper per style; the band fill keeps 4.5:1 against its white label and the tint keeps 7:1 against the ink, for each accent).

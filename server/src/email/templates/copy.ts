@@ -471,14 +471,14 @@ const trialEnded: Copy<'trial-ended'> = {
       outro: [[NOTHING_DELETED.ar]],
     } : {
       subject: 'حسابك في متابعة للقراءة فقط',
-      preheader: 'ما زال بإمكانك رؤية كل شيء وتنزيله.',
+      preheader: 'ما زال بإمكانك رؤية كل شيء وتحميله.',
       headline: 'حسابك للقراءة فقط',
       intro: [
         ['انتهت تجربتك المجانية، لذلك أصبح حسابك في متابعة للقراءة فقط.'],
         ['اشترك لتواصل إضافة سجلاتك.'],
       ],
       action: { label: 'اشترك', href: subscribeLink },
-      secondary: { label: 'نزّل سجلاتي', href: exportLink },
+      secondary: { label: 'حمّل سجلاتي', href: exportLink },
       outro: [[NOTHING_DELETED.ar]],
     }, offer, 'ar'),
   he: ({ subscribeLink, exportLink, offer, starterAfter }) =>
@@ -525,10 +525,10 @@ const trialLockingSoon: Copy<'trial-locking-soon'> = {
       preheader: 'لا يُحذف أي شيء عند الإقفال.',
       headline: `يُقفَل حسابك خلال ${arDays(daysLeft)}`,
       intro: [
-        ['بعدها لا يمكنك إلا الاشتراك أو تنزيل سجلاتك.'],
+        ['بعدها لا يمكنك إلا الاشتراك أو تحميل سجلاتك.'],
       ],
       action: { label: 'اشترك', href: subscribeLink },
-      secondary: { label: 'نزّل سجلاتي', href: exportLink },
+      secondary: { label: 'حمّل سجلاتي', href: exportLink },
       outro: [[NOTHING_DELETED.ar]],
     }, offer, 'ar'),
   he: ({ daysLeft, subscribeLink, exportLink, offer }) =>
@@ -782,7 +782,7 @@ const periodReady: Copy<'period-ready'> = {
     const label = vatPeriodLabel(period, 'ar');
     return {
       subject: `${profileName} أرسل ${label}`,
-      preheader: 'افتحها أو نزّل تقرير Excel والإيصالات.',
+      preheader: 'افتحها أو حمّل تقرير Excel والإيصالات.',
       headline: `${profileName} أرسل ${label}`,
       intro: [[`أرسل ${profileName} فترة ${label} وهي جاهزة للمراجعة.`]],
       details: [
@@ -790,7 +790,7 @@ const periodReady: Copy<'period-ready'> = {
         { label: 'بإيصال', value: String(withReceipt) },
       ],
       action: { label: 'افتح الفترة', href: link },
-      secondary: { label: 'نزّل تقرير Excel والإيصالات', href: link },
+      secondary: { label: 'حمّل تقرير Excel والإيصالات', href: link },
       optOut: categoryOptOut('ar', offLink),
     };
   },
@@ -1376,8 +1376,8 @@ const cardFailedReminder: Copy<'card-failed-reminder'> = {
           : starterAfter
           ? `إن لم تُحدَّث، ينتهي اشتراكك خلال ${arDays(daysLeft)} على الأكثر وتنتقل إلى برنامج البداية المجاني. تبقى سجلاتك.`
           : readOnlyAfter
-          ? `إن لم تُحدَّث، ينتهي اشتراكك خلال ${arDays(daysLeft)} على الأكثر ويصبح حسابك للقراءة فقط. تبقى سجلاتك، ويمكنك تنزيلها في أي وقت.`
-          : `إن لم تُحدَّث، ينتهي اشتراكك خلال ${arDays(daysLeft)} على الأكثر. تبقى سجلاتك، ويمكنك تنزيلها في أي وقت.`,
+          ? `إن لم تُحدَّث، ينتهي اشتراكك خلال ${arDays(daysLeft)} على الأكثر ويصبح حسابك للقراءة فقط. تبقى سجلاتك، ويمكنك تحميلها في أي وقت.`
+          : `إن لم تُحدَّث، ينتهي اشتراكك خلال ${arDays(daysLeft)} على الأكثر. تبقى سجلاتك، ويمكنك تحميلها في أي وقت.`,
       ],
     ],
     action: { label: 'حدّث البطاقة', href: updateLink },
@@ -1455,7 +1455,7 @@ const comebackOffer: Copy<'comeback-offer'> = {
       preheader: `شهرك الأول عند العودة بـ ${first}، ثم ${month} شهريًا.`,
       headline: 'سجلاتك ما زالت هنا',
       intro: [
-        ['كل ما حفظته في متابعة ما زال في حسابك، ويمكنك قراءته وتنزيله في أي وقت.'],
+        ['كل ما حفظته في متابعة ما زال في حسابك، ويمكنك قراءته وتحميله في أي وقت.'],
         [`عُد${named ? ` إلى «${named}»` : ''} بـ ${first} لشهرك الأول، ثم ${month} شهريًا.${yearLine}`],
       ],
       details: [
