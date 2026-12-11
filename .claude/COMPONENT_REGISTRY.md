@@ -2987,5 +2987,5 @@ Tests: `src/lib/pricing/__tests__/plans.test.ts`, `src/pages/landing/__tests__/P
 - `PilotStarterMoment` (`src/hosted/shell/PilotStarterMoment.tsx`, MUT-1697 M2, moment `notice.pilot_starter`): the "You're now on Starter" drawer after the grace; reuses `Figures` (PilotRecapMoment), `StarterDrops` (PilotRecapCard) and `Scene motion="pilot-ended-settle"`. `usePilotStarter` (pilotQueries) is its data hook.
 - `PilotKeptScene` (`src/hosted/components/PilotKeptScene.tsx`, MUT-1699): the paid moment's 160 px scene in Billing's done phase; `Scene motion="pilot-kept"`, `hp-scene--restrained` for a firm.
 
-## EventPush (MUT-617, ADR-507)
+## EventPush (MUT-617, ADR-508)
 `server/src/push/event-push.ts`: `createEventPush` (the gate in front of `PushService.notifyUser` for the four events the phone can't know offline: switches, quiet hours, days off, best time, the per-day push budget), `pushOwnersOf`, `pushAccountantsOf`, `insideBestTime`, `NO_EVENT_PUSH`. A new server push for a person's own phone goes through it with a catalog moment, not straight to `notifyUser`. Tests: `push/__tests__/event-push.test.ts`, `__tests__/routes-event-push-mut617.test.ts`.
