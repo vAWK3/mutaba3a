@@ -1,5 +1,11 @@
 # MUT-1530 UX: phone and iPad navigation per profile kind (final)
 
+> **Superseded (2026-12-11):** the "Last saved" strip, its reserved room above the bar and the
+> entries sheet opened from it (MUT-1538) were dropped by Basel on 2026-12-09 for the grabber design:
+> a swipe up on the bar, the grabber tap or the Saved chip opens the feed sheet «ما سجّلته» (MUT-1554,
+> ChipSpec/SheetSpec), with the `ProfileChip` in its header; iPad's feed card carries the same chip.
+> MUT-1538 closed as won't do. Read every strip mention below as history. ADR-487 points 3 and 6 are current.
+
 epic-ops ux-architect, 2026-12-09 (final), for the planner (plan-mut-1530). Covers MUT-1531 (personal bar), MUT-1532
 (profile switcher), MUT-1533 (remove the 3-dots menu) and MUT-1536 (Income, Expenses and Customers pages; Last saved
 strip and feed sheet). It is one design on Basel's MUT-1536 wireframe **"MTB3A Bar Pages"**, with every choice
