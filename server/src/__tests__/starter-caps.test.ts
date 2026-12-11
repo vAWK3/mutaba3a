@@ -226,7 +226,7 @@ describe('businesses: one beside the personal profile on Starter', () => {
     const first = await h.app.request('/v1/profiles', { ...business('Malafat books'), headers: { ...(business('Malafat books').headers as Record<string, string>), ...who.auth, ...idem() } });
     expect(first.status).toBe(201);
     const malafatId = (await read(first)).id as string;
-    await h.store.integrations.connect({ organizationId: malafatId, provider: 'MALAFAT', externalTenantId: `t-1722-${malafatId}`, displayName: 'Firm', connectedByApiKeyId: null, at: h.now() });
+    await h.store.integrations.connect({ organizationId: malafatId, provider: 'MALAFAT', externalTenantId: `t-1722-${malafatId}`, displayName: 'Firm', connectedByApiKeyId: 'key-mut1722', at: h.now() });
     const own = await h.app.request('/v1/profiles', { ...business('Own'), headers: { ...(business('Own').headers as Record<string, string>), ...who.auth, ...idem() } });
     expect(own.status).toBe(201);
     const third = await h.app.request('/v1/profiles', { ...business('Third'), headers: { ...(business('Third').headers as Record<string, string>), ...who.auth, ...idem() } });
