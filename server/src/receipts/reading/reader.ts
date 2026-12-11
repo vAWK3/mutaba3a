@@ -81,6 +81,11 @@ export interface ReceiptReaderOptions {
   settled?: ((receiptId: string) => Promise<void>) | null;
   /** MUT-1061: the sweep's last step (batches a missed trigger left open). Must not throw. */
   afterSweep?: (() => Promise<unknown>) | null;
+  /**
+   * MUT-617: called once when the OCR read of a receipt finished with a suggestion (no AI read still to come), so the
+   * uploader's phone can be told it is ready. Ids only. Fire and forget: a throw or a rejection is dropped.
+   */
+  onRead?: ((read: { receiptId: string; organizationId: string; uploaderUserId: string }) => Promise<unknown>) | null;
 }
 
 /**
@@ -315,6 +320,9 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
       // The record holds the suggestion (receipt text): never on a log line.
       void _record;
       logger.info({ receiptId, status, attempts, durationMs: Date.now() - started, ...extra }, 'receipt read');
+      if (status === 'done' && !extra.ai && options.onRead && receipt.uploadedByUserId) {
+        void Promise.resolve(options.onRead({ receiptId, organizationId: receipt.organizationId, uploaderUserId: receipt.uploadedByUserId })).catch(() => undefined);
+      }
       return status;
     };
     if (receipt.deletedAt || receipt.filingStatus === 'FILED') return done(await finish(receiptId, receipt.version, { status: 'SKIPPED' }));

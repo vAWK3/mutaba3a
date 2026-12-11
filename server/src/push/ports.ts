@@ -15,7 +15,12 @@ import type { PushPlatform } from '../repositories/ports.js';
  * (`vars.stage` 0 = P1, 1 = due soon, 2 = late; MUT-1245: 3 = a call booked, 4 = a call in 30 minutes; `vars.category` = the index in SUPPORT_CATEGORIES). `support_reply` = a staff
  * reply to the person (MUT-1463: sent beside the reply mail, for an account requester; `vars.category` = the index, `data.threadId`; never the reply text). Neither carries a message's text.
  */
-export type PushKind = 'unclaimed_digest' | 'daily_checkin' | 'accountant_message' | 'pilot_end' | 'accountant_trial' | 'support_alert' | 'support_reply' | 'test';
+/**
+ * MUT-617 (phase 2, ADR-483): server events the phone cannot know offline. `receipts_ready` = the person's receipts were read and
+ * wait for a check; to an owner: `accountant_accepted` (the accountant took the invite), `receipts_asked` (the accountant asked for
+ * missing receipts); to an accountant: `period_ready` (a client marked a period ready). No names, counts or amounts (lock screen).
+ */
+export type PushKind = 'unclaimed_digest' | 'daily_checkin' | 'accountant_message' | 'pilot_end' | 'accountant_trial' | 'support_alert' | 'support_reply' | 'receipts_ready' | 'accountant_accepted' | 'receipts_asked' | 'period_ready' | 'test';
 
 /** What a feature asks for; the words are chosen per person's locale by push/messages.ts. */
 export interface PushRequest {

@@ -16,6 +16,7 @@ import { productNewsSendRoutes } from './routes/product-news-send.js';
 import { accountantSweepRoutes } from './routes/accountant-sweep.js';
 import { PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES, pushDeviceRoutes } from './routes/push-devices.js';
 import { DISABLED_PUSH, type PushService } from './push/service.js';
+import { createEventPush } from './push/event-push.js';
 import { VAT_PERIOD_ENDPOINTS, VAT_PERIOD_ORGANIZATION_INDEPENDENT_ROUTES, vatPeriodRoutes } from './routes/vat-periods.js';
 import { PAYROLL_ENDPOINTS, PAYROLL_ORGANIZATION_INDEPENDENT_ROUTES, payrollRoutes } from './routes/payroll.js';
 import { CLIENT_RECORD_ENDPOINTS, CLIENT_RECORD_ORGANIZATION_INDEPENDENT_ROUTES, clientRecordRoutes } from './routes/client-records.js';
@@ -786,6 +787,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   const momentSettings = deps.moments ?? MOMENTS_OFF;
   const supportEvents = deps.supportEvents ?? loggedSupportEvents(deps.logger);
   const momentSwitches = new MomentSwitchCache();
+  // MUT-617 (ADR-483): the server events the phone cannot know offline, pushed under the reminders' and the moments budget's rules.
+  const eventPush = createEventPush({ store: deps.store, push: deps.push ?? DISABLED_PUSH, settings: momentSettings, switches: momentSwitches, logger: deps.logger });
 
   // The store guard reads the request it runs in from here (store-guard.ts).
   app.use('*', contextStorage());
@@ -1048,6 +1051,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     '/',
     accountantRoutes({
       store,
+      eventPush,
       settings: sessions,
       passwordHasher,
       ipLimiter: signInIpLimiter,
@@ -1097,7 +1101,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   );
   app.route('/', accountantCustomerRoutes({ store, settings: sessions, mailer, logger: deps.logger, partnerProgram, trials: deps.accountantTrials ?? null }));
   // MUT-782 (ADR-343): the client's Done and the accountant's period and review, on the store the routes check themselves.
-  app.route('/', vatPeriodRoutes({ store, baseStore: deps.store, accountantPlan, mail: { mailer, logger: deps.logger, settings: sessions } }));
+  app.route('/', vatPeriodRoutes({ store, baseStore: deps.store, eventPush, accountantPlan, mail: { mailer, logger: deps.logger, settings: sessions } }));
   // MUT-980 (epic MUT-977): the accountant's message templates and preview; `baseStore` for the plan check, as above.
   app.route('/', accountantMessageRoutes({ store, baseStore: deps.store, accountantPlan }));
   // MUT-981 (epic MUT-977): sending and scheduling, the client's messages and mutes, the mail's mute doors and the minute job.
@@ -1300,6 +1304,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
           logger: deps.logger,
           now,
           ai: receiptAiReader,
+          onRead: ({ receiptId, uploaderUserId }) => eventPush.send(uploaderUserId, 'receipts_ready', { eventKey: receiptId, data: { screen: 'receipts' } }, now()),
           ...(booksCheckBatch ? { settled: (receiptId: string) => afterReceiptSettled(booksCheckBatch, receiptId), afterSweep: () => sweepBatches(booksCheckBatch).catch(() => 0) } : {}),
         })
       : null;

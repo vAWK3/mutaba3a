@@ -5,6 +5,7 @@ import { assertClientReadable, type AppEnv } from '../auth/middleware.js';
 import { ACCOUNTANT_PLAN_OFF, clientCapOf, resolveAccountantPlan, type AccountantPlanConfig } from '../billing/accountant-plan.js';
 import { ApiError } from '../errors.js';
 import { notifyAccountantsPeriodReady } from '../vat-periods/period-ready-mail.js';
+import { NO_EVENT_PUSH, pushAccountantsOf, pushOwnersOf, type EventPush } from '../push/event-push.js';
 import { notifyOwnersReceiptsRequested } from '../vat-periods/receipts-requested-mail.js';
 import { setupLinkOrigin } from '../auth/account-setup.js';
 import type { SessionSettings } from '../auth/middleware.js';
@@ -101,8 +102,10 @@ function audit(organizationId: string, actorId: string, action: string, periodKe
  * `store` is the one routes get (beneath the principal guard for the caller's own acts); `baseStore` is the store under
  * every guard, which the plan check reads (`countActiveBefore` is operator-only), as authenticate() does.
  */
-export function vatPeriodRoutes(options: { store: LedgerStore; baseStore: LedgerStore; accountantPlan?: AccountantPlanConfig; mail?: { mailer: Mailer; logger: Logger; settings: SessionSettings } }): OpenAPIHono<AppEnv> {
+export function vatPeriodRoutes(options: { store: LedgerStore; baseStore: LedgerStore; eventPush?: EventPush; accountantPlan?: AccountantPlanConfig; mail?: { mailer: Mailer; logger: Logger; settings: SessionSettings } }): OpenAPIHono<AppEnv> {
   const { store, baseStore } = options;
+  const eventPush = options.eventPush ?? NO_EVENT_PUSH;
+  const todayKey = (at: Date) => at.toISOString().slice(0, 10);
   const planConfig = options.accountantPlan ?? ACCOUNTANT_PLAN_OFF;
   const app = new OpenAPIHono<AppEnv>();
 
@@ -195,6 +198,8 @@ export function vatPeriodRoutes(options: { store: LedgerStore; baseStore: Ledger
           at,
         );
       }
+      // MUT-617: and on their phones (the Done is once a day at most per accountant, like the mail).
+      await pushAccountantsOf({ store: baseStore, eventPush }, organization.id, 'period_ready', { eventKey: `period-ready:${organization.id}:${periodKey}:${todayKey(at)}`, data: { profileId: organization.id, periodKey } }, at);
       return c.json(viewOrThrow(record!, view.country), 200);
     },
   );
@@ -336,6 +341,8 @@ export function vatPeriodRoutes(options: { store: LedgerStore; baseStore: Ledger
           );
         }
       }
+      // MUT-617: and on the owners' phones, once per ask.
+      if (asking && record) await pushOwnersOf({ store: baseStore, eventPush }, profileId, 'receipts_asked', { eventKey: `receipts-asked:${profileId}:${periodKey}:${record.askedCount}`, data: { profileId, periodKey } }, c.get('now')());
       return c.json(viewOrThrow(record!, view.country), 200);
     },
   );
