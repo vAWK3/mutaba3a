@@ -3,6 +3,14 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — A statement's rows go to the profile they belong to (MUT-1358 server, MUT-1359 portal; epic MUT-1369 under MUT-790; ADR-504)
+- One upload, a profile per row: `PUT …/choices` takes `targetProfileId` (and may carry only that); the read answers `targets` and a `suggestedProfileId` per row (ADR-503's vendor-history rule, no AI). Targets are `writableExpenseProfiles` plus the upload's own; anything else is 422 `TARGET_NOT_ALLOWED` at save and at Confirm. Each row's suggestion, matches, duplicates, categories and clients are worked out against its target.
+- Confirm writes every row into its target in one transaction (entries, row keys, LINK marks, the closed-month refusal per target); counts gain `profiles[]` only when a row went elsewhere. Undo is all or nothing across profiles; each entry's audit row is in its own profile. Still one scan, metered to the upload's profile. Clients that send no `targetProfileId` see today's behaviour.
+- Migration `20261211140000_mut1358_statement_row_profile` (additive: `bank_statement_choices.targetProfileId`, `choice` nullable). API 1.378.0-mut1358. Contract 2.99.0: `statement_rows_moved`, `statement_confirmed.profiles`.
+- Portal (behind `BANK_STATEMENTS`): a profile picker per row and Move to profile in the bulk bar, only with two or more profiles to write in (with one the review is unchanged); the suggested profile in one tap; footer counts and the Confirm summary per profile; Needs receipt link per profile; each row's category and client lists are its target's. ar, en, he.
+- Files: `server/src/{routes/bank-statements,bank-statements/confirm,expenses/profile-suggestion,mcp/read-tools,repositories/{ports,memory,prisma}}.ts`, `server/prisma/schema.prisma` + migration, `src/hosted/{pages/statements/StatementPage.tsx,data/statementReview.ts,i18n/*.json,analytics/portalAnalytics.ts}`, `docs/analytics/events.json`, tests (`routes-bank-statement-split`, confirm plan, store contracts, `Statements.test.tsx`), `qa/features/portal/statements.yaml`, `qa/specs/portal/statements.spec.ts`, `qa/support/statementsApi.ts`.
+- Not done here: phone (MUT-1360), statement AI (MUT-1361), the QA spec has not been recorded (builder sprint).
+
 ## 2026-12-11 — Bank and card statements on in the Hebrew portal (MUT-1706, release 0.15.0)
 - Basel 2026-12-11 overrides the ar + en-only call for statements (MUT-793, 2026-12-04): statements are on for everybody, Hebrew included, and the drafted Hebrew strings in `he.json` ship as they are, no review pass (native review filed as tech-debt MUT-1707).
 - `useStatementsAvailability` no longer returns `off` for `language === 'he'`; Statements tab, Needs receipt and the Home links follow the server's list answer in every language. The unused `useLanguage` import is gone. No other Hebrew-only hiding existed in `src/hosted`.

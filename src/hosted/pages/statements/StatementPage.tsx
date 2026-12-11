@@ -28,6 +28,7 @@ import { useExpenseCategories } from '../../data/expenseQueries';
 import { isMalafatMoney } from '../../data/profileRules';
 import {
   SECTION_ORDER,
+  countsByProfile,
   countsOf,
   effectiveCategory,
   effectiveChoice,
@@ -36,9 +37,11 @@ import {
   failureKeyOf,
   groupRows,
   itemFor,
+  moveItem,
   optionsOf,
   patchItem,
   rowsOf,
+  targetOf,
   totalMismatch,
   waitsForDecision,
   type ReviewRow,
@@ -184,6 +187,8 @@ function Summary({ read, result, at, onUndone }: { read: StatementRead; result: 
     return () => window.clearTimeout(timer);
   }, [at]);
   const counts = result.counts;
+  const perProfile = counts.profiles ?? [];
+  const nameOf = (id: string) => read.targets?.find((x) => x.id === id)?.name ?? '';
   const doUndo = () =>
     undo.mutate(undefined, {
       onSuccess: () => {
@@ -199,9 +204,22 @@ function Summary({ read, result, at, onUndone }: { read: StatementRead; result: 
   return (
     <div className="hp-stmt-state" data-testid="statement-summary">
       <strong>{t('hosted.statements.doneTitle')}</strong>
-      <span>{t('hosted.statements.counts', { e: counts.addedExpense, i: counts.addedIncome, l: counts.linked, s: counts.skipped })}</span>
+      {perProfile.length > 0 ? (
+        perProfile.map((p) => (
+          <span key={p.profileId} data-testid="statement-summary-profile">
+            <bdi>{nameOf(p.profileId)}</bdi> · {t('hosted.statements.counts', { e: p.addedExpense, i: p.addedIncome, l: p.linked, s: p.skipped })}
+          </span>
+        ))
+      ) : (
+        <span>{t('hosted.statements.counts', { e: counts.addedExpense, i: counts.addedIncome, l: counts.linked, s: counts.skipped })}</span>
+      )}
       <span className="hp-stmt-sub">{t('hosted.statements.fileDeleted')}</span>
-      <NeedsReceiptLink profileId={profile.id} />
+      {/* MUT-1358: Needs receipt per profile that received expenses; one profile looks as before. */}
+      {perProfile.length > 0 ? (
+        perProfile.filter((p) => p.addedExpense > 0).map((p) => <NeedsReceiptLink key={p.profileId} profileId={p.profileId} />)
+      ) : (
+        <NeedsReceiptLink profileId={profile.id} />
+      )}
       <div className="hp-stmt-actions">
         {open && (
           <Button variant="secondary" size="sm" onClick={doUndo} disabled={undo.isPending} data-testid="statement-undo">
@@ -233,11 +251,18 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
   const save = useSaveChoices(profile.id, read.id);
   const confirm = useConfirmStatement(profile.id, read.id);
   const categories = useExpenseCategories(profile.id);
-  const customers = useCustomerDirectory(profile.id);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  // MUT-1358: the profiles a row may go to; the picker shows only with two or more (with one the review is as before).
+  const targets = read.targets ?? [];
+  const showPicker = targets.length >= 2;
+  const nameOf = (id: string) => targets.find((x) => x.id === id)?.name ?? '';
   const rows = useMemo(() => rowsOf(read), [read]);
   const groups = useMemo(() => groupRows(rows), [rows]);
   const counts = useMemo(() => countsOf(rows), [rows]);
+  const perProfile = useMemo(
+    () => (showPicker && rows.some((r) => targetOf(r, profile.id) !== profile.id) ? countsByProfile(rows, profile.id, targets.map((x) => x.id)) : []),
+    [rows, showPicker, profile.id, targets],
+  );
   const mismatch = totalMismatch(read);
   const unreadable = read.reading?.unreadable ?? [];
   const hasIncome = !isMalafatMoney(profile);
@@ -257,6 +282,7 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
           linked: result.counts.linked,
           skipped: result.counts.skipped,
           duplicates: result.counts.duplicates,
+          ...(result.counts.profiles ? { profiles: result.counts.profiles.length } : {}),
         });
         onConfirmed(result);
       },
@@ -280,8 +306,19 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
     send(items);
     setSelected(new Set());
   };
+  const moveRows = (keys: readonly string[], profileId: string, via: 'picker' | 'bulk' | 'suggestion') => {
+    const items = rows.filter((r) => keys.includes(r.rowKey) && targetOf(r, profile.id) !== profileId).map((r) => moveItem(r, profileId));
+    if (items.length === 0) return;
+    send(items);
+    trackStatementEvent('statement_rows_moved', { rows: items.length, back: profileId === profile.id ? 1 : 0, bulk: via === 'bulk' ? 1 : 0, suggested: via === 'suggestion' ? 1 : 0 });
+  };
+  const bulkMove = (profileId: string) => {
+    moveRows([...selected], profileId, 'bulk');
+    setSelected(new Set());
+  };
   const bulkCategory = (categoryId: string) => {
-    const items = rows.filter((r) => selected.has(r.rowKey) && effectiveChoice(r) === 'EXPENSE').map((r) => patchItem(r, { categoryId }));
+    // A category belongs to one profile: only the rows that go where it is.
+    const items = rows.filter((r) => selected.has(r.rowKey) && effectiveChoice(r) === 'EXPENSE' && targetOf(r, profile.id) === profile.id).map((r) => patchItem(r, { categoryId }));
     send(items);
     setSelected(new Set());
   };
@@ -310,7 +347,6 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
 
   const sectionLabel = (section: StatementSection) => t(`hosted.statements.sections.${section}`);
   const categoryOptions = categories.data ?? [];
-  const customerList = useMemo(() => [...(customers.data?.values() ?? [])].sort((a, b) => a.name.localeCompare(b.name, language)), [customers.data, language]);
 
   const columns = (): Column<ReviewRow>[] => [
     {
@@ -418,56 +454,38 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
         );
       },
     },
+    ...(showPicker
+      ? [
+          {
+            key: 'profile',
+            header: t('hosted.statements.profileLabel'),
+            cell: (row: ReviewRow) => {
+              const here = targetOf(row, profile.id);
+              const suggested = row.suggestedProfileId && row.suggestedProfileId !== here ? row.suggestedProfileId : null;
+              return (
+                <div className="hp-stmt-profile">
+                  <Select aria-label={t('hosted.statements.profileLabel')} value={here} disabled={!editable} onChange={(e) => moveRows([row.rowKey], e.target.value, 'picker')}>
+                    {targets.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.name}
+                      </option>
+                    ))}
+                  </Select>
+                  {suggested && editable && (
+                    <Button variant="ghost" size="sm" onClick={() => moveRows([row.rowKey], suggested, 'suggestion')} data-testid="statement-suggested-profile">
+                      {t('hosted.statements.moveTo', { name: nameOf(suggested) })}
+                    </Button>
+                  )}
+                </div>
+              );
+            },
+          } satisfies Column<ReviewRow>,
+        ]
+      : []),
     {
       key: 'detail',
       header: '',
-      cell: (row) => {
-        const choice = effectiveChoice(row);
-        if (choice === 'EXPENSE') {
-          const value = effectiveCategory(row) ?? '';
-          return (
-            <Select aria-label={t('hosted.statements.categoryLabel')} value={value} disabled={!editable} onChange={(e) => e.target.value && send([patchItem(row, { categoryId: e.target.value })])}>
-              {!value && <option value="">{t('hosted.statements.noCategory')}</option>}
-              {categoryOptions.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </Select>
-          );
-        }
-        if (choice === 'INCOME') {
-          const value = effectiveClient(row) ?? '';
-          return (
-            <Select aria-label={t('hosted.statements.clientLabel')} value={value} disabled={!editable} onChange={(e) => e.target.value && send([patchItem(row, { customerId: e.target.value })])}>
-              {!value && <option value="">{t('hosted.statements.noClient')}</option>}
-              {customerList.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </Select>
-          );
-        }
-        if (choice === 'LINK') {
-          const value = effectiveLink(row) ?? '';
-          return (
-            <Select
-              aria-label={t('hosted.statements.entryLabel')}
-              value={value}
-              disabled={!editable}
-              onChange={(e) => e.target.value && send([patchItem(row, { linkTo: { kind: 'expense', id: e.target.value } })])}
-            >
-              {row.matches.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {`${m.vendor ?? '—'} · ${formatDay(m.occurredOn, language)}`}
-                </option>
-              ))}
-            </Select>
-          );
-        }
-        return null;
-      },
+      cell: (row) => <RowDetail row={row} targetId={targetOf(row, profile.id)} editable={editable} send={send} />,
     },
   ];
 
@@ -500,6 +518,16 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
             {hasIncome && <option value="INCOME">{t('hosted.statements.choice.income')}</option>}
             <option value="SKIP">{t('hosted.statements.choice.skip')}</option>
           </Select>
+          {showPicker && (
+            <Select aria-label={t('hosted.statements.bulk.profile')} value="" onChange={(e) => e.target.value && bulkMove(e.target.value)}>
+              <option value="">{t('hosted.statements.bulk.profile')}</option>
+              {targets.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+            </Select>
+          )}
           <Select aria-label={t('hosted.statements.bulk.category')} value="" onChange={(e) => e.target.value && bulkCategory(e.target.value)}>
             <option value="">{t('hosted.statements.bulk.category')}</option>
             {categoryOptions.map((c) => (
@@ -540,7 +568,16 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
         </section>
       )}
       <footer className="hp-stmt-footer">
-        <span data-testid="statement-counts">{t('hosted.statements.counts', { e: counts.expenses, i: counts.income, l: counts.linked, s: counts.skipped })}</span>
+        <span data-testid="statement-counts">
+          {perProfile.length > 0
+            ? perProfile.map((p, i) => (
+                <span key={p.profileId} className="hp-stmt-profile-count" data-testid="statement-profile-counts">
+                  {i > 0 && ' · '}
+                  <bdi>{nameOf(p.profileId)}</bdi> {t('hosted.statements.counts', { e: p.counts.expenses, i: p.counts.income, l: p.counts.linked, s: p.counts.skipped })}
+                </span>
+              ))
+            : t('hosted.statements.counts', { e: counts.expenses, i: counts.income, l: counts.linked, s: counts.skipped })}
+        </span>
         {canWrite && (
           <Button variant="primary" onClick={doConfirm} disabled={!online || confirm.isPending} aria-busy={confirm.isPending} data-testid="statement-confirm">
             {confirmLabel}
@@ -564,4 +601,52 @@ function Why({ row, language }: { row: ReviewRow; language: Parameters<typeof ge
       {text}
     </Badge>
   );
+}
+
+/** The category, client or entry a row's choice carries. Each belongs to the profile the row goes to (MUT-1358), so its lists are that profile's. */
+function RowDetail({ row, targetId, editable, send }: { row: ReviewRow; targetId: string; editable: boolean; send: (items: ReturnType<typeof itemFor>[]) => void }) {
+  const { t, language } = useLanguage();
+  const categories = useExpenseCategories(targetId);
+  const customers = useCustomerDirectory(targetId);
+  const choice = effectiveChoice(row);
+  const customerList = useMemo(() => [...(customers.data?.values() ?? [])].sort((a, b) => a.name.localeCompare(b.name, language)), [customers.data, language]);
+  if (choice === 'EXPENSE') {
+    const value = effectiveCategory(row) ?? '';
+    return (
+      <Select aria-label={t('hosted.statements.categoryLabel')} value={value} disabled={!editable} onChange={(e) => e.target.value && send([patchItem(row, { categoryId: e.target.value })])}>
+        {!value && <option value="">{t('hosted.statements.noCategory')}</option>}
+        {(categories.data ?? []).map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.name}
+          </option>
+        ))}
+      </Select>
+    );
+  }
+  if (choice === 'INCOME') {
+    const value = effectiveClient(row) ?? '';
+    return (
+      <Select aria-label={t('hosted.statements.clientLabel')} value={value} disabled={!editable} onChange={(e) => e.target.value && send([patchItem(row, { customerId: e.target.value })])}>
+        {!value && <option value="">{t('hosted.statements.noClient')}</option>}
+        {customerList.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.name}
+          </option>
+        ))}
+      </Select>
+    );
+  }
+  if (choice === 'LINK') {
+    const value = effectiveLink(row) ?? '';
+    return (
+      <Select aria-label={t('hosted.statements.entryLabel')} value={value} disabled={!editable} onChange={(e) => e.target.value && send([patchItem(row, { linkTo: { kind: 'expense', id: e.target.value } })])}>
+        {row.matches.map((m) => (
+          <option key={m.id} value={m.id}>
+            {`${m.vendor ?? '—'} · ${formatDay(m.occurredOn, language)}`}
+          </option>
+        ))}
+      </Select>
+    );
+  }
+  return null;
 }

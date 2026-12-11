@@ -212,6 +212,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.95.0': '09c1228e035736492248f8f833bd18d40a7a58ce5d09cff3dcd35f9c39589721',
   // MUT-1615 (epic MUT-1611): letterhead_style_changed, letterhead_accent_changed, letterhead_signature_set, letterhead_preview_opened (portal).
   '2.98.0': 'd99285c516dd90f1d5ee720b1ddd268c92b063bb6db3761b97a5d29dd7f363e4',
+  // MUT-1358 (epic MUT-1369): statement_rows_moved (portal); statement_confirmed gains profiles.
+  '2.99.0': '617272eee8c691fad13357db241ee45ee4e7c27422f6112f0e6c9307f8c5c8ba',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

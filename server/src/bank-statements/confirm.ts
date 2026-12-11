@@ -1,6 +1,6 @@
 import { isIsoDate, type IsoDate } from '../dates.js';
 import { formatMoney, type Currency } from '../money.js';
-import type { PaymentAccountKind, StatementChoiceRecord, StatementConfirmCounts, StatementConfirmEntry } from '../repositories/ports.js';
+import type { PaymentAccountKind, StatementChoiceRecord, StatementConfirmCounts, StatementConfirmEntry, StatementProfileCounts } from '../repositories/ports.js';
 import { paidWithForAccount } from '../payment-accounts/rules.js';
 import { rowKeyHash, type RowResult } from './suggest.js';
 import type { StatementReading } from './types.js';
@@ -29,6 +29,8 @@ export interface ConfirmPlan {
   /** Every category and client the entries name, for the route to check they are still the profile's. */
   categoryIds: string[];
   customerIds: string[];
+  /** MUT-1358: the same, per profile a row goes to (`profileId` null: the upload's), so the route checks each against its own profile. */
+  refs: Array<{ profileId: string | null; categoryIds: string[]; customerIds: string[] }>;
 }
 
 export interface ConfirmPlanOptions {
@@ -41,6 +43,14 @@ export interface ConfirmPlanOptions {
    * account (money in lands in one). Absent: an older caller, nothing changes.
    */
   account?: { kind: PaymentAccountKind | null; id: string | null };
+  /**
+   * MUT-1358 (ADR-504): the upload's profile, so `counts.profiles` can name it beside the others.
+   * Rows a person sent to another profile carry `targetProfileId` on their choice; that profile's own account of the
+   * statement's kind (`accounts`) and whether Malafat feeds its income (`malafatProfiles`) are handed in by the route.
+   */
+  profileId?: string;
+  accounts?: ReadonlyMap<string, { kind: PaymentAccountKind | null; id: string | null }>;
+  malafatProfiles?: ReadonlySet<string>;
 }
 
 /** One row of the reading, signed or not. */
@@ -95,16 +105,28 @@ export function planConfirm(
   const counts: StatementConfirmCounts = { addedExpense: 0, addedIncome: 0, linked: 0, skipped: 0, duplicates: 0 };
   const categoryIds = new Set<string>();
   const customerIds = new Set<string>();
+  const refs = new Map<string | null, { categoryIds: Set<string>; customerIds: Set<string> }>();
+  const refsOf = (profileId: string | null) => refs.get(profileId) ?? refs.set(profileId, { categoryIds: new Set(), customerIds: new Set() }).get(profileId)!;
+  const perProfile = new Map<string, StatementProfileCounts>();
+  const profileCounts = (profileId: string) => perProfile.get(profileId) ?? perProfile.set(profileId, { profileId, addedExpense: 0, addedIncome: 0, linked: 0, skipped: 0 }).get(profileId)!;
   for (const row of rowsOf(reading)) {
     const suggestion = results.get(row.rowKey)?.suggestion ?? { choice: 'SKIP' as const, reason: null };
     const choice = choices.get(row.rowKey);
+    // MUT-1358: a row may have only its profile chosen; what to do with it is then the suggestion (for that profile).
+    const explicit = choice?.choice ? choice : undefined;
+    const target = choice?.targetProfileId ?? undefined;
+    const here = { ...(target ? { targetProfileId: target } : {}) };
+    const where = target ?? options.profileId ?? '';
+    const account = (target ? options.accounts?.get(target) : options.account) ?? undefined;
+    const malafat = target ? (options.malafatProfiles?.has(target) ?? false) : options.malafat;
     const decided = choice?.choice ?? suggestion.choice;
     const rowKeySha256 = rowKeyHash(row.rowKey);
     const direction = row.direction ?? (choice?.sign === 'IN' ? 1 : choice?.sign === 'OUT' ? -1 : null);
     const refuse = (reason: ConfirmRefusalReason) => ({ kind: 'refused' as const, refusal: { rowKey: row.rowKey, reason } });
     if (decided === 'SKIP') {
-      entries.push({ kind: 'skip', rowKeySha256 });
+      entries.push({ kind: 'skip', rowKeySha256, ...here });
       counts.skipped += 1;
+      profileCounts(where).skipped += 1;
       if (suggestion.reason === 'dup') counts.duplicates += 1;
       continue;
     }
@@ -112,34 +134,44 @@ export function planConfirm(
     const occurredOn = (choice?.occurredOn ?? row.date) as IsoDate;
     if (decided === 'LINK') {
       if (direction !== -1) return refuse('CHOICE_NOT_ALLOWED');
-      const link = choice ? choice.link : suggestion.link;
+      const link = explicit ? explicit.link : suggestion.link;
       if (!link) return refuse('LINK_REQUIRED');
-      entries.push({ kind: 'link', rowKeySha256, expenseId: link.id });
+      entries.push({ kind: 'link', rowKeySha256, expenseId: link.id, ...here });
       counts.linked += 1;
+      profileCounts(where).linked += 1;
       continue;
     }
     if (decided === 'INCOME') {
       if (direction !== 1) return refuse('CHOICE_NOT_ALLOWED');
-      if (options.malafat) return refuse('INCOME_NOT_ALLOWED');
+      if (malafat) return refuse('INCOME_NOT_ALLOWED');
       const customerId = choice?.customerId ?? (suggestion.choice === 'INCOME' ? (suggestion.customerId ?? null) : null);
-      if (customerId) customerIds.add(customerId);
+      if (customerId) {
+        customerIds.add(customerId);
+        refsOf(target ?? null).customerIds.add(customerId);
+      }
       entries.push({
         kind: 'income',
         rowKeySha256,
+        ...here,
         income: {
           customerId, projectId: null, currency: row.currency, amountMinor: row.amountMinor, receivedOn: occurredOn, method: 'BANK', notes: textOf(row, choice), requestId: options.requestId,
-          ...(options.account?.id && options.account.kind === 'BANK' ? { paymentAccountId: options.account.id } : {}),
+          ...(account?.id && account.kind === 'BANK' ? { paymentAccountId: account.id } : {}),
         },
       });
       counts.addedIncome += 1;
+      profileCounts(where).addedIncome += 1;
       continue;
     }
     // EXPENSE: money out is spent; money in taken as an expense is money back (a negative expense).
     const categoryId = choice?.categoryId ?? (suggestion.choice === 'EXPENSE' ? (suggestion.categoryId ?? null) : null);
-    if (categoryId) categoryIds.add(categoryId);
+    if (categoryId) {
+      categoryIds.add(categoryId);
+      refsOf(target ?? null).categoryIds.add(categoryId);
+    }
     entries.push({
       kind: 'expense',
       rowKeySha256,
+      ...here,
       expense: {
         occurredOn,
         amountMinor: direction === -1 ? row.amountMinor : -row.amountMinor,
@@ -156,11 +188,20 @@ export function planConfirm(
         netMinor: null,
         vatMinor: null,
         allocationNumber: null,
-        ...(options.account?.kind ? { paidWith: paidWithForAccount(options.account.kind) } : {}),
-        ...(options.account?.id ? { paymentAccountId: options.account.id } : {}),
+        ...(account?.kind ? { paidWith: paidWithForAccount(account.kind) } : {}),
+        ...(account?.id ? { paymentAccountId: account.id } : {}),
       },
     });
     counts.addedExpense += 1;
+    profileCounts(where).addedExpense += 1;
   }
-  return { kind: 'plan', plan: { entries, counts, categoryIds: [...categoryIds], customerIds: [...customerIds] } };
+  // Per profile only when a row went elsewhere: a statement kept whole in its profile counts exactly as before.
+  if (entries.some((e) => e.targetProfileId)) counts.profiles = [...perProfile.values()];
+  return {
+    kind: 'plan',
+    plan: {
+      entries, counts, categoryIds: [...categoryIds], customerIds: [...customerIds],
+      refs: [...refs].map(([profileId, r]) => ({ profileId, categoryIds: [...r.categoryIds], customerIds: [...r.customerIds] })),
+    },
+  };
 }

@@ -283,3 +283,126 @@ describe('Statements link their card or account (MUT-1473, rule 5)', () => {
     expect(api.calls.find((c) => c.method === 'PATCH')!.body).toEqual({ paymentAccountId: 'acc-1' });
   });
 });
+
+/** MUT-1359 (epic MUT-1369, ADR-504): choose a profile per row in the review. */
+describe('a profile per row (MUT-1359)', () => {
+  const B = '22222222-2222-4222-8222-222222222222';
+  const TARGETS = [
+    { id: ORG_A, name: 'Studio A' },
+    { id: B, name: 'Studio B' },
+  ];
+  /** The read with the profiles a row may go to; `suggestedFor` marks one row with the profile its vendor was filed in. */
+  function split(over: { suggestedFor?: string; movedTo?: Record<string, string> } = {}): StatementRead {
+    const base = read();
+    const reading = base.reading!;
+    const withProfile = <T extends { rowKey: string; choice: unknown; suggestedProfileId?: string | null }>(row: T): T => ({
+      ...row,
+      suggestedProfileId: over.suggestedFor === row.rowKey ? B : null,
+      choice: over.movedTo?.[row.rowKey]
+        ? { choice: null, categoryId: null, customerId: null, link: null, description: null, occurredOn: null, sign: null, targetProfileId: over.movedTo[row.rowKey], updatedAt: '2026-12-11T10:00:00Z' }
+        : row.choice,
+    });
+    return { ...base, targets: TARGETS, reading: { ...reading, transactions: reading.transactions.map(withProfile), undecided: reading.undecided.map(withProfile) } } as unknown as StatementRead;
+  }
+
+  it('with one profile to write in, the review looks exactly as today: no profile picker, no bulk move', async () => {
+    const { user } = portal(`${BASE}/statements/${READ}`, { read: { ...read(), targets: [TARGETS[0]!] } as StatementRead });
+    await screen.findByRole('region', { name: 'To decide' });
+    expect(screen.queryByRole('combobox', { name: 'Profile' })).toBeNull();
+    const add = screen.getByRole('region', { name: 'To add' });
+    await user.click(within(add).getAllByRole('checkbox')[0]!);
+    expect(screen.queryByRole('combobox', { name: 'Move to profile' })).toBeNull();
+  });
+
+  it('shows a picker on each row with two or more profiles, and choosing one sends only the profile with the read’s version', async () => {
+    let saved: unknown = null;
+    const { user } = portal(`${BASE}/statements/${READ}`, {
+      read: split(),
+      routes: {
+        [`PUT /v1/bank-statements/reads/${READ}/choices`]: ({ body, headers }) => {
+          saved = { body, ifMatch: headers.get('if-match') };
+          return ok(split({ movedTo: { k1: B } }));
+        },
+      },
+    });
+    const add = await screen.findByRole('region', { name: 'To add' });
+    const picker = within(add).getByRole('combobox', { name: 'Profile' });
+    expect((picker as HTMLSelectElement).value).toBe(ORG_A);
+    await user.selectOptions(picker, B);
+    await waitFor(() => expect(saved).toBeTruthy());
+    expect(saved).toEqual({ body: { choices: [{ rowKey: 'k1', targetProfileId: B }] }, ifMatch: '3' });
+  });
+
+  it('offers the suggested profile in one tap, and the footer then counts per profile', async () => {
+    let saved: unknown = null;
+    const { user } = portal(`${BASE}/statements/${READ}`, {
+      read: split({ suggestedFor: 'k1' }),
+      routes: {
+        [`PUT /v1/bank-statements/reads/${READ}/choices`]: ({ body }) => {
+          saved = body;
+          return ok(split({ movedTo: { k1: B } }));
+        },
+      },
+    });
+    await user.click(await screen.findByTestId('statement-suggested-profile'));
+    await waitFor(() => expect(saved).toEqual({ choices: [{ rowKey: 'k1', targetProfileId: B }] }));
+    const counts = await screen.findAllByTestId('statement-profile-counts');
+    expect(counts.map((c) => c.textContent)).toEqual(['Studio A 0 expenses · 0 income · 1 linked · 2 skipped', ' · Studio B 1 expenses · 0 income · 0 linked · 0 skipped']);
+  });
+
+  it('moves every selected row with the bulk bar', async () => {
+    let saved: { choices: unknown[] } | null = null;
+    const { user } = portal(`${BASE}/statements/${READ}`, {
+      read: split(),
+      routes: {
+        [`PUT /v1/bank-statements/reads/${READ}/choices`]: ({ body }) => {
+          saved = body as { choices: unknown[] };
+          return ok(split({ movedTo: { k1: B, k2: B } }));
+        },
+      },
+    });
+    const add = await screen.findByRole('region', { name: 'To add' });
+    await user.click(within(add).getAllByRole('checkbox')[0]!);
+    const inBooks = screen.getByRole('region', { name: 'Already in your books' });
+    await user.click(within(inBooks).getAllByRole('checkbox')[0]!);
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Move to profile' }), B);
+    await waitFor(() => expect(saved).toBeTruthy());
+    expect(saved!.choices).toEqual([{ rowKey: 'k1', targetProfileId: B }, { rowKey: 'k2', targetProfileId: B }]);
+  });
+
+  it('keeps a row’s profile when its category changes (a choice replaces the stored one whole)', async () => {
+    let saved: unknown = null;
+    const { user } = portal(`${BASE}/statements/${READ}`, {
+      read: (() => {
+        const moved = split({ movedTo: { k1: B } });
+        moved.reading!.transactions[0]!.choice = { ...moved.reading!.transactions[0]!.choice!, choice: 'EXPENSE' };
+        return moved;
+      })(),
+      routes: {
+        [`PUT /v1/bank-statements/reads/${READ}/choices`]: ({ body }) => {
+          saved = body;
+          return ok(split());
+        },
+      },
+    });
+    const add = await screen.findByRole('region', { name: 'To add' });
+    await user.selectOptions(within(add).getByRole('combobox', { name: 'Category' }), CAT);
+    await waitFor(() => expect(saved).toEqual({ choices: [{ rowKey: 'k1', choice: 'EXPENSE', targetProfileId: B, categoryId: CAT }] }));
+  });
+
+  it('the summary names each profile with its counts, and links Needs receipt for each that got expenses', async () => {
+    const { user } = portal(`${BASE}/statements/${READ}`, {
+      read: split({ movedTo: { k1: B } }),
+      routes: {
+        [`POST /v1/bank-statements/reads/${READ}/confirm`]: () =>
+          ok({
+            readId: READ, confirmId: 'c1', status: 'CONFIRMED', statementMonth: '2026-11',
+            counts: { addedExpense: 1, addedIncome: 0, linked: 1, skipped: 2, duplicates: 0, profiles: [{ profileId: ORG_A, addedExpense: 0, addedIncome: 0, linked: 1, skipped: 2 }, { profileId: B, addedExpense: 1, addedIncome: 0, linked: 0, skipped: 0 }] },
+          }),
+      },
+    });
+    await user.click(await screen.findByTestId('statement-confirm'));
+    const lines = await screen.findAllByTestId('statement-summary-profile');
+    expect(lines.map((l) => l.textContent)).toEqual(['Studio A · 0 expenses · 0 income · 1 linked · 2 skipped', 'Studio B · 1 expenses · 0 income · 0 linked · 0 skipped']);
+  });
+});

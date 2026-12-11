@@ -23,3 +23,11 @@ export function suggestProfileForVendor(filings: readonly VendorFilingFact[], ve
   const profiles = new Set(filings.filter((f) => f.vendorKey === vendorKey).map((f) => f.profileId));
   return profiles.size === 1 ? [...profiles][0]! : null;
 }
+
+const SUGGEST_HISTORY_MONTHS = 24;
+
+/** The first day of the vendor history window: 24 months before today (the MCP tool and the statements use the same). */
+export function suggestHistoryStart(now: Date): string {
+  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - SUGGEST_HISTORY_MONTHS, now.getUTCDate()));
+  return d.toISOString().slice(0, 10);
+}

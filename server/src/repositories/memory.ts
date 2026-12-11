@@ -7542,7 +7542,12 @@ export class MemoryLedgerStore implements LedgerStore {
       if (r.version !== input.expectedVersion) return { kind: 'stale', record: this.statementReadCopy(r) };
       if (!this.orgs.has(organizationId)) throw new ForeignKeyViolation('bank_statement_confirms.organizationId');
       // MUT-1200: an expense row dated in a closed month refuses the whole Confirm, before any write (income, links and skips are never locked, D11).
-      this.assertOpenMonths(organizationId, input.entries.flatMap((e) => (e.kind === 'expense' ? [e.expense.occurredOn] : [])));
+      // MUT-1358: in each row's own profile.
+      const targetOf = (e: { targetProfileId?: string }) => e.targetProfileId ?? organizationId;
+      for (const profileId of new Set(input.entries.map(targetOf))) {
+        if (!this.orgs.has(profileId)) throw new ForeignKeyViolation('expenses_organizationId_fkey');
+        this.assertOpenMonths(profileId, input.entries.flatMap((e) => (e.kind === 'expense' && targetOf(e) === profileId ? [e.expense.occurredOn] : [])));
+      }
       for (const entry of input.entries) {
         if (entry.kind === 'expense') {
           // The Postgres foreign keys.
@@ -7550,43 +7555,47 @@ export class MemoryLedgerStore implements LedgerStore {
           if (entry.expense.vendorId && !this.vendorMap.has(entry.expense.vendorId)) throw new ForeignKeyViolation('expenses_vendorId_fkey');
           assertExpenseVatColumns({ ...entry.expense, organizationId } as unknown as ExpenseRecord);
         } else if (entry.kind === 'income') {
-          this.assertPaymentRefs({ ...entry.income, organizationId, createdByUserId: userId, captureSource: STATEMENT_CAPTURE_SOURCE, reference: null, receiptNumber: null, replacesPaymentId: null, origin: 'CAPTURE', allocations: [] });
+          this.assertPaymentRefs({ ...entry.income, organizationId: targetOf(entry), createdByUserId: userId, captureSource: STATEMENT_CAPTURE_SOURCE, reference: null, receiptNumber: null, replacesPaymentId: null, origin: 'CAPTURE', allocations: [] });
         } else if (entry.kind === 'link') {
           const e = this.exps.get(entry.expenseId);
-          if (!e || e.organizationId !== organizationId || e.deletedAt) return { kind: 'link_gone', expenseId: entry.expenseId };
+          if (!e || e.organizationId !== targetOf(entry) || e.deletedAt) return { kind: 'link_gone', expenseId: entry.expenseId };
         }
       }
-      const made: StatementConfirmMade = { confirmId, expenseIds: [], paymentIds: [], linkedExpenseIds: [] };
-      const keys: Array<{ rowKeySha256: string; entryKind: StatementRowKeyRecord['entryKind']; entryId: string | null }> = [];
+      const made: StatementConfirmMade = { confirmId, expenseIds: [], paymentIds: [], linkedExpenseIds: [], profileOf: {} };
+      const keys: Array<{ organizationId: string; rowKeySha256: string; entryKind: StatementRowKeyRecord['entryKind']; entryId: string | null }> = [];
       for (const entry of input.entries) {
+        const target = targetOf(entry);
         if (entry.kind === 'expense') {
           const record: ExpenseRecord = {
-            id: randomUUID(), ...entry.expense, organizationId, createdByUserId: userId, captureSource: STATEMENT_CAPTURE_SOURCE, statementConfirmId: confirmId,
+            id: randomUUID(), ...entry.expense, organizationId: target, createdByUserId: userId, captureSource: STATEMENT_CAPTURE_SOURCE, statementConfirmId: confirmId,
             vendorId: entry.expense.vendorId ?? null, allocationNumber: entry.expense.allocationNumber ?? null, occurredTime: entry.expense.occurredTime ?? null,
             version: 1, createdAt: at, updatedAt: at, deletedAt: null,
           };
           this.exps.set(record.id, record);
           made.expenseIds.push(record.id);
-          keys.push({ rowKeySha256: entry.rowKeySha256, entryKind: 'expense', entryId: record.id });
+          made.profileOf![record.id] = target;
+          keys.push({ organizationId: target, rowKeySha256: entry.rowKeySha256, entryKind: 'expense', entryId: record.id });
         } else if (entry.kind === 'income') {
           const { payment } = this.insertPayment(
-            { ...entry.income, organizationId, createdByUserId: userId, captureSource: STATEMENT_CAPTURE_SOURCE, statementConfirmId: confirmId, reference: null, receiptNumber: null, replacesPaymentId: null, origin: 'CAPTURE', allocations: [], clientRequestKey: null },
+            { ...entry.income, organizationId: target, createdByUserId: userId, captureSource: STATEMENT_CAPTURE_SOURCE, statementConfirmId: confirmId, reference: null, receiptNumber: null, replacesPaymentId: null, origin: 'CAPTURE', allocations: [], clientRequestKey: null },
             at,
           );
           made.paymentIds.push(payment.id);
-          keys.push({ rowKeySha256: entry.rowKeySha256, entryKind: 'income', entryId: payment.id });
+          made.profileOf![payment.id] = target;
+          keys.push({ organizationId: target, rowKeySha256: entry.rowKeySha256, entryKind: 'income', entryId: payment.id });
         } else if (entry.kind === 'link') {
           this.exps.get(entry.expenseId)!.statementLinkConfirmId = confirmId;
           made.linkedExpenseIds.push(entry.expenseId);
-          keys.push({ rowKeySha256: entry.rowKeySha256, entryKind: 'link', entryId: entry.expenseId });
+          made.profileOf![entry.expenseId] = target;
+          keys.push({ organizationId: target, rowKeySha256: entry.rowKeySha256, entryKind: 'link', entryId: entry.expenseId });
         } else {
-          keys.push({ rowKeySha256: entry.rowKeySha256, entryKind: 'skip', entryId: null });
+          keys.push({ organizationId: target, rowKeySha256: entry.rowKeySha256, entryKind: 'skip', entryId: null });
         }
       }
       for (const k of keys) {
-        const id = `${organizationId}:${k.rowKeySha256}`;
+        const id = `${k.organizationId}:${k.rowKeySha256}`;
         // A key already recorded stays its first Confirm's.
-        if (!this.statementRowKeyMap.has(id)) this.statementRowKeyMap.set(id, { ...k, organizationId, statementMonth: input.statementMonth, confirmedAt: at, confirmId });
+        if (!this.statementRowKeyMap.has(id)) this.statementRowKeyMap.set(id, { ...k, statementMonth: input.statementMonth, confirmedAt: at, confirmId });
       }
       const confirm: StatementConfirmRecord = {
         id: confirmId, organizationId, readId, statementMonth: input.statementMonth, requestKey: input.requestKey, counts: { ...input.counts }, confirmedByUserId: userId, confirmedAt: at, undoneAt: null,
@@ -7607,23 +7616,25 @@ export class MemoryLedgerStore implements LedgerStore {
       if (!r || r.organizationId !== organizationId) return { kind: 'not_found' };
       const confirmId = r.confirmId ?? null;
       if (r.status !== 'CONFIRMED' || !confirmId) return { kind: 'not_confirmed', record: this.statementReadCopy(r) };
-      const expenses = [...this.exps.values()].filter((e) => e.organizationId === organizationId && e.statementConfirmId === confirmId);
-      const payments = [...this.pays.values()].filter((p) => p.organizationId === organizationId && p.statementConfirmId === confirmId);
+      // MUT-1358: the Confirm's entries may be in several profiles; its id is unique to this read.
+      const expenses = [...this.exps.values()].filter((e) => e.statementConfirmId === confirmId);
+      const payments = [...this.pays.values()].filter((p) => p.statementConfirmId === confirmId);
       const touchedExpense = (e: ExpenseRecord) => e.deletedAt !== null || e.version !== 1 || e.receiptWaived === true || [...this.expReceipts.values()].some((x) => x.expenseId === e.id && !x.deletedAt);
       const touchedPayment = (p: PaymentRecord) =>
         p.status !== 'POSTED' || p.origin !== 'CAPTURE' || p.version !== 1 || p.allocatedMinor !== 0n ||
-        [...this.externalInvoiceMap.values()].some((x) => x.organizationId === organizationId && x.entryKind === 'RECEIVED' && x.entryId === p.id && !x.removedAt);
+        [...this.externalInvoiceMap.values()].some((x) => x.organizationId === p.organizationId && x.entryKind === 'RECEIVED' && x.entryId === p.id && !x.removedAt);
       if (expenses.some(touchedExpense) || payments.some(touchedPayment)) return { kind: 'too_late', record: this.statementReadCopy(r) };
       for (const e of expenses) Object.assign(e, { deletedAt: at, version: e.version + 1, updatedAt: at });
       for (const p of payments) Object.assign(p, { status: 'REVERSED', reversedAt: at, reversalReason: CAPTURE_UNDO_REASON, reversalReasonCode: null, version: p.version + 1, updatedAt: at });
-      const linked = [...this.exps.values()].filter((e) => e.organizationId === organizationId && e.statementLinkConfirmId === confirmId);
+      const linked = [...this.exps.values()].filter((e) => e.statementLinkConfirmId === confirmId);
       for (const e of linked) e.statementLinkConfirmId = null;
-      for (const [id, k] of this.statementRowKeyMap) if (k.organizationId === organizationId && k.confirmId === confirmId) this.statementRowKeyMap.delete(id);
+      for (const [id, k] of this.statementRowKeyMap) if (k.confirmId === confirmId) this.statementRowKeyMap.delete(id);
       const confirm = this.statementConfirmMap.get(confirmId)!;
       confirm.undoneAt = at;
       Object.assign(r, { status: 'REVIEW', confirmId: null, confirmedAt: null, version: r.version + 1, updatedAt: at });
       const made: StatementConfirmMade = {
         confirmId, expenseIds: expenses.map((e) => e.id).sort(), paymentIds: payments.map((p) => p.id).sort(), linkedExpenseIds: linked.map((e) => e.id).sort(),
+        profileOf: Object.fromEntries([...expenses, ...payments, ...linked].map((e) => [e.id, e.organizationId] as const)),
       };
       for (const event of input.audit(made)) void this.audit.append(event);
       return { kind: 'undone', record: this.statementReadCopy(r), confirm: structuredClone(confirm), made };

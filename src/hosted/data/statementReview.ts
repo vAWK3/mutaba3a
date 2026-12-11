@@ -28,6 +28,8 @@ export interface ReviewRow {
   suggestion: Decided['suggestion'];
   matches: Decided['matches'];
   choice: Decided['choice'];
+  /** MUT-1358: another of the person's profiles where this vendor was filed (their own history), or null. */
+  suggestedProfileId: string | null;
 }
 
 export function rowsOf(read: StatementRead): ReviewRow[] {
@@ -46,6 +48,7 @@ export function rowsOf(read: StatementRead): ReviewRow[] {
     suggestion: t.suggestion,
     matches: t.matches,
     choice: t.choice,
+    suggestedProfileId: t.suggestedProfileId ?? null,
   }));
   const unsigned = reading.undecided.map((u): ReviewRow => ({
     rowKey: u.rowKey,
@@ -60,6 +63,7 @@ export function rowsOf(read: StatementRead): ReviewRow[] {
     suggestion: u.suggestion,
     matches: u.matches,
     choice: u.choice,
+    suggestedProfileId: u.suggestedProfileId ?? null,
   }));
   return [...unsigned, ...signed];
 }
@@ -84,7 +88,12 @@ export function effectiveChoice(row: ReviewRow): StatementChoiceKind {
 
 /** The expense a Link row points at: the chosen one, else the suggested one, else the best match. */
 export function effectiveLink(row: ReviewRow): string | null {
-  return (row.choice ? row.choice.link : row.suggestion.link)?.id ?? null;
+  return (row.choice?.choice ? row.choice.link : row.suggestion.link)?.id ?? null;
+}
+
+/** MUT-1358: the profile the row goes to: the person's choice, else the profile the statement was uploaded in. */
+export function targetOf(row: ReviewRow, uploadProfileId: string): string {
+  return row.choice?.targetProfileId ?? uploadProfileId;
 }
 
 /** Mirrors the server's Confirm: the stored category, else the suggestion's when it suggested an expense. */
@@ -98,7 +107,7 @@ export function effectiveClient(row: ReviewRow): string | null {
 
 /** An undecided row without a stored choice still waits for the person. */
 export function waitsForDecision(row: ReviewRow): boolean {
-  return row.undecided && !row.choice;
+  return row.undecided && !row.choice?.choice;
 }
 
 export interface ReviewCounts {
@@ -118,6 +127,14 @@ export function countsOf(rows: readonly ReviewRow[]): ReviewCounts {
     else counts.skipped += 1;
   }
   return counts;
+}
+
+/** MUT-1358: the same counts per profile the rows go to, in the order of `profileIds` (profiles with no row are left out). */
+export function countsByProfile(rows: readonly ReviewRow[], uploadProfileId: string, profileIds: readonly string[]): Array<{ profileId: string; counts: ReviewCounts }> {
+  return profileIds.flatMap((profileId) => {
+    const mine = rows.filter((r) => targetOf(r, uploadProfileId) === profileId);
+    return mine.length > 0 ? [{ profileId, counts: countsOf(mine) }] : [];
+  });
 }
 
 export interface ChoiceOptions {
@@ -143,6 +160,8 @@ type ChoiceItem = StatementChoicesRequest['choices'][number];
 /** The request item that sets `choice` on a row, carrying what the choice needs (the sign for a row not read, the best match for Link). */
 export function itemFor(row: ReviewRow, choice: StatementChoiceKind): ChoiceItem {
   const item: ChoiceItem = { rowKey: row.rowKey, choice };
+  // MUT-1358: a choice replaces the stored one whole, so the row keeps its profile.
+  if (row.choice?.targetProfileId) item.targetProfileId = row.choice.targetProfileId;
   if (row.undecided && choice === 'EXPENSE') item.sign = 'OUT';
   if (row.undecided && choice === 'INCOME') item.sign = 'IN';
   if (choice === 'LINK') {
@@ -157,6 +176,16 @@ export function itemFor(row: ReviewRow, choice: StatementChoiceKind): ChoiceItem
     const client = effectiveClient(row);
     if (client) item.customerId = client;
   }
+  return item;
+}
+
+/**
+ * MUT-1358: the request item that sends a row to `profileId` (the upload's own sends it back). The profile alone: the
+ * server works the row out again against that profile (its category, client and matches are the profile's own).
+ */
+export function moveItem(row: ReviewRow, profileId: string): ChoiceItem {
+  const item: ChoiceItem = { rowKey: row.rowKey, targetProfileId: profileId };
+  if (row.undecided && row.choice?.sign) item.sign = row.choice.sign;
   return item;
 }
 
@@ -178,6 +207,10 @@ export function applyOptimistic(read: StatementRead, items: readonly ChoiceItem[
     const item = byKey.get(row.rowKey);
     if (!item) return row.choice;
     if (item.choice === null) return null;
+    if (item.choice === undefined) {
+      // A profile alone (MUT-1358): the row keeps no choice of its own until the server works it out for that profile.
+      return { choice: null, categoryId: null, customerId: null, link: null, description: null, occurredOn: null, sign: item.sign ?? row.choice?.sign ?? null, targetProfileId: item.targetProfileId ?? null, updatedAt: at };
+    }
     return {
       choice: item.choice,
       categoryId: item.categoryId ?? null,
@@ -186,6 +219,7 @@ export function applyOptimistic(read: StatementRead, items: readonly ChoiceItem[
       description: item.description ?? null,
       occurredOn: item.occurredOn ?? null,
       sign: item.sign ?? row.choice?.sign ?? null,
+      targetProfileId: item.targetProfileId ?? null,
       updatedAt: at,
     };
   };
