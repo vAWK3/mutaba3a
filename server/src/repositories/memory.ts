@@ -7117,6 +7117,9 @@ export class MemoryLedgerStore implements LedgerStore {
     usage: this.usage,
     personExists: (userId) => this.people.has(userId),
     organizationExists: (organizationId) => this.orgs.has(organizationId),
+    // MUT-1711: the threads its messages move onto, and a reader's language.
+    support: () => this.support,
+    personLocale: (userId) => this.people.get(userId)?.locale,
   });
 
   // ---- MUT-992 (epic MUT-989): employees, their checklist and their files (in `files`, like Postgres's attachments) ----
@@ -7893,6 +7896,8 @@ export class MemoryLedgerStore implements LedgerStore {
       this.consents.forgetPerson(userId);
       // MUT-1238 (M3): their support threads, and the ones asked from their address.
       this.support.forgetPerson(userId, u.email);
+      // MUT-1711: a deleted profile's conversations go with it.
+      for (const id of deleted) this.support.forgetProfile(id);
       // MUT-1224: their moments ledger and first-eligible stamps go; switches name no person.
       this.moments.forgetPerson(userId);
       // MUT-1151: their security alerts and devices go; incidents stay, naming no one.

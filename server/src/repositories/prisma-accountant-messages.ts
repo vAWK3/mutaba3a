@@ -133,7 +133,7 @@ async function closeIfDoneTx(tx: Tx, sendId: string, at: Date): Promise<void> {
     UPDATE "accountant_message_sends" s SET "status" = 'SENT', "sentAt" = ${at}
     WHERE s."id" = ${sendId}::uuid AND s."status" = 'SENDING' AND s."materializedAt" IS NOT NULL
       AND NOT EXISTS (
-        SELECT 1 FROM "accountant_messages" m JOIN "accountant_message_deliveries" d ON d."messageId" = m."id"
+        SELECT 1 FROM "accountant_messages" m JOIN "accountant_message_deliveries" d ON d."legacyMessageId" = m."id"
         WHERE m."sendId" = s."id" AND d."status" = 'PENDING')`;
 }
 
@@ -204,8 +204,12 @@ export function prismaAccountantMessages(client: () => PrismaClient): Accountant
       const rows = await client().accountantMessage.findMany({
         where: { sendId },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-        select: { id: true, organizationId: true, recipientUserId: true, locale: true, missingVars: true, readAt: true, deliveries: { orderBy: { channel: 'asc' } } },
+        select: { id: true, organizationId: true, recipientUserId: true, locale: true, missingVars: true, readAt: true },
       });
+      // MUT-1711: a row's deliveries are the ones naming it as their per-owner row (they may point at its thread message).
+      const deliveryRows = rows.length === 0 ? [] : await client().accountantMessageDelivery.findMany({ where: { legacyMessageId: { in: rows.map((m) => m.id) } } });
+      const deliveriesOf = new Map<string, typeof deliveryRows>();
+      for (const d of deliveryRows) deliveriesOf.set(d.legacyMessageId!, [...(deliveriesOf.get(d.legacyMessageId!) ?? []), d]);
       const order: Record<string, number> = { APP: 0, PUSH: 1, EMAIL: 2, WHATSAPP: 3 };
       return rows.map((m) => ({
         messageId: m.id,
@@ -214,7 +218,7 @@ export function prismaAccountantMessages(client: () => PrismaClient): Accountant
         locale: m.locale as AccountantMessageLocale,
         missingVars: [...m.missingVars],
         readAt: m.readAt,
-        deliveries: [...m.deliveries]
+        deliveries: [...(deliveriesOf.get(m.id) ?? [])]
           .sort((a, b) => (order[a.channel] ?? 9) - (order[b.channel] ?? 9))
           .map((d) => ({ channel: d.channel as AccountantMessageChannel, status: d.status as AccountantMessageDeliveryStatus, reason: d.reason as AccountantMessageDeliveryReason | null, notBefore: d.notBefore, attempts: d.attempts, updatedAt: d.updatedAt })),
       }));
@@ -252,7 +256,7 @@ export function prismaAccountantMessages(client: () => PrismaClient): Accountant
           await tx.accountantMessage.create({
             data: { id: m.id, sendId: null, organizationId: m.organizationId, recipientUserId: m.recipientUserId, accountantUserId, accountantName: m.accountantName, locale: m.locale, body: m.body, missingVars: [...m.missingVars], createdAt: at },
           });
-          await tx.accountantMessageDelivery.createMany({ data: m.deliveries.map((d) => ({ messageId: m.id, channel: d.channel, status: d.status, reason: d.reason, notBefore: d.notBefore, updatedAt: at })) });
+          await tx.accountantMessageDelivery.createMany({ data: m.deliveries.map((d) => ({ messageId: m.id, recipientUserId: m.recipientUserId, legacyMessageId: m.id, channel: d.channel, status: d.status, reason: d.reason, notBefore: d.notBefore, updatedAt: at })) });
           return { kind: 'created' as const };
         }),
       ),
@@ -273,7 +277,7 @@ export function prismaAccountantMessages(client: () => PrismaClient): Accountant
             });
             const written = await tx.accountantMessage.findMany({ where: { sendId, id: { in: messages.map((m) => m.id) } }, select: { id: true } });
             const mine = new Set(written.map((w) => w.id));
-            const deliveries = messages.filter((m) => mine.has(m.id)).flatMap((m) => m.deliveries.map((d) => ({ messageId: m.id, channel: d.channel, status: d.status, reason: d.reason, notBefore: d.notBefore, updatedAt: at })));
+            const deliveries = messages.filter((m) => mine.has(m.id)).flatMap((m) => m.deliveries.map((d) => ({ messageId: m.id, recipientUserId: m.recipientUserId, legacyMessageId: m.id, channel: d.channel, status: d.status, reason: d.reason, notBefore: d.notBefore, updatedAt: at })));
             await tx.accountantMessageDelivery.createMany({ data: deliveries, skipDuplicates: true });
             const pending = deliveries.filter((d) => d.status === 'PENDING').length;
             await tx.accountantMessageSend.update({ where: { id: sendId }, data: { materializedAt: at, ...(pending === 0 ? { status: 'SENT', sentAt: at } : {}) } });
@@ -289,29 +293,54 @@ export function prismaAccountantMessages(client: () => PrismaClient): Accountant
     },
 
     claimDeliveries: async ({ now, leaseUntil, limit }) => {
-      const rows = await client().$queryRaw<Array<{ messageId: string; channel: string; attempts: number }>>`
+      const rows = await client().$queryRaw<Array<{ messageId: string; recipientUserId: string; legacyMessageId: string | null; channel: string; attempts: number }>>`
         UPDATE "accountant_message_deliveries" d SET "leaseUntil" = ${leaseUntil}, "attempts" = d."attempts" + 1
-        WHERE (d."messageId", d."channel") IN (
-          SELECT "messageId", "channel" FROM "accountant_message_deliveries"
+        WHERE (d."messageId", d."recipientUserId", d."channel") IN (
+          SELECT "messageId", "recipientUserId", "channel" FROM "accountant_message_deliveries"
           WHERE "status" = 'PENDING' AND "channel" <> 'APP' AND ("notBefore" IS NULL OR "notBefore" <= ${now}) AND ("leaseUntil" IS NULL OR "leaseUntil" < ${now})
-          ORDER BY "notBefore" NULLS FIRST, "messageId", "channel" LIMIT ${limit} FOR UPDATE SKIP LOCKED)
-        RETURNING d."messageId"::text AS "messageId", d."channel", d."attempts"`;
+          ORDER BY "notBefore" NULLS FIRST, "messageId", "recipientUserId", "channel" LIMIT ${limit} FOR UPDATE SKIP LOCKED)
+        RETURNING d."messageId"::text AS "messageId", d."recipientUserId"::text AS "recipientUserId", d."legacyMessageId"::text AS "legacyMessageId", d."channel", d."attempts"`;
       if (rows.length === 0) return [];
-      const messages = await client().accountantMessage.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.messageId))] } } });
-      const byId = new Map(messages.map((m) => [m.id, m]));
-      return rows.flatMap((r): ClaimedAccountantMessageDelivery[] => {
-        const m = byId.get(r.messageId);
-        if (!m) return [];
-        return [{ messageId: r.messageId, channel: r.channel as ClaimedAccountantMessageDelivery['channel'], attempts: r.attempts, leaseUntil, sendId: m.sendId, organizationId: m.organizationId, recipientUserId: m.recipientUserId, accountantUserId: m.accountantUserId, accountantName: m.accountantName, locale: m.locale as AccountantMessageLocale, body: m.body }];
-      });
+      // MUT-1711: the push and the mail carry the reader's own row while it exists (byte for byte as before); a message
+      // written in a thread only carries the thread message, in the reader's language.
+      const legacyIds = [...new Set(rows.flatMap((r) => (r.legacyMessageId ? [r.legacyMessageId] : [])))];
+      const threadIds = [...new Set(rows.filter((r) => !r.legacyMessageId).map((r) => r.messageId))];
+      const [legacy, threadMessages, readers] = await Promise.all([
+        legacyIds.length ? client().accountantMessage.findMany({ where: { id: { in: legacyIds } } }) : [],
+        threadIds.length ? client().supportMessage.findMany({ where: { id: { in: threadIds }, thread: { kind: { not: 'support' } } }, include: { thread: true } }) : [],
+        threadIds.length ? client().user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.recipientUserId))] } }, select: { id: true, locale: true } }) : [],
+      ]);
+      const legacyById = new Map(legacy.map((m) => [m.id, m]));
+      const threadById = new Map(threadMessages.map((m) => [m.id, m]));
+      const localeOf = new Map(readers.map((u) => [u.id, messageLocaleOf(u.locale)]));
+      const claimed: ClaimedAccountantMessageDelivery[] = [];
+      for (const r of rows) {
+        const base = { messageId: r.messageId, recipientUserId: r.recipientUserId, channel: r.channel as ClaimedAccountantMessageDelivery['channel'], attempts: r.attempts, leaseUntil };
+        const m = r.legacyMessageId ? legacyById.get(r.legacyMessageId) : undefined;
+        if (m) {
+          claimed.push({ ...base, contentId: m.id, sendId: m.sendId, organizationId: m.organizationId, accountantUserId: m.accountantUserId, accountantName: m.accountantName, locale: m.locale as AccountantMessageLocale, body: m.body });
+          continue;
+        }
+        const t = r.legacyMessageId ? undefined : threadById.get(r.messageId);
+        if (t && t.thread.organizationId) {
+          claimed.push({ ...base, contentId: t.id, sendId: t.sendId, organizationId: t.thread.organizationId, accountantUserId: t.authorUserId, accountantName: t.authorName ?? '', locale: localeOf.get(r.recipientUserId) ?? 'ar', body: t.body });
+          continue;
+        }
+        // Its message went (the profile or the reader's row was deleted): nothing to send, never held again.
+        await client().accountantMessageDelivery.updateMany({ where: { messageId: r.messageId, recipientUserId: r.recipientUserId, channel: r.channel, status: 'PENDING' }, data: { status: 'SKIPPED', reason: 'INACTIVE', leaseUntil: null, updatedAt: now } });
+      }
+      return claimed;
     },
 
-    finishDelivery: ({ messageId, channel, leaseUntil, status, reason, providerRef, at }) =>
+    finishDelivery: ({ messageId, recipientUserId, channel, leaseUntil, status, reason, providerRef, at }) =>
       client().$transaction(async (tx) => {
-        const { count } = await tx.accountantMessageDelivery.updateMany({ where: { messageId, channel, status: 'PENDING', leaseUntil }, data: { status, reason, providerRef, leaseUntil: null, updatedAt: at } });
+        const { count } = await tx.accountantMessageDelivery.updateMany({ where: { messageId, recipientUserId, channel, status: 'PENDING', leaseUntil }, data: { status, reason, providerRef, leaseUntil: null, updatedAt: at } });
         if (count === 0) return false;
-        const message = await tx.accountantMessage.findUnique({ where: { id: messageId }, select: { sendId: true } });
-        if (message?.sendId) await closeIfDoneTx(tx, message.sendId, at);
+        const row = await tx.accountantMessageDelivery.findUnique({ where: { messageId_recipientUserId_channel: { messageId, recipientUserId, channel } }, select: { legacyMessageId: true } });
+        const sendId = row?.legacyMessageId
+          ? (await tx.accountantMessage.findUnique({ where: { id: row.legacyMessageId }, select: { sendId: true } }))?.sendId
+          : (await tx.supportMessage.findUnique({ where: { id: messageId }, select: { sendId: true } }))?.sendId;
+        if (sendId) await closeIfDoneTx(tx, sendId, at);
         return true;
       }),
 
@@ -320,7 +349,7 @@ export function prismaAccountantMessages(client: () => PrismaClient): Accountant
         const message = await tx.accountantMessage.findFirst({ where: { id: messageId, sendId, send: { accountantUserId } }, select: { id: true } });
         if (!message) return 'not_found' as const;
         const { count } = await tx.accountantMessageDelivery.updateMany({
-          where: { messageId, status: 'FAILED', OR: [{ reason: null }, { reason: { not: 'SUPPRESSED' } }] },
+          where: { legacyMessageId: messageId, status: 'FAILED', OR: [{ reason: null }, { reason: { not: 'SUPPRESSED' } }] },
           data: { status: 'PENDING', reason: notBefore ? 'QUIET_HOURS_DEFERRED' : null, notBefore, leaseUntil: null, attempts: 0, updatedAt: at },
         });
         if (count === 0) return 'nothing_to_retry' as const;
@@ -351,20 +380,23 @@ export function prismaAccountantMessages(client: () => PrismaClient): Accountant
 
     listMutes: async (recipientUserId) => {
       const rows = await client().accountantMessageMute.findMany({ where: { recipientUserId }, orderBy: [{ createdAt: 'asc' }, { accountantUserId: 'asc' }] });
-      return rows.map((r) => ({ accountantUserId: r.accountantUserId, source: r.source as AccountantMessageMuteSource, createdAt: r.createdAt }));
+      return rows.map((r) => ({ accountantUserId: r.accountantUserId, source: r.source as AccountantMessageMuteSource, blockedAt: r.blockedAt, createdAt: r.createdAt }));
     },
 
+    // MUT-1711: an unmute keeps a block (the row becomes the block's alone); a mute on a block-only row makes it a mute too.
     setMute: async ({ recipientUserId, accountantUserId, muted, source, at }) => {
       if (!muted) {
-        await client().accountantMessageMute.deleteMany({ where: { recipientUserId, accountantUserId } });
+        await client().accountantMessageMute.deleteMany({ where: { recipientUserId, accountantUserId, blockedAt: null } });
+        await client().accountantMessageMute.updateMany({ where: { recipientUserId, accountantUserId, blockedAt: { not: null } }, data: { source: 'BLOCK' } });
         return;
       }
       await translate(() => client().accountantMessageMute.createMany({ data: [{ recipientUserId, accountantUserId, source, createdAt: at }], skipDuplicates: true }));
+      await client().accountantMessageMute.updateMany({ where: { recipientUserId, accountantUserId, source: 'BLOCK' }, data: { source } });
     },
 
     pendingPushTimes: async (recipientUserId, { from, to }) => {
       const rows = await client().accountantMessageDelivery.findMany({
-        where: { channel: 'PUSH', status: 'PENDING', notBefore: { not: null, lte: to }, message: { recipientUserId } },
+        where: { channel: 'PUSH', status: 'PENDING', notBefore: { not: null, lte: to }, recipientUserId },
         select: { notBefore: true },
         orderBy: { notBefore: 'asc' },
       });
@@ -382,5 +414,61 @@ export function prismaAccountantMessages(client: () => PrismaClient): Accountant
       const sends = await client().accountantMessageSend.deleteMany({ where: { createdAt: { lt: before }, status: { notIn: ['SCHEDULED', 'SENDING'] } } });
       return { sends: sends.count, deliveries: deliveries.count };
     },
+
+    // ---- MUT-1711 (ADR-508) ----
+
+    toThreads: async ({ sendId }) => {
+      const [row] = sendId
+        ? await client().$queryRaw<Array<{ moved: number }>>`SELECT mut1711_backfill_accountant_threads(${sendId}::uuid) AS "moved"`
+        : await client().$queryRaw<Array<{ moved: number }>>`SELECT mut1711_backfill_accountant_threads() AS "moved"`;
+      return Number(row?.moved ?? 0);
+    },
+
+    recordDeliveries: async (rows, at) => {
+      if (rows.length === 0) return;
+      await client().accountantMessageDelivery.createMany({ data: rows.map((d) => ({ ...d, legacyMessageId: null, updatedAt: at })), skipDuplicates: true });
+    },
+
+    blockedAmong: async (accountantUserId, recipientUserIds) => {
+      if (recipientUserIds.length === 0) return new Set();
+      const rows = await client().accountantMessageMute.findMany({ where: { accountantUserId, recipientUserId: { in: [...recipientUserIds] }, blockedAt: { not: null } }, select: { recipientUserId: true } });
+      return new Set(rows.map((r) => r.recipientUserId));
+    },
+
+    setBlock: async ({ recipientUserId, accountantUserId, blocked, at }) => {
+      if (!blocked) {
+        await client().accountantMessageMute.deleteMany({ where: { recipientUserId, accountantUserId, source: 'BLOCK' } });
+        await client().accountantMessageMute.updateMany({ where: { recipientUserId, accountantUserId }, data: { blockedAt: null } });
+        return;
+      }
+      await translate(() => client().accountantMessageMute.createMany({ data: [{ recipientUserId, accountantUserId, source: 'BLOCK', blockedAt: at, createdAt: at }], skipDuplicates: true }));
+      await client().accountantMessageMute.updateMany({ where: { recipientUserId, accountantUserId, blockedAt: null }, data: { blockedAt: at } });
+    },
+
+    markReadUpTo: async ({ recipientUserId, organizationId, accountantUserId, at }) => {
+      await client().accountantMessage.updateMany({ where: { recipientUserId, organizationId, accountantUserId, readAt: null, createdAt: { lte: at } }, data: { readAt: at } });
+    },
+
+    listOwnTests: async ({ accountantUserId, limit, before }) => {
+      const rows = await client().accountantMessage.findMany({
+        where: { sendId: null, accountantUserId, recipientUserId: accountantUserId, ...(before ? { OR: [{ createdAt: { lt: before.createdAt } }, { createdAt: before.createdAt, id: { lt: before.id } }] } : {}) },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: limit,
+      });
+      return rows.map(toReceived);
+    },
+
+    threadMessageIdOf: async (recipientUserId, legacyId) => {
+      const row = await client().accountantMessage.findFirst({ where: { id: legacyId, recipientUserId }, select: { id: true, sendId: true, organizationId: true } });
+      if (!row) return null;
+      if (!row.sendId) return row.id;
+      const first = await client().accountantMessage.findFirst({ where: { sendId: row.sendId, organizationId: row.organizationId }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { id: true } });
+      return first?.id ?? null;
+    },
   };
+}
+
+/** MUT-1711: the language a thread message's push and mail use for a reader (their account's, as ar | en | he). */
+function messageLocaleOf(locale: string): AccountantMessageLocale {
+  return locale === 'en' || locale === 'he' ? locale : 'ar';
 }

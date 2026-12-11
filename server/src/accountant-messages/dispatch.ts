@@ -11,6 +11,7 @@ import { personPlanOf } from '../usage/plan-of.js';
 import { userSubjectKey } from '../usage/subject.js';
 import { muteLinks } from './mute-token.js';
 import { readableBooksOf, resolveBooks } from './recipients.js';
+import type { ThreadEvents } from '../support/kinds/events.js';
 import { DELIVERIES_PER_RUN, DELIVERY_LEASE_MS, SENDS_PER_RUN, STALE_SEND_MS } from './rules.js';
 
 /**
@@ -36,7 +37,21 @@ export interface DispatchDeps {
   origin: string;
   pepper: string;
   accountantPlan?: AccountantPlanConfig;
+  /**
+   * MUT-1711 (ACCOUNTANT_THREADS, ADR-508): each send's messages also land in the client's accountant thread (the per-owner
+   * rows stay as they are for one release: the push and the mail are written from them, byte for byte), and once per
+   * process the messages written while the switch was off move over. Off: exactly as before.
+   */
+  threads?: boolean;
+  /** MUT-1711: the server event `accountant_thread_message` (a log line until the API has a PostHog sink). */
+  threadEvents?: Pick<ThreadEvents, 'message'>;
   now: Date;
+}
+
+/** MUT-1711: the catch-up runs once per process while the switch is on (each send moves its own messages after it). */
+let caughtUp = false;
+export function resetThreadCatchUpForTests(): void {
+  caughtUp = false;
 }
 
 export interface DispatchSummary {
@@ -50,12 +65,24 @@ const BODY_MAX = 1200;
 
 export async function runDispatch(deps: DispatchDeps): Promise<DispatchSummary> {
   const summary: DispatchSummary = { sends: 0, messages: 0, capped: 0, delivered: { sent: 0, failed: 0, skipped: 0 } };
+  if (deps.threads && !caughtUp) {
+    try {
+      const moved = await deps.store.accountantMessages.toThreads({ sendId: null });
+      caughtUp = true;
+      if (moved > 0) deps.logger.info({ event: 'accountant_threads_caught_up', moved }, 'accountant messages moved onto threads');
+    } catch (err) {
+      deps.logger.error({ err, event: 'accountant_threads_catch_up_failed' }, 'accountant messages not moved onto threads');
+    }
+  }
   const claimed = await deps.store.accountantMessages.claimDue({ now: deps.now, staleBefore: new Date(deps.now.getTime() - STALE_SEND_MS), limit: SENDS_PER_RUN });
   for (const send of claimed) {
     try {
       const result = await materializeSend(deps, send);
       summary.sends += 1;
-      if (result.kind === 'materialized') summary.messages += result.messages;
+      if (result.kind === 'materialized') {
+        summary.messages += result.messages;
+        if (deps.threads) await writeThrough(deps, send.id, result.deferred);
+      }
       if (result.kind === 'capped') {
         summary.capped += 1;
         deps.logger.warn({ event: 'accountant_message_capped', sendId: send.id, used: result.used, cap: result.cap }, 'accountant message send over the monthly cap');
@@ -75,7 +102,7 @@ export async function runDispatch(deps: DispatchDeps): Promise<DispatchSummary> 
       deps.logger.error({ err, event: 'accountant_message_delivery_threw', messageId: delivery.messageId, channel: delivery.channel }, 'accountant message not delivered');
       outcome = { status: 'FAILED', reason: 'PROVIDER_ERROR', providerRef: null };
     }
-    await deps.store.accountantMessages.finishDelivery({ messageId: delivery.messageId, channel: delivery.channel, leaseUntil, ...outcome, at: deps.now });
+    await deps.store.accountantMessages.finishDelivery({ messageId: delivery.messageId, recipientUserId: delivery.recipientUserId, channel: delivery.channel, leaseUntil, ...outcome, at: deps.now });
     summary.delivered[outcome.status === 'SENT' ? 'sent' : outcome.status === 'FAILED' ? 'failed' : 'skipped'] += 1;
   }
   return summary;
@@ -107,7 +134,24 @@ async function materializeSend(deps: DispatchDeps, send: AccountantMessageSendRe
   const plan = await personPlanOf(store, send.accountantUserId, now);
   const limits = await limitsOf(store, now);
   const stamp: UsageStamp = { subjectKey: userSubjectKey(send.accountantUserId), plan, door: 'JOB', actorUserId: send.accountantUserId, limits };
-  return store.accountantMessages.materialize({ sendId: send.id, messages, usage: { stamp, cap: hardCapOf(plan, 'ACCT_MESSAGES', null, limits), organizationIds: counted }, at: now });
+  const result = await store.accountantMessages.materialize({ sendId: send.id, messages, usage: { stamp, cap: hardCapOf(plan, 'ACCT_MESSAGES', null, limits), organizationIds: counted }, at: now });
+  // MUT-1711: which books' push and email wait for the morning (the server event's `deferred`).
+  const deferred = new Map(counted.map((id) => [id, messages.some((m) => m.organizationId === id && m.deliveries.some((d) => d.status === 'PENDING' && d.notBefore !== null))]));
+  return result.kind === 'materialized' ? { ...result, deferred } : result;
+}
+
+/**
+ * MUT-1711: the send's rows onto the threads, at once (the backfill function for this send: one thread message per book,
+ * the first owner's row keeps its id, the other owners' deliveries point at it). A failure leaves the per-owner rows,
+ * which still deliver, and the next process's catch-up moves them.
+ */
+async function writeThrough(deps: DispatchDeps, sendId: string, deferred: ReadonlyMap<string, boolean>): Promise<void> {
+  try {
+    await deps.store.accountantMessages.toThreads({ sendId });
+    for (const waits of deferred.values()) deps.threadEvents?.message({ from: 'broadcast', deferred: waits });
+  } catch (err) {
+    deps.logger.error({ err, event: 'accountant_thread_write_through_failed', sendId }, 'accountant send not moved onto threads');
+  }
 }
 
 interface Outcome {
@@ -127,7 +171,10 @@ async function deliverPush(deps: DispatchDeps, d: ClaimedAccountantMessageDelive
   // At most once: a hold taken before (a run that crashed mid-send) may have pushed already.
   if (d.attempts > 1) return { status: 'FAILED', reason: 'INTERRUPTED', providerRef: null };
   if (!deps.push.enabled) return { status: 'SKIPPED', reason: 'NO_DEVICE', providerRef: null };
-  const result = await deps.push.notifyUser(d.recipientUserId, { kind: 'accountant_message', vars: {}, data: { messageId: d.messageId }, momentId: 'push.accountant_message', eventKey: d.messageId }, deps.now);
+  // MUT-1711: a client who blocked the accountant gets nothing outside the app (a block exists only with ACCOUNTANT_THREADS).
+  if (d.accountantUserId && (await deps.store.accountantMessages.blockedAmong(d.accountantUserId, [d.recipientUserId])).has(d.recipientUserId)) return { status: 'SKIPPED', reason: 'MUTED', providerRef: null };
+  // `contentId`: the reader's own row while one exists, so the push is exactly what it was (MUT-1711 snapshot test).
+  const result = await deps.push.notifyUser(d.recipientUserId, { kind: 'accountant_message', vars: {}, data: { messageId: d.contentId }, momentId: 'push.accountant_message', eventKey: d.contentId }, deps.now);
   if (result.sent > 0) return { status: 'SENT', reason: null, providerRef: null };
   if (result.failed > 0) return { status: 'FAILED', reason: 'PROVIDER_ERROR', providerRef: null };
   return { status: 'SKIPPED', reason: 'NO_DEVICE', providerRef: null };
@@ -151,8 +198,8 @@ async function deliverEmail(deps: DispatchDeps, d: ClaimedAccountantMessageDeliv
     to: person.email,
     template: 'accountant-message',
     locale: d.locale,
-    vars: { accountantName: d.accountantName, lines: linesOf(d.body), link: `${origin}/messages/${d.messageId}`, offLink },
-    idempotencyKey: `acct-msg:${d.messageId}:EMAIL`,
+    vars: { accountantName: d.accountantName, lines: linesOf(d.body), link: `${origin}/messages/${d.contentId}`, offLink },
+    idempotencyKey: `acct-msg:${d.contentId}:EMAIL`,
     headers,
     ...(accountant?.email ? { replyTo: accountant.email } : {}),
   });

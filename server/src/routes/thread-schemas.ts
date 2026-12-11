@@ -1,0 +1,70 @@
+import { z } from '@hono/zod-openapi';
+import { CONVERSATION_BODY_MAX } from '../support/threads.js';
+
+/** MUT-1711 (MUT-1427 S1, ADR-508): the request and response shapes of accountant-client conversations. Since 1.381.0-mut1711. */
+const Iso = z.string().datetime();
+const Uuid = z.string().uuid();
+
+export const ThreadMessageSchema = z
+  .object({
+    id: Uuid,
+    from: z.enum(['client', 'accountant']).openapi({ description: 'client = an owner of the profile; accountant = the accountant.' }),
+    mine: z.boolean().openapi({ description: 'The caller wrote it.' }),
+    authorName: z.string().nullable().openapi({ description: "The accountant's name when they wrote it; null for a client's message." }),
+    body: z.string(),
+    createdAt: Iso,
+  })
+  .openapi('ThreadMessage');
+
+export const ThreadSummarySchema = z
+  .object({
+    id: Uuid,
+    kind: z.literal('accountant'),
+    profileId: Uuid,
+    accountantUserId: Uuid.nullable().openapi({ description: "Null once the accountant's account is gone." }),
+    accountantName: z.string().nullable(),
+    state: z.enum(['open', 'ended']).openapi({ description: "ended: the accountant's access ended; the client reads it, a write answers 409 THREAD_ENDED." }),
+    lastMessageAt: Iso,
+    unread: z.boolean().openapi({ description: "The other side wrote after the caller's last read." }),
+  })
+  .openapi('ThreadSummary');
+
+export const ThreadDetailSchema = ThreadSummarySchema.extend({ messages: z.array(ThreadMessageSchema) }).openapi('ThreadDetail');
+
+export const ThreadListSchema = z.object({ threads: z.array(ThreadSummarySchema), nextCursor: z.string().nullable() }).openapi('ThreadList');
+
+export const ThreadListQuerySchema = z.object({
+  profileId: Uuid.openapi({ param: { name: 'profileId', in: 'query' } }),
+  cursor: z.string().optional().openapi({ param: { name: 'cursor', in: 'query' } }),
+  limit: z.coerce.number().int().min(1).max(100).optional().openapi({ param: { name: 'limit', in: 'query' } }),
+});
+
+export const AccountantInboxItemSchema = z
+  .object({ id: Uuid, profileId: Uuid, profileName: z.string(), lastMessageAt: Iso, unread: z.boolean() })
+  .openapi('AccountantInboxItem');
+
+export const AccountantInboxSchema = z.object({ threads: z.array(AccountantInboxItemSchema), nextCursor: z.string().nullable() }).openapi('AccountantInbox');
+
+export const AccountantInboxQuerySchema = z.object({
+  cursor: z.string().optional().openapi({ param: { name: 'cursor', in: 'query' } }),
+  limit: z.coerce.number().int().min(1).max(100).optional().openapi({ param: { name: 'limit', in: 'query' } }),
+});
+
+export const ThreadIdParamSchema = z.object({ id: Uuid.openapi({ param: { name: 'id', in: 'path' } }) });
+export const ClientThreadParamSchema = z.object({ profileId: Uuid.openapi({ param: { name: 'profileId', in: 'path' } }) });
+export const ClientThreadMessageParamSchema = z.object({
+  profileId: Uuid.openapi({ param: { name: 'profileId', in: 'path' } }),
+  id: Uuid.openapi({ param: { name: 'id', in: 'path' } }),
+});
+export const AccountantBlockParamSchema = z.object({ accountantUserId: Uuid.openapi({ param: { name: 'accountantUserId', in: 'path' } }) });
+
+export const ThreadMessageRequestSchema = z.object({ body: z.string().trim().min(1).max(CONVERSATION_BODY_MAX) }).openapi('ThreadMessageRequest');
+
+export const ThreadWriteResponseSchema = z
+  .object({
+    message: ThreadMessageSchema,
+    deferredUntil: Iso.nullable().openapi({ description: "When the other side's push and email go (quiet hours, 21:00-08:30 Asia/Jerusalem); null when now. The app shows the message at once either way." }),
+  })
+  .openapi('ThreadWriteResponse');
+
+export const AccountantBlockSchema = z.object({ accountantUserId: Uuid, blocked: z.boolean() }).openapi('AccountantBlock');

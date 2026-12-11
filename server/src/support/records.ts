@@ -7,8 +7,12 @@ import type { SupportSettingsRecord } from './settings.js';
 export type SupportStatus = 'open' | 'waiting_on_person' | 'closed';
 export type SupportOutcome = 'product_fix' | 'guide' | 'answer';
 export type SupportChannel = 'web' | 'ios' | 'android' | 'email';
-export type SupportAuthorKind = 'person' | 'staff' | 'system';
-export type SupportMessageKind = 'message' | 'reply' | 'note';
+/** MUT-1711 (ADR-508): `accountant` writes in an `accountant` thread; `card` is reserved for MUT-1426 (never written yet). */
+export type SupportAuthorKind = 'person' | 'staff' | 'system' | 'accountant';
+export type SupportMessageKind = 'message' | 'reply' | 'note' | 'card';
+/** MUT-1711 (ADR-508): what a thread is. The desk is `support` only; the others are a profile's conversations. */
+export type SupportThreadKind = 'support' | 'accountant' | 'document_inquiry' | 'access_request';
+export type ConversationKind = Exclude<SupportThreadKind, 'support'>;
 
 export const SUPPORT_STATUSES = ['open', 'waiting_on_person', 'closed'] as const satisfies readonly SupportStatus[];
 export const SUPPORT_OUTCOMES = ['product_fix', 'guide', 'answer'] as const satisfies readonly SupportOutcome[];
@@ -53,11 +57,68 @@ export interface SupportMessageRecord {
   draftUsed: boolean;
   /** MUT-1242: the Message-ID of the mail it came from (unique); null for everything written in the app. */
   externalId: string | null;
+  /** MUT-1711: the accountant's name when they wrote it (an `accountant` author); null otherwise. */
+  authorName: string | null;
+  /** MUT-1711: the accountant's send (broadcast) that wrote it; null for a message written in the thread. */
+  sendId: string | null;
+  createdAt: Date;
+}
+
+/**
+ * MUT-1711 (ADR-508): a non-support thread: a profile's conversation (with its accountant, about a document, or an access
+ * request). It belongs to the profile (`organizationId`, every owner reads it) and to `counterpartyUserId` (the accountant,
+ * null once their account is gone: read-only). It has no reply-by, priority, owner or outcome: the desk never sees it.
+ */
+export interface ConversationThreadRecord {
+  id: string;
+  kind: ConversationKind;
+  organizationId: string;
+  counterpartyUserId: string | null;
+  subjectType: string | null;
+  subjectId: string | null;
+  parentThreadId: string | null;
+  locale: UserLocale;
+  channel: SupportChannel;
+  lastMessageAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface NewConversationThread {
+  kind: ConversationKind;
+  organizationId: string;
+  counterpartyUserId: string | null;
+  subjectType?: string | null;
+  subjectId?: string | null;
+  parentThreadId?: string | null;
+  locale: UserLocale;
+  channel: SupportChannel;
+  at: Date;
+}
+
+/** MUT-1711: a conversation message with its thread (the old client routes read these: GET /v1/me/accountant-messages). */
+export interface ConversationMessageRow {
+  message: SupportMessageRecord;
+  thread: ConversationThreadRecord;
+}
+
+/** MUT-1711: one row of the accountant's inbox: the thread, and whether the client side wrote after the accountant's last read. */
+export interface AccountantInboxRow {
+  thread: ConversationThreadRecord;
+  unread: boolean;
+}
+
+/** MUT-1711: a message of the accountant's conversations, for the cadence of conversation-starting messages (no text). */
+export interface ConversationLogRow {
+  threadId: string;
+  organizationId: string;
+  authorKind: SupportAuthorKind;
+  sendId: string | null;
   createdAt: Date;
 }
 
 export type NewSupportThread = Omit<SupportThreadRecord, 'id' | 'updatedAt' | 'firstReplyAt' | 'personSeenAt' | 'nudgedAt' | 'lateNudgedAt' | 'closedAt' | 'outcome' | 'ownerId' | 'status' | 'replyTokenHash' | 'unverifiedSender'> & { unverifiedSender?: boolean };
-export type NewSupportMessage = Omit<SupportMessageRecord, 'id' | 'threadId' | 'externalId'> & { externalId?: string | null };
+export type NewSupportMessage = Omit<SupportMessageRecord, 'id' | 'threadId' | 'externalId' | 'authorName' | 'sendId'> & { externalId?: string | null; authorName?: string | null; sendId?: string | null };
 
 /** The thread fields a write may change (absent = unchanged; null = cleared). */
 export type SupportThreadPatch = Partial<Pick<SupportThreadRecord, 'status' | 'outcome' | 'ownerId' | 'priority' | 'replyBy' | 'firstReplyAt' | 'lastMessageAt' | 'personSeenAt' | 'nudgedAt' | 'lateNudgedAt' | 'closedAt' | 'replyTokenHash'>>;
@@ -215,4 +276,37 @@ export interface SupportRepository {
   callReminderCandidates(input: { from: Date; to: Date }): Promise<SupportCallRecord[]>;
   /** Marks the reminder sent, once: true for the one caller that found it unmarked on a still-booked call. */
   claimCallReminder(input: { callId: string; at: Date }): Promise<boolean>;
+
+  // ---- MUT-1711 (ADR-508): conversations (every kind but `support`; the desk's methods above never return one) ----
+
+  /** A new conversation of any non-support kind (an `accountant` one goes through `pairThread`). */
+  createConversation(input: NewConversationThread): Promise<ConversationThreadRecord>;
+  /** The one `accountant` thread of a profile and an accountant: found, or made (a race on the unique index reads it again). */
+  pairThread(input: { organizationId: string; counterpartyUserId: string; locale: UserLocale; channel: SupportChannel; at: Date }): Promise<{ thread: ConversationThreadRecord; created: boolean }>;
+  /** A conversation by id; null for a support thread or none. */
+  getConversation(id: string): Promise<ConversationThreadRecord | null>;
+  /** A profile's conversations, latest message first; keyset after (lastMessageAt, id). */
+  listForProfile(input: { organizationId: string; limit: number; after: { lastMessageAt: Date; id: string } | null }): Promise<ConversationThreadRecord[]>;
+  /**
+   * The accountant's inbox: their `accountant` threads on these profiles (the caller passes the readable ones, from the
+   * grants), unread first (a client message after the accountant's last read), then latest message, then id; keyset.
+   */
+  listForAccountant(input: { accountantUserId: string; organizationIds: readonly string[]; limit: number; after: { unread: boolean; lastMessageAt: Date; id: string } | null }): Promise<AccountantInboxRow[]>;
+  /** One transaction: the message (with its id when given), the thread's last-message time, and the writer's read. Null when the thread is gone. */
+  appendConversationMessage(input: { threadId: string; message: NewSupportMessage & { id?: string }; writerUserId: string | null }): Promise<{ thread: ConversationThreadRecord; message: SupportMessageRecord } | null>;
+  /** Moves this person's read of the thread forward to `at` (never back). */
+  markRead(input: { threadId: string; userId: string; at: Date }): Promise<void>;
+  /** This person's reads of these threads. */
+  readsOf(userId: string, threadIds: readonly string[]): Promise<Map<string, Date>>;
+  /** Per profile, the messages by `authorKinds` in its `accountant` threads after this person's read (0s left out). */
+  unreadByProfile(input: { userId: string; organizationIds: readonly string[]; authorKinds: readonly SupportAuthorKind[] }): Promise<Array<{ organizationId: string; count: number }>>;
+  /** The accountant-written messages of these profiles' `accountant` threads, newest first; keyset before (createdAt, id). */
+  accountantMessagesOf(input: { organizationIds: readonly string[]; limit: number; before: { createdAt: Date; id: string } | null }): Promise<ConversationMessageRow[]>;
+  /** One conversation message with its thread; null for a support message or none. */
+  getConversationMessage(id: string): Promise<ConversationMessageRow | null>;
+  /**
+   * The cadence's log: the messages of the accountant's `accountant` threads written since `since`, plus each thread's
+   * last message before it, oldest first. No text.
+   */
+  accountantConversationLog(input: { accountantUserId: string; since: Date }): Promise<ConversationLogRow[]>;
 }

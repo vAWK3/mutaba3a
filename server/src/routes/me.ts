@@ -1,3 +1,4 @@
+import { unreadFromThreads } from '../accountant-messages/received-from-threads.js';
 import { isBusinessProfile, taxIdentityStateOf } from '../tax-identity/service.js';
 import { codeIsOwnWayIn } from '../auth/sign-in-code.js';
 import { PERSON, PERSON_OR_MALAFAT } from './security.js';
@@ -70,7 +71,7 @@ export function meRoutes(store: LedgerStore, terms: CurrentTerms | null, billing
     }),
     async (c) => {
       const { user, via } = c.get('identity');
-      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'), c.get('documentSms'), c.get('cheques'), c.get('documentLook'));
+      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'), c.get('documentSms'), c.get('cheques'), c.get('documentLook'), c.get('accountantThreads'));
       return c.json(via ? delegatedMe(me, via) : me, 200);
     },
   );
@@ -212,6 +213,8 @@ export async function buildMe(
   chequesOn = false,
   /** MUT-1615 (DOCUMENT_LOOK_V2): `document_look` in features: the picker with a live PDF preview. */
   documentLookOn = false,
+  /** MUT-1711 (ACCOUNTANT_THREADS, ADR-508): `accountant_threads` in features, `accountantUnread`, and the unread count from the threads. */
+  accountantThreadsOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
   const loaded = await memberProfilesForBilling(store, user.id);
@@ -273,7 +276,8 @@ export async function buildMe(
     // MUT-1112 (ADR-386): the person's consents with `ask`, so a client decides on this launch read (one small read).
     consentStatesFor(store, user.id),
     // MUT-981: unread messages from the person's accountants (one indexed count; none while the feature is off).
-    store.accountantMessages.unreadCount(user.id),
+    // MUT-1711: from the threads while ACCOUNTANT_THREADS is on (one grouped count), with the per-profile counts.
+    accountantThreadsOn ? unreadFromThreads(store, user.id) : store.accountantMessages.unreadCount(user.id).then((total) => ({ total, byProfile: null })),
     // MUT-1151 (ADR-420): the newest unseen security alerts (one indexed read).
     store.security.unseenAlerts(user.id, SECURITY_ALERTS_SHOWN),
   ]);
@@ -317,6 +321,8 @@ export async function buildMe(
   if (chequesOn && !features.includes('cheques')) features.push('cheques');
   // MUT-1615 (ADR-503): the document look picker, for everyone at once.
   if (documentLookOn && !features.includes('document_look')) features.push('document_look');
+  // MUT-1711 (ADR-508): accountant-client conversations, for everyone at once.
+  if (accountantThreadsOn && !features.includes('accountant_threads')) features.push('accountant_threads');
   // MUT-731 (ADR-284): the person's plan from the same billing read; Starter publishes its one business as the cap.
   const ownEntitlements = billingRead ? loaded.filter(({ organization }) => profileOwnerOf(organization) === user.id).map(({ organization }) => billingRead.entitlements.get(organization.id)!) : [];
   const currentPlan = billingRead ? currentPlanOf(ownEntitlements) : null;
@@ -375,7 +381,9 @@ export async function buildMe(
     // Optional in the shape so a delegated Me (delegatedMe) leaves it out; never empty while the catalog has a person-scope ask.
     ...(consents.length > 0 ? { consents } : {}),
     // MUT-981: only when there are some (absent = 0); never in a delegated Me.
-    ...(unreadAccountantMessages > 0 ? { unreadAccountantMessages } : {}),
+    ...(unreadAccountantMessages.total > 0 ? { unreadAccountantMessages: unreadAccountantMessages.total } : {}),
+    // MUT-1711: per profile, the accountants' messages the person has not read; present only while ACCOUNTANT_THREADS is on.
+    ...(unreadAccountantMessages.byProfile ? { accountantUnread: unreadAccountantMessages.byProfile } : {}),
     // MUT-1151: only when there are some (absent = none); never in a delegated Me.
     ...(securityAlerts.length > 0 ? { securityAlerts: securityAlerts.map(securityAlertView) } : {}),
     ...(clients ? { clients: clients.rows, clientBooks: clientBooksSummaryOf(clients.activeCount, plan, accountantPlan) } : {}),
@@ -454,7 +462,7 @@ function delegatedMe(me: Awaited<ReturnType<typeof buildMe>>, via: DelegatedVia)
   const { operator, ...person } = me.user;
   void operator;
   // MUT-509: the inbox's routes are a person's session only (PERSON), never a delegated token's.
-  const user = { ...person, features: person.features.filter((f) => f !== 'invoice_inbox' && f !== 'invoice_copies') };
+  const user = { ...person, features: person.features.filter((f) => f !== 'invoice_inbox' && f !== 'invoice_copies' && f !== 'accountant_threads') };
   return { user, profiles: me.profiles.filter((p) => p.id === via.organizationId), limits: me.limits, currencies: me.currencies, terms: me.terms, billingStanding: null };
 }
 

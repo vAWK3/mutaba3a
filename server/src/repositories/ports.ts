@@ -9617,7 +9617,8 @@ export type AccountantMessageDeliveryReason =
   | 'PROVIDER_ERROR'
   | 'INTERRUPTED'
   | 'QUIET_HOURS_DEFERRED';
-export type AccountantMessageMuteSource = 'SETTINGS' | 'EMAIL';
+/** MUT-1711: BLOCK = the row exists only because the client blocked the accountant (the unblock removes it). */
+export type AccountantMessageMuteSource = 'SETTINGS' | 'EMAIL' | 'BLOCK';
 
 /** The Who choice, stored with the send as given. */
 export type AccountantMessageFilter =
@@ -9709,9 +9710,14 @@ export type MaterializeAccountantMessagesResult =
   /** The monthly cap would be passed: nothing written, the send is FAILED (CAPPED). */
   | { kind: 'capped'; used: number; cap: number };
 
-/** A PENDING delivery the dispatcher holds, with what it needs to send it. Never logged as a whole (the body). */
+/**
+ * A PENDING delivery the dispatcher holds, with what it needs to send it. Never logged as a whole (the body).
+ * MUT-1711: `messageId` + `recipientUserId` + `channel` is the row's key; `contentId` is the id the push and the mail name
+ * (the reader's own accountant_messages row while one exists, so they stay byte for byte as before; else the thread message).
+ */
 export interface ClaimedAccountantMessageDelivery {
   messageId: string;
+  contentId: string;
   channel: Exclude<AccountantMessageChannel, 'APP'>;
   attempts: number;
   leaseUntil: Date;
@@ -9758,7 +9764,19 @@ export interface ReceivedAccountantMessage {
 export interface AccountantMessageMuteRecord {
   accountantUserId: string;
   source: AccountantMessageMuteSource;
+  /** MUT-1711: when the client blocked this accountant; null = muted only. */
+  blockedAt: Date | null;
   createdAt: Date;
+}
+
+/** MUT-1711: one delivery row of a message written in a thread (an APP row is SENT at once; PUSH and EMAIL may wait). */
+export interface NewThreadDelivery {
+  messageId: string;
+  recipientUserId: string;
+  channel: AccountantMessageChannel;
+  status: AccountantMessageDeliveryStatus;
+  reason: AccountantMessageDeliveryReason | null;
+  notBefore: Date | null;
 }
 
 /** MUT-1189: a test the accountant sends to themself: one message with no send behind it. */
@@ -9800,7 +9818,7 @@ export interface AccountantMessageRepository {
   /** PENDING deliveries due by `now` whose hold is free, held until `leaseUntil` (attempts + 1). Two dispatchers never hold the same one. */
   claimDeliveries(input: { now: Date; leaseUntil: Date; limit: number }): Promise<ClaimedAccountantMessageDelivery[]>;
   /** Ends a held delivery (only while this hold is still its own); then a send with nothing PENDING goes to SENT. */
-  finishDelivery(input: { messageId: string; channel: AccountantMessageChannel; leaseUntil: Date; status: 'SENT' | 'FAILED' | 'SKIPPED'; reason: AccountantMessageDeliveryReason | null; providerRef: string | null; at: Date }): Promise<boolean>;
+  finishDelivery(input: { messageId: string; recipientUserId: string; channel: AccountantMessageChannel; leaseUntil: Date; status: 'SENT' | 'FAILED' | 'SKIPPED'; reason: AccountantMessageDeliveryReason | null; providerRef: string | null; at: Date }): Promise<boolean>;
   /** FAILED (retryable) deliveries of one message of the accountant's send back to PENDING. */
   retry(input: { accountantUserId: string; sendId: string; messageId: string; notBefore: Date | null; at: Date }): Promise<'retried' | 'not_found' | 'nothing_to_retry'>;
   /** The reader's own messages, newest first, keyset by (createdAt, id). */
@@ -9820,6 +9838,28 @@ export interface AccountantMessageRepository {
   mutedAmong(accountantUserId: string, recipientUserIds: readonly string[]): Promise<Set<string>>;
   /** Sends created before `before`, and deliveries last changed before it (13 months, the daily usage prune). */
   prune(before: Date): Promise<{ sends: number; deliveries: number }>;
+
+  // ---- MUT-1711 (ADR-508): accountant threads ----
+
+  /**
+   * Moves the messages onto accountant threads (the backfill migration's function, mut1711_backfill_accountant_threads):
+   * one thread per (profile, accountant), one thread message per send and profile (the first owner's row keeps its id),
+   * each owner's read, and the deliveries repointed. `sendId` = only that send's rows (the dispatcher's write-through);
+   * null = everything not moved yet. Idempotent. Returns the thread messages written.
+   */
+  toThreads(input: { sendId: string | null }): Promise<number>;
+  /** The delivery rows of a message written in a thread. */
+  recordDeliveries(rows: readonly NewThreadDelivery[], at: Date): Promise<void>;
+  /** Of these readers, the ones who blocked this accountant. */
+  blockedAmong(accountantUserId: string, recipientUserIds: readonly string[]): Promise<Set<string>>;
+  /** Blocks or unblocks one accountant for one client: a block on a muted row keeps the mute; an unblock removes a row the block made. */
+  setBlock(input: { recipientUserId: string; accountantUserId: string; blocked: boolean; at: Date }): Promise<void>;
+  /** Stamps `readAt` on the reader's rows from this accountant on this profile written up to `at` (the accountant's send view stays right). */
+  markReadUpTo(input: { recipientUserId: string; organizationId: string; accountantUserId: string | null; at: Date }): Promise<void>;
+  /** The accountant's own tests (no send, read by themself), newest first; keyset before (createdAt, id). */
+  listOwnTests(input: { accountantUserId: string; limit: number; before: { createdAt: Date; id: string } | null }): Promise<ReceivedAccountantMessage[]>;
+  /** The reader's own row with this id, mapped to the thread message it became (its send's first owner's row id); null when none. */
+  threadMessageIdOf(recipientUserId: string, legacyId: string): Promise<string | null>;
 }
 
 // ---- MUT-992 (epic MUT-989): payroll, employees and their documents ---------------------------------------------
