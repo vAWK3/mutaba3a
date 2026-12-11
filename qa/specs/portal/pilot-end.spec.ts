@@ -224,8 +224,8 @@ test('Seven days before the end the recap opens once as a sheet', { tag: '@porta
     await expect(sheet.getByTestId('pilot-recap-sheet-transactions')).toContainText('137 transactions recorded');
     await expect(sheet.getByTestId('pilot-recap-sheet-allocations')).toContainText('41 allocation numbers');
     await expect(sheet.getByTestId('pilot-recap-sheet-time')).toContainText('about 6 hours saved');
-    await expect(page.getByRole('button', { name: 'Choose a plan' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Later' })).toBeVisible();
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Choose a plan' })).toBeVisible();
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Later' })).toBeVisible();
   });
 
   await step('Press Later, then reload', async () => {
