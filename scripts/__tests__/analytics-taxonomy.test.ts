@@ -204,10 +204,12 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.90.0': '96469234e0fef275d82cd7a2f989b2dd3a0d32c633e1952a462e0dc938c87008',
   // MUT-1245 (epic MUT-1238): support_call_picked (kind) and support_call_link_opened (portal and phone).
   '2.91.0': '688b529c1742165b519a28ee6fc1d9b5ce61826c8a1264c078043b23ae1871f6',
-  // MUT-1663 (epic MUT-751): cohort on the six pilot events (billing opened, plans viewed, contact, first scan, first invoice, near cap). 2.92.0 is MUT-1696's.
+  // MUT-1663 (epic MUT-751): cohort on the six pilot events (billing opened, plans viewed, contact, first scan, first invoice, near cap). 2.95.0 is MUT-1696's.
   '2.93.0': '313c890729f6c1e0be747635f73dc9c497e8d96f38934ec7b32b8ab25a5e54ee',
   // MUT-1363/MUT-1364 (epic MUT-1362): review_also_in_opened (place); books_check_finding_applied and _dismissed gain rule r8; applied gains keep_side (here, other).
   '2.94.0': 'fbe3ca0083cb9966b5abb48546d9f8b9d9e717108fae2b5f4f742389eadabc15',
+  // MUT-1696 (epic MUT-1101): notice_pilot_recap and notice_pilot_starter in the moment enums; pilot_recap_viewed place gains `sheet`.
+  '2.95.0': '09c1228e035736492248f8f833bd18d40a7a58ce5d09cff3dcd35f9c39589721',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -657,7 +659,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     const cohorts = ['dec_2026', 'other'];
     const offers = ['pilot', 'launch', 'none'];
     expect(shape('pilot_end_mail_opened')).toEqual({ stage: stages, cohort: cohorts });
-    expect(shape('pilot_recap_viewed')).toEqual({ place: ['banner', 'panel', 'phone'], stage: stages, cohort: cohorts });
+    expect(shape('pilot_recap_viewed')).toEqual({ place: ['banner', 'panel', 'phone', 'sheet'], stage: stages, cohort: cohorts });
     expect(shape('pilot_checkout_started')).toEqual({ plan: ['solo', 'business', 'firm'], interval: ['month', 'year'], offer: offers, stage: stages, cohort: cohorts });
     expect(shape('pilot_converted')).toEqual({ plan: ['solo', 'business', 'firm'], interval: ['month', 'year'], offer: offers, stage: stages, cohort: cohorts });
     expect(shape('pilot_dropped_to_starter')).toEqual({ cohort: cohorts });
