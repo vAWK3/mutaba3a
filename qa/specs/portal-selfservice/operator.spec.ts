@@ -901,7 +901,7 @@ test('Operator › Usage shows this month per plan, and the Solo people near or 
   await step('Open Operator › Usage: this month, by plan', async () => {
     await page.goto('/operator/usage');
     await expect(page.getByRole('link', { name: 'Usage' })).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByLabel('Month', { exact: true })).toHaveValue(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit' }).format(new Date()));
+    await expect(page.getByRole('textbox', { name: /^Month\b/ })).toHaveValue(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit' }).format(new Date()));
   });
   await step('The Solo row counts the payers, who is near a cap and who is at one, and the documents', async () => {
     const solo = usageList(page, 'Usage by plan').getByRole('listitem', { name: 'Solo' });
@@ -1324,7 +1324,7 @@ test('Operator › Product news: write a draft, preview it per language, approve
 
   await step('Write an Arabic and an English subject and text, mark Receipt scan and Save', async () => {
     const drawer = page.getByRole('dialog');
-    await drawer.getByLabel('Month', { exact: true }).fill(month);
+    await drawer.getByRole('textbox', { name: /^Month\b/ }).fill(month);
     const arabic = drawer.locator('fieldset[data-locale="ar"]');
     await arabic.getByLabel('Subject').fill('قراءة الإيصالات تلقائيًا');
     await arabic.getByLabel('Text').fill('## هذا الشهر\n\nصوّر الإيصال وتُملأ التفاصيل.');
