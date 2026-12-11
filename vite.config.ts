@@ -792,7 +792,7 @@ function hostedConfig(command: "build" | "serve"): UserConfig {
   };
 }
 
-export default defineConfig(({ mode, command }) => {
+export default defineConfig(({ mode, command, isSsrBuild }) => {
   if (mode === "hosted") return hostedConfig(command);
 
   // The website: the landing page, the privacy policy and the terms. The free web app at /app and the
@@ -815,7 +815,8 @@ export default defineConfig(({ mode, command }) => {
       // The landing's error reports (MUT-150)
       ...sentry.define,
     },
-    plugins: [react(), socialMeta(), netlifyForms(), legalTermsManifest(), seoFiles(), domainMoveRedirects(), websiteSecurityHeaders(), hostedOfferDevRoute(), ...sentry.plugins],
+    // MUT-1043: the prerender's server build (scripts/prerender-web.mjs) uploads no source maps
+    plugins: [react(), socialMeta(), netlifyForms(), legalTermsManifest(), seoFiles(), domainMoveRedirects(), websiteSecurityHeaders(), hostedOfferDevRoute(), ...(isSsrBuild ? [] : sentry.plugins)],
     // Dev server only (MUT-150): pre-bundle the landing's SDK up front, or its first lazy load reloads the page
     ...(sentry.define.__LANDING_SENTRY_ENABLED__ === "true" ? { optimizeDeps: { include: ["@sentry/browser"] } } : {}),
     clearScreen: false,
@@ -824,7 +825,9 @@ export default defineConfig(({ mode, command }) => {
       strictPort: true,
       host: "127.0.0.1",
     },
-    build: {
+    // MUT-1043: the prerender's server build renders each page with the client build's asset URLs; it writes
+    // only to the folder the prerender names, and splits no chunks (React stays external)
+    build: isSsrBuild ? { target: "node22" } : {
       target: "esnext",
       outDir: "dist-web",
       // Maps only for the upload, and no sourceMappingURL comment (MUT-150 AC5); off without a DSN and token
