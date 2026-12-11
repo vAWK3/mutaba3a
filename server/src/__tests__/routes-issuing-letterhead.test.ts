@@ -7,7 +7,7 @@ import { ADMIN, issuingHarness, businessOf, idem, json, person, read, shared, ty
  * defaults (an older client that sends none keeps them); the signature and stamp images mirror the logo's routes; each
  * issued document freezes all of them in its issuer JSON.
  */
-const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth' };
+const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' };
 /** What an older phone build sends: no accent, no signer, no line. */
 const OLD_DEFAULTS = { documentStyle: 'MODERN', ink: 'BLACK', defaultLanguage: 'he', pricesIncludeVat: false };
 const PNG = new Uint8Array(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'));

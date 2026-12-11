@@ -219,6 +219,8 @@ describe('no self-registration route exists (MUT-37)', () => {
       'POST /v1/sign-in-codes',
       'POST /v1/signups',
       // MUT-665 (ADR-364): a client opens a live statement with the link's token in the body; no account, no sign-in.
+      // MUT-1436: the SMS provider's delivery receipt, HMAC-signed over the raw body; moves a delivery row, creates no account.
+      'POST /v1/sms/dlr',
       'POST /v1/statement-links/pdf',
       'POST /v1/statement-links/view',
       // MUT-1240 (ADR-470): the signed-out Ask for help (Turnstile, ip limit); it opens a thread, never an account.
