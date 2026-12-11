@@ -79,6 +79,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'support-reply': { staffName: null, lines: ['Please sign out and in again.', 'Tell us if it still fails.'], link: 'https://portal.example.test/support/abc' },
   'support-alert-p1': { category: 'signin', priority: 'P1', replyBy: { day: { year: 2026, month: 12, day: 9 }, time: '14:30' }, minutesLeft: 125, link: 'https://portal.example.test/operator/support/abc', incidentProcedure: null },
   'support-nudge': { stage: 'due_soon', category: 'security', priority: 'P1', replyBy: { day: { year: 2026, month: 12, day: 9 }, time: '14:30' }, minutesLeft: 40, link: 'https://portal.example.test/operator/support/abc', incidentProcedure: 'docs/operations/incident-procedure.md' },
+  'support-digest': { waiting: 7, late: 2, p1: 1, link: 'https://portal.example.test/operator/support' },
   'support-weekly': { from: { year: 2026, month: 12, day: 1 }, to: { year: 2026, month: 12, day: 7 }, last: { opened: 12, withinPromisePercent: 92, p1MedianMinutes: 95, threadsPerCustomer: 0.4, costPerCustomerMinor: 250, outcomes: { product_fix: 2, guide: 4, answer: 6 } }, before: { opened: 9, withinPromisePercent: null, p1MedianMinutes: null, threadsPerCustomer: null, costPerCustomerMinor: null, outcomes: { product_fix: 0, guide: 0, answer: 0 } } },
   'support-call-booked': { kind: 'callback', at: { day: { year: 2026, month: 12, day: 15 }, time: '10:00' }, link: 'https://portal.example.test/operator/support/abc' },
   'support-call-reminder': { kind: 'callback', at: { day: { year: 2026, month: 12, day: 15 }, time: '10:00' }, link: 'https://portal.example.test/operator/support/abc' },
@@ -156,6 +157,8 @@ const NUMERIC_VARS: Partial<Record<MailTemplateId, string[]>> = {
   'support-reply': [],
   'support-alert-p1': [mailDay({ year: 2026, month: 12, day: 9 }, 'en'), mailDay({ year: 2026, month: 12, day: 9 }, 'ar'), '14:30', 'P1', '2'],
   'support-nudge': [mailDay({ year: 2026, month: 12, day: 9 }, 'en'), mailDay({ year: 2026, month: 12, day: 9 }, 'ar'), '14:30', 'P1', '40', '1'],
+  // The digest's counts: how many wait, how many are late, how many are P1.
+  'support-digest': ['7', '2', '1'],
   'support-call-booked': [mailDay({ year: 2026, month: 12, day: 15 }, 'en'), mailDay({ year: 2026, month: 12, day: 15 }, 'ar'), '10:00'],
   'support-call-reminder': [mailDay({ year: 2026, month: 12, day: 15 }, 'en'), mailDay({ year: 2026, month: 12, day: 15 }, 'ar'), '10:00', '30'],
   // MUT-1246 (ADR-478 override log): the week's numbers are the whole mail: the two days, counts, percentages, minutes and the cost per customer.
@@ -450,6 +453,7 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'support-reply': { en: 'Reply from MTB3A support', ar: 'رد من دعم MTB3A' },
   'support-alert-p1': { en: 'New P1 message · Sign-in', ar: 'رسالة جديدة بأولوية P1 · تسجيل الدخول' },
   'support-nudge': { en: 'Reply due soon · Security', ar: 'الرد يقترب من موعده · الأمان' },
+  'support-digest': { en: 'Support · 7 waiting', ar: 'الدعم · 7 بانتظار الرد' },
   'support-call-booked': { en: 'Call booked · Callback', ar: 'حُجزت مكالمة · اتصال هاتفي' },
   'support-call-reminder': { en: 'Call in 30 minutes · Callback', ar: 'مكالمة بعد 30 دقيقة · اتصال هاتفي' },
   'support-weekly': { en: `Support numbers · ${mailDay({ year: 2026, month: 12, day: 1 }, 'en')} – ${mailDay({ year: 2026, month: 12, day: 7 }, 'en')}`, ar: `أرقام الدعم · ${mailDay({ year: 2026, month: 12, day: 1 }, 'ar')} – ${mailDay({ year: 2026, month: 12, day: 7 }, 'ar')}` },
@@ -589,7 +593,7 @@ describe('MUT-468 frame', () => {
     const closing = renderMail('account-closing', 'ar', SAMPLE['account-closing'], FRAME);
     expect(closing.html).toContain('data-details');
     expect(closing.text).toContain(`يوم الحذف: ${mailDay(SAMPLE['account-closing'].deleteOn, 'ar')}`);
-    for (const id of CUSTOMER_IDS.filter((t) => t !== 'passkey-added' && t !== 'account-closing' && t !== 'offer-renewing-soon' && t !== 'coowner-coverage-ending' && t !== 'comeback-offer' && t !== 'accountant-invite' && t !== 'period-ready' && t !== 'accountant-accepted' && t !== 'tax-identity-changed' && t !== 'receipts-requested' && t !== 'monthly-summary' && t !== 'plan-change-scheduled' && t !== 'receipt-sender-verify' && t !== 'security-alert' && !t.startsWith('pilot-end-') && t !== 'support-alert-p1' && t !== 'support-nudge' && t !== 'support-weekly')) {
+    for (const id of CUSTOMER_IDS.filter((t) => t !== 'passkey-added' && t !== 'account-closing' && t !== 'offer-renewing-soon' && t !== 'coowner-coverage-ending' && t !== 'comeback-offer' && t !== 'accountant-invite' && t !== 'period-ready' && t !== 'accountant-accepted' && t !== 'tax-identity-changed' && t !== 'receipts-requested' && t !== 'monthly-summary' && t !== 'plan-change-scheduled' && t !== 'receipt-sender-verify' && t !== 'security-alert' && !t.startsWith('pilot-end-') && t !== 'support-alert-p1' && t !== 'support-nudge' && t !== 'support-digest' && t !== 'support-weekly')) {
       expect(renderMail(id, 'en', SAMPLE[id] as never, FRAME).html).not.toContain('data-details');
     }
   });

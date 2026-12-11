@@ -6284,6 +6284,15 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `scripts/__tests__/analytics-taxonomy.test.ts`: contract 2.104.0 pinned, the four events portal-only.
 - Release-QA: `portal.statements.archive` (qa/specs/portal/statements.spec.ts, fake API `archive` option); written, not run (builder sprint, no recordings).
 
+## Support: operator alerts (new-thread push, tab count, morning digest) — 2026-12-11
+| File | Covers |
+|---|---|
+| `server/src/__tests__/support-mail.test.ts` | New non-P1 thread pushes every operator (stage 5, category, thread id, no text, no mail); once an hour per requester; signed-out ask; silent while the desk is off; digest sent once in the first hour, counts only threads waiting for us, nothing outside the window / on a day off / on a holiday / while off |
+| `server/src/support/__tests__/digest.test.ts` | `digestDayOf`: window, DST, day off, holiday, changed start hour |
+| `server/src/support/__tests__/sweep.test.ts` | push copy for stage 5 in ar, en, he |
+| `src/hosted/pages/operator/__tests__/OperatorSupportPage.test.tsx` | Messages tab counts every thread waiting for a reply; leaves waiting-on-person out; no count when none |
+| `server/src/email/__tests__/templates*.test.ts`, `mailer.test.ts` | `support-digest` fixture, subject, digits, details panel |
+
 ## MUT-1711 — accountant threads, server (2026-12-11)
 - `server/src/repositories/__tests__/migration-mut1711.test.ts` (test:db): history before, MUT-977 rows raw (co-owners read/unread, a deleted accountant, a test, deliveries), both files; unread per owner equal before/after, no orphan delivery, second run changes nothing, CHECKs and the one-pair index, ends at the schema.
 - `store-contract-accountant-threads.ts` (memory and Prisma): every desk method ignores the three other kinds; one pair thread under a race; kept ids, forward-only reads per person; the inbox order (unread, latest) and its keyset; the cadence log.
