@@ -1129,16 +1129,6 @@
         "coOwned": "A profile you share with other owners stays Business.",
         "billTermDays": "0 to 365"
       },
-      "firm": {
-        "title": "Use this profile for a firm",
-        "body": "Tools for running an office's books with its team.",
-        "request": "Request firm features",
-        "requesting": "Sending request…",
-        "requested": "Requested on {date}.",
-        "error": "Your request didn't go through. Try again.",
-        "requestedBy": "Requested by {name} on {date}.",
-        "requestedByYou": "You requested this on {date}."
-      },
       "owners": {
         "title": "Owners",
         "you": "You",
@@ -2812,8 +2802,6 @@
         "signups": "Signups",
         "signupsCount": "Signups · {count}",
         "accounts": "Accounts",
-        "firms": "Firms",
-        "firmsCount": "Firms · {count}",
         "you": "Your settings",
         "usage": "Usage",
         "partners": "Partners",
@@ -3027,8 +3015,6 @@
           "SUBMITTER": "Submitter"
         },
         "personal": "Personal",
-        "firm": "Firm",
-        "firmRequested": "Firm requested",
         "billingState": {
           "ACTIVE": "Active",
           "GRACE": "Grace period",
@@ -3147,32 +3133,6 @@
           "label": "Team",
           "sub": "They can invite people to their businesses with a role.",
           "confirmOff": "{email} can't invite anyone new."
-        }
-      },
-      "firms": {
-        "listLabel": "Firm requests",
-        "emptyTitle": "No firm requests",
-        "emptyBody": "When an owner asks for firm features, the request shows here.",
-        "requestedBy": "Asked by",
-        "owned": "Their own business profile",
-        "operatorFirm": "Firm with members",
-        "enable": "Enable",
-        "enableWithPasskey": "Enable with passkey",
-        "decline": "Decline",
-        "declineWithPasskey": "Decline with passkey",
-        "ownersLabel": "Owners",
-        "confirmEnable": "{name} gets firm features. Owners: {owners}. Everyone else becomes a bookkeeper.",
-        "confirmEnableOwned": "{name} gets firm features. Its owners stay as they are ({owners}); everyone else becomes a bookkeeper.",
-        "confirmDecline": "{name} stays a regular profile. Its owner can ask again.",
-        "enabled": "Firm features on for {name}",
-        "declined": "Request for {name} declined",
-        "ownersRequired": "Choose at least one owner.",
-        "notMember": "An owner has to be a member of this profile. Read the list again and choose.",
-        "notBusiness": "Only a business profile can get firm features.",
-        "memberStatus": {
-          "ACTIVE": "Active",
-          "DISABLED": "Disabled: can't be an owner",
-          "PENDING_REVIEW": "Waiting for review: can't be an owner"
         }
       },
       "you": {

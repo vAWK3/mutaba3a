@@ -29,13 +29,12 @@ export async function storeWithEveryRecord(): Promise<MemoryLedgerStore> {
   if (!membership) throw new Error('the fixture person has no profile');
   const org = membership.organizationId;
 
-  // orgs (MUT-300): an owned Business profile with a pending firm request, and one with firm features on
+  // orgs (MUT-300, MUT-960): two owned Business profiles, one whose owner's team is on (the firm request is retired)
   const audit = { actorId: user.id, requestId: null };
   for (const slug of ['studio-requested', 'studio-firm']) {
     const owned = await store.organizations.createOwned(user.id, { name: 'Studio', slug, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', profileType: 'BUSINESS', at: AT, address: { line1: '12 Rukab St', city: 'Ramallah', postalCode: 'P600', country: 'PS' } }, 6, audit);
     if (owned.kind !== 'created') throw new Error('the fixture person is at the owned-profile cap');
-    if (slug === 'studio-requested') await store.organizations.requestFirm(owned.organization.id, user.id, AT, audit);
-    else await store.organizations.setFirm(owned.organization.id, { enabled: true, ownerUserIds: [] }, LATER, audit);
+    if (slug === 'studio-firm') await store.organizations.setTeam(owned.organization.id, { enabled: true, ownerUserIds: [] }, LATER, audit);
   }
 
   // ints: a Malafat connection

@@ -35,12 +35,12 @@ describe('local snapshot migrations', () => {
     expect((migrate(await formatOneSnapshot())).formatVersion).toBe(LOCAL_FORMAT_VERSION);
   });
 
-  it('1 → 2 (MUT-300): profiles arrive with firm features off and nothing requested; memberships as OWNER', async () => {
+  it('1 → 2 (MUT-300): memberships arrive as OWNER; the firm fields 1 → 2 added are gone again by 37 (MUT-960)', async () => {
     const before = await formatOneSnapshot();
 
     const after = migrate(before);
 
-    expect([...after.maps.orgs.values()]).toEqual([...before.maps.orgs.values()].map((org) => ({ ...org, firmEnabledAt: null, firmRequestedAt: null, firmRequestedByUserId: null })));
+    expect([...after.maps.orgs.values()]).toEqual([...before.maps.orgs.values()]);
     expect([...after.maps.members.values()]).toEqual([...before.maps.members.values()].map((m) => ({ ...m, role: 'OWNER' })));
     expect(after.stateVersion).toBe(before.stateVersion);
   });
@@ -478,12 +478,28 @@ describe('local snapshot migrations', () => {
     expect([...before.maps.members.values()].every((m) => !('role' in m))).toBe(true);
   });
 
-  it('restores into a store whose /v1/me reads the firm fields', async () => {
+  it('restores into a store whose profiles carry no firm fields (MUT-960)', async () => {
     const store = new MemoryLedgerStore();
 
     store.restore(migrate(await formatOneSnapshot()));
 
     const [org] = [...store.snapshot().maps.orgs.values()];
-    expect(org).toMatchObject({ firmEnabledAt: null, firmRequestedAt: null, firmRequestedByUserId: null });
+    expect(org).not.toHaveProperty('firmEnabledAt');
+    expect(org).not.toHaveProperty('firmRequestedAt');
+    expect(org).not.toHaveProperty('firmRequestedByUserId');
+  });
+
+  it('36 → 37 (MUT-960): profiles drop the retired firm fields and keep everything else', async () => {
+    const store = new MemoryLedgerStore();
+    await store.users.create({ email: 'nour@studio.ps', displayName: 'Nour', passwordHash: null, locale: 'ar', personal: { name: 'Personal', slug: 'p-nour', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at: AT });
+    const { maps } = store.snapshot();
+    const orgs = new Map([...maps.orgs].map(([id, org]) => [id, { ...org, firmEnabledAt: AT, firmRequestedAt: null, firmRequestedByUserId: null }]));
+    const before = { formatVersion: 36, stateVersion: 4, savedAt: AT, maps: { ...maps, orgs } as unknown as StoredSnapshot['maps'] };
+
+    const after = migrate(before);
+
+    expect(after.formatVersion).toBe(LOCAL_FORMAT_VERSION);
+    expect([...after.maps.orgs.values()]).toEqual([...maps.orgs.values()]);
+    expect([...before.maps.orgs.values()].every((o) => 'firmEnabledAt' in o)).toBe(true);
   });
 });

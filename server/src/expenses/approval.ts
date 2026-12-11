@@ -14,7 +14,7 @@ import type { ExpenseApproval, ExpenseApprovalPatch, ExpenseFilter, ExpenseRecor
  *   back to PENDING (DR9, `resubmitPatch`). Turning the setting off decides nothing (§5.3).
  */
 
-type ApprovalOrganization = Pick<Organization, 'firmEnabledAt' | 'memberSyncAt' | 'requireApproval'>;
+type ApprovalOrganization = Parameters<typeof teamFeaturesOn>[0] & Pick<Organization, 'requireApproval'>;
 
 /** The filter fragment every money total passes (§5.2). */
 export const COUNTED: Pick<ExpenseFilter, 'approval'> = { approval: 'APPROVED' };
@@ -24,9 +24,13 @@ export function approvalOf(expense: Pick<ExpenseRecord, 'approval'>): ExpenseApp
   return expense.approval ?? 'APPROVED';
 }
 
-/** Whether the firm requires approval right now: the owner's switch, only where team features are on. */
-export function approvalRequired(organization: ApprovalOrganization): boolean {
-  return organization.requireApproval === true && teamFeaturesOn(organization);
+/**
+ * Whether the profile requires approval right now: the owner's switch (MUT-960, ADR-512: a per-profile setting, no
+ * longer tied to the firm flag). Only a SUBMITTER's expense ever waits, and a SUBMITTER exists only on a team, so the
+ * switch reads nothing more (a record loaded without its owner's `team_access` answers the same).
+ */
+export function approvalRequired(organization: Pick<Organization, 'requireApproval'>): boolean {
+  return organization.requireApproval === true;
 }
 
 /** §5.1: the state a new expense starts in, for the role that applies on this profile (`firmRoleOf`). */

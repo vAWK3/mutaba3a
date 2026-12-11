@@ -1,7 +1,7 @@
 import { closingSince, profileOwner } from '../access/owner-closing.js';
 import { addMonths, monthOf, todayIn } from '../dates.js';
 import { readableClientIds } from '../billing/accountant-plan.js';
-import { profileOwnerOf } from '../personal-profile.js';
+import { isBusinessProfile, profileOwnerOf } from '../personal-profile.js';
 import { vatPackFor } from '../vat-periods/pack.js';
 import { clientRecordFieldsOf, type ClientRecordFields } from '../client-records/desk.js';
 import { effectiveRanges } from '../client-records/numbering.js';
@@ -84,7 +84,7 @@ export function grantAudit(grant: Pick<AccountantGrantRecord, 'id' | 'organizati
 
 /** What the client list needs to know about one profile: the profile, its owner's name, and whether they are closing. */
 export interface ClientProfileFacts {
-  organization: Pick<Organization, 'id' | 'name' | 'profileType' | 'timezone' | 'firmEnabledAt' | 'ownerUserId' | 'personalOwnerUserId'>;
+  organization: Pick<Organization, 'id' | 'name' | 'profileType' | 'timezone' | 'ownerUserId' | 'personalOwnerUserId'>;
   ownerName: string | null;
   /** MUT-762 (desk v2): the owner's account email and own phone; null when there is no owner account (an operator firm). */
   ownerEmail: string | null;
@@ -267,9 +267,9 @@ export async function clientBooksOf(store: LedgerStore, userId: string, cap: num
   const readIds = read.map((r) => r.profileId);
   const [confirmed, views] = readIds.length > 0 ? await Promise.all([store.vatPeriods.confirmedOf(readIds), store.vatPeriods.viewsOf(readIds)]) : [new Map<string, VatPeriodRecord[]>(), new Map()];
   const filed = new Map(readIds.map((id) => [id, lastFiledOf(confirmed.get(id) ?? [], views.get(id)?.country ?? null)]));
-  const deskWindows = read.map((r) => ({ organizationId: r.profileId, after: filed.get(r.profileId)?.endDate ?? null, firm: profiles.get(r.profileId)!.organization.firmEnabledAt !== null }));
+  const deskWindows = read.map((r) => ({ organizationId: r.profileId, after: filed.get(r.profileId)?.endDate ?? null, firm: isBusinessProfile(profiles.get(r.profileId)!.organization) }));
   const desk = deskWindows.length > 0 ? await store.entries.clientDeskCounts(deskWindows) : new Map<string, ClientDeskCounts>();
-  // MUT-1197: overdue bills per client, as of each profile's own today; a profile without firm features has none.
+  // MUT-1197: overdue bills per client, as of each profile's own today; a Personal profile has none.
   const billWindows = read.map((r) => ({ organizationId: r.profileId, asOf: monthWindowTodayOf(profiles.get(r.profileId)!.organization, activityAt) }));
   const overdueBills = billWindows.length > 0 ? await store.bills.overdueCounts(billWindows) : new Map<string, number>();
   // MUT-1651 (D10): the bucket's totals and Needs receipt's count per client, one query each: aggregates only, never a row without a receipt (ADR-258).

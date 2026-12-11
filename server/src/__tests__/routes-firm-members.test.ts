@@ -416,7 +416,7 @@ describe('MUT-959: team access opens a team on a plain Business profile', () => 
     const studio = await businessOf(h, rana, 'Saleh Studio');
     expect(await profileOf(h, rana, studio)).toMatchObject({ team: false, firm: false, role: null });
     expect((await grantTeam(h, rana)).status).toBe(200);
-    expect(await profileOf(h, rana, studio)).toMatchObject({ team: true, firm: false, role: 'OWNER' });
+    expect(await profileOf(h, rana, studio)).toMatchObject({ team: true, firm: true, role: 'OWNER' });
     await onBusinessPlan(h, rana);
     const lina = await joined(h, rana, studio, 'BOOKKEEPER', 'Lina Odeh');
     expect(await profileOf(h, lina, studio)).toMatchObject({ team: true, role: 'BOOKKEEPER' });
