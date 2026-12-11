@@ -18,7 +18,7 @@ import { canOpenOwed, isCancelledOwed, isSettleable } from '../../data/incomeAff
 import { SETTLE_BUTTON_ATTR } from '../../components/IncomeDrawerHost';
 import { IssueDocumentDrawer, type IssueStart } from '../../components/IssueDocumentDrawer';
 import { useSetupHint } from '../../components/setupHint';
-import { issuesElsewhere, useIssuer, useIssuingSetup } from '../../data/issuingQueries';
+import { issuesElsewhere, issuingEligible, useIssuer, useIssuingSetup } from '../../data/issuingQueries';
 import { useCustomerDirectory, useProjectDirectory, useReceivables } from '../../data/queries';
 import { DecimalAmount, formatDecimal } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
@@ -122,7 +122,7 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
   // MUT-1296: none of it (Issue, Finish setup, Not for invoice) while the profile issues its invoices in another system;
   // Attach (MUT-647) stays.
   const elsewhere = issuesElsewhere(profile);
-  const setup = useIssuingSetup(profile.id, useMe().user.features.includes('invoicing') && profile.owned === true && profile.type === 'BUSINESS' && !elsewhere);
+  const setup = useIssuingSetup(profile.id, issuingEligible(profile, useMe()) && !elsewhere);
   const issuer = useIssuer(profile.id, !!setup.data?.canIssue);
   const guideState: EmptyGuideState = !rows || [list, customers, projects].some((q) => q.isPending || q.isError) || isNarrowed(filters) ? 'unknown' : rows.length > 0 ? 'data' : 'empty';
   const canIssue = writable && !elsewhere && !!setup.data?.canIssue && issuer.data != null && issuer.data.dealerType !== 'EXEMPT';
@@ -158,6 +158,26 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
         >
           {t('hosted.issue.offer.TAX_INVOICE')}
         </Button>
+      ) : finishSetup && r.issuable && !r.notForInvoice && setupHint.malafat ? (
+        // MUT-727 (U5): on a Malafat firm Issue's place says what is missing there; it opens the drawer in that state.
+        <Button
+          variant="ghost"
+          size="sm"
+          className="hp-row-action"
+          data-testid={`missing-in-malafat-${r.id}`}
+          onClick={(event) => {
+            event.stopPropagation();
+            setIssueStart({
+              docType: 'TAX_INVOICE',
+              customerId: r.customerId,
+              fromEntry: { kind: 'owed', id: r.id },
+              pricesIncludeVat: true,
+              lines: [{ description: r.title?.trim() || t('hosted.issue.offer.line'), kind: 'SERVICE', quantity: '1', unitPrice: r.gross, discount: '', pricesIncludeVat: true }],
+            });
+          }}
+        >
+          {t('hosted.malafat.missingInMalafat')}
+        </Button>
       ) : finishSetup && r.issuable && !r.notForInvoice ? (
         <Link
           className="hp-link hp-row-action"
@@ -179,7 +199,7 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
       ) : null}
       </>
     ),
-    [canIssue, finishSetup, profile.id, setupHint.step, t, nextOf, writable, elsewhere],
+    [canIssue, finishSetup, profile.id, setupHint.step, setupHint.malafat, t, nextOf, writable, elsewhere],
   );
   const external = useExternalInvoiceColumn('OWED', rows, grossOf, takesExternal, issueOffer);
   const columns = useMemo<Column<ReceivableRow>[]>(

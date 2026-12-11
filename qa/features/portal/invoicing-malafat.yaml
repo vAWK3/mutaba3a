@@ -1,0 +1,69 @@
+app: portal
+area: invoicing-malafat
+title: Invoicing on a Malafat firm (MUT-727, epic MUT-713, ADR-513)
+tier: secondary
+# MUT-727: with MALAFAT_FIRM_ISSUING on, a firm Malafat manages issues documents. Partners and Bookkeepers issue,
+# Submitters never. The invoicing setup is managed in Malafat: read-only here, missing items named with Fix in Malafat
+# (a Partner's link carries returnTo; a Bookkeeper gets "A partner completes this in Malafat."). In-memory API
+# (qa/support/portalApi.ts: `malafatIssuing`, `managedInMalafat` on a StubProfile).
+paths:
+  - src/hosted/data/malafatFirm.ts
+  - src/hosted/components/MalafatFix.tsx
+  - src/hosted/components/MalafatMissing.tsx
+  - src/hosted/pages/invoicing/MalafatInvoicing.tsx
+  - src/hosted/pages/invoicing/InvoicingSetupPage.tsx
+  - src/hosted/components/IssueDocumentDrawer.tsx
+  - src/hosted/components/setupHint.ts
+  - src/hosted/data/issuingQueries.ts
+features:
+  - id: setup-fix
+    title: A Partner reads the managed setup, fixes a missing item in Malafat and sees it settle on return
+    tier: secondary
+    tickets: [MUT-727]
+    steps:
+      - As a Partner of a Malafat firm whose address is missing, open the profile's Invoicing
+      - Press Fix in Malafat beside the address
+      - Complete it in Malafat and come back to the tab
+    expect:
+      - The page says Managed in Malafat and 1 missing, lists the address first with Fix in Malafat, and has no edit controls
+      - The link opens Malafat on the address field with returnTo set to this portal
+      - The address row reads its value and the status reads Ready to issue
+  - id: issue-free-standing
+    title: A Partner issues a free-standing document by choosing the client and the matter
+    tier: secondary
+    tickets: [MUT-727]
+    steps:
+      - As a Partner of a ready Malafat firm, open Documents › Issue a document
+      - Choose the client and try to issue without a matter
+      - Choose the matter and issue the tax invoice
+    expect:
+      - The drawer asks for a matter; "Choose the matter." shows and nothing is issued
+      - Issuing sends the matter's id and the document is issued
+  - id: drawer-missing
+    title: The issue drawer names what Malafat lacks and keeps the form usable
+    tier: secondary
+    tickets: [MUT-727]
+    steps:
+      - As a Partner of a Malafat firm whose numbering is missing, open Documents › Issue a document
+      - Type a line description
+    expect:
+      - A banner says Missing in Malafat and lists the numbering with Fix in Malafat; the footer offers Fix in Malafat in Issue's place
+      - The typed description stays; there is no Issue button
+  - id: bookkeeper-missing
+    title: A Bookkeeper sees what is missing and who completes it, with no links
+    tier: secondary
+    tickets: [MUT-727]
+    steps:
+      - As a Bookkeeper of a Malafat firm whose address is missing, open the profile's Invoicing
+      - Open Documents › Issue a document
+    expect:
+      - The page lists the address as missing with "A partner completes this in Malafat." and no Fix in Malafat link
+      - The drawer shows the same banner without links
+  - id: submitter-none
+    title: A Submitter has no documents and no issue action
+    tier: secondary
+    tickets: [MUT-727]
+    steps:
+      - As a Submitter of a Malafat firm, open Documents by its address
+    expect:
+      - The portal lands on Expenses and offers no Issue a document

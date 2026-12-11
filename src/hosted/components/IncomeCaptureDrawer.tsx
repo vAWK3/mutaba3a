@@ -13,6 +13,8 @@ import { issueOffers } from './issueOffers';
 import { useAskDocumentsPreference } from './IssueOffer';
 import type { DocumentsPreference } from '../api/client';
 import { useSetupHint } from './setupHint';
+import { fixUrlOf } from '../data/malafatFirm';
+import { noteFixOpened } from '../data/malafatReturn';
 import type { SetupStep } from '../pages/invoicing/setupSteps';
 import { useAttemptKey } from '../data/attemptKey';
 import { canAddClient, incomeAffordancesFor, type IncomeKind } from '../data/incomeAffordances';
@@ -192,6 +194,16 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
       // amount takes, linked to the entry. A client with no preference is asked once first; the offer follows the answer.
       const client = saved.customerId ? customers.data?.get(saved.customerId) : undefined;
       const message = savedMessage(values, body.amount);
+      // MUT-727: on a Malafat firm the hint names the first missing item; a Partner's Fix in Malafat opens its field, a Bookkeeper's has no action.
+      const hintOf = () => {
+        const malafat = setupHint.malafat;
+        if (!malafat) return { detail: t('hosted.issue.setupHint.line'), action: { label: t('hosted.issue.setupHint.setUp'), onAction: () => onSetUpInvoicing?.(setupHint.step) } };
+        const href = fixUrlOf(malafat.first);
+        return {
+          detail: t('hosted.malafat.missingInMalafatItem', { item: t(`hosted.malafat.item.${malafat.first.item}`) }),
+          ...(href ? { action: { label: t('hosted.malafat.fix'), onAction: () => { noteFixOpened(malafat.first, malafat.items, 'toast'); window.open(href, '_blank', 'noopener,noreferrer'); } } } : {}),
+        };
+      };
       const offerToast = (preference: DocumentsPreference) => {
         const offers = offerIssue && saved.currency === 'ILS' ? issueOffers(saved, t('hosted.issue.offer.line'), issueAfterSave.exempt, preference) : [];
         const toAction = (offer: (typeof offers)[number]) => ({ label: t(`hosted.issue.offer.${offer.docType}`), onAction: () => onOfferIssue?.(offer) });
@@ -202,7 +214,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
           icon: <SaveFeedbackIcon preset={saveFeedbackPreset(profile)} />,
           ...(offers[0] ? { action: toAction(offers[0]) } : {}),
           ...(offers[1] ? { secondaryAction: toAction(offers[1]) } : {}),
-          ...(hint ? { detail: t('hosted.issue.setupHint.line'), action: { label: t('hosted.issue.setupHint.setUp'), onAction: () => onSetUpInvoicing?.(setupHint.step) } } : {}),
+          ...(hint ? hintOf() : {}),
         });
       };
       const mustAsk = offerIssue && !!askPreference && saved.currency === 'ILS' && !!saved.customerId && !!client && !client.documentsPreference;

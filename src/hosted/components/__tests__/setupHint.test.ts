@@ -104,3 +104,41 @@ describe('useSetupHint (MUT-722 AC1–AC2)', () => {
     expect(state.enabled.every((e) => !e)).toBe(true);
   });
 });
+
+describe('a Malafat firm (MUT-727)', () => {
+  const firm = (role: 'OWNER' | 'BOOKKEEPER' | 'SUBMITTER') => ({ ...business, type: null, owned: role === 'OWNER', managedInMalafat: true, role }) as unknown as HostedProfile;
+  const managed = {
+    canIssue: false,
+    missing: ['DETAILS'],
+    managedBy: 'MALAFAT',
+    missingItems: [
+      { item: 'address', source: 'brand', required: true },
+      { item: 'footer', source: 'brand', required: false },
+      { item: 'numbering', source: 'invoicing', required: true, fixUrl: 'https://a.malafat.app/x' },
+    ],
+  } as unknown as IssuingSetup;
+
+  beforeEach(() => {
+    localStorage.clear();
+    Object.assign(state, { me: me([]), local: false, setup: managed, enabled: [] });
+  });
+
+  it('is available to a Partner and a Bookkeeper without the invoicing feature, never to a Submitter', () => {
+    expect(invoicingAvailable(firm('OWNER'), me([]), false)).toBe(true);
+    expect(invoicingAvailable(firm('BOOKKEEPER'), me([]), false)).toBe(true);
+    expect(invoicingAvailable(firm('SUBMITTER'), me(['invoicing']), false)).toBe(false);
+  });
+
+  it('names the required missing items, the first with a link first', () => {
+    const { result } = renderHook(() => useSetupHint(firm('OWNER')));
+    expect(result.current.due).toBe(true);
+    expect(result.current.malafat?.items.map((i) => i.item)).toEqual(['address', 'numbering']);
+    expect(result.current.malafat?.first.item).toBe('numbering');
+  });
+
+  it('does nothing for a Submitter', () => {
+    const { result } = renderHook(() => useSetupHint(firm('SUBMITTER')));
+    expect(result.current.due).toBe(false);
+    expect(result.current.malafat).toBeNull();
+  });
+});

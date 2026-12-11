@@ -239,6 +239,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.111.0': 'f354c54a723d4c03716eb22c448238f971d9da0d4966d1014ab019c954102b2b',
   // MUT-725, MUT-726, MUT-1739, MUT-1740 (epic MUT-713, ADR-513): `serverEvents` documents firm_brand_synced (field_count, images_changed), firm_document_opened (doc_type, surface), firm_document_issued (doc_type, surface, managed_by), issuing_refused (reason, surface) and issuing_setup_changed (managed_by, field).
   '2.112.0': '5753eb2a873dc64866f33f9350197a3760e7bf9ed97928f480579031488c5e20',
+  // MUT-727 (epic MUT-713): `events` documents malafat_fix_opened (item, source, place) and malafat_setup_returned (missing_before, missing_after).
+  '2.113.0': '1bb71127ce5d0ee0c5d17d48323f5cf428c58ef3d7129b678685dc9be1e435fd',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -535,6 +537,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       billing_offer_shown: ['portal'],
       billing_checkout_started: ['portal'],
       // MUT-1130: a firm owner invites; an invitee joins (portal and phone).
+      malafat_fix_opened: ['portal', 'ios', 'android'],
+      malafat_setup_returned: ['portal', 'ios', 'android'],
       member_invited: ['portal'],
       invite_accepted: ['portal', 'ios', 'android'],
       // MUT-1099 / MUT-1100: co-owners and the handover (portal and phone).

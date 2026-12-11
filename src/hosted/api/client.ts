@@ -1239,7 +1239,8 @@ export const api = {
   businessLookup: (profileId: string, number: string) =>
     request<BusinessLookup>('GET', '/v1/business-lookup', { profileId, query: { number } }),
   /** MUT-646: the invoicing setup. Every call is 404 where issuing is off for the profile (and always signed out). */
-  issuingSetup: (profileId: string, signal?: AbortSignal) => request<IssuingSetup>('GET', '/v1/issuing/setup', { profileId, signal }),
+  /** MUT-727: `returnTo` (a page of this portal) rides on a Partner's Fix in Malafat links, so Malafat can send the person back. */
+  issuingSetup: (profileId: string, signal?: AbortSignal, returnTo?: string) => request<IssuingSetup>('GET', '/v1/issuing/setup', { profileId, signal, ...(returnTo ? { query: { returnTo } } : {}) }),
   issuingIntroSeen: (profileId: string) => request<IssuingSetup>('POST', '/v1/issuing/setup/intro-seen', { profileId }),
   issuer: (profileId: string, signal?: AbortSignal) => request<IssuerDetails>('GET', '/v1/issuer', { profileId, signal }),
   /** No version creates the details; a version replaces them (409 VERSION_MISMATCH when stale). */
