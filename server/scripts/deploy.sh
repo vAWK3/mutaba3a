@@ -222,6 +222,12 @@ guard_stripe_release "${SUFFIX}" "${SERVICE_NAME}" "${GCP_REGION}" "${GCP_PROJEC
 # smoke checks against /health (D4). On by default; SKIP_SENTRY_GUARD=1 skips the check (lib/release-guard.sh).
 guard_sentry_release "${SUFFIX}" "${SERVICE_NAME}" "${GCP_REGION}" "${GCP_PROJECT_ID}" "${TF_ARGS[@]}"
 EXPECT_ERROR_REPORTING="off"; [[ "${SENTRY_ENABLED}" == "true" ]] && EXPECT_ERROR_REPORTING="on"
+# MUTABA3A-API-4: the Docker build uploads the API's source maps with this token (Dockerfile). Reports without maps
+# are minified frames nobody can read, so a release that turns them on needs the token. An image reused as it is
+# was built earlier and needs nothing.
+if [[ "${SENTRY_ENABLED}" == "true" && -z "${SENTRY_AUTH_TOKEN:-}" ]]; then
+  die "error reporting is on but SENTRY_AUTH_TOKEN is not set: the API would ship unreadable crash stacks. Export it, or store it once in the Keychain (DEPLOYMENT.md §1.5 step 3; make release-server reads it)"
+fi
 # MUT-359 (D22): never switch mail off as a side effect of a release (a checkout whose production.tfvars lacks
 # mailer = "resend"). On by default; SKIP_MAILER_GUARD=1 skips it (lib/release-guard.sh).
 guard_mailer_release "${SUFFIX}" "${SERVICE_NAME}" "${GCP_REGION}" "${GCP_PROJECT_ID}" "${TF_ARGS[@]}"
@@ -258,7 +264,7 @@ else
     die "MUTABA3A_SENTRY_DSN is set but SENTRY_AUTH_TOKEN is not: export it, or store it once in the Keychain (DEPLOYMENT.md §1.5 step 3)"
   fi
   if [[ -z "${MUTABA3A_SENTRY_DSN:-}" && -n "${SENTRY_AUTH_TOKEN:-}" ]]; then
-    warn "SENTRY_AUTH_TOKEN is set but MUTABA3A_SENTRY_DSN is not: the portal ships without crash reports, no maps uploaded"
+    warn "SENTRY_AUTH_TOKEN is set but MUTABA3A_SENTRY_DSN is not: the portal ships without crash reports, no portal maps uploaded"
   fi
   # The portal ships inside this image, so it versions with the API (ADR-091 am.6's release format)
   MUTABA3A_SENTRY_RELEASE="mutaba3a-portal@$(node -p "require('${SERVER_DIR}/package.json').version")+${SHORT_SHA}"
@@ -285,8 +291,13 @@ else
   gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
   # MUT-347: the labels a reuse or a rollback reads back (release-image.ts): the commit, whether IMAGE_TAG let a dirty
   # tree in, and the portal settings it was built with.
-  docker build --platform linux/amd64 --label "org.opencontainers.image.revision=${HEAD_SHA}" --label "dirty=${TREE_DIRTY}" \
-    --label "portal-config=${PORTAL_CONFIG}" -t "${IMAGE}" .
+  # MUTABA3A-API-4: the release the running API reports (apiRelease: SERVICE_VERSION is this SHORT_SHA), and the upload
+  # token as a BuildKit secret, so the Dockerfile files the source maps under it and no layer holds the token.
+  SENTRY_RELEASE="mutaba3a-api@$(node -p "require('${SERVER_DIR}/package.json').version")+${SHORT_SHA}"
+  MAPS_ARGS=(--build-arg "SENTRY_RELEASE=${SENTRY_RELEASE}")
+  [[ -n "${SENTRY_AUTH_TOKEN:-}" ]] && MAPS_ARGS+=(--secret id=sentry_auth_token,env=SENTRY_AUTH_TOKEN)
+  DOCKER_BUILDKIT=1 docker build --platform linux/amd64 --label "org.opencontainers.image.revision=${HEAD_SHA}" --label "dirty=${TREE_DIRTY}" \
+    --label "portal-config=${PORTAL_CONFIG}" "${MAPS_ARGS[@]}" -t "${IMAGE}" .
   info "pushing ${IMAGE}"
   docker push "${IMAGE}"
   popd >/dev/null
