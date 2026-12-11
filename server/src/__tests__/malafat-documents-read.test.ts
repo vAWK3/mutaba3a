@@ -16,7 +16,6 @@ import { json, read } from './helpers/oauth-agent.js';
 
 let n = 0;
 const idem = () => ({ 'idempotency-key': `key-${++n}-${Math.random().toString(36).slice(2, 10)}` });
-const ISSUER = { legalName: 'Sader Law Office', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' };
 const SEC = 1000;
 
 async function setup(options: { role?: MalafatRole } = {}) {
