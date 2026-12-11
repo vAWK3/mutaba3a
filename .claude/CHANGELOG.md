@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — A client's alerts go to its account manager, else the office owners (MUT-1550, epic MUT-1368, ADR-512)
+- Stacked on `feature/mut-1549-client-managers` (aab842fa8). `accountants/alert-routing.ts` `routedAccountantsOf`: a grant held through an office reaches the client's manager while still on the office team, else every office owner; a grant with no office reaches its holder as before. Read at send time, so reassigning moves new alerts only.
+- Wired: a client's reply in a conversation (`routedSideOf`, notices and the delivery's still-the-recipient check; the manager or an owner opens and answers the thread) and the VAT period "ready" mail. `accountantSideOf` (who reads a thread) is unchanged.
+- Event `client_alert_routed {kind: message_reply|period_ready, to: manager|owner|holder}` (log line, production API sink as the thread events); analytics doc updated. No API contract change.
+- Not wired because no accountant alert exists yet: receipts-by-email and books-check notices to accountants (the routing function is ready for them). Quiet hours and the 15-minute coalescing are untouched. Office people are not held to a plan's free books here (MUT-1724).
+- Tests: `alert-routing.test.ts`; office, threads, vat-periods, support, accountant-messages suites green.
+
 ## 2026-12-11 — Account manager per client; staff open only their clients (MUT-1549, epic MUT-1368, ADR-512 d4)
 - API 1.387.0-mut1549 (additive; collides by number with the billing line at merge), analytics contract 2.110.0 (`client_manager_set`, `client_manager_reassigned`, portal). Dark behind `ACCOUNTANT_OFFICE`.
 - Migration `20261212000000_mut1549_client_managers`: `accountant_client_records.managerUserId` (SET NULL) + index (office, manager); `office_member_scopes (officeOrganizationId, userId, allClients)`.

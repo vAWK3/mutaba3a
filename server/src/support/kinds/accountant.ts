@@ -1,6 +1,6 @@
 import type { ResolverDeps } from '../../accountant-messages/recipients.js';
 import type { ConversationThreadRecord } from '../records.js';
-import { accountantSideOf } from './accountant-side.js';
+import { accountantSideOf, routedSideOf } from './accountant-side.js';
 import type { ThreadAccess, ThreadKindPolicy } from './policy.js';
 
 /**
@@ -20,6 +20,10 @@ export const ACCOUNTANT_POLICY: ThreadKindPolicy<ConversationThreadRecord, Resol
     if (thread.kind !== 'accountant') return null;
     if (thread.counterpartyUserId !== null && thread.counterpartyUserId === userId) {
       return (await accountantSideOf(deps, thread.organizationId, now)).includes(userId) ? { side: 'accountant', write: 'open' } : null;
+    }
+    // MUT-1550: the office's account manager (or an owner while none) opens and answers its client's conversation.
+    if (thread.counterpartyUserId !== null && (await routedSideOf(deps, thread.organizationId, now)).some((r) => r.userId === userId && r.to !== 'holder')) {
+      return { side: 'accountant', write: 'open' };
     }
     const owners = await deps.store.memberships.listOwnersOf([thread.organizationId]);
     if (!owners.some((o) => o.organizationId === thread.organizationId && o.userId === userId)) return null;
