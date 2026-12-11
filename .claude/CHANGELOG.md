@@ -22,7 +22,7 @@
 - Not run locally: the Prisma contract (`test:db`, no local Postgres); CI runs it.
 - Files: `server/src/issuing/document-states.ts`, `server/src/repositories/{ports,memory,prisma}.ts`, `server/src/auth/store-guard.ts`, `server/src/routes/issuing.ts`, `server/src/schemas.ts`, `server/src/app.ts`, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`, `src/hosted/data/issuedListQuery.ts`, `src/hosted/pages/views/IssuedDocumentsTable.tsx`, tests (`document-states`, `store-contract-issued-states`, `routes-issuing-states`, `documentsListSearch`, `IssuedDocumentsList`, `IssuedBulkSend`).
 ## 2026-12-11 — MUT-1362 merged into main; analytics contract renumbered to 2.94.0
-- MUT-1663 took 2.93.0 on mac-main first, so the MUT-1363/MUT-1364 event changes ship together as contract 2.95.0 (the 2.92.0/2.93.0 numbers in the entries below were their branch numbers). 2.92.0 stays MUT-1696's.
+- MUT-1663 took 2.93.0 on mac-main first, so the MUT-1363/MUT-1364 event changes ship together as contract 2.94.0 (the 2.92.0/2.93.0 numbers in the entries below were their branch numbers). 2.92.0 stays MUT-1696's.
 - Files: `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`.
 
 ## 2026-12-11 — Portal: «Also in {profile}» on To review and R8 pair cards in Books check (MUT-1365, epic MUT-1362; layout A)
