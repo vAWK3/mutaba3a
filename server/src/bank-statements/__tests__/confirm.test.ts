@@ -102,3 +102,55 @@ describe('statementMonthOf and statementNote', () => {
     expect(statementNote({ original: { amountMinor: '1500', currency: 'JOD' }, installment: null })).toBe('1.500 JOD');
   });
 });
+
+describe('planConfirm with a profile per row (MUT-1358, ADR-504)', () => {
+  const B = '11111111-1111-4111-8111-111111111111';
+  const sug = { choice: 'EXPENSE' as const, reason: null };
+
+  it('a row sent to B carries it on its entry, counts per profile, and checks its refs against B only', () => {
+    const reading = readingOf([tx('a', '-450'), tx('b', '-900'), tx('c', '120000')]);
+    const planned = planConfirm(
+      reading,
+      results({ a: sug, b: sug, c: { choice: 'INCOME', reason: null } }),
+      new Map([choice('b', { targetProfileId: B, categoryId: 'cat-b' }), choice('c', { choice: 'INCOME', targetProfileId: B, customerId: 'cus-b' })]),
+      { ...options, profileId: 'A' },
+    );
+    if (planned.kind !== 'plan') throw new Error('refused');
+    const { entries, counts, refs } = planned.plan;
+    expect(entries.map((e) => e.targetProfileId)).toEqual([undefined, B, B]);
+    expect(counts).toMatchObject({ addedExpense: 2, addedIncome: 1 });
+    expect(counts.profiles).toEqual([
+      { profileId: 'A', addedExpense: 1, addedIncome: 0, linked: 0, skipped: 0 },
+      { profileId: B, addedExpense: 1, addedIncome: 1, linked: 0, skipped: 0 },
+    ]);
+    expect(refs).toEqual([{ profileId: B, categoryIds: ['cat-b'], customerIds: ['cus-b'] }]);
+  });
+
+  it('a statement kept whole in its profile counts exactly as before (no `profiles`)', () => {
+    const planned = planConfirm(readingOf([tx('a', '-450')]), results({ a: sug }), new Map(), { ...options, profileId: 'A' });
+    if (planned.kind !== 'plan') throw new Error('refused');
+    expect(planned.plan.counts.profiles).toBeUndefined();
+  });
+
+  it('a row with only its profile chosen follows the suggestion for that profile (a LINK stays a link, in B)', () => {
+    const planned = planConfirm(
+      readingOf([tx('a', '-450')]),
+      results({ a: { choice: 'LINK', reason: 'match', link: { kind: 'expense', id: 'exp-b' } } }),
+      new Map([choice('a', { choice: null, targetProfileId: B })]),
+      { ...options, profileId: 'A' },
+    );
+    if (planned.kind !== 'plan') throw new Error('refused');
+    expect(planned.plan.entries).toEqual([{ kind: 'link', rowKeySha256: rowKeyHash('a'), expenseId: 'exp-b', targetProfileId: B }]);
+  });
+
+  it('income to a Malafat-fed target is refused; B’s own account is what the expense carries', () => {
+    const rows = readingOf([tx('c', '120000')]);
+    const refused = planConfirm(rows, results({ c: { choice: 'INCOME', reason: null } }), new Map([choice('c', { choice: 'INCOME', targetProfileId: B })]), { ...options, profileId: 'A', malafatProfiles: new Set([B]) });
+    expect(refused).toEqual({ kind: 'refused', refusal: { rowKey: 'c', reason: 'INCOME_NOT_ALLOWED' } });
+    const planned = planConfirm(readingOf([tx('a', '-450')]), results({ a: sug }), new Map([choice('a', { targetProfileId: B })]), {
+      ...options, profileId: 'A', account: { kind: 'CARD', id: 'acct-a' }, accounts: new Map([[B, { kind: 'CARD', id: 'acct-b' }]]),
+    });
+    if (planned.kind !== 'plan') throw new Error('refused');
+    expect(planned.plan.entries[0]).toMatchObject({ kind: 'expense', targetProfileId: B, expense: { paymentAccountId: 'acct-b', paidWith: 'CARD' } });
+  });
+});

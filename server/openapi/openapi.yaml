@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.379.0-mut1495
+  version: 1.380.0-mut1358
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -21706,6 +21706,11 @@ components:
             - unreadable
             - undecided
             - checks
+        targets:
+          type: array
+          items:
+            $ref: "#/components/schemas/StatementTarget"
+          description: "MUT-1358: the profiles a row may go to: this one and the others where the person writes expenses. Show the picker only with 2 or more. Since 1.380.0-mut1358."
         paymentAccountId:
           type: string
           nullable: true
@@ -21747,6 +21752,7 @@ components:
         - currency
         - hasFile
         - reading
+        - targets
         - paymentAccountId
         - paymentAccount
         - accountSuggestion
@@ -21819,6 +21825,11 @@ components:
           description: Entries that look like the same purchase (MUT-437’s matcher), best first, at most 5.
         choice:
           $ref: "#/components/schemas/StatementChoice"
+        suggestedProfileId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.380.0-mut1358."
       required:
         - page
         - date
@@ -21833,6 +21844,7 @@ components:
         - suggestion
         - matches
         - choice
+        - suggestedProfileId
     StatementSuggestion:
       type: object
       properties:
@@ -21931,11 +21943,14 @@ components:
       properties:
         choice:
           type: string
+          nullable: true
           enum:
             - EXPENSE
             - INCOME
             - LINK
             - SKIP
+            - null
+          description: "Null: only the row’s profile was chosen (`targetProfileId`); the suggestion for that profile decides."
         categoryId:
           type: string
           nullable: true
@@ -21972,6 +21987,11 @@ components:
             - IN
             - OUT
             - null
+        targetProfileId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-1358: the profile the row goes to; null: the upload’s. Since 1.380.0-mut1358."
         updatedAt:
           type: string
           format: date-time
@@ -21983,6 +22003,7 @@ components:
         - description
         - occurredOn
         - sign
+        - targetProfileId
         - updatedAt
       description: "What the person chose; it wins over the suggestion. Null: they have not."
     StatementUnreadableRow:
@@ -22038,6 +22059,11 @@ components:
           description: Entries that look like the same purchase (MUT-437’s matcher), best first, at most 5.
         choice:
           $ref: "#/components/schemas/StatementChoice"
+        suggestedProfileId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.380.0-mut1358."
       required:
         - page
         - date
@@ -22048,6 +22074,18 @@ components:
         - suggestion
         - matches
         - choice
+        - suggestedProfileId
+    StatementTarget:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+      required:
+        - id
+        - name
     StatementList:
       type: object
       properties:
@@ -22207,7 +22245,11 @@ components:
                   - LINK
                   - SKIP
                   - null
-                description: Null puts the row back on its suggestion.
+                description: "Null puts the row back on its suggestion. Absent: only `targetProfileId` (MUT-1358): the row goes to that profile and its suggestion there decides."
+              targetProfileId:
+                type: string
+                format: uuid
+                description: "MUT-1358 (ADR-504): send the row to another profile where the person writes expenses (an owned, co-owned or bookkept one); 422 TARGET_NOT_ALLOWED otherwise. Absent or the upload’s own profile: the upload’s. The category, client and link of the choice are checked against that profile. Since 1.380.0-mut1358."
               categoryId:
                 type: string
                 format: uuid
@@ -22242,7 +22284,6 @@ components:
                 description: "Only for a row in `undecided`: money in or out."
             required:
               - rowKey
-              - choice
             additionalProperties: false
           minItems: 1
           maxItems: 2000
@@ -22288,12 +22329,37 @@ components:
         duplicates:
           type: integer
           description: Rows skipped because an earlier statement already took them.
+        profiles:
+          type: array
+          items:
+            $ref: "#/components/schemas/StatementProfileCounts"
+          description: "MUT-1358: the same counts per profile, present only when a row went to a profile other than the upload’s. Since 1.380.0-mut1358."
       required:
         - addedExpense
         - addedIncome
         - linked
         - skipped
         - duplicates
+    StatementProfileCounts:
+      type: object
+      properties:
+        profileId:
+          type: string
+          format: uuid
+        addedExpense:
+          type: integer
+        addedIncome:
+          type: integer
+        linked:
+          type: integer
+        skipped:
+          type: integer
+      required:
+        - profileId
+        - addedExpense
+        - addedIncome
+        - linked
+        - skipped
     StatementFileLink:
       type: object
       properties:

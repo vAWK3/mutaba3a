@@ -70,3 +70,17 @@ features:
       - Open Spent on a server with statements off
     expect:
       - Spent shows Expenses only; no Statements or Needs receipt tab
+  - id: split-profiles
+    title: A statement's rows go to the profile they belong to; the suggested profile, a bulk move, per-profile counts and summary (MUT-1358, MUT-1359)
+    tier: secondary
+    tickets: [MUT-1358, MUT-1359]
+    steps:
+      - With two profiles to write expenses in, open the statement waiting for review
+      - Press Move to Nour Home on the SUPER-PHARM row
+      - Select the PAPER SHOP row and move it with Move to profile, then pick Nour Studio for it again
+      - Press Confirm
+    expect:
+      - Each row shows a Profile picker set to the upload's profile; SUPER-PHARM offers Move to Nour Home (its vendor was filed only there)
+      - A move is saved on the row with the profile alone (PUT choices with targetProfileId) and the footer counts per profile
+      - The summary counts per profile and links Needs receipt for the profile that received expenses
+      - With one profile to write in, the review shows no Profile picker

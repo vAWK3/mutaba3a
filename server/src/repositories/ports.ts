@@ -8824,7 +8824,8 @@ export type StatementChoice = 'EXPENSE' | 'INCOME' | 'LINK' | 'SKIP';
 
 export interface StatementChoiceRecord {
   rowKey: string;
-  choice: StatementChoice;
+  /** Null: only the row's profile was chosen (MUT-1358); what to do with the row is still the suggestion for that profile. */
+  choice: StatementChoice | null;
   categoryId: string | null;
   customerId: string | null;
   /** The entry a LINK points to. */
@@ -8833,6 +8834,8 @@ export interface StatementChoiceRecord {
   occurredOn: IsoDate | null;
   /** Only for a row the reader could not sign: IN is money in, OUT money out. */
   sign: 'IN' | 'OUT' | null;
+  /** MUT-1358 (ADR-504): the profile the row goes to when it is not the upload's. Null: the upload's profile. */
+  targetProfileId?: string | null;
   updatedAt: Date;
 }
 
@@ -8866,7 +8869,18 @@ export interface StatementConfirmCounts {
   skipped: number;
   /** Rows skipped because an earlier statement already took them. */
   duplicates: number;
+  /** MUT-1358 (ADR-504): per profile, when any row went to a profile other than the upload's. Absent: all in the upload's. */
+  profiles?: StatementProfileCounts[];
 }
+
+/** MUT-1358: what one Confirm did in one profile, counted. */
+export type StatementProfileCounts = {
+  profileId: string;
+  addedExpense: number;
+  addedIncome: number;
+  linked: number;
+  skipped: number;
+};
 
 /** MUT-1135: one Confirm of a statement read; outlives the read. */
 export interface StatementConfirmRecord {
@@ -8886,11 +8900,12 @@ export interface StatementConfirmRecord {
 }
 
 /** MUT-1135: what Confirm writes for one row. The store adds the profile, the person, the capture source and the Confirm's id. */
-export type StatementConfirmEntry =
+export type StatementConfirmEntry = { targetProfileId?: string } & (
   | { kind: 'expense'; rowKeySha256: string; expense: Omit<CreateExpenseInput, 'organizationId' | 'createdByUserId' | 'captureSource' | 'statementConfirmId'> }
   | { kind: 'income'; rowKeySha256: string; income: Omit<CaptureReceivedInput, 'organizationId' | 'createdByUserId' | 'captureSource' | 'statementConfirmId' | 'clientRequestKey'> }
   | { kind: 'link'; rowKeySha256: string; expenseId: string }
-  | { kind: 'skip'; rowKeySha256: string };
+  | { kind: 'skip'; rowKeySha256: string }
+);
 
 /** What a Confirm made, for its audit rows. */
 export interface StatementConfirmMade {
@@ -8898,6 +8913,8 @@ export interface StatementConfirmMade {
   expenseIds: string[];
   paymentIds: string[];
   linkedExpenseIds: string[];
+  /** MUT-1358: the profile each entry above is in, by id. Absent: all in the upload's profile. */
+  profileOf?: Record<string, string>;
 }
 
 export interface ConfirmStatementInput {

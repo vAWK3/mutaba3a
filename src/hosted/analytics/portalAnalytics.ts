@@ -161,7 +161,7 @@ export type ReceiptEmailEvent = 'receipt_email_sheet_opened' | 'receipt_email_ad
 /** MUT-1297 (contract 2.42.0): the invoice copies address copied (`place`: row | drawer) and turned on or off (`on`). Never the address. */
 export type InvoiceCopiesEvent = 'invoice_copies_address_copied' | 'invoice_copies_switched';
 /** MUT-793/794 (contract 2.24.0, MUT-1135): a statement's Confirm (row counts only), its Undo, and an expense marked No receipt. */
-export type StatementEvent = 'statement_confirmed' | 'statement_confirm_undone' | 'needs_receipt_waived';
+export type StatementEvent = 'statement_confirmed' | 'statement_confirm_undone' | 'needs_receipt_waived' | 'statement_rows_moved';
 
 /**
  * MUT-995 (epic MUT-989, contract 2.28.0, ux.md §7): payroll. Counts only: never a name, an ID number, a file name, a

@@ -63441,6 +63441,8 @@ export interface components {
                     matches: boolean;
                 }[];
             } | null;
+            /** @description MUT-1358: the profiles a row may go to: this one and the others where the person writes expenses. Show the picker only with 2 or more. Since 1.380.0-mut1358. */
+            targets: components["schemas"]["StatementTarget"][];
             /**
              * Format: uuid
              * @description MUT-1472: the card or bank account this statement is from: linked when the read finished (a live account of the reading’s kind with its last 4 digits), or by PATCH. Since 1.337.0-mut1472.
@@ -63481,6 +63483,11 @@ export interface components {
             /** @description Entries that look like the same purchase (MUT-437’s matcher), best first, at most 5. */
             matches: components["schemas"]["StatementRowMatch"][];
             choice: components["schemas"]["StatementChoice"];
+            /**
+             * Format: uuid
+             * @description MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.380.0-mut1358.
+             */
+            suggestedProfileId: string | null;
         };
         StatementSuggestion: {
             /** @enum {string} */
@@ -63519,8 +63526,11 @@ export interface components {
         };
         /** @description What the person chose; it wins over the suggestion. Null: they have not. */
         StatementChoice: {
-            /** @enum {string} */
-            choice: "EXPENSE" | "INCOME" | "LINK" | "SKIP";
+            /**
+             * @description Null: only the row’s profile was chosen (`targetProfileId`); the suggestion for that profile decides.
+             * @enum {string|null}
+             */
+            choice: "EXPENSE" | "INCOME" | "LINK" | "SKIP" | null;
             /** Format: uuid */
             categoryId: string | null;
             /** Format: uuid */
@@ -63536,6 +63546,11 @@ export interface components {
             occurredOn: string | null;
             /** @enum {string|null} */
             sign: "IN" | "OUT" | null;
+            /**
+             * Format: uuid
+             * @description MUT-1358: the profile the row goes to; null: the upload’s. Since 1.380.0-mut1358.
+             */
+            targetProfileId: string | null;
             /** Format: date-time */
             updatedAt: string;
         } | null;
@@ -63563,6 +63578,16 @@ export interface components {
             /** @description Entries that look like the same purchase (MUT-437’s matcher), best first, at most 5. */
             matches: components["schemas"]["StatementRowMatch"][];
             choice: components["schemas"]["StatementChoice"];
+            /**
+             * Format: uuid
+             * @description MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.380.0-mut1358.
+             */
+            suggestedProfileId: string | null;
+        };
+        StatementTarget: {
+            /** Format: uuid */
+            id: string;
+            name: string;
         };
         StatementList: {
             items: components["schemas"]["StatementListItem"][];
@@ -63632,10 +63657,15 @@ export interface components {
             choices: {
                 rowKey: string;
                 /**
-                 * @description Null puts the row back on its suggestion.
+                 * @description Null puts the row back on its suggestion. Absent: only `targetProfileId` (MUT-1358): the row goes to that profile and its suggestion there decides.
                  * @enum {string|null}
                  */
-                choice: "EXPENSE" | "INCOME" | "LINK" | "SKIP" | null;
+                choice?: "EXPENSE" | "INCOME" | "LINK" | "SKIP" | null;
+                /**
+                 * Format: uuid
+                 * @description MUT-1358 (ADR-504): send the row to another profile where the person writes expenses (an owned, co-owned or bookkept one); 422 TARGET_NOT_ALLOWED otherwise. Absent or the upload’s own profile: the upload’s. The category, client and link of the choice are checked against that profile. Since 1.380.0-mut1358.
+                 */
+                targetProfileId?: string;
                 /** Format: uuid */
                 categoryId?: string;
                 /** Format: uuid */
@@ -63675,6 +63705,16 @@ export interface components {
             skipped: number;
             /** @description Rows skipped because an earlier statement already took them. */
             duplicates: number;
+            /** @description MUT-1358: the same counts per profile, present only when a row went to a profile other than the upload’s. Since 1.380.0-mut1358. */
+            profiles?: components["schemas"]["StatementProfileCounts"][];
+        };
+        StatementProfileCounts: {
+            /** Format: uuid */
+            profileId: string;
+            addedExpense: number;
+            addedIncome: number;
+            linked: number;
+            skipped: number;
         };
         StatementFileLink: {
             /** Format: uri */

@@ -3928,8 +3928,8 @@ model BankStatementChoice {
   read        BankStatementRead @relation(fields: [readId], references: [id], onDelete: Cascade)
   /// The row's key (bank-statements/read.ts rowKeyOf).
   rowKey      String            @db.VarChar(64)
-  /// 'EXPENSE' | 'INCOME' | 'LINK' | 'SKIP'
-  choice      String            @db.VarChar(8)
+  /// 'EXPENSE' | 'INCOME' | 'LINK' | 'SKIP'; null: only the row's profile was chosen (MUT-1358).
+  choice      String?           @db.VarChar(8)
   categoryId  String?           @db.Uuid
   customerId  String?           @db.Uuid
   /// Only 'expense' today (the entry a LINK points to).
@@ -3939,6 +3939,8 @@ model BankStatementChoice {
   occurredOn  String?           @db.VarChar(10)
   /// 'IN' | 'OUT': only for a row the reader could not sign.
   sign        String?           @db.VarChar(3)
+  /// MUT-1358 (ADR-504): the profile the row goes to when it is not the upload's (no foreign key: checked at Confirm).
+  targetProfileId String?       @db.Uuid
   updatedAt   DateTime
   /// The user who set it (no foreign key: the row is gone within 7 days).
   updatedBy   String?           @db.Uuid

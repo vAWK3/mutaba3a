@@ -1,5 +1,5 @@
 {
-  "version": "2.101.0",
+  "version": "2.102.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1033,12 +1033,23 @@
         "added_income": { "type": "integer", "description": "Rows added as income." },
         "linked": { "type": "integer", "description": "Rows matched to an expense already there." },
         "skipped": { "type": "integer", "description": "Rows skipped, duplicates included." },
-        "duplicates": { "type": "integer", "description": "Rows skipped because an earlier statement already took them." }
+        "duplicates": { "type": "integer", "description": "Rows skipped because an earlier statement already took them." },
+        "profiles": { "type": "integer", "description": "MUT-1358: how many profiles the rows went to, when any went to a profile other than the one the statement was uploaded in. Absent otherwise (portal only until the phone follows, MUT-1360)." }
       }
     },
     "statement_confirm_undone": {
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1135: the person undid a statement's Confirm (it went through: nothing it made had been touched)."
+    },
+    "statement_rows_moved": {
+      "emitters": ["portal"],
+      "description": "MUT-1358 (epic MUT-1369): the person sent statement rows to another of their profiles in the review (one row, a selection, or the suggested profile). Counts only; never a profile name, a vendor or an amount.",
+      "properties": {
+        "rows": { "type": "integer", "description": "Rows moved by this action." },
+        "back": { "type": "integer", "description": "1 when the rows were sent back to the profile the statement was uploaded in, else 0." },
+        "bulk": { "type": "integer", "description": "1 when moved from the selection's bar, else 0." },
+        "suggested": { "type": "integer", "description": "1 when the person took the suggested profile (from their own vendor history), else 0." }
+      }
     },
     "needs_receipt_waived": {
       "emitters": ["portal", "ios", "android"],

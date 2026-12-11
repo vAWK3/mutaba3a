@@ -1,5 +1,5 @@
 import { test, expect } from '../../support/qa';
-import { PROFILE, READ_ID, StatementsApi } from '../../support/statementsApi';
+import { OTHER_PROFILE, PROFILE, READ_ID, StatementsApi } from '../../support/statementsApi';
 
 /**
  * Spent › Statements (MUT-793, layout A "Review table in Spent, one Confirm") and Needs receipt (MUT-794), over MUT-791,
@@ -122,5 +122,50 @@ test('With statements off on the server, Spent has no Statements tab', { tag: '@
     await api.open(page, SPENT);
     await expect(page.getByRole('tablist', { name: 'Expenses views' }).getByRole('tab', { name: 'Receipts' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Statements' })).toHaveCount(0);
+  });
+});
+
+test("A statement's rows go to the profile they belong to: suggested profile, bulk move, per-profile counts", { tag: '@portal.statements.split-profiles' }, async ({ page, step }) => {
+  const api = new StatementsApi({ split: true });
+  const toAdd = () => page.getByRole('region', { name: 'To add' });
+  const linked = () => page.getByRole('region', { name: 'Already in your books' });
+
+  await step('Open the statement: every row has a Profile picker set to the upload\'s profile', async () => {
+    await api.open(page, `${SPENT}/statements/${READ_ID}`);
+    await expect(toAdd().getByRole('combobox', { name: 'Profile' })).toHaveValue(PROFILE);
+    await expect(page.getByTestId('statement-counts')).toHaveText('1 expenses · 0 income · 1 linked · 2 skipped');
+  });
+
+  await step('Move to Nour Home on SUPER-PHARM: saved with the profile alone; the footer counts per profile', async () => {
+    await toAdd().getByTestId('statement-suggested-profile').click();
+    await expect.poll(() => api.calls('PUT', /\/choices$/).length).toBe(1);
+    expect(api.calls('PUT', /\/choices$/)[0]!.body).toEqual({ choices: [{ rowKey: 'row1', targetProfileId: OTHER_PROFILE }] });
+    await expect(page.getByTestId('statement-profile-counts')).toHaveCount(2);
+    await expect(page.getByTestId('statement-counts')).toContainText('Nour Home 1 expenses · 0 income · 0 linked · 0 skipped');
+  });
+
+  await step('Select PAPER SHOP, Move to profile Nour Home, then pick Nour Studio for it again', async () => {
+    await linked().getByRole('checkbox').first().check();
+    await page.getByRole('combobox', { name: 'Move to profile' }).selectOption(OTHER_PROFILE);
+    await expect.poll(() => api.calls('PUT', /\/choices$/).length).toBe(2);
+    await linked().getByRole('combobox', { name: 'Profile' }).selectOption(PROFILE);
+    await expect.poll(() => api.calls('PUT', /\/choices$/).length).toBe(3);
+    await expect(page.getByTestId('statement-counts')).toContainText('Nour Studio 0 expenses · 0 income · 1 linked · 2 skipped');
+  });
+
+  await step('Confirm: the summary counts per profile and links Needs receipt for Nour Home', async () => {
+    await page.getByTestId('statement-confirm').click();
+    await expect(page.getByTestId('statement-summary-profile')).toHaveCount(2);
+    await expect(page.getByTestId('statement-summary')).toContainText('Nour Home · 1 expenses · 0 income · 0 linked · 0 skipped');
+    await expect(page.getByTestId('statement-needs-receipt')).toHaveCount(1);
+  });
+});
+
+test('With one profile to write in, the statement review has no Profile picker', { tag: '@portal.statements.split-profiles' }, async ({ page, step }) => {
+  const api = new StatementsApi();
+  await step('Open the statement: no Profile column', async () => {
+    await api.open(page, `${SPENT}/statements/${READ_ID}`);
+    await expect(page.getByTestId('statement-counts')).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Profile' })).toHaveCount(0);
   });
 });
