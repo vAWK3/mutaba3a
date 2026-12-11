@@ -5,7 +5,7 @@ tier: secondary
 # MUT-286 (epic MUT-284, ADR-097): signed out, the portal runs the server's own routes in the page over IndexedDB.
 # The brief's local.income-persists is owed-part-paid below; the client it needs is added from the picker (TD-172).
 # MUT-287 adds expense-receipt, fx-line, conversion and documents-empty. local.offline, local.marker-upsell and
-# local.move-on-sign-in belong to MUT-288..290.
+# local.move-on-sign-in belong to MUT-288..290. MUT-289's marker is local.marker below.
 paths:
   - src/hosted/local/**
   - src/hosted/session/mode.ts
@@ -25,7 +25,7 @@ features:
       - Open Settings from the You island
     expect:
       - The Personal profile's Owed (المستحق) opens in Arabic, right to left, with no sign-in form
-      - The account reads "على هذا الجهاز" (On this device); Settings offers Language first, then Sign in, Privacy, About and Help, and no Security, Plan, sign-out, password, Malafat or store link
+      - The account reads "على هذا الجهاز" (On this device); Settings offers Language first, then Create an account, Get the phone app and Sign in (MUT-289), Privacy, About and Help, and no Security, Plan, sign-out, password or Malafat
       - The nav has the same four destinations as signed in: المستحق، المدفوع، المصروف، العملاء (MUT-424)
       - Exactly one request reached the server, the first-visit check of /v1/me
   - id: received-persists
@@ -214,3 +214,21 @@ features:
       - The ledger card shows "₪500.00 not yet applied"; the drawer shows 500.00 and the entry reads "₪500.00 now · ₪400.00 still owed"
       - After the reload the pill is gone and Record payment is titled "Record payment · ₪400.00 left"
       - Nothing reached the server
+  - id: marker
+    title: Signed out, a bar says the records are on this device only and offers an account, the phone app and Sign in; Dismiss lasts the session (MUT-289)
+    tier: secondary
+    tickets: [MUT-289]
+    paths:
+      - src/hosted/shell/LocalMarker.tsx
+      - src/hosted/shell/localMarkerCount.ts
+      - src/hosted/pages/settings/SettingsPage.tsx
+    steps:
+      - Open the portal signed out in Arabic, after choosing this device on the welcome
+      - Open Income, then come back to Home
+      - Choose إغلاق (Dismiss) on the bar, then reload
+      - Open the portal in a new session
+      - Choose أنشئ حسابًا (Create an account) on the bar
+    expect:
+      - The bar reads "محفوظ على هذا الجهاز فقط، وليس على هاتفك", right to left with the close at the inline end, on Home and on Income
+      - After Dismiss and the reload it stays hidden; a new session shows it again
+      - Create an account opens /signup; nothing reached the server before that click

@@ -9754,3 +9754,13 @@ Context: MUT-1663 put `cohort` on the eleven pilot events, but the pilot dashboa
 8. **Additive for old clients.** A client that never sends `targetProfileId` gets today's behaviour; `choice` in a response may now be null (only a profile chosen), which a client built on ADR-362 reads as "no choice".
 
 **Consequences:** A row that went to A is not a duplicate if the same file is uploaded in B (row keys are per profile); the duplicate check is by the profile a row went to. Needs receipt lists each profile's own statement expenses (the join is by Confirm id, which the entries carry). Phone follows in MUT-1360; the statement AI fallback (MUT-1361) will work per target profile the same way and mark its suggestions as AI.
+
+## ADR-511: The signed-out bar's clicks are counted cookieless, like the welcome (MUT-289, epic MUT-1373; extends ADR-230)
+
+**Date:** 2026-12-11. **Status:** Accepted (builder's choice; the ticket said "through the MUT-155 consent flow").
+
+**Decisions:**
+1. MUT-155's usage consent is asked and kept only for a signed-in person (HostedShell: "Never signed out"). A signed-out person has no consent to give, so routing the bar's clicks through it would count nothing.
+2. `local_marker_clicked` (`action`: signup, app, sign_in, dismiss; `place`: bar, settings) is sent on the welcome's own cookieless instance (`countPublicPage`): nothing stored, no person id, release builds only (the gate behind `POSTHOG_KEY`). Contract 2.103.0.
+3. The bar fetches nothing until a person follows a link; the phone app link is the website's get-the-app page, a plain link.
+

@@ -3567,3 +3567,40 @@ div.hp-msg-row-main { cursor: default; }
 .hp-profile-gear:active { background: var(--surface-2); }
 .hp-profile-gear:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .hp-sheet[data-leaving='true'] { opacity: 0; transition: opacity 150ms linear; pointer-events: none; }
+
+/* MUT-289: signed out, one slim bar under the top bar: on this device only, then Create account, the phone app,
+   Sign in, and a close at the inline end. On a phone the actions take a second row. */
+.hp-local-marker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  margin: 0 0 var(--space-3);
+  padding-inline: var(--space-3) var(--space-2);
+  background: var(--accent-2-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  color: var(--text);
+}
+.hp-local-marker-icon { flex: none; color: var(--accent-2); }
+.hp-local-marker-text { flex: 1 1 14rem; margin: 0; font-size: var(--text-body); }
+.hp-local-marker-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.hp-local-marker-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 44px;
+  block-size: 44px;
+  margin-inline-start: auto;
+  padding: 0;
+  color: var(--text-secondary);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+.hp-local-marker-close:hover { color: var(--text); background: var(--surface-hover); }
+.hp-local-marker-close:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+@media (max-width: 759px) {
+  .hp-local-marker-actions { order: 3; inline-size: 100%; }
+}

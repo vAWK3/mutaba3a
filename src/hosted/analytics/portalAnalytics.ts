@@ -300,6 +300,8 @@ export type PublicPageEvent =
   // MUT-365 (contract 2.44.0): the /signup plan picker. Only the contract's enums; never the email.
   | { event: 'pricing_viewed'; properties: { offer: boolean } }
   | { event: 'pricing_period_switched'; properties: { period: 'month' | 'year' } }
+  // MUT-289 (contract 2.103.0): the signed-out bar and its Settings rows (ADR-511)
+  | { event: 'local_marker_clicked'; properties: { action: 'signup' | 'app' | 'sign_in' | 'dismiss'; place: 'bar' | 'settings' } }
   | { event: 'pricing_plan_chosen'; properties: { plan: 'starter' | 'solo' | 'business' | 'firm'; period: 'month' | 'year'; currency: 'ILS' | 'USD'; offer: boolean } };
 
 export function countPublicPage({ event, properties }: PublicPageEvent): void {

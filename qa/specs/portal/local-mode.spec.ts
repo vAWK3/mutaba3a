@@ -659,3 +659,44 @@ test('Signed out, money received earlier is applied to a client’s owed entry f
     expect(server.requests).toEqual([]);
   });
 });
+
+test('Signed out, a bar says the records are on this device only and offers an account, the phone app and Sign in; Dismiss lasts the session (MUT-289)', { tag: '@portal.local.marker' }, async ({ page, step }) => {
+  const server = await signedOutServer(page, null, null);
+  const bar = page.getByTestId('local-marker');
+
+  await step('Open the portal signed out in Arabic, after choosing this device on the welcome', async () => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'جرّبها على هذا الجهاز' }).click();
+    await expect(page.getByRole('navigation', { name: 'الأقسام' })).toBeVisible();
+    await expect(bar).toContainText('محفوظ على هذا الجهاز فقط، وليس على هاتفك');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  });
+
+  await step('Open Income, then come back to Home', async () => {
+    await page.getByRole('navigation', { name: 'الأقسام' }).getByRole('link', { name: 'الدخل' }).click();
+    await expect(bar).toBeVisible();
+    await page.getByRole('navigation', { name: 'الأقسام' }).getByRole('link', { name: 'الرئيسية' }).click();
+    await expect(bar).toBeVisible();
+  });
+
+  await step('Choose إغلاق (Dismiss) on the bar, then reload', async () => {
+    await bar.getByRole('button', { name: 'إغلاق' }).click();
+    await expect(bar).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole('navigation', { name: 'الأقسام' })).toBeVisible();
+    await expect(bar).toHaveCount(0);
+  });
+
+  await step('Open the portal in a new session', async () => {
+    await page.evaluate(() => sessionStorage.clear());
+    await page.reload();
+    await expect(bar).toBeVisible();
+  });
+
+  await step('Choose أنشئ حسابًا (Create an account) on the bar', async () => {
+    // Only the welcome's first-visit check of /v1/me reached the server before this click
+    expect(server.requests).toEqual(['GET /v1/me']);
+    await bar.getByRole('link', { name: 'أنشئ حسابًا' }).click();
+    await expect(page).toHaveURL(/\/signup/);
+  });
+});

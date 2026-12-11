@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { LocalMarker } from './LocalMarker';
 import { Link, useLocation } from '@tanstack/react-router';
 import { useT } from '../../lib/i18n/core';
 import { syncPortalUsage } from '../analytics/portalAnalytics';
@@ -164,6 +165,8 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
         </div>
       </nav>
       <main className="hp-page">
+        {/* MUT-289: signed out, the records are on this device only; the bar says so and offers an account */}
+        <LocalMarker />
         {children}
       </main>
       {/* MUT-1115: the usage ask (MUT-155's banner, replaced), a drawer on Home until answered. MUT-1226: the moments arbiter

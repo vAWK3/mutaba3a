@@ -1,5 +1,5 @@
 {
-  "version": "2.102.0",
+  "version": "2.103.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -189,6 +189,14 @@
       "description": "MUT-513: a door on the portal's first-visit welcome was chosen. Sent before anyone signs in, cookieless like the landing (its own instance, nothing stored, ADR-230): the only portal event sent without consent, and nothing else about the visitor.",
       "properties": {
         "choice": { "type": "enum", "values": ["sign_in", "signup", "local"], "description": "sign_in = Sign in; signup = Create an account; local = Try it on this device." }
+      }
+    },
+    "local_marker_clicked": {
+      "emitters": ["portal"],
+      "description": "MUT-289: an action on the signed-out portal's \"Saved on this device only\" bar or its Settings rows. Sent signed out, so cookieless like portal_welcome_choice (its own instance, nothing stored, no consent, ADR-511): nothing else about the visitor.",
+      "properties": {
+        "action": { "type": "enum", "values": ["signup", "app", "sign_in", "dismiss"], "description": "signup = Create an account; app = Get the phone app; sign_in = Sign in; dismiss = the bar's close (bar only)." },
+        "place": { "type": "enum", "values": ["bar", "settings"], "description": "bar = the bar under the top bar; settings = the Settings rows." }
       }
     },
     "partner_link_opened": {

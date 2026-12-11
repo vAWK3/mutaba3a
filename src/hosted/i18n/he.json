@@ -13,6 +13,13 @@
     "loadingSlow": "עדיין נטען…"
   },
   "hosted": {
+    "localMarker": {
+      "text": "נשמר במכשיר הזה בלבד, לא בטלפון שלך",
+      "create": "יצירת חשבון",
+      "app": "להורדת האפליקציה",
+      "signIn": "כניסה",
+      "dismiss": "סגירה"
+    },
     "profilePage": {
       "sections": {
         "details": "פרטים",
