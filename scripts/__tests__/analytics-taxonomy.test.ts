@@ -243,6 +243,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.112.0': '5753eb2a873dc64866f33f9350197a3760e7bf9ed97928f480579031488c5e20',
   // MUT-727 (epic MUT-713): `events` documents malafat_fix_opened (item, source, place) and malafat_setup_returned (missing_before, missing_after).
   '2.113.0': '1bb71127ce5d0ee0c5d17d48323f5cf428c58ef3d7129b678685dc9be1e435fd',
+  // MUT-1368 round 2: MUT-1725 (accountant_entry_recorded, accountant_entry_amended, accountant_write_switched), MUT-1726 (server client_customer_linked) and MUT-1727's events, merged as one version.
+  '2.114.0': '64d1f2c9fbc45af454c94fb873c666a31bd13f9199ef45b3cdec174b77877267',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
