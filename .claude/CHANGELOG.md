@@ -3,6 +3,10 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — Add matter / Add client failures get their own messages (MUT-851, TD-176)
+- A refused Add matter says «This client is archived» (422 reason `CUSTOMER_ARCHIVED`); a name over 200 characters says so (matters and clients); everything else keeps «Couldn't add…». The name input stops at 200 (`EntityTypeahead` `maxLength`), and under an archived client the matter picker offers no Add row and shows the archived line in its live hint instead.
+- Files: new `src/hosted/components/addPickerErrors.ts` (`addFailureKey`, `NAME_MAX_LENGTH`), `ClientPicker.tsx`, `ProjectPicker.tsx`, `src/components/ui/EntityTypeahead.tsx`, `hosted/i18n/{en,ar,he}.json` (`hosted.matters.archivedClient|nameTooLong`, `hosted.clients.nameTooLong`); tests in `ProjectPicker`, `ClientPicker`, `addPickerErrors`.
+
 ## 2026-12-11 — Profile form leftovers (MUT-899, TD-136, epic MUT-1373)
 - `ProfileEditForm` guards Save with a synchronous `submitting` ref (as `ProfileCreateDrawer` does), so a double-click sends one PATCH, not two with the same version. A missing or non-numeric PROFILE_LIMIT `details.limit` now banners with the default cap (6) instead of an undefined count.
 - One edit-values type (`EditProfileValues`, inferred from the schema; `ProfileEditValues` is an alias) and one `ProfileFieldError` component for both profile forms.

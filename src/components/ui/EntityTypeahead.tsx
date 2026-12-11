@@ -38,6 +38,8 @@ export interface EntityTypeaheadProps<T = unknown> {
    * another one, e.g. the client from a picked matter (MUT-318, Apple design review A3).
    */
   flashSignal?: number;
+  /** Caps what can be typed or pasted (MUT-851: names stop at the API's 200). */
+  maxLength?: number;
 }
 
 // The cues' lengths; EntityTypeahead.css animates over the same spans (--cascade-flash-duration, --create-success-duration).
@@ -58,6 +60,7 @@ export function EntityTypeahead<T = unknown>({
   id,
   describedBy,
   flashSignal,
+  maxLength,
 }: EntityTypeaheadProps<T>) {
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -265,6 +268,7 @@ export function EntityTypeahead<T = unknown>({
         onFocus={handleFocus}
         onBlur={handleBlur}
         placeholder={placeholder}
+        maxLength={maxLength}
         disabled={disabled}
         // Saving a pick keeps focus (and Enter-held submit) on the input: read-only, never disabled (MUT-318 A1)
         readOnly={selecting}

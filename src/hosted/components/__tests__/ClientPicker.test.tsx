@@ -145,6 +145,21 @@ describe('ClientPicker', () => {
       expect(input).toHaveValue('Ramallah Bakery');
     });
 
+    it('a refused over-long name says so', async () => {
+      routeFetch(() => new Response(JSON.stringify({ error: { code: 'VALIDATION_FAILED', message: 'x', details: [{ path: ['name'], code: 'too_big' }] } }), { status: 422, headers: { 'Content-Type': 'application/json' } }));
+      renderPicker('', true);
+      const user = userEvent.setup();
+      const input = await screen.findByPlaceholderText('Search client...');
+      await user.type(input, 'New Co');
+      await user.click(await screen.findByRole('option', { name: /Add client.*New Co/ }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('The name is over 200 characters.');
+    });
+
+    it('caps the input at 200 characters', async () => {
+      renderPicker('', true);
+      expect(await screen.findByPlaceholderText('Search client...')).toHaveAttribute('maxlength', '200');
+    });
+
     it('a refused create clears a client picked earlier, so the form can\'t save under the old one (review)', async () => {
       routeFetch(() => new Response(JSON.stringify({ error: { code: 'VALIDATION_FAILED', message: 'nope' } }), { status: 422, headers: { 'Content-Type': 'application/json' } }));
       const user = userEvent.setup();

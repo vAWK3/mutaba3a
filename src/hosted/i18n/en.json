@@ -480,6 +480,7 @@
       },
       "noMatch": "No clients match \"{query}\".",
       "addFailed": "Couldn't add the client. Try again.",
+      "nameTooLong": "The name is over 200 characters.",
       "settled": "Settled"
     },
     "client": {
@@ -576,6 +577,8 @@
     "matters": {
       "add": "Add matter",
       "addFailed": "Couldn't add the matter. Try again.",
+      "archivedClient": "This client is archived.",
+      "nameTooLong": "The name is over 200 characters.",
       "needsClient": "Choose a client first to add a matter."
     },
     "receivables": {
