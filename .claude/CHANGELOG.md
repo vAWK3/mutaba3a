@@ -7,6 +7,7 @@
 - The empty Bills page (unfiltered open list, no currency chosen, writable) shows the one quiet guide row for `record-and-pay-a-bill`, like Expenses, Clients and Reports (MUT-1432). `bills` joins `EMPTY_GUIDE_PAGES` and `PAGE_GUIDES`; the person-key `emptyGuide.bills` is accepted (`server/src/prompts/policy.ts`, route description, `openapi.yaml`, `schema.d.ts` regenerated, no endpoint change).
 - Contract 2.106.0: `bills` in the page enum of `empty_guide_shown`, `empty_guide_opened`, `empty_guide_hidden`; `record_and_pay_a_bill` in the guide enum of the first two. Portal only; the phone's copy stays at 2.104.0 (it sends none of these).
 - Tests: policy (`emptyGuide.bills`), new `pageGuides.test.ts` (every table entry is a portal guide file; Clients and Bills guides), analytics taxonomy pin; hosted `tsc`, eslint, `openapi:check` clean. Server `tsc` shows only stale-Prisma-client errors in the worktree, unrelated. No release-QA flow added.
+- Fixes the Help drawer test broken by the guides merge bc271a6cb: Customers now has a guide, so the "feature with no guide" case opens the Add client drawer's topic (`customer-drawer`, no guide lists it; the gap event reads `customer_drawer`). Reported by the MUT-1373 merge session.
 - Projects guide (MUT-1455): still waits for `projects_v2` (MUT-1431).
 
 ## 2026-12-11 — Signed out, a bar says the records are on this device only and offers an account, the phone app and Sign in (MUT-289, epic MUT-1373, ADR-511, contract 2.105.0)
