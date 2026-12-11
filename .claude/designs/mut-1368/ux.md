@@ -1,7 +1,7 @@
 # MUT-1368 UX: one account for the accountant's office
 
 epic-ops ux-architect, 2026-12-11. Design ticket MUT-1428. Inputs: `shape.md`, `research.md`, `../unify-business-firm.md` Part II (§11–§22; B1–B12 are final and not reopened here), memory rules, `DESIGN.md`, the current desk (`src/hosted/pages/client-books/`), the shell (`src/hosted/shell/`), `src/hosted/i18n/{ar,en,he}.json`, MColors.
-Wireframes: `wireframes.html` (three alternatives, portal + phone at 375, ar/en, light/dark, clickable, states reachable). **Recommended: A.** Waiting on Basel's pick; nothing below is final until then.
+Wireframes: `wireframes.html` (three alternatives, portal + phone at 375, ar/en, light/dark, clickable, states reachable). **Basel picked A, with B's next-client arrows (2026-12-11).** That also keeps the desk name «دفاتر العملاء» (D1), and the brief takes D6 and D8 (§16.4, §17.2). §11 describes the refined A, §12 the apple-design pass, §13 what changed since he saw it. B and C stay in the page for reference.
 
 ---
 
@@ -200,6 +200,8 @@ No screen in any alternative carries a money total: the desk shows chips only, F
 | errors.save | تعذّر الحفظ. تحقّق من الاتصال وحاول مجدداً. | Couldn't save. Check your connection and try again. | לא ניתן לשמור. בדקו את החיבור ונסו שוב. |
 | common.offline | بلا اتصال | Offline | אין חיבור |
 | common.notFound | هذه الصفحة غير موجودة | Not found | הדף לא נמצא |
+| clientBooks.prev / next | العميل السابق: {client} / العميل التالي: {client} | Previous client: {client} / Next client: {client} | הלקוח הקודם: {client} / הלקוח הבא: {client} |
+| clientBooks.position | {a} من {b} | {a} of {b} | {a} מתוך {b} |
 
 Arabic plurals ({n} إيصالات / عملاء) go through the existing plural helper (`tp`), as `desk.overdueBills` does. Every Arabic string above goes through `arabic-copy-pass` before a builder uses it; English through `/slopmonster`.
 
@@ -257,3 +259,53 @@ Arabic plurals ({n} إيصالات / عملاء) go through the existing plural 
 ## 10. QA scenario mapping (§22)
 
 Scenario 4 (record for a client) = F1 + F2 + F6; 5 (write limits) = F1 edges; 6 (writing off) = F6 + F1 edge; 7 (link and bill) = F3; 8 (office books) = F5; 2 (manager per client) = F4 + F1 no-permission edge.
+
+---
+
+## 11. Refined A (after Basel's pick)
+
+**Next-client arrows in the band** (portal and phone):
+- **Order:** the desk's current list: the active filter (All / My clients; a staff member's own clients), search and sort, in the order the rows were on screen when the book was opened. Stepping never reaches a client the person can't open, so the no-permission edge can't happen through the arrows.
+- **Ends:** stop at the ends, never wrap. The arrow at the end is disabled (35% opacity, not removed, so the band doesn't shift). Wrapping from the last client to the first is a silent jump with no spatial meaning, and a clerk going down the list needs to know when it is finished.
+- **Position:** «4 من 12» / "4 of 12" between the arrows (data, allowed by the minimal-copy rule). It answers "where am I in the list" without the list.
+- **Labels:** each arrow's accessible name and tooltip name the target («العميل التالي: صيدلية النور»), so hovering tells where it goes.
+- **Keyboard:** Alt + the reading-direction arrow steps (in Arabic Alt+← is next). Only in a book with no drawer open.
+- **What stepping keeps:** the section (Expenses) and the month; it closes the switcher, Manager drawer and any drawer. Back returns to the desk with the client you finished on flashed, not the one you started on.
+- **Phone:** the same arrows and position sit at the band's end, Back at its start. No swipe between clients: a horizontal swipe from the edge is the system back gesture on iOS, and a swipe in the middle fights the list's own row swipes.
+
+The A/B/C switcher stays; A is marked «اختيار باسل · 11 كانون الأول» and its tab carries ✓.
+
+## 12. Apple-design pass on A
+
+Each finding names its principle. **Applied** = changed in `wireframes.html`. **For the build** = goes into the build tickets. **For moments** = goes to the moments-designer.
+
+| # | Finding | Principle | Action |
+|---|---|---|---|
+| AD1 | Chevrons were Latin-direction in Arabic: Back «‹ دفاتر العملاء» pointed into the page. In RTL, Back now points to the start (›) and forward links to the end (‹), across the band, the phone nav, Team › and Open in office books ›. | Familiarity; "RTL is designed, not mirrored" (ux-architect 7); Spatial consistency | Applied |
+| AD2 | The arrows stop at the ends instead of wrapping. | Rubber-banding / soft boundaries (§9 of the skill): a boundary should be felt, not teleported through | Applied |
+| AD3 | Position «4 من 12» in the band. | Wayfinding: where am I, what's there | Applied |
+| AD4 | Arrow labels name the target client. | Accessibility; direct, specific labels | Applied |
+| AD5 | Band controls were 40px tall; now 44px, with arrows 44×44. | Accessibility (44pt targets) | Applied |
+| AD6 | Press feedback on pointer-down for rows, band buttons, phone rows (scale 0.97 in 100ms); none under reduced motion. | Response: feedback on press, not release; Reduced motion | Applied (wireframe), and the builder uses the existing `--m-press-scale`/`--m-dur-press` tokens |
+| AD7 | Alt+arrow stepping on the desktop. | Flexibility: the desktop is for deep work with keyboard and pointer | Applied |
+| AD8 | Stepping or Back must never lose a half-typed expense: arrows are covered by the drawer's scrim while a drawer is open, and the drawer should keep its draft if the person closes it by mistake (check what `ExpenseDrawer` does today). | Interruptibility; Agency + forgiveness | Applied (scrim) / for the build (draft) |
+| AD9 | The book should open from its row and Back return to it (the band grows from the row; Back shrinks to it), and a step slides the book in from the side of the arrow pressed, critically damped spring (damping 1.0, response ~0.35), cross-fade under reduced motion. | Spatial consistency (enter and exit on the same path); Behaviour over animation (springs); Reduced motion | For moments: `[D? motion: book opens from row / steps from arrow side]` |
+| AD10 | The band is opaque ink, while the rest of the chrome is glass. Keep it opaque: it is the heavier material that marks a different place (someone else's books), and the translucent chip would let the office's own context show through. | Materials & depth: heavier material separates structural regions | Kept, recorded |
+| AD11 | The switcher popover (▾ on the name) should scale from its trigger, not from the page centre. | Spatial consistency (anchor to source) | For the build (`transform-origin` on the trigger) |
+| AD12 | Save confirmation is the row flash only; the phone adds a light success haptic on the same frame as the flash, none on failure (the error banner speaks). | Multimodal feedback: causality, harmony, utility | For moments: `[D? haptic: expense saved]` |
+| AD13 | A read-only client reached by the arrows loses the Record button, which moves the band's layout. Keep the toolbar's height fixed so stepping between writable and read-only clients doesn't jump. | Craft; Spatial consistency | For the build |
+| AD14 | The theme toggle changes all colours at once. Ease dark↔light (no abrupt brightness jump). | Reduced motion and accessibility (§14) | For the build (follows the portal's existing theme change) |
+
+## 13. Changes since Basel saw it
+
+1. **A now has the ‹ › next-client arrows** in the band on the portal and the phone (he asked for this), between Back and the client's name, with «4 من 12». They follow the desk's current filter and order and stop at the ends (my call; he saw B's arrows, which wrapped).
+2. **Chevrons point in the reading direction in Arabic.** Back reads «› دفاتر العملاء» in Arabic and «‹ Client books» in English; forward links (Team, Open in office books) the other way. In what he saw, every chevron pointed left.
+3. **Band buttons are 44px**, the arrows are named for the client they go to, and Alt+arrow steps on the desktop.
+4. **Press feedback** on rows and band buttons, off under reduced motion.
+5. A's card is marked as his pick, and its cost line now says the list is out of sight while in a book, with the arrows as the way across. Nothing else in A changed: the desk table, Fees, Team, office books, client-owner screens and states are as he saw them.
+
+## 14. Hand-off to the moments-designer
+
+- **State inventory:** §4 (unchanged by the refinement, plus: the band's arrows have first / middle / last / single-client states; single client hides them).
+- **Placeholders:** §8, plus `[D? motion: book opens from row / steps from arrow side]` (AD9) and `[D? haptic: expense saved]` (AD12).
+- **Wireframe:** `wireframes.html`, alternative A (the other two stay for reference).
