@@ -85,7 +85,7 @@ describe('MUT-461 the account view', () => {
     });
     const personal = await personalOf(h, p.id);
     expect(account.profiles).toEqual([
-      expect.objectContaining({ id: personal, role: 'OWNER', personal: true, owned: true, firmEnabledAt: null, firmRequestedAt: null, billing: expect.objectContaining({ state: expect.any(String), source: expect.any(String) }) }),
+      expect.objectContaining({ id: personal, role: 'OWNER', personal: true, owned: true, billing: expect.objectContaining({ state: expect.any(String), source: expect.any(String) }) }),
     ]);
     // The view never carries a credential or a link.
     expect(JSON.stringify(account)).not.toMatch(/passwordHash|setup#|tokenDigest/);

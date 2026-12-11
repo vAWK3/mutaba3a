@@ -216,8 +216,6 @@ export function accountActions(options: AccountActionOptions) {
       role: membership.role,
       personal: organization.personalOwnerUserId === user.id,
       owned: profileOwnerOf(organization) === user.id,
-      firmEnabledAt: organization.firmEnabledAt?.toISOString() ?? null,
-      firmRequestedAt: organization.firmRequestedAt?.toISOString() ?? null,
       billing: serializeEntitlement(entitlements.get(organization.id)!),
     }));
     return {

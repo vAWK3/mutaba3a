@@ -69,7 +69,6 @@ function portal({ path = '/operator/usage', extra = {} as Record<string, Handler
   const api = stubApi({
     'GET /v1/me': () => ok(operator()),
     'GET /v1/operator/signup-reviews': () => ok({ data: [], nextCursor: null, stepUpUntil }),
-    'GET /v1/operator/firm-requests': () => ok({ data: [], nextCursor: null, stepUpUntil }),
     'GET /v1/operator/usage/overview': (req) => ok(req.url.searchParams.get('month') === '2026-10' ? { ...overview(stepUpUntil), month: '2026-10', plans: [] } : overview(stepUpUntil)),
     'GET /v1/operator/usage/people': () => ok(people),
     'GET /v1/operator/usage/routes': () => ok(routes),
@@ -158,7 +157,6 @@ describe('Operator › Usage (MUT-735)', () => {
     stubApi({
       'GET /v1/me': () => ok(operator('ar')),
       'GET /v1/operator/signup-reviews': () => ok({ data: [], nextCursor: null, stepUpUntil: FRESH }),
-      'GET /v1/operator/firm-requests': () => ok({ data: [], nextCursor: null, stepUpUntil: FRESH }),
       'GET /v1/operator/usage/overview': () => ok(overview()),
     });
     renderPortal('/operator/usage');

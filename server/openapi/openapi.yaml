@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.383.0-mut959
+  version: 1.384.0-mut960
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -656,6 +656,8 @@ components:
           type: boolean
         team:
           type: boolean
+        business:
+          type: boolean
         managedInMalafat:
           type: boolean
         role:
@@ -779,6 +781,7 @@ components:
         - version
         - firm
         - team
+        - business
         - managedInMalafat
         - role
         - requireApproval
@@ -19024,19 +19027,6 @@ components:
         - uncategorizedExpenses
         - deletedCategories
         - preset
-    FirmRequestResponse:
-      type: object
-      properties:
-        firmRequest:
-          type: object
-          properties:
-            requestedAt:
-              type: string
-              format: date-time
-          required:
-            - requestedAt
-      required:
-        - firmRequest
     RemoveProfileOwnerResponse:
       type: object
       properties:
@@ -25023,30 +25013,7 @@ components:
       allOf:
         - $ref: "#/components/schemas/Organization"
         - type: object
-          properties:
-            firm:
-              $ref: "#/components/schemas/OrganizationFirm"
-          required:
-            - firm
-    OrganizationFirm:
-      type: object
-      properties:
-        enabledAt:
-          type: string
-          nullable: true
-          format: date-time
-        requestedAt:
-          type: string
-          nullable: true
-          format: date-time
-        requestedByUserId:
-          type: string
-          nullable: true
-          format: uuid
-      required:
-        - enabledAt
-        - requestedAt
-        - requestedByUserId
+          properties: {}
     CreateOrganizationRequest:
       type: object
       properties:
@@ -25655,45 +25622,6 @@ components:
         - bySource
         - recheck
       description: "MUT-255: how often people change what the receipt reader suggested. Counts only, across every profile."
-    FirmRequestList:
-      type: object
-      properties:
-        data:
-          type: array
-          items:
-            $ref: "#/components/schemas/FirmRequest"
-        nextCursor:
-          type: string
-          nullable: true
-      required:
-        - data
-        - nextCursor
-    FirmRequest:
-      type: object
-      properties:
-        organizationId:
-          type: string
-          format: uuid
-        name:
-          type: string
-        requestedAt:
-          type: string
-          format: date-time
-        requestedByUserId:
-          type: string
-          format: uuid
-        requestedByEmail:
-          type: string
-          nullable: true
-        owned:
-          type: boolean
-      required:
-        - organizationId
-        - name
-        - requestedAt
-        - requestedByUserId
-        - requestedByEmail
-        - owned
     OperatorMalafatDelegation:
       type: object
       properties:
@@ -26613,14 +26541,6 @@ components:
                     type: boolean
                   owned:
                     type: boolean
-                  firmEnabledAt:
-                    type: string
-                    nullable: true
-                    format: date-time
-                  firmRequestedAt:
-                    type: string
-                    nullable: true
-                    format: date-time
                   billing:
                     $ref: "#/components/schemas/BillingEntitlement"
                 required:
@@ -26629,8 +26549,6 @@ components:
                   - role
                   - personal
                   - owned
-                  - firmEnabledAt
-                  - firmRequestedAt
                   - billing
             signupDomain:
               type: object
@@ -26876,66 +26794,6 @@ components:
       required:
         - grant
         - revoked
-    OperatorFirmRequestList:
-      allOf:
-        - $ref: "#/components/schemas/FirmRequestList"
-        - type: object
-          properties:
-            stepUpUntil:
-              type: string
-              nullable: true
-              format: date-time
-          required:
-            - stepUpUntil
-    OperatorFirmRequestDetail:
-      type: object
-      properties:
-        request:
-          $ref: "#/components/schemas/FirmRequest"
-        members:
-          type: array
-          items:
-            type: object
-            properties:
-              userId:
-                type: string
-                format: uuid
-              email:
-                type: string
-              displayName:
-                type: string
-              role:
-                type: string
-                enum:
-                  - OWNER
-                  - BOOKKEEPER
-                  - SUBMITTER
-              status:
-                $ref: "#/components/schemas/UserStatus"
-            required:
-              - userId
-              - email
-              - displayName
-              - role
-              - status
-        stepUpUntil:
-          type: string
-          nullable: true
-          format: date-time
-      required:
-        - request
-        - members
-        - stepUpUntil
-    OperatorEnableFirmRequest:
-      type: object
-      properties:
-        ownerUserIds:
-          type: array
-          items:
-            type: string
-            format: uuid
-          maxItems: 50
-      additionalProperties: false
     OperatorUsageOverview:
       type: object
       properties:
@@ -54364,68 +54222,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
-  /v1/profiles/{profileId}/firm-request:
-    post:
-      tags:
-        - Profiles
-      summary: Ask for firm features on a Business profile you own
-      description: "MUT-300 (ADR-099): records the request for an operator, who turns firm features on in place: the profile stays yours. Idempotent: a repeat answers with the first request. Refused on your built-in personal profile (409 CONFLICT, details.reason PERSONAL_PROFILE), on a profile typed PERSONAL (NOT_BUSINESS) and once firm features are on (ALREADY_FIRM)."
-      security:
-        - session: []
-        - deviceSession: []
-      parameters:
-        - schema:
-            type: string
-            format: uuid
-          required: true
-          name: profileId
-          in: path
-        - schema:
-            type: string
-            minLength: 8
-            maxLength: 128
-            description: Client-generated key, unique per operation attempt (plan §14.2).
-          required: true
-          description: Client-generated key, unique per operation attempt (plan §14.2).
-          name: idempotency-key
-          in: header
-      responses:
-        "202":
-          description: Requested (now or earlier)
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/FirmRequestResponse"
-        "401":
-          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "403":
-          description: "READ_ONLY_PROFILE with details.reason NOT_OWNER: a profile the caller belongs to but does not own"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "404":
-          description: No such entity in this organization
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "409":
-          description: Conflict; `details.reason` says which (see the API description)
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "429":
-          description: Rate limited
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/profiles/{profileId}/owners/{userId}:
     delete:
       tags:
@@ -60794,8 +60590,8 @@ paths:
     patch:
       tags:
         - Admin
-      summary: Turn firm features on or off (MUT-300)
-      description: "Enabling works in place (ADR-099, MUT-300 eng review D4): an owned Business profile stays owned and its owner becomes OWNER; an operator firm needs `ownerUserIds` (422 without), each already a member (409 CONFLICT, details.reason NOT_A_MEMBER). Every other member becomes BOOKKEEPER, and a pending request is cleared. Disabling keeps roles. The same state again changes nothing. Refused on the built-in personal profile (409 PERSONAL_PROFILE) and on an owned Personal profile (409 NOT_BUSINESS)."
+      summary: Turn a profile’s team on or off, for scripts and QA seeds (MUT-300, MUT-960)
+      description: MUT-960 (ADR-512) retired the firm flag; `firmEnabled` is now the team switch. On an owned Business profile it grants or revokes the owner’s `team_access` (which opens a team on every Business profile they own) and its owner and co-owners stay OWNER; an operator firm (always a team) needs `ownerUserIds` (422 without), each already a member (409 CONFLICT, details.reason NOT_A_MEMBER). Enabling makes every other member BOOKKEEPER; disabling keeps roles. The same state again changes nothing. Refused on the built-in personal profile (409 PERSONAL_PROFILE) and on an owned Personal profile (409 NOT_BUSINESS).
       security:
         - adminToken: []
       parameters:
@@ -61036,40 +60832,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
-  /admin/v1/organizations/{organizationId}/firm-request:
-    delete:
-      tags:
-        - Admin
-      summary: Decline a pending request for firm features (MUT-300)
-      description: Clears the request (eng review D6), audited firm.request_declined. The owner sees the offer again and may ask again. 404 when nothing is pending.
-      security:
-        - adminToken: []
-      parameters:
-        - schema:
-            type: string
-            format: uuid
-          required: true
-          name: organizationId
-          in: path
-      responses:
-        "200":
-          description: Declined
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/OrganizationResponse"
-        "401":
-          description: Missing or invalid admin token
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "404":
-          description: Unknown organization, or no pending request
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
   /admin/v1/receipts/edit-rates:
     get:
       tags:
@@ -61102,44 +60864,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ReceiptEditRates"
-        "401":
-          description: Missing or invalid admin token
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "422":
-          description: Validation failed
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-  /admin/v1/firm-requests:
-    get:
-      tags:
-        - Admin
-      summary: List pending requests for firm features, oldest first (MUT-300)
-      security:
-        - adminToken: []
-      parameters:
-        - schema:
-            type: integer
-            nullable: true
-          required: false
-          name: limit
-          in: query
-        - schema:
-            type: string
-          required: false
-          name: cursor
-          in: query
-      responses:
-        "200":
-          description: Pending requests
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/FirmRequestList"
         "401":
           description: Missing or invalid admin token
           content:
@@ -63182,192 +62906,6 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: Unknown feature (VALIDATION_FAILED, details.field feature)
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-  /v1/operator/firm-requests:
-    get:
-      tags:
-        - Operator
-      summary: Pending requests for firm features, oldest first, as the admin list, plus when the step-up lapses (MUT-462)
-      security:
-        - session: []
-      parameters:
-        - schema:
-            type: integer
-            nullable: true
-          required: false
-          name: limit
-          in: query
-        - schema:
-            type: string
-          required: false
-          name: cursor
-          in: query
-      responses:
-        "200":
-          description: Pending requests
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/OperatorFirmRequestList"
-        "401":
-          description: Not signed in
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "403":
-          description: 'CROSS_SITE_REQUEST; or, on a write, RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first'
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "404":
-          description: Not an operator (or, on a decision, no review for this user)
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "422":
-          description: Validation failed
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-  /v1/operator/firm-requests/{organizationId}:
-    get:
-      tags:
-        - Operator
-      summary: One pending request and the profile’s members, to name its owners (MUT-462)
-      security:
-        - session: []
-      parameters:
-        - schema:
-            type: string
-            format: uuid
-          required: true
-          name: organizationId
-          in: path
-      responses:
-        "200":
-          description: The request and its members
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/OperatorFirmRequestDetail"
-        "401":
-          description: Not signed in
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "403":
-          description: 'CROSS_SITE_REQUEST; or, on a write, RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first'
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "404":
-          description: "Not an operator, or NOT_FOUND with details.reason FIRM_REQUEST_NOT_FOUND: nothing pending on this profile"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-  /v1/operator/firm-requests/{organizationId}/enable:
-    post:
-      tags:
-        - Operator
-      summary: "Turn firm features on for a pending request: the named owners become OWNER, everyone else BOOKKEEPER (MUT-462)"
-      description: "As PATCH /admin/v1/organizations/{id} with firmEnabled true: an owned Business profile is enabled in place and keeps its owners (`ownerUserIds` is not needed); an operator firm needs at least one, each already a member."
-      security:
-        - session: []
-      parameters:
-        - schema:
-            type: string
-            format: uuid
-          required: true
-          name: organizationId
-          in: path
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/OperatorEnableFirmRequest"
-      responses:
-        "200":
-          description: Enabled
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/OrganizationResponse"
-        "401":
-          description: Not signed in
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "403":
-          description: 'CROSS_SITE_REQUEST; or, on a write, RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first'
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "404":
-          description: "Not an operator, or NOT_FOUND with details.reason FIRM_REQUEST_NOT_FOUND: nothing pending on this profile"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "409":
-          description: CONFLICT with details.reason PERSONAL_PROFILE, NOT_BUSINESS or NOT_A_MEMBER
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "422":
-          description: Validation failed, or an operator firm with no owner named (details.field ownerUserIds)
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-  /v1/operator/firm-requests/{organizationId}/decline:
-    post:
-      tags:
-        - Operator
-      summary: "Decline a pending request for firm features: the profile stays as it was, and the owner may ask again (MUT-462)"
-      security:
-        - session: []
-      parameters:
-        - schema:
-            type: string
-            format: uuid
-          required: true
-          name: organizationId
-          in: path
-      responses:
-        "200":
-          description: Declined
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/OrganizationResponse"
-        "401":
-          description: Not signed in
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "403":
-          description: 'CROSS_SITE_REQUEST; or, on a write, RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first'
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "404":
-          description: "Not an operator, or NOT_FOUND with details.reason FIRM_REQUEST_NOT_FOUND: nothing pending on this profile"
           content:
             application/json:
               schema:

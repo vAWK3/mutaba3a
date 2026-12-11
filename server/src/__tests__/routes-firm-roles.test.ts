@@ -214,7 +214,7 @@ describe('PUT /admin/v1/organizations/{organizationId}/members/{userId}/role (R7
     expect(events[0]).toMatchObject({ actorType: 'ADMIN', metadata: { from: 'BOOKKEEPER', to: 'OWNER' } });
   });
 
-  it('keeps the last OWNER (409 LAST_OWNER) and refuses where roles don’t apply (409 NOT_FIRM)', async () => {
+  it('keeps the last OWNER (409 LAST_OWNER), still after the switch is turned off: an operator firm always has a team (MUT-960)', async () => {
     const { h, firm, rana } = await setup();
     const last = await putRole(h, firm.id, rana.userId, 'BOOKKEEPER');
     expect(last.status).toBe(409);
@@ -222,7 +222,7 @@ describe('PUT /admin/v1/organizations/{organizationId}/members/{userId}/role (R7
     expect((await h.app.request(`/admin/v1/organizations/${firm.id}`, json({ firmEnabled: false }, admin, 'PATCH'))).status).toBe(200);
     const off = await putRole(h, firm.id, rana.userId, 'SUBMITTER');
     expect(off.status).toBe(409);
-    expect((await read(off)).error.details).toMatchObject({ reason: 'NOT_FIRM' });
+    expect((await read(off)).error.details).toMatchObject({ reason: 'LAST_OWNER' });
   });
 
   it('answers 404 for someone who isn’t a member, 422 for an unknown role, and needs the admin token', async () => {

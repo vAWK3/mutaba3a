@@ -64,7 +64,7 @@ export function describeLedgerStoreStatementConfirmContract(name: string, makeSt
     it('MUT-1200: refuses an expense row dated in a closed month with PeriodClosed and writes nothing; income, link and skip rows are never locked', async () => {
       const store = await makeStore();
       const s = await setup(store);
-      await store.organizations.setFirm(s.a.id, { enabled: true, ownerUserIds: [s.user.id] }, at(4), { actorId: null, requestId: null });
+      await store.organizations.setTeam(s.a.id, { enabled: true, ownerUserIds: [s.user.id] }, at(4), { actorId: null, requestId: null });
       const linked = await store.expenses.create({ organizationId: s.a.id, occurredOn: '2026-11-02', amountMinor: 900n, currency: 'ILS', title: 'Lunch', vendor: null, categoryId: null, customerId: null, projectId: null, notes: null, createdByUserId: s.user.id, vatTreatment: null, vatRateBasisPoints: null, netMinor: null, vatMinor: null, allocationNumber: null }, at(4));
       expect(await store.organizations.closeMonth(s.a.id, '2026-09', null, at(5), { actorId: s.user.id, requestId: null })).toMatchObject({ kind: 'closed' });
       const before = (await liveExpenses(store, s.a.id)).length;
@@ -97,7 +97,7 @@ export function describeLedgerStoreStatementConfirmContract(name: string, makeSt
       expect((await store.bankStatementReads.confirm(input(s, [inB({ kind: 'link', rowKeySha256: hash('x'), expenseId: mineInA.id })]))).kind).toBe('link_gone');
 
       // B is closed through 2026-11: the whole Confirm is refused, nothing is written in A either.
-      await store.organizations.setFirm(b.id, { enabled: true, ownerUserIds: [s.user.id] }, at(4), { actorId: null, requestId: null });
+      await store.organizations.setTeam(b.id, { enabled: true, ownerUserIds: [s.user.id] }, at(4), { actorId: null, requestId: null });
       expect(await store.organizations.closeMonth(b.id, '2026-11', null, at(5), { actorId: s.user.id, requestId: null })).toMatchObject({ kind: 'closed' });
       await expect(store.bankStatementReads.confirm(input(s, [expenseEntry('a'), inB(expenseEntry('b', { occurredOn: '2026-11-03' }))]))).rejects.toBeInstanceOf(PeriodClosed);
       expect(await liveExpenses(store, s.a.id)).toHaveLength(1);

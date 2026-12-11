@@ -59,10 +59,11 @@ const plain = (item: ReceiptListItem): ExpenseReceipt => {
 
 const categories = { items: [{ id: GROCERIES, name: 'Groceries', color: null, archived: false, version: 1, createdAt: '', updatedAt: '' }] };
 
+/** `firm`: a business profile with a team (MUT-960: the VAT and allocation fields follow `business`). */
 function portal(path: string, world: { receipts?: ReceiptListItem[]; counts?: Handler; routes?: Record<string, Handler>; writable?: boolean; firm?: boolean } = {}) {
   const items = world.receipts ?? [];
   const routes: Record<string, Handler> = {
-    'GET /v1/me': () => ok(me([profile({ access: { payments: 'read', expenses: 'read-write', capture: 'read-write' }, firm: world.firm ?? false })])),
+    'GET /v1/me': () => ok(me([profile({ access: { payments: 'read', expenses: 'read-write', capture: 'read-write' }, firm: world.firm ?? false, business: world.firm ?? false })])),
     ...emptyProfileRoutes(),
     'GET /v1/expense-categories': () => ok(categories),
     'GET /v1/vendors': () => ok({ items: [] }),
@@ -846,7 +847,7 @@ describe('AI reading in the review (MUT-1011)', () => {
   const aiMe =
     (receiptAi: unknown, agreed = true) =>
     () =>
-      ok({ ...me([profile({ access: { payments: 'read', expenses: 'read-write', capture: 'read-write' }, firm: false })]), consents: agreed ? [AGREED] : [{ ...AGREED, answer: null, ask: true }], ...(receiptAi ? { receiptAi } : {}) });
+      ok({ ...me([profile({ access: { payments: 'read', expenses: 'read-write', capture: 'read-write' }, firm: false, business: false })]), consents: agreed ? [AGREED] : [{ ...AGREED, answer: null, ask: true }], ...(receiptAi ? { receiptAi } : {}) });
   /** OCR found a total and a date but no vendor. */
   const gap = { readerVersion: 'server-ocr-1', date: ocr('2026-10-24'), totalMinor: ocr('8420'), currency: ocr('ILS') };
 

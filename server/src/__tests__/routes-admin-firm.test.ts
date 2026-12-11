@@ -6,11 +6,9 @@ import { MemoryLedgerStore } from '../repositories/memory.js';
 import { provisionUser } from './helpers/provision.js';
 
 /**
- * MUT-300: the operator side of the firm switch. PATCH
- * /admin/v1/organizations/{id} turns firm features on in place (an owned
- * Business profile stays owned, D4) or off; DELETE …/firm-request declines a
- * pending request (D6); GET /admin/v1/firm-requests lists the pending ones.
- * Each change is audited; the same state twice is a no-op.
+ * MUT-300, MUT-960: the operator's team switch, kept for scripts and QA seeds. PATCH /admin/v1/organizations/{id}
+ * grants or revokes an owned Business profile's owner's `team_access` (the profile stays owned, D4), or names an
+ * operator firm's owners. Each change is audited; the same state twice is a no-op. The firm request is gone.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Loose = any;
@@ -80,7 +78,9 @@ describe('PATCH /admin/v1/organizations/{organizationId} (AC1)', () => {
     const res = await enable(h, profile.id);
     expect(res.status).toBe(200);
     const body = await read(res);
-    expect(body.organization).toMatchObject({ id: profile.id, ownerUserId: u.userId, profileType: 'BUSINESS', firm: { enabledAt: NOW.toISOString(), requestedAt: null, requestedByUserId: null } });
+    expect(body.organization).toMatchObject({ id: profile.id, ownerUserId: u.userId, profileType: 'BUSINESS' });
+    expect(body.organization).not.toHaveProperty('firm');
+    expect(await h.store.features.activeFor(u.userId)).toContain('team_access');
     expect(await h.store.memberships.find(u.userId, profile.id)).toMatchObject({ role: 'OWNER' });
     expect(await firmActions(h, profile.id)).toEqual(['firm.enabled']);
   });
@@ -134,7 +134,7 @@ describe('PATCH /admin/v1/organizations/{organizationId} (AC1)', () => {
     expect((await enable(h, profile.id)).status).toBe(200);
     const off = await enable(h, profile.id, { firmEnabled: false });
     expect(off.status).toBe(200);
-    expect((await read(off)).organization.firm.enabledAt).toBeNull();
+    expect(await h.store.features.activeFor(u.userId)).not.toContain('team_access');
     expect((await enable(h, profile.id, { firmEnabled: false })).status).toBe(200);
     expect(await h.store.memberships.find(u.userId, profile.id)).toMatchObject({ role: 'OWNER' });
     expect(await firmActions(h, profile.id)).toEqual(['firm.enabled', 'firm.disabled']);
@@ -156,46 +156,5 @@ describe('PATCH /admin/v1/organizations/{organizationId} (AC1)', () => {
     const granted = await h.app.request(`/admin/v1/users/${nour.userId}/memberships`, json({ organizationId: firm.id }, admin));
     expect(granted.status).toBe(201);
     expect((await read(granted)).membership).toMatchObject({ organizationId: firm.id, role: 'BOOKKEEPER' });
-  });
-});
-
-describe('DELETE /admin/v1/organizations/{organizationId}/firm-request (D6)', () => {
-  it('declines a pending request, audited; the owner sees the offer again and may re-request', async () => {
-    const h = harness();
-    const { u, profile } = await ownedBusiness(h);
-    await h.app.request(`/v1/profiles/${profile.id}/firm-request`, json({}, u.me(idem())));
-    const res = await h.app.request(`/admin/v1/organizations/${profile.id}/firm-request`, { method: 'DELETE', headers: admin });
-    expect(res.status).toBe(200);
-    expect((await read(res)).organization.firm).toEqual({ enabledAt: null, requestedAt: null, requestedByUserId: null });
-    const mine = (await read(await h.app.request('/v1/me', { headers: u.me() }))).profiles.find((p: { id: string }) => p.id === profile.id);
-    expect(mine).toMatchObject({ firm: false, firmRequestedAt: null });
-    expect((await h.app.request(`/v1/profiles/${profile.id}/firm-request`, json({}, u.me(idem())))).status).toBe(202);
-    expect(await firmActions(h, profile.id)).toEqual(['firm.requested', 'firm.request_declined', 'firm.requested']);
-  });
-
-  it('answers 404 when nothing is pending', async () => {
-    const h = harness();
-    const { profile } = await ownedBusiness(h);
-    expect((await h.app.request(`/admin/v1/organizations/${profile.id}/firm-request`, { method: 'DELETE', headers: admin })).status).toBe(404);
-  });
-});
-
-describe('GET /admin/v1/firm-requests', () => {
-  it('lists pending requests oldest first with the requester’s email, paging with a cursor', async () => {
-    const h = harness();
-    const a = await ownedBusiness(h);
-    const b = await ownedBusiness(h);
-    const c = await ownedBusiness(h);
-    for (const [i, x] of [a, b, c].entries()) {
-      h.clock.now = new Date(NOW.getTime() + i * 60_000);
-      await h.app.request(`/v1/profiles/${x.profile.id}/firm-request`, json({}, x.u.me(idem())));
-    }
-    await enable(h, b.profile.id);
-    const first = await read(await h.app.request('/admin/v1/firm-requests?limit=1', { headers: admin }));
-    expect(first.data).toEqual([{ organizationId: a.profile.id, name: 'Studio', requestedAt: NOW.toISOString(), requestedByUserId: a.u.userId, requestedByEmail: a.u.email, owned: true }]);
-    expect(first.nextCursor).toEqual(expect.any(String));
-    const second = await read(await h.app.request(`/admin/v1/firm-requests?limit=1&cursor=${first.nextCursor}`, { headers: admin }));
-    expect(second.data.map((r: { organizationId: string }) => r.organizationId)).toEqual([c.profile.id]);
-    expect(second.nextCursor).toBeNull();
   });
 });

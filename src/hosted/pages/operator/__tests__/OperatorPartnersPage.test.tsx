@@ -76,7 +76,6 @@ function portal(extra: Record<string, Handler> = {}, who: Me = operator()) {
   const api = stubApi({
     'GET /v1/me': () => ok(who),
     'GET /v1/operator/signup-reviews': () => ok({ data: [], nextCursor: null, stepUpUntil: FRESH }),
-    'GET /v1/operator/firm-requests': () => ok({ data: [], nextCursor: null, stepUpUntil: FRESH }),
     'GET /v1/operator/partners': () => ok(report),
     'GET /v1/operator/partner-terms': () => ok(draftTerms),
     [`GET /v1/operator/partners/${SAMIR}/referrals`]: () => ok(referrals),

@@ -1143,16 +1143,6 @@
         "coOwned": "פרופיל המשותף עם בעלים נוספים נשאר עסקי.",
         "billTermDays": "0 עד 365"
       },
-      "firm": {
-        "title": "שימוש בפרופיל לעסק",
-        "body": "כלים לניהול ספרי העסק עם הצוות.",
-        "request": "בקשת תכונות עסק",
-        "requesting": "שולח בקשה…",
-        "requested": "התבקש ב-{date}.",
-        "error": "הבקשה לא עברה. נסו שוב.",
-        "requestedBy": "התבקש על ידי {name} ב-{date}.",
-        "requestedByYou": "נשלח ב-{date}."
-      },
       "owners": {
         "title": "בעלים",
         "you": "אני",
@@ -2889,8 +2879,6 @@
         "signups": "הרשמות",
         "signupsCount": "הרשמות · {count}",
         "accounts": "חשבונות",
-        "firms": "עסקים",
-        "firmsCount": "עסקים · {count}",
         "you": "ההגדרות שלי",
         "usage": "שימוש",
         "partners": "שותפים",
@@ -3107,8 +3095,6 @@
           "SUBMITTER": "מזין"
         },
         "personal": "אישי",
-        "firm": "עסק",
-        "firmRequested": "התבקשו תכונות עסק",
         "billingState": {
           "ACTIVE": "פעיל",
           "GRACE": "תקופת חסד",
@@ -3227,32 +3213,6 @@
           "label": "צוות",
           "sub": "אפשר להזמין אנשים לעסקים שלו עם תפקיד.",
           "confirmOff": "{email} לא יוכל להזמין אף אחד חדש."
-        }
-      },
-      "firms": {
-        "listLabel": "בקשות לעסקים",
-        "emptyTitle": "אין בקשות לעסקים",
-        "emptyBody": "כשבעלים מבקש תכונות עסק, הבקשה מופיעה כאן.",
-        "requestedBy": "התבקש על ידי",
-        "owned": "פרופיל עסק פרטי",
-        "operatorFirm": "עסק עם חברים",
-        "enable": "הפעלה",
-        "enableWithPasskey": "הפעלה עם מפתח גישה",
-        "decline": "דחייה",
-        "declineWithPasskey": "דחייה עם מפתח גישה",
-        "ownersLabel": "בעלים",
-        "confirmEnable": "ל-{name} יתווספו תכונות עסק. בעלים: {owners}. כל השאר יהפכו למנהלי חשבונות.",
-        "confirmEnableOwned": "ל-{name} יתווספו תכונות עסק. הבעלים נשארים כמו שהם ({owners}), וכל השאר יהפכו למנהלי חשבונות.",
-        "confirmDecline": "{name} יישאר פרופיל רגיל. אפשר לבקש שוב.",
-        "enabled": "תכונות העסק הופעלו עבור {name}",
-        "declined": "הבקשה של {name} נדחתה",
-        "ownersRequired": "בחרו לפחות בעלים אחד.",
-        "notMember": "בעלים חייב להיות חבר בפרופיל הזה. קראו את הרשימה שוב ובחרו.",
-        "notBusiness": "רק פרופיל עסק יכול לקבל תכונות עסק.",
-        "memberStatus": {
-          "ACTIVE": "פעיל",
-          "DISABLED": "מושבת: לא יכול להיות בעלים",
-          "PENDING_REVIEW": "ממתין לבדיקה: לא יכול להיות בעלים"
         }
       },
       "you": {
