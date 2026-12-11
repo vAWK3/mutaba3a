@@ -55,11 +55,11 @@ describe('MailOffPage', () => {
     expect(await screen.findByRole('heading', { name: 'The monthly summary is on.' })).toBeInTheDocument();
   });
 
-  it('points at You › Notifications when the link no longer works', async () => {
+  it('points at Settings › Notifications when the link no longer works', async () => {
     hoisted.mailPreference.mockRejectedValue(new ApiError(404, 'NOT_FOUND' as never, 'This link no longer works', null, null, null));
     show();
     await userEvent.click(screen.getByRole('button', { name: 'Turn it off' }));
-    expect(await screen.findByText('This link no longer works. You can turn it off in You › Notifications.')).toBeInTheDocument();
+    expect(await screen.findByText('This link no longer works. You can turn it off in Settings › Notifications.')).toBeInTheDocument();
   });
 
   it('says so when the server can’t be reached, and lets the person try again', async () => {
@@ -73,7 +73,7 @@ describe('MailOffPage', () => {
   it('with no token at all, says the link doesn’t work', () => {
     hoisted.hash = '';
     show();
-    expect(screen.getByText('This link no longer works. You can turn it off in You › Notifications.')).toBeInTheDocument();
+    expect(screen.getByText('This link no longer works. You can turn it off in Settings › Notifications.')).toBeInTheDocument();
   });
 
   it('reads in Arabic', () => {
@@ -144,11 +144,11 @@ describe('MailOffPage for a reminder mail category', () => {
     expect(await screen.findByRole('heading', { name: 'Turned off: Product news' })).toBeInTheDocument();
   });
 
-  it('says the link no longer works on a 404, pointing at You › Notifications', async () => {
+  it('says the link no longer works on a 404, pointing at Settings › Notifications', async () => {
     hoisted.search = { mail: 'accountant-notices' };
     hoisted.categoryMailPreference.mockRejectedValue(new ApiError(404, 'NOT_FOUND', 'gone'));
     show();
     await userEvent.click(screen.getByRole('button', { name: 'Turn it off' }));
-    expect(await screen.findByText(/You › Notifications/)).toBeInTheDocument();
+    expect(await screen.findByText(/Settings › Notifications/)).toBeInTheDocument();
   });
 });
