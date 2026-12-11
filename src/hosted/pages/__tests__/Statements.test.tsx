@@ -63,7 +63,7 @@ function portal(path: string, world: { read?: StatementRead; list?: Handler; rou
     'GET /v1/expense-categories': () => ok({ items: [{ id: CAT, name: 'Groceries', color: null, archived: false, version: 1, createdAt: '', updatedAt: '' }] }),
     'GET /v1/receipts/counts': () => ok({ toReview: 0, filed: 0 }),
     'GET /v1/expenses/needs-receipt': () => ok(needsPage([])),
-    'GET /v1/bank-statements/reads': world.list ?? (() => ok({ items: [{ id: READ, status: current.status, failReason: null, pagesTotal: 2, pagesDone: 2, kind: 'card', accountTail: '4821', statementDate: '2026-12-02', rows: 4, expiresAt: '2026-12-10T00:00:00Z', createdAt: '2026-12-03T00:00:00Z' }] })),
+    'GET /v1/bank-statements/reads': world.list ?? (() => ok({ items: [{ id: READ, status: current.status, failReason: null, pagesTotal: 2, pagesDone: 2, kind: 'card', accountTail: '4821', statementDate: '2026-12-02', rows: 4, expiresAt: '2026-12-10T00:00:00Z', createdAt: '2026-12-03T00:00:00Z', paymentAccountId: null, periodFrom: null, periodTo: null, total: null, currency: null, hasFile: true }] })),
     [`GET /v1/bank-statements/reads/${READ}`]: () => ok(current),
     ...world.routes,
   };

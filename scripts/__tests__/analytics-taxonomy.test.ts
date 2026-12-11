@@ -220,6 +220,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.101.0': '00b2ca28f43f184f5770f8b434270ea48aeb68f6eb56a6e387c7e3667acfa542',
   // MUT-1358 (epic MUT-1369): statement_rows_moved (portal); statement_confirmed gains profiles. Renumbered from 2.99.0 onto mac-main's 2.101.0.
   '2.102.0': 'e1a7f074ed00baf006d674332edcc05284f802385fa15931a5026b26a58bbc23',
+  // MUT-1496 (epic MUT-1493): statement_view_changed, statement_file_opened, statement_preview_opened, statement_deleted (portal only).
+  '2.103.0': '7fdb244579ff294f5031267bedf9e5f6b229b3e1047e17c4306285dbed8eeda2',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -613,6 +615,11 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       statement_confirmed: ['portal', 'ios', 'android'],
       // MUT-1358 (epic MUT-1369): rows sent to another profile in a statement's review.
       statement_rows_moved: ['portal'],
+      // MUT-1496 (epic MUT-1493): the statements archive, portal only until the phone follows (MUT-1497).
+      statement_view_changed: ['portal'],
+      statement_file_opened: ['portal'],
+      statement_preview_opened: ['portal'],
+      statement_deleted: ['portal'],
       // MUT-1384 (epic MUT-1238): the support desk's three client events.
       support_ask_opened: ['portal', 'ios', 'android'],
       support_message_sent: ['portal', 'ios', 'android'],

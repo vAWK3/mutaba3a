@@ -1,5 +1,5 @@
 {
-  "version": "2.102.0",
+  "version": "2.103.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1049,6 +1049,31 @@
         "back": { "type": "integer", "description": "1 when the rows were sent back to the profile the statement was uploaded in, else 0." },
         "bulk": { "type": "integer", "description": "1 when moved from the selection's bar, else 0." },
         "suggested": { "type": "integer", "description": "1 when the person took the suggested profile (from their own vendor history), else 0." }
+      }
+    },
+    "statement_view_changed": {
+      "emitters": ["portal"],
+      "description": "MUT-1496 (epic MUT-1493): the person switched the Statements list between the table and the grid. Counts the change only.",
+      "properties": {
+        "view": { "type": "enum", "values": ["table", "grid"], "description": "The view chosen." }
+      }
+    },
+    "statement_file_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-1496: the person opened a statement's original file from the Statements list. Never the file, its name or its link.",
+      "properties": {
+        "place": { "type": "enum", "values": ["row", "drawer"], "description": "row = the Open file button on a row or card; drawer = the preview drawer." }
+      }
+    },
+    "statement_preview_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-1496: the person opened a statement's preview drawer from its thumbnail."
+    },
+    "statement_deleted": {
+      "emitters": ["portal"],
+      "description": "MUT-1496 (ADR-510): the person deleted a statement and its file. The entries made from it stay. Never an amount or a name.",
+      "properties": {
+        "source": { "type": "enum", "values": ["list", "drawer"], "description": "list = the row or card's confirm; drawer = the preview drawer's." }
       }
     },
     "needs_receipt_waived": {
