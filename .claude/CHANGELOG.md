@@ -3,6 +3,17 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-12 — Portal: work in a client's book, "Added by" for the client, the Sharing write switch (MUT-1728)
+- Why: epic MUT-1368 (ADR-512 d5; Basel 2026-12-11 picked wireframe A with the next-client arrows). Design Part II §16, §19; `mut-1368/ux.md` §4, §11–§15.
+- Client book (`ClientBookPage`): while the server publishes `canWrite` on the client rows (ACCOUNTANT_WRITE on) the header becomes the acting-for band (`ClientBookBand`: Back, ‹ › with «4 of 12», the client's name, a read-only chip when the owner turned writing off), Record expense opens the normal `ExpenseDrawer` on the client's profile, a row opens it in edit (Delete at the footer's start), the saved row flashes (`useSavedFlashRows`). `canWrite` absent keeps today's read-only header exactly. Income rows and the Customers part are not writable here yet (see gaps).
+- Arrows follow the desk's visible order (`useDeskOrder` stores it, `clientBookWriteRules.ts`), stop at the ends, Alt + the reading-direction arrow steps; Back flashes the row of the client finished on.
+- Closed month: the drawer's refusal gets «Reopen {month}» with a reason (`OfficeReopenNotice`, `officeReopen` on `ExpenseDrawer`).
+- Motion: `client-book-travel` (D2) as CSS on `settle` — the book rises on open and slides in from the pressed arrow's side on a step, a cross-fade under reduced motion (`officeBook.css`, `travel.ts`). The ink growing out of the row and the old book leaving are not built.
+- Client side: `OfficeWroteMark` (icon `office-wrote`, variant A, in the icon set) on rows the office wrote or amended (client book table, Expenses list) and «Added by / Edited by ‹office› · date 24-hour time» in the expense drawer; `writerOf` tells Added from Edited by the row's person. Sharing: «Can add and edit» switch per active office (`PUT /v1/profiles/{id}/accountants/{grantId}/write`, optimistic, undone on refusal).
+- i18n `hosted.officeBook.*` (ar drafts for Basel's review, en, he). No client analytics (the server emits `accountant_entry_*`, `accountant_write_switched`).
+- QA: `office-writes`, `office-write-limits`, `office-write-off` in `qa/features/portal/client-books.yaml`, specs in `qa/specs/portal/client-books.spec.ts`, stub `qa/support/officeWritesStub.ts`.
+- Tests: `clientBookWriteRules.test.ts`, `ClientBookWrite.test.tsx`, `OfficeWroteMark.test.tsx`, `AccountantWriteSwitch.test.tsx`.
+
 ## 2026-12-12 — Portal: issue documents on a Malafat firm, for Partners and Bookkeepers (MUT-727)
 - Why: epic MUT-713 (ADR-513; Basel 2026-12-11: layout A, Partners and Bookkeepers issue, branding comes from Malafat, missing items fixed in Malafat). Plan: `.claude/designs/mut-713-firm-invoicing.md`, `mut-713/ux.md`.
 - Who asks: `src/hosted/data/malafatFirm.ts` (`onMalafatFirm`, `mayAskOnMalafatFirm`: OWNER and BOOKKEEPER; `fixUrlOf`: https only). `invoicingWorthAsking`, `issuingEligible` (new), `invoicingAvailable`, the profile page's Invoicing row and `profilePageRows` let a Malafat firm's Partner or Bookkeeper ask the server; its 404 (MALAFAT_FIRM_ISSUING off) hides everything as before. A Submitter never asks.

@@ -12,7 +12,7 @@ import { PeriodDownloads } from '../../components/PeriodDownloads';
 import { EntriesTable, deskRow, type EntryRow } from '../../components/EntriesTable';
 import { Skeleton, Unreachable } from '../../components/QueryView';
 import { DecimalAmount } from '../../format/DecimalAmount';
-import { isClientGone, useClientBooks, useClientCategories, useClientEntries, useClientInvoices, useClientTotals, useForgetClient } from '../../data/clientBooksQueries';
+import { isClientGone, useRefreshClientBook, useClientBooks, useClientCategories, useClientEntries, useClientInvoices, useClientTotals, useForgetClient } from '../../data/clientBooksQueries';
 import { ReceiptEmailDrawer } from '../../components/ReceiptEmailDrawer';
 import { markEmailDoor } from '../../data/receiptEmailDoor';
 import { useReceiptEmail } from '../../data/receiptEmailQueries';
@@ -21,6 +21,11 @@ import { PAYROLL_FEATURE } from '../employees/employeeRules';
 import { useEmployees } from '../../data/payrollQueries';
 import { useMe } from '../../session/me';
 import { useBooksCheckAccess } from '../../data/booksCheckQueries';
+import { ExpenseDrawer } from '../../components/ExpenseDrawer';
+import { useSavedFlashRows } from '../../../lib/useSavedFlash';
+import { ClientBookBand } from './ClientBookBand';
+import { canWriteClient, readClientBookOrder, stepOf } from './clientBookWriteRules';
+import { takeBookTravel, type BookTravel } from './travel';
 import { ClientDocumentsGallery } from './ClientDocumentsGallery';
 import { ClientInvoices } from './ClientInvoices';
 import { ClientWithoutReceipt } from './ClientWithoutReceipt';
@@ -114,6 +119,20 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
   const [current] = useState(() => monthOfDate(new Date()));
   const period = periodOf(search, current);
   const profileId = client.profileId;
+  // MUT-1728: `canWrite` is published only while ACCOUNTANT_WRITE is on; absent keeps today's read-only book exactly.
+  const office = client.canWrite !== undefined;
+  const writes = canWriteClient(client);
+  const books = useClientBooks();
+  const nameOf = (id: string) => books.data?.items.find((item) => item.profileId === id)?.name ?? '';
+  const [order] = useState(readClientBookOrder);
+  const step = stepOf(order, profileId);
+  const [travel] = useState<BookTravel>(takeBookTravel);
+  const refresh = useRefreshClientBook(profileId);
+  const [drawer, setDrawer] = useState<{ mode: 'create' } | { mode: 'edit'; id: string } | null>(null);
+  const closeDrawer = () => {
+    setDrawer(null);
+    refresh();
+  };
   const entries = useClientEntries(profileId, period, search.kind);
   const totals = useClientTotals(profileId, period);
   const categories = useClientCategories(profileId);
@@ -154,23 +173,33 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
     update({ layout: layout === 'gallery' ? 'gallery' : undefined, entry: undefined, doc: undefined });
   };
   const openRow = (row: EntryRow) => row.receiptRef && update({ entry: row.receiptRef });
+  // MUT-1728: with writing on, a row opens the normal expense drawer (edit, Delete at its start); income rows open nothing here.
+  const openExpense = (row: EntryRow) => row.kind === 'expense' && row.receiptRef && setDrawer({ mode: 'edit', id: row.receiptRef });
+  const flashIds = useMemo(() => rows.flatMap((entry) => (entry.kind === 'expense' ? [entry.expense.id] : [])), [rows]);
+  const flashed = useSavedFlashRows('hosted-client-book', flashIds, { isLoading: entries.isPending, isFetching: entries.isFetching });
 
   return (
-    <div className="hp-desk hp-client-book">
+    <div className="hp-desk hp-client-book" data-travel={String(travel)}>
       <header className="hp-page-header hp-client-book-head">
-        <Link to="/client-books" className="hp-back">
-          {t('hosted.clientBooks.back')}
-        </Link>
-        <h1>
-          {client.ownerName ? (
-            <>
-              <bdi dir="auto">{client.ownerName}</bdi> · <bdi dir="auto">{client.name}</bdi>
-            </>
-          ) : (
-            <bdi dir="auto">{client.name}</bdi>
-          )}
-        </h1>
-        <p className="hp-read-only-line">{t('hosted.clientBooks.readOnly', { date: dayLabel(client.sharedSince, language) })}</p>
+        {office ? (
+          <ClientBookBand profileId={profileId} name={client.name} ownerName={client.ownerName} step={step} nameOf={nameOf} readOnly={!writes} search={search as Record<string, unknown>} />
+        ) : (
+          <>
+            <Link to="/client-books" className="hp-back">
+              {t('hosted.clientBooks.back')}
+            </Link>
+            <h1>
+              {client.ownerName ? (
+                <>
+                  <bdi dir="auto">{client.ownerName}</bdi> · <bdi dir="auto">{client.name}</bdi>
+                </>
+              ) : (
+                <bdi dir="auto">{client.name}</bdi>
+              )}
+            </h1>
+            <p className="hp-read-only-line">{t('hosted.clientBooks.readOnly', { date: dayLabel(client.sharedSince, language) })}</p>
+          </>
+        )}
         {/* MUT-1062: the client's books check, read-only, where the server has it on */}
         {booksCheckOn && (
           <Link to={`/client-books/${profileId}/check`} className="hp-link-button" data-testid="client-books-check-link">
@@ -216,6 +245,15 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
         </aside>
 
         <section className="hp-client-book-main">
+          {office && (
+            <div className="hp-book-toolbar" data-testid="client-book-toolbar">
+              {writes && (
+                <Button size="sm" onClick={() => setDrawer({ mode: 'create' })} data-testid="client-book-record">
+                  {t('hosted.expenses.record')}
+                </Button>
+              )}
+            </div>
+          )}
           {(hasInvoices || hasPayroll) && (
             <SegmentedControl<'entries' | 'invoices' | 'payroll'>
               ariaLabel={t('hosted.clientBooks.views.label')}
@@ -258,7 +296,14 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
             <p className="hp-muted">{t(search.kind || receiptsOnly ? 'hosted.clientBooks.table.emptyFiltered' : 'hosted.clientBooks.table.empty')}</p>
           ) : (
             <>
-              <EntriesTable rows={tableRows} label={t('hosted.clientBooks.table.label')} onOpenReceipt={openRow} openKey={search.entry ? `e:${search.entry}` : null} />
+              <EntriesTable
+                rows={tableRows}
+                label={t('hosted.clientBooks.table.label')}
+                onOpenReceipt={writes ? openExpense : openRow}
+                canOpenRow={writes ? (row) => row.kind === 'expense' : undefined}
+                flashed={(row) => row.kind === 'expense' && row.receiptRef !== null && flashed(row.receiptRef)}
+                openKey={search.entry ? `e:${search.entry}` : null}
+              />
               {hasNextPage && (
                 <Button
                   variant="secondary"
@@ -275,7 +320,19 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
           )}
         </section>
       </div>
-      {search.entry && <ClientReceiptPane profileId={profileId} expenseId={search.entry} onClose={() => update({ entry: undefined })} onGone={onGone} />}
+      {drawer && (
+        <ExpenseDrawer
+          profileId={profileId}
+          mode={drawer.mode}
+          {...(drawer.mode === 'edit' ? { expenseId: drawer.id } : {})}
+          onClose={closeDrawer}
+          onDeleted={closeDrawer}
+          onCreated={(id) => setDrawer({ mode: 'edit', id })}
+          firm={client.profileType === 'business'}
+          officeReopen
+        />
+      )}
+      {search.entry && !writes && <ClientReceiptPane profileId={profileId} expenseId={search.entry} onClose={() => update({ entry: undefined })} onGone={onGone} />}
     </div>
   );
 }

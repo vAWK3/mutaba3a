@@ -1678,6 +1678,9 @@ export const api = {
     request<AccountantGrantList>('GET', `/v1/profiles/${encodeURIComponent(profileId)}/accountants`, { signal }),
   inviteAccountant: (profileId: string, body: InviteAccountantRequest) =>
     request<AccountantGrant>('POST', `/v1/profiles/${encodeURIComponent(profileId)}/accountants`, { body }),
+  /** MUT-1728 (ADR-512 d5): the owner switches an accountant's adding and editing on or off; reading stays. 404 while ACCOUNTANT_WRITE is off. */
+  setAccountantWrite: (profileId: string, grantId: string, canWrite: boolean) =>
+    request<AccountantGrant>('PUT', `/v1/profiles/${encodeURIComponent(profileId)}/accountants/${encodeURIComponent(grantId)}/write`, { body: { canWrite } }),
   revokeAccountant: (profileId: string, grantId: string) =>
     request<void>('DELETE', `/v1/profiles/${encodeURIComponent(profileId)}/accountants/${encodeURIComponent(grantId)}`),
   // MUT-561 (MUT-560, ADR-247): the owner's share links. A 404 on the list is SHARE_LINKS off (or no such profile).

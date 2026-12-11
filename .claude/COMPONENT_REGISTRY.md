@@ -3010,3 +3010,6 @@ Tests: `src/lib/pricing/__tests__/plans.test.ts`, `src/pages/landing/__tests__/P
 
 ## MalafatFixLink, MalafatMissing, MalafatInvoicing (MUT-727, epic MUT-713)
 `src/hosted/components/MalafatFix.tsx` (`MalafatFixLink`: Fix in Malafat in a new tab, counts `malafat_fix_opened`; `useMalafatReturn`: re-read the setup when the tab regains focus), `MalafatMissing.tsx` (the banner of what a Malafat firm lacks; links for a Partner, who completes it for a Bookkeeper), `src/hosted/pages/invoicing/MalafatInvoicing.tsx` (the read-only setup of a managed firm), `src/hosted/data/malafatFirm.ts` (roles and link rules).
+
+## ClientBookBand, OfficeWroteMark, OfficeReopenNotice (MUT-1728, epic MUT-1368)
+`pages/client-books/ClientBookBand.tsx` (the acting-for band: Back, ‹ › with position, name, read-only chip; Alt+arrow), `components/OfficeWroteMark.tsx` + `officeWriterText.ts` (the `office-wrote` icon with «Added by / Edited by ‹office›» as its label; `officeWroteWhen` for the long line), `components/OfficeReopenNotice.tsx` (a closed month refused for the office, Reopen with a reason). Rules in `pages/client-books/clientBookWriteRules.ts` (`canWriteClient`, `stepOf`, `travelSide`, `writerOf`, the desk order) and `travel.ts` (D2 direction). `EntriesTable` takes `canOpenRow` and `flashed`; `ExpenseDrawer` takes `officeReopen`. Styles: `components/officeBook.css`.

@@ -27,6 +27,26 @@
     "loadingSlow": "Still loading…"
   },
   "hosted": {
+    "officeBook": {
+      "band": "{client} · client book",
+      "previous": "Previous client: {client}",
+      "next": "Next client: {client}",
+      "position": "{a} of {b}",
+      "readOnly": "Read-only",
+      "readOnlyOff": "The owner turned off adding and editing",
+      "writer": {
+        "added": "Added by {office}",
+        "edited": "Edited by {office}",
+        "addedOn": "Added by {office} · {date} {time}",
+        "editedOn": "Edited by {office} · {date} {time}",
+        "addedPlain": "Added by the accountant",
+        "editedPlain": "Edited by the accountant"
+      },
+      "sharing": {
+        "canWrite": "Can add and edit"
+      },
+      "saveFailed": "Couldn't save. Check your connection and try again."
+    },
     "coverageEnding": {
       "label": "Plan ending",
       "closing": "The plan covering this profile ends on {date}: the person who created it closed their account",
