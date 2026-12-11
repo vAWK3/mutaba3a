@@ -1,6 +1,6 @@
 import { expect, vi } from 'vitest';
 import pino, { type Logger } from 'pino';
-import { createApp } from '../../app.js';
+import { createApp, type AppDependencies } from '../../app.js';
 import type { AttachmentStorage } from '../../attachments/storage.js';
 import { s256Challenge } from '../../oauth/protocol.js';
 import type { ErrorContext, ErrorReporter } from '../../observability/reporter.js';
@@ -68,6 +68,8 @@ export function harness(
     logger?: Logger;
     /** MUT-1157: WEBSITE_ORIGIN, for the public help URL. */
     websiteOrigin?: string;
+    /** MUT-725: any other app switch (MALAFAT_FIRM_ISSUING, INVOICING_FOR_ALL, the two-step gate). */
+    app?: Partial<AppDependencies>;
   } = {},
 ) {
   const store = new MemoryLedgerStore();
@@ -95,6 +97,7 @@ export function harness(
     ...(options.websiteOrigin ? { websiteOrigin: options.websiteOrigin } : {}),
     ...(options.receiptsLibrary ? { receiptsLibrary: true } : {}),
     ...(options.attachments ? { attachments: options.attachments } : {}),
+    ...(options.app ?? {}),
     sessions: { pepper: 'session-pepper-with-at-least-32-chars!!', idleMinutes: 60 * 24 * 400, absoluteHours: 24 * 400, secureCookie: false, trustedProxyHops: 1, portalOrigin: ORIGIN },
     oauth:
       options.oauth === false

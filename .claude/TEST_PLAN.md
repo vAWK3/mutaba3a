@@ -6340,3 +6340,7 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - Release-QA: `portal.client-books.office-staff-managed-clients` (manual until the portal's manager picker).
 ## MUT-724 Malafat Bookkeeper role and re-role audit
 - Server: `routes-member-sync.test.ts` (BOOKKEEPER accepted; one `membership.role_changed` per sync re-role with `source: malafat_sync`; no row when unchanged), `routes-malafat-sign-in.test.ts` (Bookkeeper sign-in gets the BOOKKEEPER membership). No release-QA flow: server contract only.
+
+## MUT-725 Issuing on Malafat firms (MALAFAT_FIRM_ISSUING)
+- Server: `malafat-firm-issuing.test.ts`: switch off = 404; Partner and Bookkeeper issue a tax invoice on an Owed, a receipt (on captured money and on an invoice) and a credit note; Submitter 403 `READ_ONLY_PROFILE` reason ROLE on list, setup, issuer and issue; Bookkeeper refused setup; free-standing needs a matter of the document's client; `TWO_STEP_REQUIRED` reason; `invoicingOn` parity; a Malafat-only account (no password) turns two-step on and passes the gate; `firm_document_issued` and `issuing_refused` lines. Existing issuing suites unchanged (non-Malafat behaviour byte-identical).
+- Release-QA: none in this ticket (server only); the recorded flows come with MUT-727/728 (`portal.invoicing-malafat.*`).

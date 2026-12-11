@@ -66,6 +66,8 @@ export interface ApiShellDependencies {
   twoFactorIssuingGate?: boolean;
   /** MUT-736 (ADR-282, INVOICING_FOR_ALL): every business profile issues, no operator grant. Absent = off (the grant decides). */
   invoicingForAll?: boolean;
+  /** MUT-725 (ADR-513, MALAFAT_FIRM_ISSUING): issuing on Malafat firms. Absent = off. */
+  malafatFirmIssuing?: boolean;
   /** MUT-740 (ADR-287, INVOICING_JURISDICTIONS): the countries whose invoicing rules are live. Absent = Israel only. */
   invoicingJurisdictions?: readonly string[];
   /** MUT-731: a paid plan can be bought here (Checkout configured): PLAN_LIMIT's `canUpgrade`. Absent = false. */
@@ -117,6 +119,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('passkeys', deps.passkeys ?? false);
     c.set('twoFactorIssuingGate', deps.twoFactorIssuingGate ?? false);
     c.set('invoicingForAll', deps.invoicingForAll ?? false);
+    c.set('malafatFirmIssuing', deps.malafatFirmIssuing ?? false);
     c.set('invoicingJurisdictions', deps.invoicingJurisdictions ?? DEFAULT_LIVE_JURISDICTIONS);
     c.set('planCheckout', deps.planCheckout ?? false);
     c.set('soloTrialOfferSince', deps.soloTrialOfferSince ?? null);

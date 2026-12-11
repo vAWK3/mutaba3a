@@ -9822,4 +9822,6 @@ MUT-721's "only Firm profiles bind to Malafat" is overridden: Malafat binds to a
 6. **Malafat stores nothing.** It lists documents by client and matter and opens short-lived signed PDF links.
 7. **Invoiced records** change only by a credit note (`409 HAS_DOCUMENT`, ADR-367 d3 unchanged).
 
+**Build notes (MUT-725, 2026-12-11).** `issued_documents.projectId` has no foreign key, like `creditId` (insert-only rows kept 7 years); the matter's name is frozen in the customer snapshot (`customer.matter`). An accountant the firm shared its books with keeps reading documents (`issuing:read` only). The issued-elsewhere inbox (`income-invoices/gate.ts`) stays refused on Malafat firms. The server events are `firm_document_issued` and `issuing_refused` (lower-case reasons): an event name cannot be both an app and a server event (analytics contract).
+
 **Rejected.** A two-step claim on the delegated access token (lives as long as the token; not fresh). Issuing with the org API key (one leaked key would issue for every partner; ADR-254's reason). Storing invoicing setup in Malafat and pushing it (two writers of the setup). MTB3A pulling the brand pack at issue time (another app inside the issuing transaction; Malafat credentials per tenant in MTB3A). A Malafat-only role check (MTB3A's matrix is the single source).

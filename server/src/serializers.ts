@@ -1063,6 +1063,7 @@ export function serializeIssuedDocument(d: IssuedDocumentRecord, facts: PaymentR
     receivableId: d.receivableId,
     paymentId: d.paymentId,
     shareReceivableId: d.shareReceivableId ?? null,
+    projectId: d.projectId ?? null,
     refundId: d.refundId,
     coreVersion: d.coreVersion,
     jurisdiction: d.jurisdiction,

@@ -28,10 +28,10 @@ describe('the issuing gate (MUT-710 D10)', () => {
   it('without two-step sign-in, all four routes point to setup (enrolled: false)', async () => {
     const h = accountantHarness({ taxAuthority: TAX, twoFactorIssuingGate: true });
     const { on } = await owner(h);
-    expect(await refusal(await h.app.request('/v1/issuer', json(ISSUER, on, 'PUT')))).toEqual({ enrolled: false });
-    expect(await refusal(await h.app.request('/v1/issued-documents', json({}, { ...on, ...idem() })))).toEqual({ enrolled: false });
-    expect(await refusal(await h.app.request('/v1/issuing/tax-authority/connect', json({}, on)))).toEqual({ enrolled: false });
-    expect(await refusal(await h.app.request('/v1/issuing/allocation-decisions', json({ heldKey: 'k', choice: 'CANCEL' }, on)))).toEqual({ enrolled: false });
+    expect(await refusal(await h.app.request('/v1/issuer', json(ISSUER, on, 'PUT')))).toEqual({ enrolled: false, reason: 'TWO_STEP_REQUIRED' });
+    expect(await refusal(await h.app.request('/v1/issued-documents', json({}, { ...on, ...idem() })))).toEqual({ enrolled: false, reason: 'TWO_STEP_REQUIRED' });
+    expect(await refusal(await h.app.request('/v1/issuing/tax-authority/connect', json({}, on)))).toEqual({ enrolled: false, reason: 'TWO_STEP_REQUIRED' });
+    expect(await refusal(await h.app.request('/v1/issuing/allocation-decisions', json({ heldKey: 'k', choice: 'CANCEL' }, on)))).toEqual({ enrolled: false, reason: 'TWO_STEP_REQUIRED' });
   });
 
   it('a session that passed the step goes through; turning it off un-stamps every session (enrolled: false), turning it on signs the others out', async () => {
@@ -41,7 +41,7 @@ describe('the issuing gate (MUT-710 D10)', () => {
 
     const state = await h.store.twoFactor.get(p.userId);
     await h.store.twoFactor.disable(p.userId, h.now(), []);
-    expect(await refusal(await h.app.request('/v1/issuing/tax-authority/connect', json({}, on)))).toEqual({ enrolled: false });
+    expect(await refusal(await h.app.request('/v1/issuing/tax-authority/connect', json({}, on)))).toEqual({ enrolled: false, reason: 'TWO_STEP_REQUIRED' });
     await h.store.twoFactor.enable({ userId: p.userId, method: 'totp', totpSecretSealed: state!.totpSecretSealed, lastUsedStep: null, recoveryDigests: [], at: h.now(), keepSessionId: null, audit: [] });
     expect((await h.app.request('/v1/issuing/tax-authority/connect', json({}, on))).status).toBe(401);
   });

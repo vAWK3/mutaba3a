@@ -105,6 +105,8 @@ export type AppEnv = {
     twoFactorIssuingGate: boolean;
     /** MUT-736 (ADR-282): whether every business profile issues (app-shell.ts, from INVOICING_FOR_ALL); off = the operator grant decides. */
     invoicingForAll: boolean;
+    /** MUT-725 (ADR-513): issuing on Malafat firms (app-shell.ts, from MALAFAT_FIRM_ISSUING); off = 404 there, as before. */
+    malafatFirmIssuing: boolean;
     invoicingJurisdictions: readonly string[];
     /** MUT-731: a paid plan can be bought on this server now (Checkout configured): PLAN_LIMIT's `canUpgrade`. */
     planCheckout: boolean;
@@ -714,6 +716,10 @@ export function requireScope(scope: Scope): MiddlewareHandler<AppEnv> {
       }
       // MUT-305 (R3): the profile would allow it; the member's firm role takes it away. A refusal the profile makes
       // itself falls through to READ_ONLY_PROFILE below, as before.
+      // MUT-725 (ADR-513 d2): on a Malafat firm issuing is decided by one row, and the refusal names it as the apps read it.
+      if (auth.kind === 'session' && domain === 'issuing' && auth.firmRole && auth.organization.memberSyncAt !== null && c.get('malafatFirmIssuing')) {
+        throw new ApiError('READ_ONLY_PROFILE', 'Your role on this firm does not issue documents', { reason: 'ROLE', domain, role: auth.firmRole });
+      }
       if (auth.kind === 'session' && auth.firmRole && domain && sessionScopesFor(auth.writerOfRecord, null, auth.membershipRole, auth.via != null).includes(scope)) {
         throw roleNotPermitted(auth.firmRole, { domain });
       }

@@ -7495,6 +7495,7 @@ export const IssueDocumentRequestSchema = z
     currency: z.literal('ILS').openapi({ description: 'Shekels only in v1 (D4)' }),
     language: DocumentLanguageSchema,
     customerId: uuid.nullable().optional().openapi({ description: 'Required except for a receipt' }),
+    projectId: uuid.nullable().optional().openapi({ description: 'MUT-725 (ADR-513 d4): the matter (a project of this profile whose client is `customerId`) the document is for; printed on it. Required on a free-standing document on a Malafat firm (422 MATTER_REQUIRED); a project of another client is 422 PROJECT_CUSTOMER_MISMATCH. Ignored when issued from an entry or as a credit note (they take the entry\'s or the original\'s). Since 1.389.0-mut725.' }),
     dueDate: IsoDateSchema.optional().openapi({ description: 'A tax invoice: when its Owed falls due (default: the document date)' }),
     originalId: uuid.optional().openapi({ description: 'A credit note: the tax invoice or (MUT-643) invoice-receipt it credits' }),
     paidPart: z
@@ -7650,6 +7651,7 @@ export const IssuedDocumentBaseSchema = IssuedTotalsSchema.extend({
   paymentId: uuid.nullable(),
   shareReceivableId: uuid.nullable().openapi({ description: 'MUT-85 (ADR-372): a lump sum’s per-entry document: the Owed whose share of paymentId it covers. Since 1.234.0-mut85.' }),
   refundId: uuid.nullable().openapi({ description: 'MUT-643: a credit note whose paid part was refunded. Since 1.137.0-mut643.' }),
+  projectId: uuid.nullable().openapi({ description: 'MUT-725 (ADR-513 d4): the matter (project) the document is for: its Owed\'s or Received\'s project when issued from an entry, a credit note\'s original\'s, else the request\'s `projectId`. Null when none. Since 1.389.0-mut725.' }),
   coreVersion: z.string(),
   jurisdiction: z.string().openapi({ description: 'MUT-742 (ADR-287): the country (ISO 3166-1) whose jurisdiction pack the document was issued under. Documents issued before it read IL. Since 1.148.0-mut742.' }),
   jurisdictionPackVersion: z.string().openapi({ description: 'MUT-742: the version of that pack; with `coreVersion` it names the rules the document was issued under. Since 1.148.0-mut742.' }),

@@ -2949,7 +2949,7 @@ export class MemoryLedgerStore implements LedgerStore {
     } else if (plan.receivable) {
       const { title, ...rest } = plan.receivable;
       // MUT-662: a payment request's Owed is an ordinary one (ADJUSTMENT, no origin id): cancelling the request leaves it.
-      receivableId = this.newReceivable({ ...rest, title, organizationId, projectId: null, agreementId: null, originId: rest.origin === 'ISSUED_DOCUMENT' ? id : null, postedAt: at, createdByUserId: input.createdByUserId }).id;
+      receivableId = this.newReceivable({ ...rest, title, organizationId, projectId: input.projectId ?? null, agreementId: null, originId: rest.origin === 'ISSUED_DOCUMENT' ? id : null, postedAt: at, createdByUserId: input.createdByUserId }).id;
     }
     if (plan.payment && fromPayment) {
       // I1-a: the captured Received becomes the document's and pays its Owed (320) or the invoice it names (400).
@@ -2964,7 +2964,7 @@ export class MemoryLedgerStore implements LedgerStore {
         {
           ...p,
           organizationId,
-          projectId: null,
+          projectId: input.projectId ?? null,
           receiptNumber: null,
           notes: null,
           replacesPaymentId: null,
@@ -3095,6 +3095,7 @@ export class MemoryLedgerStore implements LedgerStore {
       shareReceivableId: links.shareReceivableId ?? null,
       creditId,
       refundId: links.refundId ?? null,
+      projectId: input.projectId ?? null,
       coreVersion: input.coreVersion,
       jurisdiction: input.jurisdiction,
       jurisdictionPackVersion: input.jurisdictionPackVersion,

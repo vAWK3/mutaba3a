@@ -9633,7 +9633,7 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
         ...plan.receivable,
         organizationId,
         number: owedNumber ?? (await nextReceivableNumberTx(tx, organizationId, plan.receivable.postingDate)),
-        projectId: null,
+        projectId: input.projectId ?? null,
         agreementId: null,
         // MUT-662: a payment request's Owed is an ordinary one (ADJUSTMENT, no origin id): cancelling the request leaves it.
         originId: plan.receivable.origin === 'ISSUED_DOCUMENT' ? documentId : null,
@@ -9658,7 +9658,7 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
       {
         ...p,
         organizationId,
-        projectId: null,
+        projectId: input.projectId ?? null,
         receiptNumber: null,
         notes: null,
         replacesPaymentId: null,
@@ -9717,6 +9717,7 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
       shareReceivableId,
       creditId,
       refundId,
+      projectId: input.projectId ?? null,
       coreVersion: input.coreVersion,
       jurisdiction: input.jurisdiction,
       jurisdictionPackVersion: input.jurisdictionPackVersion,

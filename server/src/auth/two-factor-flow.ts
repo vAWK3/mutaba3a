@@ -368,7 +368,7 @@ export function requireTwoFactor(store: Pick<LedgerStore, 'twoFactor'>): Middlew
     const session = c.get('identity')?.session ?? null;
     const state = session ? await store.twoFactor.get(c.get('identity').user.id) : null;
     if (!session || !state || !session.twoFactorAt) {
-      throw new ApiError('TWO_FACTOR_SETUP_REQUIRED', state ? 'Sign in again with two-step sign-in to do this' : 'Turn on two-step sign-in to do this', { enrolled: state !== null });
+      throw new ApiError('TWO_FACTOR_SETUP_REQUIRED', state ? 'Sign in again with two-step sign-in to do this' : 'Turn on two-step sign-in to do this', { enrolled: state !== null, reason: 'TWO_STEP_REQUIRED' });
     }
     await next();
   };

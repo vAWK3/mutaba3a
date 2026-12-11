@@ -19,6 +19,8 @@ export interface PdfLabels {
   date: string;
   due: string;
   allocation: string;
+  /** MUT-725: the matter (project) the document is for. */
+  matter: string;
   creditFor: string;
   receiptFor: string;
   colIndex: string;
@@ -74,6 +76,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     date: 'תאריך',
     due: 'לתשלום עד',
     allocation: 'מספר הקצאה',
+    matter: 'תיק',
     creditFor: 'זיכוי לחשבונית מס',
     receiptFor: 'בגין חשבונית מס',
     colIndex: '#',
@@ -121,6 +124,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     date: 'التاريخ',
     due: 'تاريخ الاستحقاق',
     allocation: 'رقم التخصيص',
+    matter: 'الملف',
     creditFor: 'إشعار دائن للفاتورة الضريبية',
     receiptFor: 'عن الفاتورة الضريبية',
     colIndex: '#',
@@ -168,6 +172,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     date: 'Date',
     due: 'Due date',
     allocation: 'Allocation no.',
+    matter: 'Matter',
     creditFor: 'Credit for tax invoice',
     receiptFor: 'For tax invoice',
     colIndex: '#',

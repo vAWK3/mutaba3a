@@ -11,6 +11,8 @@ import { createHash } from 'node:crypto';
 import { parseAmount, todayFor, validationError } from '../agreements/compose.js';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { requireTwoFactor } from '../auth/two-factor-flow.js';
+import { roleCell } from '../auth/firm-roles.js';
+import { countIssuingRefusals, SILENT_ISSUING_EVENTS, surfaceOf, type IssuingEvents } from '../issuing/issuing-events.js';
 import { ApiError, signingFailureCause } from '../errors.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
 import { assertLive, DEFAULT_COUNTRY } from '../issuing/jurisdictions.js';
@@ -43,7 +45,7 @@ import { issuerPackOf } from '../issuing/issuer-pack.js';
 import { ISSUING_CORE_VERSION } from '../issuing/version.js';
 import { decodeSortedCursor, encodeSortedCursor } from '../pagination.js';
 import { canIssueOn, isMalafatFirm, notOwner, ownsProfile, profileOwnerOf, profileTypeOf } from '../personal-profile.js';
-import type { AllocationOutcome, CreditPaidPart, CustomerRecord, IssueDocumentInput, IssuedDocumentFilter, IssuedDocumentRecord, IssuerDetailsInput, IssuerDetailsRecord, IssuingSetupRecord, JsonObject, LedgerStore, Organization } from '../repositories/ports.js';
+import type { AllocationOutcome, CreditPaidPart, CustomerRecord, IssueDocumentInput, IssuedDocumentFilter, IssuedDocumentRecord, IssuerDetailsInput, IssuerDetailsRecord, IssuingSetupRecord, JsonObject, LedgerStore, MembershipRole, Organization } from '../repositories/ports.js';
 import {
   CancelPaymentRequestSchema,
   ErrorEnvelopeSchema,
@@ -400,14 +402,34 @@ export interface IssuingExternalInvoices {
 export type IssuingAccess = 'read' | 'issue' | 'settings';
 
 export async function issuingProfileOf(store: LedgerStore, c: Context<AppEnv>, access: IssuingAccess): Promise<Organization> {
-  const { organization, user, membershipRole, writerOfRecord, via } = sessionAuth(c);
-  const owner = profileOwnerOf(organization);
+  const { organization, user, membershipRole, writerOfRecord, via, access: door } = sessionAuth(c);
   const off = () => new ApiError('NOT_FOUND', 'Not found');
-  if (via || writerOfRecord === 'MALAFAT' || isMalafatFirm(organization) || !owner || profileTypeOf(organization) === 'PERSONAL') throw off();
-  if (!(await invoicingOn(store, organization, c.get('invoicingForAll')))) throw off();
+  // MUT-725 (ADR-513 d1): a firm Malafat syncs (or writes) issues only with MALAFAT_FIRM_ISSUING on; a delegated call waits for MUT-1738.
+  const malafat = writerOfRecord === 'MALAFAT' || isMalafatFirm(organization);
+  if (via || (malafat && !c.get('malafatFirmIssuing'))) throw off();
+  if (!malafat && (!profileOwnerOf(organization) || profileTypeOf(organization) === 'PERSONAL')) throw off();
+  if (!(await invoicingOn(store, organization, c.get('invoicingForAll'), c.get('malafatFirmIssuing')))) throw off();
+  if (malafat) {
+    // MUT-725 (ADR-513 d2): on a Malafat firm one row decides who issues (FIRM_ROLE_MATRIX `issuing`: OWNER, BOOKKEEPER),
+    // reads included; a Submitter sees no documents. Setup stays the Partner's (`ownsProfile`). An accountant the firm
+    // shared its books with reads them as on any profile (their grant holds only `issuing:read`).
+    if (door !== 'accountant' && !issuingRoleOf(membershipRole)) throw issuingRoleRefusal(membershipRole);
+    if (access === 'settings' && !ownsProfile(organization, user.id, membershipRole)) throw notOwner();
+    return organization;
+  }
   if (access === 'settings' && !ownsProfile(organization, user.id, membershipRole)) throw notOwner();
   if (access === 'issue' && !canIssueOn(organization, user.id, membershipRole)) throw notOwner();
   return organization;
+}
+
+/** MUT-725: whether the member's role issues on a Malafat firm: FIRM_ROLE_MATRIX's `issuing` row, the one place it is said. */
+function issuingRoleOf(role: MembershipRole | null): boolean {
+  return role !== null && roleCell('issuing', role) !== 'none';
+}
+
+/** MUT-725 (ADR-513 d3): 403 READ_ONLY_PROFILE with `details.reason: ROLE`, what the apps and Malafat read. */
+export function issuingRoleRefusal(role: MembershipRole | null): ApiError {
+  return new ApiError('READ_ONLY_PROFILE', 'Your role on this firm does not issue documents', { reason: 'ROLE', domain: 'issuing', role });
 }
 
 /**
@@ -426,8 +448,10 @@ export interface DocumentSendDeps {
   sms: { transport: SmsTransport; senderId: string } | null;
 }
 
-export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = null, tax: IssuingTaxAuthority = { deps: null, portalOrigin: null }, external: IssuingExternalInvoices = { storage: null, ocr: null, urlTtlSeconds: 900 }, uniformFileHouse: UniformFileHouse = defaultPack().statutoryFile!.housePlaceholder, metering = false, send: DocumentSendDeps | null = null): OpenAPIHono<AppEnv> {
+export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = null, tax: IssuingTaxAuthority = { deps: null, portalOrigin: null }, external: IssuingExternalInvoices = { storage: null, ocr: null, urlTtlSeconds: 900 }, uniformFileHouse: UniformFileHouse = defaultPack().statutoryFile!.housePlaceholder, metering = false, send: DocumentSendDeps | null = null, events: IssuingEvents = SILENT_ISSUING_EVENTS): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
+  // MUT-725: a counted refusal on a Malafat firm sends `issuing_refused` (codes only).
+  for (const path of ['/v1/issued-documents', '/v1/issued-documents/*', '/v1/issuer', '/v1/issuer/*', '/v1/issuing/*']) app.use(path, countIssuingRefusals(events));
 
   const issuingProfile = (c: Context<AppEnv>, access: IssuingAccess) => issuingProfileOf(store, c, access);
   /** The Tax Authority connection and the issued-elsewhere inbox keep their owner-only writes (MUT-1260 leaves them). */
@@ -469,6 +493,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const cheque = await issuedChequeOf(c, store, organization.id, line, { fromPaymentId: fromPayment?.id ?? null, typed: body.payment?.cheque });
       assertIssuablePaymentMethod(line?.method, cheque);
       const payment = line ? { ...line, ...(cheque ? { cheque } : {}) } : null;
+      const matter = await matterOf(organization, body, customer?.id ?? null, fromPayment?.projectId ?? null);
       const input: IssueDocumentInput = {
         organizationId: organization.id,
         docType: body.docType,
@@ -477,7 +502,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         composed,
         issuer: issuerSnapshot(issuer, setup, transfer),
         customerId: customer?.id ?? null,
-        customer: customerSnapshot(customer),
+        customer: matter ? { ...customerSnapshot(customer), matter: matter.name } : customerSnapshot(customer),
+        projectId: matter?.id ?? null,
         language: body.language,
         style: issuer.documentStyle,
         ink: issuer.ink,
@@ -565,8 +591,35 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         }
         case 'issued':
           if (result.created) await audit(c, 'issued_document.issued', 'issued_document', result.document.id, { docType: result.document.docType, number: result.document.number, ...versionStamp(pack) });
+          // MUT-725: the server's own record of an issue on a Malafat firm (Malafat sends no app events).
+          if (result.created && isMalafatFirm(organization)) events.issued({ doc_type: result.document.docType.toLowerCase() as Lowercase<IssuedDocType>, surface: surfaceOf(sessionAuth(c)), managed_by: 'malafat' });
           return result;
       }
+  }
+
+  /**
+   * MUT-725 (ADR-513 d4): the matter (project) a document is for, and the name it prints (frozen in the customer
+   * snapshot as `matter`). From an entry: that entry's project. A credit note: its original's; a receipt paying a
+   * document: that document's. Free-standing: the request's `projectId`, a project of this profile whose client is the
+   * document's (422 PROJECT_CUSTOMER_MISMATCH); on a Malafat firm it is required (422 MATTER_REQUIRED).
+   */
+  async function matterOf(organization: Organization, body: IssueRequest, customerId: string | null, fromPaymentProject: string | null): Promise<{ id: string; name: string } | null> {
+    const named = async (id: string | null) => {
+      const project = id ? await store.projects.getById(organization.id, id) : null;
+      return project ? { id: project.id, name: project.name } : null;
+    };
+    if (body.fromEntry?.kind === 'owed') return named((await store.receivables.getById(organization.id, body.fromEntry.id))?.projectId ?? null);
+    if (body.fromEntry?.kind === 'received') return named(fromPaymentProject);
+    const linked = body.originalId ?? body.appliesToDocumentId;
+    if (linked) return named((await store.issuing.getById(organization.id, linked))?.projectId ?? null);
+    if (!body.projectId) {
+      if (isMalafatFirm(organization)) throw new ApiError('VALIDATION_FAILED', 'Choose the matter this document is for', { field: 'projectId', reason: 'MATTER_REQUIRED' });
+      return null;
+    }
+    const project = await store.projects.getById(organization.id, body.projectId);
+    if (!project) throw new ApiError('NOT_FOUND', 'No such matter', { field: 'projectId' });
+    if (project.customerId === null || project.customerId !== customerId) throw new ApiError('VALIDATION_FAILED', "The matter belongs to another client", { field: 'projectId', reason: 'PROJECT_CUSTOMER_MISMATCH' });
+    return { id: project.id, name: project.name };
   }
 
   function audit(c: Context<AppEnv>, action: string, entityType: string, entityId: string, metadata?: JsonObject) {
@@ -1496,6 +1549,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           shareReceivableId: null,
           creditId: null,
           refundId: null,
+          projectId: null,
           coreVersion: ISSUING_CORE_VERSION,
           jurisdiction: issuer.country,
           jurisdictionPackVersion: packFor(issuer.country).version,

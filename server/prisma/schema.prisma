@@ -3537,6 +3537,8 @@ model IssuedDocument {
   /// MUT-1607: YYYY-MM-DD, the due date printed on a tax invoice or payment request (null: none was given, or issued
   /// before the column). The Owed's own due date moves on; this is what the document said.
   dueDate                 String?       @db.VarChar(10)
+  /// MUT-725 (ADR-513 d4): the matter (project) the document is for. No FK, like creditId (issued documents outlive nothing they name).
+  projectId               String?       @db.Uuid
 
   @@unique([organizationId, docType, number])
   @@unique([organizationId, requestKey])
@@ -3546,6 +3548,8 @@ model IssuedDocument {
   /// MUT-660: what is due joins documents to their entries.
   @@index([organizationId, receivableId])
   @@index([organizationId, paymentId])
+  /// MUT-725: a matter's documents (Malafat lists them, MUT-1739).
+  @@index([organizationId, projectId, issuedAt])
   @@map("issued_documents")
 }
 
