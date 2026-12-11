@@ -14,3 +14,9 @@ export const PEOPLE = {
 
 /** The `existing` person's MTB3A password, for the link step. */
 export const EXISTING_PASSWORD = 'qa malafat existing passphrase';
+
+/**
+ * MUT-727 (`malafat-seed.mjs --issuing`): the firm's Bookkeeper, who only the issuing seed adds (the default seed's
+ * three people stay as they are). Signs in with Malafat as inline claims (x-qa-person JSON).
+ */
+export const BOOKKEEPER = { sub: 'malafat-bashar', email: 'bookkeeper@sader.law', name: 'Bashar Nasser', role: 'BOOKKEEPER', locale: 'ar' };
