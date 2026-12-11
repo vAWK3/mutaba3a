@@ -226,6 +226,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.104.0': '47c260c77d666573609ce2dc7fab47e785a41d7ddaf9b3abaa6675f9f5aa86d1',
   // MUT-289 (epic MUT-1373): local_marker_clicked (action, place), portal, cookieless while signed out (ADR-511).
   '2.105.0': '2f34db55bbb129d8f46e128efb82d73abbe692a6b2f1988f616bf6a681cad3ea',
+  // MUT-1455 (epic MUT-672): the empty Bills page joins the empty_guide events (page `bills`, guide `record_and_pay_a_bill`).
+  '2.106.0': 'b4c198c211befa12d50269f24673a30927426428bc43e62e071be4440f12c36f',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

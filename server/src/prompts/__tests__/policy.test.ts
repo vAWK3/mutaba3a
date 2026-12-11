@@ -74,7 +74,7 @@ describe('answers', () => {
 
 /** MUT-1432: the empty-page guide row's Hide, one key per page, a stop that Undo clears. */
 describe('emptyGuide keys', () => {
-  it.each(['income', 'expenses', 'customers', 'reports'])('emptyGuide.%s is a person key that takes stop and undo, never later', (page) => {
+  it.each(['income', 'expenses', 'customers', 'bills', 'reports'])('emptyGuide.%s is a person key that takes stop and undo, never later', (page) => {
     const key = `emptyGuide.${page}`;
     expect(promptPolicy(key)).toMatchObject({ scope: 'user', maxShows: null, answers: ['stop', 'undo'], stops: ['stop'] });
     expect(applyPromptAnswer(null, key, promptPolicy(key)!, 'later', T0)).toEqual({ kind: 'invalid_answer' });
