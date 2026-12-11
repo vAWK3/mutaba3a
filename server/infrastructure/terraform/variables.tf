@@ -765,6 +765,12 @@ variable "cheques" {
   default     = false
 }
 
+variable "document_look_v2" {
+  description = "MUT-1614 (epic MUT-1611): sets DOCUMENT_LOOK_V2=true: issued-document PDFs print in the second look (direction B, colour band: the document's accent, the signature area with signature and stamp images, the footer band). Read at render time, so every copy, already-issued documents included, re-prints in the look that is on. false (default) = the first look (black or blue ink). Turn on after QA of MUT-1614/1615/1616."
+  type        = bool
+  default     = false
+}
+
 variable "projects_v2" {
   description = "MUT-1456 (epic MUT-1404, ADR-475): sets PROJECTS_V2=true: `projects_v2` in /v1/me features (the portal and the phone show projects instead of expense groups) and /v1/expense-groups* answers 410 GONE_USE_PROJECTS. false (default) = groups answer as before. Keep off until the projects_v2 data migration (branch feature/mut-1456-projects-full) is released, then the portal and the phone."
   type        = bool

@@ -6228,6 +6228,14 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `store-contract-expenses.ts` (memory and Prisma): `firstReadyByExpenseIds` picks proof of payment over unread over bill, drops deleted receipts, is scoped to the profile, empty input.
 - `routes-document-first.test.ts`: list rows carry `firstReceipt`, null without a receipt. `BillChip.test.tsx`: label in ar/en/he, nothing for other kinds.
 - Not run: recorded QA; Prisma contract run against Postgres (CI `test:db`).
+
+## Issued documents direction B (MUT-1614)
+| Area | File | Covers |
+|---|---|---|
+| Look gate | `server/src/issuing/pdf/__tests__/look.test.ts` | 3 styles × he/ar/en, signed and unsigned: one page, no `.notdef`, every word, RTL order, only palette colours; snapshot accent (wine) and BLUE → blue; no logo / logo only / long names and lines; 40 lines: header repeats, closing on the last page, "continued" on 2+; draft and signed marks; payment request notice, cheque receipt, credit note; en dash and Arabic comma positions; contrast ≥ 4.5 for all six accents; flag off prints the first look |
+| Colour reader | `server/src/issuing/pdf/__tests__/pdf-inspection.ts` | reads `rg/RG/scn/SCN/sc/SC`, so the MUT-640 ink check in `gate.test.ts` now actually reads colours |
+| QA | flow `portal.invoicing.document-look` | recorded with MUT-1616 |
+
 - MUT-1365 (portal R8 and Also in): `BooksCheckR8.test.tsx` (group, pair card, keepIn-driven buttons, one-owner, Keep in both sides with body and events, Undo, Both are right, CHANGED and NOT_OPEN rows, free plan count), `ReviewAlsoIn.test.tsx` (chip, Open vs Confirm, drawer notice and events, Keep here, Remove), `booksCheckRules.test.ts` (R8 pair row, group order). QA: `books-check.r8-pair`, `books-check.r8-both-right`, `review.also-in-profile`. Not run: recorded QA.
 
 ## Pilot recap sheet (MUT-1697 M1)

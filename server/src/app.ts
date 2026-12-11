@@ -383,6 +383,8 @@ export interface AppDependencies {
    * signer: the PDF routes answer 503 SIGNING_NOT_CONFIGURED; the draft preview, never signed, still prints.
    */
   documentSigner?: DocumentSigner | null;
+  /** MUT-1614 (DOCUMENT_LOOK_V2): issued-document PDFs print in the second look. Absent = the first look. */
+  documentLookV2?: boolean;
   /** MUT-569: the uniform file's software fields; absent = the placeholders (zeros, "MTB3A"). */
   uniformFileSoftware?: UniformFileHouse | null;
   /** MUT-148 (ADR-091): where 5xx and unknown errors are reported. Absent = nowhere; /health says "off". */
@@ -1160,7 +1162,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     uniformFileSoftware: deps.uniformFileSoftware ?? null,
     // MUT-640: hosted only; the signed-out portal's local app passes none.
     issuedPdf: {
-      render: renderIssuedDocumentPdf,
+      render: (doc, options) => renderIssuedDocumentPdf(doc, options, { lookV2: deps.documentLookV2 === true }),
       sign: deps.documentSigner ? (doc, pdf, signedAt) => deps.documentSigner!.sign(pdf, signatureDetailsOf(doc, signedAt)) : null,
       signingFailed: ({ organizationId, documentId, error }) => deps.logger.error({ organizationId, documentId, err: error, signer: deps.documentSigner?.kind }, 'issued document could not be signed; nothing was sent'),
       logoPrints,
