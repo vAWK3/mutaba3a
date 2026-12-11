@@ -7,8 +7,6 @@ import { LandingInvoicesScene } from '../../../components/illustrations/generate
 import { LandingInvoicesRtlScene } from '../../../components/illustrations/generated/LandingInvoicesRtlScene';
 import { LandingAccountantShareScene } from '../../../components/illustrations/generated/LandingAccountantShareScene';
 import { LandingAccountantShareRtlScene } from '../../../components/illustrations/generated/LandingAccountantShareRtlScene';
-import { LandingSoonScene } from '../../../components/illustrations/generated/LandingSoonScene';
-import { LandingSoonRtlScene } from '../../../components/illustrations/generated/LandingSoonRtlScene';
 
 /**
  * The website's chapter art (Claude Design, 2026-11). Each scene has a reading direction, so Arabic shows its own
@@ -20,7 +18,6 @@ const SCENES = {
   receipts: [LandingReceiptsScene, LandingReceiptsRtlScene],
   invoices: [LandingInvoicesScene, LandingInvoicesRtlScene],
   accountantShare: [LandingAccountantShareScene, LandingAccountantShareRtlScene],
-  soon: [LandingSoonScene, LandingSoonRtlScene],
 } as const satisfies Record<string, readonly [ComponentType<SceneArtProps>, ComponentType<SceneArtProps>]>;
 
 export type LandingSceneName = keyof typeof SCENES;

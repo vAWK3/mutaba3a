@@ -2,8 +2,8 @@
   "landing": {
     "skipToContent": "Skip to main content",
     "meta": {
-      "title": "MTB3A — Log it before you forget it",
-      "description": "Who owes you, what you've received, and your invoices, receipts and expenses, per currency. On your phone and in your portal."
+      "title": "MTB3A — Share a receipt. It's filed.",
+      "description": "Share a receipt from any app, or forward the email, and it's filed. Tax invoices from your phone, and your accountant sees them."
     },
     "header": {
       "signIn": "Sign in",
@@ -17,10 +17,10 @@
       "label": "Switch language"
     },
     "hero": {
-      "headlineLine1": "Log it before",
-      "headlineLine2": "you forget it.",
-      "subheadline": "Every client, every amount received, every expense — logged in seconds on your phone, receipts read for you, and all of it in your portal on any computer.",
-      "subheadlineStarter": "Clients and what you've received from them, expenses and their receipts, your invoices — on your phone and in your portal.",
+      "headlineLine1": "Share a receipt.",
+      "headlineLine2": "It's filed.",
+      "subheadline": "From Photos, Files or any app, straight into your books.",
+      "subheadlineStarter": "From Photos, Files or any app, straight into your books.",
       "ctaRequest": "Request an account",
       "ctaCreate": "Create an account",
       "ctaSignIn": "Sign in",
@@ -43,15 +43,16 @@
         "body": "Each business its own profile, your personal one kept apart. Switch in one tap."
       },
       "receipts": {
-        "title": "Snap the receipt. We read it.",
-        "body": "Vendor, date, amount and currency, from a photo or a PDF."
+        "title": "Ten receipts, one share.",
+        "body": "A week's receipts in one go."
       },
       "forward": {
-        "title": "Just forward."
+        "title": "Forward the email. Filed.",
+        "chip": "On paid plans"
       },
       "booksCheck": {
         "kicker": "Books check",
-        "title": "Accountant-ready the first time",
+        "title": "See what's missing.",
         "line": "Every receipt on its expense. Nothing twice.",
         "chip": "On paid plans",
         "finds": {
@@ -62,12 +63,12 @@
         }
       },
       "invoices": {
-        "title": "Issue the invoice where you are.",
-        "body": "Tax invoices, receipts, credit notes and payment requests — in Arabic, Hebrew or English, from your phone or your portal."
+        "title": "Tax invoice, sent from your phone.",
+        "body": "In Arabic, Hebrew or English, by email."
       },
       "accountant": {
-        "title": "Your accountant reads along.",
-        "body": "Invite them read-only or send a PIN link. End access any time."
+        "title": "Your accountant sees it too.",
+        "body": "Invite them to read along. End access any time."
       }
     },
     "pricing": {
@@ -148,9 +149,7 @@
       "business2": "Tech Solutions",
       "business3": "Consulting Office",
       "today": "Today",
-      "vendor": "Office Supplies Co.",
-      "fuel": "Fuel station",
-      "hosting": "Hosting plan"
+      "vendor": "Office Supplies Co."
     },
     "privacy": {
       "title": "Your records, on every device you sign in on.",
@@ -171,8 +170,8 @@
       "starterCta": "Start free"
     },
     "phone": {
-      "title": "Log it on your phone. Follow it in your portal.",
-      "body": "The phone app is for logging: an income or an expense in seconds, even offline, or a photo of a receipt that we read for you. The portal, your hosted account in a browser, is where you see it all: every client, what they owe and what they’ve paid, on any computer.",
+      "title": "Share from any app.",
+      "body": "The app on your phone, the portal on the web. One account.",
       "hint": "One account for both.",
       "hintLink": "Request an account",
       "hintLinkOpen": "Create an account",
@@ -213,7 +212,7 @@
       },
       "receipts": {
         "q": "Can it read my receipts?",
-        "a": "Yes. Take a photo on your phone, or upload a photo or PDF in the portal: vendor, date, amount and currency are filled in, and you check them before saving. Your receipts are read on our own servers. If you turn it on in Settings, a second reading, in the EU, fills the fields that are still missing."
+        "a": "Yes. Share or photograph a receipt on your phone, or upload a photo or PDF in the portal. We read what we can, and you check it before saving. Your receipts are read on our own servers. If you turn it on in Settings, a second reading, in the EU, fills the fields that are still missing."
       },
       "bills": {
         "q": "Can I track what I owe my suppliers?",
@@ -470,14 +469,6 @@
       "body": "Something went wrong on our side. Reloading the page usually fixes it.",
       "reload": "Reload page"
     },
-    "soon": {
-      "title": "Soon in MTB3A",
-      "tag": "Soon",
-      "bankStatement": {
-        "title": "Bank and card statements",
-        "body": "We read the statement into entries."
-      }
-    },
     "mock": {
       "receipt": {
         "title": "Review receipt",
@@ -496,10 +487,6 @@
         "beforeVat": "Before VAT",
         "vat": "VAT",
         "total": "Total"
-      },
-      "import": {
-        "title": "Card statement · {from}–{to}",
-        "add": "Add 3 entries"
       }
     },
     "seo": {

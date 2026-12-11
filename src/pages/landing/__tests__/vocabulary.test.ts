@@ -18,6 +18,7 @@ function leaves(tree: Tree, prefix: string): [string, string][] {
 const ALLOWED_PREFIXES = ['landing.privacyPolicy.'];
 const ALLOWED_KEYS = new Set([
   'landing.chapters.booksCheck.chip', // "On paid plans": the person's own plan
+  'landing.chapters.forward.chip', // the same chip on the forward chapter
   'landing.faq.free.aPrices', // plans: "paid monthly or yearly"
   'landing.faq.bills.a', // supplier bills: money out, "you record each payment"
   'landing.chapters.invoices.body', // "payment requests" is a document name
