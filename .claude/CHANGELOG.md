@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — An accountant's conversation opens from its address (MUT-1712 follow-up)
+- Why: release QA (`portal.accountant-threads.block-stops-writes`) found `?talk=<profileId>` (a Conversations row, a mail link) and `?talks=<profileId>` opening nothing: `AccountDrawers` mounted `SupportDrawers` only for `?ask` and `?thread`, so the accountant side of MUT-1427 could not open a conversation in the portal. Unit tests rendered `SupportDrawers` directly and missed it.
+- `src/hosted/shell/AccountDrawers.tsx`: `talk` and `talks` reach `SupportDrawers` too.
+- Tests: `conversations/__tests__/ConversationDeepLink.test.tsx` (red before, green after); conversations, support and shell suites 333 passed.
+
 ## 2026-12-11 — The client starts a conversation; the accountant hears of a client's message; conversations in Your data (MUT-1732 = MUT-1427 S2b, epic MUT-1403, ADR-508)
 - Branch carries MUT-1711 (server) and MUT-1712 (portal) merged; merge order 1711 → 1712 → 1732. API 1.382.0-mut1732, analytics contract 2.108.0. No migration.
 - Start: `POST /v1/threads {profileId, grantId}` (owner, ACTIVE grant, accountant on the accountant side; else 404; 201 opened, 200 there) and `startable` on `GET /v1/threads` (grants with no conversation yet). `support/threads.ts` `startableOf`, `clientOpensThread`. Portal: `doorTarget(threads, startable)` gains `start`; the chip's «من محاسبك», the profile page row and the list drawer start the conversation and open it empty with the composer (`useStartConversation`, event `accountant_thread_started`). No new screen, no new copy on the portal.
