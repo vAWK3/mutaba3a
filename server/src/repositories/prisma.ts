@@ -369,7 +369,7 @@ import { planRelease, splitCredit, type LiveAllocation } from '../issuing/credit
 import type { DeliveryCopy } from '../issuing/delivery.js';
 import { documentEventsOf } from '../issuing/document-events.js';
 import { cursorKeyOf, cursorRow, DEFAULT_ISSUED_SORT, isAmountSort, parseSearch, type IssuedSort } from '../issuing/list-filter.js';
-import type { IssuedDocumentCounts } from '../issuing/document-states.js';
+import type { IssuedDocumentCounts, IssuedMonthCount } from '../issuing/document-states.js';
 import { blocksCancel, paymentRequestFacts, referringToRequest, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference, type DuePaymentInput, type DueReceivableInput } from '../issuing/documents-due.js';
 import { numberGaps } from '../issuing/gaps.js';
@@ -496,6 +496,7 @@ export class PrismaLedgerStore implements LedgerStore {
         }),
       ),
     countOwnedBy: (userId) => this.prisma.organization.count({ where: ownedBy(userId) }),
+    listOwnedBy: (userId) => this.prisma.organization.findMany({ where: ownedBy(userId), orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
     updateOwned: (id, ownerUserId, expectedVersion, patch, preset, at, audit) =>
       translate(() =>
         this.prisma.$transaction(async (tx) => {
@@ -2581,6 +2582,14 @@ export class PrismaLedgerStore implements LedgerStore {
         FROM "issued_document_states" s JOIN "issued_documents" d ON d."id" = s."documentId"
         WHERE ${issuedStatesWhere(organizationId, filter)} ${notSent}`;
       return { ...row!, notSent: options.withNotSent ? row!.notSent : null };
+    },
+    months: async (organizationId, filter, options) => {
+      const notSent = options.notSent ? Prisma.sql`AND s."deliveryState" = 'NOT_SENT'` : Prisma.empty;
+      return this.prisma.$queryRaw<IssuedMonthCount[]>`
+        SELECT LEFT(s."documentDate"::text, 7) AS "month", COUNT(*)::int AS "count"
+        FROM "issued_document_states" s JOIN "issued_documents" d ON d."id" = s."documentId"
+        WHERE ${issuedStatesWhere(organizationId, filter)} ${notSent}
+        GROUP BY 1 ORDER BY 1 DESC`;
     },
     documentEvents: async (organizationId, documentId) => {
       const d = await this.prisma.issuedDocument.findFirst({ where: { id: documentId, organizationId }, select: { id: true, docType: true, number: true, issuedAt: true, createdByUserId: true, currency: true, receivableId: true } });
@@ -5925,6 +5934,15 @@ export class PrismaLedgerStore implements LedgerStore {
         select: { contentSha256: true },
       });
       return new Set(rows.map((r) => r.contentSha256).filter((h): h is string => h !== null));
+    },
+    profilesHoldingHashes: async (organizationIds, hashes) => {
+      if (organizationIds.length === 0 || hashes.length === 0) return [];
+      const rows = await this.prisma.expenseReceipt.findMany({
+        where: { organizationId: { in: [...organizationIds] }, deletedAt: null, status: 'READY', contentSha256: { in: [...hashes] } },
+        select: { id: true, organizationId: true, contentSha256: true, createdAt: true },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      });
+      return rows.flatMap((r) => (r.contentSha256 === null ? [] : [{ id: r.id, organizationId: r.organizationId, contentSha256: r.contentSha256, createdAt: r.createdAt }]));
     },
     listUnhashed: async (limit, afterId) =>
       (
