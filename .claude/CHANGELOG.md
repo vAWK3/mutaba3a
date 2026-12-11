@@ -3,6 +3,10 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — Pilot runbook: the Stripe catalogue is Solo, Business, Firm and Accountant; Freelancer gone (docs, MUT-1724)
+- `docs/operations/pilot-runbook.md`: the §1.5 grant example uses `--tier SOLO` and a plan's list price; §1.7 catalogue names `solo|business|firm|accountant` tiers; the legacy `freelancer_*` prices and campaign lines are gone; §1.11 says "paid plan"; §1.12 names the real Accountant product (sandbox `prod_Vn8T6dhIRBxo4W`, live `prod_Vn8XxtlOZ3DgiI`, tax code `txcd_10103001`) and says the ₪0 pilot prices exist in both; the release tier checklist lists the four tiers.
+- Why: Basel created the Accountant product and ₪0 prices in sandbox and live on 2026-12-11 and archived the unused live `mtb3a_freelancer` product (live had no subscriptions; `plan_checkout` is on in production). The code's legacy FREELANCER tier stays for now.
+
 ## 2026-12-11 — The Accountant plan at 0: covers the subscriber's own businesses at Firm's limits; client books uncapped (MUT-1724, epic MUT-1368, ADR-512)
 - Tier `ACCOUNTANT` (`billing/plans.ts`): usage plan `accountant` (the MUT-959 limits row, Firm's numbers), rank 4 (above Firm), Firm's features, soft documents/scans like Firm. `currentPlanOf` can now answer `accountant`.
 - Entitlement (`billing/entitlement.ts`, `coverage.ts`): an ACCOUNTANT subscription or live grant now covers the subscriber's own **Business** profiles (`ProfileFacts.business`), never a personal one, never a client's. Only the covering step: a lapsed or paused ₪0 plan never makes books read-only; they fall to the next rule (Starter).
