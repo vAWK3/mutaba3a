@@ -22,6 +22,7 @@ import { idempotent } from '../idempotency.js';
 import { pastMoneyDate } from '../income/compose.js';
 import { composeDocument, parseQuantity, type ComposeInput } from '../issuing/compose.js';
 import { DOC_TYPE_TITLES, documentNumberLabel } from '../issuing/labels.js';
+import { sampleDocument } from '../issuing/sample.js';
 import { DOCUMENT_STYLES, ISSUED_DOC_TYPES, issueAccent, SIGN_IMAGE_SLOT, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE } from '../issuing/documents-due.js';
 import { deriveStates } from '../issuing/derive-states.js';
@@ -47,6 +48,7 @@ import {
   CancelPaymentRequestSchema,
   ErrorEnvelopeSchema,
   IssueDocumentRequestSchema,
+  LetterheadPreviewRequestSchema,
   IssuedCopyRequestSchema,
   SendBatchDryRunSchema,
   SendBatchRequestSchema,
@@ -1496,6 +1498,42 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         const paid = body.appliesToDocumentId ? await store.issuing.getById(organization.id, body.appliesToDocumentId) : null;
         const bytes = await renderPdf(renderIssuedDocumentPdf, draft, { mark: 'DRAFT', originalNumber: original?.number ?? paid?.number ?? null });
         return pdf(c, bytes, 'draft.pdf');
+      },
+    );
+
+    // MUT-1615: the letterhead picker's preview, the real renderer over a fixed sample. Registered with the other previews.
+    app.openapi(
+      createRoute({
+        method: 'post',
+        path: '/v1/issuing/letterhead/preview/pdf',
+        tags: ['Issuing'],
+        summary: 'The PDF a sample document prints like with these unsaved letterhead choices',
+        description: 'MUT-1615 (DOCUMENT_LOOK_V2; 404 while it is off). A fixed sample, marked as a draft: the profile\'s saved business details (or a neutral sample), the posted style, accent, language, signer name and sign-by-hand line, and its saved logo, signature and stamp unless `none`. It takes no number, counts no copy and is never signed. Since 1.374.0-mut1615.',
+        security: PERSON_OR_MALAFAT,
+        middleware: [requireScope('issuing:read')] as const,
+        request: { body: jsonBody(LetterheadPreviewRequestSchema) },
+        responses: { 200: pdfResponse, ...validationResponse, ...notFoundResponse, ...errorResponses },
+      }),
+      async (c) => {
+        if (!c.get('documentLook')) throw new ApiError('NOT_FOUND', 'Not found');
+        const organization = await issuingProfile(c, 'read');
+        const body = c.req.valid('json');
+        const setup = await store.issuing.getSetup(organization.id);
+        const draft = sampleDocument({
+          docType: body.sample ?? 'TAX_INVOICE',
+          language: body.language,
+          style: body.style,
+          accent: body.accent ?? null,
+          signLine: body.signLine ?? false,
+          signerName: body.signerName ?? null,
+          issuer: await store.issuing.getIssuer(organization.id),
+          logoId: body.logo === 'none' ? null : (setup?.logoId ?? null),
+          signatureId: body.signature === 'none' ? null : (setup?.signatureId ?? null),
+          stampId: body.stamp === 'none' ? null : (setup?.stampId ?? null),
+          organizationId: organization.id,
+          now: c.get('now')(),
+        });
+        return pdf(c, await renderPdf(renderIssuedDocumentPdf, draft, { mark: 'DRAFT', originalNumber: null }), 'preview.pdf');
       },
     );
 

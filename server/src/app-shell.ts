@@ -54,6 +54,8 @@ export interface ApiShellDependencies {
   businessDetails?: boolean;
   /** MUT-1443 (CHEQUES, ADR-493): cheques; off, the routes answer 404 and the `cheque` field is refused. Absent = off. */
   cheques?: boolean;
+  /** MUT-1615 (DOCUMENT_LOOK_V2): whether /v1/me names `document_look` in features and the letterhead preview answers. Absent = off. */
+  documentLook?: boolean;
   /** MUT-565 (ACCOUNTANT_PLAN): the client-books cap. Absent = off, no cap. */
   accountantPlan?: AccountantPlanConfig;
   /** MUT-710 (D10, TWO_FACTOR_ISSUING_GATE_ENABLED): whether issuing needs two-step sign-in. Absent = off. */
@@ -133,6 +135,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('reviewInbox', deps.reviewInbox ?? false);
     c.set('businessDetails', deps.businessDetails ?? false);
     c.set('cheques', deps.cheques ?? false);
+    c.set('documentLook', deps.documentLook ?? false);
     c.set('accountantPlan', deps.accountantPlan ?? ACCOUNTANT_PLAN_OFF);
     // MUT-447 (review): a handled failure inside a partial answer is logged and reported like an unhandled one, so it
     // leaves a trace even where the reporter is a no-op (local mode, tests).

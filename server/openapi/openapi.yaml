@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.373.0-mut1639
+  version: 1.374.0-mut1615
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -17253,6 +17253,63 @@ components:
           type: string
           nullable: true
           maxLength: 300
+    LetterheadPreviewRequest:
+      type: object
+      properties:
+        style:
+          type: string
+          enum:
+            - PROFESSIONAL
+            - MODERN
+            - MINIMAL
+        accent:
+          type: string
+          nullable: true
+          enum:
+            - blue
+            - graphite
+            - green
+            - violet
+            - wine
+            - copper
+            - null
+          description: null or absent = the style’s default
+        language:
+          $ref: "#/components/schemas/DocumentLanguage"
+        signLine:
+          type: boolean
+        signerName:
+          type: string
+          nullable: true
+          maxLength: 80
+        sample:
+          type: string
+          enum:
+            - TAX_INVOICE
+            - RECEIPT
+            - PAYMENT_REQUEST
+          description: The sample document type; default TAX_INVOICE
+        logo:
+          type: string
+          enum:
+            - current
+            - none
+          description: current (default) prints the saved logo
+        signature:
+          type: string
+          enum:
+            - current
+            - none
+          description: current (default) prints the saved signature image, under the signer name
+        stamp:
+          type: string
+          enum:
+            - current
+            - none
+          description: current (default) prints the saved stamp image
+      required:
+        - style
+        - language
     IssuedCopyRequest:
       oneOf:
         - type: object
@@ -50926,6 +50983,60 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/IssueDocumentRequest"
+      responses:
+        "200":
+          description: The PDF
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issuing/letterhead/preview/pdf:
+    post:
+      tags:
+        - Issuing
+      summary: The PDF a sample document prints like with these unsaved letterhead choices
+      description: "MUT-1615 (DOCUMENT_LOOK_V2; 404 while it is off). A fixed sample, marked as a draft: the profile's saved business details (or a neutral sample), the posted style, accent, language, signer name and sign-by-hand line, and its saved logo, signature and stamp unless `none`. It takes no number, counts no copy and is never signed. Since 1.374.0-mut1615."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LetterheadPreviewRequest"
       responses:
         "200":
           description: The PDF
