@@ -57,6 +57,11 @@ function initialLanguage(defaultLanguage: LandingLanguage | undefined, pathLangu
   return madeByAPerson ? { language: stored, chosen: true } : { language: defaultLanguage, chosen: false };
 }
 
+/** The language a `LanguageProvider` opens in on this device; the website hydrates only when it is the prerendered one (MUT-1043). */
+export function startingLanguage(defaultLanguage: LandingLanguage | undefined, pathLanguage: LandingLanguage | undefined): LandingLanguage {
+  return initialLanguage(defaultLanguage, pathLanguage).language;
+}
+
 // Provider Props
 interface LanguageProviderProps {
   children: ReactNode;

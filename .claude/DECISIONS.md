@@ -9607,7 +9607,7 @@ The gate is at issuing, not at `PUT /v1/issuer`: `setupMissing` returns `DETAILS
 
 **Decision:**
 1. **One rule body (D2).** `needsReceiptWhere` (Postgres) and `needsReceiptRows` (memory) select a business profile's live, not rejected, not marked, proof-less expenses (a READY receipt of any kind but a bill's own document is proof). The page, the counts, `needsReceiptIds`, `needsReceiptTotals`, the month waive and Books check R4 all read it; there is no second copy. A personal profile lists nothing (D5), in the query, not in the route.
-2. **R4 is Needs receipt's count (D2, D11).** The Books check snapshot carries `needsReceiptIds` from `expenses.needsReceiptIds(profile, {from: first of the month 3 months back, to: today})`; `r4Findings` drops the expenses a receipt may already belong to (R5/R2 candidates) and those a bill payment posted: R12 ("Missing קבלה") is their one Books check reminder, while Needs receipt still lists them (Basel, MUT-1650 D13). The window stays 3 full months and this one until MUT-1654's picker.
+2. **R4 is Needs receipt's count (D2, D11).** The Books check snapshot carries `needsReceiptIds` from `expenses.needsReceiptIds(profile, {from: first of the month 3 months back, to: today})`; `r4Findings` drops the expenses a receipt may already belong to (R5/R2 candidates) and those a bill payment posted: R12 ("Missing קבלה") is their one Books check reminder, while Needs receipt still lists them (Basel, MUT-1650 D13). The window stays 3 full months and this one until MUT-1654's picker (amended below: ADR-497 D11 addendum).
 3. **Month waive and undo (D6).** `POST /v1/expenses/needs-receipt/waive-month {profileId?, month}` marks every row listed under that month (statement month, else the month of the expense's date) `receiptWaived` in one transaction (`FOR UPDATE`, version + 1 each) and answers the ids; `POST /v1/expenses/needs-receipt/unwaive {ids[1..500]}` clears the mark on those that carry it and answers what it changed. One audit entry per call (`expense.receipt_waived_month`, `expense.receipt_unwaived`), none when nothing changed. Neither checks the month close, like the single mark (`setReceiptWaived`): a mark changes no money. Submitter 403 (`ROLE_NOT_PERMITTED`), accountant 403 (`READ_ONLY_PROFILE`).
 4. **Without receipt (D7, D8).** `GET /v1/expenses/without-receipt` = business, live, not rejected, `receiptWaived`, no proof receipt. Per currency (BigInt minor units, ADR-004, never summed across currencies): `totalMinor`, `total`, `count`, categories largest first and uncategorised last (the order of the portal's `shareRows`, whole-percent `share`, half up). Currencies most rows first, ties by code. Plus a paged `items` list (newest date first, cursor `(occurredOn, id)`). `profileId` is optional and must be the session's profile (422 `PROFILE_MISMATCH`).
 5. **Income Without document (D9).** `GET /v1/income/without-document` has the same shape (no categories: `categories` is empty): money received (POSTED, not an issued document's) marked `notForInvoice`, with no invoice issued elsewhere attached (MUT-647/MUT-1294). Attaching clears the row. Only Received counts: an Owed marked not for invoice joins once paid, so no total holds an Owed and the Received that settles it. Gated like every issuing read (404 unless invoicing is on); an accountant reads it (money, never an expense row).
@@ -9655,3 +9655,45 @@ The gate is at issuing, not at `PUT /v1/issuer`: `setupMissing` returns `DETAILS
 6. **Telemetry.** `mcp_tool_called {tool, outcome, lines?, suggested?}` for every MCP tool through a structured log sink (`mcp/telemetry.ts`, the `receipts/ai/telemetry.ts` pattern): counts and enums only, never a vendor, amount or name. Usage metering stays with MUT-885.
 
 **Consequences:** read-only, no migration, no OpenAPI change, no flag. The history query reads the `(organizationId, vendorId)` index on expenses.
+
+## ADR-505: The pilot cohort rides on every event of a pilot tester (MUT-1694, epic MUT-1101; amends ADR-298 D1, ADR-388, MUT-1663), 2026-12-11
+
+Context: MUT-1663 put `cohort` on the eleven pilot events, but the pilot dashboard (PostHog 1200002) still cannot split any other event (documents issued, receipts, accountant use) by tester group, so testers mix with everyone else who opted in. MUT-1644 and MUT-1694 name this as the blocker for the per-tester and per-platform tiles.
+
+1. **A fifth shared property, `pilot_cohort`** (enum `dec_2026`, `other`; contract 2.100.0), stamped on every event by the guard while the person is on a pilot (a running pilot, its grace, or a co-owner of a tester's profile), absent otherwise. Same closed list and mapping as `cohort` on the pilot events (`pilotCohortOf`); the free-text slug is never sent.
+2. **Memory only.** The portal reads the cohort from the billing read and keeps it in a module variable (`setTesterCohort`); nothing is stored on the device, no `identify`, no person profile (ADR-090 rules 2 and 3 stand). It is stamped by `guardEvent`, not registered as an SDK super property.
+3. **Events before the billing read, and everyone off a pilot, carry none.** "No `pilot_cohort`" in PostHog means not a known tester.
+4. **Per tester** stays the random install id (PostHog distinct id); **per platform** is the shared `surface`. Basel's own accounts are a separate series only if the operator gives them their own cohort value (a new value adds a minor), otherwise they read as `dec_2026` or `other`.
+5. **Phone:** the same property on the phone's events from its copy of this contract (the Flutter builder).
+
+**Override log:** README rule 2 said "no super properties beyond the four shared ones"; it now says five, with the reason above. ADR-298 D1 ("the cohort is never sent") was already amended for the pilot events (ADR-388, MUT-1663); this extends the amendment to every event, for a pilot tester only. Basel to confirm: this widens what an opted-in tester's events disclose (their cohort), not who they are.
+
+
+
+## ADR-506: The "now on Starter" sheet is detected from the grace's end and kept to once by the ledger, not by the first-seen call (MUT-1697 M2, epic MUT-1101; builds on ADR-440, ADR-443)
+
+**Date:** 2026-12-11. **Status:** Accepted (builder's technical choice, dark behind `PILOT_END`).
+
+**Decisions:**
+1. `notice.pilot_starter` is due while `pilotEnded.stage` is `grace_over` (shown 30 days) with no running pilot, not only on the one load where `POST /v1/billing/pilot-dropped-seen` answers `first: true`: a first call whose sheet is then lost (another sheet took the tab's one slot) would otherwise never come back. The server's once-per-person ledger (`ONCE_MOMENTS`) keeps it to one showing across devices.
+2. The portal still reports the grace's end (one call per page load, from the engine only) and sends `pilot_dropped_to_starter` on `first: true`, as ADR-440 asks.
+3. After the grace the grant no longer covers anyone (`source: STARTER`), so `usePilot` does not read billing for them. `usePilotStarter` reads it for an owner whose profiles are all on Starter, only with the moments engine on. A free user who never had a pilot costs one cached GET /v1/billing per session; a server-side hint in `/v1/me` would remove it (tech debt).
+4. Creators only: a co-owner's billing read carries no `pilotEnded`, and the server records nothing for them.
+### ADR-497 addendum (MUT-1654, 2026-12-10): the Books check period picker replaces D4's fixed window (Basel, MUT-1650 comment 16814, D11)
+- **Override log:** replaces plan D4 of MUT-1055 (a fixed window, R4 at 3 months) and ADR-497 decision 2's "stays 3 full months". Why: the person decides how far back the check looks. Date and who: 2026-12-10, Basel.
+- **Decision:** one period for every rule, `MONTH | M3 | M12` (this month; the last 3 full months and this one; the last 12 and this one), applied to each finding's own day (`subjectOn`; a finding about no day is in every window). Default M3. The run stores the widest window (R4's `needsReceiptIds` ask for 12 months); `GET /v1/books-check/latest?window=` filters. The stored `run.counts` are M3's: Home's count, the Expenses tab and the reminder always read M3, so changing the picker never moves them. Dismissals and fingerprints are unchanged. R4 still drops bill payments (D13).
+- **Remembered per person on the server:** `users.booksCheckWindow`, set by `PATCH /v1/me/books-check-window` (beside `/v1/me/locale`), read by `latest` when `window` is absent. The accountant's client check page is the same component and the person's own preference.
+- **Contract:** API 1.378.0-mut1654 (additive: `window` query and field, one PATCH); events contract 2.101.0 `books_check_window_changed {window: month|m3|m12}`, portal only. The phone's picker and its copy of `events.json` are a separate change. Takes effect on existing runs at their next check (engine version 4): until then an old run holds R4 for 3 months only.
+
+## ADR-507: The website's prerender is React's server render, and the browser hydrates it (MUT-1043, epic MUT-1373; amends ADR-377)
+
+**Date:** 2026-12-11. **Status:** Accepted (builder's technical choice within the ticket's stated fix).
+
+**Override log:** ADR-377 (MUT-691) kept a headless-browser snapshot of `#root` and mounted over it with `createRoot`, so every load rebuilt the page. Replaced because the ticket asks for no re-render on load; the page registry, heads, 404s and checks of ADR-377 are unchanged.
+
+**Decisions:**
+1. `scripts/prerender-web.mjs` builds `src/entry-web-server.tsx` with `vite build --ssr` in web mode (into `dist-web-ssr/`, ignored), so every asset URL is the client build's, and writes `renderToString` of each page. Chromium still opens each page for its stylesheets and the off-origin check.
+2. `src/websiteApp.tsx` is the one website tree; `src/main.tsx` and the server entry render it, so the first browser render and the server render are the same page.
+3. `src/main.tsx` hydrates a prerendered page when `hydratesCleanly` says the first render matches: not on a root page for a visitor whose stored choice is English, nor on a legal page opened with `?lang` (both mount fresh, as before). Help pages always hydrate.
+4. The build fails when a written page does not hydrate (`#root[data-mount]` must read `hydrated`; React's recoverable error marks `mismatch`) or links a local file the build lacks (`missingLocalUrls`), since React leaves a mismatched attribute as served.
+5. The old Netlify host (`*.netlify.app`, also deploy previews) answers every page with `X-Robots-Tag: noindex` from the edge function `netlify/edge-functions/legacy-noindex.ts`; Netlify's `_headers` cannot match a host. The hosts `redirect` stage (DEPLOYMENT.md §5a) still waits for the carry-over; the function stays harmless after it.

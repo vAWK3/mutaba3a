@@ -2,7 +2,7 @@ import { type IsoDate } from '../../dates.js';
 import type { SnapExpense } from '../types.js';
 import type { DraftFinding } from './draft.js';
 
-/** R4 looks at the last three full months and this one, until the period picker (MUT-1654, D11) lets the person choose. */
+/** The last three full months and this one: the default window (MUT-1654, D11), what Home's count and the reminder read. */
 export const R4_FULL_MONTHS = 3;
 
 /** The first day of the month `months` before `today`'s. */
@@ -17,7 +17,8 @@ export function monthsBack(today: IsoDate, months: number): IsoDate {
  * carries `needsReceiptIds`, the ids the store's own Needs receipt query (`expenses.needsReceiptIds`, one function with
  * the page, the counts and the month waive) answered for the window. R4 drops the expenses a receipt may already
  * belong to (any R5 or R2 candidate) and those a bill payment posted: R12 is their one reminder (MUT-1650 D13).
- * One finding per expense; the views group them.
+ * One finding per expense; the views group them. MUT-1654 (D11): the snapshot asks for the widest window (12 months); the
+ * period picker filters the findings by the expense's date, like every other rule's.
  */
 export function r4Findings(expenses: readonly SnapExpense[], needsReceiptIds: ReadonlySet<string>, candidateIds: ReadonlySet<string>): DraftFinding[] {
   return expenses

@@ -1,9 +1,12 @@
+import { useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type BillingOverview } from '../api/client';
 import { useMeOrNull } from '../session/me';
 import { useIsLocalMode } from '../session/mode';
 import { BILLING_KEY, billingQuery } from './billingQueries';
-import { billingPilotOf, mayBeOnPilot, type BillingPilot } from './pilot';
+import { billingPilotOf, mayBeOnPilot, mayHaveEndedPilot, type BillingPilot } from './pilot';
+import { droppedSeenPending, pilotEventContext, pilotStarterSheetOf, type PilotStarterSheet } from './pilotEnd';
+import { trackPilotEvent } from '../analytics/portalAnalytics';
 
 /**
  * MUT-755: the pilot as the shell needs it (the Welcome, the milestones). GET /v1/billing is read only for someone
@@ -55,4 +58,33 @@ export function usePilotWelcomeSeen() {
       });
     },
   });
+}
+
+/**
+ * MUT-1697 (M2): the "now on Starter" sheet's facts. Reads GET /v1/billing for a free owner (the pilot's grant no longer
+ * covers anyone once the grace is over, so `usePilot` does not) only while `enabled` (the moments engine is on), and once
+ * the grace is over and no client has said so, reports it: the first call answers `first: true` and sends
+ * `pilot_dropped_to_starter` (contract 2.36.0, cohort only), from the one caller that passes `report` (the engine's facts).
+ * Never signed out.
+ */
+export function usePilotStarter(enabled: boolean, report = false): { sheet: PilotStarterSheet | null; billing: BillingOverview | null } {
+  const me = useMeOrNull();
+  const local = useIsLocalMode();
+  const on = enabled && !local && me !== null && (mayBeOnPilot(me) || mayHaveEndedPilot(me));
+  const query = useQuery({ ...billingQuery, enabled: on });
+  const billing = on ? (query.data ?? null) : null;
+  const reported = useRef(false);
+  const pending = report && droppedSeenPending(billing);
+  useEffect(() => {
+    if (!pending || reported.current || !billing) return;
+    reported.current = true;
+    const context = pilotEventContext(billing);
+    api
+      .pilotDroppedSeen()
+      .then(({ first }) => {
+        if (first && context) trackPilotEvent('pilot_dropped_to_starter', { cohort: context.cohort });
+      })
+      .catch(() => undefined);
+  }, [pending, billing]);
+  return { sheet: pilotStarterSheetOf(billing), billing };
 }

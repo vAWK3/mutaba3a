@@ -118,3 +118,42 @@ features:
       - The Subscribe step opens on Business after Choose a plan
       - The sheet says "Managed by Sima Khoury" with one Done and no Choose a plan
       - «بقيت 6 أيام · تنتهي …» with «حركة مسجّلة», right to left, no horizontal scroll
+  - id: starter-moment
+    title: The first open after the grace shows "You're now on Starter" once, with the box settling its records, the recap, what Starter drops and that nothing is deleted
+    tier: secondary
+    tickets: [MUT-1697]
+    paths:
+      - src/hosted/shell/PilotStarterMoment.tsx
+      - src/hosted/components/PilotRecapCard.tsx
+      - src/hosted/data/pilotEnd.ts
+      - src/hosted/data/pilotQueries.ts
+      - src/hosted/moments/portalMoments.ts
+      - src/hosted/moments/MomentsProvider.tsx
+      - src/components/illustrations/generated/PilotEndedScene.tsx
+    steps:
+      - A tester whose grace ended two days ago opens MTB3A
+      - Press Later, reload
+      - Open it in Arabic at 375 px
+    expect:
+      - A sheet titled "You're now on Starter" with the pilot-ended scene, 137 transactions recorded, the Starter list with 40 documents a month → 3, "Nothing is deleted.", Choose a plan and Later
+      - The sheet is gone and does not come back after the reload
+      - «أنت الآن على برنامج البداية», right to left, no horizontal scroll
+  - id: pilot-kept
+    title: When a pilot tester's payment confirms, Billing opens on the pilot-kept scene (playful for a personal profile, no sparkles for a firm) above the plan's headline, once
+    tier: secondary
+    tickets: [MUT-1699]
+    paths:
+      - src/hosted/components/BillingDrawer.tsx
+      - src/hosted/components/PilotKeptScene.tsx
+      - src/components/illustrations/generated/PilotKeptScene.tsx
+      - src/components/illustrations/generated/PilotKeptRtlScene.tsx
+    steps:
+      - A pilot tester comes back from Checkout with a personal profile
+      - Come back again after a firm profile's payment
+      - Come back from a Checkout that did not start from a pilot
+      - Open it in Arabic at 375 px
+    expect:
+      - The 160 px pilot-kept scene with its sparkles above the plan's "is active" banner
+      - The same scene with no sparkles for the firm profile
+      - Only the banner, no scene, for a normal paid Checkout
+      - The scene mirrored for right to left, no horizontal scroll

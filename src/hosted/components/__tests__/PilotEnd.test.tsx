@@ -227,6 +227,49 @@ describe('the paid return', () => {
   });
 });
 
+describe('the paid moment (MUT-1699)', () => {
+  const subscription = { tier: 'BUSINESS', status: 'active', interval: 'year', currency: 'ILS', currentPeriodEnd: iso(365), cancelAtPeriodEnd: false, renewsAtListPrice: true, offer: null };
+  const remember = () => sessionStorage.setItem('mutaba3a-pilot-checkout', JSON.stringify({ plan: 'business', interval: 'year', offer: 'pilot', cohort: 'dec_2026', stage: 'd7' }));
+
+  it('a pilot conversion opens on the pilot-kept scene at 160 px, playful for a personal profile, above the banner', async () => {
+    remember();
+    portal(`/p/${ORG_B}?billing=true&checkout=success`, overview({ subscription, pilot: null }), STARTER);
+    const kept = await screen.findByTestId('pilot-kept');
+    expect(kept).toHaveAttribute('data-tone', 'playful');
+    const scene = kept.querySelector('[data-scene="pilot-kept"]');
+    expect(scene).toHaveClass('hp-scene--pilot-kept');
+    expect(scene).not.toHaveClass('hp-scene--restrained');
+    expect(scene?.querySelector('svg')).toHaveAttribute('width', '160');
+    expect(scene?.querySelector('[data-part="sparkles"]')).not.toBeNull();
+  });
+
+  it('a firm gets the restrained tone', async () => {
+    remember();
+    const firm = profile({ id: ORG_B, name: 'Studio', owned: true, type: 'BUSINESS', writerOfRecord: null, firm: true, billing: STARTER } as never);
+    const api = stubApi({ 'GET /v1/me': () => ok({ ...baseMe([firm], 'en'), billingStanding: 'open' } as Me), 'GET /v1/billing': () => ok(overview({ subscription, pilot: null })), ...emptyProfileRoutes() });
+    renderPortal(`/p/${ORG_B}?billing=true&checkout=success`);
+    void api;
+    const kept = await screen.findByTestId('pilot-kept');
+    expect(kept).toHaveAttribute('data-tone', 'restrained');
+    expect(kept.querySelector('[data-scene="pilot-kept"]')).toHaveClass('hp-scene--restrained');
+  });
+
+  it('draws the mirrored art in Arabic', async () => {
+    remember();
+    localStorage.setItem(PORTAL_LANGUAGE_KEY, 'ar');
+    portal(`/p/${ORG_B}?billing=true&checkout=success`, overview({ subscription, pilot: null }), STARTER, 'ar');
+    const kept = await screen.findByTestId('pilot-kept');
+    expect(kept.querySelector('[data-scene="pilot-kept"]')).toHaveAttribute('data-scene-art', 'pilot-kept-rtl');
+  });
+
+  it('a Checkout that did not start from the pilot keeps only the banner', async () => {
+    portal(`/p/${ORG_B}?billing=true&checkout=success`, overview({ subscription, pilot: null }), STARTER);
+    await screen.findByRole('dialog', { name: 'Billing' });
+    await screen.findByText(/is active|subscribed/i).catch(() => undefined);
+    expect(screen.queryByTestId('pilot-kept')).toBeNull();
+  });
+});
+
 describe('a co-owner', () => {
   function coOwner(path: string) {
     const shared = profile({

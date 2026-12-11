@@ -15,7 +15,7 @@ import { setupKey, useIssuer, useIssuingSetup } from '../data/issuingQueries';
 import { formatDecimal } from '../format/DecimalAmount';
 import { todayInZone } from '../format/dates';
 import { useMeOrNull, useWritableFor } from '../session/me';
-import { trackPortal } from '../analytics/portalAnalytics';
+import { issueRefusalCode, trackPortal } from '../analytics/portalAnalytics';
 import { useCreatePaymentAccount, usePaymentAccounts, useUpdatePaymentAccount } from '../data/paymentAccountQueries';
 import { useUpdateProfile } from '../data/profileQueries';
 import { TRANSFER_LINE_TYPES, formReady, transferLineAsked, printsIban, transferRequestOf, transferStateOf, type TransferChoice } from '../data/transferLineRules';
@@ -316,6 +316,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
       {
         onSuccess: (doc) => {
           attempt.succeeded();
+          void trackPortal('document_issued', { doc_type: doc.docType.toLowerCase(), allocation: doc.allocationSource === 'API' ? 'api' : doc.allocationSource === 'MANUAL' ? 'manual' : 'none' });
           if (sent.manualAllocation) {
             allocationStep.current.issued = true;
             void trackPortal('allocation_manual_entered', { doc_type: docType.toLowerCase(), opened_link: allocationStep.current.openedLink });
@@ -332,6 +333,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           onIssued(doc);
         },
         onError: (error) => {
+          if (error instanceof ApiError) void trackPortal('document_issue_refused', { doc_type: docType.toLowerCase(), code: issueRefusalCode(apiErrorReason(error) ?? error.code) });
           // AC3: another document took the number; the one entered was requested for it, so it can't be used.
           if (error instanceof ApiError && apiErrorReason(error) === 'ALLOCATION_NUMBER_MOVED') {
             setAllocationInput('');
