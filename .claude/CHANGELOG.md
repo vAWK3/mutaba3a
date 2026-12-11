@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — Confirmed statements are kept until deleted: decision and privacy wording (MUT-1494, epic MUT-1493)
+- ADR-510 overrides ADR-362 D4 and ADR-391 d7: a CONFIRMED read keeps its file, rows and summary until the person deletes it; unconfirmed reads keep the 7-day rule. Includes the override log, erasure on account deletion, delete-any-time, and a storage-cost estimate (typical ≈ $0.00002 a month; no per-plan cap, any cap is data).
+- Privacy policy: new section `landing.privacyPolicy.statements` (en, ar; Hebrew wording on the Review Desk, no Hebrew policy exists yet). The date line is untouched (the MUT-617 session edits the same page). Terms unchanged. Wording pending Basel's read (Review Desk `mut-1494`).
+- Files: `.claude/DECISIONS.md`, `src/lib/i18n/translations/{en,ar}/landing.json`, `src/pages/landing/PrivacyPolicyPage.tsx`, `src/pages/landing/__tests__/PrivacyPolicyPage.test.tsx`.
+
 ## 2026-12-11 — Bank and card statements on in the Hebrew portal (MUT-1706, release 0.15.0)
 - Basel 2026-12-11 overrides the ar + en-only call for statements (MUT-793, 2026-12-04): statements are on for everybody, Hebrew included, and the drafted Hebrew strings in `he.json` ship as they are, no review pass (native review filed as tech-debt MUT-1707).
 - `useStatementsAvailability` no longer returns `off` for `language === 'he'`; Statements tab, Needs receipt and the Home links follow the server's list answer in every language. The unused `useLanguage` import is gone. No other Hebrew-only hiding existed in `src/hosted`.

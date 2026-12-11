@@ -23,6 +23,8 @@ const SECTION_KEYS = [
   'whatYouEnter',
   // MUT-1079 (approved by Basel 2026-12-03): receipts forwarded by email, Cloudflare named
   'receiptsByEmail',
+  // MUT-1494 (epic MUT-1493): confirmed statements are kept until the person deletes them. Wording pending Basel's approval.
+  'statements',
   'localMode',
   'issuedDocuments',
   'connectedApps',

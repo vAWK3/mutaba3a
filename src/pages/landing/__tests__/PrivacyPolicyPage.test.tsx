@@ -650,3 +650,26 @@ describe('PrivacyPolicyPage writing to support (MUT-1238)', () => {
     expect(support).toContain('Anthropic');
   });
 });
+
+/** MUT-1494 (epic MUT-1493, ADR-510): confirmed statements are kept until deleted; unconfirmed reads go after 7 days. */
+describe('PrivacyPolicyPage bank and card statements (MUT-1494)', () => {
+  const sectionOf = (name: string) => screen.getByRole('heading', { level: 2, name }).parentElement?.textContent ?? '';
+
+  it('gives the 7-day rule, the keep-until-deleted rule, deletion and account closing (en)', () => {
+    renderPage('en');
+    const statements = sectionOf('Bank and card statements');
+    expect(statements).toContain('we delete all of it 7 days after you upload it');
+    expect(statements).toContain('we keep it until you delete it');
+    expect(statements).toContain('the file and rows go at once');
+    expect(statements).toContain('within 30 days');
+    expect(statements).toContain('never appear in our logs or error reports');
+  });
+
+  it('says the same in Arabic', () => {
+    renderPage('ar');
+    const statements = sectionOf('كشوف الحساب وكشوف البطاقات');
+    expect(statements).toContain('بعد 7 أيام');
+    expect(statements).toContain('إلى أن تحذفه أنت');
+    expect(statements).toContain('خلال 30 يومًا');
+  });
+});

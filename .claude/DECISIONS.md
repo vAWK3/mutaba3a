@@ -7967,7 +7967,7 @@ See also ADR-376 (the locale, the flags and the default-language rule).
 4. **Signed from the holder's side, in the row's own currency (ADR-004):** negative is money out. A card's charge is out unless printed negative or named a refund; a bank row takes its debit/credit column, else its minus, else its balance change, else `sign_unknown`. A foreign purchase keeps its original amount and currency beside the charge; an instalment keeps its full price and "n of m". Nothing is converted.
 5. **Nothing guessed:** a row with a date and no readable amount, money and no date, an unsure date or amount (< 0.6), a currency we don't take or none, or an unknowable sign is returned as unreadable with that reason. A card section's printed total is checked against its rows and a mismatch reported.
 6. **Same file, same read; one read, one scan (D3):** the profile's live read of the same SHA-256 is returned instead of a second one. A new read meters `SCAN`/`STATEMENT`; Starter's cap refuses before the file is stored.
-7. **Kept 7 days (D4):** the sweep deletes the read and its file after 7 days; `DELETE` does it now (MUT-793's Confirm). Rows and windows live only in `bank_statement_reads`, never in logs, Sentry or PostHog.
+7. **Kept 7 days (D4; overridden for confirmed reads by ADR-510, 2026-12-11):** the sweep deletes the read and its file after 7 days; `DELETE` does it now (MUT-793's Confirm). Rows and windows live only in `bank_statement_reads`, never in logs, Sentry or PostHog.
 8. **Row key** for MUT-792: account tail, date, amount, currency, folded description, occurrence index.
 
 **Amended by MUT-792 (2026-12-03), review finding R1 of the MUT-790 plan.** *d5, the `sign_unknown` row:* a row whose date and amount were read but whose sign wasn't is no longer `unreadable`. It comes back in a new additive `undecided` list (`page`, `date`, `description`, unsigned `amountMinor`, `currency`, and a `rowKey` that marks the amount unsigned) so the person can say money in or out; the suggestion is SKIP `sign`, and a stored choice must carry `sign` (`IN`/`OUT`) to become an Expense or an Income. `unreadable` keeps the other four reasons; `sign_unknown` stays in the reason enum for a result stored before this change (those results have no `undecided`, read as empty). *Why:* the review table cannot edit a row that has no parsed amount. *API 1.263.0-mut792:* reads carry `version`, `status` REVIEW/CONFIRMED, and per row `suggestion`, `matches`, `choice`; `PUT …/choices` (If-Match). Suggestions are computed on each GET from the profile's records (nothing stored but the person's choices); the matcher is `expenses/similarity.ts` (MUT-437), unchanged. Choices and the hashed row keys of confirmed rows live in `bank_statement_choices` and `bank_statement_row_keys` (migration `20261203200000_mut792_statement_choices`); a row key is stored only as its SHA-256.
@@ -8463,7 +8463,7 @@ Date: 2026-12-03. Status: accepted for the server (MUT-1112); Q1 (one answer per
 4. **Idempotent twice over.** The Idempotency-Key middleware replays the stored answer; and the Confirm row (`bank_statement_confirms`) keeps a hash of the request's claim key, so a retry after a 5xx released the claim answers the same counts instead of a 409.
 5. **Row keys:** every row's key is inserted if absent, with the Confirm's id; a key an earlier statement recorded stays that statement's, and Undo removes only its own Confirm's keys.
 6. **Undo checks state, not time** (R5). `POST …/confirm/undo` locks the read, then each entry the Confirm made; it goes ahead only while every expense is live at version 1, not marked No receipt and with no receipt row, and every Received is POSTED, origin CAPTURE, version 1, unallocated, with no invoice attached. Then the expenses are soft-deleted, the Received reversed as an undone capture (`capture_undo`, so it leaves every list as MUT-61's Undo does; its number stays used, gap-free), LINK marks and the Confirm's own keys removed, the Confirm marked `undoneAt`, the read back to REVIEW with its choices. Otherwise 409 UNDO_TOO_LATE and nothing changes. The client's 30-second window is the client's.
-7. **The file goes at Confirm; the rows stay until the 7-day sweep** (ADR-362 d7 amended): Undo and a second Confirm still work. A failed delete leaves the key on the read for the sweep (logged by id and a code).
+7. **The file goes at Confirm; the rows stay until the 7-day sweep** (ADR-362 d7 amended; **overridden by ADR-510, 2026-12-11**: a confirmed read keeps its file and rows until the person deletes them): Undo and a second Confirm still work. A failed delete leaves the key on the read for the sweep (logged by id and a code).
 8. **Needs receipt is a query, never stored:** live statement expenses with no READY receipt and not waived, by statement month then date. A receipt attached through MUT-436's path or matched later takes a row off by itself. Where invoicing is off, the statement's income with no invoice attached is listed as `needsInvoice`. `receiptWaived` is the only new mark.
 9. **Access:** the store guard's `expenses` domain (owner and bookkeeper write; an accountant reads, writes refused READ_ONLY_PROFILE); a firm's SUBMITTER has none of it (ROLE_NOT_PERMITTED). Confirm meters nothing: the read was counted as one scan at upload.
 10. **Telemetry:** the API never sends (ADR-090). Confirm answers counts only; the portal and phone send `statement_confirmed`, `statement_confirm_undone` and `needs_receipt_waived` (analytics contract 2.24.0). Audit rows carry ids and counts: `bank_statement.confirmed`, `expense.created`, `income.received`, `bank_statement.confirm_undone`, `expense.deleted`, `payment.reversed`, `expense.receipt_waived`, each with the acting person.
@@ -9639,3 +9639,45 @@ The gate is at issuing, not at `PUT /v1/issuer`: `setupMissing` returns `DETAILS
 6. **Telemetry.** `mcp_tool_called {tool, outcome, lines?, suggested?}` for every MCP tool through a structured log sink (`mcp/telemetry.ts`, the `receipts/ai/telemetry.ts` pattern): counts and enums only, never a vendor, amount or name. Usage metering stays with MUT-885.
 
 **Consequences:** read-only, no migration, no OpenAPI change, no flag. The history query reads the `(organizationId, vendorId)` index on expenses.
+
+## ADR-510: A confirmed statement (its file, rows and summary) is kept until the person deletes it; an unconfirmed read keeps the 7-day rule (MUT-1494, epic MUT-1493; overrides ADR-362 D4 and ADR-391 d7)
+
+**Date**: 2026-12-11 · **Status**: Accepted by Basel (2026-12-08 for the rule, 2026-12-11 for this ADR); the privacy wording waits for his read on the Review Desk (text review `mut-1494`). Code is MUT-1495 (server) and MUT-1496 (portal).
+
+### Override log
+
+| | |
+|---|---|
+| **Overrides** | ADR-362 **D4** ("the read and its file are deleted after 7 days by the sweep, or now by `DELETE`") and ADR-391 **d7** ("the file goes at Confirm; the rows stay until the 7-day sweep"). Both stay in the record, marked overridden. |
+| **Why** | The Statements page now shows a table (period, total, currency) and a grid of the PDFs' first pages. That is worthless on a list that empties every week, and the person needs the original file when an accountant or a tax office asks for it. A confirmed statement is the person's record, like a receipt, not a scratch read. |
+| **Replaced by** | A read that is **CONFIRMED** has no expiry: its file, its rows and its summary stay until the person deletes it. An unconfirmed read (PENDING, DONE, FAILED, REVIEW) keeps the 7-day rule unchanged. |
+| **Date** | 2026-12-11 (Basel approved the direction 2026-12-08). |
+
+### Decisions
+
+1. **Confirm no longer deletes the file.** The file stays under `org/<org>/statements/<readId>`; Confirm sets `expiresAt` to NULL (the column becomes nullable in MUT-1495's migration; a confirmed read has none). Undo after Confirm still works and puts the read back to REVIEW; Undo gives the read its 7 days again (`expiresAt = undo time + 7 days`), because it is unconfirmed again.
+2. **The sweep skips CONFIRMED reads**, whatever their age. Everything else is swept as before.
+3. **Delete at any time.** `DELETE …/reads/{readId}` removes the file, the row, its choices and its summary, now, in any state (a confirmed one included). It does not touch the entries made from the statement, and deleting those entries does not delete the statement. The entries' `statementConfirmId` simply points at a Confirm that is no longer listed. (Their row keys stay, so the same statement uploaded again is still recognised and not double-booked.)
+4. **Erasure on account deletion.** Files sit under the profile's storage prefix and the rows cascade from the profile, so they go with the profile when the person closes their account, inside the 30 days the privacy policy already gives (`bank_statement_reads` is in the purge catalog). MUT-1495 adds a test that a confirmed read and its file are gone after the purge.
+5. **What the list shows, stored once.** `periodFrom`, `periodTo`, `total` and `currency` are worked out when the read finishes and kept on the read (columns), so the archive list never opens the JSON result. Existing reads are backfilled from what they already hold. `hasFile` tells the portal whether the PDF is still there.
+6. **The file is private.** It is served only through an authenticated, short-lived endpoint and a first-page thumbnail; it is never logged, never sent to Sentry or PostHog (ADR-090 and the statement-text rule of ADR-362).
+7. **Wording.** The privacy policy gains a "Bank and card statements" section (en, ar; he with the rest of the Hebrew policy when it exists) saying: read on our own servers, what is kept, 7 days until confirmed, kept until the person deletes it once confirmed, delete any time, deleting one does not delete the other, access by people the profile is shared with, closing the account deletes them within 30 days, never used for ads or model training, never in logs. **The terms do not change**: the 2026-12-07 terms say nothing about statement retention, so no new terms version and no re-accept is needed.
+8. **No per-plan cap now.** The cost below is negligible, so every plan keeps every confirmed statement. If a cap is ever wanted it is data (a plan limit `statementsKept`, null = unlimited, MUT-949), never code. Decreases would follow MUT-949's rule (next month, never retroactive deletion without notice).
+
+### Storage cost per statement (estimate; check against the first month's bill)
+
+Assumptions: GCS Standard ≈ $0.023 per GB-month; Cloud SQL SSD ≈ $0.17 per GB-month; a typical statement PDF 0.5 MB (3 to 4 pages), the largest accepted 10 MB (20 pages); first-page thumbnail ≈ 40 KB; stored reading ≈ 25 KB for 100 rows, at most ≈ 500 KB at the 2,000-row cap.
+
+| | File + thumbnail | Rows (database) | Per month | Per year |
+|---|---|---|---|---|
+| Typical | 0.54 MB ≈ $0.000012 | 0.03 MB ≈ $0.000005 | **≈ $0.00002** | ≈ $0.0002 |
+| Largest | 10.04 MB ≈ $0.00023 | 0.5 MB ≈ $0.00008 | **≈ $0.0003** | ≈ $0.0037 |
+| A heavy person: 5 statements a month for 5 years (300) | ≈ 160 MB | ≈ 8 MB | **≈ $0.005** | ≈ $0.06 |
+
+Even 10,000 people with that heavy history cost about $50 a month. Backups (14 days) add the same again at most. OCR cost is unchanged (one read per statement, counted at upload).
+
+### Consequences
+
+- MUT-1495: migration (additive: `periodFrom`, `periodTo`, `total`, `currency` columns, nullable; backfill from `result`), Confirm keeps the file, the sweep and `expiresAt` change, file endpoint, thumbnail, DELETE in every state.
+- The 7-day figure stays in the policy for unconfirmed reads only.
+- ADR-362's "statement text lives only in the row and the file" holds; the new columns hold only a date range, one amount and a currency code, never text from the file.
