@@ -253,7 +253,8 @@ test('the allocation cluster: dated threshold, the how-to, English and Hebrew, t
     await expect(page.locator('[data-part="help-rule"]')).toContainText(rule.text.ar);
     await expect(page.locator('[data-part="help-rule"] time')).toHaveAttribute('datetime', rule.asOf);
     await expect(page.locator('main')).toContainText('سلطة الضرائب');
-    await expect(page.locator('[data-part="help-reviewed"]')).toHaveCount(0);
+    // MUT-695/696/697: published after the accountant's review (src/content/help/reviews.json), so the page names it
+    await expect(page.locator('[data-part="help-reviewed"]')).toHaveCount(1);
     await attachScreenshot(page, 'when required ar');
   });
   await step('Follow the topic list to the how-to and back', async () => {
@@ -297,7 +298,8 @@ test('the documents cluster: which document, a document page, the how-to, Englis
     await expect(page).toHaveURL(/\/help\/credit-note$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(CREDIT_NOTE.title.ar);
     await expect(page.locator('main')).toContainText('إشعار دائن');
-    await expect(page.locator('[data-part="help-reviewed"]')).toHaveCount(0);
+    // MUT-695/696/697: published after the accountant's review (src/content/help/reviews.json), so the page names it
+    await expect(page.locator('[data-part="help-reviewed"]')).toHaveCount(1);
     await attachScreenshot(page, 'credit note ar');
   });
   await step('Open the how-to for the first invoice from the topic list', async () => {
