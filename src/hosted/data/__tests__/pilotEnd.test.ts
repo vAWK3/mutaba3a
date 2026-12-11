@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { BillingOverview, Me } from '../../api/client';
-import { coOwnedPilotOf, hidePilotLine, parsePilotMail, pilotEndNoticeOf, pilotEventContext, pilotLineHidden, recapShownOf, recapTimeOf, type PilotRecap } from '../pilotEnd';
+import { coOwnedPilotOf, hidePilotLine, parsePilotMail, pilotEndNoticeOf, pilotEventContext, pilotLineHidden, pilotRecapSheetOf, recapShownOf, recapTimeOf, type PilotRecap } from '../pilotEnd';
 
 /** MUT-1106 (epic MUT-1101): the pilot's last month as the portal reads it. Pure; the server decides stages and numbers. */
 
@@ -109,5 +109,39 @@ describe('hiding the line', () => {
     expect(pilotLineHidden('u', new Date(NOW.getTime() + 2 * DAY))).toBe(true);
     expect(pilotLineHidden('u', new Date(NOW.getTime() + 3 * DAY + 1000))).toBe(false);
     expect(pilotLineHidden('someone-else', NOW)).toBe(false);
+  });
+});
+
+describe('pilotRecapSheetOf (the pilot_recap_due detector, MUT-1697)', () => {
+  const RECAP: PilotRecap = { from: iso(-40), to: iso(0), transactions: 137, allocationNumbers: 41, minutesSaved: 400, rows: [], starterDrops: [] };
+  const owner = overview({ pilot: pilot({ stage: 'd7', endsAt: iso(6) }), pilotRecap: RECAP });
+
+  it('due for the creator from 7 days to the end day, with the numbers and no manager', () => {
+    for (const stage of ['d7', 'd1', 'end'] as const) {
+      const sheet = pilotRecapSheetOf(overview({ pilot: pilot({ stage, endsAt: iso(stage === 'd7' ? 6 : 0.5) }), pilotRecap: RECAP }), me(), NOW);
+      expect(sheet, stage).toMatchObject({ manager: null, recap: { transactions: 137 }, notice: { kind: 'running' } });
+    }
+  });
+
+  it('not before 7 days, not in the grace, not with PILOT_END off, not with nothing to show', () => {
+    expect(pilotRecapSheetOf(overview({ pilot: pilot({ stage: 'd14' }), pilotRecap: RECAP }), me(), NOW)).toBeNull();
+    expect(pilotRecapSheetOf(overview({ pilot: pilot({ stage: 'd30' }), pilotRecap: RECAP }), me(), NOW)).toBeNull();
+    expect(pilotRecapSheetOf(overview({ pilotEnded: { cohort: 'dec-2026', endedAt: iso(-2), graceEndsAt: iso(5), stage: 'grace' }, pilotRecap: RECAP }), me(), NOW)).toBeNull();
+    expect(pilotRecapSheetOf(overview({ pilot: pilot({ stage: 'd7' }), pilotRecap: undefined }), me(), NOW)).toBeNull();
+    expect(pilotRecapSheetOf(overview({ pilot: pilot({ stage: 'd7' }), pilotRecap: { ...RECAP, transactions: 0, allocationNumbers: 0, minutesSaved: 0 } }), me(), NOW)).toBeNull();
+    expect(pilotRecapSheetOf(null, me(), NOW)).toBeNull();
+  });
+
+  it('not after paying or a revoke: there is no running pilot then', () => {
+    expect(pilotRecapSheetOf(overview({ pilot: null, pilotRecap: RECAP }), me(), NOW)).toBeNull();
+    expect(owner).toBeTruthy();
+  });
+
+  it('a co-owner gets the shared recap and the creator’s name', () => {
+    const shared = { ...RECAP, cohort: 'dec-2026', endsAt: iso(5), stage: 'd7' };
+    const profiles = [{ owned: true, owners: [{ userId: 'creator', creator: true, name: 'Dana', email: 'd@x.co' }, { userId: ME_ID }], billing: { source: 'OPERATOR', until: iso(5) } }];
+    const sheet = pilotRecapSheetOf(overview({ pilotRecap: null, sharedPilotRecap: shared }), me(profiles), NOW);
+    expect(sheet).toMatchObject({ manager: 'Dana', notice: { kind: 'coOwner' } });
+    expect(pilotRecapSheetOf(overview({ pilotRecap: null, sharedPilotRecap: { ...shared, stage: 'd14' } }), me(profiles), NOW)).toBeNull();
   });
 });
