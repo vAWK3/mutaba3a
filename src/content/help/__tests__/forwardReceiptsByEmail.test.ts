@@ -21,10 +21,10 @@ describe('help page: forward-receipts-by-email', () => {
     for (const language of ['ar', 'en', 'he'] as const) expect(result.page.lead[language]).toContain('receipts@mtb3a.cloud');
   });
 
-  it('stays out of the production build while it is a draft, and shows in the QA build', () => {
+  it('is published after the accountant review (MUT-697) and shows in the production build', () => {
     const files = [{ name: 'forward-receipts-by-email.json', json }];
-    expect(helpCatalog({ files, reviews: [] }).page('forward-receipts-by-email')).toBeUndefined();
-    expect(helpCatalog({ files, reviews: [], includeDrafts: true }).page('forward-receipts-by-email')).toBeDefined();
+    expect(json.status).toBe('published');
+    expect(helpCatalog({ files, reviews: [] }).page('forward-receipts-by-email')).toBeDefined();
   });
 
   it('does not claim tax validity or a figure for the limit', () => {

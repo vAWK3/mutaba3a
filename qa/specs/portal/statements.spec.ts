@@ -194,11 +194,13 @@ test('The statements archive: a table with no Status column, a mark only when so
   });
 
   await step('Open file opens the original in a new tab', async () => {
-    const popup = page.waitForEvent('popup');
-    await page.getByRole('row').filter({ hasText: 'Account ••0377' }).getByRole('button', { name: 'Open file' }).click();
     // The tab opens at once (no popup blocker) and asks for the file once its link is fetched; headless Chromium
-    // takes a PDF as a download, so the tab's own URL never settles on it
-    await (await popup).waitForRequest(/qa-statement\.pdf/);
+    // takes a PDF as a download, so the tab's own URL never settles on it. Both are awaited from before the click.
+    const popup = page.waitForEvent('popup');
+    const fileRequest = context.waitForEvent('request', (request) => /qa-statement\.pdf/.test(request.url()));
+    await page.getByRole('row').filter({ hasText: 'Account ••0377' }).getByRole('button', { name: 'Open file' }).click();
+    await popup;
+    await fileRequest;
     expect(api.calls('GET', /\/file$/)).toHaveLength(1);
   });
 

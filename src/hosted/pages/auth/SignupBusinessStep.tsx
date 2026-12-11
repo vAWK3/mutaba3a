@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLanguage, useT } from '../../../lib/i18n/core';
 import { Button } from '../../../components/ui/Button';
 import { Select } from '../../../components/ui/Input';
@@ -16,7 +16,7 @@ import { TransferQuestion } from '../../components/TransferQuestion';
 import { trackPortal } from '../../analytics/portalAnalytics';
 import { businessDetailsOn } from '../../data/transferRules';
 import { useTransferDraft } from '../../data/useTransferDraft';
-import { ME_KEY, useMeOrNull } from '../../session/me';
+import { ME_KEY, meQuery, useMeOrNull } from '../../session/me';
 import type { Me } from '../../api/client';
 import { businessFieldErrors, type BusinessFieldError, type BusinessForm, EMPTY_BUSINESS_FORM } from './signupBusiness';
 
@@ -40,7 +40,10 @@ export function SignupBusinessStep({ onCreated }: { onCreated: (profile: HostedP
   const [failed, setFailed] = useState(false);
   const pending = createProfile.isPending;
   const queryClient = useQueryClient();
-  const detailsOn = businessDetailsOn(useMeOrNull() ?? queryClient.getQueryData<Me>(ME_KEY));
+  // The account the sign-in answered carries fewer feature flags than GET /v1/me (release QA 2026-12-11), so setup,
+  // which sits outside the signed-in routes, reads the full one once; the cached answer stands in until it lands.
+  const fresh = useQuery({ ...meQuery, staleTime: 0 });
+  const detailsOn = businessDetailsOn(useMeOrNull() ?? fresh.data ?? queryClient.getQueryData<Me>(ME_KEY));
   const [stage, setStage] = useState<'business' | 'transfer'>('business');
   const draft = useTransferDraft();
 

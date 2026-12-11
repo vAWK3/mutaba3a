@@ -23,7 +23,9 @@ export async function registerAgent(): Promise<Agent> {
   const { origin } = liveState();
   const res = await fetch(`${origin}/oauth/register`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    // Each registration from its own test address (TEST-NET-3; the env trusts one proxy hop), as the signup specs do:
+    // the server allows 10 registrations per address per hour (OAUTH_POLICY), and a release run registers more.
+    headers: { 'content-type': 'application/json', 'x-forwarded-for': `203.0.113.${1 + Math.floor(Math.random() * 254)}` },
     body: JSON.stringify({ client_name: 'Claude Code', redirect_uris: [CALLBACK], token_endpoint_auth_method: 'none', application_type: 'native' }),
   });
   expect(res.status, `register ${await res.clone().text()}`).toBe(201);

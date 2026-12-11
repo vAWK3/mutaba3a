@@ -318,7 +318,7 @@ function StatementPreview({ profileId, item, writable, onClose }: { profileId: s
   const open = useOpenStatementFile(profileId);
   const [asking, setAsking] = useState(false);
   return (
-    <Drawer title={title(item)} icon={<StatementIcon aria-hidden="true" />} onClose={onClose} closeLabel={t('hosted.statements.cancel')}>
+    <Drawer title={title(item)} icon={<StatementIcon aria-hidden="true" />} onClose={onClose} closeLabel={t('common.close')}>
       <div className="hp-stmt-preview">
         <StatementThumb profileId={profileId} item={item} large />
         <dl className="hp-stmt-facts">

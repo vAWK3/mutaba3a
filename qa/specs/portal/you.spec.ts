@@ -71,7 +71,8 @@ test('signed out on this device, the You page shows only what needs no account',
     await expect(list).toBeVisible();
     await expect(list.getByText('Sign in', { exact: true })).toBeVisible();
     await expect(list.getByRole('link')).toHaveText([/^Privacy & data/, /^About MTB3A/, /^Help/]);
-    await expect(list.getByRole('radio')).toHaveCount(2);
+    // ADR-354: Arabic, Hebrew and English
+    await expect(list.getByRole('radio')).toHaveText(['العربية', 'עברית', 'English']);
     await expect(main.getByRole('switch')).toHaveCount(0);
   });
 

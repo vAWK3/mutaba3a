@@ -87,7 +87,8 @@ test('declining sends nothing and is not asked again; an answer from the phone i
 
   await step('Reload: the ask stays away and nothing is sent', async () => {
     await page.reload();
-    await expect(page.getByRole('link', { name: /^You/ })).toBeVisible();
+    // MUT-1577: the island is the Settings link; the page has loaded once it shows
+    await expect(page.getByRole('link', { name: /^Settings/ })).toBeVisible();
     await page.waitForTimeout(2_000);
     await expect(page.getByRole('complementary', { name: PROMPT })).toHaveCount(0);
     expect(analytics.requestCount()).toBe(0);
@@ -206,9 +207,10 @@ test('signing out sends nothing and keeps an accepted choice and the ID for the 
   });
 
   let before = 0;
-  await step('Sign out from You › Account: nothing is sent and the accepted choice stays on the browser', async () => {
-    before = analytics.requestCount();
+  await step('Sign out from Settings: nothing is sent and the accepted choice stays on the browser', async () => {
     await openYouEnd(page);
+    // Opening Settings counts its own usage (MUT-1577); signing out is what must send nothing
+    before = analytics.requestCount();
     await youRow(page, 'Sign out').click();
     await expect(page).toHaveURL(/\/sign-in\?reason=signed_out$/);
     await page.waitForTimeout(1_000);
@@ -334,7 +336,10 @@ test('with sharing on, a pilot tester’s Billing counts the pilot events with t
     await page.route('**/v1/billing', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(pilotBilling(endsAt, 'dec-2026')) }));
     await page.goto(`/p/${OFFICE_A}/payments?billing=true`);
     await expect(page.getByRole('dialog', { name: 'Billing' }).getByTestId('pilot-plans')).toBeVisible();
-    expect((await nextEvent(analytics, 'pilot_billing_opened')).properties).toMatchObject({ cohort: 'dec_2026' });
+    // nextEvent finds the first one sent (step 1's `other`); this opening is the second
+    const opened = () => analytics.events().filter((e) => e.event === 'pilot_billing_opened');
+    await expect.poll(() => opened().length, { timeout: 15_000 }).toBe(2);
+    expect(opened()[1]!.properties).toMatchObject({ cohort: 'dec_2026' });
     expect(JSON.stringify(analytics.events().filter((e) => e.event.startsWith('pilot_')))).not.toContain('dec-2026');
   });
 });
