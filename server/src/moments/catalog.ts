@@ -51,6 +51,9 @@ export const CLIENT_DETECTORS = [
   'business_type_missing',
   // MUT-1209: the phone's voice card (Add to Siri, a spoken preview).
   'voice_onboarding',
+  // MUT-1696 (epic MUT-1101): the pilot-end sheets. The recap at 7 days and "now on Starter" once the grace is over; both dark behind PILOT_END.
+  'pilot_recap_due',
+  'pilot_starter_due',
 ] as const;
 /** Detectors the server implements (`eligibility.ts` for in-app ones; the sweep itself for pushes). */
 export const SERVER_DETECTORS = ['accountant_message', 'accountant_message_push', 'daily_checkin_sweep'] as const;
