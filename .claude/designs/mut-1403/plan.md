@@ -68,7 +68,7 @@ MUT-1425 sits **after MUT-1427 S1-S3 and before MUT-1426**: it touches the grant
 ## 3. MUT-1427 child tickets
 
 ### S1 server foundation (Build: opus: permissions, live-data migration)
-See the ticket's plan comment. Shows nothing on screen; Planned at once. Flag `ACCOUNTANT_THREADS` (Terraform `accountant_threads`, default false). Contract bump; `docs/analytics/events.json` first.
+MUT-1711. See the ticket's plan comment and its amendment. **Basel's rule (2026-12-11): S1 carries nothing a person sees.** No new copy, no i18n keys, no push or mail text, no screens, no You-row removal. Accountant→client push and mail keep today's shipped templates byte for byte (snapshot test). S1 writes only the APP delivery row for client replies. The client→accountant push and mail, the 15-minute coalescing, the «08:30» line and error copy move to S2 (MUT-1712) and wait for the pick. Planned at once. Flag `ACCOUNTANT_THREADS` (Terraform `accountant_threads`, default false). Contract bump; `docs/analytics/events.json` first.
 
 ### S2 portal (Build: sonnet), waits for Basel's pick
 Client door + thread list + thread in the `?thread=` overlay, accountant inbox + per-client Messages, remove the You row (MUT-984), mute and block controls, the "Push and email go at 08:30" line.
