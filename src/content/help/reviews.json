@@ -1,1 +1,121 @@
-[]
+[
+  {
+    "page": "allocation-number-not-issued",
+    "languages": [
+      "ar",
+      "en",
+      "he"
+    ],
+    "date": "2026-12-11",
+    "reviewer": "accountant",
+    "ticket": "MUT-695",
+    "note": "December 2026 accountant review packet approved (Basel, 2026-12-11)"
+  },
+  {
+    "page": "allocation-number-when-required",
+    "languages": [
+      "ar",
+      "en",
+      "he"
+    ],
+    "date": "2026-12-11",
+    "reviewer": "accountant",
+    "ticket": "MUT-695",
+    "note": "December 2026 accountant review packet approved (Basel, 2026-12-11)"
+  },
+  {
+    "page": "credit-note",
+    "languages": [
+      "ar",
+      "en",
+      "he"
+    ],
+    "date": "2026-12-11",
+    "reviewer": "accountant",
+    "ticket": "MUT-696",
+    "note": "December 2026 accountant review packet approved (Basel, 2026-12-11)"
+  },
+  {
+    "page": "payment-request",
+    "languages": [
+      "ar",
+      "en",
+      "he"
+    ],
+    "date": "2026-12-11",
+    "reviewer": "accountant",
+    "ticket": "MUT-696",
+    "note": "December 2026 accountant review packet approved (Basel, 2026-12-11)"
+  },
+  {
+    "page": "receipt",
+    "languages": [
+      "ar",
+      "en",
+      "he"
+    ],
+    "date": "2026-12-11",
+    "reviewer": "accountant",
+    "ticket": "MUT-696",
+    "note": "December 2026 accountant review packet approved (Basel, 2026-12-11)"
+  },
+  {
+    "page": "tax-invoice-receipt",
+    "languages": [
+      "ar",
+      "en",
+      "he"
+    ],
+    "date": "2026-12-11",
+    "reviewer": "accountant",
+    "ticket": "MUT-696",
+    "note": "December 2026 accountant review packet approved (Basel, 2026-12-11)"
+  },
+  {
+    "page": "tax-invoice",
+    "languages": [
+      "ar",
+      "en",
+      "he"
+    ],
+    "date": "2026-12-11",
+    "reviewer": "accountant",
+    "ticket": "MUT-696",
+    "note": "December 2026 accountant review packet approved (Basel, 2026-12-11)"
+  },
+  {
+    "page": "vat-on-expenses",
+    "languages": [
+      "ar",
+      "en"
+    ],
+    "date": "2026-12-11",
+    "reviewer": "accountant",
+    "ticket": "MUT-697",
+    "note": "December 2026 accountant review packet approved (Basel, 2026-12-11)"
+  },
+  {
+    "page": "what-is-an-allocation-number",
+    "languages": [
+      "ar",
+      "en",
+      "he"
+    ],
+    "date": "2026-12-11",
+    "reviewer": "accountant",
+    "ticket": "MUT-695",
+    "note": "December 2026 accountant review packet approved (Basel, 2026-12-11)"
+  },
+  {
+    "page": "which-document-when",
+    "languages": [
+      "ar",
+      "en",
+      "he"
+    ],
+    "date": "2026-12-11",
+    "reviewer": "accountant",
+    "ticket": "MUT-696",
+    "note": "December 2026 accountant review packet approved (Basel, 2026-12-11)"
+  }
+]

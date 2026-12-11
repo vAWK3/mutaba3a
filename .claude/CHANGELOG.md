@@ -7,6 +7,10 @@
 - Why: release QA (`portal.accountant-threads.block-stops-writes`) found `?talk=<profileId>` (a Conversations row, a mail link) and `?talks=<profileId>` opening nothing: `AccountDrawers` mounted `SupportDrawers` only for `?ask` and `?thread`, so the accountant side of MUT-1427 could not open a conversation in the portal. Unit tests rendered `SupportDrawers` directly and missed it.
 - `src/hosted/shell/AccountDrawers.tsx`: `talk` and `talks` reach `SupportDrawers` too.
 - Tests: `conversations/__tests__/ConversationDeepLink.test.tsx` (red before, green after); conversations, support and shell suites 333 passed.
+## 2026-12-11 — Help pages published after the accountant's review (MUT-695, MUT-696, MUT-697)
+- Basel confirmed the accountant approved the December review packet (`docs/help/review/2026-12-accountant-review.md`). The 13 draft pages in `src/content/help/pages/` are now `published`.
+- `src/content/help/reviews.json` records the review (2026-12-11, reviewer `accountant`) for the 10 pages that cite tax rules, so `scripts/help-review` passes and their "last reviewed" date shows.
+- `forwardReceiptsByEmail.test.ts` now expects the page in the production build.
 
 ## 2026-12-11 — The client starts a conversation; the accountant hears of a client's message; conversations in Your data (MUT-1732 = MUT-1427 S2b, epic MUT-1403, ADR-508)
 - Branch carries MUT-1711 (server) and MUT-1712 (portal) merged; merge order 1711 → 1712 → 1732. API 1.382.0-mut1732, analytics contract 2.108.0. No migration.
