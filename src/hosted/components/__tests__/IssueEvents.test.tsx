@@ -5,7 +5,7 @@ import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import type { HostedProfile, IssuingSetup, PaymentAccount } from '../../api/client';
 import { fail } from '../../__tests__/harness';
 
-/** MUT-1695 (contract 2.95.0): document_issued and document_issue_refused from the issue drawer. Closed lists only. */
+/** MUT-1695 (contract 2.96.0): document_issued and document_issue_refused from the issue drawer. Closed lists only. */
 
 const { trackPortal } = vi.hoisted(() => ({ trackPortal: vi.fn(async () => {}) }));
 vi.mock('../../analytics/portalAnalytics', async (original) => ({ ...(await original<typeof import('../../analytics/portalAnalytics')>()), trackPortal }));

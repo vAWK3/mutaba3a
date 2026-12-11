@@ -46,7 +46,7 @@ Errors and crashes go to Sentry (epic MUT-146), never to PostHog.
 2. **Anonymous.**
    - Never call `identify()`, `alias()` or `group()`.
    - Register no super properties beyond the shared ones (`surface`, `app_version`,
-     `locale`, from contract 2.5.0 `environment`: ADR-236, and from 2.96.0 `pilot_cohort`: ADR-502). The guard stamps them;
+     `locale`, from contract 2.5.0 `environment`: ADR-236, and from 2.97.0 `pilot_cohort`: ADR-503). The guard stamps them;
      `pilot_cohort` only while the person is on a pilot, kept in memory, never stored.
    - No person profiles.
    - No location: the project's GeoIP transformation is off, and every event also sends

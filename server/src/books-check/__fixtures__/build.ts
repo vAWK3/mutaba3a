@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { IsoDate } from '../../dates.js';
 import { monthsBack, R4_FULL_MONTHS } from '../rules/r4-no-receipt.js';
-import type { SnapBill, SnapConversion, SnapExpense, SnapReceipt, Snapshot, SnapVendor } from '../types.js';
+import type { SnapBill, SnapConversion, SnapExpense, SnapReceipt, Snapshot, SnapSibling, SnapVendor } from '../types.js';
 
 /** MUT-1060: builders for synthetic snapshots. Ids are readable (`r-aws-03`); the engine never reads their shape. */
 let seq = 0;
@@ -59,7 +59,7 @@ export function bill(over: Partial<SnapBill> & { id?: string }): SnapBill {
   return { id: over.id ?? uuidish('b'), vendor: 'Ramallah Print House', currency: 'ILS', grossMinor: 58500n, dueOn: '2026-11-20', status: 'OPEN', paidOn: null, hasProof: false, ...over };
 }
 
-export function snapshot(parts: { bills?: SnapBill[]; paidWithSince?: string | null; receipts?: SnapReceipt[]; expenses?: SnapExpense[]; conversions?: SnapConversion[]; vendors?: SnapVendor[]; fxRates?: Map<string, number>; dismissals?: Map<string, string>; business?: boolean; taxIdentityOpen?: boolean; today?: string; needsReceiptIds?: Set<string> }): Snapshot {
+export function snapshot(parts: { bills?: SnapBill[]; paidWithSince?: string | null; receipts?: SnapReceipt[]; expenses?: SnapExpense[]; conversions?: SnapConversion[]; vendors?: SnapVendor[]; fxRates?: Map<string, number>; dismissals?: Map<string, string>; business?: boolean; taxIdentityOpen?: boolean; today?: string; needsReceiptIds?: Set<string>; siblings?: SnapSibling[] }): Snapshot {
   const today = parts.today ?? '2026-12-03';
   const expenses = parts.expenses ?? [];
   // What the store's Needs receipt query answers for the R4 window: no receipt on it, not marked, dated in the window.
@@ -79,6 +79,7 @@ export function snapshot(parts: { bills?: SnapBill[]; paidWithSince?: string | n
     needsReceiptIds,
     fxRates: parts.fxRates ?? new Map(),
     dismissals: parts.dismissals ?? new Map(),
+    siblings: parts.siblings ?? [],
   };
 }
 

@@ -6,10 +6,10 @@ import type { IsoDate } from '../dates.js';
  */
 
 /** Bump when a rule changes what it finds: a new version re-emits findings; dismissals hold while the fingerprint does. */
-export const ENGINE_VERSION = 3;
+export const ENGINE_VERSION = 4;
 
-/** R8 is MUT-1362's (cross-profile duplicates); R9 is MUT-1409's (the business type is missing). */
-export const RULES = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R9', 'R10', 'R11', 'R12', 'R13'] as const;
+/** R8 is MUT-1364's (copies across the person's own profiles, ADR-502); R9 is MUT-1409's (the business type is missing). */
+export const RULES = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12', 'R13'] as const;
 export type Rule = (typeof RULES)[number];
 
 /** Plan D3: EXACT only when nothing else could be meant; everything else is SUGGESTED, one at a time. */
@@ -41,7 +41,12 @@ export type FindingAction =
   /** R12: add the קבלה on the bill's payment (`billId`). */
   | 'ADD_BILL_RECEIPT'
   /** R13: add the cheque's photo (dark until the cheque model). */
-  | 'ADD_CHEQUE_IMAGE';
+  | 'ADD_CHEQUE_IMAGE'
+  /**
+   * R8 (MUT-1364): one copy of a pair across two of the person's profiles goes; the person picks the side to keep
+   * (`keepIn: here | other`). Args: `otherProfileId` and `thisReceiptId`/`otherReceiptId` or `thisExpenseId`/`otherExpenseId`.
+   */
+  | 'KEEP_ONE_OF_PAIR';
 
 export const FINDING_STATUSES = ['OPEN', 'APPLIED', 'DISMISSED', 'STALE', 'UNDONE'] as const;
 export type FindingStatus = (typeof FINDING_STATUSES)[number];
@@ -161,6 +166,17 @@ export interface SnapVendor {
   lastCategoryId: string | null;
 }
 
+/**
+ * MUT-1364 (ADR-502): what R8 reads of one of the person's other profiles (siblings.ts): only its receipts whose file hash
+ * is one of this profile's and its expenses in this profile's (currency, amount) buckets. Never its name: the report
+ * names it only to a caller who owns it.
+ */
+export interface SnapSibling {
+  profileId: string;
+  receipts: SnapReceipt[];
+  expenses: SnapExpense[];
+}
+
 export interface Snapshot {
   organizationId: string;
   /** R4 and R7's VAT check run on business profiles only. */
@@ -183,6 +199,8 @@ export interface Snapshot {
   fxRates: ReadonlyMap<string, number>;
   /** Dismissed subjects with the fingerprint they were dismissed at. */
   dismissals: ReadonlyMap<string, string>;
+  /** MUT-1364 (R8): the rows of the person's other profiles that can match; empty for a firm or a profile with no sibling. */
+  siblings: readonly SnapSibling[];
 }
 
 export interface EngineResult {

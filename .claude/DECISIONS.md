@@ -9183,6 +9183,17 @@ MUT-1209 ticket; `docs/moments/README.md` "The catalog tips". Number: renumber a
 
 **Consequences:** catalog 1.6.0, API 1.341.0-mut1209, analytics contract 2.58.0. The phone re-syncs the catalog and renders the phone tips.
 
+## ADR-502: Books check and To review may read the person's other profiles, only their own, by name only (MUT-1363, MUT-1364; epic MUT-1362; amends ADR-432, ADR-099, ADR-163), 2026-12-11
+Basel, 2026-12-07: the same expense saved in two of one person's profiles counts twice; warn at upload and add a Books check rule. Profiles are isolated by design (every store method takes one `organizationId`). Renumber at merge if another branch took 502. Design: `.claude/designs/mut-1362/adr-draft.md`.
+
+1. **Sibling set** (`books-check/siblings.ts`, MUT-1363): the profiles with the same creator (`profileOwnerOf`), excluding itself and any Malafat firm. A client's books reached through an accountant grant, and a profile shared with the person, have another creator, so they are never siblings. Decided from the profile, not the caller. What a caller may see of them is narrower: `ownedSiblings` keeps the ones the caller owns (`ownsProfile`), so a co-owner of one profile never learns the creator's others.
+2. **Reads are narrow.** To review's row carries `alsoIn {profileId, profileName}` from one batched `profilesHoldingHashes` read per page (live READY receipts, same `contentSha256`, oldest holder). Name and id only: never an amount, vendor or date.
+3. **R8 (MUT-1364, `ENGINE_VERSION` 4).** The engine stays pure: `Snapshot.siblings` carries only the sibling rows that can match (files with one of this profile's hashes, expenses in its (currency, amount) buckets, same window), from one `booksCheck.siblingRows` read. Same file is EXACT, R6's purchase test SUGGESTED; one key per pair (ids sorted), emitted by each profile's run; the fingerprint covers both sides. Never in Fix all, never applied by a job.
+4. **One write across profiles: `KEEP_ONE_OF_PAIR`** (`keepIn: here|other`). The copy on the side not kept is deleted (existing soft-delete, 30-day Undo) in its own profile, re-checked in the request: the caller owns **that** profile (`ownsProfile`; this overrides the draft's "owns both", following the ux.md §4 flag and the dispatch's planner guard: a co-owner may drop the copy in the profile they own, never in one they don't), the two are still siblings, both sides' versions match the fingerprint, the month is open there and no bill posted it. Undo steps name their profile and need an owner of it; the audit row is written in both profiles.
+5. **"Both are right"** is stored in both profiles (same key and fingerprint) when the caller owns the other; Restore takes back both. The report's `otherProfile.name` is null unless the caller owns that profile; `keepIn` lists only the sides the caller may keep.
+
+**Consequences:** first code that reads another profile's rows, guarded by `siblings.ts` and its tests (co-owner of one side, accountant, share, deleted and PENDING receipts, another owner). Receipts uploaded before MUT-1092 with no hash never match by file. API 1.374.0-mut1363 (additive `alsoIn.profileId`), contract 2.92.0 (`review_also_in_opened`).
+
 ## ADR-501: One payment-account entity serves "how was it paid", cheques, cheque books and feeds; a card names its issuer (MUT-1639, epic MUT-1402; builds on ADR-482, ADR-488), 2026-12-11
 Basel, 2026-12-10 (epic cross-reference, decision 4): one per-profile payment account instead of four descriptions of it. Renumber at merge if another branch took 501.
 
@@ -9611,11 +9622,11 @@ The gate is at issuing, not at `PUT /v1/issuer`: `setupMissing` returns `DETAILS
 
 **Consequences:** the calendar is not integrated: no sync, no cancellation from Google. Quotas follow the desk's data, so the numbers can be set from the contact log without a release.
 
-## ADR-502: The pilot cohort rides on every event of a pilot tester (MUT-1694, epic MUT-1101; amends ADR-298 D1, ADR-388, MUT-1663), 2026-12-11
+## ADR-503: The pilot cohort rides on every event of a pilot tester (MUT-1694, epic MUT-1101; amends ADR-298 D1, ADR-388, MUT-1663), 2026-12-11
 
 Context: MUT-1663 put `cohort` on the eleven pilot events, but the pilot dashboard (PostHog 1200002) still cannot split any other event (documents issued, receipts, accountant use) by tester group, so testers mix with everyone else who opted in. MUT-1644 and MUT-1694 name this as the blocker for the per-tester and per-platform tiles.
 
-1. **A fifth shared property, `pilot_cohort`** (enum `dec_2026`, `other`; contract 2.96.0), stamped on every event by the guard while the person is on a pilot (a running pilot, its grace, or a co-owner of a tester's profile), absent otherwise. Same closed list and mapping as `cohort` on the pilot events (`pilotCohortOf`); the free-text slug is never sent.
+1. **A fifth shared property, `pilot_cohort`** (enum `dec_2026`, `other`; contract 2.97.0), stamped on every event by the guard while the person is on a pilot (a running pilot, its grace, or a co-owner of a tester's profile), absent otherwise. Same closed list and mapping as `cohort` on the pilot events (`pilotCohortOf`); the free-text slug is never sent.
 2. **Memory only.** The portal reads the cohort from the billing read and keeps it in a module variable (`setTesterCohort`); nothing is stored on the device, no `identify`, no person profile (ADR-090 rules 2 and 3 stand). It is stamped by `guardEvent`, not registered as an SDK super property.
 3. **Events before the billing read, and everyone off a pilot, carry none.** "No `pilot_cohort`" in PostHog means not a known tester.
 4. **Per tester** stays the random install id (PostHog distinct id); **per platform** is the shared `surface`. Basel's own accounts are a separate series only if the operator gives them their own cohort value (a new value adds a minor), otherwise they read as `dec_2026` or `other`.

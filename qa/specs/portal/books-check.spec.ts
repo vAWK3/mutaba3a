@@ -1,7 +1,7 @@
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, office, type StubProfile } from '../../support/portal';
 import { FakeApi, category, libraryReceipt } from '../../support/portalApi';
-import { BC, booksCheckReviewWorld, booksCheckWorld } from '../../support/booksCheckStub';
+import { BC, booksCheckR8World, booksCheckReviewWorld, booksCheckWorld } from '../../support/booksCheckStub';
 
 /**
  * Books check on the portal (MUT-1062, layout A): the report, the batch banner, Fix all, one-tap fixes with Undo, Not a
@@ -290,5 +290,59 @@ test('A match changed since the check says so and offers Check again; a free pla
   await step('See plans opens Billing', async () => {
     await page.getByTestId('review-match-teaser').getByRole('button', { name: 'See plans' }).click();
     await expect(page).toHaveURL(/billing=true/);
+  });
+});
+
+test('The same file in two profiles is a pair card: Keep in Personal deletes this profile’s copy, with an Undo', { tag: '@portal.books-check.r8-pair' }, async ({ page, step }) => {
+  const api = world({ ...booksCheckR8World() });
+  const card = () => page.getByRole('article').filter({ hasText: 'Shufersal' });
+
+  await step('Open Books check: the group In two profiles lists the pair with both profile names', async () => {
+    await api.open(page, `${BASE}/check`);
+    const group = page.getByRole('region', { name: /In two profiles/ });
+    await expect(group).toContainText('· 2');
+    await expect(card()).toContainText('Same file');
+    await expect(card()).toContainText('Nour Studio');
+    await expect(card()).toContainText('Personal');
+    await expect(card().getByRole('button')).toHaveText([/Keep in Nour Studio/, /Keep in Personal/, /Both are right/]);
+  });
+
+  await step('Press Keep in Personal: the card collapses and the toast names the deleted copy', async () => {
+    await card().getByRole('button', { name: 'Keep in Personal' }).click();
+    expect(api.last('POST', new RegExp(`^/v1/books-check/findings/${BC.twin}/apply$`))?.body).toEqual({ keepIn: 'other' });
+    await expect(page.getByTestId('toast-live')).toHaveText(/Copy in Nour Studio deleted/);
+    await expect(card()).toHaveCount(0);
+  });
+
+  await step('Press Undo: the pair is back', async () => {
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(card()).toBeVisible();
+  });
+
+  await step('The other copy is already gone: the card says No longer applies, with no Keep in', async () => {
+    const gone = page.getByRole('article').filter({ hasText: 'AWS' });
+    await gone.getByRole('button', { name: 'Keep in Personal' }).click();
+    await expect(gone).toContainText('No longer applies');
+    await expect(gone.getByRole('button', { name: /Keep in/ })).toHaveCount(0);
+  });
+});
+
+test('Both are right dismisses a pair and the check does not ask again', { tag: '@portal.books-check.r8-both-right' }, async ({ page, step }) => {
+  const api = world({ ...booksCheckR8World() });
+  const card = () => page.getByRole('article').filter({ hasText: 'Shufersal' });
+
+  await step('Open Books check and press Both are right', async () => {
+    await api.open(page, `${BASE}/check`);
+    await card().getByRole('button', { name: 'Both are right' }).click();
+    expect(api.calls('POST', new RegExp(`^/v1/books-check/findings/${BC.twin}/dismiss$`))).toHaveLength(1);
+    await expect(page.getByTestId('toast-live')).toHaveText(/Dismissed/);
+    await expect(card()).toHaveCount(0);
+  });
+
+  await step('Check again: the pair is not asked about again', async () => {
+    await page.getByRole('button', { name: 'Check again' }).click();
+    await expect.poll(() => api.calls('POST', /^\/v1\/books-check\/runs$/).length).toBe(1);
+    await expect(card()).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Dismissed · 1' })).toBeVisible();
   });
 });
