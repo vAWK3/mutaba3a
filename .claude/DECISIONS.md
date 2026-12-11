@@ -9181,6 +9181,15 @@ MUT-1209 ticket; `docs/moments/README.md` "The catalog tips". Number: renumber a
 
 **Consequences:** catalog 1.6.0, API 1.341.0-mut1209, analytics contract 2.58.0. The phone re-syncs the catalog and renders the phone tips.
 
+## ADR-502: Books check and To review may read the person's other profiles, only their own, by name only (MUT-1363, MUT-1364; epic MUT-1362; amends ADR-432, ADR-099, ADR-163), 2026-12-11
+Basel, 2026-12-07: the same expense saved in two of one person's profiles counts twice; warn at upload and add a Books check rule. Profiles are isolated by design (every store method takes one `organizationId`). Renumber at merge if another branch took 502. Design: `.claude/designs/mut-1362/adr-draft.md`.
+
+1. **Sibling set** (`books-check/siblings.ts`, MUT-1363): the profiles with the same creator (`profileOwnerOf`), excluding itself and any Malafat firm. A client's books reached through an accountant grant, and a profile shared with the person, have another creator, so they are never siblings. Decided from the profile, not the caller. What a caller may see of them is narrower: `ownedSiblings` keeps the ones the caller owns (`ownsProfile`), so a co-owner of one profile never learns the creator's others.
+2. **Reads are narrow.** To review's row carries `alsoIn {profileId, profileName}` from one batched `profilesHoldingHashes` read per page (live READY receipts, same `contentSha256`, oldest holder). Name and id only: never an amount, vendor or date.
+3. **Not in this ticket (MUT-1364):** R8 in the Books check (`ENGINE_VERSION` 4), `KEEP_ONE_OF_PAIR` across two profiles (the caller must own both, re-checked in the request), "Both are right" stored in both profiles. The engine stays pure; its snapshot gains only the sibling rows that can match.
+
+**Consequences:** first code that reads another profile's rows, guarded by `siblings.ts` and its tests (co-owner of one side, accountant, share, deleted and PENDING receipts, another owner). Receipts uploaded before MUT-1092 with no hash never match by file. API 1.374.0-mut1363 (additive `alsoIn.profileId`), contract 2.92.0 (`review_also_in_opened`).
+
 ## ADR-501: One payment-account entity serves "how was it paid", cheques, cheque books and feeds; a card names its issuer (MUT-1639, epic MUT-1402; builds on ADR-482, ADR-488), 2026-12-11
 Basel, 2026-12-10 (epic cross-reference, decision 4): one per-profile payment account instead of four descriptions of it. Renumber at merge if another branch took 501.
 
