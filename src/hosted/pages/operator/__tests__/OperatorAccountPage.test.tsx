@@ -57,8 +57,6 @@ const account = (overrides: Partial<OperatorAccount> = {}): OperatorAccount => (
       role: 'OWNER',
       personal: true,
       owned: true,
-      firmEnabledAt: null,
-      firmRequestedAt: null,
       billing: { state: 'ACTIVE', source: 'TRIAL', tier: 'FREELANCER', until: '2026-11-10T09:00:00.000Z' },
     },
   ],

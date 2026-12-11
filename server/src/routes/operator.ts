@@ -9,7 +9,6 @@ import type { ErrorReporter } from '../observability/reporter.js';
 import { accountActions, type AccountStatusVerb } from '../operator/actions/accounts.js';
 import { assertFutureExpiry, billingGrantActions } from '../operator/actions/billingGrants.js';
 import { featureActions, type FeatureActionOptions } from '../operator/actions/features.js';
-import { firmActions } from '../operator/actions/firms.js';
 import { malafatDelegationActions } from '../operator/actions/malafatDelegation.js';
 import { signupReviewActions, type SignupReviewActionOptions } from '../operator/actions/signupReviews.js';
 import {
@@ -20,12 +19,8 @@ import {
   IssueSetupLinkRequestSchema,
   OperatorBillingGrantListSchema,
   OperatorCreateBillingGrantRequestSchema,
-  OperatorEnableFirmRequestSchema,
-  OperatorFirmRequestDetailSchema,
   OperatorMalafatDelegationRequestSchema,
   OperatorMalafatDelegationSchema,
-  OperatorFirmRequestListSchema,
-  OrganizationResponseSchema,
   RevokeEntitlementGrantResponseSchema,
   IssueSetupLinkResponseSchema,
   OperatorAccountListQuerySchema,
@@ -42,7 +37,7 @@ import {
   SignupReviewListQuerySchema,
 } from '../schemas.js';
 import type { PasskeyRequestOptionsSchema } from '../schemas.js';
-import { serializeAdminOrganization, serializeGrant, serializeUser } from '../serializers.js';
+import { serializeGrant, serializeUser } from '../serializers.js';
 import type { PartnerProgramConfig } from '../partners/program.js';
 
 /**
@@ -68,13 +63,10 @@ import type { PartnerProgramConfig } from '../partners/program.js';
  *
  * MUT-462: billing grants and feature flags on an account (actions shared with /admin/v1/billing/grants and
  * /admin/v1/users/{id}/features; E10 again: never the operator's own billing; MUT-527: their own features yes, with
- * the step-up), and firm requests (shared with
- * /admin/v1/firm-requests and /admin/v1/organizations/{id}).
+ * the step-up). MUT-960 retired the firm requests (ADR-512).
  *
  *   GET|POST /v1/operator/accounts/{userId}/billing-grants        DELETE …/billing-grants/{grantId}
  *   PUT|DELETE /v1/operator/accounts/{userId}/features/{feature}
- *   GET  /v1/operator/firm-requests                        GET /v1/operator/firm-requests/{organizationId}
- *   POST /v1/operator/firm-requests/{organizationId}/enable|decline
  */
 export interface OperatorRouteOptions extends SignupReviewActionOptions {
   webauthn: WebauthnConfig | null;
@@ -107,10 +99,6 @@ export const OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new
   'DELETE /v1/operator/accounts/:userId/billing-grants/:grantId',
   'PUT /v1/operator/accounts/:userId/features/:feature',
   'DELETE /v1/operator/accounts/:userId/features/:feature',
-  'GET /v1/operator/firm-requests',
-  'GET /v1/operator/firm-requests/:organizationId',
-  'POST /v1/operator/firm-requests/:organizationId/enable',
-  'POST /v1/operator/firm-requests/:organizationId/decline',
   'POST /v1/operator/organizations/:organizationId/malafat-delegation',
 ]);
 
@@ -137,7 +125,6 @@ export function operatorRoutes(options: OperatorRouteOptions): OpenAPIHono<AppEn
   const accounts = accountActions(accountOptions);
   const grants = billingGrantActions({ store, ...(options.partnerProgram ? { partners: { config: options.partnerProgram, pepper: settings.pepper } } : {}) });
   const features = featureActions({ ...accountOptions, ...(options.onGranted ? { onGranted: options.onGranted } : {}) });
-  const firms = firmActions({ store });
   const delegation = malafatDelegationActions({ store });
   const app = new OpenAPIHono<AppEnv>();
 
@@ -489,77 +476,6 @@ export function operatorRoutes(options: OperatorRouteOptions): OpenAPIHono<AppEn
       const { userId, feature } = c.req.valid('param');
       return c.json(await features.revoke(userId, feature, contextOf(c)), 200);
     },
-  );
-
-  // ---- MUT-462: firm requests -----------------------------------------------------------------------------------
-
-  const firmErrors = { ...operatorErrors, 404: errorResponse('Not an operator, or NOT_FOUND with details.reason FIRM_REQUEST_NOT_FOUND: nothing pending on this profile') } as const;
-
-  app.openapi(
-    createRoute({
-      method: 'get',
-      path: '/v1/operator/firm-requests',
-      tags: ['Operator'],
-      summary: 'Pending requests for firm features, oldest first, as the admin list, plus when the step-up lapses (MUT-462)',
-      security: SESSION,
-      request: { query: z.object({ limit: z.coerce.number().int().optional(), cursor: z.string().optional() }) },
-      responses: {
-        200: { description: 'Pending requests', content: { 'application/json': { schema: OperatorFirmRequestListSchema } } },
-        422: errorResponse('Validation failed'),
-        ...operatorErrors,
-      },
-    }),
-    async (c) => c.json({ ...(await firms.list(c.req.valid('query'))), stepUpUntil: stepUpUntilOf(c) }, 200),
-  );
-
-  app.openapi(
-    createRoute({
-      method: 'get',
-      path: '/v1/operator/firm-requests/{organizationId}',
-      tags: ['Operator'],
-      summary: 'One pending request and the profile’s members, to name its owners (MUT-462)',
-      security: SESSION,
-      request: { params: OrganizationIdParam },
-      responses: { 200: { description: 'The request and its members', content: { 'application/json': { schema: OperatorFirmRequestDetailSchema } } }, ...firmErrors },
-    }),
-    async (c) => c.json({ ...(await firms.detail(c.req.valid('param').organizationId)), stepUpUntil: stepUpUntilOf(c) }, 200),
-  );
-
-  app.openapi(
-    createRoute({
-      method: 'post',
-      path: '/v1/operator/firm-requests/{organizationId}/enable',
-      tags: ['Operator'],
-      summary: 'Turn firm features on for a pending request: the named owners become OWNER, everyone else BOOKKEEPER (MUT-462)',
-      description: 'As PATCH /admin/v1/organizations/{id} with firmEnabled true: an owned Business profile is enabled in place and keeps its owners (`ownerUserIds` is not needed); an operator firm needs at least one, each already a member.',
-      security: SESSION,
-      request: { params: OrganizationIdParam, body: { required: false, content: { 'application/json': { schema: OperatorEnableFirmRequestSchema } } } },
-      responses: {
-        200: { description: 'Enabled', content: { 'application/json': { schema: OrganizationResponseSchema } } },
-        409: errorResponse('CONFLICT with details.reason PERSONAL_PROFILE, NOT_BUSINESS or NOT_A_MEMBER'),
-        422: errorResponse('Validation failed, or an operator firm with no owner named (details.field ownerUserIds)'),
-        ...firmErrors,
-      },
-    }),
-    async (c) => {
-      // The body is optional: an owned profile names no owners.
-      const body: { ownerUserIds?: string[] | undefined } = c.req.valid('json') ?? {};
-      const organization = await firms.enableRequest(c.req.valid('param').organizationId, body.ownerUserIds ?? [], contextOf(c));
-      return c.json({ organization: serializeAdminOrganization(organization) }, 200);
-    },
-  );
-
-  app.openapi(
-    createRoute({
-      method: 'post',
-      path: '/v1/operator/firm-requests/{organizationId}/decline',
-      tags: ['Operator'],
-      summary: 'Decline a pending request for firm features: the profile stays as it was, and the owner may ask again (MUT-462)',
-      security: SESSION,
-      request: { params: OrganizationIdParam },
-      responses: { 200: { description: 'Declined', content: { 'application/json': { schema: OrganizationResponseSchema } } }, ...firmErrors },
-    }),
-    async (c) => c.json({ organization: serializeAdminOrganization(await firms.decline(c.req.valid('param').organizationId, contextOf(c))) }, 200),
   );
 
   app.openapi(

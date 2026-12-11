@@ -19,7 +19,7 @@ const me = async (h: AccountantHarness, p: Person) => read(await h.app.request('
 
 async function firmProfile(h: AccountantHarness, owner: Person, name = 'Haddad Studio') {
   const profileId = await businessOf(h, owner, name);
-  await h.store.organizations.setFirm(profileId, { enabled: true, ownerUserIds: [owner.userId] }, h.now(), { actorId: null, requestId: null });
+  await h.store.organizations.setTeam(profileId, { enabled: true, ownerUserIds: [owner.userId] }, h.now(), { actorId: null, requestId: null });
   return profileId;
 }
 

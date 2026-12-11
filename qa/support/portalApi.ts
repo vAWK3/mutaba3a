@@ -492,8 +492,6 @@ export function customerSummary(
   };
 }
 
-/** MUT-300: when the fake server records a firm request. */
-export const FIRM_REQUESTED_AT = '2026-10-20T09:00:00.000Z';
 
 interface ProfileState {
   stub: StubProfile;
@@ -3278,11 +3276,6 @@ export class FakeApi {
     if (!state) return notFound();
     if (sub === 'accountants') return this.accountantsAnswer(e, state.stub, subId);
     if (sub === 'share-links') return this.shareLinksAnswer(e, state.stub, subId);
-    if (e.method === 'POST' && sub === 'firm-request') {
-      // MUT-300: idempotent like the server; the version stays put (eng review O3).
-      state.stub = { ...state.stub, firmRequestedAt: state.stub.firmRequestedAt ?? FIRM_REQUESTED_AT };
-      return json({ firmRequest: { requestedAt: state.stub.firmRequestedAt } }, 202);
-    }
     if (sub === 'owner-invites' || sub === 'handover') return this.ownerInvitesOnProfile(e, state, sub, subId);
     if (e.method === 'DELETE' && sub === 'owners' && subId) {
       // MUT-373: yourself leaves; anyone else is removed (the spec seeds who may do which).

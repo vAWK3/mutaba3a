@@ -246,7 +246,7 @@ export function describeLedgerStoreAccountClosureContract(name: string, makeStor
       const { user, session, personalOrganization } = await person(store);
       const bookkeeper = await person(store);
       const owned = await business(store, user.id);
-      await store.organizations.setFirm(owned.id, { enabled: true, ownerUserIds: [] }, T0, { actorId: null, requestId: null });
+      await store.organizations.setTeam(owned.id, { enabled: true, ownerUserIds: [] }, T0, { actorId: null, requestId: null });
       expect((await store.memberships.grant(bookkeeper.user.id, owned.id, T0)).membership.role).toBe('BOOKKEEPER');
       await expense(store, owned.id, bookkeeper.user.id);
       await close(store, user, session.id);

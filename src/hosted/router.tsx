@@ -79,7 +79,6 @@ import { SignupHistory } from './pages/operator/SignupHistory';
 import { selfServiceQuery, useSelfServiceDoors } from './session/selfServiceDoors';
 import { OperatorAccountsPage } from './pages/operator/OperatorAccountsPage';
 import { OperatorAccountPage } from './pages/operator/OperatorAccountPage';
-import { OperatorFirmsPage } from './pages/operator/OperatorFirmsPage';
 import { OperatorYouPage } from './pages/operator/OperatorYouPage';
 import { OperatorUsagePage } from './pages/operator/OperatorUsagePage';
 import { OperatorPartnersPage } from './pages/operator/OperatorPartnersPage';
@@ -887,14 +886,6 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
-  /** MUT-462 (16A): pending firm requests, enable with owners or decline. */
-  const operatorFirmsRoute = createRoute({
-    getParentRoute: () => authedRoute,
-    ...PAGE_CRASH,
-    path: '/operator/firms',
-    component: () => <OperatorPage>{(heading) => <OperatorFirmsPage headingRef={heading} />}</OperatorPage>,
-  });
-
   /** MUT-735 (ADR-281): usage per plan, the people near or at a cap, and the busiest routes. */
   const operatorUsageRoute = createRoute({
     getParentRoute: () => authedRoute,
@@ -1030,7 +1021,6 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       operatorSignupsRoute,
       operatorAccountsRoute,
       operatorAccountRoute,
-      operatorFirmsRoute,
       operatorYouRoute,
       ...youRoutes.map((route) => route.noProfile),
       ...settingsRoutes.map((route) => route.noProfile),

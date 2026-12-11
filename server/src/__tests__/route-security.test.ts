@@ -273,7 +273,6 @@ const PROFILE_OPERATIONS = [
   'POST /v1/profiles',
   'PATCH /v1/profiles/{profileId}',
   'GET /v1/profiles/{profileId}/type-change',
-  'POST /v1/profiles/{profileId}/firm-request',
   'DELETE /v1/profiles/{profileId}/owners/{userId}',
   'POST /v1/profiles/{profileId}/owner-invites',
   'DELETE /v1/profiles/{profileId}/owner-invites/{inviteId}',
@@ -489,10 +488,6 @@ const OPERATOR_OPERATIONS = [
   'DELETE /v1/operator/accounts/{userId}/billing-grants/{grantId}',
   'PUT /v1/operator/accounts/{userId}/features/{feature}',
   'DELETE /v1/operator/accounts/{userId}/features/{feature}',
-  'GET /v1/operator/firm-requests',
-  'GET /v1/operator/firm-requests/{organizationId}',
-  'POST /v1/operator/firm-requests/{organizationId}/enable',
-  'POST /v1/operator/firm-requests/{organizationId}/decline',
   // MUT-593: the per-firm Malafat switch.
   'POST /v1/operator/organizations/{organizationId}/malafat-delegation',
   // MUT-764: approving an accountant to create customers, and the accounts not yet claimed.

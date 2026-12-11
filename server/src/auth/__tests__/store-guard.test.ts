@@ -329,10 +329,8 @@ describe('STORE_ACCESS', () => {
       'oauth.touchGrant',
       'oauth.upsertCimdClient',
       'organizations.create',
-      // MUT-300: an operator turns firm features on and off, declines a request and lists the pending ones.
-      'organizations.declineFirmRequest',
-      'organizations.listFirmRequests',
-      'organizations.setFirm',
+      // MUT-300, MUT-960: the admin team switch.
+      'organizations.setTeam',
       // MUT-1098: an owner invite's public decline and signup (token in the body); no principal reaches them through the guard.
       'ownerInvites.decline',
       'ownerInvites.signupAndAccept',

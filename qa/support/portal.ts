@@ -45,13 +45,11 @@ export interface StubProfile {
   type: 'BUSINESS' | 'PERSONAL' | null;
   owned: boolean;
   writerOfRecord: 'MALAFAT' | null;
-  /** MUT-300: firm features on (the caller is OWNER unless `role` says otherwise); off when absent. */
+  /** MUT-300, MUT-960: a team (the caller is OWNER unless `role` says otherwise); off when absent. */
   firm?: boolean;
   role?: 'OWNER' | 'BOOKKEEPER' | 'SUBMITTER';
   /** MUT-712: the person's money role on a Malafat firm: what /v1/me publishes. Default SUBMITTER (expenses only). */
   moneyRole?: 'PARTNER' | 'BOOKKEEPER' | 'SUBMITTER';
-  /** MUT-300: the owner's pending request for firm features. */
-  firmRequestedAt?: string | null;
   /** MUT-373: who owns it, creator first; an owned profile defaults to the signed-in person alone. */
   owners?: StubOwner[];
   /** MUT-1099: the profile's owner invitations (OWNER_INVITES on); absent = off (`ownerInvites: null`). */
@@ -129,11 +127,14 @@ export function hostedProfile(p: StubProfile) {
     ownerLimit: p.ownerLimit ?? 3,
     type: p.type,
     version: 1,
+    // MUT-960: `firm` repeats `team`; the books-grade fields follow the type (`business`), as the server says.
     firm: p.firm ?? false,
+    team: p.firm ?? false,
+    business: !(p.personalDefault ?? false) && p.type !== 'PERSONAL',
     role: p.firm ? (p.role ?? 'OWNER') : null,
     requireApproval: Boolean(p.firm && p.requireApproval),
     closedThroughMonth: p.closedThroughMonth ?? null,
-    firmRequestedAt: p.owned ? (p.firmRequestedAt ?? null) : null,
+    firmRequestedAt: null,
     ...(p.billing ? { billing: p.billing } : {}),
     ...(p.hasLogo ? { hasLogo: true } : {}),
     issuesInvoicesElsewhere: p.type === 'BUSINESS' && p.issuesInvoicesElsewhere === true,

@@ -85,7 +85,7 @@ describe('PERSON_LEVEL_GATE', () => {
     }
   });
   it('puts a profile named in the path on that profile', () => {
-    for (const endpoint of ['PATCH /v1/profiles/:profileId', 'GET /v1/profiles/:profileId/type-change', 'POST /v1/profiles/:profileId/firm-request']) {
+    for (const endpoint of ['PATCH /v1/profiles/:profileId', 'GET /v1/profiles/:profileId/type-change']) {
       expect(PERSON_LEVEL_GATE[endpoint], endpoint).toBe('pathProfile');
     }
   });

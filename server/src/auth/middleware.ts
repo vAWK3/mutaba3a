@@ -21,6 +21,7 @@ import { clientCapOf, resolveAccountantPlan, type AccountantPlanConfig } from '.
 import { hasScope, isScope, type Scope } from './scopes.js';
 import { DEFAULT_DEVICE_IDLE_DAYS, isDeviceSessionToken, isSamePortalOrigin, sessionCookieName, sessionDigest } from './sessions.js';
 import { accountantStoreGuard, principalStoreGuard, unguarded, type StoreGuard } from './store-guard.js';
+import { withOwnerTeamAccessOne } from '../firm.js';
 import { firmRoleOf, roleNotPermitted, type FirmRole } from './firm-roles.js';
 import { ACCOUNTANT_READ_POSTS, accountantMayRead, accountantReadOnly, accountantScopes, domainOfScope, matrixRow, profileWriterOf, ROLE_GATED_DOMAINS, sessionScopesFor, writeRefusal, type Principal, type ProfileWriter } from './writability.js';
 
@@ -574,7 +575,9 @@ async function selectProfile(c: Context<AppEnv>, identity: SessionIdentity, opti
   // is the same 404 as a profile that was never theirs. No accountant fallback either.
   if (identity.via && named?.organization.id !== identity.via.organizationId) throw new ApiError('NOT_FOUND', 'Profile not found', { reason: 'PROFILE_NOT_FOUND' });
   if (named) {
-    const { organization, membership } = named;
+    const { membership } = named;
+    // MUT-959: the owner's `team_access`, read once for the request (firm.ts `teamFeaturesOn`).
+    const organization = await withOwnerTeamAccessOne(store, named.organization);
     const writerOfRecord = await profileWriterOf(store, organization.id);
     const firmRole = firmRoleOf(organization, membership.role);
     const auth: SessionAuth = {

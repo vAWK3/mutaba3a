@@ -108,11 +108,20 @@ export interface PlanLimits {
 /** MUT-992: the `employees` limit while payroll is open to every plan: plan-limits.ts's LIMIT_MAX, the sanity ceiling. */
 const EMPLOYEES_OPEN = 1_000_000;
 
-export const PLAN_LIMITS: Readonly<Record<PlanName | FreePlanName, Readonly<PlanLimits>>> = {
+/**
+ * MUT-959 (ADR-512, Basel 2026-12-11 B4/B5): the Accountant plan's limits row. A person's plan for client books and the
+ * office's own books; never sold through Checkout's plan list, so it isn't a PlanName. Seeded equal to Firm.
+ */
+export const ACCOUNTANT_LIMITS_PLAN = 'accountant' as const;
+export type AccountantLimitsPlan = typeof ACCOUNTANT_LIMITS_PLAN;
+
+/** MUT-959 (B4): members / co-owners are Starter 0/0, Solo 0/0, Business 2/2, Firm 5/3, Accountant 5/3. */
+export const PLAN_LIMITS: Readonly<Record<PlanName | FreePlanName | AccountantLimitsPlan, Readonly<PlanLimits>>> = {
   starter: { businesses: 1, partners: 0, documentsPerMonth: 3, scansPerMonth: 12, aiReadsPerMonth: 0, emailReceiptsPerMonth: 0, accountantMessagesPerMonth: 100, documentSmsPerMonth: 0, members: 0, employees: EMPLOYEES_OPEN },
   solo: { businesses: 1, partners: 0, documentsPerMonth: 50, scansPerMonth: 100, aiReadsPerMonth: 100, emailReceiptsPerMonth: 50, accountantMessagesPerMonth: 300, documentSmsPerMonth: 0, members: 0, employees: EMPLOYEES_OPEN },
-  business: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500, aiReadsPerMonth: 500, emailReceiptsPerMonth: 200, accountantMessagesPerMonth: 1000, documentSmsPerMonth: 50, members: 0, employees: EMPLOYEES_OPEN },
-  firm: { businesses: 6, partners: 2, documentsPerMonth: 1000, scansPerMonth: 2000, aiReadsPerMonth: 2000, emailReceiptsPerMonth: 1000, accountantMessagesPerMonth: 3000, documentSmsPerMonth: 200, members: 5, employees: EMPLOYEES_OPEN },
+  business: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500, aiReadsPerMonth: 500, emailReceiptsPerMonth: 200, accountantMessagesPerMonth: 1000, documentSmsPerMonth: 50, members: 2, employees: EMPLOYEES_OPEN },
+  firm: { businesses: 6, partners: 3, documentsPerMonth: 1000, scansPerMonth: 2000, aiReadsPerMonth: 2000, emailReceiptsPerMonth: 1000, accountantMessagesPerMonth: 3000, documentSmsPerMonth: 200, members: 5, employees: EMPLOYEES_OPEN },
+  accountant: { businesses: 6, partners: 3, documentsPerMonth: 1000, scansPerMonth: 2000, aiReadsPerMonth: 2000, emailReceiptsPerMonth: 1000, accountantMessagesPerMonth: 3000, documentSmsPerMonth: 200, members: 5, employees: EMPLOYEES_OPEN },
 };
 
 /** What a plan includes beyond its limits. */

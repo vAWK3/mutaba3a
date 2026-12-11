@@ -29,7 +29,7 @@ import { customersPayByTransferOf, hostedProfileFor } from '../serializers.js';
 import { MAX_OWNED_PROFILES, ownedProfileCap } from './profiles.js';
 import { clientBooksOf } from '../accountants/grants.js';
 import { receiptAiViewFor } from '../receipts/ai/view.js';
-import { teamRefusal } from '../firm.js';
+import { teamRefusal, withOwnerTeamAccess, withOwnerTeamAccessOne } from '../firm.js';
 import { consentStatesFor } from '../consent/view.js';
 
 /** MUT-370 (D9): `buildMe`'s `passkeysAt`: the request's clock where this server offers passkeys, else null. */
@@ -250,7 +250,10 @@ export async function buildMe(
   // MUT-846: a profile someone else created and the caller co-owns: is its creator's plan ending? One read per creator.
   const creatorsToCheck = [...new Set(loaded.filter(({ organization }) => organization.ownerUserId !== null && organization.ownerUserId !== user.id && canCoOwn(organization)).map(({ organization }) => organization.ownerUserId as string))];
   const coverageByCreator = new Map(await Promise.all(creatorsToCheck.map(async (id) => [id, await coverageEndingOf(store, id, planAt)] as const)));
-  const profiles = loaded.map(({ organization, membership, malafatConnected }) => {
+  // MUT-959: the owners' `team_access`, one read per owner whose flag matters (firm.ts `teamFeaturesOn`).
+  const teamOrganizations = new Map((await withOwnerTeamAccess(store, loaded.map(({ organization }) => organization))).map((o) => [o.id, o]));
+  const profiles = loaded.map(({ organization: row, membership, malafatConnected }) => {
+    const organization = teamOrganizations.get(row.id) ?? row;
     const entitlement = entitlements?.get(organization.id);
     const coverage = organization.ownerUserId ? coverageByCreator.get(organization.ownerUserId) : null;
     return {
@@ -418,7 +421,7 @@ async function invitationsFor(store: LedgerStore, user: UserRecord, at: Date) {
   const pending = await store.firmInvitations.listPendingForEmail(user.email, at);
   const rows = await Promise.all(
     pending.map(async (i) => {
-      const [organization, inviter] = await Promise.all([store.organizations.getById(i.organizationId), i.invitedByUserId ? store.users.getById(i.invitedByUserId) : null]);
+      const [organization, inviter] = await Promise.all([store.organizations.getById(i.organizationId).then((o) => (o ? withOwnerTeamAccessOne(store, o) : null)), i.invitedByUserId ? store.users.getById(i.invitedByUserId) : null]);
       if (!organization || teamRefusal(organization) !== null) return null;
       return { id: i.id, firmName: organization.name, role: i.role, invitedByName: inviter?.displayName ?? null, expiresAt: i.expiresAt.toISOString() };
     }),

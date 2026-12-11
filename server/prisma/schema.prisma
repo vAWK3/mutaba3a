@@ -215,11 +215,10 @@ model Organization {
   closedThroughMonth    String?      @db.VarChar(7)
   /// MUT-603 (ADR-383): this profile's soft asks (rhythm, inviteAccountant), the shape of `users.prompts`. NULL = none answered.
   prompts               Json?
-  /// MUT-300: the owner asked for firm features (POST /v1/profiles/{id}/firm-request); cleared
-  /// when an operator enables or declines. Set together with firmRequestedByUserId (CHECK).
   /// MUT-594 (ADR-254 D2): this firm's members come from Malafat's sync, since this instant; null = managed here.
   /// On such a firm an OWNER-role member (a partner) owns the profile (ADR-245 override), and members are read-only.
   memberSyncAt          DateTime?
+  /// MUT-300, retired by MUT-960 (ADR-512): nothing reads or writes these two (or firmEnabledAt); dropped next release.
   firmRequestedAt       DateTime?
   firmRequestedByUserId String?      @db.Uuid
   /// MUT-333 (D7): SET NULL, so a pending request outlives its requester's account (the pair CHECK allows it).
