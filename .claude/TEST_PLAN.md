@@ -6283,3 +6283,12 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `src/hosted/pages/__tests__/StatementsArchive.test.tsx`: no Status column; marks only for reading, failed and review; period and total in the statement's currency, a dash when none; thumbnail drawn or plain tile, none requested without a file; Open file sends the new tab to the signed link; Delete asks in the row, Cancel changes nothing, confirm calls DELETE; read-only role has no Delete; Grid shows a card per statement and is remembered; the thumbnail opens the drawer.
 - `scripts/__tests__/analytics-taxonomy.test.ts`: contract 2.104.0 pinned, the four events portal-only.
 - Release-QA: `portal.statements.archive` (qa/specs/portal/statements.spec.ts, fake API `archive` option); written, not run (builder sprint, no recordings).
+
+## Support: operator alerts (new-thread push, tab count, morning digest) — 2026-12-11
+| File | Covers |
+|---|---|
+| `server/src/__tests__/support-mail.test.ts` | New non-P1 thread pushes every operator (stage 5, category, thread id, no text, no mail); once an hour per requester; signed-out ask; silent while the desk is off; digest sent once in the first hour, counts only threads waiting for us, nothing outside the window / on a day off / on a holiday / while off |
+| `server/src/support/__tests__/digest.test.ts` | `digestDayOf`: window, DST, day off, holiday, changed start hour |
+| `server/src/support/__tests__/sweep.test.ts` | push copy for stage 5 in ar, en, he |
+| `src/hosted/pages/operator/__tests__/OperatorSupportPage.test.tsx` | Messages tab counts every thread waiting for a reply; leaves waiting-on-person out; no count when none |
+| `server/src/email/__tests__/templates*.test.ts`, `mailer.test.ts` | `support-digest` fixture, subject, digits, details panel |

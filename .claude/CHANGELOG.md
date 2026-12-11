@@ -3,6 +3,14 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — Operators learn of a new support thread: a push, a real count and a morning digest (epic MUT-1238, follow-up to MUT-1374)
+- Why: only P1 threads alerted the operators; a P2 or P3 thread waited until it was "due soon", and the Messages tab counted only due-soon and late threads, so a new thread looked like nothing.
+- Push: a thread that isn't P1 now sends every operator a `support_alert` push at once, stage 5 («رسالة جديدة» / "New message" / «פנייה חדשה»), the category and the thread id, never the text, no mail. Once an hour per requester (same limiter as the P1 alert, key `support-new:`); none for a thread opened from mail with an unverified sender (the count and the digest still show it). `server/src/support/notify.ts`, `server/src/push/messages.ts`.
+- Tab count: Messages · N now counts every thread waiting for a reply from us (status `open`), on time ones too; a thread waiting on the person is left out. `useSupportAttention` in `src/hosted/data/operatorSupportQueries.ts`.
+- Morning digest: `support-digest` mail (waiting, late, P1, console link; counts only) to every operator in the first hour of a working day (the settings' days, start hour, holidays, zone), once a day, only when something waits. It rides the ten-minute sweep (`server/src/support/digest.ts`, called from `routes/support-sweep.ts`; the mail's idempotency key is operator and local day), so there is no new scheduler job. Arabic and Hebrew copy is draft until Basel or a native reviewer approves.
+- Tests: `support-mail.test.ts` (new-thread push, hourly limit, signed-out ask, digest once/never outside the window), `support/__tests__/digest.test.ts`, push copy stage 5, template fixtures, `OperatorSupportPage.test.tsx` (tab count). OpenAPI description of the sweep job updated.
+- Not done: the phone app's handling of stage 5 (it renders the server's title and body, so nothing to change unless it switches on `stage`); release QA unrecorded.
+
 ## 2026-12-11 — Arabic pass on the four new guides (MUT-672 follow-up)
 - `arabic-copy-pass` on `attach-a-receipt-on-the-portal`, `use-mtb3a-on-the-web`, `add-a-client-and-read-a-statement`, `record-and-pay-a-bill` (checker clean after the edits; every quoted label matches `ar.json`). Changed: «تحميل» everywhere for download (the portal's word, was نزّل/تنزيل); `فُوتِر عليه` → `فوترته له` (active verb, the product's own root); «تفضّل» as a question opener → «هل تفضّل»; «تسجيل دخل» → «تسجيل الدخل»; decorative tashkeel dropped. No phone guide changed, so the bundle and pins stay.
 - Not done: second pass from another model family (no `codex`), native review. Bills title renamed in all three languages (it said you pay the bill in MTB3A; the app records payments): «سجّل فاتورة مورّد ودفعاتها» / "Record a bill and its payments" / «רישום חשבונית ספק והתשלומים שלה». The guide id stays.

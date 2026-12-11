@@ -93,6 +93,8 @@ export const TEMPLATE_IDS = [
   'support-nudge',
   // MUT-1246 (ADR-478): Monday's support numbers to the operators.
   'support-weekly',
+  // The morning digest to the operators: how many threads wait for a reply.
+  'support-digest',
   // MUT-1245 (ADR-500): to the operators: a person booked a callback; a booked call starts in 30 minutes.
   'support-call-booked',
   'support-call-reminder',
@@ -248,6 +250,8 @@ export interface TemplateVars {
   /** MUT-1374: `due_soon` (under a quarter of the promise left) or `late`. */
   'support-nudge': SupportAlertMailVars & { stage: 'due_soon' | 'late' };
   /** MUT-1246: last week (Monday to Sunday, Jerusalem days) against the week before. */
+  /** To an operator at the start of the working day: threads waiting for a reply, how many are late and P1, and the console link. Counts only. */
+  'support-digest': { waiting: number; late: number; p1: number; link: string };
   'support-weekly': { from: CalendarDay; to: CalendarDay; last: SupportWeeklyNumbers; before: SupportWeeklyNumbers };
   /** MUT-1245 (ADR-500): to an operator: the call's kind, its time (the desk's clock) and the console link. Never the phone, never a text. */
   'support-call-booked': SupportCallMailVars;
