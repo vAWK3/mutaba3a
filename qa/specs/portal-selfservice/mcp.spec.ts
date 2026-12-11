@@ -72,6 +72,25 @@ test('Claude suggests the profile for each line from where I filed that vendor b
   });
 });
 
+test('Claude answers "how do I…" from MTB3A\'s own help, and says nothing when it has no answer', { tag: '@portal-selfservice.mcp.how-to' }, async ({ page, step }) => {
+  await person(page, { agentAccess: true });
+  let accessToken = '';
+  await step('Connect an agent', async () => {
+    accessToken = await connect(page);
+  });
+  await step('Claude asks how to invite an accountant, in English', async () => {
+    const out = (await mcpCall(accessToken, 'tools/call', { name: 'how_to', arguments: { question: 'how do I invite my accountant', locale: 'en' } })).result?.structuredContent as { results: Array<{ title: string; steps: string[]; publicUrl: string | null; locale: string }> };
+    expect(out.results[0]).toMatchObject({ title: 'Invite your accountant', locale: 'en' });
+    expect(out.results[0]!.steps.length).toBeGreaterThan(0);
+    if (out.results[0]!.publicUrl) expect(out.results[0]!.publicUrl).toMatch(/\/en\/help\/accountant-access$/);
+  });
+  await step('Claude asks something MTB3A has no help for', async () => {
+    const { result } = await mcpCall(accessToken, 'tools/call', { name: 'how_to', arguments: { question: 'zzzz qqqq xxxx', locale: 'en' } });
+    expect(result?.isError).toBeFalsy();
+    expect(result?.structuredContent).toEqual({ results: [] });
+  });
+});
+
 /** One tools/call as the agent: the structured result, or the error text. */
 async function callTool(accessToken: string, name: string, args: Record<string, unknown>) {
   const { result } = await mcpCall(accessToken, 'tools/call', { name, arguments: args });

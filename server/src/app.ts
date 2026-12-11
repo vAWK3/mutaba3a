@@ -326,6 +326,8 @@ export interface AppDependencies {
   receiptUploadLimiter?: RateLimiter;
   /** MUT-436 (review D3): MCP_INBOX_WRITES — agents may add to the inbox (off until the phone release decodes 'mcp'). */
   mcpInboxWrites?: boolean;
+  /** MUT-1157: the website's origin (https://<apex>), for the public help URL `how_to` returns. Unset = no public URL. */
+  websiteOrigin?: string;
   /**
    * MUT-389 (RECEIPTS_LIBRARY): mounts the receipts library and makes deleting an expense keep its READY receipts To
    * review. Absent or false = no /v1/receipts* routes, and a deleted expense takes its receipts with it (pre-MUT-255).
@@ -1705,7 +1707,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', connectedAppRoutes({ store }));
   app.route('/', oauthCleanupRoutes(deps.store));
   app.route('/', mcpRoutes({ service: oauthService, store: deps.store, guardedStore: store, reporter, rateLimiter: deps.oauth?.agentLimiter ?? new SlidingWindowRateLimiter(AGENT_REQUESTS_PER_MINUTE), personRateLimiter: deps.oauth?.agentPersonLimiter ?? new SlidingWindowRateLimiter(AGENT_PERSON_REQUESTS_PER_MINUTE), version: deps.version,
-    tools: { inboxWrites: deps.mcpInboxWrites ?? false, storage: deps.attachments ?? null, urlTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900, receiptsLibrary: deps.receiptsLibrary ?? false, uploadLimiter: receiptUploadLimiter, reading: receiptReader }, telemetry: loggedMcpTelemetry(deps.logger) }));
+    tools: { inboxWrites: deps.mcpInboxWrites ?? false, storage: deps.attachments ?? null, urlTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900, receiptsLibrary: deps.receiptsLibrary ?? false, uploadLimiter: receiptUploadLimiter, reading: receiptReader, help: { websiteOrigin: deps.websiteOrigin ?? null, portalOrigin: sessions.portalOrigin ?? null } }, telemetry: loggedMcpTelemetry(deps.logger) }));
 
   // MUT-560 (ADR-247): share links, registered last so the published components keep their order. The visitor's routes share the sign-in IP limiter under their own key; the link's
   // own bookkeeping runs on the base store (as authenticate() reads sessions), the profile's records through the guard.

@@ -66,6 +66,8 @@ export function harness(
     oauthClientLocalHttp?: boolean;
     /** MUT-1390: a logger that records, to read the `mcp_tool_called` lines. */
     logger?: Logger;
+    /** MUT-1157: WEBSITE_ORIGIN, for the public help URL. */
+    websiteOrigin?: string;
   } = {},
 ) {
   const store = new MemoryLedgerStore();
@@ -90,6 +92,7 @@ export function harness(
     ...(options.malafatSignIn ? { malafatSignIn: options.malafatSignIn } : {}),
     ...(options.oauthClientLocalHttp ? { oauthClientLocalHttp: true } : {}),
     ...(options.mcpInboxWrites ? { mcpInboxWrites: true } : {}),
+    ...(options.websiteOrigin ? { websiteOrigin: options.websiteOrigin } : {}),
     ...(options.receiptsLibrary ? { receiptsLibrary: true } : {}),
     ...(options.attachments ? { attachments: options.attachments } : {}),
     sessions: { pepper: 'session-pepper-with-at-least-32-chars!!', idleMinutes: 60 * 24 * 400, absoluteHours: 24 * 400, secureCookie: false, trustedProxyHops: 1, portalOrigin: ORIGIN },
