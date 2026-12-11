@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useState } from 'react';
+import { DateField } from '../../../components/ui/DateField';
 import { Link } from '@tanstack/react-router';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl';
 import { Button } from '../../../components/ui/Button';
@@ -315,17 +316,9 @@ function PeriodFilter({ period, current, onChange }: { period: Period; current: 
       {period.preset === 'custom' && (
         <div className="hp-client-book-months">
           <label htmlFor={`${ids}-from`}>{t('hosted.clientBooks.filters.fromMonth')}</label>
-          <input
-            id={`${ids}-from`}
-            className="input"
-            type="month"
-            dir="ltr"
-            max={current}
-            value={period.from}
-            onChange={(e) => e.target.value && onChange({ ...period, from: e.target.value })}
-          />
+          <DateField id={`${ids}-from`} mode="month" max={current} value={period.from} onValueChange={(next) => next && onChange({ ...period, from: next })} />
           <label htmlFor={`${ids}-to`}>{t('hosted.clientBooks.filters.toMonth')}</label>
-          <input id={`${ids}-to`} className="input" type="month" dir="ltr" max={current} value={period.to} onChange={(e) => e.target.value && onChange({ ...period, to: e.target.value })} />
+          <DateField id={`${ids}-to`} mode="month" max={current} value={period.to} onValueChange={(next) => next && onChange({ ...period, to: next })} />
         </div>
       )}
     </fieldset>

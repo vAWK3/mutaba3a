@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react';
+import { DateField } from '../../../components/ui/DateField';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
 import { ApiError, api, type Employee, type PayrollDoor } from '../../api/client';
@@ -106,7 +107,7 @@ function FilePayslip({ door, employee }: { door: PayrollDoor; employee: Employee
     <section className="hp-emp-link">
       <div className="hp-field">
         <label htmlFor={`${ids}-month`}>{t('hosted.employees.payslips.month')}</label>
-        <input id={`${ids}-month`} className="input" type="month" dir="ltr" value={month} onChange={(e) => setMonth(e.target.value)} />
+        <DateField id={`${ids}-month`} mode="month" value={month} onValueChange={setMonth} />
       </div>
       <input
         ref={input}

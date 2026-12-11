@@ -30,8 +30,9 @@ export const KNOWN_AXE_VIOLATIONS = {
   portalSignIn: [],
   // The boot screen (MUT-207) is the mark and its status alone, before any layout: nothing sits in a landmark
   portalBoot: ['region'],
-  // The signed-in portal (MUT-191). The account menu holds the Language row, which is no menu child (MUT-43 layout; TD-142)
-  portalSignedIn: ['aria-required-children'],
+  // The signed-in portal (MUT-191). The account menu and its Language row are gone (MUT-425, the You page); MUT-897
+  // dropped the rule that listed it, and made the empty "add to group" panel a plain note instead of an empty menu.
+  portalSignedIn: [],
 } satisfies Record<string, string[]>;
 
 export type AxeSurface = keyof typeof KNOWN_AXE_VIOLATIONS;

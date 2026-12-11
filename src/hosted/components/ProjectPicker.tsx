@@ -4,6 +4,7 @@ import { useT } from '../../lib/i18n/core';
 import { useCustomerDirectory, useProjectDirectory } from '../data/queries';
 import { useCreateProject } from '../data/projectQueries';
 import { useToast } from './Toast';
+import { addFailureKey, NAME_MAX_LENGTH } from './addPickerErrors';
 import type { Currency, Project } from '../api/client';
 
 /**
@@ -59,8 +60,12 @@ export function ProjectPicker({ profileId, customerId, value, onChange, placehol
   const trimmed = inputValue.trim();
   const list = useMemo(() => (projects ? Array.from(projects.values()) : []), [projects]);
   const isUnknownName = trimmed !== '' && !list.some((p) => p.name.toLowerCase() === trimmed.toLowerCase());
-  const offersAdd = canCreate && Boolean(customerId) && Boolean(currency) && isUnknownName;
+  // MUT-851: the server refuses a matter under an archived client, so no Add row is offered under one.
+  const clientArchived = Boolean(customerId) && customers?.get(customerId!)?.status === 'ARCHIVED';
+  const offersAdd = canCreate && Boolean(customerId) && Boolean(currency) && isUnknownName && !clientArchived;
   const needsClient = canCreate && !customerId && isUnknownName;
+  const archivedHint = canCreate && clientArchived && isUnknownName;
+  const hint = needsClient ? t('hosted.matters.needsClient') : archivedHint ? t('hosted.matters.archivedClient') : '';
 
   const options: TypeaheadOption<Project>[] = useMemo(() => {
     if (!projects) return [];
@@ -93,14 +98,14 @@ export function ProjectPicker({ profileId, customerId, value, onChange, placehol
       prevValue.current = created.id;
       onChange(created.id);
       return true;
-    } catch {
+    } catch (error) {
       // No `finally` (the React Compiler skips a component that has one): each path reports the end itself
       onCreatingChange?.(false);
       // As ClientPicker: the name stays in the box, unpicked, and any matter picked before it is dropped.
       setInputValue(option.label);
       prevValue.current = '';
       onChange('');
-      toast(t('hosted.matters.addFailed'));
+      toast(t(addFailureKey(error, 'matters')));
       return false;
     }
   }
@@ -125,11 +130,12 @@ export function ProjectPicker({ profileId, customerId, value, onChange, placehol
         createLabel={t('hosted.matters.add')}
         id={id}
         describedBy={canCreate ? hintId : undefined}
+        maxLength={NAME_MAX_LENGTH}
       />
       {canCreate && (
         // Always mounted, empty when it doesn't apply: a live region must exist before its text changes to be announced
-        <p id={hintId} className="form-hint" aria-live="polite" style={needsClient ? undefined : { margin: 0 }}>
-          {needsClient ? t('hosted.matters.needsClient') : ''}
+        <p id={hintId} className="form-hint" aria-live="polite" style={hint ? undefined : { margin: 0 }}>
+          {hint}
         </p>
       )}
     </>

@@ -25,7 +25,8 @@ Pick by role, never by hex. Components read `theme.css` tokens. `hosted.css` rea
 | Surface | `--surface`, `--surface-hover`, `--surface-2` | `surface`, `fieldBg` | drawers, cards, row groups; hover; the current row and fields |
 | Text | `--text`, `--muted` / `--text-secondary` | `ink`, `ink2` | body text; secondary lines, hints, captions (`ink2` is 7:1 on every light ground) |
 | Placeholder | `--placeholder` | 85% `ink2` toward `fieldBg` | input hints only: the one exemption from 7:1 (ADR-058), so a hint never reads as a typed value |
-| Lines | `--border`, `--divider`, `--border-strong` | `line` | row-group borders, dividers between rows, a hovered input |
+| Lines | `--border`, `--divider`, `--border-strong` | `line` | row-group borders, dividers between rows |
+| Control edges | `--border-control`, `--border-control-hover` (`--input-border`, `.card`) | `line` mixed 40% / 20% with `ink2` | a field's and a card's boundary and a hovered field: 3:1 on `--bg`, `--surface` and `--input-bg` in light and dark (WCAG 1.4.11, asserted in `brand.test.ts`) |
 | Accent (fill) | `--accent`, `--accent-solid` | `primary`, `primaryHover` | decoration and fills. A filled button is `--accent-solid` (`primaryHover`, 7.14:1 under cream) |
 | Accent (text) | `--accent-text`, `--link` | `primaryHover` | links, text buttons (`.hp-link-button`), selected-tab labels. `--accent` as text is only 4.78:1, so never use it for text |
 | Selected | `--accent-subtle` + `--on-accent-subtle` | `lavender` + `lavenderInk` | the selected nav item, chips, the open row, the saved-row tint |
@@ -58,12 +59,14 @@ Three faces, from `src/styles/brand/fonts.css`, bundled and served unmodified (s
 | Token | Size / weight | Where |
 |---|---|---|
 | `--text-display` | 56 / 700 | the website hero only |
-| `--text-title` | 32 / 700 | page titles (`h1`, `h2`) |
-| `--text-headline` | 20 / 500 | section titles (`h3`, `h4`), a confirm's heading |
+| `--text-title` | 32 / 700 | marketing titles: the `.h1`, `.h2` classes (landing, legal, help) |
+| `--text-headline` | 20 / 700 | the app's page and section titles (`h1`, `h2` elements); marketing's `.h3`, `.h4`; a confirm's heading |
 | `--text-body` | 16 / 400 | body, banners, drawer titles (semibold); never smaller for body text |
 | `--text-figure` | 40 / 500, mono | hero figures; `--text-figure-fluid` scales it down to a 375 px phone (Reports) |
 | `--text-label` | 13 / 400 | small words: secondary lines, hints, the "or" divider, text buttons |
 | `--text-micro` | 11 / 500 | counters, step dots and pills such as `.hp-kept`; never body copy |
+
+**One heading scale, two steps** (MUT-943). Marketing uses the `.h1`–`.h6` classes (theme.css): title 32, headline 20, body 16 for h1/h2, h3/h4, h5/h6. The app's bare `h1`–`h6` elements (index.css) are the same scale one step down: h1/h2 headline 20, h3–h6 body 16, for dense screens. Every heading is weight 700 (`--weight-bold`), the only heading weight the Thmanyah files ship; never `--weight-semibold` on a heading, it computes 600 and draws 700. A new heading takes a role from this table, never a size between steps.
 
 Thmanyah ships 400/500/700 and Plex 400/500, so `--weight-semibold` (600) renders with the Bold file; `font-synthesis-weight: none` stops a fake bold. Legacy `.text-xs`…`.text-2xl` map onto this scale; don't add sizes between steps.
 

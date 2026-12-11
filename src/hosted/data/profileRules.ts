@@ -1,5 +1,5 @@
-import type { HostedProfile, Me, ProfileType, UpdateProfileRequest } from '../api/client';
-import type { HostedCurrency } from '../format/currencies';
+import type { HostedProfile, Me, UpdateProfileRequest } from '../api/client';
+import type { EditProfileValues } from '../components/profileFormSchema';
 import { parseTermDays, termDaysOf } from './billRules';
 import { personStandingOf } from './trialPrompt';
 
@@ -105,13 +105,8 @@ export function profileMarkOf(profile: HostedProfile): ProfileMark {
   return 'yours';
 }
 
-export interface ProfileEditValues {
-  name: string;
-  defaultCurrency: HostedCurrency;
-  type: ProfileType;
-  /** MUT-1420: "Bills due after N days" as typed; a business profile's form only. */
-  billTermDays?: string;
-}
+/** MUT-899: the edit form's values; the schema's inferred type is the one definition. */
+export type ProfileEditValues = EditProfileValues;
 
 /** The PATCH body: only what changed. Never a type for the built-in Personal profile. */
 export function changedFields(profile: HostedProfile, values: ProfileEditValues): UpdateProfileRequest {

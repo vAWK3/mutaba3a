@@ -1,5 +1,19 @@
 {
   "common": {
+    "dateField": {
+      "between": "بين {min} و{max}",
+      "onOrAfter": "{min} أو بعده",
+      "onOrBefore": "{max} أو قبله",
+      "openDay": "اختيار التاريخ",
+      "openMonth": "اختيار الشهر",
+      "prevMonth": "الشهر السابق",
+      "nextMonth": "الشهر التالي",
+      "prevYear": "السنة السابقة",
+      "nextYear": "السنة التالية",
+      "today": "اليوم",
+      "thisMonth": "هذا الشهر",
+      "clear": "مسح"
+    },
     "clearSearch": "مسح البحث",
     "search": "بحث...",
     "save": "حفظ",
@@ -507,6 +521,7 @@
       },
       "noMatch": "لا زبائن يطابقون \"{query}\".",
       "addFailed": "تعذّرت إضافة الزبون. حاول مجدداً.",
+      "nameTooLong": "الاسم أطول من 200 حرف.",
       "settled": "مسدّد"
     },
     "client": {
@@ -603,6 +618,8 @@
     "matters": {
       "add": "إضافة ملف",
       "addFailed": "تعذّرت إضافة الملف. حاول مجدداً.",
+      "archivedClient": "هذا الزبون مؤرشف.",
+      "nameTooLong": "الاسم أطول من 200 حرف.",
       "needsClient": "اختر زبوناً أولاً لإضافة ملف."
     },
     "receivables": {

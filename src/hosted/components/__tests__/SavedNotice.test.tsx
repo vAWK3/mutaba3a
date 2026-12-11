@@ -185,4 +185,42 @@ describe('SavedNotice', () => {
     notice();
     expect(screen.queryByRole('status')).toBeNull();
   });
+
+  it('rearm after a failed list (MUT-901): a save the list claimed and then failed on is offered with Show, and Show reopens the claim', async () => {
+    const user = userEvent.setup();
+    const onShow = vi.fn();
+    render(
+      <HostedLanguageProvider>
+        <SavedNotice kind="expense" message="Expense saved" profileId={PROFILE} onShow={onShow} listInError preset="playful" />
+      </HostedLanguageProvider>,
+    );
+    act(() => {
+      const store = useSavedFlashStore.getState();
+      store.registerList('list');
+      store.markSaved(flash());
+      store.reportSettled('list', ['e-9'], true); // claimed by the list ...
+    });
+    // ... which is now in error, so the row is out of sight and the notice says so
+    expect(screen.getByRole('status')).toHaveTextContent('Expense saved');
+    const rearm = vi.spyOn(useSavedFlashStore.getState(), 'rearm');
+    await user.click(screen.getByRole('button', { name: 'Show' }));
+    expect(onShow).toHaveBeenCalledWith('e-9');
+    expect(rearm).toHaveBeenCalledWith(expect.objectContaining({ ids: ['e-9'], messaged: true })); // reopened: the anchored list can claim it again
+    expect(useSavedFlashStore.getState().pending).toMatchObject({ ids: ['e-9'], messaged: true });
+  });
+
+  it('shows no notice while a stale anchor is dropping itself (the caller passes listInError && !staleAnchor)', () => {
+    render(
+      <HostedLanguageProvider>
+        <SavedNotice kind="expense" message="Expense saved" profileId={PROFILE} onShow={vi.fn()} listInError={false} preset="playful" />
+      </HostedLanguageProvider>,
+    );
+    act(() => {
+      const store = useSavedFlashStore.getState();
+      store.registerList('list');
+      store.markSaved(flash());
+      store.reportSettled('list', ['e-9'], true);
+    });
+    expect(screen.queryByText('Expense saved')).toBeNull();
+  });
 });

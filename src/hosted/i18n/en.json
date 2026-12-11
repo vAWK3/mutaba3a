@@ -1,5 +1,19 @@
 {
   "common": {
+    "dateField": {
+      "between": "Between {min} and {max}",
+      "onOrAfter": "{min} or later",
+      "onOrBefore": "{max} or earlier",
+      "openDay": "Choose a date",
+      "openMonth": "Choose a month",
+      "prevMonth": "Previous month",
+      "nextMonth": "Next month",
+      "prevYear": "Previous year",
+      "nextYear": "Next year",
+      "today": "Today",
+      "thisMonth": "This month",
+      "clear": "Clear"
+    },
     "clearSearch": "Clear search",
     "search": "Search...",
     "save": "Save",
@@ -487,6 +501,7 @@
       },
       "noMatch": "No clients match \"{query}\".",
       "addFailed": "Couldn't add the client. Try again.",
+      "nameTooLong": "The name is over 200 characters.",
       "settled": "Settled"
     },
     "client": {
@@ -583,6 +598,8 @@
     "matters": {
       "add": "Add matter",
       "addFailed": "Couldn't add the matter. Try again.",
+      "archivedClient": "This client is archived.",
+      "nameTooLong": "The name is over 200 characters.",
       "needsClient": "Choose a client first to add a matter."
     },
     "receivables": {

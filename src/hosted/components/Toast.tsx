@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { Fragment, createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ErrorIcon, InfoIcon } from '../../components/icons/generated';
 
 /**
@@ -68,8 +68,14 @@ interface ToastState {
   id: number;
 }
 
+/** The CSS variable the after-save notice (`.hp-toast--notice`) reads to stack above whatever toast is showing (MUT-901). */
+const TOAST_LIFT_VAR = '--hp-toast-lift';
+const TOAST_LIFT_GAP_PX = 8;
+
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<ToastState | null>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
+  const infoRef = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   /** When the running timer ends, and what a held drain toast has left (MUT-665). */
   const deadline = useRef(0);
@@ -102,6 +108,20 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => () => clearTimeout(timer.current), []);
+
+  // MUT-901: the after-save notice shares this corner; it stacks above a toast that is up, never under it.
+  useLayoutEffect(() => {
+    const height = toast ? (toast.tone === 'error' ? errorRef.current : infoRef.current)?.offsetHeight ?? 0 : 0;
+    const root = document.documentElement.style;
+    if (height > 0) root.setProperty(TOAST_LIFT_VAR, `${height + TOAST_LIFT_GAP_PX}px`);
+    else root.removeProperty(TOAST_LIFT_VAR);
+  }, [toast]);
+  useEffect(
+    () => () => {
+      document.documentElement.style.removeProperty(TOAST_LIFT_VAR);
+    },
+    [],
+  );
 
   const info = toast?.tone === 'info' ? toast : null;
   // While the pointer or focus is on a toast with an action, it stays (craft spec 2: until the next action). A drain
@@ -141,13 +161,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={show}>
       {children}
       {toast?.tone === 'error' && (
-        <div className="hp-toast" role="alert" {...hold}>
+        <div ref={errorRef} className="hp-toast" role="alert" {...hold}>
           <ErrorIcon className="hp-banner-icon" />
           <span>{toast.message}</span>
           {actionButton(toast)}
         </div>
       )}
-      <div className={info ? ['hp-toast hp-toast-info', info.motion ? 'hp-toast--rise' : null, info.leaving ? 'hp-toast--leaving' : null].filter(Boolean).join(' ') : 'sr-only'} aria-live="polite" aria-atomic="true" data-testid="toast-live" {...hold}>
+      <div ref={infoRef} className={info ? ['hp-toast hp-toast-info', info.motion ? 'hp-toast--rise' : null, info.leaving ? 'hp-toast--leaving' : null].filter(Boolean).join(' ') : 'sr-only'} aria-live="polite" aria-atomic="true" data-testid="toast-live" {...hold}>
         {info && (
           <>
             {/* Keyed by show, so a second save inside the window replays its icon (MUT-338) */}

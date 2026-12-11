@@ -1,5 +1,19 @@
 {
   "common": {
+    "dateField": {
+      "between": "בין {min} ל־{max}",
+      "onOrAfter": "{min} ואילך",
+      "onOrBefore": "עד {max}",
+      "openDay": "בחירת תאריך",
+      "openMonth": "בחירת חודש",
+      "prevMonth": "החודש הקודם",
+      "nextMonth": "החודש הבא",
+      "prevYear": "השנה הקודמת",
+      "nextYear": "השנה הבאה",
+      "today": "היום",
+      "thisMonth": "החודש הזה",
+      "clear": "ניקוי"
+    },
     "clearSearch": "ניקוי החיפוש",
     "search": "חיפוש...",
     "save": "שמירה",
@@ -492,6 +506,7 @@
       },
       "noMatch": "אין לקוחות התואמים ל-“{query}”.",
       "addFailed": "לא ניתן להוסיף את הלקוח. נסו שוב.",
+      "nameTooLong": "השם ארוך מ־200 תווים.",
       "settled": "מסולק"
     },
     "client": {
@@ -588,6 +603,8 @@
     "matters": {
       "add": "הוספת עניין",
       "addFailed": "לא ניתן להוסיף את העניין. נסו שוב.",
+      "archivedClient": "הלקוח הזה בארכיון.",
+      "nameTooLong": "השם ארוך מ־200 תווים.",
       "needsClient": "בחרו לקוח לפני הוספת עניין."
     },
     "receivables": {

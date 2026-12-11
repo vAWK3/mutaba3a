@@ -93,7 +93,7 @@ export function SavedNotice({ kind, message, profileId, onShow, anchor, filtersK
 
   if (claimedVisible && flashVisible) {
     return (
-      <div key={claimedVisible.ids[0]} className="hp-toast hp-toast-info" role="status" aria-live="polite">
+      <div key={claimedVisible.ids[0]} className="hp-toast hp-toast-info hp-toast--notice" role="status" aria-live="polite">
         <SaveFeedbackIcon preset={preset} />
         <span>{t('hosted.savedFlash.saved')}</span>
       </div>
@@ -146,7 +146,7 @@ function NoticeBox({
 
   return (
     <div
-      className="hp-toast hp-toast-info"
+      className="hp-toast hp-toast-info hp-toast--notice"
       role="status"
       aria-live="polite"
       onMouseEnter={() => setHovered(true)}

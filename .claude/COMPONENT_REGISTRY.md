@@ -965,16 +965,28 @@ Takes `<option>` children (same as a native select), not an `options` array. Use
 
 ---
 
+### DateField
+**Location**: `src/components/ui/DateField.tsx` + `DateField.css`; pure date maths in `src/lib/dateGrid.ts` (UTC, no `Date` timezone drift). MUT-588.
+**Purpose**: The portal's one date and month control; no native `<input type="date|month">` is left. A text field (value `YYYY-MM-DD`, or `YYYY-MM` with `mode="month"`) that accepts ISO or day/month/year typing (Latin or Arabic-Indic digits) and shows a face in the person's language (`formatDay`: 24/11/2026 in Arabic, Levantine month names via `getLocale`, Latin digits), plus a calendar popover (`role=dialog`, `<table role=grid>`, roving tabindex, arrows/Home/End/PageUp/PageDown, left and right flip in RTL, Esc returns to the field). The Arabic week starts on Saturday, others on Sunday. `min`/`max` disable cells but never block typing (the form's own range error still fires). Touch opens the panel without the keyboard; the panel is capped to the viewport so it fits a 375 px drawer. Behind it a hidden `YYYY-MM-DD` value input owns `name`, the forwarded ref and a real change event (`onChange(event)`; `onValueChange(value)` beside it); `onBlur` fires once when focus leaves the whole widget with that input as target; outside `min`/`max` it sets a translated `setCustomValidity`; Clear shows unless `required`. Props: `value`, `onValueChange`, `onChange`, `mode`, `min`, `max`, plus input attributes. Keeps the `date-input*` class names the QA specs use.
+
+```tsx
+<DateField aria-label={t('…')} value={from} onValueChange={setFrom} max={today} clearable />
+<DateField mode="month" aria-label={t('…')} value={month} onValueChange={setMonth} max={currentMonth} />
+```
+
+**Tests**: `ui/__tests__/DateField.test.tsx`, `lib/__tests__/dateGrid.test.ts`, `ui/__tests__/noNativeDateInputs.test.ts`. ESLint `DATE_LOCALE_SYNTAX` refuses `type="date"`, `"month"` and `"datetime-local"` inputs elsewhere.
+
+---
+
 ### DateInput
-**Location**: `src/components/ui/DateInput.tsx` (+ `DateInput.css`). Replaces the never-built `DatePicker` entry.
-**Purpose**: The portal's one date field. A native `<input type="date">` writes its text in the browser's language ("2026 Nov 24" in Arabic), so DateInput keeps the native control (value `YYYY-MM-DD`, calendar, keyboard, labels, react-hook-form `{...field}` / ref) with its text hidden, and shows a face with `formatDay(value, language)` (24/11/2026 in Arabic, 24 בנוב׳ 2026 in Hebrew, Nov 24, 2026 in English). Chrome places its own calendar icon by the browser's direction whatever the CSS says, so that icon is stretched invisibly over the field (a click anywhere opens the calendar, plus `showPicker()`) and a `CalendarIcon` sits at the inline end. Controlled or uncontrolled. No `dir` prop.
+**Location**: `src/components/ui/DateInput.tsx`. A thin adapter over `DateField` (`value`/`defaultValue`/`onChange(e)` with DateField's real event, `e.target.value` the ISO day, `name`, ref to the value input) so react-hook-form `{...field}` and `<Input type="date">` call sites keep working unchanged. New code that is not form-library shaped uses `DateField`.
 
 ```tsx
 <DateInput id="hosted-income-date" className="input" max={today} {...field} />
 <Input type="date" label={t('hosted.issue.date')} value={day} onChange={…} />   // Input renders a DateInput for type="date"
 ```
 
-**Guard**: ESLint (`DATE_LOCALE_SYNTAX`) refuses `<input type="date">` / `datetime-local` anywhere else. Tests: `src/components/ui/__tests__/DateInput.test.tsx`; QA `@portal.direction.date-fields`.
+**Tests**: `src/components/ui/__tests__/DateInput.test.tsx`; QA `@portal.direction.date-fields`.
 
 ---
 

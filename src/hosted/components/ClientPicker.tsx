@@ -3,6 +3,7 @@ import { EntityTypeahead, type TypeaheadOption } from '../../components/ui/Entit
 import { useT } from '../../lib/i18n/core';
 import { useCustomerDirectory } from '../data/queries';
 import { useCreateCustomer } from '../data/customerQueries';
+import { addFailureKey, NAME_MAX_LENGTH } from './addPickerErrors';
 import { useToast } from './Toast';
 import type { Customer } from '../api/client';
 
@@ -100,7 +101,7 @@ export function ClientPicker({ profileId, value, onChange, placeholder, disabled
       prevValue.current = created.id;
       onChange(created.id);
       return true;
-    } catch {
+    } catch (error) {
       // No `finally` (the React Compiler skips a component that has one): each path reports the end itself
       onCreatingChange?.(false);
       // Keep the name in the box, unpicked, and drop any client picked before it: the form must not save under an
@@ -108,7 +109,7 @@ export function ClientPicker({ profileId, value, onChange, placeholder, disabled
       setInputValue(option.label);
       prevValue.current = '';
       onChange('');
-      toast(t('hosted.clients.addFailed'));
+      toast(t(addFailureKey(error, 'clients')));
       return false;
     }
   }
@@ -132,6 +133,7 @@ export function ClientPicker({ profileId, value, onChange, placeholder, disabled
       createLabel={t('hosted.clients.add')}
       id={id}
       flashSignal={flashSignal}
+      maxLength={NAME_MAX_LENGTH}
     />
   );
 }
