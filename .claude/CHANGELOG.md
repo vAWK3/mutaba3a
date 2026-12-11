@@ -46,6 +46,13 @@
 - Privacy policy: new section `landing.privacyPolicy.statements` (en, ar; Hebrew wording on the Review Desk, no Hebrew policy exists yet). The date line is untouched (the MUT-617 session edits the same page). Terms unchanged. Wording pending Basel's read (Review Desk `mut-1494`).
 - Files: `.claude/DECISIONS.md`, `src/lib/i18n/translations/{en,ar}/landing.json`, `src/pages/landing/PrivacyPolicyPage.tsx`, `src/pages/landing/__tests__/PrivacyPolicyPage.test.tsx`.
 
+## 2026-12-11 — Four guide drafts and their art brief (MUT-1523, MUT-1524, MUT-1455; epic MUT-672)
+- Drafted in `src/content/guide-drafts/` (not live: art undrawn, copy unsigned): `attach-a-receipt-on-the-portal` (MUT-1523, portal scan tip), `use-mtb3a-on-the-web` (MUT-1524, phone portal tip), `add-a-client-and-read-a-statement` and `record-and-pay-a-bill` (MUT-1455). Arabic, English and Hebrew on every text, labels quoted from the shipped `en/ar/he.json`.
+- One Claude Design brief covers all 18 scenes: `portal-receipt-web-clients-bills-art-brief.md`.
+- Left for promotion (README steps): move each into `src/content/guides/`; add the ids to the `guide` enum in `docs/analytics/events.json` (2 portal, 1 phone), `GUIDE_CLUSTERS` for `web`; set `guides.portal` for `scan` and `guides.phone` for `portal` in `server/src/prompts/feature-catalog.ts`; `customers` in `pageGuides.ts` and a `bills` page in `EMPTY_GUIDE_PAGES`; phone bundle copy. Projects guide not drafted: the feature is behind `projects_v2` (MUT-1431).
+- Phone surface not claimed for the client and bill guides: the phone's screens were not checked here.
+- Tests: `npx vitest run src/content/guide-drafts src/content/guides` green (55). No code changed.
+
 ## 2026-12-11 — Bank and card statements on in the Hebrew portal (MUT-1706, release 0.15.0)
 - Basel 2026-12-11 overrides the ar + en-only call for statements (MUT-793, 2026-12-04): statements are on for everybody, Hebrew included, and the drafted Hebrew strings in `he.json` ship as they are, no review pass (native review filed as tech-debt MUT-1707).
 - `useStatementsAvailability` no longer returns `off` for `language === 'he'`; Statements tab, Needs receipt and the Home links follow the server's list answer in every language. The unused `useLanguage` import is gone. No other Hebrew-only hiding existed in `src/hosted`.

@@ -1,0 +1,52 @@
+{
+  "id": "attach-a-receipt-on-the-portal",
+  "surfaces": ["portal", "web"],
+  "features": ["expenses", "expense-drawer", "needs-receipt"],
+  "title": {
+    "ar": "أضف إيصالًا إلى مصروف",
+    "en": "Add a receipt to an expense",
+    "he": "הוספת קבלה להוצאה"
+  },
+  "lead": {
+    "ar": "أرفق الإيصال بالمصروف ليبقى محفوظًا معه.",
+    "en": "Attach the receipt to the expense so it stays with it.",
+    "he": "צרפו את הקבלה להוצאה כדי שתישמר איתה."
+  },
+  "hero": "guide-receipt-hero",
+  "steps": [
+    {
+      "text": {
+        "ar": "افتح «المصاريف» واضغط على المصروف الذي ينقصه إيصال.",
+        "en": "Open Expenses and press the expense that needs a receipt.",
+        "he": "פתחו «הוצאות» ולחצו על ההוצאה שחסרה לה קבלה."
+      },
+      "scene": "guide-receipt-1"
+    },
+    {
+      "text": {
+        "ar": "في «الإيصالات» اضغط «إضافة إيصال» واختر الملف.",
+        "en": "Under Receipts, press Add receipt and choose the file.",
+        "he": "תחת «קבלות» לחצו «הוספת קבלה» ובחרו את הקובץ."
+      },
+      "scene": "guide-receipt-2"
+    },
+    {
+      "text": {
+        "ar": "انتظر حتى يُرفع الملف، فيظهر في القائمة ويمكنك تنزيله.",
+        "en": "Wait for the file to upload. It shows in the list and you can download it.",
+        "he": "המתינו שהקובץ יועלה. הוא יופיע ברשימה ואפשר להוריד אותו."
+      },
+      "scene": "guide-receipt-3"
+    }
+  ],
+  "note": {
+    "ar": "تفضّل إرسال الإيصالات بالبريد؟ افتح دليل «الإيصالات بالبريد».",
+    "en": "Rather send receipts by email? Open the Receipts by email guide.",
+    "he": "מעדיפים לשלוח קבלות במייל? פתחו את המדריך «קבלות בדוא״ל»."
+  },
+  "ifStuck": {
+    "ar": "إن تعذّر الرفع فتأكد أن الملف PDF أو JPEG أو PNG وأنه ليس فارغًا، ثم حاول مرة أخرى.",
+    "en": "If the upload fails, check the file is a PDF, JPEG or PNG and not empty, then try again.",
+    "he": "אם ההעלאה נכשלת, ודאו שהקובץ הוא PDF, JPEG או PNG ושאינו ריק, ונסו שוב."
+  }
+}

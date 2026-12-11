@@ -32,3 +32,6 @@ portal and, with `web` in `surfaces`, published as a help page on mtb3a.com. A d
 
 ## Status (2026-12-07)
 Thirteen drafts were promoted (MUT-672). Left here: `share-your-partner-link` (no art, accountant-side; parked).
+
+## Status (2026-12-11)
+Four more drafts wait for art and sign-off: `attach-a-receipt-on-the-portal` (MUT-1523), `use-mtb3a-on-the-web` (MUT-1524), `add-a-client-and-read-a-statement` and `record-and-pay-a-bill` (MUT-1455). One brief for all of them: `portal-receipt-web-clients-bills-art-brief.md`. Wiring that goes with each promotion is in the CHANGELOG entry of the same date. The projects guide (MUT-1455) waits for the feature to be live.
