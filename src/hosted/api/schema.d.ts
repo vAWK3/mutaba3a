@@ -55102,6 +55102,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/clients/{profileId}/customer-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Link a client to a customer on the office’s books
+         * @description The customer the office bills this client as. A member of the office who opens the client sets it; null unlinks (the customer stays, and the client is not linked by itself again). Clients are linked by themselves when the office takes them on: by registration number, else by legal name, else a new customer. A customer that is not an active one of the office’s is 422 VALIDATION_FAILED, details.reason CUSTOMER_NOT_FOUND; one already linked to another client of the office is 409 CONFLICT, details.reason CUSTOMER_LINKED with details.heldBy (that client’s profile id). MUT-1726 (ADR-512, design §17.1). Additive since 1.389.0-mut1726.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetCustomerLinkRequest"];
+                };
+            };
+            responses: {
+                /** @description The client’s customer now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ClientCustomerLink"];
+                    };
+                };
+                /** @description Not one of the office’s clients you open, or off on this server (ACCOUNTANT_OFFICE) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT: CUSTOMER_LINKED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: CUSTOMER_NOT_FOUND */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/clients/{profileId}/tax-identity": {
         parameters: {
             query?: never;
@@ -56654,6 +56726,13 @@ export interface components {
              * @description MUT-1549 (ADR-512 d4): the office member who manages this client; null = the owners. Present only while ACCOUNTANT_OFFICE is on and you work in an office. Additive since 1.387.0-mut1549.
              */
             managerUserId?: string | null;
+            /**
+             * Format: uuid
+             * @description MUT-1726 (design §17.1): the customer on the office’s books this client is billed as (PUT /v1/clients/{profileId}/customer-link); null when unlinked, and for an ended or locked row. Same presence as managerUserId. Additive since 1.389.0-mut1726.
+             */
+            customerId?: string | null;
+            /** @description MUT-1726 (design §17.2): the office’s balance with that customer per currency, as on its statement (negative = in credit); never summed across currencies; empty when nothing is owed; null when unlinked. Same presence as customerId. Additive since 1.389.0-mut1726. */
+            officeOwed?: components["schemas"]["OfficeOwed"][] | null;
         };
         /** @description MUT-762: the latest VAT period you confirmed as filed (by period end); null when none, and for an ended or locked row. */
         LastFiledPeriod: {
@@ -56692,6 +56771,11 @@ export interface components {
         BusinessType: "LICENSED" | "EXEMPT" | "COMPANY" | "PARTNERSHIP" | "NONPROFIT" | null;
         /** @enum {string} */
         ProfileActivity: "SERVICES" | "LIBERAL_PROFESSION";
+        OfficeOwed: {
+            currency: components["schemas"]["Currency"];
+            /** @example 1500.00 */
+            balance: string;
+        };
         ClientContact: {
             contactPhone: string | null;
         };
@@ -59720,6 +59804,10 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             createdBy?: components["schemas"]["OfficeWriter"];
+            clientBook?: {
+                /** Format: uuid */
+                profileId: string;
+            };
         };
         /**
          * @description TAX_INVOICE_FIRST: a tax invoice when owed, then a receipt per payment. PAYMENT_REQUEST_FIRST: a payment request when owed, then an invoice-receipt per payment. ON_PAYMENT: an invoice-receipt per payment. NO_DOCUMENT: nothing is due (the income still counts, as Not for invoice).
@@ -69048,6 +69136,19 @@ export interface components {
         };
         OfficeMemberScopeRequest: {
             allClients: boolean;
+        };
+        ClientCustomerLink: {
+            /** Format: uuid */
+            profileId: string;
+            /** Format: uuid */
+            customerId: string | null;
+        };
+        SetCustomerLinkRequest: {
+            /**
+             * Format: uuid
+             * @description A customer on the office’s books; null unlinks (the customer stays).
+             */
+            customerId: string | null;
         };
         ClientTaxIdentity: components["schemas"]["TaxIdentity"] & {
             /** @description Registration fields the client changed since you last opened this client (POST …/seen clears them), else since you took the client on. The trade name never marks; your own edits never do. */

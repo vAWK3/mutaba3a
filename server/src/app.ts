@@ -85,6 +85,7 @@ import { SlidingWindowRateLimiter, type RateLimiter } from './rate-limit.js';
 import { ACCOUNTANT_THREAD_ENDPOINTS, THREAD_ORGANIZATION_INDEPENDENT_ROUTES, threadRoutes } from './routes/threads.js';
 import { ACCOUNTANT_MESSAGES_PER_HOUR, CLIENT_MESSAGES_PER_HOUR, THREAD_RATE_WINDOW_MS } from './support/kinds/accountant-rules.js';
 import { loggedThreadEvents } from './support/kinds/events.js';
+import { loggedClientLinkEvents, type ClientLinkEvents, type ClientLinker } from './client-records/customer-link.js';
 import { runDispatch } from './accountant-messages/dispatch.js';
 import { DEVICE_SIGNUP_POLICY } from './auth/sign-in-code.js';
 import type { LedgerStore, OAuthClientRecord } from './repositories/ports.js';
@@ -526,6 +527,8 @@ export interface AppDependencies {
    * the session pepper outside production and staging). Issuer saves keep the identity in step either way.
    */
   clientIdentity?: { vault: SealedIdVault } | null;
+  /** MUT-1726: where `client_customer_linked` goes (a log line by default; tests listen). */
+  clientLinkEvents?: ClientLinkEvents;
   /**
    * MUT-1060 (BOOKS_CHECK, epic MUT-1055, ADR-432): the books check. Absent = off: its routes answer 404, /v1/me has no
    * `booksCheck` and receipts carry no `checks`. `fx` is the historical-rate provider (FX_RATES_URL); null = no FX matches.
@@ -781,7 +784,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.388.0-mut1725';
+export const API_VERSION = '1.389.0-mut1726';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -861,6 +864,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   const sessions = deps.sessions ?? defaultSessionSettings();
   // MUT-1406: off, no route reaches the vault; this stands in so the routes register either way.
   const clientIdentityVault = deps.clientIdentity?.vault ?? profileIdVault(`pepper:${sessions.pepper}`, sessions.pepper);
+  // MUT-1726: links an office's client books to customers on its books, on the store beneath the guard (the office's books, not the client's).
+  const clientLinker: ClientLinker = { store: deps.store, vault: clientIdentityVault, events: deps.clientLinkEvents ?? loggedClientLinkEvents(deps.logger) };
   // MUT-1511: one set of intake caps shared by the Ask (app and phone), mail and the notifier (limits.ts).
   const supportCaps = supportLimiters(deps.supportLimits);
   const supportNotifier =
@@ -1089,6 +1094,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       mailer,
       logger: deps.logger,
       turnstile: selfService.turnstile,
+      clientLinker,
     }),
   );
   // MUT-306: a firm owner's invitations, roles and removals, and the invitee's check, account, accept and decline. The
@@ -1801,7 +1807,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', taxIdentityRoutes({ store, vault: clientIdentityVault }));
   // MUT-1407: an accountant's client numbers and notes; `baseStore` for the plan check, as the VAT periods.
   app.route('/', clientRecordRoutes({ store, baseStore: deps.store, accountantPlan }));
-  app.route('/', accountantOfficeRoutes(store));
+  app.route('/', accountantOfficeRoutes(store, { linker: clientLinker }));
   // MUT-1410: the accountant's door to a client's tax identity; the owners are mailed on a change (accountant notices).
   app.route('/', clientTaxIdentityRoutes({ store, baseStore: deps.store, vault: clientIdentityVault, accountantPlan, mail: { mailer, logger: deps.logger, settings: sessions } }));
   // MUT-993: the employee's upload page (public; the token in the body is the credential, read on the base store).

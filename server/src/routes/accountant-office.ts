@@ -4,7 +4,8 @@ import type { Context } from 'hono';
 import type { AppEnv } from '../auth/middleware.js';
 import { isValidTimezone } from '../dates.js';
 import { ApiError } from '../errors.js';
-import { deskScopeOf } from '../accountants/office.js';
+import { deskScopeOf, officeClientGrant } from '../accountants/office.js';
+import { autoLinkOffice, type ClientLinker } from '../client-records/customer-link.js';
 import { deskKey } from '../client-records/records.js';
 import type { AuditEventInput, LedgerStore, UserRecord } from '../repositories/ports.js';
 import { BusinessTypeSchema, CurrencySchema, ErrorEnvelopeSchema, IncomeTaxTrackSchema } from '../schemas.js';
@@ -20,6 +21,7 @@ import { ownedProfileCap } from './profiles.js';
  *   PUT /v1/clients/{profileId}/manager                 MUT-1549: a partner names the client's manager (or null)
  *   POST /v1/clients/manager-reassign                   MUT-1549: one member's clients move to another, in one write
  *   PUT /v1/accountant-office/members/{userId}/scope    MUT-1549: a partner opens every client to a staff member
+ *   PUT /v1/clients/{profileId}/customer-link           MUT-1726: the office links the client to a customer on its books (or unlinks)
  *
  * ACCOUNTANT_OFFICE off: 404 before authentication (the dark-launch gate, app.ts).
  */
@@ -29,12 +31,15 @@ export const ACCOUNTANT_OFFICE_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<stri
   'PUT /v1/clients/:profileId/manager',
   'POST /v1/clients/manager-reassign',
   'PUT /v1/accountant-office/members/:userId/scope',
+  // MUT-1726: the client's customer on the office's books.
+  'PUT /v1/clients/:profileId/customer-link',
 ]);
 
 const SESSION_ONLY = [{ session: [] }, { deviceSession: [] }];
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 const SINCE = ' MUT-1548 (ADR-512). Additive since 1.386.0-mut1548.';
 const SINCE_1549 = ' MUT-1549 (ADR-512 d4). Additive since 1.387.0-mut1549.';
+const SINCE_1726 = ' MUT-1726 (ADR-512, design §17.1). Additive since 1.389.0-mut1726.';
 
 const PickOfficeSchema = z.object({ profileId: z.string().uuid() }).strict();
 const NewOfficeSchema = z
@@ -58,11 +63,17 @@ export const ReassignManagerRequestSchema = z.object({ fromUserId: z.string().uu
 export const ReassignManagerResultSchema = z.object({ moved: z.number().int() }).openapi('ReassignManagerResult');
 export const OfficeMemberScopeRequestSchema = z.object({ allClients: z.boolean() }).strict().openapi('OfficeMemberScopeRequest');
 export const OfficeMemberScopeSchema = z.object({ userId: z.string().uuid(), allClients: z.boolean() }).openapi('OfficeMemberScope');
+export const SetCustomerLinkRequestSchema = z
+  .object({ customerId: z.string().uuid().nullable().openapi({ description: 'A customer on the office’s books; null unlinks (the customer stays).' }) })
+  .strict()
+  .openapi('SetCustomerLinkRequest');
+export const CustomerLinkSchema = z.object({ profileId: z.string().uuid(), customerId: z.string().uuid().nullable() }).openapi('ClientCustomerLink');
 const ProfileParam = z.object({ profileId: z.string().uuid().openapi({ param: { name: 'profileId', in: 'path' } }) });
 const UserParam = z.object({ userId: z.string().uuid().openapi({ param: { name: 'userId', in: 'path' } }) });
 
-export function accountantOfficeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
+export function accountantOfficeRoutes(store: LedgerStore, options: { linker?: ClientLinker | null } = {}): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
+  const linker = options.linker ?? null;
 
   /** An accountant: someone who accepted a client's books (any still listed) or whom the operator approved to create customers. */
   async function assertAccountant(user: UserRecord): Promise<void> {
@@ -113,6 +124,8 @@ export function accountantOfficeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> 
       const officeId = wanted ?? (await createOffice(c, user, body as NewOffice));
       const adopted = await store.accountantGrants.adoptOffice({ accountantUserId: user.id, organizationId: officeId, at: c.get('now')() });
       if (!adopted) throw new ApiError('VALIDATION_FAILED', 'Pick one of your own Business profiles', { reason: 'NOT_OWNED_BUSINESS', field: 'profileId' });
+      // MUT-1726: each client book the office now holds is billed as a customer on its books (idempotent).
+      if (linker) await autoLinkOffice(linker, { officeId, accountantUserId: user.id, at: c.get('now')(), requestId: c.get('requestId') });
       return c.json({ office: { profileId: officeId, role: 'OWNER' as const } }, 200);
     },
   );
@@ -221,6 +234,42 @@ export function accountantOfficeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> 
       await store.clientRecords.setAllClients(officeId, userId, allClients, at);
       await store.audit.append(officeAudit(officeId, actorId, 'office.member_scope_set', { userId, allClients }, c.get('requestId')));
       return c.json({ userId, allClients }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'put',
+      path: '/v1/clients/{profileId}/customer-link',
+      tags: ['Accountants'],
+      summary: 'Link a client to a customer on the office’s books',
+      description: `The customer the office bills this client as. A member of the office who opens the client sets it; null unlinks (the customer stays, and the client is not linked by itself again). Clients are linked by themselves when the office takes them on: by registration number, else by legal name, else a new customer. A customer that is not an active one of the office’s is 422 VALIDATION_FAILED, details.reason CUSTOMER_NOT_FOUND; one already linked to another client of the office is 409 CONFLICT, details.reason CUSTOMER_LINKED with details.heldBy (that client’s profile id).${SINCE_1726}`,
+      security: SESSION_ONLY,
+      request: { params: ProfileParam, body: { required: true, content: { 'application/json': { schema: SetCustomerLinkRequestSchema } } } },
+      responses: {
+        200: { description: 'The client’s customer now', content: { 'application/json': { schema: CustomerLinkSchema } } },
+        404: errorResponse('Not one of the office’s clients you open, or off on this server (ACCOUNTANT_OFFICE)'),
+        409: errorResponse('CONFLICT: CUSTOMER_LINKED'),
+        422: errorResponse('VALIDATION_FAILED: CUSTOMER_NOT_FOUND'),
+      },
+    }),
+    async (c) => {
+      const { user } = c.get('identity');
+      const { profileId } = c.req.valid('param');
+      const { customerId } = c.req.valid('json');
+      const grant = await officeClientGrant(store, user.id, profileId);
+      const officeId = grant?.officeOrganizationId ?? null;
+      if (!officeId) throw new ApiError('NOT_FOUND', 'Not one of the office’s clients');
+      if (customerId !== null) {
+        const customer = await store.customers.getById(officeId, customerId);
+        if (!customer || customer.status !== 'ACTIVE') throw new ApiError('VALIDATION_FAILED', 'Not one of the office’s customers', { reason: 'CUSTOMER_NOT_FOUND', field: 'customerId' });
+      }
+      const at = c.get('now')();
+      const result = await store.clientRecords.setCustomerLink(deskKey(user.id, officeId, true), profileId, customerId, at);
+      if (result.kind === 'taken') throw new ApiError('CONFLICT', 'This customer is another client’s', { reason: 'CUSTOMER_LINKED', heldBy: result.heldBy });
+      await store.audit.append(officeAudit(officeId, user.id, 'office.client_customer_linked', { clientProfileId: profileId, customerId, how: 'manual' }, c.get('requestId')));
+      if (customerId !== null) linker?.events.linked({ how: 'manual' });
+      return c.json({ profileId, customerId: result.record.customerId }, 200);
     },
   );
 

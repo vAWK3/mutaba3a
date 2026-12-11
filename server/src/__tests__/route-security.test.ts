@@ -415,6 +415,8 @@ const ACCOUNTANT_OPERATIONS = [
   'PUT /v1/clients/{profileId}/manager',
   'POST /v1/clients/manager-reassign',
   'PUT /v1/accountant-office/members/{userId}/scope',
+  // MUT-1726: the client's customer on the office's books (session-only).
+  'PUT /v1/clients/{profileId}/customer-link',
   // MUT-1410: the accountant's door to a client's tax identity (session-only, the client named in the path).
   'GET /v1/clients/{profileId}/tax-identity',
   'PUT /v1/clients/{profileId}/tax-identity',

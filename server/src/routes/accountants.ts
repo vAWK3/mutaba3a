@@ -1,3 +1,4 @@
+import { autoLinkClient, type ClientLinker } from '../client-records/customer-link.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { randomUUID } from 'node:crypto';
@@ -116,6 +117,8 @@ export interface AccountantRouteOptions {
   accountantPlan?: AccountantPlanConfig;
   /** MUT-583 (PARTNER_PROGRAM): the desk rows' "Via your link" badge. Absent = off: always false. */
   partnerProgram?: PartnerProgramConfig;
+  /** MUT-1726 (ACCOUNTANT_OFFICE): links a client the office takes on to a customer on its books. Absent: no link. */
+  clientLinker?: ClientLinker;
 }
 
 const SESSION_ONLY = [{ session: [] }, { deviceSession: [] }];
@@ -454,6 +457,9 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
         if (plan && planCovers(plan)) throw new ApiError('CONFLICT', 'You have reached the most client books we open online; contact us to add more', { reason: 'CLIENT_BOOKS_CEILING' });
         throw accountantPlanRequired({ freeLimit: planConfig.freeClients, active: accepted.active, inviteExpiresAt: grant.inviteExpiresAt.toISOString() });
       }
+      // MUT-1726: a client the office takes on is billed as a customer on the office's books.
+      const officeId = accepted.grant.officeOrganizationId;
+      if (officeId && c.get('accountantOffice') && options.clientLinker) await autoLinkClient(options.clientLinker, { officeId, accountantUserId: user.id, clientId: accepted.grant.organizationId, at: c.get('now')(), requestId });
       await notifyOwnersAccepted({ store, mailer, logger, pepper: settings.pepper, portalOrigin: setupLinkOrigin(settings.portalOrigin, c.req.url) }, accepted.grant, user);
       return c.json(await clientView(accepted.grant, c.get('accountantWrite')), 200);
     },

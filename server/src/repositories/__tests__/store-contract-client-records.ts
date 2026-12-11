@@ -228,6 +228,24 @@ export function describeLedgerStoreClientRecordContract(name: string, makeStore:
         // The colleague's office record is the office's: the same row, whoever reads it.
         expect(await store.clientRecords.get(deskKey(colleague.id, officeId, true), ids[0]!)).toMatchObject({ clientNumber: 100, accountantUserId: user.id });
       });
+
+      it('MUT-1726: a customer link is unique per office, keeps its first stamp through an unlink, and is read back by customer', async () => {
+        const store = await makeStore();
+        const { user, ids } = await setup(store);
+        const officeId = await office(store, user.id);
+        const key = deskKey(user.id, officeId, true);
+        const customer = await store.customers.create({ organizationId: officeId, name: 'Haddad Ltd', email: null, phone: null, notes: null, kind: 'BUSINESS', contactName: null }, T0);
+        const set = await store.clientRecords.setCustomerLink(key, ids[0]!, customer.id, T0);
+        expect(set).toMatchObject({ kind: 'set', record: { customerId: customer.id, customerLinkedAt: T0, version: 1 } });
+        expect(await store.clientRecords.setCustomerLink(key, ids[1]!, customer.id, T0)).toEqual({ kind: 'taken', heldBy: ids[0] });
+        expect(await store.clientRecords.clientsOfCustomers(officeId, [customer.id])).toEqual(new Map([[customer.id, ids[0]]]));
+        const unlinked = await store.clientRecords.setCustomerLink(key, ids[0]!, null, plus(1000));
+        expect(unlinked).toMatchObject({ kind: 'set', record: { customerId: null, customerLinkedAt: T0 } });
+        expect(await store.clientRecords.clientsOfCustomers(officeId, [customer.id])).toEqual(new Map());
+        expect((await store.clientRecords.setCustomerLink(key, ids[1]!, customer.id, plus(2000))).kind).toBe('set');
+        expect(await store.customers.findByName(officeId, 'Haddad Ltd')).toMatchObject({ id: customer.id });
+        expect(await store.customers.findByName(officeId, 'haddad ltd')).toBeNull();
+      });
     });
   });
 }

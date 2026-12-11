@@ -1,3 +1,4 @@
+import type { Context } from 'hono';
 import { officeWriterField, officeWritersOf } from '../office-writes/writers.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import { actorOf, keyAuth, lazyPostingOf, requireScope, type AppEnv } from '../auth/middleware.js';
@@ -61,6 +62,17 @@ function customerKindFields(kind: 'PERSON' | 'BUSINESS', contactName: string | n
   if (contactName && kind === 'PERSON') throw new ApiError('VALIDATION_FAILED', 'A contact name belongs to a business', { field: 'contactName', reason: 'FIELD_NOT_FOR_KIND' });
   return { kind, contactName: contactName ?? null };
 }
+/** MUT-1726 (design §17.2): on an office's books, the client book each customer bills (ACCOUNTANT_OFFICE on); else none. */
+async function clientBooksOfCustomers(c: Context<AppEnv>, store: LedgerStore, organizationId: string, ids: readonly string[]): Promise<ReadonlyMap<string, string>> {
+  return c.get('accountantOffice') && ids.length > 0 ? store.clientRecords.clientsOfCustomers(organizationId, ids) : new Map();
+}
+
+/** The `clientBook` field of one customer read: present only for a customer an office bills a client book as. */
+function clientBookField(books: ReadonlyMap<string, string>, id: string): { clientBook?: { profileId: string } } {
+  const profileId = books.get(id);
+  return profileId ? { clientBook: { profileId } } : {};
+}
+
 export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
 
@@ -152,8 +164,8 @@ export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       );
       const ids = page.items.map((i) => i.id);
       // MUT-1725: "Added by ‹office›" on the customers an accountant's office made or changed.
-      const [refs, writers] = await Promise.all([referencesByEntity(store, organization.id, 'CUSTOMER', ids), officeWritersOf(store, organization.id, 'customer', ids)]);
-      return c.json({ items: page.items.map((i) => ({ ...serializeCustomer(i, refs.get(i.id)), ...officeWriterField(writers, i.id) })), nextCursor: encodeNextCursor(page.nextCursor) }, 200);
+      const [refs, writers, books] = await Promise.all([referencesByEntity(store, organization.id, 'CUSTOMER', ids), officeWritersOf(store, organization.id, 'customer', ids), clientBooksOfCustomers(c, store, organization.id, ids)]);
+      return c.json({ items: page.items.map((i) => ({ ...serializeCustomer(i, refs.get(i.id)), ...officeWriterField(writers, i.id), ...clientBookField(books, i.id) })), nextCursor: encodeNextCursor(page.nextCursor) }, 200);
     },
   );
 
@@ -171,8 +183,8 @@ export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     async (c) => {
       const { organization } = c.get('auth');
       const customer = await mustGet(store, organization.id, c.req.valid('param').customerId);
-      const [refs, writers] = await Promise.all([referencesByEntity(store, organization.id, 'CUSTOMER', [customer.id]), officeWritersOf(store, organization.id, 'customer', [customer.id])]);
-      return c.json({ ...serializeCustomer(customer, refs.get(customer.id)), ...officeWriterField(writers, customer.id) }, 200);
+      const [refs, writers, books] = await Promise.all([referencesByEntity(store, organization.id, 'CUSTOMER', [customer.id]), officeWritersOf(store, organization.id, 'customer', [customer.id]), clientBooksOfCustomers(c, store, organization.id, [customer.id])]);
+      return c.json({ ...serializeCustomer(customer, refs.get(customer.id)), ...officeWriterField(writers, customer.id), ...clientBookField(books, customer.id) }, 200);
     },
   );
 

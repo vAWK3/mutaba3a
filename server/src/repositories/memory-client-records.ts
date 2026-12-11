@@ -23,7 +23,7 @@ export class MemoryClientRecords implements ClientRecordRepository {
   /** MUT-1549: office member scopes, by `${officeId}:${userId}`. */
   readonly #scopes = new Map<string, boolean>();
 
-  constructor(private readonly exists: { person: (userId: string) => boolean; profile: (organizationId: string) => boolean }) {}
+  constructor(private readonly exists: { person: (userId: string) => boolean; profile: (organizationId: string) => boolean; customer?: (customerId: string) => boolean }) {}
 
   #copy = (r: ClientRecord): ClientRecord => ({ ...r });
 
@@ -60,7 +60,7 @@ export class MemoryClientRecords implements ClientRecordRepository {
       const holder = [...this.#rows.values()].find((r) => onDesk(key)(r) && r.clientNumber === write.clientNumber && r.organizationId !== organizationId);
       if (holder) return { kind: 'taken', heldBy: holder.organizationId };
     }
-    const base: ClientRecord = existing ?? { accountantUserId: key.accountantUserId, officeOrganizationId: null, organizationId, clientNumber: null, notes: null, identitySeenAt: null, managerUserId: null, version: 0, createdAt: at, updatedAt: at };
+    const base: ClientRecord = existing ?? { accountantUserId: key.accountantUserId, officeOrganizationId: null, organizationId, clientNumber: null, notes: null, identitySeenAt: null, managerUserId: null, customerId: null, customerLinkedAt: null, version: 0, createdAt: at, updatedAt: at };
     const next = this.#store(
       {
         ...base,
@@ -76,15 +76,33 @@ export class MemoryClientRecords implements ClientRecordRepository {
 
   markIdentitySeen: ClientRecordRepository['markIdentitySeen'] = async (key, organizationId, at) => {
     this.#check(key, organizationId);
-    const base: ClientRecord = this.#find(key, organizationId) ?? { accountantUserId: key.accountantUserId, officeOrganizationId: null, organizationId, clientNumber: null, notes: null, identitySeenAt: null, managerUserId: null, version: 1, createdAt: at, updatedAt: at };
+    const base: ClientRecord = this.#find(key, organizationId) ?? { accountantUserId: key.accountantUserId, officeOrganizationId: null, organizationId, clientNumber: null, notes: null, identitySeenAt: null, managerUserId: null, customerId: null, customerLinkedAt: null, version: 1, createdAt: at, updatedAt: at };
     return this.#copy(this.#store({ ...base, identitySeenAt: at, updatedAt: at }, key));
   };
 
   setManager: ClientRecordRepository['setManager'] = async (key, organizationId, managerUserId, at) => {
     this.#check(key, organizationId);
     if (managerUserId !== null && !this.exists.person(managerUserId)) throw new ForeignKeyViolation('accountant_client_records.managerUserId');
-    const base: ClientRecord = this.#find(key, organizationId) ?? { accountantUserId: key.accountantUserId, officeOrganizationId: null, organizationId, clientNumber: null, notes: null, identitySeenAt: null, managerUserId: null, version: 1, createdAt: at, updatedAt: at };
+    const base: ClientRecord = this.#find(key, organizationId) ?? { accountantUserId: key.accountantUserId, officeOrganizationId: null, organizationId, clientNumber: null, notes: null, identitySeenAt: null, managerUserId: null, customerId: null, customerLinkedAt: null, version: 1, createdAt: at, updatedAt: at };
     return this.#copy(this.#store({ ...base, managerUserId, updatedAt: at }, key));
+  };
+
+  setCustomerLink: ClientRecordRepository['setCustomerLink'] = async (key, organizationId, customerId, at) => {
+    this.#check(key, organizationId);
+    if (customerId !== null && this.exists.customer && !this.exists.customer(customerId)) throw new ForeignKeyViolation('accountant_client_records.customerId');
+    const existing = this.#find(key, organizationId);
+    const officeId = key.officeId ?? existing?.officeOrganizationId ?? null;
+    if (customerId !== null && officeId !== null) {
+      const holder = [...this.#rows.values()].find((r) => r.officeOrganizationId === officeId && r.customerId === customerId && r.organizationId !== organizationId);
+      if (holder) return { kind: 'taken', heldBy: holder.organizationId };
+    }
+    const base: ClientRecord = existing ?? { accountantUserId: key.accountantUserId, officeOrganizationId: null, organizationId, clientNumber: null, notes: null, identitySeenAt: null, managerUserId: null, customerId: null, customerLinkedAt: null, version: 1, createdAt: at, updatedAt: at };
+    return { kind: 'set', record: this.#copy(this.#store({ ...base, customerId, customerLinkedAt: base.customerLinkedAt ?? at, updatedAt: at }, key)) };
+  };
+
+  clientsOfCustomers: ClientRecordRepository['clientsOfCustomers'] = async (officeId, customerIds) => {
+    const wanted = new Set(customerIds);
+    return new Map([...this.#rows.values()].filter((r) => r.officeOrganizationId === officeId && r.customerId !== null && wanted.has(r.customerId)).map((r) => [r.customerId as string, r.organizationId]));
   };
 
   managedBy: ClientRecordRepository['managedBy'] = async (officeId, userId) =>

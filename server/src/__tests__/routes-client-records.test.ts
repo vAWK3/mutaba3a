@@ -313,7 +313,9 @@ describe('the office (MUT-1547)', () => {
     const officeId = await adoptOffice(h, accountant);
     const { profileId } = await client(h, accountant, 'COMPANY');
     expect((await h.store.accountantGrants.findActive(accountant.userId, profileId))?.officeOrganizationId).toBe(officeId);
-    expect((await record(h, accountant, profileId, { clientNumber: 120, notes: 'office note' })).status).toBe(200);
+    // MUT-1726: the accept linked the client to an office customer, so the office's record exists: If-Match as the desk row says.
+    const [before] = await clients(h, accountant);
+    expect((await record(h, accountant, profileId, { clientNumber: 120, notes: 'office note' }, before!.recordVersion || undefined)).status).toBe(200);
     expect(await h.store.clientRecords.get({ accountantUserId: accountant.userId, officeId, byOffice: true }, profileId)).toMatchObject({ clientNumber: 120, notes: 'office note', officeOrganizationId: officeId });
     expect((await setRanges(h, accountant, { ranges: { COMPANY: { start: 1000, end: 1999 } } })).status).toBe(200);
     expect((await h.store.clientRecords.rangesOf({ accountantUserId: accountant.userId, officeId, byOffice: true })).get('COMPANY')).toEqual({ start: 1000, end: 1999 });

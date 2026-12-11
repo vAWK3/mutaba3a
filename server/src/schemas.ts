@@ -1906,6 +1906,12 @@ export const AccountantClientWithStatsSchema = AccountantClientSchema.extend({
   identity: ClientIdentitySchema.nullable().optional().openapi({ description: 'MUT-1407: the client’s tax identity; null while the profile has none. The ID number only as its last 4.' }),
   viaPartnerLink: z.boolean().openapi({ description: 'MUT-583: the profile’s owner signed up through your partner link (source PARTNER_LINK, not VOID) and you are an active partner; false otherwise (accounts you created or pilot testers get no badge). Since 1.239.0.' }),
   managerUserId: z.string().uuid().nullable().optional().openapi({ description: 'MUT-1549 (ADR-512 d4): the office member who manages this client; null = the owners. Present only while ACCOUNTANT_OFFICE is on and you work in an office. Additive since 1.387.0-mut1549.' }),
+  customerId: z.string().uuid().nullable().optional().openapi({ description: 'MUT-1726 (design §17.1): the customer on the office’s books this client is billed as (PUT /v1/clients/{profileId}/customer-link); null when unlinked, and for an ended or locked row. Same presence as managerUserId. Additive since 1.389.0-mut1726.' }),
+  officeOwed: z
+    .array(z.object({ currency: CurrencySchema, balance: z.string().openapi({ example: '1500.00' }) }).openapi('OfficeOwed'))
+    .nullable()
+    .optional()
+    .openapi({ description: 'MUT-1726 (design §17.2): the office’s balance with that customer per currency, as on its statement (negative = in credit); never summed across currencies; empty when nothing is owed; null when unlinked. Same presence as customerId. Additive since 1.389.0-mut1726.' }),
 }).openapi('AccountantClientWithStats');
 
 export const AccountantClientListSchema = z.object({ items: z.array(AccountantClientWithStatsSchema) }).openapi('AccountantClientList');
@@ -3625,6 +3631,8 @@ export const CustomerSchema = z
     updatedAt: z.string().datetime(),
     /** MUT-1725 (ADR-512 d5): "Added by ‹office›": present when an accountant's office recorded or amended it. Since 1.388.0-mut1725. */
     createdBy: OfficeWriterSchema.optional(),
+    /** MUT-1726 (design §17.2): on an office's books, the client book this customer is billed for ("Client book ›"); present only then, while ACCOUNTANT_OFFICE is on. Additive since 1.389.0-mut1726. */
+    clientBook: z.object({ profileId: uuid }).optional(),
   })
   .openapi('Customer');
 

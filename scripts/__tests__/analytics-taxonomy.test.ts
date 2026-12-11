@@ -239,6 +239,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.110.0': '36b19d1f19877d640ccc13c7181b1c6737c36d2d2881402af4384881b6215527',
   // MUT-1725 (epic MUT-1368): accountant_entry_recorded (area), accountant_entry_amended (area, deleted), accountant_write_switched (on), portal, ios, android.
   '2.111.0': '5e6a509de508685e702eb7e89951de3d84a176c3a4cf3460e1e8267975ac773a',
+  // MUT-1726 (epic MUT-1368): `serverEvents` documents client_customer_linked (how).
+  '2.112.0': 'af36162c7b5672e2e9c2de679f93625f3afc140fb9e7c4ca1dde332620bcd749',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
