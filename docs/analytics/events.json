@@ -2024,6 +2024,14 @@
         "surface": { "type": "enum", "values": ["portal", "phone", "malafat"], "description": "Where it came from: the portal session, the phone's device session, or Malafat acting as the person (MUT-1738)." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
+    },
+    "issuing_setup_changed": {
+      "description": "MUT-726 (epic MUT-713, ADR-513 d5, contract 2.112.0): a change to a Malafat firm's invoicing setup, made from Malafat by its Partner (the portal and phone cannot change it), once per change. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile; never a value, a number or a name.",
+      "properties": {
+        "managed_by": { "type": "enum", "values": ["malafat"], "description": "Who manages the setup." },
+        "field": { "type": "enum", "values": ["details", "defaults", "numbering", "starting_numbers", "tax_authority"], "description": "What part changed: the business details' invoicing items, the invoicing defaults, the numbering answer, a starting number, the Tax Authority connection (disconnect)." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
     }
   }
 }

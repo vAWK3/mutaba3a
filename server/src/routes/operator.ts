@@ -493,7 +493,7 @@ export function operatorRoutes(options: OperatorRouteOptions): OpenAPIHono<AppEn
         ...operatorErrors,
       },
     }),
-    async (c) => c.json(await delegation.set(c.req.valid('param').organizationId, c.req.valid('json').enabled, contextOf(c)), 200),
+    async (c) => c.json(await delegation.set(c.req.valid('param').organizationId, c.req.valid('json').enabled, contextOf(c), c.req.valid('json').returnHosts), 200),
   );
 
   return app;

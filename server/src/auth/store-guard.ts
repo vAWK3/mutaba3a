@@ -354,6 +354,8 @@ export const STORE_ACCESS: StoreAccess = {
     disconnect: { write: 'integration' },
     // MUT-593: the operator's per-firm switch (operator console, on the raw store).
     setDelegation: 'operator',
+    // MUT-726: the operator sets where a Tax Authority connect from Malafat may return.
+    setReturnHosts: 'operator',
   },
   // MUT-1738 (ADR-513 d3): Malafat registers its step-up key with the firm's key; a delegated issuing call reads the keys
   // and spends its assertion id (bookkeeping of the check, like idempotency claims).

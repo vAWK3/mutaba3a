@@ -7105,7 +7105,16 @@ export const SyncMembersResponseSchema = z
   .openapi('SyncMembersResponse');
 
 /** MUT-593 (ADR-254 D10): the operator's per-firm Malafat switch. */
-export const OperatorMalafatDelegationRequestSchema = z.object({ enabled: z.boolean() }).openapi('OperatorMalafatDelegationRequest');
+export const OperatorMalafatDelegationRequestSchema = z
+  .object({
+    enabled: z.boolean(),
+    returnHosts: z
+      .array(z.string().url().max(200))
+      .max(5)
+      .optional()
+      .openapi({ description: 'MUT-726: the Malafat origins (https://host) a Tax Authority connect started from Malafat may return to; omitted = unchanged. Since 1.391.0-mut726.' }),
+  })
+  .openapi('OperatorMalafatDelegationRequest');
 
 export const OperatorMalafatDelegationSchema = z
   .object({
@@ -7113,6 +7122,7 @@ export const OperatorMalafatDelegationSchema = z
     tenantId: z.string(),
     delegationEnabledAt: z.string().datetime().nullable().openapi({ description: 'Null = off: Malafat can’t act for anyone in this firm' }),
     grantsRevoked: z.number().int().openapi({ description: 'Members’ Malafat connections this change ended (0 when turning it on)' }),
+    returnHosts: z.array(z.string()).openapi({ description: 'MUT-726: where a Tax Authority connect from Malafat may return. Since 1.391.0-mut726.' }),
   })
   .openapi('OperatorMalafatDelegation');
 
@@ -7246,6 +7256,8 @@ export const IssuerDetailsSchema = z
     signLine: z.boolean().openapi({ description: 'MUT-1633: new documents end with a line to sign by hand. Additive since 1.361.0-mut1633.' }),
     signerName: z.string().nullable().openapi({ description: 'MUT-1633: printed under the signature image. Additive since 1.361.0-mut1633.' }),
     version: z.number().int(),
+    managedBy: z.literal('MALAFAT').optional().openapi({ description: 'MUT-726 (ADR-513 d5): this firm’s invoicing setup is managed in Malafat (read-only here; Malafat’s Partner edits it). Absent elsewhere. Since 1.391.0-mut726.' }),
+    sources: z.record(z.string(), z.enum(['brand', 'invoicing'])).optional().openapi({ description: 'MUT-726: with `managedBy`, where each field comes from: `brand` = Malafat’s brand pack, `invoicing` = Malafat’s invoicing section. Since 1.391.0-mut726.' }),
   })
   .openapi('IssuerDetails');
 
@@ -7317,8 +7329,16 @@ export const TaxAuthorityStatusSchema = z
         nextPlan: z.enum(['solo', 'business', 'firm']).nullable().openapi({ description: 'The cheapest plan that includes it, when not allowed' }),
       })
       .openapi({ description: 'MUT-736 (ADR-282): the connection is a paid-plan feature. Additive since 1.143.0-mut736.' }),
+    managedBy: z.literal('MALAFAT').optional().openapi({ description: 'MUT-726 (ADR-513 d5): this firm’s invoicing setup is managed in Malafat (read-only here; Malafat’s Partner edits it). Absent elsewhere. Since 1.391.0-mut726.' }),
   })
   .openapi('TaxAuthorityStatus');
+
+/** MUT-726 (ADR-513 d5): Malafat names the page the browser returns to after the Tax Authority's sign-in. */
+export const TaxAuthorityConnectRequestSchema = z
+  .object({
+    returnTo: z.string().max(2000).optional().openapi({ description: 'An https URL on an origin the operator allowed for this firm (422 RETURN_TO_NOT_ALLOWED otherwise); the callback sends the browser there with `taxAuthority=<outcome>`. Since 1.391.0-mut726.' }),
+  })
+  .openapi('TaxAuthorityConnectRequest');
 
 export const TaxAuthorityConnectSchema = z.object({ authorizeUrl: z.string().url().openapi({ description: 'Open it in the browser: the Tax Authority sign-in' }) }).openapi('TaxAuthorityConnect');
 
@@ -7472,11 +7492,12 @@ export const IssuingSetupSchema = z
     country: z.string().nullable().openapi({ description: 'MUT-740: the issuer details’ country; null before they are saved' }),
     countryLocked: z.boolean().openapi({ description: 'MUT-740: a document has been issued, so the country can no longer change (409 COUNTRY_LOCKED). Additive since 1.147.0-mut740.' }),
     liveJurisdictions: z.array(z.string()).openapi({ description: 'MUT-740: the countries whose invoicing rules are live on this server; clients offer issuing only for these. Additive since 1.147.0-mut740.' }),
+    managedBy: z.literal('MALAFAT').optional().openapi({ description: 'MUT-726 (ADR-513 d5): this firm’s invoicing setup is managed in Malafat (read-only here; Malafat’s Partner edits it). Absent elsewhere. Since 1.391.0-mut726.' }),
   })
   .openapi('IssuingSetup');
 
 export const IssuingCounterSchema = z.object({ docType: IssuedDocTypeSchema, start: z.number().int(), next: z.number().int(), hasDocuments: z.boolean() }).openapi('IssuingCounter');
-export const IssuingSettingsSchema = z.object({ counters: z.array(IssuingCounterSchema) }).openapi('IssuingSettings');
+export const IssuingSettingsSchema = z.object({ counters: z.array(IssuingCounterSchema), managedBy: z.literal('MALAFAT').optional().openapi({ description: 'MUT-726: the numbering is managed in Malafat. Since 1.391.0-mut726.' }) }).openapi('IssuingSettings');
 export const StartingNumberRequestSchema = z.object({ start: z.number().int().min(1).max(999_999_999) }).openapi('StartingNumberRequest');
 export const IssuedDocTypeParamSchema = z.object({ docType: IssuedDocTypeSchema });
 

@@ -1133,6 +1133,8 @@ model Integration {
   /// The operator who last turned it on.
   delegationEnabledBy String?             @db.Uuid
   updatedAt           DateTime            @updatedAt
+  /// MUT-726 (ADR-513 d5): the Malafat origins a Tax Authority connect started from Malafat may return to (operator set).
+  returnHosts         String[]            @default([])
   /// MUT-1738 (ADR-513 d3): the public keys Malafat signs its step-up assertions with.
   stepUpKeys          IntegrationStepUpKey[]
 

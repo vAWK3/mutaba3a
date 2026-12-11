@@ -4194,6 +4194,7 @@ export class MemoryLedgerStore implements LedgerStore {
         disconnectedAt: null,
         delegationEnabledAt: null,
         delegationEnabledBy: null,
+        returnHosts: [],
       };
       this.ints.set(record.id, record);
       return { ...record };
@@ -4214,6 +4215,13 @@ export class MemoryLedgerStore implements LedgerStore {
       const grantsRevoked = enabled ? 0 : this.revokeOAuthGrantsWhere((g) => g.tenantId === i.externalTenantId, 'delegation_disabled', at);
       this.pushEvents(audit, at);
       return { integration: { ...i }, grantsRevoked };
+    },
+    setReturnHosts: async ({ id, hosts, at, audit }) => {
+      const i = this.ints.get(id);
+      if (!i) return null;
+      i.returnHosts = [...hosts];
+      this.pushEvents(audit, at);
+      return { ...i, returnHosts: [...i.returnHosts] };
     },
   };
 

@@ -5,6 +5,7 @@ import type { MalafatRole } from '../repositories/ports.js';
 import { verifyMalafatStepUp, publicStepUpJwk } from '../auth/malafat-step-up.js';
 import { connectDelegated, delegatedHarness, lawyer, malafatFirm, signingKey, type DelegatedHarness, type MalafatFirm } from './helpers/delegated.js';
 import { json, read } from './helpers/oauth-agent.js';
+import { setUpFromMalafat } from './helpers/malafat-issuing.js';
 
 /**
  * MUT-1738 (epic MUT-713, ADR-513 d3): Malafat issues as the person. Every delegated call that changes issuing carries
@@ -21,14 +22,11 @@ async function setup(options: { role?: MalafatRole; on?: boolean } = {}) {
   const firm = await malafatFirm(h);
   const partner = await lawyer(h, firm, 'PARTNER');
   const person = options.role && options.role !== 'PARTNER' ? await lawyer(h, firm, options.role) : partner;
-  const conn = await connectDelegated(h, person, firm);
   const orgKey = { authorization: `Bearer ${firm.orgKey}` };
-  const key = await signingKey('step-1');
-  expect((await register(h, firm, key)).status).toBe(200);
-  // The Partner sets the firm up from their own session (setup managed in Malafat is MUT-726).
-  const session = { ...partner.cookie, 'x-mutaba3a-profile': firm.organizationId };
-  expect((await h.app.request('/v1/issuer', json(ISSUER, session, 'PUT'))).status).toBe(200);
-  expect((await h.app.request('/v1/issuing/numbering', json({ alreadyIssuing: false }, session, 'PUT'))).status).toBe(200);
+  // The Partner sets the firm up from Malafat (MUT-726); the brand pack brings the address (MUT-1740).
+  const ready = await setUpFromMalafat(h, firm, partner);
+  const key = ready.key;
+  const conn = person === partner ? ready.conn : await connectDelegated(h, person, firm);
   const customer = await read(await h.app.request('/v1/customers', json({ name: 'Haddad', externalReference: { provider: 'MALAFAT', externalId: `c-${++n}` } }, { ...orgKey, ...idem() })));
   const project = await read(await h.app.request('/v1/projects', json({ customerId: customer.id, name: 'Haddad v. State', currency: 'ILS', externalReference: { provider: 'MALAFAT', externalId: `m-${++n}` } }, { ...orgKey, ...idem() })));
   return { h, firm, person, conn, key, orgKey, customer, project, today: h.now().toISOString().slice(0, 10) };
