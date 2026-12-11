@@ -15,6 +15,8 @@ export const STUDIO = '55555555-5555-4555-8555-555555555555';
 export const BAKERY = '66666666-6666-4666-8666-666666666666';
 export const RENT = '77777777-7777-4777-8777-777777777777';
 export const RENT_RECEIPT = '88888888-8888-4888-8888-888888888888';
+/** MUT-1551: the office profile an accountant's set-up creates in the stub. */
+export const OFFICE_PROFILE = '22222222-2222-4222-8222-222222222222';
 export const LINK_TOKEN = 't'.repeat(43);
 export const INVITE_TOKEN = 'k'.repeat(43);
 export const PIN = '4821';
@@ -177,6 +179,8 @@ export interface ClientBooksOptions {
   signedIn?: boolean;
   /** MUT-1552: turns the office desk on (see StubOffice). */
   office?: StubOffice;
+  /** MUT-1551: ACCOUNTANT_OFFICE is on but the person has no office yet (`office: null` in /v1/me); PUT /v1/accountant-office sets one up. */
+  officeSetup?: boolean;
   clients?: StubClient[];
   /** MUT-783: each client's VAT state by profile id, which turns the feature on (absent: vat-periods answers 404). */
   vat?: Record<string, StubVat>;
@@ -228,6 +232,8 @@ export class ClientBooksApi {
   clients: StubClient[];
   /** MUT-1552: the office's state; a manager write changes it, as the server would. */
   office: StubOffice | null;
+  /** MUT-1551: the office's name once set up. */
+  officeName = 'Dar Accounting';
   revoked: boolean;
   /** MUT-768: null while the feature is off. A spec changes a state to play "the customer claimed meanwhile". */
   customers: StubCustomer[] | null;
@@ -265,7 +271,8 @@ export class ClientBooksApi {
   }
 
   private profiles(): StubProfile[] {
-    return [this.options.businessProfile ? office(OFFICE_A, 'Sami Khoury') : { ...office(OFFICE_A, 'Sami Khoury'), type: 'PERSONAL' }];
+    const own: StubProfile = this.options.businessProfile ? office(OFFICE_A, 'Sami Khoury') : { ...office(OFFICE_A, 'Sami Khoury'), type: 'PERSONAL' };
+    return this.office ? [own, { ...office(OFFICE_PROFILE, this.officeName), firm: true, accountantOffice: true, role: this.office.role }] : [own];
   }
 
   private me(language: 'en' | 'ar') {
@@ -274,7 +281,7 @@ export class ClientBooksApi {
     return {
       ...base,
       user: { ...base.user, phone: this.ownPhone, ...(this.options.features ? { features: this.options.features } : {}) },
-      ...(this.office ? { office: { profileId: OFFICE_A, role: this.office.role } } : {}),
+      ...(this.office ? { office: { profileId: OFFICE_PROFILE, role: this.office.role } } : this.options.officeSetup ? { office: null } : {}),
       clients: this.clients.map((c) => this.clientRow(c)),
       ...(this.options.conversations ? { accountantUnread: this.options.conversations.unreadByProfile() } : {}),
       ...(this.options.freeBooksUsed ? { clientBooks: { count: 3, freeLimit: 3, cap: this.planActive ? 50 : 3, readable: 3, plan } } : {}),
@@ -390,6 +397,11 @@ export class ClientBooksApi {
       return json({ ranges, saved: true, defaults: ranges });
     }
     // The desk
+    if (this.options.officeSetup && key === 'PUT /v1/accountant-office') {
+      this.officeName = (body?.name as string | undefined) ?? 'Sami Khoury';
+      this.office = { role: 'OWNER', members: [{ userId: QA_USER_ID, name: 'Nour Haddad', role: 'OWNER' }], managers: {} };
+      return json({ office: { profileId: OFFICE_PROFILE, role: 'OWNER' } });
+    }
     if (this.office && key === 'GET /v1/members') return json({ managedInMalafat: false, items: this.office.members.map((m) => ({ name: m.name, role: m.role, malafatRole: null, pending: false, you: m.userId === QA_USER_ID, kind: 'member', userId: m.userId })) });
     const managerPath = /^\/v1\/clients\/([0-9a-f-]{36})\/manager$/.exec(path);
     if (this.office && method === 'PUT' && managerPath) {

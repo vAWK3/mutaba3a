@@ -334,3 +334,25 @@ features:
       - The partner sees the client in Client books and opens its book
       - The staff member and the stranger get the profile's not-found
       - The client's owner sees the office's name, never the partner's or staff member's
+  - id: office-setup
+    title: An accountant sets up their office from the desk and opens its Team (MUT-1551)
+    tier: secondary
+    tickets: [MUT-1551]
+    steps:
+      - Open Client books with ACCOUNTANT_OFFICE on and no office
+      - Set up your office, name a new one and save
+      - Open Team from the desk
+    expect:
+      - Set up your office shows until there is an office, then Team replaces it
+      - PUT /v1/accountant-office carries the name, ILS and Asia/Jerusalem
+      - The Team page lists the owner with 0 clients
+  - id: office-team
+    title: The office Team shows each member's managed clients; staff see the list only (MUT-1551)
+    tier: secondary
+    tickets: [MUT-1551]
+    steps:
+      - Open the office Team as a partner
+      - Open it as staff
+    expect:
+      - Each member shows how many clients they manage, and the partner can Invite
+      - Staff see both members and no Invite

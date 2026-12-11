@@ -47,6 +47,8 @@ export interface StubProfile {
   writerOfRecord: 'MALAFAT' | null;
   /** MUT-300, MUT-960: a team (the caller is OWNER unless `role` says otherwise); off when absent. */
   firm?: boolean;
+  /** MUT-1551: the profile is an accountant office (`accountantOffice` on the profile). */
+  accountantOffice?: boolean;
   role?: 'OWNER' | 'BOOKKEEPER' | 'SUBMITTER';
   /** MUT-712: the person's money role on a Malafat firm: what /v1/me publishes. Default SUBMITTER (expenses only). */
   moneyRole?: 'PARTNER' | 'BOOKKEEPER' | 'SUBMITTER';
@@ -128,6 +130,7 @@ export function hostedProfile(p: StubProfile) {
     firm: p.firm ?? false,
     team: p.firm ?? false,
     business: !(p.personalDefault ?? false) && p.type !== 'PERSONAL',
+    ...(p.accountantOffice ? { accountantOffice: true } : {}),
     role: p.firm ? (p.role ?? 'OWNER') : null,
     requireApproval: Boolean(p.firm && p.requireApproval),
     closedThroughMonth: p.closedThroughMonth ?? null,

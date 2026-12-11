@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — Office set-up and the office Team (MUT-1551, epic MUT-1368, ADR-512 d3)
+- Branch `feature/mut-1551-office-setup`: stacked on MUT-1552 with `feature/mut-961-team-wording` merged in (conflicts: CHANGELOG, `profiles.yaml`; the retired firm-request feature stays gone).
+- Client books: an approved accountant with ACCOUNTANT_OFFICE on and no office gets "Set up your office" (`OfficeSetupDrawer`: an owned Business profile, or a new office by name; PUT /v1/accountant-office; new offices default to ILS and Asia/Jerusalem). The office then shows in the chip, and a Team button on the desk opens `/p/<office>/firm`.
+- The office Team page (the Members page) shows "N clients" under each member (desk rows' `managerUserId`); only owners get Invite, Remove and role changes, staff see the list. `office_member_invited` replaces `member_invited` on an office; `office_member_joined` fires when an invitee joins one; `office_set_up {source}` (events.json).
+- Files: `pages/client-books/{OfficeSetupDrawer.tsx,managerRules.ts,ClientBooksPage.tsx}`, `data/clientManagerQueries.ts`, `pages/members/{MembersPage,MemberRow,InviteDrawer}.tsx`, `pages/firm-invite/JoinFirmPage.tsx`, i18n `hosted.office.*` ar/en/he (Arabic draft until approved).
+- QA: `portal.accountant-desk.office-setup`, `office-team` pass. Not done: the page title still reads "Members" (MUT-961 left that key), the Team section is the existing Members page rather than a section inside the settings page, no Hebrew/RTL recording.
+
 ## 2026-12-11 — Desk: account manager per client (MUT-1552, epic MUT-1368, ADR-512 d4)
 - Stacked on `feature/mut-1550-alert-routing`. Client books: a Manager column (name, "Partners" when none) while the desk rows carry `managerUserId`; `ManagerBar` My clients | All clients (staff open on My clients, partners on All), and for a partner "Move clients" (from member, to member or Partners; POST /v1/clients/manager-reassign, toast "N moved"). The client drawer shows a `ManagerPicker` (partner: select, clear = Partners; staff: the name). Rows carry `data-client-row`.
 - An office member lands on the desk after sign-in and keeps the Client books corner (`officeOf(me)`), staff included; Back from a client book already returns to Client books.

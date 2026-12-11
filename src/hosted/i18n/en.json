@@ -5271,6 +5271,24 @@
         "invoice": "First invoice issued"
       }
     },
+    "office": {
+      "team": "Team",
+      "setup": {
+        "cta": "Set up your office",
+        "title": "Your office",
+        "save": "Save",
+        "new": "New office",
+        "name": "Office name"
+      },
+      "clients": {
+        "zero": "{count} clients",
+        "one": "{count} client",
+        "two": "{count} clients",
+        "few": "{count} clients",
+        "many": "{count} clients",
+        "other": "{count} clients"
+      }
+    },
     "desk": {
       "add": "Add client",
       "filters": {

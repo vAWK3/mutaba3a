@@ -1751,6 +1751,9 @@ export const api = {
   // MUT-1549 (ADR-512 d4): an office partner names a client's account manager, or moves one member's clients to another.
   setClientManager: (profileId: string, managerUserId: string | null) =>
     request<{ profileId: string; managerUserId: string | null }>('PUT', `/v1/clients/${encodeURIComponent(profileId)}/manager`, { body: { managerUserId } }),
+  // MUT-1548 (ADR-512): name one of your own Business profiles as your office, or create one.
+  setUpOffice: (body: { profileId: string } | { name: string; defaultCurrency: string; timezone: string }) =>
+    request<{ office: { profileId: string; role: 'OWNER' | 'BOOKKEEPER' | 'SUBMITTER' } }>('PUT', '/v1/accountant-office', { body }),
   reassignClientManagers: (body: { fromUserId: string; toUserId: string | null }) => request<{ moved: number }>('POST', '/v1/clients/manager-reassign', { body }),
   // MUT-762 (desk v2): the accountant's own phone note for a client, and the person's own phone. Both answer 422 VALIDATION_FAILED for a bad number.
   setClientContactPhone: (profileId: string, contactPhone: string | null) =>
