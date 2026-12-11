@@ -20,6 +20,8 @@ export class MemoryClientRecords implements ClientRecordRepository {
   readonly #rows = new Map<string, ClientRecord>();
   /** By (accountantUserId, category), the primary key. */
   readonly #ranges = new Map<string, RangeRow>();
+  /** MUT-1549: office member scopes, by `${officeId}:${userId}`. */
+  readonly #scopes = new Map<string, boolean>();
 
   constructor(private readonly exists: { person: (userId: string) => boolean; profile: (organizationId: string) => boolean }) {}
 
@@ -58,7 +60,7 @@ export class MemoryClientRecords implements ClientRecordRepository {
       const holder = [...this.#rows.values()].find((r) => onDesk(key)(r) && r.clientNumber === write.clientNumber && r.organizationId !== organizationId);
       if (holder) return { kind: 'taken', heldBy: holder.organizationId };
     }
-    const base: ClientRecord = existing ?? { accountantUserId: key.accountantUserId, officeOrganizationId: null, organizationId, clientNumber: null, notes: null, identitySeenAt: null, version: 0, createdAt: at, updatedAt: at };
+    const base: ClientRecord = existing ?? { accountantUserId: key.accountantUserId, officeOrganizationId: null, organizationId, clientNumber: null, notes: null, identitySeenAt: null, managerUserId: null, version: 0, createdAt: at, updatedAt: at };
     const next = this.#store(
       {
         ...base,
@@ -74,8 +76,44 @@ export class MemoryClientRecords implements ClientRecordRepository {
 
   markIdentitySeen: ClientRecordRepository['markIdentitySeen'] = async (key, organizationId, at) => {
     this.#check(key, organizationId);
-    const base: ClientRecord = this.#find(key, organizationId) ?? { accountantUserId: key.accountantUserId, officeOrganizationId: null, organizationId, clientNumber: null, notes: null, identitySeenAt: null, version: 1, createdAt: at, updatedAt: at };
+    const base: ClientRecord = this.#find(key, organizationId) ?? { accountantUserId: key.accountantUserId, officeOrganizationId: null, organizationId, clientNumber: null, notes: null, identitySeenAt: null, managerUserId: null, version: 1, createdAt: at, updatedAt: at };
     return this.#copy(this.#store({ ...base, identitySeenAt: at, updatedAt: at }, key));
+  };
+
+  setManager: ClientRecordRepository['setManager'] = async (key, organizationId, managerUserId, at) => {
+    this.#check(key, organizationId);
+    if (managerUserId !== null && !this.exists.person(managerUserId)) throw new ForeignKeyViolation('accountant_client_records.managerUserId');
+    const base: ClientRecord = this.#find(key, organizationId) ?? { accountantUserId: key.accountantUserId, officeOrganizationId: null, organizationId, clientNumber: null, notes: null, identitySeenAt: null, managerUserId: null, version: 1, createdAt: at, updatedAt: at };
+    return this.#copy(this.#store({ ...base, managerUserId, updatedAt: at }, key));
+  };
+
+  managedBy: ClientRecordRepository['managedBy'] = async (officeId, userId) =>
+    [...this.#rows.values()].filter((r) => r.officeOrganizationId === officeId && r.managerUserId === userId).map((r) => r.organizationId);
+
+  reassignManager: ClientRecordRepository['reassignManager'] = async (officeId, fromUserId, toUserId, at) => {
+    if (toUserId !== null && !this.exists.person(toUserId)) throw new ForeignKeyViolation('accountant_client_records.managerUserId');
+    let moved = 0;
+    for (const r of this.#rows.values()) {
+      if (r.officeOrganizationId === officeId && r.managerUserId === fromUserId) {
+        r.managerUserId = toUserId;
+        r.updatedAt = at;
+        moved++;
+      }
+    }
+    return moved;
+  };
+
+  dropMember: ClientRecordRepository['dropMember'] = async (officeId, userId) => {
+    for (const r of this.#rows.values()) if (r.officeOrganizationId === officeId && r.managerUserId === userId) r.managerUserId = null;
+    this.#scopes.delete(`${officeId}:${userId}`);
+  };
+
+  allClientsOf: ClientRecordRepository['allClientsOf'] = async (officeId, userId) => this.#scopes.get(`${officeId}:${userId}`) ?? false;
+
+  setAllClients: ClientRecordRepository['setAllClients'] = async (officeId, userId, allClients) => {
+    if (!this.exists.person(userId)) throw new ForeignKeyViolation('office_member_scopes.userId');
+    if (!this.exists.profile(officeId)) throw new ForeignKeyViolation('office_member_scopes.officeOrganizationId');
+    this.#scopes.set(`${officeId}:${userId}`, allClients);
   };
 
   rangesOf: ClientRecordRepository['rangesOf'] = async (key) => new Map([...this.#ranges.values()].filter(onDesk(key)).map((r) => [r.category, { start: r.start, end: r.end }]));

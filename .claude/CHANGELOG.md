@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — Account manager per client; staff open only their clients (MUT-1549, epic MUT-1368, ADR-512 d4)
+- API 1.387.0-mut1549 (additive; collides by number with the billing line at merge), analytics contract 2.110.0 (`client_manager_set`, `client_manager_reassigned`, portal). Dark behind `ACCOUNTANT_OFFICE`.
+- Migration `20261212000000_mut1549_client_managers`: `accountant_client_records.managerUserId` (SET NULL) + index (office, manager); `office_member_scopes (officeOrganizationId, userId, allClients)`.
+- Access (`accountants/office.ts` `deskScopeOf`): BOOKKEEPER staff, while the office owner holds team access, open the clients they manage, or every client when a partner switched `allClients` on (Basel 2026-12-11, design §15.2). Applies in selectProfile, clientDoor (records, tax identity, payroll), the period-download re-check and the desk list.
+- Routes (partners only, staff 403 NOT_OWNER): `PUT /v1/clients/{profileId}/manager` (manager must be an owner or bookkeeper, else 422 NOT_OFFICE_MEMBER), `POST /v1/clients/manager-reassign` (one write), `PUT /v1/accountant-office/members/{userId}/scope`. Audit on the office: `office.client_manager_set`, `office.client_manager_reassigned`, `office.member_scope_set`. Desk rows carry `managerUserId`.
+- A member who leaves the office (revoke, removeOwner, removeMember) hands their clients back to the owners and loses their scope, in the same transaction.
+
 ## 2026-12-11 — Office members work the desk; an accountant sets up their office (MUT-1548, epic MUT-1368, ADR-512)
 - API 1.386.0-mut1548 (additive; collides by number with the billing line's 1.385.0-mut1724 at merge). Dark behind `ACCOUNTANT_OFFICE` (MUT-1547's flag); off = exactly as before.
 - `selectProfile` / `resolveProfileAccess` / `clientDoor` (client records, tax identity, payroll) / the period download's re-check: with the flag on, a client opens through the office the person works in (`accountants/office.ts` `officeClientGrant`): partners (OWNER members; co-owners while the office owner holds `team_access`) open every client the office holds; staff (BOOKKEEPER) wait for MUT-1549; SUBMITTER never; a grant whose office the person left admits nothing; a grant with no office yet stays its acceptor's.

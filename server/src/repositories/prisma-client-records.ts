@@ -14,6 +14,7 @@ export function toClientRecord(row: AccountantClientRecord): ClientRecord {
     clientNumber: row.clientNumber,
     notes: row.notes,
     identitySeenAt: row.identitySeenAt,
+    managerUserId: row.managerUserId,
     version: row.version,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -80,6 +81,39 @@ export function prismaClientRecords(db: () => PrismaClient): ClientRecordReposit
           update: { identitySeenAt: at, ...officeData(key) },
         }),
       ),
+
+    setManager: async (key, organizationId, managerUserId, at) =>
+      toClientRecord(
+        await db().accountantClientRecord.upsert({
+          where: recordWhere(key, organizationId),
+          create: { accountantUserId: key.accountantUserId, organizationId, ...officeData(key), managerUserId, createdAt: at, updatedAt: at },
+          update: { managerUserId, updatedAt: at, ...officeData(key) },
+        }),
+      ),
+
+    managedBy: async (officeId, userId) =>
+      (await db().accountantClientRecord.findMany({ where: { officeOrganizationId: officeId, managerUserId: userId }, select: { organizationId: true } })).map((r) => r.organizationId),
+
+    reassignManager: async (officeId, fromUserId, toUserId, at) =>
+      (await db().accountantClientRecord.updateMany({ where: { officeOrganizationId: officeId, managerUserId: fromUserId }, data: { managerUserId: toUserId, updatedAt: at } })).count,
+
+    dropMember: async (officeId, userId) => {
+      await db().$transaction([
+        db().accountantClientRecord.updateMany({ where: { officeOrganizationId: officeId, managerUserId: userId }, data: { managerUserId: null } }),
+        db().officeMemberScope.deleteMany({ where: { officeOrganizationId: officeId, userId } }),
+      ]);
+    },
+
+    allClientsOf: async (officeId, userId) =>
+      (await db().officeMemberScope.findUnique({ where: { officeOrganizationId_userId: { officeOrganizationId: officeId, userId } }, select: { allClients: true } }))?.allClients ?? false,
+
+    setAllClients: async (officeId, userId, allClients, at) => {
+      await db().officeMemberScope.upsert({
+        where: { officeOrganizationId_userId: { officeOrganizationId: officeId, userId } },
+        create: { officeOrganizationId: officeId, userId, allClients, updatedAt: at },
+        update: { allClients, updatedAt: at },
+      });
+    },
 
     rangesOf: async (key) => {
       const rows = await db().accountantNumberingRange.findMany({ where: deskWhere(key) });

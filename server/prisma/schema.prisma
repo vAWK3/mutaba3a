@@ -282,6 +282,8 @@ model Organization {
   officeGrants          AccountantGrant[]          @relation("GrantOffice")
   officeClientRecords   AccountantClientRecord[]   @relation("ClientRecordOffice")
   officeNumberingRanges AccountantNumberingRange[] @relation("NumberingRangeOffice")
+  /// MUT-1549: scopes the office's owners set for its staff.
+  officeMemberScopes    OfficeMemberScope[]
   /// MUT-306: staff invited to this firm (pending until accepted; the membership is created on accept).
   firmInvitations    FirmInvitation[]
   /// MUT-1098 (ADR-387): invites to own this profile.
@@ -544,7 +546,11 @@ model User {
   accountantMessageTemplates AccountantMessageTemplate[]
   accountantMessageSettings  AccountantMessageSettings?
   /// MUT-1407 (epic MUT-1400): the accountant's client numbers, private notes and numbering ranges.
-  accountantClientRecords    AccountantClientRecord[]
+  accountantClientRecords    AccountantClientRecord[] @relation("ClientRecordAccountant")
+  /// MUT-1549: the client records an office member manages.
+  managedClientRecords       AccountantClientRecord[] @relation("ClientRecordManager")
+  /// MUT-1549: the office scopes set for this member.
+  officeMemberScopes         OfficeMemberScope[]
   accountantNumberingRanges  AccountantNumberingRange[]
   /// MUT-981 (epic MUT-977): the sends an accountant made, the messages they wrote and received, and the mutes on both sides.
   accountantMessageSends     AccountantMessageSend[]
@@ -3275,7 +3281,7 @@ model ProfileTaxIdentity {
 /// (partial unique index in the migration: NULL numbers repeat). Notes are private to the accountant: never logged, never audited.
 model AccountantClientRecord {
   accountantUserId String       @db.Uuid
-  accountant       User         @relation(fields: [accountantUserId], references: [id], onDelete: Cascade)
+  accountant       User         @relation("ClientRecordAccountant", fields: [accountantUserId], references: [id], onDelete: Cascade)
   organizationId   String       @db.Uuid
   organization     Organization @relation("ClientRecordProfile", fields: [organizationId], references: [id], onDelete: Cascade)
   /// MUT-1547 (ADR-512): the office this record belongs to (the second key, read while ACCOUNTANT_OFFICE is on). A number
@@ -3286,6 +3292,9 @@ model AccountantClientRecord {
   notes            String?      @db.VarChar(2000)
   /// MUT-1410: when the accountant last opened the client's identity.
   identitySeenAt   DateTime?
+  /// MUT-1549 (ADR-512 d4): the office member who manages this client (staff open only the clients they manage); null = the owners.
+  managerUserId    String?      @db.Uuid
+  manager          User?        @relation("ClientRecordManager", fields: [managerUserId], references: [id], onDelete: SetNull)
   version          Int          @default(1)
   createdAt        DateTime
   updatedAt        DateTime
@@ -3293,7 +3302,22 @@ model AccountantClientRecord {
   @@id([accountantUserId, organizationId])
   @@unique([officeOrganizationId, organizationId])
   @@index([organizationId])
+  @@index([officeOrganizationId, managerUserId])
   @@map("accountant_client_records")
+}
+
+/// MUT-1549 (ADR-512, design §15.2): what an office's owner opened to a staff member: `allClients` lets a BOOKKEEPER open
+/// every client the office holds (the auditor). Absent = only the clients they manage. Removed with the membership.
+model OfficeMemberScope {
+  officeOrganizationId String       @db.Uuid
+  office               Organization @relation(fields: [officeOrganizationId], references: [id], onDelete: Cascade)
+  userId               String       @db.Uuid
+  user                 User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  allClients           Boolean      @default(false)
+  updatedAt            DateTime
+
+  @@id([officeOrganizationId, userId])
+  @@map("office_member_scopes")
 }
 
 /// MUT-1407: an accountant's own numbering range for one category (COMPANY, LICENSED, EXEMPT, PARTNERSHIP, NONPROFIT,

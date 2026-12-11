@@ -6313,3 +6313,9 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `store-contract-accountant-grants.ts` (memory and Prisma): `findActiveViaOffice`, `listForOffice`, `officeMembershipOf` (OWNER seat first, plain Business profiles are not offices).
 - `route-security.test.ts`: `PUT /v1/accountant-office` session-only.
 - Release-QA: `portal.accountant-desk.office-partner-opens-desk` (manual until the portal's office pages).
+
+## MUT-1549 — account managers (2026-12-11)
+- `routes-accountant-office.test.ts` "account managers": staff open and list only managed clients (books, next-number), partners always open; partners-only (staff 403, outsider manager 422, foreign client 404); all clients on and off; reassign in one write; leaving the office unassigns and drops the scope; routes 404 with the flag off.
+- `store-contract-client-records.ts` (memory and Prisma): setManager keeps the version; managedBy, reassignManager; allClients; revoke unassigns and drops the scope.
+- `route-security.test.ts`, `analytics-taxonomy.test.ts` (2.110.0 pinned).
+- Release-QA: `portal.client-books.office-staff-managed-clients` (manual until the portal's manager picker).
