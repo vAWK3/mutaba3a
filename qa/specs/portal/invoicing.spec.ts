@@ -217,6 +217,88 @@ test('letterhead style: pick a style and a colour, add a signature and a stamp, 
   });
 });
 
+test('document look: a signature and a stamp, each of the three styles in its default colour, then a Hebrew and an Arabic tax invoice with their PDFs', { tag: '@portal.invoicing.document-look' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1, clientPreference: 'TAX_INVOICE_FIRST', invoicing: 'ready', documentLook: true });
+  const paper = page.getByTestId('letterhead');
+  const lastPreview = () => api.last('POST', /^\/v1\/issuing\/letterhead\/preview\/pdf$/)?.body;
+  const drawer = page.getByRole('dialog', { name: 'Issue a document' });
+
+  await step('Open the invoicing setup and the Defaults step; the real PDF is the preview', async () => {
+    await api.open(page, setupPath);
+    await paper.getByRole('button', { name: /^Step 3:/ }).click();
+    await expect(page.getByTestId('letterhead-design')).toBeVisible();
+    await expect(page.locator('.hp-pdf canvas').first()).toBeVisible();
+  });
+
+  await step('Upload a signature image and a stamp image: each saves at once', async () => {
+    await page.getByTestId('signature-file').setInputFiles(LOGO);
+    await expect.poll(() => api.last('PUT', /^\/v1\/issuer\/signature$/)).toBeTruthy();
+    await page.getByTestId('stamp-file').setInputFiles(LOGO);
+    await expect.poll(() => api.last('PUT', /^\/v1\/issuer\/stamp$/)).toBeTruthy();
+    await expect(page.getByRole('button', { name: 'Remove stamp' })).toBeVisible();
+  });
+
+  const defaults = { PROFESSIONAL: 'blue', MODERN: 'green', MINIMAL: 'graphite' } as const;
+  for (const [style, accent] of Object.entries(defaults)) {
+    await step(`Set the style to ${style.charAt(0) + style.slice(1).toLowerCase()}: its default colour is ${accent} and the preview asks for it`, async () => {
+      await page.getByTestId(`style-${style.toLowerCase()}`).click();
+      await expect(page.getByTestId(`style-${style.toLowerCase()}`)).toHaveAttribute('aria-checked', 'true');
+      await expect(page.getByTestId(`accent-${accent}`)).toHaveAttribute('aria-checked', 'true');
+      await expect.poll(() => api.calls('POST', /^\/v1\/issuing\/letterhead\/preview\/pdf$/).some((c) => (c.body as { style?: string } | undefined)?.style === style)).toBe(true);
+      await expect(page.getByTestId('letterhead-preview').locator('canvas').first()).toBeVisible();
+    });
+  }
+
+  await step('Choose Modern again, choose Hebrew and Next: the defaults are saved', async () => {
+    await page.getByTestId('style-modern').click();
+    await page.getByRole('radio', { name: 'Hebrew' }).click();
+    await page.getByRole('button', { name: 'Next' }).click();
+    expect(api.last('PUT', /^\/v1\/issuer\/defaults$/)?.body).toMatchObject({ documentStyle: 'MODERN', defaultLanguage: 'he' });
+  });
+
+  await step('Issue a tax invoice in Hebrew and open its PDF', async () => {
+    await page.goto(`/p/${OFFICE_A}/documents/issued`);
+    await page.getByTestId('issue-open').click();
+    await drawer.getByLabel('Client').fill('Client 1');
+    await page.getByRole('option', { name: /Client 1/ }).click();
+    await drawer.getByLabel('Description').fill('Flutter development, sprint 3');
+    await drawer.getByLabel('Quantity').fill('40');
+    await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('450');
+    await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
+    await expect(page.getByTestId('issued-doc-title')).toBeVisible();
+    expect(api.last('POST', /^\/v1\/issued-documents$/)?.body).toMatchObject({ docType: 'TAX_INVOICE' });
+    const popup = page.waitForEvent('popup');
+    await page.getByRole('button', { name: 'View the PDF' }).click();
+    const tab = await popup;
+    await expect(tab.locator('iframe')).toHaveAttribute('src', /^blob:/);
+    expect(api.last('GET', /^\/v1\/issued-documents\/[^/]+\/pdf$/)).toBeTruthy();
+    await tab.close();
+  });
+
+  await step('Choose Arabic in the setup, save, issue a second tax invoice and open its PDF', async () => {
+    await page.goto(setupPath);
+    await paper.getByRole('button', { name: /^Step 3:/ }).click();
+    await page.getByRole('radio', { name: 'Arabic' }).click();
+    await expect.poll(() => lastPreview()).toMatchObject({ language: 'ar' });
+    await page.getByRole('button', { name: 'Next' }).click();
+    expect(api.last('PUT', /^\/v1\/issuer\/defaults$/)?.body).toMatchObject({ defaultLanguage: 'ar' });
+    await page.goto(`/p/${OFFICE_A}/documents/issued`);
+    await page.getByTestId('issue-open').click();
+    await drawer.getByLabel('Client').fill('Client 1');
+    await page.getByRole('option', { name: /Client 1/ }).click();
+    await drawer.getByLabel('Description').fill('Hosting');
+    await drawer.getByLabel('Quantity').fill('1');
+    await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('1300');
+    await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
+    await expect(page.getByTestId('issued-doc-title')).toContainText('Tax invoice 2');
+    const popup = page.waitForEvent('popup');
+    await page.getByRole('button', { name: 'View the PDF' }).click();
+    const tab = await popup;
+    await expect(tab.locator('iframe')).toHaveAttribute('src', /^blob:/);
+    await tab.close();
+  });
+});
+
 test('choosing a country whose invoicing is not available yet shows why and saves nothing', { tag: '@portal.invoicing.country-not-live' }, async ({ page, step }) => {
   const api = seeded();
 

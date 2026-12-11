@@ -3142,3 +3142,6 @@ A keyset cursor for a list with more than one order stores the sort and that sor
 
 ## A preview is the real render (MUT-1615)
 When a person chooses how a printed document looks, draw the server's own PDF for the unsaved choices (a draft, nothing stored, no number) with `PdfPages`, debounced, instead of an HTML imitation. One renderer, no drift. Gate it with the same flag on the server (404) and in `/v1/me` features.
+
+## Visual baselines for PDFs (MUT-1616)
+A look that must not drift is rendered to PNG with pdfjs-dist and @napi-rs/canvas and compared with a committed baseline (`visual-diff.ts`, 24 per channel, 0.1% of pixels). Change a baseline only with `UPDATE_VISUAL=1` and look at the PNG in the diff before committing. No pixelmatch.

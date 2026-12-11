@@ -6236,7 +6236,8 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 |---|---|---|
 | Look gate | `server/src/issuing/pdf/__tests__/look.test.ts` | 3 styles × he/ar/en, signed and unsigned: one page, no `.notdef`, every word, RTL order, only palette colours; snapshot accent (wine) and BLUE → blue; no logo / logo only / long names and lines; 40 lines: header repeats, closing on the last page, "continued" on 2+; draft and signed marks; payment request notice, cheque receipt, credit note; en dash and Arabic comma positions; contrast ≥ 4.5 for all six accents; flag off prints the first look |
 | Colour reader | `server/src/issuing/pdf/__tests__/pdf-inspection.ts` | reads `rg/RG/scn/SCN/sc/SC`, so the MUT-640 ink check in `gate.test.ts` now actually reads colours |
-| QA | flow `portal.invoicing.document-look` | recorded with MUT-1616 |
+| Visual gate | `server/src/issuing/pdf/__tests__/visual.test.ts` | 17 PNG baselines in `__visual__/` (UPDATE_VISUAL=1 to change), structure, greyscale |
+| QA | flow `portal.invoicing.document-look` | spec in `qa/specs/portal/invoicing.spec.ts` (MUT-1616) |
 | MUT-1615 | `server/src/__tests__/routes-issuing-letterhead-preview.test.ts` | 404 off, draft sample without a number, unsaved choices, stamp current vs none, neutral sample, 422 |
 | MUT-1615 | `src/hosted/pages/invoicing/__tests__/LetterheadDesign.test.tsx`, `InvoicingSteps.test.tsx`, `PdfPages.test.tsx` | debounce, sample switch, phone full screen, retry; style/colour/hand line/images/analytics; defaults carry accent, signLine, signerName; PdfPages thumbnail and signal |
 | QA | flow `portal.invoicing.letterhead-style` | spec in `qa/specs/portal/invoicing.spec.ts` |
