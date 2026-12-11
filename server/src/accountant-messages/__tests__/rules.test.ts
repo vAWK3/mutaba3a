@@ -78,7 +78,7 @@ describe('the monthly cap (plan data, pending Basel)', () => {
     expect([PLAN_LIMITS.starter, PLAN_LIMITS.solo, PLAN_LIMITS.business, PLAN_LIMITS.firm].map((p) => p.accountantMessagesPerMonth)).toEqual([100, 300, 1000, 3000]);
     for (const plan of ['starter', 'solo', 'business', 'firm'] as const) expect(hardCapOf(plan, 'ACCT_MESSAGES')).toBe(PLAN_LIMITS[plan].accountantMessagesPerMonth);
     expect(hardCapOf('solo', 'ACCT_MESSAGES', { paidHardCaps: false, giftMeter: 'DOCUMENTS', giftAvailable: true })).toBe(300);
-    expect(hardCapOf('malafat', 'ACCT_MESSAGES')).toBeNull();
+    expect(hardCapOf('malafat', 'ACCT_MESSAGES')).toBe(PLAN_LIMITS.firm.accountantMessagesPerMonth); // MUT-1722: Firm's row
     expect(hardCapOf('none', 'ACCT_MESSAGES')).toBeNull();
   });
 });

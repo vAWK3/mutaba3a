@@ -69,7 +69,7 @@ import { mergeReminderPrefs, resolveReminderPrefs } from '../reminders/prefs.js'
 import type { TermsLocale } from '../legal.js';
 import { OPEN_PROPOSAL_STATUSES } from '../proposals/transitions.js';
 import { issuesElsewhereWrite, payByTransferWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, profileOwnerOf, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
-import { firmAuditRow, firmEnableRefusal, firmOwnersOf, firmUnchanged, invitationDeadState, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, teamRefusal } from '../firm.js';
+import { firmAuditRow, invitationDeadState, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, TEAM_SWITCH_GRANTED_BY, teamEnableRefusal, teamOwnersOf, teamRefusal, withOwnerTeamAccessOne } from '../firm.js';
 import { grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
 import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerCapOf, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
 import type { DealerType } from '../issuing/types.js';
@@ -382,6 +382,7 @@ import { DOC_TYPE_RANK, SIGN_IMAGE_SLOT, type IssuedDocType, type SignImageKind 
 import { subscriptionChangeAudit, subscriptionChanged } from './billing-audit.js';
 import { withReadRetry } from './prisma-read-retry.js';
 import { createdAtCursorOf, mergeByMoneyDate, mergeNewestFirst, moneyDateCursorOf, moneyDateKeyOf } from '../entries/merge.js';
+import { pickOffice } from '../accountants/office.js';
 
 /** MUT-571 */
 const TAX_CONNECTION_SELECT = { organizationId: true, environment: true, accessTokenSealed: true, accessExpiresAt: true, refreshTokenSealed: true, refreshExpiresAt: true, connectedByUserId: true, connectedAt: true, version: true } as const;
@@ -547,46 +548,37 @@ export class PrismaLedgerStore implements LedgerStore {
         }),
       ),
     typeChangeImpact: (id) => typeChangeImpactOf(this.prisma, id),
-    requestFirm: (id, userId, at, audit) =>
-      translate(() =>
-        this.prisma.$transaction(async (tx) => {
-          // MUT-300: the row lock queues two requests (and a request against an enable), so only one writes and audits.
-          await lockOrganization(tx, id);
-          const current = await tx.organization.findUnique({ where: { id } });
-          if (!current) return { kind: 'not_found' as const };
-          if (current.firmEnabledAt) return { kind: 'already_firm' as const };
-          if (current.firmRequestedAt) return { kind: 'requested' as const, organization: current, created: false };
-          // No version bump (eng review O3): the owner's open edit form keeps its If-Match.
-          const organization = await tx.organization.update({ where: { id }, data: { firmRequestedAt: at, firmRequestedByUserId: userId } });
-          await tx.auditEvent.createMany({ data: auditRows([firmAuditRow(id, 'firm.requested', audit)], at) });
-          return { kind: 'requested' as const, organization, created: true };
-        }),
-      ),
-    setFirm: (id, input, at, audit) =>
+    setTeam: (id, input, at, audit) =>
       translate(() =>
         this.prisma.$transaction(async (tx) => {
           await lockOrganization(tx, id);
           const current = await tx.organization.findUnique({ where: { id } });
           if (!current) return { kind: 'not_found' as const };
-          if (firmUnchanged(current, input)) return { kind: 'updated' as const, organization: current, changed: false };
-          if (!input.enabled) {
-            const organization = await tx.organization.update({ where: { id }, data: { firmEnabledAt: null, version: { increment: 1 } } });
-            await tx.auditEvent.createMany({ data: auditRows([firmAuditRow(id, 'firm.disabled', audit)], at) });
-            return { kind: 'updated' as const, organization, changed: true };
-          }
+          const owner = profileOwnerOf(current);
           const members = await tx.membership.findMany({ where: { organizationId: id }, select: { userId: true, role: true } });
-          const refusal = firmEnableRefusal(current, input.ownerUserIds, new Set(members.map((m) => m.userId)));
+          const refusal = input.enabled ? teamEnableRefusal(current, input.ownerUserIds, new Set(members.map((m) => m.userId))) : null;
           if (refusal) return refusal;
+          // An owned profile's team is its owner's `team_access`; an operator firm always has one (firm.ts `teamFeaturesOn`).
+          const held = owner !== null && (await tx.userFeatureGrant.findUnique({ where: { userId_feature: { userId: owner, feature: 'team_access' } } }))?.revokedAt === null;
+          if (owner ? held === input.enabled : !input.enabled) return { kind: 'updated' as const, organization: current, changed: false };
+          if (!input.enabled) {
+            await tx.userFeatureGrant.updateMany({ where: { userId: owner!, feature: 'team_access', revokedAt: null }, data: { revokedAt: at } });
+            await tx.auditEvent.createMany({ data: auditRows([firmAuditRow(id, 'firm.disabled', audit)], at) });
+            return { kind: 'updated' as const, organization: current, changed: true };
+          }
           // MUT-373: an owned profile's co-owners stay OWNER.
-          const owners = firmOwnersOf(current, input.ownerUserIds, members.filter((m) => m.role === 'OWNER').map((m) => m.userId));
+          const owners = teamOwnersOf(current, input.ownerUserIds, members.filter((m) => m.role === 'OWNER').map((m) => m.userId));
           await tx.membership.updateMany({ where: { organizationId: id, userId: { in: owners } }, data: { role: 'OWNER' } });
           await tx.membership.updateMany({ where: { organizationId: id, userId: { notIn: owners } }, data: { role: 'BOOKKEEPER' } });
-          const organization = await tx.organization.update({
-            where: { id },
-            data: { firmEnabledAt: at, firmRequestedAt: null, firmRequestedByUserId: null, version: { increment: 1 } },
-          });
+          if (owner) {
+            await tx.userFeatureGrant.upsert({
+              where: { userId_feature: { userId: owner, feature: 'team_access' } },
+              create: { userId: owner, feature: 'team_access', grantedBy: TEAM_SWITCH_GRANTED_BY, grantedAt: at },
+              update: { revokedAt: null, grantedBy: TEAM_SWITCH_GRANTED_BY, grantedAt: at },
+            });
+          }
           await tx.auditEvent.createMany({ data: auditRows([firmAuditRow(id, 'firm.enabled', audit, { ownerUserIds: owners })], at) });
-          return { kind: 'updated' as const, organization, changed: true };
+          return { kind: 'updated' as const, organization: current, changed: true };
         }),
       ),
     setRequireApproval: (id, requireApproval, at, audit) =>
@@ -635,30 +627,6 @@ export class PrismaLedgerStore implements LedgerStore {
           return { kind: 'reopened' as const, organization };
         }),
       ),
-    declineFirmRequest: (id, at, audit) =>
-      translate(() =>
-        this.prisma.$transaction(async (tx) => {
-          await lockOrganization(tx, id);
-          const current = await tx.organization.findUnique({ where: { id } });
-          if (!current?.firmRequestedAt) return { kind: 'not_found' as const };
-          const organization = await tx.organization.update({ where: { id }, data: { firmRequestedAt: null, firmRequestedByUserId: null } });
-          await tx.auditEvent.createMany({ data: auditRows([firmAuditRow(id, 'firm.request_declined', audit)], at) });
-          return { kind: 'declined' as const, organization };
-        }),
-      ),
-    listFirmRequests: async (page) => {
-      const after = page.cursor
-        ? { OR: [{ firmRequestedAt: { gt: page.cursor.createdAt } }, { firmRequestedAt: page.cursor.createdAt, id: { gt: page.cursor.id } }] }
-        : {};
-      const rows = await this.prisma.organization.findMany({
-        where: { firmRequestedAt: { not: null }, firmEnabledAt: null, ...after },
-        orderBy: [{ firmRequestedAt: 'asc' }, { id: 'asc' }],
-        take: page.limit + 1,
-      });
-      const items = rows.slice(0, page.limit);
-      const last = items[items.length - 1];
-      return { items, nextCursor: rows.length > page.limit && last?.firmRequestedAt ? { createdAt: last.firmRequestedAt, id: last.id } : null };
-    },
   };
 
   readonly apiKeys: ApiKeyRepository = {
@@ -1024,7 +992,7 @@ export class PrismaLedgerStore implements LedgerStore {
       translate(() =>
         this.prisma.$transaction(async (tx) => {
           await lockOrganization(tx, input.organizationId);
-          const organization = await tx.organization.findUnique({ where: { id: input.organizationId } });
+          const organization = await teamOrganizationIn(tx, input.organizationId);
           if (!organization) return { kind: 'not_found' as const };
           const team = teamRefusal(organization);
           if (team) return team;
@@ -1072,7 +1040,7 @@ export class PrismaLedgerStore implements LedgerStore {
       translate(() =>
         this.prisma.$transaction(async (tx) => {
           await lockOrganization(tx, input.organizationId);
-          const organization = await tx.organization.findUnique({ where: { id: input.organizationId } });
+          const organization = await teamOrganizationIn(tx, input.organizationId);
           const found = await tx.firmInvitation.findFirst({ where: { id: input.invitationId, organizationId: input.organizationId, status: 'PENDING' } });
           if (!organization || !found) return { kind: 'not_found' as const };
           const team = teamRefusal(organization);
@@ -1106,7 +1074,7 @@ export class PrismaLedgerStore implements LedgerStore {
           await lockOrganization(tx, first.organizationId);
           const found = await tx.firmInvitation.findUnique({ where: { id: invitationId } });
           const person = await tx.user.findUnique({ where: { id: userId }, select: { email: true } });
-          const organization = await tx.organization.findUnique({ where: { id: first.organizationId } });
+          const organization = await teamOrganizationIn(tx, first.organizationId);
           if (!found || !person || !organization) return { kind: 'not_found' };
           if (person.email !== found.email) return { kind: 'email_mismatch' };
           const dead = invitationDeadState(found, at);
@@ -1327,6 +1295,43 @@ export class PrismaLedgerStore implements LedgerStore {
         const { count } = await tx.accountantGrant.updateMany({ where: { id: grantId, status: 'ACTIVE' }, data: { lastViewedAt: at } });
         if (count > 0 && audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(audit, at) });
       });
+    },
+    officeOf: (accountantUserId) => accountantOfficeIdOf(this.prisma, accountantUserId),
+    adoptOffice: ({ accountantUserId, organizationId, at }) =>
+      this.prisma.$transaction(async (tx) => {
+        const target = await tx.organization.findFirst({ where: { id: organizationId, ownerUserId: accountantUserId, personalOwnerUserId: null, profileType: 'BUSINESS' }, select: { id: true, accountantOfficeAt: true } });
+        if (!target) return false;
+        const current = await accountantOfficeIdOf(tx, accountantUserId);
+        if (current !== null && current !== organizationId) return false;
+        if (target.accountantOfficeAt === null) await tx.organization.update({ where: { id: organizationId }, data: { accountantOfficeAt: at } });
+        const office = { officeOrganizationId: organizationId };
+        await tx.accountantGrant.updateMany({ where: { accountantUserId, officeOrganizationId: null }, data: office });
+        await tx.accountantClientRecord.updateMany({ where: { accountantUserId, officeOrganizationId: null }, data: office });
+        await tx.accountantNumberingRange.updateMany({ where: { accountantUserId, officeOrganizationId: null }, data: office });
+        return true;
+      }),
+    findActiveViaOffice: async (userId, organizationId) => {
+      const grant = await this.prisma.accountantGrant.findFirst({
+        where: { organizationId, status: 'ACTIVE', office: { memberships: { some: { userId } } } },
+        orderBy: [{ acceptedAt: 'asc' }, { id: 'asc' }],
+      });
+      if (!grant?.officeOrganizationId) return null;
+      const membership = await this.prisma.membership.findUnique({ where: { userId_organizationId: { userId, organizationId: grant.officeOrganizationId } }, select: { role: true } });
+      return membership ? { grant: toAccountantGrant(grant), role: membership.role } : null;
+    },
+    listForOffice: async (officeOrganizationId) =>
+      (
+        await this.prisma.accountantGrant.findMany({
+          where: { officeOrganizationId, OR: [{ status: 'ACTIVE' }, { status: 'REVOKED', dismissedAt: null }] },
+          orderBy: [{ acceptedAt: 'asc' }, { id: 'asc' }],
+        })
+      ).map(toAccountantGrant),
+    officeMembershipOf: async (userId) => {
+      const rows = await this.prisma.membership.findMany({
+        where: { userId, organization: { accountantOfficeAt: { not: null } } },
+        select: { organizationId: true, role: true, organization: { select: { accountantOfficeAt: true } } },
+      });
+      return pickOffice(rows.map((r) => ({ officeId: r.organizationId, role: r.role, at: r.organization.accountantOfficeAt! })));
     },
   };
 
@@ -1943,6 +1948,7 @@ export class PrismaLedgerStore implements LedgerStore {
                   locale: input.locale,
                   invitedByUserId: null,
                   accountantUserId: input.accountantUserId,
+                  officeOrganizationId: await accountantOfficeIdOf(tx, input.accountantUserId),
                   status: 'ACTIVE',
                   tokenDigest: null,
                   inviteExpiresAt: input.at,
@@ -3550,10 +3556,8 @@ export class PrismaLedgerStore implements LedgerStore {
       const existing = await this.prisma.membership.findUnique({ where });
       if (existing) return { membership: toMembership(existing), created: false };
       try {
-        // MUT-300 (D3): BOOKKEEPER into a firm. An unknown organization falls through to the insert's ForeignKeyViolation.
-        const organization = await this.prisma.organization.findUnique({ where: { id: organizationId }, select: { firmEnabledAt: true } });
-        const role = roleForNewMembership(organization ?? { firmEnabledAt: null });
-        const membership = await translate(() => this.prisma.membership.create({ data: { userId, organizationId, role, createdAt: at } }));
+        // MUT-960: firm.ts `roleForNewMembership`; an unknown organization falls through to the insert's ForeignKeyViolation.
+        const membership = await translate(() => this.prisma.$transaction(async (tx) => tx.membership.create({ data: { userId, organizationId, role: await newMemberRoleIn(tx, organizationId), createdAt: at } })));
         return { membership: toMembership(membership), created: true };
       } catch (err) {
         // Two concurrent grants: the loser reads the winner's row.
@@ -3563,7 +3567,11 @@ export class PrismaLedgerStore implements LedgerStore {
       }
     },
     revoke: async (userId, organizationId) =>
-      (await this.prisma.membership.deleteMany({ where: { userId, organizationId } })).count > 0,
+      this.prisma.$transaction(async (tx) => {
+        const { count } = await tx.membership.deleteMany({ where: { userId, organizationId } });
+        if (count > 0) await dropOfficeMember(tx, organizationId, userId);
+        return count > 0;
+      }),
     grantOwner: (userId, organizationId, at, maxOwners, audit) =>
       translate(() =>
         this.prisma.$transaction(async (tx) => {
@@ -3604,6 +3612,8 @@ export class PrismaLedgerStore implements LedgerStore {
           const decision = removeOwnerDecision(organization, input, await roleOf(input.actorId), await roleOf(input.userId));
           if (decision.kind !== 'removed') return decision;
           await tx.membership.deleteMany({ where: { userId: input.userId, organizationId: input.organizationId } });
+          // MUT-1549: a member who leaves an office hands its clients back to the owners.
+          await dropOfficeMember(tx, input.organizationId, input.userId);
           // MUT-834 (A4): removing the receiver, or the receiver leaving, ends a pending handover to them.
           const handover = await tx.ownerInvite.findFirst({ where: { organizationId: input.organizationId, kind: 'HANDOVER', status: 'PENDING', targetUserId: input.userId } });
           if (handover) await tx.ownerInvite.update({ where: { id: handover.id }, data: { status: 'CANCELLED', endedAt: input.at } });
@@ -3632,7 +3642,7 @@ export class PrismaLedgerStore implements LedgerStore {
       translate(() =>
         this.prisma.$transaction(async (tx) => {
           await lockOrganization(tx, input.organizationId);
-          const organization = await tx.organization.findUnique({ where: { id: input.organizationId } });
+          const organization = await teamOrganizationIn(tx, input.organizationId);
           if (!organization) return { kind: 'not_found' as const };
           const members = await tx.membership.findMany({ where: { organizationId: input.organizationId }, select: { userId: true, role: true } });
           const current = members.find((m) => m.userId === input.userId)?.role ?? null;
@@ -3651,13 +3661,15 @@ export class PrismaLedgerStore implements LedgerStore {
       translate(() =>
         this.prisma.$transaction(async (tx) => {
           await lockOrganization(tx, input.organizationId);
-          const organization = await tx.organization.findUnique({ where: { id: input.organizationId } });
+          const organization = await teamOrganizationIn(tx, input.organizationId);
           if (!organization) return { kind: 'not_found' as const };
           const members = await tx.membership.findMany({ where: { organizationId: input.organizationId }, select: { userId: true, role: true } });
           const current = members.find((m) => m.userId === input.userId)?.role ?? null;
           const refusal = removeMemberRefusal(organization, input.userId, current, members.filter((m) => m.role === 'OWNER').length);
           if (refusal) return refusal;
           await tx.membership.deleteMany({ where: { userId: input.userId, organizationId: input.organizationId } });
+          // MUT-1549: a member who leaves an office hands its clients back to the owners.
+          await dropOfficeMember(tx, input.organizationId, input.userId);
           await tx.auditEvent.createMany({ data: auditRows([{ ...input.audit, metadata: { ...(input.audit.metadata ?? {}), role: current! } }], input.at) });
           return { kind: 'removed' as const, role: current! };
         }),
@@ -3729,8 +3741,7 @@ export class PrismaLedgerStore implements LedgerStore {
           data: enabled ? { delegationEnabledAt: existing.delegationEnabledAt ?? at, delegationEnabledBy: by } : { delegationEnabledAt: null, delegationEnabledBy: null },
         });
         const grantsRevoked = enabled ? 0 : await revokeOAuthGrantsWhereInTx(tx, { tenantId: integration.externalTenantId }, 'delegation_disabled', at, []);
-        // MUT-594 (ADR-254 §4.4): turning Malafat access on turns firm features on, so the synced roles mean something.
-        if (enabled) await tx.organization.updateMany({ where: { id: integration.organizationId, firmEnabledAt: null }, data: { firmEnabledAt: at, version: { increment: 1 } } });
+        // MUT-960: nothing more to turn on: a Malafat-fed firm's roles apply through `memberSyncAt` (firm.ts `teamFeaturesOn`).
         if (audit.length > 0) await tx.auditEvent.createMany({ data: auditRows([...audit], at) });
         return { integration, grantsRevoked };
       }),
@@ -7662,9 +7673,15 @@ async function claimAccountantGrant(tx: Tx, tokenDigest: string, accountantUserI
   if (await tx.accountantGrant.findFirst({ where: { organizationId: found.organizationId, accountantUserId, status: 'ACTIVE' }, select: { id: true } })) return null;
   const { count } = await tx.accountantGrant.updateMany({
     where: { id: found.id, status: 'PENDING', tokenDigest, inviteExpiresAt: { gt: at } },
-    data: { status: 'ACTIVE', accountantUserId, acceptedAt: at, tokenDigest: null },
+    data: { status: 'ACTIVE', accountantUserId, acceptedAt: at, tokenDigest: null, officeOrganizationId: await accountantOfficeIdOf(tx, accountantUserId) },
   });
   return count === 0 ? null : toAccountantGrant(await tx.accountantGrant.findUniqueOrThrow({ where: { id: found.id } }));
+}
+
+/** MUT-1547 (ADR-512): the accountant's office: the Business profile they created that is marked one (the oldest). */
+async function accountantOfficeIdOf(tx: Pick<Tx, 'organization'>, accountantUserId: string): Promise<string | null> {
+  const row = await tx.organization.findFirst({ where: { ownerUserId: accountantUserId, accountantOfficeAt: { not: null } }, orderBy: [{ accountantOfficeAt: 'asc' }, { id: 'asc' }], select: { id: true } });
+  return row?.id ?? null;
 }
 
 function toStatementLink(row: Prisma.StatementLinkGetPayload<object>): StatementLinkRecord {
@@ -7819,6 +7836,7 @@ function toAccountantGrant(row: Prisma.AccountantGrantGetPayload<object>): Accou
     locale: row.locale as UserLocale,
     invitedByUserId: row.invitedByUserId,
     accountantUserId: row.accountantUserId,
+    officeOrganizationId: row.officeOrganizationId,
     status: row.status,
     tokenDigest: row.tokenDigest,
     inviteExpiresAt: row.inviteExpiresAt,
@@ -7848,13 +7866,17 @@ function liveClientGrantWhere(accountantUserId: string): Prisma.AccountantGrantW
 }
 
 /**
- * MUT-312 (firm-books §9.3, O2): the month-close check inside an expense write. A team (or a profile that already has
- * a watermark) reads it under FOR SHARE on its organization row, so a close (an UPDATE of that row) waits for this
- * write, or this write waits for the close and then sees it. Everyone else reads nothing more: no profile without
- * team features can be closed. Called first in its transaction (the org row before any expense or receipt row).
+ * MUT-312 (firm-books §9.3, O2), MUT-960: the month-close check inside an expense write. A team (Malafat's roster, an
+ * operator firm, or an owner holding `team_access`) or a profile that already has a watermark reads it under FOR SHARE
+ * on its organization row, so a close (an UPDATE of that row) waits for this write, or this write waits for the close
+ * and then sees it. Everyone else reads nothing more: no profile without team features can be closed. Called first in
+ * its transaction (the org row before any expense or receipt row).
  */
 async function lockOpenPeriod(tx: Tx, organizationId: string, dates: ReadonlyArray<string | null | undefined>): Promise<void> {
-  const [plain] = await tx.$queryRaw<Array<{ firmEnabledAt: Date | null; memberSyncAt: Date | null; closedThroughMonth: string | null }>>`SELECT "firmEnabledAt", "memberSyncAt", "closedThroughMonth" FROM organizations WHERE id = ${organizationId}::uuid`;
+  const [plain] = await tx.$queryRaw<Array<{ ownerUserId: string | null; personalOwnerUserId: string | null; profileType: Organization['profileType']; memberSyncAt: Date | null; closedThroughMonth: string | null; ownerTeamAccess: boolean }>>`
+    SELECT o."ownerUserId", o."personalOwnerUserId", o."profileType", o."memberSyncAt", o."closedThroughMonth",
+      EXISTS (SELECT 1 FROM user_feature_grants g WHERE g."userId" = o."ownerUserId" AND g.feature = 'team_access' AND g."revokedAt" IS NULL) AS "ownerTeamAccess"
+    FROM organizations o WHERE o.id = ${organizationId}::uuid`;
   if (!plain || !periodLockApplies(plain)) return;
   const [locked] = await tx.$queryRaw<Array<{ closedThroughMonth: string | null }>>`SELECT "closedThroughMonth" FROM organizations WHERE id = ${organizationId}::uuid FOR SHARE`;
   assertOpenPeriod(locked?.closedThroughMonth ?? null, dates);
@@ -7892,6 +7914,22 @@ async function handOverTx(tx: Tx, input: { organizationId: string; fromUserId: s
 async function assertOpenUnderOrgLock(tx: Tx, organizationId: string, dates: ReadonlyArray<string | null | undefined>): Promise<void> {
   const [row] = await tx.$queryRaw<Array<{ closedThroughMonth: string | null }>>`SELECT "closedThroughMonth" FROM organizations WHERE id = ${organizationId}::uuid`;
   assertOpenPeriod(row?.closedThroughMonth ?? null, dates);
+}
+
+/** MUT-959: the organization as the team gate reads it under the lock: with its owner's `team_access` (firm.ts). */
+async function teamOrganizationIn(tx: Tx, organizationId: string) {
+  const organization = await tx.organization.findUnique({ where: { id: organizationId } });
+  if (!organization) return null;
+  const features = { activeFor: async (userId: string) => (await tx.userFeatureGrant.findMany({ where: { userId, revokedAt: null, feature: { in: [...FEATURES] } }, select: { feature: true } })).map((r) => r.feature) };
+  return withOwnerTeamAccessOne({ features } as Pick<LedgerStore, 'features'>, organization);
+}
+
+/** MUT-960: a store grant's role (firm.ts `roleForNewMembership`), read with the profile's owner grant and roles. */
+async function newMemberRoleIn(tx: Tx, organizationId: string): Promise<MembershipRole> {
+  const organization = await teamOrganizationIn(tx, organizationId);
+  if (!organization) return 'OWNER';
+  const roles = (await tx.membership.findMany({ where: { organizationId }, select: { role: true } })).map((m) => m.role);
+  return roleForNewMembership(organization, roles);
 }
 
 async function lockOrganization(tx: Tx, organizationId: string): Promise<void> {
@@ -8924,9 +8962,8 @@ async function insertPerson(
   });
   const personalOrganization = await tx.organization.create({ data: { ...input.personal, personalOwnerUserId: user.id, ownerUserId: user.id, profileType: 'PERSONAL' } });
   const memberships = [];
-  const firm = input.organizationId ? await tx.organization.findUnique({ where: { id: input.organizationId }, select: { firmEnabledAt: true } }) : null;
   for (const organizationId of [personalOrganization.id, ...(input.organizationId ? [input.organizationId] : [])]) {
-    const role = roleForNewMembership(organizationId === personalOrganization.id ? personalOrganization : (firm ?? { firmEnabledAt: null }));
+    const role = organizationId === personalOrganization.id ? 'OWNER' : await newMemberRoleIn(tx, organizationId);
     memberships.push(toMembership(await tx.membership.create({ data: { userId: user.id, organizationId, role, createdAt: input.at } })));
   }
   return { user: toUser(user), memberships, personalOrganization };
@@ -10341,4 +10378,10 @@ function chequesByOwner(rows: readonly ChequeRecord[], key: 'paymentId' | 'billP
     if (owner) out.set(owner, c);
   }
   return out;
+}
+
+/** MUT-1549 (design §15.5): the member's managed clients go back to the office's owners and their scope goes. */
+async function dropOfficeMember(tx: Prisma.TransactionClient, officeId: string, userId: string): Promise<void> {
+  await tx.accountantClientRecord.updateMany({ where: { officeOrganizationId: officeId, managerUserId: userId }, data: { managerUserId: null } });
+  await tx.officeMemberScope.deleteMany({ where: { officeOrganizationId: officeId, userId } });
 }

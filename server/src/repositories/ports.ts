@@ -72,12 +72,6 @@ export interface Organization {
   profileType: ProfileType | null;
   /** MUT-182: If-Match for PATCH /v1/profiles/{id}. */
   version: number;
-  /** MUT-300: firm features are on from this instant; null = off. Never set on the built-in personal profile. */
-  firmEnabledAt: Date | null;
-  /** MUT-300: an owner's pending request for firm features; cleared when an operator enables or declines it. */
-  firmRequestedAt: Date | null;
-  /** MUT-300: set exactly when firmRequestedAt is. */
-  firmRequestedByUserId: string | null;
   /** MUT-594 (ADR-254 D2): members come from Malafat's sync since this instant; null = managed in MTB3A. */
   memberSyncAt: Date | null;
   /**
@@ -107,6 +101,16 @@ export interface Organization {
    * BUSINESS profile (CHECK). Optional: absent reads null (the memory store writes it only once answered).
    */
   customersPayByTransfer?: boolean | null;
+  /**
+   * MUT-959 (ADR-512): the profile owner holds the `team_access` feature. Not a column: read where the team gate is asked
+   * (`withOwnerTeamAccess`) and carried on the record for the request. Absent reads false (firm.ts `teamFeaturesOn`).
+   */
+  ownerTeamAccess?: boolean;
+  /**
+   * MUT-1547 (ADR-512): when this Business profile became an accountant's office; null = not an office. Optional: absent
+   * reads null (the memory store writes it only for an office; a local snapshot never carries it).
+   */
+  accountantOfficeAt?: Date | null;
   createdAt: Date;
 }
 
@@ -295,29 +299,24 @@ export interface FirmAudit {
   requestId: string | null;
 }
 
-export type RequestFirmResult =
-  /** `created: false` when a request was already pending: it comes back unchanged, with no new audit row. */
-  | { kind: 'requested'; organization: Organization; created: boolean }
-  | { kind: 'already_firm' }
-  | { kind: 'not_found' };
+/**
+ * MUT-960: the admin team switch (scripts and QA seeds; ADR-512 retired the firm flag). Enable names the owners of an
+ * operator firm; on an owned profile they're ignored and its owner is the OWNER (eng review D4).
+ */
+export type SetTeamInput = { enabled: true; ownerUserIds: string[] } | { enabled: false };
 
-/** Enable names the owners of an operator firm; on an owned profile they're ignored and its owner is the OWNER (eng review D4). */
-export type SetFirmInput = { enabled: true; ownerUserIds: string[] } | { enabled: false };
-
-export type SetFirmResult =
+export type SetTeamResult =
   /** `changed: false` when the organization was already in the asked state: nothing written, no audit row. */
   | { kind: 'updated'; organization: Organization; changed: boolean }
   | { kind: 'not_found' }
-  /** The built-in personal profile never gets firm features (CHECK organizations_firm_not_personal_check). */
+  /** The built-in personal profile never takes a team. */
   | { kind: 'personal_profile' }
-  /** An owned profile typed PERSONAL: firm features are for Business profiles. */
+  /** An owned profile typed PERSONAL: teams are for Business profiles. */
   | { kind: 'not_business' }
   /** An operator firm with no owner named. */
   | { kind: 'owners_required' }
   /** Named owners who aren't members of the organization. */
   | { kind: 'not_a_member'; userIds: string[] };
-
-export type DeclineFirmRequestResult = { kind: 'declined'; organization: Organization } | { kind: 'not_found' };
 
 export type UpdateOwnedOrganizationResult =
   | { kind: 'updated'; record: Organization; typeChange: ProfileTypeChange | null }
@@ -373,27 +372,13 @@ export interface OrganizationRepository {
   /** What a type change would do right now (the preview). */
   typeChangeImpact(id: string): Promise<ProfileTypeChange>;
   /**
-   * MUT-300: records an owner's request for firm features, under the
-   * organization's row lock, audited `firm.requested` in the same
-   * transaction. Idempotent: a pending request comes back unchanged with no
-   * new audit row. Doesn't bump `version` (eng review O3): it isn't a field
-   * edit, so the owner's open edit form keeps its If-Match. Ownership and
-   * profile kind are the route's checks.
+   * MUT-960 (admin, scripts and QA seeds): turns a profile's team on or off, under the row lock, audited `firm.enabled` /
+   * `firm.disabled` in the same transaction. On an owned Business profile the owner's `team_access` is granted or
+   * revoked (unchanged when it already is); enabling rewrites every member's role: the owner and its co-owners
+   * (MUT-373), or the named owners of an operator firm, OWNER; everyone else BOOKKEEPER. An operator firm always has
+   * its team (firm.ts `teamFeaturesOn`), so disabling one changes nothing.
    */
-  requestFirm(id: string, userId: string, at: Date, audit: FirmAudit): Promise<RequestFirmResult>;
-  /**
-   * MUT-300 (operator): turns firm features on in place or off, under the
-   * row lock, audited `firm.enabled` / `firm.disabled` in the same
-   * transaction. Enabling clears a pending request and rewrites every
-   * member's role: the owner of an owned profile and its co-owners (MUT-373),
-   * or the named owners of an operator firm, OWNER; everyone else BOOKKEEPER. Disabling leaves roles as
-   * they are (inert). One version bump per change.
-   */
-  setFirm(id: string, input: SetFirmInput, at: Date, audit: FirmAudit): Promise<SetFirmResult>;
-  /** MUT-300 (operator, eng review D6): clears a pending request, audited `firm.request_declined`; not_found when nothing is pending. */
-  declineFirmRequest(id: string, at: Date, audit: FirmAudit): Promise<DeclineFirmRequestResult>;
-  /** MUT-300 (operator): pending requests (firm features still off), oldest request first; the cursor's createdAt is `firmRequestedAt`. */
-  listFirmRequests(page: PageRequest): Promise<Page<Organization>>;
+  setTeam(id: string, input: SetTeamInput, at: Date, audit: FirmAudit): Promise<SetTeamResult>;
   /**
    * MUT-307 (firm-books §5.1, §5.3): an owner turns approval on or off, under the row lock, audited
    * `firm.approval_changed` in the same transaction. Unchanged = no write and no audit row. Never touches an expense:
@@ -4235,8 +4220,10 @@ export interface AccountantGrantRecord {
   locale: UserLocale;
   /** The owner who invited; null once their account is deleted. */
   invitedByUserId: string | null;
-  /** Set on accept. */
+  /** Set on accept: who accepted (MUT-1547: the audit, and the office-of-one fallback). */
   accountantUserId: string | null;
+  /** MUT-1547 (ADR-512): the office that holds this access; null until the accountant has one. */
+  officeOrganizationId: string | null;
   status: AccountantGrantStatus;
   /** HMAC of the invite token; null once accepted or ended. */
   tokenDigest: string | null;
@@ -4671,6 +4658,27 @@ export interface AccountantGrantRepository {
   dismiss(input: { organizationId: string; accountantUserId: string; at: Date }): Promise<number>;
   /** Stamps lastViewedAt and appends `audit` (the caller throttles); only on an ACTIVE grant, else nothing is written. */
   touchViewed(input: { grantId: string; at: Date; audit: AuditEventInput[] }): Promise<void>;
+  /**
+   * MUT-1547 (ADR-512): the accountant's office: the Business profile they created that is marked an office (the oldest,
+   * should there be more). Null when they have none. A grant that becomes ACTIVE (accept, provision) names it.
+   */
+  officeOf(accountantUserId: string): Promise<string | null>;
+  /**
+   * MUT-1547: makes the accountant's own Business profile their office (stamps `accountantOfficeAt` unless set) and gives
+   * the office key to their grants, client records and ranges that have none: the migration's backfill for one person,
+   * in one transaction. False (nothing written) when the profile is not a Business profile they created, or they already
+   * have another office.
+   */
+  adoptOffice(input: { accountantUserId: string; organizationId: string; at: Date }): Promise<boolean>;
+  /**
+   * MUT-1548 (ADR-512 d4): an ACTIVE grant on the profile held by an office the person is a member of, and their role
+   * in that office. The oldest grant when two offices hold one. Null when none.
+   */
+  findActiveViaOffice(userId: string, organizationId: string): Promise<{ grant: AccountantGrantRecord; role: MembershipRole } | null>;
+  /** MUT-1548: the office's client books, ACTIVE and undismissed REVOKED, oldest accepted first (as listForAccountant). */
+  listForOffice(officeOrganizationId: string): Promise<AccountantGrantRecord[]>;
+  /** MUT-1548: the office the person works in (a profile marked `accountantOfficeAt` they are a member of): OWNER before staff, then the oldest office. */
+  officeMembershipOf(userId: string): Promise<{ officeId: string; role: MembershipRole } | null>;
 }
 
 // ---- MUT-1098 (ADR-387): owner invites (co-owners; HANDOVER reserved for MUT-834) ------------------------------------

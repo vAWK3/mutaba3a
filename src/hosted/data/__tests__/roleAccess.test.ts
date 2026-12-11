@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DESTINATIONS } from '../../shell/destinations';
-import { destinationsFor, isSubmitter, mayExportRecords, mayManageMembers, mayMoveReceiptsFrom, mayOpenPath, maySeeExpenseGroups, maySeeFirmPage, maySeeMembers, roleLandingPath } from '../roleAccess';
+import { destinationsFor, isSubmitter, mayExportRecords, mayManageMembers, mayMoveReceiptsFrom, mayOpenPath, maySeeExpenseGroups, maySeeTeamPage, maySeeMembers, roleLandingPath } from '../roleAccess';
 import { profile } from '../../__tests__/harness';
 
 /**
@@ -33,7 +33,13 @@ describe('destinationsFor (DR2: a submitter’s nav is Expenses only)', () => {
 
   it('only an owner manages members; an owner and a bookkeeper see the Firm page', () => {
     expect([submitter, bookkeeper, owner, plain].map(mayManageMembers)).toEqual([false, false, true, false]);
-    expect([submitter, bookkeeper, owner, plain].map(maySeeFirmPage)).toEqual([false, true, true, false]);
+    expect([submitter, bookkeeper, owner, plain].map(maySeeTeamPage)).toEqual([false, true, true, false]);
+  });
+
+  it('MUT-961: a Business owner with team access has the Team page where no role applies; without it, or as a co-owner who did not create it, not', () => {
+    expect(maySeeTeamPage(profile({ role: null, team: true, owned: true }))).toBe(true);
+    expect(maySeeTeamPage(profile({ role: null, team: false, owned: true }))).toBe(false);
+    expect(maySeeTeamPage(profile({ role: null, team: true, owned: false }))).toBe(false);
   });
 });
 

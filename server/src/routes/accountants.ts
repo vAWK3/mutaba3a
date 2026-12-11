@@ -170,9 +170,11 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
   const ownedBy = (user: UserRecord, profileId: string): Promise<Organization> => ownedProfileOf(store, user.id, profileId);
 
 
-  async function grantView(grant: AccountantGrantRecord, now: Date) {
+  async function grantView(grant: AccountantGrantRecord, now: Date, officeOn = false) {
     // An ACTIVE grant shows who really accepted (a colleague on the invited domain may have, D4); an invite, its address.
     const accountant = (grant.status === 'ACTIVE' || grant.status === 'LEFT') && grant.accountantUserId ? await store.users.getById(grant.accountantUserId) : null;
+    // MUT-1548 (ADR-512 d4): the office that holds the access, by name; its staff are never named.
+    const office = officeOn && grant.officeOrganizationId ? await store.organizations.getById(grant.officeOrganizationId) : null;
     return {
       id: grant.id,
       email: accountant?.email ?? grant.inviteEmail,
@@ -183,6 +185,7 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       acceptedAt: grant.acceptedAt?.toISOString() ?? null,
       lastViewedAt: grant.lastViewedAt?.toISOString() ?? null,
       ...(grant.status === 'LEFT' ? { leftAt: grant.revokedAt?.toISOString() ?? null } : {}),
+      ...(office ? { office: { name: office.name } } : {}),
     };
   }
 
@@ -302,7 +305,7 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       const grants = await store.accountantGrants.listByOrganization(organization.id);
       // MUT-612: an accountant who left stays on the list for 30 days as a quiet line, never counted against the limit
       const left = await store.accountantGrants.listLeft(organization.id, new Date(now.getTime() - LEFT_LINE_DAYS * 86_400_000));
-      return c.json({ items: await Promise.all([...grants, ...left].map((g) => grantView(g, now))), limit: maxPerProfile }, 200);
+      return c.json({ items: await Promise.all([...grants, ...left].map((g) => grantView(g, now, c.get('accountantOffice')))), limit: maxPerProfile }, 200);
     },
   );
 
@@ -498,7 +501,7 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       if (idNumber !== undefined && (!c.get('clientIdentity') || !options.clientIdentityVault)) throw new ApiError('NOT_FOUND', 'Not found');
       const plan = await planOf(userId, now);
       const viaLink = (owners: readonly string[]) => partnerLinkRefereesOf(store, partnerConfig, userId, owners);
-      const rows = (await clientBooksOf(store, userId, plan ? clientCapOf(plan, planConfig) : null, now, viaLink, c.get('clientIdentity'))).rows;
+      const rows = (await clientBooksOf(store, userId, plan ? clientCapOf(plan, planConfig) : null, now, viaLink, c.get('clientIdentity'), c.get('accountantOffice'))).rows;
       if (idNumber === undefined) return c.json({ items: rows }, 200);
       return c.json({ items: await rowsWithId(userId, idNumber, rows, now, c) }, 200);
     },

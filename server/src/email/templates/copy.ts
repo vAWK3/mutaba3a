@@ -1229,6 +1229,46 @@ const passkeyAdded: Copy<'passkey-added'> = {
  * MUT-525 (DD8, ADR-237): a launch-offer year ends; the plan renews at the subscription's own price. Built like
  * `account-closing`: the day in the headline, a details panel, one action, and how to cancel before it renews.
  */
+/**
+ * MUT-846 (ADR-512): the plan of the person who created a shared profile ends. Names the profile and the day, nothing
+ * about what changes; one button. Arabic is a draft until Basel or a native reviewer approves it (arabic-copy.md).
+ */
+const coownerCoverageEnding: Copy<'coowner-coverage-ending'> = {
+  en: ({ profileName, endsOn, signInLink }) => ({
+    subject: `The plan covering “${profileName}” ends on ${mailDay(endsOn, 'en')}`,
+    preheader: 'Open MTB3A to see what changes.',
+    headline: `The plan covering “${profileName}” ends on ${mailDay(endsOn, 'en')}`,
+    intro: [['The person who created this profile is ending the plan that covers it.']],
+    details: [
+      { label: 'Profile', value: profileName },
+      { label: 'Ends on', value: mailDay(endsOn, 'en') },
+    ],
+    action: { label: 'Open MTB3A', href: signInLink },
+  }),
+  ar: ({ profileName, endsOn, signInLink }) => ({
+    subject: `ينتهي الاشتراك الذي يغطي «${profileName}» بتاريخ ${mailDay(endsOn, 'ar')}`,
+    preheader: 'افتح متابعة لترى ما سيتغيّر.',
+    headline: `ينتهي الاشتراك الذي يغطي «${profileName}» بتاريخ ${mailDay(endsOn, 'ar')}`,
+    intro: [['صاحب هذا الملف الشخصي الذي أنشأه ينهي الاشتراك الذي يغطيه.']],
+    details: [
+      { label: 'الملف الشخصي', value: profileName },
+      { label: 'ينتهي في', value: mailDay(endsOn, 'ar') },
+    ],
+    action: { label: 'افتح متابعة', href: signInLink },
+  }),
+  he: ({ profileName, endsOn, signInLink }) => ({
+    subject: `המנוי שמכסה את «${profileName}» מסתיים ב-${mailDay(endsOn, 'he')}`,
+    preheader: 'פתחו את MTB3A כדי לראות מה משתנה.',
+    headline: `המנוי שמכסה את «${profileName}» מסתיים ב-${mailDay(endsOn, 'he')}`,
+    intro: [['מי שיצר את הפרופיל מסיים את המנוי שמכסה אותו.']],
+    details: [
+      { label: 'פרופיל', value: profileName },
+      { label: 'מסתיים ב', value: mailDay(endsOn, 'he') },
+    ],
+    action: { label: 'פתיחת MTB3A', href: signInLink },
+  }),
+};
+
 const offerRenewingSoon: Copy<'offer-renewing-soon'> = {
   en: ({ renewsOn, listAmount, currency, manageLink, plan }) => {
     const day = mailDay(renewsOn, 'en');
@@ -2288,6 +2328,7 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'account-closing': accountClosing,
   'passkey-added': passkeyAdded,
   'offer-renewing-soon': offerRenewingSoon,
+  'coowner-coverage-ending': coownerCoverageEnding,
   'card-failed': cardFailed,
   'card-failed-reminder': cardFailedReminder,
   'comeback-offer': comebackOffer,

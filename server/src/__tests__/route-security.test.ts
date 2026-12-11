@@ -273,7 +273,6 @@ const PROFILE_OPERATIONS = [
   'POST /v1/profiles',
   'PATCH /v1/profiles/{profileId}',
   'GET /v1/profiles/{profileId}/type-change',
-  'POST /v1/profiles/{profileId}/firm-request',
   'DELETE /v1/profiles/{profileId}/owners/{userId}',
   'POST /v1/profiles/{profileId}/owner-invites',
   'DELETE /v1/profiles/{profileId}/owner-invites/{inviteId}',
@@ -408,6 +407,12 @@ const ACCOUNTANT_OPERATIONS = [
   'PUT /v1/clients/numbering',
   'GET /v1/clients/{profileId}/next-number',
   'PUT /v1/clients/{profileId}/record',
+  // MUT-1548: an accountant sets up their office (session-only, no profile header).
+  'PUT /v1/accountant-office',
+  // MUT-1549: account managers and a staff member's all clients (session-only).
+  'PUT /v1/clients/{profileId}/manager',
+  'POST /v1/clients/manager-reassign',
+  'PUT /v1/accountant-office/members/{userId}/scope',
   // MUT-1410: the accountant's door to a client's tax identity (session-only, the client named in the path).
   'GET /v1/clients/{profileId}/tax-identity',
   'PUT /v1/clients/{profileId}/tax-identity',
@@ -489,10 +494,6 @@ const OPERATOR_OPERATIONS = [
   'DELETE /v1/operator/accounts/{userId}/billing-grants/{grantId}',
   'PUT /v1/operator/accounts/{userId}/features/{feature}',
   'DELETE /v1/operator/accounts/{userId}/features/{feature}',
-  'GET /v1/operator/firm-requests',
-  'GET /v1/operator/firm-requests/{organizationId}',
-  'POST /v1/operator/firm-requests/{organizationId}/enable',
-  'POST /v1/operator/firm-requests/{organizationId}/decline',
   // MUT-593: the per-firm Malafat switch.
   'POST /v1/operator/organizations/{organizationId}/malafat-delegation',
   // MUT-764: approving an accountant to create customers, and the accounts not yet claimed.
@@ -864,6 +865,7 @@ beforeAll(async () => {
     payroll: { vault: new IdNumberVault('route-security-payroll-key-32-characters!', 'route-security-pepper-32-characters-long') },
     // MUT-1406: and the tax identity (CLIENT_IDENTITY), whose routes otherwise answer 404 first.
     clientIdentity: { vault: profileIdVault('route-security-profile-key-32-characters!', 'route-security-pepper-32-characters-long') },
+    accountantOffice: true,
     // MUT-1060: the books check, so its doors are tested like the rest.
     booksCheck: { fx: null },
     // MUT-1489: To review's two reads.

@@ -25,6 +25,8 @@ import {
   planCatalogsFrom,
   soloTrialOpen,
   SOLO_TRIAL_DAYS,
+  accountantCatalogFrom,
+  planAccountantCheckout,
 } from '../checkout.js';
 
 /**
@@ -499,5 +501,41 @@ describe('taxRatesFor (MUT-750, ADR-290)', () => {
 
   it('Israel with no rate in Stripe is not sold (null)', () => {
     expect(taxRatesFor('IL', null)).toBeNull();
+  });
+});
+
+/** MUT-1724 (ADR-512 §13.3, Basel B5): the Accountant plan is sold at 0 during the pilot, with no card asked. */
+describe('MUT-1724: the Accountant plan at 0', () => {
+  const fact = (id: string, currency: string, unitAmount: number, interval: 'month' | 'year' = 'month') => ({ id, currency, unitAmount, interval, productId: 'prod_accountant' });
+  const pilot = accountantCatalogFrom(new Map([
+    ['accountant_pilot_monthly_ils', fact('p_ils', 'ILS', 0)],
+    ['accountant_pilot_monthly_usd', fact('p_usd', 'USD', 0)],
+  ]));
+  const nobody = { subscriptions: [], grants: [] };
+
+  it('the catalog reads the pilot keys; the old list keys alone leave it unsellable', () => {
+    expect(pilot).toEqual({ ILS: { month: { id: 'p_ils', unitAmount: 0, productId: 'prod_accountant' } }, USD: { month: { id: 'p_usd', unitAmount: 0, productId: 'prod_accountant' } } });
+    expect(accountantCatalogFrom(new Map([['accountant_list_monthly_ils', fact('l_ils', 'ILS', 9900)]]))).toEqual({ ILS: null, USD: null });
+    expect(expectedTierOfLookupKey('accountant_pilot_monthly_ils')).toBe('accountant');
+  });
+
+  it('Checkout: the pilot price, no card unless the price needs one, named accountant, no trial or offer', () => {
+    const result = planAccountantCheckout(input(), nobody, COUNTRIES, pilot);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.params.line_items).toEqual([{ price: 'p_ils', quantity: 1 }]);
+    expect(result.params.payment_method_collection).toBe('if_required');
+    expect(result.params.metadata).toEqual({ mutaba3a_plan: 'accountant' });
+    expect(result.params.discounts).toBeUndefined();
+    expect(result.params.subscription_data).toEqual({ metadata: { mutaba3a_user_id: USER } });
+  });
+
+  it('errors still refuse first: a year, a live subscription, a no-expiry grant, no pilot price', () => {
+    expect(planAccountantCheckout(input({ interval: 'year' }), nobody, COUNTRIES, pilot)).toEqual({ ok: false, code: 'VALIDATION_FAILED' });
+    const live = { subscriptions: [{ tier: 'ACCOUNTANT' as const, status: 'active', currentPeriodEnd: new Date(NOW.getTime() + 86_400_000) }], grants: [] };
+    expect(planAccountantCheckout(input(), live as never, COUNTRIES, pilot)).toEqual({ ok: false, code: 'ALREADY_SUBSCRIBED' });
+    const comped = { subscriptions: [], grants: [{ tier: 'ACCOUNTANT' as const, userId: USER, organizationId: null, expiresAt: null, revokedAt: null }] };
+    expect(planAccountantCheckout(input(), comped, COUNTRIES, pilot)).toEqual({ ok: false, code: 'COVERED_BY_GRANT' });
+    expect(planAccountantCheckout(input(), nobody, COUNTRIES, { ILS: null, USD: null })).toEqual({ ok: false, code: 'PRICES_NOT_SET' });
   });
 });

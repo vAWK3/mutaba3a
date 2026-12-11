@@ -528,6 +528,11 @@ const envSchema = z.object({
    */
   ACCOUNTANT_THREADS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1547 (ADR-512, epic MUT-1368): an accountant's client records and numbering ranges belong to their office (their
+   * Business profile). Off: read by the accountant exactly as before (both keys are written either way).
+   */
+  ACCOUNTANT_OFFICE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1060 (epic MUT-1055, ADR-432): the books check (its report routes, `booksCheck` in /v1/me, `checks` on receipts).
    * Ships dark: only "true" turns it on. Off: every books-check route answers 404.
    */
@@ -652,15 +657,7 @@ const envSchema = z.object({
   MALAFAT_SIGN_IN_CLIENT_ID: z.string().min(1).max(64).default('mtb3a'),
   /** MUT-559: the most pending and active accountants one profile may have (stops invite spam). */
   ACCOUNTANTS_PER_PROFILE_MAX: z.coerce.number().int().min(1).max(50).default(5),
-  /**
-   * MUT-565 (ADR-251): the Accountant plan. Off (the default, production until live prices exist): no cap, and
-   * `/v1/me.clientBooks.cap` is null. On: ACCOUNTANT_FREE_CLIENTS client books free, the plan for more. Only "true".
-   */
-  ACCOUNTANT_PLAN: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
-  /** MUT-565: the client books an accountant reads without the plan. */
-  ACCOUNTANT_FREE_CLIENTS: z.coerce.number().int().min(1).max(50).default(3),
-  /** MUT-565: the ceiling with the plan (abuse guard; past it the 4th-client answer says "Contact us"). */
-  ACCOUNTANT_PLAN_MAX_CLIENTS: z.coerce.number().int().min(1).max(1000).default(100),
+  // MUT-1724 (ADR-512 §13.2): ACCOUNTANT_PLAN, ACCOUNTANT_FREE_CLIENTS and ACCOUNTANT_PLAN_MAX_CLIENTS are retired: no client-books cap.
   /**
    * MUT-560 (ADR-247): one-time share links to a period of a profile, opened with a PIN. Off, every share-link route
    * answers 404, so the server can deploy before the portal and phone screens (MUT-561..563). Only "true" turns it on.

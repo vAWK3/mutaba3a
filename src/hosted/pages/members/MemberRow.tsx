@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useLanguage } from '../../../lib/i18n/core';
+import { useTp } from '../../../lib/i18n/plural';
 import type { FirmRole, ProfileMember } from '../../api/client';
 import { InPlaceConfirm, useConfirmStep } from '../../components/InPlaceConfirm';
 import { ErrorIcon } from '../../../components/icons/generated';
@@ -19,14 +20,17 @@ export interface MemberRowProps {
   editable: boolean;
   lastOwner: boolean;
   failure: MemberFailure | null;
+  /** MUT-1551: on an accountant office, how many clients this member manages. */
+  clientCount?: number | null;
   onRole: (member: ProfileMember, role: FirmRole) => void;
   onRemove: (member: ProfileMember) => Promise<boolean>;
   onResend: (member: ProfileMember) => void;
   onRevoke: (member: ProfileMember) => Promise<boolean>;
 }
 
-export function MemberRow({ member, editable, lastOwner, failure, onRole, onRemove, onResend, onRevoke }: MemberRowProps) {
+export function MemberRow({ member, editable, lastOwner, failure, clientCount, onRole, onRemove, onResend, onRevoke }: MemberRowProps) {
   const { t, language } = useLanguage();
+  const tp = useTp();
   const { open, ask, cancel, triggerRef } = useConfirmStep();
   const [busy, setBusy] = useState(false);
   const invited = isInvitation(member);
@@ -51,6 +55,7 @@ export function MemberRow({ member, editable, lastOwner, failure, onRole, onRemo
         </span>
         {invited && <span className="hp-option-sub">{isExpired(member) ? t('hosted.members.invitedExpired') : t('hosted.members.invitedUntil', { date: expires })}</span>}
         {lastOwner && <span className="hp-option-sub">{t('hosted.members.lastOwner')}</span>}
+        {clientCount != null && !invited && <span className="hp-option-sub" data-testid="member-client-count">{tp('hosted.office.clients', clientCount)}</span>}
       </div>
       {!open && (
         <div className="hp-passkey-actions">

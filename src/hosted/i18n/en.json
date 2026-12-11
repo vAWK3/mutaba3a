@@ -27,6 +27,12 @@
     "loadingSlow": "Still loading…"
   },
   "hosted": {
+    "coverageEnding": {
+      "label": "Plan ending",
+      "closing": "The plan covering this profile ends on {date}: the person who created it closed their account",
+      "cancelling": "The plan covering this profile ends on {date}: the person who created it cancelled",
+      "lapsing": "The plan covering this profile ends on {date}: the person who created it has a payment overdue"
+    },
     "localMarker": {
       "text": "Saved on this device only, not on your phone",
       "create": "Create an account",
@@ -44,14 +50,14 @@
         "employees": "Employees",
         "categories": "Categories",
         "members": "Members",
-        "firm": "Firm"
+        "firm": "Team"
       },
       "ownersCount": {
         "one": "Only you",
         "other": "{count} owners"
       },
       "back": "Back",
-      "managedByFirm": "Managed by the firm",
+      "managedByFirm": "Connected to Malafat",
       "gone": "This profile is no longer yours",
       "offline": "Offline",
       "editCategories": "Edit categories",
@@ -368,7 +374,7 @@
           "personal": "Personal",
           "member": "Member"
         },
-        "firm": "Firm"
+        "firm": "Team"
       },
       "attention": "New reply"
     },
@@ -1129,16 +1135,6 @@
         "coOwned": "A profile you share with other owners stays Business.",
         "billTermDays": "0 to 365"
       },
-      "firm": {
-        "title": "Use this profile for a firm",
-        "body": "Tools for running an office's books with its team.",
-        "request": "Request firm features",
-        "requesting": "Sending request…",
-        "requested": "Requested on {date}.",
-        "error": "Your request didn't go through. Try again.",
-        "requestedBy": "Requested by {name} on {date}.",
-        "requestedByYou": "You requested this on {date}."
-      },
       "owners": {
         "title": "Owners",
         "you": "You",
@@ -1750,11 +1746,11 @@
     },
     "firm": {
       "banner": {
-        "text": "Firm features are on for {profile}.",
+        "text": "Team is on for {profile}.",
         "dismiss": "Dismiss"
       },
-      "title": "Firm",
-      "sectionsLabel": "Firm sections"
+      "title": "Team",
+      "sectionsLabel": "Team sections"
     },
     "local": {
       "continueLead": "Or keep your records in this browser, without an account.",
@@ -1948,7 +1944,7 @@
       "mailSubject": "MTB3A billing",
       "welcome": {
         "title": "Your free trial",
-        "headline": "Your 14-day free trial has started",
+        "headline": "Your 30-day free trial has started",
         "endsOn": "It ends on {date}.",
         "pitch": "Add a card now so nothing stops. You won't be charged until {date}.",
         "addCard": "Add a card now (recommended)",
@@ -2356,8 +2352,8 @@
         "vat": "These prices do not include VAT",
         "continueWith": "Continue with {plan}",
         "partners": {
-          "one": "{count} partner",
-          "other": "{count} partners"
+          "one": "{count} co-owner",
+          "other": "{count} co-owners"
         },
         "members": {
           "one": "{count} team member",
@@ -2812,8 +2808,6 @@
         "signups": "Signups",
         "signupsCount": "Signups · {count}",
         "accounts": "Accounts",
-        "firms": "Firms",
-        "firmsCount": "Firms · {count}",
         "you": "Your settings",
         "usage": "Usage",
         "partners": "Partners",
@@ -3027,8 +3021,6 @@
           "SUBMITTER": "Submitter"
         },
         "personal": "Personal",
-        "firm": "Firm",
-        "firmRequested": "Firm requested",
         "billingState": {
           "ACTIVE": "Active",
           "GRACE": "Grace period",
@@ -3142,32 +3134,11 @@
           "label": "Trial up to 90 days",
           "sub": "Their accountant can extend the trial to 90 days.",
           "confirmOff": "{email}'s trial goes back to a 60-day limit."
-        }
-      },
-      "firms": {
-        "listLabel": "Firm requests",
-        "emptyTitle": "No firm requests",
-        "emptyBody": "When an owner asks for firm features, the request shows here.",
-        "requestedBy": "Asked by",
-        "owned": "Their own business profile",
-        "operatorFirm": "Firm with members",
-        "enable": "Enable",
-        "enableWithPasskey": "Enable with passkey",
-        "decline": "Decline",
-        "declineWithPasskey": "Decline with passkey",
-        "ownersLabel": "Owners",
-        "confirmEnable": "{name} gets firm features. Owners: {owners}. Everyone else becomes a bookkeeper.",
-        "confirmEnableOwned": "{name} gets firm features. Its owners stay as they are ({owners}); everyone else becomes a bookkeeper.",
-        "confirmDecline": "{name} stays a regular profile. Its owner can ask again.",
-        "enabled": "Firm features on for {name}",
-        "declined": "Request for {name} declined",
-        "ownersRequired": "Choose at least one owner.",
-        "notMember": "An owner has to be a member of this profile. Read the list again and choose.",
-        "notBusiness": "Only a business profile can get firm features.",
-        "memberStatus": {
-          "ACTIVE": "Active",
-          "DISABLED": "Disabled: can't be an owner",
-          "PENDING_REVIEW": "Waiting for review: can't be an owner"
+        },
+        "team_access": {
+          "label": "Team",
+          "sub": "They can invite people to their businesses with a role.",
+          "confirmOff": "{email} can't invite anyone new."
         }
       },
       "you": {
@@ -3952,6 +3923,7 @@
     "accountantPlan": {
       "name": "Accountant plan · unlimited client books",
       "price": "{price} a month",
+      "line": "Accountant · {price}",
       "country": "Country",
       "pickCountry": "Choose your country",
       "subscribe": "Subscribe",
@@ -4201,8 +4173,8 @@
       "revokeAsk": "Revoke the invitation to {name}?",
       "remove": "Remove",
       "removeAsk": "Remove {name}?",
-      "leave": "Leave firm",
-      "leaveAsk": "Leave this firm?",
+      "leave": "Leave team",
+      "leaveAsk": "Leave this team?",
       "lastOwner": "Last owner",
       "saved": "Saved",
       "undo": "Undo",
@@ -4212,7 +4184,7 @@
         "other": "Too many invitations. Try again in {count} minutes."
       },
       "limit": {
-        "title": "Firm includes {max} members",
+        "title": "This plan includes {max} members",
         "line": "Limit reached: {n} of {max}",
         "revoke": "Revoke an invite"
       }
@@ -5233,7 +5205,8 @@
         "business": "Business",
         "firm": "Firm",
         "starter": "Starter",
-        "freelancer": "Previous plan"
+        "freelancer": "Previous plan",
+        "accountant": "Accountant"
       },
       "starter": {
         "includes": "1 business and your personal profile",
@@ -5306,6 +5279,24 @@
         "invoice": "First invoice issued"
       }
     },
+    "office": {
+      "team": "Team",
+      "setup": {
+        "cta": "Set up your office",
+        "title": "Your office",
+        "save": "Save",
+        "new": "New office",
+        "name": "Office name"
+      },
+      "clients": {
+        "zero": "{count} clients",
+        "one": "{count} client",
+        "two": "{count} clients",
+        "few": "{count} clients",
+        "many": "{count} clients",
+        "other": "{count} clients"
+      }
+    },
     "desk": {
       "add": "Add client",
       "filters": {
@@ -5323,7 +5314,19 @@
         "active": "Active",
         "ended": "No longer shared"
       },
+      "manager": {
+        "label": "Clients",
+        "mine": "My clients",
+        "all": "All clients",
+        "partners": "Partners",
+        "reassign": "Move clients",
+        "from": "From",
+        "to": "To",
+        "apply": "Move",
+        "moved": "{count} moved"
+      },
       "cols": {
+        "manager": "Manager",
         "customer": "Client",
         "state": "State",
         "receipts": "Receipts",

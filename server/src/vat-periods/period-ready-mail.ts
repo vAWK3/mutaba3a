@@ -1,3 +1,4 @@
+import { routedAccountantsOf } from '../accountants/alert-routing.js';
 import { mailOffToken } from '../email/mail-off-token.js';
 import type { Mailer } from '../email/ports.js';
 import { mailWanted, unsubscribeHeaders } from '../email/unsubscribe.js';
@@ -29,8 +30,9 @@ export async function notifyAccountantsPeriodReady(deps: PeriodReadyMailDeps, or
   try {
     const period = vatPackFor(country).vat.periods.fromKey(periodKey);
     if (!period) return;
-    const grants = (await deps.store.accountantGrants.listByOrganization(organization.id)).filter((g) => g.status === 'ACTIVE' && g.accountantUserId !== null);
-    if (grants.length === 0) return;
+    // MUT-1550: an office's client reaches its account manager, else the office owners; otherwise the grant's holder.
+    const recipients = await routedAccountantsOf(deps.store, organization.id);
+    if (recipients.length === 0) return;
     const [counts] = await deps.store.reminders.periodCounts(organization.id, [period]);
     const origin = deps.portalOrigin.replace(/\/+$/, '');
     const from = `${period.year}-${pad(period.firstMonth)}`;
@@ -42,8 +44,8 @@ export async function notifyAccountantsPeriodReady(deps: PeriodReadyMailDeps, or
     } catch {
       day = todayIn('UTC', at);
     }
-    for (const grant of grants) {
-      const accountant = await deps.store.users.getById(grant.accountantUserId!);
+    for (const recipient of recipients) {
+      const accountant = await deps.store.users.getById(recipient.userId);
       if (!accountant || accountant.status !== 'ACTIVE' || !mailWanted(accountant.mailPrefs, 'accountantNotices')) continue;
       const result = await deps.mailer.send({
         to: accountant.email,
@@ -61,6 +63,7 @@ export async function notifyAccountantsPeriodReady(deps: PeriodReadyMailDeps, or
         idempotencyKey: `period-ready:${organization.id}:${periodKey}:${accountant.id}:${day}`,
       });
       if (result.status !== 'sent') deps.logger.info({ template: 'period-ready', outcome: result.status }, 'period ready mail not sent');
+      else deps.logger.info({ event: 'client_alert_routed', kind: 'period_ready', to: recipient.to }, 'client_alert_routed');
     }
   } catch (err) {
     deps.logger.error({ err, template: 'period-ready' }, 'period ready mail failed');

@@ -1,5 +1,6 @@
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
+import { isBusinessProfile } from '../personal-profile.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { ListVendorsQuerySchema, VendorSuggestionListSchema } from '../schemas.js';
 import { serializeVendorSuggestion } from '../serializers.js';
@@ -32,7 +33,7 @@ export function vendorRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const { organization } = sessionAuth(c);
       const { q, limit } = c.req.valid('query');
       const hits = await store.vendors.search(organization.id, q ?? '', limit);
-      const firm = organization.firmEnabledAt !== null;
+      const firm = isBusinessProfile(organization);
       return c.json({ items: hits.map((hit) => serializeVendorSuggestion(hit, firm)) }, 200);
     },
   );

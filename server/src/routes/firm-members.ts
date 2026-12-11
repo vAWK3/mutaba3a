@@ -8,7 +8,6 @@ import { defaultDisplayName } from '../auth/self-service.js';
 import { isSamePortalOrigin, requestClientIp, sessionDigest } from '../auth/sessions.js';
 import { normalizeEmail, type PasswordHasher } from '../auth/users.js';
 import { nextPlanFor, planLimitError } from '../billing/plan-limit.js';
-import { LIMITED_PLANS } from '../billing/plan-limits.js';
 import { limitsOf } from '../billing/plan-limits-store.js';
 import type { Mailer } from '../email/ports.js';
 import { ApiError } from '../errors.js';
@@ -18,7 +17,8 @@ import {
   invitationDeadState,
   MEMBER_REMOVED_ACTION,
   MEMBER_ROLE_CHANGED_ACTION,
-  teamRefusal,
+  teamGateReason,
+  type TeamGateReason,
 } from '../firm.js';
 import { idempotent } from '../idempotency.js';
 import type { CurrentTerms } from '../legal.js';
@@ -30,6 +30,7 @@ import { ClientReleaseSchema, CurrencySchema, ErrorEnvelopeSchema, NewPasswordSc
 import { staleTerms, termsAcceptanceOf } from '../terms-acceptance.js';
 import { isValidTimezone } from '../dates.js';
 import { payerPlanOf } from '../usage/plan-of.js';
+import { stockLimitOf } from '../usage/caps.js';
 import { PERSON } from './security.js';
 
 /**
@@ -140,6 +141,22 @@ function teamConflict(refusal: { kind: 'not_firm' } | { kind: 'managed_in_malafa
     : new ApiError('CONFLICT', 'This profile has no team features', { reason: 'NOT_FIRM' });
 }
 
+/** MUT-959: the route's answer for `teamGateReason`: 403 when the owner lacks `team_access`, 409 otherwise. */
+function teamGateError(reason: TeamGateReason): ApiError {
+  switch (reason) {
+    case 'TEAM_ACCESS_REQUIRED':
+      return new ApiError('TEAM_ACCESS_REQUIRED', 'This profile’s owner doesn’t have team access', { reason });
+    case 'PERSONAL_PROFILE':
+      return new ApiError('CONFLICT', 'A personal profile has no members', { reason });
+    case 'NOT_BUSINESS':
+      return new ApiError('CONFLICT', 'Only a Business profile has members', { reason });
+    case 'MANAGED_IN_MALAFAT':
+      return teamConflict({ kind: 'managed_in_malafat' });
+    case 'NOT_FIRM':
+      return teamConflict({ kind: 'not_firm' });
+  }
+}
+
 export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<AppEnv> {
   const { store, settings, passwordHasher, ipLimiter, ownerLimiter, firmLimiter, terms, mailer, logger } = options;
   const app = new OpenAPIHono<AppEnv>();
@@ -147,19 +164,18 @@ export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<A
   /** The selected firm and its OWNER: team features on and not Malafat's roster, then the role. */
   function ownerOf(c: Context<AppEnv>): SessionAuth {
     const auth = sessionAuth(c);
-    const team = teamRefusal(auth.organization);
-    if (team) throw teamConflict(team);
+    const gate = teamGateReason(auth.organization);
+    if (gate) throw teamGateError(gate);
     if (auth.access !== 'member' || auth.firmRole !== 'OWNER') {
       throw auth.firmRole ? roleNotPermitted(auth.firmRole, { domain: 'members' }) : new ApiError('ROLE_NOT_PERMITTED', 'Only the firm’s owners manage its members', { domain: 'members', role: null });
     }
     return auth;
   }
 
-  /** The plan's staff seats for this firm: its payer's `members` limit, or null where no plan row applies (Malafat, no plan). */
+  /** The plan's staff seats for this firm: its payer's `members` limit (Malafat: Firm's, MUT-1722), or null where no plan row applies. */
   async function seatsOf(organization: Organization, now: Date): Promise<{ cap: number | null; plan: Awaited<ReturnType<typeof payerPlanOf>> }> {
     const plan = await payerPlanOf(store, organization, now);
-    const limited = (LIMITED_PLANS as readonly string[]).includes(plan);
-    return { plan, cap: limited ? (await limitsOf(store, now))[plan as (typeof LIMITED_PLANS)[number]].members : null };
+    return { plan, cap: stockLimitOf(plan, 'members', await limitsOf(store, now)) };
   }
 
   /** Both budgets are spent by every attempt, a refused one included. */
@@ -238,8 +254,8 @@ export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<A
       request: { body: jsonBody(InviteRequestSchema) },
       responses: {
         202: { description: 'Sent (or nothing to send)', content: { 'application/json': { schema: InviteSentSchema } } },
-        403: errorResponse('ROLE_NOT_PERMITTED { domain: members }: not the firm’s OWNER'),
-        409: errorResponse('PLAN_LIMIT { limit: members }; CONFLICT reason NOT_FIRM or MANAGED_IN_MALAFAT'),
+        403: errorResponse('ROLE_NOT_PERMITTED { domain: members }: not the firm’s OWNER; TEAM_ACCESS_REQUIRED: the owner lacks team access'),
+        409: errorResponse('PLAN_LIMIT { limit: members }; CONFLICT reason NOT_FIRM, PERSONAL_PROFILE, NOT_BUSINESS or MANAGED_IN_MALAFAT'),
         422: errorResponse('Validation failed'),
         429: errorResponse('RATE_LIMITED'),
       },
@@ -285,9 +301,9 @@ export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<A
       request: { params: InvitationParamSchema },
       responses: {
         202: { description: 'Sent', content: { 'application/json': { schema: InviteSentSchema } } },
-        403: errorResponse('ROLE_NOT_PERMITTED { domain: members }'),
+        403: errorResponse('ROLE_NOT_PERMITTED { domain: members }; TEAM_ACCESS_REQUIRED: the owner lacks team access'),
         404: errorResponse('No pending invitation with that id on this firm'),
-        409: errorResponse('PLAN_LIMIT { limit: members }; CONFLICT reason NOT_FIRM or MANAGED_IN_MALAFAT'),
+        409: errorResponse('PLAN_LIMIT { limit: members }; CONFLICT reason NOT_FIRM, PERSONAL_PROFILE, NOT_BUSINESS or MANAGED_IN_MALAFAT'),
         429: errorResponse('RATE_LIMITED'),
       },
     }),
@@ -324,9 +340,9 @@ export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<A
       request: { params: InvitationParamSchema },
       responses: {
         204: { description: 'Withdrawn' },
-        403: errorResponse('ROLE_NOT_PERMITTED { domain: members }'),
+        403: errorResponse('ROLE_NOT_PERMITTED { domain: members }; TEAM_ACCESS_REQUIRED: the owner lacks team access'),
         404: errorResponse('No pending invitation with that id on this firm'),
-        409: errorResponse('CONFLICT reason NOT_FIRM or MANAGED_IN_MALAFAT'),
+        409: errorResponse('CONFLICT reason NOT_FIRM, PERSONAL_PROFILE, NOT_BUSINESS or MANAGED_IN_MALAFAT'),
       },
     }),
     async (c) => {
@@ -355,9 +371,9 @@ export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<A
       request: { params: MemberParamSchema, body: jsonBody(SetMemberRoleRequestSchema) },
       responses: {
         200: { description: 'The member’s role now', content: { 'application/json': { schema: MemberRoleSchema } } },
-        403: errorResponse('ROLE_NOT_PERMITTED { domain: members }'),
+        403: errorResponse('ROLE_NOT_PERMITTED { domain: members }; TEAM_ACCESS_REQUIRED: the owner lacks team access'),
         404: errorResponse('Not a member of this firm'),
-        409: errorResponse('CONFLICT reason LAST_OWNER, CREATOR, NOT_FIRM or MANAGED_IN_MALAFAT'),
+        409: errorResponse('CONFLICT reason LAST_OWNER, CREATOR, NOT_FIRM, PERSONAL_PROFILE, NOT_BUSINESS or MANAGED_IN_MALAFAT'),
       },
     }),
     async (c) => {
@@ -388,9 +404,9 @@ export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<A
       request: { params: MemberParamSchema },
       responses: {
         204: { description: 'Removed' },
-        403: errorResponse('ROLE_NOT_PERMITTED { domain: members }'),
+        403: errorResponse('ROLE_NOT_PERMITTED { domain: members }; TEAM_ACCESS_REQUIRED: the owner lacks team access'),
         404: errorResponse('Not a member of this firm'),
-        409: errorResponse('CONFLICT reason LAST_OWNER, CREATOR, NOT_FIRM or MANAGED_IN_MALAFAT'),
+        409: errorResponse('CONFLICT reason LAST_OWNER, CREATOR, NOT_FIRM, PERSONAL_PROFILE, NOT_BUSINESS or MANAGED_IN_MALAFAT'),
       },
     }),
     async (c) => {
@@ -521,7 +537,7 @@ export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<A
             : { 204: { description: 'Declined' } }),
           403: errorResponse('INVITE_EMAIL_MISMATCH'),
           404: errorResponse('No such invitation'),
-          409: errorResponse('CONFLICT reason NOT_FIRM or MANAGED_IN_MALAFAT'),
+          409: errorResponse('CONFLICT reason NOT_FIRM, PERSONAL_PROFILE, NOT_BUSINESS or MANAGED_IN_MALAFAT'),
           410: errorResponse('SETUP_LINK_UNUSABLE — details.state is expired, used or revoked'),
         },
       }),

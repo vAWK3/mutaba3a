@@ -74,7 +74,7 @@ export interface ExpenseDrawerProps {
    * same drawer uploads them there. Without it, the new-expense drawer offers no receipts.
    */
   onCreated?: (expenseId: string) => void;
-  /** MUT-302: the profile is a firm (`profile.firm`), so the form shows the VAT row and saves its VAT. */
+  /** MUT-302, MUT-960: a business profile (`profile.business`), so the form shows the VAT row and saves its VAT. */
   firm?: boolean;
   /** MUT-1419: the person already chose Type it on the empty page's ways, so the drawer opens on its form, not on the ways again. */
   startTyping?: boolean;
@@ -247,7 +247,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
           amount: formatDecimal(body.amount, body.currency, language),
           profileName: profile?.name ?? '',
           profileId,
-          firm: firm || profile?.firm === true,
+          firm: profile?.firm === true,
           send: ({ keepalive }) => createMutation.mutateAsync({ body, idempotencyKey, keepalive }),
         });
         if (held.outcome === 'undone') return;

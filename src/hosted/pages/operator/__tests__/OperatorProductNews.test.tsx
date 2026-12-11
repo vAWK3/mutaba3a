@@ -39,7 +39,6 @@ function portal(data: ProductNewsList | Response, extra: Parameters<typeof stubA
   const api = stubApi({
     'GET /v1/me': () => ok(operator()),
     'GET /v1/operator/signup-reviews': () => ok({ data: [], nextCursor: null, stepUpUntil: null }),
-    'GET /v1/operator/firm-requests': () => ok({ data: [], nextCursor: null, stepUpUntil: null }),
     'GET /v1/operator/product-news': () => (data instanceof Response ? data : ok(data)),
     ...extra,
   });

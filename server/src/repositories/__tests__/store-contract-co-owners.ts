@@ -129,7 +129,7 @@ export function describeLedgerStoreCoOwnersContract(name: string, makeStore: () 
     it('keeps every owner OWNER when firm features are enabled', async () => {
       const { store, creator, partner, profile } = await sharedProfile(await makeStore());
       await store.memberships.grantOwner(partner.id, profile.id, at(2), MAX, granted(partner.id, profile.id));
-      expect(await store.organizations.setFirm(profile.id, { enabled: true, ownerUserIds: [] }, at(3), { actorId: null, requestId: null })).toMatchObject({ kind: 'updated', changed: true });
+      expect(await store.organizations.setTeam(profile.id, { enabled: true, ownerUserIds: [] }, at(3), { actorId: null, requestId: null })).toMatchObject({ kind: 'updated', changed: true });
       expect((await store.memberships.find(creator.id, profile.id))!.role).toBe('OWNER');
       expect((await store.memberships.find(partner.id, profile.id))!.role).toBe('OWNER');
     });
@@ -158,7 +158,7 @@ export function describeLedgerStoreCoOwnersContract(name: string, makeStore: () 
     it('never removes firm staff, and staff can neither leave as an owner nor be removed as one', async () => {
       const { store, creator, partner, profile } = await sharedProfile(await makeStore());
       await store.memberships.grantOwner(partner.id, profile.id, at(2), MAX, granted(partner.id, profile.id));
-      await store.organizations.setFirm(profile.id, { enabled: true, ownerUserIds: [] }, at(3), { actorId: null, requestId: null });
+      await store.organizations.setTeam(profile.id, { enabled: true, ownerUserIds: [] }, at(3), { actorId: null, requestId: null });
       const bookkeeper = (await store.users.create(userInput('Rami'))).user;
       expect((await store.memberships.grant(bookkeeper.id, profile.id, at(4))).membership.role).toBe('BOOKKEEPER');
       const remove = (actorId: string) => store.memberships.removeOwner({ organizationId: profile.id, userId: bookkeeper.id, actorId, at: at(5), requestId: null });
@@ -172,10 +172,10 @@ export function describeLedgerStoreCoOwnersContract(name: string, makeStore: () 
     it('keeps staff BOOKKEEPER and owners OWNER when firm features are turned off again', async () => {
       const { store, creator, partner, profile } = await sharedProfile(await makeStore());
       await store.memberships.grantOwner(partner.id, profile.id, at(2), MAX, granted(partner.id, profile.id));
-      await store.organizations.setFirm(profile.id, { enabled: true, ownerUserIds: [] }, at(3), { actorId: null, requestId: null });
+      await store.organizations.setTeam(profile.id, { enabled: true, ownerUserIds: [] }, at(3), { actorId: null, requestId: null });
       const bookkeeper = (await store.users.create(userInput('Rami'))).user;
       await store.memberships.grant(bookkeeper.id, profile.id, at(4));
-      await store.organizations.setFirm(profile.id, { enabled: false }, at(5), { actorId: null, requestId: null });
+      await store.organizations.setTeam(profile.id, { enabled: false }, at(5), { actorId: null, requestId: null });
       expect((await store.memberships.find(creator.id, profile.id))!.role).toBe('OWNER');
       expect((await store.memberships.find(partner.id, profile.id))!.role).toBe('OWNER');
       // With firm features off a new membership would default to OWNER, which ownsProfile reads: staff must not become owners.
@@ -201,7 +201,7 @@ export function describeLedgerStoreCoOwnersContract(name: string, makeStore: () 
 
     it('refuses an OWNER grant to a member who holds another role (eng review D7)', async () => {
       const { store, partner, profile } = await sharedProfile(await makeStore());
-      await store.organizations.setFirm(profile.id, { enabled: true, ownerUserIds: [] }, at(2), { actorId: null, requestId: null });
+      await store.organizations.setTeam(profile.id, { enabled: true, ownerUserIds: [] }, at(2), { actorId: null, requestId: null });
       // MUT-300: a plain grant into a firm lands as BOOKKEEPER (the only way to plant one before MUT-306).
       const { membership } = await store.memberships.grant(partner.id, profile.id, at(3));
       expect(membership.role).toBe('BOOKKEEPER');

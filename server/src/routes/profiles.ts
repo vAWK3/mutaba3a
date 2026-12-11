@@ -12,7 +12,6 @@ import { ifMatch } from '../if-match.js';
 import type { LedgerStore, MembershipRecord, Organization, UserRecord } from '../repositories/ports.js';
 import {
   CreateProfileRequestSchema,
-  FirmRequestResponseSchema,
   HostedProfileSchema,
   IfMatchHeaderSchema,
   ProfileIdParamSchema,
@@ -24,9 +23,10 @@ import {
   UpdateProfileResponseSchema,
 } from '../schemas.js';
 import { customersPayByTransferOf, hostedProfileFor } from '../serializers.js';
+import { withOwnerTeamAccessOne } from '../firm.js';
 import { checkedBankCode, checkedLabel } from '../payment-accounts/rules.js';
 import { assertBusinessDetailsOn, checkedNewTransfer } from '../payment-accounts/transfer.js';
-import { businessCapFor, creatorOwnerCap } from '../billing/owner-cap.js';
+import { businessCapFor, profileOwnerCap } from '../billing/owner-cap.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
 
 /**
@@ -43,7 +43,6 @@ export const PROFILE_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new 
   'POST /v1/profiles',
   'PATCH /v1/profiles/:profileId',
   'GET /v1/profiles/:profileId/type-change',
-  'POST /v1/profiles/:profileId/firm-request',
   'DELETE /v1/profiles/:profileId/owners/:userId',
 ]);
 
@@ -84,8 +83,9 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       invitesAt ? store.ownerInvites.listFor([organization.id]) : null,
     ]);
     // MUT-704: the creator's plan decides how many owners the business may have (the legacy cap off the flag).
-    const planOwnerCap = profileOwnerOf(organization) === user.id ? (await creatorOwnerCap(store, user.id, invitesAt ?? new Date())).cap : null;
-    const profile = hostedProfileFor(organization, null, user.id, membership, owners, logoIds.has(organization.id), invites && invitesAt ? { rows: invites, at: invitesAt } : null, planOwnerCap);
+    const planOwnerCap = profileOwnerOf(organization) === user.id ? (await profileOwnerCap(store, organization, user.id, invitesAt ?? new Date())).cap : null;
+    // MUT-959: the owner's `team_access` (the profile's `team`).
+    const profile = hostedProfileFor(await withOwnerTeamAccessOne(store, organization), null, user.id, membership, owners, logoIds.has(organization.id), invites && invitesAt ? { rows: invites, at: invitesAt } : null, planOwnerCap);
     // MUT-1606 (ADR-488): the transfer answer, while BUSINESS_DETAILS is on.
     return businessDetails ? { ...profile, customersPayByTransfer: customersPayByTransferOf(organization) } : profile;
   }
@@ -129,7 +129,8 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       // MUT-734: the paid plans' counts too, with PAID_BUSINESS_CAPS on (MUT-834: one helper, shared with the handover).
       const businessCap = body.carriedOver ? null : await businessCapFor(store, user.id, now);
       if (businessCap) {
-        const businesses = (await store.organizations.countOwnedBy(user.id)) - 1;
+        // MUT-1722: a Malafat-covered business never counts.
+        const businesses = (await store.organizations.countOwnedBy(user.id)) - 1 - businessCap.uncounted;
         if (businesses >= businessCap.cap) throw planLimitError({ limit: 'businesses', plan: businessCap.plan, nextPlan: nextPlanFor(businessCap.plan), canUpgrade: c.get('planCheckout'), used: businesses, cap: businessCap.cap });
       }
       const cap = ownedProfileCap(c);
@@ -247,41 +248,6 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
 
   app.openapi(
     createRoute({
-      method: 'post',
-      path: '/v1/profiles/{profileId}/firm-request',
-      tags: ['Profiles'],
-      summary: 'Ask for firm features on a Business profile you own',
-      description:
-        'MUT-300 (ADR-099): records the request for an operator, who turns firm features on in place: the profile stays yours. Idempotent: a repeat answers with the first request. Refused on your built-in personal profile (409 CONFLICT, details.reason PERSONAL_PROFILE), on a profile typed PERSONAL (NOT_BUSINESS) and once firm features are on (ALREADY_FIRM).',
-      security: SESSION_ONLY,
-      middleware: [identityIdempotent(store, 'profiles.firmRequest')] as const,
-      request: { params: ProfileIdParamSchema, headers: IdempotencyHeaderSchema },
-      responses: {
-        202: { description: 'Requested (now or earlier)', content: { 'application/json': { schema: FirmRequestResponseSchema } } },
-        ...notFoundResponse,
-        ...conflictResponse,
-        ...errorResponses,
-        ...forbiddenResponse,
-      },
-    }),
-    async (c) => {
-      const { user } = c.get('identity');
-      const current = await ownedBy(user, c.req.valid('param').profileId);
-      if (current.personalOwnerUserId) {
-        throw new ApiError('CONFLICT', 'Your built-in personal profile can’t have firm features; create a Business profile for your firm', { reason: 'PERSONAL_PROFILE' });
-      }
-      if (profileTypeOf(current) !== 'BUSINESS') {
-        throw new ApiError('CONFLICT', 'Firm features are for Business profiles; change this profile’s type first', { reason: 'NOT_BUSINESS' });
-      }
-      const result = await store.organizations.requestFirm(current.id, user.id, c.get('now')(), { actorId: user.id, requestId: c.get('requestId') });
-      if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'Profile not found');
-      if (result.kind === 'already_firm') throw new ApiError('CONFLICT', 'Firm features are already on for this profile', { reason: 'ALREADY_FIRM' });
-      return c.json({ firmRequest: { requestedAt: result.organization.firmRequestedAt!.toISOString() } }, 202);
-    },
-  );
-
-  app.openapi(
-    createRoute({
       method: 'delete',
       path: '/v1/profiles/{profileId}/owners/{userId}',
       tags: ['Profiles'],
@@ -331,7 +297,7 @@ function coOwned(): ApiError {
   return new ApiError('CONFLICT', 'A profile you share with other owners stays Business', { reason: 'CO_OWNED' });
 }
 
-/** MUT-1296 (ADR-457): "We issue invoices in another system" belongs to a Business profile (firm-request's reason). */
+/** MUT-1296 (ADR-457): "We issue invoices in another system" belongs to a Business profile. */
 /** MUT-1468: bills, and so their default due days, are a Business profile's. */
 function notBusinessForBills(): ApiError {
   return new ApiError('CONFLICT', 'Only a Business profile has bills', { reason: 'NOT_BUSINESS' });

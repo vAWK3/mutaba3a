@@ -362,7 +362,7 @@ import { createdAtCursorOf, isBeforeCursor, isBeforeMoneyDateCursor, mergeByMone
 import { allocationStateOf } from '../payments/allocation-state.js';
 import { isBusinessProfile, issuesElsewhereWrite, payByTransferWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, ownsProfile, profileOwnerOf, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
 import { grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
-import { firmAuditRow, firmEnableRefusal, firmOwnersOf, firmUnchanged, invitationDeadState, isLiveInvitation, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, teamRefusal } from '../firm.js';
+import { firmAuditRow, invitationDeadState, isLiveInvitation, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, TEAM_SWITCH_GRANTED_BY, teamEnableRefusal, teamOwnersOf, teamRefusal } from '../firm.js';
 import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerCapOf, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
 import { membershipRoleOf } from '../malafat-members.js';
 import { resolveClaim } from './idempotency-claim.js';
@@ -386,6 +386,7 @@ import { blocksCancel, paymentRequestFacts, referringToRequest, type PaymentRequ
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference, type DueReceivableInput } from '../issuing/documents-due.js';
 import { numberGaps } from '../issuing/gaps.js';
 import { DOC_TYPE_RANK, SIGN_IMAGE_SLOT, type DealerType } from '../issuing/types.js';
+import { pickOffice } from '../accountants/office.js';
 
 /**
  * Bumped whenever a field below changes shape; the portal's local-mode migrations (Phase B) key off it.
@@ -424,8 +425,11 @@ import { DOC_TYPE_RANK, SIGN_IMAGE_SLOT, type DealerType } from '../issuing/type
  * 33 (MUT-1621): `custs` gained `kind` and `contactName`.
  * 34 (MUT-1443, ADR-493): a new `cheques` map; `recs` gained an optional `bouncedChequeId`.
  * 35 (MUT-1639, ADR-501): `paymentAccounts` gained `issuer`.
+ * 36 (MUT-1654): `people` gained `booksCheckWindow`.
+ * 37 (MUT-960, ADR-512): `orgs` lost `firmEnabledAt`, `firmRequestedAt` and `firmRequestedByUserId` (the firm flag and
+ *    its request are retired), so a build that still reads them refuses a newer file instead of misreading it.
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 36;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 37;
 
 /**
  * The business-data half of a `MemoryLedgerStore`'s fields (MUT-286) — every
@@ -703,7 +707,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (input.personalOwnerUserId && !this.people.has(input.personalOwnerUserId)) {
         throw new ForeignKeyViolation('organizations.personalOwnerUserId');
       }
-      const org: Organization = { id: randomUUID(), ...input, personalOwnerUserId: input.personalOwnerUserId ?? null, ownerUserId: null, profileType: null, version: 1, firmEnabledAt: null, firmRequestedAt: null, firmRequestedByUserId: null, memberSyncAt: null, ...addressColumnsFor(null), createdAt: new Date() };
+      const org: Organization = { id: randomUUID(), ...input, personalOwnerUserId: input.personalOwnerUserId ?? null, ownerUserId: null, profileType: null, version: 1, memberSyncAt: null, ...addressColumnsFor(null), createdAt: new Date() };
       this.orgs.set(org.id, org);
       return { ...org };
     },
@@ -718,7 +722,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const { at, address, issuesInvoicesElsewhere, customersPayByTransfer, transferAccount, ...fields } = input;
       // MUT-1296: written only when on (the requireApproval precedent), so the local snapshot's shape and version stay.
       // MUT-1606: the transfer answer likewise, only once answered (absent reads null).
-      const organization: Organization = { id: randomUUID(), ...fields, ...addressColumnsFor(address), ...(issuesInvoicesElsewhere === true ? { issuesInvoicesElsewhere: true } : {}), ...(typeof customersPayByTransfer === 'boolean' ? { customersPayByTransfer } : {}), personalOwnerUserId: null, ownerUserId, version: 1, firmEnabledAt: null, firmRequestedAt: null, firmRequestedByUserId: null, memberSyncAt: null, createdAt: at };
+      const organization: Organization = { id: randomUUID(), ...fields, ...addressColumnsFor(address), ...(issuesInvoicesElsewhere === true ? { issuesInvoicesElsewhere: true } : {}), ...(typeof customersPayByTransfer === 'boolean' ? { customersPayByTransfer } : {}), personalOwnerUserId: null, ownerUserId, version: 1, memberSyncAt: null, createdAt: at };
       if (typeof customersPayByTransfer === 'boolean' && fields.profileType !== 'BUSINESS') throw new StateConflict('organizations', 'only a business profile answers how its customers pay');
       const membership: MembershipRecord = { userId: ownerUserId, organizationId: organization.id, role: 'OWNER', createdAt: at };
       this.orgs.set(organization.id, organization);
@@ -781,32 +785,26 @@ export class MemoryLedgerStore implements LedgerStore {
       return { kind: 'updated', record: { ...org }, typeChange: typeChange?.impact ?? null };
     },
     typeChangeImpact: async (id) => this.typeChangeImpactOf(id),
-    requestFirm: async (id, userId, at, audit) => {
+    setTeam: async (id, input, at, audit) => {
       const org = this.orgs.get(id);
       if (!org) return { kind: 'not_found' };
-      if (org.firmEnabledAt) return { kind: 'already_firm' };
-      if (org.firmRequestedAt) return { kind: 'requested', organization: { ...org }, created: false };
-      if (!this.people.has(userId)) throw new ForeignKeyViolation('organizations.firmRequestedByUserId');
-      Object.assign(org, { firmRequestedAt: at, firmRequestedByUserId: userId });
-      await this.audit.append(firmAuditRow(id, 'firm.requested', audit));
-      return { kind: 'requested', organization: { ...org }, created: true };
-    },
-    setFirm: async (id, input, at, audit) => {
-      const org = this.orgs.get(id);
-      if (!org) return { kind: 'not_found' };
-      if (firmUnchanged(org, input)) return { kind: 'updated', organization: { ...org }, changed: false };
+      const owner = profileOwnerOf(org);
+      const members = [...this.members.values()].filter((m) => m.organizationId === id);
+      const refusal = input.enabled ? teamEnableRefusal(org, input.ownerUserIds, new Set(members.map((m) => m.userId))) : null;
+      if (refusal) return refusal;
+      // An owned profile's team is its owner's `team_access`; an operator firm always has one (firm.ts `teamFeaturesOn`).
+      const grant = owner ? this.featureGrants.get(`${owner}:team_access`) : undefined;
+      const held = grant !== undefined && grant.revokedAt === null;
+      if (owner ? held === input.enabled : !input.enabled) return { kind: 'updated', organization: { ...org }, changed: false };
       if (!input.enabled) {
-        Object.assign(org, { firmEnabledAt: null, version: org.version + 1 });
+        grant!.revokedAt = at;
         await this.audit.append(firmAuditRow(id, 'firm.disabled', audit));
         return { kind: 'updated', organization: { ...org }, changed: true };
       }
-      const members = [...this.members.values()].filter((m) => m.organizationId === id);
-      const refusal = firmEnableRefusal(org, input.ownerUserIds, new Set(members.map((m) => m.userId)));
-      if (refusal) return refusal;
       // MUT-373: an owned profile's co-owners stay OWNER.
-      const owners = firmOwnersOf(org, input.ownerUserIds, members.filter((m) => m.role === 'OWNER').map((m) => m.userId));
+      const owners = teamOwnersOf(org, input.ownerUserIds, members.filter((m) => m.role === 'OWNER').map((m) => m.userId));
       for (const m of members) m.role = owners.includes(m.userId) ? 'OWNER' : 'BOOKKEEPER';
-      Object.assign(org, { firmEnabledAt: at, firmRequestedAt: null, firmRequestedByUserId: null, version: org.version + 1 });
+      if (owner) this.featureGrants.set(`${owner}:team_access`, { userId: owner, feature: 'team_access', grantedBy: TEAM_SWITCH_GRANTED_BY, grantedAt: at, revokedAt: null });
       await this.audit.append(firmAuditRow(id, 'firm.enabled', audit, { ownerUserIds: owners }));
       return { kind: 'updated', organization: { ...org }, changed: true };
     },
@@ -839,19 +837,6 @@ export class MemoryLedgerStore implements LedgerStore {
       org.closedThroughMonth = watermarkAfterReopen(month);
       await this.audit.append(closeAuditRow(id, 'period.reopened', audit, { month, reason }));
       return { kind: 'reopened', organization: { ...org } };
-    },
-    declineFirmRequest: async (id, _at, audit) => {
-      const org = this.orgs.get(id);
-      if (!org?.firmRequestedAt) return { kind: 'not_found' };
-      Object.assign(org, { firmRequestedAt: null, firmRequestedByUserId: null });
-      await this.audit.append(firmAuditRow(id, 'firm.request_declined', audit));
-      return { kind: 'declined', organization: { ...org } };
-    },
-    listFirmRequests: async (page) => {
-      // The keyset runs on (firmRequestedAt, id): `paginate` reads it as createdAt, then the rows go back as they are.
-      const pending = [...this.orgs.values()].filter((o) => o.firmRequestedAt && !o.firmEnabledAt);
-      const keyed = paginate(pending.map((o) => ({ id: o.id, createdAt: o.firmRequestedAt! })), page);
-      return { items: keyed.items.map((k) => ({ ...this.orgs.get(k.id)! })), nextCursor: keyed.nextCursor };
     },
   };
 
@@ -1223,6 +1208,23 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-306: firm invitations. Every method is synchronous inside, so each is one step, like the Postgres transaction under the firm's lock. */
   private readonly firmInvitationMap = new Map<string, FirmInvitationRecord>();
 
+  /** MUT-959: the organization as the team gate reads it: with its owner's `team_access`, read synchronously (no await between check and write). */
+  private teamOrg(organizationId: string): (Organization & { ownerTeamAccess: boolean }) | undefined {
+    const organization = this.orgs.get(organizationId);
+    if (!organization) return undefined;
+    const owner = organization.ownerUserId;
+    const holds = owner !== null && [...this.featureGrants.values()].some((g) => g.userId === owner && g.feature === 'team_access' && g.revokedAt === null);
+    return { ...organization, ownerTeamAccess: holds };
+  }
+
+  /** MUT-960: a store grant's role (firm.ts `roleForNewMembership`); OWNER for an unknown profile (the insert refuses it). */
+  private newMemberRole(organizationId: string): MembershipRole {
+    const organization = this.teamOrg(organizationId);
+    if (!organization) return 'OWNER';
+    const roles = [...this.members.values()].filter((m) => m.organizationId === organizationId).map((m) => m.role);
+    return roleForNewMembership(organization, roles);
+  }
+
   /** The firm's staff seats in use at `at` (firm.ts `staffSeatsUsed`). */
   private staffSeatsOf(organizationId: string, at: Date, exceptInvitationId: string | null = null): number {
     const roles = [...this.members.values()].filter((m) => m.organizationId === organizationId).map((m) => m.role);
@@ -1232,7 +1234,7 @@ export class MemoryLedgerStore implements LedgerStore {
 
   readonly firmInvitations: FirmInvitationRepository = {
     create: async (input) => {
-      const organization = this.orgs.get(input.organizationId);
+      const organization = this.teamOrg(input.organizationId);
       if (!organization) return { kind: 'not_found' };
       const team = teamRefusal(organization);
       if (team) return team;
@@ -1258,7 +1260,7 @@ export class MemoryLedgerStore implements LedgerStore {
       return { kind: 'created', invitation: { ...invitation } };
     },
     resend: async (input) => {
-      const organization = this.orgs.get(input.organizationId);
+      const organization = this.teamOrg(input.organizationId);
       const invitation = this.firmInvitationMap.get(input.invitationId);
       if (!organization || !invitation || invitation.organizationId !== input.organizationId || invitation.status !== 'PENDING') return { kind: 'not_found' };
       const team = teamRefusal(organization);
@@ -1290,7 +1292,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (person.email !== invitation.email) return { kind: 'email_mismatch' };
       const dead = invitationDeadState(invitation, at);
       if (dead) return { kind: 'unusable', state: dead };
-      const organization = this.orgs.get(invitation.organizationId);
+      const organization = this.teamOrg(invitation.organizationId);
       if (!organization) return { kind: 'not_found' };
       if (decision === 'decline') {
         Object.assign(invitation, { status: 'DECLINED', decidedAt: at, decidedByUserId: userId });
@@ -1341,7 +1343,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if ([...this.accountantGrantMap.values()].some((g) => g.tokenDigest === input.tokenDigest)) throw new UniqueViolation('accountant_grants.tokenDigest');
       const grant: AccountantGrantRecord = {
         id: randomUUID(), organizationId: input.organizationId, inviteEmail: input.inviteEmail, locale: input.locale, invitedByUserId: input.invitedByUserId,
-        accountantUserId: null, status: 'PENDING', tokenDigest: input.tokenDigest, inviteExpiresAt: input.expiresAt, acceptedAt: null, revokedAt: null, dismissedAt: null, lastViewedAt: null, contactPhone: null, createdAt: input.at,
+        accountantUserId: null, officeOrganizationId: null, status: 'PENDING', tokenDigest: input.tokenDigest, inviteExpiresAt: input.expiresAt, acceptedAt: null, revokedAt: null, dismissedAt: null, lastViewedAt: null, contactPhone: null, createdAt: input.at,
       };
       this.accountantGrantMap.set(grant.id, grant);
       this.pushEvents(input.auditFor({ ...grant }), input.at);
@@ -1393,7 +1395,7 @@ export class MemoryLedgerStore implements LedgerStore {
       // MUT-565: one synchronous block, so the count and the claim can't interleave with another accept.
       const active = [...this.accountantGrantMap.values()].filter((g) => this.isLiveClientGrant(g, accountantUserId)).length;
       if (maxActive !== undefined && maxActive !== null && active >= maxActive) return { kind: 'cap_reached', active };
-      Object.assign(grant, { status: 'ACTIVE', accountantUserId, acceptedAt: at, tokenDigest: null });
+      Object.assign(grant, { status: 'ACTIVE', accountantUserId, acceptedAt: at, tokenDigest: null, officeOrganizationId: this.accountantOfficeIdOf(accountantUserId) });
       this.pushEvents(auditFor({ ...grant }), at);
       return { kind: 'accepted', grant: { ...grant } };
     },
@@ -1444,7 +1446,43 @@ export class MemoryLedgerStore implements LedgerStore {
       grant.lastViewedAt = at;
       this.pushEvents(audit, at);
     },
+    officeOf: async (accountantUserId) => this.accountantOfficeIdOf(accountantUserId),
+    adoptOffice: async ({ accountantUserId, organizationId, at }) => {
+      const target = this.orgs.get(organizationId);
+      if (!target || target.ownerUserId !== accountantUserId || target.personalOwnerUserId !== null || target.profileType !== 'BUSINESS') return false;
+      const current = this.accountantOfficeIdOf(accountantUserId);
+      if (current !== null && current !== organizationId) return false;
+      if (!target.accountantOfficeAt) target.accountantOfficeAt = at;
+      for (const g of this.accountantGrantMap.values()) if (g.accountantUserId === accountantUserId && g.officeOrganizationId === null) g.officeOrganizationId = organizationId;
+      this.clientRecords.adoptOffice(accountantUserId, organizationId);
+      return true;
+    },
+    findActiveViaOffice: async (userId, organizationId) => {
+      const held = [...this.accountantGrantMap.values()]
+        .filter((g) => g.status === 'ACTIVE' && g.organizationId === organizationId && g.officeOrganizationId !== null && this.members.has(membershipKey(userId, g.officeOrganizationId)))
+        .sort((a, b) => (a.acceptedAt?.getTime() ?? 0) - (b.acceptedAt?.getTime() ?? 0) || a.id.localeCompare(b.id));
+      const grant = held[0];
+      return grant ? { grant: { ...grant }, role: this.members.get(membershipKey(userId, grant.officeOrganizationId!))!.role } : null;
+    },
+    listForOffice: async (officeOrganizationId) =>
+      [...this.accountantGrantMap.values()]
+        .filter((g) => g.officeOrganizationId === officeOrganizationId && (g.status === 'ACTIVE' || (g.status === 'REVOKED' && g.dismissedAt === null)))
+        .sort((a, b) => (a.acceptedAt?.getTime() ?? 0) - (b.acceptedAt?.getTime() ?? 0) || a.id.localeCompare(b.id))
+        .map((g) => ({ ...g })),
+    officeMembershipOf: async (userId) =>
+      pickOffice(
+        [...this.members.values()]
+          .filter((m) => m.userId === userId && this.orgs.get(m.organizationId)?.accountantOfficeAt)
+          .map((m) => ({ officeId: m.organizationId, role: m.role, at: this.orgs.get(m.organizationId)!.accountantOfficeAt! })),
+      ),
   };
+
+  /** MUT-1547 (ADR-512): the Business profile the accountant created that is marked their office (the oldest). */
+  private accountantOfficeIdOf(accountantUserId: string): string | null {
+    const offices = [...this.orgs.values()].filter((o) => o.ownerUserId === accountantUserId && o.accountantOfficeAt);
+    offices.sort((a, b) => a.accountantOfficeAt!.getTime() - b.accountantOfficeAt!.getTime() || a.id.localeCompare(b.id));
+    return offices[0]?.id ?? null;
+  }
 
   /**
    * MUT-1098 (ADR-387): owner invites. Each method checks everything before its first write and never awaits between
@@ -2000,6 +2038,7 @@ export class MemoryLedgerStore implements LedgerStore {
         locale: input.locale,
         invitedByUserId: null,
         accountantUserId: input.accountantUserId,
+        officeOrganizationId: this.accountantOfficeIdOf(input.accountantUserId),
         status: 'ACTIVE',
         tokenDigest: null,
         inviteExpiresAt: input.at,
@@ -3851,11 +3890,11 @@ export class MemoryLedgerStore implements LedgerStore {
       createdAt: input.at,
       updatedAt: input.at,
     };
-    const personalOrganization: Organization = { id: randomUUID(), ...input.personal, personalOwnerUserId: user.id, ownerUserId: user.id, profileType: 'PERSONAL', version: 1, firmEnabledAt: null, firmRequestedAt: null, firmRequestedByUserId: null, memberSyncAt: null, ...addressColumnsFor(null), createdAt: new Date() };
+    const personalOrganization: Organization = { id: randomUUID(), ...input.personal, personalOwnerUserId: user.id, ownerUserId: user.id, profileType: 'PERSONAL', version: 1, memberSyncAt: null, ...addressColumnsFor(null), createdAt: new Date() };
     const memberships: MembershipRecord[] = [personalOrganization.id, ...(input.organizationId ? [input.organizationId] : [])].map((organizationId) => ({
       userId: user.id,
       organizationId,
-      role: roleForNewMembership(this.orgs.get(organizationId) ?? personalOrganization),
+      role: organizationId === personalOrganization.id ? 'OWNER' : this.newMemberRole(organizationId),
       createdAt: input.at,
     }));
     this.people.set(user.id, user);
@@ -4007,11 +4046,16 @@ export class MemoryLedgerStore implements LedgerStore {
       const key = membershipKey(userId, organizationId);
       const existing = this.members.get(key);
       if (existing) return { membership: { ...existing }, created: false };
-      const membership: MembershipRecord = { userId, organizationId, role: roleForNewMembership(this.orgs.get(organizationId)!), createdAt: at };
+      const membership: MembershipRecord = { userId, organizationId, role: this.newMemberRole(organizationId), createdAt: at };
       this.members.set(key, membership);
       return { membership: { ...membership }, created: true };
     },
-    revoke: async (userId, organizationId) => this.members.delete(membershipKey(userId, organizationId)),
+    revoke: async (userId, organizationId) => {
+      const removed = this.members.delete(membershipKey(userId, organizationId));
+      // MUT-1549: a member who leaves an office hands its clients back to the owners.
+      if (removed) void this.clientRecords.dropMember(organizationId, userId);
+      return removed;
+    },
     grantOwner: async (userId, organizationId, at, maxOwners, audit) => {
       const organization = this.orgs.get(organizationId);
       if (!organization) return { kind: 'not_found' };
@@ -4043,6 +4087,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const decision = removeOwnerDecision(organization, input, roleOf(input.actorId), roleOf(input.userId));
       if (decision.kind !== 'removed') return decision;
       this.members.delete(membershipKey(input.userId, input.organizationId));
+      void this.clientRecords.dropMember(input.organizationId, input.userId);
       await this.audit.append(ownerRemovedAudit(input, decision.reason));
       // MUT-834 (A4): removing the receiver, or the receiver leaving, ends a pending handover to them.
       const handover = this.ownerInvitesOn(input.organizationId).find((i) => i.kind === 'HANDOVER' && i.status === 'PENDING' && i.targetUserId === input.userId);
@@ -4064,7 +4109,7 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     // MUT-305 (§2.9): single-threaded, so the owner count read here can't change before the write.
     setRole: async (input) => {
-      const organization = this.orgs.get(input.organizationId);
+      const organization = this.teamOrg(input.organizationId);
       if (!organization) return { kind: 'not_found' };
       const key = membershipKey(input.userId, input.organizationId);
       const existing = this.members.get(key) ?? null;
@@ -4080,7 +4125,7 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     // MUT-306: single-threaded, like setRole, so the owner count can't change before the delete.
     removeMember: async (input) => {
-      const organization = this.orgs.get(input.organizationId);
+      const organization = this.teamOrg(input.organizationId);
       if (!organization) return { kind: 'not_found' };
       const key = membershipKey(input.userId, input.organizationId);
       const existing = this.members.get(key) ?? null;
@@ -4088,6 +4133,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const refusal = removeMemberRefusal(organization, input.userId, existing?.role ?? null, owners);
       if (refusal) return refusal;
       this.members.delete(key);
+      void this.clientRecords.dropMember(input.organizationId, input.userId);
       this.events.push({ id: randomUUID(), createdAt: input.at, ...input.audit, metadata: { ...(input.audit.metadata ?? {}), role: existing!.role } });
       return { kind: 'removed', role: existing!.role };
     },
@@ -4162,9 +4208,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const i = this.ints.get(id);
       if (!i) return null;
       Object.assign(i, enabled ? { delegationEnabledAt: i.delegationEnabledAt ?? at, delegationEnabledBy: by } : { delegationEnabledAt: null, delegationEnabledBy: null });
-      // MUT-594 (ADR-254 §4.4): turning Malafat access on turns firm features on, so the synced roles mean something.
-      const org = this.orgs.get(i.organizationId);
-      if (enabled && org && !org.firmEnabledAt) Object.assign(org, { firmEnabledAt: at, version: org.version + 1 });
+      // MUT-960: nothing more to turn on: a Malafat-fed firm's roles apply through `memberSyncAt` (firm.ts `teamFeaturesOn`).
       const grantsRevoked = enabled ? 0 : this.revokeOAuthGrantsWhere((g) => g.tenantId === i.externalTenantId, 'delegation_disabled', at);
       this.pushEvents(audit, at);
       return { integration: { ...i }, grantsRevoked };
@@ -8086,6 +8130,8 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const [key, grant] of this.grants) if (grant.organizationId !== null && deleted.has(grant.organizationId)) this.grants.delete(key);
     // MUT-559: ON DELETE CASCADE, as in Postgres.
     for (const [key, grant] of this.accountantGrantMap) if (deleted.has(grant.organizationId)) this.accountantGrantMap.delete(key);
+    // MUT-1547: a deleted office leaves its grants without an office (SET NULL).
+    for (const grant of this.accountantGrantMap.values()) if (grant.officeOrganizationId !== null && deleted.has(grant.officeOrganizationId)) grant.officeOrganizationId = null;
     // MUT-1098: ON DELETE CASCADE, as in Postgres.
     for (const [key, invite] of this.ownerInviteMap) if (deleted.has(invite.organizationId)) this.ownerInviteMap.delete(key);
     // MUT-782: ON DELETE CASCADE, the profile's VAT period choice and records.
@@ -8119,7 +8165,6 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const c of this.chequeMap.values()) if (c.createdByUserId === userId) c.createdByUserId = null;
     for (const p of this.pays.values()) if (p.createdByUserId === userId) p.createdByUserId = null;
     for (const r of this.recs.values()) if (r.createdByUserId === userId) r.createdByUserId = null;
-    for (const o of this.orgs.values()) if (o.firmRequestedByUserId === userId) o.firmRequestedByUserId = null;
     for (const [key, row] of this.idem) if (mentions(row.responseBody, userId)) this.idem.delete(key);
     let scrubbed = 0;
     for (const e of this.events) {

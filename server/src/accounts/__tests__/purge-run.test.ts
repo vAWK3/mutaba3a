@@ -137,7 +137,7 @@ describe('runAccountPurge (MUT-333)', () => {
     const { user: bookkeeper } = await store.users.create({ email: `bk${++seq}@studio.ps`, displayName: 'Omar', passwordHash: null, locale: 'en', personal: { name: 'P', slug: `p-${randomUUID()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at: T0 });
     const created = await store.organizations.createOwned(user.id, { name: 'Firm', slug: `f-${randomUUID()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', profileType: 'BUSINESS', at: T0 }, 6, { actorId: user.id, requestId: null });
     if (created.kind !== 'created') throw new Error('cap');
-    await store.organizations.setFirm(created.organization.id, { enabled: true, ownerUserIds: [] }, T0, { actorId: null, requestId: null });
+    await store.organizations.setTeam(created.organization.id, { enabled: true, ownerUserIds: [] }, T0, { actorId: null, requestId: null });
     await store.memberships.grant(bookkeeper.id, created.organization.id, T0);
     stripe.customer('cus_A', { email: user.email, userId: user.id });
 

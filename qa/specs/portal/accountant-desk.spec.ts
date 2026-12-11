@@ -528,3 +528,60 @@ test('A full ID no loaded row holds is looked up on the server', { tag: '@portal
     await expect(page.getByText('No client book matches “111111111”.')).toBeVisible();
   });
 });
+
+/**
+ * MUT-1551 (epic MUT-1368, ADR-512 d3, wireframe A): an approved accountant names their office from the desk, and the
+ * office's Team page (its settings page's Team section) lists each member with the clients they manage; staff see the list only.
+ */
+const OFFICE_TEAM = [
+  { userId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', name: 'Omar Staff', role: 'BOOKKEEPER' as const },
+  { userId: '99999999-9999-4999-8999-999999999999', name: 'Nour Haddad', role: 'OWNER' as const },
+];
+
+test('An accountant sets up their office from the desk and opens its Team', { tag: '@portal.accountant-desk.office-setup' }, async ({ page, step }) => {
+  const api = new ClientBooksApi({ customers: [], businessProfile: true, officeSetup: true });
+
+  await step('Open Client books with no office yet', async () => {
+    await api.open(page, '/client-books');
+    await expect(page.getByTestId('office-setup-open')).toBeVisible();
+    await expect(page.getByTestId('office-team-open')).toHaveCount(0);
+  });
+
+  await step('Name a new office', async () => {
+    await page.getByTestId('office-setup-open').click();
+    await page.getByRole('radio', { name: 'New office' }).check();
+    await page.getByRole('textbox', { name: 'Office name' }).fill('Dar Accounting');
+    await page.getByTestId('office-setup-save').click();
+    await expect.poll(() => api.calls('PUT', '/v1/accountant-office')[0]?.body).toEqual({ name: 'Dar Accounting', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
+    await expect(page.getByTestId('office-setup-open')).toHaveCount(0);
+  });
+
+  await step('Open the office Team from the desk', async () => {
+    await page.getByTestId('office-team-open').click();
+    await expect(page).toHaveURL(/\/firm$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Members' })).toBeVisible();
+    await expect(page.getByTestId('member-row')).toContainText('Nour Haddad');
+    await expect(page.getByTestId('member-client-count')).toHaveText('0 clients');
+  });
+});
+
+test('The office Team shows each member’s managed clients; staff see the list only', { tag: '@portal.accountant-desk.office-team' }, async ({ page, step }) => {
+  const managers = { '55555555-5555-4555-8555-555555555555': 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' };
+  const partner = new ClientBooksApi({ customers: [], businessProfile: true, office: { role: 'OWNER', members: OFFICE_TEAM, managers } });
+
+  await step('Open the Team as a partner', async () => {
+    await partner.open(page, '/client-books');
+    await page.getByTestId('office-team-open').click();
+    await expect(page.getByTestId('member-row').filter({ hasText: 'Omar Staff' }).getByTestId('member-client-count')).toHaveText('1 client');
+    await expect(page.getByTestId('member-row').filter({ hasText: 'Nour Haddad' }).getByTestId('member-client-count')).toHaveText('0 clients');
+    await expect(page.getByRole('button', { name: 'Invite' })).toBeVisible();
+  });
+
+  await step('Open it as staff', async () => {
+    const staff = new ClientBooksApi({ customers: [], businessProfile: true, office: { role: 'BOOKKEEPER', members: OFFICE_TEAM, managers } });
+    await staff.open(page, '/client-books');
+    await page.getByTestId('office-team-open').click();
+    await expect(page.getByTestId('member-row')).toHaveCount(2);
+    await expect(page.getByRole('button', { name: 'Invite' })).toHaveCount(0);
+  });
+});

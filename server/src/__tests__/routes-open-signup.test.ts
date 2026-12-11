@@ -80,13 +80,14 @@ async function signedUpAudit(h: Harness, userId: string) {
 }
 
 describe('MUT-737 open sign-up (OPEN_SIGNUP on)', () => {
-  it('AC1/AC3: a gmail.com sign-up opens ACTIVE on Starter, signs in at once, and keeps its class on the audit', async () => {
+  it('AC1/AC3: a gmail.com sign-up opens ACTIVE (Starter after its trial), signs in at once, and keeps its class on the audit', async () => {
     const h = harness({ openSignup: true });
     const email = at('gmail.com');
     expect(await signUpAndRedeem(h, email)).toEqual({ email, status: 'ACTIVE' });
     const user = (await h.store.users.findByEmail(email))!;
     expect(user.status).toBe('ACTIVE');
-    expect((await h.store.billing.summaryOf(user.id)).trialStartedAt).toBeNull();
+    // MUT-1721: the 30-day Business trial starts at the redeem even with Starter on; Starter takes over when it ends.
+    expect((await h.store.billing.summaryOf(user.id)).trialStartedAt).toEqual(NOW);
     expect(await h.store.signupReviews.findByUser(user.id)).toBeNull();
     expect((await h.app.request('/v1/sessions', json({ email, password: PASSWORD }, SAME_ORIGIN))).status).toBe(201);
     expect((await signedUpAudit(h, user.id))?.metadata).toMatchObject({ status: 'ACTIVE', domainClass: 'WEBMAIL', reasons: expect.arrayContaining(['webmail']) });

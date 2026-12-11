@@ -68,23 +68,6 @@ export function useUpdateProfile(profileId: string) {
   });
 }
 
-/**
- * MUT-300: the owner's request for firm features. The answer lives in
- * `/v1/me` (`firmRequestedAt`), so a success re-reads it rather than patching
- * the cache: the pane then shows Requested from the same source a reload would.
- */
-export function useRequestFirm(profileId: string) {
-  const queryClient = useQueryClient();
-  const [attempt] = useState(createAttemptKey);
-  return useMutation({
-    mutationFn: () => api.requestFirm(profileId, attempt.keyFor({ profileId })),
-    onSuccess: async () => {
-      attempt.succeeded();
-      await queryClient.invalidateQueries({ queryKey: ME_KEY });
-    },
-  });
-}
-
 /** `me` with one owner gone from a profile (MUT-373: the creator removed them), its other fields as they were. */
 export function withOwnerRemoved(me: Me | undefined, profileId: string, userId: string): Me | undefined {
   if (!me) return me;

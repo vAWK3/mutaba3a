@@ -234,7 +234,7 @@ test('Billing in Arabic on a 375 px phone', { tag: '@portal-live.billing.rtl-375
 
 /**
  * MUT-418: the first run after a real signup (memory outbox, fixture domains, Turnstile's test secret on this dev
- * API): "Your 14-day free trial has started", a card recommended and skippable, the trial kept when a card is added.
+ * API): "Your 30-day free trial has started", a card recommended and skippable, the trial kept when a card is added.
  */
 const PORTAL_LANGUAGE_KEY = 'mutaba3a-portal-language';
 
@@ -243,9 +243,9 @@ test('A new signup lands on the trial step; adding a card keeps the trial and th
   const signup = await requestSignup('en', 'start');
   const person = await step('Finish creating the account from the signup mail', async () => finishSignupInPage(page, signup, 'en'));
   const welcome = page.getByRole('dialog', { name: 'Your free trial' });
-  await step('Land on "Your 14-day free trial has started", with its end date and Add a card now (recommended)', async () => {
+  await step('Land on "Your 30-day free trial has started", with its end date and Add a card now (recommended)', async () => {
     await expect(page).toHaveURL(new RegExp(`/p/${person.personalId}(/expenses)?\\?billing=true&step=welcome$`));
-    await expect(welcome.getByRole('heading', { name: 'Your 14-day free trial has started' })).toBeVisible({ timeout: 30_000 });
+    await expect(welcome.getByRole('heading', { name: 'Your 30-day free trial has started' })).toBeVisible({ timeout: 30_000 });
     await expect(welcome.getByText(/^It ends on /)).toBeVisible();
     await expect(welcome.getByText(/You won't be charged until .+\./)).toBeVisible();
     await expect(welcome.getByRole('button', { name: 'Not now' })).toBeVisible();
@@ -304,7 +304,7 @@ test('The Home trial banner in Arabic on a 375 px phone: Not now, hide, the last
   const noOverflow = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   const welcome = page.getByRole('dialog', { name: 'تجربتك المجانية' });
   await step('The trial step opens in Arabic, right to left, and nothing overflows', async () => {
-    await expect(welcome.getByRole('heading', { name: 'بدأت تجربتك المجانية لمدة 14 يومًا' })).toBeVisible({ timeout: 30_000 });
+    await expect(welcome.getByRole('heading', { name: 'بدأت تجربتك المجانية لمدة 30 يومًا' })).toBeVisible({ timeout: 30_000 });
     await expect(welcome.getByRole('button', { name: 'أضف بطاقة الآن (موصى به)' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.dir)).toBe('rtl');
     await noOverflow();
@@ -317,7 +317,7 @@ test('The Home trial banner in Arabic on a 375 px phone: Not now, hide, the last
     // The signup's receipt tour ends on capture (MUT-788); the trial line is on Home.
     await page.goto(`/p/${person.personalId}`);
     await expect(page).toHaveURL(new RegExp(`/p/${person.personalId}$`));
-    await expect(banner.getByText(/14/).first()).toBeVisible();
+    await expect(banner.getByText(/30/).first()).toBeVisible();
     await expect(banner.getByRole('button', { name: 'أضف بطاقة' })).toBeVisible();
     await noOverflow();
   });
@@ -330,7 +330,7 @@ test('The Home trial banner in Arabic on a 375 px phone: Not now, hide, the last
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
   await step('In the trial’s last 3 days it comes back and can’t be hidden', async () => {
-    setTrialStartedDaysAgo(person.userId, 12);
+    setTrialStartedDaysAgo(person.userId, 28);
     await page.reload();
     await expect(banner.getByText('بقي يومان من تجربتك المجانية')).toBeVisible();
     await expect(banner.getByRole('button', { name: 'إخفاء لمدة 3 أيام' })).toHaveCount(0);
@@ -350,7 +350,7 @@ test('The Home trial banner in Arabic on a 375 px phone: Not now, hide, the last
   });
 });
 
-test('After the trial the API refuses writes and the portal is read-only; from day 30 only Subscribe and the records export answer', { tag: '@portal-live.billing.lapse-gate' }, async ({ page, step }) => {
+test('After the trial the API refuses writes and the portal is read-only; from day 46 only Subscribe and the records export answer', { tag: '@portal-live.billing.lapse-gate' }, async ({ page, step }) => {
   await page.addInitScript((key) => localStorage.setItem(key, 'en'), PORTAL_LANGUAGE_KEY);
   const signup = await requestSignup('en', 'lapse');
   const person = await step('Sign up and skip the card', async () => {
@@ -364,8 +364,8 @@ test('After the trial the API refuses writes and the portal is read-only; from d
   const asPerson = { 'x-mutaba3a-profile': person.personalId, origin };
   const banner = page.getByRole('region', { name: 'Your plan' });
 
-  await step('Twenty days later, open Expenses and try to record one anyway', async () => {
-    setTrialStartedDaysAgo(person.userId, 20);
+  await step('Thirty-six days later, open Expenses and try to record one anyway', async () => {
+    setTrialStartedDaysAgo(person.userId, 36);
     await page.goto(`/p/${person.personalId}/expenses`);
     await expect(banner.getByText('This profile is read-only')).toBeVisible();
     await expect(banner.getByText(/the profile locks/)).toBeVisible();
@@ -378,8 +378,8 @@ test('After the trial the API refuses writes and the portal is read-only; from d
     expect((await refused.json()).error).toMatchObject({ code: 'SUBSCRIPTION_LAPSED', details: { profileId: person.personalId, state: 'READ_ONLY', source: 'TRIAL' } });
   });
 
-  await step('Thirty-one days later, open the portal and download my records', async () => {
-    setTrialStartedDaysAgo(person.userId, 31);
+  await step('Forty-seven days later, open the portal and download my records', async () => {
+    setTrialStartedDaysAgo(person.userId, 47);
     await page.goto(`/p/${person.personalId}`);
     await expect(page.getByRole('heading', { name: 'Subscribe or download your records' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Subscribe' })).toBeVisible();
@@ -421,7 +421,7 @@ test.describe('the launch offer (MUT-525)', () => {
     await step('The launch coupon runs in Stripe: 50% once, on the Freelancer product, three days left', async () => createOfferCoupon());
     const person = await step('Sign up, press Not now, and move the trial to its last day (no trial to carry)', async () => {
       const p = await trialist(page, 'offer-yearly');
-      setTrialStartedDaysAgo(p.userId, 13);
+      setTrialStartedDaysAgo(p.userId, 29);
       await page.reload();
       return p;
     });
@@ -524,7 +524,7 @@ test.describe('the launch offer (MUT-525)', () => {
 
   test('Launch offer - with more than 48 hours of trial left the trial carries over and the first paid invoice is ₪145', { tag: '@portal-live.billing.launch-offer-trial-carry' }, async ({ page, step }) => {
     await step('The launch coupon runs in Stripe', async () => createOfferCoupon());
-    const person = await step('Sign up (14 days of trial) and press Not now', async () => trialist(page, 'offer-carry'));
+    const person = await step('Sign up (30 days of trial) and press Not now', async () => trialist(page, 'offer-carry'));
     const billing = await (await page.request.get('/v1/billing')).json();
     const trialEnd = Math.floor(Date.parse(billing.trial.endsAt) / 1000);
     const form = subscribeForm(page);
@@ -1110,6 +1110,91 @@ test('The come-back offer at day 90 - the second mail, its own subject, still �
     expect(mail.locale).toBe('ar');
     expect(mail.subject).toBe('פרסומת: عُد إلى متابعة بـ \u2068₪9\u2069 لشهرك الأول');
     expect(mail.text).toContain('سجلاتك ما زالت هنا');
+  });
+});
+
+/**
+ * MUT-962 (ADR-512): Firm is a person's plan. The subscription carries a legacy tie to the first business (as old
+ * per-profile Firm prices did); the plan still covers every profile the payer owns, the second business included.
+ */
+test('A Firm subscriber with two businesses has both covered', { tag: '@portal-live.billing.firm-covers-all' }, async ({ page, step }) => {
+  const person = await provisionPerson('en', 'ils');
+  await signIn(page, person);
+  const addBusiness = async (name: string) => {
+    const res = await page.request.post('/v1/profiles', {
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      data: { name, type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' },
+    });
+    expect(res.status()).toBe(201);
+    return ((await res.json()) as { id: string }).id;
+  };
+  const first = await step('Add a first business profile', async () => addBusiness('Nour Studio'));
+  await step('Subscribe to Firm (through Stripe’s API), tied by metadata to that business only', async () => {
+    const { customerId } = await customerOnClock(person);
+    await subscribeByApi(customerId, 'firm_list_monthly_ils', undefined, undefined, { mutaba3a_organization_id: first });
+    await untilSubscriptionMirrored(page);
+  });
+  const businesses = [first, await step('Add a second business profile', async () => addBusiness('Nour Workshop'))];
+  await step('Every profile they own is on Firm, the second business too', async () => {
+    const me = (await (await page.request.get('/v1/me')).json()) as { profiles: Array<{ id: string; billing: { state: string; source: string; tier: string } }> };
+    for (const id of [person.personalId, ...businesses]) {
+      expect(me.profiles.find((p) => p.id === id)?.billing).toMatchObject({ state: 'ACTIVE', source: 'STRIPE', tier: 'FIRM' });
+    }
+  });
+  await step('Open the second business: no plan banner, and Record expense is there', async () => {
+    await page.goto(`/p/${businesses[1]}/expenses`);
+    await expect(page.getByRole('region', { name: 'Your plan' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Record expense' }).first()).toBeVisible();
+  });
+});
+
+test('An approved accountant takes the Accountant plan at 0; their office has Firm\u2019s limits', { tag: '@portal-live.billing.accountant-plan-zero' }, async ({ page, step }) => {
+  const person = await provisionPerson('en', 'acct0');
+  const { apiOrigin, adminToken } = liveState();
+  await step('The operator approves the person as an accountant', async () => {
+    const res = await fetch(`${apiOrigin}/admin/v1/users/${person.userId}/accountant-provisioning`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', 'x-admin-token': adminToken },
+      body: JSON.stringify({}),
+    });
+    expect(res.ok, `accountant-provisioning ${res.status}`).toBe(true);
+  });
+  await signIn(page, person);
+  const office = await step('Add the office, a business profile', async () => {
+    const res = await page.request.post('/v1/profiles', {
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      data: { name: 'Khatib Accounting', type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' },
+    });
+    expect(res.status()).toBe(201);
+    return ((await res.json()) as { id: string }).id;
+  });
+  await step('Billing offers the Accountant plan', async () => {
+    await page.goto(`/p/${office}?billing=true`);
+    await expect(page.getByTestId('accountant-plan-offer')).toBeVisible();
+    await expect(page.getByTestId('accountant-plan-line')).toHaveCount(0);
+  });
+  await step('Subscribe to the Accountant plan at 0 (through Stripe\u2019s API)', async () => {
+    const prices = await stripeApi('GET', 'prices', { 'lookup_keys[]': 'accountant_pilot_monthly_ils' });
+    expect(prices.data.length, 'the ₪0 price accountant_pilot_monthly_ils is missing in Stripe test (before-release.md, MUT-1724)').toBe(1);
+    expect(prices.data[0].unit_amount).toBe(0);
+    const { customerId } = await customerOnClock(person);
+    await subscribeByApi(customerId, 'accountant_pilot_monthly_ils');
+  });
+  await step('The office is on the Accountant plan from Stripe; the personal profile is not', async () => {
+    await expect.poll(async () => {
+      const me = (await (await page.request.get('/v1/me')).json()) as { profiles: Array<{ id: string; billing: { state: string; source: string; tier: string | null } }> };
+      return me.profiles.find((p) => p.id === office)?.billing;
+    }, { timeout: 30_000 }).toMatchObject({ state: 'ACTIVE', source: 'STRIPE', tier: 'ACCOUNTANT' });
+    const me = (await (await page.request.get('/v1/me')).json()) as { profiles: Array<{ id: string; billing: { tier: string | null } }> };
+    expect(me.profiles.find((p) => p.id === person.personalId)?.billing.tier).not.toBe('ACCOUNTANT');
+  });
+  await step('Billing reads \u201cAccountant · ₪0.00\u201d and the office has Firm\u2019s limits', async () => {
+    await page.goto(`/p/${office}?billing=true`);
+    await expect(page.getByTestId('accountant-plan-line')).toHaveText(/Accountant · ₪\s?0\.00/);
+    await expect(page.getByTestId('accountant-plan-offer')).toHaveCount(0);
+    const billing = (await (await page.request.get('/v1/billing')).json()) as { currentPlan: string; usage: { plan: string; meters: Array<{ meter: string; limit: number }> } };
+    expect(billing.usage.plan).toBe('accountant');
+    expect(billing.usage.meters.find((m) => m.meter === 'documents')?.limit).toBe(1000);
   });
 });
 
