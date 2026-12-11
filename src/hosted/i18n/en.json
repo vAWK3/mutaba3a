@@ -50,14 +50,14 @@
         "employees": "Employees",
         "categories": "Categories",
         "members": "Members",
-        "firm": "Firm"
+        "firm": "Team"
       },
       "ownersCount": {
         "one": "Only you",
         "other": "{count} owners"
       },
       "back": "Back",
-      "managedByFirm": "Managed by the firm",
+      "managedByFirm": "Connected to Malafat",
       "gone": "This profile is no longer yours",
       "offline": "Offline",
       "editCategories": "Edit categories",
@@ -374,7 +374,7 @@
           "personal": "Personal",
           "member": "Member"
         },
-        "firm": "Firm"
+        "firm": "Team"
       },
       "attention": "New reply"
     },
@@ -1746,11 +1746,11 @@
     },
     "firm": {
       "banner": {
-        "text": "Firm features are on for {profile}.",
+        "text": "Team is on for {profile}.",
         "dismiss": "Dismiss"
       },
-      "title": "Firm",
-      "sectionsLabel": "Firm sections"
+      "title": "Team",
+      "sectionsLabel": "Team sections"
     },
     "local": {
       "continueLead": "Or keep your records in this browser, without an account.",
@@ -2352,8 +2352,8 @@
         "vat": "These prices do not include VAT",
         "continueWith": "Continue with {plan}",
         "partners": {
-          "one": "{count} partner",
-          "other": "{count} partners"
+          "one": "{count} co-owner",
+          "other": "{count} co-owners"
         },
         "members": {
           "one": "{count} team member",
@@ -4172,8 +4172,8 @@
       "revokeAsk": "Revoke the invitation to {name}?",
       "remove": "Remove",
       "removeAsk": "Remove {name}?",
-      "leave": "Leave firm",
-      "leaveAsk": "Leave this firm?",
+      "leave": "Leave team",
+      "leaveAsk": "Leave this team?",
       "lastOwner": "Last owner",
       "saved": "Saved",
       "undo": "Undo",
@@ -4183,7 +4183,7 @@
         "other": "Too many invitations. Try again in {count} minutes."
       },
       "limit": {
-        "title": "Firm includes {max} members",
+        "title": "This plan includes {max} members",
         "line": "Limit reached: {n} of {max}",
         "revoke": "Revoke an invite"
       }

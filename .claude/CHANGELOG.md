@@ -37,6 +37,13 @@
 - Portal: the profile page's firm request section, the operator's Firms tab and page, and their copy (ar/en/he) are gone. Expense VAT and allocation fields read `profile.business`.
 - Known edge: if an owner's team access is revoked while approval is on, a SUBMITTER's expenses still wait as PENDING with nobody to approve them until access returns.
 - Files: server/src/{firm,serializers,schemas,app}.ts, repositories/{ports,prisma,memory}.ts, close/period.ts, expenses/{approval,expense-move}.ts, vendors/receipt-defaults.ts, routes/{admin,operator,profiles,vendors}.ts, accountants/grants.ts, operator/actions/{firms,accounts}.ts, billing/gate.ts, auth/store-guard.ts, scripts/users.ts, records-file/export.ts; src/hosted/{router.tsx,api/client.ts,data/*,components/ProfileEditForm.tsx,pages/operator/*,pages/views/{ExpensesList,ReceiptReview}.tsx,local/migrations/index.ts,i18n/*}; qa specs/features (profiles firm-request, operator firm-request-* removed).
+## 2026-12-11 — Portal wording and the business Team section (MUT-961, epic MUT-1368, ADR-512)
+- Stacked on `feature/mut-959-team-access` (9931b7cb0); MUT-960 (retire the firm switch) is still the Opus builder's, so `firm` and the operator Firm pages are untouched.
+- The profile settings page's Firm row and the chip's Firm entry are **Team** (ar «الفريق», he צוות); `maySeeFirmPage` → `maySeeTeamPage`, which also opens for a Business owner whose profile has `team` (the owner's `team_access`) where no role applies; `/p/:id/firm` keeps working. Row kind `firm` → `team`.
+- Labels: «Managed by the firm» → «Connected to Malafat»; the banner, Leave, the seat-limit notice and the sections label say Team / plan instead of Firm; the sign-up plan rows say co-owners (members already came from `limits.members`). Arabic is a draft until Basel or a native reviewer approves.
+- Portal copy of the server's `TEAM_ACCESS_REQUIRED` (959) added to `serverErrorCodes.ts`.
+- Tests: roleAccess, members, VAT, FirmOnBanner suites updated; QA portal.members / profile / profiles / plans / shell specs re-run green on a vite dev server. The full `src/hosted` suite had one failure from before this ticket (AccountantMessages "mutes one accountant", MUT-1712 renamed its label).
+- Files: src/hosted/data/roleAccess.ts, pages/profile/*, shell/profileSwitch.ts, i18n/*.json, api/serverErrorCodes.ts, qa/*.
 
 ## 2026-12-11 — Team access is the owner's flag; Business has 2 members, Firm 3 co-owners, an Accountant limits row (MUT-959, epic MUT-1368, ADR-512)
 - API 1.383.0-mut959, analytics contract 2.109.0. Migration `20261211180000_mut959_team_access_for_firm_owners` grants `team_access` to the owner of every profile with `firmEnabledAt` (idempotent; reopens a revoked grant).

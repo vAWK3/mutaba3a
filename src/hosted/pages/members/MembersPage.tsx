@@ -6,7 +6,7 @@ import type { FirmRole, HostedProfile, ProfileMember } from '../../api/client';
 import { Empty, QueryView } from '../../components/QueryView';
 import { ReadOnlyNotice } from '../../components/ReadOnlyNotice';
 import { useToast } from '../../components/Toast';
-import { mayManageMembers, maySeeFirmPage } from '../../data/roleAccess';
+import { mayManageMembers, maySeeTeamPage } from '../../data/roleAccess';
 import { useChangeRole, useMembers, useRemoveMember, useResendInvite, useRevokeInvite, useSeatCap } from '../../data/memberQueries';
 import { useWriteGate } from '../../session/me';
 import { useIsLocalMode } from '../../session/mode';
@@ -29,7 +29,7 @@ import { isInvitation, isLastOwner, memberFailure, seatsUsed, type MemberFailure
 
 export function MembersPage({ profile }: { profile: HostedProfile }) {
   const local = useIsLocalMode();
-  if (local || !maySeeFirmPage(profile)) return <Navigate to={destinationPath(profile.id, 'home')} replace />;
+  if (local || !maySeeTeamPage(profile)) return <Navigate to={destinationPath(profile.id, 'home')} replace />;
   return <MembersBody profile={profile} />;
 }
 

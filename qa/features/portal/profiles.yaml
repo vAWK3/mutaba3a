@@ -80,7 +80,7 @@ features:
     expect:
       - New profile is aria-disabled with "You've used 6 of 6 profiles" and opens nothing
       - The Malafat firm's row is not a button and reads "Managed in Malafat. Change it there."; New profile is aria-disabled there too
-      - The link opens the firm's page on Details as facts ("Managed by the firm"), with no form
+      - The link opens the firm's page on Details as facts ("Connected to Malafat"), with no form
   - id: co-owner-write
     title: A co-owner sees the shared profile named for their partner, owns it fully, and its Owners section lists both; the Personal type stays locked (MUT-373)
     tier: secondary

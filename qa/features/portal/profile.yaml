@@ -75,8 +75,8 @@ features:
     steps:
       - Open the settings page of a firm where you are the bookkeeper
     expect:
-      - Details reads Managed by the firm with the name and currency, nothing to save
-      - The rows are Details and Firm only
+      - Details reads Connected to Malafat with the name and currency, nothing to save
+      - The rows are Details and Team only
   - id: chip-door-current-profile
     title: The chip's sheet opens the current profile's settings page
     tier: secondary
