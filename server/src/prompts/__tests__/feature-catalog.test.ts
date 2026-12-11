@@ -24,16 +24,16 @@ const stopped = (daysAgo: number) => ({ timesShown: 1, hiddenUntil: null, lastAn
 
 describe('nextFeaturePrompt', () => {
   it('scan: 5 expenses without a receipt, on the portal and the phone; 4 is not enough', () => {
-    expect(nextFeaturePrompt(input({ facts: { missingReceipts: 5 } }))).toEqual({ id: 'scan', key: 'feature.scan', guideId: null });
+    expect(nextFeaturePrompt(input({ facts: { missingReceipts: 5 } }))).toEqual({ id: 'scan', key: 'feature.scan', guideId: 'attach-a-receipt-on-the-portal' });
     expect(nextFeaturePrompt(input({ surface: 'phone', facts: { missingReceipts: 9 } }))?.id).toBe('scan');
     expect(nextFeaturePrompt(input({ facts: { missingReceipts: 4 } }))).toBeNull();
   });
 
   it('Show me how: each surface gets only the guide it has (MUT-1522)', () => {
     expect(nextFeaturePrompt(input({ surface: 'phone', facts: { missingReceipts: 5 } }))?.guideId).toBe('scan-a-receipt');
-    expect(nextFeaturePrompt(input({ surface: 'portal', facts: { missingReceipts: 5 } }))?.guideId).toBeNull();
+    expect(nextFeaturePrompt(input({ surface: 'portal', facts: { missingReceipts: 5 } }))?.guideId).toBe('attach-a-receipt-on-the-portal');
     expect(nextFeaturePrompt(input({ surface: 'phone', facts: { handEntered: 3 } }))?.guideId).toBe('share-a-bank-text');
-    expect(nextFeaturePrompt(input({ surface: 'phone', facts: { periodReviewedOnPhone: true } }))?.guideId).toBeNull();
+    expect(nextFeaturePrompt(input({ surface: 'phone', facts: { periodReviewedOnPhone: true } }))?.guideId).toBe('use-mtb3a-on-the-web');
   });
 
   it('scan: never while the Get started card shows the scan step; once the step is done or the card gone, it can', () => {

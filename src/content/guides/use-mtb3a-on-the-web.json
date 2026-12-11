@@ -1,0 +1,46 @@
+{
+  "id": "use-mtb3a-on-the-web",
+  "surfaces": ["phone", "web"],
+  "title": {
+    "ar": "استخدم «متابعة» على الويب",
+    "en": "Use MTB3A on the web",
+    "he": "שימוש ב-MTB3A באינטרנט"
+  },
+  "lead": {
+    "ar": "افتح «متابعة» في المتصفح بالحساب نفسه الذي في الهاتف، للتقارير والمستندات وشاشة أكبر.",
+    "en": "Open MTB3A in a browser with the same account as the phone, for reports, documents and a bigger screen.",
+    "he": "פתחו את MTB3A בדפדפן עם אותו חשבון כמו בטלפון, לדוחות, למסמכים ולמסך גדול יותר."
+  },
+  "hero": "guide-web-hero",
+  "steps": [
+    {
+      "text": {
+        "ar": "على الحاسوب، افتح app.mtb3a.com في المتصفح.",
+        "en": "On your computer, open app.mtb3a.com in a browser.",
+        "he": "במחשב, פתחו את app.mtb3a.com בדפדפן."
+      },
+      "scene": "guide-web-1"
+    },
+    {
+      "text": {
+        "ar": "اكتب البريد وكلمة المرور نفسيهما اللذين في الهاتف، واضغط «تسجيل الدخول».",
+        "en": "Enter the same email and password as on the phone and press Sign in.",
+        "he": "הזינו את אותם דוא״ל וסיסמה כמו בטלפון ולחצו «התחברות»."
+      },
+      "scene": "guide-web-2"
+    },
+    {
+      "text": {
+        "ar": "اختر ملفًا لترى تقاريره ومستنداته.",
+        "en": "Choose a profile to see its reports and documents.",
+        "he": "בחרו פרופיל כדי לראות את הדוחות והמסמכים שלו."
+      },
+      "scene": "guide-web-3"
+    }
+  ],
+  "ifStuck": {
+    "ar": "نسيت كلمة المرور؟ اضغط «نسيت كلمة المرور؟» في صفحة الدخول.",
+    "en": "Forgot your password? Press Forgot your password? on the sign-in page.",
+    "he": "לא זוכרים את הסיסמה? לחצו «לא זוכרים את הסיסמה?» בעמוד ההתחברות."
+  }
+}
