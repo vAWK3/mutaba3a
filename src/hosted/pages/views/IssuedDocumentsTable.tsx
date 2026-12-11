@@ -24,7 +24,7 @@ import { DocTypeIcon } from './docTypeIcons';
 import { SearchInput } from '../../../components/filters/SearchInput';
 import { getLocale } from '../../../lib/i18n/core';
 import { DEFAULT_DOC_SORT, DOC_SORTS, type DocSort, type DocumentsListSearch } from '../../data/filters';
-import { countFiltersOf, listQueryOf, recentMonths } from '../../data/issuedListQuery';
+import { countFiltersOf, listQueryOf, menuMonths } from '../../data/issuedListQuery';
 import { useIssuedDocumentCounts, useIssuedDocumentList } from '../../data/issuedQueries';
 import { formatDecimal } from '../../format/DecimalAmount';
 import { formatDay, todayInZone } from '../../format/dates';
@@ -193,7 +193,7 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
   const sendFirst = search.state === 'unpaid' || search.state === 'overdue' || search.notSent === true;
 
   const sort = search.sort ?? DEFAULT_DOC_SORT;
-  const months = useMemo(() => recentMonths(today), [today]);
+  const months = menuMonths(counts.data?.months, search.month);
   const notFound = list.error instanceof ApiError && list.error.status === 404;
   if (notFound) return null;
   return (
@@ -209,7 +209,7 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
         </select>
         <select aria-label={t('hosted.issue.list.month.label')} value={search.month ?? ''} disabled={!online} onChange={(e) => change({ month: e.target.value || undefined })} data-testid="issued-month">
           <option value="">{t('hosted.issue.list.month.all')}</option>
-          {(search.month && !months.includes(search.month) ? [search.month, ...months] : months).map((value) => (
+          {months.map((value) => (
             <option key={value} value={value}>
               {monthName(value, language)}
             </option>

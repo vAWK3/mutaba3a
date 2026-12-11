@@ -1,8 +1,12 @@
 import { assertNotPostedByBill } from '../bills/posted.js';
+import { assertOpenPeriod } from '../close/period.js';
 import { ApiError } from '../errors.js';
 import { MAX_RECEIPTS_PER_EXPENSE } from '../expenses/compose.js';
-import type { BooksCheckFindingRecord, BooksCheckFixAllRecord, BooksCheckUndoStep, ExpenseRecord, LedgerStore, UpdateExpensePatch } from '../repositories/ports.js';
+import { ownsProfile } from '../personal-profile.js';
+import type { BooksCheckFindingRecord, BooksCheckFixAllRecord, BooksCheckUndoStep, ExpenseRecord, LedgerStore, Organization, UpdateExpensePatch } from '../repositories/ports.js';
+import { otherRecordIds } from './engine.js';
 import { dataFingerprint } from './fingerprint.js';
+import { siblingProfiles } from './siblings.js';
 
 /**
  * MUT-1094 (plan D7, D8): applying a finding, Fix all exact, dismissing, and Undo. Every write goes through a store method
@@ -10,6 +14,11 @@ import { dataFingerprint } from './fingerprint.js';
  * fingerprint is read again, so a finding whose records changed since the check is STALE and never forced. Each apply
  * keeps the steps that reverse it (`inverse`); Undo walks them backwards and stops at a record that moved since.
  * Approve is never run here. Logs and audit rows carry ids, rule codes and actions only.
+ *
+ * MUT-1364 (R8, ADR-502): `KEEP_ONE_OF_PAIR` is the one write in a second profile. The person picks the side to keep;
+ * the copy on the other side goes, and only when the caller owns the profile it is deleted from, the two are still the
+ * same person's profiles, both sides are unchanged since the check and the month is open. Its undo step names that
+ * profile. "Both are right" is remembered in both profiles when the caller owns both.
  */
 
 /** A deleted copy or extra keeps its file this long, and a fix can be undone this long. */
@@ -17,7 +26,7 @@ export const UNDO_WINDOW_MS = 30 * 24 * 60 * 60_000;
 /** Fix all takes only these: sure copies, sure pairs and sure receipt ↔ expense matches (plan D3). */
 export const FIX_ALL_RULES: ReadonlySet<string> = new Set(['R1', 'R2', 'R5']);
 
-export type ApplyStore = Pick<LedgerStore, 'booksCheck' | 'expenseReceipts' | 'expenses' | 'vendors' | 'audit'>;
+export type ApplyStore = Pick<LedgerStore, 'booksCheck' | 'expenseReceipts' | 'expenses' | 'vendors' | 'audit' | 'organizations' | 'memberships'>;
 
 export interface ApplyContext {
   store: ApplyStore;
@@ -35,6 +44,8 @@ export interface Applied {
 /** `CHANGED`: its records moved since the check (MUT-1062: the row says so and offers Check again). `NOT_OPEN`: it was applied, dismissed or replaced already, nothing moved (the row just leaves). */
 const stale = (reason: 'CHANGED' | 'NOT_OPEN' = 'CHANGED') => new ApiError('BOOKS_CHECK_STALE', 'The records this finding was about changed since the check; run it again', { reason });
 const notApplicable = (action: string) => new ApiError('VALIDATION_FAILED', 'This finding has no fix to apply here; open it instead', { reason: 'NOT_APPLICABLE', action });
+/** MUT-1364: a copy is deleted only by someone who owns the profile it is in (the profiles route's refusal). */
+const notOwner = () => new ApiError('READ_ONLY_PROFILE', 'Only an owner of that profile can delete its copy', { reason: 'NOT_OWNER' });
 
 async function mustFinding(ctx: ApplyContext, id: string): Promise<BooksCheckFindingRecord> {
   const finding = await ctx.store.booksCheck.getFinding(ctx.organizationId, id);
@@ -42,11 +53,19 @@ async function mustFinding(ctx: ApplyContext, id: string): Promise<BooksCheckFin
   return finding;
 }
 
-/** The finding's records as they are now give the fingerprint it was found at, or it is STALE (marked so). */
+/**
+ * The finding's records as they are now give the fingerprint it was found at, or it is STALE (marked so). MUT-1364: an
+ * R8 pair's other side is read in its own profile, so a change or a delete there makes the finding stale too.
+ */
 export async function assertFresh(ctx: Pick<ApplyContext, 'store' | 'organizationId'>, finding: BooksCheckFindingRecord): Promise<void> {
   const expenseIds = [...finding.refs.expenseIds, ...finding.refs.candidates.map((c) => c.expenseId)];
-  const now = await ctx.store.booksCheck.versionsOf(ctx.organizationId, finding.refs.receiptIds, expenseIds);
-  if (dataFingerprint(now) === finding.dataFingerprint) return;
+  const other = otherRecordIds(finding.actionArgs);
+  const otherProfileId = finding.actionArgs.otherProfileId;
+  const [now, theirs] = await Promise.all([
+    ctx.store.booksCheck.versionsOf(ctx.organizationId, finding.refs.receiptIds, expenseIds),
+    typeof otherProfileId === 'string' ? ctx.store.booksCheck.versionsOf(otherProfileId, other.receiptIds, other.expenseIds) : [],
+  ]);
+  if (dataFingerprint([...now, ...theirs]) === finding.dataFingerprint) return;
   await ctx.store.booksCheck.setFindingStatus(finding.id, 'OPEN', 'STALE');
   throw stale();
 }
@@ -114,6 +133,64 @@ async function setField(ctx: ApplyContext, args: BooksCheckFindingRecord['action
   return { op: 'patch', expenseId: expense.id, version: result.record.version, before };
 }
 
+/** Whether the caller owns the profile: its creator, or an OWNER member of one that can be co-owned. */
+async function callerOwns(ctx: Pick<ApplyContext, 'store' | 'userId'>, organization: Organization): Promise<boolean> {
+  if (ownsProfile(organization, ctx.userId, null)) return true;
+  return ownsProfile(organization, ctx.userId, (await ctx.store.memberships.find(ctx.userId, organization.id))?.role ?? null);
+}
+
+/** R8: this profile and the pair's other one, which must still be one of its siblings (siblings.ts), or the finding is STALE. */
+async function pairProfiles(ctx: ApplyContext, finding: BooksCheckFindingRecord): Promise<{ here: Organization; other: Organization }> {
+  const otherId = finding.actionArgs.otherProfileId;
+  if (typeof otherId !== 'string') throw notApplicable(finding.action);
+  const here = await ctx.store.organizations.getById(ctx.organizationId);
+  const other = here ? (await siblingProfiles(ctx.store, here)).find((s) => s.id === otherId) : undefined;
+  if (!here || !other) throw stale();
+  return { here, other };
+}
+
+/** The pair's other profile when the caller owns it (dismiss and restore write there too), else null. */
+async function ownedPairProfile(ctx: ApplyContext, finding: BooksCheckFindingRecord): Promise<string | null> {
+  if (finding.action !== 'KEEP_ONE_OF_PAIR') return null;
+  const otherId = finding.actionArgs.otherProfileId;
+  const here = await ctx.store.organizations.getById(ctx.organizationId);
+  const other = here && typeof otherId === 'string' ? (await siblingProfiles(ctx.store, here)).find((s) => s.id === otherId) : undefined;
+  return other && (await callerOwns(ctx, other)) ? other.id : null;
+}
+
+/**
+ * R8's fix: the copy on the side not kept goes, in the profile it is in. A receipt is soft-deleted (30-day undo); an
+ * expense goes with its receipts back To review, as R6's. Refused (nothing written) when the caller doesn't own that
+ * profile, a bill posted the expense, or the month it touches is closed there.
+ */
+async function keepOneOfPair(ctx: ApplyContext, finding: BooksCheckFindingRecord): Promise<BooksCheckUndoStep> {
+  const args = finding.actionArgs;
+  if (args.keepIn !== 'here' && args.keepIn !== 'other') throw notApplicable(finding.action);
+  const { here, other } = await pairProfiles(ctx, finding);
+  const target = args.keepIn === 'here' ? other : here;
+  if (!(await callerOwns(ctx, target))) throw notOwner();
+  const receiptId = args.keepIn === 'here' ? args.otherReceiptId : args.thisReceiptId;
+  const expenseId = args.keepIn === 'here' ? args.otherExpenseId : args.thisExpenseId;
+  if (typeof receiptId === 'string') {
+    const receipt = await ctx.store.expenseReceipts.getById(target.id, receiptId);
+    if (!receipt) throw stale();
+    const filedOn = receipt.expenseId ? await ctx.store.expenses.getById(target.id, receipt.expenseId) : null;
+    assertOpenPeriod(target.closedThroughMonth, [filedOn?.occurredOn]);
+    const result = await ctx.store.booksCheck.deleteReceipt(target.id, receiptId, receipt.version, ctx.now, new Date(ctx.now.getTime() + UNDO_WINDOW_MS));
+    if (result.kind !== 'done') throw stale();
+    return { op: 'restoreReceipt', receiptId, version: result.version, organizationId: target.id };
+  }
+  if (typeof expenseId !== 'string') throw notApplicable(finding.action);
+  const expense = await ctx.store.expenses.getById(target.id, expenseId);
+  if (!expense) throw stale();
+  assertNotPostedByBill(expense);
+  assertOpenPeriod(target.closedThroughMonth, [expense.occurredOn]);
+  const result = await ctx.store.booksCheck.deleteExpense(target.id, expense.id, expense.version, ctx.now);
+  if (result.kind === 'posted') assertNotPostedByBill(expense);
+  if (result.kind !== 'done') throw stale();
+  return { op: 'restoreExpense', expenseId: expense.id, version: result.version, receipts: result.receipts, organizationId: target.id };
+}
+
 /** Undo the steps taken so far, newest first, when a later step of the same apply failed. Best effort. */
 async function rollBack(ctx: ApplyContext, steps: BooksCheckUndoStep[]): Promise<void> {
   for (const step of [...steps].reverse()) await undoStep(ctx, step).catch(() => undefined);
@@ -158,6 +235,9 @@ async function runAction(ctx: ApplyContext, finding: BooksCheckFindingRecord): P
       case 'SET_FIELD':
         steps.push(await setField(ctx, args));
         break;
+      case 'KEEP_ONE_OF_PAIR':
+        steps.push(await keepOneOfPair(ctx, finding));
+        break;
       default:
         throw notApplicable(finding.action);
     }
@@ -184,8 +264,8 @@ function affectedOf(steps: readonly BooksCheckUndoStep[]): Applied['affected'] {
   return { receipts: [...receipts].sort(), expenses: [...expenses].sort() };
 }
 
-function audit(ctx: ApplyContext, action: string, entityId: string, metadata: Record<string, string | number>) {
-  return ctx.store.audit.append({ organizationId: ctx.organizationId, actorType: 'USER', actorId: ctx.userId, action, entityType: 'books_check', entityId, metadata, requestId: ctx.requestId });
+function audit(ctx: ApplyContext, action: string, entityId: string, metadata: Record<string, string | number>, organizationId = ctx.organizationId) {
+  return ctx.store.audit.append({ organizationId, actorType: 'USER', actorId: ctx.userId, action, entityType: 'books_check', entityId, metadata, requestId: ctx.requestId });
 }
 
 async function applyOne(ctx: ApplyContext, finding: BooksCheckFindingRecord, fixAllId: string | null): Promise<Applied> {
@@ -197,13 +277,17 @@ async function applyOne(ctx: ApplyContext, finding: BooksCheckFindingRecord, fix
     await rollBack(ctx, steps);
     throw stale('NOT_OPEN');
   }
-  await audit(ctx, 'books_check.applied', finding.id, { rule: finding.rule, action: finding.action, confidence: finding.confidence });
+  const metadata = { rule: finding.rule, action: finding.action, confidence: finding.confidence, ...(typeof finding.actionArgs.keepIn === 'string' ? { keepIn: finding.actionArgs.keepIn } : {}) };
+  await audit(ctx, 'books_check.applied', finding.id, metadata);
+  // MUT-1364: an R8 fix is written in the pair's other profile's audit too (the rule and the side; no record of it).
+  if (finding.action === 'KEEP_ONE_OF_PAIR') await audit(ctx, 'books_check.applied', finding.id, metadata, String(finding.actionArgs.otherProfileId));
   return { finding: { ...finding, status: 'APPLIED', appliedAt: ctx.now, appliedByUserId: ctx.userId, fixAllId }, affected: affectedOf(steps) };
 }
 
-/** MUT-1219 (AC8): what the person picked instead of the top candidate. */
+/** MUT-1219 (AC8): what the person picked instead of the top candidate. MUT-1364: R8's side to keep. */
 export interface ApplyChoice {
   expenseId?: string;
+  keepIn?: 'here' | 'other';
 }
 
 const notACandidate = (expenseId: string) => new ApiError('VALIDATION_FAILED', 'File onto one of this finding’s matches', { field: 'expenseId', reason: 'NOT_A_CANDIDATE', expenseId });
@@ -214,6 +298,13 @@ const notACandidate = (expenseId: string) => new ApiError('VALIDATION_FAILED', '
  * the unfile step names the expense the receipt went onto.
  */
 function withChoice(finding: BooksCheckFindingRecord, choice: ApplyChoice | undefined): BooksCheckFindingRecord {
+  // MUT-1364: R8 never has a default side; any other finding takes none.
+  if (finding.action === 'KEEP_ONE_OF_PAIR') {
+    if (choice?.expenseId !== undefined) throw notACandidate(choice.expenseId);
+    if (!choice?.keepIn) throw new ApiError('VALIDATION_FAILED', 'Say which profile keeps it', { field: 'keepIn', reason: 'KEEP_IN_REQUIRED' });
+    return { ...finding, actionArgs: { ...finding.actionArgs, keepIn: choice.keepIn } };
+  }
+  if (choice?.keepIn !== undefined) throw new ApiError('VALIDATION_FAILED', 'Only a pair across two profiles takes a side to keep', { field: 'keepIn', reason: 'NOT_A_PAIR' });
   const chosen = choice?.expenseId;
   if (chosen === undefined) return finding;
   if (finding.action !== 'FILE_ONTO') throw notACandidate(chosen);
@@ -237,6 +328,14 @@ export async function dismissFinding(ctx: ApplyContext, findingId: string): Prom
   if (finding.status !== 'OPEN' || !(await ctx.store.booksCheck.setFindingStatus(finding.id, 'OPEN', 'DISMISSED'))) throw stale('NOT_OPEN');
   await ctx.store.booksCheck.dismiss(ctx.organizationId, finding.subjectKey, finding.dataFingerprint, ctx.userId, ctx.now);
   await audit(ctx, 'books_check.dismissed', finding.id, { rule: finding.rule });
+  // MUT-1364: "Both are right" holds in the pair's other profile too (same key, same fingerprint), and leaves its report now.
+  const otherId = await ownedPairProfile(ctx, finding);
+  if (otherId) {
+    await ctx.store.booksCheck.dismiss(otherId, finding.subjectKey, finding.dataFingerprint, ctx.userId, ctx.now);
+    const mirror = (await ctx.store.booksCheck.latest(otherId))?.findings.find((f) => f.subjectKey === finding.subjectKey);
+    if (mirror) await ctx.store.booksCheck.setFindingStatus(mirror.id, 'OPEN', 'DISMISSED');
+    await audit(ctx, 'books_check.dismissed', mirror?.id ?? finding.id, { rule: finding.rule }, otherId);
+  }
   return { ...finding, status: 'DISMISSED' };
 }
 
@@ -245,7 +344,7 @@ export async function dismissFinding(ctx: ApplyContext, findingId: string): Prom
  * finding of the latest report is OPEN again at once, one of an older run (`rerun: true`) comes back through a new check
  * (the caller runs it), since the engine no longer emits what a dismissal held.
  */
-export async function restoreFinding(ctx: ApplyContext, findingId: string): Promise<{ finding: BooksCheckFindingRecord; rerun: boolean }> {
+export async function restoreFinding(ctx: ApplyContext, findingId: string): Promise<{ finding: BooksCheckFindingRecord; rerun: boolean; rerunOther: string | null }> {
   const finding = await mustFinding(ctx, findingId);
   if (finding.status !== 'DISMISSED') throw stale('NOT_OPEN');
   const held = (await ctx.store.booksCheck.dismissals(ctx.organizationId)).some((d) => d.subjectKey === finding.subjectKey && d.dataFingerprint === finding.dataFingerprint);
@@ -255,7 +354,24 @@ export async function restoreFinding(ctx: ApplyContext, findingId: string): Prom
   const inLatest = latest?.run.id === finding.runId;
   if (inLatest) await ctx.store.booksCheck.setFindingStatus(finding.id, 'DISMISSED', 'OPEN');
   await audit(ctx, 'books_check.restored', finding.id, { rule: finding.rule });
-  return { finding: { ...finding, status: inLatest ? 'OPEN' : 'DISMISSED' }, rerun: !inLatest };
+  // MUT-1364: Restore takes back the other profile's dismissal of the same pair too.
+  const otherId = await ownedPairProfile(ctx, finding);
+  const rerunOther = otherId && !(await restoreMirror(ctx, otherId, finding)) ? otherId : null;
+  return { finding: { ...finding, status: inLatest ? 'OPEN' : 'DISMISSED' }, rerun: !inLatest, rerunOther };
+}
+
+/**
+ * The other profile's dismissal of the pair goes; its finding is OPEN again when it belongs to that profile's latest
+ * report (true), otherwise that profile needs a new check to list it (false; the route runs it).
+ */
+async function restoreMirror(ctx: ApplyContext, otherId: string, finding: BooksCheckFindingRecord): Promise<boolean> {
+  const mirror = (await ctx.store.booksCheck.dismissedFindings(otherId)).find((f) => f.subjectKey === finding.subjectKey);
+  await ctx.store.booksCheck.undismiss(otherId, finding.subjectKey);
+  const latest = await ctx.store.booksCheck.latest(otherId);
+  const inLatest = mirror !== undefined && latest?.run.id === mirror.runId;
+  if (inLatest) await ctx.store.booksCheck.setFindingStatus(mirror.id, 'DISMISSED', 'OPEN');
+  await audit(ctx, 'books_check.restored', mirror?.id ?? finding.id, { rule: finding.rule }, otherId);
+  return inLatest;
 }
 
 export interface FixAllResult {
@@ -285,7 +401,9 @@ export async function fixAll(ctx: ApplyContext, runId: string): Promise<FixAllRe
 }
 
 async function undoStep(ctx: ApplyContext, step: BooksCheckUndoStep): Promise<'done' | 'CHANGED' | 'GONE'> {
-  const { store, organizationId, now } = ctx;
+  const { store, now } = ctx;
+  // MUT-1364: an R8 step was taken in the profile it names.
+  const organizationId = step.organizationId ?? ctx.organizationId;
   let kind: string;
   switch (step.op) {
     case 'unfile':
@@ -309,7 +427,14 @@ async function undoStep(ctx: ApplyContext, step: BooksCheckUndoStep): Promise<'d
 /** Undo one applied finding's steps, newest first; the first record that moved since stops it (`reason`). */
 async function undoOne(ctx: ApplyContext, finding: BooksCheckFindingRecord): Promise<{ undone: true } | { undone: false; reason: string }> {
   if (finding.status !== 'APPLIED') return { undone: false, reason: 'NOT_APPLIED' };
-  for (const step of [...((await ctx.store.booksCheck.inverseOf(finding.id)) ?? [])].reverse()) {
+  const steps = (await ctx.store.booksCheck.inverseOf(finding.id)) ?? [];
+  // MUT-1364: a step in another profile is undone only by someone who owns that profile now.
+  for (const id of new Set(steps.flatMap((s) => (s.organizationId && s.organizationId !== ctx.organizationId ? [s.organizationId] : [])))) {
+    const organization = await ctx.store.organizations.getById(id);
+    if (!organization) return { undone: false, reason: 'GONE' };
+    if (!(await callerOwns(ctx, organization))) throw notOwner();
+  }
+  for (const step of [...steps].reverse()) {
     const outcome = await undoStep(ctx, step);
     if (outcome !== 'done') return { undone: false, reason: outcome };
   }

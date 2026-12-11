@@ -750,6 +750,8 @@ mini-crm/
 ## MUT-1060 — Books check (2026-12-03, ADR-432, epic MUT-1055)
 A deterministic server engine (`server/src/books-check/`) checks one profile and stores a report: copies (R1), one payment's two documents (R2), unfiled receipts (R3), expenses without a receipt (R4, business profiles), receipt ↔ expense matches (R5), duplicate expenses (R6), data quality (R7). EXACT vs SUGGESTED; only EXACT R1/R2/R5 are Fix-all candidates (MUT-1094). Routes `/v1/books-check/{runs,latest,counts}`, `checks` on receipts, `Me.booksCheck`; the report and checks carry `subjects` (record summaries) and the checks a `role` (MUT-1219); apply takes a picked candidate and approve can file an R2 pair (`fileWith`); full access on paid plans, counts on Starter and trial, none for a firm's SUBMITTER. Behind `BOOKS_CHECK`.
 
+- **R8 (MUT-1364, ADR-502, ENGINE_VERSION 4):** the same file (EXACT) or purchase (SUGGESTED) in two of one person's own profiles (`books-check/siblings.ts`: same creator, never an accountant grant, a share or a firm). Shown in both profiles' reports; Keep in {profile} deletes the other copy in whichever profile it is (owner of that profile only, 30-day Undo), Both are right is dismissed in both. Never in Fix all. The portal pair card is MUT-1365, the phone's MUT-1366.
+
 ## MUT-660 — Documents due per client (2026-11-22, ADR-270)
 
 - **What is due** is derived on each read from the client's documents preference (else the profile default, On payment) and what is issued or attached: `server/src/issuing/documents-due.ts`. Served by GET /v1/documents-due (grouped by client) and /count; Issue all is POST /v1/documents-due/issue (one client, ≤25, through the single issue).

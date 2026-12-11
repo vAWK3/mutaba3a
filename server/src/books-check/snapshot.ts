@@ -1,11 +1,12 @@
 import { addDays, isIsoDate, todayIn, type IsoDate } from '../dates.js';
 import { prefetchRates, type FxHistoryDeps, type FxPair } from '../fx-history.js';
 import { SUPPORTED_CURRENCIES, type Currency } from '../money.js';
-import type { BooksCheckSnapshotRows, ExpenseReceiptRecord, LedgerStore, Organization } from '../repositories/ports.js';
+import type { BooksCheckSiblingRows, BooksCheckSnapshotRows, ExpenseReceiptRecord, ExpenseRecord, LedgerStore, Organization } from '../repositories/ports.js';
 import { isBusinessProfile } from '../personal-profile.js';
 import { taxIdentityStateOf } from '../tax-identity/service.js';
 import { monthsBack, R4_FULL_MONTHS } from './rules/r4-no-receipt.js';
-import type { SnapBill, SnapExpense, SnapReceipt, Snapshot } from './types.js';
+import { siblingProfiles } from './siblings.js';
+import type { SnapBill, SnapExpense, SnapReceipt, Snapshot, SnapSibling } from './types.js';
 
 /**
  * MUT-1060 (plan D2, D6): one profile's rows for a run, turned into the engine's pure `Snapshot`, with the FX rates the
@@ -64,6 +65,55 @@ export function snapReceipt(r: ExpenseReceiptRecord): SnapReceipt {
   };
 }
 
+/** An expense as the engine reads it, with the ids of the live READY receipts on it. */
+export function snapExpense(e: ExpenseRecord, receiptIds: readonly string[]): SnapExpense {
+  return {
+    id: e.id,
+    version: e.version,
+    occurredOn: e.occurredOn,
+    occurredTime: e.occurredTime ?? null,
+    amountMinor: e.amountMinor,
+    currency: e.currency,
+    vendor: e.vendor,
+    vendorId: e.vendorId,
+    categoryId: e.categoryId,
+    notes: e.notes,
+    vatTreatment: e.vatTreatment,
+    billPosted: Boolean(e.billPaymentId),
+    receiptWaived: e.receiptWaived ?? false,
+    receiptIds: [...receiptIds].sort(),
+    createdAt: e.createdAt.toISOString(),
+    paidWith: e.paidWith ?? null,
+  };
+}
+
+/** MUT-1364 (R8): one sibling's rows as the engine reads them, narrowed to this profile's (currency, amount) buckets. */
+export function snapSibling(rows: BooksCheckSiblingRows, buckets: ReadonlySet<string>): SnapSibling {
+  const onExpense = new Map<string, string[]>();
+  for (const r of rows.receiptsOnExpenses) onExpense.set(r.expenseId, [...(onExpense.get(r.expenseId) ?? []), r.id]);
+  return {
+    profileId: rows.organizationId,
+    receipts: rows.receipts.map(snapReceipt),
+    expenses: rows.expenses.filter((e) => buckets.has(`${e.currency}|${e.amountMinor}`)).map((e) => snapExpense(e, onExpense.get(e.id) ?? [])),
+  };
+}
+
+/**
+ * MUT-1364 (R8, ADR-502): the rows of the person's other profiles that can match this snapshot's: files with one of its
+ * hashes and expenses in its (currency, amount) buckets, in the same window. One read for every sibling together.
+ */
+export async function loadSiblings(store: { booksCheck: Pick<LedgerStore['booksCheck'], 'siblingRows'>; organizations: Pick<LedgerStore['organizations'], 'listOwnedBy'> }, organization: Organization, snapshot: Snapshot, bounds: ReturnType<typeof boundsFor>): Promise<SnapSibling[]> {
+  const siblings = await siblingProfiles(store, organization);
+  if (siblings.length === 0) return [];
+  const hashes = [...new Set(snapshot.receipts.flatMap((r) => (r.contentSha256 && r.billId === null ? [r.contentSha256] : [])))].sort();
+  const open = snapshot.expenses.filter((e) => !e.billPosted);
+  const buckets = new Set(open.map((e) => `${e.currency}|${e.amountMinor}`));
+  const amounts = [...new Set(open.map((e) => e.amountMinor))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  if (hashes.length === 0 && amounts.length === 0) return [];
+  const rows = await store.booksCheck.siblingRows(siblings.map((s) => s.id), { hashes, amounts, bounds });
+  return rows.map((r) => snapSibling(r, buckets));
+}
+
 /** A business profile (R4, R7's VAT): personal-profile.ts's rule, re-exported where the Books check always read it. */
 export { isBusinessProfile };
 
@@ -97,24 +147,7 @@ export function snapshotFromRows(organization: Organization, rows: BooksCheckSna
   const receipts = rows.receipts.map(snapReceipt);
   const receiptIdsByExpense = new Map<string, string[]>();
   for (const r of receipts) if (r.expenseId) receiptIdsByExpense.set(r.expenseId, [...(receiptIdsByExpense.get(r.expenseId) ?? []), r.id]);
-  const expenses: SnapExpense[] = rows.expenses.map((e) => ({
-    id: e.id,
-    version: e.version,
-    occurredOn: e.occurredOn,
-    occurredTime: e.occurredTime ?? null,
-    amountMinor: e.amountMinor,
-    currency: e.currency,
-    vendor: e.vendor,
-    vendorId: e.vendorId,
-    categoryId: e.categoryId,
-    notes: e.notes,
-    vatTreatment: e.vatTreatment,
-    billPosted: Boolean(e.billPaymentId),
-    receiptWaived: e.receiptWaived ?? false,
-    receiptIds: (receiptIdsByExpense.get(e.id) ?? []).sort(),
-    createdAt: e.createdAt.toISOString(),
-    paidWith: e.paidWith ?? null,
-  }));
+  const expenses: SnapExpense[] = rows.expenses.map((e) => snapExpense(e, receiptIdsByExpense.get(e.id) ?? []));
   // MUT-1422: a bill has proof of payment when a receipt on it is one (or was never classified: the rule before MUT-1421).
   const proofByBill = new Set(receipts.filter((r) => r.billId !== null && (r.documentKind === null || PROOF_KINDS.has(r.documentKind))).map((r) => r.billId!));
   const bills: SnapBill[] = isBusinessProfile(organization)
@@ -134,6 +167,7 @@ export function snapshotFromRows(organization: Organization, rows: BooksCheckSna
     needsReceiptIds,
     fxRates: new Map(),
     dismissals: new Map(dismissals.map((d) => [d.subjectKey, d.dataFingerprint])),
+    siblings: [],
   };
 }
 
@@ -166,7 +200,7 @@ export interface LoadedSnapshot {
 }
 
 /** Reads the profile, then fetches its FX pairs (when `fx` is given) before the engine runs. */
-export async function loadSnapshot(store: { booksCheck: LedgerStore['booksCheck']; expenses: Pick<LedgerStore['expenses'], 'needsReceiptIds'> }, organization: Organization, now: Date, fx: FxHistoryDeps | null, taxIdentities: Pick<LedgerStore['taxIdentities'], 'statesOf'> | null = null, paidWithSince: IsoDate | null = null): Promise<LoadedSnapshot> {
+export async function loadSnapshot(store: { booksCheck: LedgerStore['booksCheck']; expenses: Pick<LedgerStore['expenses'], 'needsReceiptIds'>; organizations: Pick<LedgerStore['organizations'], 'listOwnedBy'> }, organization: Organization, now: Date, fx: FxHistoryDeps | null, taxIdentities: Pick<LedgerStore['taxIdentities'], 'statesOf'> | null = null, paidWithSince: IsoDate | null = null): Promise<LoadedSnapshot> {
   const today = todayIn(organization.timezone, now);
   const bounds = boundsFor(today, now);
   const [first, dismissals] = await Promise.all([store.booksCheck.snapshot(organization.id, bounds), store.booksCheck.dismissals(organization.id)]);
@@ -174,7 +208,8 @@ export async function loadSnapshot(store: { booksCheck: LedgerStore['booksCheck'
   const rows = wider === bounds ? first : await store.booksCheck.snapshot(organization.id, wider);
   // MUT-1651 (D2): R4's rows are Needs receipt's own query, over the R4 window (this month and the three before).
   const needsReceiptIds = isBusinessProfile(organization) ? new Set(await store.expenses.needsReceiptIds(organization.id, { from: monthsBack(today, R4_FULL_MONTHS), to: today })) : new Set<string>();
-  const snapshot = snapshotFromRows(organization, rows, today, dismissals, await taxIdentityOpenOf(taxIdentities, organization), paidWithSince, needsReceiptIds);
+  const own = snapshotFromRows(organization, rows, today, dismissals, await taxIdentityOpenOf(taxIdentities, organization), paidWithSince, needsReceiptIds);
+  const snapshot = { ...own, siblings: await loadSiblings(store, organization, own, wider) };
   const pairs = fxPairsNeeded(snapshot);
   if (!fx || pairs.length === 0) return { snapshot, fxSkipped: fx ? 0 : pairs.length };
   const { rates, missing } = await prefetchRates(fx, pairs);
