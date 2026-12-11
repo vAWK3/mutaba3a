@@ -55777,6 +55777,11 @@ export interface components {
             billTermDays: number;
             customersPayByTransfer?: boolean | null;
             offerSendAfterIssue?: boolean;
+            coverageEnding?: {
+                /** @enum {string} */
+                reason: "closing" | "cancelling" | "lapsing";
+                endsAt: string;
+            };
             accountantOffice?: boolean;
             taxIdentityState?: components["schemas"]["TaxIdentityState"];
             billing?: {
