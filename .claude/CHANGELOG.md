@@ -5,7 +5,7 @@
 
 ## 2026-12-11 — Arabic pass on the four new guides (MUT-672 follow-up)
 - `arabic-copy-pass` on `attach-a-receipt-on-the-portal`, `use-mtb3a-on-the-web`, `add-a-client-and-read-a-statement`, `record-and-pay-a-bill` (checker clean after the edits; every quoted label matches `ar.json`). Changed: «تحميل» everywhere for download (the portal's word, was نزّل/تنزيل); `فُوتِر عليه` → `فوترته له` (active verb, the product's own root); «تفضّل» as a question opener → «هل تفضّل»; «تسجيل دخل» → «تسجيل الدخل»; decorative tashkeel dropped. No phone guide changed, so the bundle and pins stay.
-- Not done: second pass from another model family (no `codex`), native review. Open: Bills title «وادفعها» (see Review Desk note).
+- Not done: second pass from another model family (no `codex`), native review. Bills title renamed in all three languages (it said you pay the bill in MTB3A; the app records payments): «سجّل فاتورة مورّد ودفعاتها» / "Record a bill and its payments" / «רישום חשבונית ספק והתשלומים שלה». The guide id stays.
 
 ## 2026-12-11 — The Bills empty page offers its guide (MUT-1455, epic MUT-672)
 - The empty Bills page (unfiltered open list, no currency chosen, writable) shows the one quiet guide row for `record-and-pay-a-bill`, like Expenses, Clients and Reports (MUT-1432). `bills` joins `EMPTY_GUIDE_PAGES` and `PAGE_GUIDES`; the person-key `emptyGuide.bills` is accepted (`server/src/prompts/policy.ts`, route description, `openapi.yaml`, `schema.d.ts` regenerated, no endpoint change).

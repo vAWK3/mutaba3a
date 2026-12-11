@@ -3,9 +3,9 @@
   "surfaces": ["portal", "web"],
   "features": ["bills", "bill-payment"],
   "title": {
-    "ar": "سجّل فاتورة مورّد وادفعها",
-    "en": "Record and pay a bill",
-    "he": "רישום ותשלום של חשבונית ספק"
+    "ar": "سجّل فاتورة مورّد ودفعاتها",
+    "en": "Record a bill and its payments",
+    "he": "רישום חשבונית ספק והתשלומים שלה"
   },
   "lead": {
     "ar": "سجّل ما تدين به لمورّد، ثم سجّل كل دفعة وإيصالها.",
