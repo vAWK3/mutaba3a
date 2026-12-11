@@ -1,9 +1,11 @@
-import { useLayoutEffect, useRef, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import './SegmentedControl.css';
 
 export interface SegmentedControlOption<T extends string> {
   value: T;
   label: string;
+  /** An icon instead of the visible text; `label` stays the accessible name and the hover title. */
+  icon?: ReactNode;
   /** Shown but not choosable (MUT-175: Year before stage 3); still reachable, so its hint can be read. */
   disabled?: boolean;
   /** Why it is disabled, said to assistive tech and on hover ("Unlocks in December"). */
@@ -98,14 +100,15 @@ export function SegmentedControl<T extends string>({
             aria-checked={selected}
             aria-disabled={option.disabled || undefined}
             aria-description={option.hint}
-            title={option.hint}
+            aria-label={option.icon ? option.label : undefined}
+            title={option.hint ?? (option.icon ? option.label : undefined)}
             data-selected={selected || undefined}
             tabIndex={selected ? 0 : -1}
             className="segmented-control-option"
             onClick={() => choose(option)}
             onKeyDown={(event) => handleKeyDown(event, index)}
           >
-            {option.label}
+            {option.icon ?? option.label}
           </button>
         );
       })}

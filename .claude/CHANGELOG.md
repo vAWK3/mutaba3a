@@ -53,6 +53,11 @@
 - One edit-values type (`EditProfileValues`, inferred from the schema; `ProfileEditValues` is an alias) and one `ProfileFieldError` component for both profile forms.
 - Files: `src/hosted/components/{ProfileEditForm,ProfileCreateDrawer,ProfileFieldError,profileApiErrors,profileFormSchema}`, `src/hosted/data/profileRules.ts`; tests `ProfileEditSubmitGuard.test.tsx` (fails without the guard), `profileApiErrors.test.ts` ER1b.
 
+## 2026-12-11 — Statements archive icons: `table` and `needs-review` from Claude Design (MUT-1496)
+- Two icons join the custom set (variant A of each; `assets/icons/source/{table,needs-review}.svg`, C2PA metadata blob removed, geometry untouched) and `npm run icons:generate` adds `TableIcon` and `NeedsReviewIcon`. The Table/Grid toggle now shows `TableIcon`/`GridIcon` (the words stay as the accessible name and hover title) and the "rows to review" mark carries `NeedsReviewIcon`.
+- `SegmentedControl` gains an optional `icon` per option (label becomes `aria-label` and `title`).
+- Not done here: the phone repo's copy of the two sources and its `generate_icons.dart` run, and the inventory table in `mut-335-icon-inventory.md` (Flutter repo).
+
 ## 2026-12-11 — The statements archive in the portal: table and grid, thumbnails, preview drawer, Open file, Delete (MUT-1496, epic MUT-1493; ADR-510)
 - Spent › Statements lists every statement as a table (Issued · Period · Account · Total) or a grid of first-page cards, one choice per device. No Status column: a small mark shows only for a statement that is reading, failed or has rows to review; a confirmed one shows none. Each row or card has Open file (signed link, new tab) and Delete (in-place confirm; the entries made from it stay). A small thumbnail (lazy, `GET …/thumbnail`, plain tile when none) opens a preview drawer with the facts, Open statement, Open file and Delete.
 - Basel picked A + C on 2026-12-11 (wireframes `.claude/designs/mut-1496-statements-archive/`). The preview is drawer state, not a `?preview=` key (the page does not need a link to it). The toggle shows words until Claude Design delivers `table`; the "rows to review" mark has text only until `needs-review` is delivered (brief `MUT-1496-statements-table-grid`).
