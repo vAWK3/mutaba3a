@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — The prerender tests run under plain node again, and expect the guides' Hebrew (MUT-1709)
+- `npm run seo:test` (`node --test`) could not load `scripts/prerender`: `src/content/guides/guideSchema.ts` imported `./features` without its extension (MUT-1243, e478b6c8b). Now `./features.ts`, as the other modules the prerender loads.
+- `howto.test.mjs` still expected the invoicing and accountant guides in Arabic and English only; MUT-1454 (f0ab4c46a) gave every web guide Hebrew. The tests now expect ar, en and he and no Hebrew noindex. No content changed.
+- Files: `src/content/guides/guideSchema.ts`, `scripts/prerender/__tests__/howto.test.mjs`.
+
 ## 2026-12-11 — A statement's rows go to the profile they belong to (MUT-1358 server, MUT-1359 portal; epic MUT-1369 under MUT-790; ADR-504)
 - One upload, a profile per row: `PUT …/choices` takes `targetProfileId` (and may carry only that); the read answers `targets` and a `suggestedProfileId` per row (ADR-503's vendor-history rule, no AI). Targets are `writableExpenseProfiles` plus the upload's own; anything else is 422 `TARGET_NOT_ALLOWED` at save and at Confirm. Each row's suggestion, matches, duplicates, categories and clients are worked out against its target.
 - Confirm writes every row into its target in one transaction (entries, row keys, LINK marks, the closed-month refusal per target); counts gain `profiles[]` only when a row went elsewhere. Undo is all or nothing across profiles; each entry's audit row is in its own profile. Still one scan, metered to the upload's profile. Clients that send no `targetProfileId` see today's behaviour.
