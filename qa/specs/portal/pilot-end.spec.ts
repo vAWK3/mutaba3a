@@ -351,7 +351,7 @@ test('A pilot tester\'s confirmed payment opens Billing on the pilot-kept scene'
 
   await step('In Arabic at 375 px', async () => {
     await page.setViewportSize({ width: 375, height: 812 });
-    await comeBack(personal(), 'ar', false);
+    await comeBack(personal(), 'ar');
     await expect(page.getByTestId('pilot-kept').locator('[data-scene-art="pilot-kept-rtl"]')).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expectNoHorizontalOverflow(page, 'the pilot-kept moment in Arabic at 375 px');
