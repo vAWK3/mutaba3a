@@ -261,10 +261,13 @@ export class MemoryAccountantMessages implements AccountantMessageRepository {
       .filter((d) => d.status === 'PENDING' && d.channel !== 'APP' && (d.notBefore === null || d.notBefore.getTime() <= now.getTime()) && (d.leaseUntil === null || d.leaseUntil.getTime() < now.getTime()))
       .sort((a, b) => (a.notBefore?.getTime() ?? 0) - (b.notBefore?.getTime() ?? 0) || a.messageId.localeCompare(b.messageId) || a.recipientUserId.localeCompare(b.recipientUserId) || a.channel.localeCompare(b.channel))
       .slice(0, limit);
-    const claimed: ClaimedAccountantMessageDelivery[] = [];
+    // Take every lease before the first await: a second dispatcher running meanwhile must find these rows leased.
     for (const d of due) {
       d.leaseUntil = leaseUntil;
       d.attempts += 1;
+    }
+    const claimed: ClaimedAccountantMessageDelivery[] = [];
+    for (const d of due) {
       const base = { messageId: d.messageId, recipientUserId: d.recipientUserId, channel: d.channel as ClaimedAccountantMessageDelivery['channel'], attempts: d.attempts, leaseUntil };
       const m = d.legacyMessageId ? this.#messages.get(d.legacyMessageId) : undefined;
       if (m) {
