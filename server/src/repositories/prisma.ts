@@ -17,7 +17,7 @@ import { prismaReceiptEmailSenders } from './prisma-receipt-email-senders.js';
 import { prismaAccountantMessageTemplates } from './prisma-accountant-message-templates.js';
 import { prismaAccountantMessages } from './prisma-accountant-messages.js';
 import { prismaPayroll } from './prisma-payroll.js';
-import { keyDigestOf } from '../email/key-digest.js';
+import { FINAL_REJECTION_PREFIX, keyDigestOf } from '../email/key-digest.js';
 import { PAYROLL_FILE_KINDS } from './memory-payroll.js';
 import { prismaInboundEmails } from './prisma-inbound-emails.js';
 import { approvedCreditNoteTx, claimIncomeInvoiceForApprovalTx, incomeInvoiceScanStateTx, prismaIncomeInvoices, setIncomeInvoiceOutcomeTx, toIncomeInvoice } from './prisma-income-invoices.js';
@@ -7453,8 +7453,8 @@ export class PrismaLedgerStore implements LedgerStore {
       return { created: count > 0 };
     },
     claimDelivery: async (input) => {
-      const existing = await this.prisma.emailDelivery.findUnique({ where: { keyDigest: input.keyDigest }, select: { id: true, status: true, createdAt: true } });
-      if (existing && (existing.status === 'SENT' || (existing.status === 'PENDING' && existing.createdAt >= input.staleBefore))) return { status: 'duplicate' };
+      const existing = await this.prisma.emailDelivery.findUnique({ where: { keyDigest: input.keyDigest }, select: { id: true, status: true, createdAt: true, error: true } });
+      if (existing && (existing.status === 'SENT' || (existing.status === 'FAILED' && existing.error?.startsWith(FINAL_REJECTION_PREFIX)) || (existing.status === 'PENDING' && existing.createdAt >= input.staleBefore))) return { status: 'duplicate' };
       const window = { createdAt: { gte: input.since, lte: input.at }, status: { not: 'FAILED' as const }, keyDigest: { not: input.keyDigest } };
       if ((await this.prisma.emailDelivery.count({ where: window })) >= input.limit.total) return { status: 'capped', scope: 'global' };
       const perRecipient = input.limit.perRecipient;
@@ -7477,7 +7477,7 @@ export class PrismaLedgerStore implements LedgerStore {
     sentKeys: async (keys) => {
       if (keys.length === 0) return new Set<string>();
       const byDigest = new Map(keys.map((key) => [keyDigestOf(key), key]));
-      const rows = await this.prisma.emailDelivery.findMany({ where: { keyDigest: { in: [...byDigest.keys()] }, status: { in: ['SENT', 'UNCERTAIN'] } }, select: { keyDigest: true } });
+      const rows = await this.prisma.emailDelivery.findMany({ where: { keyDigest: { in: [...byDigest.keys()] }, OR: [{ status: { in: ['SENT', 'UNCERTAIN'] } }, { status: 'FAILED', error: { startsWith: FINAL_REJECTION_PREFIX } }] }, select: { keyDigest: true } });
       return new Set(rows.flatMap((r) => byDigest.get(r.keyDigest) ?? []));
     },
     finishDelivery: async (id, outcome) => {

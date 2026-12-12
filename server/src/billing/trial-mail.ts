@@ -43,6 +43,12 @@ export type TrialMailSkip = 'paying' | 'covered' | 'other-profiles' | 'suppresse
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * The send log's key for one stage. The trial's start is deliberately not in it (MUT-865, TD-223): a person has one trial
+ * per account (MUT-731), a restart can't happen, and a key that moved with the start would mail a stage twice.
+ */
+const trialKeyOf = (userId: string, stage: TrialMailStage): string => `trial:${userId}:${stage}`;
+
 export interface TrialMailStageNow {
   stage: TrialMailStage;
   /** Whole days left before the deadline the mail names, rounded up (1–3); null for `ended`, which names none (D2). */
@@ -136,7 +142,10 @@ export async function runTrialMail(options: TrialMailRunOptions): Promise<{ summ
   let incomplete = false;
   for (let from = 0; from < due.length && !incomplete; from += TRIAL_MAIL_PAGE_SIZE) {
     const page = due.slice(from, from + TRIAL_MAIL_PAGE_SIZE);
-    const pageFacts = await factsOfPage(options, page.map((d) => d.candidate.userId));
+    // MUT-865 (R3): the keys the send log already holds as sent, possibly sent (UNCERTAIN) or finally rejected are not
+    // claimed again: the mailer would re-claim an UNCERTAIN one the next day. They answer `duplicate` with no reads.
+    const mailed = await store.email.sentKeys(page.map((d) => trialKeyOf(d.candidate.userId, d.stage.stage)));
+    const pageFacts = await factsOfPage(options, page.filter((d) => !mailed.has(trialKeyOf(d.candidate.userId, d.stage.stage))).map((d) => d.candidate.userId));
     const pageRows: (TrialMailRow | null)[] = page.map(() => null);
     let next = 0;
     const worker = async () => {
@@ -147,7 +156,13 @@ export async function runTrialMail(options: TrialMailRunOptions): Promise<{ summ
           return;
         }
         const { candidate, stage } = page[index]!;
-        pageRows[index] = await processOne(options, pageFacts, { userId: candidate.userId, email: candidate.email, locale: candidate.locale, ...stage, action: 'send', skip: null, outcome: null });
+        const row: TrialMailRow = { userId: candidate.userId, email: candidate.email, locale: candidate.locale, ...stage, action: 'send', skip: null, outcome: null };
+        if (mailed.has(trialKeyOf(candidate.userId, stage.stage))) {
+          if (!dryRun) row.outcome = 'duplicate';
+          pageRows[index] = row;
+          continue;
+        }
+        pageRows[index] = await processOne(options, pageFacts, row);
       }
     };
     await Promise.all(Array.from({ length: Math.min(TRIAL_MAIL_SEND_CONCURRENCY, page.length) }, worker));
@@ -156,6 +171,8 @@ export async function runTrialMail(options: TrialMailRunOptions): Promise<{ summ
 
   const summary = summarize(rows, dryRun, incomplete);
   options.logger.info({ trialMail: summary }, dryRun ? 'trial mail dry run' : 'trial mail run');
+  // MUT-865: an incomplete run pages the operator (monitoring.tf matches this message at ERROR).
+  if (incomplete && !dryRun) options.logger.error({ trialMail: summary }, 'trial mail run incomplete');
   return { summary, rows };
 }
 
@@ -222,7 +239,7 @@ function send(options: TrialMailRunOptions, row: TrialMailRow): Promise<SendResu
   const { links } = options;
   const offer = options.offer ?? null;
   const to = row.email;
-  const base = { to, locale: row.locale, idempotencyKey: `trial:${row.userId}:${row.stage}` };
+  const base = { to, locale: row.locale, idempotencyKey: trialKeyOf(row.userId, row.stage) };
   const starterAfter = options.store.billing.starterPlan === true;
   const daysLeft = row.daysLeft ?? TRIAL_REMINDER_DAYS;
   switch (row.stage) {
