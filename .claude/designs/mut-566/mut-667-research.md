@@ -63,6 +63,6 @@ Avoid:
 - What they must not have to do: look up a rate, compute VAT in shekels, or know section 30(a)(5) by number. The client's country is the one new fact, asked once on the client.
 
 ## 7. Assumptions after Basel's answers (2026-12-12 21:53)
-- Gulf currencies (AED, SAR, QAR, BHD, OMR): the Bank of Israel publishes no rate (verified, §4). Assumption: a rate derived from the BoI USD rate and the currency's fixed USD peg is an acceptable shekel equivalent. Unverified; accountant Q-A5.
+- Gulf currencies (AED, SAR, QAR, BHD, OMR): out of v1 (Basel, 2026-12-12 ~22:15; ADR-166 stands, they are not recordable). Later option: bring them back (ADR-166 d1: a list and peg edit) and issue with a rate derived from the BoI USD rate ÷ the currency's fixed USD peg, source shown as derived; its acceptability would be an accountant question.
 - The person's own rate: Israeli practice and every app read (§5) take the representative rate; iCount lets the person edit it, Morning does not (§5). Assumption: a document that prints its rate's source ("rate set by the issuer") and keeps the proposed rate in its record is acceptable. The Tax Authority expects the representative rate for the shekel equivalent (vendor sources, §1). Basel decided to allow overrides; the legal question is the accountant's (Q-A5), not a blocker.
 - The overridden shekel figure is the document's legal figure everywhere (allocation threshold and payload, uniform file, journal, PCN874). Nothing recomputes it from the BoI rate later.

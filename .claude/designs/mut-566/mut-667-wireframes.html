@@ -199,7 +199,7 @@ button,select,input{font:inherit;color:inherit}
 <body>
 <div class="wf" dir="ltr" id="wf-root">
   <h1>MUT-667 · Issue in a currency with the shekel equivalent · B refined</h1>
-  <p class="sub"><span class="wf-picked">Basel picked B on 2026-12-12</span> A and C are dropped (they stay in git, commit 39023006c). Refined: the rate row can be changed (your rate), Gulf currencies issue through the USD peg, and the source shows on screen and on the PDF. Notes in yellow are for the reviewer, not UI copy. Arabic and Hebrew copy are DRAFT.</p>
+  <p class="sub"><span class="wf-picked">Basel picked B on 2026-12-12</span> A and C are dropped (they stay in git, commit 39023006c). Refined: the rate row can be changed (your rate) and the source shows on screen and on the PDF. Gulf currencies stay out of v1 (Basel, 2026-12-12; ADR-166). Notes in yellow are for the reviewer, not UI copy. Arabic and Hebrew copy are DRAFT.</p>
   <div class="wf-bar" id="wf-bar"></div>
   <div id="wf-main"></div>
 </div>
@@ -459,7 +459,7 @@ button,select,input{font:inherit;color:inherit}
     var dir = st.lang === 'ar' ? 'rtl' : 'ltr';
     var items = [
       { id: 'nw', amt: money(4250, 'USD', 2) }, { id: 'ry', amt: money(1200, 'JOD', 3) }, { id: 'tm', amt: money(2360, 'USD', 2) },
-      { id: 'dr', amt: money(9000, 'AED', 2) }, { id: 'sn', who: st.lang === 'ar' ? 'استوديو نور' : 'Studio Nour', entry: '1041', amt: shek(3200) }
+      { id: 'sn', who: st.lang === 'ar' ? 'استوديو نور' : 'Studio Nour', entry: '1041', amt: shek(3200) }
     ].map(function (i) { var c = CLIENTS[i.id]; return { id: i.id, who: i.who || tl(c.name), entry: i.entry || c.entry, amt: i.amt, pick: !!c }; })
       .filter(function (i) { return !(st.issued && i.id === st.client && st.state !== 'credit'); });
     var portal = '<div class="page" dir="' + dir + '"><h3>' + t('toIssue') + '</h3>' + items.map(function (i) {
@@ -478,13 +478,13 @@ button,select,input{font:inherit;color:inherit}
     }
     var il = CLIENTS[st.client].country === 'IL';
     return grp('Language', 'lang', [['ar', 'العربية (RTL)'], ['en', 'English']]) + grp('Theme', 'theme', [['light', 'Light'], ['dark', 'Dark']]) +
-      grp('Client', 'client', [['nw', 'Northwind · Berlin · USD'], ['ry', 'Al-Rayyan · Amman · JOD'], ['tm', 'Tamar · Tel Aviv · USD'], ['dr', 'Desert Rose · Dubai · AED']]) +
+      grp('Client', 'client', [['nw', 'Northwind · Berlin · USD'], ['ry', 'Al-Rayyan · Amman · JOD'], ['tm', 'Tamar · Tel Aviv · USD']]) +
       grp('State', 'state', STATES, function (v) { return il && (v === 'nocountry' || v === 'standard'); });
   }
   function main() {
     var k = calc();
     return '<h2>1 · Portal: issue drawer with the live PDF</h2>' +
-      '<p class="wf-note">The rate row sits inside "Shekel equivalent" with Change. Change opens a small popover anchored to the row: a numeric field, the official (or via-USD) rate as reference, the shekel figures recompute as you type, Done, and a way back. The source word changes to "Your rate"; the PDF prints "Rate set by the issuer". A credit note keeps its original\'s rate, no Change. With no official rate, the banner offers Try again or Set a rate. Desert Rose (AED) shows the Gulf case as it will look once AED is recordable again (separate ticket): rate via the USD rate ÷ the fixed peg, rounded to 4 decimals before use.</p>' +
+      '<p class="wf-note">The rate row sits inside "Shekel equivalent" with Change. Change opens a small popover anchored to the row: a numeric field, the official rate as reference, the shekel figures recompute as you type, Done, and a way back. The source word changes to "Your rate"; the PDF prints "Rate set by the issuer". A credit note keeps its original\'s rate, no Change. With no official rate, the banner offers Try again or Set a rate.</p>' +
       '<div class="wf-scroll">' + desk(k) + '</div>' +
       '<h2>2 · Phone: issue screen at 393×852</h2>' +
       '<p class="wf-note">Change opens a bottom sheet with a decimal keypad field, the reference rate, the live shekel total, Done and the way back. The sheet rises from the bottom and goes back down.</p>' +
@@ -493,7 +493,7 @@ button,select,input{font:inherit;color:inherit}
       '<p class="wf-note">Pick Israel to see the tax-number field go back to the Israeli number. No VAT explainer on the form.</p>' +
       '<div class="wf-scroll">' + clientForm() + '</div>' +
       '<h2>4 · To issue: every currency issues</h2>' +
-      '<p class="wf-note">No reason lines, no chips: USD, EUR, JOD and (once recordable) AED items show Issue like a shekel item. Press Issue on a row to load that client above.</p>' +
+      '<p class="wf-note">No reason lines, no chips: USD, EUR and JOD items show Issue like a shekel item. Gulf currencies are not recordable (ADR-166), so none appear. Press Issue on a row to load that client above.</p>' +
       '<div class="wf-scroll">' + toIssue() + '</div>';
   }
   function render() {

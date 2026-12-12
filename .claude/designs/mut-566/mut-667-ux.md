@@ -4,7 +4,7 @@ Epic MUT-566 · ux-architect (epic-ops), 2026-12-12 · inputs: `mut-667-research
 DESIGN.md, the portal `IssueDocumentDrawer` / `CustomerForm` / `DocumentsDuePage`, the phone `issue_document_screen.dart`
 (fold cards: Customer, Type, Lines, Payment, Details, Totals) and `to_issue_screen.dart`.
 Wireframes: `mut-667-wireframes.html` (B only, ar/en, light/dark, portal and phone). **Basel picked B on 2026-12-12**; A and C are in
-git (commit 39023006c). Refined the same evening: rate override for every currency, Gulf currencies through the USD peg, rate source on screen.
+git (commit 39023006c). Refined the same evening: rate override for every currency, rate source on screen. Revised ~22:15 (Basel): Gulf currencies stay out of v1 (ADR-166), so no peg-derived rate.
 Arabic in this file is a **DRAFT** until it goes through `docs/i18n/arabic-copy.md` (`arabic-copy-pass`) and Basel approves it.
 
 ## 1. The person and the moment
@@ -27,9 +27,8 @@ Terms follow the housekeeper's glossary (Confluence 40468573, 2026-12-12). Hebre
 | Shekel equivalent | Shekel equivalent | المقابل بالشيكل | שווי בשקלים | under the document's totals (drawer, phone, PDF) |
 | Rate row | {source} {rate} · {date} | {source} {rate} · {date} (concept: السعر وتاريخه) | {source} {rate} · {date} (concept: שער ותאריכו) | inside the shekel group, rate to 4 decimals, with Change |
 | Rate source, official | Official rate | سعر الصرف الرسمي | שער יציג | USD, EUR, JOD: the Bank of Israel representative rate |
-| Rate source, Gulf | Via the USD rate | عبر سعر الدولار | דרך שער הדולר | AED, SAR, QAR, BHD, OMR: Bank of Israel USD rate ÷ the fixed USD peg |
 | Rate source, override | Your rate | سعرك | השער שלך | any currency except on a credit note; stored with source "issuer", frozen at issue |
-| Rate source on the PDF | Bank of Israel / via the fixed peg / set by the issuer | بنك إسرائيل … | בנק ישראל … | the full source sentence prints on the document (copy deck); the screen uses the short source words above |
+| Rate source on the PDF | Bank of Israel / set by the issuer | بنك إسرائيل … | בנק ישראל … | the full source sentence prints on the document (copy deck); the screen uses the short source words above |
 | Export of services (tax name) | 0% VAT · export of services | ضريبة 0٪ · تصدير خدمات | מע״מ בשיעור אפס · יצוא שירותים | the document's VAT treatment. Never «معفى»/«פטור» (Exempt dealer is a business type) |
 | A client abroad (how people say it) | Abroad | في الخارج («زبون في الخارج») | בחו״ל («לקוח בחו״ל») | the country question's second option |
 | Standard VAT | VAT 18% | ضريبة القيمة المضافة 18% | מע״מ 18% | the default; the switch back for a service used in Israel |
@@ -70,7 +69,7 @@ Arabic uses «زبون» for the business's customer throughout.
 - **Hundredth time.** Northwind's next invoice: nothing to answer. The drawer opens ready; she checks the ₪ total and issues.
   On the phone, right after the client's WhatsApp: To issue → Issue → Issue the tax invoice. Three taps.
 - **Rare turns.** A client abroad whose service was used in Israel: switch to VAT 18% once on that document. A refund:
-  credit note at the original's rate. A Dubai client paid in AED (once AED is recordable again): issues like any other, rate via the USD peg. A rate she knows better: Change, type it, Done.
+  credit note at the original's rate. A rate she knows better: Change, type it, Done.
 
 ## 4. Flows
 
@@ -94,7 +93,7 @@ Arabic uses «زبون» for the business's customer throughout.
 | E4 | **Client has no country** (null = Israel) and the document is foreign-currency | One inline question in the client area: "Where is Northwind Labs based?" [Israel] [Abroad ▾]. Answer saves to the client and sets the VAT treatment. Asked once per client, never again. With a shekel document, no question (null = Israel, nothing changes). | Ask only what can't be known, at the moment it matters (principle 2). A USD document is the moment the country starts to matter. |
 | E5 | **Client abroad, service used in Israel** | Switch the treatment on that document to **VAT 18%**; the shekel VAT appears. The client keeps its country; the next document proposes 0% again. Undo = switch back. | T6: default proposed, person can switch. Case law (research §1) narrows export; the person knows, not us. No "are you sure". |
 | E6 | **Credit note** for a foreign-currency invoice | Currency and rate are the original's, locked: "Rate of tax invoice 1042 · 3.6105 · 26 تشرين الثاني 2026". VAT treatment is the original's. | T3 / research steal #4 (and the iCount forum complaint): the shekel reversal equals what was reported. |
-| E7 | **Gulf currency income** (AED, SAR, QAR, BHD, OMR), once they are recordable again (separate ticket; ADR-166 removed them) | Issues like any other: rate row "Via the USD rate 0.9917 · 11 كانون الأول 2026". The derived rate = Bank of Israel USD rate ÷ the currency's fixed USD peg, rounded to 4 decimals **before** use, so the printed figure reproduces the shekel amounts. PDF: "Rate 0.9917: Bank of Israel USD rate 3.6420 (11.12.2026) ÷ fixed AED peg 3.6725". Overridable like the rest. | Basel 2026-12-12: Gulf in v1 via the peg; ADR-004 (show source and date). |
+| E7 | **Gulf currency income** (AED, SAR, QAR, BHD, OMR) | Not recordable today (ADR-166), so it does not occur; if an old row exists it keeps its To issue reason (`CURRENCY_NOT_ILS`). Later option: rate via the USD peg. | Basel 2026-12-12 ~22:15: Gulf out of v1. |
 | E8 | **Israeli client billed in USD** (Tamar Hi-Tech) | VAT 18%, no export option (country is Israel). Shekel VAT is the VAT due. Above the allocation threshold in ₪ (5,000), the existing allocation panel appears, showing shekel figures. | T6 (export only for a foreign client), T8. |
 | E9 | **Receipt** (not VAT-bearing) | No VAT treatment control; the shekel group shows only the total in ₪ and the rate line (rate on the receipt's own date). | T6. |
 | E10 | **Exempt dealer** | No VAT treatment control at all; shekel group shows the total in ₪ and the rate. | T6. |
@@ -107,17 +106,17 @@ Arabic uses «زبون» for the business's customer throughout.
 1. In the shekel group, the rate row reads "Official rate 3.6420 · 11 كانون الأول 2026" with **Change** at its end (portal and phone).
 2. Change opens the rate field: portal, a small popover anchored to the row; phone, a bottom sheet. The field is prefilled with
    the current rate, LTR digits, decimal keypad, up to 4 decimals. Under it, the reference: "Official rate 3.6420 · 11 كانون الأول 2026"
-   (Gulf: "Via the USD rate …").
+   
 3. Typing recomputes the shekel figures live (net, VAT, total; the phone sheet shows the shekel total inside it).
 4. **Done** keeps it: the row reads "Your rate 3.6000" (no date: the person's rate belongs to the document date), Change stays.
    Done with the same value as the official rate keeps the official source.
-5. **Use the official rate** (Gulf: "Use the rate via USD") inside the field is the way back; no confirm.
+5. **Use the official rate** inside the field is the way back; no confirm.
 6. Issue freezes the rate with source `issuer`; the PDF prints "Rate set by the issuer: 3.6000 (12.12.2026)".
 
 Edges: empty, zero or not a number → "Enter a rate above zero.", Done and Issue disabled. More than 10% from the reference → the
 reference line turns to the attention colour (butter ink), nothing else; not blocking. Date changed after an override → the
 person's rate stays (it is theirs), the reference updates. Credit note → no Change; the original's rate, locked. Analytics:
-`document_issued` gains `rate_source: official | usd_peg | issuer` (planner: add to T14).
+`document_issued` gains `rate_source: official | issuer` (planner: add to T14).
 
 ### F3. Client country (portal client form, phone customer form)
 - A **Country** field after Address, a searchable select with Israel first, then the rest A-Z in the reader's language.
@@ -164,7 +163,7 @@ person's rate stays (it is theirs), the reference updates. Credit note → no Ch
 | State | Shows |
 |---|---|
 | Foreign entry, issuable | Same row as a shekel entry: client, entry number, amount in its currency, Issue |
-| Gulf entry (E7) | Same as any other entry (once AED etc. are recordable) |
+| Gulf entry (E7) | Not recordable (ADR-166); keeps its To issue reason |
 | Empty | Existing "Nothing to issue." |
 
 ### Client form
@@ -190,15 +189,12 @@ existing portal voice, plural imperative). Placeholders keep their names. Arabic
 | grossIn (document total, labelled with its currency) | Total ({currency}) | المجموع ({currency}) | סה״כ ({currency}) |
 | rateRow | {source} {rate} · {date} | {source} {rate} · {date} | {source} {rate} · {date} |
 | srcOfficial | Official rate | سعر الصرف الرسمي | שער יציג |
-| srcPeg | Via the USD rate | عبر سعر الدولار | דרך שער הדולר |
 | srcMine | Your rate | سعرك | השער שלך |
 | change | Change | تغيير | שינוי |
 | setRate | Set a rate | تحديد سعر | קביעת שער |
 | rateField | Rate | السعر | שער |
 | refOfficial | Official rate {rate} · {date} | سعر الصرف الرسمي {rate} · {date} | שער יציג {rate} · {date} |
-| refPeg | Via the USD rate {rate} · {date} | عبر سعر الدولار {rate} · {date} | דרך שער הדולר {rate} · {date} |
 | backOfficial | Use the official rate | استخدام سعر الصرف الرسمي | חזרה לשער היציג |
-| backPeg | Use the rate via USD | استخدام السعر عبر الدولار | חזרה לשער דרך הדולר |
 | rateInvalid | Enter a rate above zero. | أدخِل سعراً أكبر من صفر. | הזינו שער גדול מאפס. |
 | done | Done (existing) | تمّ | סיום |
 | rateOfOriginal | Rate of tax invoice {number} · {rate} · {date} | سعر صرف الفاتورة الضريبية {number} · {rate} · {date} | השער של חשבונית מס {number} · {rate} · {date} |
@@ -232,7 +228,6 @@ No new reason: every currency issues. `CURRENCY_NOT_ILS` is no longer produced w
 | shekelEquivalent | Shekel equivalent | المقابل بالشيكل | שווי בשקלים |
 | grossIn | Total ({currency}) | المجموع ({currency}) | סה״כ ({currency}) |
 | rateOfficial | Bank of Israel representative rate: {rate} ({date}) | سعر الصرف الرسمي (بنك إسرائيل): {rate} ({date}) | שער יציג של בנק ישראל: {rate} ({date}) |
-| ratePeg | Rate {rate}: Bank of Israel USD rate {usd} ({date}) ÷ fixed {currency} peg {peg} | السعر {rate}: سعر الدولار الرسمي (بنك إسرائيل) {usd} ({date}) ÷ ربط {currency} الثابت {peg} | שער {rate}: שער יציג של הדולר (בנק ישראל) {usd} ({date}) ÷ הצמדת {currency} הקבועה {peg} |
 | rateIssuer | Rate set by the issuer: {rate} ({date}) | سعر حدّده مُصدِر المستند: {rate} ({date}) | שער שקבע מנפיק המסמך: {rate} ({date}) |
 | exportLegend | VAT at 0% under section 30(a)(5) of the VAT Law · export of services | ضريبة القيمة المضافة 0٪ وفق البند 30(أ)(5) من قانون ضريبة القيمة المضافة · تصدير خدمات | מע״מ בשיעור אפס לפי סעיף 30(א)(5) לחוק מע״מ · יצוא שירותים |
 | vatDue | VAT {rate}% (₪) | ضريبة القيمة المضافة {rate}% (₪) | מע״מ {rate}% (₪) |
@@ -251,7 +246,7 @@ publication time is behaviour, not copy).
 | U5 | All shekel figures in one group under the totals, not interleaved. | 5 Calm; no clutter (Basel 2026-12-12) | iCount/Morning: ILS total at the end |
 | U6 | Credit note keeps the original rate, shown as "Rate of tax invoice N". | 4 Coherent across documents | Steal #4; iCount forum complaint |
 | U7 | No rate → refused with one line and Try again; draft kept. | 5 Loud only for a real problem; 4 Survives interruptions | Steal #6 (block when no rate) |
-| U8 | (revised 2026-12-12) Gulf currencies issue through the USD peg, derived rate rounded to 4 decimals before use; source word "Via the USD rate" on screen, the derivation on the PDF. | 8 Only what's needed; ADR-004 source and date | Avoid #6 met by showing the derivation |
+| U8 | (revised 2026-12-12 ~22:15) Gulf currencies stay out of v1 (ADR-166 stands); no derived rate. | Basel's decision | — |
 | U9 | The portal drawer becomes wide with a live PDF pane on the end side (proposal: extends `size="wide"`'s use beyond review, DESIGN.md to note it). | 1 See what the client will get; desktop uses the width | Invoice4u: preview before issuing |
 | U10 | No icon is new: the error banner uses `AlertIcon`; the export chip (B) has no icon. Placeholders mark where Claude Design may add one. | Icons only from our set | — |
 | U11 | Glossary terms (Confluence 40468573): "Currency" never "foreign"; the shekel figures are a "Shekel equivalent", never "conversion"/"exchange" (the Currency exchange feature owns those); the rate source (Bank of Israel) is named on the document only; the document total carries its currency in its label so it is never confused with the shekel figure or the income row's "Billed". | 8 Says only what's needed; labels people use | Housekeeper glossary 2026-12-12 |
@@ -277,10 +272,10 @@ decides). **Basel picked B.** A and C are in git (commit 39023006c) and dropped 
 | AD10 | Popover and sheet entrances under reduced motion. | §14 Reduced motion | entrance only with `prefers-reduced-motion: no-preference`; otherwise appears in place |
 
 ### Changes from what Basel saw
-1. Rate row: shows its source word ("Official rate" / "Via the USD rate" / "Your rate") and a **Change** control (new).
+1. Rate row: shows its source word ("Official rate" / "Your rate") and a **Change** control (new).
 2. No official rate (E3): the banner adds **Set a rate** next to Try again; issuing is possible with the person's rate.
-3. Gulf currencies: issue through the USD peg (were blocked with a To issue reason; that reason row is gone).
-4. PDF source line: three wordings (Bank of Israel / via the fixed peg with the derivation / set by the issuer).
+3. Gulf currencies: unchanged from what Basel saw (blocked with their To issue reason; Basel 2026-12-12 ~22:15).
+4. PDF source line: two wordings (Bank of Israel representative rate / set by the issuer).
 5. English source wording changed from "Rate" to "Official rate" so the three sources read alike; Arabic was already «سعر الصرف الرسمي».
 6. Row text buttons are 44 px tall (were 32).
 7. Only B remains on the page.
