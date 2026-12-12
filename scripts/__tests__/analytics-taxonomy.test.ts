@@ -257,6 +257,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.119.0': '32aa4bc62b3a285ff9c4c7931c7d9dbccc3a5abfe51b82c0f899b7814e90a9f4',
   // MUT-1806 (epic MUT-466): welcome_mail_step_opened (portal).
   '2.120.0': 'a68759d7c553e04a8dcfb2786406cb9fa76dcc23906feecc06cd07d34eca0d83',
+  // MUT-1356 (epic MUT-466, ADR-528): `serverEvents` documents card_trial_mail_sent (stage, locale).
+  '2.121.0': '9fb955d4ef99e1219e5590860caeeab2bb953e9e198ba081f2b2bd5a22d35269',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

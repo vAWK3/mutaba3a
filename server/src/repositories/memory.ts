@@ -8690,6 +8690,17 @@ export class MemoryLedgerStore implements LedgerStore {
             : [];
         })
         .sort((a, b) => a.currentPeriodEnd.getTime() - b.currentPeriodEnd.getTime() || a.stripeSubscriptionId.localeCompare(b.stripeSubscriptionId)),
+    cardTrialCandidates: async ({ endsAfter, endsUpTo }) =>
+      [...this.billingSubs.values()]
+        .flatMap((sub) => {
+          const payer = this.billingAccounts.get(sub.billingAccountId)?.userId ?? null;
+          const person = payer ? this.people.get(payer) : undefined;
+          const due = sub.status === 'trialing' && !sub.cancelAtPeriodEnd && sub.currentPeriodEnd > endsAfter && sub.currentPeriodEnd <= endsUpTo;
+          return due && person && person.status === 'ACTIVE' && !person.closure
+            ? [{ stripeSubscriptionId: sub.stripeSubscriptionId, tier: sub.tier, currentPeriodEnd: sub.currentPeriodEnd, userId: payer!, email: person.email, locale: person.locale }]
+            : [];
+        })
+        .sort((a, b) => a.currentPeriodEnd.getTime() - b.currentPeriodEnd.getTime() || a.stripeSubscriptionId.localeCompare(b.stripeSubscriptionId)),
     comebackCandidates: async ({ endedAfter, endedUpTo }) =>
       [...this.billingSubs.values()]
         .filter((sub) => sub.status === 'canceled' && sub.endedAt !== null && sub.endedAt > endedAfter && sub.endedAt <= endedUpTo)

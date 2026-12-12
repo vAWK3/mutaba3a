@@ -1198,3 +1198,60 @@ test('An approved accountant takes the Accountant plan at 0; their office has Fi
   });
 });
 
+
+/**
+ * MUT-1356 (ADR-528): a card trial's mails. The API's clock is real time, so the reminders come from trials whose end
+ * puts today on each stage (Jerusalem days: the last day is the day before `trial_end`'s day); the charged mail comes
+ * from a trial on a sandbox clock that Stripe charges when the clock passes its end.
+ */
+test('A card trial is told 7 and 3 days before its last day, on it, and after the first charge, once each', { tag: '@portal-live.billing.card-trial-mails' }, async ({ step }) => {
+  // Noon Jerusalem (UTC+2 in winter, +3 in summer: noon UTC+2 is safely inside the right day either way) N days from today.
+  const jerusalemNoonIn = (days: number) => {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date());
+    return Math.floor(Date.parse(`${today}T10:00:00Z`) / 1000) + days * DAY_S;
+  };
+  const people = await step('Three Solo trials with a test card, ending 8, 4 and 1 days from today', async () => {
+    const made = [];
+    for (const [label, days] of [['ct7', 8], ['ct3', 4], ['ct0', 1]] as const) {
+      const person = await provisionPerson('en', label);
+      const { customerId } = await customerOnClock(person);
+      await subscribeByApi(customerId, 'solo_list_monthly_ils', jerusalemNoonIn(days));
+      made.push(person);
+    }
+    // Each subscription reaches the mirror through the webhook a few seconds later.
+    await expect.poll(async () => ((await runMailJob('trial-mail', true)) as { cardTrialRows: unknown[] }).cardTrialRows.length, { timeout: 60_000, intervals: [2_000] }).toBeGreaterThanOrEqual(3);
+    return made;
+  });
+  await step('The daily job runs: one mail each, naming Solo, the price before VAT, the charge day and the card', async () => {
+    await runMailJob('trial-mail');
+    const [seven, three, last] = await Promise.all(people.map((p) => outboxOf(p.email)));
+    expect(seven!.map((m) => m.template)).toEqual(['card-trial-7-days']);
+    expect(three!.map((m) => m.template)).toEqual(['card-trial-3-days']);
+    expect(last!.map((m) => m.template)).toEqual(['card-trial-last-day']);
+    expect(seven![0]!.text).toContain('Your free trial ends in 7 days');
+    expect(seven![0]!.text).toContain('Plan: Solo, monthly');
+    expect(seven![0]!.text).toMatch(/Price: ₪\d+ a month, plus VAT where it applies/);
+    expect(seven![0]!.text).toContain('Card: Ending in 4242');
+    expect(seven![0]!.text).toMatch(/Charged on: (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), /);
+    expect(last![0]!.subject).toBe('Your MTB3A free trial ends today');
+  });
+  await step('It runs again: nothing more', async () => {
+    await runMailJob('trial-mail');
+    for (const person of people) expect(await outboxOf(person.email)).toHaveLength(1);
+  });
+  await step('A trial on a sandbox clock passes its end and Stripe charges the card: the charged mail, once', async () => {
+    const person = await provisionPerson('en', 'ctc');
+    const { customerId, clockId, now } = await customerOnClock(person);
+    const trialEnd = now + 2 * DAY_S;
+    await subscribeByApi(customerId, 'solo_list_monthly_ils', trialEnd);
+    await advanceClock(clockId, trialEnd + 2 * 60 * 60);
+    await expect.poll(async () => (await outboxOf(person.email)).map((m) => m.template), { timeout: 120_000, intervals: [2_000] }).toContain('card-trial-charged');
+    const mail = (await outboxOf(person.email)).find((m) => m.template === 'card-trial-charged')!;
+    expect(mail.subject).toBe('Your MTB3A Solo plan has started');
+    expect(mail.text).toMatch(/We charged ₪[\d.,]+ to your card ending in 4242\./);
+    expect(mail.text).toContain('Next payment: ');
+    expect(mail.text).toContain('/?billing=true');
+    expect(mail.text).toContain('invoice.stripe.com');
+    expect((await outboxOf(person.email)).filter((m) => m.template === 'card-trial-charged')).toHaveLength(1);
+  });
+});

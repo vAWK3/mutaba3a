@@ -6921,6 +6921,22 @@ export class PrismaLedgerStore implements LedgerStore {
         return user ? [{ stripeSubscriptionId: s.stripeSubscriptionId, offerId: s.offerId!, currentPeriodEnd: s.currentPeriodEnd, userId: user.id, email: user.email, locale: user.locale as UserLocale }] : [];
       });
     },
+    cardTrialCandidates: async ({ endsAfter, endsUpTo }) => {
+      const subs = await this.prisma.billingSubscription.findMany({
+        where: {
+          status: 'trialing',
+          cancelAtPeriodEnd: false,
+          currentPeriodEnd: { gt: endsAfter, lte: endsUpTo },
+          billingAccount: { user: { is: { status: 'ACTIVE', deleteAfter: null } } },
+        },
+        select: { stripeSubscriptionId: true, tier: true, currentPeriodEnd: true, billingAccount: { select: { user: { select: { id: true, email: true, locale: true } } } } },
+        orderBy: [{ currentPeriodEnd: 'asc' }, { stripeSubscriptionId: 'asc' }],
+      });
+      return subs.flatMap((s) => {
+        const user = s.billingAccount.user;
+        return user ? [{ stripeSubscriptionId: s.stripeSubscriptionId, tier: s.tier, currentPeriodEnd: s.currentPeriodEnd, userId: user.id, email: user.email, locale: user.locale as UserLocale }] : [];
+      });
+    },
     comebackCandidates: async ({ endedAfter, endedUpTo }) => {
       const subs = await this.prisma.billingSubscription.findMany({
         where: { status: 'canceled', endedAt: { gt: endedAfter, lte: endedUpTo }, billingAccount: { user: { is: { status: 'ACTIVE', deleteAfter: null } } } },
