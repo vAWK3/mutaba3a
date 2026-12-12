@@ -1099,7 +1099,7 @@ const taxDetailsReminder: Copy<'tax-details-reminder'> = {
     preheader: taxIdentityFieldNames(fields, 'ar'),
     headline: 'أكمِل تفاصيل المصلحة للإصدار',
     intro: [[`طلب ${bookkeeperName} إكمال تفاصيل «${profileName}».`]],
-    details: [{ label: 'ينقص', value: taxIdentityFieldNames(fields, 'ar') }],
+    details: [{ label: 'ناقص', value: taxIdentityFieldNames(fields, 'ar') }],
     action: { label: 'فتح تفاصيل المصلحة', href: link },
     optOut: categoryOptOut('ar', offLink),
   }),
