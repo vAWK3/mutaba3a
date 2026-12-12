@@ -93,6 +93,12 @@ the M1 exit criterion, the e2e scripts above are the Money v1 one.
 
 ---
 
+## Suite-green pass before the 2026-12 release (2026-12-12)
+- Server `npm test`, root `npm run test:run`, server `test:db` on a scratch database, both typechecks, both lints and `openapi:check` run green on mac-main plus `fix/suite-green`.
+- `prisma-account-purge-catalog.test.ts` now seeds `cheque_intakes`, `office_entries` and `office_member_scopes` before the purge, and the table query reads base tables only (a view with an `organizationId` column is not a table to purge).
+- Route lists to extend when a route is added: `route-security.test.ts` (session lists), `accountant-route-matrix.test.ts` (`ALLOWED_GETS`, a seeded record and `QUERIES` for it), `writability-routes.test.ts` (the session-read count and its `okOn`), `billing-gate-routes.test.ts` (via `PERSON_LEVEL_GATE`). A dark route's flag must be set in those harnesses (`cheques`, `supplierCredits`).
+- `test:db` needs a database nobody else used: `expireDue`, `listPendingForSweep`, the vendor backfill and `prune` act on the whole database. Create one (`CREATE DATABASE`, `prisma migrate deploy`), run, drop it.
+
 ## Cheques received and paid with (MUT-1443, ADR-493, 2026-12-10)
 - MUT-1825: `routes-cheques.test.ts` (undo-deposit/undo-clear, bank name, bounced Owed and statement line), `states.test.ts`, store contract (clear remembers its state, bankName), local format 40 (`cheques.test.ts`), portal `toClear`, `ToClearList` (Undo on Deposited), `IncomeCapture`/`RecordPayment` bundle toast (plural).
 - `server/src/cheques/__tests__/states.test.ts`: every (direction, state, action) of the table; derived to-clear and editable; field rules (digits, widths, dates, post-dated).
