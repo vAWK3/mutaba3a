@@ -19,6 +19,8 @@ paths:
   - src/hosted/components/CopyField.tsx
   - src/hosted/session/features.ts
   - src/hosted/data/oauthQueries.ts
+  - src/hosted/data/agentAccess.ts
+  - server/src/features.ts
 features:
   - id: approve
     title: An agent signs in through the consent page and initializes /mcp
@@ -35,13 +37,15 @@ features:
       - The browser lands on the agent's redirect with a code and MTB3A's issuer
       - /mcp answers the agent's initialize as mtb3a
   - id: refused
-    title: Without agent access, the consent page refuses and sends the person back to the agent
+    title: With Claude switched off, the consent page refuses and sends the person back to the agent
     tier: secondary
+    paths:
+      - src/hosted/pages/connect/ConsentPage.tsx
     steps:
-      - As a person without agent access, open the agent's sign-in link
+      - As a person who switched Claude off, open the agent's sign-in link
       - Press Back to the agent
     expect:
-      - '"Connecting apps isn’t on for you", with no Allow button'
+      - '"Connecting Claude is off for your account.", with no Allow button and an Open Account button'
       - The agent's redirect receives error=access_denied
   - id: revoke
     title: Disconnecting from You › Account ends the agent's access on its next call
@@ -58,12 +62,47 @@ features:
       - The drawer shows the MCP address and the connected app, then "disconnected"
       - The agent's next call is refused (401)
   - id: row-hidden
-    title: Connect Claude is offered only to a person with agent access
+    title: A new account has Connect Claude on, with no operator step
     tier: secondary
+    paths:
+      - src/hosted/pages/settings/SettingsPanes.tsx
     steps:
-      - As a person without agent access, open You › Account
+      - As a new person, open You › Account
+      - Open Connect Claude
     expect:
-      - There is no Connect Claude row
+      - The Connect Claude row says On
+      - The Allow Claude switch is on and the MCP address is shown
+  - id: switch-off
+    title: Switching Claude off in Settings disconnects the agent on its next call and refuses a new connect
+    tier: core
+    paths:
+      - server/src/features.ts
+      - server/src/repositories/**
+      - src/hosted/data/agentAccess.ts
+      - src/hosted/session/features.ts
+    steps:
+      - Connect an agent
+      - Open You › Account › Connect Claude and turn Allow Claude off
+      - Confirm "Turn off? 1 connected app loses access now."
+      - The agent calls /mcp again
+      - The agent starts a new connect
+    expect:
+      - The drawer shows only the switch, off
+      - The agent's next call is refused
+      - The consent page says "Connecting Claude is off for your account."
+  - id: switch-on
+    title: Switching Claude back on allows a fresh connect
+    tier: secondary
+    paths:
+      - server/src/features.ts
+      - src/hosted/data/agentAccess.ts
+    steps:
+      - As a person who switched Claude off, open You › Account › Connect Claude
+      - Turn Allow Claude on
+      - The agent connects again
+    expect:
+      - The row says Off, then the address and an empty list come back
+      - /mcp answers the new connection
   - id: real-clients
     title: Claude.ai and Claude Code connect for real
     tier: core

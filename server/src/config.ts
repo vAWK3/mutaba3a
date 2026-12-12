@@ -352,6 +352,8 @@ const envSchema = z.object({
    * queue, so it needs SERVER_OCR. Ships dark: only "true" turns it on.
    */
   BANK_STATEMENTS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1158 (Basel, 2026-12-03): connecting your own AI is on for everyone; each person has an off switch. Off = the operator's `agent_access` grant decides. */
+  AGENT_ACCESS_FOR_ALL: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-507 (epic MUT-1294, ADR-448): the invoice inbox, invoices a business issued in its own POS or ERP read into
    * To-review items. Reads on the receipts' OCR service and queue, so it needs SERVER_OCR. Ships dark: only "true" turns it on.

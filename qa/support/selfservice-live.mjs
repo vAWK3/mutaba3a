@@ -200,6 +200,8 @@ async function main() {
       WEBAUTHN_ORIGINS: ORIGIN,
       // MUT-434: OAuth for MCP agents (connect.spec.ts), with PORTAL_ORIGIN above as the issuer.
       OAUTH_DERIVE_KEY: 'qa-portal-selfservice-oauth-derive-key-0123456789',
+      // MUT-1158: connecting your own AI is on for everyone; each person's own switch is the only gate (connect.spec.ts).
+      AGENT_ACCESS_FOR_ALL: 'true',
       // MUT-436: receipt uploads from an agent (mcp.spec.ts) PUT to the API's own /dev/attachments (MUT-396's local
       // driver, never in production); the folder goes with the env.
       ATTACHMENTS_DRIVER: 'local',

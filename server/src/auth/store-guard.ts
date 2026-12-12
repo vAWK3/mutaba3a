@@ -163,7 +163,7 @@ export const STORE_ACCESS: StoreAccess = {
   issuingRetention: { listClosed: 'operator', getClosed: 'operator', sweep: 'operator', erase: 'operator', record: 'operator', events: 'operator' },
   // MUT-433: /v1/me reads the person's own flags on the session-scoped store; only the operator (admin routes) writes or
   // lists them. MUT-434's agent principal reads activeFor on the raw store, as authenticate() reads sessions (C4).
-  features: { activeFor: 'sessionOnly', grant: 'operator', revoke: 'operator', holders: 'operator' },
+  features: { activeFor: 'sessionOnly', grant: 'operator', revoke: 'operator', setAgentAccess: 'sessionOnly', holders: 'operator' },
   // MUT-580 (ADR-374): a partner reads his own link and counts (GET /v1/partner); attribution runs on the base store in
   // the public sign-up routes and inside the account-creating writes; rotation, overrides and the sweep are the operator's.
   partners: {

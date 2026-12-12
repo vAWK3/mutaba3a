@@ -4,7 +4,10 @@ import type { LedgerStore } from './repositories/ports.js';
  * MUT-433 (ADR-196): per-user feature flags, granted only by the operator. The names are a closed set in code; the
  * column is plain text, so a new flag is a change here and needs no migration. Every flag is off until granted.
  *
- * `agent_access`: the person may connect their own AI agent over MCP (epic MUT-432).
+ * `agent_access`: the person may connect their own AI agent over MCP (epic MUT-432). MUT-1158 (Basel, 2026-12-03): with
+ *   AGENT_ACCESS_FOR_ALL on, everyone may, without the grant; the grant stays honoured (nobody loses a connection).
+ * `agent_access_off` (MUT-1158): a DENY, set by the person's own switch in Settings (PUT /v1/me/agent-access). While held,
+ *   no agent connects or calls, grant and AGENT_ACCESS_FOR_ALL notwithstanding. Never named in /v1/me's features.
  * `receipt_reading` was MUT-441's per-person grant for server reading; MUT-659 (Basel, 2026-11-22) reads everyone's
  * receipts while SERVER_OCR is on, so it is no longer a feature (its old grant rows were revoked by migration).
  * `accountant_access`: as an owner, the person may invite an accountant and make share links (MUT-577), while
@@ -26,7 +29,7 @@ import type { LedgerStore } from './repositories/ports.js';
  * `trial_cap_90` (MUT-1352/MUT-1354, ADR-469): on a desk customer, the trial their accountant gives may run up to 90
  *   days instead of 60, during the pilot window only. Read on the customer; never named in /v1/me's features.
  */
-export const FEATURES = ['agent_access', 'accountant_access', 'invoicing', 'partner_program', 'email_receipts', 'invoice_inbox', 'invoice_inbox_off', 'trial_cap_90', 'team_access'] as const;
+export const FEATURES = ['agent_access', 'agent_access_off', 'accountant_access', 'invoicing', 'partner_program', 'email_receipts', 'invoice_inbox', 'invoice_inbox_off', 'trial_cap_90', 'team_access'] as const;
 export type Feature = (typeof FEATURES)[number];
 
 export function isFeature(name: string): name is Feature {
@@ -39,4 +42,17 @@ export function isFeature(name: string): name is Feature {
  */
 export async function hasFeature(store: Pick<LedgerStore, 'features'>, userId: string, feature: Feature): Promise<boolean> {
   return (await store.features.activeFor(userId)).includes(feature);
+}
+
+/**
+ * MUT-1158: whether the person may connect an agent and have it call /mcp now: not switched off by them, and either
+ * AGENT_ACCESS_FOR_ALL is on or they hold the operator's `agent_access` grant. Read on every call, never cached.
+ */
+export async function hasAgentAccess(store: Pick<LedgerStore, 'features'>, userId: string, forAll: boolean): Promise<boolean> {
+  return agentAccessOf(await store.features.activeFor(userId), forAll);
+}
+
+/** The same rule over a feature list already read (`/v1/me`, Get started). */
+export function agentAccessOf(features: readonly string[], forAll: boolean): boolean {
+  return !features.includes('agent_access_off') && (forAll || features.includes('agent_access'));
 }
