@@ -29,7 +29,7 @@ function harness(people: NoticePerson[], over: Partial<NoticeDeps> = {}, results
     approved: true, out: (l) => out.push(l), err: (l) => err.push(l), event: (e) => events.push(e), links: LINKS, ...over,
   };
   const run = (apply: boolean, limit: number | null = null) => runOfficeWriteNotice(deps, { apply, limit });
-  return { run, sent, out, err, events };
+  return { run, sent, out, err, events, deps };
 }
 
 describe('office write notice (MUT-1873)', () => {
@@ -80,7 +80,8 @@ describe('office write notice (MUT-1873)', () => {
     const draft = harness([person('a')], { approved: false });
     expect(await draft.run(true)).toBe(2);
     expect(draft.sent).toEqual([]);
-    const noLinks = harness([person('a')], { links: undefined });
+    const noLinks = harness([person('a')]);
+    delete (noLinks.deps as { links?: unknown }).links;
     expect(await noLinks.run(true)).toBe(2);
     expect(await draft.run(false)).toBe(0);
   });
