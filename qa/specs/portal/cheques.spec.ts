@@ -323,6 +323,8 @@ test('an Owed raised for a bounced cheque carries the tag Cheque bounced with it
   await step('Only the Owed raised for the bounced cheque is tagged', async () => {
     await expect(page.getByTestId('owed-bounced')).toHaveCount(1);
     await expect(page.getByTestId('owed-bounced')).toContainText('Cheque bounced');
+  });
+});
 
 // ---- MUT-1424 (epic MUT-1402): cheques I pay with ----
 

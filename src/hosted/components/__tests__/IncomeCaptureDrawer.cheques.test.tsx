@@ -137,7 +137,7 @@ describe('Record income by cheque (MUT-1415)', () => {
     expect(posts).toHaveLength(1);
     expect(posts[0]!.url.pathname).toBe('/v1/income');
     expect(posts[0]!.body).toMatchObject({ kind: 'received', amount: '1200.00', method: 'CHEQUE', cheque: { number: '4812', bankCode: '12', branch: '600', account: '123456', maturityOn: '2026-11-20' } });
-    expect(trackPortal).toHaveBeenCalledWith('cheque_recorded', { direction: 'received', source: 'manual', count: 1, post_dated: true, place: 'income' });
+    expect(trackPortal).toHaveBeenCalledWith('cheque_recorded', { direction: 'received', source: 'manual', count: 1, post_dated: true, place: 'income', other_bank: false, pays_owed: false });
     const sent = JSON.stringify(trackPortal.mock.calls);
     expect(sent).not.toContain('4812');
     expect(sent).not.toContain('123456');
