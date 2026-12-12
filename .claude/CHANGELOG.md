@@ -1,3 +1,10 @@
+## 2026-12-12 — Server: read a cheque from a photo (MUT-1478, epic MUT-1401, ADR-526)
+- Why: MUT-1415, MUT-1424 and the phone cheque tickets need the fields of a cheque photo to confirm. API 1.398.0-mut1478 (on top of MUT-1623's 1.397.0). No contract change, no migration. Flag `CHEQUES`.
+- `POST /v1/cheques/read` (raw JPEG or PNG, at most 10 MB): the CMC-7 line first (number, bank, branch, account), then amount, date and names from the OCR lines; the AI fallback reads the photo when a required field is still empty. Answers each field with its confidence, the direction (RECEIVED, ISSUED, UNSORTED), the customer / Owed to prefill and `imageFileId`. Nothing is saved but the photo. Metered as a scan of the month (409 PLAN_LIMIT); 422 CHEQUE_UNREADABLE, 413, 504 CHEQUE_READ_UNAVAILABLE; signed out 404.
+- Never logs a field, the account number or the OCR text.
+- Files: `server/src/cheques/read/**`, `routes/cheque-read.ts`, `receipts/ai/*` (cheque schema), `usage/kinds.ts`, `scripts/cheque-bench.ts`, `server/ocr/bench/cheques/README.md`.
+- Tests: `routes-cheque-read.test.ts`, `cheques/read/__tests__/{cmc7-extract,direction,bench}.test.ts`. AC 5 (accuracy on the accountant's real samples) stays open until the samples arrive; the bench is ready.
+
 ## 2026-12-12 — Portal date picker: picks again, and dates read dd/MM/yyyy (MUT-1807)
 - Why: pressing a day closed the calendar before the click landed (Safari and iOS do not focus a pressed button, so the field blurred to nothing and `onRootBlur` closed the panel). The field also showed `YYYY-MM-DD` while editing, and "Nov 24, 2026" in English.
 - `DateField`: mousedown is prevented on the panel and the calendar button, so focus stays in the field; the month arrows keep focus in the grid when it was there. A day shows and edits as `dd/MM/yyyy` in every language, a month edits as `MM/yyyy`; the month face, the calendar title and the screen-reader text keep the long format (Levantine months). The value stays `YYYY-MM-DD`.

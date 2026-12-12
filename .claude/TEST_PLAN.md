@@ -6407,3 +6407,9 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 
 ## Vendor chips in the Record expense drawer (MUT-1031, 2026-12-12)
 Unit: `vendorPick.test.ts` (fills only empty and untouched, usual amount with its currency, undo exact), `VendorSuggestionChips.test.tsx` (names, roving focus LTR and RTL, frozen order), `vendorSuggestions.test.ts` (events, nothing signed out, payee_source). Integration: `ExpenseDrawerVendorChips.test.tsx` (800 ms cutoff, failure, fill, undo, category chip, payee_source). QA: `portal.expenses.vendor-suggestions`; `vendor-typeahead` stays green.
+
+## Cheque read (MUT-1478, ADR-526, 2026-12-12)
+- `routes-cheque-read.test.ts`: fields and confidences, direction, AI fallback only on a missing required field, metering and PLAN_LIMIT, 413, 422, 504, signed out 404, flag off 404, no account number in logs.
+- `cheques/read/__tests__/`: CMC-7 extraction on synthetic lines, direction rules, bench scoring.
+- Open: accuracy on the accountant's real cheque photos (`scripts/cheque-bench.ts`).
+

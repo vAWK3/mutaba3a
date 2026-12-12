@@ -91,7 +91,7 @@ async function setup(options: { cheques?: boolean; ai?: boolean; storage?: boole
   const firm = { id: membership!.organizationId, userId: created.user.id as string };
   const as = { cookie: `${COOKIE}=${token}`, ...SAME_ORIGIN, 'x-mutaba3a-profile': firm.id };
   const post = (path: string, body: unknown) => app.request(path, json(body, { ...as, ...idem() }));
-  const scan = (bytes: Uint8Array = JPEG, headers: Record<string, string> = {}) => app.request('/v1/cheques/read', { method: 'POST', headers: { ...as, 'content-type': 'image/jpeg', ...headers }, body: bytes as unknown as BodyInit });
+  const scan = (bytes: Uint8Array = JPEG, headers: Record<string, string> = {}) => app.request('/v1/cheques/read', { method: 'POST', headers: { ...as, 'content-type': 'image/jpeg', ...headers }, body: bytes as unknown as NonNullable<RequestInit['body']> });
   return { app, store, logs, ocr, model, attachments, as, post, scan, firm };
 }
 
@@ -144,7 +144,7 @@ describe('MUT-1478: POST /v1/cheques/read', () => {
 
   it('is ISSUED when the drawer is the profile’s own bank account, with the account named', async () => {
     const { scan, store, firm } = await setup();
-    const account = await store.paymentAccounts.create({ organizationId: firm.id, kind: 'BANK', label: 'Main', tail: ACCOUNT.slice(-4), bankCode: '12', currency: 'ILS', isDefault: true, bankName: null, branchCode: null, accountNumber: null, holderName: null, iban: null, onDocuments: false }, new Date('2026-12-01T00:00:00Z'));
+    const account = await store.paymentAccounts.create({ organizationId: firm.id, kind: 'BANK', label: 'Main', tail: ACCOUNT.slice(-4), bankCode: '12', currency: 'ILS', isDefault: true, createdByUserId: null }, new Date('2026-12-01T00:00:00Z'));
     const body = await read(await scan());
     expect(body.direction).toBe('ISSUED');
     expect(body.paymentAccountId).toBe(account.id);
@@ -153,7 +153,7 @@ describe('MUT-1478: POST /v1/cheques/read', () => {
 
   it('a customer’s cheque at the profile’s own bank stays RECEIVED', async () => {
     const { scan, store, firm } = await setup();
-    await store.paymentAccounts.create({ organizationId: firm.id, kind: 'BANK', label: 'Main', tail: '0000', bankCode: '12', currency: 'ILS', isDefault: true, bankName: null, branchCode: null, accountNumber: null, holderName: null, iban: null, onDocuments: false }, new Date('2026-12-01T00:00:00Z'));
+    await store.paymentAccounts.create({ organizationId: firm.id, kind: 'BANK', label: 'Main', tail: '0000', bankCode: '12', currency: 'ILS', isDefault: true, createdByUserId: null }, new Date('2026-12-01T00:00:00Z'));
     expect((await read(await scan())).direction).toBe('RECEIVED');
   });
 
@@ -204,6 +204,6 @@ describe('MUT-1478: POST /v1/cheques/read', () => {
   });
 });
 
-function JVP(): BodyInit {
-  return JPEG as unknown as BodyInit;
+function JVP(): NonNullable<RequestInit['body']> {
+  return JPEG as unknown as NonNullable<RequestInit['body']>;
 }

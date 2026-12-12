@@ -9945,3 +9945,11 @@ The book reuses the income drawers through a synthetic `HostedProfile` (`clientB
 - **Bad params answer 422 `VALIDATION_FAILED`**, the API's existing validation shape (the ticket said 400).
 - **`expense_recorded.payee_source`**, not `vendor_source`: the events contract bans the token `vendor` in property names; values unchanged (`suggestion | picked | typed | none`).
 
+## ADR-526: A cheque photo is read by the receipts' OCR sidecar (CMC-7 line first) with the AI reader as fallback; the read saves only the photo and is metered as a scan (MUT-1478), 2026-12-12
+
+- **Reader:** no new service. `receipts/ocr-client.ts` and the sidecar contract v1; `cheques/read/cmc7.ts` parses the Bank of Israel CMC-7 line (number, bank, branch, account) before any text line; amount, date and names come from the text lines.
+- **AI fallback** runs whenever a required field (number, bank, branch, account, amount, date) is still empty, on every plan that has cheques, metered (Basel 2026-12-08).
+- **Direction** (RECEIVED, ISSUED, UNSORTED) from the drawer against the profile's own payment accounts (`direction.ts`, `DIRECTION_THRESHOLDS`); the answer prefills the customer or Owed to.
+- **Nothing but the photo is saved** (an attachment, returned as `imageFileId` for `cheque.imageFileId`). Never logs a field, an account number or OCR text. Signed out: 404.
+- **Open:** accuracy targets (95% number, bank, branch, account; 90% amount and date) are checked with `scripts/cheque-bench.ts` once the accountant's real samples arrive; thresholds are then fixed here.
+
