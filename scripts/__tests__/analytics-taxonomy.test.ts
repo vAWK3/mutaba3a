@@ -291,6 +291,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.136.0': 'b52e6b91cd92486110e9f449c5d517ce519428f3eaad4539f51267fcca752604',
   // MUT-1852 (epic MUT-466): `serverEvents` documents earlier_mail_sent (audience, locale), the one-time mail to earlier accounts.
   '2.137.0': '9bc60b74cc99fbca742b3c02831a9f72167e8a6ff7d68ac032f38bce4df9c1a2',
+  // MUT-1873 (epic MUT-1368): `serverEvents` documents office_write_notice_sent (locale), the one-time notice to client owners. 2.138.0 is MUT-1853's.
+  '2.139.0': '303004f5ba192f8a03275b0ff2bfb0f21e51138347abfb256b77ad41d906b2cb',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
