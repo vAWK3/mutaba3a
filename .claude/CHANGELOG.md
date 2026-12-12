@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 ## 2026-12-12 — Portal: cheques received, camera first, and the shared cheque components (MUT-1415, epic MUT-1401, ADR-493)
 - Why: a customer pays by cheque, often post-dated; the business must record it with its details and clear it later. MUT-1424 (cheques I pay with) reuses the same block and list. No server change, no contract change (the `cheque_recorded`, `cheque_read`, `cheque_state_changed`, `cheques_to_clear_opened` entries came with MUT-1443, MUT-1478 and MUT-1623). Behind `CHEQUES` (`cheques` in `/v1/me` features); off, nothing here shows.
 - Shared (`src/hosted/components/cheques/`): `ChequeBlock` (drop zone first, "Or forward to {receipts address}", Type it last as a quiet link; each photo is read in place through `POST /v1/cheques/read` and becomes a line; the own-cheque card (C10) with It's received and, where MUT-1424 hands it over, Record as a payment; "New customer: {drawer}" one tap; + Next cheque), `ChequeLine` (a clean read is one line with its fields folded under Details, only the unsure ones open with Check this, each read field says From the photo, a duplicate warns and never blocks), `ChequeDropZone`, `ToClearList` (both directions: Due · past due then Later by due date, a per-currency sum, Deposited, Cleared? only after the due date, Bounced or Returned, a toast with Undo for a bounce or return and Open for what it reopened), and the pure `chequeForm.ts` (drafts, the server's field rules, next number and month, bundle request) and `toClear.ts`.
@@ -11,8 +10,6 @@
 - Files: `src/hosted/components/cheques/**`, `src/hosted/data/chequeQueries.ts`, `IncomeCaptureDrawer.tsx`, `RecordPaymentDrawer.tsx`, `pages/views/PaymentsList.tsx`, `data/filters.ts` (`toClear`), `api/client.ts`, `analytics/portalAnalytics.ts`, `local/index.ts`, `i18n/{en,ar,he}.json`.
 - Tests: `cheques/__tests__/{chequeForm,toClear,ChequeBlock,ToClearList}`, `IncomeCaptureDrawer.cheques`, `RecordPaymentDrawer.cheques`, `filters` (toClear).
 
-=======
->>>>>>> main
 ## 2026-12-12 — Supplier credits set against bills and expenses (MUT-1800, epic MUT-1402)
 - Why: a supplier's credit note lowers what is owed, but nothing linked it to the bill it corrects. API 1.401.0-mut1800, ADR-529. Dark behind `SUPPLIER_CREDITS` (off).
 - Migration `20261212130000_mut1800_supplier_credits`: `supplier_credits`, `supplier_credit_applications` (exactly one target, append-only), `bills.creditedMinor` (default 0), `expense_receipts.supplierCreditId` (unique). Bills CHECKs now use paid + credited; the receipt filing CHECK accepts a credit's document.
@@ -22,10 +19,6 @@
 - Covers MUT-1799's deferred **Keep**: a To-review credit note is filed by making a credit with no application.
 - Deviations from the plan: scopes are `bills:read|write` (the bills routes' own), not `expenses:write`; not registered in local mode and not in the records file (bills are in neither); no `GET /v1/vendors/{id}` exists, so `creditLeft` is on the bill detail only; refusal `VENDOR_MISMATCH` added; suggestion `matchedBy` adds `filed`.
 - Tests: `supplier-credits/__tests__/{state,suggest,vat-effect}.test.ts`, `store-contract-supplier-credits.ts` (memory + Prisma, test:db), `routes-supplier-credits.test.ts`.
-<<<<<<< HEAD
-
-=======
->>>>>>> main
 ## 2026-12-12 — The receipts-address mail gets its own subject (MUT-1821, epic MUT-466)
 - Why: a card-trial sign-up got two mails titled "Welcome to MTB3A" (the welcome and `paid-trial-welcome`). Basel's call, 2026-12-12.
 - `email/templates/copy.ts` `paid-trial-welcome`: subject and headline «Your receipts address» / «عنوان إيصالاتك» / «כתובת הקבלות שלכם» (he draft until MUT-689). Template id, body line and send time unchanged. Copy on the desk: `epic-ops/state/review/mut-1821-receipts-mail-subject.md`.
