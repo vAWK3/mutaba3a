@@ -591,11 +591,17 @@ async function applyChoice(owner: string, choice: UsageChoice, current: UsageSta
 }
 
 /**
- * Sign-out on this tab or another: nothing is sent for the signed-out page. A kept "on" stays on this browser (the
- * next sign-in, any account, counts again without asking); otherwise the ID and the choice are forgotten (rule 6).
+ * Sign-out on this tab or another: nothing is sent for the signed-out page, and the random ID goes (MUT-778, as the
+ * privacy policy says). A kept "on" stays on this browser, so the next sign-in counts again under a fresh ID without
+ * asking (another account with its own answer on the server follows that answer); an "off" is forgotten too (rule 6).
  */
 export function endPortalUsage(): void {
-  if (readRecord()?.choice !== 'on') clearEverything();
+  if (readRecord()?.choice === 'on') {
+    silenceSdk();
+    forgetPosthogStorage();
+  } else {
+    clearEverything();
+  }
   openedCounted = false;
   usePortalUsage.setState({ choice: null, owner: null, ask: false });
 }

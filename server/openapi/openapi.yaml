@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.402.0-mut1483
+  version: 1.404.0-mut617
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -5333,6 +5333,20 @@ components:
               - at
               - momentId
           description: "Pushes the server will send in the next `days` (MUT-1247): accountant message deliveries held for their notBefore; empty when none, or when MOMENTS_ACCOUNTANT_SPENDS is off."
+        serverPushesSent:
+          type: array
+          items:
+            type: object
+            properties:
+              at:
+                type: string
+                format: date-time
+              momentId:
+                type: string
+            required:
+              - at
+              - momentId
+          description: "MUT-617: the pushes the server sent this person in the last 48 hours, newest first (moment id and when; never a count, a name or text). The phone drops its own reminder for the same thing (push.receipts_ready replaces receipts_read, push.period_ready replaces period) so nobody gets both. Additive since MUT-617."
         validUntil:
           type: string
           format: date-time
@@ -5343,6 +5357,7 @@ components:
         - sentThisWeek
         - serverSentThisWeek
         - serverPushesPlanned
+        - serverPushesSent
         - validUntil
     ReminderPrefs:
       type: object
@@ -10462,6 +10477,53 @@ components:
         running:
           type: boolean
           description: A run is going now.
+        newestRun:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              format: uuid
+            status:
+              type: string
+              enum:
+                - RUNNING
+                - DONE
+                - FAILED
+              description: A RUNNING run older than 5 minutes died with its process and reads FAILED (reason STALE).
+            trigger:
+              type: string
+              enum:
+                - BATCH
+                - ON_DEMAND
+                - MONTH_CLOSE
+            startedAt:
+              type: string
+              format: date-time
+            finishedAt:
+              type: string
+              nullable: true
+              format: date-time
+            failure:
+              type: object
+              nullable: true
+              properties:
+                reason:
+                  type: string
+                  enum:
+                    - STALE
+                    - ERROR
+              required:
+                - reason
+              description: "Only on a FAILED run: STALE = abandoned past the stale limit, ERROR = the check threw."
+          required:
+            - id
+            - status
+            - trigger
+            - startedAt
+            - finishedAt
+            - failure
+          description: "MUT-1788: the newest run in any status, so a FAILED one is visible while `run` still holds the last DONE report. Null before the first run. Absent from servers before 1.401.0-mut1788."
         findings:
           type: array
           items:

@@ -15,6 +15,7 @@ import {
   ownerNameOf,
 } from '../accountants/grants.js';
 import { notifyOwnersAccepted } from '../accountants/accepted-mail.js';
+import { NO_EVENT_PUSH, pushOwnersOf, type EventPush } from '../push/event-push.js';
 import { generateSetupToken } from '../auth/account-setup.js';
 import type { AppEnv, SessionSettings } from '../auth/middleware.js';
 import { defaultDisplayName } from '../auth/self-service.js';
@@ -97,6 +98,8 @@ export const ACCOUNTANT_ENDPOINTS: ReadonlySet<string> = new Set([...ACCOUNTANT_
 
 export interface AccountantRouteOptions {
   store: LedgerStore;
+  /** MUT-617: the owner's phone hears the accept (absent: no push). */
+  eventPush?: EventPush;
   settings: SessionSettings;
   passwordHasher: PasswordHasher;
   /** The sign-in IP limiter, shared under its own key by the two public routes. */
@@ -146,6 +149,7 @@ export function mayAcceptInvite(signedInEmail: string, inviteEmail: string): boo
 
 export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<AppEnv> {
   const { store, settings, passwordHasher, ipLimiter, inviteLimiter, maxPerProfile, terms, mailer, logger, turnstile } = options;
+  const eventPush = options.eventPush ?? NO_EVENT_PUSH;
   const planConfig = options.accountantPlan ?? ACCOUNTANT_PLAN_OFF;
   const partnerConfig = options.partnerProgram ?? PARTNER_PROGRAM_OFF;
   const app = new OpenAPIHono<AppEnv>();
@@ -461,6 +465,7 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       const officeId = accepted.grant.officeOrganizationId;
       if (officeId && c.get('accountantOffice') && options.clientLinker) await autoLinkClient(options.clientLinker, { officeId, accountantUserId: user.id, clientId: accepted.grant.organizationId, at: c.get('now')(), requestId });
       await notifyOwnersAccepted({ store, mailer, logger, pepper: settings.pepper, portalOrigin: setupLinkOrigin(settings.portalOrigin, c.req.url) }, accepted.grant, user);
+      await pushOwnersOf({ store, eventPush }, accepted.grant.organizationId, 'accountant_accepted', { eventKey: `grant-accepted:${accepted.grant.id}`, data: { profileId: accepted.grant.organizationId } }, now);
       return c.json(await clientView(accepted.grant, c.get('accountantWrite')), 200);
     },
   );
@@ -517,6 +522,7 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       if (result.kind === 'account_exists') throw accountExists();
       if (result.kind === 'unusable') throw inviteNotFound();
       await notifyOwnersAccepted({ store, mailer, logger, pepper: settings.pepper, portalOrigin: setupLinkOrigin(settings.portalOrigin, c.req.url) }, result.grant, result.user);
+      await pushOwnersOf({ store, eventPush }, result.grant.organizationId, 'accountant_accepted', { eventKey: `grant-accepted:${result.grant.id}`, data: { profileId: result.grant.organizationId } }, at);
       return c.json({ email: result.user.email, status: 'ACTIVE' as const, client: await clientView(result.grant, c.get('accountantWrite')) }, 201);
     },
   );

@@ -33,6 +33,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '1.8.0': '321e7bb0ce03ee8fc4934947e1403ee6ec56880f15292d4e510730198dd26ec7',
   // MUT-1696: + notice.pilot_recap and notice.pilot_starter (service, phone + portal, client detectors pilot_recap_due and pilot_starter_due). The phone's copy must be re-synced (MUT-1698).
   '1.9.0': 'a26fc68fc948b0f67a815b5338ed96abac564576de6fd3e10b9d5b8a83dfc233',
+  // MUT-617: + push.receipts_ready, push.accountant_accepted, push.receipts_asked, push.period_ready (server push moments). The phone's copy must be re-synced.
+  '1.10.0': 'a09ac9348d929e97dbd23c548edfdb3a07e179002f6e26f8b90eb93e91ca2777',
 };
 
 /** sha256 of budget-cases.json per its `version`, append-only, for the phone's copy (MUT-1225). */

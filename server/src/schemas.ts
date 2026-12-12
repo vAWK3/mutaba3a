@@ -9761,6 +9761,7 @@ export const PushPlanResponseSchema = z
     sentThisWeek: z.number().int(),
     serverSentThisWeek: z.number().int().openapi({ description: 'Of sentThisWeek, the pushes the server sent (MUT-1247).' }),
     serverPushesPlanned: z.array(z.object({ at: z.string().datetime(), momentId: z.string() })).openapi({ description: 'Pushes the server will send in the next `days` (MUT-1247): accountant message deliveries held for their notBefore; empty when none, or when MOMENTS_ACCOUNTANT_SPENDS is off.' }),
+    serverPushesSent: z.array(z.object({ at: z.string().datetime(), momentId: z.string() })).openapi({ description: 'MUT-617: the pushes the server sent this person in the last 48 hours, newest first (moment id and when; never a count, a name or text). The phone drops its own reminder for the same thing (push.receipts_ready replaces receipts_read, push.period_ready replaces period) so nobody gets both. Additive since MUT-617.' }),
     validUntil: z.string().datetime(),
   })
   .openapi('PushPlanResponse');

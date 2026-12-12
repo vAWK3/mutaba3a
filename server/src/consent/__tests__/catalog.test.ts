@@ -10,7 +10,7 @@ const clone = () => structuredClone(CONSENT_CATALOG) as unknown as { version: st
 describe('the consent catalog', () => {
   it('holds usage_analytics v2 (history [1], person), notifications_desk v1 and notifications_reminders v1 (device)', () => {
     expect(catalogProblems(CONSENT_CATALOG)).toEqual([]);
-    expect(consentEntry('usage_analytics')).toMatchObject({ version: 2, history: [1], scope: 'person', surfaces: ['ios', 'android', 'portal'], reask: { accepted: 'never', declinedOlderVersion: 'once' } });
+    expect(consentEntry('usage_analytics')).toMatchObject({ version: 2, history: [1], scope: 'person', surfaces: ['ios', 'android', 'portal'], reask: { accepted: 'never', declinedOlderVersion: 'once', declinedPromptAfterDays: 90 } });
     expect(consentEntry('notifications_desk')).toMatchObject({ version: 1, history: [], scope: 'device', permission: 'notifications', surfaces: ['ios', 'android'] });
     // MUT-1237: the reminders ask (MUT-606) is the same device-scope model, its own strings, the same notifications art.
     expect(consentEntry('notifications_reminders')).toMatchObject({
@@ -115,7 +115,18 @@ describe('the consent catalog', () => {
   it('refuses a re-ask rule other than accepted never', () => {
     const bad = clone();
     bad.consents[0]!.reask = { accepted: 'once', declinedOlderVersion: 'once' };
-    expect(catalogProblems(bad)).toContain('usage_analytics: reask must be { accepted: never, declinedOlderVersion: once | never }');
+    expect(catalogProblems(bad)).toContain('usage_analytics: reask must be { accepted: never, declinedOlderVersion: once | never, declinedPromptAfterDays?: whole days ≥ 1 }');
+  });
+
+  it('MUT-778: declinedPromptAfterDays is optional, and a whole number of days from 1 when present', () => {
+    for (const days of [0, -5, 1.5, '90']) {
+      const bad = clone();
+      (bad.consents[0]!.reask as Record<string, unknown>).declinedPromptAfterDays = days;
+      expect(catalogProblems(bad)).toContain('usage_analytics: reask must be { accepted: never, declinedOlderVersion: once | never, declinedPromptAfterDays?: whole days ≥ 1 }');
+    }
+    const without = clone();
+    without.consents[0]!.reask = { accepted: 'never', declinedOlderVersion: 'once' };
+    expect(catalogProblems(without)).toEqual([]);
   });
 
   it('parseCatalog throws with every problem listed', () => {

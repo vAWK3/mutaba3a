@@ -201,13 +201,13 @@ test('turning sharing off sends one last note, then nothing, and forgets the ID'
   });
 });
 
-test('signing out sends nothing and keeps an accepted choice and the ID for the next sign-in (ADR-301)', { tag: '@portal.usage-analytics.sign-out-resets' }, async ({ page, step, analytics }) => {
+test('signing out sends nothing, drops the ID and keeps an accepted choice for the next sign-in (MUT-778)', { tag: '@portal.usage-analytics.sign-out-resets' }, async ({ page, step, analytics }) => {
   await step('Turn sharing on', async () => {
     await openPortalSharing(page, seed(), analytics);
   });
 
   let before = 0;
-  await step('Sign out from Settings: nothing is sent and the accepted choice stays on the browser', async () => {
+  await step('Sign out from Settings: nothing is sent, the ID is gone and the accepted choice stays on the browser', async () => {
     await openYouEnd(page);
     // Opening Settings counts its own usage (MUT-1577); signing out is what must send nothing
     before = analytics.requestCount();
@@ -215,7 +215,8 @@ test('signing out sends nothing and keeps an accepted choice and the ID for the 
     await expect(page).toHaveURL(/\/sign-in\?reason=signed_out$/);
     await page.waitForTimeout(1_000);
     expect(analytics.requestCount()).toBe(before);
-    expect((await posthogKeys(page)).some((key) => key.startsWith('__ph_opt_in_out_'))).toBe(true);
+    expect(await posthogKeys(page)).toEqual([]);
+    expect(await page.evaluate(() => localStorage.getItem('mutaba3a-portal-usage'))).toContain('"choice":"on"');
   });
 
   await step('Sign in again: the notice does not ask, and the portal is counted as opened', async () => {

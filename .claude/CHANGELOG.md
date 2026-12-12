@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 ## 2026-12-12 — Portal: cheques received, camera first, and the shared cheque components (MUT-1415, epic MUT-1401, ADR-493)
 - Why: a customer pays by cheque, often post-dated; the business must record it with its details and clear it later. MUT-1424 (cheques I pay with) reuses the same block and list. No server change, no contract change (the `cheque_recorded`, `cheque_read`, `cheque_state_changed`, `cheques_to_clear_opened` entries came with MUT-1443, MUT-1478 and MUT-1623). Behind `CHEQUES` (`cheques` in `/v1/me` features); off, nothing here shows.
 - Shared (`src/hosted/components/cheques/`): `ChequeBlock` (drop zone first, "Or forward to {receipts address}", Type it last as a quiet link; each photo is read in place through `POST /v1/cheques/read` and becomes a line; the own-cheque card (C10) with It's received and, where MUT-1424 hands it over, Record as a payment; "New customer: {drawer}" one tap; + Next cheque), `ChequeLine` (a clean read is one line with its fields folded under Details, only the unsure ones open with Check this, each read field says From the photo, a duplicate warns and never blocks), `ChequeDropZone`, `ToClearList` (both directions: Due · past due then Later by due date, a per-currency sum, Deposited, Cleared? only after the due date, Bounced or Returned, a toast with Undo for a bounce or return and Open for what it reopened), and the pure `chequeForm.ts` (drafts, the server's field rules, next number and month, bundle request) and `toClear.ts`.
@@ -10,6 +11,8 @@
 - Files: `src/hosted/components/cheques/**`, `src/hosted/data/chequeQueries.ts`, `IncomeCaptureDrawer.tsx`, `RecordPaymentDrawer.tsx`, `pages/views/PaymentsList.tsx`, `data/filters.ts` (`toClear`), `api/client.ts`, `analytics/portalAnalytics.ts`, `local/index.ts`, `i18n/{en,ar,he}.json`.
 - Tests: `cheques/__tests__/{chequeForm,toClear,ChequeBlock,ToClearList}`, `IncomeCaptureDrawer.cheques`, `RecordPaymentDrawer.cheques`, `filters` (toClear).
 
+=======
+>>>>>>> main
 ## 2026-12-12 — Supplier credits set against bills and expenses (MUT-1800, epic MUT-1402)
 - Why: a supplier's credit note lowers what is owed, but nothing linked it to the bill it corrects. API 1.401.0-mut1800, ADR-529. Dark behind `SUPPLIER_CREDITS` (off).
 - Migration `20261212130000_mut1800_supplier_credits`: `supplier_credits`, `supplier_credit_applications` (exactly one target, append-only), `bills.creditedMinor` (default 0), `expense_receipts.supplierCreditId` (unique). Bills CHECKs now use paid + credited; the receipt filing CHECK accepts a credit's document.
@@ -19,7 +22,10 @@
 - Covers MUT-1799's deferred **Keep**: a To-review credit note is filed by making a credit with no application.
 - Deviations from the plan: scopes are `bills:read|write` (the bills routes' own), not `expenses:write`; not registered in local mode and not in the records file (bills are in neither); no `GET /v1/vendors/{id}` exists, so `creditLeft` is on the bill detail only; refusal `VENDOR_MISMATCH` added; suggestion `matchedBy` adds `filed`.
 - Tests: `supplier-credits/__tests__/{state,suggest,vat-effect}.test.ts`, `store-contract-supplier-credits.ts` (memory + Prisma, test:db), `routes-supplier-credits.test.ts`.
+<<<<<<< HEAD
 
+=======
+>>>>>>> main
 ## 2026-12-12 — The receipts-address mail gets its own subject (MUT-1821, epic MUT-466)
 - Why: a card-trial sign-up got two mails titled "Welcome to MTB3A" (the welcome and `paid-trial-welcome`). Basel's call, 2026-12-12.
 - `email/templates/copy.ts` `paid-trial-welcome`: subject and headline «Your receipts address» / «عنوان إيصالاتك» / «כתובת הקבלות שלכם» (he draft until MUT-689). Template id, body line and send time unchanged. Copy on the desk: `epic-ops/state/review/mut-1821-receipts-mail-subject.md`.
@@ -30,6 +36,19 @@
 - `email/templates/look.ts` `STORE_BADGES` is one English badge per store (alt "Download on the App Store" / "Get it on Google Play"); `layout.ts` `appsBlock` no longer takes a locale. The ar and he badge PNGs in `src/hosted/public/mail/v2` are removed (v2 art is not hash-pinned; only v1 is).
 - `docs/operations/before-release.md`: MUT-1356's Stripe trial-ending reminder step marked done.
 - Tests: `look.test.ts` (two badges, only the English files ship), `welcome-template.test.ts` (ar/en/he all use the English badges and alt text).
+
+## 2026-12-12 — Books check latest reports the newest run (MUT-1788, epic MUT-1055; for MUT-1789)
+- Why: `GET /v1/books-check/latest` returned the last DONE report and `running` only, so a FAILED or abandoned check was invisible and the phone's Check now spun and stopped with nothing said. API 1.403.0-mut1788, analytics contract 2.123.0 (renumbered at merge: MUT-1800 took 1.401.0, MUT-1483 1.402.0 and 2.122.0). Additive; no migration.
+- `newestRun { id, status RUNNING|DONE|FAILED, trigger BATCH|ON_DEMAND|MONTH_CLOSE, startedAt, finishedAt|null, failure {reason STALE|ERROR}|null } | null` beside `run` (the last DONE report) and `running`. A RUNNING run older than `RUN_STALE_AFTER_MS` (5 min) reads FAILED with reason STALE and `running` false; the stored row is not changed (`newestRunView`, `books-check/run.ts`). No failure text is stored, so ERROR is the only other reason. The trigger keeps the run's own uppercase enum (the ticket said lowercase; one enum in one payload).
+- Analytics 2.123.0: `books_check_run` gains the optional `outcome` (done, failed, offline, timeout), sent by the phone once the check ends (MUT-1789).
+- Files: `server/src/books-check/run.ts`, `routes/books-check.ts`, `app.ts`, `openapi/openapi.yaml`, `docs/analytics/events.json`. Tests: `routes-books-check.test.ts` (FAILED beside the last DONE, RUNNING trigger and startedAt, stale reads FAILED, DONE has no failure), `analytics-taxonomy.test.ts` pin.
+
+## 2026-12-12 — The analytics answer stays off on every device without a relaunch; docs catch up with the consent engine (MUT-778, epic MUT-1222; ADR-386 amendment)
+- Why: MUT-778 (2026-11-27) asked for the usage answer to follow the account. ADR-386 (MUT-1110/1113) had already built that; what was left was a phone that only re-read the answer at launch, and docs that still described ADR-301's browser-only rule.
+- Phone (flutter `feature/mut-778-analytics-choice`): `UsageStatusNotifier.recheck` on resume, at most every 10 minutes, while counting. Store privacy answers name the account-kept answer and the pushes of MUT-617.
+- Portal: no code change (`/v1/me` already refetches on focus once stale). `portalAnalytics.test.ts`: the test that read as "another account is never asked" now says it covers only the no-server-answer path.
+- Docs: ADR-301 marked superseded (what of rule 1 still holds), ADR-386 amendment (MUT-778), `docs/analytics/README.md` rules 3 and 6 (the portal keeps a yes and its ID at sign-out; ADR-382 → ADR-386; recheck on return).
+- Basel's calls (2026-12-12): (1) a second account on the same device is asked for itself, as built. (2) A "Don't share" at the ask is asked again after 90 days: consent catalog 1.4.0 (`usage_analytics` `reask.declinedPromptAfterDays: 90`), `shouldAsk(entry, answer, now)` reads `answeredAt`, `catalogProblems` accepts the optional key (whole days ≥ 1), shared `reask-cases.json` v2 (fixed `now`, five dated cases); `consentStatesOf` takes `now`. The phone copies catalog and table (flutter 6c23e6371). (3) The portal forgets the random ID at sign-out (`endPortalUsage`: opt-out, `reset(true)`, `ph_` storage gone, nothing sent) and keeps the yes, so the next sign-in counts under a fresh ID without asking; the privacy policy's sentence now holds as written. Files: `server/src/consent/{rules,view,catalog}.ts`, `catalog.json`, `__tests__/{rules,view,catalog}.test.ts`, `fixtures/reask-cases.json`, `scripts/__tests__/consent-catalog.test.ts`, `src/hosted/analytics/portalAnalytics.ts` and its test, `src/hosted/shell/__tests__/UsageConsent.test.tsx`, `docs/analytics/README.md`, `docs/consent/README.md`, DECISIONS (ADR-386 amendment).
 
 ## 2026-12-12 — Card trial mails: 7 and 3 days before, the last day, and after the first charge (MUT-1356, epic MUT-466)
 - Why: terms 2026-12-07 (ADR-468 d5) promise a card trial's reminders and the mail after the charge; Basel added the 7-day Visa reminder and allowed the plan, price, days and card digits in these mails (ADR-528, overriding ADR-159 §5 for them only). API 1.400.0-mut1356, analytics contract 2.121.0.
@@ -627,6 +646,14 @@
 - Portal (behind `BANK_STATEMENTS`): a profile picker per row and Move to profile in the bulk bar, only with two or more profiles to write in (with one the review is unchanged); the suggested profile in one tap; footer counts and the Confirm summary per profile; Needs receipt link per profile; each row's category and client lists are its target's. ar, en, he.
 - Files: `server/src/{routes/bank-statements,bank-statements/confirm,expenses/profile-suggestion,mcp/read-tools,repositories/{ports,memory,prisma}}.ts`, `server/prisma/schema.prisma` + migration, `src/hosted/{pages/statements/StatementPage.tsx,data/statementReview.ts,i18n/*.json,analytics/portalAnalytics.ts}`, `docs/analytics/events.json`, tests (`routes-bank-statement-split`, confirm plan, store contracts, `Statements.test.tsx`), `qa/features/portal/statements.yaml`, `qa/specs/portal/statements.spec.ts`, `qa/support/statementsApi.ts`.
 - Not done here: phone (MUT-1360), statement AI (MUT-1361), the QA spec has not been recorded (builder sprint).
+
+## 2026-12-11 — Push for the events the phone can't know offline: receipts ready, accountant accepted, asked for receipts, period ready (MUT-617, epic MUT-1222; API 1.404.0-mut617, contract 2.124.0, ADR-531)
+- Server: `push/event-push.ts` (the gate: switches, quiet hours, days off, best time, the per-day push budget) in front of `PushService.notifyUser`; hooks beside the existing mails in `routes/accountants.ts` (accept, both paths), `routes/vat-periods.ts` (Done, ask for receipts) and the receipt reader's `onRead`; four push kinds with ar/en/he lines (`push/messages.ts`); catalog 1.10.0 with four push moments; `serverPushesSent` on `GET /v1/me/moments/push-plan` so the phone can drop its own reminder.
+- No migration, no new env, no scheduler job. A skipped event is not held (ADR-531 d4).
+- Tests: `push/__tests__/event-push.test.ts`, `routes-event-push-mut617.test.ts`, `receipts/__tests__/reader-on-read-mut617.test.ts`; the catalog pins and the server-decided list updated.
+- Contract 2.121.0 (renumbered from 2.102.0, then 2.119.0, onto mac-main's 2.120.0): the four push moment ids join `moment_shown` and `moment_answered` (the phone's `events.json` copy must be re-synced).
+- Privacy policy: the device-token paragraph (`landing.privacyPolicy.mobile`, en and ar) says what the four server notices are and carries; wording approved by Basel on the Review Desk (2026-12-11); the date line moves at the website release.
+- Docs: design brief `.claude/designs/MUT-617-push-events.md`, ADR-531, `docs/moments/README.md`, the before-release item.
 
 ## 2026-12-11 — The website hydrates its prerendered pages; the old Netlify host is noindex (MUT-1043, epic MUT-1373, ADR-507)
 - Prerender: `scripts/prerender-web.mjs` builds the server entry `src/entry-web-server.tsx` (`vite build --ssr`, web mode, into `dist-web-ssr/`) and writes React's server render of each page; Chromium still collects stylesheets and blocks off-origin requests. The web config's server build drops the Sentry plugins and the chunk split.
