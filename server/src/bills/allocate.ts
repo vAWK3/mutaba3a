@@ -18,6 +18,8 @@ export interface PayableBill {
   dueDate: IsoDate;
   grossMinor: bigint;
   paidMinor: bigint;
+  /** MUT-1800: Σ live supplier credits on the bill; absent reads 0. */
+  creditedMinor?: bigint;
   status: 'OPEN' | 'SETTLED';
 }
 
@@ -53,7 +55,7 @@ const REASON: Record<AllocationErrorReason, BillAllocationErrorReason> = {
 };
 
 function asReceivable(bill: PayableBill): AllocatableReceivable {
-  return { id: bill.id, customerId: bill.vendorId, projectId: bill.id, currency: bill.currency, dueDate: bill.dueDate, postingDate: bill.issueDate, grossMinor: bill.grossMinor, paidMinor: bill.paidMinor, creditedMinor: 0n, status: bill.status };
+  return { id: bill.id, customerId: bill.vendorId, projectId: bill.id, currency: bill.currency, dueDate: bill.dueDate, postingDate: bill.issueDate, grossMinor: bill.grossMinor, paidMinor: bill.paidMinor, creditedMinor: bill.creditedMinor ?? 0n, status: bill.status };
 }
 
 /** The bills a payment may need: its explicit set, or every open bill of the vendor in the currency. */

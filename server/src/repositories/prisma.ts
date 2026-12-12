@@ -372,7 +372,9 @@ import { FEATURES, isFeature } from '../features.js';
 import { billPaymentNumber, ledgerYear, receivableNumber } from '../payments/numbering.js';
 import { planBillPayment, splitPlan } from '../bills/allocate.js';
 import { postingFor } from '../bills/posting.js';
-import { changesPaidMoney } from '../bills/state.js';
+import { billOutstanding, billStatusFor, changesPaidMoney } from '../bills/state.js';
+import { creditLeft, creditStatusFor, validateApplication, type ApplicationTarget } from '../supplier-credits/state.js';
+import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierCreditRecord, SupplierCreditRepository, SupplierCreditStatus, SupplierCreditTarget, SupplierCreditView } from './ports.js';
 import { COPY_REPLAY_MS } from '../issuing/copies.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledgerPlan, postsNewOwed, shareEntryState, type EntryState, type LedgerPlan } from '../issuing/ledger-plan.js';
 import { planRelease, splitCredit, type LiveAllocation } from '../issuing/credit-split.js';
@@ -5332,6 +5334,8 @@ export class PrismaLedgerStore implements LedgerStore {
         const bill: BillRecord = await tx.bill.findUniqueOrThrow({ where: { id } });
         if (bill.deletedAt) return { kind: 'deleted' as const, bill, changed: false };
         if (bill.paidMinor > 0n) return { kind: 'has_payments' as const };
+        // MUT-1800: a live credit on it is undone first, like a payment.
+        if (bill.creditedMinor > 0n) return { kind: 'has_credits' as const };
         const deleted: BillRecord = await tx.bill.update({ where: { id }, data: { deletedAt: at, version: { increment: 1 }, updatedAt: at } });
         // D8: deleting the record frees its receipt, back under To review.
         await tx.expenseReceipt.updateMany({ where: { organizationId, billId: id, deletedAt: null }, data: { billId: null, filingStatus: 'TO_REVIEW', version: { increment: 1 } } });
@@ -5410,7 +5414,7 @@ export class PrismaLedgerStore implements LedgerStore {
               const expense = await createExpenseRow(tx, posting.expense, at);
               allocations.push(await tx.billAllocation.create({ data: { organizationId, billPaymentId: payment.id, billId: bill.id, amountMinor: planned.amountMinor, vatMinor: posting.vatMinor, expenseId: expense.id, createdAt: new Date(at.getTime() + i) } }));
               const paid = bill.paidMinor + planned.amountMinor;
-              const status = paid === bill.grossMinor ? 'SETTLED' : 'OPEN';
+              const status = billStatusFor({ ...bill, paidMinor: paid });
               await tx.bill.update({ where: { id: bill.id }, data: { paidMinor: paid, status, version: { increment: 1 }, updatedAt: at } });
               Object.assign(bill, { paidMinor: paid, status, version: bill.version + 1 });
             }
@@ -5455,6 +5459,152 @@ export class PrismaLedgerStore implements LedgerStore {
           return { kind: 'reversed' as const, view };
         }, RECEIPT_TX_OPTIONS),
       ),
+  };
+
+  // ---- MUT-1800 (ADR-529): supplier credits ------------------------------------------------------------------------
+
+  readonly supplierCredits: SupplierCreditRepository = {
+    create: (input, at, audit) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx) => {
+          const { organizationId } = input;
+          // One credit write at a time per profile: the checks below read the bill or expense as the lock leaves them.
+          await lockOrganization(tx, organizationId);
+          const [receipt] = await tx.$queryRaw<Array<{ status: string; documentKind: string | null; supplierCreditId: string | null }>>`SELECT "status", "documentKind", "supplierCreditId" FROM "expense_receipts" WHERE "id" = ${input.receiptId}::uuid AND "organizationId" = ${organizationId}::uuid AND "deletedAt" IS NULL FOR NO KEY UPDATE`;
+          if (!receipt) return { kind: 'receipt_not_found' as const };
+          if (receipt.supplierCreditId) return { kind: 'receipt_has_credit' as const, creditId: receipt.supplierCreditId };
+          if (receipt.documentKind !== 'CREDIT_NOTE') return { kind: 'receipt_not_credit_note' as const };
+          if (receipt.status !== 'READY') return { kind: 'receipt_not_ready' as const };
+          const facts = { currency: input.currency, vendorId: input.vendorId, vendor: input.vendor, amountMinor: input.amountMinor, appliedMinor: 0n };
+          if (input.apply) {
+            const check = validateApplication(facts, await supplierCreditTargetTx(tx, organizationId, input.apply.target), input.apply.amountMinor);
+            if (!check.ok) return { kind: 'refused' as const, reason: check.reason, ...(check.leftMinor !== undefined ? { leftMinor: check.leftMinor } : {}) };
+            if (input.apply.target.kind === 'expense') await assertOpenUnderOrgLock(tx, organizationId, [input.issueDate]);
+          }
+          const credit = toSupplierCredit(
+            await tx.supplierCredit.create({
+              data: {
+                organizationId,
+                vendorId: input.vendorId,
+                vendor: input.vendor,
+                currency: input.currency,
+                amountMinor: input.amountMinor,
+                issueDate: input.issueDate,
+                reference: input.reference,
+                referencedNumber: input.referencedNumber,
+                netMinor: input.netMinor,
+                vatMinor: input.vatMinor,
+                status: 'OPEN',
+                createdByUserId: input.createdByUserId,
+                version: 1,
+                createdAt: at,
+                updatedAt: at,
+              },
+            }),
+          );
+          // The credit note is the credit's document: a To-review one is filed by it; one already on an expense keeps it.
+          await tx.expenseReceipt.update({ where: { id: input.receiptId }, data: { supplierCreditId: credit.id, filingStatus: 'FILED', version: { increment: 1 } } });
+          if (input.apply) await writeCreditApplicationTx(tx, credit, input.apply.target, input.apply.amountMinor, input.createdByUserId, at);
+          const view = (await supplierCreditViewTx(tx, organizationId, credit.id))!;
+          const events = audit(view);
+          if (events.length > 0) await tx.auditEvent.createMany({ data: auditRows(events, at) });
+          return { kind: 'created' as const, view };
+        }, RECEIPT_TX_OPTIONS),
+      ),
+    getById: (organizationId, id) => supplierCreditViewTx(this.prisma, organizationId, id),
+    findByReceipt: async (organizationId, receiptId) => {
+      const r = await this.prisma.expenseReceipt.findFirst({ where: { id: receiptId, organizationId }, select: { supplierCreditId: true } });
+      return r?.supplierCreditId ? supplierCreditViewTx(this.prisma, organizationId, r.supplierCreditId) : null;
+    },
+    list: async (organizationId, filter, page) => {
+      const and: Prisma.SupplierCreditWhereInput[] = [];
+      if (filter.vendorId) and.push({ vendorId: filter.vendorId });
+      if (filter.status) and.push({ status: filter.status });
+      if (filter.currency) and.push({ currency: filter.currency });
+      if (page.cursor) and.push({ OR: [{ issueDate: { lt: page.cursor.issueDate } }, { issueDate: page.cursor.issueDate, id: { lt: page.cursor.id } }] });
+      const rows = await this.prisma.supplierCredit.findMany({ where: { organizationId, AND: and }, include: SUPPLIER_CREDIT_WITH_ROWS, orderBy: [{ issueDate: 'desc' }, { id: 'desc' }], take: page.limit + 1 });
+      const items = rows.slice(0, page.limit).map(supplierCreditViewOf);
+      const last = items[items.length - 1];
+      return { items, nextCursor: rows.length > page.limit && last ? { issueDate: last.credit.issueDate, id: last.credit.id } : null };
+    },
+    apply: (organizationId, creditId, expectedVersion, target, amountMinor, userId, at, audit) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx) => {
+          await lockOrganization(tx, organizationId);
+          const row = await tx.supplierCredit.findFirst({ where: { id: creditId, organizationId } });
+          if (!row) return { kind: 'not_found' as const };
+          const credit = toSupplierCredit(row);
+          if (expectedVersion !== null && credit.version !== expectedVersion) return { kind: 'stale' as const, version: credit.version };
+          const check = validateApplication(credit, await supplierCreditTargetTx(tx, organizationId, target), amountMinor);
+          if (!check.ok) return { kind: 'refused' as const, reason: check.reason, ...(check.leftMinor !== undefined ? { leftMinor: check.leftMinor } : {}) };
+          // A credit on an expense lowers spend on the credit's date (MUT-1810): that month must be open. A bill's never does.
+          if (target.kind === 'expense') await assertOpenUnderOrgLock(tx, organizationId, [credit.issueDate]);
+          const application = await writeCreditApplicationTx(tx, credit, target, amountMinor, userId, at);
+          const view = (await supplierCreditViewTx(tx, organizationId, credit.id))!;
+          const events = audit(view, application);
+          if (events.length > 0) await tx.auditEvent.createMany({ data: auditRows(events, at) });
+          return { kind: 'applied' as const, view, application };
+        }),
+      ),
+    reverseApplication: (organizationId, creditId, applicationId, userId, at, audit) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx) => {
+          await lockOrganization(tx, organizationId);
+          const row = await tx.supplierCreditApplication.findFirst({ where: { id: applicationId, creditId, organizationId } });
+          if (!row) return { kind: 'not_found' as const };
+          if (row.reversedAt) return { kind: 'already_reversed' as const, view: (await supplierCreditViewTx(tx, organizationId, creditId))!, application: row as SupplierCreditApplicationRecord };
+          if (row.expenseId) await assertOpenUnderOrgLock(tx, organizationId, [row.appliedOn]);
+          const application = (await tx.supplierCreditApplication.update({ where: { id: applicationId }, data: { reversedAt: at, reversedByUserId: userId } })) as SupplierCreditApplicationRecord;
+          const credit = toSupplierCredit(await tx.supplierCredit.findUniqueOrThrow({ where: { id: creditId } }));
+          const applied = credit.appliedMinor - row.amountMinor;
+          await tx.supplierCredit.update({ where: { id: creditId }, data: { appliedMinor: applied, status: creditStatusFor({ amountMinor: credit.amountMinor, appliedMinor: applied }), version: { increment: 1 }, updatedAt: at } });
+          if (row.billId) {
+            const bill = await tx.bill.findUniqueOrThrow({ where: { id: row.billId } });
+            const credited = bill.creditedMinor - row.amountMinor;
+            await tx.bill.update({ where: { id: row.billId }, data: { creditedMinor: credited, status: billStatusFor({ ...bill, creditedMinor: credited }), version: { increment: 1 }, updatedAt: at } });
+          }
+          const view = (await supplierCreditViewTx(tx, organizationId, creditId))!;
+          const events = audit(view, application);
+          if (events.length > 0) await tx.auditEvent.createMany({ data: auditRows(events, at) });
+          return { kind: 'reversed' as const, view, application };
+        }),
+      ),
+    ofBill: (organizationId, billId) => creditsOnTx(this.prisma, organizationId, { billId }),
+    ofExpense: (organizationId, expenseId) => creditsOnTx(this.prisma, organizationId, { expenseId }),
+    leftForVendor: async (organizationId, vendorId) => {
+      const rows = await this.prisma.supplierCredit.findMany({ where: { organizationId, vendorId, status: 'OPEN' }, select: { currency: true, amountMinor: true, appliedMinor: true } });
+      const left = new Map<string, bigint>();
+      for (const c of rows) left.set(c.currency, (left.get(c.currency) ?? 0n) + creditLeft(c));
+      return [...left].sort(([a], [b]) => (a < b ? -1 : 1)).map(([currency, amountMinor]) => ({ currency, amountMinor }));
+    },
+    candidates: async (organizationId, query) => {
+      const bills: BillRecord[] = await this.prisma.bill.findMany({ where: { organizationId, deletedAt: null, status: 'OPEN', currency: query.currency }, orderBy: [{ dueDate: 'asc' }, { id: 'asc' }] });
+      const vendorOr: Prisma.ExpenseWhereInput[] = [];
+      if (query.vendorId) vendorOr.push({ vendorId: query.vendorId });
+      if (query.vendor) vendorOr.push({ vendor: { equals: query.vendor.trim(), mode: 'insensitive' } });
+      if (vendorOr.length === 0) return { bills, expenses: [] };
+      const rows = await this.prisma.expense.findMany({ where: { organizationId, deletedAt: null, currency: query.currency, approval: 'APPROVED', occurredOn: { gte: query.from, lte: query.to }, OR: vendorOr }, orderBy: [{ occurredOn: 'desc' }, { id: 'desc' }], take: 200 });
+      const ids = rows.map((e) => e.id);
+      const [sums, receipts] = await Promise.all([
+        this.prisma.supplierCreditApplication.groupBy({ by: ['expenseId'], where: { organizationId, expenseId: { in: ids }, reversedAt: null }, _sum: { amountMinor: true } }),
+        this.prisma.expenseReceipt.findMany({ where: { organizationId, expenseId: { in: ids }, deletedAt: null }, select: { expenseId: true, suggested: true } }),
+      ]);
+      const credited = new Map(sums.map((s) => [s.expenseId, s._sum.amountMinor ?? 0n]));
+      const numbers = new Map<string, string[]>();
+      for (const r of receipts) {
+        const n = (r.suggested as unknown as ReceiptSuggestion | null)?.documentNumber?.value;
+        if (n && r.expenseId) numbers.set(r.expenseId, [...(numbers.get(r.expenseId) ?? []), n]);
+      }
+      return { bills, expenses: rows.map((row) => ({ expense: row as ExpenseRecord, creditedMinor: credited.get(row.id) ?? 0n, documentNumbers: numbers.get(row.id) ?? [] })) };
+    },
+    expenseCreditsBetween: async (organizationId, from, to) => {
+      const rows = await this.prisma.supplierCreditApplication.findMany({
+        where: { organizationId, reversedAt: null, appliedOn: { gte: from, lte: to }, expenseId: { not: null }, expense: { deletedAt: null } },
+        include: { credit: { select: { currency: true } }, expense: { select: { categoryId: true, vendorId: true, vendor: true, customerId: true, projectId: true } } },
+        orderBy: [{ appliedOn: 'asc' }, { id: 'asc' }],
+      });
+      return rows.map((r) => ({ applicationId: r.id, expenseId: r.expenseId!, currency: r.credit.currency, amountMinor: r.amountMinor, appliedOn: r.appliedOn, categoryId: r.expense!.categoryId, vendorId: r.expense!.vendorId, vendor: r.expense!.vendor, customerId: r.expense!.customerId, projectId: r.expense!.projectId }));
+    },
   };
 
   // ---- MUT-267: expense groups (ADR-094) ------------------------------------
@@ -5757,9 +5907,9 @@ export class PrismaLedgerStore implements LedgerStore {
           await assertOpenUnderOrgLock(tx, organizationId, [found.payment.paidOn]);
           for (const a of found.allocations) {
             const bill = await tx.bill.findUniqueOrThrow({ where: { id: a.billId } });
-            if (bill.deletedAt || bill.grossMinor - bill.paidMinor < a.amountMinor) throw new InsufficientCapacity(a.billId);
+            if (bill.deletedAt || billOutstanding(bill) < a.amountMinor) throw new InsufficientCapacity(a.billId);
             const paid = bill.paidMinor + a.amountMinor;
-            await tx.bill.update({ where: { id: a.billId }, data: { paidMinor: paid, status: paid === bill.grossMinor ? 'SETTLED' : 'OPEN', version: { increment: 1 }, updatedAt: at } });
+            await tx.bill.update({ where: { id: a.billId }, data: { paidMinor: paid, status: billStatusFor({ ...bill, paidMinor: paid }), version: { increment: 1 }, updatedAt: at } });
             if (a.expenseId) await tx.expense.updateMany({ where: { id: a.expenseId, organizationId, deletedAt: { not: null } }, data: { deletedAt: null, version: { increment: 1 }, updatedAt: at } });
           }
           await tx.billPayment.update({ where: { id: found.payment.id }, data: { status: 'POSTED', reversedAt: null, reversalReason: null, allocatedMinor: found.payment.amountMinor, version: { increment: 1 }, updatedAt: at } });
@@ -8511,6 +8661,51 @@ function entityTypeWhere(filter: AuditFilter): { entityType?: Prisma.StringFilte
 
 type PrismaApiKey = Prisma.ApiKeyGetPayload<Record<string, never>>;
 type Tx = Prisma.TransactionClient;
+
+// ---- MUT-1800 (ADR-529): supplier credit helpers ----------------------------------------------------------------------
+
+const SUPPLIER_CREDIT_WITH_ROWS = { applications: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }, receipts: { select: { id: true } } } satisfies Prisma.SupplierCreditInclude;
+
+function toSupplierCredit(row: Prisma.SupplierCreditGetPayload<object>): SupplierCreditRecord {
+  return { ...row, status: row.status as SupplierCreditStatus };
+}
+
+function supplierCreditViewOf(row: Prisma.SupplierCreditGetPayload<{ include: typeof SUPPLIER_CREDIT_WITH_ROWS }>): SupplierCreditView {
+  const { applications, receipts, ...credit } = row;
+  return { credit: toSupplierCredit(credit), applications, receiptId: receipts[0]?.id ?? null };
+}
+
+async function supplierCreditViewTx(tx: Tx | PrismaClient, organizationId: string, id: string): Promise<SupplierCreditView | null> {
+  const row = await tx.supplierCredit.findFirst({ where: { id, organizationId }, include: SUPPLIER_CREDIT_WITH_ROWS });
+  return row ? supplierCreditViewOf(row) : null;
+}
+
+async function supplierCreditTargetTx(tx: Tx, organizationId: string, target: SupplierCreditTarget): Promise<ApplicationTarget> {
+  if (target.kind === 'bill') return { kind: 'bill', bill: await tx.bill.findFirst({ where: { id: target.id, organizationId } }) };
+  const row = await tx.expense.findFirst({ where: { id: target.id, organizationId } });
+  const sum = row ? await tx.supplierCreditApplication.aggregate({ where: { organizationId, expenseId: target.id, reversedAt: null }, _sum: { amountMinor: true } }) : null;
+  return { kind: 'expense', expense: row as ExpenseRecord | null, creditedMinor: sum?._sum.amountMinor ?? 0n };
+}
+
+/** Writes one application and moves the sums and statuses with it, in the caller's transaction (checked first). */
+async function writeCreditApplicationTx(tx: Tx, credit: SupplierCreditRecord, target: SupplierCreditTarget, amountMinor: bigint, userId: string, at: Date): Promise<SupplierCreditApplicationRecord> {
+  const application = (await tx.supplierCreditApplication.create({
+    data: { organizationId: credit.organizationId, creditId: credit.id, billId: target.kind === 'bill' ? target.id : null, expenseId: target.kind === 'expense' ? target.id : null, amountMinor, appliedOn: credit.issueDate, createdByUserId: userId, createdAt: at },
+  })) as SupplierCreditApplicationRecord;
+  const applied = credit.appliedMinor + amountMinor;
+  await tx.supplierCredit.update({ where: { id: credit.id }, data: { appliedMinor: applied, status: creditStatusFor({ amountMinor: credit.amountMinor, appliedMinor: applied }), version: { increment: 1 }, updatedAt: at } });
+  if (target.kind === 'bill') {
+    const bill = await tx.bill.findUniqueOrThrow({ where: { id: target.id } });
+    const credited = bill.creditedMinor + amountMinor;
+    await tx.bill.update({ where: { id: target.id }, data: { creditedMinor: credited, status: billStatusFor({ ...bill, creditedMinor: credited }), version: { increment: 1 }, updatedAt: at } });
+  }
+  return application;
+}
+
+async function creditsOnTx(tx: Tx | PrismaClient, organizationId: string, on: { billId: string } | { expenseId: string }): Promise<SupplierCreditOnTarget[]> {
+  const rows = await tx.supplierCreditApplication.findMany({ where: { organizationId, reversedAt: null, ...on }, include: { credit: { include: { receipts: { select: { id: true } } } } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
+  return rows.map(({ credit: { receipts, ...credit }, ...application }) => ({ application, credit: toSupplierCredit(credit), receiptId: receipts[0]?.id ?? null }));
+}
 
 /** R13: a big account's delete outlasts Prisma's 5 s default; the run's own 200 s budget still bounds it. */
 const PURGE_TX_OPTIONS = { timeout: 120_000, maxWait: 10_000 } as const;

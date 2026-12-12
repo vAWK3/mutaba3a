@@ -491,6 +491,12 @@ const envSchema = z.object({
    */
   CHEQUES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1800 (epic MUT-1402, ADR-529): supplier credits (`/v1/supplier-credits*`, `credits`/`creditLeft` on a bill's and
+   * an expense's detail, `supplier_credits` in /v1/me features). Off (the default): the routes answer 404 before
+   * authentication and the detail fields are absent. A bill's `credited` and net `outstanding` read the same either way.
+   */
+  SUPPLIER_CREDITS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1244 (ADR-471): AI drafts of support replies for staff (POST /v1/operator/support/threads/{id}/draft). Off (the
    * default) = 404. On, it calls Claude through the receipt reader's provider settings (RECEIPT_AI_PROVIDER with
    * RECEIPT_AI_ANTHROPIC_API_KEY, or VERTEX_PROJECT), independent of RECEIPT_AI itself.
