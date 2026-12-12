@@ -86,6 +86,12 @@ const COPY: Record<PushKind, Record<UserLocale, (v: Vars) => PushCopy>> = {
     en: () => ({ title: EN_TITLE, body: 'Your receipts are read and ready to check' }),
     he: () => ({ title: HE_TITLE, body: 'הקבלות שלך נקראו ומוכנות לבדיקה' }),
   },
+  // MUT-1853 (Q4): a bookkeeper's reminder to the owners. No name on the lock screen (ADR-300 d3): data.profileId opens Business details.
+  tax_details_reminder: {
+    ar: () => ({ title: AR_TITLE, body: 'أكمِل تفاصيل المصلحة للإصدار' }),
+    en: () => ({ title: EN_TITLE, body: 'Complete the business details to issue' }),
+    he: () => ({ title: HE_TITLE, body: 'השלימו את פרטי העסק כדי להפיק' }),
+  },
   accountant_accepted: {
     ar: () => ({ title: AR_TITLE, body: 'محاسبك قبل الدعوة' }),
     en: () => ({ title: EN_TITLE, body: 'Your accountant accepted the invite' }),

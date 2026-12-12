@@ -22,7 +22,7 @@ import type { PushPlatform } from '../repositories/ports.js';
  * wait for a check; to an owner: `accountant_accepted` (the accountant took the invite), `receipts_asked` (the accountant asked for
  * missing receipts); to an accountant: `period_ready` (a client sent a period ready for review). No names, counts or amounts (lock screen).
  */
-export type PushKind = 'unclaimed_digest' | 'daily_checkin' | 'accountant_message' | 'accountant_thread_reply' | 'pilot_end' | 'accountant_trial' | 'support_alert' | 'support_reply' | 'receipts_ready' | 'accountant_accepted' | 'receipts_asked' | 'period_ready' | 'test';
+export type PushKind = 'unclaimed_digest' | 'daily_checkin' | 'accountant_message' | 'accountant_thread_reply' | 'pilot_end' | 'accountant_trial' | 'support_alert' | 'support_reply' | 'receipts_ready' | 'accountant_accepted' | 'receipts_asked' | 'period_ready' | 'tax_details_reminder' | 'test';
 
 /** What a feature asks for; the words are chosen per person's locale by push/messages.ts. */
 export interface PushRequest {
