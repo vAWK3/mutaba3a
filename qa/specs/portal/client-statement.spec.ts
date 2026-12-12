@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import type { Download, Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, customer, office, signedOutServer } from '../../support/portal';
-import { FakeApi, apiError, customerSummary, daysAfter, payment, project, receivable, todayInJerusalem } from '../../support/portalApi';
+import { FakeApi, apiError, customerSummary, daysAfter, payment, project, receivable, todayInJerusalem, dmy } from '../../support/portalApi';
 
 /**
  * MUT-9 (ADR-355): the client statement download. A button on the ledger card opens a drawer (`?statement=true`);
@@ -579,8 +579,8 @@ test('A past month: one tap in the drawer, both end days in the file and the day
     const drawer = page.getByRole('dialog', { name: 'Statement' });
     if (last.year !== y) await drawer.getByRole('button', { name: 'Previous year' }).click();
     await drawer.getByRole('button', { name: MONTH_NAMES[last.month - 1]!, exact: true }).click();
-    await expect(drawer.getByRole('textbox', { name: /^From\b/ })).toHaveValue(first);
-    await expect(drawer.getByRole('textbox', { name: /^To\b/ })).toHaveValue(end);
+    await expect(drawer.getByRole('textbox', { name: /^From\b/ })).toHaveValue(dmy(first));
+    await expect(drawer.getByRole('textbox', { name: /^To\b/ })).toHaveValue(dmy(end));
   });
 
   await step('Download: the first and the last day are in the file, the day before is not', async () => {
@@ -620,8 +620,8 @@ test('A range across years, edited to exact days, and a start after the end is r
     await drawer.getByRole('button', { name: MONTH_NAMES[Number(today.slice(5, 7)) - 1]!, exact: true }).click();
     await drawer.getByRole('button', { name: 'Previous year' }).click();
     await drawer.getByRole('button', { name: 'October', exact: true }).click();
-    await expect(drawer.getByRole('textbox', { name: /^From\b/ })).toHaveValue(start);
-    await expect(drawer.getByRole('textbox', { name: /^To\b/ })).toHaveValue(today);
+    await expect(drawer.getByRole('textbox', { name: /^From\b/ })).toHaveValue(dmy(start));
+    await expect(drawer.getByRole('textbox', { name: /^To\b/ })).toHaveValue(dmy(today));
   });
 
   await step('Download: both end days are in the file, the day before the range is not', async () => {

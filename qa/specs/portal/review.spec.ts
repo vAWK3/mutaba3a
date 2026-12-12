@@ -109,11 +109,11 @@ test('A supplier credit note shows its chip, opens instead of confirming, and th
   // MUT-1799: never a purchase. Receipt makes it confirmable again; Credit note takes Confirm away.
   const api = new ReviewApi({ creditNote: true });
   const row = () => page.getByRole('listitem').filter({ hasText: CREDIT_PARTY });
-  await step('Open To review: the credit note row says Credit note and offers Open, not Confirm', async () => {
+  await step('Open To review: the credit note row says Credit note and offers Review, not Confirm', async () => {
     await api.open(page);
     await expect(row()).toBeVisible();
     await expect(row().getByRole('combobox', { name: 'Kind' })).toHaveValue('CREDIT_NOTE');
-    await expect(row().getByRole('link', { name: 'Open' })).toBeVisible();
+    await expect(row().getByRole('link', { name: 'Review' })).toBeVisible();
     await expect(row().getByRole('button', { name: 'Confirm' })).toHaveCount(0);
   });
   await step('Pick Receipt in the chip: Confirm is offered', async () => {
@@ -124,6 +124,6 @@ test('A supplier credit note shows its chip, opens instead of confirming, and th
   await step('Pick Credit note again: Confirm is gone', async () => {
     await row().getByRole('combobox', { name: 'Kind' }).selectOption('CREDIT_NOTE');
     await expect(row().getByRole('button', { name: 'Confirm' })).toHaveCount(0);
-    await expect(row().getByRole('link', { name: 'Open' })).toBeVisible();
+    await expect(row().getByRole('link', { name: 'Review' })).toBeVisible();
   });
 });

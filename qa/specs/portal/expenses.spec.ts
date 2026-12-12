@@ -4,7 +4,7 @@ import { OFFICE_A, OFFICE_B, customer, office, type StubProfile } from '../../su
 import { switchLanguage } from '../../support/you';
 import { stubBill } from '../../support/billsApi';
 import { CREDIT_BILL, CREDIT_PARTY, OTHER_BILL, PROFILE as REVIEW_PROFILE, REVIEW, ReviewApi } from '../../support/reviewApi';
-import { FakeApi, STORAGE, apiError, category, ceilingOf, daysAfter, expense, libraryReceipt, project, todayInJerusalem } from '../../support/portalApi';
+import { FakeApi, STORAGE, apiError, category, ceilingOf, daysAfter, expense, libraryReceipt, project, todayInJerusalem, dmy } from '../../support/portalApi';
 
 /**
  * Expenses in the portal (MUT-44): the list, the Record/Edit expense drawer and
@@ -95,7 +95,7 @@ test('Record an expense: the drawer says what is missing, a currency’s own dec
   });
 
   await step('Save it empty', async () => {
-    await expect(drawer.getByRole('textbox', { name: /^Date\b/ })).toHaveValue(todayInJerusalem());
+    await expect(drawer.getByRole('textbox', { name: /^Date\b/ })).toHaveValue(dmy(todayInJerusalem()));
     await drawer.getByRole('button', { name: 'Save' }).click();
     await expect(drawer.getByText('Enter a valid amount')).toBeVisible();
     await expect(drawer.getByText('Required')).toBeVisible();
@@ -927,11 +927,11 @@ test('A firm\'s ₪5,000+ ILS expense with VAT and no allocation number is flagg
   });
 });
 
-test('A profile without firm features has no VAT row on its expense form (MUT-302 AC3)', { tag: '@portal.expenses.vat-none-personal' }, async ({ page, step }) => {
-  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], categories: [office_, travel] });
+test('A personal profile has no VAT row on its expense form (MUT-302 AC3; the row follows the profile type since MUT-960)', { tag: '@portal.expenses.vat-none-personal' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [{ ...office(OFFICE_A, 'Nour Studio'), type: 'PERSONAL' }], categories: [office_, travel] });
   const drawer = page.getByRole('dialog', { name: 'Record expense' });
 
-  await step('Open Record expense on a profile without firm features', async () => {
+  await step('Open Record expense on a personal profile', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses`);
     await page.getByRole('button', { name: 'Record expense' }).first().click();
     await expect(drawer.getByLabel('Amount')).toBeVisible();
@@ -1161,7 +1161,7 @@ test('Log expense answered Not paid yet becomes a bill due in 30 days', { tag: '
   });
   await step('Choose Not paid yet', async () => {
     await paidQuestion(page).getByRole('button', { name: 'Not paid yet' }).click();
-    await expect(paidQuestion(page).getByLabel('Due date')).toHaveValue(daysAfter(today, 30));
+    await expect(paidQuestion(page).getByLabel('Due date')).toHaveValue(dmy(daysAfter(today, 30)));
   });
   await step('Save', async () => {
     await page.getByRole('button', { name: 'Save' }).click();

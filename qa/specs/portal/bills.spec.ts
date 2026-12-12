@@ -1,7 +1,7 @@
 import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import { OFFICE_A, office } from '../../support/portal';
-import { FakeApi, libraryReceipt, todayInJerusalem } from '../../support/portalApi';
+import { FakeApi, libraryReceipt, todayInJerusalem, dmy } from '../../support/portalApi';
 import { stubBill } from '../../support/billsApi';
 
 /**
@@ -54,7 +54,7 @@ test('A To-review receipt becomes a bill in one step and leaves To review', { ta
     await page.getByRole('group', { name: 'How was it paid?' }).getByRole('button', { name: 'Not paid yet' }).click();
     await expect(page.getByLabel(/^Vendor(?!['’])/)).toHaveValue('Al-Quds Office Supplies');
     await expect(page.getByLabel(/^Amount\b/)).toHaveValue('1170.00');
-    await expect(page.getByLabel(/^Bill date/)).toHaveValue(TODAY);
+    await expect(page.getByLabel(/^Bill date/)).toHaveValue(dmy(TODAY));
   });
 
   await step('Save bill', async () => {

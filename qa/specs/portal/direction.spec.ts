@@ -381,7 +381,7 @@ test('A date field shows its day in the portalâ€™s language, never the browserâ€
     // MUT-588: the field shows the ISO text while it is edited, the face once focus leaves it
     await page.locator('#expense-date').blur();
     await expect(page.locator('#expense-date').locator('xpath=..').getByTestId('date-input-face')).toHaveText(/24.?\/11.?\/2026/);
-    expect(await readDateField(page, 'expense-date')).toEqual({ value: '2026-11-24', face: '24/11/2026', nativeText: 'rgba(0, 0, 0, 0)', icon: 'left' });
+    expect(await readDateField(page, 'expense-date')).toEqual({ value: '24/11/2026', face: '24/11/2026', nativeText: 'rgba(0, 0, 0, 0)', icon: 'left' });
     await attachScreenshot(page, 'ar-portal-date-field');
   });
 
@@ -391,7 +391,7 @@ test('A date field shows its day in the portalâ€™s language, never the browserâ€
     // MUT-588: the field shows the ISO text while it is edited, the face once focus leaves it
     await page.locator('#expense-date').blur();
     await expect(page.locator('#expense-date').locator('xpath=..').getByTestId('date-input-face')).toHaveText('Nov 24, 2026');
-    expect(await readDateField(page, 'expense-date')).toEqual({ value: '2026-11-24', face: 'Nov 24, 2026', nativeText: 'rgba(0, 0, 0, 0)', icon: 'right' });
+    expect(await readDateField(page, 'expense-date')).toEqual({ value: '24/11/2026', face: 'Nov 24, 2026', nativeText: 'rgba(0, 0, 0, 0)', icon: 'right' });
     await attachScreenshot(page, 'en-portal-date-field');
   });
 });

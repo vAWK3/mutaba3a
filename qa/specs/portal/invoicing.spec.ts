@@ -591,7 +591,7 @@ test('attach an invoice issued elsewhere to an Owed and, by dropping it on its r
     await page.getByTestId('external-file').setInputFiles(EXTERNAL_PDF);
     expect(api.last('POST', /^\/v1\/issuing\/external-invoices\/read$/)?.headers['content-type']).toBe('application/pdf');
     await expect(drawer.getByLabel('Invoice number')).toHaveValue('3381');
-    await expect(drawer.getByLabel('Invoice date')).toHaveValue('2026-10-12');
+    await expect(drawer.getByLabel('Invoice date')).toHaveValue('12/10/2026');
     await expect(drawer.getByLabel('Total on the invoice')).toHaveValue('1500.00');
     await expect(drawer.getByTestId('external-amount-note')).toHaveText('The total matches this entry.');
     await drawer.getByLabel('Invoice number').fill('3382');
