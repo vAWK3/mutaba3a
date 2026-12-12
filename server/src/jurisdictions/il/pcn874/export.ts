@@ -1,4 +1,3 @@
-import { approvalOf } from '../../../expenses/approval.js';
 import type { DealerType } from '../../../issuing/types.js';
 import type { ExpenseRecord, IssuedDocumentRecord } from '../../../repositories/ports.js';
 import type { VatPeriod } from '../../../vat-periods/types.js';
@@ -75,7 +74,7 @@ function inputLines(input: Pcn874Input): { lines: Pcn874Line[]; excluded: number
   const lines: Pcn874Line[] = [];
   let excluded = 0;
   const candidates = input.expenses
-    .filter((e) => e.deletedAt === null && approvalOf(e) === 'APPROVED' && inPeriod(e.occurredOn, input.period) && (e.vatMinor ?? 0n) !== 0n)
+    .filter((e) => e.deletedAt === null && (e.approval ?? 'APPROVED') === 'APPROVED' && inPeriod(e.occurredOn, input.period) && (e.vatMinor ?? 0n) !== 0n)
     .sort((a, b) => (a.occurredOn < b.occurredOn ? -1 : a.occurredOn > b.occurredOn ? 1 : a.id < b.id ? -1 : 1));
   for (const e of candidates) {
     const registration = e.vendorId ? input.vendorRegistrations.get(e.vendorId) : null;
