@@ -88,6 +88,11 @@ export interface MailBody {
    * off), and a link, or the one button (`button`). Every link also shows its raw URL, as everywhere (ADR-101).
    */
   steps?: { chip: StepChip; label: string; href: string; button?: boolean }[];
+  /**
+   * MUT-1852: a short how-to: a title, then numbered steps, each its drawing (a file under MAIL_ART_PATH, `rtl` for the mirrored one),
+   * its words and the drawing's alt text, and a closing note. The number is text, so the order survives images off.
+   */
+  walkthrough?: { title: string; steps: { text: string; file: string; alt: string }[]; note?: string };
   /** MUT-469: a line and the official store badges (look.ts `STORE_BADGES`), each linking its store. */
   apps?: { line: string; stores: { store: StoreId; href: string }[] };
   /** MUT-469: the human close: an invitation to reply, and who signs. */
@@ -237,6 +242,21 @@ function stepsBlock(steps: NonNullable<MailBody['steps']>, locale: UserLocale, a
   return `<table data-steps role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 8px;">${steps.map(row).join('')}</table>`;
 }
 
+const WALKTHROUGH_PX = 96;
+
+/** MUT-1852: the how-to block: each step a row of its drawing and the number with its words. */
+function walkthroughBlock(w: NonNullable<MailBody['walkthrough']>, artOrigin: string | undefined, align: string): string {
+  const row = (step: (typeof w.steps)[number], index: number) => {
+    const picture = artOrigin ? img(`${artOrigin}${MAIL_ART_PATH}${step.file}`, step.alt, WALKTHROUGH_PX, '0') : '';
+    return `<tr><td width="${WALKTHROUGH_PX + 16}" valign="middle" style="width:${WALKTHROUGH_PX + 16}px;padding:0 0 12px;">${picture}</td><td valign="middle" style="padding:0 0 12px;font-size:16px;line-height:1.5;text-align:${align};"><span style="font-weight:700;color:${SECONDARY_INK};">${index + 1}</span>&nbsp; ${escapeHtml(step.text)}</td></tr>`;
+  };
+  return [
+    `<p data-walkthrough-title style="margin:16px 0 8px;font-weight:700;color:${INK};">${escapeHtml(w.title)}</p>`,
+    `<table data-walkthrough role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 8px;">${w.steps.map(row).join('')}</table>`,
+    ...(w.note ? [`<p style="margin:0 0 16px;font-size:14px;color:${SECONDARY_INK};">${escapeHtml(w.note)}</p>`] : []),
+  ].join('\n');
+}
+
 /** MUT-469: the apps line and the official badges (a text link with the badge's words when no art origin is set). */
 function appsBlock(apps: NonNullable<MailBody['apps']>, artOrigin: string | undefined): string {
   const badges = apps.stores.map(({ store, href }) => {
@@ -330,6 +350,7 @@ export function renderLayout(userLocale: UserLocale, body: MailBody, look?: Look
     ...(body.sections ?? []).map((entry) => section(entry, look, align)),
     ...(body.details && body.details.length > 0 ? [details(body.details, look, align)] : []),
     ...(body.code ? [codeBlock(body.code, look)] : []),
+    ...(body.walkthrough ? [walkthroughBlock(body.walkthrough, artOrigin, align)] : []),
     ...(action
       ? [
           `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 16px;"><tr><td align="center" bgcolor="${LINK}" style="background:${LINK};border-radius:10px;"><a href="${escapeHtml(action.href)}" style="display:inline-block;padding:14px 28px;font-size:16px;line-height:20px;font-weight:700;color:${ON_LINK};text-decoration:none;">${escapeHtml(action.label)}</a></td></tr></table>`,
@@ -361,6 +382,7 @@ export function renderLayout(userLocale: UserLocale, body: MailBody, look?: Look
     ...(body.sections ?? []).flatMap((entry) => [entry.title, ...entry.rows.map((row) => `${row.label}: ${row.value}`), `${entry.link.label}: ${entry.link.href}`, '']),
     ...(body.details && body.details.length > 0 ? [...body.details.map((row) => `${row.label}: ${row.value}`), ''] : []),
     ...(body.code ? [body.code, ''] : []),
+    ...(body.walkthrough ? [body.walkthrough.title, ...body.walkthrough.steps.map((step, i) => `${i + 1}. ${step.text}`), ...(body.walkthrough.note ? [body.walkthrough.note] : []), ''] : []),
     ...(action ? [`${action.label}:`, action.href, ''] : []),
     ...secondary.flatMap((link) => [`${link.label}:`, link.href, '']),
     ...(body.steps ?? []).flatMap((step, i) => [`${i + 1}. ${step.label}:`, step.href, '']),
