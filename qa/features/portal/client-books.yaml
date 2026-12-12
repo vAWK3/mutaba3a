@@ -236,26 +236,60 @@ features:
       - My clients is on and lists only the clients they manage
       - No Move clients, and the drawer shows the manager's name, not a picker
   - id: office-writes
-    title: The office records and amends in a client's books; the client sees "Added by" the office (MUT-1725)
+    title: The office records an expense in a client book and amends it; the client sees "Added by" the office (MUT-1725, MUT-1728)
     tier: secondary
-    tickets: [MUT-1725]
-    # Server only in MUT-1725 (ACCOUNTANT_WRITE, the grant's write switch PUT /v1/profiles/{id}/accountants/{grantId}/write,
-    # createdBy on entries, expenses and customers, office month close). The portal's write buttons and "Added by" line
-    # come with the portal ticket, which automates this. Proven on the API by
-    # server/src/__tests__/routes-accountant-write.test.ts.
-    manual: true
+    tickets: [MUT-1725, MUT-1728]
+    # Scenario 4. The client's side (the mark on its rows, the drawer line, the Sharing switch) is proven by the component
+    # tests ClientBookWrite, OfficeWroteMark and AccountantWriteSwitch; this follows the office.
     steps:
-      - With ACCOUNTANT_WRITE and ACCOUNTANT_OFFICE on, as the office, open a client book and record an expense, then change its amount
-      - Record income received and income owed for a new customer
-      - Try to issue a document for the client
-      - Close last month for the client, then reopen it with a reason
-      - Sign in as the client owner, open the expense and the customer; then turn the accountant's writing off in Sharing
+      - With ACCOUNTANT_WRITE on, as the office, open a client book
+      - Record an expense with an amount, a title and a category
+      - Open the new row and change its amount
     expect:
-      - The expense, income and customer save in the client's books
-      - Issuing is refused as read-only
-      - The closed month refuses an expense dated in it; reopened, it saves
-      - The owner sees "Added by Dar Accounting" on each, and the audit names the office
-      - With writing off, the office's next save is refused and the client book is read-only again
+      - The band names the client and goes back to Client books
+      - The expense is posted on the client's profile and its row carries the office mark
+      - The drawer says who added it, and the changed amount saves
+    paths:
+      - src/hosted/pages/client-books/ClientBookPage.tsx
+      - src/hosted/pages/client-books/ClientBookBand.tsx
+      - src/hosted/pages/client-books/clientBookWriteRules.ts
+      - src/hosted/pages/client-books/travel.ts
+      - src/hosted/pages/client-books/useDeskOrder.ts
+      - src/hosted/components/EntriesTable.tsx
+      - src/hosted/components/OfficeWroteMark.tsx
+      - src/hosted/components/officeWriterText.ts
+      - src/hosted/components/officeBook.css
+      - src/hosted/pages/sharing/AccountantsColumn.tsx
+      - src/hosted/pages/views/ExpensesList.tsx
+      - src/components/icons/generated/OfficeWroteIcon.tsx
+  - id: office-write-limits
+    title: Inside a client book there is no issue, Sharing or settings, and a closed month refuses until reopened (MUT-1728, scenario 5)
+    tier: secondary
+    tickets: [MUT-1728]
+    steps:
+      - As the office, open a client book
+      - Look for an issue action, Sharing and settings
+      - Change a row in a closed month and save
+      - Reopen the month with a reason, then save again
+    expect:
+      - None of those three is in the book
+      - The drawer refuses the save and names the month, with Reopen beside it
+      - The reopen sends the reason, and the amount then saves
+    paths:
+      - src/hosted/components/OfficeReopenNotice.tsx
+      - src/hosted/components/ExpenseDrawer.tsx
+  - id: office-write-off
+    title: When the owner turns writing off, the office still reads and its record button is gone (MUT-1728, scenario 6)
+    tier: secondary
+    tickets: [MUT-1728]
+    steps:
+      - As the office, open a client book whose owner turned writing off
+      - Look for a way to add
+    expect:
+      - The band shows the read-only chip and the entries still read
+      - There is no Record expense, and the toolbar keeps its height
+    paths:
+      - src/hosted/pages/client-books/ClientBookBand.tsx
   - id: customer-link
     title: Each client book is billed as a customer on the office's books; the office relinks or unlinks it and opens it from the customer (MUT-1726, MUT-1730, scenario 7 link part)
     tier: secondary

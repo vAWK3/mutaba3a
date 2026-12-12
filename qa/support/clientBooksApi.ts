@@ -104,6 +104,8 @@ export interface StubClient {
   clientNumber?: number | null;
   identity?: { legalName: string | null; tradeName: string | null; businessType: string | null; companyNumber: string | null; idLast4: string | null; withholdingFileNumber: string | null; changedByClient?: string[] } | null;
   idNumber?: string;
+  /** MUT-1728: the grant's write level as the client rows publish it while ACCOUNTANT_WRITE is on; absent = the flag is off (read-only book as before). */
+  canWrite?: boolean;
   /** MUT-799: a firm client's payables as GET /v1/summaries/payables answers; absent = 409 (not a firm). */
   payables?: { currency: string; outstanding: string; overdue: string }[];
   /** MUT-1730 (ACCOUNTANT_OFFICE on): the office customer this client is billed as and what it owes the office, as the desk row carries them. */
@@ -316,7 +318,7 @@ export class ClientBooksApi {
 
   private clientRow(c: StubClient) {
     const ended = c.status === 'ended';
-    return { profileId: c.profileId, name: c.name, ownerName: c.ownerName, sharedSince: ago(25), profileType: 'business', status: c.status, endedReason: ended ? 'revoked' : null, endedAt: ended ? ago(5) : null };
+    return { profileId: c.profileId, name: c.name, ownerName: c.ownerName, sharedSince: ago(25), profileType: 'business', status: c.status, endedReason: ended ? 'revoked' : null, endedAt: ended ? ago(5) : null, ...(c.canWrite === undefined ? {} : { canWrite: c.canWrite }) };
   }
 
   async open(page: Page, path: string, language: 'en' | 'ar' = 'en') {

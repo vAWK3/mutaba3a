@@ -27,6 +27,26 @@
     "loadingSlow": "עדיין נטען…"
   },
   "hosted": {
+    "officeBook": {
+      "band": "כרטסת {client}",
+      "previous": "הלקוח הקודם: {client}",
+      "next": "הלקוח הבא: {client}",
+      "position": "{a} מתוך {b}",
+      "readOnly": "לקריאה בלבד",
+      "readOnlyOff": "הבעלים כיבה הוספה ועריכה",
+      "writer": {
+        "added": "נוסף ע\"י {office}",
+        "edited": "נערך ע\"י {office}",
+        "addedOn": "נוסף ע\"י {office} · {date} {time}",
+        "editedOn": "נערך ע\"י {office} · {date} {time}",
+        "addedPlain": "נוסף ע\"י רואה החשבון",
+        "editedPlain": "נערך ע\"י רואה החשבון"
+      },
+      "sharing": {
+        "canWrite": "יכול להוסיף ולערוך"
+      },
+      "saveFailed": "לא ניתן לשמור. בדקו את החיבור ונסו שוב."
+    },
     "coverageEnding": {
       "label": "סיום המסלול",
       "closing": "המסלול שמכסה את הפרופיל הזה מסתיים ב-{date}: מי שיצר אותו סגר את החשבון",

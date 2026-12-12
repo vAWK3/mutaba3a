@@ -9897,3 +9897,5 @@ MUT-721's "only Firm profiles bind to Malafat" is overridden: Malafat binds to a
 3. Pay calculation in MTB3A is `hr-v4` (MUT-1772), a regulated product of its own, scoped after the accountant consultation.
 
 **Amends.** ADR-396 (salary figures now exist per month, under the same sealing, audited-read and no-logs rules).
+### ADR-512 addendum (MUT-1728, 2026-12-12): how the portal works in a client's book
+The portal reads `canWrite` on the client rows and, when it is published, shows the acting-for band and the normal drawers on the client's profile (`X-Mutaba3a-Profile`); absent keeps the read-only book. Added vs Edited is decided on the client's side: a row with `createdBy` whose person is the signed-in owner was made by the owner and amended by the office. The desk keeps its visible order in sessionStorage so ‹ › step through the rows as they were on screen. The close notice offers Reopen to an office (decision #8) through `POST /v1/close/reopen` with the refused month.

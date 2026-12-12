@@ -2,6 +2,7 @@ import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import { OFFICE_A } from '../../support/portal';
 import { BAKERY, ClientBooksApi, OFFICE_PROFILE, RANA, RENT, STUDIO, type StubClient, type StubInvoice } from '../../support/clientBooksApi';
+import { OfficeWritesStub } from '../../support/officeWritesStub';
 
 /**
  * MUT-562 (layout C): the accountant's Client books desk on MUT-575's routes, over an in-memory API. The list, the
@@ -547,5 +548,93 @@ test('The office sets a client’s fee, is told to set a VAT rate first, and add
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.getByRole('table', { name: 'الأتعاب' })).toBeVisible();
     await expectNoHorizontalOverflow(page, 'Fees, Arabic, 375');
+ * MUT-1728 (ADR-512 d5; scenarios 4–6): working in a client's book. The acting-for band, the normal expense drawer on the
+ * client's profile, a closed month refused with Reopen, and the owner's writing switched off. The client's side (the
+ * "Added by" mark, the Sharing switch) is proven by the component tests; these follow the office.
+ */
+const WRITING_STUDIO = { ...RANA, canWrite: true };
+
+test('The office records an expense in a client book and amends it', { tag: '@portal.client-books.office-writes' }, async ({ page, step }) => {
+  const writes = new OfficeWritesStub();
+  const api = new ClientBooksApi({ clients: [WRITING_STUDIO], extend: writes.extend });
+
+  await step('Open the client book and see the acting-for band', async () => {
+    await api.open(page, `/client-books/${STUDIO}`);
+    const band = page.getByTestId('client-book-band');
+    await expect(band.getByRole('heading', { level: 1, name: 'Rana Haddad · Studio' })).toBeVisible();
+    await expect(band.getByRole('link', { name: 'Client books' })).toBeVisible();
+    await expect(page.getByTestId('client-book-record')).toBeVisible();
+  });
+
+  await step('Record an expense', async () => {
+    await page.getByTestId('client-book-record').click();
+    const drawer = page.getByRole('dialog');
+    await drawer.getByLabel(/^Amount/).fill('120');
+    await drawer.getByLabel(/^Title/).fill('Printer paper');
+    await drawer.getByLabel(/^Category/).selectOption({ label: 'Rent' });
+    await drawer.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    const row = page.getByRole('table', { name: 'Entries' }).getByRole('row').filter({ hasText: 'Printer paper' });
+    await expect(row.getByRole('img', { name: 'Added by Dar Accounting' })).toBeVisible();
+    expect(api.calls('POST', '/v1/expenses').at(-1)!.headers['x-mutaba3a-profile']).toBe(STUDIO);
+  });
+
+  await step('Change its amount', async () => {
+    await page.getByRole('table', { name: 'Entries' }).getByRole('button', { name: /Printer paper/ }).click();
+    const drawer = page.getByRole('dialog');
+    await expect(drawer.getByTestId('office-wrote-line')).toContainText('Added by Dar Accounting');
+    await drawer.getByLabel(/^Amount/).fill('135');
+    await drawer.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(writes.patched.at(-1)).toMatchObject({ amount: '135' });
+  });
+});
+
+test('Inside a client book there is no issue, Sharing or settings, and a closed month refuses until reopened', { tag: '@portal.client-books.office-write-limits' }, async ({ page, step }) => {
+  const writes = new OfficeWritesStub();
+  writes.closed = new Date().toISOString().slice(0, 7);
+  const api = new ClientBooksApi({ clients: [WRITING_STUDIO], extend: writes.extend });
+
+  await step('Open the book and look for what an office may not do', async () => {
+    await api.open(page, `/client-books/${STUDIO}`);
+    const book = page.locator('.hp-client-book');
+    await expect(book.getByTestId('client-book-band')).toBeVisible();
+    for (const name of [/issue/i, /sharing/i, /settings/i]) await expect(book.getByRole('link', { name })).toHaveCount(0);
+  });
+
+  await step('Amend a row in the closed month and read the refusal', async () => {
+    await page.getByRole('table', { name: 'Entries' }).getByRole('button', { name: /Office rent/ }).click();
+    const drawer = page.getByRole('dialog');
+    await drawer.getByLabel(/^Amount/).fill('360');
+    await drawer.getByRole('button', { name: 'Save' }).click();
+    await expect(drawer.getByTestId('closed-month-notice')).toBeVisible();
+  });
+
+  await step('Reopen the month with a reason and save again', async () => {
+    const drawer = page.getByRole('dialog');
+    await drawer.getByTestId('closed-month-notice').getByRole('button', { name: /^Reopen / }).click();
+    await drawer.getByLabel('Reason').fill('Fixing rent');
+    await drawer.getByTestId('closed-month-notice').getByRole('button', { name: /^Reopen / }).click();
+    await expect(drawer.getByTestId('closed-month-notice')).toHaveCount(0);
+    await drawer.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(writes.reopened).toHaveLength(1);
+    expect(writes.patched.at(-1)).toMatchObject({ amount: '360' });
+  });
+});
+
+test('When the owner turns writing off, the office still reads and its record button is gone', { tag: '@portal.client-books.office-write-off' }, async ({ page, step }) => {
+  const writes = new OfficeWritesStub();
+  const api = new ClientBooksApi({ clients: [{ ...RANA, canWrite: false }], extend: writes.extend });
+
+  await step('Open the client book', async () => {
+    await api.open(page, `/client-books/${STUDIO}`);
+    await expect(page.getByTestId('client-book-read-only')).toHaveText('Read-only');
+    await expect(page.getByRole('table', { name: 'Entries' }).getByText('Office rent')).toBeVisible();
+  });
+
+  await step('Look for a way to add', async () => {
+    await expect(page.getByTestId('client-book-record')).toHaveCount(0);
+    await expect(page.getByTestId('client-book-toolbar')).toBeVisible();
   });
 });

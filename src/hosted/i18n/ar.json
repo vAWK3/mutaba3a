@@ -27,6 +27,26 @@
     "loadingSlow": "ما زلنا نحمّل…"
   },
   "hosted": {
+    "officeBook": {
+      "band": "دفتر {client}",
+      "previous": "العميل السابق: {client}",
+      "next": "العميل التالي: {client}",
+      "position": "{a} من {b}",
+      "readOnly": "للقراءة فقط",
+      "readOnlyOff": "أوقف صاحب العمل الإضافة والتعديل",
+      "writer": {
+        "added": "أضافها {office}",
+        "edited": "عدّلها {office}",
+        "addedOn": "أضافها {office} · {date} {time}",
+        "editedOn": "عدّلها {office} · {date} {time}",
+        "addedPlain": "أضافها المحاسب",
+        "editedPlain": "عدّلها المحاسب"
+      },
+      "sharing": {
+        "canWrite": "يضيف ويعدّل"
+      },
+      "saveFailed": "تعذّر الحفظ. تحقّق من الاتصال وحاول مجدداً."
+    },
     "coverageEnding": {
       "label": "انتهاء الاشتراك",
       "closing": "ينتهي الاشتراك الذي يغطي هذا الملف بتاريخ {date}: صاحب الملف أغلق حسابه",

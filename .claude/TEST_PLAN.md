@@ -6383,3 +6383,9 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `server/src/__tests__/routes-client-customer-link.test.ts` (11): set-up backfill matches by company number (idempotent), by ID number, by exact legal name, else creates a BUSINESS customer from the tax identity; a customer billed for another client is passed over; accept links a client the office takes on, none with the flag off; PUT relink/unlink (customer stays, no relink at set-up), 422 CUSTOMER_NOT_FOUND, 409 CUSTOMER_LINKED, 404 stranger/flag off; desk rows `customerId` + `officeOwed` per currency; office customer reads `clientBook`, none with the flag off; events and audit.
 - Store contract (memory + Postgres): `setCustomerLink` unique per office, `customerLinkedAt` kept through an unlink, `clientsOfCustomers`, `customers.findByName`.
 - Updated: route-security (new session-only route), routes-client-records (record PUT after accept takes the desk row's If-Match), analytics-taxonomy (2.112.0 pin).
+
+## MUT-1728 — work in a client's book (2026-12-12)
+- `clientBookWriteRules.test.ts` (12): canWrite absent = read-only, stepping stops at the ends, the desk order, the pressed arrow's screen side per direction, Added vs Edited.
+- `ClientBookWrite.test.tsx` (7): the band, ‹ › and Back; no issue/Sharing/settings in the book; Record posts on the client's profile and the list is read again; a row opens in edit with the mark and Delete; a closed month offers Reopen with a reason; writing off shows the chip and no Record; flag off keeps today's header.
+- `OfficeWroteMark.test.tsx` (3), `AccountantWriteSwitch.test.tsx` (3: switch, undo on refusal, hidden without the level).
+- Release-QA (stubbed API, specs written, run state in the Jira hand-off): `portal.client-books.office-writes`, `office-write-limits`, `office-write-off`.

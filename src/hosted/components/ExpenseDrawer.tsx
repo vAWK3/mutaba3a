@@ -27,6 +27,10 @@ import { createExpenseBody, updateExpenseAllocationNumber, updateExpenseMoney, u
 import { HostedExpenseFields } from './expenseForm/HostedExpenseFields';
 import { PostedByBillNote } from './bills/PostedByBillNote';
 import { ClosedMonthNotice } from './ClosedMonthNotice';
+import { OfficeReopenNotice } from './OfficeReopenNotice';
+import { OfficeWroteMark } from './OfficeWroteMark';
+import { officeWriterText, officeWroteWhen } from './officeWriterText';
+import { writerOf } from '../pages/client-books/clientBookWriteRules';
 import { closedMonthOf } from '../data/closeRules';
 import { useMeOrNull, useOptionalProfile } from '../session/me';
 import { billingGateOf } from '../data/trialPrompt';
@@ -89,6 +93,8 @@ export interface ExpenseDrawerProps {
   submitter?: boolean;
   /** MUT-307: the firm requires approval, so a submitter's approved row opens to be read only (§4.2 own). */
   approvalOn?: boolean;
+  /** MUT-1728: an accountant's office writing in a client's book: a closed month offers «Reopen {month}» (decision #8). */
+  officeReopen?: boolean;
 }
 
 /** A new expense's currency (MUT-319): the profile's, when the drawer offers it, else USD (as the income drawer's). */
@@ -96,7 +102,7 @@ function newExpenseCurrency(profileCurrency: Currency | undefined): Currency {
   return profileCurrency && (HOSTED_CURRENCIES as readonly string[]).includes(profileCurrency) ? profileCurrency : 'USD';
 }
 
-export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, onDeleted, canAddClient = false, readOnly = false, onCreated, firm = false, startTyping = false, defaultCurrency, onMove, submitter = false, approvalOn = false }: ExpenseDrawerProps) {
+export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, onDeleted, canAddClient = false, readOnly = false, onCreated, firm = false, startTyping = false, defaultCurrency, onMove, submitter = false, approvalOn = false, officeReopen = false }: ExpenseDrawerProps) {
   // After-save feedback (R1 via HP1, MUT-91): always from the drawer, the one
   // place that knows a save happened (ADR-057 §4). Delete marks nothing.
   const markSaved = (id: string, confirmed = false) => useSavedFlashStore.getState().markSaved({ kind: 'expense', ids: [id], profileId, ...(confirmed ? { confirmed } : {}) });
@@ -318,6 +324,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
   const locked = readOnly || postedBy !== null || approvedLock;
   // MUT-1328: Move needs the receipts library (hosted, switched on); signed out there is no To review to go back to.
   const receiptsLibrary = useReceiptsAvailability(profileId).availability;
+  const officeWriter = existingExpense ? writerOf(existingExpense, officeReopen ? null : me?.user.id) : null;
   const isLoading = categoriesLoading || (mode === 'edit' && expenseLoading);
   // MUT-1419: a new expense starts on the ways to log when something beside typing applies (the phone's QR on a wide screen, the person's receipts address).
   const ways = useWaysToLog();
@@ -362,7 +369,8 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
           />
         ) : (
         <>
-          {closedMonth && <ClosedMonthNotice month={closedMonth} profile={profile ?? { id: profileId, role: null }} className="drawer-footer-banner" />}
+          {closedMonth && officeReopen && <OfficeReopenNotice profileId={profileId} month={closedMonth} onReopened={() => setClosedMonth(null)} className="drawer-footer-banner" />}
+          {closedMonth && !officeReopen && <ClosedMonthNotice month={closedMonth} profile={profile ?? { id: profileId, role: null }} className="drawer-footer-banner" />}
           <SaveFailedBanner failure={saveFailure.failure} />
           {conflict && (
             <div className="hp-banner hp-banner-error drawer-footer-banner" role="alert">
@@ -400,6 +408,13 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
       {mode === 'edit' && (existingExpense?.captureSource === 'mcp' || existingExpense?.captureSource === 'malafat') && (
         <p className="expense-drawer-source">
           <CaptureSourceBadge source={existingExpense.captureSource} />
+        </p>
+      )}
+      {/* MUT-1728: «Added by ‹office› · 9 December 14:32» for a row the accountant's office wrote or amended */}
+      {mode === 'edit' && existingExpense && officeWriter && (
+        <p className="expense-drawer-source hp-office-wrote-line" data-testid="office-wrote-line">
+          <OfficeWroteMark writer={officeWriter} />{' '}
+          {officeWriterText(t, officeWriter, officeWroteWhen(officeWriter.kind === 'edited' ? existingExpense.updatedAt : existingExpense.createdAt, language))}
         </p>
       )}
       {/* MUT-307 (DR7, ux §3.2): the row's state; a rejection says why */}

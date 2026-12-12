@@ -20,6 +20,8 @@ import { hasOtherProfiles, useExpenseMovedToast } from '../../components/useMove
 import type { HostedProfile } from '../../api/client';
 import { AnchoredNote, SavedNotice } from '../../components/SavedNotice';
 import { useSavedFlashRows } from '../../../lib/useSavedFlash';
+import { OfficeWroteMark } from '../../components/OfficeWroteMark';
+import { writerOf, type OfficeWriterOf } from '../client-books/clientBookWriteRules';
 import { isNarrowed, type ExpensesPageSearch, type SearchWriteOptions } from '../../data/filters';
 import { useCustomerDirectory } from '../../data/queries';
 import { useAnchoredList } from '../../data/anchoredList';
@@ -64,6 +66,8 @@ interface ExpenseRow {
   madeIn: Expense['madeIn'];
   /** MUT-1664: the receipt the row shows (its thumbnail, a Bill chip when it is a bill). */
   firstReceipt: ExpenseFirstReceipt | null;
+  /** MUT-1728: the accountant's office wrote or amended it. */
+  writer: OfficeWriterOf | null;
 }
 
 function shape(
@@ -72,6 +76,7 @@ function shape(
   customers: Map<string, Customer>,
   language: Language,
   closedThrough: string | null,
+  meUserId: string,
 ): ExpenseRow[] {
   return items.map((e) => ({
     id: e.id,
@@ -87,6 +92,7 @@ function shape(
     closed: closedThrough !== null && e.occurredOn.slice(0, 7) <= closedThrough,
     madeIn: e.madeIn,
     firstReceipt: e.firstReceipt ?? null,
+    writer: writerOf(e, meUserId),
   }));
 }
 
@@ -119,8 +125,8 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
   );
 
   const rows = useMemo(
-    () => (list.data && categoriesQuery.data && customers.data ? shape(list.data, categoriesById, customers.data, language, profile.closedThroughMonth ?? null) : undefined),
-    [list.data, categoriesQuery.data, customers.data, categoriesById, language, profile.closedThroughMonth],
+    () => (list.data && categoriesQuery.data && customers.data ? shape(list.data, categoriesById, customers.data, language, profile.closedThroughMonth ?? null, me.user.id) : undefined),
+    [list.data, categoriesQuery.data, customers.data, categoriesById, language, profile.closedThroughMonth, me.user.id],
   );
 
   // After-save (MUT-91): the list claims a save once every query it renders
@@ -148,6 +154,12 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
           <>
             {r.firstReceipt && <ExpenseThumb profileId={profile.id} receipt={r.firstReceipt} />}
             {r.title}
+            {r.writer && (
+              <>
+                {' '}
+                <OfficeWroteMark writer={r.writer} />
+              </>
+            )}
             {r.firstReceipt?.kind === 'BILL' && (
               <>
                 {' '}

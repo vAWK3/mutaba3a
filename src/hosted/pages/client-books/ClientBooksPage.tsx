@@ -37,6 +37,7 @@ import { useClientVatPeriods } from '../../data/vatPeriodQueries';
 import { Scene as VatScene } from '../../components/Scene';
 import { VatPeriodDrawer } from './VatPeriodDrawer';
 import { VatBadge } from './VatBadge';
+import { useDeskOrder } from './useDeskOrder';
 import { useMediaQuery } from '../../../lib/motion/mediaQuery';
 import { useTp } from '../../../lib/i18n/plural';
 import { allVatConfirmed, FILING_FILTERS, filingCounts, lastFiledWords, matchesFiling, matchesVatFilter, vatDueWords, vatFilterCounts, vatPeriodWords, VAT_FILTERS, type ClientVat, type FilingFilter, type VatFilter } from './vatPeriodRules';
@@ -485,6 +486,8 @@ function ClientBooksTable({ identity, onClient, items, query, filter, manager, v
     );
     return sort === 'urgency' ? sortByUrgency(shown, vatBy, now) : sortRows(shown, sort);
   }, [items, matchOf, filter, manager, vatBy, vatFilter, filing, now, sort]);
+  // MUT-1728: a book's ‹ › step through these rows, in this order; Back flashes the row the person finished on.
+  useDeskOrder(rows.flatMap((row) => (row.client && row.state !== 'ended' && !needsPlan(row.client) ? [row.client.profileId] : [])));
   const searched = query.trim() !== '';
   const lookingUp = idQuery !== null && !localHit && online && lookup.isFetching;
   const idOffline = idQuery !== null && !localHit && !online;
