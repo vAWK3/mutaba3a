@@ -8,12 +8,16 @@
 export const PURGE_PROFILE_TABLES = [
   // MUT-1443: a cheque names its payment, bill payment or expense (RESTRICT), so it goes before all of them.
   'cheques',
+  // MUT-1800: an application names its credit, bill and expense (RESTRICT), so it goes before all of them.
+  'supplier_credit_applications',
   'agreement_supplements',
   'retainer_charges',
   'retainer_versions',
   'installments',
   'expense_group_overrides',
   'expense_receipts',
+  // MUT-1800: a credit is named by its receipt (gone above) and names its vendor (below).
+  'supplier_credits',
   'agreements',
   'payment_allocations',
   // MUT-643: refunds and their sources are ledger rows, purged with the profile (sources before refunds).
@@ -321,6 +325,10 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   'payment_accounts.createdByUserId',
   // MUT-1443: who recorded a cheque; a plain id.
   'cheques.createdByUserId',
+  // MUT-1800: who made a supplier credit, applied it and undid it; plain ids.
+  'supplier_credits.createdByUserId',
+  'supplier_credit_applications.createdByUserId',
+  'supplier_credit_applications.reversedByUserId',
   // MUT-1321: who sent a period's uniform files; a plain id, no foreign key.
   'uniform_file_transmissions.createdByUserId',
 ] as const;

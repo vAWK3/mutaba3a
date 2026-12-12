@@ -765,6 +765,12 @@ variable "cheques" {
   default     = false
 }
 
+variable "supplier_credits" {
+  description = "MUT-1800 (epic MUT-1402, ADR-527): sets SUPPLIER_CREDITS=true: supplier credits set against bills and expenses (/v1/supplier-credits*, credits on bill and expense detail, `supplier_credits` in /v1/me features). Needs the mut1800 migration. false (default) = the routes answer 404. Turn on after QA with the portal ticket (MUT-1809)."
+  type        = bool
+  default     = false
+}
+
 variable "document_look_v2" {
   description = "MUT-1614 (epic MUT-1611): sets DOCUMENT_LOOK_V2=true: issued-document PDFs print in the second look (direction B, colour band: the document's accent, the signature area with signature and stamp images, the footer band). Read at render time, so every copy, already-issued documents included, re-prints in the look that is on. false (default) = the first look (black or blue ink). Turn on after QA of MUT-1614/1615/1616."
   type        = bool

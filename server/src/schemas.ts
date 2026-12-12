@@ -5867,7 +5867,10 @@ export const ExpenseReceiptSchema = z
   })
   .openapi('ExpenseReceipt');
 
-export const ExpenseDetailSchema = ExpenseSchema.extend({ receipts: z.array(ExpenseReceiptSchema) }).openapi('ExpenseDetail');
+export const ExpenseDetailSchema = ExpenseSchema.extend({
+  receipts: z.array(ExpenseReceiptSchema),
+  credits: z.array(z.object({ id: uuid, creditId: uuid, reference: z.string().nullable(), issueDate: IsoDateSchema, amount: AmountSchema, receiptId: uuid.nullable() })).optional().openapi({ description: 'MUT-1800: the live supplier credits set against it, oldest first; absent while SUPPLIER_CREDITS is off. Since 1.399.0-mut1800.' }),
+}).openapi('ExpenseDetail');
 export const FirstReceiptSchema = z
   .object({ id: uuid, kind: ReceiptDocumentKindSchema.nullable() })
   .openapi('ExpenseFirstReceipt', { description: 'MUT-1664: the READY receipt a list row shows: proof of payment (RECEIPT, TAX_INVOICE_RECEIPT, CARD_SLIP) first, then any other, a BILL last. `kind` is null when not read. Since 1.371.0-mut1664.' });
@@ -8655,7 +8658,8 @@ export const BillSchema = z
     status: BillStatusSchema,
     paymentState: BillPaymentStateSchema,
     paid: AmountSchema.openapi({ description: 'What POSTED bill payments paid on it' }),
-    outstanding: AmountSchema,
+    credited: AmountSchema.openapi({ description: 'MUT-1800: what live supplier credits took off it (0 when none). Since 1.399.0-mut1800.' }),
+    outstanding: AmountSchema.openapi({ description: 'amount − paid − credited (MUT-1800); SETTLED at zero' }),
     overdue: z.boolean().openapi({ description: 'Outstanding and due before the profile\'s today' }),
     daysOverdue: z.number().int().nonnegative(),
     title: z.string().nullable(),
@@ -8686,9 +8690,137 @@ export const BillPaymentOnBillSchema = z
   })
   .openapi('BillPaymentOnBill');
 
+// ---- MUT-1800 (epic MUT-1402, ADR-527): supplier credits ---------------------------------------------------------------
+
+export const SupplierCreditStatusSchema = z.enum(['OPEN', 'APPLIED']).openapi('SupplierCreditStatus');
+export const SupplierCreditRefusalSchema = z.enum(['AMOUNT_OVER_LEFT', 'CURRENCY_MISMATCH', 'ALREADY_APPLIED', 'TARGET_NOT_LIVE', 'VENDOR_MISMATCH']).openapi('SupplierCreditRefusal');
+
+/** One live credit on a bill or an expense, as its detail lists it. */
+export const SupplierCreditLineSchema = z
+  .object({
+    id: uuid.openapi({ description: 'The application' }),
+    creditId: uuid,
+    reference: z.string().nullable().openapi({ description: 'The credit note\'s own number' }),
+    issueDate: IsoDateSchema.openapi({ description: 'The credit note\'s date' }),
+    amount: AmountSchema.openapi({ description: 'What this credit took off it, in its currency' }),
+    receiptId: uuid.nullable().openapi({ description: 'The credit note\'s document' }),
+  })
+  .openapi('SupplierCreditLine');
+
+export const CreditLeftSchema = z.object({ currency: CurrencySchema, amount: AmountSchema }).openapi('CreditLeft');
+
+export const SupplierCreditApplicationSchema = z
+  .object({
+    id: uuid,
+    target: z.object({ kind: z.enum(['bill', 'expense']), id: uuid }),
+    amount: AmountSchema,
+    appliedOn: IsoDateSchema.openapi({ description: 'The credit note\'s date: the day an expense\'s spend is lowered (MUT-1810)' }),
+    createdAt: z.string().datetime(),
+    reversedAt: z.string().datetime().nullable().openapi({ description: 'Undone; the row stays (null = live)' }),
+  })
+  .openapi('SupplierCreditApplication');
+
+export const SupplierCreditSchema = z
+  .object({
+    id: uuid,
+    vendorId: uuid,
+    vendor: z.string(),
+    currency: CurrencySchema,
+    amount: AmountSchema.openapi({ description: 'Positive; the kind carries the sign (ADR-004)' }),
+    applied: AmountSchema,
+    left: AmountSchema,
+    issueDate: IsoDateSchema,
+    reference: z.string().nullable(),
+    referencedNumber: z.string().nullable().openapi({ description: 'The invoice number the credit note names; used only to suggest a match' }),
+    status: SupplierCreditStatusSchema,
+    receiptId: uuid.nullable(),
+    applications: z.array(SupplierCreditApplicationSchema).openapi({ description: 'Oldest first, live and undone' }),
+    version: z.number().int(),
+    createdAt: z.string().datetime(),
+    updatedAt: z.string().datetime(),
+  })
+  .openapi('SupplierCredit');
+
+export const SupplierCreditPageSchema = z.object({ items: z.array(SupplierCreditSchema), nextCursor: z.string().nullable() }).openapi('SupplierCreditPage');
+
+export const SupplierCreditSuggestionSchema = z
+  .object({
+    target: z.object({ kind: z.enum(['bill', 'expense']), id: uuid }),
+    matchedBy: z.enum(['filed', 'reference', 'vendor_amount']).openapi({ description: 'filed: the expense the credit note is already on; reference: its number is the one the credit note names; vendor_amount: same vendor, left ≥ the credit, within 180 days before it' }),
+    left: AmountSchema.openapi({ description: 'What the bill or expense can still take' }),
+    vendor: z.string().nullable(),
+    reference: z.string().nullable().openapi({ description: 'The bill\'s number; null for an expense' }),
+    date: IsoDateSchema.openapi({ description: 'The bill\'s issue date or the expense\'s date' }),
+    amount: AmountSchema.openapi({ description: 'The bill\'s or the expense\'s total' }),
+    title: z.string().nullable(),
+  })
+  .openapi('SupplierCreditSuggestion');
+
+export const SupplierCreditSuggestionsSchema = z
+  .object({
+    read: z.object({
+      vendor: z.string().nullable(),
+      vendorId: uuid.nullable(),
+      currency: CurrencySchema.nullable(),
+      amount: AmountSchema.nullable(),
+      issueDate: IsoDateSchema.nullable(),
+      reference: z.string().nullable(),
+      referencedNumber: z.string().nullable(),
+    }).openapi({ description: 'What the suggestions were made for: the credit\'s own fields, or the credit note\'s reading overlaid with what the query sent' }),
+    creditId: uuid.nullable().openapi({ description: 'The credit this receipt already made, if any' }),
+    suggestions: z.array(SupplierCreditSuggestionSchema).openapi({ description: 'Best first, at most 5; never applied without the person' }),
+  })
+  .openapi('SupplierCreditSuggestions');
+
+export const SupplierCreditSuggestQuerySchema = z.object({
+  receiptId: uuid.optional().openapi({ description: 'A CREDIT_NOTE receipt (To review, or filed on an expense)' }),
+  creditId: uuid.optional().openapi({ description: 'Or a credit already made (kept open on the supplier)' }),
+  vendor: z.string().max(200).optional().openapi({ description: 'Overrides what was read' }),
+  currency: CurrencySchema.optional(),
+  amount: AmountSchema.optional(),
+  issueDate: IsoDateSchema.optional(),
+  referencedNumber: z.string().max(40).optional(),
+});
+
+const SupplierCreditTargetBodySchema = {
+  billId: uuid.optional().openapi({ description: 'The bill to set it against; send billId or expenseId, one of the two' }),
+  expenseId: uuid.optional(),
+  amount: AmountSchema.openapi({ description: 'Greater than zero; at most what the credit and the target have left' }),
+};
+
+export const CreateSupplierCreditRequestSchema = z
+  .object({
+    receiptId: uuid.openapi({ description: 'The CREDIT_NOTE receipt it is made from (READY). A To-review one is filed by the credit and leaves To review' }),
+    vendor: billText(200).openapi({ description: 'The supplier as typed; saved as a vendor of the profile. Blank: 422 VENDOR_REQUIRED' }),
+    vendorDetails: VendorDetailsSchema.optional(),
+    currency: CurrencySchema,
+    amount: AmountSchema.openapi({ description: 'The credit\'s total, positive (a printed −1,170.00 is sent as 1170.00)' }),
+    issueDate: IsoDateSchema,
+    reference: billText(120).nullable().optional(),
+    referencedNumber: billText(40).nullable().optional(),
+    vat: z.object({ net: AmountSchema, vat: AmountSchema }).nullable().optional().openapi({ description: 'As read; kept for MUT-1811, not reported' }),
+    apply: z.object(SupplierCreditTargetBodySchema).nullable().optional().openapi({ description: 'A first application in the same write; absent or null keeps it open on the supplier' }),
+  })
+  .openapi('CreateSupplierCreditRequest');
+
+export const ApplySupplierCreditRequestSchema = z.object(SupplierCreditTargetBodySchema).openapi('ApplySupplierCreditRequest');
+
+export const ListSupplierCreditsQuerySchema = z.object({
+  vendorId: uuid.optional(),
+  status: SupplierCreditStatusSchema.optional(),
+  currency: CurrencySchema.optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  cursor: z.string().max(200).optional(),
+});
+
+export const SupplierCreditIdParamSchema = z.object({ creditId: uuid });
+export const SupplierCreditApplicationParamSchema = z.object({ creditId: uuid, applicationId: uuid });
+
 export const BillDetailSchema = BillSchema.extend({
   payments: z.array(BillPaymentOnBillSchema).openapi({ description: 'Newest paid first, POSTED and REVERSED' }),
   receipts: z.array(ExpenseReceiptSchema),
+  credits: z.array(SupplierCreditLineSchema).optional().openapi({ description: 'MUT-1800: the live supplier credits on it, oldest first; absent while SUPPLIER_CREDITS is off. Since 1.399.0-mut1800.' }),
+  creditLeft: z.array(CreditLeftSchema).optional().openapi({ description: 'MUT-1800: what is left on the vendor\'s open credits, per currency; absent while SUPPLIER_CREDITS is off. Since 1.399.0-mut1800.' }),
 }).openapi('BillDetail');
 
 const billBody = {

@@ -36161,7 +36161,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a bill (soft)
-         * @description Only while nothing is paid on it (409 CONFLICT BILL_HAS_PAYMENTS: reverse its payments first). Its receipt goes back to To review. 204 again for a bill already deleted. Business profiles only (every firm and Business profile since 1.330.0-mut1448): 409 CONFLICT, details.reason NOT_A_BUSINESS, on a Personal profile. Session only.
+         * @description Only while nothing is paid on it (409 CONFLICT BILL_HAS_PAYMENTS: reverse its payments first) and no supplier credit is applied to it (409 CONFLICT BILL_HAS_CREDITS, MUT-1800: undo the credit first). Its receipt goes back to To review. 204 again for a bill already deleted. Business profiles only (every firm and Business profile since 1.330.0-mut1448): 409 CONFLICT, details.reason NOT_A_BUSINESS, on a Personal profile. Session only.
          */
         delete: {
             parameters: {
@@ -36773,6 +36773,581 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/supplier-credits/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where a supplier credit probably belongs (never applied by itself)
+         * @description For a CREDIT_NOTE receipt (`receiptId`) or a credit kept open (`creditId`), one of the two: up to five bills or expenses, best first: the expense the credit note is already filed on; then the bill or expense whose number is the one the credit note names (digits only, same vendor when known); then the vendor's open bills, then its expenses, in the same currency, dated in the 180 days up to the credit, that still have at least the credit left, nearest amount first. The query's vendor, currency, amount, issueDate and referencedNumber override what was read (the person corrected it). 422 SOURCE_REQUIRED without exactly one of receiptId and creditId; 409 RECEIPT_NOT_CREDIT_NOTE. Since 1.399.0-mut1800; 404 while SUPPLIER_CREDITS is off.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description A CREDIT_NOTE receipt (To review, or filed on an expense) */
+                    receiptId?: string;
+                    /** @description Or a credit already made (kept open on the supplier) */
+                    creditId?: string;
+                    /** @description Overrides what was read */
+                    vendor?: string;
+                    currency?: components["schemas"]["Currency"];
+                    /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                    amount?: string;
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    issueDate?: string;
+                    referencedNumber?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The suggestions */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupplierCreditSuggestions"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/supplier-credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Supplier credits, newest first
+         * @description Filter by vendorId, status (OPEN: something left to apply) and currency. Since 1.399.0-mut1800; 404 while SUPPLIER_CREDITS is off.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    vendorId?: string;
+                    status?: components["schemas"]["SupplierCreditStatus"];
+                    currency?: components["schemas"]["Currency"];
+                    limit?: number;
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupplierCreditPage"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Make a supplier credit from a credit note, applied now or kept open on the supplier
+         * @description One write: the credit (positive, in its own currency, ADR-004), its CREDIT_NOTE receipt filed by it (a To-review one leaves To review; one already on an expense stays there too), and `apply` when sent. A receipt makes at most one credit (409 RECEIPT_HAS_CREDIT, details.creditId); 409 RECEIPT_NOT_CREDIT_NOTE, RECEIPT_NOT_READY; 404 for no such receipt. 422 VENDOR_REQUIRED, AMOUNT_INVALID, TARGET_REQUIRED, DATE_INVALID. Audited supplier_credit.created (and supplier_credit.applied). A retry with the same Idempotency-Key answers the same credit. Refusals are 409 CONFLICT with details.reason: AMOUNT_OVER_LEFT (details.left: the most that fits, the credit's left or the target's, whichever is smaller), CURRENCY_MISMATCH (no conversion), ALREADY_APPLIED (nothing left on the credit), TARGET_NOT_LIVE (deleted, or an expense not counted), VENDOR_MISMATCH (another supplier's), PERIOD_CLOSED (an expense's credit dated in a closed month lowers that month's spend; a bill's is allowed in any month). Since 1.399.0-mut1800; 404 while SUPPLIER_CREDITS is off.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateSupplierCreditRequest"];
+                };
+            };
+            responses: {
+                /** @description Made */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupplierCredit"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/supplier-credits/{creditId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A supplier credit with its applications
+         * @description Since 1.399.0-mut1800; 404 while SUPPLIER_CREDITS is off.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    creditId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The credit */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupplierCredit"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/supplier-credits/{creditId}/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set (part of) a supplier credit against a bill or an expense (If-Match: the credit's version)
+         * @description The bill's outstanding (or the expense's amount less credits already on it) goes down by the amount; a bill whose paid and credited reach its total is SETTLED. 409 VERSION_MISMATCH on a stale If-Match. Audited supplier_credit.applied. Refusals are 409 CONFLICT with details.reason: AMOUNT_OVER_LEFT (details.left: the most that fits, the credit's left or the target's, whichever is smaller), CURRENCY_MISMATCH (no conversion), ALREADY_APPLIED (nothing left on the credit), TARGET_NOT_LIVE (deleted, or an expense not counted), VENDOR_MISMATCH (another supplier's), PERIOD_CLOSED (an expense's credit dated in a closed month lowers that month's spend; a bill's is allowed in any month). Since 1.399.0-mut1800; 404 while SUPPLIER_CREDITS is off.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH. */
+                    "if-match": string;
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    creditId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ApplySupplierCreditRequest"];
+                };
+            };
+            responses: {
+                /** @description Applied: the credit */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupplierCredit"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/supplier-credits/{creditId}/applications/{applicationId}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo an application: the bill or expense owes it again, the credit has it back
+         * @description The application row is kept with reversedAt (never deleted, MUT-566); a SETTLED bill reopens. Undoing it again answers 200 with nothing changed. 409 PERIOD_CLOSED for an expense's credit dated in a closed month. Audited supplier_credit.application_reversed. Since 1.399.0-mut1800; 404 while SUPPLIER_CREDITS is off.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    creditId: string;
+                    applicationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Undone: the credit */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupplierCredit"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -61657,6 +62232,20 @@ export interface components {
         };
         ExpenseDetail: components["schemas"]["Expense"] & {
             receipts: components["schemas"]["ExpenseReceipt"][];
+            /** @description MUT-1800: the live supplier credits set against it, oldest first; absent while SUPPLIER_CREDITS is off. Since 1.399.0-mut1800. */
+            credits?: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                creditId: string;
+                reference: string | null;
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                issueDate: string;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                amount: string;
+                /** Format: uuid */
+                receiptId: string | null;
+            }[];
         };
         ExpenseReceipt: {
             /** Format: uuid */
@@ -65720,7 +66309,9 @@ export interface components {
             paymentState: components["schemas"]["BillPaymentState"];
             /** @description What POSTED bill payments paid on it */
             paid: string;
-            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            /** @description MUT-1800: what live supplier credits took off it (0 when none). Since 1.399.0-mut1800. */
+            credited: string;
+            /** @description amount − paid − credited (MUT-1800); SETTLED at zero */
             outstanding: string;
             /** @description Outstanding and due before the profile's today */
             overdue: boolean;
@@ -65788,6 +66379,10 @@ export interface components {
             /** @description Newest paid first, POSTED and REVERSED */
             payments: components["schemas"]["BillPaymentOnBill"][];
             receipts: components["schemas"]["ExpenseReceipt"][];
+            /** @description MUT-1800: the live supplier credits on it, oldest first; absent while SUPPLIER_CREDITS is off. Since 1.399.0-mut1800. */
+            credits?: components["schemas"]["SupplierCreditLine"][];
+            /** @description MUT-1800: what is left on the vendor's open credits, per currency; absent while SUPPLIER_CREDITS is off. Since 1.399.0-mut1800. */
+            creditLeft?: components["schemas"]["CreditLeft"][];
         };
         BillPaymentOnBill: {
             /** Format: uuid */
@@ -65803,6 +66398,31 @@ export interface components {
             vat: string | null;
             /** Format: uuid */
             postedExpenseId: string | null;
+        };
+        SupplierCreditLine: {
+            /**
+             * Format: uuid
+             * @description The application
+             */
+            id: string;
+            /** Format: uuid */
+            creditId: string;
+            /** @description The credit note's own number */
+            reference: string | null;
+            /** @description The credit note's date */
+            issueDate: string;
+            /** @description What this credit took off it, in its currency */
+            amount: string;
+            /**
+             * Format: uuid
+             * @description The credit note's document
+             */
+            receiptId: string | null;
+        };
+        CreditLeft: {
+            currency: components["schemas"]["Currency"];
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            amount: string;
         };
         UpdateBillRequest: {
             /** @description The vendor as typed; saved as a vendor of the profile (MUT-254). Blank: 422 VENDOR_REQUIRED */
@@ -66011,6 +66631,154 @@ export interface components {
                     days60Plus: string;
                 };
             }[];
+        };
+        SupplierCreditSuggestions: {
+            /** @description What the suggestions were made for: the credit's own fields, or the credit note's reading overlaid with what the query sent */
+            read: {
+                vendor: string | null;
+                /** Format: uuid */
+                vendorId: string | null;
+                currency: components["schemas"]["Currency"] & unknown;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                amount: string | null;
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                issueDate: string | null;
+                reference: string | null;
+                referencedNumber: string | null;
+            };
+            /**
+             * Format: uuid
+             * @description The credit this receipt already made, if any
+             */
+            creditId: string | null;
+            /** @description Best first, at most 5; never applied without the person */
+            suggestions: components["schemas"]["SupplierCreditSuggestion"][];
+        };
+        SupplierCreditSuggestion: {
+            target: {
+                /** @enum {string} */
+                kind: "bill" | "expense";
+                /** Format: uuid */
+                id: string;
+            };
+            /**
+             * @description filed: the expense the credit note is already on; reference: its number is the one the credit note names; vendor_amount: same vendor, left ≥ the credit, within 180 days before it
+             * @enum {string}
+             */
+            matchedBy: "filed" | "reference" | "vendor_amount";
+            /** @description What the bill or expense can still take */
+            left: string;
+            vendor: string | null;
+            /** @description The bill's number; null for an expense */
+            reference: string | null;
+            /** @description The bill's issue date or the expense's date */
+            date: string;
+            /** @description The bill's or the expense's total */
+            amount: string;
+            title: string | null;
+        };
+        SupplierCreditPage: {
+            items: components["schemas"]["SupplierCredit"][];
+            nextCursor: string | null;
+        };
+        SupplierCredit: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            vendorId: string;
+            vendor: string;
+            currency: components["schemas"]["Currency"];
+            /** @description Positive; the kind carries the sign (ADR-004) */
+            amount: string;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            applied: string;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            left: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            issueDate: string;
+            reference: string | null;
+            /** @description The invoice number the credit note names; used only to suggest a match */
+            referencedNumber: string | null;
+            status: components["schemas"]["SupplierCreditStatus"];
+            /** Format: uuid */
+            receiptId: string | null;
+            /** @description Oldest first, live and undone */
+            applications: components["schemas"]["SupplierCreditApplication"][];
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /** @enum {string} */
+        SupplierCreditStatus: "OPEN" | "APPLIED";
+        SupplierCreditApplication: {
+            /** Format: uuid */
+            id: string;
+            target: {
+                /** @enum {string} */
+                kind: "bill" | "expense";
+                /** Format: uuid */
+                id: string;
+            };
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            amount: string;
+            /** @description The credit note's date: the day an expense's spend is lowered (MUT-1810) */
+            appliedOn: string;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Undone; the row stays (null = live)
+             */
+            reversedAt: string | null;
+        };
+        CreateSupplierCreditRequest: {
+            /**
+             * Format: uuid
+             * @description The CREDIT_NOTE receipt it is made from (READY). A To-review one is filed by the credit and leaves To review
+             */
+            receiptId: string;
+            /** @description The supplier as typed; saved as a vendor of the profile. Blank: 422 VENDOR_REQUIRED */
+            vendor: string;
+            vendorDetails?: components["schemas"]["VendorDetails"];
+            currency: components["schemas"]["Currency"];
+            /** @description The credit's total, positive (a printed −1,170.00 is sent as 1170.00) */
+            amount: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            issueDate: string;
+            reference?: string | null;
+            referencedNumber?: string | null;
+            /** @description As read; kept for MUT-1811, not reported */
+            vat?: {
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                net: string;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                vat: string;
+            } | null;
+            /** @description A first application in the same write; absent or null keeps it open on the supplier */
+            apply?: {
+                /**
+                 * Format: uuid
+                 * @description The bill to set it against; send billId or expenseId, one of the two
+                 */
+                billId?: string;
+                /** Format: uuid */
+                expenseId?: string;
+                /** @description Greater than zero; at most what the credit and the target have left */
+                amount: string;
+            } | null;
+        };
+        ApplySupplierCreditRequest: {
+            /**
+             * Format: uuid
+             * @description The bill to set it against; send billId or expenseId, one of the two
+             */
+            billId?: string;
+            /** Format: uuid */
+            expenseId?: string;
+            /** @description Greater than zero; at most what the credit and the target have left */
+            amount: string;
         };
         VatSummary: {
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */

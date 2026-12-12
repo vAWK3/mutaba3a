@@ -4044,6 +4044,8 @@ export interface LedgerStore {
   /** MUT-780 (ADR-351): phone push tokens; the person's own register/remove (sessionOnly), the sender reads them unguarded. */
   pushDevices: PushDeviceRepository;  /** MUT-308 (ADR-360): a firm's vendor bills, bill payments and allocations; session only (store guard `bills`). */
   bills: BillRepository;
+  /** MUT-1800 (ADR-527): supplier credits and their applications to bills and expenses. */
+  supplierCredits: SupplierCreditRepository;
   /** MUT-791: bank and card statements read into transactions; the person's own (sessionOnly), the read job unguarded. */
   bankStatementReads: BankStatementReadRepository;
   /**
@@ -6792,6 +6794,8 @@ export interface ExpenseReceiptRecord extends ReceiptReadState, ScanState {
   expenseId: string | null;
   /** MUT-308 (D8): the bill it was filed to instead of an expense (at most one of the two). Optional, as `ExpenseRecord.billId`. */
   billId?: string | null;
+  /** MUT-1800: the supplier credit this credit note made; a To-review one it files is FILED with only this set. Optional, as `billId`. */
+  supplierCreditId?: string | null;
   filename: string;
   mimeType: string;
   sizeBytes: number;
@@ -8674,8 +8678,10 @@ export interface BillRecord {
   issueDate: IsoDate;
   dueDate: IsoDate;
   status: BillStatus;
-  /** Σ allocations of POSTED bill payments. Outstanding = gross − paid. */
+  /** Σ allocations of POSTED bill payments. Outstanding = gross − paid − credited (bills/state.ts `billOutstanding`). */
   paidMinor: bigint;
+  /** MUT-1800 (ADR-527): Σ live supplier credit applications on the bill. */
+  creditedMinor: bigint;
   title: string | null;
   /** The vendor's own invoice number. */
   reference: string | null;
@@ -8774,7 +8780,8 @@ export type CreateBillResult = { kind: 'created'; bill: BillRecord } | { kind: '
 
 export type UpdateBillResult = { kind: 'updated'; bill: BillRecord } | { kind: 'stale'; bill: BillRecord } | { kind: 'has_payments'; bill: BillRecord } | { kind: 'not_found' };
 
-export type DeleteBillResult = { kind: 'deleted'; bill: BillRecord; changed: boolean } | { kind: 'has_payments' } | { kind: 'not_found' };
+/** MUT-1800: `has_credits` while a live supplier credit is applied to it. */
+export type DeleteBillResult = { kind: 'deleted'; bill: BillRecord; changed: boolean } | { kind: 'has_payments' } | { kind: 'has_credits' } | { kind: 'not_found' };
 
 /** BILLPAY-YYYY-NNNN; reversed, never edited (firm-books §8.1). */
 export interface BillPaymentRecord {
@@ -8898,7 +8905,7 @@ export interface BillRepository {
   overdueCounts(windows: readonly BillOverdueWindow[]): Promise<Map<string, number>>;
   /** Optimistic; B308-11: a money field with anything paid is `has_payments`, nothing written. */
   update(organizationId: string, id: string, expectedVersion: number, patch: UpdateBillPatch, at: Date, audit: AuditEventInput[]): Promise<UpdateBillResult>;
-  /** Soft; refused while a POSTED payment pays it; frees its receipt (TO_REVIEW). Deleted already: `changed: false`. */
+  /** Soft; refused while a POSTED payment pays it or a live credit is applied to it (MUT-1800); frees its receipt (TO_REVIEW). Deleted already: `changed: false`. */
   softDelete(organizationId: string, id: string, at: Date, audit: AuditEventInput[]): Promise<DeleteBillResult>;
   /** The live receipts filed to the bill. */
   receipts(organizationId: string, billId: string): Promise<ExpenseReceiptRecord[]>;
@@ -8917,6 +8924,173 @@ export interface BillRepository {
   listPayments(organizationId: string, filter: BillPaymentFilter, page: { limit: number; cursor: BillPaymentCursor | null }): Promise<{ items: BillPaymentView[]; nextCursor: BillPaymentCursor | null }>;
   /** Whole (B308-10): REVERSED, each bill loses that money, each posted expense soft-deleted. */
   reversePayment(organizationId: string, id: string, reason: string, at: Date, audit: (view: BillPaymentView) => AuditEventInput[]): Promise<ReverseBillPaymentResult>;
+}
+
+// ---- MUT-1800 (ADR-527): supplier credits ----------------------------------------------------------------------
+
+/** OPEN while any of it is left to apply; APPLIED once all of it is (closed in code; CHECK). */
+export type SupplierCreditStatus = 'OPEN' | 'APPLIED';
+
+/**
+ * A supplier's credit note as money it owes back, set against its bills or expenses (epic MUT-1402). Positive minor
+ * units in its own currency (ADR-004); never a negative bill or expense; never deleted.
+ */
+export interface SupplierCreditRecord {
+  id: string;
+  organizationId: string;
+  vendorId: string;
+  /** The vendor as typed. */
+  vendor: string;
+  currency: string;
+  amountMinor: bigint;
+  /** Σ live applications. */
+  appliedMinor: bigint;
+  issueDate: IsoDate;
+  /** The credit note's own number. */
+  reference: string | null;
+  /** The invoice number it names; used only to suggest a match. */
+  referencedNumber: string | null;
+  /** As read; unused until MUT-1811 (VAT effect). */
+  netMinor: bigint | null;
+  vatMinor: bigint | null;
+  status: SupplierCreditStatus;
+  createdByUserId: string | null;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/** One credit's share against one bill or one expense. Append-only: an undo sets `reversedAt`, the row stays. */
+export interface SupplierCreditApplicationRecord {
+  id: string;
+  organizationId: string;
+  creditId: string;
+  billId: string | null;
+  expenseId: string | null;
+  amountMinor: bigint;
+  /** = the credit's issue date: the day MUT-1810 lowers spend on. */
+  appliedOn: IsoDate;
+  createdByUserId: string | null;
+  createdAt: Date;
+  reversedAt: Date | null;
+  reversedByUserId: string | null;
+}
+
+/** A credit, every application on it (live and reversed, oldest first), and its credit note's receipt. */
+export interface SupplierCreditView {
+  credit: SupplierCreditRecord;
+  applications: SupplierCreditApplicationRecord[];
+  receiptId: string | null;
+}
+
+export type SupplierCreditTarget = { kind: 'bill'; id: string } | { kind: 'expense'; id: string };
+
+/** Why an application is refused (supplier-credits/state.ts), on the wire as details.reason. */
+export type SupplierCreditRefusal = 'AMOUNT_OVER_LEFT' | 'CURRENCY_MISMATCH' | 'ALREADY_APPLIED' | 'TARGET_NOT_LIVE' | 'VENDOR_MISMATCH';
+
+export interface CreateSupplierCreditInput {
+  organizationId: string;
+  vendorId: string;
+  vendor: string;
+  currency: string;
+  amountMinor: bigint;
+  issueDate: IsoDate;
+  reference: string | null;
+  referencedNumber: string | null;
+  netMinor: bigint | null;
+  vatMinor: bigint | null;
+  createdByUserId: string;
+  /** The CREDIT_NOTE receipt it is made from: READY, live, making no other credit. A To-review one is filed by it. */
+  receiptId: string;
+  /** A first application in the same transaction; null keeps it open on the supplier. */
+  apply: { target: SupplierCreditTarget; amountMinor: bigint } | null;
+}
+
+export type CreateSupplierCreditResult =
+  | { kind: 'created'; view: SupplierCreditView }
+  | { kind: 'receipt_not_found' }
+  | { kind: 'receipt_not_ready' }
+  | { kind: 'receipt_not_credit_note' }
+  | { kind: 'receipt_has_credit'; creditId: string }
+  | { kind: 'refused'; reason: SupplierCreditRefusal; leftMinor?: bigint };
+
+export type ApplySupplierCreditResult =
+  | { kind: 'applied'; view: SupplierCreditView; application: SupplierCreditApplicationRecord }
+  | { kind: 'not_found' }
+  | { kind: 'stale'; version: number }
+  | { kind: 'refused'; reason: SupplierCreditRefusal; leftMinor?: bigint };
+
+export type ReverseSupplierCreditApplicationResult =
+  | { kind: 'reversed'; view: SupplierCreditView; application: SupplierCreditApplicationRecord }
+  | { kind: 'already_reversed'; view: SupplierCreditView; application: SupplierCreditApplicationRecord }
+  | { kind: 'not_found' };
+
+export interface SupplierCreditFilter {
+  vendorId?: string;
+  status?: SupplierCreditStatus;
+  currency?: string;
+}
+
+/** Newest credit first: (issueDate, id) descending. */
+export interface SupplierCreditCursor {
+  issueDate: IsoDate;
+  id: string;
+}
+
+/** A live application with its credit, as a bill or an expense lists it. */
+export interface SupplierCreditOnTarget {
+  application: SupplierCreditApplicationRecord;
+  credit: SupplierCreditRecord;
+  /** The credit note's receipt. */
+  receiptId: string | null;
+}
+
+/** What a credit may be set against (supplier-credits/suggest.ts ranks them). */
+export interface SupplierCreditCandidates {
+  /** Live OPEN bills of the profile in the currency, any vendor (a referenced number may name one). */
+  bills: BillRecord[];
+  /** Live, counted expenses in the currency in the date window, of the vendor; with credits already on each and their receipts' numbers. */
+  expenses: Array<{ expense: ExpenseRecord; creditedMinor: bigint; documentNumbers: string[] }>;
+}
+
+/** MUT-1810: a live credit application on an expense in a date range, with what spend reports group by. */
+export interface ExpenseCreditInRange {
+  applicationId: string;
+  expenseId: string;
+  currency: string;
+  amountMinor: bigint;
+  appliedOn: IsoDate;
+  categoryId: string | null;
+  vendorId: string | null;
+  vendor: string | null;
+  customerId: string | null;
+  projectId: string | null;
+}
+
+/**
+ * MUT-1800 (ADR-527): every write is one transaction under the profile's row lock (Postgres), re-reading the credit and
+ * its target as the lock leaves them, so two applications can never overshoot either; the bill's `creditedMinor` and
+ * status and the credit's `appliedMinor` and status move with the application row. Session only (store guard `bills`).
+ */
+export interface SupplierCreditRepository {
+  create(input: CreateSupplierCreditInput, at: Date, audit: (view: SupplierCreditView) => AuditEventInput[]): Promise<CreateSupplierCreditResult>;
+  getById(organizationId: string, id: string): Promise<SupplierCreditView | null>;
+  /** The credit a receipt made, or null. */
+  findByReceipt(organizationId: string, receiptId: string): Promise<SupplierCreditView | null>;
+  list(organizationId: string, filter: SupplierCreditFilter, page: { limit: number; cursor: SupplierCreditCursor | null }): Promise<{ items: SupplierCreditView[]; nextCursor: SupplierCreditCursor | null }>;
+  /** `expectedVersion` null = no If-Match (never from a route). A refusal writes nothing. */
+  apply(organizationId: string, creditId: string, expectedVersion: number | null, target: SupplierCreditTarget, amountMinor: bigint, userId: string, at: Date, audit: (view: SupplierCreditView, application: SupplierCreditApplicationRecord) => AuditEventInput[]): Promise<ApplySupplierCreditResult>;
+  /** Restores the target's left and the credit's; the row stays with `reversedAt`. Twice: `already_reversed`, nothing written. */
+  reverseApplication(organizationId: string, creditId: string, applicationId: string, userId: string, at: Date, audit: (view: SupplierCreditView, application: SupplierCreditApplicationRecord) => AuditEventInput[]): Promise<ReverseSupplierCreditApplicationResult>;
+  /** The live applications on a bill, oldest first. */
+  ofBill(organizationId: string, billId: string): Promise<SupplierCreditOnTarget[]>;
+  /** The live applications on an expense, oldest first. */
+  ofExpense(organizationId: string, expenseId: string): Promise<SupplierCreditOnTarget[]>;
+  /** What is left on the vendor's OPEN credits, per currency (sorted by code); empty when none. */
+  leftForVendor(organizationId: string, vendorId: string): Promise<Array<{ currency: string; amountMinor: bigint }>>;
+  candidates(organizationId: string, query: { currency: string; vendorId: string | null; vendor: string | null; from: IsoDate; to: IsoDate }): Promise<SupplierCreditCandidates>;
+  /** MUT-1810: live applications on live expenses whose `appliedOn` falls in [from, to], oldest first. */
+  expenseCreditsBetween(organizationId: string, from: IsoDate, to: IsoDate): Promise<ExpenseCreditInRange[]>;
 }
 
 // ---- MUT-791: bank statement reads ---------------------------------------------

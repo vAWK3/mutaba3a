@@ -1193,6 +1193,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1800 (ADR-527): supplier credits; off = their routes answer 404.
+        dynamic "env" {
+          for_each = var.supplier_credits ? { SUPPLIER_CREDITS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1614 (epic MUT-1611): issued-document PDFs in the second look; off = the first look.
         dynamic "env" {
           for_each = var.document_look_v2 ? { DOCUMENT_LOOK_V2 = "true" } : {}

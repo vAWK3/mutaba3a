@@ -169,6 +169,8 @@ export type AppEnv = {
     businessDetails: boolean;
     /** MUT-1443 (app-shell.ts, from CHEQUES, ADR-493): cheques; off, `/v1/cheques*` answers 404 and the `cheque` field is refused. */
     cheques: boolean;
+    /** MUT-1800 (app-shell.ts, from SUPPLIER_CREDITS, ADR-527): supplier credits; off, `/v1/supplier-credits*` answers 404. */
+    supplierCredits: boolean;
     /** MUT-1615 (app-shell.ts, from DOCUMENT_LOOK_V2): /v1/me names `document_look`; the letterhead preview PDF answers. */
     documentLook: boolean;
     /** MUT-1711 (app-shell.ts, from ACCOUNTANT_THREADS): /v1/me names `accountant_threads`, carries `accountantUnread`, and its unread count reads the threads. */

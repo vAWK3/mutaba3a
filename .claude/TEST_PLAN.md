@@ -6410,3 +6410,9 @@ Unit: `vendorPick.test.ts` (fills only empty and untouched, usual amount with it
 
 ## Supplier credit notes: recognise (MUT-1799, 2026-12-12)
 Unit: `document-kind.test.ts` (he/ar/en titles; card refund, voucher, debit note, body-only mentions say nothing), `credit-note.test.ts` (kind, own number, referenced invoice, positive total). Routes: `routes-review-actions.test.ts` (row kind, filter, chip menu, bulk confirm refused, approve 409 RECEIPT_IS_CREDIT_NOTE). Store contract (memory and Postgres): a credit note on an expense stays in Needs receipt. Portal: `reviewRows.test.ts`. QA: `portal.review.credit-note-kind`.
+
+## Supplier credits (MUT-1800, 2026-12-12)
+- Unit: `supplier-credits/__tests__/state.test.ts` (outstanding net of credits, settle, aging, allocation pays the net, caps and refusals), `suggest.test.ts` (filed, reference by digits, vendor + amount window, five max), `vat-effect.test.ts` (NONE pinned; VAT summary adds nothing).
+- Store contract (memory + Postgres): `store-contract-supplier-credits.ts`: create + apply in one write files the credit note; one credit per receipt; keep open then apply later; refusals write nothing; undo keeps the row and reopens a settled bill; payment after a credit; expense caps, closed month, `expenseCreditsBetween`; two concurrent applications never overshoot; keyset list.
+- Routes: `routes-supplier-credits.test.ts` (switch off 404 / on in /v1/me, suggest, apply, keep open, undo, BILL_HAS_CREDITS, expense credits, idempotent create, NOT_A_BUSINESS).
+- QA: server only; the recorded flows (`credit-note-apply`, `credit-note-keep-open`) come with MUT-1809.

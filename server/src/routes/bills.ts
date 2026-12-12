@@ -37,7 +37,8 @@ import {
   ReverseBillPaymentRequestSchema,
   UpdateBillRequestSchema,
 } from '../schemas.js';
-import { serializeBill, serializeBillPayment, serializeBillPaymentOnBill, serializeExpenseReceipt, serializePayables } from '../serializers.js';
+
+import { serializeSupplierCreditLine, serializeBill, serializeBillPayment, serializeBillPaymentOnBill, serializeExpenseReceipt, serializePayables } from '../serializers.js';
 import { PERSON } from './security.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
 
@@ -131,6 +132,12 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
   /** MUT-1443: the cheque a bill payment was paid with (read only for that method), or null. */
   async function chequeOfBillPayment(organizationId: string, view: BillPaymentView) {
     return view.payment.method === 'CHEQUE' ? chequeOf(await store.cheques.forBillPayments(organizationId, [view.payment.id]), view.payment.id) : null;
+  }
+
+  /** MUT-1800 (ADR-527): the live credits on a bill, and what is left on its vendor's open credits. */
+  async function billCredits(organizationId: string, bill: BillRecord) {
+    const [on, left] = await Promise.all([store.supplierCredits.ofBill(organizationId, bill.id), store.supplierCredits.leftForVendor(organizationId, bill.vendorId)]);
+    return { credits: on.map(serializeSupplierCreditLine), creditLeft: left.map((l) => ({ currency: l.currency as Currency, amount: formatMoney({ minor: l.amountMinor, currency: l.currency as Currency }) })) };
   }
 
   async function billView(bill: BillRecord, today: string) {
@@ -256,7 +263,7 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const { organization, today } = businessAuth(c);
       const bill = await mustGetBill(organization.id, c.req.valid('param').billId);
       const [receipts, allocations] = await Promise.all([store.bills.receipts(organization.id, bill.id), store.bills.allocationsOfBill(organization.id, bill.id)]);
-      return c.json({ ...serializeBill(bill, today, receipts.map((r) => r.id)), payments: allocations.map(serializeBillPaymentOnBill), receipts: receipts.map(serializeExpenseReceipt) }, 200);
+      return c.json({ ...serializeBill(bill, today, receipts.map((r) => r.id)), payments: allocations.map(serializeBillPaymentOnBill), receipts: receipts.map(serializeExpenseReceipt), ...(c.get('supplierCredits') ? await billCredits(organization.id, bill) : {}) }, 200);
     },
   );
 
@@ -293,7 +300,7 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/bills/{billId}',
       tags: ['Bills'],
       summary: 'Delete a bill (soft)',
-      description: `Only while nothing is paid on it (409 CONFLICT BILL_HAS_PAYMENTS: reverse its payments first). Its receipt goes back to To review. 204 again for a bill already deleted. ${BILLS_DESCRIPTION}`,
+      description: `Only while nothing is paid on it (409 CONFLICT BILL_HAS_PAYMENTS: reverse its payments first) and no supplier credit is applied to it (409 CONFLICT BILL_HAS_CREDITS, MUT-1800: undo the credit first). Its receipt goes back to To review. 204 again for a bill already deleted. ${BILLS_DESCRIPTION}`,
       security: PERSON,
       middleware: [requireScope('bills:write')] as const,
       request: { params: BillIdParamSchema },
@@ -305,6 +312,7 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const result = await store.bills.softDelete(organization.id, id, now, [auditRow(organization, user.id, requestId, 'bill.deleted', 'bill', id)]);
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such bill');
       if (result.kind === 'has_payments') throw new ApiError('CONFLICT', 'Something is paid on this bill; reverse its payments first', { reason: 'BILL_HAS_PAYMENTS' });
+      if (result.kind === 'has_credits') throw new ApiError('CONFLICT', 'A supplier credit is applied to this bill; remove the credit first', { reason: 'BILL_HAS_CREDITS' });
       return c.body(null, 204);
     },
   );

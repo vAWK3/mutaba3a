@@ -335,6 +335,9 @@ model Organization {
   /// MUT-308 (ADR-360): what a firm owes its vendors, and what it paid on it.
   bills              Bill[]
   billPayments       BillPayment[]
+  /// MUT-1800: supplier credits and their applications.
+  supplierCredits            SupplierCredit[]
+  supplierCreditApplications SupplierCreditApplication[]
   /// MUT-1240 (epic MUT-1238): support threads asked from inside this profile (CASCADE with the profile).
   supportThreads     SupportThread[]
 
@@ -1959,6 +1962,8 @@ model Expense {
   receipts        ExpenseReceipt[]
   /// MUT-308: the allocation this expense was posted for.
   billAllocations BillAllocation[]
+  /// MUT-1800: supplier credits applied to this expense.
+  supplierCreditApplications SupplierCreditApplication[]
   /// MUT-267: keep/leave-out marks on this expense, one per group at most.
   groupOverrides  ExpenseGroupOverride[]
   /// MUT-1443 (ADR-493): the cheque a direct expense was paid with (paidWith CHEQUE).
@@ -2045,6 +2050,7 @@ model Vendor {
   /// MUT-308: a vendor with a bill is never removed as unused.
   bills        Bill[]
   billPayments BillPayment[]
+  supplierCredits SupplierCredit[]
 
   @@unique([organizationId, registrationKey])
   @@index([organizationId, lastUsedAt(sort: Desc)])
@@ -2110,6 +2116,10 @@ model ExpenseReceipt {
   /// FILED exactly when one is set. RESTRICT: bills are only soft-deleted.
   billId             String?             @db.Uuid
   bill               Bill?               @relation(fields: [billId], references: [id], onDelete: Restrict)
+  /// MUT-1800: the supplier credit this credit note made (at most one). A To-review credit note it files is FILED with only
+  /// this set (CHECK, raw SQL). RESTRICT: credits are never deleted.
+  supplierCreditId   String?             @unique @db.Uuid
+  supplierCredit     SupplierCredit?     @relation(fields: [supplierCreditId], references: [id], onDelete: Restrict)
   filename           String
   mimeType           String
   sizeBytes          Int
@@ -2253,8 +2263,10 @@ model Bill {
   issueDate          String           @db.VarChar(10)
   dueDate            String           @db.VarChar(10)
   status             BillStatus       @default(OPEN)
-  /// Σ allocations of POSTED bill payments. Outstanding = gross − paid.
+  /// Σ allocations of POSTED bill payments. Outstanding = gross − paid − credited (MUT-1800).
   paidMinor          BigInt           @default(0)
+  /// MUT-1800: Σ live supplier credit applications on the bill (written with them, under the profile lock).
+  creditedMinor      BigInt           @default(0)
   title              String?
   /// The vendor's own invoice number.
   reference          String?          @db.VarChar(120)
@@ -2273,6 +2285,7 @@ model Bill {
   allocations    BillAllocation[]
   receipts       ExpenseReceipt[]
   postedExpenses Expense[]        @relation("PostedExpenses")
+  supplierCreditApplications SupplierCreditApplication[]
 
   /// firm-books §8.1: open bills by due date (payables, the phone's "due this week").
   @@index([organizationId, status, dueDate])
@@ -5390,4 +5403,73 @@ model Cheque {
   @@index([organizationId, direction, state, maturityOn])
   @@index([organizationId, bundleId])
   @@map("cheques")
+}
+
+/// MUT-1800 (epic MUT-1402, ADR-527): a supplier's credit note as money the supplier owes back, set against its bills or
+/// expenses. Its own record, never a negative bill or expense (ADR-004: positive minor units). Never deleted.
+model SupplierCredit {
+  id               String                      @id @default(uuid()) @db.Uuid
+  organizationId   String                      @db.Uuid
+  organization     Organization                @relation(fields: [organizationId], references: [id])
+  vendorId         String                      @db.Uuid
+  vendorRef        Vendor                      @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  /// The vendor as typed.
+  vendor           String
+  currency         String                      @db.VarChar(3)
+  /// > 0 (CHECK).
+  amountMinor      BigInt
+  /// Σ live applications; 0 ≤ applied ≤ amount (CHECK).
+  appliedMinor     BigInt                      @default(0)
+  issueDate        String                      @db.VarChar(10)
+  /// The credit note's own number.
+  reference        String?                     @db.VarChar(120)
+  /// The invoice number it names, as read or typed; used only to suggest a match.
+  referencedNumber String?                     @db.VarChar(40)
+  /// As read; unused until MUT-1811 (VAT effect).
+  netMinor         BigInt?
+  vatMinor         BigInt?
+  /// OPEN | APPLIED (closed in code; CHECK: APPLIED exactly when applied = amount).
+  status           String                      @default("OPEN") @db.VarChar(8)
+  /// A plain id, no foreign key.
+  createdByUserId  String?                     @db.Uuid
+  version          Int                         @default(1)
+  createdAt        DateTime
+  updatedAt        DateTime
+
+  applications SupplierCreditApplication[]
+  receipts     ExpenseReceipt[]
+
+  @@index([organizationId, vendorId, currency, status])
+  @@index([organizationId, issueDate])
+  @@index([vendorId])
+  @@map("supplier_credits")
+}
+
+/// MUT-1800: one credit's share set against one bill or one expense (CHECK: exactly one). Append-only: an undo sets
+/// reversedAt and lowers the sums; the row stays (MUT-566).
+model SupplierCreditApplication {
+  id               String         @id @default(uuid()) @db.Uuid
+  organizationId   String         @db.Uuid
+  organization     Organization   @relation(fields: [organizationId], references: [id])
+  creditId         String         @db.Uuid
+  credit           SupplierCredit @relation(fields: [creditId], references: [id], onDelete: Restrict)
+  billId           String?        @db.Uuid
+  bill             Bill?          @relation(fields: [billId], references: [id], onDelete: Restrict)
+  expenseId        String?        @db.Uuid
+  expense          Expense?       @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+  /// > 0 (CHECK).
+  amountMinor      BigInt
+  /// = the credit's issue date: the day MUT-1810 lowers spend on.
+  appliedOn        String         @db.VarChar(10)
+  /// Plain ids, no foreign key.
+  createdByUserId  String?        @db.Uuid
+  createdAt        DateTime
+  reversedAt       DateTime?
+  reversedByUserId String?        @db.Uuid
+
+  @@index([organizationId, billId])
+  @@index([organizationId, expenseId])
+  @@index([organizationId, appliedOn])
+  @@index([creditId])
+  @@map("supplier_credit_applications")
 }

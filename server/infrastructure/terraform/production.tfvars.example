@@ -72,6 +72,7 @@ live_label          = false
 # document_sms = false              # MUT-1436: the SMS channel of that send; needs document_send, the two SMS secrets (sms.tf) and sms_provider_url
 # business_details = false        # MUT-1606 (ADR-488): the business's transfer details and answer; on with MUT-1578/1580 and the phone twins
 # cheques = false                 # MUT-1443 (ADR-493): cheques received and paid with; on after QA with MUT-1415/MUT-1480
+# supplier_credits = false        # MUT-1800 (ADR-527): supplier credits; on after QA with MUT-1809
 # accountant_trials = false        # MUT-1351 (ADR-469): the accountant's trial at set-up; needs accountant_provisioning; adds the daily accountant-trial mail job
 # support_desk = false              # MUT-1240 (ADR-470): Ask for help; on once S1a-S1d are merged and the security review is done
 # support_ai_drafts = false         # MUT-1244 (ADR-471): AI drafts for staff; on only after eval:support passes
