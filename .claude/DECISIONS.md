@@ -10117,3 +10117,9 @@ Renumber at merge if another branch took 537.
 **Alternatives rejected:** a new row status (every client's enum); crediting the amount (it would cut billed income and VAT); a separate table (every Owed reader would join it).
 
 **Consequences:** API 1.413.0-mut1662, migration `20261212200000_mut1662_receivable_write_off` (additive), analytics 2.133.0. Not built: the Books check rule, the accountant-desk flag, the phone.
+
+### ADR-537 addendum (MUT-1662 finish, 2026-12-12, Basel: "put it behind a flag, but on, and finish it completely")
+6. **Flag.** `WRITE_OFF`, default on, `write_off` in /v1/me features. Absent the flag = on everywhere in code (`deps.writeOff ?? true`), so only an explicit false hides it. Terraform `write_off` (default true) always sets the env.
+7. **Books check R14** reads the written-off items that carry an issued tax invoice (not a credit note or payment request); the fix opens the Written off list, never applies. The accountant desk counts them after the last filed period.
+8. **Reopen by payment** is one rule on every path (single, lump sum, apply): the write-off goes first, the allocation then settles it, and a failure after the reopen writes the same amount off again. A written-off item reads PAID, so the clients offer no Record payment on it: the reopen is for the API and its callers, reported as the server event `receivable_write_off_reopened`; the app event keeps `source: undo` only.
+9. **Where Won't be paid lives** (wireframe option B): the owed item's drawer or sheet footer, beside Record payment; not inside Record payment, and not a Recent action tile.
