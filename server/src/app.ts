@@ -1392,7 +1392,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
           now,
           ai: receiptAiReader,
           // MUT-1483: an emailed cheque is filed by its direction while CHEQUES is on.
-          chequeIntake: deps.cheques && chequeStorage ? (receipt, lines, bytes) => fileEmailedCheque({ store: deps.store, storage: chequeStorage, ...(deps.chequeDirectionThresholds ? { thresholds: deps.chequeDirectionThresholds } : {}), now }, receipt, lines, bytes) : null,
+          chequeIntake: deps.cheques && chequeStorage ? (receipt, lines, bytes) => fileEmailedCheque({ store: deps.store, storage: chequeStorage, ...(deps.chequeDirectionThresholds ? { thresholds: deps.chequeDirectionThresholds } : {}), now, onFiled: (e) => deps.logger.info({ event: 'cheque_filed', ...e }, 'cheque_filed') }, receipt, lines, bytes) : null,
           ...(booksCheckBatch ? { settled: (receiptId: string) => afterReceiptSettled(booksCheckBatch, receiptId), afterSweep: () => sweepBatches(booksCheckBatch).catch(() => 0) } : {}),
         })
       : null;

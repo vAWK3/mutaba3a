@@ -170,6 +170,8 @@ describe('STORE_ACCESS', () => {
       'booksCheck.markReceiptPurged',
       'booksCheck.receiptsDuePurge',
       'booksCheck.settledBatchesWithoutRun',
+      // MUT-1483: the email intake files a cheque on the store beneath the guard.
+      'chequeIntakes.create',
       // MUT-1112: the operator's anonymous consent counts.
       'consents.counts',
       // MUT-1002: the daily check-in sweep (unguarded store).
@@ -184,6 +186,8 @@ describe('STORE_ACCESS', () => {
       'email.finishDelivery',
       'email.isSuppressed',
       'email.pruneDeliveries',
+      'email.recentOutcomes',
+      'email.sentKeys',
       'email.suppress',
       // MUT-441: the read job, its sweep and the grant backlog, across every profile.
       'expenseReceipts.claimAiRead',

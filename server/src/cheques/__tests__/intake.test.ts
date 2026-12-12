@@ -35,7 +35,8 @@ async function harness(options: { lines: OcrLine[]; cheques?: boolean; threshold
   const logger = pino({ level: 'debug' }, { write: (l: string) => void logs.push(l) });
   const ocr: OcrClient = { read: async () => ({ engine: 'test', lines: options.lines, pages: 1 }) };
   const dispatcher: ReadDispatcher = { enqueue: async () => {} };
-  const deps = { store, storage, now: () => AT, ...(options.thresholds ? { thresholds: options.thresholds } : {}) };
+  const filed: string[] = [];
+  const deps = { store, storage, now: () => AT, onFiled: (e: { direction: string }) => void filed.push(e.direction), ...(options.thresholds ? { thresholds: options.thresholds } : {}) };
   const reader = createReceiptReader({
     store, storage, ocr, dispatcher, logger, now: () => AT,
     chequeIntake: options.cheques === false ? null : (r, lines, bytes) => fileEmailedCheque(deps, r, lines, bytes),
@@ -49,7 +50,7 @@ async function harness(options: { lines: OcrLine[]; cheques?: boolean; threshold
     return created.id;
   }
   const intakes = (classes?: Array<'CHEQUE_RECEIVED' | 'CHEQUE_ISSUED' | 'UNSORTED'>) => store.chequeIntakes.listPending(org.id, classes ? { classifiedAs: classes } : {}, 50);
-  return { store, org, reader, arrive, intakes, deps, logs, storage };
+  return { store, org, reader, arrive, intakes, deps, logs, storage, filed };
 }
 
 describe('MUT-1483: an emailed cheque is filed by its direction', () => {
@@ -60,6 +61,7 @@ describe('MUT-1483: an emailed cheque is filed by its direction', () => {
     const [intake, ...rest] = await h.intakes();
     expect(rest).toEqual([]);
     expect(intake).toMatchObject({ classifiedAs: 'CHEQUE_RECEIVED', status: 'PENDING', receiptId: id, receivedOn: '2026-12-12', paymentAccountId: null });
+    expect(h.filed).toEqual(['received']);
     expect(intake!.fields.account?.value).toBe(ACCOUNT);
     expect(intake!.fields.amountMinor?.value).toBe('125000');
     expect(intake!.fields.date?.value).toBe('2027-01-15');
@@ -103,6 +105,7 @@ describe('MUT-1483: an emailed cheque is filed by its direction', () => {
     expect(await fileEmailedCheque(h.deps, row, chequeLines('דוד לוי בע"מ'), new Uint8Array([1]))).toBe(true);
     expect(await fileEmailedCheque(h.deps, row, chequeLines('דוד לוי בע"מ'), new Uint8Array([1]))).toBe(true);
     expect(await h.intakes()).toHaveLength(1);
+    expect(h.filed).toEqual(['received']);
   });
 
   it('a document that is not a cheque reads as a receipt, unchanged', async () => {

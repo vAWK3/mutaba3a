@@ -9970,3 +9970,12 @@ The book reuses the income drawers through a synthetic `HostedProfile` (`clientB
 - **Nothing but the photo is saved** (an attachment, returned as `imageFileId` for `cheque.imageFileId`). Never logs a field, an account number or OCR text. Signed out: 404.
 - **Open:** accuracy targets (95% number, bank, branch, account; 90% amount and date) are checked with `scripts/cheque-bench.ts` once the accountant's real samples arrive; thresholds are then fixed here.
 
+## ADR-528: A cheque that arrives by email is filed by direction as a `ChequeIntake`, never as an expense receipt; nothing is recorded before the person confirms (MUT-1483), 2026-12-12
+
+- **Where it hooks:** the receipts' reader, after the OCR read of an EMAIL receipt, while CHEQUES is on (`isCheque(lines)`, ADR-526). The receipt row is soft-deleted (it leaves To review) and the document is kept as an attachment for the cheque's `imageFileId`. An upload never takes this path: a person sends a cheque through the cheque photo.
+- **Direction** is MUT-1478's `classifyDirection` (C10): a match with the profile's own payment account or name is ISSUED (the Out side, MUT-1424), none is RECEIVED, between is UNSORTED. Thresholds are config (`CHEQUE_DIRECTION_ISSUED`, `CHEQUE_DIRECTION_RECEIVED`).
+- **Storage:** its own table `cheque_intakes`, not columns on the receipt: the receipts' lists and counts stay as they are. One row per document (`receiptId` unique).
+- **Confirm** writes through MUT-1443's `payments.createMany` with the intake's own request key, so one payment and one cheque exist however often it is asked; UNSORTED needs In or Out (Basel's interim, 2026-12-08), Out files it for the Out side. Dismiss records nothing.
+- **No AI fallback** on an emailed cheque in this ticket (no scan meter to charge, and the confirm lets the person type the rest).
+- **Analytics:** `cheque_recorded.source = email` from the clients on confirm; `cheque_filed` is a server event (a log line off production).
+

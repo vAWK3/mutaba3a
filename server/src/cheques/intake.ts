@@ -23,6 +23,8 @@ export interface ChequeIntakeDeps {
   /** Config (data): the bench run sets the defaults (ADR-526). */
   thresholds?: DirectionThresholds;
   now: () => Date;
+  /** `cheque_filed` (docs/analytics/events.json `serverEvents`): once per cheque filed, never a value. */
+  onFiled?: (event: { direction: Lowercase<ReadDirection> }) => void;
 }
 
 const CLASS_OF: Record<ReadDirection, ChequeIntakeClass> = { RECEIVED: 'CHEQUE_RECEIVED', ISSUED: 'CHEQUE_ISSUED', UNSORTED: 'UNSORTED' };
@@ -71,6 +73,7 @@ export async function fileEmailedCheque(deps: ChequeIntakeDeps, receipt: Expense
   // The receipt row leaves To review: this document is a cheque now. Its file stays with the receipt row until purge.
   await store.expenseReceipts.softDelete(organization.id, receipt.id, at);
   if (created) {
+    deps.onFiled?.({ direction: verdict.direction.toLowerCase() as Lowercase<ReadDirection> });
     await store.audit.append({
       organizationId: organization.id,
       actorType: 'SYSTEM',

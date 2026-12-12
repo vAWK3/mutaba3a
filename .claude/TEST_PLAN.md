@@ -6419,3 +6419,8 @@ Unit: `document-kind.test.ts` (he/ar/en titles; card refund, voucher, debit note
 ## Welcome mail (MUT-469, 2026-12-12)
 Unit: `welcome-template.test.ts` (subjects, preview lines, one button, numbered steps, official badges, a store without a link, mirrored art, alt text, nothing about a trial or a price), `templates.test.ts` (every template, welcome included), `look.test.ts` (the badge and chip files ship). Integration: `routes-signup-review.test.ts` W1-W6 (sign-up welcome, off = nothing, desk Reply-To, approval, resend stays `account-ready`, once per account, a failing send log), `routes-password-notice.test.ts` (first password with the flag on and off). Infra: `welcome_mail.tftest.hcl`. QA: `portal-selfservice.mail.welcome` (written, not run), `welcome-approved` manual.
 
+## Cheques by email (MUT-1483, ADR-528, 2026-12-12)
+- `server/src/cheques/__tests__/intake.test.ts`: received, issued (own bank account), unsorted, thresholds as config, one intake per document, not a cheque, CHEQUES off, an upload, no account number in a log or audit row.
+- `server/src/__tests__/routes-cheque-intake.test.ts`: list (In side, ISSUED filter, flag off), confirm (one payment and cheque, the Owed paid, the document as photo, edits, once only, a race, stale version, no customer, a missing field, unsorted In/Out, issued refused, another profile, no account in a log), dismiss.
+- `store-contract-cheques.ts` (memory and Postgres): one intake per document, newest first, resolved once. `src/hosted/local/__tests__/cheques.test.ts`: signed out, an empty list.
+
