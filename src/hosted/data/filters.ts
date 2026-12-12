@@ -116,6 +116,8 @@ export interface PaymentFilters {
   status?: PaymentStatusFilter;
   receivedFrom?: string;
   receivedTo?: string;
+  /** MUT-1415: `?toClear=1` shows the cheques still to clear in place of the table (Received › To clear). */
+  toClear?: true;
 }
 export const parsePayments = (raw: Raw): PaymentFilters =>
   compact({
@@ -123,6 +125,7 @@ export const parsePayments = (raw: Raw): PaymentFilters =>
     status: oneOf(raw.status, PAYMENT_STATUSES),
     receivedFrom: day(raw.receivedFrom),
     receivedTo: day(raw.receivedTo),
+    toClear: raw.toClear === '1' || raw.toClear === 1 || raw.toClear === true ? (true as const) : undefined,
   });
 
 export interface ExpenseFilters {

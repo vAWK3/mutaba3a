@@ -1,0 +1,91 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api, type ChequeAction, type ChequeBundleRequest, type ChequeDirection, type ChequeIntake, type ChequeRow, type ConfirmChequeIntakeRequest } from '../api/client';
+import { useMeOrNull, profileKey } from '../session/me';
+import { invalidateIncome } from './incomeQueries';
+import { everyPage } from './queries';
+
+/**
+ * MUT-1415 (epic MUT-1401, ADR-493): the portal's cheque hooks, shared with the cheques a business pays with (MUT-1424).
+ * Every write refetches what it moves: the cheque lists, and for a bounce the Owed and Received figures with them.
+ */
+
+/** Whether the `cheques` feature (CHEQUES, MUT-1443) is on for this person; off, there is no cheque block, filter or list. */
+export function useChequesOn(): boolean {
+  return useMeOrNull()?.user.features.includes('cheques') === true;
+}
+
+export const chequesKey = (profileId: string, ...rest: unknown[]) => profileKey(profileId, 'cheques', ...rest);
+
+/** Every cheque still to clear in one direction, by maturity date (a profile holds a few dozen at most). */
+export function useToClear(profileId: string, direction: ChequeDirection, enabled = true) {
+  return useQuery({
+    queryKey: chequesKey(profileId, 'to-clear', direction),
+    queryFn: ({ signal }) => everyPage<ChequeRow>((cursor) => api.cheques(profileId, { direction, toClear: 'true', limit: 100, ...(cursor ? { cursor } : {}) }, signal)),
+    enabled,
+  });
+}
+
+/** The same cheque recorded before (bank, branch, number together), for the duplicate warning; the account is compared by the caller. */
+export function useSameCheques(profileId: string, same: { bankCode: string; branch: string; number: string } | null) {
+  return useQuery({
+    queryKey: chequesKey(profileId, 'same', same?.bankCode, same?.branch, same?.number),
+    queryFn: ({ signal }) => api.cheques(profileId, { ...same!, limit: 20 }, signal).then((page) => page.items),
+    enabled: same !== null,
+    staleTime: 60_000,
+  });
+}
+
+export function useReadCheque(profileId: string) {
+  return useMutation({ mutationFn: (file: Blob) => api.readCheque(profileId, file) });
+}
+
+/** Deposit, clear, bounce, return, or the undo of a bounce or return. A bounce or return moves money, so the income figures refetch too. */
+export function useChequeChange(profileId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ chequeId, action, version, dueDate }: { chequeId: string; action: ChequeAction; version: number; dueDate?: string }) => api.changeCheque(profileId, chequeId, action, version, dueDate),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: chequesKey(profileId) });
+      invalidateIncome(queryClient, profileId);
+      void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'bills') });
+    },
+  });
+}
+
+export function useCreateChequeBundle(profileId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ body, idempotencyKey, keepalive }: { body: ChequeBundleRequest; idempotencyKey: string; keepalive?: boolean }) => api.createChequeBundle(profileId, body, idempotencyKey, keepalive),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: chequesKey(profileId) });
+      invalidateIncome(queryClient, profileId);
+    },
+  });
+}
+
+/** Emailed cheques waiting To confirm (received and unsorted ones), newest first; nothing is recorded until the person confirms. */
+export function useToConfirm(profileId: string, enabled = true) {
+  return useQuery({
+    queryKey: chequesKey(profileId, 'to-confirm'),
+    queryFn: ({ signal }) => api.chequeIntakes(profileId, signal).then((page): ChequeIntake[] => page.items),
+    enabled,
+  });
+}
+
+/** Confirm (records the payment and its cheque, so the income figures refetch) or Dismiss (records nothing). */
+export function useResolveIntake(profileId: string) {
+  const queryClient = useQueryClient();
+  const done = () => {
+    void queryClient.invalidateQueries({ queryKey: chequesKey(profileId) });
+    invalidateIncome(queryClient, profileId);
+  };
+  const confirm = useMutation({
+    mutationFn: ({ intakeId, version, body }: { intakeId: string; version: number; body: ConfirmChequeIntakeRequest }) => api.confirmChequeIntake(profileId, intakeId, version, body),
+    onSuccess: done,
+  });
+  const dismiss = useMutation({
+    mutationFn: ({ intakeId, version }: { intakeId: string; version: number }) => api.dismissChequeIntake(profileId, intakeId, version),
+    onSuccess: done,
+  });
+  return { confirm, dismiss };
+}

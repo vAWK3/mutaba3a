@@ -2,6 +2,7 @@ import { storeZip } from './storeZip';
 import fs from 'node:fs';
 import { BooksCheckStub, type BooksCheckSeed } from './booksCheckStub';
 import { IdentityStub, type StubIdentity } from './identityStub';
+import { ChequesStub, type ChequesSeed } from './chequesStub';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { shouldAsk, type ConsentRuleEntry } from '../../server/src/consent/rules';
@@ -530,6 +531,8 @@ export interface FakeApiSeed {
   paymentAccounts?: StubPaymentAccount[];
   /** MUT-1578 (BUSINESS_DETAILS on, ADR-488): `/v1/me` names `business_details`; payment accounts carry the transfer fields and the print mark. */
   businessDetails?: boolean;
+  /** MUT-1415 (CHEQUES on): `/v1/me` names `cheques`; the cheque routes answer (qa/support/chequesStub.ts) with these rows and readings. */
+  cheques?: ChequesSeed;
   /** MUT-1615: the second document look is on (`/v1/me` features names `document_look`; the letterhead preview PDF and the signature and stamp images answer). */
   documentLook?: boolean;
   /** MUT-995: the account's payroll feature, so an owned business profile has its Employees section (no employee routes). */
@@ -1134,6 +1137,8 @@ export class FakeApi {
   readonly booksCheck: BooksCheckStub | null;
   /** MUT-1409: the tax identity routes (CLIENT_IDENTITY on); absent = off, /v1/me names no `client_identity` and the routes answer 404. */
   readonly identity: IdentityStub | null;
+  /** MUT-1415: the cheque routes, present while the seed turns CHEQUES on. */
+  readonly chequesFake: ChequesStub | null;
   /** MUT-260: the receipts library; null = off (404). */
   readonly libraryReceipts: StubLibraryReceipt[] | null;
   /** MUT-561: accountants per profile; null = accountant access off on this server. */
@@ -1208,6 +1213,17 @@ export class FakeApi {
   constructor(seed: FakeApiSeed) {
     this.booksCheck = seed.booksCheck ? new BooksCheckStub(seed.booksCheck) : null;
     this.identity = seed.identity ? new IdentityStub(seed.identity) : null;
+    this.chequesFake = seed.cheques
+      ? new ChequesStub(seed.cheques, {
+          today: seed.today ?? todayInJerusalem(),
+          clientName: (customerId) => (customerId ? (this.customers.find((c) => c.id === customerId)?.name ?? null) : null),
+          addPayment: (p) => {
+            const made = payment(this.serial++, { customerId: p.customerId, amount: p.amount, currency: p.currency as Currency, receivedOn: p.receivedOn, mine: true });
+            this.payments.unshift(made);
+            return made.id;
+          },
+        })
+      : null;
     this.businessDetails = seed.businessDetails === true;
     this.documentLook = seed.documentLook === true;
     this.payroll = seed.payroll === true;
@@ -1517,7 +1533,7 @@ export class FakeApi {
     return {
       ...body,
       // MUT-577: seeding accountants also gives this person the operator's accountant_access feature
-      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.documentFeatures?.send ? ['document_send'] : []), ...(this.documentFeatures?.actions ? ['document_actions'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.businessDetails ? ['business_details'] : []), ...(this.documentLook ? ['document_look'] : []), ...(this.payroll ? ['payroll'] : [])] },
+      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.documentFeatures?.send ? ['document_send'] : []), ...(this.documentFeatures?.actions ? ['document_actions'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.businessDetails ? ['business_details'] : []), ...(this.chequesFake ? ['cheques'] : []), ...(this.documentLook ? ['document_look'] : []), ...(this.payroll ? ['payroll'] : [])] },
       // MUT-1464: present only while the desk is on
       ...(this.support ? { supportUnread: this.support.threads.some((t) => t.unread) } : {}),
       // MUT-559: present only while the server has accountant access on (the portal's gate, MUT-561 D8)
@@ -2242,6 +2258,11 @@ export class FakeApi {
       );
     }
     if (resource === 'payments' && id) return this.paymentAnswer(e, id, sub);
+    // MUT-1415: cheques (qa/support/chequesStub.ts).
+    if (this.chequesFake && (resource === 'cheques' || resource === 'cheque-bundles')) {
+      const answered = this.chequesFake.answer(method, path, query, e.body, e.headers['if-match']);
+      if (answered) return answered;
+    }
     if (resource === 'income' && method === 'POST') return this.income(e.body ?? {});
     if (resource === 'income' && method === 'PATCH' && id) return this.redateIncome(e, id);
     if (resource === 'attachments' && method === 'GET') {
@@ -3447,6 +3468,7 @@ export class FakeApi {
     }
     const made = payment(n, { customerId: b.customerId ?? null, amount: b.amount, currency: b.currency, receivedOn: b.occurredOn, method: b.method, mine: true });
     this.payments.unshift(made);
+    if ((body as { cheque?: Json }).cheque) this.chequesFake?.record((body as { cheque: Json }).cheque, { id: made.id, amount: b.amount, currency: b.currency, customerId: b.customerId ?? null });
     return json({ id: made.id, kind: 'received', amount: b.amount, currency: b.currency, occurredOn: b.occurredOn, customerId: b.customerId ?? null, projectId: null, title: null, notes: b.notes ?? null, dueDate: null, status: 'unallocated' }, 201);
   }
 

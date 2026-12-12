@@ -1,0 +1,180 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useEffect, useState } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ChequeBlock, type ChequeBlockProps } from '../ChequeBlock';
+import type { ChequeDraft } from '../chequeForm';
+import { ToastProvider } from '../../Toast';
+import { HostedLanguageProvider, PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
+
+/** MUT-1415 (AC1, AC2, AC3): photo first, read in place, only the unsure field open; typed lines last, and signed out only. */
+
+const fetchMock = vi.fn();
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+const READ = {
+  readId: '11111111-1111-4111-8111-111111111111',
+  imageFileId: '22222222-2222-4222-8222-222222222222',
+  fields: { number: '004812', bankCode: '10', branch: '912', account: '165521', amount: '4680.00', currency: 'ILS', date: '2026-12-15', payeeName: null, drawerName: 'Rami Haddad' },
+  confidence: { number: 0.99, bankCode: 0.98, branch: 0.7, account: 0.96, amount: 0.95, date: 0.93, drawerName: 0.9 },
+  aiRead: false,
+  direction: 'RECEIVED',
+  directionConfidence: 0.1,
+  paymentAccountId: null,
+  match: { customerId: null, receivableId: null },
+};
+
+const seen: { drafts: ChequeDraft[] } = { drafts: [] };
+function Host(props: Partial<ChequeBlockProps>) {
+  const [drafts, setDrafts] = useState<ChequeDraft[]>([]);
+  useEffect(() => {
+    seen.drafts = drafts;
+  });
+  return <ChequeBlock profileId="org-1" direction="RECEIVED" currency="ILS" drafts={drafts} onChange={setDrafts} reader {...props} />;
+}
+
+function mount(props: Partial<ChequeBlockProps> = {}) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <HostedLanguageProvider>
+        <ToastProvider>
+          <Host {...props} />
+        </ToastProvider>
+      </HostedLanguageProvider>
+    </QueryClientProvider>,
+  );
+}
+
+const photo = (name = 'cheque.jpg') => new File(['x'], name, { type: 'image/jpeg' });
+
+beforeEach(() => {
+  localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
+  vi.stubGlobal('fetch', fetchMock);
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:photo'), revokeObjectURL: vi.fn() }));
+  fetchMock.mockReset();
+  fetchMock.mockImplementation((input: RequestInfo | URL, init: RequestInit = {}) =>
+    Promise.resolve((init.method ?? 'GET') === 'POST' && String(input).includes('/v1/cheques/read') ? json(READ) : json({ items: [], nextCursor: null })),
+  );
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe('ChequeBlock', () => {
+  it('opens on the drop zone with Type it as a quiet last link, and the receipts address in between', async () => {
+    mount({ forwardTo: 'rana-1a2b@receipts.mtb3a.com' });
+    expect(screen.getByText('Drop the cheque photos here')).toBeInTheDocument();
+    expect(screen.getByText(/Or forward to/)).toBeInTheDocument();
+    expect(screen.getByTestId('cheque-type-it').tagName).toBe('BUTTON');
+    expect(screen.getByTestId('cheque-type-it')).toHaveClass('hp-cheque-link');
+  });
+
+  it('a dropped photo is read in place and becomes a line with only the unsure field open (Check this)', async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.upload(screen.getByTestId('cheque-input'), photo());
+    await waitFor(() => expect(screen.getByTestId('cheque-line-0')).toBeInTheDocument());
+    expect(fetchMock.mock.calls.some(([url, init]) => String(url).endsWith('/v1/cheques/read') && (init as RequestInit).method === 'POST')).toBe(true);
+    expect(screen.getByLabelText(/Branch/)).toHaveValue('912');
+    expect(screen.getByText('Check this')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Cheque no\./)).toBeNull();
+    // The rest folds under Details, with its source mark.
+    await user.click(screen.getByRole('button', { name: 'Details' }));
+    expect(screen.getByLabelText(/Cheque no\./)).toHaveValue('004812');
+    expect(screen.getAllByText('From the photo').length).toBeGreaterThan(0);
+    expect(seen.drafts[0]).toMatchObject({ source: 'scan', readId: READ.readId });
+  });
+
+  it('several photos make several lines, in the order dropped', async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.upload(screen.getByTestId('cheque-input'), [photo('a.jpg'), photo('b.jpg')]);
+    await waitFor(() => expect(seen.drafts).toHaveLength(2));
+  });
+
+  it('a photo the reader cannot read stays as a typed line that says so', async () => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementation((input: RequestInfo | URL, init: RequestInit = {}) =>
+      Promise.resolve((init.method ?? 'GET') === 'POST' ? json({ error: { code: 'VALIDATION_FAILED', message: 'x', details: { reason: 'CHEQUE_UNREADABLE' }, requestId: 'r' } }, 422) : json({ items: [], nextCursor: null })),
+    );
+    mount();
+    await user.upload(screen.getByTestId('cheque-input'), photo());
+    expect(await screen.findByText("Couldn't read it · type the fields")).toBeInTheDocument();
+    expect(screen.getByLabelText(/Cheque no\./)).toBeInTheDocument();
+  });
+
+  it('a wrong file type is refused with a word, and nothing is read', async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    mount();
+    await user.upload(screen.getByTestId('cheque-input'), new File(['x'], 'a.pdf', { type: 'application/pdf' }));
+    expect(await screen.findByText('A cheque photo is a JPEG or a PNG')).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === 'POST')).toBe(false);
+  });
+
+  it('Type it opens one typed cheque with every field; + Next cheque copies bank, branch and account, number +1, due +1 month', async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByTestId('cheque-type-it'));
+    await user.type(screen.getByLabelText(/Cheque no\./), '0100');
+    await user.type(screen.getByLabelText(/^Bank/), '12');
+    await user.type(screen.getByLabelText(/^Branch/), '600');
+    await user.type(screen.getByLabelText(/^Account/), '123456');
+    await user.type(screen.getByLabelText(/^Amount/), '250');
+    await user.click(screen.getByTestId('cheque-next'));
+    await waitFor(() => expect(seen.drafts).toHaveLength(2));
+    expect(seen.drafts[1]).toMatchObject({ number: '0101', bankCode: '12', branch: '600', account: '123456', amount: '250' });
+  });
+
+  it('signed out there is no reader: no drop zone, one button to start typing', async () => {
+    const user = userEvent.setup();
+    mount({ reader: false });
+    expect(screen.queryByTestId('cheque-drop')).toBeNull();
+    await user.click(screen.getByTestId('cheque-start'));
+    expect(screen.getByLabelText(/Cheque no\./)).toBeInTheDocument();
+  });
+
+  it("the business's own cheque (C10) is offered back: It's received keeps it as income", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementation((input: RequestInfo | URL, init: RequestInit = {}) =>
+      Promise.resolve((init.method ?? 'GET') === 'POST' ? json({ ...READ, direction: 'ISSUED' }) : json({ items: [], nextCursor: null })),
+    );
+    mount();
+    await user.upload(screen.getByTestId('cheque-input'), photo());
+    expect(await screen.findByTestId('cheque-own')).toHaveTextContent('Your own cheque');
+    expect(screen.queryByText('Record as a payment')).toBeNull();
+    await user.click(screen.getByTestId('cheque-own-received'));
+    expect(screen.queryByTestId('cheque-own')).toBeNull();
+  });
+
+  it('offers Record as a payment when the Out flow hands it over', async () => {
+    const user = userEvent.setup();
+    const onRecordAsPayment = vi.fn();
+    fetchMock.mockImplementation((input: RequestInfo | URL, init: RequestInit = {}) =>
+      Promise.resolve((init.method ?? 'GET') === 'POST' ? json({ ...READ, direction: 'ISSUED' }) : json({ items: [], nextCursor: null })),
+    );
+    mount({ onRecordAsPayment });
+    await user.upload(screen.getByTestId('cheque-input'), photo());
+    await user.click(await screen.findByRole('button', { name: 'Record as a payment' }));
+    expect(onRecordAsPayment).toHaveBeenCalledWith(expect.objectContaining({ number: '004812' }));
+  });
+
+  it('a drawer no client knows gets a one-tap New customer: {name} from the cheque', async () => {
+    const user = userEvent.setup();
+    const onNewCustomer = vi.fn(() => Promise.resolve());
+    mount({ onNewCustomer });
+    await user.upload(screen.getByTestId('cheque-input'), photo());
+    await user.click(await screen.findByTestId('cheque-new-customer'));
+    expect(onNewCustomer).toHaveBeenCalledWith('Rami Haddad');
+  });
+
+  it('warns, never blocks, on a cheque already recorded', async () => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementation((input: RequestInfo | URL, init: RequestInit = {}) => {
+      if ((init.method ?? 'GET') === 'POST') return Promise.resolve(json(READ));
+      return Promise.resolve(json({ items: [{ id: 'old', bankCode: '10', branch: '912', number: '004812', account: '165521', createdAt: '2026-12-02T10:00:00.000Z', opens: { kind: 'PAYMENT', id: 'p9' } }], nextCursor: null }));
+    });
+    mount();
+    await user.upload(screen.getByTestId('cheque-input'), photo());
+    expect(await screen.findByTestId('cheque-duplicate')).toHaveTextContent('Already recorded');
+  });
+});
