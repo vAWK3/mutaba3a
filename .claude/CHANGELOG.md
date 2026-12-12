@@ -15226,3 +15226,7 @@ API version `1.1.0-m2`; everything additive, M1 untouched.
 - Docs: `docs/marketing/books-check-launch.md` (store and marketing slots, help, release notes ar/en/he, what the housekeeper publishes), `docs/analytics/books-check-dashboard.md` (funnel spec, emission check), `docs/operations/books-check-usability-test.md`, before-release section with the rollout, turn-off steps and the MUT-1092 backfill noted done (2026-12-06); help guide draft `src/content/guide-drafts/books-check-after-upload.json` with its art brief.
 - QA: `web.landing.books-check` recorded and passing.
 - Not changed: analytics contract (2.40.0), the phone repo, Confluence, PostHog, Terraform state.
+
+## 2026-12-13 — Tax Authority filing pack and the electronic Form 101 design brief (MUT-1885, MUT-1887; docs only)
+
+Why: epic MUT-1884 (Tax Authority approvals) is Basel's top priority. What: `docs/operations/tax-authority/filing-pack/` holds the shared applicant record (`applicant.md`, Narabnd Studio Ltd, unknown values as ⚠ placeholders), the four Hebrew forms (bookkeeping, 0101/130 א, Form 125, Instruction 6/2002) and the register; `.claude/designs/mut-1887-electronic-form-101.md` is the design brief with the 2026 rules checklist, Appendix A rules, data model, signing options and QA scenarios. No application code. Files: those paths, this entry.
