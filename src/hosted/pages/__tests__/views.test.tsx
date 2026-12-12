@@ -654,7 +654,8 @@ describe('Changing a date (MUT-224)', () => {
     await user.keyboard('{Enter}');
     await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/owed?income=${R1}`));
     expect(await screen.findByRole('heading', { name: 'Change the date' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    // MUT-1662: an open owed item shows Record payment and Won't be paid; Cancel / Save appear once the date changes, so Close ends it here.
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/owed`));
   });
 
