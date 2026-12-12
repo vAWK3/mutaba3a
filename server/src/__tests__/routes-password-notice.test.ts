@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import pino from 'pino';
 import { createApp, type AppDependencies } from '../app.js';
+import { keyDigestOf } from '../email/key-digest.js';
 import { createMailer } from '../email/mailer.js';
 import type { MailTransport } from '../email/ports.js';
 import { MemoryMailTransport } from '../email/transports/memory.js';
@@ -117,5 +118,43 @@ describe('password notices (MUT-359)', () => {
     expect(signInLinkOf({}, 'http://mutaba3a-api.example.test/v1/me/password')).toBe('https://mutaba3a-api.example.test/');
     expect(signInLinkOf({}, 'http://localhost:8787/v1/me/password')).toBe('http://localhost:8787/');
     expect(signInLinkOf({ portalOrigin: 'https://portal.example.test/' }, 'http://x.example.test/')).toBe('https://portal.example.test/');
+  });
+});
+
+describe('the first password with WELCOME_MAIL on (MUT-469)', () => {
+  const STORES = { ios: 'https://apps.apple.com/app/id1', android: null };
+  const welcomeOn = { welcomeMail: { enabled: true, stores: STORES } };
+
+  it('mails the welcome instead of "your password is set"; a later change still mails "changed"', async () => {
+    const transport = new MemoryMailTransport(() => NOW);
+    const h = harness(transport, welcomeOn);
+    const p = await provision(h, 'ar');
+    await redeem(h, p.token);
+    expect(transport.list({ to: p.email }).map((m) => m.template)).toEqual(['welcome']);
+    expect(transport.list({ to: p.email })[0]).toMatchObject({ locale: 'ar', subject: 'أهلًا بك في متابعة' });
+
+    const link = (await (await h.app.request(`/admin/v1/users/${p.id}/setup-link`, json({}, ADMIN))).json()) as Loose;
+    expect((await redeem(h, setupTokenOf(link.setupLink.url))).status).toBe(200);
+    expect(transport.list({ to: p.email }).map((m) => m.template)).toEqual(['welcome', 'password-changed']);
+  });
+
+  it('sends nothing when this account already had its welcome (an approved person)', async () => {
+    const transport = new MemoryMailTransport(() => NOW);
+    const h = harness(transport, welcomeOn);
+    const p = await provision(h, 'en');
+    const at = NOW;
+    const claim = await h.store.email.claimDelivery({ keyDigest: keyDigestOf(`welcome:${p.id}`), recipientDigest: 'r', template: 'welcome', locale: 'en', at, since: new Date(at.getTime() - 86_400_000), staleBefore: new Date(at.getTime() - 600_000), limit: { total: 100, perRecipient: null } });
+    if (claim.status !== 'claimed') throw new Error('expected a claim');
+    await h.store.email.finishDelivery(claim.id, { providerId: 'p', at });
+    expect((await redeem(h, p.token)).status).toBe(200);
+    expect(transport.list({ to: p.email })).toHaveLength(0);
+  });
+
+  it('off, the first password mails "your password is set" as before', async () => {
+    const transport = new MemoryMailTransport(() => NOW);
+    const h = harness(transport);
+    const p = await provision(h, 'en');
+    await redeem(h, p.token);
+    expect(transport.list({ to: p.email }).map((m) => m.template)).toEqual(['password-changed']);
   });
 });

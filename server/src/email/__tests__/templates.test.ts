@@ -34,6 +34,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'password-changed': { first: false, signInLink: 'https://portal.example.test/' },
   'account-under-review': {},
   'account-ready': { signInLink: 'https://portal.example.test/' },
+  welcome: { variant: 'signup', steps: { client: 'https://portal.example.test/start/client?from=welcome', income: 'https://portal.example.test/start/income?from=welcome', owed: 'https://portal.example.test/start/owed?from=welcome' }, stores: { ios: 'https://apps.apple.com/app/id1', android: 'https://play.google.com/store/apps/details?id=x' } },
   'account-declined': { supportAddress: 'help@example.test' },
   'review-digest': { pending: 3, command: 'npm --prefix server run signups:review', reviewLink: 'https://portal.example.test/operator/signups' },
   'trial-ending-soon': { daysLeft: 3, subscribeLink: SUBSCRIBE },
@@ -121,6 +122,8 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
 const OFFER = { percentOff: 50, endsOn: { year: 2027, month: 2, day: 1 } };
 /** Numbers a template may print, from its own count vars; anything else numeric is a defect. */
 const NUMERIC_VARS: Partial<Record<MailTemplateId, string[]>> = {
+  // MUT-469: the welcome's three step numbers, written as text so the order survives images off; no other digit.
+  welcome: ['1', '2', '3'],
   // MUT-1144: the receipts address is the one product address with a digit (the product's own name, not an amount).
   'paid-trial-welcome': ['receipts@mtb3a.cloud'],
   // MUT-1355: the trial's last day, named in the mail three days before it.
@@ -202,6 +205,10 @@ const NUMERIC_VARS: Partial<Record<MailTemplateId, string[]>> = {
 /** Every link in the vars, nested ones too (MUT-535: each profile's panel carries its own). */
 const LINKS_OF = (vars: object): string[] =>
   Object.values(vars).flatMap((v): string[] => (typeof v === 'string' ? (/^https?:\/\//.test(v) ? [v] : []) : v && typeof v === 'object' ? LINKS_OF(v as object) : []));
+/** MUT-469: links a mail shows only as a picture (the store badges, whose alt text names them), so no raw URL is printed for them. */
+const PICTURE_LINKS = (vars: object): string[] => ('stores' in vars ? Object.values(vars.stores as Record<string, string | null>).filter((v): v is string => typeof v === 'string') : []);
+/** The pictures a customer mail draws: its header and chip, and the welcome's three step chips and its store badges. */
+const IMAGE_COUNT = (id: MailTemplateId, vars: object): number => (id === 'welcome' ? 2 + 3 + PICTURE_LINKS(vars).length : 2);
 const CURRENCY = /\b(USD|ILS|NIS|EUR|GBP|JOD|AED|SAR|QAR|KWD|BHD|OMR|EGP)\b|[₪$€£]|شيكل|دولار|دينار|درهم|ريال/;
 const ARABIC = /[؀-ۿ]/;
 
@@ -241,6 +248,7 @@ describe.each(TEMPLATE_IDS)('template %s', (id) => {
     for (const link of LINKS_OF(vars)) {
       for (const mail of [en, ar]) {
         expect(mail.text).toContain(link);
+        if (PICTURE_LINKS(vars).includes(link)) continue;
         // The HTML part escapes the link (`&` → `&amp;`); a mail client shows and copies it unescaped.
         expect(mail.html).toContain(`<bdi dir="ltr">${link.replace(/&/g, '&amp;')}</bdi>`);
       }
@@ -405,6 +413,7 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'password-changed': { en: 'Your MTB3A password was changed', ar: 'تم تغيير كلمة مرور حسابك في متابعة' },
   'account-under-review': { en: "We're reviewing your MTB3A account", ar: 'نراجع حسابك في متابعة' },
   'account-ready': { en: 'Your MTB3A account is ready', ar: 'حسابك في متابعة جاهز' },
+  welcome: { en: 'Welcome to MTB3A', ar: 'أهلًا بك في متابعة' },
   'account-declined': { en: 'About your MTB3A account request', ar: 'بخصوص طلب حسابك في متابعة' },
   'trial-ending-soon': { en: 'Your MTB3A free trial ends within 3 days', ar: 'تنتهي تجربتك المجانية في متابعة خلال 3 أيام' },
   'trial-ended': { en: 'Your MTB3A account is read-only', ar: 'حسابك في متابعة للقراءة فقط' },
@@ -492,7 +501,7 @@ describe.each(CUSTOMER_IDS)('MUT-468 frame: %s', (id) => {
   it("loads pictures only from the portal's served art folder, each one named in look.ts, with alt text and a size", () => {
     for (const { mail } of mails) {
       const imgs = tagsOf(mail.html, 'img');
-      expect(imgs).toHaveLength(2); // the header art and the chip
+      expect(imgs).toHaveLength(IMAGE_COUNT(id, vars)); // the header art and the chip (the welcome adds its steps' chips and the badges)
       for (const img of imgs) {
         expect(ART_URLS).toContain(attrOf(img, 'src'));
         expect(attrOf(img, 'alt')?.trim()).toBeTruthy();

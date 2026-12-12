@@ -13,7 +13,7 @@ import { JoinPage } from './pages/join/JoinPage';
 import { RecoverPage } from './pages/auth/RecoverPage';
 import { CarryOverPage } from './pages/carry-over/CarryOverPage';
 import { ReceivePage } from './pages/carry-over/ReceivePage';
-import { AuthGate, CaptureRedirect, HomeRedirect, ProfileLayout, RedirectToSignIn } from './session/AuthGate';
+import { AuthGate, CaptureRedirect, HomeRedirect, ProfileLayout, RedirectToSignIn, StartRedirect } from './session/AuthGate';
 import { SupportLinkRedirect } from './support/SupportLinkRedirect';
 import { useIsLocalMode, useMode } from './session/mode';
 import { WelcomePage } from './pages/auth/WelcomePage';
@@ -237,6 +237,17 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
 
   /** Web fallback for the iOS/Android universal link when the app isn't installed (MUT-111). */
   const captureRoute = createRoute({ getParentRoute: () => authedRoute, path: '/capture', component: CaptureRedirect });
+
+  /** MUT-1806: the welcome mail's three step links; one entry for every recipient, on to the first profile's page with its drawer open. */
+  const startRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    path: '/start/$step',
+    validateSearch: (raw: Raw): { from?: 'welcome' } => (raw.from === 'welcome' ? { from: 'welcome' } : {}),
+    component: function Start() {
+      const { step } = startRoute.useParams();
+      return <StartRedirect step={step} fromWelcome={startRoute.useSearch().from === 'welcome'} />;
+    },
+  });
 
   /** MUT-434: an agent asking to connect lands here from /oauth/authorize; signed in, no profile. */
   const connectApproveRoute = createRoute({
@@ -1001,6 +1012,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     authedRoute.addChildren([
       rootRedirectRoute,
       captureRoute,
+      startRoute,
       connectApproveRoute,
       glanceRoute,
       clientBooksRoute,

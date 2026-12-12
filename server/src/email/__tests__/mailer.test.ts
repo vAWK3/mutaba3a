@@ -80,6 +80,7 @@ const vars = {
   'password-changed': { first: false, signInLink: 'https://portal.example.test/' },
   'account-under-review': {},
   'account-ready': { signInLink: 'https://portal.example.test/' },
+  welcome: { variant: 'signup', steps: { client: 'https://portal.example.test/start/client?from=welcome', income: 'https://portal.example.test/start/income?from=welcome', owed: 'https://portal.example.test/start/owed?from=welcome' }, stores: { ios: 'https://apps.apple.com/app/id1', android: 'https://play.google.com/store/apps/details?id=x' } },
   'account-declined': { supportAddress: 'help@example.test' },
   'review-digest': { pending: 2, command: 'npm run signups:review', reviewLink: null },
   'trial-ending-soon': { daysLeft: 3, subscribeLink: 'https://portal.example.test/?billing=true&step=subscribe' },

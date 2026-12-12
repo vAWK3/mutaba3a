@@ -1,11 +1,11 @@
 {
-  "version": "2.118.0",
+  "version": "2.120.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
       "type": "enum",
       "values": ["landing", "portal", "ios", "android"],
-      "description": "Where the event came from. Sent on every event, $pageview included. The local web app, desktop and the server never send events (ADR-024, ADR-090)."
+      "description": "Where the event came from. Sent on every event, $pageview included. The local web app and desktop never send events (ADR-024, ADR-090). The API's own events are under `serverEvents`; they carry no surface."
     },
     "app_version": {
       "type": "semver",
@@ -2026,6 +2026,13 @@
       "properties": {
         "place": { "type": "enum", "values": ["chip", "profile", "list"], "description": "Where: chip = the profile chip's sheet; profile = the profile's Accountant section; list = the profile's conversations list (two or more accountants)." }
       }
+    },
+    "welcome_mail_step_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-1806 (epic MUT-466, contract 2.120.0): a step link of the welcome mail (MUT-469) was opened: the portal's /start/<step>?from=welcome, once per landing, after sign-in. Never an id or a profile.",
+      "properties": {
+        "step": { "type": "enum", "values": ["client", "income", "owed"], "description": "Which step: add a client, record income, see what is owed." }
+      }
     }
   },
   "serverEvents": {
@@ -2059,6 +2066,14 @@
       "properties": {
         "plan": { "type": "enum", "values": ["business"], "description": "The plan the trial gives." },
         "days": { "type": "integer", "description": "The trial's length in days (30)." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "welcome_mail_sent": {
+      "description": "MUT-469 (epic MUT-466, contract 2.119.0): the API sent the welcome mail, once per account (the send-log key `welcome:<userId>`), while WELCOME_MAIL is on. variant signup = after a verified sign-up's first password; approved = after a signup review was approved. Sent only from a production API (ADR-236; anywhere else it is a log line, like the API's other events). No person profile, no surface; never an address, a name or an id.",
+      "properties": {
+        "variant": { "type": "enum", "values": ["signup", "approved"], "description": "Which welcome: after a verified sign-up's first password, or after a review was approved." },
+        "locale": { "type": "enum", "values": ["ar", "en", "he"], "description": "The mail's language." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },
