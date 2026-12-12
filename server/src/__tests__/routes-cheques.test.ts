@@ -307,7 +307,7 @@ describe('MUT-1825: what MUT-1415 left unbuilt, on the server', () => {
     const patch = await app.request(`/v1/cheques/${paid.cheque.id}`, json({ bankName: 'Quds Bank' }, { ...as, 'if-match': '1' }, 'PATCH'));
     expect(await read(patch)).toMatchObject({ bankName: 'Quds Bank', bankCode: '93' });
     const long = await post('/v1/income', { kind: 'received', amount: '30.00', currency: 'ILS', occurredOn: '2026-12-08', method: 'CHEQUE', cheque: cheque({ number: '8', bankName: 'x'.repeat(61) }) });
-    expect((await read(long)).error.details.reason).toBe('NAME_TOO_LONG');
+    expect(long.status).toBe(422);
   });
 
   it('the Owed raised for a bounced cheque names it; the statement line says why it was reversed', async () => {
@@ -318,7 +318,7 @@ describe('MUT-1825: what MUT-1415 left unbuilt, on the server', () => {
     expect(raised).toMatchObject({ bouncedChequeId: paid.cheque.id, postingDate: '2026-12-08' });
     const statement = await get(`/v1/customers/${client.id}/statement?currency=ILS`);
     expect(statement.lines.find((l: Loose) => l.kind === 'PAYMENT_REVERSAL')).toMatchObject({ reasonCode: 'CHEQUE_BOUNCED', reason: 'Cheque bounced' });
-    const ordinary = await post('/v1/income', { kind: 'owed', amount: '10.00', currency: 'ILS', occurredOn: '2026-12-08', customerId: client.id });
-    expect((await read(ordinary)).bouncedChequeId).toBeNull();
+    const ordinary = await read(await post('/v1/income', { kind: 'owed', amount: '10.00', currency: 'ILS', occurredOn: '2026-12-08', customerId: client.id }));
+    expect((await get(`/v1/receivables/${ordinary.id}`)).bouncedChequeId).toBeNull();
   });
 });

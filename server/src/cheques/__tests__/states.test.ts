@@ -51,7 +51,13 @@ describe('MUT-1443: the cheque fields', () => {
   const base = { number: '00 12-3', bankCode: '12', branch: '600', account: '12-345-678', maturityOn: '2027-01-15', drawerName: '  Haddad  ', payeeName: '' };
 
   it('keeps digits only, trims names, empty is none', () => {
-    expect(checkedChequeFields(base, '2026-12-08')).toEqual({ number: '00123', bankCode: '12', branch: '600', account: '12345678', maturityOn: '2027-01-15', drawerName: 'Haddad', payeeName: null });
+    expect(checkedChequeFields(base, '2026-12-08')).toEqual({ number: '00123', bankCode: '12', branch: '600', account: '12345678', maturityOn: '2027-01-15', bankName: null, drawerName: 'Haddad', payeeName: null });
+  });
+
+  it('MUT-1825: a bank name is trimmed, empty is none, over 60 characters is refused', () => {
+    expect(checkedChequeFields({ ...base, bankName: '  Bank of Palestine ' }, '2026-12-08').bankName).toBe('Bank of Palestine');
+    expect(checkedChequeFields({ ...base, bankName: '   ' }, '2026-12-08').bankName).toBeNull();
+    expect(() => checkedChequeFields({ ...base, bankName: 'x'.repeat(61) }, '2026-12-08')).toThrow();
   });
 
   it('dates: up to six months before the payment and three years after it', () => {
