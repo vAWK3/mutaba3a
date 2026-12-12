@@ -337,9 +337,9 @@ export const parseReceiptReview = (raw: Raw): ReceiptReviewSearch =>
 
 /**
  * MUT-309: Spent › Bills. The list's filter and currency, plus the bill drawer's state: `bill` opens one, `billPane`
- * swaps its pane (pay, edit), `newBill` adds one.
+ * swaps its pane (pay, edit, credit: MUT-1809's Apply credit), `newBill` adds one.
  */
-export const BILL_PANES = ['pay', 'edit'] as const;
+export const BILL_PANES = ['pay', 'edit', 'credit'] as const;
 export type BillPane = (typeof BILL_PANES)[number];
 export interface BillsPageSearch extends SupplierDateFilters {
   status?: BillFilter;
