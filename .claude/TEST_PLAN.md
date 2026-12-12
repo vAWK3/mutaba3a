@@ -6432,3 +6432,8 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - `server/src/cheques/__tests__/intake.test.ts`: received, issued (own bank account), unsorted, thresholds as config, one intake per document, not a cheque, CHEQUES off, an upload, no account number in a log or audit row.
 - `server/src/__tests__/routes-cheque-intake.test.ts`: list (In side, ISSUED filter, flag off), confirm (one payment and cheque, the Owed paid, the document as photo, edits, once only, a race, stale version, no customer, a missing field, unsorted In/Out, issued refused, another profile, no account in a log), dismiss.
 - `store-contract-cheques.ts` (memory and Postgres): one intake per document, newest first, resolved once. `src/hosted/local/__tests__/cheques.test.ts`: signed out, an empty list.
+## MUT-617 (2026-12-11): server push for the four events
+- `push/__tests__/event-push.test.ts`: the gate (sent, quiet hours, per-day cap, local pushes counted, person's switches, days off and best time with `replaces`, off / operator switch / no phone, idempotent row), `insideBestTime`, who hears it, the four lines in ar/en/he without digits.
+- `__tests__/routes-event-push-mut617.test.ts`: accept (both paths' hook) reaches the owner's phone with no name; notices off or no phone sends nothing; Done reaches the accountant; ask reaches the owner once per ask; a push never changes the answer.
+- `receipts/__tests__/reader-on-read-mut617.test.ts`: `onRead` once on done, never on skipped.
+- Release-QA: the four flows need a real phone and APNs/FCM: `manual: true`.

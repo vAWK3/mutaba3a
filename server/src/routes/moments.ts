@@ -321,6 +321,10 @@ export function momentRoutes(options: MomentRouteOptions): OpenAPIHono<AppEnv> {
           sentThisWeek: budget.push.week,
           serverSentThisWeek,
           // MUT-1247: a held accountant push spends once it goes; with the switch off it is recorded only, so it plans nothing.
+          serverPushesSent: rows
+            .filter((r) => r.kind === 'sent' && r.channel === 'push_server' && r.at.getTime() > now.getTime() - 2 * DAY_MS)
+            .sort((x, y) => y.at.getTime() - x.at.getTime())
+            .map((r) => ({ at: r.at.toISOString(), momentId: r.momentId })),
           serverPushesPlanned: settings.budget.accountantSpends ? due.map((at) => ({ at: at.toISOString(), momentId: ACCOUNTANT_PUSH })) : [],
           validUntil: new Date(now.getTime() + DAY_MS).toISOString(),
         },
