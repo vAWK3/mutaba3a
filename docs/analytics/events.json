@@ -1,5 +1,5 @@
 {
-  "version": "2.115.0",
+  "version": "2.116.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1364,8 +1364,8 @@
       }
     },
     "books_check_window_changed": {
-      "emitters": ["portal"],
-      "description": "MUT-1654 (epic MUT-1650, contract 2.92.0): a person chose another period on the Books check (the server answered 200). Home's count and the reminder always read the default, M3. The phone adds it with its own picker.",
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1654 (epic MUT-1650, contract 2.92.0), phone from MUT-1665 (2.116.0): a person chose another period on the Books check (the server answered 200). Home's count and the reminder always read the default, M3.",
       "properties": {
         "window": { "type": "enum", "values": ["month", "m3", "m12"], "description": "The period chosen: this month, the last 3 months, the last 12 months." }
       }
