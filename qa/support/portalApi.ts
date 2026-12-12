@@ -541,7 +541,7 @@ export interface FakeApiSeed {
   /** MUT-1415 (CHEQUES on): `/v1/me` names `cheques`; the cheque routes answer (qa/support/chequesStub.ts) with these rows and readings. */
   cheques?: ChequesSeed;
   /** MUT-1662: WRITE_OFF is off (`/v1/me` features leaves out `write_off`). Default on, as the server. */
-  writeOffOff = false;
+  writeOffOff?: boolean;
   /** MUT-1615: the second document look is on (`/v1/me` features names `document_look`; the letterhead preview PDF and the signature and stamp images answer). */
   documentLook?: boolean;
   /** MUT-995: the account's payroll feature, so an owned business profile has its Employees section (no employee routes). */
@@ -1214,6 +1214,7 @@ export class FakeApi {
   /** MUT-1472: the profile's payment accounts. */
   private readonly accounts: Required<StubPaymentAccount>[];
   private readonly businessDetails: boolean;
+  private readonly writeOffOff: boolean;
   private readonly documentLook: boolean;
   private readonly payroll: boolean;
   private readonly dueSuggestion: { days: number | null; source: string };
@@ -1240,6 +1241,7 @@ export class FakeApi {
         })
       : null;
     this.businessDetails = seed.businessDetails === true;
+    this.writeOffOff = seed.writeOffOff === true;
     this.documentLook = seed.documentLook === true;
     this.payroll = seed.payroll === true;
     this.dueSuggestion = seed.dueSuggestion ?? { days: null, source: 'NONE' };
