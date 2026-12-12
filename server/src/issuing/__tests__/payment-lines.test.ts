@@ -41,7 +41,7 @@ describe('payment lines', () => {
   });
 
   it('buckets the line count for document_issued', () => {
-    expect([1, 2, 3, 4, 24].map(paymentLinesBucket)).toEqual(['1', '2-3', '2-3', '4+', '4+']);
+    expect([1, 2, 3, 4, 24].map(paymentLinesBucket)).toEqual(['one', 'two_to_three', 'two_to_three', 'four_plus', 'four_plus']);
   });
 
   describe('the cash-limit warning (L5)', () => {

@@ -737,7 +737,7 @@
       "properties": {
         "doc_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt", "receipt", "credit_note", "payment_request"], "description": "The document's type." },
         "allocation": { "type": "enum", "values": ["api", "manual", "none"], "description": "Where its allocation number came from: api = MTB3A requested it, manual = the business entered it, none = the document took none." },
-        "payment_lines": { "type": "enum", "values": ["1", "2-3", "4+"], "description": "MUT-1481 (contract 2.129.0): an invoice-receipt or receipt: how many payment lines it was paid in, as a bucket. Absent on other types." },
+        "payment_lines": { "type": "enum", "values": ["one", "two_to_three", "four_plus"], "description": "MUT-1481 (contract 2.129.0): an invoice-receipt or receipt: how many payment lines it was paid in, as a bucket (1, 2–3, 4 or more). Absent on other types." },
         "paid_cash": { "type": "boolean", "description": "MUT-1481 (contract 2.129.0): an invoice-receipt or receipt: a line was paid in cash. Absent on other types. (The plan's `methods` list, as one boolean per method: the contract has no list type.)" },
         "paid_bank": { "type": "boolean", "description": "MUT-1481 (contract 2.129.0): a line was a bank transfer. Absent on other types." },
         "paid_card": { "type": "boolean", "description": "MUT-1481 (contract 2.129.0): a line was paid by card. Absent on other types." },

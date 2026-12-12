@@ -71,8 +71,8 @@ export function paymentIdsOf(doc: Pick<IssuedDocumentRecord, 'paymentId' | 'paym
 }
 
 /** L10: `document_issued.payment_lines`, a bucket. */
-export function paymentLinesBucket(count: number): '1' | '2-3' | '4+' {
-  return count <= 1 ? '1' : count <= 3 ? '2-3' : '4+';
+export function paymentLinesBucket(count: number): 'one' | 'two_to_three' | 'four_plus' {
+  return count <= 1 ? 'one' : count <= 3 ? 'two_to_three' : 'four_plus';
 }
 
 export interface CashLimitWarning {
