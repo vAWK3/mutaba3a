@@ -199,73 +199,52 @@ describe('2. the plan never reaches the accountant’s personal profile (MUT-565
     expect(billing.accountantPlan).toMatchObject({ state: 'ACTIVE', source: 'OPERATOR', interval: 'month', currency: 'ILS' });
   });
 
-  it('a Freelancer payer may buy the Accountant plan, and an Accountant payer the Freelancer plan', async () => {
+  it('an Accountant checkout is never open, to a Freelancer payer or an Accountant payer; the Freelancer plan is unaffected', async () => {
     const checkout = new FakeCheckoutGateway().withGaPrices().withAccountantPrices();
     const h = planHarness({ checkout });
     const a = await person(h);
     await subscribe(h, a.userId, 'FREELANCER');
     const body = { interval: 'month', country: 'IL', buyer: 'person', returnPath: '/accountant-invite', plan: 'accountant' };
-    expect((await h.app.request('/v1/billing/checkout-session', json(body, a.auth))).status).toBe(200);
+    expect((await h.app.request('/v1/billing/checkout-session', json(body, a.auth))).status).toBe(404);
     expect((await h.app.request('/v1/billing/checkout-session', json({ ...body, plan: 'freelancer', returnPath: '/' }, a.auth))).status).toBe(409);
 
     const b = await person(h);
     await subscribe(h, b.userId, 'ACCOUNTANT');
     expect((await h.app.request('/v1/billing/checkout-session', json({ ...body, plan: undefined, returnPath: '/' }, b.auth))).status).toBe(200);
-    const again = await h.app.request('/v1/billing/checkout-session', json(body, b.auth));
-    expect(again.status).toBe(409);
-    expect((await read(again)).error.details.reason).toBe('ALREADY_SUBSCRIBED');
+    expect((await h.app.request('/v1/billing/checkout-session', json(body, b.auth))).status).toBe(404);
   });
 });
 
-describe('7. Checkout for the Accountant plan (MUT-565)', () => {
+describe('7. The Accountant plan is granted by an operator only (Basel, 2026-12-12)', () => {
   const body = (over: Record<string, unknown> = {}) => ({ interval: 'month', country: 'IL', buyer: 'person', returnPath: '/accountant-invite', plan: 'accountant', ...over });
 
-  it('picks the ₪0 pilot lookup key with no card asked (MUT-1724), no trial, no offer; audited with plan; return paths for the invite and client books', async () => {
+  it('its Checkout is 404 for everyone, whatever the prices, the interval, the return path or the grants; no Stripe session opens', async () => {
     const checkout = new FakeCheckoutGateway().withGaPrices().withAccountantPrices();
     const h = planHarness({ checkout });
     const a = await person(h);
-    const res = await h.app.request('/v1/billing/checkout-session', json(body(), a.auth));
-    expect(res.status).toBe(200);
-    const params = checkout.checkoutSessions.at(-1)!;
-    expect(params.line_items).toEqual([{ price: 'price_accountant_pilot_monthly_ils', quantity: 1 }]);
-    expect(params.payment_method_collection).toBe('if_required');
-    expect(params.subscription_data).toEqual({ metadata: { mutaba3a_user_id: a.userId } });
-    expect(params.discounts).toBeUndefined();
-    expect(params.success_url).toBe('http://localhost/accountant-invite?billing=true&checkout=success');
-    const audit = (await h.store.audit.listByOrganization(a.personalId, 50)).find((e) => e.action === 'billing.checkout_started');
-    expect(audit?.metadata).toMatchObject({ plan: 'accountant', interval: 'month', currency: 'ILS', offer: null });
-
-    expect((await h.app.request('/v1/billing/checkout-session', json(body({ returnPath: `/client-books/${a.personalId}`, country: 'GB' }), a.auth))).status).toBe(200);
-    expect(checkout.checkoutSessions.at(-1)!.line_items).toEqual([{ price: 'price_accountant_pilot_monthly_usd', quantity: 1 }]);
-    expect(checkout.checkoutSessions.at(-1)!.payment_method_collection).toBe('if_required');
-    expect((await h.app.request('/v1/billing/checkout-session', json(body({ returnPath: '/client-books/x' }), a.auth))).status).toBe(422);
-  });
-
-  it('a year is 422; an unpriced plan is 503 PRICES_NOT_SET; a no-expiry grant is COVERED_BY_GRANT; access off is 404', async () => {
-    const checkout = new FakeCheckoutGateway().withGaPrices();
-    const h = planHarness({ checkout });
-    const a = await person(h);
-    expect((await h.app.request('/v1/billing/checkout-session', json(body({ interval: 'year' }), a.auth))).status).toBe(422);
-    const unpriced = await h.app.request('/v1/billing/checkout-session', json(body(), a.auth));
-    expect(unpriced.status).toBe(503);
-    expect((await read(unpriced)).error.details.reason).toBe('PRICES_NOT_SET');
+    for (const over of [{}, { interval: 'year' }, { country: 'GB' }, { returnPath: `/client-books/${a.personalId}` }, { buyer: 'business' }]) {
+      expect((await h.app.request('/v1/billing/checkout-session', json(body(over), a.auth))).status).toBe(404);
+    }
     await grantPlan(h, a.userId);
-    expect((await read(await h.app.request('/v1/billing/checkout-session', json(body(), a.auth)))).error.details.reason).toBe('COVERED_BY_GRANT');
-
-    const off = accountantHarness({ accountantAccess: false, stripe: { webhookGateway: new FakeStripeGateway(() => T0), reconcileGateway: new FakeStripeGateway(() => T0), checkoutGateway: new FakeCheckoutGateway().withGaPrices().withAccountantPrices() } });
-    const p = await person(off);
-    expect((await off.app.request('/v1/billing/checkout-session', json(body(), p.auth))).status).toBe(404);
+    expect((await h.app.request('/v1/billing/checkout-session', json(body(), a.auth))).status).toBe(404);
+    expect(checkout.checkoutSessions).toHaveLength(0);
   });
 
-  it('GET /v1/billing carries the monthly price per currency (0 at the pilot, MUT-1724); null when accountant access is off', async () => {
+  it('GET /v1/billing offers nothing to a person without the plan: accountantPlan is null, prices or not', async () => {
     const h = planHarness({ checkout: new FakeCheckoutGateway().withGaPrices().withAccountantPrices() });
     const a = await person(h);
-    expect((await read(await h.app.request('/v1/billing', { headers: a.auth }))).accountantPlan).toEqual({
-      state: 'NONE', source: null, until: null, cancelAtPeriodEnd: false, interval: null, currency: null, catalog: { ILS: { month: 0 }, USD: { month: 0 } },
-    });
+    expect((await read(await h.app.request('/v1/billing', { headers: a.auth }))).accountantPlan).toBeNull();
     const off = accountantHarness({ accountantAccess: false });
     const p = await person(off);
     expect((await read(await off.app.request('/v1/billing', { headers: p.auth }))).accountantPlan).toBeNull();
+  });
+
+  it('GET /v1/billing reports the plan to the person an operator granted it', async () => {
+    const h = planHarness({ checkout: new FakeCheckoutGateway().withGaPrices().withAccountantPrices() });
+    const a = await person(h);
+    await grantPlan(h, a.userId);
+    const view = (await read(await h.app.request('/v1/billing', { headers: a.auth }))).accountantPlan;
+    expect(view).toMatchObject({ state: 'ACTIVE', source: 'OPERATOR' });
   });
 });
 
@@ -294,26 +273,6 @@ describe('MUT-565 review fixes', () => {
     const res = await h.app.request('/v1/billing/card-retry', json({}, acc.auth));
     expect(await read(res)).toEqual({ outcome: 'paid', hostedInvoiceUrl: null });
     expect(plan.retries).toEqual([{ invoiceId: 'in_acc', attemptCount: 1 }]);
-  });
-
-  it('4 (MUT-1724): the Accountant Checkout no longer needs ACCOUNTANT_PLAN: sold wherever accountant access is on', async () => {
-    const h = planHarness({ on: false, checkout: new FakeCheckoutGateway().withGaPrices().withAccountantPrices() });
-    const a = await person(h);
-    const res = await h.app.request('/v1/billing/checkout-session', json({ interval: 'month', country: 'IL', buyer: 'person', returnPath: '/', plan: 'accountant' }, a.auth));
-    expect(res.status).toBe(200);
-  });
-
-  it('5: an Accountant Checkout leaves an open Freelancer Checkout payable, and says which plan it is', async () => {
-    const checkout = new FakeCheckoutGateway().withGaPrices().withAccountantPrices();
-    const h = planHarness({ checkout });
-    const a = await person(h);
-    const body = { interval: 'month', country: 'IL', buyer: 'person', returnPath: '/' };
-    expect((await h.app.request('/v1/billing/checkout-session', json(body, a.auth))).status).toBe(200);
-    expect((await h.app.request('/v1/billing/checkout-session', json({ ...body, plan: 'accountant' }, a.auth))).status).toBe(200);
-    const customer = [...checkout.customers.keys()][0]!;
-    expect(checkout.openByPlan.get(`${customer}:freelancer`)).toBe(1);
-    expect(checkout.openByPlan.get(`${customer}:accountant`)).toBe(1);
-    expect(checkout.checkoutSessions.at(-1)!.metadata).toEqual({ mutaba3a_plan: 'accountant' });
   });
 
   it('8: /v1/me.clientBooks resolves the real plan where billing is off (the signed-out portal shape)', async () => {

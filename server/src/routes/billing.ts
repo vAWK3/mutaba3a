@@ -183,7 +183,9 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
       // MUT-1105 (ADR-388): the tester's own running pilot opens the pilot offer (PILOT_END on; null for everyone else).
       const pilotWindow = pilotOfferWindowOf(store, user.id, owned, now);
       const shownOffers = options.checkout ? await offersView(store, user.id, subscriptions, now, offers, options.checkout, catalogs, provider !== null, options.logger, requestId, pilotWindow) : null;
-      const accountantPlan = options.accountantAccess ? await accountantPlanView(store, user.id, summary, now, options.checkout, options.logger, requestId) : null;
+      const accountantView = options.accountantAccess ? await accountantPlanView(store, user.id, summary, now, options.checkout, options.logger, requestId) : null;
+      // Granted only by an operator (Basel, 2026-12-12): shown to a person who has it, never as an offer to one who has not.
+      const accountantPlan = accountantView && accountantView.state !== 'NONE' ? accountantView : null;
       const yearlySwitch = shown && options.plan ? await yearlySwitchLine(store, user.id, options.plan, shown, catalogs, now, options.logger, requestId) : null;
       const [plans, billingAddress] = provider
         ? await Promise.all([plansView(catalogs.plans, shownOffers, await limitsOf(store, now)), summary.account ? addressOrNothing(provider, summary.account.stripeCustomerId, options.logger, requestId) : null])
@@ -266,10 +268,8 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
       const returnUrl = returnUrlOf(c, body.returnPath, options.portalOrigin);
       // MUT-565 (ADR-251): the Accountant plan's Checkout is its own path; nothing below applies to it.
       if (body.plan === 'accountant') {
-        // MUT-1724: sold (at 0) wherever ACCOUNTANT_ACCESS is on; the retired ACCOUNTANT_PLAN cap no longer gates it.
-        if (!options.accountantAccess) throw new ApiError('NOT_FOUND', 'Not found');
-        const url = await accountantCheckout(c, store, checkout, user, body, returnUrl, now, options);
-        return c.json({ url }, 200);
+        // Basel, 2026-12-12: nobody chooses or signs up for the Accountant plan; an operator grants it. Checkout never opens.
+        throw new ApiError('NOT_FOUND', 'Not found');
       }
       if (body.plan === 'solo' || body.plan === 'business' || body.plan === 'firm') {
         const url = await planSale(c, store, checkout, user, { ...body, plan: body.plan }, returnUrl, now, options, provider);
