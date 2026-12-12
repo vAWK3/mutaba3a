@@ -71,7 +71,7 @@ const RECEIVABLE = cols<ReceivableRecord>()({
   id: true, organizationId: true, customerId: true, projectId: true, agreementId: true, origin: true, originId: true, currency: true, netMinor: true,
   vatMinor: true, grossMinor: true, paidMinor: true, creditedMinor: true, vatTreatment: true, vatRateBasisPoints: true, title: true, dueDate: true,
   postingDate: true, postedAt: true, status: true, createdByUserId: true, deletedAt: true, notForInvoice: true, number: true, version: true, createdAt: true,
-  bouncedChequeId: true,
+  bouncedChequeId: true, writtenOffMinor: true, writtenOffOn: true, writtenOffAt: true, writeOffReason: true,
 });
 const SUPPLEMENT = cols<SupplementRecord>()({ id: true, organizationId: true, agreementId: true, amountMinor: true, resultingAmountMinor: true, distribution: true, effectiveDate: true, description: true, reasonCode: true, appliedGrossMinor: true, creditedMinor: true, requestId: true, createdAt: true });
 const RETAINER_VERSION = cols<RetainerVersionRecord>()({

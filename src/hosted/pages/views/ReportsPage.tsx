@@ -232,6 +232,8 @@ export function ReportsPage({ search, setSearch }: ReportsPageProps) {
         )}
         {all && <CombinedLines view={view} profile={profile} unit={unit} />}
         {!holdForRates && <OwedLine owed={owed} unit={unit} profileId={profile.id} />}
+        {/* MUT-1662: what was written off in the period, per currency, beside Received; never summed across currencies. */}
+        <WrittenOffLine loads={view} />
         {/* MUT-660: one profile at a time, where invoicing is on (the server sends the split only there). */}
         {!all && view[0]?.data?.invoiceSplit && <InvoiceSplitCard rows={view[0].data.invoiceSplit} />}
         {insights.length > 0 && <InsightList insights={insights} unit={unit.currency} singleCurrency={unit.singleCurrency} today={today} teaser={teaser} />}
@@ -458,6 +460,22 @@ function OwedLine({ owed, unit, profileId }: { owed: ReturnType<typeof useOwedSu
       <Link to={`/p/${profileId}/owed`} className="hp-link" aria-description={t(`${K}.owed.open`)}>
         {label} <bdi>{figures.join(' · ')}</bdi> <span aria-hidden="true">›</span>
       </Link>
+    </p>
+  );
+}
+
+/** MUT-1662: the period's Written off, per currency (ADR-004). Nothing is drawn when nothing was written off. */
+function WrittenOffLine({ loads }: { loads: readonly ProfileLoad<ActivitySummary>[] }) {
+  const { t, language } = useLanguage();
+  const totals = new Map<Currency, number>();
+  for (const load of loads) {
+    for (const row of load.data?.writtenOff ?? []) totals.set(row.currency, (totals.get(row.currency) ?? 0) + parseAmountToMinor(row.amount, row.currency));
+  }
+  if (totals.size === 0) return null;
+  const figures = [...totals].sort(([a], [b]) => (a < b ? -1 : 1)).map(([currency, minor]) => formatWhole(minor, currency, language));
+  return (
+    <p className="hp-report-owed" data-testid="report-written-off">
+      {t(`${K}.writtenOff`)} <bdi>{figures.join(' · ')}</bdi>
     </p>
   );
 }

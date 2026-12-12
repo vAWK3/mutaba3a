@@ -7,6 +7,7 @@ import type { IncomeDrawerSearch } from '../data/filters';
 import { IncomeCaptureDrawer } from './IncomeCaptureDrawer';
 import { RecordPaymentDrawer } from './RecordPaymentDrawer';
 import { SettleClientDrawer } from './SettleClientDrawer';
+import { WriteOffDrawer } from './WriteOffDrawer';
 import { useMe, useWritableFor } from '../session/me';
 import { RedateDrawer } from './RedateDrawer';
 
@@ -99,6 +100,7 @@ export function IncomeDrawerHost({ profile, drawer, onClose, defaultCustomerId, 
         receivableId={receivableId}
         onClose={onClose}
         onOfferIssue={onOfferIssue}
+        onWriteOff={() => onOpen({ writeOff: receivableId })}
         onSettled={(result) => {
           focusAfterSettle(receivableId, result);
           onClose();
@@ -106,6 +108,8 @@ export function IncomeDrawerHost({ profile, drawer, onClose, defaultCustomerId, 
       />
     );
   }
+  // MUT-1662: Won't be paid, opened from the owed drawer's action; closes back to the list.
+  if (drawer.writeOff && canSettle) return <WriteOffDrawer key={drawer.writeOff} profile={profile} receivableId={drawer.writeOff} onClose={onClose} />;
   // MUT-1025: one payment for several of this client's entries; closes back to the header's Record payment.
   if (drawer.settleClient && canSettle && defaultCustomerId) {
     const currency = drawer.settleClient;

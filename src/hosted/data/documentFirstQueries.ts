@@ -34,7 +34,7 @@ export interface BucketPages<T> {
   items: T[];
 }
 
-function joined<T>(pages: ReadonlyArray<{ currencies: WithoutBucketCurrency[]; items: T[] }>): BucketPages<T> {
+export function joined<T>(pages: ReadonlyArray<{ currencies: WithoutBucketCurrency[]; items: T[] }>): BucketPages<T> {
   return { currencies: pages[0]?.currencies ?? [], items: pages.flatMap((p) => p.items) };
 }
 

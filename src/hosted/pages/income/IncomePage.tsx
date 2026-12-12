@@ -13,6 +13,7 @@ import { useProfile, useWriteGate } from '../../session/me';
 import { useIsLocalMode } from '../../session/mode';
 import { DocumentsList } from '../views/DocumentsList';
 import { WithoutDocument } from '../../components/documentFirst/WithoutDocument';
+import { WrittenOff } from '../../components/documentFirst/WrittenOff';
 import { DocumentsDuePage } from '../views/DocumentsDuePage';
 import { IssuedDocumentsPage } from '../views/IssuedDocuments';
 import { PaymentsList } from '../views/PaymentsList';
@@ -88,6 +89,14 @@ export function IncomePage({ search, setSearch }: IncomePageProps) {
             addAction={addButton(false)}
             onRecordPayment={canSettle ? (receivableId) => go({ ...filters, settle: receivableId } as IncomePageSearch) : undefined}
             onRedate={redate.owed ? (receivableId) => go({ ...filters, income: receivableId } as IncomePageSearch) : undefined}
+          />
+          {/* MUT-1662: Owed's last row, what the person will not collect; hidden when empty. */}
+          <WrittenOff
+            profile={profile}
+            writable={writable}
+            open={filters.writtenOff === true}
+            onOpen={() => go({ ...filters, writtenOff: true } as IncomePageSearch)}
+            onClose={() => go({ ...filters, writtenOff: undefined } as IncomePageSearch)}
           />
         </>
       ) : view === 'received' ? (

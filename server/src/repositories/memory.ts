@@ -5401,6 +5401,38 @@ export class MemoryLedgerStore implements LedgerStore {
       this.pushEvents(audit, at);
       return { receivable: { ...r }, credit: { ...credit } };
     },
+    // MUT-1662: the unpaid rest goes; the row settles (outstanding 0) and keeps what was written off for the Written off view.
+    writeOff: async (organizationId, receivableId, input, at, options) => {
+      const r = this.recs.get(receivableId);
+      if (!r || r.organizationId !== organizationId || r.deletedAt) return { kind: 'not_found' as const };
+      const rest = outstanding(r);
+      if (r.status !== 'OPEN' || rest <= 0n) return { kind: 'nothing_outstanding' as const };
+      const after: ReceivableRecord = { ...r, writtenOffMinor: (r.writtenOffMinor ?? 0n) + rest, writtenOffOn: input.date, writtenOffAt: at, writeOffReason: input.reason };
+      settle(after);
+      const audit = options?.auditFor?.({ receivable: { ...after }, writtenOffMinor: rest }) ?? [];
+      Object.assign(r, after);
+      this.pushEvents(audit, at);
+      return { kind: 'done' as const, receivable: { ...r }, writtenOffMinor: rest };
+    },
+    undoWriteOff: async (organizationId, receivableId, input, at, options) => {
+      const r = this.recs.get(receivableId);
+      if (!r || r.organizationId !== organizationId || r.deletedAt) return { kind: 'not_found' as const };
+      const held = r.writtenOffMinor ?? 0n;
+      if (held <= 0n) return { kind: 'not_written_off' as const };
+      const reopened = input.amountMinor === null || input.amountMinor > held ? held : input.amountMinor;
+      const left = held - reopened;
+      const after: ReceivableRecord = { ...r, writtenOffMinor: left, ...(left === 0n ? { writtenOffOn: null, writtenOffAt: null, writeOffReason: null } : {}) };
+      settle(after);
+      const audit = options?.auditFor?.({ receivable: { ...after }, reopenedMinor: reopened }) ?? [];
+      Object.assign(r, after);
+      this.pushEvents(audit, at);
+      return { kind: 'done' as const, receivable: { ...r }, reopenedMinor: reopened };
+    },
+    listWrittenOff: async (organizationId) =>
+      [...this.recs.values()]
+        .filter((r) => r.organizationId === organizationId && !r.deletedAt && (r.writtenOffMinor ?? 0n) > 0n)
+        .sort((a, b) => ((a.writtenOffOn ?? '') < (b.writtenOffOn ?? '') ? 1 : (a.writtenOffOn ?? '') > (b.writtenOffOn ?? '') ? -1 : a.id < b.id ? 1 : -1))
+        .map((r) => ({ ...r })),
     listCredits: async (organizationId, receivableId) =>
       [...this.credits.values()].filter((c) => c.organizationId === organizationId && c.receivableId === receivableId).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1)).map((c) => ({ ...c })),
     creditsIn: async (organizationId, from, to) =>
@@ -9719,7 +9751,7 @@ function refundRow(f: RefundRecord): LedgerRefundRow {
 }
 
 function outstanding(r: ReceivableRecord): bigint {
-  return r.grossMinor - r.paidMinor - r.creditedMinor;
+  return r.grossMinor - r.paidMinor - r.creditedMinor - (r.writtenOffMinor ?? 0n);
 }
 
 /** Status and version follow the sums: SETTLED iff nothing is outstanding. */

@@ -10,7 +10,7 @@ import './documentFirst.css';
  * through a URL key (drawer-first).
  */
 export interface BucketRowProps {
-  kind: 'expense' | 'income';
+  kind: 'expense' | 'income' | 'written-off';
   label: string;
   countText: string;
   currencies: readonly WithoutBucketCurrency[];
@@ -18,11 +18,12 @@ export interface BucketRowProps {
 }
 
 export function BucketRow({ kind, label, countText, currencies, onOpen }: BucketRowProps) {
-  const Thumb = kind === 'expense' ? ReceiptIcon : TaxInvoiceIcon;
+  // MUT-1662: Written off has no icon of its own yet (needs a Written off icon): the dashed thumb stays empty.
+  const Thumb = kind === 'expense' ? ReceiptIcon : kind === 'income' ? TaxInvoiceIcon : null;
   return (
     <button type="button" className="hp-bucket-row press" onClick={onOpen} data-testid={`bucket-row-${kind}`}>
       <span className="hp-bucket-thumb" aria-hidden="true">
-        <Thumb size={20} />
+        {Thumb && <Thumb size={20} />}
       </span>
       <span className="hp-bucket-main">
         <span className="hp-bucket-name">{label}</span>

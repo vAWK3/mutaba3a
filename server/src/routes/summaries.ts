@@ -23,7 +23,7 @@ import { listAll } from '../repositories/list-all.js';
 import { readActivityWindow, readProfileFigures } from '../summaries/profile-figures.js';
 import { serializePeriodSummary } from '../statements/serialize.js';
 import { serializeFeeProposalSummary } from '../serializers.js';
-import { summarizeActivity } from '../summaries/activity.js';
+import { summarizeActivity, writtenOffIn } from '../summaries/activity.js';
 import { addBuckets, bucketize, countsOn, customerStatus, emptyBuckets, lastPaymentOn, oldestOverdueDueDate, projectFigures, unallocatedOf, type Buckets, type ProjectFigures } from '../summaries/compute.js';
 import { errorResponses, notFoundResponse, validationResponse } from './shared.js';
 import { COUNTED } from '../expenses/approval.js';
@@ -270,7 +270,8 @@ export function summaryRoutes(store: LedgerStore, fxRates: CachedFxRates | null 
       const summary = summarizeActivity({ payments, expenses, expenseCredits, allocations, receivables, refunds, from, to, bucket });
       // MUT-660: invoicing profiles only; every other profile's answer is unchanged.
       const split = await invoiceSplitOf(store, organization, payments, refunds, { from, to }, c.get('invoicingForAll'), c.get('malafatFirmIssuing'));
-      return c.json({ from, to, bucket, asOf: today, earlierData, ...summary, ...(split ? { invoiceSplit: serializeInvoiceSplit(split) } : {}) }, 200);
+      const writtenOff = writtenOffIn(await store.receivables.listWrittenOff(organization.id), from, to);
+      return c.json({ from, to, bucket, asOf: today, earlierData, ...summary, ...(writtenOff.length > 0 ? { writtenOff } : {}), ...(split ? { invoiceSplit: serializeInvoiceSplit(split) } : {}) }, 200);
     },
   );
 

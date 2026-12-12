@@ -104,14 +104,15 @@ async function readAll(read: (after: string | null) => Promise<{ entries: Array<
 }
 
 // MUT-1443: likewise an Owed's bounced cheque.
-const NONE_WHEN_NULL = new Set(['paidWith', 'paymentAccountId', 'bouncedChequeId']);
+// MUT-1662: and an Owed's write-off (nothing written off is null, or 0 for the amount).
+const NONE_WHEN_NULL = new Set(['paidWith', 'paymentAccountId', 'bouncedChequeId', 'writtenOffOn', 'writtenOffAt', 'writeOffReason', 'writtenOffMinor']);
 
 /** Keys sorted (the stores build rows in different orders), bigints marked, ids masked. */
 const masked = (value: unknown) =>
   JSON.stringify(value, (_k, v: unknown) => {
     if (typeof v === 'bigint') return `${v}n`;
     // MUT-1484: the memory store leaves a payment answer or account link off a row that has none; Postgres reads null. Both mean none.
-    if (v && typeof v === 'object' && !Array.isArray(v)) return Object.fromEntries(Object.entries(v).filter(([k, x]) => !(NONE_WHEN_NULL.has(k) && x === null)).sort(([a], [b]) => a.localeCompare(b)));
+    if (v && typeof v === 'object' && !Array.isArray(v)) return Object.fromEntries(Object.entries(v).filter(([k, x]) => !(NONE_WHEN_NULL.has(k) && (x === null || (k === 'writtenOffMinor' && x === 0n)))).sort(([a], [b]) => a.localeCompare(b)));
     return v;
   }).replace(UUID, '<id>').replace(/(mal|export)-[0-9a-f]{8}/g, '$1-<tag>');
 
