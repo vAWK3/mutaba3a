@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ADMIN, authorize, connect, harness, initialize, json, person, read, register, requestIdFrom, type Harness, type Person } from './helpers/oauth-agent.js';
+import { ADMIN, SAME_ORIGIN, authorize, connect, harness, initialize, json, person, read, register, requestIdFrom, type Harness, type Person } from './helpers/oauth-agent.js';
 
 /**
  * MUT-1158: connecting your own AI is on for everyone (AGENT_ACCESS_FOR_ALL) with the person's own switch,
@@ -21,6 +21,16 @@ describe('on for everyone', () => {
     const { bearer } = await connect(h, p);
     expect((await initialize(h, bearer)).status).toBe(200);
     expect((await read(await h.app.request('/v1/oauth/grants', { headers: p.cookie }))).items).toHaveLength(1);
+  });
+
+  it('the sign-in response carries the same flags as /v1/me, agent access included', async () => {
+    const h = forAll();
+    const p = await person(h, { flag: false });
+    const email = (await me(h, p)).user.email as string;
+    const signedIn = await read(await h.app.request('/v1/sessions', json({ email, password: p.password }, SAME_ORIGIN)));
+    expect(signedIn.agentAccess).toEqual({ on: true });
+    expect(signedIn.user.features).toContain('agent_access');
+    expect(signedIn.user.features).toEqual((await me(h, p)).user.features);
   });
 
   it('without the server switch it stays the operator’s grant: off for a person without one, on with one', async () => {

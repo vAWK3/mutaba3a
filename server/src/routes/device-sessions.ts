@@ -19,8 +19,7 @@ import type { CurrentTerms } from '../legal.js';
 import type { RateLimiter } from '../rate-limit.js';
 import type { LedgerStore, UserRecord } from '../repositories/ports.js';
 import { DeviceCodeSignInRequestSchema, DeviceSessionSchema, ErrorEnvelopeSchema, PasskeySignInRequestSchema, SignInRequestSchema, TwoFactorFinishRequestSchema } from '../schemas.js';
-import { buildMe, passkeysClockOf } from './me.js';
-import { ownedProfileCap } from './profiles.js';
+import { buildMeFor } from './me.js';
 import { businessTrialStarted, type TrialEvents } from '../billing/trial-events.js';
 
 /**
@@ -100,7 +99,7 @@ export function deviceSessionRoutes(options: DeviceSessionRouteOptions): OpenAPI
 
       const { email, password } = c.req.valid('json');
       const { user, token } = await signIn(c, signInDeps, { email, password }, 'device', deviceLifetime());
-      const me = await buildMe(store, user, terms, c.get('now')(), c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'));
+      const me = await buildMeFor(c, store, user, terms, c.get('now')());
       return c.json({ ...me, token }, 201);
     },
   );
@@ -140,7 +139,7 @@ export function deviceSessionRoutes(options: DeviceSessionRouteOptions): OpenAPI
         'device',
         deviceLifetime(),
       );
-      const me = await buildMe(store, user, terms, c.get('now')(), c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'));
+      const me = await buildMeFor(c, store, user, terms, c.get('now')());
       return c.json({ ...me, token }, 201);
     },
   );
@@ -176,7 +175,7 @@ export function deviceSessionRoutes(options: DeviceSessionRouteOptions): OpenAPI
       const created: { referred?: boolean } = {};
       const createAccount = options.deviceSignup?.on ? createFromCode(c, options.deviceSignup, { ...body, clientIp, now }, created) : undefined;
       const { user, token } = await signInWithCode(c, signInDeps, { email: body.email, code: body.code }, 'device', deviceLifetime(), createAccount);
-      const me = await buildMe(store, user, terms, c.get('now')(), c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'));
+      const me = await buildMeFor(c, store, user, terms, c.get('now')());
       return c.json({ ...me, token, ...created }, 201);
     },
   );
@@ -274,7 +273,7 @@ export function deviceSessionRoutes(options: DeviceSessionRouteOptions): OpenAPI
         throw new ApiError('RATE_LIMITED', 'Too many sign-in attempts; try again in a few minutes', { retryAfterSeconds: ip.retryAfterSeconds });
       }
       const { user, token } = await finishTwoFactor(c, signInDeps, c.req.valid('json'), 'device', deviceLifetime());
-      const me = await buildMe(store, user, terms, c.get('now')(), c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'));
+      const me = await buildMeFor(c, store, user, terms, c.get('now')());
       return c.json({ ...me, token }, 201);
     },
   );
