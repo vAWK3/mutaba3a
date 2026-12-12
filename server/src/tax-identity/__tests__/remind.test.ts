@@ -44,7 +44,7 @@ describe('remindOwnersOfTaxDetails', () => {
 
   it('never throws', async () => {
     const w = world([user('owner')]);
-    (w.deps.store.memberships as { listOwnersOf: () => Promise<never> }).listOwnersOf = async () => {
+    (w.deps.store.memberships as unknown as { listOwnersOf: () => Promise<never> }).listOwnersOf = async () => {
       throw new Error('down');
     };
     expect(await remindOwnersOfTaxDetails(w.deps, { organization: ORG, bookkeeper: { displayName: '', email: 'r@x.test' }, fields: ['legalName'], at: AT })).toEqual({ mailed: 0, pushed: 0 });
