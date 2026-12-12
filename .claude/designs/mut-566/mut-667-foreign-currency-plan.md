@@ -29,15 +29,16 @@ declares fields 1217 (A15) and 1218 (X3), never written (`il/uniform-file/layout
 `formatMoney` hard-codes ₪ (`server/src/issuing/pdf/model.ts:101`).
 
 Rates: `server/src/fx-rates.ts` (ECB display, live) and `server/src/fx-history.ts` + `fx_daily_rates` (ECB per day, PK
-date/base/quote, no source in the key). No Bank of Israel source anywhere. `SUPPORTED_CURRENCIES` = ILS, USD, EUR, JOD and the
-Gulf pegs AED, SAR, QAR, BHD, OMR.
+date/base/quote, no source in the key). No Bank of Israel source anywhere. `SUPPORTED_CURRENCIES` = ILS, USD, EUR, JOD (`server/src/money.ts:17`). The Gulf five (AED, SAR, QAR, BHD, OMR) were
+removed by ADR-166 (MUT-388) and are not recordable today; `USD_PEGS` holds JOD only.
 
 ## 2. Decisions (technical, taken by the planner, RULES §3)
 
 **T1. Pack rule.** `JurisdictionPack.currency` grows `foreign: { currencies, rateSource, rateOn(date, currency) }`. IL: the
 currencies the Bank of Israel publishes a representative rate for (14: USD, GBP, JPY/100, EUR, AUD, CAD, DKK, NOK, ZAR,
 SEK, CHF, JOD, LBP/10, EGP; verified live 2026-12-12), intersected with `SUPPORTED_CURRENCIES`: **USD, EUR, JOD**. The Gulf
-pegs (AED, SAR, QAR, BHD, OMR) have no representative rate (D-2). `currency.issuing` becomes `['ILS', ...foreign]` when the gate is on.
+five (AED, SAR, QAR, BHD, OMR) have no representative rate: they take a rate **derived from the USD peg** (T3a), once
+MUT-1871 makes them recordable again (Basel, 2026-12-12, D-2). `currency.issuing` becomes `['ILS', ...foreign]` when the gate is on.
 
 **T2. Rate source = Bank of Israel, stored.** New `server/src/jurisdictions/il/representative-rate.ts` (pack-owned) + table
 `representative_rates (currency VARCHAR(3), published_on DATE, rate DECIMAL(18,8) /* ILS per 1 unit */, unit INT, source
@@ -58,9 +59,28 @@ window `[d − 10 days, d]` first (a back-dated document fetches around its own 
 422 `FX_RATE_UNAVAILABLE`, nothing issued, nothing numbered (checked before the counter lock, like setup checks). A credit note
 takes **its original document's frozen rate**, so the shekel reversal equals what was reported (accountant to confirm, Q-A2).
 
+**T3a. Derived rate for pegged currencies (Basel D-2, 2026-12-12).** A currency the Bank of Israel doesn't publish but that is
+pegged to the US dollar takes `rate = BoI USD/ILS rate (by T3's rule, same day) ÷ peg` where `peg` = units of the currency per
+1 USD from `USD_PEGS` (AED 3.6725, SAR 3.75, QAR 3.64, BHD 0.376, OMR 0.3845; the pegs return with MUT-1871). Rounded to **4 decimals** before use (the figure printed is the figure used; UX §F/E7). `fxRateSource = 'BOI_USD_PEG'`, `fxRateDate` = the USD rate's publication date; the PDF and the clients
+name the source ("Bank of Israel dollar rate via the fixed AED peg", copy deck) and the date (ADR-004). The pack lists which
+currencies are BoI-direct and which are peg-derived (`currency.foreign[].rateKind`).
+
+**T3b. The person's own rate (Basel, 2026-12-12).** On any document in a foreign currency (BoI-direct or peg-derived), the
+request may carry `fxRateOverride: { rate: string }` (decimal string, > 0, ≤ 4 decimals, ≤ 6 integer digits). It replaces the
+proposed rate for that document only: `fxRateSource = 'ISSUER'`, `fxRateDate` = the document date, and the proposed rate is
+kept beside it in `fxRateProposed` + `fxRateProposedSource` + `fxRateProposedDate` (audit trail: research "avoid an editable
+rate with no trail"). Frozen at issue like any other. Allowed also when no proposed rate exists (BoI unreachable: the drawer's "Set a rate",
+UX E3); then `fxRateProposed*` stay null. A credit note takes its original's rate and source and refuses an
+override (422 `FX_RATE_FIXED_BY_ORIGINAL`). Every shekel figure (T5), the allocation threshold and payload (T8), the uniform
+file (T9), the journal and PCN874 read the overridden figures through `legalAmountsOf` — **the document's own figures are the
+legal ones**; nothing recomputes from the BoI rate later. Guard: an override more than 10% from the proposed rate is accepted
+and logged `fx_rate_override_far` (no refusal); the clients show the reference rate in the warning colour past 10% (UX AD6). Tax note: the Tax Authority expects the
+representative rate for the shekel equivalent; overriding is Basel's product decision, the accountant question is Q-A5.
+
 **T4. Snapshot on the document (INSERT-only).** New nullable columns on `issued_documents`, all null for an ILS document:
 `baseCurrency VARCHAR(3)` ('ILS'), `fxRate DECIMAL(18,8)` (base per 1 unit of `currency`), `fxRateDate DATE`,
-`fxRateSource VARCHAR(8)` ('BOI'), `netBaseMinor`, `vatBaseMinor`, `grossBaseMinor` BIGINT, and `vatTreatment VARCHAR(24)`
+`fxRateSource VARCHAR(16)` ('BOI' | 'BOI_USD_PEG' | 'ISSUER'),
+`fxRateProposed DECIMAL(18,8)`, `fxRateProposedSource VARCHAR(16)`, `fxRateProposedDate DATE` (set only when overridden), `netBaseMinor`, `vatBaseMinor`, `grossBaseMinor` BIGINT, and `vatTreatment VARCHAR(24)`
 (`STANDARD | ZERO_RATED_EXPORT`, pack vocabulary; null = standard for old rows). On `issued_document_lines`: `netBaseMinor`
 BIGINT (needed by the uniform file's D110 and the journal; sums exactly to the document's `netBaseMinor` by largest remainder).
 Migration is additive (nullable columns), so it is roll-back safe; a `ROLLBACK_HAZARDS` row only notes that rolled-back code
@@ -72,6 +92,12 @@ vatRate)` — VAT is computed **in shekels from the shekel net**, the figure the
 §1); `grossBaseMinor = netBaseMinor + vatBaseMinor`. The document-currency `vatMinor` is still computed from `netMinor` for
 the document's own totals; the PDF prints both, and the shekel VAT is the one labelled as the VAT due. Decimal maths with
 `Prisma.Decimal`/bigint, never float. Unit tests pin JOD (3 decimals), USD, EUR, and an inclusive-price document.
+
+Tests for T3a/T3b: AED/SAR/QAR/BHD(3 decimals)/OMR(3 decimals) derived from a fixed USD row; derived rate on a Saturday
+takes Friday's USD; override replaces every shekel figure and keeps the proposed one; override on a credit note → 422;
+override validation (0, negative, 5 decimals, 7 integer digits); override accepted with no proposed rate (BoI down) → 422 `FX_RATE_INVALID`; ILS document with an
+override → 422 `FX_RATE_NOT_APPLICABLE`; allocation threshold crossed only by the overridden figure; uniform file C100 and
+D110 carry the overridden shekel figures.
 
 **T6. Export at 0% VAT.** `vatTreatment = ZERO_RATED_EXPORT` sets the document VAT rate to 0 for every line, prints the
 pack's legend (IL: the section 30(a)(5) wording, research §1) and the customer's country. Allowed only when the customer's
@@ -111,22 +137,23 @@ customer block. New labels in `labels.ts` for he/ar/en (copy deck in `mut-667-ux
 
 **T11. Documents due.** `CURRENCY_NOT_ILS` is no longer produced when the gate is on and the currency is in the pack's
 foreign list. The enum value stays in the API (installed phones parse it; removing it is a breaking change) and is documented
-as deprecated; a currency with no representative rate (the Gulf pegs) gets the new reason `CURRENCY_NO_OFFICIAL_RATE`
-(pending Basel, decision D-2 below), else keeps `CURRENCY_NOT_ILS` until the gate is on.
+as deprecated; every recordable foreign currency is issuable when the gate is on (Gulf included once MUT-1871 lands); no new reason.
 
 **T12. Gate.** Operator feature `issuing_foreign_currency` (FEATURES in `server/src/features.ts`), off by default; `/v1/issuing/rules`
 exposes `currency.issuing`, `currency.foreign` and `vatTreatments` (ADR-287 d7: clients read the rules), so turning it on
 needs no client release. The phone and portal show the currency and export controls only when the rules list them.
 
 **T13. API (OpenAPI diff).** `IssueDocumentRequest.currency`: enum of supported currencies (was literal ILS);
-`IssueDocumentRequest.vatTreatment?: 'STANDARD' | 'ZERO_RATED_EXPORT'` (absent = the server's default from the customer,
-T6). `IssuedDocument` and the preview response gain `fx: { baseCurrency, rate, rateDate, source, netBase, vatBase, grossBase }
-| null` and `vatTreatment`. `Customer` + create/update gain `country`. New errors `FX_RATE_UNAVAILABLE`,
+`IssueDocumentRequest.vatTreatment?: 'STANDARD' | 'ZERO_RATED_EXPORT'`; `IssueDocumentRequest.fxRateOverride?: { rate }` (absent = the server's default from the customer,
+T6). `IssuedDocument` and the preview response gain `fx: { baseCurrency, rate, rateDate, source: 'BOI' | 'BOI_USD_PEG' | 'ISSUER', proposed?: { rate, rateDate, source }, peg?: { currency: 'USD', units }, netBase, vatBase, grossBase }
+| null` and `vatTreatment`. `Customer` + create/update gain `country`. New errors `FX_RATE_UNAVAILABLE`, `FX_RATE_INVALID`, `FX_RATE_NOT_APPLICABLE`, `FX_RATE_FIXED_BY_ORIGINAL`,
 `ZERO_RATED_NEEDS_FOREIGN_CUSTOMER`. `IssuingRules` gains `currency.foreign[]` and `vatTreatments[]`. Contract version minor
 bump; phone and portal regenerate types. Additive only: installed phones keep working (they send ILS and ignore new fields).
 
 **T14. Analytics (never skipped).** `document_issued` and `document_issue_refused` gain `currency_kind: 'base' | 'foreign'`
-and `vat_treatment: 'standard' | 'zero_rated_export'` (never the currency's amount, never the client); the refusal reasons
+`vat_treatment: 'standard' | 'zero_rated_export'` and `rate_source: 'official' | 'usd_peg' | 'issuer'` (never the rate, an
+amount or the client); new `fx_rate_overridden` (portal/ios/android, when the person saves their own rate in the drawer:
+`currency_kind`, `direction: 'up' | 'down'`, `far: boolean` for >10%; once per save); the refusal reasons
 gain `FX_RATE_UNAVAILABLE` and `ZERO_RATED_NEEDS_FOREIGN_CUSTOMER`. `customer_saved` (if it exists, else no new event) gains
 `foreign: boolean`. Contract bump in `docs/analytics/events.json` lands with the server ticket; the phone copies it.
 
@@ -138,6 +165,7 @@ gain `FX_RATE_UNAVAILABLE` and `ZERO_RATED_NEEDS_FOREIGN_CUSTOMER`. `customer_sa
 | MUT-1866 | mini-crm (server) | T6, T7: customer country, zero-rated export treatment, snapshot country | MUT-667 | opus | M |
 | MUT-1867 | mini-crm (server) | T9, T10: uniform file + journal in shekels, PDF shekel block + legend in he/ar/en, simulator fixture | MUT-667, MUT-1866 | sonnet | M |
 | MUT-1868 | mini-crm (portal) | issue drawer currency + export + shekel preview, customer country, due list | MUT-1866, MUT-1867, Basel's pick | sonnet | M |
+| MUT-1871 | mini-crm | bring AED, SAR, QAR, BHD, OMR back as recordable currencies on their USD pegs (overrides ADR-166; phone needs no release) | — | sonnet | S |
 | MUT-1869 | mutaba3a-flutter | the same on the phone | MUT-1866, MUT-1867, Basel's pick | sonnet | M |
 
 ## 4. Open questions
@@ -146,8 +174,12 @@ gain `FX_RATE_UNAVAILABLE` and `ZERO_RATED_NEEDS_FOREIGN_CUSTOMER`. `customer_sa
   Q-A1 the rate rule (Basel's 2026-12-10 rule matches the VAT regulations' "rate known on the tax point", research §1);
   Q-A2 a credit note at the original document's rate; Q-A3 that a zero-rated export to a foreign customer needs no
   allocation number.
-- **For Basel** (inbox): D-1 the wireframe pick (A/B/C); D-2 currencies with no Bank of Israel rate (Gulf pegs): stay blocked
-  with their own reason (recommended) or cross through the USD peg.
+- **Basel answered** (2026-12-12 21:53): D-1 = **B**. D-2 = **Gulf currencies in v1** with a rate derived from the USD peg,
+  and **the person may set their own rate on any foreign-currency document** (all currencies). Applied in T3a, T3b.
+  Found while applying it: the Gulf five are not recordable today (ADR-166), so v1 needs MUT-1871 to bring them back.
+- Q-A5 (accountant, not blocking): is a document whose shekel equivalent uses the issuer's own rate instead of the
+  representative rate acceptable for VAT and the allocation number, and must the PDF say so? (Basel decided to allow it; the
+  PDF names the rate's source either way.)
 
 ## 5. Adversarial review (planner, `/plan-eng-review` checklist, 2026-12-12)
 
