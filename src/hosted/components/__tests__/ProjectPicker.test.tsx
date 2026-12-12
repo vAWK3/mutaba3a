@@ -90,6 +90,16 @@ describe('ProjectPicker', () => {
     expect(await screen.findByDisplayValue('Lease dispute')).toBeInTheDocument();
   });
 
+  it('drops the pick when the text is typed over (MUT-848)', async () => {
+    const user = userEvent.setup();
+    const { onChange } = renderPicker({ value: 'p1', customerId: 'c1' });
+    const input = await screen.findByDisplayValue('Lease dispute');
+    await user.click(input);
+    await user.type(input, ' II');
+    expect(onChange).toHaveBeenCalledWith('');
+    expect(screen.getByDisplayValue('Lease dispute II')).toBeInTheDocument();
+  });
+
   describe('Add «name» (MUT-318)', () => {
     it('offers to add a typed name the client has no matter for, and creates it under the client in the drawer currency', async () => {
       routeFetch(() => json({ id: 'p9', name: 'Menu design', customerId: 'c1' }, 201));
@@ -165,6 +175,34 @@ describe('ProjectPicker', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't add the matter. Try again.");
       expect(onChange).toHaveBeenLastCalledWith('');
       expect(input).toHaveValue('Menu design');
+    });
+
+    it('says why when the server refuses an archived client, in its own message', async () => {
+      routeFetch(() => json({ error: { code: 'VALIDATION_FAILED', message: 'x', details: { field: 'customerId', reason: 'CUSTOMER_ARCHIVED' } } }, 422));
+      const { onChange } = renderPicker({ customerId: 'c1', currency: 'ILS', canCreate: true });
+      const { user } = await typeInPicker('Menu design');
+      await user.click(await screen.findByRole('option', { name: /Add matter.*Menu design/ }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('This client is archived.');
+      expect(onChange).toHaveBeenLastCalledWith('');
+    });
+
+    it('caps the input at 200 characters', async () => {
+      renderPicker({ customerId: 'c1', currency: 'ILS', canCreate: true });
+      const input = await screen.findByPlaceholderText('Search matter...');
+      expect(input).toHaveAttribute('maxlength', '200');
+    });
+
+    it('offers no Add row under an archived client, and says so', async () => {
+      routeFetch();
+      fetchMock.mockImplementation((input: RequestInfo | URL) => {
+        const url = new URL(String(input), 'http://portal.test');
+        if (url.pathname === '/v1/customers') return Promise.resolve(json({ items: [{ id: 'c1', name: 'Haddad & Partners', status: 'ARCHIVED' }], nextCursor: null }));
+        return Promise.resolve(json({ items: [], nextCursor: null }));
+      });
+      renderPicker({ customerId: 'c1', currency: 'ILS', canCreate: true });
+      await typeInPicker('Menu design');
+      expect(await screen.findByText('This client is archived.')).toBeInTheDocument();
+      expect(screen.queryByRole('option', { name: /Add matter/ })).toBeNull();
     });
 
     it('keeps the input enabled and focused while the matter is being added (A1)', async () => {

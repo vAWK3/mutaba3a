@@ -61,6 +61,7 @@ export function describeLedgerStoreUsageContract(name: string, makeStore: () => 
         { subjectKey: payer, month, meter: 'AI_READS', count: 0, plan: 'none' },
         { subjectKey: payer, month, meter: 'EMAIL_RECEIPTS', count: 0, plan: 'none' },
         { subjectKey: payer, month, meter: 'ACCT_MESSAGES', count: 0, plan: 'none' },
+        { subjectKey: payer, month, meter: 'DOC_SMS', count: 0, plan: 'none' },
       ]);
     });
 
@@ -112,11 +113,13 @@ export function describeLedgerStoreUsageContract(name: string, makeStore: () => 
         [a, 'AI_READS', 0, 'none'],
         [a, 'EMAIL_RECEIPTS', 0, 'none'],
         [a, 'ACCT_MESSAGES', 0, 'none'],
+        [a, 'DOC_SMS', 0, 'none'],
         [b, 'DOCUMENTS', 0, 'none'],
         [b, 'SCANS', 0, 'none'],
         [b, 'AI_READS', 0, 'none'],
         [b, 'EMAIL_RECEIPTS', 0, 'none'],
         [b, 'ACCT_MESSAGES', 0, 'none'],
+        [b, 'DOC_SMS', 0, 'none'],
       ]);
     });
 

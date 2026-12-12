@@ -35,6 +35,8 @@ export const TEMPLATE_IDS = [
   'account-closing',
   'passkey-added',
   'offer-renewing-soon',
+  // MUT-846 (ADR-512): a co-owner is told the creator's plan that covers a shared profile is ending.
+  'coowner-coverage-ending',
   'card-failed',
   'card-failed-reminder',
   'comeback-offer',
@@ -70,6 +72,8 @@ export const TEMPLATE_IDS = [
   'paid-trial-welcome',
   'upgrade-confirmed',
   'accountant-message',
+  // MUT-1732: a client wrote in a conversation, to the accountant (at most once per 15 minutes per conversation).
+  'client-message',
   // MUT-1104 (ADR-388): the pilot-end series.
   'pilot-end-d30',
   'pilot-end-d14',
@@ -93,6 +97,11 @@ export const TEMPLATE_IDS = [
   'support-nudge',
   // MUT-1246 (ADR-478): Monday's support numbers to the operators.
   'support-weekly',
+  // The morning digest to the operators: how many threads wait for a reply.
+  'support-digest',
+  // MUT-1245 (ADR-500): to the operators: a person booked a callback; a booked call starts in 30 minutes.
+  'support-call-booked',
+  'support-call-reminder',
   // MUT-1435 (epic MUT-1400): an issued document sent to a customer, as a link to its PDF.
   'issued-document',
 ] as const;
@@ -205,6 +214,13 @@ export interface SupportReplyBy {
   time: string;
 }
 
+/** MUT-1245: a call's alert to an operator. */
+export interface SupportCallMailVars {
+  kind: 'online' | 'callback';
+  at: SupportReplyBy;
+  link: string;
+}
+
 /** To an operator: category, priority, when the reply is due, the working minutes left (null once late) and the console link. No text. */
 export interface SupportAlertMailVars {
   category: SupportCategory;
@@ -238,7 +254,12 @@ export interface TemplateVars {
   /** MUT-1374: `due_soon` (under a quarter of the promise left) or `late`. */
   'support-nudge': SupportAlertMailVars & { stage: 'due_soon' | 'late' };
   /** MUT-1246: last week (Monday to Sunday, Jerusalem days) against the week before. */
+  /** To an operator at the start of the working day: threads waiting for a reply, how many are late and P1, and the console link. Counts only. */
+  'support-digest': { waiting: number; late: number; p1: number; link: string };
   'support-weekly': { from: CalendarDay; to: CalendarDay; last: SupportWeeklyNumbers; before: SupportWeeklyNumbers };
+  /** MUT-1245 (ADR-500): to an operator: the call's kind, its time (the desk's clock) and the console link. Never the phone, never a text. */
+  'support-call-booked': SupportCallMailVars;
+  'support-call-reminder': SupportCallMailVars;
   /**
    * MUT-1233 (ADR-159 §5 exception, like `accountant-message`): the issue's words, written by an operator and approved for the
    * month: `subject` is the operator's line (the template adds «פרסומת:» and the month), `headline` the Markdown's first heading
@@ -285,6 +306,8 @@ export interface TemplateVars {
    * accounts/closure.ts deletionDayOf) unless they sign in and keep it.
    */
   'account-closing': { deleteOn: CalendarDay; signInLink: string };
+  /** MUT-846 (ADR-512 override log: a calendar day, never a money date): the shared profile's coverage by its creator ends on `endsOn`. */
+  'coowner-coverage-ending': { profileName: string; endsOn: CalendarDay; signInLink: string };
   /**
    * MUT-414: a passkey was added to the account, named as the Passkeys list names it. No time: the mail goes out as
    * the passkey is added and says so (ADR-159 §5, no dates in mail).
@@ -449,6 +472,12 @@ export interface TemplateVars {
    * by email (the mute token, accountant-messages/mute-token.ts). Reply-To is the accountant's own address.
    */
   'accountant-message': { accountantName: string; lines: string[]; link: string; offLink: string };
+  /**
+   * MUT-1732: to the accountant when a client writes in their conversation. The profile's name and one link to the
+   * conversation; never the text or an amount. `offLink` is the accountant-notices category's mail-off page. No Reply-To:
+   * replies happen in the app.
+   */
+  'client-message': { profileName: string; link: string; offLink: string };
   /**
    * MUT-1435 (epic MUT-1400, ADR-159 §5 override log): to a customer, an issued document as a link to its PDF (no attachment). It
    * names the business, the document's type and its display number (an identifier, never an amount or a date) and how long

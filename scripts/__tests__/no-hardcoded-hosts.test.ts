@@ -24,6 +24,8 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * may name the chosen domain. cimd-document.test.ts pins the literal to the published document.
  */
 const OWN_VALUE_FILES = new Set([
+  // MUT-1455: the web guide tells people the address to open (guides have no host placeholder); change it with config/hosts.json
+  'src/content/guides/use-mtb3a-on-the-web.json',
   'public/.well-known/oauth-client.json',
   'src/services/oauth/oauth-client.ts',
 ]);

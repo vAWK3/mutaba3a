@@ -75,6 +75,29 @@ describe('the three first sign-ins (AC1)', () => {
     expect((await h.store.externalIdentities.findBySubject('MALAFAT', firm!.tenant, 'mal-user-1'))?.userId).toBe(user.id);
   });
 
+  it('MUT-724: a Bookkeeper signs in with Malafat and holds the BOOKKEEPER membership', async () => {
+    const { h, firm, malafat, who } = await malafatSetup();
+    await seat(h, firm!, 'mal-user-1', 'BOOKKEEPER');
+    malafat.state.who = who({ role: 'BOOKKEEPER' });
+    const { fragment } = await roundTrip(h);
+    const step = await read(await exchange(h, fragment.get('result') ?? ''));
+    expect(step).toMatchObject({ state: 'needs_consent', creates: true });
+    const done = await consent(h, { ticket: step.ticket, ...NEW_ACCOUNT });
+    expect(done.status).toBe(200);
+    const user = (await h.store.users.findByEmail('rana@sader.law'))!;
+    expect((await h.store.memberships.find(user.id, firm!.organizationId))?.role).toBe('BOOKKEEPER');
+  });
+
+  it('MUT-724 AC3: userinfo with an unknown role does not sign anyone in', async () => {
+    const { h, firm, malafat, who } = await malafatSetup();
+    await seat(h, firm!, 'mal-user-1');
+    malafat.state.who = who({ role: 'SUPERUSER' as never });
+    const { fragment } = await roundTrip(h);
+    expect(fragment.get('result')).toBeNull();
+    expect(fragment.get('error')).toBeTruthy();
+    expect(await h.store.users.findByEmail('rana@sader.law')).toBeNull();
+  });
+
   it('MUT-596: a web result code works only in the browser that started the sign-in (login CSRF)', async () => {
     const { h, firm, malafat, who } = await malafatSetup();
     await seat(h, firm!, 'mal-user-1');

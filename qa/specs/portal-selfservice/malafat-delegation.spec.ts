@@ -65,7 +65,8 @@ test('A lawyer new to MTB3A signs in with Malafat; the consent creates the accou
     const me = await meOf(page);
     expect(me.profiles.map((p) => p.id)).toContain(person.organizationId);
     await openProfileSheet(page);
-    await expect(youRow(page, OFFICE.name)).toBeVisible();
+    // MUT-1658: each profile row has a gear beside it ("<name> settings"); the profile row carries data-profile-row
+    await expect(page.locator('button[data-profile-row]').filter({ hasText: OFFICE.name })).toBeVisible();
   });
   await step('Open the office, an associate cannot see Home: they land on Spent, which offers a second way to sign in, beside Malafat', async () => {
     await page.goto(`/p/${person.organizationId}`);
@@ -161,7 +162,7 @@ test('A partner invites the office’s accountant from the portal; an associate 
     await firstSignIn(associatePage, associate);
     await grantFeature((await meOf(associatePage)).user.id, 'accountant_access');
     await associatePage.goto(`/p/${associate.organizationId}?profiles=1`);
-    await expect(youRow(associatePage, OFFICE.name)).toBeVisible();
+    await expect(associatePage.locator('button[data-profile-row]').filter({ hasText: OFFICE.name })).toBeVisible();
     await expect(associatePage.getByRole('link', { name: /Share with your accountant/ })).toHaveCount(0);
     await other.close();
   });
@@ -244,11 +245,11 @@ test('The office’s members are managed in Malafat, listed read-only', { tag: '
   const partner = await malafatSeat('PARTNER', 'salma');
   const pending = await malafatSeat('INTERN', 'tariq');
   await firstSignIn(page, partner);
-  await step("On the office's profile, open the profile chip’s sheet", async () => {
-    await page.goto(`/p/${partner.organizationId}?profiles=1`);
+  await step("Open the office's settings page, Members", async () => {
+    await page.goto(`/p/${partner.organizationId}/profiles/${partner.organizationId}/members`);
   });
   await step('Members with their Malafat roles, managed in Malafat, and no controls', async () => {
-    // the members block inside the sheet's «This profile» section (which also has buttons of its own)
+    // the members block (MUT-1657: a section of the profile's settings page)
     const section = page.locator('section.hp-you-members');
     await expect(section.getByText("This office's name and members are managed in Malafat.")).toBeVisible();
     await expect(section.getByText(partner.name)).toBeVisible();

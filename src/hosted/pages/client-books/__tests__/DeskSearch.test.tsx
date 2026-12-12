@@ -57,7 +57,9 @@ describe('the desk search', () => {
     await user.type(screen.getByPlaceholderText('Name, number, ID or phone'), '204');
     await waitFor(() => expect(rowsOf()).toHaveLength(2));
     expect(rowsOf()[1]).toHaveTextContent('أمل للتصميم');
-    expect(within(rowsOf()[1]!).getByTestId('desk-match-hint')).toHaveTextContent('204');
+    // MUT-1631: the number has a column, so its cell is lit and no hint repeats it under the name
+    expect(rowsOf()[1]!.querySelector('mark.hp-desk-hit')).toHaveTextContent('204');
+    expect(within(rowsOf()[1]!).queryByTestId('desk-match-hint')).toBeNull();
   });
 
   it('finds a client by company number, withholding file and ID last four, and says nothing it does not hold', async () => {
@@ -72,7 +74,8 @@ describe('the desk search', () => {
     await user.clear(box);
     await user.type(box, '6782');
     await waitFor(() => expect(rowsOf()[1]).toHaveTextContent('Safa Garage'));
-    expect(within(rowsOf()[1]!).getByTestId('desk-match-hint')).toHaveTextContent('•••••6782');
+    expect(rowsOf()[1]!.querySelector('mark.hp-desk-hit')).toHaveTextContent('•••••6782');
+    expect(within(rowsOf()[1]!).queryByTestId('desk-match-hint')).toBeNull();
   });
 
   it('lets احمد find أحمد, and lights the cell that matched', async () => {

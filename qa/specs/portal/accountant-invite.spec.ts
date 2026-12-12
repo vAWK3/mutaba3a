@@ -209,8 +209,8 @@ test('At a period end the invite offer shows on Home: Not now hides it; I don\'t
     expect(second.momentEvents.find((e) => e.kind === 'answered')).toMatchObject({ answer: 'stop', profileId: OFFICE_A });
   });
 
-  await step('Open Sharing', async () => {
-    await other.goto(`${OFFER_HOME}/you/sharing`);
+  await step('Open the Accountant section', async () => {
+    await other.goto(`${OFFER_HOME}/profiles/${OFFICE_A}/accountant`);
     const row = other.getByTestId('have-accountant-row');
     await expect(row).toBeVisible();
     await expect(row.getByText('Have an accountant now?')).toBeVisible();

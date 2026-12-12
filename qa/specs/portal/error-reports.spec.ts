@@ -96,7 +96,7 @@ test('a save the server refuses shows the error in the form and sends no report'
   await step('Save an income the server refuses (422): the drawer says why and stays open', async () => {
     await drawer.getByLabel('Amount').fill('1,200');
     await drawer.getByRole('button', { name: /More details/ }).click();
-    await drawer.getByLabel('Date').fill('2001-03-04');
+    await drawer.getByRole('textbox', { name: /^Date\b/ }).fill('2001-03-04');
     api.once('POST', /^\/v1\/income$/, apiError(422, 'VALIDATION_FAILED', { reason: 'DATE_INVALID', field: 'occurredOn', bound: 'past' }));
     await drawer.getByRole('button', { name: 'Save income' }).click();
     await expect(drawer.getByText("The date can't be more than ten years ago")).toBeVisible();

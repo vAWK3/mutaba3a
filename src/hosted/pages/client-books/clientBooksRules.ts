@@ -1,6 +1,7 @@
 import { getLocale } from '../../../lib/i18n/core';
 import { foldText } from '../../../lib/text/searchFold';
 import type { Language } from '../../../lib/i18n/types';
+import { parseDocumentKey } from './clientDocumentsRules';
 import type { AccountantClient, AccountantClientWithStats, ActivitySummary, Currency, Entry } from '../../api/client';
 
 /**
@@ -83,11 +84,14 @@ export interface ClientBookSearch {
   receipts?: 'only';
   entry?: string;
   /** MUT-762: the client book's Invoices part (absent: Entries) and the open invoice's id. */
-  view?: 'invoices' | 'payroll';
+  view?: 'invoices' | 'payroll' | 'customers';
   invoice?: string;
   /** MUT-996: the Payroll part's month (`YYYY-MM`) and open employee (a uuid, or `new`). */
   month?: string;
   employee?: string;
+  /** MUT-1451: Entries as a gallery of the client's documents (absent: the table), and the open document (`kind:id`). */
+  layout?: 'gallery';
+  doc?: string;
 }
 
 const PRESETS: readonly Preset[] = ['month', 'quarter', 'year', 'custom'];
@@ -99,6 +103,7 @@ export function parseClientBookSearch(raw: Record<string, unknown>): ClientBookS
   const kind = raw.kind === 'expense' || raw.kind === 'income' ? raw.kind : undefined;
   const entry = typeof raw.entry === 'string' && ENTRY_ID.test(raw.entry) ? raw.entry : undefined;
   const invoice = typeof raw.invoice === 'string' && ENTRY_ID.test(raw.invoice) ? raw.invoice : undefined;
+  const doc = parseDocumentKey(raw.doc);
   return {
     ...(preset ? { preset } : {}),
     ...(isMonth(raw.from) ? { from: raw.from } : {}),
@@ -108,7 +113,10 @@ export function parseClientBookSearch(raw: Record<string, unknown>): ClientBookS
     ...(entry ? { entry } : {}),
     ...(raw.view === 'invoices' ? { view: 'invoices' as const } : {}),
     ...(raw.view === 'invoices' && invoice ? { invoice } : {}),
+    ...(raw.layout === 'gallery' && raw.view === undefined ? { layout: 'gallery' as const } : {}),
+    ...(raw.layout === 'gallery' && raw.view === undefined && doc ? { doc } : {}),
     ...(raw.view === 'payroll' ? { view: 'payroll' as const } : {}),
+    ...(raw.view === 'customers' ? { view: 'customers' as const } : {}),
     ...(raw.view === 'payroll' && typeof raw.month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(raw.month) ? { month: raw.month } : {}),
     ...(raw.view === 'payroll' && typeof raw.employee === 'string' && (raw.employee === 'new' || ENTRY_ID.test(raw.employee)) ? { employee: raw.employee } : {}),
   };

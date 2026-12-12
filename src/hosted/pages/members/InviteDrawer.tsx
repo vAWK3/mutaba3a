@@ -5,6 +5,7 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import type { FirmRole, ProfileMember } from '../../api/client';
 import { trackPortal } from '../../analytics/portalAnalytics';
+import { trackOfficeMemberInvited } from '../../analytics/clientManagerAnalytics';
 import { ErrorIcon } from '../../../components/icons/generated';
 import { Drawer } from '../../components/Drawer';
 import { PlanLimitNotice } from '../../components/PlanLimitNotice';
@@ -26,6 +27,8 @@ const LOOKS_LIKE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export interface InviteDrawerProps {
   profileId: string;
+  /** MUT-1551: the profile is an accountant office (its invites count as `office_member_invited`). */
+  office?: boolean;
   items: readonly ProfileMember[];
   /** Set when the firm's seats are already full: the notice replaces the form. */
   full: PlanLimit | null;
@@ -33,7 +36,7 @@ export interface InviteDrawerProps {
   onClose: () => void;
 }
 
-export function InviteDrawer({ profileId, items, full, onRevokeOne, onClose }: InviteDrawerProps) {
+export function InviteDrawer({ profileId, office, items, full, onRevokeOne, onClose }: InviteDrawerProps) {
   const { t, language } = useLanguage();
   const tp = useTp();
   const ids = useId();
@@ -66,7 +69,8 @@ export function InviteDrawer({ profileId, items, full, onRevokeOne, onClose }: I
       const answer = existing?.invitationId
         ? await resend.mutateAsync(existing.invitationId)
         : await invite.mutateAsync({ email: address, role, locale: language });
-      void trackPortal('member_invited', { role: (existing?.role ?? role).toLowerCase() });
+      if (office) trackOfficeMemberInvited((existing?.role ?? role).toLowerCase());
+      else void trackPortal('member_invited', { role: (existing?.role ?? role).toLowerCase() });
       setSent({ email: address, expiresAt: answer.expiresAt });
     } catch (error) {
       setFailure(memberFailure(error));

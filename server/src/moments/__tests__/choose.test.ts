@@ -56,6 +56,15 @@ describe('chooseMoment', () => {
     expect(choose([cand('gate.terms')], { slot: 'launch' }).moment?.id).toBe('gate.terms');
   });
 
+  it('MUT-1696: a pilot-end sheet shows once per person, on any device; leaving it unseen does not count', () => {
+    for (const id of ['notice.pilot_recap', 'notice.pilot_starter']) {
+      expect(choose([cand(id)]).moment?.id, id).toBe(id);
+      expect(choose([cand(id)], { events: [{ ...shown(id, 2), channel: 'portal' }] }).skipped).toContainEqual({ id, reason: 'done' });
+      expect(choose([cand(id)], { events: [{ ...shown(id, 2), kind: 'answered' }] }).moment, id).toBeNull();
+      expect(choose([cand(id)], { events: [{ ...shown(id, 2), kind: 'suppressed' }] }).moment?.id, id).toBe(id);
+    }
+  });
+
   it('AC4/AC5: a switched-off moment never comes, whatever its class', () => {
     const result = choose([cand('gate.update_forced'), cand('tip.scan')], { switchedOff: new Set(['gate.update_forced', 'tip.scan']) });
     expect(result.moment).toBeNull();

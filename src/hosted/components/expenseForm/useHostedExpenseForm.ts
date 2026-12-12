@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState, type MutableRefObject } from 'react';
 import { useForm, type UseFormReturn } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -187,6 +187,8 @@ export interface HostedExpenseForm {
   picks: ReturnType<typeof usePendingPicks>;
   /** MUT-1420: Not paid yet is a route, not a stored answer: the save makes a bill due on `dueOn`. */
   unpaid: { on: boolean; set: (on: boolean) => void; dueOn: string; setDueOn: (date: string) => void };
+  /** MUT-1031: the vendor a suggestion or the list put in the field, for `expense_recorded.payee_source`. */
+  vendorOrigin: MutableRefObject<{ source: 'suggestion' | 'picked'; name: string } | null>;
 }
 
 export function useHostedExpenseForm({ profileId, timezone, initialValues }: UseHostedExpenseFormOptions): HostedExpenseForm {
@@ -200,6 +202,7 @@ export function useHostedExpenseForm({ profileId, timezone, initialValues }: Use
   const picks = usePendingPicks();
   const [unpaidOn, setUnpaidOn] = useState(false);
   const [dueOn, setDueOn] = useState('');
+  const vendorOrigin = useRef<{ source: 'suggestion' | 'picked'; name: string } | null>(null);
 
   const errorLabels: ExpenseErrorLabels = {
     categoryArchived: t('hosted.expenses.errors.categoryArchived'),
@@ -233,5 +236,5 @@ export function useHostedExpenseForm({ profileId, timezone, initialValues }: Use
 
   // '' = the due date follows the expense's date and the profile's days until the person picks one (`effectiveDueOn`).
   const unpaid = { on: unpaidOn, set: setUnpaidOn, dueOn, setDueOn };
-  return { form, categories, categoriesLoading, labels, errorLabels, clientFlash, picks, unpaid };
+  return { form, categories, categoriesLoading, labels, errorLabels, clientFlash, picks, unpaid, vendorOrigin };
 }

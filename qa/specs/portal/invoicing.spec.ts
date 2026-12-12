@@ -4,7 +4,7 @@ import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import { OFFICE_A, customer, office } from '../../support/portal';
 import { FakeApi, customerSummary, payment, receivable, type DueSeed } from '../../support/portalApi';
-import { openProfileSheet } from '../../support/you';
+import { openOpenProfileSettings, openProfileSheet } from '../../support/you';
 
 /**
  * MUT-646: the invoicing setup (round 3, variant 2): the letterhead is the map of the five steps, each saved on its
@@ -12,9 +12,10 @@ import { openProfileSheet } from '../../support/you';
  */
 const LOGO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../fixtures/invoicing/logo.png');
 const EXTERNAL_PDF = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../fixtures/invoicing/external-invoice.pdf');
-const setupPath = `/p/${OFFICE_A}/you/invoicing`;
+// MUT-1657: Invoicing is a section of the profile's settings page; the old /you/invoicing address redirects to it.
+const setupPath = `/p/${OFFICE_A}/profiles/${OFFICE_A}/invoicing`;
+const oldSetupPath = `/p/${OFFICE_A}/you/invoicing`;
 const C1 = customer(0).id;
-const iso = (text: string) => `⁨${text}⁩`;
 
 const seeded = () =>
   new FakeApi({
@@ -30,12 +31,13 @@ test('set up issuing: three cards, then each step saved on its own until the let
 
   await step('Open the profile chip’s sheet on Nour Studio and choose Invoicing', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
-    await openProfileSheet(page);
+    await openOpenProfileSettings(page);
     const entry = page.getByRole('link', { name: /^Invoicing/ });
     await expect(entry).toContainText('Set up issuing tax invoices and receipts');
     await entry.click();
     await expect(page).toHaveURL(new RegExp(`${setupPath}$`));
-    await expect(page.getByRole('heading', { level: 1, name: `Invoicing · ${iso('Nour Studio')}` })).toBeVisible();
+    await expect(page.getByTestId('profile-page').getByRole('heading', { level: 1, name: 'Nour Studio' })).toBeVisible();
+    await expect(page.getByTestId('profile-page').getByRole('link', { name: /^Invoicing/ })).toHaveAttribute('aria-current', 'page');
   });
 
   await step('The introduction: what is issued, issued documents are final, allocation numbers; Begin setup', async () => {
@@ -55,12 +57,17 @@ test('set up issuing: three cards, then each step saved on its own until the let
     await expect(page.getByLabel('Legal name')).toHaveValue('נור סטודיו בע״מ');
     await expect(page.getByLabel('Address')).toHaveValue('הרמון 12, נצרת');
     await page.getByLabel('City').fill('נצרת');
+    // MUT-1617: a phone or an email is required too; Next waits for it.
+    await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled();
+    await page.getByLabel('Phone').fill('0501234567');
+    await page.getByLabel('Website').fill('nour.example.com');
+    await expect(page.getByRole('button', { name: 'Next' })).toBeEnabled();
     await expect(paper).toContainText('נור סטודיו בע״מ');
     await expect(paper).toContainText('ח.פ. 516123452');
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(region(1)).toHaveAttribute('data-done', 'true');
     const put = api.last('PUT', /^\/v1\/issuer$/);
-    expect(put?.body).toMatchObject({ country: 'IL', vatId: '516123452', legalName: 'נור סטודיו בע״מ', dealerType: 'COMPANY', address: 'הרמון 12, נצרת', city: 'נצרת' });
+    expect(put?.body).toMatchObject({ country: 'IL', vatId: '516123452', legalName: 'נור סטודיו בע״מ', dealerType: 'COMPANY', address: 'הרמון 12, נצרת', city: 'נצרת', phone: '0501234567', website: 'nour.example.com' });
     await expect(page.getByTestId('setup-blocked')).toHaveText('Issuing opens once these are complete: Numbering');
   });
 
@@ -107,7 +114,8 @@ test('set up issuing: three cards, then each step saved on its own until the let
   await step('In Arabic the page reads right to left and the regions are named الخطوة 1 … 5', async () => {
     await api.open(page, setupPath, 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(page.getByRole('heading', { level: 1, name: `الفوترة · ${iso('Nour Studio')}` })).toBeVisible();
+    await expect(page.getByTestId('profile-page').getByRole('heading', { level: 1, name: 'Nour Studio' })).toBeVisible();
+    await expect(page.getByTestId('profile-page').getByRole('link', { name: /^الفوترة/ })).toHaveAttribute('aria-current', 'page');
     for (const [n, title] of [
       [1, 'بيانات المصلحة'],
       [2, 'الشعار'],
@@ -126,18 +134,171 @@ test('only a business profile whose owner issues documents has the way in', { ta
     const off = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')] });
     await off.open(page, `/p/${OFFICE_A}/payments`);
     await openProfileSheet(page);
-    await expect(page.getByRole('link', { name: /Manage profiles/ }).or(page.getByRole('button', { name: /Manage profiles/ }))).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Profiles' }).getByRole('button', { name: /New profile/ })).toBeVisible();
     await expect(page.getByRole('link', { name: /^Invoicing/ })).toHaveCount(0);
   });
 
-  await step("Open the invoicing page's address directly: back to the profile", async () => {
+  await step("Open the invoicing page's old address directly: the profile's page, with no Invoicing row", async () => {
     const off = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')] });
-    await off.open(page, setupPath);
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}$`));
+    await off.open(page, oldSetupPath);
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/profiles/${OFFICE_A}$`));
+    await expect(page.getByTestId('profile-page').getByRole('link', { name: /^Invoicing/ })).toHaveCount(0);
   });
 });
 
 /** MUT-740 (ADR-287): the issuer's country. Israel is the only live pack; any other country saves nothing. */
+const STAMP = LOGO;
+
+test('letterhead style: pick a style and a colour, add a signature and a stamp, the real PDF follows, and the choices are saved', { tag: '@portal.invoicing.letterhead-style' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], invoicing: 'details', documentLook: true });
+  const paper = page.getByTestId('letterhead');
+  const previews = () => api.calls('POST', /^\/v1\/issuing\/letterhead\/preview\/pdf$/);
+
+  await step('Open the invoicing setup and the Defaults step', async () => {
+    await api.open(page, setupPath);
+    await paper.getByRole('button', { name: /^Step 3:/ }).click();
+    await expect(page.getByTestId('letterhead-design')).toBeVisible();
+    await expect(page.getByTestId('letterhead-preview')).toBeVisible();
+  });
+
+  await step('The preview is the real PDF: the first request carries Professional, English and the sample invoice', async () => {
+    await expect.poll(() => previews().length).toBeGreaterThan(0);
+    expect(previews()[0]?.body).toMatchObject({ style: 'PROFESSIONAL', sample: 'TAX_INVOICE' });
+    await expect(page.locator('.hp-pdf canvas').first()).toBeVisible();
+  });
+
+  await step('Choose Modern: its default colour (green) is picked and the preview asks again', async () => {
+    await page.getByTestId('style-modern').click();
+    await expect(page.getByTestId('style-modern')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByTestId('accent-green')).toHaveAttribute('aria-checked', 'true');
+    await expect.poll(() => previews().at(-1)?.body).toMatchObject({ style: 'MODERN' });
+  });
+
+  await step('Choose Wine: the name under Colour says Wine and the preview asks with wine', async () => {
+    await page.getByTestId('accent-wine').click();
+    await expect(page.getByTestId('accent-name')).toHaveText('Wine');
+    await expect.poll(() => previews().at(-1)?.body).toMatchObject({ style: 'MODERN', accent: 'wine' });
+  });
+
+  await step('Turn on the line to sign by hand and type the signer name', async () => {
+    await page.getByRole('switch', { name: 'Line to sign by hand' }).click();
+    await page.getByLabel('Signer name').fill('Dana Levi');
+    await expect.poll(() => previews().at(-1)?.body).toMatchObject({ signLine: true, signerName: 'Dana Levi' });
+  });
+
+  await step('Choose a signature image and a stamp image: each is saved at once', async () => {
+    await page.getByTestId('signature-file').setInputFiles(LOGO);
+    await expect.poll(() => api.last('PUT', /^\/v1\/issuer\/signature$/)).toBeTruthy();
+    await page.getByTestId('stamp-file').setInputFiles(STAMP);
+    await expect.poll(() => api.last('PUT', /^\/v1\/issuer\/stamp$/)).toBeTruthy();
+    await expect(page.getByRole('button', { name: 'Remove stamp' })).toBeVisible();
+  });
+
+  await step('Remove the stamp', async () => {
+    await page.getByRole('button', { name: 'Remove stamp' }).click();
+    await expect.poll(() => api.last('DELETE', /^\/v1\/issuer\/stamp$/)).toBeTruthy();
+    await expect(page.getByRole('button', { name: 'Remove stamp' })).toHaveCount(0);
+  });
+
+  await step('Choose Next: the defaults are saved with the style, colour, hand line and signer name', async () => {
+    await page.getByRole('button', { name: 'Next' }).click();
+    const put = api.last('PUT', /^\/v1\/issuer\/defaults$/);
+    expect(put?.body).toMatchObject({ documentStyle: 'MODERN', accent: 'wine', signLine: true, signerName: 'Dana Levi' });
+  });
+
+  await step('At phone width the preview opens full screen from a tap and closes with Close', async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await paper.getByRole('button', { name: /^Step 3:/ }).click();
+    await page.getByRole('img', { name: /Modern/ }).first().click();
+    await expect(page.getByTestId('letterhead-preview-full')).toBeVisible();
+    await page.getByRole('button', { name: 'Close' }).click();
+    await expect(page.getByTestId('letterhead-preview-full')).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+  });
+});
+
+test('document look: a signature and a stamp, each of the three styles in its default colour, then a Hebrew and an Arabic tax invoice with their PDFs', { tag: '@portal.invoicing.document-look' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1, clientPreference: 'TAX_INVOICE_FIRST', invoicing: 'ready', documentLook: true });
+  const paper = page.getByTestId('letterhead');
+  const lastPreview = () => api.last('POST', /^\/v1\/issuing\/letterhead\/preview\/pdf$/)?.body;
+  const drawer = page.getByRole('dialog', { name: 'Issue a document' });
+
+  await step('Open the invoicing setup and the Defaults step; the real PDF is the preview', async () => {
+    await api.open(page, setupPath);
+    await paper.getByRole('button', { name: /^Step 3:/ }).click();
+    await expect(page.getByTestId('letterhead-design')).toBeVisible();
+    await expect(page.locator('.hp-pdf canvas').first()).toBeVisible();
+  });
+
+  await step('Upload a signature image and a stamp image: each saves at once', async () => {
+    await page.getByTestId('signature-file').setInputFiles(LOGO);
+    await expect.poll(() => api.last('PUT', /^\/v1\/issuer\/signature$/)).toBeTruthy();
+    await page.getByTestId('stamp-file').setInputFiles(LOGO);
+    await expect.poll(() => api.last('PUT', /^\/v1\/issuer\/stamp$/)).toBeTruthy();
+    await expect(page.getByRole('button', { name: 'Remove stamp' })).toBeVisible();
+  });
+
+  const defaults = { PROFESSIONAL: 'blue', MODERN: 'green', MINIMAL: 'graphite' } as const;
+  for (const [style, accent] of Object.entries(defaults)) {
+    await step(`Set the style to ${style.charAt(0) + style.slice(1).toLowerCase()}: its default colour is ${accent} and the preview asks for it`, async () => {
+      await page.getByTestId(`style-${style.toLowerCase()}`).click();
+      await expect(page.getByTestId(`style-${style.toLowerCase()}`)).toHaveAttribute('aria-checked', 'true');
+      await expect(page.getByTestId(`accent-${accent}`)).toHaveAttribute('aria-checked', 'true');
+      await expect.poll(() => api.calls('POST', /^\/v1\/issuing\/letterhead\/preview\/pdf$/).some((c) => (c.body as { style?: string } | undefined)?.style === style)).toBe(true);
+      await expect(page.getByTestId('letterhead-preview').locator('canvas').first()).toBeVisible();
+    });
+  }
+
+  await step('Choose Modern again, choose Hebrew and Next: the defaults are saved', async () => {
+    await page.getByTestId('style-modern').click();
+    await page.getByRole('radio', { name: 'Hebrew' }).click();
+    await page.getByRole('button', { name: 'Next' }).click();
+    expect(api.last('PUT', /^\/v1\/issuer\/defaults$/)?.body).toMatchObject({ documentStyle: 'MODERN', defaultLanguage: 'he' });
+  });
+
+  await step('Issue a tax invoice in Hebrew and open its PDF', async () => {
+    await page.goto(`/p/${OFFICE_A}/documents/issued`);
+    await page.getByTestId('issue-open').click();
+    await drawer.getByLabel('Client').fill('Client 1');
+    await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
+    await drawer.getByLabel('Description').fill('Flutter development, sprint 3');
+    await drawer.getByLabel('Quantity').fill('40');
+    await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('450');
+    await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
+    await expect(page.getByTestId('issued-doc-title')).toBeVisible();
+    expect(api.last('POST', /^\/v1\/issued-documents$/)?.body).toMatchObject({ docType: 'TAX_INVOICE' });
+    const popup = page.waitForEvent('popup');
+    await page.getByRole('button', { name: 'View the PDF' }).click();
+    const tab = await popup;
+    await expect(tab.locator('iframe')).toHaveAttribute('src', /^blob:/);
+    expect(api.last('GET', /^\/v1\/issued-documents\/[^/]+\/pdf$/)).toBeTruthy();
+    await tab.close();
+  });
+
+  await step('Choose Arabic in the setup, save, issue a second tax invoice and open its PDF', async () => {
+    await page.goto(setupPath);
+    await paper.getByRole('button', { name: /^Step 3:/ }).click();
+    await page.getByRole('radio', { name: 'Arabic' }).click();
+    await expect.poll(() => lastPreview()).toMatchObject({ language: 'ar' });
+    await page.getByRole('button', { name: 'Next' }).click();
+    expect(api.last('PUT', /^\/v1\/issuer\/defaults$/)?.body).toMatchObject({ defaultLanguage: 'ar' });
+    await page.goto(`/p/${OFFICE_A}/documents/issued`);
+    await page.getByTestId('issue-open').click();
+    await drawer.getByLabel('Client').fill('Client 1');
+    await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
+    await drawer.getByLabel('Description').fill('Hosting');
+    await drawer.getByLabel('Quantity').fill('1');
+    await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('1300');
+    await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
+    await expect(page.getByTestId('issued-doc-title')).toContainText('Tax invoice 2');
+    const popup = page.waitForEvent('popup');
+    await page.getByRole('button', { name: 'View the PDF' }).click();
+    const tab = await popup;
+    await expect(tab.locator('iframe')).toHaveAttribute('src', /^blob:/);
+    await tab.close();
+  });
+});
+
 test('choosing a country whose invoicing is not available yet shows why and saves nothing', { tag: '@portal.invoicing.country-not-live' }, async ({ page, step }) => {
   const api = seeded();
 
@@ -154,9 +315,13 @@ test('choosing a country whose invoicing is not available yet shows why and save
     expect(api.last('PUT', /^\/v1\/issuer$/)).toBeFalsy();
   });
 
-  await step('Choose Israel again: the notice goes and Next is on', async () => {
+  await step('Choose Israel again: the notice goes (Next then waits only for the details)', async () => {
     await page.getByLabel('Country').selectOption('IL');
     await expect(page.getByTestId('country-not-live')).toHaveCount(0);
+    // MUT-1617: Next also waits for the address, the city and a phone or an email, so give it those.
+    await page.getByLabel('Address').fill('הרמון 12, נצרת');
+    await page.getByLabel('City').fill('נצרת');
+    await page.getByLabel('Phone').fill('0501234567');
     await expect(page.getByRole('button', { name: 'Next' })).toBeEnabled();
   });
 });
@@ -200,7 +365,7 @@ test('issue a tax invoice: client, lines, live totals, then the document with it
 
   await step('Choose Client 1, describe two lines; the totals come from the server as they are typed', async () => {
     await drawer.getByLabel('Client').fill('Client 1');
-    await page.getByRole('option', { name: /Client 1/ }).click();
+    await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
     await drawer.getByLabel('Description').fill('Flutter development, sprint 3');
     await drawer.getByLabel('Quantity').fill('40');
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('450');
@@ -276,7 +441,7 @@ test('a payment request: issued as PR-0001, settled by two invoice-receipts, and
     await api.open(page, `/p/${OFFICE_A}/documents/issued`);
     await page.getByTestId('issue-open').click();
     await drawer.getByLabel('Client').fill('Client 1');
-    await page.getByRole('option', { name: /Client 1/ }).click();
+    await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
     await drawer.getByRole('radio', { name: 'Payment request' }).click();
     await expect(drawer.getByTestId('issue-payment-request-note')).toContainText('Not a tax document');
     await drawer.getByLabel('Description').fill('Website, phase 2');
@@ -300,7 +465,7 @@ test('a payment request: issued as PR-0001, settled by two invoice-receipts, and
     expect(api.last('POST', /^\/v1\/issued-documents$/)?.body).toMatchObject({ docType: 'TAX_INVOICE_RECEIPT', appliesToDocumentId: expect.any(String), payment: { method: 'BANK' } });
     await page.getByRole('link', { name: 'Issued documents' }).click();
     await page.getByRole('link', { name: /Payment request PR-0001/ }).click();
-    await expect(page.getByTestId('issued-status')).toHaveText('Partly paid');
+    await expect(page.getByTestId('issued-panel').getByTestId('issued-status')).toHaveText('Partly paid');
     await expect(page.getByTestId('payment-request-block')).toContainText('Tax invoice-receipt 1');
   });
 
@@ -314,15 +479,16 @@ test('a payment request: issued as PR-0001, settled by two invoice-receipts, and
     await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
     await page.getByRole('link', { name: 'Issued documents' }).click();
     await page.getByRole('link', { name: /Payment request PR-0001/ }).click();
-    await expect(page.getByTestId('issued-status')).toHaveText('Settled');
+    await expect(page.getByTestId('issued-panel').getByTestId('issued-status')).toHaveText('Paid');
     await expect(page.getByTestId('payment-request-pay')).toHaveCount(0);
   });
 
   await step('AC5 Another request, cancelled with a reason: Cancelled, CX-0001, and the list says so', async () => {
-    await page.getByRole('link', { name: 'Issued documents' }).click();
+    // MUT-1653: PR-0001 is open in the side panel over the list; close it to issue another
+    await page.getByRole('dialog', { name: 'Payment request PR-0001' }).getByRole('button', { name: 'Close' }).click();
     await page.getByTestId('issue-open').click();
     await drawer.getByLabel('Client').fill('Client 1');
-    await page.getByRole('option', { name: /Client 1/ }).click();
+    await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
     await drawer.getByRole('radio', { name: 'Payment request' }).click();
     await drawer.getByLabel('Description').fill('Sent twice');
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('500');
@@ -331,6 +497,7 @@ test('a payment request: issued as PR-0001, settled by two invoice-receipts, and
     await page.getByTestId('payment-request-cancel').click();
     await page.getByLabel('Reason (optional)').fill('sent twice');
     await page.getByTestId('payment-request-cancel-confirm').click();
+    // PR-0002 opens on its own page after issuing (no side panel there)
     await expect(page.getByTestId('issued-status')).toHaveText('Cancelled');
     await expect(page.getByTestId('payment-request-cancelled')).toContainText('CX-0001');
     expect(api.last('POST', /\/cancel$/)?.body).toMatchObject({ reason: 'sent twice' });
@@ -367,6 +534,38 @@ test('issuing waits for the setup; a client page issues for that client', { tag:
     const off = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1 });
     await off.open(page, `/p/${OFFICE_A}/documents`);
     await expect(page.getByRole('link', { name: 'Issued' })).toHaveCount(0);
+  });
+});
+
+test('a profile missing its phone and email is stopped at issue; the Details step flags the field; once filled the document is issued', { tag: '@portal.invoicing.issue-gate-details' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1, clientPreference: 'TAX_INVOICE_FIRST', invoicing: 'ready-no-contact' });
+  const drawer = page.getByRole('dialog', { name: 'Issue a document' });
+
+  await step('Issue a document: the drawer says Business details are incomplete and links to the setup', async () => {
+    await api.open(page, `/p/${OFFICE_A}/documents/issued`);
+    await page.getByTestId('issue-open').click();
+    await expect(page.getByTestId('issue-blocked')).toContainText('Business details');
+    await drawer.getByRole('link', { name: 'Open the invoicing setup' }).click();
+  });
+
+  await step('The Details step opens with the phone-or-email line flagged and Next disabled', async () => {
+    await expect(page.getByRole('heading', { level: 2, name: 'Business details' })).toBeVisible();
+    await expect(page.getByTestId('details-contact-required')).toHaveAttribute('role', 'alert');
+    await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled();
+  });
+
+  await step('Fill the phone; Next saves and issuing opens', async () => {
+    await page.getByLabel('Phone').fill('0501234567');
+    await page.getByRole('button', { name: 'Next' }).click();
+    expect(api.last('PUT', /^\/v1\/issuer$/)?.body).toMatchObject({ phone: '0501234567' });
+    await expect(page.getByTestId('setup-ready')).toBeVisible();
+  });
+
+  await step('Issue a document again: the drawer is the form, not the block', async () => {
+    await page.goto(`/p/${OFFICE_A}/documents/issued`);
+    await page.getByTestId('issue-open').click();
+    await expect(page.getByTestId('issue-blocked')).toHaveCount(0);
+    await expect(drawer.getByRole('button', { name: /^Issue / })).toBeVisible();
   });
 });
 
@@ -551,7 +750,7 @@ test('download the uniform file (מבנה אחיד) for this year: the zip, and 
     await page.getByTestId('issue-open').click();
     await expect(drawer).toBeVisible();
     await drawer.getByLabel('Client').fill('Client 1');
-    await page.getByRole('option', { name: /Client 1/ }).click();
+    await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
     await drawer.getByLabel('Description').fill('Flutter development, sprint 3');
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('450');
     await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
@@ -562,13 +761,13 @@ test('download the uniform file (מבנה אחיד) for this year: the zip, and 
     await api.open(page, setupPath);
     await expect(card).toBeVisible();
     await expect(card.getByRole('radio', { name: 'Last year' })).toBeChecked();
-    await expect(card.getByLabel('From')).toBeDisabled();
+    await expect(card.getByRole('textbox', { name: /^From\b/ })).toBeDisabled();
   });
 
   await step('Choose Other dates and put To before From: it is refused in place and nothing downloads', async () => {
     await card.getByRole('radio', { name: 'Other dates' }).click();
-    await card.getByLabel('From').fill('2026-12-01');
-    await card.getByLabel('To').fill('2026-11-01');
+    await card.getByRole('textbox', { name: /^From\b/ }).fill('2026-12-01');
+    await card.getByRole('textbox', { name: /^To\b/ }).fill('2026-11-01');
     await expect(card.getByText('“To” comes before “From”.')).toBeVisible();
     await expect(card.getByRole('button', { name: 'Download the file' })).toBeDisabled();
     expect(api.last('GET', /^\/v1\/issuing\/uniform-file$/)).toBeFalsy();
@@ -781,7 +980,7 @@ async function issueThousand(page: import('@playwright/test').Page, api: FakeApi
   await api.open(page, `/p/${OFFICE_A}/documents/issued`);
   await page.getByTestId('issue-open').click();
   await drawer.getByLabel('Client').fill('Client 1');
-  await page.getByRole('option', { name: /Client 1/ }).click();
+  await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
   await drawer.getByRole('radio', { name: docType, exact: true }).click();
   await drawer.getByLabel('Description').fill('Website build');
   await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('1000');
@@ -892,7 +1091,7 @@ test('credit notes on one document never add up to more than it; the refusal say
   });
 });
 
-test('a number requested by hand is entered before issuing; the invoice number is a preview, never held (MUT-711)', { tag: '@portal.invoicing.manual-allocation' }, async ({ page, step }) => {
+test('a number requested by hand is entered before issuing; the invoice number is a preview, never held; ₪5,000 is the boundary (MUT-711, MUT-1642)', { tag: '@portal.invoicing.manual-allocation' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1, invoicing: 'ready', manualAllocation: true });
   const drawer = page.getByRole('dialog', { name: 'Issue a document' });
   const panel = drawer.getByTestId('issue-allocation');
@@ -902,7 +1101,7 @@ test('a number requested by hand is entered before issuing; the invoice number i
     await api.open(page, `/p/${OFFICE_A}/documents/issued`);
     await page.getByTestId('issue-open').click();
     await drawer.getByLabel('Client').fill('Client 1');
-    await page.getByRole('option', { name: /Client 1/ }).click();
+    await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
     await drawer.getByLabel('Description').fill('Annual retainer');
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('6000');
     await expect(panel.getByRole('heading', { name: 'This invoice needs an allocation number' })).toBeVisible();
@@ -914,6 +1113,19 @@ test('a number requested by hand is entered before issuing; the invoice number i
     await expect(panel.getByTestId('issue-allocation-link')).toHaveAttribute('href', /gov\.il/);
     await expect(panel.getByRole('button', { name: 'change the amount' })).toBeVisible();
     await expect(page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])'))).toBeDisabled();
+  });
+
+  await step('MUT-1642 The boundary is ₪5,000 before VAT: 4,999 has no allocation step; 5,000 asks for the number and says automatic numbers are coming, with no connect guide', async () => {
+    const price = drawer.getByRole('textbox', { name: 'Price', exact: true });
+    await price.fill('4999');
+    await expect(panel).toHaveCount(0);
+    await price.fill('5000');
+    await expect(panel.getByTestId('issue-allocation-net')).toContainText('5,000.00');
+    await expect(panel.getByTestId('issue-allocation-automatic-soon')).toContainText('Allocation numbers will come automatically soon');
+    await expect(panel.getByRole('button', { name: 'How to connect' })).toHaveCount(0);
+    await expect(panel.getByTestId('issue-allocation-link')).toBeVisible();
+    await price.fill('6000');
+    await expect(panel.getByTestId('issue-allocation-net')).toContainText('6,000.00');
   });
 
   await step('AC2 A malformed number keeps Issue disabled; nine digits (with dashes) enable it', async () => {
@@ -947,12 +1159,19 @@ test('a number requested by hand is entered before issuing; the invoice number i
     await page.getByTestId('issue-open').click();
     const ar = page.getByRole('dialog', { name: 'إصدار مستند' });
     await ar.getByLabel('الزبون').fill('Client 1');
-    await page.getByRole('option', { name: /Client 1/ }).click();
+    await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
     await ar.getByLabel('الوصف').fill('Annual retainer');
     await ar.getByRole('textbox', { name: 'السعر', exact: true }).fill('6000');
     await expect(ar.getByTestId('issue-allocation').getByRole('heading', { name: 'تحتاج هذه الفاتورة إلى رقم تخصيص' })).toBeVisible();
+    await expect(ar.getByTestId('issue-allocation-automatic-soon')).toContainText('ستصلك أرقام التخصيص تلقائيًا قريبًا');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expectNoHorizontalOverflow(page);
+  });
+
+  await step('MUT-1642 The setup\'s Tax Authority step offers no Connect while the server has no connection', async () => {
+    await api.open(page, `${setupPath}?taxAuthority=`);
+    await expect(page.getByTestId('tax-authority-soon')).toBeVisible();
+    await expect(page.getByTestId('tax-authority-connect')).toHaveCount(0);
   });
 });
 
@@ -995,7 +1214,7 @@ test('saving a shekel income while the setup is incomplete says Finish setting u
 
   await step('AC1 Set up opens the invoicing setup at the first missing step: Numbering', async () => {
     await toast.getByRole('button', { name: 'Set up' }).click();
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/you/invoicing\\?step=numbering`));
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/profiles/${OFFICE_A}/invoicing\\?step=numbering`));
     await expect(page.getByRole('heading', { level: 2, name: 'Numbering' })).toBeVisible();
   });
 
@@ -1139,7 +1358,7 @@ const issueSixThousand = async (page: import('@playwright/test').Page, language:
   const drawer = page.getByRole('dialog', { name: language === 'ar' ? 'إصدار مستند' : 'Issue a document' });
   await page.getByTestId('issue-open').click();
   await drawer.getByLabel(language === 'ar' ? 'الزبون' : 'Client').fill('Client 1');
-  await page.getByRole('option', { name: /Client 1/ }).click();
+  await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
   await drawer.getByLabel(language === 'ar' ? 'الوصف' : 'Description').fill('Annual retainer');
   await drawer.getByRole('textbox', { name: language === 'ar' ? 'السعر' : 'Price', exact: true }).fill('6000');
   return drawer;
@@ -1275,7 +1494,7 @@ test('turning on «I issue my invoices in another program» hides To issue and e
 
   await step('Open the profile chip’s sheet › Invoicing and turn on «I issue my invoices in another program»', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
-    await openProfileSheet(page);
+    await openOpenProfileSettings(page);
     await page.getByRole('link', { name: /^Invoicing/ }).click();
     await expect(page).toHaveURL(new RegExp(`${setupPath}$`));
     const toggle = page.getByRole('switch', { name: ELSEWHERE_TOGGLE });
@@ -1362,7 +1581,7 @@ test('the (i) beside «I issue my invoices in another program» in Invoices sett
   const info = page.getByRole('button', { name: 'What does this mean?' });
   await step('Open the profile chip’s sheet › Invoicing', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
-    await openProfileSheet(page);
+    await openOpenProfileSettings(page);
     await page.getByRole('link', { name: /^Invoicing/ }).click();
     await expect(page).toHaveURL(new RegExp(`${setupPath}$`));
   });
@@ -1400,7 +1619,7 @@ async function openIssue(page: import('@playwright/test').Page, api: FakeApi) {
   await page.getByTestId('issue-open').click();
   const drawer = issueDrawer(page);
   await drawer.getByLabel('Client').fill('Client 1');
-  await page.getByRole('option', { name: /Client 1/ }).click();
+  await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
   await drawer.getByLabel('Description').fill('Flutter development');
   await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('450');
   return drawer;
@@ -1413,7 +1632,7 @@ test('the transfer line starts with the printed account in full, sent with the p
   let drawer: Awaited<ReturnType<typeof openIssue>>;
   await step('Open Issue a document and fill a client and a line', async () => {
     drawer = await openIssue(page, api);
-    await expect(drawer.getByText('532 · 284417')).toBeVisible();
+    await expect(drawer.getByText('Transfer details · Hapoalim 12 532 · 284417')).toBeVisible();
   });
   await step('Press Issue: the transfer carries the printed account', async () => {
     await pressIssue(page);
@@ -1571,8 +1790,8 @@ test('a bookkeeper picks or removes the account and types another’s number, wi
 test('Style and defaults asks no payment terms and no bank box, and the preview has no bank line', { tag: '@portal.invoicing.defaults-no-terms-bank' }, async ({ page, step }) => {
   const api = transferWorld();
   await step('Open the profile chip’s sheet › Invoicing › Style and defaults', async () => {
-    await api.open(page, `/p/${OFFICE_A}/you/invoicing`);
-    await page.getByRole('heading', { level: 2, name: 'Style and defaults' }).click();
+    await api.open(page, setupPath);
+    await page.getByRole('button', { name: /^Step 3:/ }).click();
   });
   await step('No payment terms and no bank details field', async () => {
     await expect(page.getByLabel('Payment terms, in days')).toHaveCount(0);

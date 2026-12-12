@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { reviewItem } from '../../pages/__tests__/reviewFixtures';
-import { actionOf, chipOf, directionOfView, groupReview, isConfirmable, reviewPathOf } from '../reviewRows';
+import { actionOf, afterConfirm, chipOf, directionOfView, groupReview, isConfirmable, orderReview, placeInWalk, reviewPathOf, walkTo } from '../reviewRows';
 
 /** MUT-1491: the To review row model. */
 describe('To review rows', () => {
@@ -44,5 +44,36 @@ describe('To review rows', () => {
     expect(directionOfView('income')).toBe('IN');
     expect(directionOfView('expenses')).toBe('OUT');
     expect(directionOfView('all')).toBeUndefined();
+  });
+});
+
+/** MUT-1630: the review drawer walks the list in the order the page shows it. */
+describe('The review drawer walk', () => {
+  const a = reviewItem({ id: 'receipt:a' });
+  const q = reviewItem({ id: 'invoice:q', direction: 'UNKNOWN', missing: ['DIRECTION'] });
+  const b = reviewItem({ id: 'receipt:b' });
+  const list = [a, q, b];
+
+  it('walks in the list\'s order, the question first', () => {
+    expect(orderReview(list).map((i) => i.id)).toEqual(['invoice:q', 'receipt:a', 'receipt:b']);
+    expect(walkTo(list, 'invoice:q', 1)?.id).toBe('receipt:a');
+    expect(walkTo(list, 'receipt:b', -1)?.id).toBe('receipt:a');
+  });
+
+  it('stops at both ends and for an item that is not in the list', () => {
+    expect(walkTo(list, 'invoice:q', -1)).toBeNull();
+    expect(walkTo(list, 'receipt:b', 1)).toBeNull();
+    expect(walkTo(list, 'receipt:gone', 1)).toBeNull();
+  });
+
+  it('says "i of n"', () => {
+    expect(placeInWalk(list, 'receipt:a')).toEqual({ index: 2, total: 3 });
+    expect(placeInWalk(list, 'receipt:gone')).toBeNull();
+  });
+
+  it('after Confirm moves to the next item, the previous one at the end, and nothing when it was the only one', () => {
+    expect(afterConfirm(list, 'receipt:a')?.id).toBe('receipt:b');
+    expect(afterConfirm(list, 'receipt:b')?.id).toBe('receipt:a');
+    expect(afterConfirm([a], 'receipt:a')).toBeNull();
   });
 });

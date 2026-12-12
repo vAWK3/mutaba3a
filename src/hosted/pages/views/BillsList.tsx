@@ -4,6 +4,8 @@ import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
 import type { Bill, Currency, HostedProfile, PayablesSummary } from '../../api/client';
 import { BillStatusBadge } from '../../components/BillStatusBadge';
+import { EmptyGuide } from '../../components/emptyGuide/EmptyGuide';
+import type { EmptyGuideState } from '../../components/emptyGuide/useEmptyGuide';
 import { BillDrawer } from '../../components/bills/BillDrawer';
 import { NewBillDrawer } from '../../components/bills/NewBillDrawer';
 import { Scene } from '../../components/Scene';
@@ -112,6 +114,8 @@ function BillsList({ profile, search, setSearch }: BillsPageProps & { profile: H
     </Button>
   ) : null;
   const filter: BillFilter = search.status ?? 'open';
+  // MUT-1455: the empty page's guide row (MUT-1432). `empty` only for the unfiltered open list, loaded and empty, where the person can add a bill.
+  const guideState: EmptyGuideState = !rows || list.isPending || list.isError ? 'unknown' : rows.length > 0 ? 'data' : filter === 'open' && !hasSupplierDate(search) && !search.currency && canWrite ? 'empty' : 'unknown';
   const currencies = payables.data?.currencies.map((b) => b.currency) ?? [];
 
   return (
@@ -146,6 +150,7 @@ function BillsList({ profile, search, setSearch }: BillsPageProps & { profile: H
           </>
         )}
       </QueryView>
+      <EmptyGuide page="bills" state={guideState} />
       {search.newBill && canWrite && <NewBillDrawer profile={profile} onClose={closeDrawer} onCreated={(id) => patch({ newBill: undefined, bill: id, billPane: undefined })} />}
       {search.bill && (
         <BillDrawer

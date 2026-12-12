@@ -16,12 +16,16 @@ import type { SupportChannel, SupportThreadRecord } from '../support/records.js'
 import type { SupportNotifier } from '../support/notify.js';
 import { mayOpenThread, type SupportLimiters } from '../support/limits.js';
 import { openThread, personWrites, type SupportEvents } from '../support/service.js';
+import { callOn, pickCall } from '../support/calls.js';
 import { namesById, personListItem, personThreadView, staffIdsOf } from '../support/views.js';
+import { isRequester } from '../support/kinds/support.js';
 import { publicInviteGuard } from './invite-shared.js';
 import { PERSON } from './security.js';
 import {
   CreateSupportThreadRequestSchema,
   PersonSupportThreadListSchema,
+  PersonSupportCallParamSchema,
+  PersonSupportCallPickRequestSchema,
   PersonSupportThreadSchema,
   PublicSupportRequestSchema,
   PublicSupportResponseSchema,
@@ -38,6 +42,7 @@ import {
  *   POST /v1/support/threads/{id}/messages   write on it (reopens it with a new reply-by when it was not open)
  *   POST /v1/support/threads/{id}/seen       I read the latest reply
  *   POST /v1/support/public                  signed out: email + Turnstile + ip limit; answers only "received"
+ *   POST /v1/support/threads/{id}/calls/{callId}/pick   MUT-1245: pick one of the offered callback times and confirm a phone
  *
  * Someone else's thread answers 404, never 403. All of it answers 404 while SUPPORT_DESK_ENABLED is off (the default);
  * the operator's routes stay on (operator-support.ts). The portal's local mode registers none of these: its Ask calls
@@ -50,6 +55,7 @@ export const SUPPORT_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new 
   'POST /v1/support/threads/:id/messages',
   'POST /v1/support/threads/:id/seen',
   'POST /v1/support/public',
+  'POST /v1/support/threads/:id/calls/:callId/pick',
 ]);
 
 /** At most this many signed-out asks per ip per hour. */
@@ -71,8 +77,9 @@ export interface SupportRouteOptions {
   turnstile: TurnstileVerifier;
   publicLimiter: RateLimiter;
   events: SupportEvents;
-  /** MUT-1374: the acknowledgement mail and the P1 alert, after a thread opens. */
+  /** MUT-1374: the acknowledgement mail and the P1 alert, after a thread opens. MUT-1245: and the operators' alert when the person books a call. */
   notifier: SupportNotifier;
+
   /** MUT-1511: the person's new-thread cap (shared with mail). */
   limits: Pick<SupportLimiters, 'personHour' | 'personDay'>;
 }
@@ -112,15 +119,16 @@ export function supportRoutes(options: SupportRouteOptions): OpenAPIHono<AppEnv>
 
   /** One of the caller's threads, or 404 (someone else's looks exactly like one that doesn't exist). */
   async function ownThread(c: Context<AppEnv>, id: string): Promise<SupportThreadRecord> {
+    // MUT-1711 (ADR-508): the support kind's policy (kinds/support.ts); getThread reads `kind = support` only.
     const thread = await store.support.getThread(id);
-    if (!thread || thread.userId === null || thread.userId !== c.get('identity').user.id) throw new ApiError('NOT_FOUND', 'Not found');
+    if (!thread || !isRequester(thread, c.get('identity').user.id)) throw new ApiError('NOT_FOUND', 'Not found');
     return thread;
   }
 
-  async function personView(thread: SupportThreadRecord) {
-    const [messages, settings] = await Promise.all([store.support.messages(thread.id, { includeNotes: false }), store.support.settings()]);
+  async function personView(c: Context<AppEnv>, thread: SupportThreadRecord) {
+    const [messages, settings, calls] = await Promise.all([store.support.messages(thread.id, { includeNotes: false }), store.support.settings(), store.support.callsOf(thread.id)]);
     const names = settings.replyName === 'team' ? new Map<string, string>() : namesById(await store.support.staffNames(staffIdsOf(messages)), settings);
-    return personThreadView(thread, messages, names, settings.replyName);
+    return personThreadView(thread, messages, names, settings.replyName, { list: calls, accountPhone: c.get('identity').user.phone ?? null });
   }
 
   app.openapi(
@@ -167,7 +175,7 @@ export function supportRoutes(options: SupportRouteOptions): OpenAPIHono<AppEnv>
         now,
       });
       await options.notifier.opened(thread, { origin: setupLinkOrigin(options.settings.portalOrigin, c.req.url), now });
-      return c.json(await personView(thread), 201);
+      return c.json(await personView(c, thread), 201);
     },
   );
 
@@ -215,7 +223,7 @@ export function supportRoutes(options: SupportRouteOptions): OpenAPIHono<AppEnv>
         404: errorResponse('Not found'),
       },
     }),
-    async (c) => c.json(await personView(await ownThread(c, c.req.valid('param').id)), 200),
+    async (c) => c.json(await personView(c, await ownThread(c, c.req.valid('param').id)), 200),
   );
 
   app.openapi(
@@ -238,7 +246,7 @@ export function supportRoutes(options: SupportRouteOptions): OpenAPIHono<AppEnv>
     async (c) => {
       const thread = await ownThread(c, c.req.valid('param').id);
       const result = await personWrites(store, thread, { userId: c.get('identity').user.id, body: c.req.valid('json').body, now: c.get('now')() });
-      return c.json(await personView(result.thread), 201);
+      return c.json(await personView(c, result.thread), 201);
     },
   );
 
@@ -259,6 +267,39 @@ export function supportRoutes(options: SupportRouteOptions): OpenAPIHono<AppEnv>
       const now = c.get('now')();
       await store.support.updateThread(thread.id, { personSeenAt: now }, now);
       return c.body(null, 204);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/support/threads/{id}/calls/{callId}/pick',
+      tags: ['Support'],
+      summary: 'Pick a time for the call the team offered, and confirm my number (MUT-1245)',
+      description:
+        'For a callback offer: `slotAt` must be one of its times, still ahead (409 CONFLICT, details.reason call_not_offered, slot_not_offered or slot_passed otherwise). The pick is the booking; the team is told at once (the time only, never the number). ' +
+        '`phone` with its country code (422 otherwise). Someone else’s thread or call answers 404. 404 while the support desk is off. Additive since 1.366.0-mut1245.',
+      security: PERSON,
+      middleware: [on] as const,
+      request: { params: PersonSupportCallParamSchema, body: jsonBody(PersonSupportCallPickRequestSchema) },
+      responses: {
+        200: { description: 'The thread', content: { 'application/json': { schema: PersonSupportThreadSchema } } },
+        401: errorResponse('No valid session'),
+        404: errorResponse('Not found'),
+        409: errorResponse('CONFLICT'),
+        422: errorResponse('VALIDATION_FAILED'),
+      },
+    }),
+    async (c) => {
+      const { id, callId } = c.req.valid('param');
+      const thread = await ownThread(c, id);
+      const call = await callOn(store, thread, callId);
+      const { slotAt, phone } = c.req.valid('json');
+      const now = c.get('now')();
+      const booked = await pickCall(store, events, call, { slotAt: new Date(slotAt), phone, now });
+      // The notifier works over the unguarded store (app.ts): the operators it tells are never the person's to list.
+      await options.notifier.callBooked(thread, booked, { origin: setupLinkOrigin(options.settings.portalOrigin, c.req.url), now });
+      return c.json(await personView(c, thread), 200);
     },
   );
 

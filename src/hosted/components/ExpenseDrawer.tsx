@@ -22,11 +22,16 @@ import { ApiError, apiErrorReason, type CreateExpenseRequest, type Currency, typ
 import { HOSTED_CURRENCIES } from '../format/currencies';
 import { BrandLoader } from '../../components/brand/BrandLoader';
 import { trackPortal } from '../analytics/portalAnalytics';
+import { payeeSourceOf } from '../analytics/vendorSuggestions';
 import { InGroupsLine } from './groups/InGroupsLine';
 import { createExpenseBody, updateExpenseAllocationNumber, updateExpenseMoney, updateExpenseVat, useHostedExpenseForm, vatValuesOf, type HostedExpenseFormValues } from './expenseForm/useHostedExpenseForm';
 import { HostedExpenseFields } from './expenseForm/HostedExpenseFields';
 import { PostedByBillNote } from './bills/PostedByBillNote';
 import { ClosedMonthNotice } from './ClosedMonthNotice';
+import { OfficeReopenNotice } from './OfficeReopenNotice';
+import { OfficeWroteMark } from './OfficeWroteMark';
+import { officeWriterText, officeWroteWhen } from './officeWriterText';
+import { writerOf } from '../pages/client-books/clientBookWriteRules';
 import { closedMonthOf } from '../data/closeRules';
 import { useMeOrNull, useOptionalProfile } from '../session/me';
 import { billingGateOf } from '../data/trialPrompt';
@@ -74,7 +79,7 @@ export interface ExpenseDrawerProps {
    * same drawer uploads them there. Without it, the new-expense drawer offers no receipts.
    */
   onCreated?: (expenseId: string) => void;
-  /** MUT-302: the profile is a firm (`profile.firm`), so the form shows the VAT row and saves its VAT. */
+  /** MUT-302, MUT-960: a business profile (`profile.business`), so the form shows the VAT row and saves its VAT. */
   firm?: boolean;
   /** MUT-1419: the person already chose Type it on the empty page's ways, so the drawer opens on its form, not on the ways again. */
   startTyping?: boolean;
@@ -89,6 +94,8 @@ export interface ExpenseDrawerProps {
   submitter?: boolean;
   /** MUT-307: the firm requires approval, so a submitter's approved row opens to be read only (§4.2 own). */
   approvalOn?: boolean;
+  /** MUT-1728: an accountant's office writing in a client's book: a closed month offers «Reopen {month}» (decision #8). */
+  officeReopen?: boolean;
 }
 
 /** A new expense's currency (MUT-319): the profile's, when the drawer offers it, else USD (as the income drawer's). */
@@ -96,7 +103,7 @@ function newExpenseCurrency(profileCurrency: Currency | undefined): Currency {
   return profileCurrency && (HOSTED_CURRENCIES as readonly string[]).includes(profileCurrency) ? profileCurrency : 'USD';
 }
 
-export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, onDeleted, canAddClient = false, readOnly = false, onCreated, firm = false, startTyping = false, defaultCurrency, onMove, submitter = false, approvalOn = false }: ExpenseDrawerProps) {
+export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, onDeleted, canAddClient = false, readOnly = false, onCreated, firm = false, startTyping = false, defaultCurrency, onMove, submitter = false, approvalOn = false, officeReopen = false }: ExpenseDrawerProps) {
   // After-save feedback (R1 via HP1, MUT-91): always from the drawer, the one
   // place that knows a save happened (ADR-057 §4). Delete marks nothing.
   const markSaved = (id: string, confirmed = false) => useSavedFlashStore.getState().markSaved({ kind: 'expense', ids: [id], profileId, ...(confirmed ? { confirmed } : {}) });
@@ -117,7 +124,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
 
   // MUT-319: a new expense opens in the profile's currency; an edit refills from the expense, its own currency kept.
   const expenseForm = useHostedExpenseForm({ profileId, timezone, initialValues: mode === 'create' ? { currency: newExpenseCurrency(defaultCurrency) } : undefined });
-  const { form, categoriesLoading, errorLabels, picks, unpaid } = expenseForm;
+  const { form, categoriesLoading, errorLabels, picks, unpaid, vendorOrigin } = expenseForm;
   const { handleSubmit, reset, setError } = form;
   // Read while rendering, so react-hook-form tracks it (its formState is a proxy that only updates what was read).
   const { isDirty } = form.formState;
@@ -234,7 +241,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
           // MUT-1420: Not paid yet is a bill, not spend: no save confirmation to hold; the expense is made a bill at once.
           const created = await createMutation.mutateAsync({ body: { ...body, paidWith: undefined }, idempotencyKey: attempt.keyFor(body) });
           attempt.succeeded();
-          void trackPortal('expense_recorded', { currency: values.currency });
+          void trackPortal('expense_recorded', { currency: values.currency, payee_source: payeeSourceOf(values.vendor ?? '', vendorOrigin.current) });
           if (!(await toBill(created, values))) markSaved(created.id, true);
           close();
           return;
@@ -247,14 +254,14 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
           amount: formatDecimal(body.amount, body.currency, language),
           profileName: profile?.name ?? '',
           profileId,
-          firm: firm || profile?.firm === true,
+          firm: profile?.firm === true,
           send: ({ keepalive }) => createMutation.mutateAsync({ body, idempotencyKey, keepalive }),
         });
         if (held.outcome === 'undone') return;
         const created = held.value;
         attempt.succeeded();
         // Opt-in usage counts (MUT-155): a new expense only, its currency and nothing else
-        void trackPortal('expense_recorded', { currency: values.currency });
+        void trackPortal('expense_recorded', { currency: values.currency, payee_source: payeeSourceOf(values.vendor ?? '', vendorOrigin.current) });
         if (asked) void trackPortal('expense_paid_answered', { answer: paidAnswerEvent(values.paidWith ?? ''), source: 'manual' });
         if (queued.length > 0 && onCreated) {
           // MUT-491 (R3): the edit drawer opens on the new expense at once (no load), and its uploader sends the files.
@@ -318,6 +325,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
   const locked = readOnly || postedBy !== null || approvedLock;
   // MUT-1328: Move needs the receipts library (hosted, switched on); signed out there is no To review to go back to.
   const receiptsLibrary = useReceiptsAvailability(profileId).availability;
+  const officeWriter = existingExpense ? writerOf(existingExpense, officeReopen ? null : me?.user.id) : null;
   const isLoading = categoriesLoading || (mode === 'edit' && expenseLoading);
   // MUT-1419: a new expense starts on the ways to log when something beside typing applies (the phone's QR on a wide screen, the person's receipts address).
   const ways = useWaysToLog();
@@ -362,7 +370,8 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
           />
         ) : (
         <>
-          {closedMonth && <ClosedMonthNotice month={closedMonth} profile={profile ?? { id: profileId, role: null }} className="drawer-footer-banner" />}
+          {closedMonth && officeReopen && <OfficeReopenNotice profileId={profileId} month={closedMonth} onReopened={() => setClosedMonth(null)} className="drawer-footer-banner" />}
+          {closedMonth && !officeReopen && <ClosedMonthNotice month={closedMonth} profile={profile ?? { id: profileId, role: null }} className="drawer-footer-banner" />}
           <SaveFailedBanner failure={saveFailure.failure} />
           {conflict && (
             <div className="hp-banner hp-banner-error drawer-footer-banner" role="alert">
@@ -402,6 +411,13 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
           <CaptureSourceBadge source={existingExpense.captureSource} />
         </p>
       )}
+      {/* MUT-1728: «Added by ‹office› · 9 December 14:32» for a row the accountant's office wrote or amended */}
+      {mode === 'edit' && existingExpense && officeWriter && (
+        <p className="expense-drawer-source hp-office-wrote-line" data-testid="office-wrote-line">
+          <OfficeWroteMark writer={officeWriter} />{' '}
+          {officeWriterText(t, officeWriter, officeWroteWhen(officeWriter.kind === 'edited' ? existingExpense.updatedAt : existingExpense.createdAt, language))}
+        </p>
+      )}
       {/* MUT-307 (DR7, ux §3.2): the row's state; a rejection says why */}
       {approval === 'REJECTED' && existingExpense && (
         <div className="hp-banner hp-banner-error" role="status" data-testid="expense-rejected-banner">
@@ -419,7 +435,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
       {postedBy && existingExpense && <PostedByBillNote profileId={profileId} billId={postedBy.billId} vendor={existingExpense.vendor ?? existingExpense.title ?? ''} />}
       <form id="hosted-expense-form" onSubmit={picks.guard(handleSubmit(onSubmit))} noValidate>
         <ReadOnlyFields readOnly={locked}>
-          <HostedExpenseFields expenseForm={expenseForm} profileId={profileId} timezone={timezone} canAddClient={canAddClient} readOnly={locked} firm={firm} prefillDefaults={mode === 'create'} paidHow={asked && postedBy === null ? { unpaidOffered: canUnpaid } : undefined} />
+          <HostedExpenseFields expenseForm={expenseForm} profileId={profileId} timezone={timezone} canAddClient={canAddClient} readOnly={locked} firm={firm} prefillDefaults={mode === 'create'} vendorSuggestions={mode === 'create'} paidHow={asked && postedBy === null ? { unpaidOffered: canUnpaid } : undefined} />
         </ReadOnlyFields>
       </form>
       {mode === 'create' && onCreated && !readOnly && <QueuedReceipts files={queued} onChange={setQueued} />}

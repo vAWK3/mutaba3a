@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
-import { ORG_A, ORG_B, emptyProfileRoutes, fail, locationOf, me, never, ok, profile, renderPortal, stubApi, type Handler } from '../../__tests__/harness';
+import { reportsRow, ORG_A, ORG_B, emptyProfileRoutes, fail, locationOf, me, never, ok, profile, renderPortal, stubApi, type Handler } from '../../__tests__/harness';
 import type { ActivitySummary, HostedProfile } from '../../api/client';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 
@@ -129,9 +129,9 @@ const thisMonth: Rec[] = [
 ];
 
 describe('Reports: reaching it and the first run (AC1, DR6, DR8)', () => {
-  it('is reached through the Glance: the corner icon opens /reports with the page it left (MUT-448)', async () => {
-    portal(`/p/${ORG_A}`, { records: { [ORG_A]: thisMonth } });
-    const link = await screen.findByRole('link', { name: 'Reports' });
+  it('is reached through the Glance: the More menu Reports row opens /reports with the page it left (MUT-448, MUT-1661)', async () => {
+    const { user } = portal(`/p/${ORG_A}`, { records: { [ORG_A]: thisMonth } });
+    const link = await reportsRow(user);
     expect(link).toHaveAttribute('href', `/reports?back=${encodeURIComponent(`/p/${ORG_A}`)}`);
   });
 

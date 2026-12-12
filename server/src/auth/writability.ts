@@ -41,7 +41,7 @@ export interface MatrixRow {
 }
 
 export const WRITABILITY_MATRIX: readonly MatrixRow[] = [
-  { domain: 'integration', scopes: ['integration:read', 'integration:write'], routes: '/v1/integration*, /v1/api-keys/self/revoke', apiKey: 'read-write', session: 'none', writerOfRecord: null },
+  { domain: 'integration', scopes: ['integration:read', 'integration:write', 'firm:write'], routes: '/v1/integration*, /v1/api-keys/self/revoke', apiKey: 'read-write', session: 'none', writerOfRecord: null },
   { domain: 'customers', scopes: ['customers:read', 'customers:write'], routes: '/v1/customers*, /v1/import/*', apiKey: 'read-write', session: 'read', writerOfRecord: 'MALAFAT' },
   { domain: 'projects', scopes: ['projects:read', 'projects:write'], routes: '/v1/projects*, /v1/import/*', apiKey: 'read-write', session: 'read', writerOfRecord: 'MALAFAT' },
   { domain: 'agreements', scopes: ['agreements:read', 'agreements:write'], routes: '/v1/agreements*, /v1/installments/*, /v1/retainers* (except charges), /v1/fee-proposals*, /v1/vat-rates, /v1/settings/vat', apiKey: 'read-write', session: 'read', writerOfRecord: 'MALAFAT' },
@@ -184,11 +184,33 @@ export function writeRefusal(domain: Domain, profileWriter: ProfileWriter, role?
  */
 export const ACCOUNTANT_DOMAINS: ReadonlySet<Domain> = new Set(['expenses', 'payments', 'attachments', 'summaries', 'conversions', 'customers', 'projects', 'issuing', 'bills']);
 
-/** The scopes an accountant's session holds on a shared profile: only the `:read` scopes of ACCOUNTANT_DOMAINS. */
-export function accountantScopes(): readonly Scope[] {
-  return WRITABILITY_MATRIX.filter((row) => ACCOUNTANT_DOMAINS.has(row.domain))
-    .flatMap((row) => row.scopes.filter((s) => s.endsWith(':read')))
-    .filter(isScope);
+/**
+ * MUT-1725 (ADR-512 d5): the domains an office with a writing grant writes in a client's books: expenses (with vendors,
+ * categories, groups and receipts), money (`payments`: owed, settle, credits; `capture`: income), the receipts library's
+ * attachments, and customers. Never issuing, bills, conversions, projects, agreements, integration or identity.
+ */
+export const ACCOUNTANT_WRITE_DOMAINS: ReadonlySet<Domain> = new Set(['expenses', 'payments', 'capture', 'attachments', 'customers']);
+
+/**
+ * MUT-1725: the money role an office writes with: BOOKKEEPER-equivalent, never OWNER (ADR-512 d5). On a Malafat-fed
+ * client the matrix still decides (Malafat stays the writer of record for customers and payments).
+ */
+export const OFFICE_MONEY_ROLE: MembershipRole = 'BOOKKEEPER';
+
+/**
+ * The scopes an accountant's session holds on a shared profile: the `:read` scopes of ACCOUNTANT_DOMAINS, and (MUT-1725,
+ * a writing grant with ACCOUNTANT_WRITE on) the `:write` scopes of ACCOUNTANT_WRITE_DOMAINS the profile lets a
+ * bookkeeper write (`sessionAccessFor`, so a Malafat-fed client keeps its own writer of record).
+ */
+export function accountantScopes(write: { profileWriter: ProfileWriter } | null = null): readonly Scope[] {
+  const reads = WRITABILITY_MATRIX.filter((row) => ACCOUNTANT_DOMAINS.has(row.domain)).flatMap((row) => row.scopes.filter((s) => s.endsWith(':read')));
+  const writes = write ? WRITABILITY_MATRIX.filter((row) => ACCOUNTANT_WRITE_DOMAINS.has(row.domain) && officeMayWrite(row.domain, write.profileWriter)).flatMap((row) => row.scopes.filter((s) => s.endsWith(':write'))) : [];
+  return [...reads, ...writes].filter(isScope);
+}
+
+/** MUT-1725: whether a writing office writes `domain` on a client whose writer of record is `profileWriter`. */
+export function officeMayWrite(domain: Domain, profileWriter: ProfileWriter): boolean {
+  return ACCOUNTANT_WRITE_DOMAINS.has(domain) && sessionAccessFor(domain, profileWriter, null, OFFICE_MONEY_ROLE) === 'read-write';
 }
 
 /**
@@ -204,7 +226,7 @@ export function accountantScopes(): readonly Scope[] {
  * MUT-1336: the receipts library's zip ticket is one too (the ids or filter ride in the body; a ticket is minted, nothing stored).
  * They pass the accountant's method gate, then the same scope check a GET gets, and the store guard still refuses any write.
  */
-export const ACCOUNTANT_READ_POSTS: ReadonlySet<string> = new Set(['POST /v1/customers/:customerId/statement/pdf', 'POST /v1/receipts/zip-ticket']);
+export const ACCOUNTANT_READ_POSTS: ReadonlySet<string> = new Set(['POST /v1/customers/:customerId/statement/pdf', 'POST /v1/receipts/zip-ticket', 'POST /v1/issued-documents/zip-ticket']);
 
 /**
  * MUT-507 (ADR-448 decision 2): the invoice inbox is not offered to accountants in v1; tagged payments:read, its reads
@@ -212,7 +234,7 @@ export const ACCOUNTANT_READ_POSTS: ReadonlySet<string> = new Set(['POST /v1/cus
  */
 const INVOICE_INBOX_READS = ['GET /v1/income-invoices', 'GET /v1/income-invoices/counts', 'GET /v1/income-invoices/:invoiceId', 'GET /v1/income-invoices/:invoiceId/file', 'GET /v1/invoice-copies', 'GET /v1/invoice-copies/emails'];
 
-export const ACCOUNTANT_EXCLUDED_ROUTES: ReadonlySet<string> = new Set(['GET /v1/retainers/:agreementId/charges', 'GET /v1/expenses/:expenseId/move-preview', 'GET /v1/business-lookup', ...INVOICE_INBOX_READS, 'GET /v1/review', 'GET /v1/review/counts']);
+export const ACCOUNTANT_EXCLUDED_ROUTES: ReadonlySet<string> = new Set(['GET /v1/retainers/:agreementId/charges', 'GET /v1/expenses/:expenseId/move-preview', 'GET /v1/expenses/without-receipt', 'GET /v1/business-lookup', ...INVOICE_INBOX_READS, 'GET /v1/review', 'GET /v1/review/counts']);
 
 /**
  * MUT-559 (D1): whether an accountant may call the GET `endpoint` (`METHOD /hono/:path`) whose `requireScope` tags are
@@ -224,6 +246,31 @@ export function accountantMayRead(endpoint: string, routeScopes: readonly Scope[
   if (ACCOUNTANT_EXCLUDED_ROUTES.has(endpoint)) return false;
   const held = new Set<Scope>(accountantScopes());
   return routeScopes.length > 0 && routeScopes.every((s) => held.has(s));
+}
+
+/**
+ * MUT-1725 (ADR-512 d5): writes a writing office is refused although every scope they tag is the office's. Kept tiny and
+ * explicit, keyed as the route-access index keys them (a test fails if one names no route):
+ *  - moving an expense or a receipt to another profile: it reads and writes the person's other profiles, never the client's.
+ */
+export const ACCOUNTANT_EXCLUDED_WRITES: ReadonlySet<string> = new Set(['POST /v1/expenses/:expenseId/move', 'POST /v1/receipts/:receiptId/move']);
+
+/**
+ * MUT-1725: untagged writes a writing office may make. Month close (ADR-512 decision #8: the office closes and reopens a
+ * client's month) is checked by its own route (month-close.ts `closer`). Listed, never derived.
+ */
+export const ACCOUNTANT_WRITE_ROUTES: ReadonlySet<string> = new Set(['GET /v1/close', 'POST /v1/close', 'POST /v1/close/reopen']);
+
+/**
+ * MUT-1725: whether a writing office may call the write `endpoint` whose `requireScope` tags are `routeScopes`: at least
+ * one tag, every one of them held (`held`, from accountantScopes), not one of ACCOUNTANT_EXCLUDED_WRITES; or a route
+ * in ACCOUNTANT_WRITE_ROUTES. An untagged write stays refused, so a route added later is closed until it is tagged.
+ */
+export function accountantMayWrite(endpoint: string, routeScopes: readonly Scope[], held: readonly Scope[]): boolean {
+  if (ACCOUNTANT_WRITE_ROUTES.has(endpoint)) return true;
+  if (ACCOUNTANT_EXCLUDED_WRITES.has(endpoint)) return false;
+  const holds = new Set<Scope>(held);
+  return routeScopes.length > 0 && routeScopes.every((s) => holds.has(s));
 }
 
 /** MUT-559: every refusal an accountant meets (any write, a GET outside their scopes, a write below the routes). */

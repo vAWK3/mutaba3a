@@ -12,7 +12,7 @@ async function invoicing(h: AccountantHarness) {
   expect((await grantInvoicing(h, owner)).status).toBe(200);
   const profileId = await businessOf(h, owner, 'Barmajiyat');
   const on = owner.on(profileId);
-  expect((await h.app.request('/v1/issuer', json({ legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY' }, on, 'PUT'))).status).toBe(200);
+  expect((await h.app.request('/v1/issuer', json({ legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', address: 'Main St 1', city: 'Nazareth', phone: '0501234567' }, on, 'PUT'))).status).toBe(200);
   expect((await h.app.request('/v1/issuing/numbering', json({ alreadyIssuing: false }, on, 'PUT'))).status).toBe(200);
   const client = async (name: string) => (await read(await h.app.request('/v1/customers', json({ name }, { ...on, ...idem() })))) as { id: string; version: number };
   const rami = await client('Rami Haddad');
@@ -33,7 +33,7 @@ const due = async (h: AccountantHarness, w: World, query = '') => read(await h.a
 const count = async (h: AccountantHarness, w: World) => (await read(await h.app.request('/v1/documents-due/count', { headers: w.on }))).total as number;
 const issueAll = (h: AccountantHarness, w: World, customerId: string | null, items: Array<{ kind: string; id: string }>, key = idem()) =>
   h.app.request('/v1/documents-due/issue', json({ customerId, items }, { ...w.on, ...key }));
-const items = (body: { groups: Array<{ items: Array<{ kind: string | null; entry: { kind: string; id: string }; amount: string; issuable: boolean; reason: string | null }> }> }) => body.groups.flatMap((g) => g.items);
+const items = (body: { groups: Array<{ items: Array<{ kind: string | null; entry: { kind: string; id: string }; amount: string; issuable: boolean; action: string; reason: string | null }> }> }) => body.groups.flatMap((g) => g.items);
 
 describe('documents due routes (MUT-660)', () => {
   it('is switched off (404) without the owner’s invoicing feature and on personal profiles', async () => {
@@ -238,13 +238,18 @@ describe('MUT-1296: the profile issues its invoices in another system', () => {
     return { w, a, b, c };
   }
 
-  it('T22: documents due is empty and its count zero while on', async () => {
+  it('T22, MUT-1651 (D9): while on, the same list is To attach: every item carries action ATTACH instead of ISSUE, and the count is the same', async () => {
     const h = accountantHarness();
     const { w } = await busy(h);
     expect(await count(h, w)).toBe(3);
+    const issue = await due(h, w);
+    expect(items(issue).every((i) => i.action === 'ISSUE')).toBe(true);
     await setIssuesElsewhere(h, w.owner, w.profileId, true);
-    expect(await due(h, w)).toEqual({ view: 'to-issue', groups: [], counts: { total: 0, byKind: {} } });
-    expect(await count(h, w)).toBe(0);
+    const attach = await due(h, w);
+    expect(attach.counts.total).toBe(3);
+    expect(items(attach).map((i) => [i.entry.id, i.kind])).toEqual(items(issue).map((i) => [i.entry.id, i.kind]));
+    expect(items(attach).every((i) => i.action === 'ATTACH')).toBe(true);
+    expect(await count(h, w)).toBe(3);
   });
 
   it('T23: Issue all refuses each item NOT_DUE while on and issues nothing', async () => {
@@ -284,19 +289,20 @@ describe('MUT-1296: the profile issues its invoices in another system', () => {
     expect(issued.status, await issued.clone().text()).toBe(201);
   });
 
-  it('MUT-1314: while on, documents due, its count, Issue all and the statement make no due-input queries', async () => {
+  it('MUT-1314, MUT-1651: while on, Issue all and the statement make no due-input queries; the To attach list and its count read them (one query each), as does the not-for-invoice view (T25)', async () => {
     const h = accountantHarness();
     const { w, a } = await busy(h);
     await setIssuesElsewhere(h, w.owner, w.profileId, true);
     const spy = vi.spyOn(h.store.issuing, 'dueInputs');
-    expect(await due(h, w)).toEqual({ view: 'to-issue', groups: [], counts: { total: 0, byKind: {} } });
-    expect(await count(h, w)).toBe(0);
     expect((await read(await issueAll(h, w, w.rami.id, [{ kind: 'owed', id: a.id }]))).results).toMatchObject([{ status: 'refused', reason: 'NOT_DUE' }]);
     expect((await h.app.request(`/v1/customers/${w.rami.id}/statement?currency=ILS`, { headers: w.on })).status).toBe(200);
     expect(spy).not.toHaveBeenCalled();
-    // The not-for-invoice view still reads the rows (T25).
-    await due(h, w, '?view=not-for-invoice');
+    await due(h, w);
     expect(spy).toHaveBeenCalledTimes(1);
+    await count(h, w);
+    expect(spy).toHaveBeenCalledTimes(2);
+    await due(h, w, '?view=not-for-invoice');
+    expect(spy).toHaveBeenCalledTimes(3);
   });
 
   it('T30: the client statement shows no due tags while on; issued document tags stay', async () => {

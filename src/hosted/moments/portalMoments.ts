@@ -31,6 +31,8 @@ export const PORTAL_SURFACE_MOMENT_IDS = [
   'ask.invite_accountant',
   'ask.business_type',
   'notice.trial',
+  'notice.pilot_recap',
+  'notice.pilot_starter',
 ] as const;
 
 /** MUT-609: the invite-your-accountant offer, a tip-shaped card the server decides (`inviteAccountantEligible`). */
@@ -63,6 +65,9 @@ export const PORTAL_MOMENTS: readonly PortalMomentDef[] = [
   { id: 'ask.passkey', source: 'client', overlayOk: false },
   { id: 'ask.business_type', source: 'client', overlayOk: false },
   { id: 'notice.trial', source: 'client', overlayOk: true },
+  // MUT-1697: the recap sheet at 7 days and the "now on Starter" sheet are drawers themselves, so an open drawer does not hide them.
+  { id: 'notice.pilot_recap', source: 'client', overlayOk: true },
+  { id: 'notice.pilot_starter', source: 'client', overlayOk: true },
   { id: 'celebration.pilot_milestone', source: 'client', overlayOk: false },
 ];
 
@@ -89,6 +94,10 @@ export interface RenderFacts {
   checkinOfferDue: boolean;
   /** MUT-418's first-run trial step is due (`trialWelcomeDue`) and a profile is open. */
   trialWelcomeDue: boolean;
+  /** MUT-1697: the `pilot_recap_due` detector (`pilotRecapSheetOf`): PILOT_END on, a pilot in d7..end with a recap to show. */
+  pilotRecapDue: boolean;
+  /** MUT-1697 M2: the `pilot_starter_due` detector (`pilotStarterSheetOf`): PILOT_END on and the pilot's grace is over. */
+  pilotStarterDue: boolean;
   /** A pilot milestone is waiting to be celebrated. */
   pilotQueued: boolean;
   /** The save confirmation is on screen: a celebration waits for its Done. */
@@ -104,6 +113,8 @@ export function renderableNow(facts: RenderFacts, options: { ignoreDrawer?: bool
   const out = new Set<string>();
   if (facts.usageAsk) out.add('consent.usage_analytics');
   if (facts.trialWelcomeDue && free) out.add('notice.trial');
+  if (facts.pilotRecapDue && free) out.add('notice.pilot_recap');
+  if (facts.pilotStarterDue && free) out.add('notice.pilot_starter');
   if (facts.pilotQueued && !facts.saving && free) out.add('celebration.pilot_milestone');
   // MUT-1248: after a save the tip is a card over whichever page the save was on; idle it is Home's notice.
   if (options.afterSave === true && free) for (const id of PORTAL_TIP_IDS) out.add(id);

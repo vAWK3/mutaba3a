@@ -23,3 +23,13 @@ export function clockToMinute(clock: string): number | null {
 
 /** Holidays as typed: dates one per line, or separated by commas or spaces; sorted, each once. */
 export const holidaysOf = (text: string) => [...new Set(text.split(/[\s,]+/).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)))].sort();
+
+/**
+ * MUT-1245: a plan's calls a quarter as typed: empty is "by exception" (null), a whole number is that many, anything
+ * else is undefined (not saved).
+ */
+export function callCountOf(text: string): number | null | undefined {
+  const typed = text.trim();
+  if (typed === '') return null;
+  return /^\d{1,3}$/.test(typed) ? digitsValue(typed) : undefined;
+}

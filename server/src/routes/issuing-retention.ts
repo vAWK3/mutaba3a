@@ -60,7 +60,7 @@ export function issuingRetentionRoutes(options: IssuingRetentionRouteOptions): O
       tags: ['Admin'],
       summary: 'Closed profiles whose issued documents are still kept',
       description:
-        'MUT-644 (ADR-277): profiles deleted with their account whose issued documents and business details are still kept: each document 7 years from its own date (since 1.139.0), the business details until the last document goes. Oldest document first; `query` matches the business name (any part) or the start of a VAT number.',
+        'MUT-644 (ADR-277): profiles deleted with their account whose issued documents and business details are still kept: each document 7 full tax years after the end of its year (since 1.139.0; per tax year since MUT-1450), the business details until the last document goes. Oldest document first; `query` matches the business name (any part) or the start of a VAT number.',
       security: [{ adminToken: [] }],
       request: { query: RetainedIssuingQuerySchema },
       responses: {
@@ -226,20 +226,21 @@ export function issuingRetentionRoutes(options: IssuingRetentionRouteOptions): O
  * ARCHIVE_KEEP_NOTICE_VERSION) is logged with each export; bump it when the wording changes in substance.
  */
 export const ARCHIVE_KEEP_NOTICE = [
-  'KEEP THIS ARCHIVE FOR 7 YEARS',
-  'Keep these documents for 7 years from the date of each one: the bookkeeping rules may require it. MTB3A deletes its',
-  'own copy of each document 7 years after its date, or sooner if you ask us to erase them. After that, this archive is',
-  'your only copy, so keep it somewhere safe until 7 years have passed from the date of the newest document in it.',
+  'KEEP THIS ARCHIVE FOR 7 FULL TAX YEARS',
+  'Keep these documents for 7 full tax years after the end of the year each one was issued: the bookkeeping rules may',
+  'require it. MTB3A deletes its own copy of each document on 1 January of the eighth year after its year, or sooner if you',
+  'ask us to erase them. After that, this archive is your only copy, so keep it somewhere safe until 31 December of the',
+  'seventh year after the year of the newest document in it.',
   '',
-  'احتفظ بهذا الأرشيف 7 سنوات',
-  'احتفظ بهذه المستندات 7 سنوات من تاريخ كل منها، فقد تلزمك بذلك قواعد مسك الدفاتر. تحذف متابعة نسختها من كل مستند بعد',
-  '7 سنوات من تاريخه، أو قبل ذلك إن طلبت منا محوها. بعدها يصبح هذا الأرشيف نسختك الوحيدة، فاحفظه في مكان آمن حتى تمضي',
-  '7 سنوات على تاريخ أحدث مستند فيه.',
+  'احتفظ بهذا الأرشيف 7 سنوات ضريبية كاملة',
+  'احتفظ بهذه المستندات 7 سنوات ضريبية كاملة بعد نهاية السنة التي صدر فيها كل منها، فقد تلزمك بذلك قواعد مسك الدفاتر. تحذف',
+  'متابعة نسختها من كل مستند في 1 كانون الثاني من السنة الثامنة بعد سنة صدوره، أو قبل ذلك إن طلبت منا محوها. بعدها يصبح هذا',
+  'الأرشيف نسختك الوحيدة، فاحفظه في مكان آمن حتى 31 كانون الأول من السنة السابعة بعد سنة أحدث مستند فيه.',
   '',
-  'שמרו את הארכיון הזה 7 שנים',
-  'שמרו את המסמכים האלה 7 שנים מתאריך כל אחד מהם: ייתכן שהוראות ניהול הספרים מחייבות זאת. MTB3A מוחקת את העותק שלה',
-  'של כל מסמך 7 שנים אחרי תאריכו, או מוקדם יותר אם תבקשו מאיתנו למחוק אותם. מאז הארכיון הזה הוא העותק היחיד שלכם, לכן',
-  'שמרו אותו במקום בטוח עד שיעברו 7 שנים מתאריך המסמך החדש ביותר שבו.',
+  'שמרו את הארכיון הזה 7 שנות מס מלאות',
+  'שמרו את המסמכים האלה 7 שנות מס מלאות אחרי סוף השנה שבה הוצא כל אחד מהם: ייתכן שהוראות ניהול הספרים מחייבות זאת. MTB3A',
+  'מוחקת את העותק שלה של כל מסמך ב-1 בינואר של השנה השמינית אחרי שנתו, או מוקדם יותר אם תבקשו מאיתנו למחוק אותם. מאז',
+  'הארכיון הזה הוא העותק היחיד שלכם, לכן שמרו אותו במקום בטוח עד 31 בדצמבר של השנה השביעית אחרי שנת המסמך החדש ביותר שבו.',
 ] as const;
 
 function readme(held: RetainedIssuingProfile, originals: number, copies: number): string {
@@ -252,7 +253,7 @@ function readme(held: RetainedIssuingProfile, originals: number, copies: number)
     'uniform-file/  the uniform file (מבנה אחיד 1.31) of every document, for the Tax Authority',
     '',
     nextSweepOn
-      ? `MTB3A deletes each document 7 years after its own date: the first from ${nextSweepOn}, the last from ${retainedUntil}.`
+      ? `MTB3A deletes each document after 7 full tax years from the end of its year: the first from ${nextSweepOn}, the last from ${retainedUntil}.`
       : 'MTB3A keeps no document of this profile: the business details go on the next sweep.',
     '',
     ...ARCHIVE_KEEP_NOTICE,

@@ -1,3 +1,5 @@
+import type { Context } from 'hono';
+import { officeWriterField, officeWritersOf } from '../office-writes/writers.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import { actorOf, keyAuth, lazyPostingOf, requireScope, type AppEnv } from '../auth/middleware.js';
 import { todayFor, validationError } from '../agreements/compose.js';
@@ -60,6 +62,17 @@ function customerKindFields(kind: 'PERSON' | 'BUSINESS', contactName: string | n
   if (contactName && kind === 'PERSON') throw new ApiError('VALIDATION_FAILED', 'A contact name belongs to a business', { field: 'contactName', reason: 'FIELD_NOT_FOR_KIND' });
   return { kind, contactName: contactName ?? null };
 }
+/** MUT-1726 (design §17.2): on an office's books, the client book each customer bills (ACCOUNTANT_OFFICE on); else none. */
+async function clientBooksOfCustomers(c: Context<AppEnv>, store: LedgerStore, organizationId: string, ids: readonly string[]): Promise<ReadonlyMap<string, string>> {
+  return c.get('accountantOffice') && ids.length > 0 ? store.clientRecords.clientsOfCustomers(organizationId, ids) : new Map();
+}
+
+/** The `clientBook` field of one customer read: present only for a customer an office bills a client book as. */
+function clientBookField(books: ReadonlyMap<string, string>, id: string): { clientBook?: { profileId: string } } {
+  const profileId = books.get(id);
+  return profileId ? { clientBook: { profileId } } : {};
+}
+
 export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
 
@@ -149,8 +162,10 @@ export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         { ...(q.status ? { status: q.status } : {}), ...(q.externalId ? { provider: q.provider, externalId: q.externalId } : {}) },
         toPageRequest(q),
       );
-      const refs = await referencesByEntity(store, organization.id, 'CUSTOMER', page.items.map((i) => i.id));
-      return c.json({ items: page.items.map((i) => serializeCustomer(i, refs.get(i.id))), nextCursor: encodeNextCursor(page.nextCursor) }, 200);
+      const ids = page.items.map((i) => i.id);
+      // MUT-1725: "Added by ‹office›" on the customers an accountant's office made or changed.
+      const [refs, writers, books] = await Promise.all([referencesByEntity(store, organization.id, 'CUSTOMER', ids), officeWritersOf(store, organization.id, 'customer', ids), clientBooksOfCustomers(c, store, organization.id, ids)]);
+      return c.json({ items: page.items.map((i) => ({ ...serializeCustomer(i, refs.get(i.id)), ...officeWriterField(writers, i.id), ...clientBookField(books, i.id) })), nextCursor: encodeNextCursor(page.nextCursor) }, 200);
     },
   );
 
@@ -168,8 +183,8 @@ export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     async (c) => {
       const { organization } = c.get('auth');
       const customer = await mustGet(store, organization.id, c.req.valid('param').customerId);
-      const refs = await referencesByEntity(store, organization.id, 'CUSTOMER', [customer.id]);
-      return c.json(serializeCustomer(customer, refs.get(customer.id)), 200);
+      const [refs, writers, books] = await Promise.all([referencesByEntity(store, organization.id, 'CUSTOMER', [customer.id]), officeWritersOf(store, organization.id, 'customer', [customer.id]), clientBooksOfCustomers(c, store, organization.id, [customer.id])]);
+      return c.json({ ...serializeCustomer(customer, refs.get(customer.id)), ...officeWriterField(writers, customer.id), ...clientBookField(books, customer.id) }, 200);
     },
   );
 
@@ -326,7 +341,7 @@ export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const sources = await store.receivables.statementSources(organization.id, customer.id, q.currency);
       const view = { asOf, timezone: organization.timezone, from: q.from ?? null, to: q.to ?? null, projectId: q.projectId ?? null };
       const page = buildStatement(sources, view, { limit: q.limit, cursor, order: q.order });
-      const tags = await tagsFor(store, organization, customer.id, q.currency, page.lines, c.get('invoicingForAll'));
+      const tags = await tagsFor(store, organization, customer.id, q.currency, page.lines, c.get('invoicingForAll'), c.get('malafatFirmIssuing'));
       return c.json(serializeStatement({ customerId: customer.id, currency: q.currency, view, page, tags }), 200);
     },
   );
@@ -335,8 +350,8 @@ export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
 }
 
 /** MUT-664: the documents on each line of a page and the one it is due; none when invoicing is off for the profile. */
-export async function tagsFor(store: LedgerStore, organization: Organization, customerId: string, currency: string, lines: readonly StatementLine[], invoicingForAll: boolean): Promise<Map<string, StatementLineTags> | undefined> {
-  if (lines.length === 0 || !(await invoicingOn(store, organization, invoicingForAll))) return undefined;
+export async function tagsFor(store: LedgerStore, organization: Organization, customerId: string, currency: string, lines: readonly StatementLine[], invoicingForAll: boolean, malafatFirmIssuing = false): Promise<Map<string, StatementLineTags> | undefined> {
+  if (lines.length === 0 || !(await invoicingOn(store, organization, invoicingForAll, malafatFirmIssuing))) return undefined;
   const issued: IssuedDocumentRecord[] = [];
   let cursor: { createdAt: Date; id: string } | null = null;
   do {

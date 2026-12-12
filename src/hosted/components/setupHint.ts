@@ -4,6 +4,7 @@ import { todayLocalISO } from '../format/dates';
 import { useMeOrNull } from '../session/me';
 import { useIsLocalMode } from '../session/mode';
 import { SETUP_STEPS, type SetupStep } from '../pages/invoicing/setupSteps';
+import { fixUrlOf, isManagedInMalafat, mayAskOnMalafatFirm, onMalafatFirm, requiredMissing, type MissingItem } from '../data/malafatFirm';
 
 /**
  * MUT-722 (ADR-278): where invoicing is available on a profile but its setup can't issue yet, saving a shekel income
@@ -12,15 +13,17 @@ import { SETUP_STEPS, type SetupStep } from '../pages/invoicing/setupSteps';
  * firm-banner precedent: storage that throws counts as not shown, and a day it refuses to remember lasts the page.
  */
 
-type HintProfile = Pick<HostedProfile, 'id' | 'type' | 'owned' | 'writerOfRecord' | 'managedInMalafat'> & Partial<Pick<HostedProfile, 'issuesInvoicesElsewhere'>>;
+type HintProfile = Pick<HostedProfile, 'id' | 'type' | 'owned' | 'writerOfRecord' | 'managedInMalafat'> & Partial<Pick<HostedProfile, 'issuesInvoicesElsewhere' | 'role'>>;
 
 /**
  * Invoicing is available here: the person holds `invoicing`, on a business profile they own that Malafat doesn't write.
  * MUT-1296: not while the profile issues its invoices in another system (no setup hint then).
+ * MUT-727: a Malafat firm is available to its Partners and Bookkeepers (the server's 404 says when the switch is off).
  */
 export function invoicingAvailable(profile: HintProfile, me: Pick<Me, 'user'> | null, local: boolean): boolean {
   if (local || !me || profile.issuesInvoicesElsewhere === true) return false;
-  return me.user.features.includes('invoicing') && profile.owned === true && profile.type === 'BUSINESS' && profile.writerOfRecord !== 'MALAFAT' && !profile.managedInMalafat;
+  if (onMalafatFirm(profile)) return mayAskOnMalafatFirm({ ...profile, role: profile.role ?? null });
+  return me.user.features.includes('invoicing') && profile.owned === true && profile.type === 'BUSINESS';
 }
 
 /** The first step issuing still waits for (details, then numbering); the setup page opens on it. */
@@ -54,6 +57,8 @@ export interface SetupHint {
   due: boolean;
   /** Where Set up opens the setup. */
   step: SetupStep;
+  /** MUT-727: on a Malafat firm the hint names what Malafat lacks (first item first) instead of sending to the setup. */
+  malafat: { items: MissingItem[]; first: MissingItem } | null;
   /** True once a day: the save moment shows the hint, and the day is remembered (showing it counts, AC2). */
   takeToday: () => boolean;
 }
@@ -64,6 +69,8 @@ export function useSetupHint(profile: HintProfile): SetupHint {
   const setup = useIssuingSetup(profile.id, available);
   const due = available && setup.data !== undefined && !setup.data.canIssue;
   const step = setup.data ? firstMissingStep(setup.data) : 'details';
+  const items = isManagedInMalafat(setup.data) ? requiredMissing(setup.data?.missingItems) : [];
+  const malafat = due && items.length > 0 ? { items, first: items.find((i) => fixUrlOf(i)) ?? items[0]! } : null;
   const takeToday = () => {
     if (!due || !me) return false;
     const key = setupHintKey(me.user.id, profile.id);
@@ -72,7 +79,7 @@ export function useSetupHint(profile: HintProfile): SetupHint {
     rememberSetupHintShown(key, today);
     return true;
   };
-  return { due, step, takeToday };
+  return { due, step, malafat, takeToday };
 }
 
 /** The setup page's `?step=`: a known step survives, anything else is dropped. */

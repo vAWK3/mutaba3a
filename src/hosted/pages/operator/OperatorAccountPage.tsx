@@ -394,16 +394,6 @@ function ProfilesGroup({ account }: { account: OperatorAccount }) {
                 {t('hosted.operator.accounts.personal')}
               </Badge>
             )}
-            {profile.firmEnabledAt && (
-              <Badge variant="info" size="sm">
-                {t('hosted.operator.accounts.firm')}
-              </Badge>
-            )}
-            {profile.firmRequestedAt && (
-              <Badge variant="warning" size="sm">
-                {t('hosted.operator.accounts.firmRequested')}
-              </Badge>
-            )}
           </span>
         </div>
       ))}

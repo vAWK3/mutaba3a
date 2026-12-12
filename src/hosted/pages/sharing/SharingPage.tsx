@@ -30,16 +30,17 @@ import { SHARING_DRAWER_KEYS, inviteErrorOf, isolate, sharingOpen, type SharingS
  * A server with SHARE_LINKS off answers the links list 404: the Links column hides and Accountants takes the page.
  */
 
-export function SharingPage({ profile, search }: { profile: HostedProfile; search: SharingSearch }) {
+/** MUT-1657: `embedded` is the Accountant section of the profile's settings page, which names the profile and leads back itself. */
+export function SharingPage({ profile, search, embedded = false }: { profile: HostedProfile; search: SharingSearch; embedded?: boolean }) {
   const me = useMe();
   const local = useIsLocalMode();
   if (!sharingOpen(me, profile, local)) return <Navigate to={`/p/${profile.id}`} replace />;
-  return <SharingBody profile={profile} search={search} />;
+  return <SharingBody profile={profile} search={search} embedded={embedded} />;
 }
 
 type Raw = Record<string, unknown>;
 
-function SharingBody({ profile, search }: { profile: HostedProfile; search: SharingSearch }) {
+function SharingBody({ profile, search, embedded }: { profile: HostedProfile; search: SharingSearch; embedded: boolean }) {
   const { t, language } = useLanguage();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -100,13 +101,17 @@ function SharingBody({ profile, search }: { profile: HostedProfile; search: Shar
 
   return (
     <div className="hp-sharing">
-      <Link className="hp-link hp-sharing-back" {...profileSheetPath(profile.id)}>
-        <span className="hp-sharing-back-arrow" aria-hidden="true">
-          ‹
-        </span>{' '}
-        {t('hosted.sharing.back')}
-      </Link>
-      <h1 className="hp-sharing-title">{t('hosted.sharing.title', { profile: isolate(profile.name) })}</h1>
+      {!embedded && (
+        <>
+          <Link className="hp-link hp-sharing-back" {...profileSheetPath(profile.id)}>
+            <span className="hp-sharing-back-arrow" aria-hidden="true">
+              ‹
+            </span>{' '}
+            {t('hosted.sharing.back')}
+          </Link>
+          <h1 className="hp-sharing-title">{t('hosted.sharing.title', { profile: isolate(profile.name) })}</h1>
+        </>
+      )}
       {offerStopped && noneYet && (
         <p className="hp-sharing-have-one" data-testid="have-accountant-row">
           <span>{t('hosted.sharing.haveOne')}</span>

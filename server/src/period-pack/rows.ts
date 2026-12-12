@@ -64,6 +64,8 @@ export interface CollectOptions {
   forLink: boolean;
   /** MUT-736: the server's INVOICING_FOR_ALL; with the owner's grant, whether the Income sheet carries invoice status. */
   invoicingForAll: boolean;
+  /** MUT-725: the server's MALAFAT_FIRM_ISSUING. Absent = off. */
+  malafatFirmIssuing?: boolean;
   /** MUT-1416: CLIENT_IDENTITY is on, so the Summary names the business's line of business. */
   clientIdentity?: boolean;
 }
@@ -146,6 +148,22 @@ export async function collectIssued(store: LedgerStore, organizationId: string, 
   });
 }
 
+/**
+ * MUT-1636: the files of an issued-documents selection zip, in the given order: "{type in the language} {number}.pdf"
+ * at the zip's top, unique (a repeat takes " (2)"), no folder and no index.
+ */
+export function issuedSelectionLines(documents: readonly IssuedDocumentRecord[], lang: Lang): IssuedLine[] {
+  const taken = new Set<string>();
+  return documents.map((document) => {
+    const title = DOC_TYPE_TITLES[lang][document.docType];
+    const base = `${title} ${documentNumberLabel(document.docType, document.number)}`;
+    let name = base;
+    for (let n = 2; taken.has(name); n += 1) name = `${base} (${n})`;
+    taken.add(name);
+    return { document, ref: base, path: `${name}.pdf`, client: typeof document.customer.name === 'string' ? document.customer.name : null };
+  });
+}
+
 /** The entries feed's bounds for a range. */
 export function boundsOf(range: PeriodRange): PeriodBounds {
   return { ...(range.from !== null && { occurredFrom: range.from }), occurredBefore: addDays(range.to, 1) };
@@ -195,7 +213,7 @@ export async function collectRows(store: LedgerStore, organization: Organization
       }),
     };
   });
-  const invoicing = report && (await invoicingOn(store, organization, options.invoicingForAll));
+  const invoicing = report && (await invoicingOn(store, organization, options.invoicingForAll, options.malafatFirmIssuing ?? false));
   const ctx = invoicing ? await store.issuing.incomeContext(organization.id, sortedPayments.map((p) => p.id)) : null;
   const incomeLines = sortedPayments.map(
     (record, i): IncomeLine => ({

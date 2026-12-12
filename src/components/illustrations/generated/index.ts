@@ -26,6 +26,8 @@ import { ConsentUsagePortalDrawerRtlScene } from './ConsentUsagePortalDrawerRtlS
 import { ConsentUsagePortalDrawerScene } from './ConsentUsagePortalDrawerScene';
 import { DeskAllClearScene } from './DeskAllClearScene';
 import { DestructiveConfirmationScene } from './DestructiveConfirmationScene';
+import { DocumentsEmptyRtlScene } from './DocumentsEmptyRtlScene';
+import { DocumentsEmptyScene } from './DocumentsEmptyScene';
 import { EmailInRtlScene } from './EmailInRtlScene';
 import { EmailInScene } from './EmailInScene';
 import { EmptyStateScene } from './EmptyStateScene';
@@ -52,6 +54,16 @@ import { GuideBanktext3RtlScene } from './GuideBanktext3RtlScene';
 import { GuideBanktext3Scene } from './GuideBanktext3Scene';
 import { GuideBanktextHeroRtlScene } from './GuideBanktextHeroRtlScene';
 import { GuideBanktextHeroScene } from './GuideBanktextHeroScene';
+import { GuideBill1RtlScene } from './GuideBill1RtlScene';
+import { GuideBill1Scene } from './GuideBill1Scene';
+import { GuideBill2RtlScene } from './GuideBill2RtlScene';
+import { GuideBill2Scene } from './GuideBill2Scene';
+import { GuideBill3RtlScene } from './GuideBill3RtlScene';
+import { GuideBill3Scene } from './GuideBill3Scene';
+import { GuideBill4RtlScene } from './GuideBill4RtlScene';
+import { GuideBill4Scene } from './GuideBill4Scene';
+import { GuideBillHeroRtlScene } from './GuideBillHeroRtlScene';
+import { GuideBillHeroScene } from './GuideBillHeroScene';
 import { GuideBookscheck1RtlScene } from './GuideBookscheck1RtlScene';
 import { GuideBookscheck1Scene } from './GuideBookscheck1Scene';
 import { GuideBookscheck2RtlScene } from './GuideBookscheck2RtlScene';
@@ -72,6 +84,16 @@ import { GuideClaude4RtlScene } from './GuideClaude4RtlScene';
 import { GuideClaude4Scene } from './GuideClaude4Scene';
 import { GuideClaudeHeroRtlScene } from './GuideClaudeHeroRtlScene';
 import { GuideClaudeHeroScene } from './GuideClaudeHeroScene';
+import { GuideClients1RtlScene } from './GuideClients1RtlScene';
+import { GuideClients1Scene } from './GuideClients1Scene';
+import { GuideClients2RtlScene } from './GuideClients2RtlScene';
+import { GuideClients2Scene } from './GuideClients2Scene';
+import { GuideClients3RtlScene } from './GuideClients3RtlScene';
+import { GuideClients3Scene } from './GuideClients3Scene';
+import { GuideClients4RtlScene } from './GuideClients4RtlScene';
+import { GuideClients4Scene } from './GuideClients4Scene';
+import { GuideClientsHeroRtlScene } from './GuideClientsHeroRtlScene';
+import { GuideClientsHeroScene } from './GuideClientsHeroScene';
 import { GuideConvert1RtlScene } from './GuideConvert1RtlScene';
 import { GuideConvert1Scene } from './GuideConvert1Scene';
 import { GuideConvert2RtlScene } from './GuideConvert2RtlScene';
@@ -133,6 +155,14 @@ import { GuideOwed4RtlScene } from './GuideOwed4RtlScene';
 import { GuideOwed4Scene } from './GuideOwed4Scene';
 import { GuideOwedHeroRtlScene } from './GuideOwedHeroRtlScene';
 import { GuideOwedHeroScene } from './GuideOwedHeroScene';
+import { GuideReceipt1RtlScene } from './GuideReceipt1RtlScene';
+import { GuideReceipt1Scene } from './GuideReceipt1Scene';
+import { GuideReceipt2RtlScene } from './GuideReceipt2RtlScene';
+import { GuideReceipt2Scene } from './GuideReceipt2Scene';
+import { GuideReceipt3RtlScene } from './GuideReceipt3RtlScene';
+import { GuideReceipt3Scene } from './GuideReceipt3Scene';
+import { GuideReceiptHeroRtlScene } from './GuideReceiptHeroRtlScene';
+import { GuideReceiptHeroScene } from './GuideReceiptHeroScene';
 import { GuideRecord1RtlScene } from './GuideRecord1RtlScene';
 import { GuideRecord1Scene } from './GuideRecord1Scene';
 import { GuideRecord2RtlScene } from './GuideRecord2RtlScene';
@@ -180,6 +210,13 @@ import { GuideTax4RtlScene } from './GuideTax4RtlScene';
 import { GuideTax4Scene } from './GuideTax4Scene';
 import { GuideTaxHeroRtlScene } from './GuideTaxHeroRtlScene';
 import { GuideTaxHeroScene } from './GuideTaxHeroScene';
+import { GuideWeb1Scene } from './GuideWeb1Scene';
+import { GuideWeb2RtlScene } from './GuideWeb2RtlScene';
+import { GuideWeb2Scene } from './GuideWeb2Scene';
+import { GuideWeb3RtlScene } from './GuideWeb3RtlScene';
+import { GuideWeb3Scene } from './GuideWeb3Scene';
+import { GuideWebHeroRtlScene } from './GuideWebHeroRtlScene';
+import { GuideWebHeroScene } from './GuideWebHeroScene';
 import { HandoverClaimedRtlScene } from './HandoverClaimedRtlScene';
 import { HandoverClaimedScene } from './HandoverClaimedScene';
 import { HandoverWelcomeRtlScene } from './HandoverWelcomeRtlScene';
@@ -224,6 +261,8 @@ import { PartnerEmptyScene } from './PartnerEmptyScene';
 import { PeriodConfirmedScene } from './PeriodConfirmedScene';
 import { PeriodUnsetScene } from './PeriodUnsetScene';
 import { PilotEndedScene } from './PilotEndedScene';
+import { PilotKeptRtlScene } from './PilotKeptRtlScene';
+import { PilotKeptScene } from './PilotKeptScene';
 import { PilotWelcome1RtlScene } from './PilotWelcome1RtlScene';
 import { PilotWelcome1Scene } from './PilotWelcome1Scene';
 import { PilotWelcome2RtlScene } from './PilotWelcome2RtlScene';
@@ -290,6 +329,8 @@ export const SCENE_ART = {
   'consent-usage-portal-drawer': ConsentUsagePortalDrawerScene,
   'desk-all-clear': DeskAllClearScene,
   'destructive-confirmation': DestructiveConfirmationScene,
+  'documents-empty-rtl': DocumentsEmptyRtlScene,
+  'documents-empty': DocumentsEmptyScene,
   'email-in-rtl': EmailInRtlScene,
   'email-in': EmailInScene,
   'empty-state': EmptyStateScene,
@@ -316,6 +357,16 @@ export const SCENE_ART = {
   'guide-banktext-3': GuideBanktext3Scene,
   'guide-banktext-hero-rtl': GuideBanktextHeroRtlScene,
   'guide-banktext-hero': GuideBanktextHeroScene,
+  'guide-bill-1-rtl': GuideBill1RtlScene,
+  'guide-bill-1': GuideBill1Scene,
+  'guide-bill-2-rtl': GuideBill2RtlScene,
+  'guide-bill-2': GuideBill2Scene,
+  'guide-bill-3-rtl': GuideBill3RtlScene,
+  'guide-bill-3': GuideBill3Scene,
+  'guide-bill-4-rtl': GuideBill4RtlScene,
+  'guide-bill-4': GuideBill4Scene,
+  'guide-bill-hero-rtl': GuideBillHeroRtlScene,
+  'guide-bill-hero': GuideBillHeroScene,
   'guide-bookscheck-1-rtl': GuideBookscheck1RtlScene,
   'guide-bookscheck-1': GuideBookscheck1Scene,
   'guide-bookscheck-2-rtl': GuideBookscheck2RtlScene,
@@ -336,6 +387,16 @@ export const SCENE_ART = {
   'guide-claude-4': GuideClaude4Scene,
   'guide-claude-hero-rtl': GuideClaudeHeroRtlScene,
   'guide-claude-hero': GuideClaudeHeroScene,
+  'guide-clients-1-rtl': GuideClients1RtlScene,
+  'guide-clients-1': GuideClients1Scene,
+  'guide-clients-2-rtl': GuideClients2RtlScene,
+  'guide-clients-2': GuideClients2Scene,
+  'guide-clients-3-rtl': GuideClients3RtlScene,
+  'guide-clients-3': GuideClients3Scene,
+  'guide-clients-4-rtl': GuideClients4RtlScene,
+  'guide-clients-4': GuideClients4Scene,
+  'guide-clients-hero-rtl': GuideClientsHeroRtlScene,
+  'guide-clients-hero': GuideClientsHeroScene,
   'guide-convert-1-rtl': GuideConvert1RtlScene,
   'guide-convert-1': GuideConvert1Scene,
   'guide-convert-2-rtl': GuideConvert2RtlScene,
@@ -397,6 +458,14 @@ export const SCENE_ART = {
   'guide-owed-4': GuideOwed4Scene,
   'guide-owed-hero-rtl': GuideOwedHeroRtlScene,
   'guide-owed-hero': GuideOwedHeroScene,
+  'guide-receipt-1-rtl': GuideReceipt1RtlScene,
+  'guide-receipt-1': GuideReceipt1Scene,
+  'guide-receipt-2-rtl': GuideReceipt2RtlScene,
+  'guide-receipt-2': GuideReceipt2Scene,
+  'guide-receipt-3-rtl': GuideReceipt3RtlScene,
+  'guide-receipt-3': GuideReceipt3Scene,
+  'guide-receipt-hero-rtl': GuideReceiptHeroRtlScene,
+  'guide-receipt-hero': GuideReceiptHeroScene,
   'guide-record-1-rtl': GuideRecord1RtlScene,
   'guide-record-1': GuideRecord1Scene,
   'guide-record-2-rtl': GuideRecord2RtlScene,
@@ -444,6 +513,13 @@ export const SCENE_ART = {
   'guide-tax-4': GuideTax4Scene,
   'guide-tax-hero-rtl': GuideTaxHeroRtlScene,
   'guide-tax-hero': GuideTaxHeroScene,
+  'guide-web-1': GuideWeb1Scene,
+  'guide-web-2-rtl': GuideWeb2RtlScene,
+  'guide-web-2': GuideWeb2Scene,
+  'guide-web-3-rtl': GuideWeb3RtlScene,
+  'guide-web-3': GuideWeb3Scene,
+  'guide-web-hero-rtl': GuideWebHeroRtlScene,
+  'guide-web-hero': GuideWebHeroScene,
   'handover-claimed-rtl': HandoverClaimedRtlScene,
   'handover-claimed': HandoverClaimedScene,
   'handover-welcome-rtl': HandoverWelcomeRtlScene,
@@ -488,6 +564,8 @@ export const SCENE_ART = {
   'period-confirmed': PeriodConfirmedScene,
   'period-unset': PeriodUnsetScene,
   'pilot-ended': PilotEndedScene,
+  'pilot-kept-rtl': PilotKeptRtlScene,
+  'pilot-kept': PilotKeptScene,
   'pilot-welcome-1-rtl': PilotWelcome1RtlScene,
   'pilot-welcome-1': PilotWelcome1Scene,
   'pilot-welcome-2-rtl': PilotWelcome2RtlScene,

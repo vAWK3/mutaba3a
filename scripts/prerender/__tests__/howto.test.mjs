@@ -82,11 +82,9 @@ test('a guide not for the website is no page; a web guide without a topic is a p
   assert.ok(Object.keys(GUIDE_CLUSTERS).every((id) => webGuides.some(({ json }) => json.id === id)), 'no stale topic entries');
 });
 
-test('languages: tax-authority has Hebrew, the invoicing guides are Arabic and English', () => {
+test('languages: every web guide is in Arabic, English and Hebrew (MUT-1454)', () => {
   const pages = Object.fromEntries(helpCatalog({ files: [], guides: guideFiles, reviews: [] }).pages.map((p) => [p.slug, p]));
-  assert.deepEqual(pages['tax-authority'].languages, ['ar', 'en', 'he']);
-  assert.deepEqual(pages['issue-first-invoice'].languages, ['ar', 'en']);
-  assert.deepEqual(pages['accountant-access'].languages, ['ar', 'en']);
+  for (const slug of ['tax-authority', 'issue-first-invoice', 'accountant-access']) assert.deepEqual(pages[slug].languages, ['ar', 'en', 'he'], slug);
 });
 
 test('availability: the tax-authority and invoice guides are on request (invoicing is per-account), accountant access is not', () => {
@@ -112,7 +110,7 @@ test('every scene a web guide names has art in GuideScene.tsx, and the help chun
   assert.ok(!/from ['"][^'"]*\/hosted\//.test(readFileSync(join(ROOT, 'src/content/help/guidePages.ts'), 'utf8')));
 });
 
-test('the prerender reads the guides: /help/tax-authority in ar, en and he, the others in ar and en, with structured data', () => {
+test('the prerender reads the guides in ar, en and he, with structured data and no Hebrew noindex (MUT-1454)', () => {
   const catalog = readHelpCatalog(join(ROOT, 'src/content/help'), {});
   const pages = helpSeoPages(catalog);
   const tax = pages.find((p) => p.path === '/help/tax-authority');
@@ -120,7 +118,8 @@ test('the prerender reads the guides: /help/tax-authority in ar, en and he, the 
   assert.equal(tax.structured.ar.kind, 'article');
   assert.ok(tax.text.ar.title.startsWith('الربط بسلطة الضرائب'));
   const invoice = pages.find((p) => p.path === '/help/issue-first-invoice');
-  assert.deepEqual(invoice.noindexLanguages, ['he']);
+  assert.deepEqual(invoice.languages, ['ar', 'en', 'he']);
+  assert.deepEqual(invoice.noindexLanguages ?? [], []);
   assert.ok(pages.some((p) => p.path === '/help'), 'the index exists once a how-to is published');
   for (const id of WEB_GUIDES) assert.ok(pages.some((p) => p.path === `/help/${id}`), `${id} has its prerendered page`);
 });

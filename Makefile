@@ -468,13 +468,13 @@ release-server: preflight-server
 	  exit 1; \
 	fi; \
 	token="$${SENTRY_AUTH_TOKEN:-}"; \
-	if [ -n "$${MUTABA3A_SENTRY_DSN:-}" ] && [ -z "$$token" ]; then \
+	if [ -z "$$token" ]; then \
 	  token=$$(security find-generic-password -s '$(SENTRY_TOKEN_KEYCHAIN_SERVICE)' -a '$(SENTRY_TOKEN_KEYCHAIN_ACCOUNT)' -w 2>/dev/null || true); \
-	  if [ -z "$$token" ]; then \
-	    printf '\n$(C_YEL)MUTABA3A_SENTRY_DSN is set but there is no upload token (SENTRY_AUTH_TOKEN, or Keychain %s / %s): the portal would ship unreadable crash stacks. Nothing was committed or pushed.$(C_OFF)\n' '$(SENTRY_TOKEN_KEYCHAIN_SERVICE)' '$(SENTRY_TOKEN_KEYCHAIN_ACCOUNT)'; \
-	    if [ $$bumped = yes ]; then printf '$(C_DIM)The version bump is still in your working tree — undo it or re-run.$(C_OFF)\n'; fi; \
-	    exit 1; \
-	  fi; \
+	fi; \
+	if [ -n "$${MUTABA3A_SENTRY_DSN:-}" ] && [ -z "$$token" ]; then \
+	  printf '\n$(C_YEL)MUTABA3A_SENTRY_DSN is set but there is no upload token (SENTRY_AUTH_TOKEN, or Keychain %s / %s): the portal would ship unreadable crash stacks. Nothing was committed or pushed.$(C_OFF)\n' '$(SENTRY_TOKEN_KEYCHAIN_SERVICE)' '$(SENTRY_TOKEN_KEYCHAIN_ACCOUNT)'; \
+	  if [ $$bumped = yes ]; then printf '$(C_DIM)The version bump is still in your working tree — undo it or re-run.$(C_OFF)\n'; fi; \
+	  exit 1; \
 	fi; \
 	if ! scripts/confirm.sh 'Deploy to Cloud Run now?'; then \
 	  if [ $$bumped = yes ]; then printf '$(C_YEL)The version bump is still in your working tree — undo it or re-run.$(C_OFF)\n'; fi; \

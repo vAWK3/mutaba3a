@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deliveryOf, type DeliveryCopy } from '../delivery.js';
+import { deliveryOf, sendCountOf, type DeliveryCopy } from '../delivery.js';
 
 const at = (h: number) => new Date(Date.UTC(2026, 11, 9, h));
 const copy = (channel: string, h: number, extra: Partial<DeliveryCopy> = {}): DeliveryCopy => ({ channel, producedAt: at(h), ...extra });
@@ -32,5 +32,12 @@ describe('deliveryOf (MUT-1605)', () => {
     expect(deliveryOf([copy('SEND', 1, { recipient: 'a@b.co', deliveryState: 'DELIVERED' }), bounced])).toMatchObject({ state: 'SENT', to: 'a@b.co', emailState: 'BOUNCED' });
     expect(deliveryOf([copy('SEND', 2, { recipient: 'a@b.co', deliveryState: 'SENT' })]).emailState).toBe('SENT');
     expect(deliveryOf([copy('SEND', 2, { recipient: 'a@b.co', deliveryState: 'FAILED' })]).emailState).toBe('FAILED');
+  });
+});
+
+describe('sendCountOf (MUT-1641)', () => {
+  it('counts SEND copies that did not fail or bounce; shares and downloads never count', () => {
+    expect(sendCountOf([])).toBe(0);
+    expect(sendCountOf([copy('SEND', 1, { deliveryState: 'DELIVERED' }), copy('SEND', 2, { deliveryState: null }), copy('SEND', 3, { deliveryState: 'FAILED' }), copy('SEND', 4, { deliveryState: 'BOUNCED' }), copy('SHARE', 5), copy('DOWNLOAD', 6)])).toBe(2);
   });
 });

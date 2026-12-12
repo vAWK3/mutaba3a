@@ -10,8 +10,7 @@ import { handoverOfferFor, inviteDay, inviteRefusal, ownersView, takeOverRefusal
 import { useAnswerHandover, useCancelHandover, useEndOwnerInvite, useInviteOwner, useRemoveProfileOwner, useRequestHandover, withOwnerRemoved } from '../data/profileQueries';
 import { ME_KEY, useMe } from '../session/me';
 import { useIsLocalMode } from '../session/mode';
-import { mailtoFor } from '../data/partnerMail';
-import { SUPPORT_EMAIL } from '../terms';
+import { useSupportDrawers } from '../support/useSupportDrawers';
 import { ProfileBanner } from './ProfileBanner';
 import { mapOwnerError, type ProfileBanner as Banner } from './profileApiErrors';
 import { useToast } from './Toast';
@@ -20,7 +19,7 @@ import { useToast } from './Toast';
  * MUT-373 (ADR-163): who owns a Business profile, in its edit pane between the form and firm features (design
  * review DR1). The main owner removes a co-owner from that person's row; a co-owner leaves from the foot of the section
  * (AD1). Both confirm in place, under what they act on, with the person or profile named in full (AD2, AD3). It
- * reads the profile from `/v1/me`, like FirmRequestSection, so an owner removed elsewhere drops out at the next read.
+ * reads the profile from `/v1/me`, so an owner removed elsewhere drops out at the next read.
  * Hidden signed out (one person owns everything on this device).
  *
  * MUT-1099 (layout A, "Owners, in place"; MUT-1098, MUT-834 Q2 = B): with OWNER_INVITES on (`ownerInvites` is an array)
@@ -55,10 +54,13 @@ export interface ProfileOwnersSectionProps {
   onBusyChange: (busy: boolean) => void;
   /** The leave confirm is open: the form's footer steps aside so nothing is half-saved (DR4). */
   onLeaveConfirmChange: (open: boolean) => void;
+  /** On the profile page the pane's own title is the heading; this one stays for focus and the region name (MUT-1657). */
+  quietHeading?: boolean;
 }
 
-export function ProfileOwnersSection({ profileId, onLeft, onBusyChange, onLeaveConfirmChange }: ProfileOwnersSectionProps) {
+export function ProfileOwnersSection({ profileId, onLeft, onBusyChange, onLeaveConfirmChange, quietHeading = false }: ProfileOwnersSectionProps) {
   const t = useT();
+  const support = useSupportDrawers();
   const { language } = useLanguage();
   const ids = useId();
   const me = useMe();
@@ -278,12 +280,11 @@ export function ProfileOwnersSection({ profileId, onLeft, onBusyChange, onLeaveC
     }
   };
 
-  const mail = mailtoFor(profile.name, t);
   const handoverName = (receiver: ProfileOwner | null, fallback: string) => (receiver ? ownerLabel(receiver) : fallback);
 
   return (
     <section className="hp-owners" aria-labelledby={`${ids}-heading`}>
-      <h3 id={`${ids}-heading`} ref={headingRef} tabIndex={-1} className="form-label">
+      <h3 id={`${ids}-heading`} ref={headingRef} tabIndex={-1} className={quietHeading ? 'sr-only' : 'form-label'}>
         {t('hosted.profiles.owners.title')}
       </h3>
       {banner && <ProfileBanner banner={banner} />}
@@ -564,15 +565,12 @@ export function ProfileOwnersSection({ profileId, onLeft, onBusyChange, onLeaveC
             {t('hosted.profiles.owners.leave')}
           </button>
         ))}
+      {/* MUT-1657 (ux §5.1, Basel mut-1298-1210202503): with invites off, adding a partner is a question to us, its subject written */}
       {!view.invitesOn && actions.canRemove && (
         <p className="form-hint hp-owner-add">
-          {t('hosted.profiles.owners.addPartnerLead')}{' '}
-          <a className="hp-link" href={mail}>
-            {t('hosted.profiles.owners.addPartnerLink')}
-          </a>{' '}
-          <bdi dir="ltr" className="hp-owner-address">
-            ({SUPPORT_EMAIL})
-          </bdi>
+          <button type="button" className="hp-link-button press" onClick={() => support.openAsk({ door: 'help', subject: 'owners' })}>
+            {t('hosted.profilePage.ownersAsk')}
+          </button>
         </p>
       )}
     </section>

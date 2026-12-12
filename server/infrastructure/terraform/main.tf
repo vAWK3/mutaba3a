@@ -969,6 +969,38 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1711 (ADR-508): accountant-client conversations on the support thread model (needs accountant_messages); off = every thread route answers 404.
+        dynamic "env" {
+          for_each = var.accountant_threads ? { ACCOUNTANT_THREADS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1547 (ADR-512): accountant client records and ranges read by the accountant's office; off = by the accountant.
+        dynamic "env" {
+          for_each = var.accountant_office ? { ACCOUNTANT_OFFICE = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1725 (ADR-512 d5): an office with a writing grant records and amends in a client's books; off = read-only.
+        dynamic "env" {
+          for_each = var.accountant_write ? { ACCOUNTANT_WRITE = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1727 (ADR-512): an office bills its clients' fees and services on its own books; off = every client-fee route 404.
+        dynamic "env" {
+          for_each = var.client_fees ? { CLIENT_FEES = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-992 (ADR-395): payroll (employees and their documents); off = every payroll route answers 404.
         dynamic "env" {
           for_each = var.payroll ? { PAYROLL = "true" } : {}
@@ -1159,6 +1191,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1614 (epic MUT-1611): issued-document PDFs in the second look; off = the first look.
+        dynamic "env" {
+          for_each = var.document_look_v2 ? { DOCUMENT_LOOK_V2 = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1240 (ADR-470): the support desk's person-facing routes; off = they answer 404 (the operator's desk stays on).
         dynamic "env" {
           for_each = var.support_desk ? { SUPPORT_DESK_ENABLED = "true" } : {}
@@ -1228,14 +1268,6 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
-        # MUT-1448 (ADR-480): Needs receipt lists direct expenses entered from this instant.
-        dynamic "env" {
-          for_each = var.needs_receipt_since != "" ? { NEEDS_RECEIPT_SINCE = var.needs_receipt_since } : {}
-          content {
-            name  = env.key
-            value = env.value
-          }
-        }
         # MUT-740 (ADR-287 D4): the countries whose invoicing rules are live; unset = Israel only (the server's default).
         dynamic "env" {
           for_each = upper(replace(var.invoicing_jurisdictions, " ", "")) == "IL" ? {} : { INVOICING_JURISDICTIONS = upper(replace(var.invoicing_jurisdictions, " ", "")) }
@@ -1247,6 +1279,14 @@ resource "google_cloud_run_v2_service" "api" {
         # MUT-736 (ADR-282): invoicing for every business profile; off = the operator grant decides (the kill switch).
         dynamic "env" {
           for_each = var.invoicing_for_all ? { INVOICING_FOR_ALL = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-725 (ADR-513): issuing on Malafat firms; off until MUT-727/728 ship (docs/operations/before-release.md).
+        dynamic "env" {
+          for_each = var.malafat_firm_issuing ? { MALAFAT_FIRM_ISSUING = "true" } : {}
           content {
             name  = env.key
             value = env.value

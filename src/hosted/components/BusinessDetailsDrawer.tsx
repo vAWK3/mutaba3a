@@ -34,16 +34,34 @@ export function BusinessDetailsDrawer({ profileId, onClose }: { profileId: strin
   );
 }
 
-function Footer({ profileId, dirty, onClose }: { profileId: string; dirty: boolean; onClose: () => void }) {
+/** MUT-1657: the same form as a section of the profile's settings page; Save sits under it, and there is nothing to cancel to. */
+export function BusinessDetailsPane({ profileId }: { profileId: string }) {
+  const identity = useTaxIdentity(profileId);
+  const [dirty, setDirty] = useState(false);
+  return (
+    <>
+      <QueryView queries={[identity]} data={identity.data}>
+        {(data) => <Loaded profileId={profileId} identity={data} onDirty={setDirty} />}
+      </QueryView>
+      <div className="hp-page-actions">
+        <Footer profileId={profileId} dirty={dirty} />
+      </div>
+    </>
+  );
+}
+
+function Footer({ profileId, dirty, onClose }: { profileId: string; dirty: boolean; onClose?: () => void }) {
   const t = useT();
   const online = useOnline();
   const update = useUpdateTaxIdentity(profileId);
   return (
     <div className="drawer-footer-right">
       {!online && <span className="hp-muted">{t('hosted.taxIdentity.offline')}</span>}
-      <Button type="button" variant="secondary" onClick={onClose}>
-        {t('common.cancel')}
-      </Button>
+      {onClose && (
+        <Button type="button" variant="secondary" onClick={onClose}>
+          {t('common.cancel')}
+        </Button>
+      )}
       <Button type="submit" form={FORM_ID} disabled={!dirty || !online || update.isPending}>
         {update.isPending ? t('common.saving') : t('common.save')}
       </Button>

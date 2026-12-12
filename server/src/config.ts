@@ -140,6 +140,12 @@ const envSchema = z.object({
    */
   TWO_FACTOR_SEAL_KEY: secret('TWO_FACTOR_SEAL_KEY').optional(),
   /**
+   * MUT-838: earlier seal keys, comma separated, still used to open what they sealed and to look up recovery codes
+   * (TWO_FACTOR_SEAL_KEY is always the newest). Rotate: put the new key in TWO_FACTOR_SEAL_KEY and the old one here,
+   * deploy, run `npm run two-factor:reseal`, then drop the old key.
+   */
+  TWO_FACTOR_SEAL_KEY_PREVIOUS: z.string().optional(),
+  /**
    * MUT-710 (ADR-274 D10): enforce the issuing gate (403 TWO_FACTOR_SETUP_REQUIRED on PUT /v1/issuer, issuing, the Tax
    * Authority connect and allocation decisions) only when exactly "true". Off by default until the portal and phone
    * screens that turn two-step sign-in on have shipped, so nobody already issuing is locked out. The second step at
@@ -155,6 +161,12 @@ const envSchema = z.object({
    * on. Off is the kill switch: the operator's per-person `invoicing` grant decides again.
    */
   INVOICING_FOR_ALL: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-725 (ADR-513 d1, epic MUT-713): issuing on Malafat firms, for Partners and Bookkeepers. Only exactly "true" turns
+   * it on. Off = today: every issuing route answers 404 on a firm Malafat syncs. Stays off until the portal and phone
+   * screens (MUT-727, MUT-728) ship: the phone keys its issue offer on the server's answers (before-release.md).
+   */
+  MALAFAT_FIRM_ISSUING: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-740 (ADR-287 D4): the countries whose invoicing rules are live here, a comma list of ISO 3166-1 alpha-2 codes.
    * A profile whose issuer country isn't listed cannot save issuer details or issue. Default Israel, the only pack
@@ -222,11 +234,6 @@ const envSchema = z.object({
    * set it at release, once Solo can be bought through Checkout with `trial: true`).
    */
   SOLO_TRIAL_OFFER_SINCE: z.string().datetime().transform((v) => new Date(v)).optional(),
-  /**
-   * MUT-1448 (ADR-480): Needs receipt lists direct expenses (not a statement's, not a bill payment's) entered at or after
-   * this instant, so old cash expenses never flood it. Set once at release; unset = no direct expense is listed.
-   */
-  NEEDS_RECEIPT_SINCE: z.string().datetime().transform((v) => new Date(v)).optional(),
   /**
    * MUT-702 Part B (ADR-288): Solo, Business and Firm on sale through Checkout (GET /v1/billing `plans`, and Starter's
    * limit refusals offer the upgrade). Only exactly "true" turns it on. Off: only the legacy Freelancer Checkout, as
@@ -522,6 +529,26 @@ const envSchema = z.object({
   /** MUT-980 (epic MUT-977): accountant messages (templates, preview; sends from MUT-981). Off: every route answers 404. */
   ACCOUNTANT_MESSAGES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1711 (MUT-1427 S1, ADR-508): accountant-client conversations on the support thread model (needs ACCOUNTANT_MESSAGES).
+   * Off: every thread route answers 404 before auth, and accountant messages work exactly as before.
+   */
+  ACCOUNTANT_THREADS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1547 (ADR-512, epic MUT-1368): an accountant's client records and numbering ranges belong to their office (their
+   * Business profile). Off: read by the accountant exactly as before (both keys are written either way).
+   */
+  ACCOUNTANT_OFFICE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1725 (ADR-512 d5, epic MUT-1368): an office whose grant can write records and amends in a client's books
+   * through the profile routes (an allowlist of areas). Off: an accountant only reads, exactly as before.
+   */
+  ACCOUNTANT_WRITE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1727 (epic MUT-1368, ADR-512): an accountant office bills its clients' fees and one-off services as owed income
+   * on its own books (needs ACCOUNTANT_OFFICE). Ships dark: only "true" turns it on. Off: every client-fee route 404.
+   */
+  CLIENT_FEES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1060 (epic MUT-1055, ADR-432): the books check (its report routes, `booksCheck` in /v1/me, `checks` on receipts).
    * Ships dark: only "true" turns it on. Off: every books-check route answers 404.
    */
@@ -597,6 +624,12 @@ const envSchema = z.object({
   /** MUT-1233: Hebrew readers get the Hebrew issue text only while this is on (the server's copy of the portal's Hebrew flag); off, they get English. */
   PRODUCT_NEWS_HEBREW: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1614 (epic MUT-1611): issued-document PDFs in the second look (direction B, colour band: the accent, the
+   * signature area, the footer band). Read at render time, so every copy, old documents included, prints in whichever
+   * look is on. Off (default): the first look, black or blue ink. Removed one release after it is turned on.
+   */
+  DOCUMENT_LOOK_V2: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1002 (ADR-385): the opt-in daily check-in. Off (the default, until MUT-616's privacy text is approved): the
    * sweep answers 404 and period-status says `flags.dailyCheckin: false`, so the apps don't offer it.
    */
@@ -640,15 +673,7 @@ const envSchema = z.object({
   MALAFAT_SIGN_IN_CLIENT_ID: z.string().min(1).max(64).default('mtb3a'),
   /** MUT-559: the most pending and active accountants one profile may have (stops invite spam). */
   ACCOUNTANTS_PER_PROFILE_MAX: z.coerce.number().int().min(1).max(50).default(5),
-  /**
-   * MUT-565 (ADR-251): the Accountant plan. Off (the default, production until live prices exist): no cap, and
-   * `/v1/me.clientBooks.cap` is null. On: ACCOUNTANT_FREE_CLIENTS client books free, the plan for more. Only "true".
-   */
-  ACCOUNTANT_PLAN: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
-  /** MUT-565: the client books an accountant reads without the plan. */
-  ACCOUNTANT_FREE_CLIENTS: z.coerce.number().int().min(1).max(50).default(3),
-  /** MUT-565: the ceiling with the plan (abuse guard; past it the 4th-client answer says "Contact us"). */
-  ACCOUNTANT_PLAN_MAX_CLIENTS: z.coerce.number().int().min(1).max(1000).default(100),
+  // MUT-1724 (ADR-512 §13.2): ACCOUNTANT_PLAN, ACCOUNTANT_FREE_CLIENTS and ACCOUNTANT_PLAN_MAX_CLIENTS are retired: no client-books cap.
   /**
    * MUT-560 (ADR-247): one-time share links to a period of a profile, opened with a PIN. Off, every share-link route
    * answers 404, so the server can deploy before the portal and phone screens (MUT-561..563). Only "true" turns it on.
@@ -821,6 +846,15 @@ const MIN_BUILD_PLATFORMS = [
 ] as const;
 
 /** `loadConfig` fills SENTRY_ENVIRONMENT in from NODE_ENV and the mail caps from their defaults, so they are always set. */
+function previousSealKeys(raw: string | undefined): string[] {
+  return (raw ?? '').split(',').map((k) => k.trim()).filter(Boolean);
+}
+
+/** MUT-838: the two-step keys, newest first: TWO_FACTOR_SEAL_KEY (elsewhere derived from the pepper), then the earlier ones. */
+export function twoFactorSealKeys(config: { TWO_FACTOR_SEAL_KEY?: string | undefined; TWO_FACTOR_SEAL_KEY_PREVIOUS?: string | undefined; SESSION_TOKEN_PEPPER: string }): string[] {
+  return [config.TWO_FACTOR_SEAL_KEY ?? `pepper:${config.SESSION_TOKEN_PEPPER}`, ...previousSealKeys(config.TWO_FACTOR_SEAL_KEY_PREVIOUS)];
+}
+
 export type Config = Omit<z.infer<typeof envSchema>, 'SENTRY_ENVIRONMENT' | 'MAIL_DAILY_CAP' | 'MAIL_SECURITY_RESERVE' | 'EMAIL_DOMAIN_CHECKER'> & {
   SENTRY_ENVIRONMENT: string;
   EMAIL_DOMAIN_CHECKER: 'dns' | 'fixture';
@@ -1002,6 +1036,10 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   }
   if (config.PAYROLL && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.PAYROLL_PII_KEY) {
     refuse('PAYROLL_PII_KEY', `employees' ID numbers need their own key on ${config.NODE_ENV}`);
+  }
+  for (const previous of previousSealKeys(config.TWO_FACTOR_SEAL_KEY_PREVIOUS)) {
+    if (previous.length < 32 || PLACEHOLDER_SECRET.test(previous)) refuse('TWO_FACTOR_SEAL_KEY_PREVIOUS', 'each earlier key must be a real secret of at least 32 characters (openssl rand -hex 32), comma separated');
+    if (previous === config.TWO_FACTOR_SEAL_KEY) refuse('TWO_FACTOR_SEAL_KEY_PREVIOUS', 'lists the current key; it holds only the earlier ones');
   }
   if ((config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.TWO_FACTOR_SEAL_KEY) {
     refuse('TWO_FACTOR_SEAL_KEY', `two-step sign-in secrets need their own key on ${config.NODE_ENV}`);

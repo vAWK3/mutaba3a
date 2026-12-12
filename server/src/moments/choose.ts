@@ -54,10 +54,17 @@ export interface ChooseResult {
   budget: BudgetState;
   allowance: { inApp: number; push: number; validUntil: string };
   /** Why each skipped candidate was skipped, for the logs and the tests. */
-  skipped: Array<{ id: string; reason: ClassRefusal | 'switched_off' | 'surface' | 'entry' | 'slot' | 'holdout' | 'expired' | 'not_interrupting' | 'excluded' | 'rhythm' }>;
+  skipped: Array<{ id: string; reason: ClassRefusal | 'switched_off' | 'surface' | 'entry' | 'slot' | 'holdout' | 'expired' | 'not_interrupting' | 'excluded' | 'rhythm' | 'done' }>;
 }
 
 const DAY_MS = 86_400_000;
+
+/**
+ * MUT-1696: moments that show once per person across devices. A `shown` or `answered` row for the id, on any channel
+ * (the ledger's lookback covers their windows), ends it; a `suppressed` one (left before the second) does not.
+ * The client detector names the candidate only while its window is open; this keeps a second device from showing it again.
+ */
+export const ONCE_MOMENTS: ReadonlySet<string> = new Set(['notice.pilot_recap', 'notice.pilot_starter']);
 
 /**
  * MUT-1528: moments about the entry just saved. In the after_save slot they come before the others of their class
@@ -88,6 +95,7 @@ export function chooseMoment(input: ChooseInput): ChooseResult {
     let reason: ChooseResult['skipped'][number]['reason'] | null = null;
     if (input.excluded?.has(entry.id)) reason = 'excluded';
     else if (input.switchedOff.has(entry.id)) reason = 'switched_off';
+    else if (ONCE_MOMENTS.has(entry.id) && input.events.some((e) => e.momentId === entry.id && (e.kind === 'shown' || e.kind === 'answered'))) reason = 'done';
     else if (!entry.surfaces.includes(input.surface)) reason = 'surface';
     else if (!entry.interrupting) reason = 'not_interrupting';
     else if (input.entry !== 'app' && !required) reason = 'entry';

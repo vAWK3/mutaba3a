@@ -1,6 +1,6 @@
 import type { UserLocale } from '../../repositories/ports.js';
 import type { SupportCategory } from '../../support/priority.js';
-import type { SupportAlertMailVars, SupportReplyBy, SupportWeeklyNumbers, TemplateVars } from '../ports.js';
+import type { SupportAlertMailVars, SupportCallMailVars, SupportReplyBy, SupportWeeklyNumbers, TemplateVars } from '../ports.js';
 import { mailDay } from './copy.js';
 import type { CustomerMailBody } from './layout.js';
 import { savedTime } from './pilot-end-copy.js';
@@ -79,6 +79,20 @@ export function supportAlertBody(stage: SupportAlertStage, v: SupportAlertMailVa
   };
 }
 
+/** The morning digest: three counts and the console link. Draft Arabic and Hebrew until Basel or a native reviewer approves. */
+const DIGEST_WORDS = {
+  ar: { title: 'الدعم', waiting: 'بانتظار الرد', late: 'متأخرة', p1: 'P1', open: 'فتح في لوحة التحكم' },
+  en: { title: 'Support', waiting: 'Waiting', late: 'Late', p1: 'P1', open: 'Open in the console' },
+  he: { title: 'תמיכה', waiting: 'ממתינות', late: 'באיחור', p1: 'P1', open: 'פתיחה בקונסולה' },
+} as const;
+
+export function supportDigestBody(v: TemplateVars['support-digest'], locale: UserLocale): CustomerMailBody {
+  const w = DIGEST_WORDS[locale];
+  const details = [{ label: w.waiting, value: String(v.waiting) }, ...(v.late > 0 ? [{ label: w.late, value: String(v.late) }] : []), ...(v.p1 > 0 ? [{ label: w.p1, value: String(v.p1) }] : [])];
+  const subject = locale === 'he' ? `${w.title} · ${w.waiting}: ${v.waiting}` : `${w.title} · ${v.waiting} ${w.waiting.toLowerCase()}`;
+  return { subject, preheader: details.map((d) => `${d.label} ${d.value}`).join(' · '), headline: w.title, intro: [[`${w.waiting}: ${v.waiting}`]], details, action: { label: w.open, href: v.link } };
+}
+
 const WEEKLY_WORDS = {
   ar: { title: 'أرقام الدعم', was: 'قبلها', opened: 'رسائل جديدة', within: 'ضمن الموعد', p1: 'وسيط الرد الأول P1', perCustomer: 'رسائل لكل عميل نشط', cost: 'الكلفة لكل عميل نشط', outcomes: 'إصلاح · دليل · جواب', min: 'د' },
   en: { title: 'Support numbers', was: 'was', opened: 'Opened', within: 'Within promise', p1: 'P1 median first reply', perCustomer: 'Threads per active customer', cost: 'Cost per active customer', outcomes: 'Fix · guide · answer', min: 'min' },
@@ -111,5 +125,25 @@ export function supportWeeklyBody(v: TemplateVars['support-weekly'], locale: Use
       weeklyRow(w.cost, (n) => shekels(n.costPerCustomerMinor), v, locale),
       weeklyRow(w.outcomes, (n) => `${n.outcomes.product_fix} · ${n.outcomes.guide} · ${n.outcomes.answer}`, v, locale),
     ],
+  };
+}
+
+const CALL_WORDS = {
+  ar: { booked: 'حُجزت مكالمة', reminder: 'مكالمة بعد 30 دقيقة', online: 'عبر الإنترنت', callback: 'اتصال هاتفي', kind: 'النوع', at: 'الموعد', open: 'فتح في لوحة التحكم' },
+  en: { booked: 'Call booked', reminder: 'Call in 30 minutes', online: 'Online', callback: 'Callback', kind: 'Kind', at: 'Time', open: 'Open in the console' },
+  he: { booked: 'נקבעה שיחה', reminder: 'שיחה בעוד 30 דקות', online: 'מקוונת', callback: 'שיחה חוזרת', kind: 'סוג', at: 'מועד', open: 'פתיחה בקונסולה' },
+} as const;
+
+/** MUT-1245 (ADR-500): a call booked, or 30 minutes away, to an operator: the kind, the time and the console link. No phone, no text. */
+export function supportCallBody(stage: 'booked' | 'reminder', v: SupportCallMailVars, locale: UserLocale): CustomerMailBody {
+  const w = CALL_WORDS[locale];
+  const { day, time } = when(v.at, locale);
+  const headline = w[stage];
+  return {
+    subject: `${headline} · ${w[v.kind]}`,
+    preheader: `${day}, ${time}`,
+    headline,
+    intro: [[w[v.kind], ' · ', day, ', ', { ltr: time }]],
+    action: { label: w.open, href: v.link },
   };
 }

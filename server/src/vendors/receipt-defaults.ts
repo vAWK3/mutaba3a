@@ -1,5 +1,6 @@
 import type { ExpenseReceiptRecord, LedgerStore, Organization, ReceiptSuggestion, VendorRecord } from '../repositories/ports.js';
 import { vendorDefaults } from '../serializers.js';
+import { isBusinessProfile } from '../personal-profile.js';
 
 /**
  * MUT-303 (D6): the defaults of the saved vendor a To-review receipt points to: its read registration no. first, else
@@ -14,7 +15,7 @@ export async function receiptVendorDefaults(store: LedgerStore, organization: Or
   const match = await matchedVendor(store, organization.id, receipt);
   if (!match) return null;
   const { vendor, byRegistration } = match;
-  const { lastCurrency, lastVat } = vendorDefaults(vendor, organization.firmEnabledAt !== null);
+  const { lastCurrency, lastVat } = vendorDefaults(vendor, isBusinessProfile(organization));
   const categoryId = byRegistration ? await liveCategoryId(store, organization.id, vendor.lastCategoryId) : null;
   return { vendorId: vendor.id, currency: lastCurrency, vat: lastVat, categoryId };
 }

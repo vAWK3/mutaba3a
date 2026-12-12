@@ -3123,3 +3123,36 @@ Shell overlay drawers (`?guide=`, `?ask=`, `?thread=`) are opened through a smal
 ## A step kept across a reload: `keptStep(key, isValue, stillLive)` (MUT-1627)
 A step a person may leave mid-way (to read a code) and that a reload would lose is kept with `session/keptStep.ts`: one value per sessionStorage key, ten minutes from the last time the page was left (`useKeepWhileAway(store, value)` re-keeps on hidden/pagehide), the stored shape checked by `isValue`, and `stillLive` dropping what the server's own window has closed. The page reads it once in a `useState` initializer, keeps it in an effect keyed by its serialized value (drop when null), and drops it on every way out. Keep only what resumes the step, never what the person typed. The phone's counterpart is `CodeStepStore` (Keychain), touched from the app's background handler.
 
+
+## One rule, two runtimes, held by a parity test (MUT-1641, ADR-496)
+When a derived value must be filtered or counted in SQL but is defined in TypeScript (an issued document's state), keep
+the pure TS function as the definition and mirror it in one SQL view; a `test:db` test seeds a fixture set covering
+every branch and compares the view row by row with the TS derivation over the same rows. The memory store uses the TS
+function directly. A change to the function replaces the view in a new migration in the same commit. Prefer this over
+stored columns kept up to date on every write path.
+
+## A list cursor carries its sort (MUT-1635)
+A keyset cursor for a list with more than one order stores the sort and that sort's key (`encodeSortedCursor` / `decodeSortedCursor`); a cursor minted under another sort is refused instead of skipping or repeating rows. The order itself is one pure comparator (`compareIssued`) the memory store applies and the SQL mirrors; the store contract pages every sort and compares to the comparator.
+
+## Issued-document PDF look kit (MUT-1614)
+- Pieces live in `server/src/issuing/pdf/look.ts` (`lookKit`, panels, tables, bands); a style in `styles.ts` composes them. Colours only from `palette(accent)`.
+- RTL bidi: pass any text through the kit's `text`/`head` so `isolateNeutrals` puts an en/em dash, ellipsis, Arabic comma or semicolon in its own run; never use LRM/RLM (`fontRuns` strips them) and never `noWrap` on mixed RTL text (pdfmake garbles it).
+- Full-bleed colour goes in `background(page, size)` (bands) or a table with negative margins (Modern's header). The closing (totals, payment, transfer, notes, signature) is one `unbreakable` stack so it never splits across pages.
+- Tests read words, not phrases: mixed RTL text extracts in visual order.
+
+## A preview is the real render (MUT-1615)
+When a person chooses how a printed document looks, draw the server's own PDF for the unsaved choices (a draft, nothing stored, no number) with `PdfPages`, debounced, instead of an HTML imitation. One renderer, no drift. Gate it with the same flag on the server (404) and in `/v1/me` features.
+
+## Visual baselines for PDFs (MUT-1616)
+A look that must not drift is rendered to PNG with pdfjs-dist and @napi-rs/canvas and compared with a committed baseline (`visual-diff.ts`, 24 per channel, 0.1% of pixels). Change a baseline only with `UPDATE_VISUAL=1` and look at the PNG in the diff before committing. No pixelmatch.
+
+## Thread kind policy (MUT-1711, ADR-508)
+A thread's kind decides who reads and writes it through one policy object (`server/src/support/kinds/policy.ts`, `ThreadKindPolicy.access(deps, thread, userId, now)` → `{ side, write: 'open' | 'ended' } | null`). A route never compares roles or ids itself: `null` is the same 404 as a missing thread, `ended` is 409 THREAD_ENDED on a write. A new kind (document inquiry MUT-1561, access request MUT-1426) adds its policy file and its routes call it. The desk's own queries stay behind `deskWhere` (kind = support), so a new kind can never leak into the queue, the Help list, the nudges, the numbers or the purge (`store-contract-accountant-threads.ts` seeds one of each).
+
+## Expand with a re-runnable backfill function (MUT-1711)
+When release A writes old and new shapes side by side behind a switch, the data move is a plpgsql function the migration creates and runs (`mut1711_backfill_accountant_threads(p_send)`): idempotent (`ON CONFLICT DO NOTHING` on preserved ids, reads only move forward), one advisory lock, scoped by an optional key. The server calls it per write while the switch is on (write-through) and once per process for what was written while it was off, so turning the switch on needs no manual step. The memory store implements the same steps (`MemoryAccountantMessages.toThreads`) for the route tests; a test:db test runs the real SQL twice.
+## Retry a read once on a closed connection (MUTABA3A-API-4)
+The server's Prisma client is wrapped by `withReadRetry` (`repositories/prisma-read-retry.ts`, a `$extends` query extension): a read (`READ_OPERATIONS`) that fails with P1017 is asked again once after 50 ms; a write never is, because it may have committed. New read operations belong in `READ_OPERATIONS`; do not add a per-call retry. Sentry reports a Prisma request error as `<code>: <reason>` and fingerprints it by code (`prismaRequestFailure` in `observability/sentry-node.ts`).
+
+## Hand-off to Malafat and re-read on return (MUT-727)
+Anything on a Malafat firm that only Malafat can change links to the server's `fixUrl` (https only, new tab, `returnTo` = the profile's Invoicing page) and never edits. MTB3A re-reads on the tab's `focus`/`visibilitychange` (no polling, no toast); rows that changed tint once. A role that cannot fix gets the item and who completes it, no link.

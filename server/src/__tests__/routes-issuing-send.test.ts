@@ -9,7 +9,7 @@ import { ADMIN, issuingHarness, businessOf, idem, json, person, read, shared, T0
 import { reroleMember } from './helpers/roles.js';
 
 /** MUT-1435: POST /v1/issued-documents/{id}/send, the link it mails, and the provider's delivery events. */
-const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth', email: 'billing@barmajiyat.example.com' };
+const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567', email: 'billing@barmajiyat.example.com' };
 const CONSENT = { method: 'ELECTRONIC', wordingVersion: 'v1', source: 'portal' };
 
 /** A transport that can be told to fail, over the memory outbox. */

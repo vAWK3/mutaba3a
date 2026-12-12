@@ -1,0 +1,46 @@
+/* MUT-1652 (MUT-1650 option A): the bucket row, its drawer, To attach's ways and the desk's summary. Tokens and logical
+   properties only (RTL first, DESIGN.md "Bucket rows"). */
+.hp-bucket-row {
+  display: flex; align-items: center; gap: var(--space-3); inline-size: 100%; min-block-size: 56px;
+  margin-block-start: var(--space-2); padding: var(--space-2) var(--space-3);
+  background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-md);
+  text-align: start; font: inherit; cursor: pointer;
+}
+.hp-bucket-row:hover { background: var(--surface-hover); }
+.hp-bucket-row:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--focus-ring); }
+.hp-bucket-thumb {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; inline-size: 40px; block-size: 40px;
+  border: 1.5px dashed var(--border-strong); border-radius: var(--radius-sm); color: var(--muted);
+}
+.hp-bucket-main { display: flex; flex-direction: column; flex: 1; min-inline-size: 0; }
+.hp-bucket-name { font-weight: 600; overflow-wrap: anywhere; }
+.hp-bucket-meta { color: var(--muted); font-size: var(--text-label); }
+.hp-bucket-totals { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-0-5); }
+.hp-bucket-chevron { flex: none; color: var(--muted); }
+[dir='rtl'] .hp-bucket-chevron { transform: scaleX(-1); }
+
+.hp-bucket-drawer { display: flex; flex-direction: column; gap: var(--space-4); }
+.hp-bucket-head { display: flex; flex-direction: column; gap: var(--space-1); }
+.hp-bucket-big { font-size: var(--text-title); font-weight: 600; }
+.hp-bucket-label { margin: 0 0 var(--space-2); font-size: var(--text-label); color: var(--muted); font-weight: 600; }
+.hp-bucket-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.hp-bucket-item {
+  display: grid; grid-template-columns: 1fr auto; gap: var(--space-1) var(--space-3); align-items: center;
+  padding-block: var(--space-2); border-block-end: 1px solid var(--divider);
+}
+.hp-bucket-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+.hp-bucket-actions .hp-link-button { min-block-size: 44px; }
+
+.hp-attach-ways { display: flex; flex-direction: column; gap: var(--space-2); margin-block: var(--space-3); }
+.hp-attach-ways-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.hp-attach-way {
+  display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); color: var(--text);
+}
+
+.hp-client-book-without { display: flex; flex-direction: column; gap: var(--space-2); margin-block-start: var(--space-4); }
+.hp-client-book-without-currency { display: flex; flex-direction: column; gap: var(--space-2); }
+
+/* MUT-1664: the thumbnail a document-first list row shows, beside its title. */
+.hp-expense-thumb { display: inline-flex; align-items: center; justify-content: center; inline-size: 28px; block-size: 36px; flex: none; margin-inline-end: var(--space-2); vertical-align: middle; border-radius: var(--radius-xs); overflow: hidden; background: var(--surface-2); color: var(--muted); }
+.hp-expense-thumb img { inline-size: 100%; block-size: 100%; object-fit: cover; }

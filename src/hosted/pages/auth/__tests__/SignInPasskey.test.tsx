@@ -88,6 +88,16 @@ describe('passkey sign-in (MUT-115)', () => {
     expect(localStorage.getItem(PORTAL_ACCOUNT_LOCALE_KEY)).toContain('ar');
   });
 
+  it('MUT-810: the challenge is fetched before the tap, so the tap goes straight to the sheet', async () => {
+    const { user, api } = signInPage();
+    const button = await screen.findByRole('button', { name: 'Sign in with a passkey' });
+    await waitFor(() => expect(api.count('POST /v1/passkey-challenges')).toBe(1));
+    await user.click(button);
+    await waitFor(() => expect(browser.startAuthentication).toHaveBeenCalledWith(expect.objectContaining({ optionsJSON: CHALLENGE.publicKey })));
+    // The tap used the one fetched ahead; the next one (after the ceremony) is fetched ahead again, not on the tap.
+    expect(api.calls.filter((c) => c.url.pathname === '/v1/passkey-challenges').length).toBeLessThanOrEqual(2);
+  });
+
   it('a cancelled sheet shows nothing and sends nothing', async () => {
     browser.startAuthentication.mockRejectedValue(Object.assign(new Error('x'), { name: 'NotAllowedError' }));
     const { user, api } = signInPage();

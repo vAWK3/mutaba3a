@@ -5,7 +5,7 @@ import type { ReviewItem } from '../api/client';
  * still lacks (the first `missing` code, or that it is being read or could not be) and the one thing to do about it.
  */
 
-export type ReviewChip = 'reading' | 'failed' | 'DIRECTION' | 'PROFILE' | 'AMOUNT' | 'DATE' | 'NUMBER' | 'PARTY' | 'PAID_HOW';
+export type ReviewChip = 'reading' | 'failed' | 'ALSO_IN' | 'DIRECTION' | 'PROFILE' | 'AMOUNT' | 'DATE' | 'NUMBER' | 'PARTY' | 'PAID_HOW';
 
 /** What the row's one button does: confirm as it is, answer the direction in place, file an unsorted entry here, or open the review. */
 export type ReviewAction = 'confirm' | 'direction' | 'file' | 'open' | 'wait';
@@ -13,6 +13,8 @@ export type ReviewAction = 'confirm' | 'direction' | 'file' | 'open' | 'wait';
 export function chipOf(item: ReviewItem): ReviewChip | null {
   if (item.readState === 'READING') return 'reading';
   if (item.readState === 'FAILED' && item.missing.length === 0) return 'failed';
+  // MUT-1365: the same file is already in another of the person's profiles; the question of which to keep comes before any missing field.
+  if (item.alsoIn && !item.missing.includes('DIRECTION')) return 'ALSO_IN';
   return item.missing[0] ?? null;
 }
 
@@ -21,8 +23,15 @@ export function actionOf(item: ReviewItem): ReviewAction {
   if (item.readState === 'READING') return 'wait';
   if (item.missing.includes('DIRECTION')) return 'direction';
   if (item.opens.kind === 'INBOX_ENTRY') return 'file';
+  // MUT-1365: a copy already in another profile opens (its drawer says where, and keeps or removes it); bulk confirm skips it.
+  if (item.alsoIn) return 'open';
   if (item.missing.length === 0 && (item.opens.kind === 'RECEIPT' || item.opens.kind === 'INVOICE_COPY')) return 'confirm';
   return 'open';
+}
+
+/** MUT-1365: the row's one chip as words: «Also in {profile}» names the profile, the others are the deck's chip labels. */
+export function chipLabel(t: (key: string, vars?: Record<string, string | number>) => string, item: ReviewItem, chip: ReviewChip): string {
+  return chip === 'ALSO_IN' ? t('hosted.review.alsoIn.chip', { p: item.alsoIn?.profileName ?? '' }) : t(`hosted.review.chip.${chip}`);
 }
 
 /** Bulk confirm takes the rows that confirm as they are. */
@@ -59,3 +68,28 @@ export type ReviewView = (typeof REVIEW_VIEWS)[number];
 
 /** The server's `direction` filter for a view; `all` sends none. */
 export const directionOfView = (view: ReviewView): 'IN' | 'OUT' | undefined => (view === 'income' ? 'IN' : view === 'expenses' ? 'OUT' : undefined);
+
+/** The list in the order the page shows it (the direction question first), which is the drawer's walk. */
+export const orderReview = (items: readonly ReviewItem[]): ReviewItem[] => {
+  const { question, rest } = groupReview(items);
+  return [...question, ...rest];
+};
+
+/** The item `step` places from `id` in the walk, or null at either end (or when `id` is not in the list). */
+export function walkTo(items: readonly ReviewItem[], id: string, step: 1 | -1): ReviewItem | null {
+  const ordered = orderReview(items);
+  const at = ordered.findIndex((i) => i.id === id);
+  return at < 0 ? null : (ordered[at + step] ?? null);
+}
+
+/** "i of n": the item's 1-based place in the walk, and the walk's length; null when it is not in the list. */
+export function placeInWalk(items: readonly ReviewItem[], id: string): { index: number; total: number } | null {
+  const ordered = orderReview(items);
+  const at = ordered.findIndex((i) => i.id === id);
+  return at < 0 ? null : { index: at + 1, total: ordered.length };
+}
+
+/** After Confirm the drawer moves to the next item, or the previous one when the confirmed item was last; null when none is left. */
+export function afterConfirm(items: readonly ReviewItem[], id: string): ReviewItem | null {
+  return walkTo(items, id, 1) ?? walkTo(items, id, -1);
+}

@@ -27,6 +27,7 @@ export function ForwardSection() {
           <h2 id="chapter-forward-title" className="landing-chapter-title">
             {t('landing.chapters.forward.title')}
           </h2>
+          <span className="landing-chip landing-chip--info">{t('landing.chapters.forward.chip')}</span>
           <p className="landing-forward-address" dir="ltr">
             {RECEIPTS_ADDRESS}
           </p>

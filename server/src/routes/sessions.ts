@@ -41,6 +41,7 @@ import {
   TrialPromptChangeSchema,
   TrialPromptSchema,
   UserLocaleChangeSchema,
+  BooksCheckWindowChangeSchema,
   TwoFactorFinishRequestSchema,
 } from '../schemas.js';
 import { resolveTrialPrompt } from '../billing/trial-prompt.js';
@@ -85,6 +86,7 @@ export const ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([
   'PATCH /v1/me/malafat-suggestions',
   'PATCH /v1/me/trial-prompt',
   'PATCH /v1/me/locale',
+  'PATCH /v1/me/books-check-window',
   'POST /v1/me/terms-acceptance',
   'DELETE /v1/sessions/current',
   'POST /v1/me/password',
@@ -354,6 +356,31 @@ export function sessionRoutes(options: SessionRouteOptions): OpenAPIHono<AppEnv>
 
   app.openapi(
     createRoute({
+      method: 'patch',
+      path: '/v1/me/books-check-window',
+      tags: ['Sessions'],
+      summary: "Remember the person's Books check period (MUT-1654, D11)",
+      description:
+        'MONTH, M3 or M12: the period the Books check shows when `GET /v1/books-check/latest` is asked with no `window`. Per person, so every device and every profile (an accountant\'s client books too) opens on it. ' +
+        'Idempotent by construction, so no Idempotency-Key. Writes no audit row: a preference is not an event a firm sees. Home\'s count and the reminder always read M3. Since 1.373.0-mut1654.',
+      security: [{ session: [] }, { deviceSession: [] }],
+      request: { body: { required: true, content: { 'application/json': { schema: BooksCheckWindowChangeSchema } } } },
+      responses: {
+        200: { description: 'The period now stored', content: { 'application/json': { schema: BooksCheckWindowChangeSchema } } },
+        422: errorResponse('Invalid body'),
+        401: errorResponse('No valid session'),
+        403: errorResponse('PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST'),
+      },
+    }),
+    async (c) => {
+      const { window } = c.req.valid('json');
+      const user = await store.users.setBooksCheckWindow(c.get('identity').user.id, window, c.get('now')());
+      return c.json({ window: user?.booksCheckWindow ?? window }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
       method: 'post',
       path: '/v1/me/terms-acceptance',
       tags: ['Sessions'],
@@ -390,16 +417,16 @@ export function sessionRoutes(options: SessionRouteOptions): OpenAPIHono<AppEnv>
       summary: 'Change your own password (MUT-237)',
       description:
         'Revokes every other session, web and device. This session stays signed in under a new token (MUT-262), so a leaked copy of the old one stops working too: ' +
-        'a cookie session always gets a new cookie (204, Set-Cookie, never past the old absolute deadline); a device session gets one only when it sends ' +
-        '`rotateToken: true`, in a 200 body, and otherwise keeps its token (204). A wrong current password counts toward the same lockout a wrong sign-in attempt would.',
+        'a cookie session always gets a new cookie (204, Set-Cookie, never past the old absolute deadline); a device session always gets a new token, in a 200 body (MUT-832: ' +
+        '`rotateToken` is no longer needed and is ignored; phone builds below the minimum-build floor are told to update). A wrong current password counts toward the same lockout a wrong sign-in attempt would.',
       security: [{ session: [] }, { deviceSession: [] }],
       request: { body: { required: true, content: { 'application/json': { schema: ChangePasswordRequestSchema } } } },
       responses: {
         200: {
-          description: 'Password changed; a device session that sent `rotateToken: true` continues under this token',
+          description: 'Password changed; a device session continues under this token',
           content: { 'application/json': { schema: PasswordChangedTokenSchema } },
         },
-        204: { description: 'Password changed; a cookie session continues under the new cookie set here, a device session that did not ask keeps its token' },
+        204: { description: 'Password changed; a cookie session continues under the new cookie set here' },
         // Not 401: the session is still valid, and a 401 here would trip the portal's generic session-expired handler.
         403: errorResponse(
           'CURRENT_PASSWORD_WRONG (the current password is wrong, the account is locked, or another change landed first), RECENT_SIGN_IN_REQUIRED (a first password, MUT-596, needs a sign-in under 10 minutes old), CROSS_SITE_REQUEST or PRINCIPAL_NOT_ACCEPTED',
@@ -411,7 +438,7 @@ export function sessionRoutes(options: SessionRouteOptions): OpenAPIHono<AppEnv>
       // No same-origin check here: authenticate() already enforces it for the cookie branch (middleware.ts:172),
       // and a device bearer token has no comparable CSRF signal to check (same reasoning as GET /v1/me below).
       const { user, session } = personSession(c);
-      const { currentPassword, newPassword, rotateToken } = c.req.valid('json');
+      const { currentPassword, newPassword } = c.req.valid('json');
       // MUT-333: the same check closing an account makes (auth/current-password.ts).
       // MUT-596: an account Sign in with Malafat created has only a random password nobody knows; the signed-in person
       // sets their first own one without it, but only on a recent sign-in (the passkey rule, STEP_UP_WINDOW_MS), so a
@@ -426,8 +453,8 @@ export function sessionRoutes(options: SessionRouteOptions): OpenAPIHono<AppEnv>
       // Hash before the transaction, same reasoning as redeem (account-setup.ts): the slow part never runs inside the lock.
       const passwordHash = await passwordHasher.hash(newPassword);
       const at = c.get('now')();
-      // MUT-262 (D1): the portal ships with this API, so a cookie always rotates; a device build only once it reads the 200.
-      const rotated = session.kind === 'cookie' || rotateToken === true ? rotatedToken(session) : null;
+      // MUT-262 (D1), MUT-832: every session rotates; a device build reads the 200 (the floor excludes builds that can't).
+      const rotated = rotatedToken(session);
       const audit = await changePasswordAudit(store, c.get('requestId'), user, rotated !== null);
       // MUT-434 (D11): the change disconnects every agent in its transaction; audited, and noted in Sentry (D14).
       const agentGrantAudit = await agentAuditFor(store)({ userId: user.id, action: 'user.agent_disconnected', metadata: { reason: 'password_changed' }, actor: { actorType: 'USER', actorId: user.id }, requestId: c.get('requestId') });

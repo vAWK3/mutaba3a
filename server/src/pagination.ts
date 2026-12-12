@@ -1,5 +1,6 @@
 import { ApiError } from './errors.js';
 import type { PageCursor } from './repositories/ports.js';
+import { cursorRow, type IssuedSort } from './issuing/list-filter.js';
 
 /**
  * Keyset pagination over (createdAt, id) — contract §1 "Pagination".
@@ -59,4 +60,28 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 function invalidCursor(): ApiError {
   return new ApiError('VALIDATION_FAILED', 'cursor is not a cursor this API issued', { field: 'cursor' });
+}
+
+/**
+ * MUT-1635: the issued-documents list's cursor carries the sort it continues (and that sort's key), so a cursor minted
+ * under one sort is refused under another instead of skipping or repeating rows.
+ */
+export function encodeSortedCursor(sort: IssuedSort, cursor: PageCursor): string {
+  return Buffer.from(JSON.stringify({ s: sort, t: cursor.createdAt.getTime(), id: cursor.id, k: cursor.key ?? null }), 'utf8').toString('base64url');
+}
+
+export function decodeSortedCursor(encoded: string, sort: IssuedSort): PageCursor {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
+  } catch {
+    throw invalidCursor();
+  }
+  if (!parsed || typeof parsed !== 'object') throw invalidCursor();
+  const { s, t, id, k } = parsed as { s?: unknown; t?: unknown; id?: unknown; k?: unknown };
+  if (s !== sort || typeof t !== 'number' || !Number.isFinite(t) || typeof id !== 'string' || !UUID_RE.test(id) || typeof k !== 'string') throw invalidCursor();
+  const createdAt = new Date(t);
+  const cursor: PageCursor = { createdAt, id, key: k };
+  if (Number.isNaN(createdAt.getTime()) || !cursorRow(sort, cursor)) throw invalidCursor();
+  return cursor;
 }

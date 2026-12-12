@@ -34,6 +34,9 @@ function recordingEvents() {
     threadClosed: (payload) => seen.push({ name: 'support_thread_closed', payload }),
     draftRequested: (payload) => seen.push({ name: 'support_draft_requested', payload }),
     draftUsed: (payload) => seen.push({ name: 'support_draft_used', payload }),
+    callOffered: (payload) => seen.push({ name: 'support_call_offered', payload }),
+    callPicked: (payload) => seen.push({ name: 'support_call_picked', payload }),
+    callOutcome: (payload) => seen.push({ name: 'support_call_outcome', payload }),
   };
   return { seen, events };
 }
@@ -330,7 +333,7 @@ describe('Support desk: the operator’s desk (MUT-1240 AC 7, 10)', () => {
     const p = await signedIn(h);
     const op = await operator(h);
     const defaults = await read(await get(h, '/v1/operator/support/settings', op.token));
-    expect(defaults).toEqual({ timezone: 'Asia/Jerusalem', workingDays: [1, 2, 3, 4, 5], startMinute: 540, endMinute: 1020, holidays: [], replyName: 'team', retentionMonths: 24, screenshotRetentionMonths: 12, hourlyCostMinor: 6000, updatedAt: null });
+    expect(defaults).toEqual({ timezone: 'Asia/Jerusalem', workingDays: [1, 2, 3, 4, 5], startMinute: 540, endMinute: 1020, holidays: [], replyName: 'team', retentionMonths: 24, screenshotRetentionMonths: 12, hourlyCostMinor: 6000, callAllowance: { starter: 0, solo: null, business: 1, firm: 4 }, updatedAt: null });
     const put = (body: Loose) => h.app.request('/v1/operator/support/settings', json(body, withSession(op.token), 'PUT'));
     expect((await put({ ...defaults, updatedAt: undefined, workingDays: [] })).status).toBe(422);
     expect((await put({ ...defaults, updatedAt: undefined, endMinute: 500 })).status).toBe(422);
@@ -483,5 +486,31 @@ describe('Support desk: step-up, audit, events (MUT-1240 AC 8, 9, 12)', () => {
     ]);
     const text = JSON.stringify(seen);
     for (const secret of ['secret words', 'reply words', 'example.test', p.email]) expect(text).not.toContain(secret);
+  });
+});
+
+describe('Support desk: conversations are not the desk’s (MUT-1711, ADR-508, AC2)', () => {
+  it('an accountant thread, an inquiry and an access request on the same tables: the queue lists none, and every operator route on one is 404', async () => {
+    const h = harness(ON);
+    const p = await signedIn(h);
+    const owned = await ownedProfilesOf(h.store, p.id);
+    const org = owned[0]!.id;
+    const at = h.clock.now;
+    const kinds = [
+      (await h.store.support.pairThread({ organizationId: org, counterpartyUserId: p.id, locale: 'ar', channel: 'web', at })).thread,
+      await h.store.support.createConversation({ kind: 'document_inquiry', organizationId: org, counterpartyUserId: p.id, locale: 'ar', channel: 'web', at }),
+      await h.store.support.createConversation({ kind: 'access_request', organizationId: org, counterpartyUserId: p.id, locale: 'ar', channel: 'web', at }),
+    ];
+    for (const t of kinds) await h.store.support.appendConversationMessage({ threadId: t.id, message: { authorKind: 'accountant', authorUserId: p.id, kind: 'message', body: 'Hi', draftUsed: false, createdAt: at }, writerUserId: null });
+    const op = await operator(h);
+    expect((await read(await get(h, '/v1/operator/support/threads', op.token))).threads).toHaveLength(0);
+    for (const t of kinds) {
+      expect((await get(h, `/v1/operator/support/threads/${t.id}`, op.token)).status).toBe(404);
+      expect((await staff(h, op.token, t.id, { kind: 'reply', body: 'x' })).status).toBe(404);
+      expect((await status(h, op.token, t.id, { status: 'closed', outcome: 'answer' })).status).toBe(404);
+      // Nor the person's own Help door.
+      expect((await get(h, `/v1/support/threads/${t.id}`, p.token)).status).toBe(404);
+    }
+    expect((await read(await get(h, '/v1/support/threads', p.token))).threads).toHaveLength(0);
   });
 });

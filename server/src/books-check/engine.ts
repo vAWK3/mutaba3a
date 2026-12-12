@@ -8,6 +8,7 @@ import { r4Findings } from './rules/r4-no-receipt.js';
 import { matchProbes, probeOf, r5Findings, type ProbeInput, type ProbeResult } from './rules/r5-receipt-expense.js';
 import { r6Findings } from './rules/r6-duplicate-expenses.js';
 import { r7Findings } from './rules/r7-quality.js';
+import { r8Findings } from './rules/r8-cross-profile.js';
 import { r9Findings } from './rules/r9-tax-identity.js';
 import { r10Findings } from './rules/r10-paid-with.js';
 import { r11Findings } from './rules/r11-bill-past-due.js';
@@ -22,7 +23,8 @@ import { RULES, type EngineResult, type Finding, type RunCounts, type Snapshot }
  *
  * Order: copies (R1) leave the search; receipts of one payment (R2) search as one; each remaining To-review receipt
  * searches the expenses that have no receipt (R5); what nothing covers is R3; expenses no receipt may belong to are R4;
- * then duplicate expenses (R6) and data quality (R7), and R9 (MUT-1409) when the business type is missing.
+ * then duplicate expenses (R6) and data quality (R7), copies across the person's own profiles (R8, MUT-1364), and R9
+ * (MUT-1409) when the business type is missing.
  */
 export function runBooksCheck(snapshot: Snapshot): EngineResult {
   const receipts = [...snapshot.receipts].sort((a, b) => a.id.localeCompare(b.id));
@@ -70,9 +72,13 @@ export function runBooksCheck(snapshot: Snapshot): EngineResult {
   const covered = new Set<string>([...copies.copyIds, ...grouped, ...r5.flatMap((f) => f.refs.receiptIds)]);
   const r3 = r3Findings(receipts, covered);
   const candidateIds = new Set(results.flatMap((r) => r.candidates.map((c) => c.expenseId)));
-  const r4 = snapshot.business ? r4Findings(expenses, snapshot.today, candidateIds) : [];
+  const r4 = snapshot.business ? r4Findings(expenses, snapshot.needsReceiptIds, candidateIds) : [];
   const r6 = r6Findings(expenses);
   const r7 = r7Findings(expenses, receiptById, vendorById, snapshot.business);
+  // MUT-1364: R1's copies stay out (one pair is never raised twice); the other side's records join the fingerprint.
+  const r8 = r8Findings(receipts, expenses, copies.copyIds, snapshot.siblings);
+  const others = new Map<string, { id: string; version: number }>();
+  for (const s of snapshot.siblings) for (const row of [...s.receipts, ...s.expenses]) others.set(row.id, row);
   const r9 = r9Findings(snapshot);
   // MUT-1422: the expenses a person skipped or left open, and bills past due or paid with no proof.
   const bills = [...snapshot.bills].sort((a, b) => a.id.localeCompare(b.id));
@@ -83,8 +89,8 @@ export function runBooksCheck(snapshot: Snapshot): EngineResult {
 
   let suppressed = 0;
   const findings: Finding[] = [];
-  for (const draft of [...r1, ...r2, ...r3, ...r4, ...r5, ...r6, ...r7, ...r9, ...r10, ...r11, ...r12, ...r13]) {
-    const finding = withFingerprint(draft, receiptById, expenseById);
+  for (const draft of [...r1, ...r2, ...r3, ...r4, ...r5, ...r6, ...r7, ...r8, ...r9, ...r10, ...r11, ...r12, ...r13]) {
+    const finding = withFingerprint(draft, receiptById, expenseById, others);
     if (snapshot.dismissals.get(finding.subjectKey) === finding.dataFingerprint) {
       suppressed += 1;
       continue;
@@ -95,10 +101,22 @@ export function runBooksCheck(snapshot: Snapshot): EngineResult {
   return { findings, suppressed };
 }
 
-/** The fingerprint covers every record the finding names: its receipts, its expenses and its candidates. */
-function withFingerprint(draft: DraftFinding, receipts: ReadonlyMap<string, { id: string; version: number }>, expenses: ReadonlyMap<string, { id: string; version: number }>): Finding {
-  const ids = [...draft.refs.receiptIds.map((id) => receipts.get(id)), ...[...draft.refs.expenseIds, ...draft.refs.candidates.map((c) => c.expenseId)].map((id) => expenses.get(id))];
+/**
+ * The fingerprint covers every record the finding names: its receipts, its expenses and its candidates, and for R8 the
+ * other profile's record (`otherRecordIds`), so a change on either side re-opens a dismissed pair.
+ */
+function withFingerprint(draft: DraftFinding, receipts: ReadonlyMap<string, { id: string; version: number }>, expenses: ReadonlyMap<string, { id: string; version: number }>, others: ReadonlyMap<string, { id: string; version: number }>): Finding {
+  const ids = [
+    ...draft.refs.receiptIds.map((id) => receipts.get(id)),
+    ...[...draft.refs.expenseIds, ...draft.refs.candidates.map((c) => c.expenseId)].map((id) => expenses.get(id)),
+    ...Object.values(otherRecordIds(draft.actionArgs)).flat().map((id) => others.get(id)),
+  ];
   return { ...draft, dataFingerprint: dataFingerprint(ids.filter((r): r is { id: string; version: number } => r !== undefined)) };
+}
+
+/** MUT-1364 (R8): the other profile's receipt or expense a finding pairs with, from its args; none for every other rule. */
+export function otherRecordIds(args: Finding['actionArgs']): { receiptIds: string[]; expenseIds: string[] } {
+  return { receiptIds: typeof args.otherReceiptId === 'string' ? [args.otherReceiptId] : [], expenseIds: typeof args.otherExpenseId === 'string' ? [args.otherExpenseId] : [] };
 }
 
 /** A run's counts: per rule, and how many are EXACT or SUGGESTED. Numbers only. */

@@ -6,6 +6,7 @@ import { test, expect } from '../../support/qa';
 import { GRID_VIEWPORT } from '../../support/portal';
 import { person } from '../../support/agent';
 import { chooseLanguage, grantPlan, planLimitsInForce, setPlanLimits } from '../../support/selfService';
+import { malafatAs, malafatSeat, startMalafatSignIn } from '../../support/malafat';
 
 /**
  * MUT-735 (ADR-281): a finished scan is metered by the live dev API (support/selfservice-live.mjs), and GET /v1/billing
@@ -99,5 +100,30 @@ test('An operator’s limit decrease is announced with its date and leaves today
     expect(result.cancelled).toBe(1);
     expect(result.scheduled).toEqual([]);
     expect((await publicPlans(page)).find((p) => p.plan === 'firm')!.scheduled).toEqual([]);
+  });
+});
+
+/**
+ * MUT-1722 (ADR-512 B7): a Malafat-covered profile is limited by the Firm row. The firm's emailed-receipts month reads
+ * Firm's cap (it read Business's before), and the person's own plan stays theirs: Malafat names no plan.
+ */
+test('A Malafat firm is capped at Firm’s limits, and the seat’s own plan is untouched', { tag: '@portal-selfservice.usage.malafat-firm-caps' }, async ({ page, step }) => {
+  const seat = await malafatSeat('PARTNER', 'rula');
+  await malafatAs(page, seat);
+  await step('Sign in with Malafat as a partner of the office and create the account', async () => {
+    await startMalafatSignIn(page);
+    await page.getByRole('checkbox', { name: /terms of service/ }).check();
+    await page.getByRole('button', { name: 'Create account and continue' }).click();
+    await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}/);
+  });
+  await step('The firm is covered by Malafat; the person names no plan of their own from it', async () => {
+    const me = (await (await page.request.get('/v1/me')).json()) as { profiles: Array<{ id: string; billing: { source: string; tier: string | null } | null }> };
+    expect(me.profiles.find((p) => p.id === seat.organizationId)?.billing).toMatchObject({ source: 'MALAFAT', tier: null });
+  });
+  await step('The firm’s emailed receipts read Firm’s monthly cap', async () => {
+    const firm = (await publicPlans(page)).find((p) => p.plan === 'firm')!;
+    const view = await page.request.get(`/v1/receipt-email?profileId=${seat.organizationId}`);
+    expect(view.status()).toBe(200);
+    expect(((await view.json()) as { month: { cap: number } }).month.cap).toBe(firm.limits.emailReceiptsPerMonth);
   });
 });

@@ -8,4 +8,3 @@ export { MalafatSection } from './MalafatSection';
 export { FAQSection } from './FAQSection';
 export { LandingFooter } from './LandingFooter';
 export { AccountantSection } from './AccountantSection';
-export { SoonSection } from './SoonSection';

@@ -58,7 +58,7 @@ async function opened() {
 const rowOf = (doc: Loose, description: string) => doc.reading.transactions.find((t: Loose) => t.description === description);
 
 describe('confirm (MUT-1135 AC1–AC5)', () => {
-  it('writes each row as suggested, answers counts only, deletes the file, and the read is CONFIRMED', async () => {
+  it('writes each row as suggested, answers counts only, keeps the file (ADR-510), and the read is CONFIRMED', async () => {
     const { h, on, id, storage, profileId } = await opened();
     expect(storage.objects.size).toBe(1);
     const res = await confirm(h, on, id);
@@ -67,7 +67,7 @@ describe('confirm (MUT-1135 AC1–AC5)', () => {
     expect(body).toEqual({ readId: id, confirmId: expect.any(String), status: 'CONFIRMED', statementMonth: '2026-11', counts: { addedExpense: 1, addedIncome: 1, linked: 0, skipped: 2, duplicates: 0 } });
     // Counts only: nothing the statement says.
     expect(JSON.stringify(body)).not.toMatch(/Coffee|Refund|450|4\.50/);
-    expect(storage.objects.size).toBe(0);
+    expect(storage.objects.size).toBe(1);
     const doc = await getRead(h, on, id);
     expect(doc.status).toBe('CONFIRMED');
     const [coffee] = await expenses(h, on);
@@ -235,10 +235,12 @@ describe('needs receipt (MUT-1135 AC7)', () => {
     expect(((await read(await needsReceipt(h, on))) as Loose).needsInvoice).toEqual([expect.objectContaining({ notes: 'Refund from store' })]);
   });
 
-  it('a hand-entered expense is never listed', async () => {
+  it('MUT-1651 (ADR-497, D3): a hand-entered expense on a business profile is listed too, under the month of its date', async () => {
     const { h, on } = await opened();
     expect((await h.app.request('/v1/expenses', json({ amount: '4.50', currency: 'USD', occurredOn: '2026-11-03', title: 'Mine' }, { ...on, ...idem() }))).status).toBe(201);
-    expect(((await read(await needsReceipt(h, on))) as Loose).groups).toEqual([]);
+    const groups = ((await read(await needsReceipt(h, on))) as Loose).groups;
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toMatchObject({ statementMonth: '2026-11', items: [expect.objectContaining({ title: 'Mine' })] });
   });
 });
 

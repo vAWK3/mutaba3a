@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { LanguageSwitch, Wordmark } from '../../components/Brand';
+import { LanguageControl, Wordmark } from '../../components/Brand';
 
 /**
  * The frame every signed-out page shares (sign-in, /setup, /signup, /recover, the under-review screen): the language
@@ -8,9 +8,9 @@ import { LanguageSwitch, Wordmark } from '../../components/Brand';
 export function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <div className="hp-signin">
-      <div className="hp-signin-top">
-        <LanguageSwitch />
-      </div>
+      <header className="hp-signin-top">
+        <LanguageControl source="first_run" />
+      </header>
       <main className="hp-signin-body">
         <Wordmark />
         {children}

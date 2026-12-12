@@ -173,6 +173,7 @@ dist-ssr
 release/*
 !release/gate.config.mjs
 dist-web/
+dist-web-ssr/
 dist-hosted/
 dist-desktop/
 dist/src-tauri/target/

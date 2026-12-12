@@ -49,24 +49,51 @@ export function normalizeRecoveryCode(input: string): string | null {
  * sign everyone out doesn't void recovery codes.
  */
 export class TwoFactorKeys {
-  private readonly box: TokenBox;
-  private readonly recoveryKey: Buffer;
+  private readonly boxes: TokenBox[];
+  private readonly recoveryKeys: Buffer[];
 
-  constructor(secret: string) {
-    this.box = new TokenBox(secret, 'mutaba3a/two-factor-totp/v1');
-    this.recoveryKey = Buffer.from(hkdfSync('sha256', Buffer.from(secret, 'utf8'), Buffer.alloc(0), 'mutaba3a/two-factor-recovery/v1', 32));
+  /**
+   * MUT-838: `secrets` is the newest key first, then the earlier ones still in use. New secrets and recovery codes are
+   * made under the newest; a sealed secret opens under any (AES-GCM refuses a wrong key, so trying each is exact), and a
+   * recovery code is looked up under every key's digest. A key leaves the list once `reseal` has moved every secret
+   * (recovery codes under a dropped key stop matching: those people regenerate theirs).
+   */
+  constructor(secrets: string | readonly string[]) {
+    const list = typeof secrets === 'string' ? [secrets] : [...secrets];
+    if (list.length === 0) throw new Error('TwoFactorKeys needs at least one key');
+    this.boxes = list.map((secret) => new TokenBox(secret, 'mutaba3a/two-factor-totp/v1'));
+    this.recoveryKeys = list.map((secret) => Buffer.from(hkdfSync('sha256', Buffer.from(secret, 'utf8'), Buffer.alloc(0), 'mutaba3a/two-factor-recovery/v1', 32)));
   }
 
   sealSecret(secret: string): string {
-    return this.box.seal(secret);
+    return this.boxes[0]!.seal(secret);
   }
 
   openSecret(sealed: string): string | null {
-    return this.box.open(sealed);
+    for (const box of this.boxes) {
+      const opened = box.open(sealed);
+      if (opened !== null) return opened;
+    }
+    return null;
   }
 
+  /** Whether `sealed` opens under the newest key (what the re-seal job leaves alone). */
+  sealedUnderNewest(sealed: string): boolean {
+    return this.boxes[0]!.open(sealed) !== null;
+  }
+
+  /** The digest stored for a new recovery code: under the newest key. */
   recoveryDigest(userId: string, code: string): string {
-    return createHmac('sha256', this.recoveryKey).update(`${userId}:${code}`).digest('hex');
+    return this.digestUnder(this.recoveryKeys[0]!, userId, code);
+  }
+
+  /** Every digest a stored code may carry, newest key first: the code is looked up under each. */
+  recoveryDigests(userId: string, code: string): string[] {
+    return this.recoveryKeys.map((key) => this.digestUnder(key, userId, code));
+  }
+
+  private digestUnder(key: Buffer, userId: string, code: string): string {
+    return createHmac('sha256', key).update(`${userId}:${code}`).digest('hex');
   }
 }
 

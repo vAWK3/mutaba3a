@@ -27,6 +27,8 @@ export const SCENE_PALETTE: Readonly<Record<string, string>> = {
   // MUT-1058 (Books check): the settled stack's edge and the hero's clip; both have a dark theme value.
   '#51b48d': 'var(--m-mint-strong)',
   '#f6e8b3': 'var(--m-butter)',
+  // MUT-1585 (documents-empty): the paper of the sheet and the tray's back, the brand surface, which has a dark value.
+  '#fffcf7': 'var(--m-surface)',
 };
 
 const SCENE_ATTRS: ReadonlySet<string> = new Set([...ICON_ATTRS, 'stroke-dasharray', 'stroke-dashoffset', 'opacity', 'transform']);

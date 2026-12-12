@@ -4,7 +4,7 @@ import type { UserLocale } from '../../repositories/ports.js';
 import { categoryOptOut } from './opt-out.js';
 import { pilotEndBody } from './pilot-end-copy.js';
 import { accountantTrialBody } from './accountant-trial-copy.js';
-import { supportAlertBody, supportReceivedBody, supportReplyBody, supportWeeklyBody } from './support-copy.js';
+import { supportAlertBody, supportCallBody, supportDigestBody, supportReceivedBody, supportReplyBody, supportWeeklyBody } from './support-copy.js';
 import { formatMinor } from '../../billing/money.js';
 import { ARABIC_LOCALE, HEBREW_LOCALE } from '../../dates.js';
 import type { CalendarDay, MailMoney, MailOffer, MailSummaryProfile, MailTemplateId, TaxIdentityMailField, TemplateVars } from '../ports.js';
@@ -471,14 +471,14 @@ const trialEnded: Copy<'trial-ended'> = {
       outro: [[NOTHING_DELETED.ar]],
     } : {
       subject: 'حسابك في متابعة للقراءة فقط',
-      preheader: 'ما زال بإمكانك رؤية كل شيء وتنزيله.',
+      preheader: 'ما زال بإمكانك رؤية كل شيء وتحميله.',
       headline: 'حسابك للقراءة فقط',
       intro: [
         ['انتهت تجربتك المجانية، لذلك أصبح حسابك في متابعة للقراءة فقط.'],
         ['اشترك لتواصل إضافة سجلاتك.'],
       ],
       action: { label: 'اشترك', href: subscribeLink },
-      secondary: { label: 'نزّل سجلاتي', href: exportLink },
+      secondary: { label: 'حمّل سجلاتي', href: exportLink },
       outro: [[NOTHING_DELETED.ar]],
     }, offer, 'ar'),
   he: ({ subscribeLink, exportLink, offer, starterAfter }) =>
@@ -525,10 +525,10 @@ const trialLockingSoon: Copy<'trial-locking-soon'> = {
       preheader: 'لا يُحذف أي شيء عند الإقفال.',
       headline: `يُقفَل حسابك خلال ${arDays(daysLeft)}`,
       intro: [
-        ['بعدها لا يمكنك إلا الاشتراك أو تنزيل سجلاتك.'],
+        ['بعدها لا يمكنك إلا الاشتراك أو تحميل سجلاتك.'],
       ],
       action: { label: 'اشترك', href: subscribeLink },
-      secondary: { label: 'نزّل سجلاتي', href: exportLink },
+      secondary: { label: 'حمّل سجلاتي', href: exportLink },
       outro: [[NOTHING_DELETED.ar]],
     }, offer, 'ar'),
   he: ({ daysLeft, subscribeLink, exportLink, offer }) =>
@@ -782,7 +782,7 @@ const periodReady: Copy<'period-ready'> = {
     const label = vatPeriodLabel(period, 'ar');
     return {
       subject: `${profileName} أرسل ${label}`,
-      preheader: 'افتحها أو نزّل تقرير Excel والإيصالات.',
+      preheader: 'افتحها أو حمّل تقرير Excel والإيصالات.',
       headline: `${profileName} أرسل ${label}`,
       intro: [[`أرسل ${profileName} فترة ${label} وهي جاهزة للمراجعة.`]],
       details: [
@@ -790,7 +790,7 @@ const periodReady: Copy<'period-ready'> = {
         { label: 'بإيصال', value: String(withReceipt) },
       ],
       action: { label: 'افتح الفترة', href: link },
-      secondary: { label: 'نزّل تقرير Excel والإيصالات', href: link },
+      secondary: { label: 'حمّل تقرير Excel والإيصالات', href: link },
       optOut: categoryOptOut('ar', offLink),
     };
   },
@@ -1229,6 +1229,46 @@ const passkeyAdded: Copy<'passkey-added'> = {
  * MUT-525 (DD8, ADR-237): a launch-offer year ends; the plan renews at the subscription's own price. Built like
  * `account-closing`: the day in the headline, a details panel, one action, and how to cancel before it renews.
  */
+/**
+ * MUT-846 (ADR-512): the plan of the person who created a shared profile ends. Names the profile and the day, nothing
+ * about what changes; one button. Arabic is a draft until Basel or a native reviewer approves it (arabic-copy.md).
+ */
+const coownerCoverageEnding: Copy<'coowner-coverage-ending'> = {
+  en: ({ profileName, endsOn, signInLink }) => ({
+    subject: `The plan covering “${profileName}” ends on ${mailDay(endsOn, 'en')}`,
+    preheader: 'Open MTB3A to see what changes.',
+    headline: `The plan covering “${profileName}” ends on ${mailDay(endsOn, 'en')}`,
+    intro: [['The person who created this profile is ending the plan that covers it.']],
+    details: [
+      { label: 'Profile', value: profileName },
+      { label: 'Ends on', value: mailDay(endsOn, 'en') },
+    ],
+    action: { label: 'Open MTB3A', href: signInLink },
+  }),
+  ar: ({ profileName, endsOn, signInLink }) => ({
+    subject: `ينتهي الاشتراك الذي يغطي «${profileName}» بتاريخ ${mailDay(endsOn, 'ar')}`,
+    preheader: 'افتح متابعة لترى ما سيتغيّر.',
+    headline: `ينتهي الاشتراك الذي يغطي «${profileName}» بتاريخ ${mailDay(endsOn, 'ar')}`,
+    intro: [['صاحب هذا الملف الشخصي الذي أنشأه ينهي الاشتراك الذي يغطيه.']],
+    details: [
+      { label: 'الملف الشخصي', value: profileName },
+      { label: 'ينتهي في', value: mailDay(endsOn, 'ar') },
+    ],
+    action: { label: 'افتح متابعة', href: signInLink },
+  }),
+  he: ({ profileName, endsOn, signInLink }) => ({
+    subject: `המנוי שמכסה את «${profileName}» מסתיים ב-${mailDay(endsOn, 'he')}`,
+    preheader: 'פתחו את MTB3A כדי לראות מה משתנה.',
+    headline: `המנוי שמכסה את «${profileName}» מסתיים ב-${mailDay(endsOn, 'he')}`,
+    intro: [['מי שיצר את הפרופיל מסיים את המנוי שמכסה אותו.']],
+    details: [
+      { label: 'פרופיל', value: profileName },
+      { label: 'מסתיים ב', value: mailDay(endsOn, 'he') },
+    ],
+    action: { label: 'פתיחת MTB3A', href: signInLink },
+  }),
+};
+
 const offerRenewingSoon: Copy<'offer-renewing-soon'> = {
   en: ({ renewsOn, listAmount, currency, manageLink, plan }) => {
     const day = mailDay(renewsOn, 'en');
@@ -1376,8 +1416,8 @@ const cardFailedReminder: Copy<'card-failed-reminder'> = {
           : starterAfter
           ? `إن لم تُحدَّث، ينتهي اشتراكك خلال ${arDays(daysLeft)} على الأكثر وتنتقل إلى برنامج البداية المجاني. تبقى سجلاتك.`
           : readOnlyAfter
-          ? `إن لم تُحدَّث، ينتهي اشتراكك خلال ${arDays(daysLeft)} على الأكثر ويصبح حسابك للقراءة فقط. تبقى سجلاتك، ويمكنك تنزيلها في أي وقت.`
-          : `إن لم تُحدَّث، ينتهي اشتراكك خلال ${arDays(daysLeft)} على الأكثر. تبقى سجلاتك، ويمكنك تنزيلها في أي وقت.`,
+          ? `إن لم تُحدَّث، ينتهي اشتراكك خلال ${arDays(daysLeft)} على الأكثر ويصبح حسابك للقراءة فقط. تبقى سجلاتك، ويمكنك تحميلها في أي وقت.`
+          : `إن لم تُحدَّث، ينتهي اشتراكك خلال ${arDays(daysLeft)} على الأكثر. تبقى سجلاتك، ويمكنك تحميلها في أي وقت.`,
       ],
     ],
     action: { label: 'حدّث البطاقة', href: updateLink },
@@ -1455,7 +1495,7 @@ const comebackOffer: Copy<'comeback-offer'> = {
       preheader: `شهرك الأول عند العودة بـ ${first}، ثم ${month} شهريًا.`,
       headline: 'سجلاتك ما زالت هنا',
       intro: [
-        ['كل ما حفظته في متابعة ما زال في حسابك، ويمكنك قراءته وتنزيله في أي وقت.'],
+        ['كل ما حفظته في متابعة ما زال في حسابك، ويمكنك قراءته وتحميله في أي وقت.'],
         [`عُد${named ? ` إلى «${named}»` : ''} بـ ${first} لشهرك الأول، ثم ${month} شهريًا.${yearLine}`],
       ],
       details: [
@@ -1555,7 +1595,7 @@ const monthlySummary: Copy<'monthly-summary'> = {
       sections: profiles.map(panel),
       ...(yearly ? { secondary: { label: `Switch to yearly and save ${summaryMoney({ currency: yearly.currency, amount: (yearly.savings / 100).toFixed(2) })} a year`, href: yearly.link } } : {}),
       outro: [[`Still owed and overdue as of ${mailDay(asOf, 'en')}.`]],
-      optOut: { text: "Don't want this monthly email?", label: 'Turn it off.', href: offLink, after: 'You can turn it back on in You › Notifications.' },
+      optOut: { text: "Don't want this monthly email?", label: 'Turn it off.', href: offLink, after: 'You can turn it back on in Settings › Notifications.' },
     };
   },
   ar: ({ month, asOf, profiles, yearly, offLink }) => {
@@ -1585,7 +1625,7 @@ const monthlySummary: Copy<'monthly-summary'> = {
       sections: profiles.map(panel),
       ...(yearly ? { secondary: { label: `انتقل إلى الاشتراك السنوي ووفّر ${isolate(summaryMoney({ currency: yearly.currency, amount: (yearly.savings / 100).toFixed(2) }))} في السنة`, href: yearly.link } } : {}),
       outro: [[`المستحق والمتأخر كما في ${mailDay(asOf, 'ar')}.`]],
-      optOut: { text: 'لا تريد هذه الرسالة الشهرية؟', label: 'أوقفها.', href: offLink, after: 'ويمكنك إعادتها من أنت › الإشعارات.' },
+      optOut: { text: 'لا تريد هذه الرسالة الشهرية؟', label: 'أوقفها.', href: offLink, after: 'ويمكنك إعادتها من الإعدادات › الإشعارات.' },
     };
   },
   he: ({ month, asOf, profiles, yearly, offLink }) => {
@@ -1615,7 +1655,7 @@ const monthlySummary: Copy<'monthly-summary'> = {
       sections: profiles.map(panel),
       ...(yearly ? { secondary: { label: `מעבר לתשלום שנתי וחיסכון של ${isolate(summaryMoney({ currency: yearly.currency, amount: (yearly.savings / 100).toFixed(2) }))} בשנה`, href: yearly.link } } : {}),
       outro: [[`חוב פתוח ובאיחור נכון ל-${mailDay(asOf, 'he')}.`]],
-      optOut: { text: 'להפסיק לקבל את ההודעה החודשית?', label: 'ביטול ההרשמה.', href: offLink, after: 'ניתן להפעיל אותה מחדש ב"אני" › "התראות".' },
+      optOut: { text: 'להפסיק לקבל את ההודעה החודשית?', label: 'ביטול ההרשמה.', href: offLink, after: 'ניתן להפעיל אותה מחדש ב"הגדרות" › "התראות".' },
     };
   },
 };
@@ -2158,6 +2198,38 @@ const accountantMessage: Copy<'accountant-message'> = {
 };
 
 /**
+ * MUT-1732 (epic MUT-1403): a client wrote to the accountant in their conversation. The profile's name and one link, never
+ * the text (a mail covers every message of the next 15 minutes). Draft: arabic-copy-pass checker clean, waits for Basel or
+ * a native reviewer. The footer is the accountant-notices category's way out.
+ */
+const clientMessage: Copy<'client-message'> = {
+  ar: ({ profileName, link, offLink }) => ({
+    subject: `رسالة جديدة من ${profileName}`,
+    preheader: 'افتح المحادثة',
+    headline: `رسالة جديدة من ${profileName}`,
+    intro: [],
+    action: { label: 'افتح المحادثة', href: link },
+    optOut: categoryOptOut('ar', offLink),
+  }),
+  en: ({ profileName, link, offLink }) => ({
+    subject: `New message from ${profileName}`,
+    preheader: 'Open the conversation',
+    headline: `New message from ${profileName}`,
+    intro: [],
+    action: { label: 'Open the conversation', href: link },
+    optOut: categoryOptOut('en', offLink),
+  }),
+  he: ({ profileName, link, offLink }) => ({
+    subject: `הודעה חדשה מ-${profileName}`,
+    preheader: 'פתיחת השיחה',
+    headline: `הודעה חדשה מ-${profileName}`,
+    intro: [],
+    action: { label: 'פתיחת השיחה', href: link },
+    optOut: categoryOptOut('he', offLink),
+  }),
+};
+
+/**
  * MUT-1435 (epic MUT-1400): an issued document sent to a customer, as a link to its PDF. DRAFT Arabic and Hebrew: both wait
  * for the copy pass (docs/i18n/arabic-copy.md). The subject names the document and the business, never an amount. A
  * transactional mail to a customer: no opt-out line.
@@ -2256,6 +2328,7 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'account-closing': accountClosing,
   'passkey-added': passkeyAdded,
   'offer-renewing-soon': offerRenewingSoon,
+  'coowner-coverage-ending': coownerCoverageEnding,
   'card-failed': cardFailed,
   'card-failed-reminder': cardFailedReminder,
   'comeback-offer': comebackOffer,
@@ -2289,6 +2362,7 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'upgrade-confirmed': upgradeConfirmed,
   'receipt-email-gmail-confirm': receiptEmailGmailConfirm,
   'accountant-message': accountantMessage,
+  'client-message': clientMessage,
   'issued-document': issuedDocument,
   // MUT-1104: one body builder for the six stages (pilot-end-copy.ts).
   'pilot-end-d30': { en: (v) => pilotEndBody('d30', v, 'en'), ar: (v) => pilotEndBody('d30', v, 'ar'), he: (v) => pilotEndBody('d30', v, 'he') },
@@ -2306,7 +2380,11 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'support-reply': { en: (v) => supportReplyBody(v, 'en'), ar: (v) => supportReplyBody(v, 'ar'), he: (v) => supportReplyBody(v, 'he') },
   'support-alert-p1': { en: (v) => supportAlertBody('p1', v, 'en'), ar: (v) => supportAlertBody('p1', v, 'ar'), he: (v) => supportAlertBody('p1', v, 'he') },
   'support-nudge': { en: (v) => supportAlertBody(v.stage, v, 'en'), ar: (v) => supportAlertBody(v.stage, v, 'ar'), he: (v) => supportAlertBody(v.stage, v, 'he') },
+  'support-digest': { en: (v) => supportDigestBody(v, 'en'), ar: (v) => supportDigestBody(v, 'ar'), he: (v) => supportDigestBody(v, 'he') },
   'support-weekly': { en: (v) => supportWeeklyBody(v, 'en'), ar: (v) => supportWeeklyBody(v, 'ar'), he: (v) => supportWeeklyBody(v, 'he') },
+  // MUT-1245 (ADR-500): call alerts to operators.
+  'support-call-booked': { en: (v) => supportCallBody('booked', v, 'en'), ar: (v) => supportCallBody('booked', v, 'ar'), he: (v) => supportCallBody('booked', v, 'he') },
+  'support-call-reminder': { en: (v) => supportCallBody('reminder', v, 'en'), ar: (v) => supportCallBody('reminder', v, 'ar'), he: (v) => supportCallBody('reminder', v, 'he') },
   'product-news': productNews,
   'tax-identity-changed': taxIdentityChanged,
 };

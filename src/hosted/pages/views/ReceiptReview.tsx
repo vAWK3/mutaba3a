@@ -223,20 +223,20 @@ function ReviewForm({ profile, receipt, pair = null, onUnpaid }: { profile: Host
 
   // The suggestion at mount fills the form's defaults; one that lands later (MUT-441) is `late`, below.
   // MUT-302 (OV1): VAT is read into the form on a firm profile only, the one whose form shows it.
-  const [prefill] = useState(() => suggestionToFormValues(receipt.suggested, { currencies: HOSTED_CURRENCIES, firm: profile.firm }));
+  const [prefill] = useState(() => suggestionToFormValues(receipt.suggested, { currencies: HOSTED_CURRENCIES, firm: profile.business }));
   // MUT-303 (D6): the matched vendor's currency and VAT fill only what the receipt didn't read (R5), the currency only
   // while no amount was read (R6). Defaults, not dirty, so a later reading may still replace them.
   // A currency the receipt read that the portal doesn't offer (A14) counts as read too (review #8).
   const readFields = { currency: prefill.values.currency !== undefined || prefill.unsupported !== null, vat: prefill.values.vatTreatment !== undefined };
   const [mountFill] = useState(() =>
-    vendorDefaultFills(receipt.vendorDefaults, { ...emptyExpenseValues(profile.timezone), ...prefill.values }, readFields, profile.firm),
+    vendorDefaultFills(receipt.vendorDefaults, { ...emptyExpenseValues(profile.timezone), ...prefill.values }, readFields, profile.business),
   );
   const [vendorFilled, setVendorFilled] = useState<VendorFilled>(mountFill);
   const expenseForm = useHostedExpenseForm({ profileId: profile.id, timezone: profile.timezone, initialValues: { ...prefill.values, ...mountFill } });
   const { form, categoriesLoading, errorLabels, picks } = expenseForm;
   // Before the late suggestion, so a value the receipt reads in the same answer still wins over the vendor's.
-  useLateVendorDefaults(form, receipt.vendorDefaults, readFields, profile.firm, vendorFilled, setVendorFilled);
-  const late = useLateSuggestion(form, receipt.suggested, profile.firm, vendorFilled, prefill.values);
+  useLateVendorDefaults(form, receipt.vendorDefaults, readFields, profile.business, vendorFilled, setVendorFilled);
+  const late = useLateSuggestion(form, receipt.suggested, profile.business, vendorFilled, prefill.values);
   const current = useWatch({ control: form.control, name: SUGGESTED_FORM_FIELDS });
   // MUT-775: the category the vendor filled, while the field still holds it (its hint and the autofill underline).
   const categoryId = useWatch({ control: form.control, name: 'categoryId' });
@@ -290,7 +290,7 @@ function ReviewForm({ profile, receipt, pair = null, onUnpaid }: { profile: Host
       return;
     }
     // A1: no `suggested` (approve would replace the stored one, and the portal reads nothing); A13: no captureSource.
-    const body = { ...createExpenseBody(values, { firm: profile.firm }), ...(pair && pair.fileWith.length > 0 ? { fileWith: pair.fileWith } : {}) };
+    const body = { ...createExpenseBody(values, { firm: profile.business }), ...(pair && pair.fileWith.length > 0 ? { fileWith: pair.fileWith } : {}) };
     // A13: the next receipt from the list as it stands, before approving invalidates it.
     const next = nextReceiptId(queue.data, receipt.id);
     try {
@@ -377,7 +377,7 @@ function ReviewForm({ profile, receipt, pair = null, onUnpaid }: { profile: Host
             readOnly={!writable}
             idPrefix="hosted-receipt"
             hints={hints}
-            firm={profile.firm}
+            firm={profile.business}
             allocationNumberNeeded={receipt.allocationNumberExpected === true}
             prefillDefaults
             readFields={readFields}

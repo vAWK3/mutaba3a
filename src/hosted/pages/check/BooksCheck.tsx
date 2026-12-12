@@ -3,7 +3,8 @@ import { Navigate, useNavigate } from '@tanstack/react-router';
 import { useAccountDrawers } from '../../shell/AccountDrawers';
 import { useLanguage } from '../../../lib/i18n/core';
 import { Button } from '../../../components/ui/Button';
-import { ApiError, type BooksCheckLatest } from '../../api/client';
+import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
+import { ApiError, type BooksCheckLatest, type BooksCheckWindow } from '../../api/client';
 import { trackBooksCheck } from '../../analytics/portalAnalytics';
 import { Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
@@ -14,6 +15,7 @@ import {
   staleReasonOf,
   useApplyFinding,
   useBooksCheckLatest,
+  useBooksCheckWindow,
   useDismissFinding,
   useFixAll,
   useRestoreFinding,
@@ -30,6 +32,8 @@ import { useOnline } from '../../data/useOnline';
 import { useQueryClient } from '@tanstack/react-query';
 import { formatRunTime } from './booksCheckFormat';
 import { Amount, CandidateList, Chip, ReportGroup, SideCard, Spinner, StateScene } from './BooksCheckParts';
+import { PairCard, type PairState } from './PairCard';
+import { useMe } from '../../session/me';
 import { useCauseText } from './useCauseText';
 import './booksCheck.css';
 
@@ -41,6 +45,9 @@ import './booksCheck.css';
  */
 
 const LAST_OPENED_KEY = 'mtb3a.booksCheck.lastOpened';
+const WINDOWS: readonly BooksCheckWindow[] = ['MONTH', 'M3', 'M12'];
+/** The pair card's collapse (the toggle spring's 350 ms) plus a frame; the card is drawn until then. Reduced motion fades in 150 ms. */
+const PAIR_LEAVE_MS = 360;
 
 interface BooksCheckProps {
   profileId: string;
@@ -102,6 +109,7 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
   const undo = useUndoFinding(profileId);
   const fixAll = useFixAll(profileId);
   const undoFixAll = useUndoFixAll(profileId);
+  const windowChoice = useBooksCheckWindow(profileId, (next) => trackBooksCheck('books_check_window_changed', { window: next.toLowerCase() }));
   const attach = useAttachReceipt(profileId);
   const fileInput = useRef<HTMLInputElement>(null);
   const addFor = useRef<Row | null>(null);
@@ -109,13 +117,25 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
   const state = pageStateOf(data);
   const findings = useMemo(() => data.findings ?? [], [data.findings]);
   const [expanded, setExpanded] = useState<ReadonlySet<Kind>>(new Set());
-  const groups = useMemo(() => groupsOf(findings, data.subjects, expanded), [findings, data.subjects, expanded]);
+  const allGroups = useMemo(() => groupsOf(findings, data.subjects, expanded), [findings, data.subjects, expanded]);
+  // R8 pairs are cards in their own section (layout A, no detail pane); every other group is the list beside the pane.
+  const groups = useMemo(() => allGroups.filter((g) => g.kind !== 'profiles'), [allGroups]);
+  const pairRows = useMemo(() => allGroups.find((g) => g.kind === 'profiles')?.rows ?? [], [allGroups]);
+  const me = useMe();
+  const thisName = me.profiles.find((p) => p.id === profileId)?.name ?? null;
+  const [leavingPairs, setLeavingPairs] = useState<ReadonlyMap<string, { row: Row; index: number }>>(new Map());
+  const [stalePairs, setStalePairs] = useState<ReadonlySet<string>>(new Set());
   const summary = summaryOf(findings);
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [changedIds, setChangedIds] = useState<ReadonlySet<string>>(new Set());
   const [chosenExpense, setChosenExpense] = useState<Record<string, string>>({});
   const [dismissedOpen, setDismissedOpen] = useState(false);
 
+  const shownPairs = useMemo(() => {
+    const rows = pairRows.filter((r) => !leavingPairs.has(r.id));
+    for (const { row, index } of [...leavingPairs.values()].sort((a, b) => a.index - b.index)) rows.splice(Math.min(index, rows.length), 0, row);
+    return rows;
+  }, [pairRows, leavingPairs]);
   const allRows = groups.flatMap((g) => g.rows);
   // The detail pane shows the picked row, else the first one that needs the person, else the first.
   const selected = allRows.find((r) => r.id === pickedId) ?? allRows.find((r) => !r.exact) ?? allRows[0] ?? null;
@@ -146,8 +166,8 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
 
   const undoToast = (message: string, onAction: () => void) => showToast(message, { tone: 'info', motion: 'undo', action: { label: t('hosted.booksCheck.undo'), onAction } });
 
-  const onUndoOne = (findingId: string) =>
-    undo.mutate(findingId, {
+  const onUndoOne = (findingId: string, otherProfileId?: string) =>
+    undo.mutate(otherProfileId ? { findingId, otherProfileId } : findingId, {
       onSuccess: (result) => showToast(t(result.undone ? 'hosted.booksCheck.toast.undone' : 'hosted.booksCheck.changed'), { tone: 'info' }),
       onError: () => showToast(t('hosted.booksCheck.failed')),
     });
@@ -187,6 +207,51 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
         undoToast(t('hosted.booksCheck.toast.dismissed'), () => restore.mutate(row.finding));
       },
       onError: (error) => onRefused(row, error),
+    });
+
+  /** An R8 row takes its place back at the end of its collapse: it stays drawn while it leaves, though the report already lost it. */
+  const leavePair = (row: Row) => {
+    setLeavingPairs((current) => new Map(current).set(row.id, { row, index: Math.max(0, pairRows.findIndex((r) => r.id === row.id)) }));
+    window.setTimeout(() => setLeavingPairs((current) => {
+      const next = new Map(current);
+      next.delete(row.id);
+      return next;
+    }), PAIR_LEAVE_MS);
+  };
+
+  const onKeepIn = (row: Row, keepIn: 'here' | 'other') => {
+    const otherId = row.finding.otherProfile?.id;
+    apply.mutate(
+      { finding: row.finding, keepIn },
+      {
+        onSuccess: () => {
+          trackBooksCheck('books_check_finding_applied', { rule: ruleEvent(row.finding.rule), confidence: row.exact ? 'exact' : 'suggested', keep_side: keepIn });
+          leavePair(row);
+          // The copy that went is on the side not kept.
+          const gone = keepIn === 'here' ? (row.pair?.other?.name ?? t('hosted.booksCheck.r8.another')) : (thisName ?? t('hosted.booksCheck.r8.here'));
+          undoToast(t('hosted.booksCheck.r8.toastKept', { p: gone }), () => onUndoOne(row.finding.id, otherId));
+        },
+        onError: (error) => onRefusedPair(row, error),
+      },
+    );
+  };
+
+  /** 409 on a pair: records moved → «Changed since the check»; gone or done already → «No longer applies»; both offer Check again, never a half action. */
+  const onRefusedPair = (row: Row, error: unknown) => {
+    const reason = staleReasonOf(error);
+    if (reason === 'CHANGED') setChangedIds((current) => new Set(current).add(row.id));
+    else if (reason === 'NOT_OPEN') setStalePairs((current) => new Set(current).add(row.id));
+    else showToast(t('hosted.booksCheck.failed'));
+  };
+
+  const onBothRight = (row: Row) =>
+    dismiss.mutate(row.finding, {
+      onSuccess: () => {
+        trackBooksCheck('books_check_finding_dismissed', { rule: ruleEvent(row.finding.rule) });
+        leavePair(row);
+        undoToast(t('hosted.booksCheck.toast.dismissed'), () => restore.mutate(row.finding));
+      },
+      onError: (error) => onRefusedPair(row, error),
     });
 
   const onFixAll = () => {
@@ -243,9 +308,21 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
     );
   };
 
+  // The period is the report's own control: it is the person's, so an accountant on a client's books has it too.
+  const windowTabs = (
+    <SegmentedTabs<BooksCheckWindow>
+      className="hp-bc-window"
+      label={t('hosted.booksCheck.window.label')}
+      options={WINDOWS.map((w) => ({ value: w, label: t(`hosted.booksCheck.window.${w}`) }))}
+      value={windowChoice.pending ?? data.window}
+      onChange={(next) => next !== (windowChoice.pending ?? data.window) && windowChoice.change(next)}
+    />
+  );
+
   const header = (
     <div className="hp-bc-head">
       <h2>{t('hosted.booksCheck.title')}</h2>
+      {windowTabs}
       {data.run?.finishedAt && (
         <p className="hp-bc-checked">
           {t('hosted.booksCheck.checked', { d: formatRunTime(data.run.finishedAt, language) })}
@@ -368,6 +445,7 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
           </Button>
         )}
       </div>
+      {groups.length > 0 && (
       <div className="hp-bc-body">
         <div className="hp-bc-list">
           {groups.map((group) => (
@@ -398,6 +476,35 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
           />
         )}
       </div>
+      )}
+      {shownPairs.length > 0 && (
+        <section className="hp-bc-group" aria-labelledby="hp-bc-pairs-title" data-kind="profiles">
+          <h3 id="hp-bc-pairs-title" className="hp-bc-group-title">
+            {t('hosted.booksCheck.g.profiles')}
+            <span className="hp-bc-group-count"> · {pairRows.length}</span>
+          </h3>
+          <ul className="hp-bc-pairs">
+            {shownPairs.map((row) => {
+              const gone = leavingPairs.has(row.id);
+              const state: PairState = changedIds.has(row.id) ? 'changed' : stalePairs.has(row.id) || row.finding.status === 'STALE' ? 'stale' : 'open';
+              return (
+                <PairCard
+                  key={row.id}
+                  row={row}
+                  thisName={thisName}
+                  state={state}
+                  canAct={canAct}
+                  leaving={gone}
+                  readOnly={readOnly}
+                  onKeep={(side) => onKeepIn(row, side)}
+                  onBoth={() => onBothRight(row)}
+                  onRefresh={startCheck}
+                />
+              );
+            })}
+          </ul>
+        </section>
+      )}
       {dismissedList}
       <input ref={fileInput} type="file" hidden data-testid="books-check-add-receipt" accept="image/jpeg,image/png,application/pdf" onChange={(e) => {
         const file = e.target.files?.[0];

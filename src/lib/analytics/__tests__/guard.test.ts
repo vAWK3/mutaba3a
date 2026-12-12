@@ -85,6 +85,15 @@ describe('guardEvent: shared and control properties', () => {
     expect(out?.properties).toMatchObject({ surface: 'portal', app_version: '0.1.12', locale: 'en', environment: 'development' });
   });
 
+  it('MUT-1694: stamps the pilot cohort of a tester on every event, a listed value only, never on the welcome instance', () => {
+    expect(guardEvent(capture('portal_opened'), { ...PORTAL, pilotCohort: 'dec_2026' })?.properties.pilot_cohort).toBe('dec_2026');
+    expect(guardEvent(capture('portal_opened'), { ...PORTAL, pilotCohort: 'other' })?.properties.pilot_cohort).toBe('other');
+    expect(guardEvent(capture('portal_opened'), { ...PORTAL, pilotCohort: 'dec-2026' })?.properties).not.toHaveProperty('pilot_cohort');
+    expect(guardEvent(capture('portal_opened'), PORTAL)?.properties).not.toHaveProperty('pilot_cohort');
+    expect(guardEvent(capture('portal_opened', { pilot_cohort: 'dec_2026' }), PORTAL)?.properties).not.toHaveProperty('pilot_cohort');
+    expect(guardEvent(capture('portal_welcome_choice', { choice: 'sign_in' }), { ...PORTAL, cookieless: true, pilotCohort: 'dec_2026' })?.properties).not.toHaveProperty('pilot_cohort');
+  });
+
   it('always sends $geoip_disable and keeps the routing, identity and control fields', () => {
     const out = guardEvent(capture('portal_opened'), PORTAL)!;
     expect(out.properties).toMatchObject({

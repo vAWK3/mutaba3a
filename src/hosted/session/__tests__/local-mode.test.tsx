@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, screen, waitFor, within } from '@testing-library/react';
-import { ORG_A, ORG_B, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, openYou, openYouEnd, type Handler, openProfileSheet } from '../../__tests__/harness';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
+import { findProfilePage, ORG_A, ORG_B, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, openYou, openYouEnd, type Handler, openProfileSheet } from '../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import { LocalRecordsFileRefused, type PendingRestore } from '../localBackendContract';
 import { MODE_KEY, setMode, setUnhintedMode } from '../mode';
+import { LOCAL_MARKER_DISMISSED_KEY, countLocalMarker } from '../../shell/localMarkerCount';
+import * as analytics from '../../analytics/portalAnalytics';
 
 /**
  * The portal signed out on this device (MUT-286 Phase C, brief §2.6) through
@@ -281,6 +283,7 @@ describe('the shell signed out', () => {
     const list = screen.getByRole('navigation', { name: 'Settings' });
     expect(within(list).getByRole('radiogroup', { name: 'Language' })).toBeInTheDocument();
     expect(within(list).getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
+    expect(within(list).getByRole('button', { name: 'Create an account' })).toBeInTheDocument();
     expect(within(list).getAllByRole('link').map((link) => link.textContent?.replace('›', ''))).toEqual(['Privacy & data', 'About MTB3A', 'Help']);
     expect(screen.getByRole('main')).not.toHaveTextContent(/Sign out|Change password|Billing|iPhone|Android|Malafat|local@device.invalid/);
     await openYou(user, 'privacy');
@@ -327,9 +330,9 @@ describe('the shell signed out', () => {
     const { user } = renderPortal(`/p/${ORG_A}`);
     await openProfileSheet(user);
     const sheet = await screen.findByRole('dialog', { name: 'Profiles' });
-    await within(sheet).findByRole('button', { name: /Personal/ });
+    await within(sheet).findAllByRole('button', { name: /Personal/ });
     expect(screen.queryByText('Hosted')).toBeNull();
-    expect(youRows(sheet)).toEqual(['✓PersonalPersonal', 'Categories', '+ New profile', 'Manage profiles']);
+    expect(youRows(sheet)).toEqual(['✓PersonalPersonal', 'Personal settings', '+ New profile']);
   });
 
   it('shows no Malafat suggestion even on an owned business profile (AC5)', async () => {
@@ -348,7 +351,7 @@ describe('the shell signed out', () => {
     useLocalRoutes({ 'GET /v1/me': () => ok({ ...localMe, profiles: [business] }) });
     stubApi({});
     renderPortal(`/p/${ORG_A}?editProfile=${ORG_A}`);
-    const dialog = await screen.findByRole('dialog', { name: 'Studio' });
+    const dialog = await findProfilePage();
     expect(within(dialog).getByLabelText('Name')).toBeInTheDocument();
     expect(within(dialog).queryByText('Use this profile for a firm')).toBeNull();
     expect(within(dialog).queryByRole('button', { name: 'Request firm features' })).toBeNull();
@@ -418,6 +421,83 @@ describe('the shell signed out', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Reload to continue');
     expect(within(alert).getByRole('button', { name: 'Reload' })).toBeInTheDocument();
+  });
+});
+
+describe('the signed-out bar and its offers (MUT-289)', () => {
+  const bar = () => screen.queryByTestId('local-marker');
+  beforeEach(() => {
+    sessionStorage.clear();
+    setMode('local');
+  });
+
+  it('shows on every signed-out page, offers Create an account and Sign in, and asks the server nothing', async () => {
+    const server = stubApi({});
+    const { user } = renderPortal(`/p/${ORG_A}`);
+    expect(await screen.findByTestId('local-marker')).toHaveTextContent('Saved on this device only, not on your phone');
+    expect(within(bar()!).getByRole('link', { name: 'Create an account' })).toHaveAttribute('href', '/signup');
+    expect(within(bar()!).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in');
+    // No get-the-app page in a test build: the link is left out rather than pointing nowhere
+    expect(within(bar()!).queryByRole('link', { name: 'Get the phone app' })).toBeNull();
+    await openYou(user, 'privacy');
+    expect(bar()).not.toBeNull();
+    expect(server.calls).toHaveLength(0);
+  });
+
+  it('links the phone app page, opened in a new tab, when the build has one', async () => {
+    vi.stubGlobal('__GET_APP_URL__', 'https://mtb3a.example/get');
+    stubApi({});
+    renderPortal(`/p/${ORG_A}`);
+    const app = within(await screen.findByTestId('local-marker')).getByRole('link', { name: 'Get the phone app' });
+    expect(app).toHaveAttribute('href', 'https://mtb3a.example/get');
+    expect(app).toHaveAttribute('target', '_blank');
+    expect(app).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it('Dismiss hides it for this session; a new session shows it again', async () => {
+    stubApi({});
+    const first = renderPortal(`/p/${ORG_A}`);
+    await first.user.click(within(await screen.findByTestId('local-marker')).getByRole('button', { name: 'Dismiss' }));
+    expect(bar()).toBeNull();
+    first.unmount();
+
+    renderPortal(`/p/${ORG_A}`);
+    await screen.findByRole('navigation', { name: 'Sections' });
+    expect(bar()).toBeNull();
+    cleanup();
+
+    sessionStorage.clear();
+    renderPortal(`/p/${ORG_A}`);
+    expect(await screen.findByTestId('local-marker')).toBeInTheDocument();
+  });
+
+  it('Settings keeps the same offers as rows, so a dismissed bar is no dead end', async () => {
+    sessionStorage.setItem(LOCAL_MARKER_DISMISSED_KEY, '1');
+    stubApi({});
+    const { user, router } = renderPortal(`/p/${ORG_A}`);
+    await openYou(user, 'app');
+    const list = screen.getByRole('navigation', { name: 'Settings' });
+    expect(within(list).getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
+    await user.click(within(list).getByRole('button', { name: 'Create an account' }));
+    await waitFor(() => expect(locationOf(router)).toBe('/signup'));
+  });
+
+  it('is never shown signed in', async () => {
+    setMode('remote');
+    stubApi({ ...emptyProfileRoutes(), 'GET /v1/me': () => ok(me()) });
+    renderPortal(`/p/${ORG_A}`);
+    await screen.findByRole('navigation', { name: 'Sections' });
+    expect(bar()).toBeNull();
+  });
+
+  it('counts each action the cookieless way, never with the account', () => {
+    const counted = vi.spyOn(analytics, 'countPublicPage').mockImplementation(() => {});
+    countLocalMarker('dismiss', 'bar');
+    countLocalMarker('signup', 'settings');
+    expect(counted.mock.calls).toEqual([
+      [{ event: 'local_marker_clicked', properties: { action: 'dismiss', place: 'bar' } }],
+      [{ event: 'local_marker_clicked', properties: { action: 'signup', place: 'settings' } }],
+    ]);
   });
 });
 

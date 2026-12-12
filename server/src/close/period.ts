@@ -1,5 +1,5 @@
 import { addMonths, monthOf, type IsoDate, type IsoMonth } from '../dates.js';
-import type { AuditEventInput, FirmAudit, Organization } from '../repositories/ports.js';
+import type { AuditEventInput, FirmAudit } from '../repositories/ports.js';
 import { teamFeaturesOn } from '../firm.js';
 
 /**
@@ -45,7 +45,7 @@ export function assertOpenPeriod(closedThrough: string | null | undefined, dates
 }
 
 /** Whether a write on this organization must read the watermark under the row lock: a team, or a watermark already set. */
-export function periodLockApplies(organization: Pick<Organization, 'firmEnabledAt' | 'memberSyncAt'> & { closedThroughMonth?: string | null }): boolean {
+export function periodLockApplies(organization: Parameters<typeof teamFeaturesOn>[0] & { closedThroughMonth?: string | null }): boolean {
   return teamFeaturesOn(organization) || Boolean(organization.closedThroughMonth);
 }
 

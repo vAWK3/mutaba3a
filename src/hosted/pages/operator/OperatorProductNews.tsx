@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
+import { DateField } from '../../../components/ui/DateField';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../../components/ui/Button';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl';
@@ -210,7 +211,7 @@ function IssueDrawer({ month: initialMonth, issue, stepUpUntil, onClose }: { mon
         <label className="form-label" htmlFor={`${ids}-month`}>
           {t('hosted.operator.productNews.month')}
         </label>
-        <input id={`${ids}-month`} className="input" type="month" value={month} disabled={issue !== null || sent} onChange={(event) => setMonth(event.target.value)} />
+        <DateField id={`${ids}-month`} mode="month" value={month} disabled={issue !== null || sent} onValueChange={setMonth} />
       </div>
       {LOCALES.map((locale) => (
         <fieldset key={locale} className="form-group" data-locale={locale}>

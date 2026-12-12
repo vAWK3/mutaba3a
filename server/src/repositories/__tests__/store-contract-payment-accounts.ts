@@ -42,6 +42,21 @@ export function describeLedgerStorePaymentAccountContract(name: string, makeStor
       expect(await store.paymentAccounts.list(other.organizationId, { includeArchived: true })).toEqual([]);
     });
 
+    it('MUT-1639: a card keeps its issuer, which can change and clear; a bank account cannot hold one', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      const card = await store.paymentAccounts.create(input(p.organizationId, { issuer: 'Isracard' }), at(1));
+      expect(card.issuer).toBe('Isracard');
+      expect((await store.paymentAccounts.getById(p.organizationId, card.id))?.issuer).toBe('Isracard');
+      const changed = await store.paymentAccounts.update(p.organizationId, card.id, card.version, { issuer: 'Visa Cal' }, at(2));
+      if (changed.kind !== 'updated') throw new Error('unreachable');
+      expect(changed.record.issuer).toBe('Visa Cal');
+      const cleared = await store.paymentAccounts.update(p.organizationId, card.id, changed.record.version, { issuer: null }, at(3));
+      if (cleared.kind !== 'updated') throw new Error('unreachable');
+      expect(cleared.record.issuer).toBeNull();
+      await expect(store.paymentAccounts.create(input(p.organizationId, { kind: 'BANK', tail: '0042', issuer: 'Isracard' }), at(4))).rejects.toThrow();
+    });
+
     it('one live (kind, bankCode, tail): a twin is UniqueViolation; another kind or bank is not; an archived one frees it', async () => {
       const store = await makeStore();
       const p = await profile(store);

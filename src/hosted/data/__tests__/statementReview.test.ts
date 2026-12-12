@@ -4,7 +4,7 @@ import { applyOptimistic, countsOf, effectiveChoice, groupRows, itemFor, options
 
 const base = { page: 1, category: null, currency: 'ILS', original: null, installment: null, balanceMinor: null, matches: [], choice: null };
 const read = {
-  id: 'r', status: 'DONE', version: 1, failReason: null, pagesTotal: 1, pagesDone: 1, expiresAt: '', createdAt: '',
+  id: 'r', status: 'DONE', version: 1, failReason: null, pagesTotal: 1, pagesDone: 1, expiresAt: '', createdAt: '', periodFrom: null, periodTo: null, total: null, currency: null, hasFile: true,
   reading: {
     kind: 'card', accountTail: '1', statementDate: null, currency: 'ILS', unreadable: [],
     checks: [{ page: 1, printedMinor: '1000', readMinor: '900', matches: false }],

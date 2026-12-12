@@ -170,6 +170,9 @@ const defaultFieldOf = (reason: string): string =>
 export const changedByAccountantOf = (identity: Pick<TaxIdentity, 'changedByAccountant'>): ReadonlySet<string> => new Set(identity.changedByAccountant);
 
 /** Business details opens a profile that is a business the person owns, where the server answers the routes. */
+/** MUT-1657 (Basel 2026-12-10): the profile page's Business details section is for any role on a business profile (owner, bookkeeper, accountant), on a server with the flag on. */
+export const businessDetailsOpen = (me: Me, profile: Pick<HostedProfile, 'type'> | null | undefined): boolean => clientIdentityOn(me) && profile?.type === 'BUSINESS';
+
 export const detailsOpenable = (me: Me, profile: HostedProfile | null | undefined): profile is HostedProfile => taxIdentityApplies(me, profile);
 
 /** The Home prompt (MUT-1409 AC 3): an owned business profile on a server with the flag, still MISSING. Later and Dismiss set LATER, which ends it. */

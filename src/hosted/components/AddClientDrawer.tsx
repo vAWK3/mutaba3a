@@ -1,74 +1,45 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useT } from '../../lib/i18n/core';
 import { useCreateCustomer } from '../data/customerQueries';
+import { trackCustomerSaved } from '../analytics/customerSaved';
 import { profileKey } from '../session/me';
-import { useQueryClient } from '@tanstack/react-query';
+import { CustomerForm } from './CustomerForm';
+import { customerBodyOf, emptyCustomerForm, type CustomerFormValues } from './customerFormValues';
 import { Drawer } from './Drawer';
 
-/** MUT-788: "Add a client" from Get started. A name is enough; the client is created on this profile. */
-export function AddClientDrawer({ profileId, onClose }: { profileId: string; onClose: () => void }) {
+/** MUT-788, MUT-1582: "Add a client". Person or Business; a name is enough, the rest is saved with it. */
+export function AddClientDrawer({ profileId, onClose, onCreated }: { profileId: string; onClose: () => void; /** MUT-1777: the new customer's id, for the saved-row flash in a client's book. */ onCreated?: (customerId: string) => void }) {
   const t = useT();
   const ids = useId();
   const queryClient = useQueryClient();
   const createCustomer = useCreateCustomer(profileId);
-  const [name, setName] = useState('');
-  const [missing, setMissing] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
+  const formId = `${ids}-form`;
 
-  async function onSubmit(event: FormEvent) {
-    event.preventDefault();
-    const trimmed = name.trim();
-    if (!trimmed) {
-      setMissing(true);
-      return;
-    }
-    setFailed(false);
+  async function onSubmit(values: CustomerFormValues, number: string | null) {
+    setFailed(null);
+    const { name, taxId, address, email, phone, contactName, kind } = customerBodyOf(values, number);
     try {
-      await createCustomer.mutateAsync(trimmed);
+      const created = await createCustomer.mutateAsync({ name, kind, ...(taxId ? { taxId } : {}), ...(address ? { address } : {}), ...(email ? { email } : {}), ...(phone ? { phone } : {}), ...(contactName ? { contactName } : {}) });
+      trackCustomerSaved({ kind, created: true, hasContact: contactName !== null, hasEmail: email !== null });
       void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'getStarted') });
+      onCreated?.(created.id);
       onClose();
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      setFailed(error);
     }
   }
 
   return (
     <Drawer help="customer-drawer" title={t('hosted.getStarted.addClientTitle')} onClose={onClose} closeLabel={t('hosted.getStarted.close')}
       footer={
-        <button type="submit" form={`${ids}-form`} className="btn btn-primary btn-md" disabled={createCustomer.isPending}>
+        <button type="submit" form={formId} className="btn btn-primary btn-md" disabled={createCustomer.isPending}>
           {t('hosted.getStarted.add')}
         </button>
       }
     >
-      <form id={`${ids}-form`} noValidate onSubmit={onSubmit}>
-        {failed && (
-          <p className="hp-field-error" role="alert">
-            {t('hosted.auth.unreachable')}
-          </p>
-        )}
-        <div className="hp-field">
-          <label htmlFor={`${ids}-name`}>{t('hosted.getStarted.clientName')}</label>
-          <input
-            id={`${ids}-name`}
-            className={`input ${missing ? 'input-error' : ''}`}
-            type="text"
-            name="client-name"
-            dir="auto"
-            value={name}
-            aria-invalid={missing}
-            aria-describedby={missing ? `${ids}-error` : undefined}
-            onChange={(e) => {
-              setName(e.target.value);
-              setMissing(false);
-            }}
-          />
-          {missing && (
-            <p className="hp-field-error" id={`${ids}-error`}>
-              {t('hosted.getStarted.clientNameRequired')}
-            </p>
-          )}
-        </div>
-      </form>
+      <CustomerForm profileId={profileId} formId={formId} initial={emptyCustomerForm()} onSubmit={onSubmit} error={failed} pending={createCustomer.isPending} />
     </Drawer>
   );
 }

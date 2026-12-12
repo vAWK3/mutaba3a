@@ -9,6 +9,8 @@ export interface TypeaheadOption<T = unknown> {
   isNew: boolean;
   item?: T;
   secondary?: string;
+  /** MUT-1031: a short figure at the row's end (a vendor's usual amount), mono and never wrapped. */
+  trailing?: string;
 }
 
 export interface EntityTypeaheadProps<T = unknown> {
@@ -25,6 +27,8 @@ export interface EntityTypeaheadProps<T = unknown> {
   disabled?: boolean;
   className?: string;
   createLabel?: string;
+  /** MUT-1031: called when the input gains focus (the list opens). */
+  onFocus?: () => void;
   /** Called when the input loses focus, before the list closes */
   onBlur?: () => void;
   /** Which option typed text highlights, when the default rule doesn't fit the options */
@@ -38,6 +42,8 @@ export interface EntityTypeaheadProps<T = unknown> {
    * another one, e.g. the client from a picked matter (MUT-318, Apple design review A3).
    */
   flashSignal?: number;
+  /** Caps what can be typed or pasted (MUT-851: names stop at the API's 200). */
+  maxLength?: number;
 }
 
 // The cues' lengths; EntityTypeahead.css animates over the same spans (--cascade-flash-duration, --create-success-duration).
@@ -53,11 +59,13 @@ export function EntityTypeahead<T = unknown>({
   disabled,
   className,
   createLabel,
+  onFocus,
   onBlur,
   autoHighlight = defaultAutoHighlight,
   id,
   describedBy,
   flashSignal,
+  maxLength,
 }: EntityTypeaheadProps<T>) {
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -235,6 +243,7 @@ export function EntityTypeahead<T = unknown>({
 
   const handleFocus = () => {
     setIsOpen(true);
+    onFocus?.();
   };
 
   const handleBlur = () => {
@@ -265,6 +274,7 @@ export function EntityTypeahead<T = unknown>({
         onFocus={handleFocus}
         onBlur={handleBlur}
         placeholder={placeholder}
+        maxLength={maxLength}
         disabled={disabled}
         // Saving a pick keeps focus (and Enter-held submit) on the input: read-only, never disabled (MUT-318 A1)
         readOnly={selecting}
@@ -317,6 +327,11 @@ export function EntityTypeahead<T = unknown>({
                     <span className="entity-typeahead-secondary">
                       {option.secondary}
                     </span>
+                  )}
+                  {option.trailing && (
+                    <bdi className="entity-typeahead-trailing" dir="ltr">
+                      {option.trailing}
+                    </bdi>
                   )}
                 </>
               )}

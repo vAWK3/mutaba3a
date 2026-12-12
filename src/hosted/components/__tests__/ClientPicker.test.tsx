@@ -64,6 +64,14 @@ describe('ClientPicker', () => {
     expect(onChange).toHaveBeenCalledWith('c2');
   });
 
+  it('shows a business\'s contact name as the second line (MUT-1582)', async () => {
+    fetchMock.mockResolvedValue(ok({ items: [{ id: 'c1', name: 'Acme Ltd', kind: 'BUSINESS', contactName: 'Dana Levi' }, { id: 'c2', name: 'Layla', kind: 'PERSON', contactName: null }], nextCursor: null }));
+    const user = userEvent.setup();
+    renderPicker();
+    await user.click(await screen.findByPlaceholderText('Search client...'));
+    expect(await screen.findByText('Dana Levi')).toBeInTheDocument();
+  });
+
   it('never offers a "create new" option where the person may not add clients', async () => {
     const user = userEvent.setup();
     renderPicker();
@@ -78,6 +86,17 @@ describe('ClientPicker', () => {
   it('prefills the display name from an existing value', async () => {
     renderPicker('c1');
     expect(await screen.findByDisplayValue('Haddad & Partners')).toBeInTheDocument();
+  });
+
+  it('drops the pick when the text is typed over, and keeps it while the text still reads as the pick (MUT-848)', async () => {
+    const user = userEvent.setup();
+    const { onChange } = renderPicker('c1');
+    const input = await screen.findByDisplayValue('Haddad & Partners');
+    await user.click(input);
+    await user.type(input, ' Ltd');
+    expect(onChange).toHaveBeenCalledWith('');
+    // The box keeps what was typed; the sync effect does not wipe it.
+    expect(screen.getByDisplayValue('Haddad & Partners Ltd')).toBeInTheDocument();
   });
 
   describe('Add «name» (MUT-286)', () => {
@@ -124,6 +143,21 @@ describe('ClientPicker', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't add the client. Try again.");
       expect(onChange).not.toHaveBeenCalledWith(expect.stringMatching(/.+/));
       expect(input).toHaveValue('Ramallah Bakery');
+    });
+
+    it('a refused over-long name says so', async () => {
+      routeFetch(() => new Response(JSON.stringify({ error: { code: 'VALIDATION_FAILED', message: 'x', details: [{ path: ['name'], code: 'too_big' }] } }), { status: 422, headers: { 'Content-Type': 'application/json' } }));
+      renderPicker('', true);
+      const user = userEvent.setup();
+      const input = await screen.findByPlaceholderText('Search client...');
+      await user.type(input, 'New Co');
+      await user.click(await screen.findByRole('option', { name: /Add client.*New Co/ }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('The name is over 200 characters.');
+    });
+
+    it('caps the input at 200 characters', async () => {
+      renderPicker('', true);
+      expect(await screen.findByPlaceholderText('Search client...')).toHaveAttribute('maxlength', '200');
     });
 
     it('a refused create clears a client picked earlier, so the form can\'t save under the old one (review)', async () => {

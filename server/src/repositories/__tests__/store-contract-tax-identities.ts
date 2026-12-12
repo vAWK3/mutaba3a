@@ -21,7 +21,7 @@ export function describeLedgerStoreTaxIdentityContract(name: string, makeStore: 
     personal: { name: 'Personal', slug: `personal-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' },
     at: T0,
   });
-  const ISSUER = { vatIdScheme: 'IL_TAX_ID', country: 'IL', address: null, city: null, phone: null, email: null, website: null, pricesIncludeVat: false, ink: 'BLACK', documentStyle: 'PROFESSIONAL', defaultLanguage: 'he', paymentTermsDays: null, bankDetails: null, footerNote: null, offerAfterSave: true, offerSendAfterIssue: false, defaultDocumentsPreference: 'ON_PAYMENT' as const };
+  const ISSUER = { vatIdScheme: 'IL_TAX_ID', country: 'IL', address: null, city: null, phone: null, email: null, website: null, pricesIncludeVat: false, ink: 'BLACK', documentStyle: 'PROFESSIONAL', defaultLanguage: 'he', paymentTermsDays: null, bankDetails: null, footerNote: null, offerAfterSave: true, offerSendAfterIssue: false, accent: null, signLine: false, signerName: null, defaultDocumentsPreference: 'ON_PAYMENT' as const };
 
   async function owner(store: LedgerStore) {
     const { user } = await store.users.create(userInput());

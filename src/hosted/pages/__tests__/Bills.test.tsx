@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { ORG_A, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, type Handler } from '../../__tests__/harness';
+import { typedDay } from '../../../lib/dateGrid';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import { page } from './fixtures';
 import { B1, B2, B3, BP1, TODAY, bill, billDetail, billPayment, day, firmProfile, partlyPaid, paymentOnBill, payables } from './billFixtures';
@@ -148,8 +149,8 @@ describe('New bill (S2)', () => {
     await user.click(screen.getAllByRole('button', { name: 'Add bill' })[0]!);
     expect(await screen.findByText('New bill', { selector: '.drawer-title' })).toBeInTheDocument();
     expect(locationOf(router)).toContain('newBill=true');
-    expect(screen.getByLabelText(/^Bill date/)).toHaveValue(TODAY);
-    expect(screen.getByLabelText(/^Due date/)).toHaveValue(day(30));
+    expect(screen.getByLabelText(/^Bill date/)).toHaveValue(typedDay(TODAY));
+    expect(screen.getByLabelText(/^Due date/)).toHaveValue(typedDay(day(30)));
 
     await user.type(screen.getByLabelText(/^Vendor(?!['’])/), 'Nablus Print House');
     await user.type(screen.getByLabelText(/^Amount\b/), '2400');
@@ -169,7 +170,7 @@ describe('New bill (S2)', () => {
     const { user } = portal(`${BILLS}?newBill=1`);
     await screen.findByText('New bill', { selector: '.drawer-title' });
     await user.click(screen.getByRole('button', { name: '60 days' }));
-    expect(screen.getByLabelText(/^Due date/)).toHaveValue(day(60));
+    expect(screen.getByLabelText(/^Due date/)).toHaveValue(typedDay(day(60)));
   });
 
   it('refuses a due date before the bill date at the field, without asking the server', async () => {
@@ -205,7 +206,7 @@ describe('the profile’s due days (MUT-1420)', () => {
   it('a new bill is due after the profile’s days, with chips On the bill date · N · 60', async () => {
     portal(`${BILLS}?newBill=1`, {}, me([{ ...firmProfile(), billTermDays: 45 }]));
     const drawer = await screen.findByRole('dialog', { name: 'New bill' });
-    expect(within(drawer).getByLabelText(/^Due date/)).toHaveValue(day(45));
+    expect(within(drawer).getByLabelText(/^Due date/)).toHaveValue(typedDay(day(45)));
     const chips = within(drawer).getByRole('group', { name: 'Due' });
     expect(within(chips).getAllByRole('button').map((b) => b.textContent)).toEqual(['On the bill date', '45 days', '60 days']);
     expect(within(chips).getByRole('button', { name: '45 days' })).toHaveAttribute('aria-pressed', 'true');
@@ -269,7 +270,7 @@ describe('Supplier and Date filters (MUT-1423)', () => {
   it('reads supplier and date from the URL, and clears them', async () => {
     const { user, router } = open(`?supplier=Bezeq&from=${day(30)}`);
     expect(await screen.findByText('Bezeq', { selector: 'span' })).toBeInTheDocument();
-    expect(screen.getByLabelText('From')).toHaveValue(day(30));
+    expect(screen.getByLabelText('From')).toHaveValue(typedDay(day(30)));
     await user.click(screen.getByRole('button', { name: 'Clear' }));
     await waitFor(() => expect(locationOf(router)).not.toContain('supplier'));
     expect(await screen.findByText('Al-Quds Office Supplies', { selector: 'span' })).toBeInTheDocument();
@@ -291,7 +292,7 @@ describe('Record payment (S4)', () => {
     expect(locationOf(router)).toContain('billPane=pay');
     const pane = await screen.findByRole('dialog', { name: 'Record payment · Al-Quds Office Supplies' });
     expect(within(pane).getByLabelText(/^Amount\b/)).toHaveValue('670.00');
-    expect(within(pane).getByLabelText(/^Date/)).toHaveValue(TODAY);
+    expect(within(pane).getByLabelText(/^Date/)).toHaveValue(typedDay(TODAY));
     expect(within(pane).getByText('Left after this').parentElement).toHaveTextContent('₪0.00');
 
     await user.clear(within(pane).getByLabelText(/^Amount\b/));

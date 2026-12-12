@@ -33,6 +33,9 @@ export interface MappedProfileError {
   backToList?: boolean;
 }
 
+/** The server's cap on owned profiles (the API's PROFILE_LIMIT), used when its details omit the number. */
+const DEFAULT_PROFILE_LIMIT = 6;
+
 const FIELD_KEYS = {
   name: 'hosted.profiles.errors.nameInvalid',
   timezone: 'hosted.profiles.errors.timezoneInvalid',
@@ -46,7 +49,8 @@ function conflict(error: ApiError, shared: boolean): MappedProfileError {
     case 'PROFILE_LIMIT': {
       const limit = (error.details as { limit?: unknown } | null)?.limit;
       return {
-        banner: { tone: 'info', key: 'hosted.profiles.errors.limit', count: typeof limit === 'number' ? limit : undefined },
+        // MUT-899: a missing detail still renders a plural (the default cap), never t() with an undefined count.
+        banner: { tone: 'info', key: 'hosted.profiles.errors.limit', count: typeof limit === 'number' ? limit : DEFAULT_PROFILE_LIMIT },
         capReached: true,
         refetchMe: true,
       };

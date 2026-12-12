@@ -69,7 +69,7 @@ describe('MUT-1472 signed out (local mode)', () => {
     const card = (await (await call('/v1/payment-accounts', { method: 'POST', body: { kind: 'BANK', tail: '0042', bankCode: '12' } })).json()) as Account;
     const saved = structuredClone(store.snapshot());
     expect(saved.formatVersion).toBe(CURRENT_STORE_SNAPSHOT_VERSION);
-    expect(LOCAL_FORMAT_VERSION).toBe(34);
+    expect(LOCAL_FORMAT_VERSION).toBe(39);
     const restored = new MemoryLedgerStore();
     restored.restore(saved);
     expect(await restored.paymentAccounts.getById(personal, card.id)).toMatchObject({ tail: '0042', bankCode: '12' });
@@ -85,7 +85,7 @@ describe('MUT-1472 signed out (local mode)', () => {
     const v30 = { formatVersion: 30, maps: older as unknown as typeof current.maps };
     expect(addPaymentAccounts(v30).maps.paymentAccounts.size).toBe(0);
     const migrated = migrate(v30);
-    expect(migrated.formatVersion).toBe(34);
+    expect(migrated.formatVersion).toBe(39);
     expect(migrated.maps.paymentAccounts).toBeInstanceOf(Map);
   });
 
@@ -117,8 +117,20 @@ describe('MUT-1472 signed out (local mode)', () => {
     const older = new Map([...current.maps.paymentAccounts].map(([id, a]) => [id, Object.fromEntries(Object.entries(a).filter(([key]) => !added.has(key)))]));
     const v31 = { formatVersion: 31, maps: { ...current.maps, paymentAccounts: older } as unknown as typeof current.maps };
     const migrated = migrate(v31);
-    expect(migrated.formatVersion).toBe(34);
+    expect(migrated.formatVersion).toBe(39);
     expect(migrated.maps.paymentAccounts.get(bank.id)).toMatchObject({ tail: '0042', bankName: null, branchCode: null, accountNumber: null, holderName: null, iban: null, onDocuments: false });
+  });
+
+  it('L8 (MUT-1639): a card keeps its issuer on the device, and a format 34 snapshot migrates to 35 with none', async () => {
+    const { store, call } = await signedOut();
+    const card = (await (await call('/v1/payment-accounts', { method: 'POST', body: { kind: 'CARD', tail: '4417', issuer: 'Isracard' } })).json()) as Account & { issuer: string | null };
+    expect(card.issuer).toBe('Isracard');
+    const current = store.snapshot();
+    const older = new Map([...current.maps.paymentAccounts].map(([id, a]) => [id, Object.fromEntries(Object.entries(a).filter(([key]) => key !== 'issuer'))]));
+    const v34 = { formatVersion: 34, maps: { ...current.maps, paymentAccounts: older } as unknown as typeof current.maps };
+    const migrated = migrate(v34);
+    expect(migrated.formatVersion).toBe(39);
+    expect(migrated.maps.paymentAccounts.get(card.id)).toMatchObject({ tail: '4417', issuer: null });
   });
 
   it('L7 (MUT-1621): a format 32 snapshot migrates to 33 with every customer a person without a contact; a business round-trips', async () => {
@@ -128,10 +140,19 @@ describe('MUT-1472 signed out (local mode)', () => {
     const current = store.snapshot();
     const older = new Map([...current.maps.custs].map(([id, c]) => [id, Object.fromEntries(Object.entries(c).filter(([key]) => key !== 'kind' && key !== 'contactName'))]));
     const migrated = migrate({ formatVersion: 32, maps: { ...current.maps, custs: older } as unknown as typeof current.maps });
-    expect(migrated.formatVersion).toBe(34);
+    expect(migrated.formatVersion).toBe(39);
     expect(migrated.maps.custs.get(business.id)).toMatchObject({ kind: 'PERSON', contactName: null });
     const restored = new MemoryLedgerStore();
     restored.restore(structuredClone(current));
     expect(await restored.customers.getById(current.maps.custs.get(business.id)!.organizationId, business.id)).toMatchObject({ kind: 'BUSINESS', contactName: 'Dana Levi' });
+  });
+
+  it('L9 (MUT-1654): a format 35 snapshot migrates to 36 with no Books check period chosen', async () => {
+    const { store } = await signedOut();
+    const current = store.snapshot();
+    const older = new Map([...current.maps.people].map(([id, p]) => [id, Object.fromEntries(Object.entries(p).filter(([key]) => key !== 'booksCheckWindow'))]));
+    const migrated = migrate({ formatVersion: 35, maps: { ...current.maps, people: older } as unknown as typeof current.maps });
+    expect(migrated.formatVersion).toBe(39);
+    for (const person of migrated.maps.people.values()) expect(person).toMatchObject({ booksCheckWindow: null });
   });
 });

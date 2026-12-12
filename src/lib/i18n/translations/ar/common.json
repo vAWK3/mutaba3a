@@ -5,7 +5,13 @@
     "client": "زبون",
     "pageTitle": "متابعة — {page}",
     "opensInNewTab": "(يُفتح في علامة تبويب جديدة)",
-    "loaderLabel": "جارٍ التحميل"
+    "loaderLabel": "جارٍ التحميل",
+    "dateField": {
+      "between": "بين {min} و{max}",
+      "onOrAfter": "{min} أو بعده",
+      "onOrBefore": "{max} أو قبله",
+      "clear": "مسح"
+    }
   },
   "time": {
     "today": "اليوم",

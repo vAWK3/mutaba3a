@@ -1,0 +1,159 @@
+import { describe, expect, it } from 'vitest';
+import type { ClientFeeEvents } from '../client-fees/fees.js';
+import { deskKey } from '../client-records/records.js';
+import { accountantHarness, businessOf, idem, json, person, read, shared, type AccountantHarness, type Person } from './helpers/accountants.js';
+
+/**
+ * MUT-1727 (epic MUT-1368, ADR-512, design §17.2): an accountant office bills its client books on its own books. A fee
+ * (monthly, every two months, yearly) posts owed income to the client's linked customer per period, once; a one-off
+ * service is owed income too; billing lists every client's fee, next billing and owed. Never a document.
+ */
+type H = AccountantHarness;
+const NOV_6 = new Date('2026-11-06T09:00:00Z');
+
+function harness(options: { office?: boolean; fees?: boolean } = {}) {
+  const events: string[] = [];
+  const recorder: ClientFeeEvents = {
+    feeSet: (e) => void events.push(`set:${e.cadence}`),
+    feeBilled: (e) => void events.push(`billed:${e.cadence}`),
+    chargeAdded: () => void events.push('charge'),
+  };
+  const h = accountantHarness({ accountantOffice: options.office ?? true, clientFees: options.fees ?? true, clientFeeEvents: recorder });
+  h.setNow(NOV_6);
+  return Object.assign(h, { events });
+}
+
+const newOffice = async (h: H, p: Person) => {
+  const res = await h.app.request('/v1/accountant-office', json({ name: 'Dar Accounting', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, p.auth, 'PUT'));
+  expect(res.status).toBe(200);
+  return (await read(res)).office.profileId as string;
+};
+
+/** A client book on an office's desk, linked to a customer on the office's books (MUT-1726). */
+async function officeClient(h: H) {
+  const owner = await person(h);
+  const profileId = await businessOf(h, owner, 'Haddad Studio');
+  const accountant = await shared(h, owner, profileId);
+  const officeId = await newOffice(h, accountant);
+  const customerId = (await h.store.clientRecords.get(deskKey(accountant.userId, officeId, true), profileId))!.customerId!;
+  await h.store.vatRates.upsert(officeId, 1800, '2020-01-01', h.now());
+  return { owner, profileId, accountant, officeId, customerId };
+}
+
+const fee = (amount: string, cadence: string, startMonth: string, billingDay = 1) => ({ fee: { amount, currency: 'ILS', cadence, startMonth, billingDay } });
+const putFee = (h: H, p: Person, profileId: string, body: unknown) => h.app.request(`/v1/clients/${profileId}/fee`, json(body, p.auth, 'PUT'));
+type Row = { profileId: string; fee: Record<string, unknown> | null; owed: Array<{ currency: string; balance: string }> | null };
+const billing = async (h: H, p: Person) => (await read(await h.app.request('/v1/clients/billing', { headers: p.auth }))).clients as Row[];
+const chargesOf = async (h: H, officeId: string, agreementId: string) => (await h.store.agreements.listCharges(officeId, agreementId)).map((c) => c.serviceMonth);
+const owedNet = async (h: H, officeId: string, customerId: string) => {
+  const page = await h.store.receivables.list(officeId, { customerId }, { limit: 100, cursor: null });
+  return page.items.map((r) => r.netMinor);
+};
+
+describe('flags', () => {
+  it('CLIENT_FEES off, or ACCOUNTANT_OFFICE off: every client-fee route is 404', async () => {
+    for (const options of [{ fees: false }, { office: false }]) {
+      const h = harness(options);
+      const p = await person(h);
+      expect((await h.app.request('/v1/clients/billing', { headers: p.auth })).status).toBe(404);
+      expect((await putFee(h, p, '00000000-0000-4000-8000-000000000000', fee('100.00', 'MONTHLY', '2026-11'))).status).toBe(404);
+    }
+  });
+});
+
+describe('PUT /v1/clients/{id}/fee', () => {
+  it('a monthly fee posts each month already due, once, to the linked customer; the same fee again changes nothing', async () => {
+    const h = harness();
+    const { profileId, accountant, officeId, customerId } = await officeClient(h);
+    const res = await putFee(h, accountant, profileId, fee('1000.00', 'MONTHLY', '2026-09'));
+    expect(res.status).toBe(200);
+    const body = await read(res);
+    expect(body.fee).toMatchObject({ amount: '1000.00', currency: 'ILS', cadence: 'MONTHLY', startMonth: '2026-09', billingDay: 1, nextBillingDate: '2026-12-01' });
+    expect(await chargesOf(h, officeId, body.fee.agreementId)).toEqual(['2026-09', '2026-10', '2026-11']);
+    expect(await owedNet(h, officeId, customerId)).toEqual([100000n, 100000n, 100000n]);
+    expect((await read(await putFee(h, accountant, profileId, fee('1000.00', 'MONTHLY', '2026-09')))).fee.agreementId).toBe(body.fee.agreementId);
+    expect((await read(await h.app.request(`/v1/clients/${profileId}/fee`, { headers: accountant.auth }))).fee.agreementId).toBe(body.fee.agreementId);
+    expect(await chargesOf(h, officeId, body.fee.agreementId)).toHaveLength(3);
+    expect(h.events).toEqual(['set:monthly', 'billed:monthly', 'billed:monthly', 'billed:monthly']);
+  });
+
+  it('every two months and yearly: one charge per period, across the year boundary', async () => {
+    const h = harness();
+    const { profileId, accountant, officeId } = await officeClient(h);
+    const bi = await read(await putFee(h, accountant, profileId, fee('500.00', 'BIMONTHLY', '2026-01')));
+    expect(await chargesOf(h, officeId, bi.fee.agreementId)).toEqual(['2026-01', '2026-03', '2026-05', '2026-07', '2026-09', '2026-11']);
+    expect(bi.fee.nextBillingDate).toBe('2027-01-01');
+
+    const h2 = harness();
+    const c2 = await officeClient(h2);
+    const yearly = await read(await putFee(h2, c2.accountant, c2.profileId, fee('6000.00', 'YEARLY', '2025-12', 10)));
+    expect(await chargesOf(h2, c2.officeId, yearly.fee.agreementId)).toEqual(['2025-12']);
+    expect(yearly.fee.nextBillingDate).toBe('2026-12-10');
+    h2.setNow(new Date('2026-12-10T09:00:00Z'));
+    await billing(h2, c2.accountant);
+    await billing(h2, c2.accountant);
+    expect(await chargesOf(h2, c2.officeId, yearly.fee.agreementId)).toEqual(['2025-12', '2026-12']);
+  });
+
+  it('a new amount starts after what the current fee covered; charges already posted keep their amount', async () => {
+    const h = harness();
+    const { profileId, accountant, officeId, customerId } = await officeClient(h);
+    const first = await read(await putFee(h, accountant, profileId, fee('1000.00', 'MONTHLY', '2026-10')));
+    const covered = await putFee(h, accountant, profileId, fee('1500.00', 'MONTHLY', '2026-11'));
+    expect(covered.status).toBe(422);
+    expect((await read(covered)).error.details).toMatchObject({ reason: 'START_MONTH_COVERED', from: '2026-12' });
+    const second = await read(await putFee(h, accountant, profileId, fee('1500.00', 'MONTHLY', '2026-12')));
+    expect(second.fee.agreementId).not.toBe(first.fee.agreementId);
+    h.setNow(new Date('2027-01-02T09:00:00Z'));
+    await billing(h, accountant);
+    expect(await chargesOf(h, officeId, first.fee.agreementId)).toEqual(['2026-10', '2026-11']);
+    expect(await chargesOf(h, officeId, second.fee.agreementId)).toEqual(['2026-12', '2027-01']);
+    expect(await owedNet(h, officeId, customerId)).toEqual([100000n, 100000n, 150000n, 150000n]);
+  });
+
+  it('null stops the fee: nothing more is charged, what was posted stays', async () => {
+    const h = harness();
+    const { profileId, accountant, officeId } = await officeClient(h);
+    const set = await read(await putFee(h, accountant, profileId, fee('1000.00', 'MONTHLY', '2026-11')));
+    const stopped = await putFee(h, accountant, profileId, { fee: null });
+    expect(stopped.status).toBe(200);
+    expect((await read(stopped)).fee).toBeNull();
+    h.setNow(new Date('2027-02-02T09:00:00Z'));
+    expect((await billing(h, accountant))[0]!.fee).toBeNull();
+    expect(await chargesOf(h, officeId, set.fee.agreementId)).toEqual(['2026-11']);
+    expect(h.events).toContain('set:none');
+  });
+
+  it('refuses a client that is not linked (422) and one the person does not open (404)', async () => {
+    const h = harness();
+    const { profileId, accountant, owner } = await officeClient(h);
+    expect((await h.app.request(`/v1/clients/${profileId}/customer-link`, json({ customerId: null }, accountant.auth, 'PUT'))).status).toBe(200);
+    const unlinked = await putFee(h, accountant, profileId, fee('1000.00', 'MONTHLY', '2026-11'));
+    expect(unlinked.status).toBe(422);
+    expect((await read(unlinked)).error.details.reason).toBe('CLIENT_NOT_LINKED');
+    expect((await putFee(h, owner, profileId, fee('1000.00', 'MONTHLY', '2026-11'))).status).toBe(404);
+  });
+});
+
+describe('POST /v1/clients/{id}/charges and GET /v1/clients/billing', () => {
+  it('a one-off service is owed by the client’s customer; billing shows the fee, next billing and owed', async () => {
+    const h = harness();
+    const { profileId, accountant, officeId, customerId } = await officeClient(h);
+    await putFee(h, accountant, profileId, fee('1000.00', 'MONTHLY', '2026-11', 5));
+    const res = await h.app.request(`/v1/clients/${profileId}/charges`, json({ amount: '250.00', label: 'Annual report', date: '2026-11-06' }, { ...accountant.auth, ...idem() }));
+    expect(res.status).toBe(201);
+    expect(await read(res)).toMatchObject({ profileId, currency: 'ILS', label: 'Annual report', date: '2026-11-06' });
+    expect((await owedNet(h, officeId, customerId)).sort()).toEqual([100000n, 25000n].sort());
+    const rows = await billing(h, accountant);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ profileId, name: 'Haddad Studio', customerId, fee: { cadence: 'MONTHLY', nextBillingDate: '2026-12-05' } });
+    expect(rows[0]!.owed).toEqual([{ currency: 'ILS', balance: expect.any(String) }]);
+    expect(h.events).toContain('charge');
+  });
+
+  it('a person with no office gets 404', async () => {
+    const h = harness();
+    const p = await person(h);
+    expect((await h.app.request('/v1/clients/billing', { headers: p.auth })).status).toBe(404);
+  });
+});

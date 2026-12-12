@@ -46,6 +46,22 @@ export function describeLedgerStoreConversionsContract(name: string, makeStore: 
       expect(await store.conversions.getById(w.b.id, created.id)).toBeNull();
     });
 
+    // MUT-881: the edit and its audit row commit together, only when it updated.
+    it('update writes its audit rows with the edit; a failing audit leaves the row unchanged; stale writes no row', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const created = await store.conversions.create(w.conversion(), at(1));
+      const row = (version: number) => [{ organizationId: w.a.id, actorType: 'USER' as const, actorId: w.user.id, action: 'conversion.updated', entityType: 'conversion', entityId: created.id, metadata: { version }, requestId: null }];
+      await expect(store.conversions.update(w.a.id, created.id, created.version, { notes: 'x' }, at(2), { auditFor: () => { throw new Error('audit down'); } })).rejects.toThrow('audit down');
+      expect(await store.conversions.getById(w.a.id, created.id)).toMatchObject({ notes: null, version: created.version });
+      const updated = await store.conversions.update(w.a.id, created.id, created.version, { notes: 'y' }, at(3), { auditFor: (r) => row(r.version) });
+      expect(updated.kind).toBe('updated');
+      const stale = await store.conversions.update(w.a.id, created.id, created.version, { notes: 'z' }, at(4), { auditFor: (r) => row(r.version) });
+      expect(stale.kind).toBe('stale');
+      const rows = (await store.audit.list(w.a.id, { entityType: 'conversion', entityId: created.id }, { limit: 10, cursor: null })).items;
+      expect(rows.map((x) => x.metadata)).toEqual([{ version: created.version + 1 }]);
+    });
+
     it('lists newest first by (occurredOn, id), paginated without gaps or repeats, with every filter', async () => {
       const store = await makeStore();
       const w = await world(store);

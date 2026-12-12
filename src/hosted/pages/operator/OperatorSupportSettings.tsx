@@ -12,8 +12,9 @@ import {
   type SupportSavedReply,
   type SupportSettings,
   type SupportSettingsInput,
+  SUPPORT_CALL_PLANS,
 } from '../../data/operatorSupportQueries';
-import { clockToMinute, holidaysOf, minuteToClock } from '../../operator/supportSettings';
+import { callCountOf, clockToMinute, holidaysOf, minuteToClock } from '../../operator/supportSettings';
 import { minorToDecimal } from '../../format/currencies';
 import { parseAmountInput } from '../../../lib/utils';
 
@@ -52,13 +53,15 @@ function SettingsForm({ settings }: { settings: SupportSettings }) {
   const [holidays, setHolidays] = useState(settings.holidays.join('\n'));
   const [replyName, setReplyName] = useState(settings.replyName);
   const [cost, setCost] = useState(minorToDecimal(settings.hourlyCostMinor, 'ILS'));
+  const [allowance, setAllowance] = useState<Record<(typeof SUPPORT_CALL_PLANS)[number], string>>(() => Object.fromEntries(SUPPORT_CALL_PLANS.map((p) => [p, settings.callAllowance[p] === null ? '' : String(settings.callAllowance[p])])) as Record<(typeof SUPPORT_CALL_PLANS)[number], string>);
   const [saved, setSaved] = useState(false);
   const dayName = (day: number) => new Intl.DateTimeFormat(getLocale(language), { weekday: 'long', timeZone: 'UTC' }).format(A_SUNDAY + day * DAY_MS);
 
   const startMinute = clockToMinute(start);
   const endMinute = clockToMinute(end);
   const costMinor = parseAmountInput(cost, { currency: 'ILS' });
-  const valid = days.length > 0 && startMinute !== null && endMinute !== null && endMinute > startMinute && costMinor !== null && costMinor >= 0;
+  const allowanceValid = SUPPORT_CALL_PLANS.every((p) => callCountOf(allowance[p]) !== undefined);
+  const valid = allowanceValid && days.length > 0 && startMinute !== null && endMinute !== null && endMinute > startMinute && costMinor !== null && costMinor >= 0;
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -73,6 +76,7 @@ function SettingsForm({ settings }: { settings: SupportSettings }) {
       retentionMonths: settings.retentionMonths,
       screenshotRetentionMonths: settings.screenshotRetentionMonths,
       hourlyCostMinor: costMinor!,
+      callAllowance: Object.fromEntries(SUPPORT_CALL_PLANS.map((p) => [p, callCountOf(allowance[p])])) as SupportSettingsInput['callAllowance'],
     };
     setSaved(false);
     save.mutate(input, { onSuccess: () => setSaved(true) });
@@ -102,6 +106,12 @@ function SettingsForm({ settings }: { settings: SupportSettings }) {
         ))}
       </Select>
       <Input id={useId()} label={t('hosted.operator.support.settings.cost')} type="number" min={0} step="0.01" inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} />
+      <fieldset className="hp-field">
+        <legend>{t('hosted.operator.support.settings.calls')}</legend>
+        {SUPPORT_CALL_PLANS.map((plan) => (
+          <Input key={plan} id={`call-allowance-${plan}`} label={t(`hosted.operator.usage.plan.${plan}`)} type="number" min={0} step={1} inputMode="numeric" placeholder={t('hosted.operator.support.settings.callsException')} value={allowance[plan]} onChange={(e) => setAllowance((now) => ({ ...now, [plan]: e.target.value }))} />
+        ))}
+      </fieldset>
       <div className="hp-operator-support-send">
         <Button type="submit" variant="primary" size="sm" disabled={!valid || save.isPending}>
           {t('hosted.operator.support.settings.save')}

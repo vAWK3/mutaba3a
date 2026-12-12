@@ -34,6 +34,7 @@ const billTermDays = z.string().refine((text) => parseTermDays(text) !== null, {
 export const editProfileSchema = z.object({ name, type, defaultCurrency, billTermDays });
 
 export type CreateProfileValues = z.infer<typeof createProfileSchema>;
+/** MUT-899: the one edit-values type; profileRules' `ProfileEditValues` is this same type. */
 export type EditProfileValues = z.infer<typeof editProfileSchema>;
 /** What the create form holds before validation: the type may still be unchosen. */
 export type CreateProfileFormValues = Omit<CreateProfileValues, 'type'> & { type: CreateProfileValues['type'] | '' };

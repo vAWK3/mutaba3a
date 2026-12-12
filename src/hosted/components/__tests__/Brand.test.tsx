@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { ThemeProvider } from '../../../lib/theme';
 import { HostedLanguageProvider, PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
-import { LanguageSwitch, PortalTitle, Wordmark } from '../Brand';
+import { LanguageControl, PortalTitle, Wordmark } from '../Brand';
 
 /**
  * The portal's Wordmark (MUT-104, R6): it heads sign-in, the boot screens and
@@ -59,37 +59,37 @@ describe('PortalTitle (MUT-402 D3)', () => {
     render(
       <HostedLanguageProvider>
         <PortalTitle />
-        <LanguageSwitch />
+        <LanguageControl source="first_run" />
       </HostedLanguageProvider>,
     );
     expect(document.title).toBe('MTB3A');
-    fireEvent.click(screen.getByRole('button', { name: 'عربي' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'العربية' }));
     expect(document.title).toBe('متابعة');
   });
 });
 
-describe('LanguageSwitch (MUT-686)', () => {
+describe('LanguageControl on the first screens (MUT-686, MUT-1626)', () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  it('offers عربي · EN with the Hebrew flag off, in that order', () => {
+  it('offers العربية · English with the Hebrew flag off, in that order', () => {
     render(
       <HostedLanguageProvider>
-        <LanguageSwitch />
+        <LanguageControl source="first_run" />
       </HostedLanguageProvider>,
     );
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['عربي', 'EN']);
+    expect(screen.getAllByRole('radio').map((b) => b.textContent)).toEqual(['العربية', 'English']);
   });
 
-  it('offers عربي · עברית · EN with the flag on, each in its own script, and picking Hebrew switches the page to right to left', () => {
+  it('offers العربية · עברית · English with the flag on, each in its own script, and picking Hebrew switches the page to right to left', () => {
     vi.stubEnv('VITE_HEBREW_UI', 'true');
     render(
       <HostedLanguageProvider>
-        <LanguageSwitch />
+        <LanguageControl source="first_run" />
       </HostedLanguageProvider>,
     );
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['عربي', 'עברית', 'EN']);
-    fireEvent.click(screen.getByRole('button', { name: 'עברית' }));
-    expect(screen.getByRole('button', { name: 'עברית' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getAllByRole('radio').map((b) => b.textContent)).toEqual(['العربية', 'עברית', 'English']);
+    fireEvent.click(screen.getByRole('radio', { name: 'עברית' }));
+    expect(screen.getByRole('radio', { name: 'עברית' })).toHaveAttribute('aria-checked', 'true');
     expect(document.documentElement.lang).toBe('he');
     expect(document.documentElement.dir).toBe('rtl');
   });

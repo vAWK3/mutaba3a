@@ -21,16 +21,17 @@ import { EMPLOYEE_DRAWER_KEYS, employeesOpen, fullName, progressOf, sortEmployee
  * stays lit and no destination is added. Only the profile's owner gets it, signed in, where PAYROLL is on; anyone else
  * goes back to You › Profiles.
  */
-export function EmployeesPage({ profile, search }: { profile: HostedProfile; search: EmployeesSearch }) {
+/** MUT-1657: `embedded` is the Employees section of the profile's settings page (it names the profile and leads back itself). */
+export function EmployeesPage({ profile, search, embedded = false }: { profile: HostedProfile; search: EmployeesSearch; embedded?: boolean }) {
   const me = useMe();
   const local = useIsLocalMode();
   if (!employeesOpen(me, profile, local)) return <Navigate to={`/p/${profile.id}`} replace />;
-  return <EmployeesBody profile={profile} search={search} />;
+  return <EmployeesBody profile={profile} search={search} embedded={embedded} />;
 }
 
 type Raw = Record<string, unknown>;
 
-function EmployeesBody({ profile, search }: { profile: HostedProfile; search: EmployeesSearch }) {
+function EmployeesBody({ profile, search, embedded }: { profile: HostedProfile; search: EmployeesSearch; embedded: boolean }) {
   const { t, language } = useLanguage();
   const navigate = useNavigate();
   const me = useMe();
@@ -88,9 +89,13 @@ function EmployeesBody({ profile, search }: { profile: HostedProfile; search: Em
 
   return (
     <>
-      <PageHeader title={t('hosted.employees.title')} back={{ ...profileSheetPath(profile.id), label: t('hosted.employees.back') }}>
-        {addButton}
-      </PageHeader>
+      {embedded ? (
+        addButton && <div className="hp-page-actions hp-page-actions--start">{addButton}</div>
+      ) : (
+        <PageHeader title={t('hosted.employees.title')} back={{ ...profileSheetPath(profile.id), label: t('hosted.employees.back') }}>
+          {addButton}
+        </PageHeader>
+      )}
       <QueryView queries={[employees]} data={employees.data} isEmpty={(data) => data.items.length === 0} empty={<Empty title={t('hosted.employees.empty')} action={addButton} />}>
         {(data) => <HostedTable label={t('hosted.employees.title')} columns={columns} rows={sortEmployees(data.items, language)} rowKey={(row) => row.id} onRowClick={(row) => setEmployee(row.id)} />}
       </QueryView>

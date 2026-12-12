@@ -256,7 +256,6 @@ describe('users CLI (npm run provision:user and friends)', () => {
   });
 
   describe('firm switch (MUT-300)', () => {
-    const AUDIT = { requestId: null };
     async function ownedBusiness(h: ReturnType<typeof harness>, email: string) {
       const { user } = await h.store.users.create({
         email,
@@ -271,26 +270,24 @@ describe('users CLI (npm run provision:user and friends)', () => {
       return { user, profile: created.organization };
     }
 
-    it('firm-requests lists every pending request with the requester, or says there are none', async () => {
-      const h = harness();
-      expect(await h.run(['firm-requests'])).toBe(0);
-      expect(h.out).toEqual(['no pending firm requests']);
-      const { user, profile } = await ownedBusiness(h, 'rana@studio.ps');
-      await h.store.organizations.requestFirm(profile.id, user.id, new Date('2026-10-20T10:00:00Z'), { actorId: user.id, ...AUDIT });
-      h.out.length = 0;
-      expect(await h.run(['firm-requests'])).toBe(0);
-      expect(h.out).toEqual([`${profile.id} Studio — requested 2026-10-20T10:00:00.000Z by rana@studio.ps (owned)`]);
-    });
-
-    it('firm-enable turns firm features on in place for an owned profile, with no owner needed', async () => {
+    it('firm-enable turns an owned profile’s team on through its owner’s team_access, with no owner needed (MUT-960)', async () => {
       const h = harness();
       const { user, profile } = await ownedBusiness(h, 'rana@studio.ps');
       expect(await h.run(['firm-enable', '--organization-id', profile.id])).toBe(0);
-      expect(h.out).toEqual([`${profile.id} Studio: firm features on`]);
-      expect(await h.store.organizations.getById(profile.id)).toMatchObject({ ownerUserId: user.id, firmEnabledAt: expect.any(Date) });
+      expect(h.out).toEqual([`${profile.id} Studio: team on`]);
+      expect(await h.store.organizations.getById(profile.id)).toMatchObject({ ownerUserId: user.id });
+      expect(await h.store.features.activeFor(user.id)).toContain('team_access');
+      expect(await h.run(['firm-disable', '--organization-id', profile.id])).toBe(0);
+      expect(await h.store.features.activeFor(user.id)).not.toContain('team_access');
     });
 
-    it('firm-enable names an operator firm’s owners by email; firm-disable turns it off', async () => {
+    it('firm-requests and firm-decline are gone (MUT-960)', async () => {
+      const h = harness();
+      expect(await h.run(['firm-requests'])).not.toBe(0);
+      expect(await h.run(['firm-decline', '--organization-id', '00000000-0000-4000-8000-000000000000'])).not.toBe(0);
+    });
+
+    it('firm-enable names an operator firm’s owners by email; firm-disable answers (an operator firm keeps its team)', async () => {
       const h = harness();
       const o = await org(h.store, 'Sader Law');
       expect(await h.run(['create', '--email', 'nour@firm.ps', '--name', 'Nour', '--organization-id', o.id])).toBe(0);
@@ -304,17 +301,7 @@ describe('users CLI (npm run provision:user and friends)', () => {
       expect(await h.store.memberships.find(nour.id, o.id)).toMatchObject({ role: 'OWNER' });
       expect(await h.store.memberships.find(omar.id, o.id)).toMatchObject({ role: 'BOOKKEEPER' });
       expect(await h.run(['firm-disable', '--organization-id', o.id])).toBe(0);
-      expect(h.out).toEqual([`${o.id} Sader Law: firm features on`, `${o.id} Sader Law: firm features off`]);
-    });
-
-    it('firm-decline clears a pending request, and fails readably when none is pending', async () => {
-      const h = harness();
-      const { user, profile } = await ownedBusiness(h, 'rana@studio.ps');
-      await h.store.organizations.requestFirm(profile.id, user.id, new Date('2026-10-20T10:00:00Z'), { actorId: user.id, ...AUDIT });
-      expect(await h.run(['firm-decline', '--organization-id', profile.id])).toBe(0);
-      expect(h.out).toEqual([`${profile.id} Studio: firm request declined`]);
-      expect(await h.run(['firm-decline', '--organization-id', profile.id])).not.toBe(0);
-      expect(h.err.join('\n')).toContain('NOT_FOUND');
+      expect(h.out).toEqual([`${o.id} Sader Law: team on`, `${o.id} Sader Law: team off`]);
     });
   });
 
@@ -550,7 +537,7 @@ describe('billing verbs (MUT-358)', () => {
     const mailer = createMailer({ transport: outbox, store, logger: pino({ level: 'silent' }), now: () => new Date(), fromAddress: 'no-reply@mail.example.test', replyTo: null, limits: { daily: 500, securityReserve: 50, perRecipient: 3 } });
     const h = harness({ store, mailer, stripe: { webhookGateway: stripe, reconcileGateway: stripe }, billingGate: true });
     const user = await person(h, 'nour@studio.ps');
-    await h.store.billing.setTrialStart(user.id, new Date(Date.now() - 20 * 24 * 3_600_000));
+    await h.store.billing.setTrialStart(user.id, new Date(Date.now() - 36 * 24 * 3_600_000));
 
     expect(await h.run(['billing-trial-mail', '--dry-run'])).toBe(0);
     expect(h.out).toContain('would send  ended  nour@studio.ps');
@@ -584,7 +571,7 @@ describe('billing verbs (MUT-358)', () => {
     const mailer = createMailer({ transport: outbox, store, logger: pino({ level: 'silent' }), now: () => new Date(), fromAddress: 'no-reply@mail.example.test', replyTo: null, limits: { daily: 500, securityReserve: 50, perRecipient: 3 } });
     const h = harness({ store, mailer, stripe: { webhookGateway: stripe, reconcileGateway: stripe }, billingGate: true });
     const user = await person(h, 'omar@studio.ps');
-    await h.store.billing.setTrialStart(user.id, new Date(Date.now() - 12 * 24 * 3_600_000));
+    await h.store.billing.setTrialStart(user.id, new Date(Date.now() - 28 * 24 * 3_600_000));
 
     expect(await h.run(['billing-trial-mail'])).toBe(0);
     expect(h.out).toContain('sent  ending-soon  omar@studio.ps');

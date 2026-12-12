@@ -13,6 +13,12 @@ describe('mapProfileError (ER1–ER8, design review Issue 5)', () => {
     });
   });
 
+  it('ER1b (MUT-899): PROFILE_LIMIT without a numeric limit still carries a count', () => {
+    for (const details of [{ reason: 'PROFILE_LIMIT' }, { reason: 'PROFILE_LIMIT', limit: 'six' }]) {
+      expect(mapProfileError(err(409, 'CONFLICT', details)).banner?.count).toBe(6);
+    }
+  });
+
   it('ER2: VERSION_MISMATCH offers Reload and re-reads me', () => {
     expect(mapProfileError(err(409, 'CONFLICT', { reason: 'VERSION_MISMATCH', currentVersion: 4 }))).toEqual({
       banner: { tone: 'error', key: 'hosted.profiles.errors.changedElsewhere' },

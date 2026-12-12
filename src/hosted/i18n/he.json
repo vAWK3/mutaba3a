@@ -1,5 +1,19 @@
 {
   "common": {
+    "dateField": {
+      "between": "בין {min} ל־{max}",
+      "onOrAfter": "{min} ואילך",
+      "onOrBefore": "עד {max}",
+      "openDay": "בחירת תאריך",
+      "openMonth": "בחירת חודש",
+      "prevMonth": "החודש הקודם",
+      "nextMonth": "החודש הבא",
+      "prevYear": "השנה הקודמת",
+      "nextYear": "השנה הבאה",
+      "today": "היום",
+      "thisMonth": "החודש הזה",
+      "clear": "ניקוי"
+    },
     "clearSearch": "ניקוי החיפוש",
     "search": "חיפוש...",
     "save": "שמירה",
@@ -13,6 +27,112 @@
     "loadingSlow": "עדיין נטען…"
   },
   "hosted": {
+    "officeBook": {
+      "recordIncome": "רישום הכנסה",
+      "band": "כרטסת {client}",
+      "previous": "הלקוח הקודם: {client}",
+      "next": "הלקוח הבא: {client}",
+      "position": "{a} מתוך {b}",
+      "readOnly": "לקריאה בלבד",
+      "readOnlyOff": "הבעלים כיבה הוספה ועריכה",
+      "writer": {
+        "added": "נוסף ע\"י {office}",
+        "edited": "נערך ע\"י {office}",
+        "addedOn": "נוסף ע\"י {office} · {date} {time}",
+        "editedOn": "נערך ע\"י {office} · {date} {time}",
+        "addedPlain": "נוסף ע\"י רואה החשבון",
+        "editedPlain": "נערך ע\"י רואה החשבון"
+      },
+      "sharing": {
+        "canWrite": "יכול להוסיף ולערוך"
+      },
+      "saveFailed": "לא ניתן לשמור. בדקו את החיבור ונסו שוב."
+    },
+    "coverageEnding": {
+      "label": "סיום המסלול",
+      "closing": "המסלול שמכסה את הפרופיל הזה מסתיים ב-{date}: מי שיצר אותו סגר את החשבון",
+      "cancelling": "המסלול שמכסה את הפרופיל הזה מסתיים ב-{date}: מי שיצר אותו ביטל",
+      "lapsing": "המסלול שמכסה את הפרופיל הזה מסתיים ב-{date}: למי שיצר אותו יש תשלום שעבר את מועדו"
+    },
+    "localMarker": {
+      "text": "נשמר במכשיר הזה בלבד, לא בטלפון שלך",
+      "create": "יצירת חשבון",
+      "app": "להורדת האפליקציה",
+      "signIn": "כניסה",
+      "dismiss": "סגירה"
+    },
+    "profilePage": {
+      "sections": {
+        "details": "פרטים",
+        "business": "פרטי העסק",
+        "owners": "בעלים",
+        "accountant": "רואה החשבון",
+        "invoicing": "הפקת מסמכים",
+        "employees": "עובדים",
+        "categories": "קטגוריות",
+        "members": "חברים",
+        "firm": "צוות"
+      },
+      "ownersCount": {
+        "one": "רק את/ה",
+        "two": "שני בעלים",
+        "other": "{count} בעלים"
+      },
+      "back": "חזרה",
+      "managedByFirm": "מחובר ל-Malafat",
+      "gone": "הפרופיל הזה כבר לא שלך",
+      "offline": "לא מחובר",
+      "editCategories": "עריכת קטגוריות",
+      "settingsOf": "הגדרות {name}",
+      "ownersAsk": "להוספת שותף, כתבו לנו",
+      "askSubject": {
+        "owners": "הוספת בעלים: "
+      }
+    },
+    "documentFirst": {
+      "withoutReceipt": "ללא קבלה",
+      "withoutDocument": "ללא מסמך",
+      "expensesCount": {
+        "one": "הוצאה אחת",
+        "two": "{count} הוצאות",
+        "other": "{count} הוצאות"
+      },
+      "paymentsCount": {
+        "one": "תשלום אחד",
+        "two": "{count} תשלומים",
+        "other": "{count} תשלומים"
+      },
+      "currency": "מטבע",
+      "byCategory": "לפי קטגוריה",
+      "expenses": "הוצאות",
+      "payments": "תשלומים",
+      "noCategory": "ללא קטגוריה",
+      "attachReceipt": "צירוף קבלה",
+      "needsReceipt": "חסרה קבלה",
+      "attachInvoice": "צירוף חשבונית",
+      "needsDocument": "חסר מסמך",
+      "noDocument": "ללא מסמך",
+      "monthNoReceipt": "כל החודש ללא קבלה",
+      "monthMarked": {
+        "one": "{count} סומנה ללא קבלה",
+        "two": "{count} סומנו ללא קבלה",
+        "other": "{count} סומנו ללא קבלה"
+      },
+      "undo": "ביטול",
+      "backInNeeds": "חזרה לחסרה קבלה",
+      "failed": "השמירה נכשלה. נסו שוב.",
+      "showMore": "עוד",
+      "ways": {
+        "label": "דרכים לצירוף",
+        "scan": "סריקה",
+        "photo": "תמונה",
+        "file": "קובץ או PDF",
+        "email": "העברה במייל"
+      },
+      "emptyAttach": "עוד לא צורף דבר",
+      "nothingToAttach": "אין מה לצרף",
+      "deskNeeds": "חסרה קבלה · {count}"
+    },
     "settings": {
       "title": "הגדרות",
       "language": "שפה",
@@ -157,7 +277,7 @@
       "staysHeading": "נשאר",
       "passesOn": "{profile} עובר אל {people} יחד עם כל מה שבו.",
       "leaves": "{profile} שומר את הרשומות שנוספו, בלי השם שלכם. רק הגישה מסתיימת.",
-      "keepsIssued": "חשבוניות וקבלות שהונפקו נשמרות 7 שנים, כנדרש בחוק המס.",
+      "keepsIssued": "חשבוניות וקבלות שהונפקו נשמרות 7 שנות מס מלאות אחרי שנת ההנפקה, כנדרש בחוק המס.",
       "downloadLead": "רוצים עותק קודם? הורידו את הרשומות לפני הסגירה.",
       "download": "הורדת הרשומות שלי",
       "grace": "במשך 30 יום אפשר להתחבר ולהמשיך להשתמש בחשבון. לאחר מכן לא ניתן לשחזרו.",
@@ -245,8 +365,8 @@
         "lead": "הסיסמה נקבעה. צרו מפתח גישה כדי שלא יהיה צורך להקליד אותה.",
         "create": "יצירת מפתח גישה",
         "notNow": "לא עכשיו",
-        "cancelled": "לא נוצר מפתח גישה. אפשר לנסות שוב, או להוסיף אחד מאוחר יותר ב-אני › חשבון › מפתחות גישה.",
-        "failed": "לא ניתן ליצור מפתח גישה. אפשר לנסות שוב, או להוסיף אחד מאוחר יותר ב-אני › חשבון › מפתחות גישה."
+        "cancelled": "לא נוצר מפתח גישה. אפשר לנסות שוב, או להוסיף אחד מאוחר יותר בהגדרות › כניסה ואבטחה › מפתחות גישה.",
+        "failed": "לא ניתן ליצור מפתח גישה. אפשר לנסות שוב, או להוסיף אחד מאוחר יותר בהגדרות › כניסה ואבטחה › מפתחות גישה."
       }
     },
     "terms": {
@@ -266,22 +386,21 @@
       "switcher": {
         "sourceMalafat": "ההכנסות נרשמות ב-Malafat",
         "sourceExpensesOnly": "הוצאות בלבד",
-        "newProfile": "+ פרופיל חדש",
-        "manage": "ניהול פרופילים"
+        "newProfile": "+ פרופיל חדש"
       },
       "language": "שפה",
       "chip": {
         "label": "פרופיל: {name}",
         "sheet": "פרופילים",
         "allProfiles": "כל הפרופילים",
-        "thisProfile": "הפרופיל הזה",
+        "settingsOf": "הגדרות {name}",
         "mark": {
           "yours": "שלך",
           "coOwned": "משותף",
           "personal": "אישי",
           "member": "חבר"
         },
-        "firm": "עסק"
+        "firm": "צוות"
       },
       "attention": "תשובה חדשה"
     },
@@ -414,10 +533,12 @@
       },
       "noMatch": "אין לקוחות התואמים ל-“{query}”.",
       "addFailed": "לא ניתן להוסיף את הלקוח. נסו שוב.",
+      "nameTooLong": "השם ארוך מ־200 תווים.",
       "settled": "מסולק"
     },
     "client": {
       "back": "כל הלקוחות",
+      "clientBook": "ספרי הלקוח",
       "notFound": {
         "title": "הלקוח הזה לא נמצא בפרופיל הזה"
       },
@@ -463,7 +584,15 @@
         "name": "שם",
         "email": "דוא״ל",
         "phone": "טלפון",
-        "noEmail": "אין דוא״ל עדיין"
+        "noEmail": "אין דוא״ל עדיין",
+        "kind": "סוג",
+        "person": "אדם",
+        "business": "עסק",
+        "businessName": "שם העסק",
+        "contactName": "איש קשר",
+        "contact": "איש קשר: {name}",
+        "idOrVat": "ת.ז. או מספר עוסק",
+        "nameRequired": "הזינו שם."
       },
       "documents": {
         "label": "מסמכים",
@@ -502,6 +631,8 @@
     "matters": {
       "add": "הוספת עניין",
       "addFailed": "לא ניתן להוסיף את העניין. נסו שוב.",
+      "archivedClient": "הלקוח הזה בארכיון.",
+      "nameTooLong": "השם ארוך מ־200 תווים.",
       "needsClient": "בחרו לקוח לפני הוספת עניין."
     },
     "receivables": {
@@ -609,6 +740,9 @@
         "vendorPlaceholder": "שם העסק או הספק",
         "vendorNew": "ספק חדש",
         "vendorAlias": "תואם ל-“{name}”",
+        "vendorChips": "הצעות",
+        "vendorChip": "{name}",
+        "vendorChipAmount": "{name}, {amount}",
         "client": "לקוח",
         "clientPlaceholder": "חיפוש לקוח",
         "matter": "עניין",
@@ -1040,24 +1174,10 @@
         "coOwned": "פרופיל המשותף עם בעלים נוספים נשאר עסקי.",
         "billTermDays": "0 עד 365"
       },
-      "firm": {
-        "title": "שימוש בפרופיל לעסק",
-        "body": "כלים לניהול ספרי העסק עם הצוות.",
-        "request": "בקשת תכונות עסק",
-        "requesting": "שולח בקשה…",
-        "requested": "התבקש ב-{date}.",
-        "error": "הבקשה לא עברה. נסו שוב.",
-        "requestedBy": "התבקש על ידי {name} ב-{date}.",
-        "requestedByYou": "נשלח ב-{date}."
-      },
       "owners": {
         "title": "בעלים",
         "you": "אני",
         "creator": "יוצר הפרופיל",
-        "addPartnerLead": "להוספת שותף,",
-        "addPartnerLink": "כתבו לנו",
-        "mailSubject": "הוספת שותף ל-{profile}",
-        "mailBody": "נא להוסיף את השותף שלי ל-{profile}.\n\nשם:\nדוא״ל:",
         "remove": "הסרה",
         "removeAria": "הסרת {name}",
         "leave": "עזיבה",
@@ -1181,7 +1301,28 @@
       "dismiss": "לא להציג שוב",
       "menuLink": "Malafat, למשרדי עורכי דין ולמשרדי רואי חשבון",
       "menuSwitch": "הצגת הצעות של Malafat",
-      "saveFailed": "השמירה לא הצליחה. נסו שוב."
+      "saveFailed": "השמירה לא הצליחה. נסו שוב.",
+        "managed": "מנוהל ב-Malafat",
+        "fix": "להשלמה ב-Malafat",
+        "fixAria": "השלמת {item} ב-Malafat",
+        "ready": "מוכן להפקה",
+        "missingCount": "{n} חסרים",
+        "missing": "חסר",
+        "notSet": "לא הוגדר",
+        "added": "הוגדר",
+        "connected": "מחובר",
+        "notConnected": "לא מחובר",
+        "missingInMalafat": "חסר ב-Malafat",
+        "missingInMalafatItem": "חסר ב-Malafat: {item}",
+        "askPartner": "שותף משלים זאת ב-Malafat.",
+        "groupBrand": "מיתוג המשרד",
+        "groupInvoicing": "חשבוניות",
+        "matter": "תיק",
+        "matterSearch": "חיפוש תיק",
+        "matterRequired": "בחרו תיק.",
+        "noMatters": "אין תיקים ללקוח הזה. הוסיפו ב-Malafat.",
+        "clientNotListed": "הלקוח לא ברשימה? הוסיפו אותו ב-Malafat.",
+        "item": {"firmName": "שם המשרד", "address": "כתובת", "phone": "טלפון", "email": "אימייל", "website": "אתר", "logo": "לוגו", "signature": "חתימה", "stamp": "חותמת", "footer": "כותרת תחתונה של המסמך", "vatId": "מספר עוסק או תאגיד", "dealerType": "סוג עוסק", "bank": "פרטי בנק", "language": "שפת המסמך", "numbering": "מספור", "taxAuthority": "רשות המסים"}
     },
     "appDownload": {
       "platform": {
@@ -1376,6 +1517,7 @@
       "tabCount": "בדיקת הספרים · {n}",
       "checked": "נבדק {d}",
       "again": "בדיקה חוזרת",
+      "window": { "label": "תקופה", "MONTH": "החודש", "M3": "3 החודשים האחרונים", "M12": "12 החודשים האחרונים" },
       "now": "בדיקה עכשיו",
       "exactN": "{n} התאמות מדויקות",
       "needN": "{n} לטיפול",
@@ -1388,6 +1530,7 @@
         "paywith": "איך שולם?",
         "cheque": "צ׳קים ללא תמונה",
         "copy": "כפילויות",
+        "profiles": "בשני פרופילים",
         "match": "קבלות להוצאות קיימות",
         "unfiled": "קבלה ללא הוצאה",
         "noreceipt": "הוצאה ללא קבלה",
@@ -1398,6 +1541,8 @@
         "R11": "לתשלום עד {date}",
         "R12": "שולם {date}, ללא קבלה",
         "R1": "אותו קובץ",
+        "R8r": "אותו קובץ",
+        "R8e": "אותו סכום, תאריכים קרובים",
         "R2": "אותו מספר · {no}",
         "R5x": "לפי החלפת המטבע שנרשמה",
         "R5s": "לפי שער משוער",
@@ -1427,6 +1572,16 @@
         "R7v": "בחירת ספק",
         "R7vat": "הוספת מע״מ",
         "R9": "הגדרה"
+      },
+      "r8": {
+        "here": "הפרופיל הזה",
+        "other": "הפרופיל השני",
+        "another": "פרופיל אחר",
+        "keepIn": "להשאיר ב{p}",
+        "keepHere": "להשאיר כאן",
+        "both": "שניהם נכונים",
+        "toastKept": "העותק ב{p} נמחק",
+        "stale": "כבר לא רלוונטי"
       },
       "dismiss": "התעלמות",
       "notMatch": "אין התאמה",
@@ -1682,11 +1837,11 @@
     },
     "firm": {
       "banner": {
-        "text": "תכונות העסק מופעלות לפרופיל {profile}.",
+        "text": "הצוות מופעל לפרופיל {profile}.",
         "dismiss": "סגירה"
       },
-      "title": "משרד",
-      "sectionsLabel": "מחלקות המשרד"
+      "title": "צוות",
+      "sectionsLabel": "מחלקות הצוות"
     },
     "local": {
       "continueLead": "או שמירת הרשומות בדפדפן הזה, בלי חשבון.",
@@ -1887,7 +2042,7 @@
       "mailSubject": "חיוב ב-MTB3A",
       "welcome": {
         "title": "תקופת הניסיון החינמית",
-        "headline": "תקופת הניסיון החינמית בת 14 יום החלה",
+        "headline": "תקופת הניסיון החינמית בת 30 יום החלה",
         "endsOn": "היא מסתיימת ב-{date}.",
         "pitch": "הוסיפו כרטיס עכשיו כדי שדבר לא יפסיק. לא יחויב סכום לפני {date}.",
         "addCard": "הוספת כרטיס עכשיו (מומלץ)",
@@ -1941,6 +2096,7 @@
           }
         },
         "starter": {
+          "heading": "עברת למסלול התחלה",
           "title": "במסלול התחלה",
           "allocation_api": "מספרי הקצאה ידנית",
           "businesses": "{used} עסקים ← {cap}",
@@ -2775,8 +2931,6 @@
         "signups": "הרשמות",
         "signupsCount": "הרשמות · {count}",
         "accounts": "חשבונות",
-        "firms": "עסקים",
-        "firmsCount": "עסקים · {count}",
         "you": "ההגדרות שלי",
         "usage": "שימוש",
         "partners": "שותפים",
@@ -2993,8 +3147,6 @@
           "SUBMITTER": "מזין"
         },
         "personal": "אישי",
-        "firm": "עסק",
-        "firmRequested": "התבקשו תכונות עסק",
         "billingState": {
           "ACTIVE": "פעיל",
           "GRACE": "תקופת חסד",
@@ -3016,8 +3168,8 @@
         "noMatchBody": "נסו חלק מהמייל או מהשם.",
         "loadMore": "הצגת עוד",
         "featuresOn": "פעיל: {features}",
-        "ownNote": "זהו החשבון שלי. ההתחברות והאבטחה נמצאות תחת ההגדרות שלי › חשבון.",
-        "ownLink": "פתיחת ההגדרות שלי › חשבון"
+        "ownNote": "זהו החשבון שלי.",
+        "ownLink": "פתיחת הגדרות › כניסה ואבטחה"
       },
       "billing": {
         "title": "חיוב",
@@ -3108,32 +3260,11 @@
           "label": "ניסיון עד 90 יום",
           "sub": "רואה החשבון יכול להאריך את הניסיון עד 90 יום.",
           "confirmOff": "הניסיון של {email} חוזר למגבלה של 60 יום."
-        }
-      },
-      "firms": {
-        "listLabel": "בקשות לעסקים",
-        "emptyTitle": "אין בקשות לעסקים",
-        "emptyBody": "כשבעלים מבקש תכונות עסק, הבקשה מופיעה כאן.",
-        "requestedBy": "התבקש על ידי",
-        "owned": "פרופיל עסק פרטי",
-        "operatorFirm": "עסק עם חברים",
-        "enable": "הפעלה",
-        "enableWithPasskey": "הפעלה עם מפתח גישה",
-        "decline": "דחייה",
-        "declineWithPasskey": "דחייה עם מפתח גישה",
-        "ownersLabel": "בעלים",
-        "confirmEnable": "ל-{name} יתווספו תכונות עסק. בעלים: {owners}. כל השאר יהפכו למנהלי חשבונות.",
-        "confirmEnableOwned": "ל-{name} יתווספו תכונות עסק. הבעלים נשארים כמו שהם ({owners}), וכל השאר יהפכו למנהלי חשבונות.",
-        "confirmDecline": "{name} יישאר פרופיל רגיל. אפשר לבקש שוב.",
-        "enabled": "תכונות העסק הופעלו עבור {name}",
-        "declined": "הבקשה של {name} נדחתה",
-        "ownersRequired": "בחרו לפחות בעלים אחד.",
-        "notMember": "בעלים חייב להיות חבר בפרופיל הזה. קראו את הרשימה שוב ובחרו.",
-        "notBusiness": "רק פרופיל עסק יכול לקבל תכונות עסק.",
-        "memberStatus": {
-          "ACTIVE": "פעיל",
-          "DISABLED": "מושבת: לא יכול להיות בעלים",
-          "PENDING_REVIEW": "ממתין לבדיקה: לא יכול להיות בעלים"
+        },
+        "team_access": {
+          "label": "צוות",
+          "sub": "אפשר להזמין אנשים לעסקים שלו עם תפקיד.",
+          "confirmOff": "{email} לא יוכל להזמין אף אחד חדש."
         }
       },
       "you": {
@@ -3151,7 +3282,7 @@
         "lastUsed": "שימוש אחרון {time}",
         "neverUsed": "טרם נעשה שימוש",
         "managePasskeys": "ניהול מפתחות גישה",
-        "managePasskeysSub": "ב-ההגדרות שלי › חשבון › מפתחות גישה",
+        "managePasskeysSub": "בהגדרות › כניסה ואבטחה › מפתחות גישה",
         "confirmation": "אישור",
         "confirmedUntil": "אושר עם מפתח הגישה עד {time}",
         "confirmedSub": "השינויים עוברים בלי לשאול שוב עד אז.",
@@ -3241,7 +3372,7 @@
         }
       },
       "noPasskey": {
-        "banner": "שינויי מפעיל דורשים מפתח גישה. הוסיפו אחד ב-ההגדרות שלי › חשבון › מפתחות גישה, ואז חזרו לכאן.",
+        "banner": "שינויי מפעיל דורשים מפתח גישה. הוסיפו אחד בהגדרות › כניסה ואבטחה › מפתחות גישה, ואז חזרו לכאן.",
         "link": "הוספת מפתח גישה"
       },
       "usage": {
@@ -3467,6 +3598,39 @@
         "note": "הערה",
         "write": "כתיבה",
         "reply": "תשובה",
+        "call": {
+          "title": "שיחות",
+          "kindLabel": "סוג",
+          "kind": {
+            "callback": "חזרה טלפונית",
+            "online": "שיחה מקוונת",
+            "onsite": "הצעת מחיר לביקור"
+          },
+          "status": {
+            "offered": "הוצעה",
+            "booked": "נקבעה",
+            "held": "התקיימה",
+            "no_show": "לא הגיע",
+            "cancelled": "בוטלה"
+          },
+          "slot": "מועד {n}",
+          "link": "קישור לקביעה",
+          "quote": "הצעת מחיר",
+          "currency": "מטבע",
+          "note": "הערה",
+          "exception": "חריגה",
+          "exceptionTag": "חריגה",
+          "offer": "הצעה",
+          "addQuote": "הוספת הצעה",
+          "refused": "לא כלול במסלול.",
+          "sendRefusal": "שליחת תשובה",
+          "bookedFor": "נקבעה ל",
+          "recordBooked": "שמירה",
+          "outcome": "תוצאה",
+          "recordOutcome": "שמירה",
+          "allowance": "{plan} · {allowance} ברבעון · נוצלו {used}",
+          "allowanceNone": "{plan} · בחריגה בלבד · נוצלו {used}"
+        },
         "savedReplies": "תשובות שמורות",
         "message": "ההודעה",
         "send": "שליחה",
@@ -3518,6 +3682,8 @@
             "full_name": "שם מלא"
           },
           "cost": "עלות לשעה (₪)",
+          "calls": "שיחות ברבעון",
+          "callsException": "בחריגה בלבד",
           "save": "שמירה",
           "saved": "נשמר"
         },
@@ -3675,6 +3841,42 @@
       },
       "free": "{readable} מתוך {freeLimit} כרטסות לקוחות חינמיות",
       "needsPlan": "דורש מסלול רואה חשבון",
+      "gallery": {
+        "layout": {
+          "label": "תצוגה",
+          "table": "טבלה",
+          "gallery": "גלריה"
+        },
+        "side": {
+          "label": "מסמכים",
+          "all": "הכל",
+          "income": "הכנסות",
+          "expenses": "הוצאות"
+        },
+        "count": {
+          "one": "מסמך אחד",
+          "two": "שני מסמכים",
+          "other": "{count} מסמכים"
+        },
+        "countAll": {
+          "one": "מסמך אחד · {income} הכנסות · {expenses} הוצאות",
+          "two": "שני מסמכים · {income} הכנסות · {expenses} הוצאות",
+          "other": "{count} מסמכים · {income} הכנסות · {expenses} הוצאות"
+        },
+        "empty": "אין מסמכים בתקופה הזו.",
+        "emptyIncome": "אין מסמכי הכנסה בתקופה הזו.",
+        "emptyExpenses": "אין קבלות הוצאה בתקופה הזו.",
+        "elsewhere": "הופק במקום אחר",
+        "listLabel": "מסמכים",
+        "title": "מסמך",
+        "close": "סגירה",
+        "download": "הורדה",
+        "downloading": "מכין…",
+        "position": "{index} מתוך {count}",
+        "previous": "הקודם",
+        "next": "הבא",
+        "failed": "לא ניתן לטעון את הקובץ."
+      },
       "needsPlanTitle": "{profile} דורש מסלול רואה חשבון",
       "subscribeAria": "הירשמו למסלול רואה חשבון כדי לקרוא את {profile}",
       "planPrompt": "קריאה של עד {count} כרטסות לקוחות היא חינם. הירשמו למסלול רואה חשבון כדי לקרוא יותר.",
@@ -3696,11 +3898,16 @@
         "gross": "סה״כ",
         "lines": "פריטים"
       },
+      "customers": {
+        "email": "דוא״ל",
+        "phone": "טלפון"
+      },
       "views": {
         "label": "הצגה",
         "entries": "רשומות",
         "invoices": "חשבוניות",
-        "payroll": "שכר"
+        "payroll": "שכר",
+        "customers": "לקוחות"
       },
       "tabs": {
         "clients": "לקוחות",
@@ -3856,6 +4063,7 @@
     "accountantPlan": {
       "name": "מסלול רואה חשבון · כרטסות לקוחות ללא הגבלה",
       "price": "{price} לחודש",
+      "line": "רואה חשבון · {price}",
       "country": "מדינה",
       "pickCountry": "בחרו מדינה",
       "subscribe": "הרשמה",
@@ -4105,8 +4313,8 @@
       "revokeAsk": "ביטול ההזמנה של {name}?",
       "remove": "הסרה",
       "removeAsk": "להסיר את {name}?",
-      "leave": "עזיבת העסק",
-      "leaveAsk": "לעזוב את העסק הזה?",
+      "leave": "עזיבת הצוות",
+      "leaveAsk": "לעזוב את הצוות הזה?",
       "lastOwner": "בעלים אחרונים",
       "saved": "נשמר",
       "undo": "ביטול פעולה",
@@ -4117,7 +4325,7 @@
         "other": "יותר מדי הזמנות. נסו שוב בעוד {count} דקות."
       },
       "limit": {
-        "title": "מסלול Firm כולל {max} חברים",
+        "title": "המסלול הזה כולל {max} חברים",
         "line": "הגעתם למגבלה: {n} מתוך {max}",
         "revoke": "ביטול הזמנה"
       }
@@ -4189,7 +4397,7 @@
       "offDone": "הסיכום החודשי כבוי.",
       "onButton": "הפעלה מחדש",
       "onDone": "הסיכום החודשי פעיל.",
-      "linkBroken": "הקישור הזה אינו פועל עוד. אפשר לכבות אותו ב-אני › התראות."
+      "linkBroken": "הקישור הזה אינו פועל עוד. אפשר לכבות אותו בהגדרות › התראות."
     },
     "offerMail": {
       "offAsk": "להפסיק לקבל הצעות מ-MTB3A?",
@@ -4283,6 +4491,9 @@
         "city": "עיר",
         "phone": "טלפון",
         "email": "דוא״ל",
+        "required": "חובה",
+        "phoneOrEmail": "טלפון או אימייל",
+        "website": "אתר",
         "emailInvalid": "הזינו כתובת דוא״ל תקינה.",
         "country": "מדינה",
         "countryPlaceholder": "בחרו מדינה",
@@ -4326,7 +4537,42 @@
         "bankDetails": "פרטי בנק",
         "footerNote": "הערה לתחתית המסמך",
         "offerAfterSave": "הצעה להפקת מסמך לאחר שמירת הכנסה",
+        "offerSendAfterIssue": "להציע שליחה במייל אחרי הפקה",
         "documentsPreference": "מסמכים ללקוחות ללא העדפה"
+      },
+      "design": {
+        "colour": "צבע",
+        "colours": {
+          "blue": "כחול",
+          "graphite": "גרפיט",
+          "green": "ירוק",
+          "violet": "סגול",
+          "wine": "בורדו",
+          "copper": "נחושת"
+        },
+        "default": "ברירת מחדל",
+        "signature": "חתימה",
+        "signatureImage": "תמונת חתימה",
+        "signerName": "שם החותם",
+        "signByHand": "שורה לחתימה ידנית",
+        "stampImage": "תמונת חותמת",
+        "choose": "בחירת קובץ",
+        "replace": "החלפה",
+        "remove": "הסרה",
+        "stampRemove": "הסרת החותמת",
+        "uploading": "בהעלאה…",
+        "preview": "תצוגה מקדימה",
+        "previewLabel": "תצוגה מקדימה, {style}, {colour}, {sample}",
+        "previewError": "התצוגה המקדימה לא נטענה",
+        "offline": "אין חיבור",
+        "retry": "לנסות שוב",
+        "sample": {
+          "inv": "חשבונית מס",
+          "rcpt": "קבלה",
+          "req": "דרישת תשלום"
+        },
+        "open": "פתיחת התצוגה המקדימה",
+        "close": "סגירה"
       },
       "numbering": {
         "question": "האם כבר מפיקים מסמכים ממערכת אחרת?",
@@ -4384,6 +4630,109 @@
       }
     },
     "issue": {
+      "list": {
+        "chip": {
+          "all": "הכל",
+          "unpaid": "לא שולם",
+          "overdue": "באיחור",
+          "paid": "שולם",
+          "cancelled": "בוטל",
+          "notSent": "לא נשלח",
+          "group": "סינון מסמכים"
+        },
+        "search": "חיפוש",
+        "searchLabel": "חיפוש במסמכים",
+        "sort": {
+          "label": "מיון",
+          "date_desc": "החדשים קודם",
+          "date_asc": "הישנים קודם",
+          "amount_desc": "הסכום הגבוה קודם",
+          "amount_asc": "הסכום הנמוך קודם"
+        },
+        "month": {
+          "label": "חודש",
+          "all": "כל החודשים"
+        },
+        "delivery": {
+          "SENT": "נשלח",
+          "SHARED": "שותף",
+          "NOT_SENT": "לא נשלח",
+          "BOUNCED": "הוחזר"
+        },
+        "col": {
+          "delivery": "שליחה"
+        },
+        "empty": {
+          "title": "אין עדיין מסמכים",
+          "action": "הפקת מסמך"
+        },
+        "noMatch": {
+          "title": "אין מסמכים תואמים",
+          "action": "ניקוי הסינון"
+        },
+        "error": "טעינת המסמכים נכשלה.",
+        "retry": "לנסות שוב",
+        "showMore": "הצגת עוד",
+        "panel": {
+          "close": "סגירה",
+          "prev": "המסמך הקודם",
+          "next": "המסמך הבא"
+        },
+        "sel": {
+          "bar": "מסמכים שנבחרו",
+          "row": "בחירת {name}",
+          "all": "בחירת כל המסמכים",
+          "count": "נבחרו {n}",
+          "selectAll": "בחירת כל ה־{n}",
+          "allDone": "כל ה־{n} נבחרו",
+          "clear": "ביטול הבחירה"
+        },
+        "send": "שליחת {n}",
+        "download": "הורדה",
+        "preparing": "מכין…",
+        "zipCap": "עד 200 מסמכים בקובץ",
+        "zipFailed": "הכנת הקובץ נכשלה.",
+        "zipTooLarge": "מעל 500MB. בחרו פחות.",
+        "bulk": {
+          "title": "שליחת {n} מסמכים",
+          "confirmSkip": "שליחת {x}, דילוג על {y}",
+          "confirm": "שליחת {x}",
+          "cancel": "ביטול",
+          "skipLine": "דילוג על {y}: {reasons}",
+          "sentOne": "המסמך {document} כבר נשלח אל {address} ב־{date}. לשלוח שוב?",
+          "sentMany": "{n} מהם כבר נשלחו. לשלוח שוב?",
+          "sentLine": "{document} · {address} · {date}",
+          "more": "ועוד {m}",
+          "sending": "נשלחים {i} מתוך {n}",
+          "sent": "נשלחו {n}",
+          "skipped": "דולגו {n}",
+          "failed": "{n} לא נשלחו",
+          "show": "הצגה",
+          "done": "סיום",
+          "cap": "עד 50 בכל שליחה · {n} נשארים בבחירה",
+          "rate": "{n} יישלחו עכשיו · השאר אחרי {time}",
+          "tryAgain": "לנסות שוב",
+          "error": "לא נשלח. נסו שוב.",
+          "reason": {
+            "NO_EMAIL": "{n} בלי אימייל",
+            "NO_CONSENT": "{n} בלי הסכמה",
+            "CANCELLED": "{n} מבוטלים",
+            "NOT_FOUND": "{n} לא נמצאו",
+            "RATE_LIMITED": "{n} אחר כך",
+            "FAILED": "{n} נכשלו"
+          },
+          "rowReason": {
+            "NO_EMAIL": "בלי אימייל",
+            "NO_CONSENT": "בלי הסכמה",
+            "CANCELLED": "בוטל",
+            "NOT_FOUND": "לא נמצא",
+            "RATE_LIMITED": "אחר כך",
+            "FAILED": "לא נשלח"
+          }
+        },
+        "chipSkipped": "דולגו · {n}",
+        "chipSkippedClear": "ביטול"
+      },
       "title": "הפקת מסמך",
       "open": "הפקת מסמך",
       "forThisClient": "הפקת מסמך ללקוח הזה",
@@ -4452,6 +4801,8 @@
         "DATE_BEFORE_CREDIT_NOTE": "החזר לא יכול להיות מתוארך לפני חשבונית הזיכוי שלו.",
         "ORIGINAL_CHANGED": "תשלום על מסמך זה השתנה במהלך ההפקה. נסו שוב.",
         "EXCEEDS_OUTSTANDING": "הקבלה גבוהה מהסכום שעדיין נותר לתשלום בחשבונית המס.",
+        "MATTER_REQUIRED": "בחרו תיק.",
+        "PROJECT_CUSTOMER_MISMATCH": "התיק שייך ללקוח אחר.",
         "ISSUING_SETUP_INCOMPLETE": "השלימו את הגדרת החשבוניות לפני ההפקה.",
         "DATE_BEFORE_ORIGINAL": "חשבונית זיכוי לא יכולה להיות מתוארכת לפני חשבונית המס שלה.",
         "QUANTITY_INVALID": "הזינו כמות גדולה מאפס.",
@@ -4537,7 +4888,8 @@
         "hint": "בקשו אותו עבור חשבונית מספר {number}.",
         "invalid": "מספר הקצאה הוא בן 9 ספרות.",
         "orChange": "או",
-        "changeAmount": "שינוי הסכום"
+        "changeAmount": "שינוי הסכום",
+        "automaticSoon": "בקרוב מספרי ההקצאה יגיעו אוטומטית: אנחנו משלימים את הרישוי שלנו מול רשות המסים."
       },
       "ask": {
         "title": "איך מפיקים מסמכים ל-{client}?",
@@ -4598,7 +4950,16 @@
         "failed": "לא נשלח. נסו שוב.",
         "limited": "נשלחו יותר מדי. נסו שוב מאוחר יותר.",
         "consentNeeded": "סמנו שהוא הסכים לקבל מסמכים במייל.",
-        "invalid": "הזינו כתובת מייל תקינה."
+        "invalid": "הזינו כתובת מייל תקינה.",
+        "add": "הוספת מייל",
+        "saveToCustomer": "לשמור ללקוח",
+        "consentFor": "{email} הסכים/ה לקבל מסמכים במייל",
+        "goN": "שליחה ל-{n}",
+        "notSent": "לא נשלח",
+        "retry": "לנסות שוב",
+        "remove": "הסרת {email}",
+        "sentMore": "נשלח · {email} +{n}",
+        "max": "עד {n} כתובות."
       }
     },
     "home": {
@@ -4965,9 +5326,9 @@
       "newCodeAsked": "השלב פג תוקף. הזינו את הקוד החדש.",
       "usePassword": "התחברו עם הסיסמה במקום.",
       "recoveryUsed": {
-        "one": "ההתחברות בוצעה עם קוד שחזור. נותר {count} קוד. אם הטלפון אבד, הגדירו מחדש את האימות הדו-שלבי בתפריט אני › חשבון.",
-        "other": "ההתחברות בוצעה עם קוד שחזור. נותרו {count} קודים. אם הטלפון אבד, הגדירו מחדש את האימות הדו-שלבי בתפריט אני › חשבון.",
-        "two": "ההתחברות בוצעה עם קוד שחזור. נותרו {count} קודים. אם הטלפון אבד, הגדירו מחדש את האימות הדו-שלבי בתפריט אני › חשבון."
+        "one": "ההתחברות בוצעה עם קוד שחזור. נותר {count} קוד. אם הטלפון אבד, הגדירו מחדש את האימות הדו-שלבי בתפריט הגדרות › כניסה ואבטחה.",
+        "other": "ההתחברות בוצעה עם קוד שחזור. נותרו {count} קודים. אם הטלפון אבד, הגדירו מחדש את האימות הדו-שלבי בתפריט הגדרות › כניסה ואבטחה.",
+        "two": "ההתחברות בוצעה עם קוד שחזור. נותרו {count} קודים. אם הטלפון אבד, הגדירו מחדש את האימות הדו-שלבי בתפריט הגדרות › כניסה ואבטחה."
       },
       "setupStep": "קודם, אימות זהות",
       "rowOff": "כבוי",
@@ -5029,7 +5390,8 @@
         "business": "עסקי",
         "firm": "Firm",
         "starter": "Starter",
-        "freelancer": "המסלול הקודם"
+        "freelancer": "המסלול הקודם",
+        "accountant": "רואה חשבון"
       },
       "starter": {
         "includes": "עסק אחד והפרופיל האישי שלכם",
@@ -5102,6 +5464,69 @@
         "invoice": "החשבונית הראשונה הופקה"
       }
     },
+    "fees": {
+      "title": "שכר טרחה",
+      "cols": {
+        "inOffice": "בספרי המשרד",
+        "fee": "שכר טרחה",
+        "next": "החיוב הבא",
+        "owed": "חוב למשרד"
+      },
+      "notLinked": "לא מקושר",
+      "drawer": {
+        "title": "שכר טרחה · {client}"
+      },
+      "link": {
+        "heading": "כרטיס בספרי המשרד",
+        "link": "קישור",
+        "change": "החלפה",
+        "unlink": "ביטול הקישור",
+        "new": "כרטיס חדש: {client}",
+        "open": "פתיחה בספרי המשרד"
+      },
+      "cadence": {
+        "MONTHLY": "חודשי",
+        "BIMONTHLY": "דו-חודשי",
+        "YEARLY": "שנתי",
+        "NONE": "ללא"
+      },
+      "amount": "סכום",
+      "starts": "החל מ-",
+      "billingDay": "יום החיוב",
+      "oneOff": {
+        "title": "שירות חד-פעמי",
+        "descr": "תיאור",
+        "add": "הוספה",
+        "added": "נוסף"
+      },
+      "saved": "נשמר",
+      "errors": {
+        "vatRateMissing": "יש להגדיר שיעור מע״מ תחילה",
+        "notLinked": "יש לקשר כרטיס תחילה",
+        "startCovered": "התחלה מ-{month}",
+        "customerLinked": "הכרטיס מקושר ללקוח אחר",
+        "amount": "יש לבדוק את הסכום",
+        "currency": "המטבע אינו תואם לשכר הטרחה",
+        "customerGone": "הכרטיס לא נמצא",
+        "failed": "אירעה שגיאה"
+      }
+    },
+    "office": {
+      "team": "צוות",
+      "setup": {
+        "cta": "הגדרת המשרד",
+        "title": "המשרד שלך",
+        "save": "שמירה",
+        "new": "משרד חדש",
+        "name": "שם המשרד"
+      },
+      "clients": {
+        "zero": "{count} לקוחות",
+        "one": "לקוח אחד",
+        "two": "{count} לקוחות",
+        "other": "{count} לקוחות"
+      }
+    },
     "desk": {
       "add": "הוספת לקוח",
       "filters": {
@@ -5119,7 +5544,19 @@
         "active": "פעיל",
         "ended": "כבר לא משותף"
       },
+      "manager": {
+        "label": "לקוחות",
+        "mine": "הלקוחות שלי",
+        "all": "כל הלקוחות",
+        "partners": "שותפים",
+        "reassign": "העבר לקוחות",
+        "from": "מ",
+        "to": "אל",
+        "apply": "העבר",
+        "moved": "הועברו {count}"
+      },
       "cols": {
+        "manager": "אחראי",
         "customer": "לקוח",
         "state": "מצב",
         "receipts": "קבלות",
@@ -5295,7 +5732,8 @@
           "no": "מס׳",
           "type": "סוג",
           "reg": "ת.ז. / ח.פ.",
-          "wh": "תיק ניכויים"
+          "wh": "תיק ניכויים",
+          "phone": "טלפון"
         },
         "details": "פרטים",
         "openAria": "פתיחת הפרטים של {profile}",
@@ -6253,7 +6691,7 @@
       "offDone": "כובה: {kind}",
       "onButton": "הפעלה מחדש",
       "onDone": "הופעל: {kind}",
-      "linkBroken": "הקישור הזה אינו פועל עוד. אפשר לשנות זאת ב-אני › התראות."
+      "linkBroken": "הקישור הזה אינו פועל עוד. אפשר לשנות זאת בהגדרות › התראות."
     },
     "emailIn": {
       "title": "קבלות בדוא״ל",
@@ -6349,9 +6787,27 @@
       "changePassword": "שינוי סיסמה",
       "itWasMe": "זה הייתי אני"
     },
+    "conv": {
+      "write": "כתבו הודעה",
+      "quiet": "ההתראה והמייל יישלחו ב-{time}",
+      "block": "חסימה",
+      "unblock": "ביטול החסימה",
+      "blockedToast": "הודעות מ-{name} נחסמו",
+      "undo": "ביטול",
+      "blockedFooter": "הודעות מ-{name} חסומות",
+      "ended": "הגישה הסתיימה",
+      "emptyAccountant": "אין עדיין שיחות",
+      "waiting": "ממתין ללקוח",
+      "notReaching": "ההודעות שלך לא מגיעות ללקוח הזה",
+      "notReachingChip": "לא מגיעות",
+      "broadcast": "נשלחה לכמה לקוחות",
+      "gone": "כבר אין לך גישה ל«{name}»",
+      "open": "שיחה"
+    },
     "msg": {
       "title": "הודעות",
       "tabs": {
+        "conversations": "שיחות",
         "scheduled": "מתוזמנות",
         "sent": "נשלחו",
         "templates": "תבניות"
@@ -6511,7 +6967,7 @@
         "unread": "לא נקראו",
         "more": "עוד",
         "back": "הודעות",
-        "mute": "מייל ו-WhatsApp",
+        "mute": "התראות ומייל",
         "mutes": "הודעות מרואה החשבון",
         "loadFailed": "הטעינה נכשלה",
         "gone": "ההודעה לא נמצאה"
@@ -6776,6 +7232,22 @@
       "kindBank": "חשבון ••{last4}",
       "untitled": "דף חשבון",
       "deletesOn": "יימחק ב-{date}",
+      "table": "טבלה",
+      "grid": "רשת",
+      "viewLabel": "תצוגה",
+      "issued": "תאריך הדף",
+      "period": "תקופה",
+      "account": "חשבון",
+      "total": "סך הכול",
+      "openFile": "פתיחת הקובץ",
+      "delete": "מחיקה",
+      "cancel": "ביטול",
+      "deleteConfirm": "למחוק את הדף ואת הקובץ שלו? הרשומות שנוצרו ממנו יישארו.",
+      "deleteFailed": "לא ניתן למחוק. נסו שוב.",
+      "openFailed": "לא ניתן לפתוח את הקובץ.",
+      "preview": "תצוגה מקדימה",
+      "openStatement": "פתיחת הדף",
+      "noFile": "אין קובץ",
       "rowsToReview": {
         "one": "שורה {count} לבדיקה",
         "two": "{count} שורות לבדיקה",
@@ -6827,6 +7299,8 @@
       "counts": "{e} הוצאות · {i} הכנסות · {l} מקושרות · {s} מדולגות",
       "confirm": "אישור",
       "confirmFailed": "לא נוסף דבר. נסו שוב.",
+      "profileLabel": "פרופיל",
+      "moveTo": "העברה אל {name}",
       "doneTitle": "בוצע",
       "fileDeleted": "קובץ הדף נמחק.",
       "undo": "ביטול",
@@ -6845,7 +7319,8 @@
       },
       "bulk": {
         "choice": "קביעת בחירה",
-        "category": "קביעת קטגוריה"
+        "category": "קביעת קטגוריה",
+        "profile": "העברה לפרופיל"
       },
       "failure": {
         "title": "לא ניתן לקרוא את הדף",
@@ -6886,6 +7361,7 @@
         "invoicesCount": "חשבוניות · {count}",
         "received": "התקבל",
         "toIssue": "להפקה",
+        "toAttach": "לצירוף",
         "documents": "מסמכים"
       },
       "view": {
@@ -7257,6 +7733,18 @@
         "askAgain": "לשאול שוב",
         "you": "את/ה"
       },
+      "call": {
+        "line": "שיחה · {when}",
+        "book": "קבעו מועד",
+        "pick": "בחרו מועד",
+        "phone": "מספר טלפון",
+        "confirm": "אישור",
+        "err": {
+          "phone": "הזינו את המספר עם קידומת מדינה",
+          "slot": "המועד הזה כבר אינו זמין",
+          "send": "השליחה נכשלה. נסו שוב."
+        }
+      },
       "system": {
         "attachmentDropped": "קבצים מצורפים לא נשמרים."
       },
@@ -7353,6 +7841,13 @@
           "other": "{count} דורשים מבט"
         },
         "failed": "לא ניתן לשמור. נסו שוב.",
+        "alsoIn": {
+          "chip": "קיים גם ב{p}",
+          "open": "פתח",
+          "keep": "להשאיר כאן",
+          "remove": "הסרה",
+          "removed": "הוסר"
+        },
         "moved": "הועבר להוצאות",
         "movedIncome": "הועבר להכנסות",
         "empty": "אין מה לבדוק",
@@ -7363,7 +7858,11 @@
           "other": "{count} לבדיקה"
         },
         "loadMore": "עוד",
-        "unnamed": "אין שם"
+        "unnamed": "אין שם",
+        "walk": "{index} מתוך {total}",
+        "prev": "הקודם",
+        "next": "הבא",
+        "route": { "profile": "פרופיל" }
       },
     "paidHow": {
       "question": "איך שולם?",

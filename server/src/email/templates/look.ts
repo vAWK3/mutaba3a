@@ -102,6 +102,7 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'account-declined': { mood: 'goodbye', header: 'empty-state', chip: 'info' },
   'account-closing': { mood: 'goodbye', header: 'destructive-confirmation', chip: 'delete' },
   'offer-renewing-soon': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
+  'coowner-coverage-ending': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-533: the existing art only (no new pictures): Stripe trying again, then the plan's end.
   'card-failed': { mood: 'trial', header: 'spot-schedule', chip: 'schedule' },
   'card-failed-reminder': { mood: 'trial', header: 'spot-lock', chip: 'lock' },
@@ -147,6 +148,7 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'receipt-email-gmail-confirm': { mood: 'hello', header: 'receipts-band', chip: 'email' },
   // MUT-981: a message from the person's accountant; the existing email art only.
   'accountant-message': { mood: 'hello', header: 'spot-email', chip: 'email' },
+  'client-message': { mood: 'hello', header: 'spot-email', chip: 'email' },
   // MUT-1435: a document sent to a customer; the existing email art only.
   'issued-document': { mood: 'hello', header: 'spot-email', chip: 'email' },
   // MUT-1104: the pilot's end, on a day; the existing calendar art only (Starter's start the schedule).
@@ -167,7 +169,11 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'support-alert-p1': { mood: 'trial', header: 'spot-schedule', chip: 'schedule' },
   'support-nudge': { mood: 'trial', header: 'spot-schedule', chip: 'schedule' },
   // MUT-1246: Monday's numbers, a week on the calendar.
+  'support-digest': { mood: 'trial', header: 'spot-schedule', chip: 'schedule' },
   'support-weekly': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
+  // MUT-1245: a call's alerts to operators; the clock and the calendar.
+  'support-call-booked': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
+  'support-call-reminder': { mood: 'trial', header: 'spot-schedule', chip: 'schedule' },
   // MUT-1212: a window on a day; the existing calendar art only.
   'move-notice': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-535: a month's summary, so the calendar.

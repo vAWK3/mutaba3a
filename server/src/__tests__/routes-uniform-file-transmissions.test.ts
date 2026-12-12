@@ -8,7 +8,7 @@ import { ADMIN, ORIGIN, issuingHarness, businessOf, json, person, read, type Acc
  * token may never appear in an answer or the audit trail.
  */
 const box = new TokenBox('route-test-secret-with-at-least-32-characters');
-const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '777777715', dealerType: 'COMPANY', city: 'Nazareth' };
+const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '777777715', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' };
 const PATH = '/v1/issuing/uniform-file/transmissions';
 const RANGE = { from: '2025-01-01', to: '2025-12-31' };
 

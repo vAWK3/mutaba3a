@@ -20,7 +20,6 @@ import {
   FAQSection,
   LandingFooter,
   AccountantSection,
-  SoonSection,
 } from './components';
 import { BooksCheckSection } from './components/BooksCheckSection';
 import { ForwardSection } from './components/ForwardSection';
@@ -39,13 +38,11 @@ import {
 const HERO_CTA_ROOT_MARGIN = '-72px 0px 0px 0px';
 
 /**
- * One idea per chapter (MUT-75, brief L7): the job, then the client page,
- * recording a payment, receipts read, invoices (only while the free Starter plan
- * is on: MUT-736 ships with it), many businesses, the plans and prices (MUT-365, once GET /v1/plans answers),
- * the accountant (small), what is
- * Soon, privacy said once, how to get it, the phone and the portal (MUT-173),
- * Malafat (MUT-174), FAQ. The 2026-11 refresh added receipts, invoices, the
- * accountant card and the Soon strip.
+ * One idea per chapter (MUT-75, brief L7). MUT-1668, share-first: the hero, then the share story (receipts shared
+ * in, receipts by email, the Books check, invoices (only while the free Starter plan is on: MUT-736), the
+ * accountant card), then the client page, recording a payment, many businesses, the plans and prices (MUT-365, once
+ * GET /v1/plans answers), privacy said once, how to get it, the phone and the portal (MUT-173), Malafat (MUT-174),
+ * FAQ. No "Soon" strip: nothing is announced before it is live.
  */
 export function LandingPage() {
   const t = useT();
@@ -73,21 +70,6 @@ export function LandingPage() {
       <LandingHeader showCta={heroCtaGone} signupUrl={signupUrl} starter={starter} />
       <main id="main-content">
         <HeroSection ctaRef={heroCtaRef} signupUrl={signupUrl} starter={starter} />
-        <ChapterSection
-          part="chapter-clients"
-          title={t('landing.chapters.clients.title')}
-          body={t('landing.chapters.clients.body')}
-          visual={<ClientProfileMock />}
-        />
-        <ChapterSection
-          part="chapter-payment"
-          title={t('landing.chapters.payment.title')}
-          body={t('landing.chapters.payment.body', {
-            action: t('transactions.partialPayment.recordPayment'),
-          })}
-          visual={<RecordPaymentMock />}
-          flip
-        />
         <ChapterSection
           part="chapter-receipts"
           title={t('landing.chapters.receipts.title')}
@@ -119,6 +101,22 @@ export function LandingPage() {
             flip
           />
         )}
+        <AccountantSection />
+        <ChapterSection
+          part="chapter-clients"
+          title={t('landing.chapters.clients.title')}
+          body={t('landing.chapters.clients.body')}
+          visual={<ClientProfileMock />}
+        />
+        <ChapterSection
+          part="chapter-payment"
+          title={t('landing.chapters.payment.title')}
+          body={t('landing.chapters.payment.body', {
+            action: t('transactions.partialPayment.recordPayment'),
+          })}
+          visual={<RecordPaymentMock />}
+          flip
+        />
         <ChapterSection
           part="chapter-businesses"
           title={t('landing.chapters.businesses.title')}
@@ -126,8 +124,6 @@ export function LandingPage() {
           visual={<ProfileSwitcherMock />}
         />
         {plans && portalUrl && <PricingSection plans={plans} portalUrl={portalUrl} signupUrl={signupUrl} />}
-        <AccountantSection />
-        <SoonSection />
         <PrivacyBand />
         <GetItSection signupUrl={signupUrl} starter={starter} />
         <PhoneSection />

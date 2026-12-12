@@ -15,7 +15,11 @@ import { IntroArt, ReadyArt } from './InvoicingArt';
 import { GuideButton } from '../../components/GuideButton';
 import { IssuesElsewhereSection } from './IssuesElsewhereSection';
 import { Letterhead } from './Letterhead';
+import { LetterheadPreview } from './LetterheadPreview';
+import { documentLookOn, isAccentKey } from './letterheadAccents';
 import { UniformFileExport } from './UniformFileExport';
+import { MalafatInvoicing } from './MalafatInvoicing';
+import { isManagedInMalafat, onMalafatFirm } from '../../data/malafatFirm';
 import { afterTaxAuthority, DEFAULT_INK, REQUIRED_STEPS, SETUP_STEPS, type PaperModel, type SetupStep } from './setupSteps';
 
 /**
@@ -27,7 +31,8 @@ import { afterTaxAuthority, DEFAULT_INK, REQUIRED_STEPS, SETUP_STEPS, type Paper
  * the letterhead steps go; the uniform file stays once business details exist. Without issuing but with the invoice
  * inbox, the page is that switch alone; with neither, back to Profiles.
  */
-export function InvoicingSetupPage({ profile, initialStep }: { profile: HostedProfile; /** MUT-722: the step to open on. */ initialStep?: SetupStep }) {
+/** MUT-1657: `embedded` is the Invoicing section of the profile's settings page (it names the profile and leads back itself). */
+export function InvoicingSetupPage({ profile, initialStep, embedded = false }: { profile: HostedProfile; /** MUT-722: the step to open on. */ initialStep?: SetupStep; embedded?: boolean }) {
   const t = useT();
   const setup = useIssuingSetup(profile.id);
   const issuer = useIssuer(profile.id);
@@ -43,14 +48,18 @@ export function InvoicingSetupPage({ profile, initialStep }: { profile: HostedPr
 
   return (
     <div className="hp-setup">
-      <Link className="hp-link hp-sharing-back" {...profileSheetPath(profile.id)}>
-        <span className="hp-sharing-back-arrow" aria-hidden="true">
-          ‹
-        </span>{' '}
-        {t('hosted.sharing.back')}
-      </Link>
-      <h1 className="hp-sharing-title">{t('hosted.invoicing.title', { profile: isolate(profile.name) })}</h1>
-      {profile.type === 'BUSINESS' && (!noIssuing || inbox === 'on') && <IssuesElsewhereSection profile={profile} />}
+      {!embedded && (
+        <>
+          <Link className="hp-link hp-sharing-back" {...profileSheetPath(profile.id)}>
+            <span className="hp-sharing-back-arrow" aria-hidden="true">
+              ‹
+            </span>{' '}
+            {t('hosted.sharing.back')}
+          </Link>
+          <h1 className="hp-sharing-title">{t('hosted.invoicing.title', { profile: isolate(profile.name) })}</h1>
+        </>
+      )}
+      {profile.type === 'BUSINESS' && !onMalafatFirm(profile) && (!noIssuing || inbox === 'on') && <IssuesElsewhereSection profile={profile} />}
       {noIssuing ? (
         inbox === 'checking' && <Skeleton />
       ) : failed ? (
@@ -68,6 +77,12 @@ export function InvoicingSetupPage({ profile, initialStep }: { profile: HostedPr
         </div>
       ) : !ready ? (
         <Skeleton />
+      ) : isManagedInMalafat(setup.data) ? (
+        // MUT-727: a firm Malafat manages: read-only, with Fix in Malafat for what is missing.
+        <>
+          <MalafatInvoicing profile={profile} setup={setup.data} issuer={issuer.data ?? null} />
+          {issuer.data && <UniformFileExport profile={profile} />}
+        </>
       ) : elsewhere ? (
         // MUT-1296: nothing is issued here, so no intro or steps; the uniform file still exports what was issued.
         issuer.data && <UniformFileExport profile={profile} />
@@ -152,13 +167,33 @@ function Workspace({ profile, setup, issuer, owner, initialStep }: { profile: Ho
     setCurrent(step);
   };
   const advance = () => go(SETUP_STEPS[SETUP_STEPS.indexOf(current) + 1] ?? 'taxAuthority');
-  const preview = useCallback((patch: Partial<PaperModel>) => setDraft((d) => ({ ...d, ...patch })), []);
+  // MUT-1615 (DOCUMENT_LOOK_V2): on the Defaults step the left column is the real PDF, drawn as the choices change. An
+  // empty patch (the logo step's upload) or an image change draws it again with the saved images.
+  const lookOn = documentLookOn(useMeOrNull());
+  const showPdf = lookOn && current === 'defaults' && issuer !== null;
+  const [imagesRev, setImagesRev] = useState(0);
+  const bumpImages = useCallback(() => setImagesRev((n) => n + 1), []);
+  const preview = useCallback(
+    (patch: Partial<PaperModel>) => {
+      if (Object.keys(patch).length === 0) bumpImages();
+      setDraft((d) => ({ ...d, ...patch }));
+    },
+    [bumpImages],
+  );
+  const imagesKey = `${setup.hasLogo}-${setup.hasSignature}-${setup.hasStamp}-${imagesRev}`;
+  const choice = {
+    style: model.style,
+    accent: 'accent' in draft ? (draft.accent ?? null) : isAccentKey(issuer?.accent) ? issuer.accent : null,
+    language: model.language,
+    signLine: draft.signLine ?? issuer?.signLine ?? false,
+    signerName: draft.signerName ?? issuer?.signerName ?? '',
+  };
   const n = SETUP_STEPS.indexOf(current) + 1;
   const stepProps = { profileId: profile.id, onPreview: preview, onDone: advance };
 
   return (
-    <div className="hp-setup-columns">
-      <Letterhead model={model} current={current} done={done} onPick={go} />
+    <div className={showPdf ? 'hp-setup-columns hp-setup-columns--look' : 'hp-setup-columns'}>
+      {showPdf ? <LetterheadPreview profileId={profile.id} choice={choice} imagesKey={imagesKey} /> : <Letterhead model={model} current={current} done={done} onPick={go} />}
       <section className="hp-setup-panel" aria-labelledby="hp-setup-step-title">
         <p className="hp-setup-progress" role="status" data-testid="setup-progress">
           {t('hosted.invoicing.progress', { done: String(done.size) })}
@@ -176,7 +211,7 @@ function Workspace({ profile, setup, issuer, owner, initialStep }: { profile: Ho
         ) : current === 'logo' ? (
           <LogoStep {...stepProps} hasLogo={setup.hasLogo} />
         ) : current === 'defaults' ? (
-          <DefaultsStep {...stepProps} issuer={issuer} />
+          <DefaultsStep {...stepProps} issuer={issuer} hasSignature={setup.hasSignature} hasStamp={setup.hasStamp} imagesKey={imagesKey} onImagesChanged={bumpImages} />
         ) : current === 'numbering' ? (
           <NumberingStep {...stepProps} answered={setup.steps.numbering === 'done'} counters={counters.data} />
         ) : (

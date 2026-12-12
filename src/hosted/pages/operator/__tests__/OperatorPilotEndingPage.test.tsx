@@ -47,7 +47,6 @@ function portal(items: OperatorPilotEndingRow[]) {
   const api = stubApi({
     'GET /v1/me': () => ok(operator()),
     'GET /v1/operator/signup-reviews': () => ok({ data: [], nextCursor: null, stepUpUntil: null }),
-    'GET /v1/operator/firm-requests': () => ok({ data: [], nextCursor: null, stepUpUntil: null }),
     'GET /v1/operator/pilot-ending': () => ok({ items }),
   });
   return { ...renderPortal('/operator/pilot-ending'), api };

@@ -32,7 +32,7 @@ export const STATEMENT_LINK_COPY: Readonly<Record<StatementLinkLanguage, Stateme
     balanceOwed: 'الرصيد المستحق',
     inCredit: 'رصيد دائن للزبون',
     asOf: (date) => `محدّث حتى ${date}`,
-    download: 'تنزيل PDF',
+    download: 'تحميل PDF',
     downloading: 'يُنشأ الملف…',
     notTax: 'كشف حساب للاطلاع · ليس مستنداً ضريبياً',
     made: 'أُعدّ عبر MTB3A',

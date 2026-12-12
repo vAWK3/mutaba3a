@@ -1,5 +1,5 @@
 import type { LimitsTable } from '../billing/plan-limits.js';
-import { HARD_CAP_PLANS, PAID_HARD_CAP_PLANS, PLAN_LIMITS, type FreePlanName, type PlanName } from '../billing/plans.js';
+import { HARD_CAP_PLANS, PAID_HARD_CAP_PLANS, PLAN_LIMITS } from '../billing/plans.js';
 import type { PlanUsageMeter, UsageMeter, UsagePlan } from './kinds.js';
 
 /**
@@ -27,25 +27,26 @@ const LIMIT_FIELD: Readonly<Record<UsageMeter, 'documentsPerMonth' | 'scansPerMo
   DOC_SMS: 'documentSmsPerMonth',
 };
 
-function hasLimits(plan: UsagePlan): plan is PlanName | FreePlanName {
+function hasLimits(plan: UsagePlan): plan is keyof typeof PLAN_LIMITS {
   return Object.hasOwn(PLAN_LIMITS, plan);
 }
 
 /**
- * The cap, or null for no cap: Malafat, no plan and legacy Freelancer (until MUT-707). MUT-950: `table` is the plans'
+ * The cap, or null for no cap: no plan and legacy Freelancer (until MUT-707); Malafat reads Firm's (MUT-1722). MUT-950: `table` is the plans'
  * limits in force (billing/plan-limits.ts, from the stored changes); without one, the code values.
  */
 export function capOf(plan: UsagePlan, meter: UsageMeter, table: LimitsTable = PLAN_LIMITS): number | null {
-  const limited = meterPlanOf(plan, meter);
+  const limited = limitsPlanOf(plan);
   return hasLimits(limited) ? table[limited][LIMIT_FIELD[meter]] : null;
 }
 
 /**
- * Basel (2026-12-06): a Malafat-covered profile counts as Business for emailed receipts, and for that meter only;
- * Malafat bills it separately. Its other meters stay uncapped. The Business row is the operator-editable one (MUT-949).
+ * MUT-1722 (ADR-512 B7, amends ADR-160 rule 1): a Malafat-covered profile is limited by the Firm row, on every meter and
+ * stock (replaces Basel 2026-12-06's Business row for emailed receipts). The usage plan stays `malafat`: it names no
+ * person's plan (`currentPlanOf` ignores it) and refuses at the cap only where Firm does.
  */
-export function meterPlanOf(plan: UsagePlan, meter: UsageMeter): UsagePlan {
-  return plan === 'malafat' && meter === 'EMAIL_RECEIPTS' ? 'business' : plan;
+export function limitsPlanOf(plan: UsagePlan): UsagePlan {
+  return plan === 'malafat' ? 'firm' : plan;
 }
 
 /**
@@ -54,7 +55,7 @@ export function meterPlanOf(plan: UsagePlan, meter: UsageMeter): UsagePlan {
  */
 export function hardCapOf(plan: UsagePlan, meter: UsageMeter, rule?: CapRule | null, table: LimitsTable = PLAN_LIMITS): number | null {
   // MUT-1013 (Basel, 2026-12-02): AI reads are a hard cap on every plan with limits, whatever PAID_HARD_CAPS, a pilot
-  // or the over-cap gift say. A plan with no row (Malafat, none, legacy Freelancer) gets no AI reading at all (the gate).
+  // or the over-cap gift say. A plan with no row (none, legacy Freelancer) gets no AI reading at all (the gate); Malafat reads Firm's (MUT-1722).
   if (meter === 'AI_READS') return capOf(plan, meter, table);
   // MUT-1072 (Basel, 2026-12-02): emailed receipts are a hard cap on every plan with limits too; over it the intake holds
   // the email until the 1st or an upgrade (MUT-1073), so nothing lifts it.
@@ -100,9 +101,10 @@ export function meterView<M extends UsageMeter>(meter: M, used: number, plan: Us
   return { meter: meter.toLowerCase() as Lowercase<M>, used, limit, level: levelOf(used, limit) };
 }
 
-/** A stock limit of the plan (businesses owned, partners on a business), or null where the plan has no row. */
-export function stockLimitOf(plan: UsagePlan, stock: 'businesses' | 'partners' | 'employees', table: LimitsTable = PLAN_LIMITS): number | null {
-  return hasLimits(plan) ? table[plan][stock] : null;
+/** A stock limit of the plan (businesses owned, partners or members on a business), or null where the plan has no row. */
+export function stockLimitOf(plan: UsagePlan, stock: 'businesses' | 'partners' | 'members' | 'employees', table: LimitsTable = PLAN_LIMITS): number | null {
+  const limited = limitsPlanOf(plan);
+  return hasLimits(limited) ? table[limited][stock] : null;
 }
 
 export interface UsageView {

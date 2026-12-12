@@ -4,13 +4,18 @@ import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { roleNotPermitted } from '../auth/firm-roles.js';
 import { booksCheckAccess, BOOKS_CHECK_NEXT_PLAN, type BooksCheckAccess } from '../books-check/access.js';
 import { RULES, type Rule } from '../books-check/types.js';
+import { booksCheckWindowOf, DEFAULT_BOOKS_CHECK_WINDOW, filterByWindow, type BooksCheckWindow } from '../books-check/window.js';
+import { countsOf } from '../books-check/engine.js';
+import { todayIn } from '../dates.js';
 import { startRun, type BooksCheckRunDeps } from '../books-check/run.js';
 import { isIsoMonth } from '../dates.js';
 import { ApiError } from '../errors.js';
 import type { FxHistoryDeps } from '../fx-history.js';
 import type { Logger } from '../logger.js';
 import type { BooksCheckFindingRecord, BooksCheckRunRecord, LedgerStore, Organization } from '../repositories/ports.js';
-import { BooksCheckActionSchema, BooksCheckCandidateSchema, BooksCheckRuleSchema, BooksCheckSubjectsSchema, ErrorEnvelopeSchema, type ReceiptCheckSchema } from '../schemas.js';
+import { ownsProfile } from '../personal-profile.js';
+import { ownedSiblings } from '../books-check/siblings.js';
+import { BooksCheckActionSchema, BooksCheckCandidateSchema, BooksCheckRuleSchema, BooksCheckSubjectsSchema, BooksCheckWindowSchema, ErrorEnvelopeSchema, type ReceiptCheckSchema } from '../schemas.js';
 import { checkRole, loadSubjects, subjectsOfFinding, type Subjects } from '../books-check/subjects.js';
 import { PERSON } from './security.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse } from './shared.js';
@@ -84,15 +89,27 @@ const BooksCheckFindingSchema = z
     candidates: z.array(BooksCheckCandidateSchema),
     subjectOn: z.string().nullable().openapi({ format: 'date', description: 'The day the finding is about.' }),
     status: z.enum(['OPEN', 'APPLIED', 'DISMISSED', 'STALE', 'UNDONE']).openapi({ description: 'MUT-1094: OPEN in the report; APPLIED, DISMISSED or UNDONE after those actions. Additive since 1.288.0-mut1094.' }),
+    otherProfile: z
+      .object({
+        id: z.string().uuid(),
+        name: z.string().nullable().openapi({ description: 'The other profile’s name, only when the caller owns it; null otherwise (“another profile”).' }),
+        keepIn: z.array(z.enum(['here', 'other'])).openapi({ description: 'The sides the caller may keep: `here` deletes the other profile’s copy (the caller owns that profile), `other` deletes this one’s (the caller owns this profile). Empty: only Both are right.' }),
+        actionable: z.boolean().openapi({ description: '`keepIn` is not empty.' }),
+      })
+      .optional()
+      .openapi({ description: 'MUT-1364: on an R8 finding only, the profile holding the other copy. Never its amount, vendor or date. Since 1.375.0-mut1364.' }),
   })
   .openapi('BooksCheckFinding');
 
 const AccessSchema = z.enum(['full', 'counts']);
 const NextPlanSchema = z.enum(['solo', 'business', 'firm']).nullable().openapi({ description: 'The plan that opens findings and fixes; null with full access.' });
 
+const LatestQuerySchema = z.object({ window: BooksCheckWindowSchema.optional().openapi({ description: 'MUT-1654 (D11): the period to show. Absent = the one the person chose last (PATCH /v1/me/books-check-window), else M3. Home\'s count and the reminder ask for M3.' }) });
+
 const LatestSchema = z
   .object({
     access: AccessSchema,
+    window: BooksCheckWindowSchema.openapi({ description: 'MUT-1654: the period `run.counts`, `findings` and `dismissed` are filtered to, by each finding\'s own day.' }),
     nextPlan: NextPlanSchema,
     run: BooksCheckRunSchema.nullable().openapi({ description: 'The latest finished run; null before the first.' }),
     running: z.boolean().openapi({ description: 'A run is going now.' }),
@@ -134,7 +151,10 @@ const FixAllUndoSchema = z
   .openapi('BooksCheckFixAllUndo');
 const FindingParam = z.object({ findingId: z.string().uuid() });
 const ApplyBodySchema = z
-  .object({ expenseId: z.string().uuid().optional().openapi({ description: 'MUT-1219: one of the finding’s candidates (SUGGESTED R5).' }) })
+  .object({
+    expenseId: z.string().uuid().optional().openapi({ description: 'MUT-1219: one of the finding’s candidates (SUGGESTED R5).' }),
+    keepIn: z.enum(['here', 'other']).optional().openapi({ description: 'MUT-1364: R8’s side to keep (required on KEEP_ONE_OF_PAIR, refused on any other action). Since 1.375.0-mut1364.' }),
+  })
   .strict()
   .openapi('BooksCheckApplyRequest');
 const planRequired = { 403: { description: 'PLAN_REQUIRED {feature: booksCheck, nextPlan} on a free or trial plan; ROLE_NOT_PERMITTED for a firm’s submitter; READ_ONLY_PROFILE for an accountant', content: { 'application/json': { schema: ErrorEnvelopeSchema } } } } as const;
@@ -152,8 +172,36 @@ export function serializeRun(run: BooksCheckRunRecord) {
   };
 }
 
-export function serializeFinding(f: BooksCheckFindingRecord) {
-  return { id: f.id, rule: f.rule, confidence: f.confidence, action: f.action, actionArgs: f.actionArgs, receiptIds: f.refs.receiptIds, expenseIds: f.refs.expenseIds, candidates: f.refs.candidates, subjectOn: f.subjectOn, status: f.status };
+/** MUT-1364: what the caller may see and do of an R8 pair's other profile (`pairViewOf`). */
+export interface PairView {
+  /** The caller's own sibling profiles, by id, with their names. */
+  owned: ReadonlyMap<string, string>;
+  /** The caller owns the profile the report is about. */
+  ownsHere: boolean;
+}
+
+export function serializeFinding(f: BooksCheckFindingRecord, pairs?: PairView) {
+  const base = { id: f.id, rule: f.rule, confidence: f.confidence, action: f.action, actionArgs: f.actionArgs, receiptIds: f.refs.receiptIds, expenseIds: f.refs.expenseIds, candidates: f.refs.candidates, subjectOn: f.subjectOn, status: f.status };
+  const otherId = f.actionArgs.otherProfileId;
+  if (f.action !== 'KEEP_ONE_OF_PAIR' || typeof otherId !== 'string' || !pairs) return base;
+  const name = pairs.owned.get(otherId) ?? null;
+  const keepIn = [...(name !== null ? (['here'] as const) : []), ...(pairs.ownsHere ? (['other'] as const) : [])];
+  return { ...base, otherProfile: { id: otherId, name, keepIn, actionable: keepIn.length > 0 } };
+}
+
+/** MUT-1364: the caller's view of R8 pairs, read once per request (ADR-502: a name only for a profile the caller owns). */
+export async function pairViewOf(store: LedgerStore, organization: Organization, userId: string, role: Parameters<typeof ownsProfile>[2]): Promise<PairView> {
+  const owned = await ownedSiblings(store, organization, userId);
+  return { owned: new Map(owned.map((o) => [o.id, o.name])), ownsHere: ownsProfile(organization, userId, role) };
+}
+
+/**
+ * The run's counts for a window: the stored ones are the default window's (what Home reads), so another window counts
+ * the stored findings again. Counts are per rule, EXACT and SUGGESTED, with the FX skips the run recorded.
+ */
+function withWindowCounts(latest: { run: BooksCheckRunRecord; findings: readonly BooksCheckFindingRecord[] }, window: BooksCheckWindow): BooksCheckRunRecord {
+  if (window === DEFAULT_BOOKS_CHECK_WINDOW || !latest.run.counts) return latest.run;
+  return { ...latest.run, counts: countsOf(latest.findings, latest.run.counts.fxSkipped) };
 }
 
 export function zeroCounts(): Record<Rule, number> {
@@ -234,21 +282,30 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
         '`full` access (Solo, Business, Firm; never a running trial) lists the open findings. `counts` access gets the counts per rule and `nextPlan`, never a finding. ' +
         '403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.286.0-mut1060.',
       security: PERSON,
+      request: { query: LatestQuerySchema },
       middleware: [requireScope('expenses:read')] as const,
       responses: { 200: { description: 'The report', content: { 'application/json': { schema: LatestSchema } } }, ...forbidden, ...errorResponses },
     }),
     async (c) => {
       const { organization, access } = await accessOf(c);
-      const [latest, newest] = await Promise.all([store.booksCheck.latest(organization.id), store.booksCheck.newestRun(organization.id)]);
-      const dismissed = access === 'full' ? await store.booksCheck.dismissedFindings(organization.id) : [];
+      const window: BooksCheckWindow = c.req.valid('query').window ?? booksCheckWindowOf(c.get('identity').user.booksCheckWindow) ?? DEFAULT_BOOKS_CHECK_WINDOW;
+      const today = todayIn(organization.timezone, c.get('now')());
+      const [stored, newest] = await Promise.all([store.booksCheck.latest(organization.id), store.booksCheck.newestRun(organization.id)]);
+      // MUT-1654 (D11): the run keeps the widest window; every view filters it by the finding's own day.
+      const latest = stored ? { ...stored, findings: filterByWindow(stored.findings, today, window) } : null;
+      const allDismissed = access === 'full' ? await store.booksCheck.dismissedFindings(organization.id) : [];
+      const dismissed = filterByWindow(allDismissed, today, window);
       const subjects = access === 'full' && latest ? await loadSubjects(store, organization.id, [...latest.findings, ...dismissed], options.scanning !== false) : null;
+      const anyPair = [...(latest?.findings ?? []), ...dismissed].some((f) => f.action === 'KEEP_ONE_OF_PAIR');
+      const pairs = access === 'full' && anyPair ? await pairViewOf(store, organization, sessionAuth(c).user.id, sessionAuth(c).membershipRole) : undefined;
       return c.json(
         {
           access,
+          window,
           nextPlan: access === 'full' ? null : BOOKS_CHECK_NEXT_PLAN,
-          run: latest ? serializeRun(latest.run) : null,
+          run: latest ? serializeRun(withWindowCounts(latest, window)) : null,
           running: newest?.status === 'RUNNING',
-          ...(access === 'full' ? { findings: (latest?.findings ?? []).map(serializeFinding), dismissed: dismissed.map(serializeFinding) } : {}),
+          ...(access === 'full' ? { findings: (latest?.findings ?? []).map((f) => serializeFinding(f, pairs)), dismissed: dismissed.map((f) => serializeFinding(f, pairs)) } : {}),
           ...(subjects ? { subjects } : {}),
         },
         200,
@@ -323,7 +380,8 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
     '/v1/books-check/findings/{findingId}/apply',
     'Apply one finding’s fix (MUT-1094)',
     'Runs the finding’s action through the existing rules (filing limit, POSTED_BY_BILL, versions); never approves. 409 BOOKS_CHECK_STALE when its records changed since the check (the finding becomes STALE; `details.reason` CHANGED) or when it is not open any more (`details.reason` NOT_OPEN, applied or dismissed already, nothing moved). ' +
-      'MUT-1219: an optional body `{expenseId}` files a SUGGESTED R5 (FILE_ONTO) onto that one of its `candidates` instead of the top one; an id that is not a candidate, a body on another action, or another expense on an EXACT one is 422 VALIDATION_FAILED (reason NOT_A_CANDIDATE). The Idempotency-Key covers the body. Since 1.310.0-mut1219.',
+      'MUT-1219: an optional body `{expenseId}` files a SUGGESTED R5 (FILE_ONTO) onto that one of its `candidates` instead of the top one; an id that is not a candidate, a body on another action, or another expense on an EXACT one is 422 VALIDATION_FAILED (reason NOT_A_CANDIDATE). The Idempotency-Key covers the body. Since 1.310.0-mut1219. ' +
+      'MUT-1364 (R8, KEEP_ONE_OF_PAIR): `{keepIn: here|other}` is required (422 reason KEEP_IN_REQUIRED; on another action 422 NOT_A_PAIR). The copy on the other side is deleted (30-day Undo), in whichever profile it is: 403 READ_ONLY_PROFILE reason NOT_OWNER when the caller does not own that profile, 409 PERIOD_CLOSED when its month is closed there, 409 POSTED_BY_BILL, 409 BOOKS_CHECK_STALE when either side changed or the two are no longer the same person’s profiles. Since 1.375.0-mut1364.',
     FindingParam,
     AppliedSchema,
     'books-check.apply',
@@ -332,13 +390,21 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
     { ...applyRoute, request: { ...applyRoute.request, body: { required: false, content: { 'application/json': { schema: ApplyBodySchema } } } } },
     async (c) => {
       const body = (c.req.header('content-type')?.includes('application/json') ? c.req.valid('json') : undefined) as z.infer<typeof ApplyBodySchema> | undefined;
-      const applied = await applyFinding(await writerOf(c), c.req.valid('param').findingId, body?.expenseId ? { expenseId: body.expenseId } : undefined);
+      const choice = body?.expenseId || body?.keepIn ? { ...(body.expenseId ? { expenseId: body.expenseId } : {}), ...(body.keepIn ? { keepIn: body.keepIn } : {}) } : undefined;
+      const applied = await applyFinding(await writerOf(c), c.req.valid('param').findingId, choice);
       return c.json({ finding: serializeFinding(applied.finding), affected: applied.affected }, 200);
     },
   );
 
   app.openapi(
-    fixRoute('/v1/books-check/findings/{findingId}/dismiss', 'Dismiss a finding (MUT-1094)', 'Hidden from the next checks until its records change.', FindingParam, DismissedSchema, 'books-check.dismiss'),
+    fixRoute(
+      '/v1/books-check/findings/{findingId}/dismiss',
+      'Dismiss a finding (MUT-1094)',
+      'Hidden from the next checks until its records change. MUT-1364: an R8 pair (“Both are right”) is dismissed in the other profile too when the caller owns it; Restore takes back both. Since 1.375.0-mut1364.',
+      FindingParam,
+      DismissedSchema,
+      'books-check.dismiss',
+    ),
     async (c) => {
       const finding = await dismissFinding(await writerOf(c), c.req.valid('param').findingId);
       return c.json({ finding: serializeFinding(finding) }, 200);
@@ -358,6 +424,9 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
       const ctx = await writerOf(c);
       const restored = await restoreFinding(ctx, c.req.valid('param').findingId);
       if (restored.rerun) await startRun(runDeps(c), sessionAuth(c).organization, { trigger: 'ON_DEMAND', userId: ctx.userId });
+      // MUT-1364: an R8 pair's other profile lists it again through its own new check when its latest report predates the dismissal.
+      const other = restored.rerunOther ? await store.organizations.getById(restored.rerunOther) : null;
+      if (other) await startRun(runDeps(c), other, { trigger: 'ON_DEMAND', userId: ctx.userId });
       return c.json({ finding: serializeFinding(restored.finding) }, 200);
     },
   );

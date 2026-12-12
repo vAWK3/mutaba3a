@@ -26,7 +26,7 @@ export function statementItem(r: BankStatementReadRecord): ReviewItem {
     missing: [],
     alsoIn: null,
     rows: r.result ? r.result.transactions.length + (r.result.undecided?.length ?? 0) : null,
-    expiresOn: r.expiresAt.toISOString().slice(0, 10),
+    expiresOn: r.expiresAt ? r.expiresAt.toISOString().slice(0, 10) : null,
     arrivedAt: r.createdAt.toISOString(),
     opens: { kind: 'STATEMENT', id: r.id },
     documentKind: null,
@@ -36,7 +36,7 @@ export function statementItem(r: BankStatementReadRecord): ReviewItem {
 
 async function waiting(scope: ReviewScope): Promise<BankStatementReadRecord[]> {
   const reads = await scope.store.bankStatementReads.listFor(scope.organization.id, STORED_MAX);
-  return reads.filter((r) => WAITING.has(r.status) && r.expiresAt > scope.now);
+  return reads.filter((r) => WAITING.has(r.status) && (r.expiresAt === null || r.expiresAt > scope.now));
 }
 
 /**

@@ -13,7 +13,7 @@ const personal: StubProfile = { ...office(OFFICE_B, 'Personal'), type: 'PERSONAL
 const CHECKOUT = /^\/v1\/billing\/checkout-session$/;
 
 async function seePlans(page: import('@playwright/test').Page, language: 'en' | 'ar' = 'en') {
-  await openYou(page, 'account');
+  await openYou(page, 'plan');
   await youRow(page, language === 'ar' ? 'الاشتراك' : 'Billing').click();
   await page.getByRole('button', { name: language === 'ar' ? 'اطّلع على برامج الاشتراك' : 'See plans' }).click();
   return page.getByRole('dialog', { name: language === 'ar' ? 'اشترك' : 'Subscribe' });
@@ -106,7 +106,7 @@ const FOURTH = '55555555-5555-4555-8555-555555555554';
 const FIFTH = '55555555-5555-4555-8555-555555555555';
 
 async function openBilling(page: import('@playwright/test').Page, language: 'en' | 'ar' = 'en') {
-  await openYou(page, 'account');
+  await openYou(page, 'plan');
   await youRow(page, language === 'ar' ? 'الاشتراك' : 'Billing').click();
   return page.getByRole('dialog', { name: language === 'ar' ? 'الاشتراك' : 'Billing' });
 }

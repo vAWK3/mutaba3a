@@ -7,7 +7,7 @@ import { TwoFactorKeys, TWO_FACTOR_POLICY } from './auth/two-factor.js';
 import { assertPacksFor, HttpTaxAuthorityClient, RegistryLookup, TokenBox } from './jurisdictions/index.js';
 import { AGENT_PERSON_REQUESTS_PER_MINUTE, AGENT_REQUESTS_PER_MINUTE, createApp } from './app.js';
 import { documentSignerFrom, signerStatus } from './issuing/pdf/sign/index.js';
-import { loadConfig, readOidcAudience } from './config.js';
+import { loadConfig, readOidcAudience, twoFactorSealKeys } from './config.js';
 import { FcmPushSender, parseServiceAccount } from './push/fcm-sender.js';
 import { createPushService, DISABLED_PUSH } from './push/service.js';
 import { HttpOcrClient } from './receipts/ocr-client.js';
@@ -32,6 +32,7 @@ import { shutdownAndFlush } from './observability/reporter.js';
 import { apiRelease, createSentryReporter, serverPackageVersion } from './observability/sentry-node.js';
 import { parseTelemetryFlag, POSTHOG_ENABLED_FLAG, SENTRY_ENABLED_FLAG, serverPostHogEnabled, serverSentryEnabled } from './observability/telemetry-gate.js';
 import { posthogReceiptAiEvents } from './receipts/ai/posthog-events.js';
+import { posthogTrialEvents } from './billing/trial-events.js';
 import { SlidingWindowRateLimiter } from './rate-limit.js';
 import { PrismaLedgerStore } from './repositories/prisma.js';
 import { GcsAttachmentStorage } from './attachments/storage.js';
@@ -309,14 +310,16 @@ const app = createApp({
   store,
   logger,
   ...(posthogEnabled && posthogKey ? { receiptAiEvents: posthogReceiptAiEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
+  ...(posthogEnabled && posthogKey ? { trialEvents: posthogTrialEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   rateLimiter,
   routeMeter,
   // MUT-710 (ADR-274 D4): its own key on production and staging (config refuses to start without it); elsewhere
   // derived from the session pepper, as the Tax Authority's box is.
-  twoFactorKeys: new TwoFactorKeys(config.TWO_FACTOR_SEAL_KEY ?? `pepper:${config.SESSION_TOKEN_PEPPER}`),
+  twoFactorKeys: new TwoFactorKeys(twoFactorSealKeys(config)),
   // MUT-641 (ADR-265): null in production until ISSUING_SIGNER=kms is configured; while null, the PDF routes answer 503
   // SIGNING_NOT_CONFIGURED. A kms signer whose chain is wrong stops the boot here (documentSignerFrom).
   documentSigner,
+  documentLookV2: config.DOCUMENT_LOOK_V2,
   adminToken: config.MUTABA3A_ADMIN_TOKEN,
   keyEnvironment: config.API_KEY_ENVIRONMENT,
   version: config.SERVICE_VERSION,
@@ -338,6 +341,7 @@ const app = createApp({
   invoiceInbox,
   invoiceCopies: config.INVOICE_COPIES,
   mcpInboxWrites: config.MCP_INBOX_WRITES,
+  ...(config.WEBSITE_ORIGIN ? { websiteOrigin: config.WEBSITE_ORIGIN } : {}),
   accountantAccess: config.ACCOUNTANT_ACCESS,
   ownerInvites: config.OWNER_INVITES,
   accountantProvisioning: config.ACCOUNTANT_PROVISIONING,
@@ -346,6 +350,10 @@ const app = createApp({
   push: pushService,
   vatPeriodReminders: config.VAT_PERIOD_REMINDERS,
   accountantMessages: config.ACCOUNTANT_MESSAGES,
+  accountantThreads: config.ACCOUNTANT_THREADS,
+  accountantOffice: config.ACCOUNTANT_OFFICE,
+  clientFees: config.CLIENT_FEES,
+  accountantWrite: config.ACCOUNTANT_WRITE,
   // MUT-1060: the books check, dark unless BOOKS_CHECK; historical FX from the same provider as /v1/fx-rates (MUT-1093).
   // MUT-1061: a batch's check is a task on the read queue (its own job route, the same invoker); locally, inline.
   booksCheck: config.BOOKS_CHECK
@@ -418,7 +426,6 @@ const app = createApp({
   oauthClientLocalHttp: config.OAUTH_CLIENT_LOCAL_HTTP,
   malafatSignIn: config.MALAFAT_SIGN_IN ? { originTemplate: config.MALAFAT_ORIGIN_TEMPLATE, clientId: config.MALAFAT_SIGN_IN_CLIENT_ID } : null,
   accountantsPerProfileMax: config.ACCOUNTANTS_PER_PROFILE_MAX,
-  accountantPlan: { on: config.ACCOUNTANT_PLAN, freeClients: config.ACCOUNTANT_FREE_CLIENTS, maxClients: config.ACCOUNTANT_PLAN_MAX_CLIENTS },
   shareLinks: config.SHARE_LINKS,
   shareLinksPerProfileMax: config.SHARE_LINKS_PER_PROFILE_MAX,
   periodDownloads: config.PERIOD_DOWNLOADS,
@@ -429,9 +436,9 @@ const app = createApp({
   // MUT-1151 (ADR-420): the burst thresholds that open a credential-stuffing incident.
   attackThresholds: { ipFailures: config.ATTACK_IP_FAILURES, siteFailures: config.ATTACK_SITE_FAILURES },
   invoicingForAll: config.INVOICING_FOR_ALL,
+  malafatFirmIssuing: config.MALAFAT_FIRM_ISSUING,
   invoicingJurisdictions: config.INVOICING_JURISDICTIONS,
   soloTrialOfferSince: config.SOLO_TRIAL_OFFER_SINCE ?? null,
-  needsReceiptSince: config.NEEDS_RECEIPT_SINCE ?? null,
   // MUT-702 Part B: the plans on sale; a limit refusal offers the upgrade only while they are.
   planSales: config.PLAN_CHECKOUT,
   planCheckout: config.PLAN_CHECKOUT,

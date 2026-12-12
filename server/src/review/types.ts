@@ -41,8 +41,12 @@ export interface ReviewItem {
   read: { party: string | null; amountMinor: string | null; currency: string | null; date: string | null };
   readState: ReviewReadState;
   missing: ReviewMissing[];
-  /** MUT-1363: the other profile the same file is in; reserved, always null until that ticket. */
-  alsoIn: { profileName: string } | null;
+  /**
+   * MUT-1363: the person's other profile that holds the same file (a receipt row, matched by its content hash; oldest first
+   * when several). Name only, and only for a profile the caller owns. Null when the hash is not stored yet, no sibling
+   * matches, or the row is not a receipt.
+   */
+  alsoIn: { profileId: string; profileName: string } | null;
   /** A statement's or a batch's row count. */
   rows: number | null;
   /** A statement read's last day (UTC date); null for the rest. */

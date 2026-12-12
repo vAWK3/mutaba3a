@@ -1,20 +1,20 @@
 import { useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, api, apiErrorReason, type StatementChoicesRequest, type StatementListItem, type StatementRead, type UpdateStatementReadRequest } from '../api/client';
-import { useLanguage } from '../../lib/i18n/core';
 import { profileKey } from '../session/me';
 import { useAttemptKey } from './attemptKey';
 import { invalidateExpenses } from './expenseQueries';
 import { uploadExpenseReceipt } from './receiptUpload';
 import { fetchAllNeedsReceipt } from './needsReceiptPages';
 import { applyOptimistic } from './statementReview';
+import { useSignedFile } from './signedFile';
 
 /**
  * MUT-793/794 (epic MUT-790): the portal's bank-statement hooks. Everything keys under `['p', profileId, 'bank-statements', …]`
  * (and `needs-receipt`), so one invalidation refreshes a list. The list answering is how the portal learns the server
  * has statements on (a 404 means BANK_STATEMENTS is off, a 403 that this role has none): the Statements tab and the Home
- * links exist only then (ux.md F7). The portal ships in Arabic and English for this epic (Basel, 2026-12-03): the
- * Hebrew UI doesn't show it.
+ * links exist only then (ux.md F7). On for every language, Hebrew included (Basel, 2026-12-11; the Hebrew
+ * strings ship as drafted).
  */
 
 const LIST_STALE_MS = 15_000;
@@ -47,9 +47,7 @@ export function toReviewOf(items: readonly StatementListItem[]): StatementListIt
 }
 
 export function useStatementsAvailability(profileId: string): { availability: StatementsAvailability; toReview: StatementListItem[] } {
-  const { language } = useLanguage();
   const list = useStatementList(profileId);
-  if (language === 'he') return { availability: 'off', toReview: [] };
   if (list.isError && isOffError(list.error)) return { availability: 'off', toReview: [] };
   if (list.data) return { availability: 'on', toReview: toReviewOf(list.data) };
   if (list.isError) return { availability: 'on', toReview: [] };
@@ -209,6 +207,36 @@ export function useWaiveReceipt(profileId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ expenseId, waived }: { expenseId: string; waived: boolean }) => api.setReceiptWaived(profileId, expenseId, waived),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: needsReceiptKey(profileId) }),
+    // MUT-1652: the mark also moves the row into (or out of) the Without receipt bucket, which keys under the expenses.
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: needsReceiptKey(profileId) });
+      invalidateExpenses(queryClient, profileId);
+    },
+  });
+}
+
+/**
+ * MUT-1496: a statement's first page as a small image (signed, 300 s), fetched only while `enabled` (the card is in view).
+ * A 404 (FILE_GONE, THUMBNAIL_UNAVAILABLE) ends the query with no data: the caller shows its plain tile.
+ */
+export function useStatementThumbnail(profileId: string, readId: string, enabled = true) {
+  return useSignedFile(statementsKey(profileId, 'thumbnail', readId), () => api.statementThumbnail(profileId, readId), enabled);
+}
+
+/** MUT-1496: the original file in a new tab. The tab opens at the click (a popup blocker allows that) and is pointed at the signed link when it arrives. */
+export function useOpenStatementFile(profileId: string) {
+  return useMutation({
+    mutationFn: async (readId: string) => {
+      const tab = window.open('', '_blank');
+      if (tab) tab.opener = null;
+      try {
+        const link = await api.statementFile(profileId, readId, 'inline');
+        if (tab) tab.location.href = link.url;
+        else window.location.assign(link.url);
+      } catch (error) {
+        tab?.close();
+        throw error;
+      }
+    },
   });
 }

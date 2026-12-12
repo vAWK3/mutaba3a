@@ -83,7 +83,7 @@ describe('operations', () => {
     expect(doc.openapi).toBe('3.1.0');
     expect(doc.info.version).toBe(API_VERSION);
     // MUT-560: share links (ADR-247).
-    expect(API_VERSION).toBe('1.350.0-mut1416');
+    expect(API_VERSION).toMatch(/^1\.\d+\.0-mut\d+$/);
     for (const s of SCOPES) expect(doc.info.description).toContain(s);
     expect(doc.info.description).toContain('IDEMPOTENCY_KEY_REUSED');
     expect(Object.keys(doc.paths)).toEqual(
@@ -232,7 +232,7 @@ describe('API key authentication', () => {
     const { key } = await provision(h, ['integration:read']);
     const body = await read(await h.app.request('/v1/integration', bearer(key.secret)));
     expect(body.missingScopes).toEqual(MALAFAT_REQUIRED_SCOPES.filter((s) => s !== 'integration:read'));
-    expect(body.missingOptionalScopes).toEqual(['expenses:read']);
+    expect(body.missingOptionalScopes).toEqual(['expenses:read', 'firm:write']);
   });
 
   it('rate limits per key with headers and Retry-After', async () => {

@@ -109,33 +109,33 @@ function harness(transport: MailTransport | null = null) {
 describe('trialMailStageOf (MUT-419 D1, D2)', () => {
   const at = (days: number, hours = 0) => new Date(START.getTime() + days * DAY + hours * HOUR);
   it.each([
-    ['day 10.9', at(10, 22), null],
-    ['day 11 exactly', at(11), { stage: 'ending-soon', daysLeft: 3 }],
-    ['day 11.5', at(11, 12), { stage: 'ending-soon', daysLeft: 3 }],
-    ['day 12', at(12), { stage: 'ending-soon', daysLeft: 2 }],
-    ['day 13.5', at(13, 12), { stage: 'ending-soon', daysLeft: 1 }],
-    ['the trial’s end', at(14), { stage: 'ended', daysLeft: null }],
-    ['day 26.9', at(26, 22), { stage: 'ended', daysLeft: null }],
-    ['day 27', at(27), { stage: 'locking-soon', daysLeft: 3 }],
-    ['day 29.9', at(29, 22), { stage: 'locking-soon', daysLeft: 1 }],
-    ['the lock', at(30), null],
+    ['day 26.9', at(26, 22), null],
+    ['day 27 exactly', at(27), { stage: 'ending-soon', daysLeft: 3 }],
+    ['day 27.5', at(27, 12), { stage: 'ending-soon', daysLeft: 3 }],
+    ['day 28', at(28), { stage: 'ending-soon', daysLeft: 2 }],
+    ['day 29.5', at(29, 12), { stage: 'ending-soon', daysLeft: 1 }],
+    ['the trial’s end', at(30), { stage: 'ended', daysLeft: null }],
+    ['day 42.9', at(42, 22), { stage: 'ended', daysLeft: null }],
+    ['day 43', at(43), { stage: 'locking-soon', daysLeft: 3 }],
+    ['day 45.9', at(45, 22), { stage: 'locking-soon', daysLeft: 1 }],
+    ['the lock', at(46), null],
     ['before the trial', at(-1), null],
   ])('%s', (_label, now, expected) => {
     expect(trialMailStageOf(START, now)).toEqual(expected);
   });
 
-  it('MUT-731: with Starter on, the day-27 "locking soon" stage is never due (nothing locks); the earlier ones are', () => {
-    expect(trialMailStageOf(START, at(27), { starter: true })).toBeNull();
-    expect(trialMailStageOf(START, at(29, 22), { starter: true })).toBeNull();
-    expect(trialMailStageOf(START, at(14), { starter: true })).toEqual({ stage: 'ended', daysLeft: null });
-    expect(trialMailStageOf(START, at(12), { starter: true })).toEqual({ stage: 'ending-soon', daysLeft: 2 });
+  it('MUT-731: with Starter on, the day-43 "locking soon" stage is never due (nothing locks); the earlier ones are', () => {
+    expect(trialMailStageOf(START, at(43), { starter: true })).toBeNull();
+    expect(trialMailStageOf(START, at(45, 22), { starter: true })).toBeNull();
+    expect(trialMailStageOf(START, at(30), { starter: true })).toEqual({ stage: 'ended', daysLeft: null });
+    expect(trialMailStageOf(START, at(28), { starter: true })).toEqual({ stage: 'ending-soon', daysLeft: 2 });
   });
 
   it('R3: a daily run never says more days than are left (job at 10:00, trial started at 10:30)', () => {
-    // Day 11's run is half an hour before the window opens; day 12's has 2 days and 30 minutes left: "within 3 days".
-    expect(trialMailStageOf(START, jobAt(11))).toBeNull();
-    expect(trialMailStageOf(START, jobAt(12))).toEqual({ stage: 'ending-soon', daysLeft: 3 });
-    expect(trialMailStageOf(START, jobAt(28))).toEqual({ stage: 'locking-soon', daysLeft: 3 });
+    // Day 27's run is half an hour before the window opens; day 28's has 2 days and 30 minutes left: "within 3 days".
+    expect(trialMailStageOf(START, jobAt(27))).toBeNull();
+    expect(trialMailStageOf(START, jobAt(28))).toEqual({ stage: 'ending-soon', daysLeft: 3 });
+    expect(trialMailStageOf(START, jobAt(44))).toEqual({ stage: 'locking-soon', daysLeft: 3 });
   });
 });
 
@@ -143,15 +143,15 @@ describe('runTrialMail (MUT-419)', () => {
   it('A1: a trial person with no card gets each stage exactly once, in order, when the job runs every day', async () => {
     const h = harness();
     const { user } = await h.person();
-    for (let day = 0; day <= 32; day++) {
+    for (let day = 0; day <= 48; day++) {
       h.setClock(jobAt(day));
       await h.run({ now: jobAt(day) });
     }
     const mails = h.outbox.list({ to: user.email });
     expect(mails.map((m) => [m.template, m.at.slice(0, 10)])).toEqual([
-      ['trial-ending-soon', '2026-11-13'],
-      ['trial-ended', '2026-11-16'],
-      ['trial-locking-soon', '2026-11-29'],
+      ['trial-ending-soon', '2026-11-29'],
+      ['trial-ended', '2026-12-02'],
+      ['trial-locking-soon', '2026-12-15'],
     ]);
     expect(mails[0]!.subject).toBe('Your MTB3A free trial ends within 3 days');
     expect(mails[0]!.text).toContain(`${ORIGIN}/?billing=true&step=subscribe`);
@@ -163,14 +163,14 @@ describe('runTrialMail (MUT-419)', () => {
     const h = harness();
     const { user } = await h.person({ locale: 'ar' });
     const other = await h.person();
-    h.setClock(jobAt(12));
-    await h.run({ now: jobAt(12), offer: { percentOff: 50, endsOn: { year: 2027, month: 2, day: 1 } } });
+    h.setClock(jobAt(28));
+    await h.run({ now: jobAt(28), offer: { percentOff: 50, endsOn: { year: 2027, month: 2, day: 1 } } });
     const [arMail] = h.outbox.list({ to: user.email });
     expect(arMail!.text).toContain('عرض الإطلاق: خصم 50% على سنتك الأولى في الاشتراك السنوي');
     expect(arMail!.text).toContain('احصل على خصم 50%');
     expect(h.outbox.list({ to: other.user.email })[0]!.text).toContain('Launch offer: 50% off your first year on a yearly plan, until February 1, 2027.');
-    h.setClock(jobAt(15));
-    await h.run({ now: jobAt(15), offer: null });
+    h.setClock(jobAt(31));
+    await h.run({ now: jobAt(31), offer: null });
     const ended = h.outbox.list({ to: other.user.email }).at(-1)!;
     expect(ended.template).toBe('trial-ended');
     expect(ended.text).not.toContain('Launch offer');
@@ -179,9 +179,9 @@ describe('runTrialMail (MUT-419)', () => {
   it('A2: running twice on the same day sends nothing new', async () => {
     const h = harness();
     const { user } = await h.person();
-    h.setClock(jobAt(15));
-    const first = await h.run({ now: jobAt(15) });
-    const second = await h.run({ now: jobAt(15) });
+    h.setClock(jobAt(31));
+    const first = await h.run({ now: jobAt(31) });
+    const second = await h.run({ now: jobAt(31) });
     expect(first.summary).toMatchObject({ due: 1, sent: 1, duplicate: 0 });
     expect(second.summary).toMatchObject({ due: 1, sent: 0, duplicate: 1 });
     expect(second.rows).toEqual([expect.objectContaining({ userId: user.id, stage: 'ended', action: 'send', outcome: 'duplicate' })]);
@@ -191,15 +191,15 @@ describe('runTrialMail (MUT-419)', () => {
   it('keys each mail trial:<userId>:<stage>, so a later run in another stage still sends', async () => {
     const h = harness();
     const { user } = await h.person();
-    h.setClock(jobAt(12));
-    await h.run({ now: jobAt(12) });
-    h.setClock(jobAt(13));
-    expect((await h.run({ now: jobAt(13) })).summary).toMatchObject({ sent: 0, duplicate: 1 });
-    h.setClock(jobAt(14));
-    // Day 14 at 10:00 is half an hour before the end: still ending-soon, still the same key.
-    expect((await h.run({ now: jobAt(14) })).rows[0]).toMatchObject({ stage: 'ending-soon', daysLeft: 1, outcome: 'duplicate' });
-    h.setClock(jobAt(15));
-    expect((await h.run({ now: jobAt(15) })).rows[0]).toMatchObject({ stage: 'ended', outcome: 'sent' });
+    h.setClock(jobAt(28));
+    await h.run({ now: jobAt(28) });
+    h.setClock(jobAt(29));
+    expect((await h.run({ now: jobAt(29) })).summary).toMatchObject({ sent: 0, duplicate: 1 });
+    h.setClock(jobAt(30));
+    // Day 30 at 10:00 is half an hour before the end: still ending-soon, still the same key.
+    expect((await h.run({ now: jobAt(30) })).rows[0]).toMatchObject({ stage: 'ending-soon', daysLeft: 1, outcome: 'duplicate' });
+    h.setClock(jobAt(31));
+    expect((await h.run({ now: jobAt(31) })).rows[0]).toMatchObject({ stage: 'ended', outcome: 'sent' });
     expect(h.outbox.list({ to: user.email }).map((m) => m.template)).toEqual(['trial-ending-soon', 'trial-ended']);
   });
 
@@ -222,8 +222,8 @@ describe('runTrialMail (MUT-419)', () => {
     const noTrial = await h.person({ trialStart: null });
     const plain = await h.person();
 
-    h.setClock(jobAt(20));
-    const { rows, summary } = await h.run({ now: jobAt(20) });
+    h.setClock(jobAt(36));
+    const { rows, summary } = await h.run({ now: jobAt(36) });
     const why = new Map(rows.map((r) => [r.userId, r.action === 'skip' ? r.skip : r.outcome]));
     expect(why.get(trialing.user.id)).toBe('paying');
     expect(why.get(active.user.id)).toBe('paying');
@@ -258,8 +258,8 @@ describe('runTrialMail (MUT-419)', () => {
     const twoOwn = await h.person();
     await h.store.organizations.createOwned(twoOwn.user.id, { name: 'Shop', slug: `shop-${++seq}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', profileType: 'BUSINESS', at: START }, 6, { actorId: twoOwn.user.id, requestId: null });
 
-    h.setClock(jobAt(28));
-    const { rows } = await h.run({ now: jobAt(28) });
+    h.setClock(jobAt(44));
+    const { rows } = await h.run({ now: jobAt(44) });
     const why = new Map(rows.map((r) => [r.userId, r.action === 'skip' ? r.skip : r.outcome]));
     expect(why.get(firmMember.user.id)).toBe('other-profiles');
     expect(why.get(coveredMember.user.id)).toBe('other-profiles');
@@ -273,8 +273,8 @@ describe('runTrialMail (MUT-419)', () => {
     const h = harness();
     const ar = await h.person({ locale: 'ar' });
     const en = await h.person({ locale: 'en' });
-    h.setClock(jobAt(12));
-    await h.run({ now: jobAt(12) });
+    h.setClock(jobAt(28));
+    await h.run({ now: jobAt(28) });
     const [arMail] = h.outbox.list({ to: ar.user.email });
     const [enMail] = h.outbox.list({ to: en.user.email });
     expect(arMail).toMatchObject({ locale: 'ar', subject: 'تنتهي تجربتك المجانية في متابعة خلال 3 أيام' });
@@ -287,8 +287,8 @@ describe('runTrialMail (MUT-419)', () => {
     const due = await h.person();
     const paying = await h.person();
     await h.subscribe(paying.user.id, 'active');
-    h.setClock(jobAt(28));
-    const dry = await h.run({ now: jobAt(28), dryRun: true });
+    h.setClock(jobAt(44));
+    const dry = await h.run({ now: jobAt(44), dryRun: true });
     expect(dry.summary).toMatchObject({ dryRun: true, due: 1, sent: 0, skipped: { paying: 1 } });
     expect(dry.rows).toEqual(
       expect.arrayContaining([
@@ -297,26 +297,26 @@ describe('runTrialMail (MUT-419)', () => {
       ]),
     );
     expect(h.outbox.list()).toHaveLength(0);
-    expect((await h.run({ now: jobAt(28) })).summary).toMatchObject({ sent: 1 });
+    expect((await h.run({ now: jobAt(44) })).summary).toMatchObject({ sent: 1 });
   });
 
   it('with mail off nothing is claimed, so turning mail on later still sends', async () => {
     const h = harness(NOOP_TRANSPORT);
     const { user } = await h.person();
-    h.setClock(jobAt(20));
-    const off = await h.run({ now: jobAt(20) });
+    h.setClock(jobAt(36));
+    const off = await h.run({ now: jobAt(36) });
     expect(off.summary).toMatchObject({ due: 1, sent: 0, notSent: 1 });
     expect(off.rows[0]!.outcome).toBe('disabled');
     h.useTransport(h.outbox);
-    await h.run({ now: jobAt(20) });
+    await h.run({ now: jobAt(36) });
     expect(h.outbox.list({ to: user.email }).map((m) => m.template)).toEqual(['trial-ended']);
   });
 
   it('R5: with the lapse gate off nobody goes read-only or locks, so nothing is mailed', async () => {
     const h = harness();
     await h.person();
-    h.setClock(jobAt(20));
-    const { summary, rows } = await h.run({ now: jobAt(20), gateOn: false });
+    h.setClock(jobAt(36));
+    const { summary, rows } = await h.run({ now: jobAt(36), gateOn: false });
     expect(summary).toMatchObject({ due: 0, sent: 0, skipped: { gateOff: 1 } });
     expect(rows[0]).toMatchObject({ action: 'skip', skip: 'gate-off' });
     expect(h.outbox.list()).toHaveLength(0);
@@ -326,13 +326,13 @@ describe('runTrialMail (MUT-419)', () => {
     const h = harness();
     const first = await h.person({ trialStart: new Date(START.getTime() - HOUR) });
     const second = await h.person();
-    h.setClock(jobAt(20));
+    h.setClock(jobAt(36));
     // The budget is measured on its own clock, not the business one: the run's `now` stays fixed.
     const ticks = [0, TRIAL_MAIL_TIME_BUDGET_MS + 1];
-    const cut = await h.run({ now: jobAt(20), elapsedMs: () => ticks.shift() ?? Number.POSITIVE_INFINITY });
+    const cut = await h.run({ now: jobAt(36), elapsedMs: () => ticks.shift() ?? Number.POSITIVE_INFINITY });
     expect(cut.summary).toMatchObject({ incomplete: true, sent: 1 });
     expect(cut.rows.map((r) => r.userId)).toEqual([first.user.id]);
-    const rest = await h.run({ now: jobAt(20) });
+    const rest = await h.run({ now: jobAt(36) });
     expect(rest.summary).toMatchObject({ incomplete: false, sent: 1, duplicate: 1 });
     expect(h.outbox.list().map((m) => m.to)).toEqual([first.user.email, second.user.email]);
   });
@@ -347,8 +347,8 @@ describe('runTrialMail (MUT-419)', () => {
       if (userId === broken.user.id) throw new Error('connection reset');
       return listByUser(userId);
     };
-    h.setClock(jobAt(20));
-    const { rows, summary } = await h.run({ now: jobAt(20) });
+    h.setClock(jobAt(36));
+    const { rows, summary } = await h.run({ now: jobAt(36) });
     expect(rows.map((r) => [r.userId, r.outcome])).toEqual([
       [broken.user.id, 'failed'],
       [fine.user.id, 'sent'],

@@ -8,7 +8,6 @@ tier: secondary
 paths:
   - src/hosted/pages/employees/**
   - src/hosted/data/payrollQueries.ts
-  - src/hosted/components/EmployeesEntryRow.tsx
   - src/hosted/shell/ProfileSheet.tsx
   - src/hosted/api/client.ts
   - src/hosted/router.tsx

@@ -147,7 +147,7 @@ export function statementRoutes(options: StatementRouteOptions): OpenAPIHono<App
   async function statementOf(c: Context<AppEnv>, s: LedgerStore, organization: Organization, customerId: string, currency: Currency, view: StatementView, limit: number): Promise<{ page: StatementPage; tags: Map<string, StatementLineTags> | undefined }> {
     const sources = await s.receivables.statementSources(organization.id, customerId, currency);
     const page = buildStatement(sources, view, { limit, cursor: null });
-    const tags = await tagsFor(s, organization, customerId, currency, page.lines, c.get('invoicingForAll') ?? false);
+    const tags = await tagsFor(s, organization, customerId, currency, page.lines, c.get('invoicingForAll') ?? false, c.get('malafatFirmIssuing') ?? false);
     return { page, tags };
   }
 

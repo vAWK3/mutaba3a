@@ -41,8 +41,8 @@ async function setup(moments: typeof ENGINE | undefined, expenses: number, { rec
 describe('the feature ladder on GET /v1/me/prompts/next and GET /v1/me/moments/next', () => {
   it('AC5: with the engine on, the legacy route returns the ladder’s choice, the same one moments/next offers', async () => {
     const { h, owner } = await setup(ENGINE, 5);
-    expect(await legacy(h, owner)).toEqual({ id: 'scan', key: 'feature.scan', guideId: null });
-    expect(await engineNext(h, owner, 'surface=portal')).toMatchObject({ id: 'tip.scan', payload: { guideId: null } });
+    expect(await legacy(h, owner)).toEqual({ id: 'scan', key: 'feature.scan', guideId: 'attach-a-receipt-on-the-portal' });
+    expect(await engineNext(h, owner, 'surface=portal')).toMatchObject({ id: 'tip.scan', payload: { guideId: 'attach-a-receipt-on-the-portal' } });
   });
 
   it('AC1: a tip never shows before its prerequisites: scan waits for 8 manual entries when the override says so', async () => {

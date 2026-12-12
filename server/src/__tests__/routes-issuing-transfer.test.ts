@@ -11,7 +11,7 @@ import { ADMIN, issuingHarness, idem, json, person, read, type AccountantHarness
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Loose = any;
-const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth' };
+const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' };
 const IL_IBAN = 'IL720125320000000284417'; // Hapoalim 12, branch 532, account 284417
 const PRINTED = { kind: 'BANK', bankCode: '12', branchCode: '532', accountNumber: '284417', holderName: 'Rana Saleh', iban: IL_IBAN, onDocuments: true };
 const OTHER_TAIL = '4455';

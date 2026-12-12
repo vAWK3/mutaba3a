@@ -1,19 +1,21 @@
-import { useEffect } from 'react';
+import { Fragment, useEffect } from 'react';
+import { LocalOfferRows } from '../../shell/LocalMarker';
 import { Link, Navigate } from '@tanstack/react-router';
-import { PrivacyIcon } from '../../../components/icons/generated';
+import { BellIcon, PrivacyIcon } from '../../../components/icons/generated';
 import { useT } from '../../../lib/i18n/core';
 import { useMediaQuery } from '../../../lib/motion/mediaQuery';
 import type { HostedProfile } from '../../api/client';
 import { trackSettingsOpened } from '../../analytics/settingsAnalytics';
 import { LanguageControl } from '../../components/Brand';
-import { RowButton, RowGroup, RowNavLink } from '../../components/YouRows';
+import { useConversationsOn } from '../../conversations/useConversations';
+import { YouAccountantMessagesRow } from '../../components/YouAccountantMessagesRow';
+import { RowGroup, RowNavLink } from '../../components/YouRows';
 import { useGetStarted } from '../../data/getStartedQueries';
 import { billingRowOf } from '../../data/trialPrompt';
 import { useMe } from '../../session/me';
 import { useIsLocalMode } from '../../session/mode';
 import { initialsOf } from '../../shell/initials';
 import { settingsPath, type SettingsGroup, type YouSearch } from '../../shell/youRoutes';
-import { useNavigate } from '@tanstack/react-router';
 import { useDotPhase, useSupportUnread } from '../../support/useSupport';
 import { YouEnd } from './YouEnd';
 import { YouGetStarted } from './YouGetStarted';
@@ -37,6 +39,7 @@ const LIST_GROUPS = ['security', 'plan', 'notifications', 'privacy', 'ways', 'ab
 export function SettingsPage({ group, profile, search }: { group: SettingsGroup | null; profile: HostedProfile | null; search: YouSearch }) {
   const t = useT();
   const local = useIsLocalMode();
+  const conversationsOn = useConversationsOn();
   const profileId = profile?.id ?? null;
   const steps = useGetStarted();
   // MUT-1384 (AC14): the Help row carries the island's reply dot
@@ -73,9 +76,13 @@ export function SettingsPage({ group, profile, search }: { group: SettingsGroup 
           </RowGroup>
         )}
         <RowGroup>
-          {local && <SignInRow />}
+          {local && <LocalOfferRows />}
           {groups.map((g) => (
-            <GroupLink key={g} group={g} profileId={profileId} profile={profile} kept={kept} current={shown === g} />
+            <Fragment key={g}>
+              <GroupLink group={g} profileId={profileId} profile={profile} kept={kept} current={shown === g} />
+              {/* MUT-1658 (ux R1, D8): what the person's accountants sent, after Notifications */}
+              {g === 'notifications' && !local && !conversationsOn && <YouAccountantMessagesRow />}
+            </Fragment>
           ))}
           <RowNavLink label={t('hosted.settings.help')} to={settingsPath(profileId, 'help')} search={kept} current={shown === 'help'} {...(helpDot ? { dot: { phase: helpDot, label: t('hosted.shell.attention') } } : {})} />
         </RowGroup>
@@ -149,12 +156,6 @@ function PersonCard() {
   );
 }
 
-function SignInRow() {
-  const t = useT();
-  const navigate = useNavigate();
-  return <RowButton tone="action" label={t('hosted.settings.signIn')} onClick={() => void navigate({ to: '/sign-in' })} />;
-}
-
 function GroupLink({ group, profileId, profile, kept, current }: { group: (typeof LIST_GROUPS)[number]; profileId: string | null; profile: HostedProfile | null; kept: Record<string, unknown>; current: boolean }) {
   const t = useT();
   const me = useMe();
@@ -167,6 +168,10 @@ function GroupLink({ group, profileId, profile, kept, current }: { group: (typeo
         group === 'privacy' ? (
           <span className="hp-you-row-icon" aria-hidden="true">
             <PrivacyIcon size={22} />
+          </span>
+        ) : group === 'notifications' ? (
+          <span className="hp-you-row-icon" aria-hidden="true">
+            <BellIcon size={22} />
           </span>
         ) : undefined
       }

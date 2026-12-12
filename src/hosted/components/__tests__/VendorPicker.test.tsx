@@ -52,7 +52,7 @@ describe('VendorPicker', () => {
     await user.click(await screen.findByPlaceholderText('Vendor'));
     await user.click(await screen.findByText('Yellow Cab'));
     expect(onChange).toHaveBeenLastCalledWith('Yellow Cab');
-    expect(onPick).toHaveBeenCalledWith(recent);
+    expect(onPick).toHaveBeenCalledWith(recent, { rank: 1, typed: false });
     // An empty box sends no q: the most recently used.
     expect(queries()[0]).toBeNull();
   });
@@ -81,7 +81,7 @@ describe('VendorPicker', () => {
     await waitFor(() => expect(screen.queryByText(/New vendor/)).toBeNull());
     await screen.findByRole('option', { name: 'Super Deal' });
     await user.keyboard('{Enter}');
-    expect(onPick).toHaveBeenCalledWith(deal);
+    expect(onPick).toHaveBeenCalledWith(deal, { rank: 1, typed: true });
   });
 
   it('asks the server with what was typed, in any script, and shows which alias matched', async () => {

@@ -94,7 +94,7 @@ test('Record an expense: the drawer says what is missing, a currency’s own dec
   });
 
   await step('Save it empty', async () => {
-    await expect(drawer.getByLabel('Date')).toHaveValue(todayInJerusalem());
+    await expect(drawer.getByRole('textbox', { name: /^Date\b/ })).toHaveValue(todayInJerusalem());
     await drawer.getByRole('button', { name: 'Save' }).click();
     await expect(drawer.getByText('Enter a valid amount')).toBeVisible();
     await expect(drawer.getByText('Required')).toBeVisible();
@@ -508,13 +508,13 @@ test('An expense may be dated ahead up to ten years; the server’s ten-year ref
   await step('Open Expenses and choose Record expense', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses`);
     await page.getByRole('button', { name: 'Record expense' }).first().click();
-    await expect(drawer.getByLabel('Date')).toHaveAttribute('max', ceilingOf(todayInJerusalem()));
+    await expect(drawer.getByRole('textbox', { name: /^Date\b/ })).toHaveAttribute('max', ceilingOf(todayInJerusalem()));
   });
 
   await step('Type 40, pick Office supplies, set the date 3 days ahead and save', async () => {
     await drawer.getByLabel('Amount').fill('40');
     await drawer.getByLabel('Category').selectOption({ label: 'Office supplies' });
-    await drawer.getByLabel('Date').fill(ahead);
+    await drawer.getByRole('textbox', { name: /^Date\b/ }).fill(ahead);
     await drawer.getByRole('button', { name: 'Save' }).click();
     await expect(drawer).toHaveCount(0);
     expect(api.last('POST', /^\/v1\/expenses$/)?.body).toMatchObject({ occurredOn: ahead, categoryId: office_.id });
@@ -524,7 +524,7 @@ test('An expense may be dated ahead up to ten years; the server’s ten-year ref
     await page.getByRole('button', { name: 'Record expense' }).first().click();
     await drawer.getByLabel('Amount').fill('40');
     await drawer.getByLabel('Category').selectOption({ label: 'Office supplies' });
-    await drawer.getByLabel('Date').fill('2040-01-01');
+    await drawer.getByRole('textbox', { name: /^Date\b/ }).fill('2040-01-01');
     api.once('POST', /^\/v1\/expenses$/, apiError(422, 'VALIDATION_FAILED', { reason: 'DATE_INVALID', field: 'occurredOn', bound: 'future' }));
     await drawer.getByRole('button', { name: 'Save' }).click();
     await expect(drawer.getByText("The date can't be more than ten years ahead")).toBeVisible();
@@ -544,7 +544,7 @@ test('An expense’s date is changed in the edit drawer and the list shows the n
   });
 
   await step('Change only its date and save', async () => {
-    await drawer.getByLabel('Date').fill('2026-09-28');
+    await drawer.getByRole('textbox', { name: /^Date\b/ }).fill('2026-09-28');
     await drawer.getByRole('button', { name: 'Save' }).click();
     await expect(drawer).toHaveCount(0);
   });
@@ -616,6 +616,59 @@ test('The vendor field suggests saved vendors: a new one is kept as typed, and p
     await drawer.getByRole('button', { name: 'Save' }).click();
     await expect(drawer).toHaveCount(0);
     expect(api.last('POST', /^\/v1\/expenses$/)?.body).toMatchObject({ amount: '30', vendor: 'Yellow Cab', categoryId: travel.id });
+  });
+});
+
+test('The Record expense drawer offers vendor chips with usual amounts: a click fills what is empty, the lit chip undoes it (MUT-1031)', { tag: '@portal.expenses.vendor-suggestions' }, async ({ page, step }) => {
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    categories: [office_, travel],
+    vendors: [
+      { name: 'Bezeq', categoryId: office_.id, currency: 'ILS', usual: { amount: '119.90', currency: 'ILS' } },
+      { name: 'Pango', categoryId: travel.id },
+      { name: 'Aroma', categoryId: office_.id, currency: 'ILS', usual: { amount: '18.00', currency: 'ILS' } },
+    ],
+  });
+  const drawer = page.getByRole('dialog', { name: 'Record expense' });
+  const chips = drawer.getByRole('group', { name: 'Suggestions' });
+  const aroma = chips.getByRole('button', { name: /^Aroma/ });
+
+  await step('Open Record expense with three saved vendors', async () => {
+    await api.open(page, `/p/${OFFICE_A}/expenses`);
+    await page.getByRole('button', { name: 'Record expense' }).first().click();
+    await expect(drawer).toBeVisible();
+  });
+
+  await step('Read the chips under Vendor: three, the usual amount on the vendors that have one', async () => {
+    await expect(chips.getByRole('button')).toHaveCount(3);
+    await expect(aroma).toContainText('18.00');
+    await expect(chips.getByRole('button', { name: 'Pango' })).toBeVisible();
+    const call = api.calls('GET', /^\/v1\/vendors$/).find((r) => r.query.get('limit') === '3');
+    expect(call?.query.get('on')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  await step('Click the first chip: Vendor, Category, Currency and Amount fill, and the chip is pressed', async () => {
+    await aroma.click();
+    await expect(drawer.getByLabel('Vendor')).toHaveValue('Aroma');
+    await expect(drawer.getByLabel('Category')).toHaveValue(office_.id);
+    await expect(drawer.getByLabel('Currency')).toHaveValue('ILS');
+    await expect(drawer.getByLabel('Amount')).toHaveValue('18.00');
+    await expect(aroma).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  await step('Click the lit chip: exactly those fields go back', async () => {
+    await aroma.click();
+    await expect(drawer.getByLabel('Vendor')).toHaveValue('');
+    await expect(drawer.getByLabel('Amount')).toHaveValue('');
+    await expect(drawer.getByLabel('Category')).toHaveValue('');
+    await expect(aroma).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  await step('Click it once more and save: the server gets the vendor, its category and the usual amount', async () => {
+    await aroma.click();
+    await drawer.getByRole('button', { name: 'Save' }).click();
+    await expect(drawer).toHaveCount(0);
+    expect(api.last('POST', /^\/v1\/expenses$/)?.body).toMatchObject({ amount: '18.00', currency: 'ILS', vendor: 'Aroma', categoryId: office_.id });
   });
 });
 

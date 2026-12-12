@@ -1,35 +1,48 @@
 import { randomUUID } from 'node:crypto';
 import { defaultSupportSettings, type SupportSettingsRecord } from '../support/settings.js';
-import type { SupportMessageRecord, SupportRepository, SupportSavedReplyRecord, SupportThreadRecord } from '../support/records.js';
+import type { ConversationThreadRecord, SupportCallRecord, SupportMessageRecord, SupportRepository, SupportSavedReplyRecord, SupportThreadRecord } from '../support/records.js';
 import type { UserRecord } from './ports.js';
 
 const copyThread = (t: SupportThreadRecord): SupportThreadRecord => ({ ...t, context: t.context ? structuredClone(t.context) : null });
 const copyMessage = (m: SupportMessageRecord): SupportMessageRecord => ({ ...m });
+const copyConversation = (t: ConversationThreadRecord): ConversationThreadRecord => ({ ...t });
+const byNewest = (a: { createdAt: Date; id: string }, b: { createdAt: Date; id: string }) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
 const copyReply = (r: SupportSavedReplyRecord): SupportSavedReplyRecord => ({ ...r, body: { ...r.body } });
-const copySettings = (s: SupportSettingsRecord): SupportSettingsRecord => ({ ...s, workingDays: [...s.workingDays], holidays: [...s.holidays] });
+const copySettings = (s: SupportSettingsRecord): SupportSettingsRecord => ({ ...s, workingDays: [...s.workingDays], holidays: [...s.holidays], callAllowance: { ...s.callAllowance } });
+const copyCall = (c: SupportCallRecord): SupportCallRecord => ({ ...c, slots: c.slots.map((d) => new Date(d.getTime())) });
 
 const byReplyByThenId = (a: SupportThreadRecord, b: SupportThreadRecord) => a.replyBy.getTime() - b.replyBy.getTime() || a.id.localeCompare(b.id);
 const byLatestThenId = (a: SupportThreadRecord, b: SupportThreadRecord) => b.lastMessageAt.getTime() - a.lastMessageAt.getTime() || b.id.localeCompare(a.id);
 
-/** MUT-1240: the support desk in memory, one definition with the Postgres one (prisma-support.ts). */
+/**
+ * MUT-1240: the support desk in memory, one definition with the Postgres one (prisma-support.ts). MUT-1711 (ADR-508):
+ * conversations (the other thread kinds) live in their own map, so no desk method can see one; their messages share
+ * the messages map, by thread id.
+ */
 export class MemorySupport implements SupportRepository {
   readonly #threads = new Map<string, SupportThreadRecord>();
+  readonly #conversations = new Map<string, ConversationThreadRecord>();
+  readonly #reads = new Map<string, Date>();
   readonly #messages = new Map<string, SupportMessageRecord[]>();
   readonly #replies = new Map<string, SupportSavedReplyRecord>();
   readonly #views = new Map<string, Date>();
   readonly #supportNames = new Map<string, string | null>();
+  readonly #calls = new Map<string, SupportCallRecord>();
   #settings: SupportSettingsRecord | null = null;
   readonly #person: (id: string) => UserRecord | undefined;
   readonly #people: () => Iterable<UserRecord>;
+  /** MUT-1732: a profile's name (the accountant's inbox rows carry it, as Postgres joins it). */
+  readonly #organizationName: (id: string) => string | undefined;
 
-  constructor(person: (id: string) => UserRecord | undefined, people: () => Iterable<UserRecord> = () => []) {
+  constructor(person: (id: string) => UserRecord | undefined, people: () => Iterable<UserRecord> = () => [], organizationName: (id: string) => string | undefined = () => undefined) {
     this.#person = person;
     this.#people = people;
+    this.#organizationName = organizationName;
   }
 
   createThread: SupportRepository['createThread'] = async ({ thread, message }) => {
     const row: SupportThreadRecord = { ...thread, id: randomUUID(), status: 'open', outcome: null, ownerId: null, firstReplyAt: null, personSeenAt: null, nudgedAt: null, lateNudgedAt: null, closedAt: null, replyTokenHash: null, unverifiedSender: thread.unverifiedSender ?? false, updatedAt: thread.createdAt };
-    const first: SupportMessageRecord = { ...message, externalId: message.externalId ?? null, id: randomUUID(), threadId: row.id };
+    const first: SupportMessageRecord = { ...message, externalId: message.externalId ?? null, authorName: message.authorName ?? null, sendId: message.sendId ?? null, id: randomUUID(), threadId: row.id };
     this.#threads.set(row.id, row);
     this.#messages.set(row.id, [first]);
     return { thread: copyThread(row), message: copyMessage(first) };
@@ -68,7 +81,7 @@ export class MemorySupport implements SupportRepository {
   appendMessage: SupportRepository['appendMessage'] = async ({ threadId, message, patch }) => {
     const thread = this.#threads.get(threadId);
     if (!thread) return null;
-    const row: SupportMessageRecord = { ...message, externalId: message.externalId ?? null, id: randomUUID(), threadId };
+    const row: SupportMessageRecord = { ...message, externalId: message.externalId ?? null, authorName: message.authorName ?? null, sendId: message.sendId ?? null, id: randomUUID(), threadId };
     this.#messages.get(threadId)!.push(row);
     const updated = { ...thread, ...patch, updatedAt: message.createdAt };
     this.#threads.set(threadId, updated);
@@ -101,7 +114,7 @@ export class MemorySupport implements SupportRepository {
   settings: SupportRepository['settings'] = async () => copySettings(this.#settings ?? defaultSupportSettings());
 
   saveSettings: SupportRepository['saveSettings'] = async (input, at) => {
-    this.#settings = { ...input, workingDays: [...input.workingDays], holidays: [...input.holidays], updatedAt: at };
+    this.#settings = { ...input, workingDays: [...input.workingDays], holidays: [...input.holidays], callAllowance: { ...input.callAllowance }, updatedAt: at };
     return copySettings(this.#settings);
   };
 
@@ -161,21 +174,225 @@ export class MemorySupport implements SupportRepository {
   /** Account closure (M3): the person's threads, and every thread asked from their address; the postgres purge does the same. */
   forgetPerson(userId: string, email: string): void {
     const address = email.trim().toLowerCase();
+    // MUT-1711: a conversation stays with its profile; the person's reads go, and an accountant leaves their threads (SET NULL).
+    for (const key of [...this.#reads.keys()]) if (key.endsWith(`:${userId}`)) this.#reads.delete(key);
+    for (const t of this.#conversations.values()) if (t.counterpartyUserId === userId) t.counterpartyUserId = null;
     for (const t of [...this.#threads.values()]) {
       if (t.userId !== userId && t.requesterEmail?.toLowerCase() !== address) continue;
-      this.#threads.delete(t.id);
-      this.#messages.delete(t.id);
-      for (const key of [...this.#views.keys()]) if (key.startsWith(`${t.id}:`)) this.#views.delete(key);
+      this.#forgetThread(t.id);
     }
+  }
+
+  /** A thread's messages, reads and calls go with it (ON DELETE CASCADE in Postgres). */
+  #forgetThread(id: string): void {
+    this.#threads.delete(id);
+    this.#messages.delete(id);
+    for (const key of [...this.#views.keys()]) if (key.startsWith(`${id}:`)) this.#views.delete(key);
+    for (const call of [...this.#calls.values()]) if (call.threadId === id) this.#calls.delete(call.id);
   }
 
   purgeBefore: SupportRepository['purgeBefore'] = async (cutoff) => {
     const gone = [...this.#threads.values()].filter((t) => t.lastMessageAt.getTime() < cutoff.getTime());
-    for (const t of gone) {
-      this.#threads.delete(t.id);
-      this.#messages.delete(t.id);
-      for (const key of [...this.#views.keys()]) if (key.startsWith(`${t.id}:`)) this.#views.delete(key);
-    }
+    for (const t of gone) this.#forgetThread(t.id);
     return gone.length;
   };
+
+  offerCall: SupportRepository['offerCall'] = async ({ threadId, message, patch, call }) => {
+    const appended = await this.appendMessage({ threadId, message, patch });
+    if (!appended) return null;
+    const row: SupportCallRecord = {
+      ...call,
+      slots: call.slots.map((d) => new Date(d.getTime())).sort((a, b) => a.getTime() - b.getTime()),
+      id: randomUUID(),
+      threadId,
+      messageId: appended.message.id,
+      status: 'offered',
+      pickedAt: null,
+      slotAt: null,
+      phone: null,
+      outcomeNote: null,
+      remindedAt: null,
+      updatedAt: call.createdAt,
+    };
+    this.#calls.set(row.id, row);
+    return { ...appended, call: copyCall(row) };
+  };
+
+  getCall: SupportRepository['getCall'] = async (id) => {
+    const row = this.#calls.get(id);
+    return row ? copyCall(row) : null;
+  };
+
+  callsOf: SupportRepository['callsOf'] = async (threadId) =>
+    [...this.#calls.values()]
+      .filter((c) => c.threadId === threadId)
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id))
+      .map(copyCall);
+
+  updateCall: SupportRepository['updateCall'] = async (id, patch, { at, from }) => {
+    const row = this.#calls.get(id);
+    if (!row || !from.includes(row.status)) return null;
+    const updated = { ...row, ...patch, updatedAt: at };
+    this.#calls.set(id, updated);
+    return copyCall(updated);
+  };
+
+  countCallsOffered: SupportRepository['countCallsOffered'] = async ({ userId, from, to }) =>
+    [...this.#calls.values()].filter(
+      (c) =>
+        (c.kind === 'online' || c.kind === 'callback') &&
+        c.status !== 'cancelled' &&
+        !c.exception &&
+        c.createdAt.getTime() >= from.getTime() &&
+        c.createdAt.getTime() < to.getTime() &&
+        this.#threads.get(c.threadId)?.userId === userId,
+    ).length;
+
+  callReminderCandidates: SupportRepository['callReminderCandidates'] = async ({ from, to }) =>
+    [...this.#calls.values()]
+      .filter((c) => c.status === 'booked' && c.remindedAt === null && c.slotAt !== null && c.slotAt.getTime() >= from.getTime() && c.slotAt.getTime() <= to.getTime())
+      .sort((a, b) => a.slotAt!.getTime() - b.slotAt!.getTime())
+      .map(copyCall);
+
+  claimCallReminder: SupportRepository['claimCallReminder'] = async ({ callId, at }) => {
+    const row = this.#calls.get(callId);
+    if (!row || row.status !== 'booked' || row.remindedAt !== null) return false;
+    row.remindedAt = at;
+    return true;
+  };
+
+  // ---- MUT-1711 (ADR-508): conversations ----
+
+  createConversation: SupportRepository['createConversation'] = async (input) => {
+    const row: ConversationThreadRecord = {
+      id: randomUUID(),
+      kind: input.kind,
+      organizationId: input.organizationId,
+      counterpartyUserId: input.counterpartyUserId,
+      subjectType: input.subjectType ?? null,
+      subjectId: input.subjectId ?? null,
+      parentThreadId: input.parentThreadId ?? null,
+      locale: input.locale,
+      channel: input.channel,
+      lastMessageAt: input.at,
+      createdAt: input.at,
+      updatedAt: input.at,
+    };
+    this.#conversations.set(row.id, row);
+    this.#messages.set(row.id, []);
+    return copyConversation(row);
+  };
+
+  pairThread: SupportRepository['pairThread'] = async ({ organizationId, counterpartyUserId, locale, channel, at }) => {
+    const found = [...this.#conversations.values()].find((t) => t.kind === 'accountant' && t.organizationId === organizationId && t.counterpartyUserId === counterpartyUserId);
+    if (found) return { thread: copyConversation(found), created: false };
+    return { thread: await this.createConversation({ kind: 'accountant', organizationId, counterpartyUserId, locale, channel, at }), created: true };
+  };
+
+  getConversation: SupportRepository['getConversation'] = async (id) => {
+    const row = this.#conversations.get(id);
+    return row ? copyConversation(row) : null;
+  };
+
+  listForProfile: SupportRepository['listForProfile'] = async ({ organizationId, limit, after }) =>
+    [...this.#conversations.values()]
+      .filter((t) => t.organizationId === organizationId)
+      .sort((a, b) => b.lastMessageAt.getTime() - a.lastMessageAt.getTime() || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
+      .filter((t) => !after || t.lastMessageAt.getTime() < after.lastMessageAt.getTime() || (t.lastMessageAt.getTime() === after.lastMessageAt.getTime() && t.id < after.id))
+      .slice(0, limit)
+      .map(copyConversation);
+
+  #unreadFor(threadId: string, userId: string, authorKinds: readonly string[]): number {
+    const seen = this.#reads.get(`${threadId}:${userId}`);
+    return (this.#messages.get(threadId) ?? []).filter((m) => authorKinds.includes(m.authorKind) && (!seen || m.createdAt.getTime() > seen.getTime())).length;
+  }
+
+  listForAccountant: SupportRepository['listForAccountant'] = async ({ accountantUserId, organizationIds, limit, after }) => {
+    const key = (r: { unread: boolean; t: ConversationThreadRecord }) => [r.unread ? 1 : 0, r.t.lastMessageAt.getTime(), r.t.id] as const;
+    const before = (a: readonly [number, number, string], b: readonly [number, number, string]) => a[0] < b[0] || (a[0] === b[0] && (a[1] < b[1] || (a[1] === b[1] && a[2] < b[2])));
+    const anchor = after ? ([after.unread ? 1 : 0, after.lastMessageAt.getTime(), after.id] as const) : null;
+    return [...this.#conversations.values()]
+      .filter((t) => t.kind === 'accountant' && t.counterpartyUserId === accountantUserId && organizationIds.includes(t.organizationId))
+      .map((t) => ({ t, unread: this.#unreadFor(t.id, accountantUserId, ['person']) > 0 }))
+      .sort((a, b) => (before(key(a), key(b)) ? 1 : before(key(b), key(a)) ? -1 : 0))
+      .filter((r) => !anchor || before(key(r), anchor))
+      .slice(0, limit)
+      .map((r) => ({ thread: copyConversation(r.t), unread: r.unread, profileName: this.#organizationName(r.t.organizationId) ?? '', lastFrom: this.#lastFrom(r.t.id) }));
+  };
+
+  #lastFrom(threadId: string): 'client' | 'accountant' {
+    return (this.#messages.get(threadId) ?? []).findLast((m) => m.kind === 'message')?.authorKind === 'accountant' ? 'accountant' : 'client';
+  };
+
+  appendConversationMessage: SupportRepository['appendConversationMessage'] = async ({ threadId, message, writerUserId }) => {
+    const thread = this.#conversations.get(threadId);
+    if (!thread) return null;
+    const list = this.#messages.get(threadId)!;
+    if (message.id && list.some((m) => m.id === message.id)) throw new Error('duplicate message id');
+    const row: SupportMessageRecord = { ...message, externalId: message.externalId ?? null, authorName: message.authorName ?? null, sendId: message.sendId ?? null, id: message.id ?? randomUUID(), threadId };
+    list.push(row);
+    list.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const updated = { ...thread, lastMessageAt: message.createdAt.getTime() > thread.lastMessageAt.getTime() ? message.createdAt : thread.lastMessageAt, updatedAt: message.createdAt };
+    this.#conversations.set(threadId, updated);
+    if (writerUserId) await this.markRead({ threadId, userId: writerUserId, at: message.createdAt });
+    return { thread: copyConversation(updated), message: copyMessage(row) };
+  };
+
+  markRead: SupportRepository['markRead'] = async ({ threadId, userId, at }) => {
+    const key = `${threadId}:${userId}`;
+    const seen = this.#reads.get(key);
+    if (!seen || seen.getTime() < at.getTime()) this.#reads.set(key, at);
+  };
+
+  readsOf: SupportRepository['readsOf'] = async (userId, threadIds) =>
+    new Map(threadIds.flatMap((id) => {
+      const seen = this.#reads.get(`${id}:${userId}`);
+      return seen ? [[id, seen] as const] : [];
+    }));
+
+  unreadByProfile: SupportRepository['unreadByProfile'] = async ({ userId, organizationIds, authorKinds }) => {
+    const counts = new Map<string, number>();
+    for (const t of this.#conversations.values()) {
+      if (t.kind !== 'accountant' || !organizationIds.includes(t.organizationId)) continue;
+      const n = this.#unreadFor(t.id, userId, authorKinds);
+      if (n > 0) counts.set(t.organizationId, (counts.get(t.organizationId) ?? 0) + n);
+    }
+    return [...counts].map(([organizationId, count]) => ({ organizationId, count }));
+  };
+
+  accountantMessagesOf: SupportRepository['accountantMessagesOf'] = async ({ organizationIds, limit, before }) =>
+    [...this.#conversations.values()]
+      .filter((t) => t.kind === 'accountant' && organizationIds.includes(t.organizationId))
+      .flatMap((t) => (this.#messages.get(t.id) ?? []).filter((m) => m.authorKind === 'accountant').map((m) => ({ message: copyMessage(m), thread: copyConversation(t) })))
+      .sort((a, b) => byNewest(a.message, b.message))
+      .filter((r) => !before || r.message.createdAt.getTime() < before.createdAt.getTime() || (r.message.createdAt.getTime() === before.createdAt.getTime() && r.message.id < before.id))
+      .slice(0, limit);
+
+  getConversationMessage: SupportRepository['getConversationMessage'] = async (id) => {
+    for (const t of this.#conversations.values()) {
+      const m = (this.#messages.get(t.id) ?? []).find((x) => x.id === id);
+      if (m) return { message: copyMessage(m), thread: copyConversation(t) };
+    }
+    return null;
+  };
+
+  accountantConversationLog: SupportRepository['accountantConversationLog'] = async ({ accountantUserId, since }) =>
+    [...this.#conversations.values()]
+      .filter((t) => t.kind === 'accountant' && t.counterpartyUserId === accountantUserId && t.lastMessageAt.getTime() >= since.getTime())
+      .flatMap((t) => {
+        const list = this.#messages.get(t.id) ?? [];
+        const earlier = list.filter((m) => m.createdAt.getTime() < since.getTime()).at(-1);
+        return [...(earlier ? [earlier] : []), ...list.filter((m) => m.createdAt.getTime() >= since.getTime())].map((m) => ({ threadId: t.id, organizationId: t.organizationId, authorKind: m.authorKind, sendId: m.sendId, createdAt: m.createdAt }));
+      })
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+
+  /** MUT-1711: a profile's conversations go with it (ON DELETE CASCADE in Postgres). */
+  forgetProfile(organizationId: string): void {
+    for (const t of [...this.#conversations.values()]) {
+      if (t.organizationId !== organizationId) continue;
+      this.#conversations.delete(t.id);
+      this.#messages.delete(t.id);
+      for (const key of [...this.#reads.keys()]) if (key.startsWith(`${t.id}:`)) this.#reads.delete(key);
+    }
+  }
 }

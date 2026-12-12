@@ -7,7 +7,7 @@ import { ADMIN, accountantHarness, businessOf, idem, json, person, read, shared,
  * OPENFRMT zip with its report. Same gate as the other issuing reads: the owner's `invoicing` feature on a business
  * profile; an accountant with a grant reads it too.
  */
-const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '515151512', dealerType: 'COMPANY', city: 'Nazareth' };
+const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '515151512', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' };
 
 async function invoicing(h: AccountantHarness) {
   const owner = await person(h);

@@ -1,0 +1,61 @@
+{
+  "id": "record-and-pay-a-bill",
+  "surfaces": ["portal", "web"],
+  "features": ["bills", "bill-payment"],
+  "title": {
+    "ar": "سجّل فاتورة مورّد ودفعاتها",
+    "en": "Record a bill and its payments",
+    "he": "רישום חשבונית ספק והתשלומים שלה"
+  },
+  "lead": {
+    "ar": "سجّل ما تدين به لمورّد، ثم سجّل كل دفعة وإيصالها.",
+    "en": "Record what you owe a vendor, then record each payment and its receipt.",
+    "he": "רשמו מה שאתם חייבים לספק, ואז רשמו כל תשלום והקבלה שלו."
+  },
+  "hero": "guide-bill-hero",
+  "availability": "on-request",
+  "steps": [
+    {
+      "text": {
+        "ar": "افتح «فواتير الموردين» واضغط «إضافة فاتورة».",
+        "en": "Open Bills and press Add bill.",
+        "he": "פתחו «חשבוניות ספקים» ולחצו «הוספת חשבון»."
+      },
+      "scene": "guide-bill-1"
+    },
+    {
+      "text": {
+        "ar": "املأ «المورّد» و«المبلغ» و«تاريخ الاستحقاق»، ثم اضغط «حفظ الفاتورة».",
+        "en": "Fill in Vendor, Amount and Due date, then press Save bill.",
+        "he": "מלאו «ספק», «סכום» ו«לתשלום עד», ואז לחצו «שמירת חשבון»."
+      },
+      "scene": "guide-bill-2"
+    },
+    {
+      "text": {
+        "ar": "عند الدفع افتح الفاتورة، واملأ «المبلغ» و«التاريخ» و«طريقة الدفع»، ثم اضغط «تسجيل دفعة».",
+        "en": "When you pay, open the bill, fill in the Amount, Date and Method, then press Record payment.",
+        "he": "כששילמתם, פתחו את החשבון, מלאו «סכום», «תאריך» ו«אופן התשלום», ואז לחצו «רישום תשלום»."
+      },
+      "scene": "guide-bill-3"
+    },
+    {
+      "text": {
+        "ar": "تحقّق من الحالة: «مدفوعة جزئيًا» أو «مدفوعة».",
+        "en": "Check the state: Partly paid or Paid.",
+        "he": "בדקו את המצב: «שולמה חלקית» או «שולמה»."
+      },
+      "scene": "guide-bill-4"
+    }
+  ],
+  "note": {
+    "ar": "تحت «الإيصال» اضغط «رفع» لإضافة إيصال الدفعة.",
+    "en": "Under Receipt, press Upload to add the payment's receipt.",
+    "he": "תחת «קבלה» לחצו «העלאה» כדי להוסיף את קבלת התשלום."
+  },
+  "ifStuck": {
+    "ar": "بعد دفع جزء منها يُقفل المبلغ وتاريخ الفاتورة؛ سجّل الباقي دفعةً أخرى.",
+    "en": "Once a bill is partly paid, its amount and date are locked. Record the rest as another payment.",
+    "he": "אחרי תשלום חלקי הסכום ותאריך החשבון נעולים. רשמו את היתרה כתשלום נוסף."
+  }
+}

@@ -37,11 +37,18 @@ export const ERROR_CODES = {
   INSUFFICIENT_SCOPE: 403,
   PRINCIPAL_NOT_ACCEPTED: 403,
   READ_ONLY_PROFILE: 403,
+  /** MUT-1711 (ADR-508): the client blocked this accountant's messages; no detail (the grant is unchanged). */
+  THREAD_BLOCKED: 403,
   /**
    * MUT-305 (ADR-099): the member's firm role can't do this, though the profile allows it. `details`: `{ domain, role }`
    * or `{ action, role }`. A refusal the profile itself makes (READ_ONLY_PROFILE) wins.
    */
   ROLE_NOT_PERMITTED: 403,
+  /**
+   * MUT-959 (ADR-512): the Business profile's owner doesn't hold the `team_access` feature, so nobody may invite or manage
+   * members there. `details`: { reason: TEAM_ACCESS_REQUIRED }. Members already on the profile keep their access (D6).
+   */
+  TEAM_ACCESS_REQUIRED: 403,
   /**
    * MUT-507 (ADR-448 decision 2): this kind of profile has no such feature (the invoice inbox is a Business profile's,
    * not a Personal profile's or a firm's). `details`: { profileKind: PERSONAL | FIRM | MALAFAT_FIRM }. Nothing to fix by
@@ -193,6 +200,10 @@ export const ERROR_CODES = {
   PRODUCT_NEWS_SENT: 409,
   /** MUT-1240: closing a support thread needs an outcome (product_fix, guide or answer). */
   SUPPORT_OUTCOME_REQUIRED: 409,
+  /** MUT-1711 (ADR-508): the accountant's access to this profile ended; its conversation is read-only for the client. */
+  THREAD_ENDED: 409,
+  /** MUT-1245 (ADR-500): the requester's plan has no call left this quarter (support settings' callAllowance); details { plan, allowance, used, reply }. */
+  CALL_NOT_IN_PLAN: 409,
   /** MUT-1297: the profile has no copies address yet (GET /v1/invoice-copies makes it); nothing to switch or replace. */
   NO_ADDRESS: 409,
   /** MUT-235: a setup link that can no longer set a password; `details.state` is expired | used | superseded | invalid. */
@@ -232,6 +243,8 @@ export const ERROR_CODES = {
   /** MUT-360: a Stripe webhook body over 256 KB. */
   PAYLOAD_TOO_LARGE: 413,
   RATE_LIMITED: 429,
+  /** MUT-1636: a bulk send's filter matched more documents than one send takes (`details.count`, `details.max`). */
+  TOO_MANY: 422,
   INTERNAL: 500,
   /** MUT-360 review: a reconcile that could not list Stripe at all (bad or under-scoped key, Stripe down); details carry the summary. */
   RECONCILE_FAILED: 502,

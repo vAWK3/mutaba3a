@@ -59,10 +59,11 @@ const plain = (item: ReceiptListItem): ExpenseReceipt => {
 
 const categories = { items: [{ id: GROCERIES, name: 'Groceries', color: null, archived: false, version: 1, createdAt: '', updatedAt: '' }] };
 
+/** `firm`: a business profile with a team (MUT-960: the VAT and allocation fields follow `business`). */
 function portal(path: string, world: { receipts?: ReceiptListItem[]; counts?: Handler; routes?: Record<string, Handler>; writable?: boolean; firm?: boolean } = {}) {
   const items = world.receipts ?? [];
   const routes: Record<string, Handler> = {
-    'GET /v1/me': () => ok(me([profile({ access: { payments: 'read', expenses: 'read-write', capture: 'read-write' }, firm: world.firm ?? false })])),
+    'GET /v1/me': () => ok(me([profile({ access: { payments: 'read', expenses: 'read-write', capture: 'read-write' }, firm: world.firm ?? false, business: world.firm ?? false })])),
     ...emptyProfileRoutes(),
     'GET /v1/expense-categories': () => ok(categories),
     'GET /v1/vendors': () => ok({ items: [] }),
@@ -211,7 +212,7 @@ describe('the review page (AC3, D7, D8)', () => {
     expect(amount).toHaveValue('84.20');
     expect(amount).toHaveAttribute('data-suggested', 'true');
     expect(screen.getByLabelText(/Currency/)).toHaveValue('ILS');
-    expect(screen.getByLabelText(/^Date/)).toHaveValue('2026-10-24');
+    expect(screen.getByLabelText(/^Date/)).toHaveValue('24/10/2026');
     expect(screen.getByLabelText('Vendor')).toHaveValue('Shufersal');
     expect(document.querySelector('[data-hint-for="amount"]')).toHaveTextContent('From the receipt');
     // Low confidence still fills; only the hint says so
@@ -529,7 +530,7 @@ describe('the server reading the receipt (MUT-441 AC8, R10 #9)', () => {
     await waitFor(() => expect(screen.getByLabelText(/Amount/)).toHaveValue('84.20'));
     expect(screen.queryByText(READING)).toBeNull();
     expect(screen.getByLabelText(/Currency/)).toHaveValue('ILS');
-    expect(screen.getByLabelText(/^Date/)).toHaveValue('2026-10-24');
+    expect(screen.getByLabelText(/^Date/)).toHaveValue('24/10/2026');
     // Typed by the person: kept, and no hint
     expect(screen.getByLabelText('Vendor')).toHaveValue('Corner shop');
     expect(document.querySelector('[data-hint-for="vendor"]')).toBeNull();
@@ -597,7 +598,7 @@ describe('the server reading the receipt (MUT-441 AC8, R10 #9)', () => {
 
     state.current = receipt(R1, { reading: 'done', suggested });
     await tick(3000);
-    await waitFor(() => expect(screen.getByLabelText(/^Date/)).toHaveValue('2026-10-24'));
+    await waitFor(() => expect(screen.getByLabelText(/^Date/)).toHaveValue('24/10/2026'));
     expect(screen.getByLabelText('Vendor')).toHaveValue('');
     expect(screen.getByLabelText(/Amount/)).toHaveValue('');
     expect(document.querySelector('[data-hint-for="vendor"]')).toBeNull();
@@ -657,7 +658,7 @@ describe('the server reading the receipt (MUT-441 AC8, R10 #9)', () => {
 
     release(fail(500, 'INTERNAL'));
     await waitFor(() => expect(screen.getByLabelText('Vendor')).toHaveValue('Shufersal'));
-    expect(screen.getByLabelText(/^Date/)).toHaveValue('2026-10-24');
+    expect(screen.getByLabelText(/^Date/)).toHaveValue('24/10/2026');
     // Typed by the person before Approve: kept.
     expect(screen.getByLabelText(/Amount/)).toHaveValue('10');
   });
@@ -846,7 +847,7 @@ describe('AI reading in the review (MUT-1011)', () => {
   const aiMe =
     (receiptAi: unknown, agreed = true) =>
     () =>
-      ok({ ...me([profile({ access: { payments: 'read', expenses: 'read-write', capture: 'read-write' }, firm: false })]), consents: agreed ? [AGREED] : [{ ...AGREED, answer: null, ask: true }], ...(receiptAi ? { receiptAi } : {}) });
+      ok({ ...me([profile({ access: { payments: 'read', expenses: 'read-write', capture: 'read-write' }, firm: false, business: false })]), consents: agreed ? [AGREED] : [{ ...AGREED, answer: null, ask: true }], ...(receiptAi ? { receiptAi } : {}) });
   /** OCR found a total and a date but no vendor. */
   const gap = { readerVersion: 'server-ocr-1', date: ocr('2026-10-24'), totalMinor: ocr('8420'), currency: ocr('ILS') };
 

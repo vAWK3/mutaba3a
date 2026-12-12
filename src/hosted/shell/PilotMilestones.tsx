@@ -3,7 +3,7 @@ import { useCallback, useEffect } from 'react';
 import { CloseIcon } from '../../components/ui/drawer/DrawerFrame';
 import { useT } from '../../lib/i18n/core';
 import { Scene } from '../components/Scene';
-import { trackPilotEvent } from '../analytics/portalAnalytics';
+import { pilotCohortOf, trackPilotEvent } from '../analytics/portalAnalytics';
 import { firstsReached, hoursSinceStart, nextFirstsMemory, readFirstsMemory, writeFirstsMemory } from '../data/pilot';
 import { usePilotMilestones } from '../data/pilotMilestoneQueue';
 import { useMomentGate, useMomentRendered } from '../moments/momentGate';
@@ -37,10 +37,11 @@ export function PilotMilestones() {
     writeFirstsMemory(userId, nextFirstsMemory(pilot, memory));
     if (reached.length === 0) return;
     reach(reached);
-    // MUT-758 (ADR-298): the same moment is the "first" event, with the hours from the pilot's start.
+    // MUT-758 (ADR-298): the same moment is the "first" event, with the hours from the pilot's start and the cohort (MUT-1663).
+    const cohort = pilotCohortOf(pilot.cohort);
     for (const first of reached) {
       const hours = hoursSinceStart(pilot, first);
-      trackPilotEvent(first === 'scan' ? 'pilot_first_scan_saved' : 'pilot_first_invoice_issued', hours === null ? {} : { hours_since_start: hours });
+      trackPilotEvent(first === 'scan' ? 'pilot_first_scan_saved' : 'pilot_first_invoice_issued', hours === null ? { cohort } : { hours_since_start: hours, cohort });
     }
   }, [pilot, userId, reach]);
   return <MilestoneCard />;

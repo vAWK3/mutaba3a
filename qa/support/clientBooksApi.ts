@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { Page, Request, Route } from '@playwright/test';
-import { OFFICE_A, QA_TERMS_VERSION, meBody, office, openSignedInPortal, type StubProfile, type StubRoles } from './portal';
+import { OFFICE_A, QA_TERMS_VERSION, QA_USER_ID, meBody, office, openSignedInPortal, type StubProfile, type StubRoles } from './portal';
 import { STORAGE } from './portalApi';
 import type { MessagesStub } from './messagesStub';
+import type { ConversationsStub } from './conversationsStub';
 
 /**
  * MUT-562: an in-memory API for the accountant's side of sharing (MUT-559/560/575's routes): the Client books desk,
@@ -14,6 +15,8 @@ export const STUDIO = '55555555-5555-4555-8555-555555555555';
 export const BAKERY = '66666666-6666-4666-8666-666666666666';
 export const RENT = '77777777-7777-4777-8777-777777777777';
 export const RENT_RECEIPT = '88888888-8888-4888-8888-888888888888';
+/** MUT-1551: the office profile an accountant's set-up creates in the stub. */
+export const OFFICE_PROFILE = '22222222-2222-4222-8222-222222222222';
 export const LINK_TOKEN = 't'.repeat(43);
 export const INVITE_TOKEN = 'k'.repeat(43);
 export const PIN = '4821';
@@ -62,6 +65,22 @@ export interface StubInvoice {
   line: string;
 }
 
+/** MUT-1451: a library receipt as GET /v1/receipts lists it (`undated` = no invoice date; `thumb` = a server-made preview exists). */
+export interface StubDocReceipt {
+  id: string;
+  filename: string;
+  mimeType: string;
+  day: number;
+  undated?: boolean;
+  unfiled?: boolean;
+}
+/** MUT-1451: an invoice issued elsewhere as GET /v1/issuing/external-invoices lists it. */
+export interface StubDocElsewhere {
+  id: string;
+  number: string;
+  day: number;
+}
+
 export interface StubClient {
   profileId: string;
   name: string;
@@ -77,14 +96,21 @@ export interface StubClient {
   invoicesSince?: number;
   receiptsSince?: number;
   receiptsCantClaim?: number;
+  /** MUT-1451: the receipts library and the invoices issued elsewhere the gallery reads; absent = both answer empty. */
+  documents?: { receipts: StubDocReceipt[]; elsewhere?: StubDocElsewhere[] };
   /** The issued invoices the owner's `invoicing` feature lets the accountant read; absent = the read answers 404. */
   invoices?: StubInvoice[];
   /** MUT-1408 (CLIENT_IDENTITY on): the accountant's number for this client and its tax identity as the desk row carries them; `idNumber` is the full number the digest lookup finds. */
   clientNumber?: number | null;
   identity?: { legalName: string | null; tradeName: string | null; businessType: string | null; companyNumber: string | null; idLast4: string | null; withholdingFileNumber: string | null; changedByClient?: string[] } | null;
   idNumber?: string;
+  /** MUT-1728: the grant's write level as the client rows publish it while ACCOUNTANT_WRITE is on; absent = the flag is off (read-only book as before). */
+  canWrite?: boolean;
   /** MUT-799: a firm client's payables as GET /v1/summaries/payables answers; absent = 409 (not a firm). */
   payables?: { currency: string; outstanding: string; overdue: string }[];
+  /** MUT-1730 (ACCOUNTANT_OFFICE on): the office customer this client is billed as and what it owes the office, as the desk row carries them. */
+  customerId?: string | null;
+  officeOwed?: { currency: string; balance: string }[] | null;
 }
 
 export const RANA: StubClient = { profileId: STUDIO, name: 'Studio', ownerName: 'Rana Haddad', status: 'active', entriesThisMonth: 23, lastActivityAt: ago(0), ownerEmail: 'rana@studio.example', invoicesSince: 4, receiptsSince: 23 };
@@ -146,8 +172,20 @@ export interface Logged {
 type InviteAnswer = 'ok' | 'gone' | 'mismatch' | 'already';
 type UnlockAnswer = 'ok' | 'wrong' | 'locked' | 'limit' | 'gone';
 
+/** MUT-1552 (ADR-512 d4): the person works in an accountant office; the desk rows carry `managerUserId`, the members route lists the team. */
+export interface StubOffice {
+  role: 'OWNER' | 'BOOKKEEPER';
+  members: Array<{ userId: string; name: string; role: 'OWNER' | 'BOOKKEEPER' }>;
+  /** Client profile id -> the manager's user id (absent / null: the partners). */
+  managers: Record<string, string | null>;
+}
+
 export interface ClientBooksOptions {
   signedIn?: boolean;
+  /** MUT-1552: turns the office desk on (see StubOffice). */
+  office?: StubOffice;
+  /** MUT-1551: ACCOUNTANT_OFFICE is on but the person has no office yet (`office: null` in /v1/me); PUT /v1/accountant-office sets one up. */
+  officeSetup?: boolean;
   clients?: StubClient[];
   /** MUT-783: each client's VAT state by profile id, which turns the feature on (absent: vat-periods answers 404). */
   vat?: Record<string, StubVat>;
@@ -180,6 +218,10 @@ export interface ClientBooksOptions {
   roles?: StubRoles;
   /** MUT-982/983/984: the accountant message routes (qa/support/messagesStub.ts); absent = the switch is off and they answer 404. */
   messages?: MessagesStub;
+  /** MUT-1712: the conversation routes (qa/support/conversationsStub.ts); pair with `features: ['accountant_threads']` and `businessProfile`. */
+  conversations?: ConversationsStub;
+  /** MUT-1712: the person's own profile is a Business one (the conversation door never shows on a Personal profile). */
+  businessProfile?: boolean;
   /** MUT-996 (epic MUT-989): the operator-granted features on /v1/me's `user.features` (`payroll` names the Payroll part and the desk's payslip column). */
   features?: string[];
   /** MUT-996: another stub's routes (qa/support/payrollApi.ts) answered before this one's; null = not theirs. */
@@ -193,6 +235,10 @@ export class ClientBooksApi {
   readonly log: Logged[] = [];
   signedIn: boolean;
   clients: StubClient[];
+  /** MUT-1552: the office's state; a manager write changes it, as the server would. */
+  office: StubOffice | null;
+  /** MUT-1551: the office's name once set up. */
+  officeName = 'Dar Accounting';
   revoked: boolean;
   /** MUT-768: null while the feature is off. A spec changes a state to play "the customer claimed meanwhile". */
   customers: StubCustomer[] | null;
@@ -216,6 +262,7 @@ export class ClientBooksApi {
     this.signedIn = options.signedIn ?? true;
     this.roles = { ...(options.roles ?? { business: false, accountant: true }) };
     this.clients = options.clients ?? [RANA, LINA];
+    this.office = options.office ? { ...options.office, managers: { ...options.office.managers } } : null;
     this.revoked = options.revoked ?? false;
     this.viewExpired = options.expireView ?? false;
     this.customers = options.customers ? options.customers.map((c) => ({ ...c })) : null;
@@ -229,7 +276,8 @@ export class ClientBooksApi {
   }
 
   private profiles(): StubProfile[] {
-    return [{ ...office(OFFICE_A, 'Sami Khoury'), type: 'PERSONAL' }];
+    const own: StubProfile = this.options.businessProfile ? office(OFFICE_A, 'Sami Khoury') : { ...office(OFFICE_A, 'Sami Khoury'), type: 'PERSONAL' };
+    return this.office ? [own, { ...office(OFFICE_PROFILE, this.officeName), firm: true, accountantOffice: true, role: this.office.role }] : [own];
   }
 
   private me(language: 'en' | 'ar') {
@@ -238,7 +286,9 @@ export class ClientBooksApi {
     return {
       ...base,
       user: { ...base.user, phone: this.ownPhone, ...(this.options.features ? { features: this.options.features } : {}) },
+      ...(this.office ? { office: { profileId: OFFICE_PROFILE, role: this.office.role } } : this.options.officeSetup ? { office: null } : {}),
       clients: this.clients.map((c) => this.clientRow(c)),
+      ...(this.options.conversations ? { accountantUnread: this.options.conversations.unreadByProfile() } : {}),
       ...(this.options.freeBooksUsed ? { clientBooks: { count: 3, freeLimit: 3, cap: this.planActive ? 50 : 3, readable: 3, plan } } : {}),
     };
   }
@@ -261,13 +311,14 @@ export class ClientBooksApi {
       invoicesSince: ended ? null : (c.invoicesSince ?? 0),
       receiptsSince: ended ? null : (c.receiptsSince ?? 0),
       receiptsCantClaim: ended ? null : (c.receiptsCantClaim ?? 0),
+      ...(c.customerId === undefined ? {} : { customerId: c.customerId, officeOwed: c.officeOwed ?? null }),
       ...(c.identity === undefined ? {} : { clientNumber: c.clientNumber ?? null, identity: c.identity === null ? null : { changedByClient: [], ...c.identity } }),
     };
   }
 
   private clientRow(c: StubClient) {
     const ended = c.status === 'ended';
-    return { profileId: c.profileId, name: c.name, ownerName: c.ownerName, sharedSince: ago(25), profileType: 'business', status: c.status, endedReason: ended ? 'revoked' : null, endedAt: ended ? ago(5) : null };
+    return { profileId: c.profileId, name: c.name, ownerName: c.ownerName, sharedSince: ago(25), profileType: 'business', status: c.status, endedReason: ended ? 'revoked' : null, endedAt: ended ? ago(5) : null, ...(c.canWrite === undefined ? {} : { canWrite: c.canWrite }) };
   }
 
   async open(page: Page, path: string, language: 'en' | 'ar' = 'en') {
@@ -328,6 +379,10 @@ export class ClientBooksApi {
       this.signedIn = true;
       return json(this.me(language));
     }
+    // MUT-1712: accountant-client conversations; 404 while no stub is mounted (ACCOUNTANT_THREADS off)
+    if (path.startsWith('/v1/threads') || path.startsWith('/v1/me/accountant-message-blocks') || path === '/v1/clients/threads' || /^\/v1\/clients\/[\w-]+\/threads/.test(path)) {
+      return this.options.conversations?.answer(method, path, url, body) ?? error(404, 'NOT_FOUND');
+    }
     // MUT-984: the email's mute page (public); 404 while no stub is mounted
     if (key === 'POST /v1/mail-preferences/accountant-messages') return this.options.messages ? this.options.messages.byLink(body) : error(404, 'NOT_FOUND');
     // MUT-982/983/984: accountant messages; 404 while no stub is mounted (ACCOUNTANT_MESSAGES off)
@@ -342,11 +397,35 @@ export class ClientBooksApi {
     if (path.startsWith('/v1/accountant/customers')) return this.customerRoute(method, path, body);
     // MUT-783: the desk's VAT periods
     if (path.startsWith('/v1/clients/') && path.includes('vat-period')) return this.vatRoute(method, path, body);
+    // MUT-1412, MUT-1631: the desk's client-number ranges; saved: true keeps the "keep or edit" row off the desk
+    if (key === 'GET /v1/clients/numbering') {
+      const ranges = { COMPANY: { start: 100, end: 199 }, LICENSED: { start: 200, end: 299 }, EXEMPT: { start: 300, end: 399 }, PARTNERSHIP: { start: 400, end: 499 }, NONPROFIT: { start: 500, end: 599 }, OTHER: { start: 600, end: 699 } };
+      return json({ ranges, saved: true, defaults: ranges });
+    }
     // The desk
+    if (this.options.officeSetup && key === 'PUT /v1/accountant-office') {
+      this.officeName = (body?.name as string | undefined) ?? 'Sami Khoury';
+      this.office = { role: 'OWNER', members: [{ userId: QA_USER_ID, name: 'Nour Haddad', role: 'OWNER' }], managers: {} };
+      return json({ office: { profileId: OFFICE_PROFILE, role: 'OWNER' } });
+    }
+    if (this.office && key === 'GET /v1/members') return json({ managedInMalafat: false, items: this.office.members.map((m) => ({ name: m.name, role: m.role, malafatRole: null, pending: false, you: m.userId === QA_USER_ID, kind: 'member', userId: m.userId })) });
+    const managerPath = /^\/v1\/clients\/([0-9a-f-]{36})\/manager$/.exec(path);
+    if (this.office && method === 'PUT' && managerPath) {
+      this.office.managers[managerPath[1]!] = (body?.managerUserId as string | null) ?? null;
+      return json({ profileId: managerPath[1], managerUserId: this.office.managers[managerPath[1]!] });
+    }
+    if (this.office && key === 'POST /v1/clients/manager-reassign') {
+      const { fromUserId, toUserId } = body as { fromUserId: string; toUserId: string | null };
+      const moved = Object.keys(this.office.managers).filter((id) => this.office!.managers[id] === fromUserId);
+      for (const id of moved) this.office.managers[id] = toUserId;
+      return json({ moved: moved.length });
+    }
     if (key === 'GET /v1/clients') {
       const asked = (this.log.at(-1) as { query?: URLSearchParams } | undefined)?.query?.get('idNumber');
-      const rows = asked ? this.clients.filter((c) => c.idNumber === asked) : this.clients;
-      return json({ items: rows.map((c) => this.deskRow(c)) });
+      const found = asked ? this.clients.filter((c) => c.idNumber === asked) : this.clients;
+      // MUT-1552: staff open only the clients they manage.
+      const rows = this.office?.role === 'BOOKKEEPER' ? found.filter((c) => this.office!.managers[c.profileId] === QA_USER_ID) : found;
+      return json({ items: rows.map((c) => ({ ...this.deskRow(c), ...(this.office ? { managerUserId: this.office.managers[c.profileId] ?? null } : {}) })) });
     }
     if (method === 'PATCH' && path.startsWith('/v1/clients/')) {
       const id = path.split('/').at(-1);
@@ -493,6 +572,19 @@ export class ClientBooksApi {
     if (this.revoked || !client || client.status === 'ended') {
       if (this.revoked && client) client.status = 'ended';
       return error(404, 'PROFILE_NOT_FOUND');
+    }
+    // MUT-1451: the documents gallery's three reads
+    if (key === 'GET /v1/receipts') {
+      const undated = url.searchParams.get('invoice') === 'none';
+      const rows = (client.documents?.receipts ?? []).filter((r) => (r.undated ?? false) === undated);
+      const items = rows.map((r) => ({ id: r.id, filename: r.filename, mimeType: r.mimeType, sizeBytes: 68, status: 'READY', receivedOn: thisMonthDay(r.day), invoiceOn: r.undated ? null : thisMonthDay(r.day), source: 'upload', filingStatus: r.unfiled ? 'TO_REVIEW' : 'FILED', hasThumbnail: false, expense: null, reading: 'done' }));
+      return json({ items, nextCursor: null, matchingCount: items.length });
+    }
+    if (key === 'GET /v1/issuing/external-invoices') {
+      return json({ items: (client.documents?.elsewhere ?? []).map((x) => ({ id: x.id, entryKind: 'OWED', entryId: x.id, number: x.number, documentDate: thisMonthDay(x.day), attachmentId: x.id, filename: `${x.number}.png`, mimeType: 'image/png', createdAt: ago(1), part: false, docType: null })) });
+    }
+    if (key.startsWith('GET ') && /^\/v1\/(receipts|issuing\/external-invoices)\/[^/]+\/(download|file)$/.test(url.pathname)) {
+      return json({ url: `${STORAGE}/receipts/rent.png?disposition=inline`, expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(), filename: 'file.png', mimeType: 'image/png' });
     }
     if (key === 'GET /v1/profile-entries') {
       const kinds = url.searchParams.getAll('kinds');

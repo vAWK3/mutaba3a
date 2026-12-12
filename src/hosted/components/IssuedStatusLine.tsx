@@ -5,14 +5,7 @@ import type { Currency } from '../api/client';
 import { formatDecimal } from '../format/DecimalAmount';
 import { formatDay } from '../format/dates';
 import type { StatusLine } from '../pages/views/issuedStatus';
-
-/** Arabic counts days in four forms (1, 2, 3-10, 11+); English and Hebrew use one and many. */
-function overdueKey(language: string, days: number): string {
-  if (days === 1) return 'overdueOne';
-  if (language === 'ar' && days === 2) return 'overdueTwo';
-  if (language === 'ar' && days >= 3 && days <= 10) return 'overdueFew';
-  return 'overdueMany';
-}
+import { stateLabel } from './stateLabel';
 
 /**
  * MUT-1589: one line under the document's title: the state chip, what is still owed, when it is due. `role="status"`
@@ -21,7 +14,7 @@ function overdueKey(language: string, days: number): string {
 export function IssuedStatusLine({ status, currency, changed = false, ref }: { status: StatusLine; currency: Currency; changed?: boolean; ref?: Ref<HTMLParagraphElement> }) {
   const { t, language } = useLanguage();
   const { chip, owed, due } = status;
-  const label = chip.key === 'OVERDUE' ? t(`hosted.issue.state.${overdueKey(language, chip.days ?? 1)}`, { days: String(chip.days) }) : t(`hosted.issue.state.${chip.key}`);
+  const label = stateLabel(t, language, chip);
   return (
     <p ref={ref} className={`hp-issued-line${changed ? ' hp-issued-line-changed' : ''}`} role="status" data-testid="issued-status-line">
       <Badge variant={chip.tone} size="sm" data-testid="issued-status">

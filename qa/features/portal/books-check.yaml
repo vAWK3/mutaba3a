@@ -17,6 +17,7 @@ paths:
   - src/hosted/data/booksCheckQueries.ts
   - src/hosted/data/booksCheckRules.ts
   - src/hosted/pages/check/ReviewMatch.tsx
+  - src/hosted/pages/check/PairCard.tsx
   - src/hosted/pages/check/reviewMatch.css
   - src/hosted/lib/booksCheckView.ts
 features:
@@ -123,3 +124,44 @@ features:
       - The chip says Changed since the check, Yes is gone and Check again asks for a new check
       - The review shows Matching expense found and On paid plans above today's form, with no expense and no question
       - See plans opens Billing
+  - id: window
+    title: The Books check period is chosen at the top and remembered; a finding 5 months old shows on 12 months only
+    tier: secondary
+    tickets: [MUT-1654]
+    paths:
+      - src/hosted/pages/check/BooksCheck.tsx
+      - src/hosted/data/booksCheckQueries.ts
+      - server/src/books-check/window.ts
+    steps:
+      - Open Expenses › Books check on a profile with a finding dated 5 months ago
+      - Pick Last 3 months, then Last 12 months
+      - Reload the page
+    expect:
+      - On Last 3 months the 5-month-old finding is not listed
+      - On Last 12 months it is listed
+      - After the reload Last 12 months is still the picked period, and Home's count has not moved
+  - id: r8-pair
+    title: The same file or purchase in two of my profiles is a pair card; Keep in the other profile deletes this copy, with Undo
+    tier: secondary
+    tickets: [MUT-1365]
+    steps:
+      - Open Books check on a profile whose Shufersal receipt is also in Personal
+      - Read the group In two profiles and the pair card
+      - Press Keep in Personal, then Undo
+      - Press Keep in Personal on a pair whose other copy is gone
+    expect:
+      - The group shows its count; the card has the grade, the cause Same file, this profile in full and Personal by name and kind only, with Keep in under each panel and Both are right under the card
+      - Keep in Personal sends keepIn other, the card collapses and the toast says Copy in this profile deleted with Undo
+      - Undo brings the pair back
+      - The row with the other copy gone says No longer applies and has no Keep in
+  - id: r8-both-right
+    title: Both are right dismisses the pair and a new check does not ask again
+    tier: secondary
+    tickets: [MUT-1365]
+    steps:
+      - Open Books check with a pair in two profiles
+      - Press Both are right
+      - Press Check again
+    expect:
+      - The card leaves, the toast says Dismissed with Undo
+      - A new check does not list the pair; Dismissed · 1 holds it for Restore

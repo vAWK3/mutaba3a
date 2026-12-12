@@ -1,7 +1,7 @@
 import { createRoute, OpenAPIHono, type z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { actorOf, lazyPostingOf, requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
-import { assertIsoDate, parseAmount, todayFor, validationError } from '../agreements/compose.js';
+import { boundedDate, parseAmount, todayFor, validationError } from '../agreements/compose.js';
 import { postDueItems } from '../agreements/posting.js';
 import { ApiError } from '../errors.js';
 import { accountSummaries, resolvePaymentAccount } from '../payment-accounts/compose.js';
@@ -13,7 +13,7 @@ import { notOwner } from '../personal-profile.js';
 import { formatMoney, type Currency } from '../money.js';
 import { checkCredit, splitCredit } from '../payments/credit.js';
 import { InsufficientCapacity, LockConflict } from '../repositories/memory.js';
-import type { AllocationRecord, LedgerStore, NewCheque, PaymentAccountSummary, PaymentMethod, PaymentRecord, ReceivableRecord } from '../repositories/ports.js';
+import type { AllocationRecord, CreditRecord, LedgerStore, NewCheque, PaymentAccountSummary, PaymentMethod, PaymentRecord, ReceivableRecord } from '../repositories/ports.js';
 import { chequeFromBody, type ChequeBody } from '../cheques/service.js';
 import { validateAllocations } from '../payments/allocate.js';
 import { splitsByEntry } from '../issuing/documents-due.js';
@@ -29,6 +29,7 @@ import {
   SettleReceivableRequestSchema,
   SettleReceivableResponseSchema,
 } from '../schemas.js';
+import { officeWriterField, officeWritersOf } from '../office-writes/writers.js';
 import { outstandingMinor, serializeAllocation, serializeCredit, serializePayment, serializeReceivable } from '../serializers.js';
 import { conflictResponse, encodeNextCursor, errorResponses, IdempotencyHeaderSchema, notFoundResponse, toPageRequest, validationResponse } from './shared.js';
 
@@ -360,7 +361,9 @@ export function receivableRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         },
         toPageRequest(q),
       );
-      return c.json({ items: page.items.map((r) => serializeReceivable(r, today)), nextCursor: encodeNextCursor(page.nextCursor) }, 200);
+      // MUT-1777: "Added by ‹office›" on the Owed an accountant's office recorded or amended.
+      const writers = await officeWritersOf(store, organization.id, 'receivable', page.items.map((r) => r.id));
+      return c.json({ items: page.items.map((r) => ({ ...serializeReceivable(r, today), ...officeWriterField(writers, r.id) })), nextCursor: encodeNextCursor(page.nextCursor) }, 200);
     },
   );
 
@@ -380,7 +383,8 @@ export function receivableRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const today = todayFor(organization, c.get('now')());
       const receivable = await store.receivables.getById(organization.id, c.req.valid('param').receivableId);
       if (!receivable) throw new ApiError('NOT_FOUND', 'No such receivable');
-      return c.json(serializeReceivable(receivable, today), 200);
+      const writers = await officeWritersOf(store, organization.id, 'receivable', [receivable.id]);
+      return c.json({ ...serializeReceivable(receivable, today), ...officeWriterField(writers, receivable.id) }, 200);
     },
   );
 
@@ -391,7 +395,7 @@ export function receivableRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/receivables/{receivableId}/credits',
       tags: ['Receivables'],
       summary: 'Credit a posted receivable without changing its posted figures',
-      description: 'Append-only. outstanding = gross − paid − credited; the credit’s VAT share is split at the receivable’s frozen rate and treatment. A credit beyond the outstanding is refused with 422 CREDIT_EXCEEDS_OUTSTANDING (what was paid is not refunded by a credit). This is the explicit adjustment the supplement safeguard, a waived-but-posted retainer month and the archive guard point to. MUT-453: a session or device session may credit on a profile the person owns (its creator or a co-owner; otherwise 403 READ_ONLY_PROFILE, reason NOT_OWNER), and only an amount owed a person recorded (origin ADJUSTMENT); any other is 404. A person’s effectiveDate is not after today nor more than ten years back (422 DATE_INVALID). MUT-712: on a Malafat firm the role decides (a Partner credits Owed, 403 READ_ONLY_PROFILE with details.role otherwise), whichever app recorded it, and an Owed an invoice stands on is 409 HAS_DOCUMENT; Malafat reaches it as the person with its delegated token.',
+      description: 'Append-only. outstanding = gross − paid − credited; the credit’s VAT share is split at the receivable’s frozen rate and treatment. A credit beyond the outstanding is refused with 422 CREDIT_EXCEEDS_OUTSTANDING (what was paid is not refunded by a credit). This is the explicit adjustment the supplement safeguard, a waived-but-posted retainer month and the archive guard point to. MUT-453: a session or device session may credit on a profile the person owns (its creator or a co-owner; otherwise 403 READ_ONLY_PROFILE, reason NOT_OWNER), and only an amount owed a person recorded (origin ADJUSTMENT); any other is 404. A person’s effectiveDate is not after today nor more than ten years back; an API key’s is within ten years either way (MUT-232) (422 DATE_INVALID, details.bound). MUT-712: on a Malafat firm the role decides (a Partner credits Owed, 403 READ_ONLY_PROFILE with details.role otherwise), whichever app recorded it, and an Owed an invoice stands on is 409 HAS_DOCUMENT; Malafat reaches it as the person with its delegated token.',
       security: [{ apiKey: [] }, { session: [] }, { deviceSession: [] }, { delegated: [] }],
       middleware: [requireScope('payments:write'), idempotent(store, 'receivables.credit')] as const,
       request: { params: ReceivableIdParamSchema, headers: IdempotencyHeaderSchema, body: jsonBody(CreditRequestSchema) },
@@ -420,8 +424,8 @@ export function receivableRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const currency = receivable.currency as Currency;
       const amountMinor = parseAmount(body.amount, currency);
       // MUT-453 (review fix): a person's credit is dated like any money they record (not after today, ten-year floor,
-      // ADR-086); Malafat's key keeps its own dating.
-      const effectiveDate = !body.effectiveDate ? today : actor.actorType === 'USER' ? pastMoneyDate(body.effectiveDate, today, 'effectiveDate') : assertIsoDate(body.effectiveDate, 'effectiveDate');
+      // ADR-086); Malafat's key is bounded to ten years either way (MUT-232).
+      const effectiveDate = !body.effectiveDate ? today : actor.actorType === 'USER' ? pastMoneyDate(body.effectiveDate, today, 'effectiveDate') : boundedDate(body.effectiveDate, today, 'effectiveDate');
       const check = checkCredit({ amountMinor, outstandingMinor: outstandingMinor(receivable), status: receivable.status });
       if (!check.ok) {
         throw validationError(check.reason, check.reason === 'CREDIT_EXCEEDS_OUTSTANDING' ? 'The credit exceeds what is outstanding on this receivable' : check.reason === 'RECEIVABLE_NOT_OPEN' ? 'Nothing is outstanding on this receivable' : 'amount must be positive', {
@@ -431,13 +435,16 @@ export function receivableRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const split = splitCredit({ amountMinor, treatment: receivable.vatTreatment, rateBasisPoints: receivable.vatRateBasisPoints });
       let result;
       try {
-        result = await store.receivables.credit(organization.id, receivable.id, { amountMinor: split.amountMinor, netMinor: split.netMinor, vatMinor: split.vatMinor, reason: body.reason, reasonCode: body.reasonCode ?? null, effectiveDate, requestId: c.get('requestId') }, now);
+        // MUT-456: the audit row commits with the credit, or neither does.
+        const auditFor = (r: { receivable: ReceivableRecord; credit: CreditRecord }) => [
+          { organizationId: organization.id, ...actor, action: 'receivable.credited', entityType: 'receivable', entityId: receivable.id, metadata: { creditId: r.credit.id, amount: body.amount, reason: body.reason, ...(body.reasonCode ? { reasonCode: body.reasonCode } : {}), settled: r.receivable.status === 'SETTLED' }, requestId: c.get('requestId') },
+        ];
+        result = await store.receivables.credit(organization.id, receivable.id, { amountMinor: split.amountMinor, netMinor: split.netMinor, vatMinor: split.vatMinor, reason: body.reason, reasonCode: body.reasonCode ?? null, effectiveDate, requestId: c.get('requestId') }, now, { auditFor });
       } catch (err) {
         if (err instanceof InsufficientCapacity) throw new ApiError('CONFLICT', 'The receivable changed while crediting; re-read and retry', { reason: 'VERSION_MISMATCH' });
         throw err;
       }
       if (!result) throw new ApiError('NOT_FOUND', 'No such receivable');
-      await store.audit.append({ organizationId: organization.id, ...actor, action: 'receivable.credited', entityType: 'receivable', entityId: receivable.id, metadata: { creditId: result.credit.id, amount: body.amount, reason: body.reason, ...(body.reasonCode ? { reasonCode: body.reasonCode } : {}), settled: result.receivable.status === 'SETTLED' }, requestId: c.get('requestId') });
       return c.json({ receivable: serializeReceivable(result.receivable, today), credit: serializeCredit(result.credit, currency) }, 201);
     },
   );

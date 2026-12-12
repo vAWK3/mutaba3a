@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { UniqueViolation } from '../memory.js';
-import type { CreateExpenseInput, LedgerStore, Organization } from '../ports.js';
+import type { CreateExpenseInput, LedgerStore, Organization, ReceiptDocumentKind } from '../ports.js';
 
 /** MUT-42 storage contract: expenses, expense categories and expense receipts on hosted profiles. */
 export function describeLedgerStoreExpensesContract(name: string, makeStore: () => Promise<LedgerStore>): void {
@@ -261,6 +261,35 @@ export function describeLedgerStoreExpensesContract(name: string, makeStore: () 
       expect((await store.expenseCategories.list(w.b.id, { includeArchived: true })).map((c) => c.name)).toEqual(['Mine']);
     });
 
+    it('MUT-1664: firstReadyByExpenseIds picks the receipt a row shows: proof of payment, then any other, a bill last; unread counts as other; scoped to the profile', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const billOnly = await store.expenses.create(w.expense(), at(0));
+      const mixed = await store.expenses.create(w.expense(), at(0));
+      const bare = await store.expenses.create(w.expense(), at(0));
+      const base = { organizationId: w.a.id, expenseId: null, filename: 'd.pdf', mimeType: 'application/pdf', sizeBytes: 10, receivedOn: '2026-10-11', uploadedByUserId: w.user.id, requestId: 'req' };
+      const file = async (expenseId: string, kind: ReceiptDocumentKind | null, n: number) => {
+        const r = await store.expenseReceipts.create(base, at(n));
+        const done = await store.expenseReceipts.complete(w.a.id, r.id, at(n));
+        if (kind) await store.expenseReceipts.setDocumentKind(w.a.id, r.id, done!.version, kind);
+        await store.expenseReceipts.fileOntoExpense({ organizationId: w.a.id, receiptId: r.id, expenseId, maxReceipts: 10 });
+        return r.id;
+      };
+      const bill = await file(billOnly.id, 'BILL', 1);
+      const mixedBill = await file(mixed.id, 'BILL', 2);
+      const unread = await file(mixed.id, null, 3);
+      const slip = await file(mixed.id, 'CARD_SLIP', 4);
+      const picked = await store.expenseReceipts.firstReadyByExpenseIds(w.a.id, [billOnly.id, mixed.id, bare.id]);
+      expect(picked.get(billOnly.id)).toEqual({ id: bill, kind: 'BILL' });
+      expect(picked.get(mixed.id)).toEqual({ id: slip, kind: 'CARD_SLIP' });
+      expect(picked.has(bare.id)).toBe(false);
+      await store.expenseReceipts.softDelete(w.a.id, slip, at(5));
+      expect((await store.expenseReceipts.firstReadyByExpenseIds(w.a.id, [mixed.id])).get(mixed.id)).toEqual({ id: unread, kind: null });
+      expect(mixedBill).not.toBe(unread);
+      expect((await store.expenseReceipts.firstReadyByExpenseIds(w.b.id, [billOnly.id])).size).toBe(0);
+      expect((await store.expenseReceipts.firstReadyByExpenseIds(w.a.id, [])).size).toBe(0);
+    });
+
     it('creates receipts pending and FILED, keys and completes them, lists READY ones per expense, soft-deletes one; deleting the expense unlinks READY ones and removes the rest', async () => {
       const store = await makeStore();
       const w = await world(store);
@@ -382,6 +411,24 @@ export function describeLedgerStoreExpensesContract(name: string, makeStore: () 
       expect(ok).toMatchObject({ kind: 'updated', record: { amountMinor: 23_400n, netMinor: 20_000n, vatMinor: 3_400n } });
       const cleared = await store.expenses.update(w.a.id, e.id, 2, { vatTreatment: null, vatRateBasisPoints: null, netMinor: null, vatMinor: null, allocationNumber: null }, at(4));
       expect(cleared).toMatchObject({ kind: 'updated', record: { vatTreatment: null, netMinor: null } });
+    });
+
+    // MUT-1390: the person's own vendor filings per profile, the profile suggestion's only input.
+    it('lists the profiles a person filed a vendor in, by name key: only their own, live, recent filings', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const { user: other } = await store.users.create({ email: `o-${unique()}@firm.ps`, displayName: 'Other', passwordHash: 'x', locale: 'en', organizationId: w.a.id, personal: { name: 'Personal', slug: `personal-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at: at(0) });
+      const key = 'carmel print';
+      const link = async (organizationId: string, name: string) => (await store.vendors.resolve({ organizationId, name }, at(0)))!;
+      const inA = await link(w.a.id, 'Carmel Print');
+      const inB = await link(w.b.id, 'Carmel Print');
+      const old = await link(w.a.id, 'Old Vendor');
+      await store.expenses.create(w.expense({ organizationId: w.a.id, vendor: 'Carmel Print', vendorId: inA.id }), at(1));
+      await store.expenses.create(w.expense({ organizationId: w.b.id, vendor: 'Carmel Print', vendorId: inB.id, createdByUserId: other.id }), at(2));
+      await store.expenses.create(w.expense({ organizationId: w.a.id, vendor: 'Old Vendor', vendorId: old.id, occurredOn: '2020-01-01' }), at(3));
+      const found = await store.expenses.vendorFilingsBy({ userId: w.user.id, profileIds: [w.a.id, w.b.id], vendorKeys: [key, 'old vendor'], since: '2025-01-01' });
+      expect(found).toEqual([{ profileId: w.a.id, vendorKey: key }]);
+      expect(await store.expenses.vendorFilingsBy({ userId: w.user.id, profileIds: [], vendorKeys: [key], since: '2025-01-01' })).toEqual([]);
     });
   });
 }

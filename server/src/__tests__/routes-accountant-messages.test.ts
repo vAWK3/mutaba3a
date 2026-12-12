@@ -286,7 +286,8 @@ describe('delivery per client', () => {
     const row = (i: number) => rows.find((r: Loose) => r.profileId === d.books[i])!;
     expect(row(0).deliveries.map((x: Loose) => `${x.channel} ${x.status} ${x.reason}`)).toEqual(['app SENT null', 'push SENT null', 'email SKIPPED HAS_PUSH']);
     expect(row(1).deliveries.map((x: Loose) => `${x.channel} ${x.status} ${x.reason}`)).toEqual(['app SENT null', 'push SKIPPED NO_DEVICE', 'email SENT null']);
-    expect(row(2).deliveries.map((x: Loose) => `${x.channel} ${x.status} ${x.reason}`)).toEqual(['app SENT null', 'push SKIPPED NO_DEVICE', 'email SKIPPED MUTED']);
+    // MUT-1712: a mute stops push too.
+    expect(row(2).deliveries.map((x: Loose) => `${x.channel} ${x.status} ${x.reason}`)).toEqual(['app SENT null', 'push SKIPPED MUTED', 'email SKIPPED MUTED']);
 
     // The lock screen: the deck line and the message id, never the text or a name.
     expect(d.sender.deliveries).toHaveLength(1);

@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 import { RECEIVABLE_NUMBER_PREFIX, receivableCounterKey } from '../payments/numbering.js';
 import type {
   AgreementRecord,
@@ -28,6 +28,7 @@ import type {
   ScanState,
   ReceivableRecord,
   RecordsExportRepository,
+  RecordsExportSnapshot,
   RetainerChargeRecord,
   RetainerVersionRecord,
   SupplementRecord,
@@ -55,7 +56,7 @@ const AGREEMENT = cols<AgreementRecord>()({
   vatRateBasisPoints: true, amountMinor: true, netMinor: true, vatMinor: true, grossMinor: true, agreementDate: true, description: true, paymentTerms: true,
   startMonth: true, billingDay: true, endMonth: true, finalMonth: true, cancelEffectiveMonth: true, cancelEffectiveDate: true, cancelledAt: true,
   commissionRateBasisPoints: true, upfrontTreatment: true, outcome: true, outcomeDate: true, outcomeNote: true, outcomeRecordedAt: true, awardedAmountMinor: true,
-  version: true, createdAt: true, updatedAt: true,
+  intervalMonths: true, officeClientId: true, version: true, createdAt: true, updatedAt: true,
 });
 const INSTALLMENT = cols<InstallmentRecord>()({
   id: true, organizationId: true, agreementId: true, position: true, label: true, amountMinor: true, netMinor: true, vatMinor: true, grossMinor: true,
@@ -139,7 +140,7 @@ const VENDOR = cols<VendorRecord>()({
 const REFUND = { id: true, organizationId: true, customerId: true, currency: true, amountMinor: true, refundedOn: true, method: true, reference: true, issuedDocumentId: true, requestId: true, createdByUserId: true, createdAt: true, sources: { select: { paymentId: true, amountMinor: true }, orderBy: { paymentId: 'asc' } } } as unknown as Record<string, true>;
 // MUT-1472: a card or bank account, last 4 digits only; MUT-1606 (ADR-488): the printed account's full transfer details.
 const PAYMENT_ACCOUNT = cols<PaymentAccountRecord>()({
-  id: true, organizationId: true, kind: true, label: true, tail: true, bankCode: true, currency: true, isDefault: true, archivedAt: true, createdByUserId: true, version: true, createdAt: true, updatedAt: true,
+  id: true, organizationId: true, kind: true, label: true, issuer: true, tail: true, bankCode: true, currency: true, isDefault: true, archivedAt: true, createdByUserId: true, version: true, createdAt: true, updatedAt: true,
   bankName: true, branchCode: true, accountNumber: true, holderName: true, iban: true, onDocuments: true,
 });
 // MUT-1443 (ADR-493): a cheque on its payment, whole (the receipt and the uniform file print its account).
@@ -232,6 +233,7 @@ export function prismaRecordsExport(client: () => PrismaClient): RecordsExportRe
   }
 
   return {
+    snapshot: () => openExportSnapshot(client()),
     profilePage: async <F extends ProfileExportField>(organizationId: string, field: F, afterKey: string | null, limit: number): Promise<ExportPage<ProfileExportRecords[F]>> => {
       if (field === 'counters') return (await counterPage(organizationId, afterKey, limit)) as ExportPage<ProfileExportRecords[F]>;
       if (field === 'groupMarks') return (await groupMarkPage(organizationId, afterKey, limit)) as ExportPage<ProfileExportRecords[F]>;
@@ -242,6 +244,56 @@ export function prismaRecordsExport(client: () => PrismaClient): RecordsExportRe
     findExportableReceipt: async (organizationId, id) => {
       const row = await client().expenseReceipt.findFirst({ where: { id, organizationId, status: 'READY', deletedAt: null }, select: { storageKey: true, mimeType: true, sizeBytes: true, objectGeneration: true, scanStatus: true } });
       return row && row.storageKey ? row : null;
+    },
+  };
+}
+
+/**
+ * MUT-908: an export holds one read-only REPEATABLE READ transaction for its whole download, so every page sees the
+ * same committed state. The timeout bounds a stalled download (the stream then fails and the connection returns);
+ * at most `EXPORT_SNAPSHOTS_PER_INSTANCE` are open at once, so exports never take more of the pool than that.
+ */
+export const EXPORT_SNAPSHOT_TIMEOUT_MS = 10 * 60_000;
+export const EXPORT_SNAPSHOTS_PER_INSTANCE = 2;
+let openSnapshots = 0;
+const snapshotWaiters: Array<() => void> = [];
+
+async function takeSnapshotSlot(): Promise<() => void> {
+  while (openSnapshots >= EXPORT_SNAPSHOTS_PER_INSTANCE) await new Promise<void>((resolve) => snapshotWaiters.push(resolve));
+  openSnapshots += 1;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    openSnapshots -= 1;
+    snapshotWaiters.shift()?.();
+  };
+}
+
+async function openExportSnapshot(prisma: PrismaClient): Promise<RecordsExportSnapshot> {
+  const release = await takeSnapshotSlot();
+  let finish!: () => void;
+  const done = new Promise<void>((resolve) => (finish = resolve));
+  let opened!: (tx: Prisma.TransactionClient) => void;
+  const ready = new Promise<Prisma.TransactionClient>((resolve) => (opened = resolve));
+  const transaction = prisma
+    .$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SET TRANSACTION READ ONLY`;
+        // Postgres takes the REPEATABLE READ snapshot at the first query, not at BEGIN: take it now, at the export's start.
+        await tx.$queryRaw`SELECT 1`;
+        opened(tx);
+        await done;
+      },
+      { isolationLevel: 'RepeatableRead', timeout: EXPORT_SNAPSHOT_TIMEOUT_MS },
+    )
+    .finally(release);
+  const tx = await Promise.race([ready, transaction.then(() => { throw new Error('records export snapshot ended before it opened'); })]);
+  return {
+    pages: prismaRecordsExport(() => tx as unknown as PrismaClient),
+    close: async () => {
+      finish();
+      await transaction.catch(() => undefined);
     },
   };
 }

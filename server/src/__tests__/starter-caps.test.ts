@@ -12,7 +12,7 @@ import { ADMIN, businessOf, idem, issuingHarness, json, person, read, type Accou
  * document is never refused (Basel 2026-11-25). Nothing is refused with STARTER_PLAN off.
  */
 
-const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth' };
+const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' };
 const FILE = { filename: 'cafe.jpg', mimeType: 'image/jpeg', sizeBytes: 2048 };
 
 function starterHarness(options: { starter?: boolean; planCheckout?: boolean } = {}) {
@@ -219,6 +219,19 @@ describe('scans: 12 a month on Starter, counted when the upload finishes', () =>
 
 describe('businesses: one beside the personal profile on Starter', () => {
   const business = (name: string, extra: Record<string, unknown> = {}) => json({ name, type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', ...extra });
+
+  it('MUT-1722: a Malafat-connected business never counts toward the person’s businesses', async () => {
+    const h = starterHarness();
+    const who = await person(h);
+    const first = await h.app.request('/v1/profiles', { ...business('Malafat books'), headers: { ...(business('Malafat books').headers as Record<string, string>), ...who.auth, ...idem() } });
+    expect(first.status).toBe(201);
+    const malafatId = (await read(first)).id as string;
+    await h.store.integrations.connect({ organizationId: malafatId, provider: 'MALAFAT', externalTenantId: `t-1722-${malafatId}`, displayName: 'Firm', connectedByApiKeyId: 'key-mut1722', at: h.now() });
+    const own = await h.app.request('/v1/profiles', { ...business('Own'), headers: { ...(business('Own').headers as Record<string, string>), ...who.auth, ...idem() } });
+    expect(own.status).toBe(201);
+    const third = await h.app.request('/v1/profiles', { ...business('Third'), headers: { ...(business('Third').headers as Record<string, string>), ...who.auth, ...idem() } });
+    expect((await read(third)).error).toMatchObject({ code: 'PLAN_LIMIT', details: { limit: 'businesses', cap: 1, used: 1 } });
+  });
 
   it('a second business is 409 PLAN_LIMIT (businesses); a carried-over one is created', async () => {
     const h = starterHarness();

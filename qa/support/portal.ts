@@ -45,13 +45,15 @@ export interface StubProfile {
   type: 'BUSINESS' | 'PERSONAL' | null;
   owned: boolean;
   writerOfRecord: 'MALAFAT' | null;
-  /** MUT-300: firm features on (the caller is OWNER unless `role` says otherwise); off when absent. */
+  /** MUT-300, MUT-960: a team (the caller is OWNER unless `role` says otherwise); off when absent. */
   firm?: boolean;
+  /** MUT-1551: the profile is an accountant office (`accountantOffice` on the profile). */
+  accountantOffice?: boolean;
   role?: 'OWNER' | 'BOOKKEEPER' | 'SUBMITTER';
+  /** MUT-727: Malafat names the firm's members (`managedInMalafat` on the profile); with FakeApi's `malafatIssuing`, its invoicing setup is managed there. */
+  managedInMalafat?: boolean;
   /** MUT-712: the person's money role on a Malafat firm: what /v1/me publishes. Default SUBMITTER (expenses only). */
   moneyRole?: 'PARTNER' | 'BOOKKEEPER' | 'SUBMITTER';
-  /** MUT-300: the owner's pending request for firm features. */
-  firmRequestedAt?: string | null;
   /** MUT-373: who owns it, creator first; an owned profile defaults to the signed-in person alone. */
   owners?: StubOwner[];
   /** MUT-1099: the profile's owner invitations (OWNER_INVITES on); absent = off (`ownerInvites: null`). */
@@ -60,6 +62,8 @@ export interface StubProfile {
   ownerLimit?: number;
   /** MUT-373: the person's built-in personal profile. */
   personalDefault?: boolean;
+  /** MUT-846: the creator's plan is ending (a co-owned profile, /v1/me `coverageEnding`); absent while covered. */
+  coverageEnding?: { reason: 'closing' | 'cancelling' | 'lapsing'; endsAt: string };
   /** MUT-358/362: the profile's billing entitlement as /v1/me reports it; absent = the field is left out. */
   billing?: { state: 'ACTIVE' | 'GRACE' | 'READ_ONLY' | 'LOCKED'; source: 'MALAFAT' | 'OPERATOR' | 'STRIPE' | 'TRIAL' | 'NONE'; tier: 'SOLO' | 'BUSINESS' | 'FIRM' | 'FREELANCER' | null; until: string | null };
   /** MUT-646/MUT-788: the profile has an issuer logo (/v1/me `hasLogo`); FakeApi (`invoicing` on) serves the picture. */
@@ -98,6 +102,7 @@ export function hostedProfile(p: StubProfile) {
   return {
     id: p.id,
     name: p.name,
+    ...(p.coverageEnding ? { coverageEnding: p.coverageEnding } : {}),
     source: 'hosted',
     defaultCurrency: 'ILS',
     timezone: 'Asia/Jerusalem',
@@ -126,11 +131,16 @@ export function hostedProfile(p: StubProfile) {
     ownerLimit: p.ownerLimit ?? 3,
     type: p.type,
     version: 1,
+    // MUT-960: `firm` repeats `team`; the books-grade fields follow the type (`business`), as the server says.
     firm: p.firm ?? false,
+    managedInMalafat: p.managedInMalafat ?? false,
+    team: p.firm ?? false,
+    business: !(p.personalDefault ?? false) && p.type !== 'PERSONAL',
+    ...(p.accountantOffice ? { accountantOffice: true } : {}),
     role: p.firm ? (p.role ?? 'OWNER') : null,
     requireApproval: Boolean(p.firm && p.requireApproval),
     closedThroughMonth: p.closedThroughMonth ?? null,
-    firmRequestedAt: p.owned ? (p.firmRequestedAt ?? null) : null,
+    firmRequestedAt: null,
     ...(p.billing ? { billing: p.billing } : {}),
     ...(p.hasLogo ? { hasLogo: true } : {}),
     issuesInvoicesElsewhere: p.type === 'BUSINESS' && p.issuesInvoicesElsewhere === true,
