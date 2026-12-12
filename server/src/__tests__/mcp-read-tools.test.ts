@@ -387,11 +387,11 @@ describe('a profile LOCKED by billing (review D2)', () => {
     const { bearer } = await connect(h, p);
     await h.store.billing.setTrialStart(p.userId, new Date(h.now().getTime() - 3 * 86_400_000));
     await expense(h, p, p.personalId, { amount: '45.90' });
-    // Day 20 of the trial: read-only, still readable by the agent.
-    await h.store.billing.setTrialStart(p.userId, new Date(h.now().getTime() - 20 * 86_400_000));
+    // Day 35 (past the 30-day trial, MUT-1721): read-only, still readable by the agent.
+    await h.store.billing.setTrialStart(p.userId, new Date(h.now().getTime() - 35 * 86_400_000));
     expect((await tool(h, bearer, 'find_similar_expenses', { amount: '45.90', currency: 'ILS', date: '2026-10-20' })).items).toHaveLength(1);
-    // Day 31: locked.
-    await h.store.billing.setTrialStart(p.userId, new Date(h.now().getTime() - 31 * 86_400_000));
+    // Day 50 (past the lock at day 46): locked.
+    await h.store.billing.setTrialStart(p.userId, new Date(h.now().getTime() - 50 * 86_400_000));
     expect(await toolError(h, bearer, 'list_categories', { profileId: p.personalId })).toContain('SUBSCRIPTION_LAPSED');
     expect((await tool(h, bearer, 'find_similar_expenses', { amount: '45.90', currency: 'ILS', date: '2026-10-20' })).items).toEqual([]);
     // Every profile locked: the inbox follows, as the app's own inbox does (re-review finding 2).

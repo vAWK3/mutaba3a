@@ -97,6 +97,18 @@ const EXPENSE_OPERATIONS = [
   'POST /v1/cheque-bundles',
   // MUT-1478: a cheque photo read for the person to confirm.
   'POST /v1/cheques/read',
+  // MUT-1443: photographed cheques waiting to be confirmed or dismissed.
+  'GET /v1/cheques/to-confirm',
+  'POST /v1/cheques/to-confirm/{intakeId}/confirm',
+  'POST /v1/cheques/to-confirm/{intakeId}/dismiss',
+  // Supplier credit notes: their own document kind, applied to bills.
+  'GET /v1/supplier-credits',
+  'GET /v1/supplier-credits/suggest',
+  'GET /v1/supplier-credits/{creditId}',
+  'POST /v1/supplier-credits',
+  'POST /v1/supplier-credits/{creditId}/applications',
+  'POST /v1/supplier-credits/{creditId}/applications/{applicationId}/reverse',
+  'POST /v1/supplier-credits/{creditId}/keep',
 ];
 
 /** MUT-65: personal-profile income capture — session-only (Malafat has its own richer payment/allocation routes). */
@@ -857,6 +869,8 @@ beforeAll(async () => {
   app = createApp({
     // MUT-1443: cheques mounted, so their routes are walked too.
     cheques: true,
+    // MUT-1800: supplier credits mounted, so their routes are walked too (dark they answer 404 before authentication).
+    supplierCredits: true,
     store: new MemoryLedgerStore(),
     logger: pino({ level: 'silent' }),
     rateLimiter: new SlidingWindowRateLimiter(1_000_000),
