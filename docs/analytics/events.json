@@ -1,5 +1,5 @@
 {
-  "version": "2.137.0",
+  "version": "2.138.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -771,7 +771,7 @@
       "description": "MUT-575: a period's report or receipts were downloaded; sent after the MUT-314 download answers 200. Never the profile or a date.",
       "properties": {
         "place": { "type": "enum", "values": ["owner", "client_books", "link_page"], "description": "owner = the owner's own profile; client_books = an accountant's client; link_page = a share link's visitor. Named place because surface is a shared property." },
-        "file": { "type": "enum", "values": ["report", "receipts"], "description": "report = the period's report; receipts = its receipts archive." },
+        "file": { "type": "enum", "values": ["report", "receipts", "vat-detailed"], "description": "report = the period's report; receipts = its receipts archive; vat-detailed = the detailed VAT report (PCN874) of a VAT period (MUT-1323, contract 2.138.0; owner and client_books only)." },
         "months": { "type": "integer", "description": "How many calendar months the period spans, 1 to 24." }
       }
     },

@@ -116,7 +116,11 @@ export type ShareLinkEntriesRequest = Schemas['ShareLinkEntriesRequest'];
 /** MUT-562 (MUT-314's routes): a period download's ticket, minted per file, posted to the stream by a form. */
 export type PeriodDownloadTicket = Schemas['PeriodDownloadTicket'];
 /** The downloads the portal offers; MUT-1170's `documents` zip comes to the portal with MUT-1173. */
-export type PeriodDownloadType = Exclude<PeriodDownloadTicket['type'], 'documents'>;
+export type PeriodDownloadType = Exclude<PeriodDownloadTicket['type'], 'documents' | 'vat-detailed'>;
+/** MUT-1323: a profile's downloads: the period's files, and the detailed VAT report (PCN874) of one VAT period (never a link's). */
+export type ProfileDownloadType = PeriodDownloadType | 'vat-detailed';
+/** MUT-1323: the latest ended VAT period whose detailed VAT report may be downloaded (period status, the desk). */
+export type VatDetailedPeriod = Schemas['VatDetailedPeriod'];
 /**
  * MUT-562 (MUT-565's contract, ADR-251, not merged here yet): read defensively, so every Accountant-plan surface shows
  * only when the server sends these fields. They become generated types when MUT-565 merges.
@@ -1915,7 +1919,7 @@ export const api = {
     ),
   // MUT-314 (ADR-248): a period download's ticket for a profile (the owner's, MUT-561; a client's, MUT-562); the form
   // POST to the stream is data/periodDownload.ts's.
-  periodDownloadTicket: (profileId: string, query: { type: PeriodDownloadType; from: string; to: string; lang?: Language; asOf?: string }) =>
+  periodDownloadTicket: (profileId: string, query: { type: ProfileDownloadType; from: string; to: string; lang?: Language; asOf?: string }) =>
     request<PeriodDownloadTicket>('GET', '/v1/period-downloads/ticket', { profileId, query }),
   shareLinkDownloadTicket: (body: { viewerToken: string; type: PeriodDownloadType; lang?: Language; asOf?: string }) =>
     request<PeriodDownloadTicket>('POST', '/v1/share-links/download-ticket', { body }),

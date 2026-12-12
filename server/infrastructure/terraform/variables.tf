@@ -832,6 +832,12 @@ variable "vat_period_reminders" {
   default     = false
 }
 
+variable "vat_detailed_report" {
+  description = "MUT-1323: sets VAT_DETAILED_REPORT=true: an Israeli licensed dealer or company that issues in MTB3A (its owners, bookkeepers and accountants) downloads the detailed VAT report (PCN874) of an ended VAT period. false (default) = never offered, the type refused. Turn on only after the Tax Authority's PCN874 checker accepts docs/operations/tax-authority/pcn874/fixture/PCN874.TXT (AC6)."
+  type        = bool
+  default     = false
+}
+
 variable "accountant_messages" {
   description = "MUT-980/981 (epic MUT-977): sets ACCOUNTANT_MESSAGES=true: accountants write message templates, preview them, and send or schedule them to client books (app, push, email); clients read and mute them; adds the every-minute dispatch job (POST /jobs/v1/accountant-messages/dispatch). false (default) = every route and the job answer 404. Needs the MUT-980 and MUT-981 migrations applied first. Basel signs off the starter copy (MUT-979) and the cadence and caps (MUT-977) before this is turned on."
   type        = bool

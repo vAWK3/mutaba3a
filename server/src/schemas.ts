@@ -7394,9 +7394,9 @@ export const OAuthGrantListSchema = z
 
 // ---- MUT-314 (ADR-248): period downloads ------------------------------------------
 
-const downloadType = z.enum(['report', 'receipts', 'documents']).openapi({
+const downloadType = z.enum(['report', 'receipts', 'documents', 'vat-detailed']).openapi({
   description:
-    '`report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv. `documents` (since 1.284.0, MUT-1170): `receipts/` as the receipts zip, `issued/` (the issued documents\' signed PDFs, `<type>-<number>.pdf` in the download\'s language) and one index.csv with Kind (receipt / issued), Status (ok / missing) and Original or copy columns. Clients skip a type they don\'t know.',
+    '`report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv. `documents` (since 1.284.0, MUT-1170): `receipts/` as the receipts zip, `issued/` (the issued documents\' signed PDFs, `<type>-<number>.pdf` in the download\'s language) and one index.csv with Kind (receipt / issued), Status (ok / missing) and Original or copy columns. `vat-detailed` (since 1.417.0, MUT-1323): the detailed VAT report (PCN874, `PCN874-<vat id>-<YYYYMM>.txt`) of the one VAT period whose months are `from`…`to`. Clients skip a type they don\'t know.',
 });
 /** MUT-1170: a share link's download is never `documents` (its visitor doesn't see issued documents). */
 const linkDownloadType = z.enum(['report', 'receipts']).openapi({ description: '`report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv.' });
@@ -7428,6 +7428,15 @@ export const PeriodDownloadTicketSchema = z
         issued: z.number().int().openapi({ description: 'Since 1.284.0 (MUT-1170): the issued documents a documents zip holds; 0 for someone who can\'t read them or a profile that doesn\'t issue.' }),
       })
       .openapi({ description: 'What the period holds, as of `asOf`.' }),
+    vatDetailed: z
+      .object({
+        period: z.string().openapi({ description: 'The VAT period key, e.g. `2026-B5` (September and October 2026).', example: '2026-B5' }),
+        sales: z.number().int().openapi({ description: 'Sales lines (tax invoices, invoice-receipts and credit notes dated in the period).' }),
+        inputs: z.number().int().openapi({ description: 'Input lines (approved expenses with VAT and the supplier\'s VAT number).' }),
+        excluded: z.number().int().openapi({ description: 'Expenses with VAT left out: no supplier VAT number, or not in shekels.' }),
+      })
+      .optional()
+      .openapi({ description: 'Since 1.417.0 (MUT-1323): `type=vat-detailed` only, what the file holds.' }),
   })
   .openapi('PeriodDownloadTicket');
 
@@ -8619,6 +8628,15 @@ export const ReviewVatPeriodRequestSchema = z
 /** MUT-614: how many of a client's expenses in a period lack a receipt: the default of Ask for missing receipts. */
 export const MissingReceiptsSchema = z.object({ count: z.number().int() }).openapi('MissingReceipts');
 
+/** MUT-1323: the latest ended VAT period whose detailed VAT report (PCN874) may be downloaded, as the period download's months. */
+export const VatDetailedPeriodSchema = z
+  .object({
+    key: z.string().openapi({ example: '2026-B5' }),
+    from: z.string().openapi({ description: 'First month, YYYY-MM: pass as `from` with `type=vat-detailed` to GET /v1/period-downloads/ticket.', example: '2026-09' }),
+    to: z.string().openapi({ description: 'Last month, YYYY-MM.', example: '2026-10' }),
+  })
+  .openapi('VatDetailedPeriod', { description: 'Null when not offered: VAT_DETAILED_REPORT off, not an Israeli licensed dealer or company issuing in MTB3A, or no ended period.' });
+
 export const ClientVatPeriodsResponseSchema = z
   .object({
     items: z.array(
@@ -8633,6 +8651,7 @@ export const ClientVatPeriodsResponseSchema = z
         /** MUT-603: the owner's records day of the month after a period (1..28); null = 15. Additive since 1.244.0-mut603. */
         recordsDueDay: z.number().int().min(1).max(28).nullable(),
         period: VatPeriodViewSchema.nullable(),
+        vatDetailed: VatDetailedPeriodSchema.nullable().optional().openapi({ description: 'MUT-1323: the latest ended period whose detailed VAT report (PCN874) you may download for this client. Additive since 1.417.0-mut1323.' }),
       }),
     ),
   })
@@ -8773,6 +8792,7 @@ export const PeriodStatusResponseSchema = z
       .nullable()
       .optional()
       .openapi({ description: 'MUT-1443 AC 7: while CHEQUES is on; null otherwise. Since 1.353.0-mut1443.' }),
+    vatDetailed: VatDetailedPeriodSchema.nullable().optional().openapi({ description: 'MUT-1323: the latest ended period whose detailed VAT report (PCN874) may be downloaded. Additive since 1.417.0-mut1323.' }),
   })
   .openapi('PeriodStatusResponse');
 

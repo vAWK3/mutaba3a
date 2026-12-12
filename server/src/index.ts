@@ -363,6 +363,7 @@ const app = createApp({
   accountantTrials: config.ACCOUNTANT_TRIALS ? { pilotEndsAt: trialPilotEndsAtOf(config.ACCOUNTANT_TRIAL_PILOT_ENDS_AT), cohort: config.ACCOUNTANT_TRIAL_COHORT } : null,
   push: pushService,
   vatPeriodReminders: config.VAT_PERIOD_REMINDERS,
+  vatDetailedReport: config.VAT_DETAILED_REPORT,
   accountantMessages: config.ACCOUNTANT_MESSAGES,
   accountantThreads: config.ACCOUNTANT_THREADS,
   accountantOffice: config.ACCOUNTANT_OFFICE,

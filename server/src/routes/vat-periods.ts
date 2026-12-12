@@ -26,7 +26,12 @@ import {
   VatPeriodViewSchema,
 } from '../schemas.js';
 import { VAT_PERIOD_POLICY } from '../vat-periods/run.js';
-import { vatPackFor } from '../vat-periods/pack.js';
+import { effectiveKind, vatPackFor } from '../vat-periods/pack.js';
+import { latestVatDetailed, type VatDetailedMonths } from '../vat-periods/detailed-report.js';
+import { todayIn } from '../dates.js';
+
+/** MUT-782: moved to vat-periods/pack.ts (MUT-1323: the core's detailed VAT report reads it too); kept here for its callers. */
+export { effectiveKind };
 import type { VatPeriodKind } from '../vat-periods/types.js';
 import type { z } from '@hono/zod-openapi';
 
@@ -88,11 +93,6 @@ export function periodView(record: VatPeriodRecord, country: string | null): Vie
   };
 }
 
-/** What a client files: the accountant's choice, else its business type's default, else none. */
-export function effectiveKind(view: Pick<VatClientView, 'chosenKind' | 'dealerType' | 'country'>): VatPeriodKind {
-  if (view.chosenKind !== null) return view.chosenKind;
-  return view.dealerType === null ? 'NONE' : vatPackFor(view.country).vat.periods.defaultKind(view.dealerType);
-}
 
 function audit(organizationId: string, actorId: string, action: string, periodKey: string | null, extra: Record<string, string> = {}, requestId: string | null = null): AuditEventInput {
   return { organizationId, actorType: 'USER', actorId, action, entityType: 'vat_period', entityId: null, metadata: { ...(periodKey ? { periodKey } : {}), ...extra }, requestId };
@@ -102,7 +102,7 @@ function audit(organizationId: string, actorId: string, action: string, periodKe
  * `store` is the one routes get (beneath the principal guard for the caller's own acts); `baseStore` is the store under
  * every guard, which the plan check reads (`countActiveBefore` is operator-only), as authenticate() does.
  */
-export function vatPeriodRoutes(options: { store: LedgerStore; baseStore: LedgerStore; eventPush?: EventPush; accountantPlan?: AccountantPlanConfig; mail?: { mailer: Mailer; logger: Logger; settings: SessionSettings } }): OpenAPIHono<AppEnv> {
+export function vatPeriodRoutes(options: { store: LedgerStore; baseStore: LedgerStore; eventPush?: EventPush; accountantPlan?: AccountantPlanConfig; mail?: { mailer: Mailer; logger: Logger; settings: SessionSettings }; vatDetailed?: boolean }): OpenAPIHono<AppEnv> {
   const { store, baseStore } = options;
   const eventPush = options.eventPush ?? NO_EVENT_PUSH;
   const todayKey = (at: Date) => at.toISOString().slice(0, 10);
@@ -113,6 +113,22 @@ export function vatPeriodRoutes(options: { store: LedgerStore; baseStore: Ledger
    * The accountant's ACTIVE grant on the profile, and readable under the Accountant plan (ADR-251: a client past the free
    * ones of a lapsed accountant is 402, as on every profile-scoped read); anything else is one 404, as if it did not exist.
    */
+  /**
+   * MUT-1323: each client's latest ended period whose detailed VAT report the accountant may download. The VAT view
+   * already carries the issuer's country and business type; the profiles come in one read, so the desk stays a fixed
+   * number of queries however many clients (ADR-343 d10).
+   */
+  async function vatDetailedOfClients(profileIds: readonly string[], views: Map<string, VatClientView>, now: Date): Promise<Map<string, VatDetailedMonths | null>> {
+    const organizations = profileIds.length > 0 ? await store.organizations.getByIds(profileIds) : [];
+    return new Map(
+      organizations.map((organization) => {
+        const view = views.get(organization.id);
+        const issuer = view?.country && view.dealerType ? { country: view.country, dealerType: view.dealerType } : null;
+        return [organization.id, view ? latestVatDetailed({ organization, issuer, kind: effectiveKind(view) }, todayIn(organization.timezone, now)) : null] as const;
+      }),
+    );
+  }
+
   async function assertActiveAccountant(c: Context<AppEnv>, profileId: string): Promise<string> {
     const { user } = c.get('identity');
     const grant = await store.accountantGrants.findActive(user.id, profileId);
@@ -224,11 +240,12 @@ export function vatPeriodRoutes(options: { store: LedgerStore; baseStore: Ledger
       const books = await clientBooksOf(store, user.id, plan ? clientCapOf(plan, planConfig) : null, undefined, undefined, false, c.get('accountantOffice'));
       const profileIds = books.rows.filter((r) => r.status === 'active' && !r.needsPlan).map((r) => r.profileId);
       const views = await store.vatPeriods.viewsOf(profileIds);
+      const detailed = options.vatDetailed ? await vatDetailedOfClients(profileIds, views, c.get('now')()) : new Map<string, VatDetailedMonths | null>();
       return c.json(
         {
           items: profileIds.flatMap((profileId) => {
             const view = views.get(profileId);
-            return view ? [{ profileId, kind: effectiveKind(view), chosenKind: view.chosenKind, setBy: view.setBy, recordsDueDay: view.recordsDueDay, period: view.latest ? periodView(view.latest, view.country) : null }] : [];
+            return view ? [{ profileId, kind: effectiveKind(view), chosenKind: view.chosenKind, setBy: view.setBy, recordsDueDay: view.recordsDueDay, period: view.latest ? periodView(view.latest, view.country) : null, vatDetailed: detailed.get(profileId) ?? null }] : [];
           }),
         },
         200,

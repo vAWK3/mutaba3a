@@ -566,6 +566,8 @@ const envSchema = z.object({
   INBOUND_HMAC_SECRET: z.string().min(32, 'at least 32 characters').optional(),
   /** MUT-782 (ADR-343): VAT period reminders and "all receipts sent". Off: every route and the daily job answer 404. */
   VAT_PERIOD_REMINDERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1323: the detailed VAT report (PCN874) as a period download. Off: the type is refused and never offered. On in production only after the Tax Authority's checker accepts the fixture (AC6). */
+  VAT_DETAILED_REPORT: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-980 (epic MUT-977): accountant messages (templates, preview; sends from MUT-981). Off: every route answers 404. */
   ACCOUNTANT_MESSAGES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**

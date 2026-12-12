@@ -1098,6 +1098,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1323: the detailed VAT report (PCN874) as a period download; off = never offered, the type refused.
+        dynamic "env" {
+          for_each = var.vat_detailed_report ? { VAT_DETAILED_REPORT = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-603 (epic MUT-601): the phone and portal reminders; off = period-status says flags.reminders false and the apps plan none.
         dynamic "env" {
           for_each = var.reminders ? { REMINDERS_ENABLED = "true" } : {}
