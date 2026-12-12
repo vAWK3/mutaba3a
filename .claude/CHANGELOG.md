@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-12 — Vendor ranking function and replay harness (MUT-1028, epic MUT-1027, ADR-525 accepted)
+- Why: the one pure ranker both stores will call (MUT-1029), proven on a synthetic replay before any client changes.
+- `server/src/vendors/ranking.ts` (`rankVendors`, `suggestedCategory`, `usualAmount`), `vendors/__fixtures__/synthetic-history.ts`, `scripts/vendor-ranking-replay.ts` (`npm run vendors:ranking-replay`), `hourIn`/`localDateHourIn` in `dates.ts`. Results in `.claude/designs/mut-1027/replay.md`: D top-3 82.8% vs recent-only 55.8%; constants unchanged.
+- Tests: `ranking.test.ts` (25), `vendor-ranking-replay.test.ts` (2).
+
 ## 2026-12-12 — Portal: Bill clients, the office's Fees tab (MUT-1730)
 - Why: epic MUT-1368 (ADR-512, design §17.6; Basel picked wireframe A 2026-12-11). The office bills each client from one place, with the client book and the office customer linked both ways.
 - Desk: a Fees tab (`?view=fees`) while `GET /v1/clients/billing` answers (404 = CLIENT_FEES off or no office: no tab). Row: No., Client, customer in office books (only «Not linked» in rose), Fee · cadence, Next, Owed to the office per currency (never summed, no totals strip). A row opens the fee drawer (`?view=fees&fee=<profileId>`). The Clients table gains an «Owed to the office» column only while the rows carry `officeOwed`.
