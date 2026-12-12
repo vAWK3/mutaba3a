@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '../../components/ui/Button';
@@ -21,6 +21,14 @@ import { canAddClient, incomeAffordancesFor, type IncomeKind } from '../data/inc
 import { isMalafatMoney } from '../data/profileRules';
 import { mayManageAccounts, methodTakesAccount } from '../data/paymentAccountRules';
 import { useIncomeMethods } from '../data/incomeMethods';
+import { useCreateChequeBundle } from '../data/chequeQueries';
+import { useCreateCustomer } from '../data/customerQueries';
+import { useReceiptEmail } from '../data/receiptEmailQueries';
+import { useIsLocalMode } from '../session/mode';
+import { ChequeBlock } from './cheques/ChequeBlock';
+import { trackChequesSaved } from './cheques/chequeAnalytics';
+import { chequeReasonKey, chequesTotal, draftErrors, emptyDraft, hasErrors, toBundleRequest, toChequeInput, type ChequeDraft } from './cheques/chequeForm';
+import { apiErrorReason, ApiError } from '../api/client';
 import { PaymentAccountLine } from './paymentAccounts/PaymentAccountLine';
 import { useCreateIncome } from '../data/incomeQueries';
 import { useCustomerDirectory } from '../data/queries';
@@ -125,12 +133,30 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
   // MUT-1473: the bank account received money goes into (card income settles into one too, rule 4).
   const [accountId, setAccountId] = useState<string | null>(null);
   const methods = useIncomeMethods();
+  // MUT-1415: a Received paid by cheque takes its cheques (photos read first, typing last); several become one bundle.
+  const local = useIsLocalMode();
+  const [drafts, setDrafts] = useState<ChequeDraft[]>([]);
+  const [chequeBlockError, setChequeBlockError] = useState<string | null>(null);
+  const bundle = useCreateChequeBundle(profile.id);
+  const createCustomer = useCreateCustomer(profile.id);
+  const receiptEmail = useReceiptEmail(profile.id, !local);
   const clientFlash = useMatterCascade(form, profile.id, 'customerId');
   const picks = usePendingPicks();
   const [kind, currency, occurredOn, customerId, dueDate, method, amount] = useWatch({
     control,
     name: ['kind', 'currency', 'occurredOn', 'customerId', 'dueDate', 'method', 'amount'],
   });
+
+  const chequeMode = kind === 'received' && method === 'CHEQUE' && methods.includes('CHEQUE');
+  const chequeSum = chequeMode ? chequesTotal(drafts, currency) : null;
+  // The amount is the sum of the cheques while there are any; the form keeps it in step so Save judges the same figure.
+  useEffect(() => {
+    if (chequeMode && drafts.length > 0) form.setValue('amount', chequeSum ?? '', { shouldValidate: false });
+  }, [chequeMode, chequeSum, drafts.length, form]);
+
+  // A refused Save shows each cheque's problems at its fields, and keeps showing them live while they are fixed.
+  const lineErrors = chequeMode && formState.submitCount > 0 ? Object.fromEntries(drafts.map((d) => [d.key, draftErrors(d, currency, occurredOn)])) : {};
+  const chequesValid = !chequeMode || (drafts.length > 0 && drafts.every((d) => !hasErrors(draftErrors(d, currency, occurredOn))));
 
   const hiddenError = DETAIL_FIELDS.some((field) => formState.errors[field]);
   // An error in a hidden field always opens it, even after the person collapsed it (review #2).
@@ -171,10 +197,40 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
     // A pending save keeps Save focusable (aria-disabled): disabling a focused button blurs it in
     // Chromium, and the drawer could then not hand focus back (review #3).
     if (create.isPending || saving.current) return;
+    // MUT-1415: cheques need their own fields right, and several cheques are one bundle of one client.
+    setChequeBlockError(null);
+    if (chequeMode) {
+      if (drafts.length === 0) return void setChequeBlockError('hosted.cheques.errors.none');
+      if (!chequesValid) return;
+      if (drafts.length > 1 && !values.customerId) return setError('customerId', { type: 'validate', message: 'hosted.income.errors.clientRequired' });
+    }
     saving.current = true;
     saveFailure.clear();
-    const body = { ...toCreateIncomeRequest(values), ...(values.kind === 'received' && methodTakesAccount(values.method) && accountId ? { paymentAccountId: accountId } : {}) };
+    const single = chequeMode && drafts.length === 1;
+    const body = {
+      ...toCreateIncomeRequest(values),
+      ...(single ? { cheque: toChequeInput(drafts[0]!) } : {}),
+      ...(values.kind === 'received' && methodTakesAccount(values.method) && accountId ? { paymentAccountId: accountId } : {}),
+    };
     try {
+      if (chequeMode && drafts.length > 1) {
+        const request = toBundleRequest(drafts, values.currency, values.customerId, values.occurredOn);
+        const idempotencyKey = attempt.keyFor(request);
+        const held = await holdCreate({
+          kind: 'income',
+          amount: formatDecimal(chequeSum ?? body.amount, values.currency, language),
+          profileName: profile.name,
+          profileId: profile.id,
+          firm: profile.firm === true,
+          send: ({ keepalive }) => bundle.mutateAsync({ body: request, idempotencyKey, keepalive }),
+        });
+        if (held.outcome === 'undone') return;
+        attempt.succeeded();
+        trackChequesSaved(drafts, 'bundle', values.occurredOn);
+        showToast(t('hosted.cheques.saved.bundle', { count: drafts.length }), { tone: 'info', icon: <SaveFeedbackIcon preset={saveFeedbackPreset(profile)} /> });
+        onClose();
+        return;
+      }
       // MUT-628: the create is held behind the save confirmation (Confirm or 6 s sends it; Undo sends nothing and
       // leaves this drawer as it was). The drawer is still open under it, so a refusal shows inline as ever.
       const idempotencyKey = attempt.keyFor(body);
@@ -190,6 +246,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
       const saved = held.value;
       attempt.succeeded();
       // Opt-in usage counts (MUT-155): the kind and currency only, never the amount or client
+      if (single) trackChequesSaved(drafts, 'income', values.occurredOn);
       void trackPortal('income_recorded', { currency: values.currency, paid: values.kind === 'received', ...(values.kind === 'received' ? { method: values.method.toLowerCase() } : {}) });
       // MUT-648 (round 3, variant 1) / MUT-661: the save toast offers the document the client's preference says this
       // amount takes, linked to the entry. A client with no preference is asked once first; the offer follows the answer.
@@ -230,6 +287,8 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
     } catch (error) {
       // MUT-1384: a failure the person can't fix shows in the drawer with Ask for help (desk on), not as a toast.
       if (saveFailure.capture(error)) return;
+      const chequeKey = error instanceof ApiError ? chequeReasonKey(apiErrorReason(error)) : null;
+      if (chequeKey) return void setChequeBlockError(chequeKey);
       const mapped = mapIncomeError(error, values.kind);
       setErrorParams(Object.fromEntries(mapped.fields.map(({ field, params }) => [field, params])));
       for (const { field, key } of mapped.fields) setError(field as keyof IncomeFormValues, { type: 'server', message: key });
@@ -273,6 +332,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
   return (
     <Drawer
       help="income-drawer"
+      size={drafts.some((d) => d.photoUrl) ? 'wide' : undefined}
       title={t('hosted.income.drawerTitle')}
       onClose={onClose}
       closeLabel={t('common.close')}
@@ -328,10 +388,12 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
                   autoComplete="off"
                   placeholder={t('hosted.income.amountPlaceholder')}
                   aria-invalid={Boolean(formState.errors.amount)}
+                  readOnly={chequeMode && drafts.length > 0}
                   {...field}
                 />
               )}
             />
+            {chequeMode && drafts.length > 0 && <p className="hp-cheque-mark">{t('hosted.cheques.fromCheques')}</p>}
             {fieldError('amount')}
           </div>
 
@@ -445,12 +507,41 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
                       <SegmentedControl
                         labelledBy="hosted-income-method-label"
                         value={field.value}
-                        onChange={field.onChange}
+                        onChange={(value) => {
+                          field.onChange(value);
+                          // Signed out there is no reader: the block opens on one typed cheque.
+                          if (value === 'CHEQUE' && local && drafts.length === 0) setDrafts([emptyDraft('c0')]);
+                        }}
                         options={methods.map((value) => ({ value, label: t(`hosted.payments.method.${value}`) }))}
                       />
                     )}
                   />
                 </div>
+              )}
+              {chequeMode && (
+                <ChequeBlock
+                  profileId={profile.id}
+                  direction="RECEIVED"
+                  currency={currency}
+                  drafts={drafts}
+                  onChange={setDrafts}
+                  errors={lineErrors}
+                  blockError={chequeBlockError ?? (formState.submitCount > 0 && drafts.length === 0 ? 'hosted.cheques.errors.none' : null)}
+                  reader={!local}
+                  forwardTo={receiptEmail.data?.enabled ? receiptEmail.data.address : null}
+                  customerKnown={!!customerId}
+                  onMatch={(match) => {
+                    if (match.customerId && !form.getValues('customerId')) form.setValue('customerId', match.customerId);
+                  }}
+                  {...(canAddClient(profile, writable)
+                    ? {
+                        onNewCustomer: async (name: string) => {
+                          const created = await createCustomer.mutateAsync(name);
+                          form.setValue('customerId', created.id);
+                        },
+                      }
+                    : {})}
+                />
               )}
               {kind === 'received' && methodTakesAccount(method) && (
                 <PaymentAccountLine profileId={profile.id} kind="BANK" value={accountId} onChange={setAccountId} canManage={mayManageAccounts(profile)} surface="income" into />

@@ -668,6 +668,128 @@
         "title": "لا شيء مستحق على هذا الملف الآن"
       }
     },
+    "cheques": {
+      "toConfirm": {
+        "title": "للتأكيد",
+        "byEmail": "بالبريد · {date}",
+        "confirm": "أكّد",
+        "dismiss": "تجاهل",
+        "incomeOrExpense": "دخل أم مصروف؟",
+        "income": "دخل",
+        "expense": "مصروف",
+        "drawerTitle": "تأكيد الشيك",
+        "handedOn": "تاريخ الاستلام",
+        "client": "العميل",
+        "confirmed": "سُجّل الشيك {number}",
+        "dismissed": "تم التجاهل",
+        "filedOut": "نُقل إلى المصاريف",
+        "resolved": "سبق التعامل معه · أعد التحميل"
+      },
+      "cheque": "شيك",
+      "drop": "اسحب صور الشيكات إلى هنا",
+      "upload": "ارفع",
+      "input": "صور الشيكات",
+      "forward": "أو أرسلها إلى {address}",
+      "typeIt": "اكتبه",
+      "addCheque": "أضف شيكاً",
+      "reading": {
+        "zero": "جارٍ قراءة {count} شيك",
+        "one": "جارٍ قراءة شيك",
+        "two": "جارٍ قراءة شيكين",
+        "few": "جارٍ قراءة {count} شيكات",
+        "many": "جارٍ قراءة {count} شيكاً",
+        "other": "جارٍ قراءة {count} شيك"
+      },
+      "readFailed": "تعذّرت قراءته · اكتب الحقول",
+      "own": "شيكك أنت · {account}",
+      "recordAsPayment": "سجّله كدفعة",
+      "itsReceived": "استلمته",
+      "newCustomer": "عميل جديد: {name}",
+      "next": "+ شيك آخر",
+      "remove": "احذف الشيك {number}",
+      "removeShort": "احذف",
+      "details": "تفاصيل",
+      "checkThis": "تحقّق منه",
+      "fromPhoto": "من الصورة",
+      "fromCheques": "من الشيكات",
+      "photoAlt": "صورة الشيك",
+      "duplicate": "مسجّل سابقاً · {date}",
+      "open": "افتح",
+      "undo": "تراجع",
+      "fields": {
+        "number": "رقم الشيك",
+        "bankCode": "البنك",
+        "branch": "الفرع",
+        "account": "الحساب",
+        "maturityOn": "تاريخ الاستحقاق",
+        "amount": "المبلغ",
+        "drawerName": "الساحب"
+      },
+      "errors": {
+        "number": "رقم الشيك من 1 إلى 10 أرقام",
+        "bankCode": "رمز البنك من 1 إلى 3 أرقام",
+        "branch": "الفرع من 1 إلى 5 أرقام",
+        "account": "الحساب من 1 إلى 15 رقماً",
+        "maturity": "تاريخ الاستحقاق غير صالح",
+        "image": "لم نجد صورة الشيك",
+        "method": "تفاصيل الشيك تخص طريقة الشيك فقط",
+        "required": "تفاصيل الشيك مطلوبة",
+        "none": "أضف الشيك",
+        "fileType": "صورة الشيك بصيغة JPEG أو PNG",
+        "fileTooLarge": "صورة الشيك لا تزيد على 10 ميغابايت",
+        "periodClosed": "هذا الشهر مغلق",
+        "changed": "تغيّر الشيك · أعد التحميل",
+        "owedPaid": "سُدّد هذا المبلغ منذ ذلك الحين",
+        "network": "تعذّر الوصول إلى الخادم",
+        "failed": "تعذّر الحفظ"
+      },
+      "toClear": "بانتظار الصرف",
+      "toClearCount": "بانتظار الصرف · {count}",
+      "empty": "لا شيكات بانتظار الصرف.",
+      "group": {
+        "due": "مستحقة · متأخرة",
+        "later": "لاحقاً"
+      },
+      "columns": {
+        "client": "العميل",
+        "supplier": "المورّد",
+        "state": "الحالة",
+        "actions": "إجراءات"
+      },
+      "state": {
+        "IN_HAND": "في اليد",
+        "DEPOSITED": "مُودَع",
+        "CLEARED": "صُرف",
+        "BOUNCED": "مرتد",
+        "ISSUED": "مُسلَّم",
+        "RETURNED": "راجع"
+      },
+      "dueToday": "يُستحق اليوم",
+      "pastDue": "متأخر",
+      "action": {
+        "deposit": "أُودع",
+        "clear": "صُرف",
+        "clearAsk": "صُرف؟",
+        "bounce": "رجع",
+        "return": "رجع"
+      },
+      "toast": {
+        "deposit": "أُودع الشيك {number}",
+        "clear": "صُرف الشيك",
+        "bounce": "رجع الشيك · {amount} مستحق من جديد",
+        "return": "رجع الشيك · الفاتورة مفتوحة من جديد"
+      },
+      "saved": {
+        "bundle": {
+          "zero": "{count} شيك",
+          "one": "سُجّل شيك",
+          "two": "سُجّل شيكان",
+          "few": "سُجّلت {count} شيكات",
+          "many": "سُجّل {count} شيكاً",
+          "other": "سُجّل {count} شيك"
+        }
+      }
+    },
     "payments": {
       "title": "الداخل",
       "columns": {

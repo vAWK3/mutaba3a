@@ -653,6 +653,122 @@
         "title": "אין כרגע חובות פתוחים בפרופיל הזה"
       }
     },
+    "cheques": {
+      "toConfirm": {
+        "title": "לאישור",
+        "byEmail": "בדוא״ל · {date}",
+        "confirm": "אישור",
+        "dismiss": "התעלמות",
+        "incomeOrExpense": "הכנסה או הוצאה?",
+        "income": "הכנסה",
+        "expense": "הוצאה",
+        "drawerTitle": "אישור הצ'ק",
+        "handedOn": "תאריך קבלה",
+        "client": "לקוח",
+        "confirmed": "הצ'ק {number} נרשם",
+        "dismissed": "הוסר",
+        "filedOut": "הועבר להוצאות",
+        "resolved": "כבר טופל · רעננו"
+      },
+      "cheque": "צ'ק",
+      "drop": "גררו לכאן את תמונות הצ'קים",
+      "upload": "העלאה",
+      "input": "תמונות צ'קים",
+      "forward": "או שלחו אל {address}",
+      "typeIt": "הקלדה",
+      "addCheque": "הוספת צ'ק",
+      "reading": {
+        "one": "קוראים צ'ק אחד",
+        "two": "קוראים שני צ'קים",
+        "other": "קוראים {count} צ'קים"
+      },
+      "readFailed": "לא הצלחנו לקרוא · הקלידו את השדות",
+      "own": "הצ'ק שלך · {account}",
+      "recordAsPayment": "לרשום כתשלום",
+      "itsReceived": "התקבל אצלי",
+      "newCustomer": "לקוח חדש: {name}",
+      "next": "+ צ'ק נוסף",
+      "remove": "הסרת צ'ק {number}",
+      "removeShort": "הסרה",
+      "details": "פרטים",
+      "checkThis": "לבדוק",
+      "fromPhoto": "מהתמונה",
+      "fromCheques": "מהצ'קים",
+      "photoAlt": "תמונת הצ'ק",
+      "duplicate": "כבר נרשם · {date}",
+      "open": "פתיחה",
+      "undo": "ביטול",
+      "fields": {
+        "number": "מספר צ'ק",
+        "bankCode": "בנק",
+        "branch": "סניף",
+        "account": "חשבון",
+        "maturityOn": "תאריך פירעון",
+        "amount": "סכום",
+        "drawerName": "מושך"
+      },
+      "errors": {
+        "number": "מספר הצ'ק הוא 1 עד 10 ספרות",
+        "bankCode": "קוד הבנק הוא 1 עד 3 ספרות",
+        "branch": "הסניף הוא 1 עד 5 ספרות",
+        "account": "החשבון הוא 1 עד 15 ספרות",
+        "maturity": "תאריך הפירעון לא תקין",
+        "image": "תמונת הצ'ק לא נמצאה",
+        "method": "פרטי צ'ק שייכים לאמצעי התשלום צ'ק",
+        "required": "פרטי הצ'ק נדרשים",
+        "none": "הוסיפו את הצ'ק",
+        "fileType": "תמונת צ'ק היא JPEG או PNG",
+        "fileTooLarge": "תמונת צ'ק היא עד 10 MB",
+        "periodClosed": "החודש הזה סגור",
+        "changed": "הצ'ק השתנה · רעננו",
+        "owedPaid": "החוב כבר שולם",
+        "network": "לא הצלחנו להגיע לשרת",
+        "failed": "לא הצלחנו לשמור"
+      },
+      "toClear": "ממתין לפירעון",
+      "toClearCount": "ממתין לפירעון · {count}",
+      "empty": "אין צ'קים לפירעון.",
+      "group": {
+        "due": "לפירעון · באיחור",
+        "later": "בהמשך"
+      },
+      "columns": {
+        "client": "לקוח",
+        "supplier": "ספק",
+        "state": "מצב",
+        "actions": "פעולות"
+      },
+      "state": {
+        "IN_HAND": "בידיים",
+        "DEPOSITED": "הופקד",
+        "CLEARED": "נפרע",
+        "BOUNCED": "חזר",
+        "ISSUED": "נמסר",
+        "RETURNED": "חזר"
+      },
+      "dueToday": "לפירעון היום",
+      "pastDue": "באיחור",
+      "action": {
+        "deposit": "הופקד",
+        "clear": "נפרע",
+        "clearAsk": "נפרע?",
+        "bounce": "חזר",
+        "return": "חזר"
+      },
+      "toast": {
+        "deposit": "הצ'ק {number} הופקד",
+        "clear": "הצ'ק נפרע",
+        "bounce": "הצ'ק חזר · {amount} חוב שוב",
+        "return": "הצ'ק חזר · החשבון פתוח שוב"
+      },
+      "saved": {
+        "bundle": {
+          "one": "נרשם צ'ק",
+          "two": "נרשמו שני צ'קים",
+          "other": "נרשמו {count} צ'קים"
+        }
+      }
+    },
     "payments": {
       "title": "כסף נכנס",
       "columns": {

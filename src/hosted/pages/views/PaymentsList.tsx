@@ -6,7 +6,7 @@ import { Button } from '../../../components/ui/Button';
 import { useNavigate } from '@tanstack/react-router';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
 import { useLanguage } from '../../../lib/i18n/core';
-import type { Allocation, Currency, Customer, Payment, Project } from '../../api/client';
+import type { Allocation, ChequeRow, Currency, Customer, Payment, Project } from '../../api/client';
 import { ClientFilter, DateFilter, FilterBar } from '../../components/FilterControls';
 import { HostedTable, type Column } from '../../components/HostedTable';
 import { Empty, QueryView } from '../../components/QueryView';
@@ -19,12 +19,14 @@ import { useCanIssue } from '../../data/issuingAccess';
 import { useDocumentsDue } from '../../data/documentsDueQueries';
 import { useCustomerDirectory, usePayments, useProjectDirectory } from '../../data/queries';
 import { DecimalAmount } from '../../format/DecimalAmount';
-import { formatDay } from '../../format/dates';
+import { formatDay, todayInZone } from '../../format/dates';
 import { OfficeWroteMark } from '../../components/OfficeWroteMark';
 import { writerOf, type OfficeWriterOf } from '../client-books/clientBookWriteRules';
 import { useMe, useProfile, useWriteGate } from '../../session/me';
 import { issueStartForDue } from './issueStartForDue';
-import { nextStepForReceived } from './incomeViews';
+import { incomeChipTarget, nextStepForReceived } from './incomeViews';
+import { ToClearList } from '../../components/cheques/ToClearList';
+import { useChequesOn, useToClear, useToConfirm } from '../../data/chequeQueries';
 import { NoMatch, ShowMore, StatusBadge } from './shared';
 import { CaptureSourceBadge } from '../../components/CaptureSourceBadge';
 import type { Language } from '../../../lib/i18n/types';
@@ -218,6 +220,45 @@ export function PaymentsList({ filters, setFilters, fixedCustomerId, addAction, 
   const status = filters.status ?? 'ALL';
   const patch = (change: Partial<PaymentFilters>) => setFilters({ ...filters, ...change });
 
+  // MUT-1415: Received › To clear, the cheques still to clear (a chip beside All; the list takes the table's place).
+  const chequesOn = useChequesOn() && !fixedCustomerId;
+  const toClear = useToClear(profile.id, 'RECEIVED', chequesOn);
+  const clearing = chequesOn && filters.toClear === true;
+  const toConfirm = useToConfirm(profile.id, chequesOn && writable);
+  const toClearCount = (toClear.data?.length ?? 0) + (toConfirm.data?.filter((i) => i.classifiedAs !== 'CHEQUE_ISSUED').length ?? 0);
+  const chequeChips = chequesOn ? (
+    <SegmentedTabs<'all' | 'toClear'>
+      label={t('hosted.cheques.toClear')}
+      options={[
+        { value: 'all', label: t('hosted.filters.all') },
+        { value: 'toClear', label: toClearCount > 0 ? t('hosted.cheques.toClearCount', { count: toClearCount }) : t('hosted.cheques.toClear') },
+      ]}
+      value={clearing ? 'toClear' : 'all'}
+      onChange={(next) => setFilters(next === 'toClear' ? { toClear: true } : {})}
+    />
+  ) : null;
+  if (clearing) {
+    return (
+      <>
+        <ReadOnlyNotice profile={profile} />
+        <FilterBar>{chequeChips}</FilterBar>
+        <ToClearList
+          profileId={profile.id}
+          profile={profile}
+          direction="RECEIVED"
+          today={todayInZone(profile.timezone)}
+          writable={writable}
+          from="in"
+          {...(onRedate ? { onOpen: (row: ChequeRow) => row.opens?.kind === 'PAYMENT' && onRedate(row.opens.id) } : {})}
+          onOpenAfter={() => {
+            const target = incomeChipTarget(profile.id, 'owed');
+            void navigate({ to: target.to, search: target.search } as never);
+          }}
+        />
+      </>
+    );
+  }
+
   return (
     <>
       <ReadOnlyNotice profile={profile} />
@@ -233,6 +274,7 @@ export function PaymentsList({ filters, setFilters, fixedCustomerId, addAction, 
         />
       )}
       <FilterBar>
+        {chequeChips}
         <SegmentedTabs<PaymentStatusFilter>
           options={[
             { value: 'ALL', label: t('hosted.filters.all') },

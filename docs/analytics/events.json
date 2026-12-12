@@ -135,7 +135,7 @@
     },
     "supplier_credit_suggested": {
       "emitters": ["portal"],
-      "description": "MUT-1809 (epic MUT-1402, contract 2.122.0): suggestions were shown for a supplier credit note, once per open. Counts and closed lists only; never an amount, a supplier or a number.",
+      "description": "MUT-1809 (epic MUT-1402, contract 2.125.0): suggestions were shown for a supplier credit note, once per open. Counts and closed lists only; never an amount, a supplier or a number.",
       "properties": {
         "match": {
           "type": "enum",
@@ -148,7 +148,7 @@
     },
     "supplier_credit_applied": {
       "emitters": ["portal"],
-      "description": "MUT-1809 (contract 2.122.0): a supplier credit was set against a bill or an expense, once the server confirmed it. Never an amount or a name.",
+      "description": "MUT-1809 (contract 2.125.0): a supplier credit was set against a bill or an expense, once the server confirmed it. Never an amount or a name.",
       "properties": {
         "match": {
           "type": "enum",
@@ -164,7 +164,7 @@
     },
     "credit_note_kept": {
       "emitters": ["portal"],
-      "description": "MUT-1809 (contract 2.122.0): a credit note was kept as credit on its supplier, applied to nothing. Never an amount or a name.",
+      "description": "MUT-1809 (contract 2.125.0): a credit note was kept as credit on its supplier, applied to nothing. Never an amount or a name.",
       "properties": {
         "source": {
           "type": "enum",
@@ -177,7 +177,7 @@
     },
     "supplier_credit_unapplied": {
       "emitters": ["portal"],
-      "description": "MUT-1809 (contract 2.122.0): an applied credit was undone, once the server confirmed it.",
+      "description": "MUT-1809 (contract 2.125.0): an applied credit was undone, once the server confirmed it.",
       "properties": {
         "via": { "type": "enum", "values": ["toast", "line"], "description": "The Undo on the toast right after, or Remove on the credit's line later." },
         "target": { "type": "enum", "values": ["bill", "expense"], "description": "What it had been set against." },
@@ -186,7 +186,7 @@
     },
     "supplier_credit_refused": {
       "emitters": ["portal"],
-      "description": "MUT-1809 (contract 2.122.0): the server refused to apply a supplier credit.",
+      "description": "MUT-1809 (contract 2.125.0): the server refused to apply a supplier credit.",
       "properties": {
         "reason": {
           "type": "enum",
@@ -1788,7 +1788,7 @@
       "description": "MUT-1443 (ADR-493): one or more cheques saved with their money (one event per save; a bundle is one). Never a number, bank, branch, account, name or amount.",
       "properties": {
         "direction": { "type": "enum", "values": ["received", "issued"], "description": "A cheque handed to the business, or one it paid with." },
-        "source": { "type": "enum", "values": ["scan", "manual", "email"], "description": "Read from a photo (MUT-1478), typed, or confirmed from a cheque that arrived by email (MUT-1483, contract 2.122.0)." },
+        "source": { "type": "enum", "values": ["scan", "manual", "email"], "description": "Read from a photo (MUT-1478), typed, or confirmed from a cheque that arrived by email (MUT-1483, contract 2.125.0)." },
         "count": { "type": "integer", "description": "How many cheques this save recorded: 1, or a bundle's size." },
         "post_dated": { "type": "boolean", "description": "Whether any of them is dated after the day it was handed over." },
         "place": { "type": "enum", "values": ["income", "owed", "bundle", "bill_payment", "expense", "issue", "cheques"], "description": "Where it was recorded (the shared `surface` says which app)." },
@@ -2101,7 +2101,7 @@
   },
   "serverEvents": {
     "cheque_filed": {
-      "description": "MUT-1483 (epic MUT-1401, contract 2.122.0): a document that arrived by email was read as a cheque and filed by its direction, once per cheque, while CHEQUES is on. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile; never a number, a bank, an account, a name or an amount.",
+      "description": "MUT-1483 (epic MUT-1401, contract 2.125.0): a document that arrived by email was read as a cheque and filed by its direction, once per cheque, while CHEQUES is on. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile; never a number, a bank, an account, a name or an amount.",
       "properties": {
         "direction": { "type": "enum", "values": ["received", "issued", "unsorted"], "description": "Where it was filed: received (To confirm), issued (the Out side) or unsorted (the person chooses In or Out)." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }

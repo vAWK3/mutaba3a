@@ -6417,6 +6417,9 @@ Unit: `vendorPick.test.ts` (fills only empty and untouched, usual amount with it
 ## Supplier credit notes: recognise (MUT-1799, 2026-12-12)
 Unit: `document-kind.test.ts` (he/ar/en titles; card refund, voucher, debit note, body-only mentions say nothing), `credit-note.test.ts` (kind, own number, referenced invoice, positive total). Routes: `routes-review-actions.test.ts` (row kind, filter, chip menu, bulk confirm refused, approve 409 RECEIPT_IS_CREDIT_NOTE). Store contract (memory and Postgres): a credit note on an expense stays in Needs receipt. Portal: `reviewRows.test.ts`. QA: `portal.review.credit-note-kind`.
 
+## Cheques received, portal (MUT-1415)
+Unit: `chequeForm.test.ts` (read to draft with Check this, next number and month, the server's field rules, bundle request, same-cheque), `toClear.test.ts` (groups, per-currency sums, row actions by state and date, undo only for bounce and return). Components: `ChequeBlock.test.tsx` (drop zone first, read in place, several photos, unreadable photo, wrong file type, Type it, + Next cheque, signed out, own cheque, New customer, duplicate warning), `ToClearList.test.tsx` (order, tags, one-tap actions with If-Match, Undo, read only, empty, stale version). Drawers: `IncomeCaptureDrawer.cheques.test.tsx`, `RecordPaymentDrawer.cheques.test.tsx` (one cheque with its income or settle, two as a bundle, refusals at the field, analytics carry no value). `filters.test.ts` (`toClear`). QA: `qa/features/portal/cheques.yaml`, `qa/specs/portal/cheques.spec.ts` (not yet recorded). `ToConfirm.test.tsx` (the group above everything, Income or expense?, Confirm prefilled with the version and edits, a client needed, Expense, Dismiss, never for an accountant). Open: Issue one receipt (MUT-1481).
+
 ## Welcome mail (MUT-469, 2026-12-12)
 Unit: `welcome-template.test.ts` (subjects, preview lines, one button, numbered steps, official badges, a store without a link, mirrored art, alt text, nothing about a trial or a price), `templates.test.ts` (every template, welcome included), `look.test.ts` (the badge and chip files ship). Integration: `routes-signup-review.test.ts` W1-W6 (sign-up welcome, off = nothing, desk Reply-To, approval, resend stays `account-ready`, once per account, a failing send log), `routes-password-notice.test.ts` (first password with the flag on and off). Infra: `welcome_mail.tftest.hcl`. QA: `portal-selfservice.mail.welcome` (written, not run), `welcome-approved` manual.
 
@@ -6433,6 +6436,8 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - `server/src/cheques/__tests__/intake.test.ts`: received, issued (own bank account), unsorted, thresholds as config, one intake per document, not a cheque, CHEQUES off, an upload, no account number in a log or audit row.
 - `server/src/__tests__/routes-cheque-intake.test.ts`: list (In side, ISSUED filter, flag off), confirm (one payment and cheque, the Owed paid, the document as photo, edits, once only, a race, stale version, no customer, a missing field, unsorted In/Out, issued refused, another profile, no account in a log), dismiss.
 - `store-contract-cheques.ts` (memory and Postgres): one intake per document, newest first, resolved once. `src/hosted/local/__tests__/cheques.test.ts`: signed out, an empty list.
+
+- `store-contract-cheques.ts` (memory and Postgres): one intake per document, newest first, resolved once. `src/hosted/local/__tests__/cheques.test.ts`: signed out, an empty list.
 ## MUT-617 (2026-12-11): server push for the four events
 - `push/__tests__/event-push.test.ts`: the gate (sent, quiet hours, per-day cap, local pushes counted, person's switches, days off and best time with `replaces`, off / operator switch / no phone, idempotent row), `insideBestTime`, who hears it, the four lines in ar/en/he without digits.
 - `__tests__/routes-event-push-mut617.test.ts`: accept (both paths' hook) reaches the owner's phone with no name; notices off or no phone sends nothing; Done reaches the accountant; ask reaches the owner once per ask; a push never changes the answer.
@@ -6442,6 +6447,8 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - Unit: `summaries/__tests__/spend-credits.test.ts` (negative rows on the credit's date, counts untouched, client/project narrowing, activity month netting, multi-currency), `period-pack/__tests__/report-supplier-credits.test.ts` (gross net, count and VAT unchanged).
 - Routes: `routes-supplier-credits.test.ts` MUT-1810 block (activity history and expense summary per month, undo restores, bill credit changes nothing, PERIOD_CLOSED on a closed month for an expense, allowed for a bill).
 - QA: `portal.reports.credit-note-lowers-spend` (spec, not yet recorded).
+
+- Release-QA: the four flows need a real phone and APNs/FCM: `manual: true`.
 ## Portal: apply a supplier credit note (MUT-1809, 2026-12-12)
 - `src/hosted/data/__tests__/supplierCreditRules.test.ts`: three suggestions, only a reference match chosen, cap = min(credit, target), amount errors, the read a credit needs, the write body, digits-only number match, refusal mapping, age buckets.
 - `src/hosted/pages/__tests__/ReviewCreditNote.test.tsx`: drawer lists three and chooses the named bill; Apply in one write, toast, Undo, walk on; nothing chosen without a number match; cap at the field; server refusal at the field and in the banner; Keep as credit; no suggestion; expense with Paid tag; unreadable read falls back to Open; off with the switch off, for a bills reader, without bills.

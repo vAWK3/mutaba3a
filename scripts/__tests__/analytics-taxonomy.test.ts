@@ -266,7 +266,7 @@ const PINNED_VERSIONS: Record<string, string> = {
   // MUT-617 (epic MUT-1222, ADR-531): the four server push moments (push_receipts_ready, push_accountant_accepted, push_receipts_asked, push_period_ready) join moment_shown and moment_answered. Renumbered from 2.102.0, 2.119.0 and 2.121.0 onto mac-main's 2.123.0.
   '2.124.0': '092c44fcf378995e71508b5324274109bbfc59dbea671734f077349408f578cc',
   // MUT-1809 (epic MUT-1402): supplier_credit_suggested, supplier_credit_applied, credit_note_kept, supplier_credit_unapplied, supplier_credit_refused (portal).
-  '2.125.0': 'c095f6d6a1b77dbf2a4c03ca50410e169bb3626def2e61e13b257a947d88ac7e',
+  '2.125.0': 'f24f9a029b1b25517eb50592b86e070e8fea30b8bc08b4496b870821b86da9e2',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

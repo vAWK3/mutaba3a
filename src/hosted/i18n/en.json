@@ -648,6 +648,120 @@
         "title": "Nothing is owed on this profile right now"
       }
     },
+    "cheques": {
+      "toConfirm": {
+        "title": "To confirm",
+        "byEmail": "By email · {date}",
+        "confirm": "Confirm",
+        "dismiss": "Dismiss",
+        "incomeOrExpense": "Income or expense?",
+        "income": "Income",
+        "expense": "Expense",
+        "drawerTitle": "Confirm the cheque",
+        "handedOn": "Handed over",
+        "client": "Client",
+        "confirmed": "Cheque {number} recorded",
+        "dismissed": "Dismissed",
+        "filedOut": "Sent to Expenses",
+        "resolved": "Already handled · reload"
+      },
+      "cheque": "Cheque",
+      "drop": "Drop the cheque photos here",
+      "upload": "Upload",
+      "input": "Cheque photos",
+      "forward": "Or forward to {address}",
+      "typeIt": "Type it",
+      "addCheque": "Add a cheque",
+      "reading": {
+        "one": "Reading {count} cheque",
+        "other": "Reading {count} cheques"
+      },
+      "readFailed": "Couldn't read it · type the fields",
+      "own": "Your own cheque · {account}",
+      "recordAsPayment": "Record as a payment",
+      "itsReceived": "It's received",
+      "newCustomer": "New customer: {name}",
+      "next": "+ Next cheque",
+      "remove": "Remove cheque {number}",
+      "removeShort": "Remove",
+      "details": "Details",
+      "checkThis": "Check this",
+      "fromPhoto": "From the photo",
+      "fromCheques": "From the cheques",
+      "photoAlt": "The cheque",
+      "duplicate": "Already recorded · {date}",
+      "open": "Open",
+      "undo": "Undo",
+      "fields": {
+        "number": "Cheque no.",
+        "bankCode": "Bank",
+        "branch": "Branch",
+        "account": "Account",
+        "maturityOn": "Due date",
+        "amount": "Amount",
+        "drawerName": "Drawer"
+      },
+      "errors": {
+        "number": "The cheque number is 1 to 10 digits",
+        "bankCode": "The bank is 1 to 3 digits",
+        "branch": "The branch is 1 to 5 digits",
+        "account": "The account is 1 to 15 digits",
+        "maturity": "The due date is not valid",
+        "image": "The cheque photo was not found",
+        "method": "Cheque details go with the Cheque method",
+        "required": "The cheque details are required",
+        "none": "Add the cheque",
+        "fileType": "A cheque photo is a JPEG or a PNG",
+        "fileTooLarge": "A cheque photo is at most 10 MB",
+        "periodClosed": "That month is closed",
+        "changed": "The cheque changed · reload",
+        "owedPaid": "It has been paid since",
+        "network": "The server could not be reached",
+        "failed": "Couldn't save it"
+      },
+      "toClear": "To clear",
+      "toClearCount": "To clear · {count}",
+      "empty": "Nothing to clear.",
+      "group": {
+        "due": "Due · past due",
+        "later": "Later"
+      },
+      "columns": {
+        "client": "Client",
+        "supplier": "Supplier",
+        "state": "State",
+        "actions": "Actions"
+      },
+      "state": {
+        "IN_HAND": "In hand",
+        "DEPOSITED": "Deposited",
+        "CLEARED": "Cleared",
+        "BOUNCED": "Bounced",
+        "ISSUED": "Handed over",
+        "RETURNED": "Returned"
+      },
+      "dueToday": "Due today",
+      "pastDue": "Past due",
+      "action": {
+        "deposit": "Deposited",
+        "clear": "Cleared",
+        "clearAsk": "Cleared?",
+        "bounce": "Bounced",
+        "return": "Returned"
+      },
+      "toast": {
+        "deposit": "Cheque {number} deposited",
+        "clear": "Cheque cleared",
+        "bounce": "Cheque bounced · {amount} owed again",
+        "return": "Cheque returned · bill open again"
+      },
+      "saved": {
+        "bundle": {
+          "one": "Cheque recorded",
+          "other": "{count} cheques recorded"
+        }
+      }
+    },
     "payments": {
       "title": "Money in",
       "columns": {
