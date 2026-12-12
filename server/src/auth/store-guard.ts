@@ -799,6 +799,8 @@ export const STORE_ACCESS: StoreAccess = {
     trialMailCandidates: 'operator',
     accountantTrialCandidates: 'operator',
     offerRenewalCandidates: 'operator',
+    // MUT-1356: the daily card-trial reminders (inside the trial-mail run).
+    cardTrialCandidates: 'operator',
     // MUT-533: the hourly failed-card mail run.
     pastDueCandidates: 'operator',
     // MUT-534: the daily come-back run.
@@ -935,7 +937,7 @@ export const STORE_ACCESS: StoreAccess = {
     listPayments: { read: 'bills' },
     reversePayment: { write: 'bills' },
   },
-  // MUT-1800 (ADR-527): supplier credits are a business's books beside its bills: the same domain and the same roles.
+  // MUT-1800 (ADR-529): supplier credits are a business's books beside its bills: the same domain and the same roles.
   supplierCredits: {
     create: { write: 'bills' },
     getById: { read: 'bills' },

@@ -22,7 +22,7 @@ export function billPaymentState(bill: BillMoney): BillPaymentState {
   return done >= bill.grossMinor ? 'SETTLED' : 'PARTIAL';
 }
 
-/** What a bill still owes: gross − paid − credited (MUT-1800, ADR-527). The only reader of a bill's outstanding. */
+/** What a bill still owes: gross − paid − credited (MUT-1800, ADR-529). The only reader of a bill's outstanding. */
 export function billOutstanding(bill: BillMoney): bigint {
   return bill.grossMinor - covered(bill);
 }

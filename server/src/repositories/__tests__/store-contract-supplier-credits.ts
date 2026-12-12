@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AuditEventInput, CreateBillInput, CreateSupplierCreditInput, LedgerStore, ReceiptSuggestion } from '../ports.js';
 
 /**
- * MUT-1800 storage contract (ADR-527): supplier credits, their applications to bills and expenses, the bill's
+ * MUT-1800 storage contract (ADR-529): supplier credits, their applications to bills and expenses, the bill's
  * creditedMinor and status, the credit note's receipt filed by its credit, undo, and the month close for an expense's
  * credit. Run against the memory store and Postgres (test:db), so both refuse and write alike, CHECKs included.
  */

@@ -1209,7 +1209,7 @@ function incomeRulesFor(writerOfRecord: ProfileWriter, role: ReturnType<typeof f
   return sessionAccessFor('capture', writerOfRecord, role, moneyRole) === 'read-write' ? rules : { ...rules, received: false, owed: false };
 }
 
-// ---- MUT-1800 (ADR-527): supplier credits --------------------------------------------------------------------------
+// ---- MUT-1800 (ADR-529): supplier credits --------------------------------------------------------------------------
 
 /** A credit with its applications, as the supplier-credit routes answer it. */
 export function serializeSupplierCredit(view: SupplierCreditView) {

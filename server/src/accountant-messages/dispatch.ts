@@ -12,7 +12,7 @@ import { personPlanOf } from '../usage/plan-of.js';
 import { userSubjectKey } from '../usage/subject.js';
 import { muteLinks } from './mute-token.js';
 import { readableBooksOf, resolveBooks } from './recipients.js';
-import { accountantSideOf, routedSideOf } from '../support/kinds/accountant-side.js';
+import { accountantSideOf, accountantStaffOf, clientChannelsOnly, routedSideOf } from '../support/kinds/accountant-side.js';
 import type { ThreadEvents } from '../support/kinds/events.js';
 import { DELIVERIES_PER_RUN, DELIVERY_LEASE_MS, SENDS_PER_RUN, STALE_SEND_MS } from './rules.js';
 
@@ -118,6 +118,8 @@ async function materializeSend(deps: DispatchDeps, send: AccountantMessageSendRe
   const still = send.recipientProfileIds.filter((id) => readable.has(id));
   const books = await resolveBooks({ store, pushEnabled: deps.push.enabled }, still, { accountantUserId: send.accountantUserId, bodies: send.bodies, sendAt: now, now });
   const accountantName = (await store.users.getById(send.accountantUserId))?.displayName ?? '';
+  // MUT-1814: an owner who is also on the book's accountant side (the sender, another accountant) gets the app row only.
+  const staffOf = new Map(await Promise.all(books.map(async (book) => [book.profileId, (await accountantStaffOf({ store }, book.profileId)).add(send.accountantUserId)] as const)));
   const messages: NewAccountantMessage[] = books.flatMap((book) =>
     book.owners
       .filter((owner) => owner.text !== null && owner.text.length > 0)
@@ -129,7 +131,7 @@ async function materializeSend(deps: DispatchDeps, send: AccountantMessageSendRe
         locale: owner.locale,
         body: owner.text!.slice(0, BODY_MAX),
         missingVars: owner.missing,
-        deliveries: owner.channels,
+        deliveries: clientChannelsOnly(owner.channels, staffOf.get(book.profileId)!.has(owner.userId)),
       })),
   );
   const counted = [...new Set(messages.map((m) => m.organizationId))];

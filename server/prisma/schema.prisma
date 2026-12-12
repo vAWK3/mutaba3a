@@ -5405,7 +5405,7 @@ model Cheque {
   @@map("cheques")
 }
 
-/// MUT-1800 (epic MUT-1402, ADR-527): a supplier's credit note as money the supplier owes back, set against its bills or
+/// MUT-1800 (epic MUT-1402, ADR-529): a supplier's credit note as money the supplier owes back, set against its bills or
 /// expenses. Its own record, never a negative bill or expense (ADR-004: positive minor units). Never deleted.
 model SupplierCredit {
   id               String                      @id @default(uuid()) @db.Uuid

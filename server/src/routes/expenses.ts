@@ -243,7 +243,7 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       // MUT-1443: a cheque-paid expense carries its cheque.
       const cheque = expense.paidWith === 'CHEQUE' ? chequeOf(await store.cheques.forExpenses(organization.id, [expense.id]), expense.id) : null;
       const writers = await officeWritersOf(store, organization.id, 'expense', [expense.id]);
-      // MUT-1800 (ADR-527): the supplier credits set against it, while SUPPLIER_CREDITS is on.
+      // MUT-1800 (ADR-529): the supplier credits set against it, while SUPPLIER_CREDITS is on.
       const credits = c.get('supplierCredits') ? { credits: (await store.supplierCredits.ofExpense(organization.id, expense.id)).map(serializeSupplierCreditLine) } : {};
       return c.json({ ...serializeExpense(expense, await contextWithAccounts(organization)), ...officeWriterField(writers, expense.id), cheque, receipts: receipts.map(serializeExpenseReceipt), ...credits }, 200);
     },

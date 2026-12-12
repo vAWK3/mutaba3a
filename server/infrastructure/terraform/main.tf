@@ -1193,7 +1193,7 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
-        # MUT-1800 (ADR-527): supplier credits; off = their routes answer 404.
+        # MUT-1800 (ADR-529): supplier credits; off = their routes answer 404.
         dynamic "env" {
           for_each = var.supplier_credits ? { SUPPLIER_CREDITS = "true" } : {}
           content {
@@ -1204,6 +1204,22 @@ resource "google_cloud_run_v2_service" "api" {
         # MUT-1614 (epic MUT-1611): issued-document PDFs in the second look; off = the first look.
         dynamic "env" {
           for_each = var.document_look_v2 ? { DOCUMENT_LOOK_V2 = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-469 (ADR-527): the welcome mail; off = "your password is set" and "your account is ready" go as before.
+        dynamic "env" {
+          for_each = var.welcome_mail_enabled ? { WELCOME_MAIL = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-469: the store listings the welcome's badges link to, from config/store-links.json (an unavailable one is left out).
+        dynamic "env" {
+          for_each = local.store_link_env
           content {
             name  = env.key
             value = env.value

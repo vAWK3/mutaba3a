@@ -2,7 +2,7 @@ import { billOutstanding } from '../bills/state.js';
 import type { BillRecord, ExpenseRecord, SupplierCreditRecord, SupplierCreditRefusal } from '../repositories/ports.js';
 
 /**
- * MUT-1800 (ADR-527, plan T5/T6): what a supplier credit may be set against, and how much. Pure: both stores call it
+ * MUT-1800 (ADR-529, plan T5/T6): what a supplier credit may be set against, and how much. Pure: both stores call it
  * inside the write's transaction, under the profile's lock, on the credit and the target as they are then.
  */
 

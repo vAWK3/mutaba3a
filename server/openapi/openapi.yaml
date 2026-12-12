@@ -1,13 +1,13 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.399.0-mut1800
+  version: 1.401.0-mut1800
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
     Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read, firm:write.
 
-    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, THREAD_BLOCKED, ROLE_NOT_PERMITTED, TEAM_ACCESS_REQUIRED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, THREAD_ENDED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, VALIDATION_FAILED, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, TOO_MANY, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
+    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, THREAD_BLOCKED, ROLE_NOT_PERMITTED, TEAM_ACCESS_REQUIRED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, THREAD_ENDED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, VALIDATION_FAILED, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, TOO_MANY, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, CHEQUE_READ_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
 
     Financial writes require an `Idempotency-Key` header (8–128 chars). Same key + same body replays the stored outcome; same key + different body is rejected with IDEMPOTENCY_KEY_REUSED. A JSON body is compared by meaning: key order, whitespace and escaping (`\/`, `\u00e9`) do not count; array order and values do.
 
@@ -1319,6 +1319,7 @@ components:
                 - SIGNING_NOT_CONFIGURED
                 - SIGNING_UNAVAILABLE
                 - SUPPORT_DRAFT_UNAVAILABLE
+                - CHEQUE_READ_UNAVAILABLE
                 - APP_UPDATE_REQUIRED
                 - MAINTENANCE
               description: One of x-extensible-enum. New codes are added without notice; treat an unknown code as a generic error for its HTTP status.
@@ -14266,7 +14267,7 @@ components:
                   - issueDate
                   - amount
                   - receiptId
-              description: "MUT-1800: the live supplier credits set against it, oldest first; absent while SUPPLIER_CREDITS is off. Since 1.399.0-mut1800."
+              description: "MUT-1800: the live supplier credits set against it, oldest first; absent while SUPPLIER_CREDITS is off. Since 1.401.0-mut1800."
           required:
             - receipts
     ExpenseReceipt:
@@ -24222,7 +24223,7 @@ components:
         credited:
           type: string
           pattern: ^-?\d+(\.\d+)?$
-          description: "MUT-1800: what live supplier credits took off it (0 when none). Since 1.399.0-mut1800."
+          description: "MUT-1800: what live supplier credits took off it (0 when none). Since 1.401.0-mut1800."
         outstanding:
           type: string
           pattern: ^-?\d+(\.\d+)?$
@@ -24418,12 +24419,12 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/SupplierCreditLine"
-              description: "MUT-1800: the live supplier credits on it, oldest first; absent while SUPPLIER_CREDITS is off. Since 1.399.0-mut1800."
+              description: "MUT-1800: the live supplier credits on it, oldest first; absent while SUPPLIER_CREDITS is off. Since 1.401.0-mut1800."
             creditLeft:
               type: array
               items:
                 $ref: "#/components/schemas/CreditLeft"
-              description: "MUT-1800: what is left on the vendor's open credits, per currency; absent while SUPPLIER_CREDITS is off. Since 1.399.0-mut1800."
+              description: "MUT-1800: what is left on the vendor's open credits, per currency; absent while SUPPLIER_CREDITS is off. Since 1.401.0-mut1800."
           required:
             - payments
             - receipts
@@ -25936,6 +25937,149 @@ components:
       required:
         - expenseId
       additionalProperties: false
+    ChequeReadResponse:
+      type: object
+      properties:
+        readId:
+          type: string
+          format: uuid
+          description: Send it as `readId` in the cheque, for accuracy counts.
+        imageFileId:
+          type: string
+          format: uuid
+          description: "The photo, kept as an attachment of this profile: send it as `imageFileId` in the cheque."
+        fields:
+          type: object
+          properties:
+            number:
+              type: string
+              nullable: true
+            bankCode:
+              type: string
+              nullable: true
+            branch:
+              type: string
+              nullable: true
+            account:
+              type: string
+              nullable: true
+              description: The whole account number. Never logged.
+            amount:
+              type: string
+              nullable: true
+              pattern: ^-?\d+(\.\d+)?$
+              description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+            currency:
+              allOf:
+                - $ref: "#/components/schemas/Currency"
+                - nullable: true
+            date:
+              type: string
+              nullable: true
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: The date written on the cheque; a post-dated one is in the future. Send it as `maturityOn`.
+            payeeName:
+              type: string
+              nullable: true
+            drawerName:
+              type: string
+              nullable: true
+          required:
+            - number
+            - bankCode
+            - branch
+            - account
+            - amount
+            - currency
+            - date
+            - payeeName
+            - drawerName
+        confidence:
+          type: object
+          properties:
+            number:
+              type: number
+              minimum: 0
+              maximum: 1
+            bankCode:
+              type: number
+              minimum: 0
+              maximum: 1
+            branch:
+              type: number
+              minimum: 0
+              maximum: 1
+            account:
+              type: number
+              minimum: 0
+              maximum: 1
+            amount:
+              type: number
+              minimum: 0
+              maximum: 1
+            currency:
+              type: number
+              minimum: 0
+              maximum: 1
+            date:
+              type: number
+              minimum: 0
+              maximum: 1
+            payeeName:
+              type: number
+              minimum: 0
+              maximum: 1
+            drawerName:
+              type: number
+              minimum: 0
+              maximum: 1
+          description: Per field read, 0 to 1. A field under 0.6 is left null.
+        aiRead:
+          type: boolean
+          description: The AI fallback filled a field OCR missed.
+        direction:
+          type: string
+          enum:
+            - RECEIVED
+            - ISSUED
+            - UNSORTED
+          description: "Which way the cheque goes (C10): ISSUED when its drawer is this profile’s own bank account or name; RECEIVED when it is nobody’s of the profile; UNSORTED when unsure."
+        directionConfidence:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: How sure the cheque is this profile’s own.
+        paymentAccountId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "ISSUED by account: the matched payment account."
+        match:
+          type: object
+          properties:
+            customerId:
+              type: string
+              nullable: true
+              format: uuid
+            receivableId:
+              type: string
+              nullable: true
+              format: uuid
+          required:
+            - customerId
+            - receivableId
+          description: "Suggestions to prefill, never saved: the customer (the MICR account seen on past cheques, else the drawer’s name) and their oldest open Owed in the cheque’s currency."
+      required:
+        - readId
+        - imageFileId
+        - fields
+        - confidence
+        - aiRead
+        - direction
+        - directionConfidence
+        - paymentAccountId
+        - match
+      description: "MUT-1478: what a cheque photo says, for the person to confirm. Nothing but the photo is saved. Since 1.399.0-mut1478, while CHEQUES is on."
     PublicFxRatesResponse:
       type: object
       properties:
@@ -30439,6 +30583,8 @@ components:
         incomplete:
           type: boolean
           description: The time budget ran out; the next run continues
+        cardTrial:
+          $ref: "#/components/schemas/CardTrialMailSummary"
       required:
         - dryRun
         - checked
@@ -30448,6 +30594,62 @@ components:
         - notSent
         - skipped
         - incomplete
+        - cardTrial
+    CardTrialMailSummary:
+      type: object
+      nullable: true
+      properties:
+        checked:
+          type: integer
+          description: Card-trial subscriptions due a reminder today by the mirror
+        due:
+          type: integer
+          description: Mailed, or in a dry run would be
+        sent:
+          type: integer
+        duplicate:
+          type: integer
+          description: Already mailed for this stage
+        notSent:
+          type: integer
+          description: "Due but not sent: mail off, capped, provider or Stripe failure, refused or suppressed"
+        skipped:
+          type: object
+          properties:
+            gone:
+              type: integer
+              description: Stripe no longer has the subscription
+            notTrialing:
+              type: integer
+            cancelling:
+              type: integer
+            noCard:
+              type: integer
+              description: "No card on file: the trial ends without a charge"
+            notDue:
+              type: integer
+              description: Stripe's trial end puts no reminder on today
+            suppressed:
+              type: integer
+          required:
+            - gone
+            - notTrialing
+            - cancelling
+            - noCard
+            - notDue
+            - suppressed
+        incomplete:
+          type: boolean
+          description: Its budget share ran out; the next run continues
+      required:
+        - checked
+        - due
+        - sent
+        - duplicate
+        - notSent
+        - skipped
+        - incomplete
+      description: "MUT-1356: the card trial reminders of this run; null when Stripe Checkout is not configured"
     TrialMailRun:
       type: object
       properties:
@@ -30457,9 +30659,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TrialMailRow"
+        cardTrialRows:
+          type: array
+          items:
+            $ref: "#/components/schemas/CardTrialMailRow"
       required:
         - summary
         - rows
+        - cardTrialRows
     TrialMailRow:
       type: object
       properties:
@@ -30518,6 +30725,66 @@ components:
         - locale
         - stage
         - daysLeft
+        - action
+        - skip
+        - outcome
+    CardTrialMailRow:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        email:
+          type: string
+        locale:
+          type: string
+          enum:
+            - en
+            - ar
+            - he
+        stripeSubscriptionId:
+          type: string
+        stage:
+          type: string
+          enum:
+            - 7-days
+            - 3-days
+            - last-day
+        action:
+          type: string
+          enum:
+            - send
+            - skip
+        skip:
+          type: string
+          nullable: true
+          enum:
+            - gone
+            - not-trialing
+            - cancelling
+            - no-card
+            - not-due
+            - suppressed
+            - null
+        outcome:
+          type: string
+          nullable: true
+          enum:
+            - sent
+            - duplicate
+            - suppressed
+            - refused
+            - capped
+            - disabled
+            - failed
+            - null
+          description: The mailer's answer; null on a skip or a dry run
+      required:
+        - userId
+        - email
+        - locale
+        - stripeSubscriptionId
+        - stage
         - action
         - skip
         - outcome
@@ -60904,7 +61171,7 @@ paths:
       tags:
         - Bills
       summary: Where a supplier credit probably belongs (never applied by itself)
-      description: "For a CREDIT_NOTE receipt (`receiptId`) or a credit kept open (`creditId`), one of the two: up to five bills or expenses, best first: the expense the credit note is already filed on; then the bill or expense whose number is the one the credit note names (digits only, same vendor when known); then the vendor's open bills, then its expenses, in the same currency, dated in the 180 days up to the credit, that still have at least the credit left, nearest amount first. The query's vendor, currency, amount, issueDate and referencedNumber override what was read (the person corrected it). 422 SOURCE_REQUIRED without exactly one of receiptId and creditId; 409 RECEIPT_NOT_CREDIT_NOTE. Since 1.399.0-mut1800; 404 while SUPPLIER_CREDITS is off."
+      description: "For a CREDIT_NOTE receipt (`receiptId`) or a credit kept open (`creditId`), one of the two: up to five bills or expenses, best first: the expense the credit note is already filed on; then the bill or expense whose number is the one the credit note names (digits only, same vendor when known); then the vendor's open bills, then its expenses, in the same currency, dated in the 180 days up to the credit, that still have at least the credit left, nearest amount first. The query's vendor, currency, amount, issueDate and referencedNumber override what was read (the person corrected it). 422 SOURCE_REQUIRED without exactly one of receiptId and creditId; 409 RECEIPT_NOT_CREDIT_NOTE. Since 1.401.0-mut1800; 404 while SUPPLIER_CREDITS is off."
       security:
         - session: []
         - deviceSession: []
@@ -61008,7 +61275,7 @@ paths:
       tags:
         - Bills
       summary: Supplier credits, newest first
-      description: "Filter by vendorId, status (OPEN: something left to apply) and currency. Since 1.399.0-mut1800; 404 while SUPPLIER_CREDITS is off."
+      description: "Filter by vendorId, status (OPEN: something left to apply) and currency. Since 1.401.0-mut1800; 404 while SUPPLIER_CREDITS is off."
       security:
         - session: []
         - deviceSession: []
@@ -61084,7 +61351,7 @@ paths:
       tags:
         - Bills
       summary: Make a supplier credit from a credit note, applied now or kept open on the supplier
-      description: "One write: the credit (positive, in its own currency, ADR-004), its CREDIT_NOTE receipt filed by it (a To-review one leaves To review; one already on an expense stays there too), and `apply` when sent. A receipt makes at most one credit (409 RECEIPT_HAS_CREDIT, details.creditId); 409 RECEIPT_NOT_CREDIT_NOTE, RECEIPT_NOT_READY; 404 for no such receipt. 422 VENDOR_REQUIRED, AMOUNT_INVALID, TARGET_REQUIRED, DATE_INVALID. Audited supplier_credit.created (and supplier_credit.applied). A retry with the same Idempotency-Key answers the same credit. Refusals are 409 CONFLICT with details.reason: AMOUNT_OVER_LEFT (details.left: the most that fits, the credit's left or the target's, whichever is smaller), CURRENCY_MISMATCH (no conversion), ALREADY_APPLIED (nothing left on the credit), TARGET_NOT_LIVE (deleted, or an expense not counted), VENDOR_MISMATCH (another supplier's), PERIOD_CLOSED (an expense's credit dated in a closed month lowers that month's spend; a bill's is allowed in any month). Since 1.399.0-mut1800; 404 while SUPPLIER_CREDITS is off."
+      description: "One write: the credit (positive, in its own currency, ADR-004), its CREDIT_NOTE receipt filed by it (a To-review one leaves To review; one already on an expense stays there too), and `apply` when sent. A receipt makes at most one credit (409 RECEIPT_HAS_CREDIT, details.creditId); 409 RECEIPT_NOT_CREDIT_NOTE, RECEIPT_NOT_READY; 404 for no such receipt. 422 VENDOR_REQUIRED, AMOUNT_INVALID, TARGET_REQUIRED, DATE_INVALID. Audited supplier_credit.created (and supplier_credit.applied). A retry with the same Idempotency-Key answers the same credit. Refusals are 409 CONFLICT with details.reason: AMOUNT_OVER_LEFT (details.left: the most that fits, the credit's left or the target's, whichever is smaller), CURRENCY_MISMATCH (no conversion), ALREADY_APPLIED (nothing left on the credit), TARGET_NOT_LIVE (deleted, or an expense not counted), VENDOR_MISMATCH (another supplier's), PERIOD_CLOSED (an expense's credit dated in a closed month lowers that month's spend; a bill's is allowed in any month). Since 1.401.0-mut1800; 404 while SUPPLIER_CREDITS is off."
       security:
         - session: []
         - deviceSession: []
@@ -61152,7 +61419,7 @@ paths:
       tags:
         - Bills
       summary: A supplier credit with its applications
-      description: Since 1.399.0-mut1800; 404 while SUPPLIER_CREDITS is off.
+      description: Since 1.401.0-mut1800; 404 while SUPPLIER_CREDITS is off.
       security:
         - session: []
         - deviceSession: []
@@ -61211,7 +61478,7 @@ paths:
       tags:
         - Bills
       summary: "Set (part of) a supplier credit against a bill or an expense (If-Match: the credit's version)"
-      description: "The bill's outstanding (or the expense's amount less credits already on it) goes down by the amount; a bill whose paid and credited reach its total is SETTLED. 409 VERSION_MISMATCH on a stale If-Match. Audited supplier_credit.applied. Refusals are 409 CONFLICT with details.reason: AMOUNT_OVER_LEFT (details.left: the most that fits, the credit's left or the target's, whichever is smaller), CURRENCY_MISMATCH (no conversion), ALREADY_APPLIED (nothing left on the credit), TARGET_NOT_LIVE (deleted, or an expense not counted), VENDOR_MISMATCH (another supplier's), PERIOD_CLOSED (an expense's credit dated in a closed month lowers that month's spend; a bill's is allowed in any month). Since 1.399.0-mut1800; 404 while SUPPLIER_CREDITS is off."
+      description: "The bill's outstanding (or the expense's amount less credits already on it) goes down by the amount; a bill whose paid and credited reach its total is SETTLED. 409 VERSION_MISMATCH on a stale If-Match. Audited supplier_credit.applied. Refusals are 409 CONFLICT with details.reason: AMOUNT_OVER_LEFT (details.left: the most that fits, the credit's left or the target's, whichever is smaller), CURRENCY_MISMATCH (no conversion), ALREADY_APPLIED (nothing left on the credit), TARGET_NOT_LIVE (deleted, or an expense not counted), VENDOR_MISMATCH (another supplier's), PERIOD_CLOSED (an expense's credit dated in a closed month lowers that month's spend; a bill's is allowed in any month). Since 1.401.0-mut1800; 404 while SUPPLIER_CREDITS is off."
       security:
         - session: []
         - deviceSession: []
@@ -61292,7 +61559,7 @@ paths:
       tags:
         - Bills
       summary: "Undo an application: the bill or expense owes it again, the credit has it back"
-      description: The application row is kept with reversedAt (never deleted, MUT-566); a SETTLED bill reopens. Undoing it again answers 200 with nothing changed. 409 PERIOD_CLOSED for an expense's credit dated in a closed month. Audited supplier_credit.application_reversed. Since 1.399.0-mut1800; 404 while SUPPLIER_CREDITS is off.
+      description: The application row is kept with reversedAt (never deleted, MUT-566); a SETTLED bill reopens. Undoing it again answers 200 with nothing changed. 409 PERIOD_CLOSED for an expense's credit dated in a closed month. Audited supplier_credit.application_reversed. Since 1.401.0-mut1800; 404 while SUPPLIER_CREDITS is off.
       security:
         - session: []
         - deviceSession: []
@@ -62605,6 +62872,69 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "503":
           description: No attachments bucket is configured for this deployment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/cheques/read:
+    post:
+      tags:
+        - Cheques
+      summary: Read a cheque from a photo
+      description: "MUT-1478: the raw JPEG or PNG (at most 10 MB). Answers the fields it read, each with its confidence, the direction (RECEIVED, ISSUED or UNSORTED) and the customer and Owed to prefill; nothing is saved but the photo (`imageFileId`). The CMC-7 line is read first; when OCR misses a required field the AI reader fills it. Metered as a scan of the payer’s month (409 PLAN_LIMIT at its cap). 422 CHEQUE_UNREADABLE (a photo nothing can be read from), 413, 504 CHEQUE_READ_UNAVAILABLE. Signed out: 404, the person types the fields. Since 1.399.0-mut1478; 404 while CHEQUES is off."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/png:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: What the photo says
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChequeReadResponse"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "413":
+          description: Over 10 MB
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "504":
+          description: The reader did not answer
           content:
             application/json:
               schema:
@@ -67326,7 +67656,7 @@ paths:
       tags:
         - Billing
       summary: Daily trial reminders (Cloud Scheduler)
-      description: "Mails each person in days 11–30 of an unpaid trial the reminder for the stage they are in: the trial ends within 3 days, it has ended (read-only), the account locks within 3 days. Each stage once per person; a second run the same day sends nothing new. Answers counts only. Always 200 once it ran; `incomplete` means its time budget ran out and the next run continues."
+      description: "Mails each person in days 11–30 of an unpaid trial the reminder for the stage they are in: the trial ends within 3 days, it has ended (read-only), the account locks within 3 days. Each stage once per person; a second run the same day sends nothing new. Answers counts only. Always 200 once it ran; `incomplete` means its time budget ran out and the next run continues. MUT-1356: first, each card trial 7 and 3 days before its last day, and on it, gets its reminder (`cardTrial`), once per subscription and stage."
       security:
         - jobToken: []
       responses:

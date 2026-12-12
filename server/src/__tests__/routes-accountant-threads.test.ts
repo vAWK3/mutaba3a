@@ -344,3 +344,39 @@ describe('the old client routes answer from the threads (AC9)', () => {
     expect((await d.store.accountantMessages.rowsOf(sendId)).find((r) => r.recipientUserId === d.coOwner.userId)!.readAt).not.toBeNull();
   });
 });
+
+// MUT-1814: «from your accountant» is the client's line; an accountant who also owns the book never gets it.
+describe('an accountant who also owns the book gets no «from your accountant» push or mail (MUT-1814)', () => {
+  const grantOwner = async (d: Desk, who: Person) => {
+    const granted = await d.store.memberships.grantOwner(who.userId, d.book, T0, 5, { organizationId: d.book, actorType: 'USER', actorId: d.owner.userId, action: 'membership.owner_granted', entityType: 'membership', entityId: who.userId, requestId: null });
+    expect(granted.kind).toBe('granted');
+  };
+
+  it('the writer who is also a co-owner of the book is not told «from your accountant»; the client still is', async () => {
+    const d = await desk();
+    await grantOwner(d, d.accountant);
+    await call(d, 'POST', '/v1/push-devices', d.accountant, { platform: 'ios', token: 'acct-phone' });
+    await call(d, 'POST', '/v1/push-devices', d.owner, { platform: 'ios', token: 'owner-phone' });
+    const thread = await open(d);
+    await accountantWrites(d, thread.id);
+    await drain(d);
+    expect(d.sender.deliveries.filter((p) => p.token === 'acct-phone')).toHaveLength(0);
+    expect(d.h.transport.list({ to: d.accountant.email }).filter((m) => m.template === 'accountant-message')).toHaveLength(0);
+    const client = d.sender.deliveries.filter((p) => p.token === 'owner-phone');
+    expect(client).toHaveLength(1);
+    expect(client[0]!.body).toBe('New message from your accountant');
+  });
+
+  it("another accountant of the book who also owns it gets neither push nor mail for the first accountant's message", async () => {
+    const d = await desk();
+    const second = await person(d.h, { displayName: 'Layla Accountant' });
+    await shared(d.h, d.owner, d.book, second);
+    await grantOwner(d, second);
+    await call(d, 'POST', '/v1/push-devices', second, { platform: 'ios', token: 'second-phone' });
+    const thread = await open(d);
+    await accountantWrites(d, thread.id);
+    await drain(d);
+    expect(d.sender.deliveries.filter((p) => p.token === 'second-phone')).toHaveLength(0);
+    expect(d.h.transport.list({ to: second.email }).filter((m) => m.template === 'accountant-message')).toHaveLength(0);
+  });
+});

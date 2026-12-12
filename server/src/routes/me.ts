@@ -221,7 +221,7 @@ export async function buildMe(
   accountantOfficeOn = false,
   /** MUT-1725 (ACCOUNTANT_WRITE, ADR-512 d5): each client row's `canWrite`. */
   accountantWriteOn = false,
-  /** MUT-1800 (SUPPLIER_CREDITS, ADR-527): `supplier_credits` in features. */
+  /** MUT-1800 (SUPPLIER_CREDITS, ADR-529): `supplier_credits` in features. */
   supplierCreditsOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
@@ -339,7 +339,7 @@ export async function buildMe(
   if (reviewInboxOn && !features.includes('review_inbox')) features.push('review_inbox');
   // MUT-1443 (ADR-493): cheques received and paid with, for everyone at once.
   if (chequesOn && !features.includes('cheques')) features.push('cheques');
-  // MUT-1800 (ADR-527): supplier credits, for everyone at once; the portal shows its apply UI only with it.
+  // MUT-1800 (ADR-529): supplier credits, for everyone at once; the portal shows its apply UI only with it.
   if (supplierCreditsOn && !features.includes('supplier_credits')) features.push('supplier_credits');
   // MUT-1615 (ADR-503): the document look picker, for everyone at once.
   if (documentLookOn && !features.includes('document_look')) features.push('document_look');

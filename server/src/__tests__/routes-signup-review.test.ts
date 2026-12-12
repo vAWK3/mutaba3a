@@ -1,6 +1,9 @@
 import pino from 'pino';
 import { describe, expect, it } from 'vitest';
-import { createApp } from '../app.js';
+import { createApp, type AppDependencies } from '../app.js';
+import { signupReviewActions } from '../operator/actions/signupReviews.js';
+import { createWelcomeMail, loggedWelcomeEvents } from '../email/welcome.js';
+import { TOKEN_ACTOR } from '../operator/actor.js';
 import type { TurnstileVerifier } from '../auth/turnstile.js';
 import { createMailer } from '../email/mailer.js';
 import { createReviewDigest } from '../email/review-digest.js';
@@ -42,7 +45,7 @@ function countingHasher(delayMs = 15): PasswordHasher & { verifies: number } {
   return hasher;
 }
 
-function harness(floors: { signupMs: number; recoveryMs: number; screenMs?: number } = { signupMs: 5, recoveryMs: 5 }) {
+function harness(floors: { signupMs: number; recoveryMs: number; screenMs?: number } = { signupMs: 5, recoveryMs: 5 }, extra: Partial<AppDependencies> = {}) {
   const store = new MemoryLedgerStore();
   const logger = pino({ level: 'silent' });
   const outbox = new MemoryMailTransport(() => NOW);
@@ -62,8 +65,9 @@ function harness(floors: { signupMs: number; recoveryMs: number; screenMs?: numb
     sessions: { pepper: 'session-pepper-with-at-least-32-chars!!', idleMinutes: 120, absoluteHours: 12, secureCookie: false, trustedProxyHops: 1, deviceIdleDays: 30, deviceAbsoluteDays: 180, portalOrigin: PORTAL },
     selfService: { signupEnabled: true, turnstile: OK_ONLY, ipLimiter: generous(), addressMinuteLimiter: generous(), addressDayLimiter: generous(), floors },
     signupReview: { digest: createReviewDigest({ store, mailer, logger, now: () => NOW, to: OPERATOR }), supportAddress: SUPPORT },
+    ...extra,
   });
-  return { app, store, outbox, passwordHasher };
+  return { app, store, outbox, passwordHasher, mailer, logger };
 }
 type Harness = ReturnType<typeof harness>;
 
@@ -381,5 +385,69 @@ describe('MUT-788 business role at signup', () => {
     expect(res.status).toBe(200);
     expect((await h.store.users.findByEmail(email))!.businessAt).toBeNull();
     expect((await h.store.users.findByEmail(email))!.privateChosenAt).toBeNull();
+  });
+});
+
+describe('MUT-469: the welcome mail (WELCOME_MAIL)', () => {
+  const STORES = { ios: 'https://apps.apple.com/app/id1', android: 'https://play.google.com/store/apps/details?id=x' };
+  const on = (over: Partial<AppDependencies> = {}) => harness(undefined, { welcomeMail: { enabled: true, stores: STORES }, ...over });
+  const templates = (h: Harness, to: string) => h.outbox.list({ to }).map((m) => m.template);
+
+  it('W1: a verified sign-up that opens at once is welcomed (signup variant) after its first password, with no "password is set"', async () => {
+    const h = on();
+    const email = at('business.example');
+    await signUpAndRedeem(h, email);
+    expect(templates(h, email)).toEqual(['finish-signup', 'welcome']);
+    const welcome = h.outbox.list({ to: email }).at(-1)!;
+    expect(welcome.subject).toBe('Welcome to MTB3A');
+    expect(welcome.text).toContain(`${PORTAL}/start/client?from=welcome`);
+    expect(welcome.replyTo).toBe(SUPPORT);
+  });
+
+  it('W2: off (the default), nothing changes: no welcome', async () => {
+    const h = harness();
+    const email = at('business.example');
+    await signUpAndRedeem(h, email);
+    expect(templates(h, email)).toEqual(['finish-signup']);
+  });
+
+  it('W3: with the support desk on, a reply goes to the desk', async () => {
+    const h = on({ supportDesk: true });
+    const email = at('business.example');
+    await signUpAndRedeem(h, email);
+    expect(h.outbox.list({ to: email }).at(-1)!.replyTo).toBe('support@mtb3a.cloud');
+  });
+
+  it('W4: an approval sends the welcome (approved variant, Sign in) and not "account-ready"; "send again" is still account-ready', async () => {
+    const h = on();
+    const email = at('gmail.com');
+    await signUpAndRedeem(h, email);
+    const user = (await h.store.users.findByEmail(email))!;
+    const res = await admin(h, `/admin/v1/signup-reviews/${user.id}/approve`, 'POST');
+    expect(await res.json()).toMatchObject({ mail: 'sent' });
+    expect(templates(h, email)).toEqual(['finish-signup', 'account-under-review', 'welcome']);
+    const welcome = h.outbox.list({ to: email }).at(-1)!;
+    expect(welcome.subject).toBe('Your MTB3A account is ready');
+    expect(welcome.text).toContain(`${PORTAL}/`);
+    const actions = signupReviewActions({ store: h.store, mailer: h.mailer, logger: h.logger, settings: { portalOrigin: PORTAL }, supportAddress: SUPPORT });
+    await actions.resendApproval(user.id, { actor: TOKEN_ACTOR, at: NOW, requestId: null, requestUrl: `${PORTAL}/x` });
+    expect(templates(h, email).at(-1)).toBe('account-ready');
+  });
+
+  it('W5: an approved person who later sets a first password is sent nothing (one welcome per account)', async () => {
+    const h = on();
+    const email = at('business.example');
+    await signUpAndRedeem(h, email);
+    const user = (await h.store.users.findByEmail(email))!;
+    const welcome = createWelcomeMail({ enabled: true, mailer: h.mailer, store: h.store, logger: h.logger, stores: STORES, replyTo: null, events: loggedWelcomeEvents(h.logger) });
+    expect(await welcome.send({ id: user.id, email, locale: 'en' }, 'approved', `${PORTAL}/`)).toBe('already');
+    expect(templates(h, email).filter((t) => t === 'welcome')).toHaveLength(1);
+  });
+
+  it('W6: a welcome that cannot go out changes neither answer', async () => {
+    const h = on();
+    h.store.email.sentKeys = async () => { throw new Error('send log down'); };
+    const email = at('business.example');
+    expect(await signUpAndRedeem(h, email)).toEqual({ email, status: 'ACTIVE' });
   });
 });

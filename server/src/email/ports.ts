@@ -17,7 +17,9 @@ import type { SupportCategory } from '../support/priority.js';
  * `comeback-offer` names the come-back prices. MUT-559 (ADR-245 override log): `accountant-invite` names the last day
  * its link works, a calendar day and never a money date; so does MUT-1098's `owner-invite` (ADR-387 override log). MUT-535 (ADR-259 override log): `monthly-summary` names the
  * person's own amounts, per profile and per currency (what came in last month, what is still owed and overdue) and the
- * yearly saving; never a client's name or a single entry. Money records still never appear in any other mail.
+ * yearly saving; never a client's name or a single entry. MUT-1356 (ADR-528 override log): the `card-trial-*` mails name the
+ * plan, its price before VAT, the trial's last day and the charge day, the card's last 4 digits, and after the charge the
+ * amount charged and the next payment's day. Money records still never appear in any other mail.
  */
 export const TEMPLATE_IDS = [
   'finish-signup',
@@ -27,6 +29,8 @@ export const TEMPLATE_IDS = [
   'password-changed',
   'account-under-review',
   'account-ready',
+  // MUT-469: one welcome per account (keyed `welcome:<userId>`), behind WELCOME_MAIL.
+  'welcome',
   'account-declined',
   'review-digest',
   'trial-ending-soon',
@@ -104,6 +108,11 @@ export const TEMPLATE_IDS = [
   'support-call-reminder',
   // MUT-1435 (epic MUT-1400): an issued document sent to a customer, as a link to its PDF.
   'issued-document',
+  // MUT-1356 (epic MUT-466, ADR-528): a card trial's reminders (7 and 3 days before, its last day) and the first charge.
+  'card-trial-7-days',
+  'card-trial-3-days',
+  'card-trial-last-day',
+  'card-trial-charged',
 ] as const;
 export type MailTemplateId = (typeof TEMPLATE_IDS)[number];
 
@@ -128,6 +137,8 @@ export const RECIPIENT_CAP_EXEMPT: ReadonlySet<MailTemplateId> = new Set<MailTem
   // (a flood of failed sign-ins is the attack itself). At most one per kind per hour per person (security_alerts).
   'security-alert',
   'account-ready',
+  // MUT-469: sent once per account, after the person set a password or was approved.
+  'welcome',
   'account-declined',
   'review-digest',
   // MUT-419 (D11): only the daily run sends these, at most one a day per person, and a stranger asking for signup links
@@ -167,6 +178,12 @@ export const RECIPIENT_CAP_EXEMPT: ReadonlySet<MailTemplateId> = new Set<MailTem
   'pilot-end-grace-over',
   // MUT-1212: the operator's move notice, once per person (its idempotency key), never capped away by signup requests.
   'move-notice',
+  // MUT-1356: only the daily trial-mail run and the first paid invoice's webhook send these, once per subscription and
+  // stage (`card-trial:<subscription>:<stage>`); the terms promise them, so a stranger's signup requests can't cap them away.
+  'card-trial-7-days',
+  'card-trial-3-days',
+  'card-trial-last-day',
+  'card-trial-charged',
 ]);
 
 /**
@@ -174,6 +191,37 @@ export const RECIPIENT_CAP_EXEMPT: ReadonlySet<MailTemplateId> = new Set<MailTem
  * the day Starter starts: calendar days, never money dates), the recap's counts and the offer's percent and last day.
  * No amount, no client's name. `offLink` is the series' own mail-off page (`pilot-end`).
  */
+/**
+ * MUT-1356 (ADR-528, overriding ADR-159 §5 for these mails only): a card trial's reminder. The plan and its interval, the
+ * plan's price before VAT (minor units, with its currency), the trial's last day and the day the card is charged
+ * (Asia/Jerusalem; written with the weekday), and the last 4 digits of the card on file. `manageLink` opens Billing.
+ */
+export interface CardTrialReminderVars {
+  plan: OfferMailPlan;
+  interval: 'month' | 'year';
+  price: number;
+  currency: string;
+  endDate: CalendarDay;
+  chargeDate: CalendarDay;
+  card4: string;
+  manageLink: string;
+}
+
+/**
+ * MUT-1356 (ADR-528): the first charge after a card trial: what was charged (VAT included, minor units), the day, the card's
+ * last 4 digits, the next payment's day, Billing, and Stripe's hosted invoice (null when Stripe gave none).
+ */
+export interface CardTrialChargedVars {
+  plan: OfferMailPlan;
+  amount: number;
+  currency: string;
+  chargeDate: CalendarDay;
+  card4: string;
+  nextDate: CalendarDay;
+  manageLink: string;
+  invoiceLink: string | null;
+}
+
 /** MUT-1355 (ADR-469): the trial's plan, its last day (Asia/Jerusalem), who gave it (null once unknown) and Subscribe's link. No amount. */
 export interface AccountantTrialMailVars {
   plan: 'solo' | 'business' | 'firm';
@@ -275,6 +323,10 @@ export interface TemplateVars {
   'pilot-end-grace-over': PilotEndMailVars;
   'accountant-trial-ending': AccountantTrialMailVars;
   'accountant-trial-ended': AccountantTrialMailVars;
+  'card-trial-7-days': CardTrialReminderVars;
+  'card-trial-3-days': CardTrialReminderVars;
+  'card-trial-last-day': CardTrialReminderVars;
+  'card-trial-charged': CardTrialChargedVars;
   /** MUT-1212 (ADR-433): the move's day (Asia/Jerusalem) and its window, "HH:MM" Israel time. */
   'move-notice': { day: CalendarDay; from: string; to: string };
   /** MUT-366: a SIGNUP link to /setup. */
@@ -290,6 +342,11 @@ export interface TemplateVars {
   /** MUT-367. */
   'account-under-review': Record<string, never>;
   'account-ready': { signInLink: string };
+  /**
+   * MUT-469: the welcome. `signup`: step 1 is the button. `approved`: Sign in (`signInLink`) is the button and the three
+   * steps are links. `steps` are the portal's /start/<step>?from=welcome links; a store whose link is null is left out.
+   */
+  welcome: { variant: 'signup' | 'approved'; signInLink?: string; steps: { client: string; income: string; owed: string }; stores: { ios: string | null; android: string | null } };
   'account-declined': { supportAddress: string };
   /** MUT-367: to the operator. */
   'review-digest': { pending: number; command: string; reviewLink: string | null };

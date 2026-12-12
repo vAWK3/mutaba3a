@@ -8,7 +8,7 @@ import type { ReceiptSuggestion } from '../repositories/ports.js';
 import { provisionUser } from './helpers/provision.js';
 
 /**
- * MUT-1800 (epic MUT-1402, ADR-527): supplier credits over HTTP: made from a credit note, applied to a bill or an expense
+ * MUT-1800 (epic MUT-1402, ADR-529): supplier credits over HTTP: made from a credit note, applied to a bill or an expense
  * or kept open on the supplier, undone; a bill's outstanding net of them everywhere it is read; dark unless SUPPLIER_CREDITS.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

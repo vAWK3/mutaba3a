@@ -1,4 +1,4 @@
--- MUT-1800 (epic MUT-1402, ADR-527): supplier credits, their applications to bills and expenses, and a bill's outstanding
+-- MUT-1800 (epic MUT-1402, ADR-529): supplier credits, their applications to bills and expenses, and a bill's outstanding
 -- net of them. Additive: two new tables, one column on bills (default 0, so every existing bill keeps its outstanding),
 -- one nullable column on expense_receipts. The two widened CHECKs accept every existing row (credited = 0, no credit
 -- link). An old revision (rolling deploy) never writes the new columns, and every row it writes still passes.

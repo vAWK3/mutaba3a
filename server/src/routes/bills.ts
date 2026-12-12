@@ -134,7 +134,7 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     return view.payment.method === 'CHEQUE' ? chequeOf(await store.cheques.forBillPayments(organizationId, [view.payment.id]), view.payment.id) : null;
   }
 
-  /** MUT-1800 (ADR-527): the live credits on a bill, and what is left on its vendor's open credits. */
+  /** MUT-1800 (ADR-529): the live credits on a bill, and what is left on its vendor's open credits. */
   async function billCredits(organizationId: string, bill: BillRecord) {
     const [on, left] = await Promise.all([store.supplierCredits.ofBill(organizationId, bill.id), store.supplierCredits.leftForVendor(organizationId, bill.vendorId)]);
     return { credits: on.map(serializeSupplierCreditLine), creditLeft: left.map((l) => ({ currency: l.currency as Currency, amount: formatMoney({ minor: l.amountMinor, currency: l.currency as Currency }) })) };

@@ -1067,6 +1067,39 @@ export const StripeReconcileSummarySchema = z
 
 // ---- MUT-419: the trial reminders' run ------------------------------------------
 
+/** MUT-1356: what the card trial's reminder pass of the same run did. Counts only. */
+export const CardTrialMailSummarySchema = z
+  .object({
+    checked: z.number().int().openapi({ description: 'Card-trial subscriptions due a reminder today by the mirror' }),
+    due: z.number().int().openapi({ description: 'Mailed, or in a dry run would be' }),
+    sent: z.number().int(),
+    duplicate: z.number().int().openapi({ description: 'Already mailed for this stage' }),
+    notSent: z.number().int().openapi({ description: 'Due but not sent: mail off, capped, provider or Stripe failure, refused or suppressed' }),
+    skipped: z.object({
+      gone: z.number().int().openapi({ description: 'Stripe no longer has the subscription' }),
+      notTrialing: z.number().int(),
+      cancelling: z.number().int(),
+      noCard: z.number().int().openapi({ description: 'No card on file: the trial ends without a charge' }),
+      notDue: z.number().int().openapi({ description: "Stripe's trial end puts no reminder on today" }),
+      suppressed: z.number().int(),
+    }),
+    incomplete: z.boolean().openapi({ description: 'Its budget share ran out; the next run continues' }),
+  })
+  .openapi('CardTrialMailSummary');
+
+export const CardTrialMailRowSchema = z
+  .object({
+    userId: z.string().uuid(),
+    email: z.string(),
+    locale: z.enum(['en', 'ar', 'he']),
+    stripeSubscriptionId: z.string(),
+    stage: z.enum(['7-days', '3-days', 'last-day']),
+    action: z.enum(['send', 'skip']),
+    skip: z.enum(['gone', 'not-trialing', 'cancelling', 'no-card', 'not-due', 'suppressed']).nullable(),
+    outcome: z.enum(['sent', 'duplicate', 'suppressed', 'refused', 'capped', 'disabled', 'failed']).nullable().openapi({ description: "The mailer's answer; null on a skip or a dry run" }),
+  })
+  .openapi('CardTrialMailRow');
+
 export const TrialMailSummarySchema = z
   .object({
     dryRun: z.boolean(),
@@ -1083,6 +1116,7 @@ export const TrialMailSummarySchema = z
       gateOff: z.number().int(),
     }),
     incomplete: z.boolean().openapi({ description: 'The time budget ran out; the next run continues' }),
+    cardTrial: CardTrialMailSummarySchema.nullable().openapi({ description: 'MUT-1356: the card trial reminders of this run; null when Stripe Checkout is not configured' }),
   })
   .openapi('TrialMailSummary');
 
@@ -1114,7 +1148,7 @@ export const AccountantTrialMailSummarySchema = z
   })
   .openapi('AccountantTrialMailSummary');
 
-export const TrialMailRunSchema = z.object({ summary: TrialMailSummarySchema, rows: z.array(TrialMailRowSchema) }).openapi('TrialMailRun');
+export const TrialMailRunSchema = z.object({ summary: TrialMailSummarySchema, rows: z.array(TrialMailRowSchema), cardTrialRows: z.array(CardTrialMailRowSchema) }).openapi('TrialMailRun');
 
 export const TrialMailRequestSchema = z.object({ dryRun: z.boolean() }).strict().openapi('TrialMailRequest');
 
@@ -5041,6 +5075,35 @@ export const ChequeSchema = z
   })
   .openapi('Cheque', { description: `MUT-1443 (ADR-493): one cheque on its payment. ${CHEQUES_SINCE}` });
 
+/** MUT-1478: the fields of one cheque photo, every one nullable (an empty one is for the person to type). */
+const ChequeReadFieldsShape = {
+  number: z.string().nullable(),
+  bankCode: z.string().nullable(),
+  branch: z.string().nullable(),
+  account: z.string().nullable().openapi({ description: 'The whole account number. Never logged.' }),
+  amount: AmountSchema.nullable(),
+  currency: CurrencySchema.nullable(),
+  date: IsoDateSchema.nullable().openapi({ description: 'The date written on the cheque; a post-dated one is in the future. Send it as `maturityOn`.' }),
+  payeeName: z.string().nullable(),
+  drawerName: z.string().nullable(),
+};
+
+export const ChequeReadResponseSchema = z
+  .object({
+    readId: uuid.openapi({ description: 'Send it as `readId` in the cheque, for accuracy counts.' }),
+    imageFileId: uuid.openapi({ description: 'The photo, kept as an attachment of this profile: send it as `imageFileId` in the cheque.' }),
+    fields: z.object(ChequeReadFieldsShape),
+    confidence: z.object(Object.fromEntries(Object.keys(ChequeReadFieldsShape).map((k) => [k, z.number().min(0).max(1).optional()]))).openapi({ description: 'Per field read, 0 to 1. A field under 0.6 is left null.' }),
+    aiRead: z.boolean().openapi({ description: 'The AI fallback filled a field OCR missed.' }),
+    direction: z.enum(['RECEIVED', 'ISSUED', 'UNSORTED']).openapi({ description: 'Which way the cheque goes (C10): ISSUED when its drawer is this profile’s own bank account or name; RECEIVED when it is nobody’s of the profile; UNSORTED when unsure.' }),
+    directionConfidence: z.number().min(0).max(1).openapi({ description: 'How sure the cheque is this profile’s own.' }),
+    paymentAccountId: uuid.nullable().openapi({ description: 'ISSUED by account: the matched payment account.' }),
+    match: z.object({ customerId: uuid.nullable(), receivableId: uuid.nullable() }).openapi({ description: 'Suggestions to prefill, never saved: the customer (the MICR account seen on past cheques, else the drawer’s name) and their oldest open Owed in the cheque’s currency.' }),
+  })
+  .openapi('ChequeReadResponse', {
+    description: `MUT-1478: what a cheque photo says, for the person to confirm. Nothing but the photo is saved. Since 1.399.0-mut1478, while CHEQUES is on.`,
+  });
+
 const chequeInput = ChequeInputSchema.optional().openapi({ description: `MUT-1443: method CHEQUE only: its details, saved with the payment in one write. ${CHEQUES_SINCE}` });
 const chequeOutput = ChequeSchema.nullable().optional().openapi({ description: `MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. ${CHEQUES_SINCE}` });
 
@@ -5869,7 +5932,7 @@ export const ExpenseReceiptSchema = z
 
 export const ExpenseDetailSchema = ExpenseSchema.extend({
   receipts: z.array(ExpenseReceiptSchema),
-  credits: z.array(z.object({ id: uuid, creditId: uuid, reference: z.string().nullable(), issueDate: IsoDateSchema, amount: AmountSchema, receiptId: uuid.nullable() })).optional().openapi({ description: 'MUT-1800: the live supplier credits set against it, oldest first; absent while SUPPLIER_CREDITS is off. Since 1.399.0-mut1800.' }),
+  credits: z.array(z.object({ id: uuid, creditId: uuid, reference: z.string().nullable(), issueDate: IsoDateSchema, amount: AmountSchema, receiptId: uuid.nullable() })).optional().openapi({ description: 'MUT-1800: the live supplier credits set against it, oldest first; absent while SUPPLIER_CREDITS is off. Since 1.401.0-mut1800.' }),
 }).openapi('ExpenseDetail');
 export const FirstReceiptSchema = z
   .object({ id: uuid, kind: ReceiptDocumentKindSchema.nullable() })
@@ -8658,7 +8721,7 @@ export const BillSchema = z
     status: BillStatusSchema,
     paymentState: BillPaymentStateSchema,
     paid: AmountSchema.openapi({ description: 'What POSTED bill payments paid on it' }),
-    credited: AmountSchema.openapi({ description: 'MUT-1800: what live supplier credits took off it (0 when none). Since 1.399.0-mut1800.' }),
+    credited: AmountSchema.openapi({ description: 'MUT-1800: what live supplier credits took off it (0 when none). Since 1.401.0-mut1800.' }),
     outstanding: AmountSchema.openapi({ description: 'amount − paid − credited (MUT-1800); SETTLED at zero' }),
     overdue: z.boolean().openapi({ description: 'Outstanding and due before the profile\'s today' }),
     daysOverdue: z.number().int().nonnegative(),
@@ -8690,7 +8753,7 @@ export const BillPaymentOnBillSchema = z
   })
   .openapi('BillPaymentOnBill');
 
-// ---- MUT-1800 (epic MUT-1402, ADR-527): supplier credits ---------------------------------------------------------------
+// ---- MUT-1800 (epic MUT-1402, ADR-529): supplier credits ---------------------------------------------------------------
 
 export const SupplierCreditStatusSchema = z.enum(['OPEN', 'APPLIED']).openapi('SupplierCreditStatus');
 export const SupplierCreditRefusalSchema = z.enum(['AMOUNT_OVER_LEFT', 'CURRENCY_MISMATCH', 'ALREADY_APPLIED', 'TARGET_NOT_LIVE', 'VENDOR_MISMATCH']).openapi('SupplierCreditRefusal');
@@ -8819,8 +8882,8 @@ export const SupplierCreditApplicationParamSchema = z.object({ creditId: uuid, a
 export const BillDetailSchema = BillSchema.extend({
   payments: z.array(BillPaymentOnBillSchema).openapi({ description: 'Newest paid first, POSTED and REVERSED' }),
   receipts: z.array(ExpenseReceiptSchema),
-  credits: z.array(SupplierCreditLineSchema).optional().openapi({ description: 'MUT-1800: the live supplier credits on it, oldest first; absent while SUPPLIER_CREDITS is off. Since 1.399.0-mut1800.' }),
-  creditLeft: z.array(CreditLeftSchema).optional().openapi({ description: 'MUT-1800: what is left on the vendor\'s open credits, per currency; absent while SUPPLIER_CREDITS is off. Since 1.399.0-mut1800.' }),
+  credits: z.array(SupplierCreditLineSchema).optional().openapi({ description: 'MUT-1800: the live supplier credits on it, oldest first; absent while SUPPLIER_CREDITS is off. Since 1.401.0-mut1800.' }),
+  creditLeft: z.array(CreditLeftSchema).optional().openapi({ description: 'MUT-1800: what is left on the vendor\'s open credits, per currency; absent while SUPPLIER_CREDITS is off. Since 1.401.0-mut1800.' }),
 }).openapi('BillDetail');
 
 const billBody = {

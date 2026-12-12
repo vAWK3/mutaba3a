@@ -3416,6 +3416,17 @@ export interface OfferRenewalCandidate {
   locale: UserLocale;
 }
 
+/** MUT-1356: a subscription in its card trial, ending soon, and the linked payer to tell. */
+export interface CardTrialCandidate {
+  stripeSubscriptionId: string;
+  tier: BillingTierRecord;
+  /** The mirror's period end: during a trial, the trial's end. */
+  currentPeriodEnd: Date;
+  userId: string;
+  email: string;
+  locale: UserLocale;
+}
+
 /** MUT-535 (plan D2): a person whose own billing facts may cover a profile, for the monthly summary run. */
 export interface MonthlySummaryCandidate {
   userId: string;
@@ -3610,6 +3621,11 @@ export interface BillingRepository {
    * endsUpTo], paid by a linked ACTIVE person who isn't closing their account; soonest renewal first.
    */
   offerRenewalCandidates(window: { endsAfter: Date; endsUpTo: Date }): Promise<OfferRenewalCandidate[]>;
+  /**
+   * MUT-1356: `trialing` subscriptions, not cancelling, whose period (the trial) ends in (endsAfter, endsUpTo], paid by a
+   * linked ACTIVE person who isn't closing their account; soonest end first. Stripe still decides (the card, the price).
+   */
+  cardTrialCandidates(window: { endsAfter: Date; endsUpTo: Date }): Promise<CardTrialCandidate[]>;
   /**
    * MUT-533: `past_due` subscriptions paid by a linked ACTIVE person who isn't closing their account, soonest period
    * end first: who the hourly failed-card mail looks at. Stripe's own invoices then decide.
@@ -4044,7 +4060,7 @@ export interface LedgerStore {
   /** MUT-780 (ADR-351): phone push tokens; the person's own register/remove (sessionOnly), the sender reads them unguarded. */
   pushDevices: PushDeviceRepository;  /** MUT-308 (ADR-360): a firm's vendor bills, bill payments and allocations; session only (store guard `bills`). */
   bills: BillRepository;
-  /** MUT-1800 (ADR-527): supplier credits and their applications to bills and expenses. */
+  /** MUT-1800 (ADR-529): supplier credits and their applications to bills and expenses. */
   supplierCredits: SupplierCreditRepository;
   /** MUT-791: bank and card statements read into transactions; the person's own (sessionOnly), the read job unguarded. */
   bankStatementReads: BankStatementReadRepository;
@@ -8680,7 +8696,7 @@ export interface BillRecord {
   status: BillStatus;
   /** Σ allocations of POSTED bill payments. Outstanding = gross − paid − credited (bills/state.ts `billOutstanding`). */
   paidMinor: bigint;
-  /** MUT-1800 (ADR-527): Σ live supplier credit applications on the bill. */
+  /** MUT-1800 (ADR-529): Σ live supplier credit applications on the bill. */
   creditedMinor: bigint;
   title: string | null;
   /** The vendor's own invoice number. */
@@ -8926,7 +8942,7 @@ export interface BillRepository {
   reversePayment(organizationId: string, id: string, reason: string, at: Date, audit: (view: BillPaymentView) => AuditEventInput[]): Promise<ReverseBillPaymentResult>;
 }
 
-// ---- MUT-1800 (ADR-527): supplier credits ----------------------------------------------------------------------
+// ---- MUT-1800 (ADR-529): supplier credits ----------------------------------------------------------------------
 
 /** OPEN while any of it is left to apply; APPLIED once all of it is (closed in code; CHECK). */
 export type SupplierCreditStatus = 'OPEN' | 'APPLIED';
@@ -9068,7 +9084,7 @@ export interface ExpenseCreditInRange {
 }
 
 /**
- * MUT-1800 (ADR-527): every write is one transaction under the profile's row lock (Postgres), re-reading the credit and
+ * MUT-1800 (ADR-529): every write is one transaction under the profile's row lock (Postgres), re-reading the credit and
  * its target as the lock leaves them, so two applications can never overshoot either; the bill's `creditedMinor` and
  * status and the credit's `appliedMinor` and status move with the application row. Session only (store guard `bills`).
  */

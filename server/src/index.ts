@@ -32,7 +32,7 @@ import { shutdownAndFlush } from './observability/reporter.js';
 import { apiRelease, createSentryReporter, serverPackageVersion } from './observability/sentry-node.js';
 import { parseTelemetryFlag, POSTHOG_ENABLED_FLAG, SENTRY_ENABLED_FLAG, serverPostHogEnabled, serverSentryEnabled } from './observability/telemetry-gate.js';
 import { posthogReceiptAiEvents } from './receipts/ai/posthog-events.js';
-import { posthogTrialEvents } from './billing/trial-events.js';
+import { posthogCardTrialMailEvents, posthogTrialEvents } from './billing/trial-events.js';
 import { SlidingWindowRateLimiter } from './rate-limit.js';
 import { PrismaLedgerStore } from './repositories/prisma.js';
 import { GcsAttachmentStorage } from './attachments/storage.js';
@@ -315,6 +315,8 @@ const app = createApp({
   logger,
   ...(posthogEnabled && posthogKey ? { receiptAiEvents: posthogReceiptAiEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   ...(posthogEnabled && posthogKey ? { trialEvents: posthogTrialEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
+  // MUT-1356: card_trial_mail_sent, behind the same telemetry gate.
+  ...(posthogEnabled && posthogKey ? { cardTrialMailEvents: posthogCardTrialMailEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   rateLimiter,
   routeMeter,
   // MUT-710 (ADR-274 D4): its own key on production and staging (config refuses to start without it); elsewhere
@@ -388,6 +390,8 @@ const app = createApp({
   productNews: { enabled: config.PRODUCT_NEWS_MAIL, hebrew: config.PRODUCT_NEWS_HEBREW },
   // MUT-1240 (ADR-470): the support desk's person-facing routes, dark unless SUPPORT_DESK_ENABLED.
   supportDesk: config.SUPPORT_DESK_ENABLED,
+  // MUT-469: the welcome mail, and the store listings its badges link to.
+  welcomeMail: { enabled: config.WELCOME_MAIL, stores: { ios: config.STORE_LINK_IOS ?? null, android: config.STORE_LINK_ANDROID ?? null } },
   // MUT-1511: the desk's intake caps.
   supportLimits: {
     threadsPerPersonPerHour: config.SUPPORT_THREADS_PER_PERSON_PER_HOUR,
@@ -412,7 +416,7 @@ const app = createApp({
   businessDetails: config.BUSINESS_DETAILS,
   // MUT-1443 (ADR-493): cheques, dark unless CHEQUES.
   cheques: config.CHEQUES,
-  // MUT-1800 (ADR-527): supplier credits, dark unless SUPPLIER_CREDITS.
+  // MUT-1800 (ADR-529): supplier credits, dark unless SUPPLIER_CREDITS.
   supplierCredits: config.SUPPLIER_CREDITS,
   // MUT-1244 (ADR-471): AI drafts for staff, dark unless SUPPORT_AI_DRAFTS_ENABLED.
   ...(config.SUPPORT_AI_DRAFTS_ENABLED ? { supportDraftModel: new ClaudeSupportDraftModel(claudeMessagesClientFrom(config), config.SUPPORT_AI_MODEL) } : {}),

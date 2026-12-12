@@ -1,5 +1,6 @@
 import type { AiImage } from '../ocr-client.js';
 import type { SuggestedField } from '../../repositories/ports.js';
+import type { ChequeFields } from '../../cheques/read/extract.js';
 import type { AiRead } from './schema.js';
 
 /**
@@ -44,6 +45,8 @@ export interface ReceiptAiModel {
   read(input: AiReadInput): Promise<AiRead | null>;
   /** MUT-1010: the primary model's pick from `categories`, or null when none clearly fits. Throws only `AiReadError`. */
   pickCategory(input: AiCategoryInput): Promise<SuggestedField<string> | null>;
+  /** MUT-1478: the fields of a cheque photo (`primary` model, image only), or null on a refusal. Throws only `AiReadError`. Absent from a model with no cheque reader. */
+  readCheque?(input: { image: AiImage }): Promise<ChequeFields | null>;
 }
 
 export const AI_MAX_CATEGORIES = 60;

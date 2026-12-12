@@ -27,7 +27,7 @@ import { PERSON } from './security.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
 
 /**
- * /v1/supplier-credits — MUT-1800 (epic MUT-1402, ADR-527): a supplier's credit note made a credit, set against the bills
+ * /v1/supplier-credits — MUT-1800 (epic MUT-1402, ADR-529): a supplier's credit note made a credit, set against the bills
  * or expenses it corrects, or kept open on the supplier for a later bill. Nothing is ever applied without the person
  * (suggestions only). Session only, business profiles only, the bills' roles (owner, co-owner, bookkeeper write; a
  * submitter and the read-only roles read). Dark unless SUPPLIER_CREDITS (404 before authentication, app.ts).
@@ -41,7 +41,7 @@ export const SUPPLIER_CREDIT_ENDPOINTS: ReadonlySet<string> = new Set([
   'POST /v1/supplier-credits/:creditId/applications/:applicationId/reverse',
 ]);
 
-const SINCE = 'Since 1.399.0-mut1800; 404 while SUPPLIER_CREDITS is off.';
+const SINCE = 'Since 1.401.0-mut1800; 404 while SUPPLIER_CREDITS is off.';
 const CURSOR = /^(\d{4}-\d{2}-\d{2})_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 const REFUSALS = 'Refusals are 409 CONFLICT with details.reason: AMOUNT_OVER_LEFT (details.left: the most that fits, the credit\'s left or the target\'s, whichever is smaller), CURRENCY_MISMATCH (no conversion), ALREADY_APPLIED (nothing left on the credit), TARGET_NOT_LIVE (deleted, or an expense not counted), VENDOR_MISMATCH (another supplier\'s), PERIOD_CLOSED (an expense\'s credit dated in a closed month lowers that month\'s spend; a bill\'s is allowed in any month).';
 

@@ -488,3 +488,20 @@ features:
     expect:
       - One mail in Arabic, "פרסומת: عُد إلى متابعة بـ ₪9 لشهرك الأول" (the advertisement label first), saying the records are still there
 
+  - id: card-trial-mails
+    title: A card trial is told 7 and 3 days before its last day, on it, and after the first charge, once each
+    tier: secondary
+    tickets: [MUT-1356]
+    paths:
+      - server/src/billing/card-trial-mail.ts
+      - server/src/email/templates/card-trial-copy.ts
+      - server/src/routes/trial-mail.ts
+      - server/src/billing/trial-events.ts
+    steps:
+      - Three Solo subscriptions in their trial with a test card, ending 8 days, 4 days and 1 day from today (Jerusalem days)
+      - The daily trial-mail job runs, then runs again
+      - A fourth trial on a sandbox clock; the clock moves past its trial end and Stripe charges the card
+    expect:
+      - "One mail each: Your free trial ends in 7 days / in 3 days / today, naming Solo, monthly, ₪39 a month plus VAT, the charge day with its weekday and the card ending in 4242"
+      - The second run sends nothing more
+      - "After the charge: Your MTB3A Solo plan has started, the amount charged with VAT, the next payment's day, Manage billing and the invoice link; a webhook replay sends nothing more"
