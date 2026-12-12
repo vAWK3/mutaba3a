@@ -160,6 +160,11 @@ button{font:inherit;color:inherit}
 .confirm .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
 .confirm .btn{width:auto;min-height:36px;margin:0}
 .btn-danger{background:var(--error);color:var(--surface)}
+.pline{display:flex;align-items:center;gap:8px;padding:8px 12px;margin:-4px 0 14px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:14px}
+.pline .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}
+.pline .t .mut{font-weight:400}
+.pline .linkbtn{padding:0 4px;min-height:44px}
+.anno{max-width:360px;border:1px dashed var(--border-strong);border-radius:10px;padding:8px 10px;font-size:12px;color:var(--muted);background:var(--bg)}
 .note{max-width:1260px;margin:0 16px 24px;font-size:13px;color:var(--muted)}
 .note b{color:var(--text)}
 bdi{unicode-bidi:isolate}
@@ -188,6 +193,7 @@ var APPS = {
 
 var S = {
  en:{ dir:"ltr", lang:"English",
+  suT:"Create your account", suLead:"Enter your email.", suSubmit:"Continue", plan:"Plan", free:"Free", pl_starter:"Starter", pl_solo:"Solo", pl_business:"Business", pl_firm:"Firm", suSentT:"Check your email", suSentB:"We sent a link to {email}. Open it within 24 hours.", setupT:"Finish creating your account", setupSubmit:"Save and sign in", chT:"What will you track?", chBiz:"For a business", chPriv:"For my own expenses",
   signIn:"Sign in", ctx:"to continue to {app}", email:"Email", password:"Password", show:"Show", submit:"Sign in",
   or:"or", passkey:"Sign in with a passkey", code:"Email me a sign-in code", forgot:"Forgot your password?",
   noAcct:"No account?", create:"Create an account", contAs:"Continue as {name}", other:"Use another account",
@@ -208,6 +214,7 @@ var S = {
   d1:"12 Dec, 08:14", d0:"3 Nov 2026", d2:"Yesterday, 17:40", d3:"28 Nov 2026"
  },
  ar:{ dir:"rtl", lang:"العربية",
+  suT:"أنشئ حسابك", suLead:"أدخل بريدك الإلكتروني.", suSubmit:"متابعة", plan:"برنامج الاشتراك", free:"مجانًا", pl_starter:"البداية", pl_solo:"مستقل", pl_business:"تجاري", pl_firm:"مؤسسة", suSentT:"تفقّد بريدك الإلكتروني", suSentB:"أرسلنا رابطًا إلى {email}. افتحه خلال 24 ساعة.", setupT:"أكمل إنشاء حسابك", setupSubmit:"حفظ وتسجيل الدخول", chT:"ماذا ستتابع؟", chBiz:"لعمل تجاري", chPriv:"لمصروفاتي الشخصية",
   signIn:"تسجيل الدخول", ctx:"للدخول إلى {app}", email:"البريد الإلكتروني", password:"كلمة المرور", show:"إظهار", submit:"تسجيل الدخول",
   or:"أو", passkey:"تسجيل الدخول بمفتاح المرور", code:"أرسل لي رمز دخول بالبريد", forgot:"نسيت كلمة المرور؟",
   noAcct:"ليس لديك حساب؟", create:"أنشئ حسابًا", contAs:"الدخول باسم {name}", other:"استخدام حساب آخر",
@@ -228,6 +235,7 @@ var S = {
   d1:"12 كانون الأول، 08:14", d0:"3 تشرين الثاني 2026", d2:"أمس، 17:40", d3:"28 تشرين الثاني 2026"
  },
  he:{ dir:"rtl", lang:"עברית",
+  suT:"יצירת חשבון", suLead:"הזינו את כתובת הדוא״ל.", suSubmit:"הבא", plan:"מסלול", free:"חינם", pl_starter:"Starter", pl_solo:"Solo", pl_business:"עסקי", pl_firm:"Firm", suSentT:"בדיקת הדוא״ל", suSentB:"שלחנו קישור אל {email}. פתחו אותו תוך 24 שעות.", setupT:"השלמת יצירת החשבון", setupSubmit:"שמירה והתחברות", chT:"מה לעקוב אחריו?", chBiz:"לעסק", chPriv:"להוצאות אישיות",
   signIn:"התחברות", ctx:"כדי להמשיך ל-{app}", email:"דוא״ל", password:"סיסמה", show:"הצגה", submit:"התחברות",
   or:"או", passkey:"התחברות עם מפתח גישה", code:"שליחת קוד התחברות בדוא״ל", forgot:"לא זוכרים את הסיסמה?",
   noAcct:"אין חשבון?", create:"יצירת חשבון", contAs:"כניסה בתור {name}", other:"שימוש בחשבון אחר",
@@ -263,29 +271,33 @@ function brandMark(){ return ph("ph-mark","BrandMark"); }
 function go(s){ return ' data-go="'+s+'" '; }
 
 /* ---------- state sets per alternative ---------- */
+var SIGNUP = [["signupEmail","Normal sign-up: email + plan"],["signupSent","Check your email"],["setup","Finish: password or passkey"],["signupChoice","What will you track? (usual steps)"],["resume","Back to the app (request resumes)"],["restart","Request expired: the app restarts it"]];
 var STATES = {
  A:[ ["Entry",[["entry","App side: the sign-in button"]]],
-     ["Signed out",[["signedOut","Sign in, continue to app"],["code","Emailed code"],["twoFactor","Two-step (has it on)"],["signup","Create an account on the spot"]]],
-     ["Signed in",[["continueAs","One tap: continue as Basel"],["pick","Choose a profile (Malafat: 2)"],["returning","Back to the app"]]],
+     ["Signed out",[["signedOut","Signed hint: profile shown"],["signedOutNoHint","No hint: app only"],["signedOutChanged","After Change: choose after sign-in"],["code","Emailed code"],["twoFactor","Two-step (has it on)"]]],
+     ["Signed in",[["continueAs","Continue as Basel, profile shown"],["pick","Choose a profile (2+, or Change)"],["returning","Back to the app"]]],
      ["No profile for the app",[["returnNone","Sondok (0): returns, identity only"],["appNone","App side: its own next step"]]],
-     ["Errors",[["errDisabled","App turned off"],["errExpired","Request expired"],["errGone","Profile no longer connected"],["err2fa","App needs two-step"]]],
+     ["No MTB3A account yet",SIGNUP],
+     ["Errors",[["errDisabled","App turned off"],["errExpired","Request expired"],["errGone","Asked-for profile not reachable"],["err2fa","App needs two-step"]]],
      ["You",[["apps","Settings › Connected apps"],["appsConfirm","Disconnect, in place"],["appsEmpty","Connected apps, empty"]]] ],
  B:[ ["Entry",[["entry","App side: the sign-in button"]]],
-     ["Signed out",[["signedOut","Sign in to Sader & Co. Law"],["twoFactor","Two-step (has it on)"],["signup","Create an account on the spot"]]],
+     ["Signed out",[["signedOut","Sign in to Sader & Co. Law"],["twoFactor","Two-step (has it on)"]]],
+     ["No MTB3A account yet",SIGNUP],
      ["Signed in",[["continueAs","One card: profile + continue"],["change","Change, rows inline"],["notIn","Hinted profile not yours"],["returning","Back to the app"]]],
      ["No profile for the app",[["returnNone","Sondok (0): returns, identity only"],["appNone","App side: its own next step"]]],
      ["Errors",[["errDisabled","App turned off"],["errExpired","Request expired"],["err2fa","App needs two-step"]]],
      ["You",[["apps","Settings › Connected apps"],["appsConfirm","Disconnect, in place"],["appsEmpty","Connected apps, empty"]]] ],
  C:[ ["Entry",[["entry","App side: the sign-in button"]]],
-     ["MTB3A proves who you are",[["signedOut","Sign in, continue to app"],["twoFactor","Two-step (has it on)"],["signup","Create an account on the spot"],["continueAs","One tap: continue as Basel"],["returning","Back to the app"]]],
+     ["MTB3A proves who you are",[["signedOut","Sign in, continue to app"],["twoFactor","Two-step (has it on)"],["continueAs","One tap: continue as Basel"],["returning","Back to the app"]]],
+     ["No MTB3A account yet",SIGNUP],
      ["App side (drawn by each app)",[["appPick","App's own office picker"],["returnNone","Sondok (0): returns, identity only"],["appNone","App's own next step"]]],
      ["Errors",[["errDisabled","App turned off"],["errExpired","Request expired"],["err2fa","App needs two-step"]]],
      ["You",[["apps","Settings › Connected apps"],["appsConfirm","Disconnect, in place"],["appsEmpty","Connected apps, empty"]]] ]
 };
 var THESES = {
- A:{ name:"A · MTB3A asks, after sign-in", thesis:"Identity first, then MTB3A shows Choose a profile only when more than one profile reaches the app; the last one is first and focused.", best:"One picker for every app; works with no hint; the lost-access state lives in one place.", cost:"One more screen for people with 2+ profiles (Basel, accountants).", from:"Atlassian site picker, Intuit company picker." },
- B:{ name:"B · The profile is on the card", thesis:"The app names the profile it wants (from the office address it already knows); the sign-in card leads with that profile, and Change opens the rows inline. No separate picker page.", best:"Fewest taps for firm staff who live in one office; the card says where you'll land before you sign in.", cost:"Each app must send a profile hint; an unknown or wrong hint needs its own 'not yours' state; a profile name is shown before sign-in (only names the app already holds).", from:"Slack workspace URL sign-in; MTB3A's shipped Malafat office-address step." },
- C:{ name:"C · MTB3A only proves who you are", thesis:"MTB3A signs the person in and returns; each app lists the profiles from GET /v1/me/connections and shows its own picker.", best:"Smallest MTB3A surface; switching office later never leaves the app.", cost:"Three pickers and three dead ends to build and keep the same (Malafat web, Malafat Flutter, Sondok, HR); the token isn't bound to one profile.", from:"Xero (Sign in with Xero + /connections)." }
+ A:{ name:"A with B's hint · chosen by Basel 2026-12-12", thesis:"Identity first; MTB3A shows Choose a profile after sign-in only when 2+ profiles qualify, last used first. From B: when the app sends a signed hint, or there is one or a last-used profile, the card shows which profile the app will get, with a quiet Change that leads to the picker after sign-in.", best:"One tap for staff in one office; one picker for every app; the card says where you'll land.", cost:"A signed request object from each app to show a name before sign-in; one more screen only for 2+ profiles.", from:"Atlassian, Intuit; Slack's workspace URL for the hint." },
+ B:{ name:"B · The profile is on the card (not chosen)", thesis:"The app names the profile it wants (from the office address it already knows); the sign-in card leads with that profile, and Change opens the rows inline. No separate picker page.", best:"Fewest taps for firm staff who live in one office; the card says where you'll land before you sign in.", cost:"Each app must send a profile hint; an unknown or wrong hint needs its own 'not yours' state; a profile name is shown before sign-in (only names the app already holds).", from:"Slack workspace URL sign-in; MTB3A's shipped Malafat office-address step." },
+ C:{ name:"C · MTB3A only proves who you are (not chosen)", thesis:"MTB3A signs the person in and returns; each app lists the profiles from GET /v1/me/connections and shows its own picker.", best:"Smallest MTB3A surface; switching office later never leaves the app.", cost:"Three pickers and three dead ends to build and keep the same (Malafat web, Malafat Flutter, Sondok, HR); the token isn't bound to one profile.", from:"Xero (Sign in with Xero + /connections)." }
 };
 
 /* ---------- pieces ---------- */
@@ -299,7 +311,7 @@ function signInForm(){
 }
 function belowCard(){
   return '<p class="help"><button class="linkbtn">'+t("forgot")+'</button> · <button class="linkbtn"'+go("code")+'>'+t("code")+'</button></p>'+
-   '<p class="help">'+t("noAcct")+' <button class="linkbtn"'+go("signup")+'>'+t("create")+'</button></p>';
+   '<p class="help">'+t("noAcct")+' <button class="linkbtn"'+go("signupEmail")+'>'+t("create")+'</button></p>';
 }
 function who(){
   return '<div class="who"><span class="avatar">'+PEOPLE.initials+'</span><span><span class="n"><bdi dir="auto">'+PEOPLE.name+'</bdi></span><br><span class="e">'+PEOPLE.email+'</span></span></div>';
@@ -319,6 +331,22 @@ function pcard(p, withChange){
    '<span><span class="nm"><bdi dir="auto">'+esc(P.name)+'</bdi></span><br><span class="sb">'+appMark("ph-sm")+' '+esc(app().name)+'</span></span>'+
    (withChange?'<button class="linkbtn chg"'+go("change")+'>'+t("change")+'</button>':'')+'</div>';
 }
+function pline(name, ring, role, changeTarget){
+  return '<div class="pline">'+(ring?'<span class="dot" style="background:'+ring+'"></span>':'<span class="dot" style="background:var(--border-strong)"></span>')+
+    '<span class="t"><bdi dir="auto">'+esc(name)+'</bdi>'+(role?' · <span class="mut">'+role+'</span>':'')+'</span>'+
+    '<button class="linkbtn"'+go(changeTarget)+'>'+t("change")+'</button></div>';
+}
+/* A: the profile the app will get, shown on the card (signed hint, one profile, or last used) */
+function shownProfile(signedIn){
+  var a = app();
+  if (st.forcePick) return null;
+  if (!signedIn) return a.hint || null;              /* signed out: only a signed hint (profile_hint_name) */
+  if (a.hint && a.profiles.indexOf(a.hint) >= 0) return a.hint;
+  if (a.profiles.length === 1) return a.profiles[0];
+  if (a.last && a.profiles.indexOf(a.last) >= 0) return a.last;
+  return null;
+}
+function anno(txt){ return '<div class="anno" dir="ltr">'+esc(txt)+'</div>'; }
 function chosen(){ return st.profile || app().last || app().hint; }
 
 /* ---------- cards ---------- */
@@ -327,20 +355,45 @@ function cardFor(s){
   switch(s){
   case "signedOut":
     if (alt==="B" && a.hint) return '<div class="card"><h1>'+t("signIn")+'</h1>'+pcard(a.hint,false)+signInForm()+'</div>'+belowCard();
+    if (alt==="A") {
+      var hp = shownProfile(false);
+      return '<div class="card"><h1>'+t("signIn")+'</h1>'+ctxLine()+(hp?pline(PROFILES[hp].name,null,null,"changeOut"):'')+signInForm()+'</div>'+belowCard()+
+        (hp?anno("Name from the app's signed request (profile_hint_name). MTB3A never looks it up for a signed-out visitor; no ring colour or role before sign-in."):'');
+    }
     return '<div class="card"><h1>'+t("signIn")+'</h1>'+ctxLine()+signInForm()+'</div>'+belowCard();
+  case "signedOutNoHint":
+  case "signedOutChanged":
+    return '<div class="card"><h1>'+t("signIn")+'</h1>'+ctxLine()+signInForm()+'</div>'+belowCard()+
+      anno(s==="signedOutChanged"?"Change pressed: the line goes, nothing else moves. After sign-in, Choose a profile opens (if 2+ qualify).":"No hint, or an unsigned one: the card shows only the app.");
   case "code":
     return '<div class="card"><h1>'+t("codeT")+'</h1>'+ctxLine()+'<p class="mut">'+t("codeB",{email:PEOPLE.email})+'</p><div class="otp"><span>4</span><span>8</span><span>1</span><span>0</span><span>7</span><span></span></div><button class="btn btn-primary"'+go("afterSignIn")+'>'+t("submit")+'</button></div>';
   case "twoFactor":
     return '<div class="card"><h1>'+t("tfaT")+'</h1>'+(alt==="B"&&a.hint?pcard(a.hint,false):ctxLine())+'<p class="mut">'+t("tfaB")+'</p><div class="otp"><span>2</span><span>7</span><span>3</span><span>9</span><span></span><span></span></div><button class="btn btn-primary"'+go("afterSignIn")+'>'+t("cont")+'</button><p class="help"><button class="linkbtn">'+t("recovery")+'</button></p></div>';
-  case "signup":
-    return '<div class="card"><h1>'+t("signupT")+'</h1>'+ctxLine()+
-      '<div class="field"><label>'+t("name")+'</label><input class="input" value="Rana Khoury" aria-label="name"></div>'+
+  case "signupEmail":
+    return '<div class="card"><h1>'+t("suT")+'</h1><p class="mut">'+t("suLead")+'</p>'+
       '<div class="field"><label>'+t("email")+'</label><input class="input ltr" value="rana@saderlaw.ps" aria-label="email"></div>'+
-      '<button class="btn btn-primary"'+go("afterSignup")+'>'+ph("ph-sm","PasskeyIcon")+'<span>'+t("addPk")+'</span></button>'+
-      '<div class="divider">'+t("or")+'</div>'+
-      '<div class="field"><label>'+t("setPw")+'</label><input class="input ltr" type="password" value="•••••••••••" aria-label="new password"></div>'+
-      '<button class="btn btn-secondary"'+go("afterSignup")+'>'+t("createBtn")+'</button>'+
-      '<p class="help"><button class="linkbtn">'+t("terms")+'</button></p></div>';
+      '<div class="field"><label>'+t("plan")+'</label><div class="rows">'+
+      [["starter",t("free"),1],["solo","…",0],["business","…",0],["firm","…",0]].map(function(r){return '<button class="row'+(r[2]?' focus':'')+'"><span class="t"><span class="nm">'+t("pl_"+r[0])+'</span></span><span class="mut">'+r[1]+'</span></button>';}).join("")+
+      '</div></div><button class="btn btn-primary"'+go("signupSent")+'>'+t("suSubmit")+'</button><p class="help"><button class="linkbtn">'+t("terms")+'</button></p></div>'+
+      anno("MTB3A's normal /signup, unchanged (plan picker, Starter first). The pending app request rides along as next=/connect/continue?request=…");
+  case "signupSent":
+    return '<div class="card"><h1>'+t("suSentT")+'</h1><p class="mut">'+t("suSentB",{email:"rana@saderlaw.ps"})+'</p></div>'+
+      anno("The link opens /setup, maybe in another browser. The next link carries the request id.")+'<button class="linkbtn"'+go("setup")+'>→ open the link</button>';
+  case "setup":
+    return '<div class="card"><h1>'+t("setupT")+'</h1><div class="field"><label>'+t("password")+'</label><input class="input ltr" type="password" value="•••••••••••" aria-label="password"></div>'+
+      '<button class="btn btn-primary"'+go("signupChoice")+'>'+t("setupSubmit")+'</button><div class="divider">'+t("or")+'</div>'+
+      '<button class="btn btn-secondary"'+go("signupChoice")+'>'+ph("ph-sm","PasskeyIcon")+'<span>'+t("addPk")+'</span></button></div>';
+  case "signupChoice":
+    return '<div class="card"><h1>'+t("chT")+'</h1><div class="rows">'+
+      '<button class="row"'+go("resume")+'><span class="t"><span class="nm">'+t("chBiz")+'</span></span><span class="chev">›</span></button>'+
+      '<button class="row"'+go("resume")+'><span class="t"><span class="nm">'+t("chPriv")+'</span></span><span class="chev">›</span></button></div></div>'+
+      anno("The usual steps follow (business details, the scan tour). When the last one finishes, the portal opens /connect/continue instead of Home.");
+  case "resume":
+    return '<div class="card center"><div class="spinner" aria-hidden="true"></div><h1>'+t("opening",A())+'</h1><button class="linkbtn"'+go(app().profiles.length?"entry":"appNone")+'>'+t("open",A())+'</button></div>'+
+      anno("Request still alive (10 min, same browser): it resumes and returns. A brand-new account has no profile connected to the app, so it returns identity only.");
+  case "restart":
+    return '<div class="card center"><div class="spinner" aria-hidden="true"></div><h1>'+t("opening",A())+'</h1><button class="linkbtn"'+go("continueAs")+'>'+t("open",A())+'</button></div>'+
+      anno("Request expired or opened in another browser: MTB3A opens the app's registered sign-in start (initiate_login_uri). The app sends a new request; the person is signed in, so it is one tap: Continue as.");
   case "continueAs":
     if (alt==="B") {
       var p = a.hint || (n===1 ? a.profiles[0] : (a.last||null));
@@ -349,12 +402,13 @@ function cardFor(s){
         '<button class="btn btn-primary"'+go(p?"returning":(n===0?"returnNone":"change"))+'>'+t("contAs",{name:PEOPLE.first})+'</button>'+
         '<button class="btn btn-secondary"'+go("signedOut")+'>'+t("other")+'</button></div>';
     }
-    return '<div class="card"><h1>'+t("signIn")+'</h1>'+ctxLine()+who()+
-      '<button class="btn btn-primary"'+go("afterContinue")+'>'+t("contAs",{name:PEOPLE.first})+'</button>'+
+    var sp = shownProfile(true);
+    return '<div class="card"><h1>'+t("signIn")+'</h1>'+ctxLine()+who()+(sp?pline(PROFILES[sp].name,PROFILES[sp].ring,roleOf(sp),"pick"):'')+
+      '<button class="btn btn-primary"'+go("afterContinue")+(sp?' data-profile="'+sp+'"':'')+'>'+t("contAs",{name:PEOPLE.first})+'</button>'+
       '<button class="btn btn-secondary"'+go("signedOut")+'>'+t("other")+'</button></div>';
   case "pick":
     var list = a.profiles.length>1 ? a.profiles : ["law","soft"];
-    var ordered = [a.last].concat(list.filter(function(x){return x!==a.last;}));
+    var lastP = list.indexOf(a.last) >= 0 ? a.last : list[0]; var ordered = [lastP].concat(list.filter(function(x){return x!==lastP;}));
     return '<div class="card"><h1>'+t("choose")+'</h1>'+ctxLine()+'<div class="rows" role="listbox">'+
       ordered.map(function(p,i){return profileRow(p,i===0);}).join("")+'</div>'+
       '<button class="linkbtn"'+go("signedOut")+'>'+t("other")+'</button></div>';
@@ -368,11 +422,6 @@ function cardFor(s){
       '<button class="btn btn-primary"'+go("change")+'>'+t("chooseOther")+'</button>'+
       '<button class="btn btn-secondary"'+go("returnNone")+'>'+t("contAs",{name:PEOPLE.first})+'</button>'+
       '<button class="linkbtn"'+go("signedOut")+'>'+t("other")+'</button></div>';
-  case "none":
-    return '<div class="card">'+ph("ph-scene","[D? still: nothing connected yet, empty-state scene]")+'<h1>'+t("noneT",A())+'</h1>'+who()+
-      '<p class="mut">'+t("noneB",A())+'</p>'+
-      '<button class="btn btn-primary"'+go("returning")+'>'+t("back",A())+'</button>'+
-      '<button class="btn btn-secondary"'+go("signedOut")+'>'+t("other")+'</button></div>';
   case "returnNone":
     return '<div class="card center"><div class="spinner" aria-hidden="true"></div><h1>'+t("opening",A())+'</h1>'+
       '<button class="linkbtn"'+go("appNone")+'>'+t("open",A())+'</button></div>';
@@ -410,6 +459,8 @@ function ctxPanel(){
 
 function signinScreen(frame){
   var html = cardFor(st.state);
+  var plain = ["signupEmail","signupSent","setup","signupChoice"].indexOf(st.state) >= 0;
+  if (frame==="desk" && plain) return '<div class="signin"><div class="top"><span class="langpill">'+S[st.lang].lang+'</span></div><div class="body" style="flex-direction:column;align-items:center"><div class="wordmark">'+brandMark()+'<span>MTB3A</span></div><div style="width:360px;display:flex;flex-direction:column;gap:12px">'+html+'</div></div></div>';
   if (frame==="desk") return '<div class="signin"><div class="top"><span class="langpill">'+S[st.lang].lang+'</span></div><div class="body">'+ctxPanel()+'<div style="width:360px;display:flex;flex-direction:column;gap:12px">'+html+'</div></div></div>';
   return '<div class="signin"><div class="top"><span class="langpill">'+S[st.lang].lang+'</span></div><div class="body"><div class="wordmark">'+brandMark()+'<span>MTB3A</span></div>'+html+'</div></div>';
 }
@@ -463,7 +514,13 @@ function urlFor(){
 function route(target, profile){
   var a = app(), n = a.profiles.length;
   if (profile) st.profile = profile;
-  if (target==="start") return st.alt==="C" ? "signedOut" : "signedOut";
+  if (target==="start") { st.forcePick = false; return "signedOut"; }
+  if (target==="changeOut") { st.forcePick = true; return "signedOutChanged"; }
+  if (st.alt==="A" && (target==="afterSignIn" || target==="afterContinue")) {
+    if (profile) return "returning";
+    if (!st.forcePick && a.hint) return a.profiles.indexOf(a.hint) >= 0 ? (st.profile = a.hint, "returning") : (n ? "errGone" : "returnNone");
+    return n>1 ? "pick" : (n===1 ? "returning" : "returnNone");
+  }
   if (target==="afterSignIn" || target==="afterSignup") {
     if (st.alt==="A") return n>1 ? "pick" : (n===1 ? "returning" : "returnNone");
     if (st.alt==="B") return a.hint ? "returning" : (n>1 ? "change" : (n===1 ? "returning" : "returnNone"));
@@ -481,14 +538,14 @@ function render(){
   var th = THESES[st.alt];
   var seg = function(key, opts){ return '<span class="seg" role="group" aria-label="'+key+'">'+opts.map(function(o){return '<button data-set="'+key+'" data-val="'+o[0]+'" aria-pressed="'+(st[key]===o[0])+'">'+o[1]+'</button>';}).join("")+'</span>'; };
   var tool = '<div class="tool" dir="ltr"><h1>Sign in with MTB3A · MUT-1784</h1>'+
-    '<span><span class="lbl">Alternative</span>'+seg("alt",[["A","A"],["B","B"],["C","C"]])+'</span>'+
+    '<span><span class="lbl">Alternative</span>'+seg("alt",[["A","A + hint · chosen"],["B","B · not chosen"],["C","C · not chosen"]])+'</span>'+
     '<span><span class="lbl">Language</span>'+seg("lang",[["en","EN"],["ar","العربية"],["he","עברית"]])+'</span>'+
     '<span><span class="lbl">Theme</span>'+seg("theme",[["light","Light"],["dark","Dark"]])+'</span>'+
     '<span><span class="lbl">App</span>'+seg("app",[["malafat","Malafat (2 profiles)"],["hr","HR (1)"],["sondok","Sondok (0)"]])+'</span></div>';
   var side = '<nav class="side" dir="ltr"><h2>'+esc(th.name)+'</h2><p>Click a state, or click through inside the frames.</p><div class="states">'+
     STATES[st.alt].map(function(g){ return '<div class="grp">'+g[0]+'</div>'+g[1].map(function(x){return '<button data-state="'+x[0]+'" aria-current="'+(st.state===x[0])+'">'+x[1]+'</button>';}).join(""); }).join("")+
     '</div><div class="thesis"><b>Thesis</b>'+esc(th.thesis)+'<b>Best at</b>'+esc(th.best)+'<b>Costs</b>'+esc(th.cost)+'<b>Learns from</b>'+esc(th.from)+
-    (st.alt==="A"?'<b>Recommended</b>A, with B\'s profile hint taken as a silent shortcut (no extra screen).':'')+'</div></nav>';
+    (st.alt==="A"?'<b>Basel\'s pick</b>A with B\'s hint. B and C stay here for reference only.':'')+'</div></nav>';
   var stage = '<main class="stage"><div><p class="fcap" dir="ltr">Desktop · portal at full width</p><div class="desk"><div class="chrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">'+esc(urlFor())+'</span></div>'+screen("desk")+'</div></div>'+
     '<div><p class="fcap" dir="ltr">Phone · the portal in a browser sheet opened by the app (not the MTB3A Flutter app)</p><div class="phone"><div class="sheetbar" dir="ltr"><span class="x">Cancel</span><span class="u">app.mtb3a.com</span><span>AA</span></div><div class="scr">'+screen("phone")+'</div></div></div></main>';
   var note = '<p class="note" dir="ltr"><b>Placeholders.</b> Hatched boxes are slots, not art: MalafatMark exists; Sondok and HR marks, the empty-state scene and the app icons are [D?] items for the moments-designer. Fonts fall back to system faces here; the portal uses Thmanyah Sans / Serif Display and IBM Plex Mono. Seed: Basel Sader (basel@saderlaw.ps) has Sader &amp; Co. Law (partner), Basel Sader Software (owner) and a personal profile. Malafat reaches 2 of them, HR 1, Sondok none (eligible = member of a profile with that app connected). Decided by Basel 2026-12-12: the Arabic button is «الدخول عبر متابعة»; customers say Connected app; with no profile for the app, sign-in still completes (identity only) and the app shows its own next step.</p>';
@@ -503,7 +560,9 @@ document.addEventListener("click", function(ev){
     if (k==="alt") { st.state="signedOut"; st.profile=null; }
     if (k==="alt" || k==="app") { var ok = STATES[st.alt].some(function(g){return g[1].some(function(x){return x[0]===st.state;});}); if (!ok) st.state="signedOut"; }
   } else if (el.hasAttribute("data-state")) {
-    st.state = el.getAttribute("data-state"); st.profile = null;
+    st.state = el.getAttribute("data-state"); st.profile = null; st.forcePick = (st.state==="signedOutChanged");
+    if (st.state==="signedOutNoHint" && st.app==="malafat") st.app="hr";
+    if (st.state==="signedOut" && st.alt==="A") st.app="malafat";
     if (st.state==="pick" && st.app!=="malafat") st.app="malafat";
     if (st.state==="returnNone" && st.app!=="sondok") st.app="sondok";
     if (st.state==="appNone" && st.app!=="sondok") st.app="sondok";

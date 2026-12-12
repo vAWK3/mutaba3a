@@ -72,12 +72,13 @@ app (partner apps open MTB3A's web sign-in in a browser tab; the MTB3A phone app
 - **Webhooks** to partner URLs: SSRF and secrets. Mitigation: operator-registered https URLs only, per-integration
   HMAC secret shown once, payload carries no money or personal data (a poke; the app re-reads).
 
-### Open product questions (recommended answer first; builders follow it meanwhile)
+### Product questions (answered by Basel, 2026-12-12)
 
-1. *pending Basel* **Where a person chooses the business when several are connected to the app:** on MTB3A's sign-in
-   (recommended; Atlassian/Intuit), or inside the app. Part of the wireframe pick (MUT-1784).
-2. *pending Basel* **Someone with no MTB3A account taps Sign in with MTB3A in Malafat:** they create an ordinary MTB3A
-   account on the spot, same rules as any sign-up (recommended), or Malafat must invite them first.
+1. **Where the profile is chosen:** "A with B's hint": MTB3A asks after sign-in, only when 2+ qualify; the sign-in card
+   shows which profile the app will get, with a way to change it (MUT-1784).
+2. **No MTB3A account yet:** "users should have a valid MTB3A account before signing in with it": the person goes to
+   MTB3A's normal quick sign-up (Starter plan step and the usual steps) and comes back to finish signing in to the app.
+   No account is created inside the sign-in flow.
 
 ### Terms (decided by Basel, 2026-12-12)
 

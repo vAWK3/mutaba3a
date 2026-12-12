@@ -6,8 +6,9 @@ epic-ops ux-architect, 2026-12-12. Inputs: `research.md`, `shape.md`, ADR-514..5
 `hosted.connectedApps.*`), `DESIGN.md` and Brand v2 tokens.
 
 Wireframes: `wireframes.html` (same folder). Three alternatives A/B/C, desktop + phone, en/ar/he, light/dark, an app
-switch (Malafat reaches 2 of Basel's profiles, HR 1, Sondok 0). **Recommended: A.** Waiting for Basel's pick; only
-MUT-1784's screens wait. Everything else in this file is decided here (no UI) and builders follow it.
+switch (Malafat reaches 2 of Basel's profiles, HR 1, Sondok 0). **Basel picked "A with B's hint" (2026-12-12 07:50).**
+The page is refined for that pick; B and C stay on the page marked "not chosen", for reference (cheaper than deleting,
+and the planner can show what was weighed). Everything else in this file is decided here (no UI).
 
 ## 0. Decided by Basel (2026-12-12), applied throughout
 
@@ -21,10 +22,18 @@ MUT-1784's screens wait. Everything else in this file is decided here (no UI) an
    returns to the app; the app shows its own next step. Eligible = the person is a member of a profile with that app
    connected, or (later, MUT-1754) a linked employee there.
 
-Still open and assumed (builders follow the recommended answer):
-- *pending Basel* where the profile is chosen: on MTB3A after sign-in (**A**, recommended), on the card (B), in the app (C).
-- *pending Basel* a person with no MTB3A account creates one on the spot (recommended), same rules as any sign-up.
-  See §8 C2 on which sign-up steps apply.
+6. **Pick: A with B's hint.** MTB3A asks Choose a profile after sign-in, only when 2+ profiles qualify, last used
+   first. From B: when the app sends a signed hint (or, once signed in, there is exactly one or a last-used profile),
+   the card shows which profile the app will get, with a quiet Change that leads to the picker after sign-in.
+7. **No account yet → MTB3A's normal quick sign-up**, in his words: "users should have a valid MTB3A account before
+   signing in with it, so sign in with mtb3a would take them to quick signup on MTB3A with start plan etc." No account
+   is created inside the OIDC flow and there is no reduced sign-up mode. When sign-up finishes, the pending request
+   resumes; if it expired, the app restarts it.
+8. **The profile name before sign-in comes only from the app's signed request object** (`profile_hint_name`). MTB3A
+   never looks up a profile name for a signed-out visitor. After sign-in the hint is checked against the eligible
+   profiles: eligible → preselected; not eligible → A's picker, or identity only when none qualify.
+
+Nothing in MUT-1784 is pending Basel any more.
 
 ## 1. Information architecture
 
@@ -77,32 +86,48 @@ signed in already → "Continue as Basel" → Choose a profile (the firm first, 
 back in Malafat in that profile. Malafat's own "switch office" control sends him through the same request with
 `prompt=select_account`, which lands directly on Choose a profile.
 
-**A restaurant owner trying Sondok, no MTB3A account.** Taps Sign in with MTB3A → "Create an account" on the same card
-→ name, email, passkey or password, terms → account made → no profile is connected to Sondok yet → sign-in completes
-with identity only → Sondok shows its own "connect your business" step (Sondok's UI, not ours).
+**A restaurant owner trying Sondok, no MTB3A account.** Taps Sign in with MTB3A → the sign-in card → "Create an
+account" → MTB3A's normal `/signup` (email, the plan picker with Starter, the terms) → "Check your email" → the link
+opens `/setup` (password or passkey) → the usual steps (What will you track?, business details, the scan tour) → at
+the end the portal opens `/connect/continue?request=…` instead of Home → the request resumes → no profile is connected
+to Sondok yet → identity only → Sondok shows its own "connect your business" step. If she opened the mail link in
+another browser, or after the request's 10 minutes, MTB3A opens Sondok's registered sign-in start
+(`initiate_login_uri`); Sondok sends a new request; she is signed in, so it is one tap, Continue as.
 
 **A Sader staff member whose access was removed.** Malafat's cached profile is gone; Malafat sends
-`profile_hint=<id>`; MTB3A sees no access → A shows the lost-access banner above the remaining profiles (or returns
-identity only if none remain).
+`profile_hint=<id>`; MTB3A sees no access → Choose a profile with the lost-access line above the remaining profiles
+(or identity only if none remain).
 
-## 3. Flows (MUT-1784, alternative A, the recommendation)
+**Rana, Malafat sends a signed hint.** Signed out, the card shows "Sign in · to continue to Malafat" and under it the
+quiet line "Sader & Co. Law · Change". Passkey → straight back, in the firm. Signed in another day: "Continue as Rana"
+with "Sader & Co. Law · Partner · Change" above the button. Change → Choose a profile.
+
+## 3. Flows (MUT-1784, A with B's hint: Basel's pick)
 
 ```
-App ──authorize(client_id, redirect_uri, PKCE, state, nonce, [prompt], [login_hint], [profile_hint])──▶ /oauth/authorize
+App ──authorize(client_id, redirect_uri, PKCE, state, nonce, [prompt], [login_hint], [request=<signed JWT with
+      profile_hint + profile_hint_name>])──▶ /oauth/authorize
   ├─ client unknown / redirect not registered ─▶ MTB3A error page (never redirect to an unregistered URL)
   ├─ client turned off (operator) or OIDC_PROVIDER off ─▶ "Can't sign in to {app} right now" + Back to {app}
   └─ ok ─▶ request stored (10 min) ─▶ /sign-in?request=…
-        ├─ signed out ─▶ card "Sign in · to continue to {app}" (email + password, passkey, emailed code, create account)
-        │     └─ two-step on ─▶ existing TwoFactorStep, context line kept
-        ├─ signed in, prompt≠login ─▶ "Continue as {name}" / "Use another account"
+        ├─ signed out ─▶ card "Sign in · to continue to {app}" (email + password, passkey, emailed code)
+        │     ├─ signed hint ─▶ quiet line "{profile_hint_name} · Change" (no ring colour, no role: nothing looked up)
+        │     ├─ no hint / unsigned hint ─▶ no profile line
+        │     ├─ Change ─▶ the line goes; after sign-in Choose a profile opens (when 2+ qualify)
+        │     ├─ two-step on ─▶ existing TwoFactorStep, context line kept
+        │     └─ Create an account ─▶ normal /signup (plan picker, Starter first) → Check your email → /setup →
+        │           usual steps → /connect/continue?request=… → resume; request gone ─▶ app's initiate_login_uri
+        ├─ signed in, prompt≠login ─▶ "Continue as {name}" / "Use another account"; above the button the profile the
+        │     app will get ({name} · {role} · Change) when: the hint is eligible, or exactly one qualifies, or a
+        │     last-used one qualifies. Change ─▶ Choose a profile
         └─ signed in, prompt=none ─▶ no page: return at once, or error login_required
   after identity:
         ├─ app requires two-step (client acr) and account has none ─▶ "{app} needs two-step sign-in" → set it up inline → resume
         ├─ eligible profiles = 0 ─▶ return, identity only (no profile_id)                      [Basel 2026-12-12]
         ├─ = 1 ─▶ return with it
-        ├─ profile_hint names an eligible one ─▶ return with it (no picker)
-        ├─ profile_hint names one no longer reachable ─▶ Choose a profile with "You no longer have access to {profile}."
-        └─ ≥ 2 ─▶ Choose a profile: last used first and focused; one tap ─▶ return
+        ├─ shown profile kept (no Change) ─▶ return with it
+        ├─ hint not eligible ─▶ Choose a profile with "You no longer have access to {profile}." (or identity only)
+        └─ ≥ 2 and nothing shown, or Change ─▶ Choose a profile: last used first and focused; one tap ─▶ return
   return: "Opening {app}…" + "Open {app}" link after 3 s (a stuck custom scheme); redirect with code + state
 ```
 
@@ -122,9 +147,14 @@ Edges:
 - **Account linking** (Malafat users who signed in with Malafat before): the account already exists (MAL-1539 made it),
   and the Malafat user ref is already linked by signed claim. No email matching, ever (ADR-254).
 
-**B differs:** the app sends `profile_hint`; the card leads with that profile (name + app) before sign-in;
-Continue returns at once; Change opens the eligible rows inline in the card; a hint the person can't reach shows
-"You're not in {profile}" with Choose another / Continue as {name} (identity only). **C differs:** MTB3A never shows
+- **No account → normal sign-up:** `/signup` is unchanged; the request id rides in `next` through the email link and
+  `/setup`; the sign-up's last step goes to `/connect/continue?request=…` instead of Home. The only new behaviour is
+  that redirect. A request older than 10 minutes, or one from another browser, falls back to the app's registered
+  `initiate_login_uri` (OIDC third-party-initiated login): the app starts again and the person, now signed in, sees
+  Continue as.
+
+Not chosen, for reference. **B:** the card always leads with the profile and Change opens rows inline; a hint the
+person can't reach has its own "You're not in {profile}" state. **C:** MTB3A never shows
 profiles; it returns identity only every time, and each app calls `GET /v1/me/connections` and draws its own picker,
 remembered choice and lost-access state.
 
@@ -132,11 +162,12 @@ remembered choice and lost-access state.
 
 | Screen | States | Shows |
 |---|---|---|
-| Sign-in card, continue mode | idle, submitting, invalid, passkey refused, rate limited, unreachable, expired session, under review | shipped sign-in, plus the context line (app mark slot + "to continue to {app}"); no Sign in with Malafat door; "Continue on this device" hidden (no local mode for an app request) |
+| Sign-in card, continue mode | idle, submitting, invalid, passkey refused, rate limited, unreachable, expired session, under review; × signed hint (profile line) / no hint / after Change | shipped sign-in, plus the context line (app mark slot + "to continue to {app}"); with a signed hint the quiet line "{profile_hint_name} · Change"; no Sign in with Malafat door; "Continue on this device" hidden |
 | Emailed code | sending, sent, wrong, expired, too many, wait | shipped `SignInCodeStep`, context line |
 | Two-step | app code, recovery code, wrong, too many, expired | shipped `TwoFactorStep`, context line |
-| Create account | form, email taken (→ sign in), email not accepted, created | name, email, passkey or password, terms; then the flow resumes |
-| Continue as | ready, busy | the person (avatar initials, name, email), Continue as {first name}, Use another account |
+| Normal sign-up (unchanged screens) | `/signup` form + plan picker, closed, Check your email, `/setup`, What will you track?, the usual steps | shipped; the one change: its last step opens `/connect/continue?request=…` |
+| Resume after sign-up | request alive → returning; request gone → "Opening {app}…" to the app's sign-in start | the Returning screen |
+| Continue as | ready, busy; × profile shown (hint eligible, one, or last used) / none shown | the person (avatar initials, name, email); "{profile} · {role} · Change" when shown; Continue as {first name}; Use another account |
 | App needs two-step | needs setup, setting up (inline, shipped setup drawer as a pane), done → resume | title + Turn on two-step sign-in + Back to {app} |
 | Choose a profile (A) | list (2+), busy row, lost-access banner + list | rows: ring dot, profile mark, name (`dir=auto`, ellipsis), role; last used first and focused; Use another account |
 | Returning | redirecting, stuck after 3 s | loader (`BrandLoader`), "Opening {app}…", "in {profile}" when one was chosen; Open {app} |
@@ -165,9 +196,9 @@ Loading uses `BrandLoader`/`CheckingSession`; no state uses a status chip (statu
 | expired | This sign-in has expired. Start again from {app}. | انتهت صلاحية تسجيل الدخول هذا. ابدأ من جديد من {app}. | פג תוקף ההתחברות הזו. התחילו מחדש מ-{app}. |
 | needsTwoStep | {app} needs two-step sign-in | يتطلب {app} الدخول بخطوتين | {app} דורש אימות דו-שלבי |
 | turnOnTwoStep | Turn on two-step sign-in | تفعيل الدخول بخطوتين | הפעלת אימות דו-שלבי |
-| (B) change | Change | تغيير | שינוי |
-| (B) notIn | You're not in {profile} | لست ضمن {profile} | אין לך גישה אל {profile} |
-| (B) chooseOther | Choose another profile | اختر ملفًا آخر | בחירת פרופיל אחר |
+| change (the quiet profile line) | Change | تغيير | שינוי |
+| profileLine | {profile} · {role} (signed out: {profile} only) | {profile} · {role} | {profile} · {role} |
+| Create an account → normal sign-up | reuse `hosted.auth.create.*`, `hosted.signup.*`, `hosted.setup.*` (no new strings) | — | — |
 | connectedApps.title | reuse Connected apps | التطبيقات المتصلة | אפליקציות מחוברות |
 | connectedApps.row | {app} · {profile} | {app} · {profile} | {app} · {profile} |
 | connectedApps.confirm (was Malafat-only) | Disconnect {app} from {profile}? | فصل {app} عن {profile}؟ | לנתק את {app} מ-{profile}? |
@@ -280,7 +311,8 @@ change in `openapi.yaml` (Malafat vendors it). OAuth/OIDC endpoints use RFC 6749
 | D4 | One sign-in card with a context line, not a new page design | 2 nothing to set up, 8 | Google "to continue to" |
 | D5 | Hide Sign in with Malafat and Continue on this device while continuing to an app | 3 one obvious step | — |
 | D6 | Desktop uses the width: the app context sits beside the card; phone folds it into one line | brief: desktop not a stretched phone | — |
-| D7 | `profile_hint` accepted silently in A (borrowed from B, no screen) | 3 | Slack, shipped office address |
+| D7 | Basel's pick: B's hint on A's card as a quiet line with Change; the name only from the signed request object (`profile_hint_name`), never looked up for a signed-out visitor | 3; Responsibility (no profile-name enumeration by crafted URLs) | Slack, shipped office address |
+| D12 | No account → normal sign-up, then the request resumes; expired → `initiate_login_uri` | Basel 2026-12-12; 4 survives interruptions | OIDC third-party-initiated login |
 | D8 | Webhook is a poke; the read API is the truth; versions for cheap polling | 4, calm failures | Shopify, Stripe |
 | D9 | "Profile", Latin "Malafat" in Arabic, no «متابعة» as a verb beside the brand | 7 Arabic first, 8 | shipped strings |
 | D10 | Disconnect in place, per app + profile, under Settings (the person) | DESIGN.md confirm recipe, Model 2 nav | — |
@@ -290,10 +322,8 @@ change in `openapi.yaml` (Malafat vendors it). OAuth/OIDC endpoints use RFC 6749
 
 - **C1 "Design desktop + phone (Flutter)"**: the phone surface here is the portal in a browser sheet, not the MTB3A
   Flutter app, because partner apps open MTB3A's web sign-in. Said on the wireframe page.
-- **C2 "No self-declaration forms" vs "normal sign-up rules"**: today's sign-up path includes the plan pick and the
-  business step. In continue-to-app mode, recommend account + way in + terms only, then back to the app; the profile
-  and plan come later from the app or the portal. Needs Basel's word only if he wants the full sign-up there (part of
-  the queued question 2).
+- **C2 settled by Basel:** a person with no account takes MTB3A's normal quick sign-up (Starter plan step and the usual
+  steps). It already follows the self-declaration rule, so nothing new is asked of anyone.
 - **C3 "Icons only from our set"**: Sondok and HR marks don't exist. Rows show the name without a mark until Claude
   Design delivers them; never a stand-in.
 - **C4 "Second sign-in copy"**: `hosted.secondWayIn.*` ("next to Malafat") stays for accounts made by Sign in with
@@ -306,16 +336,61 @@ change in `openapi.yaml` (Malafat vendors it). OAuth/OIDC endpoints use RFC 6749
 
 | | Thesis | Best at | Costs | Learns from |
 |---|---|---|---|---|
-| **A** (recommended) | Identity first; MTB3A shows Choose a profile only with 2+ eligible profiles | one picker for every app; no hint needed; lost access handled once | one extra screen for people with 2+ profiles | Atlassian, Intuit |
-| B | The profile the app asks for leads the card; Change opens rows inline | fewest taps for staff in one office; says where you land before you sign in | every app must send a hint; "not yours" state; profile name shown before sign-in | Slack workspace URL, shipped Malafat office address |
-| C | MTB3A only proves who you are; each app draws its own picker from `/v1/me/connections` | smallest MTB3A surface; switching office stays in the app | three pickers, three lost-access states to build and keep alike; tokens not bound to one profile | Xero |
+| **A** (chosen, with B's hint) | Identity first; MTB3A shows Choose a profile only with 2+ eligible profiles | one picker for every app; no hint needed; lost access handled once | one extra screen for people with 2+ profiles | Atlassian, Intuit |
+| B (not chosen) | The profile the app asks for leads the card; Change opens rows inline | fewest taps for staff in one office; says where you land before you sign in | every app must send a hint; "not yours" state; profile name shown before sign-in | Slack workspace URL, shipped Malafat office address |
+| C (not chosen) | MTB3A only proves who you are; each app draws its own picker from `/v1/me/connections` | smallest MTB3A surface; switching office stays in the app | three pickers, three lost-access states to build and keep alike; tokens not bound to one profile | Xero |
 
 Why A: the choice of profile is about MTB3A data (who is a member where), so MTB3A is the one place that can show it
 the same way in Malafat web, Malafat Flutter, Sondok and HR; tokens come back bound to one profile (Intuit's realm),
-which is what MUT-1751's per-profile entitlements need; and with D7 it costs firm staff nothing extra.
+which is what MUT-1751's per-profile entitlements need; and with D7 (B's hint, Basel's pick) firm staff see where they
+will land and pay no extra tap.
 
-## 10. For the moments-designer (after Basel's pick)
+## 10. For the moments-designer
 
-Placeholders on the page: `[D? still: Sondok mark]`, `[D? still: HR mark]` (brand pending MUT-1692), the app-context
-pair (BrandMark → app mark) on the desktop card side, the empty-state scene slot on B/C app-side frames (the app's own,
-not ours). Moments worth a look: the return ("Opening Malafat…", under a second usually), the one-tap Continue.
+State inventory: §4. Placeholders on the page, each to be filled by Claude Design or left out (never a stand-in):
+
+| Slot | Where | Note |
+|---|---|---|
+| `[D? still: Sondok mark]` | context line, desktop app panel, Connected apps row | missing; name only until delivered |
+| `[D? still: HR mark]` | same | brand pending MUT-1692 |
+| MalafatMark | same | exists (`MalafatMark.tsx`) |
+| BrandMark → app mark pair | desktop app panel beside the card | existing marks; the arrow mirrors in RTL, the marks don't |
+| PasskeyIcon, ErrorIcon | sign-in buttons, banners | exist |
+| App-side empty state | Sondok's own "connect your business" | the app's own art, not ours |
+
+Moments worth a look: the return ("Opening Malafat…", usually under a second; a still frame under reduced motion), the
+one-tap Continue as, and Change removing the profile line (opacity only). No haptics or sound: this is a web page in a
+browser sheet, and the Vibration API isn't on iOS.
+
+## 11. /apple-design pass (on the chosen A with B's hint)
+
+| # | Finding | Principle | Change |
+|---|---|---|---|
+| F1 | Continue as and each profile row must show press feedback on pointer-down, not on release | Response | `press` class (scale .96, 120 ms) on rows and the quiet Change; already on `.btn` |
+| F2 | A picked row commits on tap; it shows its own spinner and the other rows go inert, never a page loader on top | Response, Feedback (status) | busy row state in §4 |
+| F3 | Change on the signed-out card removes the line in place; the card doesn't jump to a new page | Spatial consistency | line collapses with an opacity + height spring (damping 1.0, ~0.3 s); opacity only under reduced motion |
+| F4 | Choose a profile replaces the card's body in the same card position, and Use another account returns there | Spatial consistency, Wayfinding | same `AuthLayout` card; content cross-fades, card height springs |
+| F5 | Every step names where you are and where you'll go: the context line stays on code, two-step, picker and returning screens | Wayfinding | context line kept everywhere (already) |
+| F6 | Every state has a way out: Use another account, Back to {app}, the browser sheet's Cancel. No state traps the person | Agency, Wayfinding | errors carry Back to {app} |
+| F7 | The profile line is a quiet text button, never a second primary; one obvious next step per card | Simplicity, Agency | `hp-link-button` at `--text-label` inside a `--surface-2` strip |
+| F8 | Last used is first and focused, with no "Last used" label | Simplicity, Purpose | no chip (status only when wrong) |
+| F9 | The ring dot and profile mark match the profile chip and sheet, so the same profile looks the same in both places | Familiarity, Craft | reuse `ringColorOf`, `hp-profile-mark`; no ring before sign-in (nothing looked up) |
+| F10 | A name shown before sign-in only from the app's signed request | Responsibility (privacy) | D7 |
+| F11 | Under 200% text the rows must grow, not clip: names ellipsis in choice rows, full name in the accessible name, 44 px minimum targets | Flexibility (accessibility), Typography | `.hp-profile-row-name` recipe |
+| F12 | The picker is a listbox: arrow keys walk the rows, Enter picks, focus starts on the last used | Flexibility | as `ProfileSheet` |
+| F13 | Returning: the loader becomes the still frame under reduced motion; "Open {app}" appears after 3 s, not at once | Reduced motion, Purpose | §4 Returning |
+| F14 | The auth card stays opaque: it is the task, not floating chrome, so no glass | Materials & depth | none |
+| F15 | No haptics or sound | Multimodal feedback (utility) | none |
+
+## 12. What the refinement changed from what Basel saw
+
+1. A's card now carries B's profile line ("{profile} · Change") when the app sends a signed hint; on Continue as also
+   when exactly one or a last-used profile qualifies. Change leads to Choose a profile after sign-in.
+2. New signed-out states: signed hint (line shown), no hint (app only), after Change (line gone).
+3. "Create an account on the spot" is gone from every alternative. In its place, the hand-off to MTB3A's normal
+   sign-up (email + plan picker with Starter, Check your email, `/setup`, What will you track?) and the return:
+   request resumes, or the app restarts it through `initiate_login_uri`.
+4. The hint is no longer "silent" (D7 changed); the "not in {profile}" state now belongs to B only. In A a non-eligible
+   hint lands on Choose a profile with the lost-access line.
+5. B and C stay on the page, marked "not chosen".
+6. Copy: `change` and `profileLine` are new keys; the B-only keys and all create-on-the-spot strings are dropped.

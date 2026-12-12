@@ -9932,7 +9932,7 @@ The portal reads `canWrite` on the client rows and, when it is published, shows 
 
 ## ADR-520: MTB3A is an OpenID Provider on its existing OAuth server: first-party clients only, ES256 id_tokens audience-bound per app, no consent screen for first-party apps, the business chosen on MTB3A and carried as `profile_id` (MUT-1753, MUT-1784; implements ADR-514 item 5; ADR-254 mechanics kept), 2026-12-12
 
-**Status:** Proposed (epic-ops planner, MUT-1747). The business-choice placement waits for Basel's wireframe pick (MUT-1784). Renumber at merge if taken.
+**Status:** Proposed (epic-ops planner, MUT-1747); items 6–7 decided by Basel 2026-12-12. Renumber at merge if taken.
 
 **Decision.**
 1. Discovery `/.well-known/openid-configuration`, JWKS `/.well-known/jwks.json`, scope `openid profile email` plus `mtb3a:profiles`, `/oauth/userinfo`; authorization code + PKCE S256 only; `id_token` signed ES256 with a `kid` from `OIDC_SIGNING_KEYS` (Secret Manager, JSON list of private JWKs; newest signs, all published; rotation = add, wait 24 h, drop).
@@ -9940,3 +9940,5 @@ The portal reads `canWrite` on the client rows and, when it is published, shows 
 3. Claims: `sub` = MTB3A user id; `email`, `email_verified`, `name`, `locale`; `profile_id` = the chosen business (only profiles with a CONNECTED integration for the client's provider where the user is a member); `profiles` (with `mtb3a:profiles`) = `[{ id, name, role }]` of those; `partner_sub` = the person's linked ExternalIdentity subject for that provider when one exists (so Malafat links existing users without matching by email).
 4. `aud` = client id; `azp` set; tokens 5 min; `nonce` echoed; `auth_time`, `amr` (`pwd`, `hwk` for passkey, `otp`, `mfa`). Two-step and passkeys stay MTB3A's.
 5. Sign in with Malafat into MTB3A stays for existing users (no longer the default); retired for new users once MAL-1691 ships (later ticket).
+6. **A valid MTB3A account comes first** (Basel, 2026-12-12): the OIDC flow never creates an account. A person without one is sent to MTB3A's normal quick sign-up (Starter plan step and the usual steps) with the pending authorize request kept; when sign-up finishes they return to it and finish signing in to the app. An expired request returns `login_required` to the app, which starts again.
+7. **Profile choice** (Basel's pick, 2026-12-12: "A with B's hint"): MTB3A asks which profile after sign-in, only when two or more qualify; the sign-in card already shows the profile the app will get, with a way to change it. Before sign-in the name comes only from the client's signed request object (RFC 9101, `profile_hint` + `profile_hint_name`, verified against its JWKS); MTB3A never looks up a profile name for a signed-out visitor. After sign-in the hint is checked against eligible profiles.
