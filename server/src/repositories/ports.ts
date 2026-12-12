@@ -6352,6 +6352,8 @@ export interface ChequeDetails {
   /** The whole account number. Customer data: never in a log, an audit row or analytics. */
   account: string;
   maturityOn: IsoDate;
+  /** MUT-1825: the bank's name as typed, for a bank outside the Israeli list. Absent or null otherwise. */
+  bankName?: string | null;
   drawerName: string | null;
   payeeName: string | null;
   imageFileId: string | null;
@@ -6375,6 +6377,7 @@ export interface ChequeRecord extends ChequeDetails {
   paymentId: string | null;
   billPaymentId: string | null;
   expenseId: string | null;
+  bankName: string | null;
   /** Its payment's date (post-dated when `maturityOn` is after it). */
   handedOn: IsoDate;
   /** Its payment's amount and currency, always (written with it, never edited apart from it). */

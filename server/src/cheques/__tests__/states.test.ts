@@ -8,11 +8,13 @@ const STATES: ChequeState[] = ['IN_HAND', 'DEPOSITED', 'CLEARED', 'BOUNCED', 'IS
 const ALLOWED: Record<ChequeDirection, Partial<Record<ChequeState, Partial<Record<ChequeAction, ChequeState>>>>> = {
   RECEIVED: {
     IN_HAND: { deposit: 'DEPOSITED', clear: 'CLEARED', bounce: 'BOUNCED' },
-    DEPOSITED: { clear: 'CLEARED', bounce: 'BOUNCED' },
+    DEPOSITED: { 'undo-deposit': 'IN_HAND', clear: 'CLEARED', bounce: 'BOUNCED' },
+    CLEARED: { 'undo-clear': 'DEPOSITED' },
     BOUNCED: { 'undo-bounce': 'DEPOSITED' },
   },
   ISSUED: {
     ISSUED: { clear: 'CLEARED', return: 'RETURNED' },
+    CLEARED: { 'undo-clear': 'ISSUED' },
     RETURNED: { 'undo-return': 'ISSUED' },
   },
 };
@@ -28,6 +30,11 @@ describe('MUT-1443: the cheque state table', () => {
       }
     }
   }
+
+  it('an undone clear goes back to the state it was cleared from', () => {
+    expect(nextState('RECEIVED', 'CLEARED', 'undo-clear', 'IN_HAND')).toBe('IN_HAND');
+    expect(nextState('RECEIVED', 'CLEARED', 'undo-clear', 'DEPOSITED')).toBe('DEPOSITED');
+  });
 
   it('an undo goes back to the state before the bounce', () => {
     expect(nextState('RECEIVED', 'BOUNCED', 'undo-bounce', 'IN_HAND')).toBe('IN_HAND');

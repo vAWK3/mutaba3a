@@ -87,3 +87,64 @@ features:
       - The To confirm group sits above the rest with the client guess, By email and the due date
       - The review opens with the client and the day it arrived filled, and only one field open
       - POST /v1/cheques/to-confirm/{id}/confirm carries the version and the edits, and the cheque joins To clear
+  - id: undo-deposit-clear
+    title: Deposited and Cleared each have an Undo in their toast
+    tier: secondary
+    tickets: [MUT-1825]
+    paths:
+      - src/hosted/components/cheques/ToClearList.tsx
+      - src/hosted/components/cheques/toClear.ts
+    steps:
+      - Open Received › To clear and press Deposited, then Undo in the toast
+      - Press Deposited again, then Cleared?, then Undo
+    expect:
+      - Undo posts undo-deposit with the new version and the cheque is back in hand
+      - Undo posts undo-clear with the new version and the cheque is back where it was cleared from
+  - id: other-bank
+    title: A bank outside the Israeli list takes a typed name that goes with the cheque
+    tier: secondary
+    tickets: [MUT-1825]
+    paths:
+      - src/hosted/components/cheques/ChequeLine.tsx
+      - src/hosted/components/cheques/chequeForm.ts
+    steps:
+      - Open Add income, choose Cheque and Type it
+      - Type a bank code that is not on the list and a bank name, then fill the rest and save
+    expect:
+      - A Bank name field opens beside the code
+      - POST /v1/income carries the cheque's bankCode and bankName
+  - id: pays-owed
+    title: The Owed a photo's reading suggests is shown under the cheque and paid by it
+    tier: secondary
+    tickets: [MUT-1825]
+    paths:
+      - src/hosted/components/cheques/ChequePays.tsx
+      - src/hosted/components/IncomeCaptureDrawer.tsx
+    steps:
+      - Open Add income, choose Cheque and upload a photo whose client has an open Owed
+      - Save income and confirm
+    expect:
+      - A Pays line names the Owed with Remove beside it
+      - POST /v1/cheque-bundles carries the client and receivableIds with that Owed
+  - id: review-photo
+    title: An emailed cheque's picture sits beside its fields in the To confirm review
+    tier: secondary
+    tickets: [MUT-1825]
+    paths:
+      - src/hosted/components/cheques/ConfirmChequeDrawer.tsx
+      - src/hosted/data/chequeQueries.ts
+    steps:
+      - Open Received › To clear and press Confirm on the emailed cheque
+    expect:
+      - The review shows the cheque's picture beside its fields
+  - id: owed-bounced
+    title: An Owed raised for a bounced cheque is tagged Cheque bounced with its date
+    tier: secondary
+    tickets: [MUT-1825]
+    paths:
+      - src/hosted/pages/views/ReceivablesList.tsx
+      - src/hosted/components/ledger/LedgerCard.tsx
+    steps:
+      - Open Owed
+    expect:
+      - Only the Owed raised for the bounced cheque carries the tag "Cheque bounced · date"

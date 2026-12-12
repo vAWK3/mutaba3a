@@ -2,7 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, customer, office } from '../../support/portal';
-import { FakeApi, daysAfter, todayInJerusalem } from '../../support/portalApi';
+import { FakeApi, attachment, daysAfter, receivable, todayInJerusalem } from '../../support/portalApi';
 import type { StubCheque, StubChequeRead } from '../../support/chequesStub';
 
 /**
@@ -197,5 +197,130 @@ test('an emailed cheque waits To confirm at the top; Confirm opens it prefilled 
     expect(post?.headers['if-match']).toBe('1');
     await expect(page.getByTestId('to-confirm')).toHaveCount(0);
     await expect(page.getByRole('table', { name: 'Later' })).toBeVisible();
+  });
+});
+
+// ---- MUT-1825: what MUT-1415 left unbuilt ----------------------------------------------------------------------------
+
+test('Deposited and Cleared each have an Undo that sends undo-deposit and undo-clear', { tag: '@portal.cheques.undo-deposit-clear' }, async ({ page, step }) => {
+  const id = 'c0000000-0000-4000-8000-000000000001';
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 2, cheques: { rows: [row({ id, number: '004811', maturityOn: daysAfter(TODAY, -2), state: 'IN_HAND' })] } });
+
+  await step('Open Received › To clear and press Deposited, then Undo', async () => {
+    await api.open(page, `/p/${OFFICE_A}/payments`);
+    await page.getByRole('tab', { name: /To clear/ }).click();
+    await page.getByTestId(`cheque-deposit-${id}`).click();
+    await expect(page.getByTestId('toast-live')).toContainText('deposited');
+    await page.getByTestId('toast-live').getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByTestId(`cheque-deposit-${id}`)).toBeVisible();
+    expect(api.last('POST', new RegExp(`/v1/cheques/${id}/undo-deposit$`))?.headers['if-match']).toBe('2');
+  });
+
+  await step('Press Deposited again, then Cleared?, then Undo', async () => {
+    await page.getByTestId(`cheque-deposit-${id}`).click();
+    await expect(page.getByTestId(`cheque-clearAsk-${id}`)).toBeVisible();
+    await page.getByTestId(`cheque-clearAsk-${id}`).click();
+    await expect(page.getByTestId('toast-live')).toContainText('Cheque cleared');
+    await page.getByTestId('toast-live').getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByTestId(`cheque-clearAsk-${id}`)).toBeVisible();
+    expect(api.last('POST', new RegExp(`/v1/cheques/${id}/undo-clear$`))?.headers['if-match']).toBe('5');
+  });
+});
+
+test('a cheque on a bank outside the list takes its name typed, and the name goes with the cheque', { tag: '@portal.cheques.other-bank' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 2, cheques: {} });
+  let drawer: Awaited<ReturnType<typeof openCheque>>;
+
+  await step('Open Add income, choose Cheque and Type it', async () => {
+    drawer = await openCheque(page, api);
+    await drawer.getByTestId('cheque-type-it').click();
+  });
+
+  await step('Type a bank code that is not on the list, then the bank name', async () => {
+    const line = drawer.getByTestId('cheque-line-0');
+    await line.getByLabel(/^Bank$/).fill('93');
+    await line.getByLabel('Bank name').fill('Bank of Palestine');
+    await line.getByLabel(/Cheque no\./).fill('4812');
+    await line.getByLabel(/^Branch/).fill('600');
+    await line.getByLabel(/^Account/).fill('123456');
+    await line.getByLabel(/^Due date/).fill(daysAfter(TODAY, 14));
+    await line.getByLabel(/^Amount/).fill('1200');
+  });
+
+  await step('Save income and confirm', async () => {
+    await drawer.getByRole('button', { name: 'Save income' }).click();
+    await page.getByTestId('save-moment-confirm').click();
+    await expect(drawer).toHaveCount(0);
+  });
+
+  expect(api.last('POST', /^\/v1\/income$/)?.body).toMatchObject({ method: 'CHEQUE', cheque: { bankCode: '93', bankName: 'Bank of Palestine' } });
+});
+
+test('a photo whose client has an open Owed offers to pay it, and Save sends the cheque as a bundle paying that Owed', { tag: '@portal.cheques.pays-owed' }, async ({ page, step }) => {
+  const owed = receivable(1, { customerId: C1, gross: '4500.00', title: 'Logo design' });
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    clients: 2,
+    receivables: [owed],
+    cheques: { reads: [{ ...read(1), match: { customerId: C1, receivableId: owed.id } }] },
+  });
+  let drawer: Awaited<ReturnType<typeof openCheque>>;
+
+  await step('Open Add income, choose Cheque and upload a photo', async () => {
+    drawer = await openCheque(page, api);
+    await drawer.getByTestId('cheque-input').setInputFiles([photos[0]!]);
+    await expect(drawer.getByTestId('cheque-line-0')).toBeVisible();
+  });
+
+  await step('The Owed the reader suggested is shown under the cheque', async () => {
+    await expect(drawer.getByTestId('cheque-pays')).toContainText('Logo design');
+  });
+
+  await step('Save income and confirm', async () => {
+    await drawer.getByRole('button', { name: 'Save income' }).click();
+    await page.getByTestId('save-moment-confirm').click();
+    await expect(drawer).toHaveCount(0);
+  });
+
+  expect(api.last('POST', /^\/v1\/cheque-bundles$/)?.body).toMatchObject({ customerId: C1, receivableIds: [owed.id] });
+});
+
+test('an emailed cheque shows its picture beside its fields in the review', { tag: '@portal.cheques.review-photo' }, async ({ page, step }) => {
+  const file = attachment(1, { filename: 'cheque-1.jpg', kind: 'OTHER', mimeType: 'image/jpeg' });
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    clients: 2,
+    attachments: [file],
+    cheques: { intakes: [{ id: 'd0000000-0000-4000-8000-000000000001', classifiedAs: 'CHEQUE_RECEIVED', fields: read(1).fields, confidence: read(1).confidence, customerId: C1, receivedOn: TODAY, imageFileId: file.id }] },
+  });
+
+  await step('Open Received › To clear and press Confirm on the emailed cheque', async () => {
+    await api.open(page, `/p/${OFFICE_A}/payments`);
+    await page.getByRole('tab', { name: /To clear/ }).click();
+    await page.getByTestId('cheque-confirm-d0000000-0000-4000-8000-000000000001').click();
+  });
+
+  await step('The cheque’s picture is beside its fields', async () => {
+    const drawer = page.getByRole('dialog', { name: 'Confirm the cheque' });
+    await expect(drawer.getByRole('img', { name: 'The cheque' })).toBeVisible();
+    await expect(drawer.getByTestId('cheque-line-0')).toHaveAttribute('data-photo', '');
+  });
+});
+
+test('an Owed raised for a bounced cheque carries the tag Cheque bounced with its date', { tag: '@portal.cheques.owed-bounced' }, async ({ page, step }) => {
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    clients: 2,
+    receivables: [receivable(1, { customerId: C1, gross: '4500.00', postingDate: TODAY, bouncedChequeId: 'c0000000-0000-4000-8000-000000000001' }), receivable(2, { customerId: C1, gross: '300.00' })],
+    cheques: {},
+  });
+
+  await step('Open Owed', async () => {
+    await api.open(page, `/p/${OFFICE_A}/owed`);
+  });
+
+  await step('Only the Owed raised for the bounced cheque is tagged', async () => {
+    await expect(page.getByTestId('owed-bounced')).toHaveCount(1);
+    await expect(page.getByTestId('owed-bounced')).toContainText('Cheque bounced');
   });
 });

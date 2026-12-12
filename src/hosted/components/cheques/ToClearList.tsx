@@ -92,7 +92,7 @@ export function ToClearList({ profileId, direction, today, writable, from, onOpe
                 onAction: () => {
                   void change
                     .mutateAsync({ chequeId: row.id, action: undo, version: result.cheque.version })
-                    .then((back) => void trackPortal('cheque_state_changed', { direction: side, to: back.cheque.state.toLowerCase() }))
+                    .then((back) => void trackPortal('cheque_state_changed', { direction: side, to: back.cheque.state.toLowerCase(), undo: true }))
                     .catch((error: unknown) => showToast(t(failure(error)), { tone: 'error' }));
                 },
               },

@@ -14,6 +14,8 @@ export const CHEQUE_NUMBER_MAX = 10;
 export const BRANCH_MAX = 5;
 export const ACCOUNT_MAX = 15;
 export const NAME_MAX = 80;
+/** MUT-1825: the typed name of a bank outside the Israeli list. */
+export const BANK_NAME_MAX = 60;
 /** A cheque dated this long before its payment can no longer be deposited (Israeli practice: six months). */
 export const MATURITY_PAST_DAYS = 183;
 /** Post-dated cheques are handed over for up to three years of instalments. */
@@ -26,6 +28,8 @@ export interface ChequeFieldsInput {
   branch: string;
   account: string;
   maturityOn: string;
+  /** MUT-1825: the bank's name as typed, for a bank outside the Israeli list. */
+  bankName?: string | null | undefined;
   drawerName?: string | null | undefined;
   payeeName?: string | null | undefined;
 }
@@ -36,6 +40,7 @@ export interface ChequeFields {
   branch: string;
   account: string;
   maturityOn: IsoDate;
+  bankName: string | null;
   drawerName: string | null;
   payeeName: string | null;
 }
@@ -93,6 +98,14 @@ export function checkedName(value: string | null | undefined, field: 'drawerName
   return trimmed;
 }
 
+/** MUT-1825: trimmed; empty is none; at most 60 characters. */
+export function checkedBankName(value: string | null | undefined): string | null {
+  const trimmed = value?.trim() ?? '';
+  if (trimmed === '') return null;
+  if (trimmed.length > BANK_NAME_MAX) throw refused('NAME_TOO_LONG', `bankName is at most ${BANK_NAME_MAX} characters`, 'cheque.bankName');
+  return trimmed;
+}
+
 /** Every field checked, in the order a form shows them, so the first wrong one is the one answered. */
 export function checkedChequeFields(input: ChequeFieldsInput, paymentOn: IsoDate): ChequeFields {
   return {
@@ -101,6 +114,7 @@ export function checkedChequeFields(input: ChequeFieldsInput, paymentOn: IsoDate
     branch: checkedBranch(input.branch),
     account: checkedAccount(input.account),
     maturityOn: checkedMaturity(input.maturityOn, paymentOn),
+    bankName: checkedBankName(input.bankName),
     drawerName: checkedName(input.drawerName, 'drawerName'),
     payeeName: checkedName(input.payeeName, 'payeeName'),
   };

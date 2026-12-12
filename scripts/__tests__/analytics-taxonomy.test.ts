@@ -267,6 +267,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.124.0': '092c44fcf378995e71508b5324274109bbfc59dbea671734f077349408f578cc',
   // MUT-1809 (epic MUT-1402): supplier_credit_suggested, supplier_credit_applied, credit_note_kept, supplier_credit_unapplied, supplier_credit_refused (portal).
   '2.125.0': 'f24f9a029b1b25517eb50592b86e070e8fea30b8bc08b4496b870821b86da9e2',
+  // MUT-1825 (epic MUT-1401): cheque_recorded gains other_bank and pays_owed, cheque_state_changed gains undo (portal; the phone follows).
+  '2.126.0': 'dc1a943a2cdcabecdb5ea1acc1db3c87e36188442882c507fdcca825572bcd89',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

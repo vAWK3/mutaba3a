@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.405.0-mut1810
+  version: 1.406.0-mut1825
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -8316,6 +8316,11 @@ components:
           type: string
           description: "CHG-YYYY-NNNN: gap-free per organization and year of postingDate, assigned when it posts, never reused. Since 1.83.0-mut478."
           example: CHG-2026-0042
+        bouncedChequeId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-1825 (ADR-493): the bounced cheque this Owed was raised for (its `postingDate` is the day it bounced); null on every other receivable. The client tags the row “Cheque bounced”. Since 1.406.0-mut1825."
         version:
           type: integer
       required:
@@ -8343,6 +8348,7 @@ components:
         - title
         - capturedByUserId
         - number
+        - bouncedChequeId
         - version
     OfficeWriter:
       type: object
@@ -9390,109 +9396,9 @@ components:
           type: string
           format: date-time
         cheque:
-          type: object
-          nullable: true
-          properties:
-            id:
-              type: string
-              format: uuid
-            direction:
-              $ref: "#/components/schemas/ChequeDirection"
-            paymentId:
-              type: string
-              nullable: true
-              format: uuid
-              description: "RECEIVED: the income payment."
-            billPaymentId:
-              type: string
-              nullable: true
-              format: uuid
-              description: "ISSUED: the bill payment it paid."
-            expenseId:
-              type: string
-              nullable: true
-              format: uuid
-              description: "ISSUED: the expense it paid directly."
-            number:
-              type: string
-            bankCode:
-              type: string
-            branch:
-              type: string
-            account:
-              type: string
-            amount:
-              type: string
-              pattern: ^-?\d+(\.\d+)?$
-              description: Its payment’s amount, always.
-            currency:
-              $ref: "#/components/schemas/Currency"
-            maturityOn:
-              type: string
-              pattern: ^\d{4}-\d{2}-\d{2}$
-              description: Calendar date in the organization timezone, YYYY-MM-DD
-            postDated:
-              type: boolean
-              description: Dated after the day of its payment.
-            drawerName:
-              type: string
-              nullable: true
-            payeeName:
-              type: string
-              nullable: true
-            state:
-              $ref: "#/components/schemas/ChequeState"
-            stateOn:
-              type: string
-              pattern: ^\d{4}-\d{2}-\d{2}$
-              description: The day of the last state change (a bounce or return may be undone that day only).
-            toClear:
-              type: boolean
-              description: RECEIVED in hand or deposited; ISSUED not yet cleared or returned.
-            bundleId:
-              type: string
-              nullable: true
-              format: uuid
-            imageFileId:
-              type: string
-              nullable: true
-              format: uuid
-            readId:
-              type: string
-              nullable: true
-              format: uuid
-            version:
-              type: integer
-              minimum: 0
-              exclusiveMinimum: true
-              description: Send it back in If-Match on every write.
-            createdAt:
-              type: string
-              format: date-time
-          required:
-            - id
-            - direction
-            - paymentId
-            - billPaymentId
-            - expenseId
-            - number
-            - bankCode
-            - branch
-            - account
-            - amount
-            - currency
-            - maturityOn
-            - postDated
-            - drawerName
-            - payeeName
-            - state
-            - stateOn
-            - toClear
-            - bundleId
-            - imageFileId
-            - readId
-            - version
-            - createdAt
+          anyOf:
+            - $ref: "#/components/schemas/Cheque"
+            - nullable: true
           description: "MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
         createdBy:
           $ref: "#/components/schemas/OfficeWriter"
@@ -9564,6 +9470,115 @@ components:
         - CARD
         - BANK
       description: "MUT-1472: a card, or a bank account. Since 1.337.0-mut1472."
+    Cheque:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        direction:
+          $ref: "#/components/schemas/ChequeDirection"
+        paymentId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "RECEIVED: the income payment."
+        billPaymentId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "ISSUED: the bill payment it paid."
+        expenseId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "ISSUED: the expense it paid directly."
+        number:
+          type: string
+        bankCode:
+          type: string
+        bankName:
+          type: string
+          nullable: true
+          description: The bank’s name as typed, for a bank outside the Israeli list; null otherwise. Since 1.406.0-mut1825.
+        branch:
+          type: string
+        account:
+          type: string
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Its payment’s amount, always.
+        currency:
+          $ref: "#/components/schemas/Currency"
+        maturityOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        postDated:
+          type: boolean
+          description: Dated after the day of its payment.
+        drawerName:
+          type: string
+          nullable: true
+        payeeName:
+          type: string
+          nullable: true
+        state:
+          $ref: "#/components/schemas/ChequeState"
+        stateOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: The day of the last state change (a bounce or return may be undone that day only).
+        toClear:
+          type: boolean
+          description: RECEIVED in hand or deposited; ISSUED not yet cleared or returned.
+        bundleId:
+          type: string
+          nullable: true
+          format: uuid
+        imageFileId:
+          type: string
+          nullable: true
+          format: uuid
+        readId:
+          type: string
+          nullable: true
+          format: uuid
+        version:
+          type: integer
+          minimum: 0
+          exclusiveMinimum: true
+          description: Send it back in If-Match on every write.
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - direction
+        - paymentId
+        - billPaymentId
+        - expenseId
+        - number
+        - bankCode
+        - bankName
+        - branch
+        - account
+        - amount
+        - currency
+        - maturityOn
+        - postDated
+        - drawerName
+        - payeeName
+        - state
+        - stateOn
+        - toClear
+        - bundleId
+        - imageFileId
+        - readId
+        - version
+        - createdAt
+      description: "MUT-1443 (ADR-493): one cheque on its payment. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
     ChequeDirection:
       type: string
       enum:
@@ -9678,109 +9693,9 @@ components:
           format: uuid
           description: "MUT-1472: `received` only, the bank account the money went into; null for `owed` or none named. Optional: a replay stored before 1.337.0 has none. Since 1.337.0-mut1472."
         cheque:
-          type: object
-          nullable: true
-          properties:
-            id:
-              type: string
-              format: uuid
-            direction:
-              $ref: "#/components/schemas/ChequeDirection"
-            paymentId:
-              type: string
-              nullable: true
-              format: uuid
-              description: "RECEIVED: the income payment."
-            billPaymentId:
-              type: string
-              nullable: true
-              format: uuid
-              description: "ISSUED: the bill payment it paid."
-            expenseId:
-              type: string
-              nullable: true
-              format: uuid
-              description: "ISSUED: the expense it paid directly."
-            number:
-              type: string
-            bankCode:
-              type: string
-            branch:
-              type: string
-            account:
-              type: string
-            amount:
-              type: string
-              pattern: ^-?\d+(\.\d+)?$
-              description: Its payment’s amount, always.
-            currency:
-              $ref: "#/components/schemas/Currency"
-            maturityOn:
-              type: string
-              pattern: ^\d{4}-\d{2}-\d{2}$
-              description: Calendar date in the organization timezone, YYYY-MM-DD
-            postDated:
-              type: boolean
-              description: Dated after the day of its payment.
-            drawerName:
-              type: string
-              nullable: true
-            payeeName:
-              type: string
-              nullable: true
-            state:
-              $ref: "#/components/schemas/ChequeState"
-            stateOn:
-              type: string
-              pattern: ^\d{4}-\d{2}-\d{2}$
-              description: The day of the last state change (a bounce or return may be undone that day only).
-            toClear:
-              type: boolean
-              description: RECEIVED in hand or deposited; ISSUED not yet cleared or returned.
-            bundleId:
-              type: string
-              nullable: true
-              format: uuid
-            imageFileId:
-              type: string
-              nullable: true
-              format: uuid
-            readId:
-              type: string
-              nullable: true
-              format: uuid
-            version:
-              type: integer
-              minimum: 0
-              exclusiveMinimum: true
-              description: Send it back in If-Match on every write.
-            createdAt:
-              type: string
-              format: date-time
-          required:
-            - id
-            - direction
-            - paymentId
-            - billPaymentId
-            - expenseId
-            - number
-            - bankCode
-            - branch
-            - account
-            - amount
-            - currency
-            - maturityOn
-            - postDated
-            - drawerName
-            - payeeName
-            - state
-            - stateOn
-            - toClear
-            - bundleId
-            - imageFileId
-            - readId
-            - version
-            - createdAt
+          anyOf:
+            - $ref: "#/components/schemas/Cheque"
+            - nullable: true
           description: "MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
       required:
         - id
@@ -11596,7 +11511,12 @@ components:
               type: string
               nullable: true
             reasonCode:
-              $ref: "#/components/schemas/CreditReasonCode"
+              anyOf:
+                - $ref: "#/components/schemas/CreditReasonCode"
+                - type: string
+                  enum:
+                    - CHEQUE_BOUNCED
+                - nullable: true
           required:
             - id
             - date
@@ -12193,109 +12113,9 @@ components:
           type: string
           format: date-time
         cheque:
-          type: object
-          nullable: true
-          properties:
-            id:
-              type: string
-              format: uuid
-            direction:
-              $ref: "#/components/schemas/ChequeDirection"
-            paymentId:
-              type: string
-              nullable: true
-              format: uuid
-              description: "RECEIVED: the income payment."
-            billPaymentId:
-              type: string
-              nullable: true
-              format: uuid
-              description: "ISSUED: the bill payment it paid."
-            expenseId:
-              type: string
-              nullable: true
-              format: uuid
-              description: "ISSUED: the expense it paid directly."
-            number:
-              type: string
-            bankCode:
-              type: string
-            branch:
-              type: string
-            account:
-              type: string
-            amount:
-              type: string
-              pattern: ^-?\d+(\.\d+)?$
-              description: Its payment’s amount, always.
-            currency:
-              $ref: "#/components/schemas/Currency"
-            maturityOn:
-              type: string
-              pattern: ^\d{4}-\d{2}-\d{2}$
-              description: Calendar date in the organization timezone, YYYY-MM-DD
-            postDated:
-              type: boolean
-              description: Dated after the day of its payment.
-            drawerName:
-              type: string
-              nullable: true
-            payeeName:
-              type: string
-              nullable: true
-            state:
-              $ref: "#/components/schemas/ChequeState"
-            stateOn:
-              type: string
-              pattern: ^\d{4}-\d{2}-\d{2}$
-              description: The day of the last state change (a bounce or return may be undone that day only).
-            toClear:
-              type: boolean
-              description: RECEIVED in hand or deposited; ISSUED not yet cleared or returned.
-            bundleId:
-              type: string
-              nullable: true
-              format: uuid
-            imageFileId:
-              type: string
-              nullable: true
-              format: uuid
-            readId:
-              type: string
-              nullable: true
-              format: uuid
-            version:
-              type: integer
-              minimum: 0
-              exclusiveMinimum: true
-              description: Send it back in If-Match on every write.
-            createdAt:
-              type: string
-              format: date-time
-          required:
-            - id
-            - direction
-            - paymentId
-            - billPaymentId
-            - expenseId
-            - number
-            - bankCode
-            - branch
-            - account
-            - amount
-            - currency
-            - maturityOn
-            - postDated
-            - drawerName
-            - payeeName
-            - state
-            - stateOn
-            - toClear
-            - bundleId
-            - imageFileId
-            - readId
-            - version
-            - createdAt
+          anyOf:
+            - $ref: "#/components/schemas/Cheque"
+            - nullable: true
           description: "MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
       required:
         - id
@@ -12425,6 +12245,11 @@ components:
           maxLength: 5
           description: The bank code as the cheque prints it, 1 to 3 digits (e.g. 12); else 422 BANK_CODE_INVALID.
           example: "12"
+        bankName:
+          type: string
+          nullable: true
+          maxLength: 60
+          description: The bank’s name as typed, for a bank outside the Israeli list (a Palestinian bank); at most 60 characters (422 NAME_TOO_LONG). Since 1.406.0-mut1825.
         branch:
           type: string
           minLength: 1
@@ -15901,7 +15726,9 @@ components:
           nullable: true
           format: uuid
         cheque:
-          $ref: "#/components/schemas/Cheque"
+          anyOf:
+            - $ref: "#/components/schemas/Cheque"
+            - nullable: true
       required:
         - id
         - classifiedAs
@@ -15909,111 +15736,6 @@ components:
         - paymentId
         - cheque
       description: "What a confirm or dismiss did: the payment and cheque it recorded (one each, once), or nothing. Since 1.402.0-mut1483, while CHEQUES is on."
-    Cheque:
-      type: object
-      nullable: true
-      properties:
-        id:
-          type: string
-          format: uuid
-        direction:
-          $ref: "#/components/schemas/ChequeDirection"
-        paymentId:
-          type: string
-          nullable: true
-          format: uuid
-          description: "RECEIVED: the income payment."
-        billPaymentId:
-          type: string
-          nullable: true
-          format: uuid
-          description: "ISSUED: the bill payment it paid."
-        expenseId:
-          type: string
-          nullable: true
-          format: uuid
-          description: "ISSUED: the expense it paid directly."
-        number:
-          type: string
-        bankCode:
-          type: string
-        branch:
-          type: string
-        account:
-          type: string
-        amount:
-          type: string
-          pattern: ^-?\d+(\.\d+)?$
-          description: Its payment’s amount, always.
-        currency:
-          $ref: "#/components/schemas/Currency"
-        maturityOn:
-          type: string
-          pattern: ^\d{4}-\d{2}-\d{2}$
-          description: Calendar date in the organization timezone, YYYY-MM-DD
-        postDated:
-          type: boolean
-          description: Dated after the day of its payment.
-        drawerName:
-          type: string
-          nullable: true
-        payeeName:
-          type: string
-          nullable: true
-        state:
-          $ref: "#/components/schemas/ChequeState"
-        stateOn:
-          type: string
-          pattern: ^\d{4}-\d{2}-\d{2}$
-          description: The day of the last state change (a bounce or return may be undone that day only).
-        toClear:
-          type: boolean
-          description: RECEIVED in hand or deposited; ISSUED not yet cleared or returned.
-        bundleId:
-          type: string
-          nullable: true
-          format: uuid
-        imageFileId:
-          type: string
-          nullable: true
-          format: uuid
-        readId:
-          type: string
-          nullable: true
-          format: uuid
-        version:
-          type: integer
-          minimum: 0
-          exclusiveMinimum: true
-          description: Send it back in If-Match on every write.
-        createdAt:
-          type: string
-          format: date-time
-      required:
-        - id
-        - direction
-        - paymentId
-        - billPaymentId
-        - expenseId
-        - number
-        - bankCode
-        - branch
-        - account
-        - amount
-        - currency
-        - maturityOn
-        - postDated
-        - drawerName
-        - payeeName
-        - state
-        - stateOn
-        - toClear
-        - bundleId
-        - imageFileId
-        - readId
-        - version
-        - createdAt
-      description: "MUT-1443 (ADR-493): one cheque on its payment. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
     ConfirmChequeIntakeRequest:
       type: object
       properties:
@@ -16054,6 +15776,11 @@ components:
           maxLength: 5
           description: The bank code as the cheque prints it, 1 to 3 digits (e.g. 12); else 422 BANK_CODE_INVALID.
           example: "12"
+        bankName:
+          type: string
+          nullable: true
+          maxLength: 60
+          description: The bank’s name as typed, for a bank outside the Israeli list (a Palestinian bank); at most 60 characters (422 NAME_TOO_LONG). Since 1.406.0-mut1825.
         branch:
           type: string
           minLength: 1
@@ -16155,6 +15882,11 @@ components:
           maxLength: 5
           description: The bank code as the cheque prints it, 1 to 3 digits (e.g. 12); else 422 BANK_CODE_INVALID.
           example: "12"
+        bankName:
+          type: string
+          nullable: true
+          maxLength: 60
+          description: The bank’s name as typed, for a bank outside the Israeli list (a Palestinian bank); at most 60 characters (422 NAME_TOO_LONG). Since 1.406.0-mut1825.
         branch:
           type: string
           minLength: 1
@@ -16226,6 +15958,11 @@ components:
           maxLength: 5
           description: The bank code as the cheque prints it, 1 to 3 digits (e.g. 12); else 422 BANK_CODE_INVALID.
           example: "12"
+        bankName:
+          type: string
+          nullable: true
+          maxLength: 60
+          description: The bank’s name as typed, for a bank outside the Israeli list (a Palestinian bank); at most 60 characters (422 NAME_TOO_LONG). Since 1.406.0-mut1825.
         branch:
           type: string
           minLength: 1
@@ -16350,6 +16087,11 @@ components:
                 maxLength: 5
                 description: The bank code as the cheque prints it, 1 to 3 digits (e.g. 12); else 422 BANK_CODE_INVALID.
                 example: "12"
+              bankName:
+                type: string
+                nullable: true
+                maxLength: 60
+                description: The bank’s name as typed, for a bank outside the Israeli list (a Palestinian bank); at most 60 characters (422 NAME_TOO_LONG). Since 1.406.0-mut1825.
               branch:
                 type: string
                 minLength: 1
@@ -24996,109 +24738,9 @@ components:
           type: string
           format: date-time
         cheque:
-          type: object
-          nullable: true
-          properties:
-            id:
-              type: string
-              format: uuid
-            direction:
-              $ref: "#/components/schemas/ChequeDirection"
-            paymentId:
-              type: string
-              nullable: true
-              format: uuid
-              description: "RECEIVED: the income payment."
-            billPaymentId:
-              type: string
-              nullable: true
-              format: uuid
-              description: "ISSUED: the bill payment it paid."
-            expenseId:
-              type: string
-              nullable: true
-              format: uuid
-              description: "ISSUED: the expense it paid directly."
-            number:
-              type: string
-            bankCode:
-              type: string
-            branch:
-              type: string
-            account:
-              type: string
-            amount:
-              type: string
-              pattern: ^-?\d+(\.\d+)?$
-              description: Its payment’s amount, always.
-            currency:
-              $ref: "#/components/schemas/Currency"
-            maturityOn:
-              type: string
-              pattern: ^\d{4}-\d{2}-\d{2}$
-              description: Calendar date in the organization timezone, YYYY-MM-DD
-            postDated:
-              type: boolean
-              description: Dated after the day of its payment.
-            drawerName:
-              type: string
-              nullable: true
-            payeeName:
-              type: string
-              nullable: true
-            state:
-              $ref: "#/components/schemas/ChequeState"
-            stateOn:
-              type: string
-              pattern: ^\d{4}-\d{2}-\d{2}$
-              description: The day of the last state change (a bounce or return may be undone that day only).
-            toClear:
-              type: boolean
-              description: RECEIVED in hand or deposited; ISSUED not yet cleared or returned.
-            bundleId:
-              type: string
-              nullable: true
-              format: uuid
-            imageFileId:
-              type: string
-              nullable: true
-              format: uuid
-            readId:
-              type: string
-              nullable: true
-              format: uuid
-            version:
-              type: integer
-              minimum: 0
-              exclusiveMinimum: true
-              description: Send it back in If-Match on every write.
-            createdAt:
-              type: string
-              format: date-time
-          required:
-            - id
-            - direction
-            - paymentId
-            - billPaymentId
-            - expenseId
-            - number
-            - bankCode
-            - branch
-            - account
-            - amount
-            - currency
-            - maturityOn
-            - postDated
-            - drawerName
-            - payeeName
-            - state
-            - stateOn
-            - toClear
-            - bundleId
-            - imageFileId
-            - readId
-            - version
-            - createdAt
+          anyOf:
+            - $ref: "#/components/schemas/Cheque"
+            - nullable: true
           description: "MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
       required:
         - id
@@ -34685,109 +34327,9 @@ components:
           format: uuid
           description: "MUT-1472: `received` only, the bank account the money went into; null for `owed` or none named. Optional: a replay stored before 1.337.0 has none. Since 1.337.0-mut1472."
         cheque:
-          type: object
-          nullable: true
-          properties:
-            id:
-              type: string
-              format: uuid
-            direction:
-              $ref: "#/components/schemas/ChequeDirection"
-            paymentId:
-              type: string
-              nullable: true
-              format: uuid
-              description: "RECEIVED: the income payment."
-            billPaymentId:
-              type: string
-              nullable: true
-              format: uuid
-              description: "ISSUED: the bill payment it paid."
-            expenseId:
-              type: string
-              nullable: true
-              format: uuid
-              description: "ISSUED: the expense it paid directly."
-            number:
-              type: string
-            bankCode:
-              type: string
-            branch:
-              type: string
-            account:
-              type: string
-            amount:
-              type: string
-              pattern: ^-?\d+(\.\d+)?$
-              description: Its payment’s amount, always.
-            currency:
-              $ref: "#/components/schemas/Currency"
-            maturityOn:
-              type: string
-              pattern: ^\d{4}-\d{2}-\d{2}$
-              description: Calendar date in the organization timezone, YYYY-MM-DD
-            postDated:
-              type: boolean
-              description: Dated after the day of its payment.
-            drawerName:
-              type: string
-              nullable: true
-            payeeName:
-              type: string
-              nullable: true
-            state:
-              $ref: "#/components/schemas/ChequeState"
-            stateOn:
-              type: string
-              pattern: ^\d{4}-\d{2}-\d{2}$
-              description: The day of the last state change (a bounce or return may be undone that day only).
-            toClear:
-              type: boolean
-              description: RECEIVED in hand or deposited; ISSUED not yet cleared or returned.
-            bundleId:
-              type: string
-              nullable: true
-              format: uuid
-            imageFileId:
-              type: string
-              nullable: true
-              format: uuid
-            readId:
-              type: string
-              nullable: true
-              format: uuid
-            version:
-              type: integer
-              minimum: 0
-              exclusiveMinimum: true
-              description: Send it back in If-Match on every write.
-            createdAt:
-              type: string
-              format: date-time
-          required:
-            - id
-            - direction
-            - paymentId
-            - billPaymentId
-            - expenseId
-            - number
-            - bankCode
-            - branch
-            - account
-            - amount
-            - currency
-            - maturityOn
-            - postDated
-            - drawerName
-            - payeeName
-            - state
-            - stateOn
-            - toClear
-            - bundleId
-            - imageFileId
-            - readId
-            - version
-            - createdAt
+          anyOf:
+            - $ref: "#/components/schemas/Cheque"
+            - nullable: true
           description: "MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
         key:
           type: string
@@ -51565,7 +51107,7 @@ paths:
       tags:
         - Cheques
       summary: Deposit, clear, bounce or return a cheque, or undo a bounce or return the same day
-      description: "RECEIVED: deposit (IN_HAND → DEPOSITED), clear (→ CLEARED), bounce (→ BOUNCED: the payment is reversed with reversalReasonCode CHEQUE_BOUNCED, the Owed entries it paid reopen, and what it had not paid becomes a new Owed of its client, `owedId`; the issued receipt stays), undo-bounce (the same day: the payment and its allocations back, that Owed removed; 409 OWED_ALREADY_PAID once anything paid it). ISSUED: clear (→ CLEARED), return (→ RETURNED: a bill payment is reversed and its bills reopen; a direct expense becomes a bill due on `?dueDate=`, default the return day, ADR-481), undo-return (a bill payment’s, the same day). Deposit and clear move no money. 409 CHEQUE_STATE when the state does not allow the action; 409 VERSION_MISMATCH on a stale If-Match; 409 PAYMENT_NOT_POSTED or PAYMENT_HAS_REFUND when the payment moved otherwise. Since 1.353.0-mut1443; 404 while CHEQUES is off."
+      description: "RECEIVED: deposit (IN_HAND → DEPOSITED), clear (→ CLEARED), bounce (→ BOUNCED: the payment is reversed with reversalReasonCode CHEQUE_BOUNCED, the Owed entries it paid reopen, and what it had not paid becomes a new Owed of its client, `owedId`; the issued receipt stays), undo-bounce (the same day: the payment and its allocations back, that Owed removed; 409 OWED_ALREADY_PAID once anything paid it). ISSUED: clear (→ CLEARED), return (→ RETURNED: a bill payment is reversed and its bills reopen; a direct expense becomes a bill due on `?dueDate=`, default the return day, ADR-481), undo-return (a bill payment’s, the same day). Deposit and clear move no money, and undo-deposit (DEPOSITED → IN_HAND) and undo-clear (CLEARED → where it was) move none back: any day (undo-clear since 1.406.0-mut1825). 409 CHEQUE_STATE when the state does not allow the action; 409 VERSION_MISMATCH on a stale If-Match; 409 PAYMENT_NOT_POSTED or PAYMENT_HAS_REFUND when the payment moved otherwise. Since 1.353.0-mut1443; 404 while CHEQUES is off."
       security:
         - session: []
         - deviceSession: []
@@ -51580,7 +51122,9 @@ paths:
             type: string
             enum:
               - deposit
+              - undo-deposit
               - clear
+              - undo-clear
               - bounce
               - undo-bounce
               - return

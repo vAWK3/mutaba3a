@@ -692,6 +692,11 @@
       "removeShort": "הסרה",
       "details": "פרטים",
       "checkThis": "לבדוק",
+      "otherBank": "בנק אחר",
+      "bounced": "צ'ק חוזר",
+      "fromBounce": "צ'ק חוזר · {date}",
+      "pays": "משלם את",
+      "oldestOpen": "הישן ביותר",
       "fromPhoto": "מהתמונה",
       "fromCheques": "מהצ'קים",
       "photoAlt": "תמונת הצ'ק",
@@ -705,7 +710,8 @@
         "account": "חשבון",
         "maturityOn": "תאריך פירעון",
         "amount": "סכום",
-        "drawerName": "מושך"
+        "drawerName": "מושך",
+        "bankName": "שם הבנק"
       },
       "errors": {
         "number": "מספר הצ'ק הוא 1 עד 10 ספרות",
@@ -713,6 +719,7 @@
         "branch": "הסניף הוא 1 עד 5 ספרות",
         "account": "החשבון הוא 1 עד 15 ספרות",
         "maturity": "תאריך הפירעון לא תקין",
+        "name": "השם ארוך מדי",
         "image": "תמונת הצ'ק לא נמצאה",
         "method": "פרטי צ'ק שייכים לאמצעי התשלום צ'ק",
         "required": "פרטי הצ'ק נדרשים",
