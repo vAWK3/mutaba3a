@@ -1,3 +1,7 @@
+## 2026-12-12 - Contract 2.116.0: the phone sends books_check_window_changed (MUT-1665, epic MUT-1402)
+- Why: the phone's Books check gets the period picker MUT-1654 built on the portal; the event is the same.
+- `docs/analytics/events.json`: `books_check_window_changed` emitters are portal, ios, android. Version 2.116.0 (sha pinned in `scripts/__tests__/analytics-taxonomy.test.ts`, emitters list updated). No server change.
+
 ## 2026-12-12 — Portal date picker: picks again, and dates read dd/MM/yyyy (MUT-1807)
 - Why: pressing a day closed the calendar before the click landed (Safari and iOS do not focus a pressed button, so the field blurred to nothing and `onRootBlur` closed the panel). The field also showed `YYYY-MM-DD` while editing, and "Nov 24, 2026" in English.
 - `DateField`: mousedown is prevented on the panel and the calendar button, so focus stays in the field; the month arrows keep focus in the grid when it was there. A day shows and edits as `dd/MM/yyyy` in every language, a month edits as `MM/yyyy`; the month face, the calendar title and the screen-reader text keep the long format (Levantine months). The value stays `YYYY-MM-DD`.
