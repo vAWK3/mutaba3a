@@ -347,7 +347,7 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
       now,
     );
     return {
-      type: VAT_DETAILED_TYPE,
+      type: 'vat-detailed' as const,
       ticket,
       expiresAt: expiresAt.toISOString(),
       filename: file.filename,

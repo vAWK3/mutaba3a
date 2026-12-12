@@ -32,7 +32,6 @@ import { todayIn } from '../dates.js';
 
 /** MUT-782: moved to vat-periods/pack.ts (MUT-1323: the core's detailed VAT report reads it too); kept here for its callers. */
 export { effectiveKind };
-import type { VatPeriodKind } from '../vat-periods/types.js';
 import type { z } from '@hono/zod-openapi';
 
 /**

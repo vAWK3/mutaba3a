@@ -11,7 +11,7 @@ import { closingRecord, headerRecord, toShekels, transactionRecord, type Pcn874L
  */
 
 export type IssuedForPcn874 = Pick<IssuedDocumentRecord, 'docType' | 'number' | 'documentDate' | 'currency' | 'netMinor' | 'vatMinor' | 'customer' | 'allocationNumber'>;
-export type ExpenseForPcn874 = Pick<ExpenseRecord, 'id' | 'occurredOn' | 'currency' | 'amountMinor' | 'netMinor' | 'vatMinor' | 'vendorId' | 'allocationNumber' | 'approval' | 'deletedAt'>;
+export type ExpenseForPcn874 = Pick<ExpenseRecord, 'id' | 'occurredOn' | 'currency' | 'amountMinor' | 'netMinor' | 'vatMinor' | 'vendorId' | 'allocationNumber' | 'deletedAt'> & { approval?: ExpenseRecord['approval'] | undefined };
 
 export interface Pcn874Input {
   /** The profile's VAT number, nine digits. */
