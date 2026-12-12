@@ -1614,6 +1614,7 @@
           "TAX_INVOICE": "Tax invoice",
           "TAX_INVOICE_RECEIPT": "Tax invoice receipt",
           "CARD_SLIP": "Card slip",
+          "CREDIT_NOTE": "Credit note",
           "OTHER": "Other"
         },
       "listLabel": "Receipts",
@@ -7663,6 +7664,7 @@
           "RECEIPT": "Receipt",
           "BILL": "Bill",
           "TAX_INVOICE": "Tax invoice",
+          "CREDIT_NOTE": "Credit note",
           "INVOICE_COPY": "Invoice copy",
           "CHEQUE": "Cheque",
           "STATEMENT": "Statement",

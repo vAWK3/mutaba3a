@@ -23,6 +23,16 @@ describe('document kind', () => {
     ['English invoice-receipt', ['Alpha Print', 'Tax Invoice / Receipt 5520'], 'TAX_INVOICE_RECEIPT'],
     ['Arabic invoice-receipt', ['مطبعة الأمل', 'فاتورة ضريبية وإيصال 5520'], 'TAX_INVOICE_RECEIPT'],
     ['title rows apart: invoice then receipt', ['Alpha Print', 'חשבונית מס', 'קבלה', 'סה"כ 1180.00'], 'TAX_INVOICE_RECEIPT'],
+    ['Hebrew credit note is not a tax invoice', ['נגריית אלפא בע"מ', 'חשבונית מס זיכוי 1043', 'סה"כ 234.00'], 'CREDIT_NOTE'],
+    ['Hebrew credit note, slashed title', ['נגריית אלפא בע"מ', 'חשבונית מס/זיכוי 1043', 'סה"כ 234.00'], 'CREDIT_NOTE'],
+    ['Hebrew credit invoice', ['נגריית אלפא בע"מ', 'חשבונית זיכוי 1043', 'סה"כ 234.00'], 'CREDIT_NOTE'],
+    ['Hebrew credit certificate', ['נגריית אלפא בע"מ', 'תעודת זיכוי 1043'], 'CREDIT_NOTE'],
+    ['Arabic credit note', ['مطبعة الأمل', 'إشعار دائن رقم 1043', 'المجموع 234.00'], 'CREDIT_NOTE'],
+    ['Arabic credit note, bare alef', ['مطبعة الأمل', 'اشعار دائن 1043'], 'CREDIT_NOTE'],
+    ['English credit note', ['Alpha Print', 'Credit Note 1043', 'Total 234.00'], 'CREDIT_NOTE'],
+    ['English tax credit note', ['Alpha Print', 'Tax Credit Note 1043'], 'CREDIT_NOTE'],
+    ['English credit memo', ['Alpha Print', 'Credit Memo 1043'], 'CREDIT_NOTE'],
+    ['credit note beside a tax invoice row', ['Alpha Print', 'Tax Invoice', 'Credit Note 1043'], 'CREDIT_NOTE'],
     ['a card slip: masked number and an approval', ['סניף 12', 'כרטיס ****4417', 'מספר אישור 8842', 'סכום עסקה 120.00'], 'CARD_SLIP'],
   ])('%s', (_name, lines, expected) => {
     expect(kindOf(lines)).toBe(expected);
@@ -32,6 +42,11 @@ describe('document kind', () => {
     ['no title at all', ['מכולת הדר', 'לחם 8.90', 'סה"כ 8.90']],
     ['a bill that also says receipt in its title zone is a tie', ['Alpha Print', 'Proforma Invoice 7731', 'Receipt copy', 'Total 585.00']],
     ['receipt words only in the body, far below the title', ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'שלחו את הקבלה למייל']],
+    ['a card refund slip (עסקת זיכוי)', ['סופר דוד', 'עסקת זיכוי', 'סה"כ 45.00']],
+    ['a gift voucher (שובר זיכוי)', ['סופר דוד', 'שובר זיכוי 100.00', 'סה"כ 100.00']],
+    ['a debit note is a supplier charge', ['Alpha Print', 'Debit Note 1043', 'Total 234.00']],
+    ['Arabic debit note', ['مطبعة الأمل', 'إشعار مدين 1043']],
+    ['credit words only in the body, far below the title', ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'we issued a credit note last week']],
     ['a masked card with no approval word', ['כרטיס ****4417', 'סה"כ 120.00']],
   ])('says nothing: %s', (_name, lines) => {
     expect(kindOf(lines)).toBeNull();
