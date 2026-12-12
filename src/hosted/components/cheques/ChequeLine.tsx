@@ -18,7 +18,8 @@ export interface ChequeLineProps {
   errors?: ChequeErrors;
   /** The amount shows only where it can differ per cheque; one cheque on a payment takes the payment's amount. */
   onChange: (draft: ChequeDraft) => void;
-  onRemove: () => void;
+  /** Absent where the line cannot be taken away (the review of one emailed cheque). */
+  onRemove?: () => void;
   /** Opens the same cheque recorded before (the duplicate warning's Open). */
   onOpenDuplicate?: (chequeId: string, opens: { kind: 'BILL' | 'EXPENSE' | 'PAYMENT'; id: string } | null) => void;
 }
@@ -31,11 +32,13 @@ export interface ChequeLineProps {
 export function ChequeLine({ draft, index, profileId, currency, errors = {}, onChange, onRemove, onOpenDuplicate }: ChequeLineProps) {
   const { t, language } = useLanguage();
   const [detailsToggled, setDetailsToggled] = useState<boolean | null>(null);
+  // The fields that opened as unsure stay open while the person fixes them (editing one drops its Check this, not the field).
+  const [openedUnsure] = useState(() => draft.unsure);
   const typed = draft.read.length === 0;
   const hasErrors = Object.keys(errors).length > 0;
   // A typed cheque, a refused one and an opened Details show every field; a read one shows only what it was unsure of.
   const allOpen = typed || hasErrors || detailsToggled === true;
-  const isShown = (name: ChequeField) => allOpen || draft.unsure.includes(name);
+  const isShown = (name: ChequeField) => allOpen || openedUnsure.includes(name) || draft.unsure.includes(name);
 
   const bank = bankNameOfCode(draft.bankCode, language);
   const sameKey =
@@ -86,9 +89,11 @@ export function ChequeLine({ draft, index, profileId, currency, errors = {}, onC
           </strong>
           <span className="hp-cheque-detail">{[draft.maturityOn ? formatDay(draft.maturityOn, language) : null, amountShown].filter(Boolean).join(' · ')}</span>
         </div>
-        <Button type="button" variant="ghost" size="sm" onClick={onRemove} aria-label={t('hosted.cheques.remove', { number: isolate(draft.number || String(index + 1)) })}>
-          {t('hosted.cheques.removeShort')}
-        </Button>
+        {onRemove && (
+          <Button type="button" variant="ghost" size="sm" onClick={onRemove} aria-label={t('hosted.cheques.remove', { number: isolate(draft.number || String(index + 1)) })}>
+            {t('hosted.cheques.removeShort')}
+          </Button>
+        )}
       </div>
       {draft.photoUrl && <img className="hp-cheque-photo" src={draft.photoUrl} alt={t('hosted.cheques.photoAlt')} />}
       {draft.failed && (

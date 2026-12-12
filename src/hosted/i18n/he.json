@@ -654,6 +654,22 @@
       }
     },
     "cheques": {
+      "toConfirm": {
+        "title": "לאישור",
+        "byEmail": "בדוא״ל · {date}",
+        "confirm": "אישור",
+        "dismiss": "התעלמות",
+        "incomeOrExpense": "הכנסה או הוצאה?",
+        "income": "הכנסה",
+        "expense": "הוצאה",
+        "drawerTitle": "אישור הצ'ק",
+        "handedOn": "תאריך קבלה",
+        "client": "לקוח",
+        "confirmed": "הצ'ק {number} נרשם",
+        "dismissed": "הוסר",
+        "filedOut": "הועבר להוצאות",
+        "resolved": "כבר טופל · רעננו"
+      },
       "cheque": "צ'ק",
       "drop": "גררו לכאן את תמונות הצ'קים",
       "upload": "העלאה",

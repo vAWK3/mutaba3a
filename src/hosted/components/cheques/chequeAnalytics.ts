@@ -7,7 +7,7 @@ import { anyPostDated, fieldsEdited, fieldsRead, type ChequeDraft } from './cheq
  * readings filled and how many the person then changed. Counts and closed lists only: never a number, bank, branch,
  * account, name or amount (the contract guard drops anything else).
  */
-export function trackChequesSaved(drafts: readonly ChequeDraft[], place: 'income' | 'owed' | 'bundle', handedOn: string): void {
+export function trackChequesSaved(drafts: readonly ChequeDraft[], place: 'income' | 'owed' | 'bundle' | 'cheques', handedOn: string): void {
   const scanned = drafts.some((d) => d.source === 'scan');
   void trackPortal('cheque_recorded', { direction: 'received', source: scanned ? 'scan' : 'manual', count: drafts.length, post_dated: anyPostDated(drafts, handedOn), place });
   if (scanned) void trackPortal('cheque_read', { fields_read: fieldsRead(drafts), fields_edited: fieldsEdited(drafts), direction: 'received' });

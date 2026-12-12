@@ -3,15 +3,16 @@ import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
 import { isolate, isolateAmount } from '../../../lib/utils';
-import { ApiError, apiErrorReason, type ChequeRow } from '../../api/client';
+import { ApiError, apiErrorReason, type ChequeRow, type HostedProfile } from '../../api/client';
 import { trackPortal } from '../../analytics/portalAnalytics';
-import { useChequeChange, useToClear } from '../../data/chequeQueries';
+import { useChequeChange, useToClear, useToConfirm } from '../../data/chequeQueries';
 import { DecimalAmount, formatDecimal } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
 import { bankNameOfCode } from './chequeForm';
 import { HostedTable, type Column } from '../HostedTable';
 import { Empty, QueryView } from '../QueryView';
 import { useToast } from '../Toast';
+import { ToConfirmGroup } from './ToConfirmGroup';
 import { accountTail, dueStanding, groupToClear, rowActions, sumsByCurrency, undoOf, type RowAction } from './toClear';
 import './cheques.css';
 
@@ -29,6 +30,8 @@ export interface ToClearListProps {
   onOpen?: (row: ChequeRow) => void;
   /** The toast's Open after a bounce or a return: the Owed (received) or the bill (issued). */
   onOpenAfter?: () => void;
+  /** Received only: the open profile, so emailed cheques waiting To confirm show at the top (MUT-1483). */
+  profile?: HostedProfile;
 }
 
 /**
@@ -38,11 +41,14 @@ export interface ToClearListProps {
  * due date and never taken for the person. A tap acts at once; a toast says what happened, with Undo for a bounce or a
  * return (the server undoes those the same day) and Open for what the bounce or return reopened.
  */
-export function ToClearList({ profileId, direction, today, writable, from, onOpen, onOpenAfter }: ToClearListProps) {
+export function ToClearList({ profileId, direction, today, writable, from, onOpen, onOpenAfter, profile }: ToClearListProps) {
   const { t, language } = useLanguage();
   const showToast = useToast();
   const list = useToClear(profileId, direction);
   const change = useChequeChange(profileId);
+  // Emailed cheques wait To confirm above the rest; with some there, "Nothing to clear" is not said.
+  const confirmOn = direction === 'RECEIVED' && !!profile && writable;
+  const waiting = (useToConfirm(profileId, confirmOn).data ?? []).filter((i) => i.classifiedAs !== 'CHEQUE_ISSUED').length > 0;
   const [busy, setBusy] = useState<string | null>(null);
   const opened = useRef(false);
 
@@ -161,26 +167,29 @@ export function ToClearList({ profileId, direction, today, writable, from, onOpe
   );
 
   return (
-    <QueryView queries={[list]} data={list.data} isEmpty={(rows) => rows.length === 0} empty={<Empty title={t('hosted.cheques.empty')} />}>
-      {() => (
-        <div className="hp-cheque-groups" data-testid="to-clear">
-          {groups.map((group) => (
-            <section key={group.key} data-group={group.key}>
-              <h3 className="hp-cheque-group-title">{t(`hosted.cheques.group.${group.key}`)}</h3>
-              <HostedTable
-                label={t(`hosted.cheques.group.${group.key}`)}
-                columns={columns}
-                rows={group.rows}
-                rowKey={(row) => row.id}
-                {...(onOpen ? { onRowClick: onOpen, canOpen: (row: ChequeRow) => row.opens !== null } : {})}
-              />
-            </section>
-          ))}
-          <p className="hp-cheque-sum" data-testid="to-clear-sum">
-            {sums.map((s) => isolateAmount(formatDecimal(s.amount, s.currency, language))).join(' · ')}
-          </p>
-        </div>
-      )}
-    </QueryView>
+    <div className="hp-cheque-groups">
+      {confirmOn && <ToConfirmGroup profile={profile} writable={writable} />}
+      <QueryView queries={[list]} data={list.data} isEmpty={(rows) => rows.length === 0} empty={waiting ? null : <Empty title={t('hosted.cheques.empty')} />}>
+        {() => (
+          <div className="hp-cheque-groups" data-testid="to-clear">
+            {groups.map((group) => (
+              <section key={group.key} data-group={group.key}>
+                <h3 className="hp-cheque-group-title">{t(`hosted.cheques.group.${group.key}`)}</h3>
+                <HostedTable
+                  label={t(`hosted.cheques.group.${group.key}`)}
+                  columns={columns}
+                  rows={group.rows}
+                  rowKey={(row) => row.id}
+                  {...(onOpen ? { onRowClick: onOpen, canOpen: (row: ChequeRow) => row.opens !== null } : {})}
+                />
+              </section>
+            ))}
+            <p className="hp-cheque-sum" data-testid="to-clear-sum">
+              {sums.map((s) => isolateAmount(formatDecimal(s.amount, s.currency, language))).join(' · ')}
+            </p>
+          </div>
+        )}
+      </QueryView>
+    </div>
   );
 }

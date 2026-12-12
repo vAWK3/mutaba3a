@@ -649,6 +649,22 @@
       }
     },
     "cheques": {
+      "toConfirm": {
+        "title": "To confirm",
+        "byEmail": "By email · {date}",
+        "confirm": "Confirm",
+        "dismiss": "Dismiss",
+        "incomeOrExpense": "Income or expense?",
+        "income": "Income",
+        "expense": "Expense",
+        "drawerTitle": "Confirm the cheque",
+        "handedOn": "Handed over",
+        "client": "Client",
+        "confirmed": "Cheque {number} recorded",
+        "dismissed": "Dismissed",
+        "filedOut": "Sent to Expenses",
+        "resolved": "Already handled · reload"
+      },
       "cheque": "Cheque",
       "drop": "Drop the cheque photos here",
       "upload": "Upload",

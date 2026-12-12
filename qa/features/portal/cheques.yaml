@@ -72,3 +72,18 @@ features:
     expect:
       - POST /v1/cheques/{id}/bounce goes with the cheque's version and the toast reads "Cheque bounced · … owed again"
       - Undo posts undo-bounce with the new version and the cheque is back in To clear
+  - id: email-to-confirm
+    title: An emailed cheque waits To confirm at the top of To clear; Confirm opens it prefilled and records it as Received
+    tier: secondary
+    tickets: [MUT-1415, MUT-1483]
+    paths:
+      - src/hosted/components/cheques/ToConfirmGroup.tsx
+      - src/hosted/components/cheques/ConfirmChequeDrawer.tsx
+    steps:
+      - Open Received and choose To clear
+      - Press Confirm on the emailed cheque
+      - Fix the one field marked Check this and Confirm
+    expect:
+      - The To confirm group sits above the rest with the client guess, By email and the due date
+      - The review opens with the client and the day it arrived filled, and only one field open
+      - POST /v1/cheques/to-confirm/{id}/confirm carries the version and the edits, and the cheque joins To clear

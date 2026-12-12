@@ -24,14 +24,19 @@ export type ReceiptEmail = Schemas['ReceiptEmail'];
 export type ReceiptEmailSender = Schemas['ReceiptEmailSender'];
 export type ReceiptEmailArrival = Schemas['ReceiptEmailArrival'];
 /** MUT-1415 (epic MUT-1401, ADR-493): cheques received and paid with. */
-export type Cheque = Schemas['Cheque'];
+/** MUT-1483's regenerated types mark the `Cheque` component nullable (its outcome says `cheque: … | null`); a cheque we read is never null. */
+export type Cheque = NonNullable<Schemas['Cheque']>;
 export type ChequeRow = Schemas['ChequeRow'];
 export type ChequeRead = Schemas['ChequeReadResponse'];
 export type ChequeInput = Schemas['ChequeInput'];
 export type ChequeBundleRequest = Schemas['ChequeBundleRequest'];
 export type ChequeBundleResponse = Schemas['ChequeBundleResponse'];
-export type ChequeChange = Schemas['ChequeChangeResponse'];
+export type ChequeChange = Omit<Schemas['ChequeChangeResponse'], 'cheque'> & { cheque: Cheque };
 export type ChequeDirection = Schemas['ChequeDirection'];
+/** MUT-1483: a cheque that arrived by email and waits To confirm, what the person edits on confirm, and what confirming did. */
+export type ChequeIntake = Schemas['ChequeIntake'];
+export type ConfirmChequeIntakeRequest = Schemas['ConfirmChequeIntakeRequest'];
+export type ChequeIntakeOutcome = Schemas['ChequeIntakeOutcome'];
 export type ChequeAction = 'deposit' | 'clear' | 'bounce' | 'undo-bounce' | 'return' | 'undo-return';
 /** MUT-980/981 (epic MUT-977): accountant messages. */
 export type MessageTemplate = Schemas['MessageTemplate'];
@@ -1387,6 +1392,12 @@ export const api = {
     request<Get<'/v1/payments/{paymentId}'>>('GET', `/v1/payments/${encodeURIComponent(paymentId)}`, { profileId }),
   /** MUT-1415: cheques by maturity date; `toClear` keeps those still to clear; 404 while CHEQUES is off. */
   cheques: (profileId: string, query: Query<'/v1/cheques'> = {}, signal?: AbortSignal) => request<Get<'/v1/cheques'>>('GET', '/v1/cheques', { profileId, query, signal }),
+  /** MUT-1483: emailed cheques waiting for the person (In: received and unsorted), newest first. */
+  chequeIntakes: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/cheques/to-confirm'>>('GET', '/v1/cheques/to-confirm', { profileId, signal }),
+  confirmChequeIntake: (profileId: string, intakeId: string, version: number, body: ConfirmChequeIntakeRequest) =>
+    request<ChequeIntakeOutcome>('POST', `/v1/cheques/to-confirm/${encodeURIComponent(intakeId)}/confirm`, { profileId, body, ifMatchVersion: String(version) }),
+  dismissChequeIntake: (profileId: string, intakeId: string, version: number) =>
+    request<ChequeIntakeOutcome>('POST', `/v1/cheques/to-confirm/${encodeURIComponent(intakeId)}/dismiss`, { profileId, ifMatchVersion: String(version) }),
   /** MUT-1478: the raw photo in, the fields it read out (nothing saved but the photo). Signed out: 404, the person types. */
   readCheque: (profileId: string, file: Blob) => request<ChequeRead>('POST', '/v1/cheques/read', { profileId, file }),
   /** MUT-1443: deposit, clear, bounce, return or their undo; If-Match is the cheque's version. */

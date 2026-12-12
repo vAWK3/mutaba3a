@@ -669,6 +669,22 @@
       }
     },
     "cheques": {
+      "toConfirm": {
+        "title": "للتأكيد",
+        "byEmail": "بالبريد · {date}",
+        "confirm": "أكّد",
+        "dismiss": "تجاهل",
+        "incomeOrExpense": "دخل أم مصروف؟",
+        "income": "دخل",
+        "expense": "مصروف",
+        "drawerTitle": "تأكيد الشيك",
+        "handedOn": "تاريخ الاستلام",
+        "client": "العميل",
+        "confirmed": "سُجّل الشيك {number}",
+        "dismissed": "تم التجاهل",
+        "filedOut": "نُقل إلى المصاريف",
+        "resolved": "سبق التعامل معه · أعد التحميل"
+      },
       "cheque": "شيك",
       "drop": "اسحب صور الشيكات إلى هنا",
       "upload": "ارفع",

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, type ChequeAction, type ChequeBundleRequest, type ChequeDirection, type ChequeRow } from '../api/client';
+import { api, type ChequeAction, type ChequeBundleRequest, type ChequeDirection, type ChequeIntake, type ChequeRow, type ConfirmChequeIntakeRequest } from '../api/client';
 import { useMeOrNull, profileKey } from '../session/me';
 import { invalidateIncome } from './incomeQueries';
 import { everyPage } from './queries';
@@ -61,4 +61,31 @@ export function useCreateChequeBundle(profileId: string) {
       invalidateIncome(queryClient, profileId);
     },
   });
+}
+
+/** Emailed cheques waiting To confirm (received and unsorted ones), newest first; nothing is recorded until the person confirms. */
+export function useToConfirm(profileId: string, enabled = true) {
+  return useQuery({
+    queryKey: chequesKey(profileId, 'to-confirm'),
+    queryFn: ({ signal }) => api.chequeIntakes(profileId, signal).then((page): ChequeIntake[] => page.items),
+    enabled,
+  });
+}
+
+/** Confirm (records the payment and its cheque, so the income figures refetch) or Dismiss (records nothing). */
+export function useResolveIntake(profileId: string) {
+  const queryClient = useQueryClient();
+  const done = () => {
+    void queryClient.invalidateQueries({ queryKey: chequesKey(profileId) });
+    invalidateIncome(queryClient, profileId);
+  };
+  const confirm = useMutation({
+    mutationFn: ({ intakeId, version, body }: { intakeId: string; version: number; body: ConfirmChequeIntakeRequest }) => api.confirmChequeIntake(profileId, intakeId, version, body),
+    onSuccess: done,
+  });
+  const dismiss = useMutation({
+    mutationFn: ({ intakeId, version }: { intakeId: string; version: number }) => api.dismissChequeIntake(profileId, intakeId, version),
+    onSuccess: done,
+  });
+  return { confirm, dismiss };
 }

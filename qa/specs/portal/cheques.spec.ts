@@ -164,3 +164,38 @@ test('Bounced says the amount is owed again, and Undo takes it back', { tag: '@p
     expect(api.last('POST', new RegExp(`/v1/cheques/${id}/undo-bounce$`))?.headers['if-match']).toBe('2');
   });
 });
+
+test('an emailed cheque waits To confirm at the top; Confirm opens it prefilled and records it as Received', { tag: '@portal.cheques.email-to-confirm' }, async ({ page, step }) => {
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    clients: 2,
+    cheques: { intakes: [{ id: 'd0000000-0000-4000-8000-000000000001', classifiedAs: 'CHEQUE_RECEIVED', fields: read(1).fields, confidence: read(1, {}, 0.7).confidence, customerId: C1, receivedOn: TODAY }] },
+  });
+
+  await step('Open Received › To clear', async () => {
+    await api.open(page, `/p/${OFFICE_A}/payments`);
+    await page.getByRole('tab', { name: /To clear/ }).click();
+    const group = page.getByTestId('to-confirm');
+    await expect(group).toBeVisible();
+    await expect(group.getByText('Client 1')).toBeVisible();
+    await expect(group.getByText(/By email/)).toBeVisible();
+  });
+
+  await step('Confirm opens the review with only the unsure field open', async () => {
+    await page.getByTestId('cheque-confirm-d0000000-0000-4000-8000-000000000001').click();
+    const drawer = page.getByRole('dialog', { name: 'Confirm the cheque' });
+    await expect(drawer.getByLabel('Client')).toHaveValue('Client 1');
+    await expect(drawer.getByText('Check this')).toHaveCount(1);
+    await drawer.getByLabel(/^Branch/).fill('600');
+    await drawer.getByTestId('cheque-confirm-save').click();
+    await expect(drawer).toHaveCount(0);
+  });
+
+  await step('It is Received, to clear', async () => {
+    const post = api.last('POST', /\/v1\/cheques\/to-confirm\/d0000000-0000-4000-8000-000000000001\/confirm$/);
+    expect(post?.body).toMatchObject({ customerId: C1, branch: '600', receivedOn: TODAY });
+    expect(post?.headers['if-match']).toBe('1');
+    await expect(page.getByTestId('to-confirm')).toHaveCount(0);
+    await expect(page.getByRole('table', { name: 'Later' })).toBeVisible();
+  });
+});

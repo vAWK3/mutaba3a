@@ -38,8 +38,21 @@ export interface StubChequeRead {
   match?: { customerId: string | null; receivableId: string | null };
 }
 
+/** A cheque that arrived by email and waits To confirm (MUT-1483). */
+export interface StubIntake {
+  id: string;
+  classifiedAs: 'CHEQUE_RECEIVED' | 'UNSORTED';
+  fields: StubChequeRead['fields'];
+  confidence: Record<string, number>;
+  customerId: string | null;
+  receivedOn: string;
+  version?: number;
+}
+
 export interface ChequesSeed {
   rows?: StubCheque[];
+  /** Emailed cheques waiting To confirm. */
+  intakes?: StubIntake[];
   /** Answered in order, one per photo; the last one repeats. */
   reads?: StubChequeRead[];
 }
@@ -65,12 +78,14 @@ const NEXT: Record<string, Partial<Record<string, { from: StubChequeState[]; to:
 export class ChequesStub {
   readonly rows: StubCheque[];
   private readonly reads: StubChequeRead[];
+  readonly intakes: StubIntake[];
   private readCount = 0;
   private serial = 0;
 
   constructor(seed: ChequesSeed, private readonly host: ChequesHost) {
     this.rows = [...(seed.rows ?? [])];
     this.reads = seed.reads ?? [];
+    this.intakes = [...(seed.intakes ?? [])];
   }
 
   private id(): string {
@@ -138,6 +153,7 @@ export class ChequesStub {
     if (seg[1] === 'cheque-bundles' && method === 'POST') return this.bundle(body ?? {});
     if (seg[1] !== 'cheques') return undefined;
     if (seg[2] === 'read' && method === 'POST') return this.readOne();
+    if (seg[2] === 'to-confirm') return this.toConfirm(method, seg[3], seg[4], body, ifMatch);
     if (method === 'GET' && !seg[2]) {
       const direction = query.get('direction');
       const same = query.get('number') ? { bankCode: query.get('bankCode'), branch: query.get('branch'), number: query.get('number') } : null;
@@ -148,6 +164,31 @@ export class ChequesStub {
     }
     if (method === 'POST' && seg[2] && seg[3]) return this.change(seg[2], seg[3], ifMatch);
     return notFound();
+  }
+
+  /** MUT-1483: the list, Confirm (records the payment and its cheque, edits over the read) and Dismiss. */
+  private toConfirm(method: string, id: string | undefined, action: string | undefined, body: Json | null, ifMatch: string | undefined): Answer {
+    if (method === 'GET' && !id) {
+      return json({
+        items: this.intakes.map((i) => ({
+          id: i.id, classifiedAs: i.classifiedAs, source: 'email', fields: i.fields, confidence: i.confidence, directionConfidence: 0.05, paymentAccountId: null,
+          match: { customerId: i.customerId, receivableId: null }, imageFileId: this.id(), readId: this.id(), receivedOn: i.receivedOn, version: i.version ?? 1, createdAt: `${i.receivedOn}T08:00:00.000Z`,
+        })),
+      });
+    }
+    const at = this.intakes.findIndex((i) => i.id === id);
+    if (method !== 'POST' || !id || at < 0) return notFound();
+    const intake = this.intakes[at]!;
+    if (ifMatch !== String(intake.version ?? 1)) return conflict('VERSION_MISMATCH');
+    this.intakes.splice(at, 1);
+    if (action === 'dismiss') return json({ id, classifiedAs: intake.classifiedAs, status: 'DISMISSED', paymentId: null, cheque: null });
+    const b = body ?? {};
+    if (b.direction === 'ISSUED') return json({ id, classifiedAs: 'CHEQUE_ISSUED', status: 'PENDING', paymentId: null, cheque: null });
+    const customerId = (b.customerId as string | undefined) ?? intake.customerId;
+    const paymentId = this.host.addPayment({ customerId, amount: String(b.amount ?? intake.fields.amount), currency: String(b.currency ?? intake.fields.currency ?? 'ILS'), receivedOn: String(b.receivedOn ?? this.host.today) });
+    const row = this.row({ number: b.number ?? intake.fields.number, bankCode: b.bankCode ?? intake.fields.bankCode, branch: b.branch ?? intake.fields.branch, account: b.account ?? intake.fields.account, maturityOn: b.maturityOn ?? intake.fields.date, drawerName: b.drawerName ?? intake.fields.drawerName }, String(b.amount ?? intake.fields.amount), String(b.currency ?? intake.fields.currency ?? 'ILS'), paymentId, this.host.clientName(customerId));
+    this.rows.push(row);
+    return json({ id, classifiedAs: intake.classifiedAs, status: 'CONFIRMED', paymentId, cheque: this.view(row) });
   }
 
   private readOne(): Answer {

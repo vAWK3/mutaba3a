@@ -26,7 +26,7 @@ import { useMe, useProfile, useWriteGate } from '../../session/me';
 import { issueStartForDue } from './issueStartForDue';
 import { incomeChipTarget, nextStepForReceived } from './incomeViews';
 import { ToClearList } from '../../components/cheques/ToClearList';
-import { useChequesOn, useToClear } from '../../data/chequeQueries';
+import { useChequesOn, useToClear, useToConfirm } from '../../data/chequeQueries';
 import { NoMatch, ShowMore, StatusBadge } from './shared';
 import { CaptureSourceBadge } from '../../components/CaptureSourceBadge';
 import type { Language } from '../../../lib/i18n/types';
@@ -224,7 +224,8 @@ export function PaymentsList({ filters, setFilters, fixedCustomerId, addAction, 
   const chequesOn = useChequesOn() && !fixedCustomerId;
   const toClear = useToClear(profile.id, 'RECEIVED', chequesOn);
   const clearing = chequesOn && filters.toClear === true;
-  const toClearCount = toClear.data?.length ?? 0;
+  const toConfirm = useToConfirm(profile.id, chequesOn && writable);
+  const toClearCount = (toClear.data?.length ?? 0) + (toConfirm.data?.filter((i) => i.classifiedAs !== 'CHEQUE_ISSUED').length ?? 0);
   const chequeChips = chequesOn ? (
     <SegmentedTabs<'all' | 'toClear'>
       label={t('hosted.cheques.toClear')}
@@ -243,6 +244,7 @@ export function PaymentsList({ filters, setFilters, fixedCustomerId, addAction, 
         <FilterBar>{chequeChips}</FilterBar>
         <ToClearList
           profileId={profile.id}
+          profile={profile}
           direction="RECEIVED"
           today={todayInZone(profile.timezone)}
           writable={writable}

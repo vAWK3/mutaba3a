@@ -78,8 +78,11 @@ const READ_FIELDS: Record<Exclude<ChequeField, 'maturityOn'>, keyof ChequeRead['
   drawerName: 'drawerName',
 };
 
+/** What a reading and an emailed cheque share: the fields read, how sure each is, the photo and the reading that made them. */
+export type ChequeReading = Pick<ChequeRead, 'fields' | 'confidence'> & { readId: string; imageFileId: string | null; direction?: ChequeRead['direction'] };
+
 /** One reading as a draft: what it read, marked as read; what it missed or doubted, open with Check this. */
-export function draftFromRead(read: ChequeRead, key: string, photoUrl: string | null): ChequeDraft {
+export function draftFromRead(read: ChequeReading, key: string, photoUrl: string | null): ChequeDraft {
   const draft = emptyDraft(key);
   const fields = read.fields;
   const values: Record<ChequeField, string | null> = {
