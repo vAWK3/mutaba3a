@@ -205,3 +205,34 @@ test('A new account gets one Arabic welcome with three first steps and the store
     await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}\/clients/);
   });
 });
+
+test("The welcome's step links open the add-client drawer and Owed on the first profile", { tag: '@portal-selfservice.mail.welcome-step-links' }, async ({ page, step }) => {
+  const email = address('mail-steps');
+  const origin = liveState().origin;
+
+  await step('Sign up and finish /setup, then open the welcome from the outbox', async () => {
+    await page.goto('/signup');
+    await page.getByLabel('البريد الإلكتروني').fill(email);
+    await page.getByRole('button', { name: 'متابعة' }).click();
+    await expect(page.getByText(email)).toBeVisible();
+    await page.goto(setupLinkIn(await mailTo(email, 'finish-signup')));
+    await chooseSignupPath(page, 'ar', 'private');
+    await page.getByLabel('كلمة المرور الجديدة').fill(PASSWORD);
+    await page.getByRole('checkbox', { name: /شروط الخدمة/ }).check();
+    await page.getByRole('button', { name: 'أنشئ الحساب' }).click();
+    await skipSetupPasskey(page, 'ar');
+    await mailTo(email, 'welcome');
+  });
+
+  await step('Follow step 1: the first profile’s Clients page with the add-client drawer open', async () => {
+    await page.goto(`${origin}/start/client?from=welcome`);
+    await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}\/clients/);
+    await expect(page).not.toHaveURL(/from=welcome/);
+    await expect(page.getByRole('dialog')).toBeVisible();
+  });
+
+  await step('Follow step 3: the first profile’s Owed page', async () => {
+    await page.goto(`${origin}/start/owed?from=welcome`);
+    await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}\/owed/);
+  });
+});

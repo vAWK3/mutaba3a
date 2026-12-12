@@ -1,5 +1,5 @@
 {
-  "version": "2.120.0",
+  "version": "2.121.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -2026,6 +2026,13 @@
       "properties": {
         "place": { "type": "enum", "values": ["chip", "profile", "list"], "description": "Where: chip = the profile chip's sheet; profile = the profile's Accountant section; list = the profile's conversations list (two or more accountants)." }
       }
+    },
+    "welcome_mail_step_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-1806 (epic MUT-466, contract 2.120.0): a step link of the welcome mail (MUT-469) was opened: the portal's /start/<step>?from=welcome, once per landing, after sign-in. Never an id or a profile.",
+      "properties": {
+        "step": { "type": "enum", "values": ["client", "income", "owed"], "description": "Which step: add a client, record income, see what is owed." }
+      }
     }
   },
   "serverEvents": {
@@ -2141,7 +2148,7 @@
       }
     },
     "card_trial_mail_sent": {
-      "description": "MUT-1356 (epic MUT-466, ADR-528, contract 2.120.0): the API mailed a card trial's reminder or the mail after its first charge, once per subscription and stage. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile, no surface or app_version; never an address, an amount or an id.",
+      "description": "MUT-1356 (epic MUT-466, ADR-528, contract 2.121.0): the API mailed a card trial's reminder or the mail after its first charge, once per subscription and stage. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile, no surface or app_version; never an address, an amount or an id.",
       "properties": {
         "stage": { "type": "enum", "values": ["seven_days", "three_days", "last_day", "charged"], "description": "Which mail: 7 or 3 days before the trial's last day, on the last day, or after the first charge." },
         "locale": { "type": "enum", "values": ["ar", "en", "he"], "description": "The mail's language (the person's, Arabic by default)." },
