@@ -491,6 +491,13 @@ const envSchema = z.object({
    */
   CHEQUES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1483 (AC 2): the direction thresholds of a cheque that arrives by email (cheques/read/direction.ts). A match score
+   * at or above ISSUED is the profile's own cheque (Out); under RECEIVED it is somebody else's (In); between, unsorted.
+   * Data, not code: the bench run on the accountant's samples sets the defaults (ADR-526).
+   */
+  CHEQUE_DIRECTION_ISSUED: z.coerce.number().min(0).max(1).default(0.8),
+  CHEQUE_DIRECTION_RECEIVED: z.coerce.number().min(0).max(1).default(0.4),
+  /**
    * MUT-1800 (epic MUT-1402, ADR-529): supplier credits (`/v1/supplier-credits*`, `credits`/`creditLeft` on a bill's and
    * an expense's detail, `supplier_credits` in /v1/me features). Off (the default): the routes answer 404 before
    * authentication and the detail fields are absent. A bill's `credited` and net `outstanding` read the same either way.

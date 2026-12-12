@@ -44,6 +44,32 @@ export function describeLedgerStoreChequeContract(name: string, makeStore: () =>
 
     const bounceOwed = (p: { userId: string; customerId: string }) => ({ customerId: p.customerId, projectId: null, postingDate: '2026-12-08', dueDate: '2026-12-08', postedAt: at(5), createdByUserId: p.userId, requestId: null });
 
+    it('MUT-1483: an emailed cheque waits in chequeIntakes: one per document, pending newest first, resolved once', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      const base = { organizationId: p.organizationId, receiptId: null, inboundEmailId: null, classifiedAs: 'CHEQUE_RECEIVED' as const, fields: { number: { value: '000123', confidence: 0.95 } }, directionScore: 0.1, paymentAccountId: null, customerId: p.customerId, receivableId: null, imageFileId: null, readId: crypto.randomUUID(), receivedOn: '2026-12-12' };
+      const receiptId = crypto.randomUUID();
+      const first = await store.chequeIntakes.create({ ...base, receiptId }, at(1));
+      expect(first).toMatchObject({ created: true, record: { status: 'PENDING', version: 1, fields: { number: { value: '000123' } } } });
+      const repeat = await store.chequeIntakes.create({ ...base, receiptId }, at(2));
+      expect(repeat).toMatchObject({ created: false, record: { id: first.record.id } });
+      const second = await store.chequeIntakes.create({ ...base, classifiedAs: 'UNSORTED' }, at(3));
+      expect((await store.chequeIntakes.listPending(p.organizationId, {}, 10)).map((r) => r.id)).toEqual([second.record.id, first.record.id]);
+      expect((await store.chequeIntakes.listPending(p.organizationId, { classifiedAs: ['UNSORTED'] }, 10)).map((r) => r.id)).toEqual([second.record.id]);
+      expect(await store.chequeIntakes.getById(crypto.randomUUID(), first.record.id)).toBeNull();
+
+      const stale = await store.chequeIntakes.resolve(p.organizationId, first.record.id, 7, { status: 'DISMISSED' }, at(4));
+      expect(stale.kind).toBe('stale');
+      const moved = await store.chequeIntakes.resolve(p.organizationId, second.record.id, 1, { classifiedAs: 'CHEQUE_ISSUED' }, at(4));
+      expect(moved).toMatchObject({ kind: 'updated', record: { classifiedAs: 'CHEQUE_ISSUED', status: 'PENDING', version: 2 } });
+      const done = await store.chequeIntakes.resolve(p.organizationId, first.record.id, 1, { status: 'CONFIRMED', chequeId: null }, at(5));
+      expect(done).toMatchObject({ kind: 'updated', record: { status: 'CONFIRMED', version: 2, resolvedAt: at(5) } });
+      // Resolved: it never resolves twice, at any version.
+      expect((await store.chequeIntakes.resolve(p.organizationId, first.record.id, 2, { status: 'DISMISSED' }, at(6))).kind).toBe('stale');
+      expect((await store.chequeIntakes.resolve(p.organizationId, crypto.randomUUID(), 1, { status: 'DISMISSED' }, at(6))).kind).toBe('not_found');
+      expect((await store.chequeIntakes.listPending(p.organizationId, {}, 10)).map((r) => r.id)).toEqual([second.record.id]);
+    });
+
     it('MUT-1623 G3: a list row names the client and opens the payment', async () => {
       const store = await makeStore();
       const p = await profile(store);

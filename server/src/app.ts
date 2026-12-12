@@ -24,6 +24,9 @@ import { CLIENT_FEE_ROUTES, clientFeeRoutes } from './routes/client-fees.js';
 import { loggedClientFeeEvents, type ClientFeeEvents } from './client-fees/fees.js';
 import { CLIENT_RECORD_ENDPOINTS, CLIENT_RECORD_ORGANIZATION_INDEPENDENT_ROUTES, clientRecordRoutes } from './routes/client-records.js';
 import { CLIENT_TAX_IDENTITY_ENDPOINTS, CLIENT_TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, clientTaxIdentityRoutes } from './routes/client-tax-identity.js';
+import { fileEmailedCheque } from './cheques/intake.js';
+import type { DirectionThresholds } from './cheques/read/direction.js';
+import { CHEQUE_INTAKE_ENDPOINTS } from './routes/cheque-intake.js';
 import { CHEQUE_ENDPOINTS } from './routes/cheques.js';
 import { SUPPLIER_CREDIT_ENDPOINTS, supplierCreditRoutes } from './routes/supplier-credits.js';
 import { CHEQUE_READ_ENDPOINTS, chequeReadRoutes } from './routes/cheque-read.js';
@@ -604,6 +607,8 @@ export interface AppDependencies {
    * answer 404 before authentication, the `cheque` field is refused (422 FEATURE_OFF), /v1/me never names `cheques`.
    */
   cheques?: boolean;
+  /** MUT-1483 (AC 2): the direction thresholds of an emailed cheque. Absent = the defaults (direction.ts). */
+  chequeDirectionThresholds?: DirectionThresholds;
   /**
    * MUT-1800 (SUPPLIER_CREDITS, ADR-529): supplier credits set against bills and expenses. Absent = off:
    * `/v1/supplier-credits*` answer 404 before authentication, /v1/me never names `supplier_credits`.
@@ -811,7 +816,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.401.0-mut1800';
+export const API_VERSION = '1.402.0-mut1483';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -984,7 +989,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     // MUT-1410: the accountant's door to a client's tax identity.
     { endpoints: CLIENT_TAX_IDENTITY_ENDPOINTS, on: Boolean(deps.clientIdentity), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1443 (ADR-493): cheques.
-    { endpoints: new Set([...CHEQUE_ENDPOINTS, ...CHEQUE_READ_ENDPOINTS]), on: deps.cheques ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    { endpoints: new Set([...CHEQUE_ENDPOINTS, ...CHEQUE_READ_ENDPOINTS, ...CHEQUE_INTAKE_ENDPOINTS]), on: deps.cheques ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1800 (ADR-529): supplier credits.
     { endpoints: SUPPLIER_CREDIT_ENDPOINTS, on: deps.supplierCredits ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1060: the books check.
@@ -1387,6 +1392,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       ? { store: deps.store, paidWithSince: deps.booksCheck.paidWithSince ?? null, taxIdentities: deps.clientIdentity ? deps.store.taxIdentities : null, dispatcher: booksCheckDispatcher, fx: deps.booksCheck.fx ? { store: deps.store, ...deps.booksCheck.fx, logger: deps.logger, now } : null, logger: deps.logger, now }
       : null;
   if (booksCheckBatch && booksCheckDispatcher instanceof InlineDispatcher) booksCheckDispatcher.bind((runId) => runBatchJob(booksCheckBatch, runId));
+  const chequeStorage = deps.attachments;
   const receiptReader =
     deps.receiptReading && deps.attachments
       ? createReceiptReader({
@@ -1397,6 +1403,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
           logger: deps.logger,
           now,
           ai: receiptAiReader,
+          // MUT-1483: an emailed cheque is filed by its direction while CHEQUES is on.
+          chequeIntake: deps.cheques && chequeStorage ? (receipt, lines, bytes) => fileEmailedCheque({ store: deps.store, storage: chequeStorage, ...(deps.chequeDirectionThresholds ? { thresholds: deps.chequeDirectionThresholds } : {}), now, onFiled: (e) => deps.logger.info({ event: 'cheque_filed', ...e }, 'cheque_filed') }, receipt, lines, bytes) : null,
           ...(booksCheckBatch ? { settled: (receiptId: string) => afterReceiptSettled(booksCheckBatch, receiptId), afterSweep: () => sweepBatches(booksCheckBatch).catch(() => 0) } : {}),
         })
       : null;

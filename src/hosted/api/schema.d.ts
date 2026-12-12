@@ -21595,6 +21595,284 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cheques/to-confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cheques that arrived by email and wait for the person
+         * @description The read fields, the direction the server gave (RECEIVED, ISSUED, or UNSORTED when unsure) and the customer and Owed it suggests. Newest first, at most 100. ISSUED ones are kept for the Out side (MUT-1424); until the triage inbox ships (MUT-1444) an UNSORTED one shows in In › To confirm with an In or Out choice. Since 1.402.0-mut1483; 404 while CHEQUES is off.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Only this one: RECEIVED (To confirm), ISSUED (the Out side, MUT-1424) or UNSORTED (the person sorts it). Absent: RECEIVED and UNSORTED, the In side’s To confirm. */
+                    direction?: "RECEIVED" | "ISSUED" | "UNSORTED";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The waiting cheques */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ChequeIntakePage"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cheques/to-confirm/{intakeId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm an emailed cheque: record its payment and cheque
+         * @description Records one CHEQUE payment (the client's, paying the Owed named up to what is left of it) and its cheque in one write, with the edited fields over the read ones; the document becomes the cheque's photo. Once only: a repeat answers 409 CHEQUE_INTAKE_RESOLVED. An UNSORTED one needs `direction`: ISSUED files it on the Out side and records nothing; an ISSUED one is not confirmable here (422 CHEQUE_ISSUED_NOT_HERE, MUT-1424). 422 CUSTOMER_REQUIRED without a client; the cheque's field errors as on recording. If-Match. Since 1.402.0-mut1483; 404 while CHEQUES is off.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH. */
+                    "if-match": string;
+                };
+                path: {
+                    intakeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ConfirmChequeIntakeRequest"];
+                };
+            };
+            responses: {
+                /** @description What it did */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ChequeIntakeOutcome"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cheques/to-confirm/{intakeId}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss an emailed cheque
+         * @description Drops it from the list; nothing is recorded. If-Match. Since 1.402.0-mut1483; 404 while CHEQUES is off.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH. */
+                    "if-match": string;
+                };
+                path: {
+                    intakeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Dismissed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ChequeIntakeOutcome"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/cheques": {
         parameters: {
             query?: never;
@@ -62878,30 +63156,83 @@ export interface components {
             tail: string;
             label: string | null;
         } | null;
-        ChequePage: {
-            items: components["schemas"]["ChequeRow"][];
-            nextCursor: string | null;
+        /** @description Newest first, at most 100. */
+        ChequeIntakePage: {
+            items: components["schemas"]["ChequeIntake"][];
         };
-        /** @description MUT-1443 (ADR-493): one cheque on its payment. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF). */
-        ChequeRow: components["schemas"]["Cheque"] & {
-            /** @description Who is on the other side: the vendor of a cheque you paid with, the client of one received; null when none is named. Since 1.397.0-mut1623. */
-            counterparty: {
-                /** @enum {string} */
-                kind: "VENDOR" | "CUSTOMER";
-                /**
-                 * Format: uuid
-                 * @description Null for an expense whose vendor is only typed.
-                 */
-                id: string | null;
-                name: string;
-            } | null;
-            /** @description What a tap opens: a bill payment’s first bill, the expense it paid, or the income payment. Since 1.397.0-mut1623. */
-            opens: {
-                /** @enum {string} */
-                kind: "BILL" | "EXPENSE" | "PAYMENT";
+        /** @description A cheque that arrived by email and waits for the person. Nothing is recorded until confirm. Since 1.402.0-mut1483, while CHEQUES is on. */
+        ChequeIntake: {
+            /** Format: uuid */
+            id: string;
+            classifiedAs: components["schemas"]["ChequeIntakeClass"];
+            /** @enum {string} */
+            source: "email";
+            fields: {
+                number: string | null;
+                bankCode: string | null;
+                branch: string | null;
+                /** @description The whole account number. Never logged. */
+                account: string | null;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                amount: string | null;
+                currency: components["schemas"]["Currency"] & unknown;
+                /** @description The date written on the cheque; a post-dated one is in the future. Send it as `maturityOn`. */
+                date: string | null;
+                payeeName: string | null;
+                drawerName: string | null;
+            };
+            /** @description Per field read, 0 to 1. */
+            confidence: {
+                number?: number;
+                bankCode?: number;
+                branch?: number;
+                account?: number;
+                amount?: number;
+                currency?: number;
+                date?: number;
+                payeeName?: number;
+                drawerName?: number;
+            };
+            /** @description How sure the cheque is this profile’s own. */
+            directionConfidence: number;
+            /** Format: uuid */
+            paymentAccountId: string | null;
+            /** @description The customer and their oldest open Owed it suggests; the person confirms or changes them. */
+            match: {
                 /** Format: uuid */
-                id: string;
-            } | null;
+                customerId: string | null;
+                /** Format: uuid */
+                receivableId: string | null;
+            };
+            /**
+             * Format: uuid
+             * @description The cheque’s document, kept as an attachment: it becomes the cheque’s `imageFileId` on confirm.
+             */
+            imageFileId: string | null;
+            /** Format: uuid */
+            readId: string;
+            /** @description The day the email arrived. */
+            receivedOn: string;
+            /** @description Send it back in If-Match on confirm and dismiss. */
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @enum {string} */
+        ChequeIntakeClass: "CHEQUE_RECEIVED" | "CHEQUE_ISSUED" | "UNSORTED";
+        /** @description What a confirm or dismiss did: the payment and cheque it recorded (one each, once), or nothing. Since 1.402.0-mut1483, while CHEQUES is on. */
+        ChequeIntakeOutcome: {
+            /** Format: uuid */
+            id: string;
+            classifiedAs: components["schemas"]["ChequeIntakeClass"];
+            /**
+             * @description PENDING after an UNSORTED one was filed on the Out side.
+             * @enum {string}
+             */
+            status: "CONFIRMED" | "DISMISSED" | "PENDING";
+            /** Format: uuid */
+            paymentId: string | null;
+            cheque: components["schemas"]["Cheque"];
         };
         /** @description MUT-1443 (ADR-493): one cheque on its payment. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF). */
         Cheque: {
@@ -62951,6 +63282,78 @@ export interface components {
             version: number;
             /** Format: date-time */
             createdAt: string;
+        } | null;
+        /** @description The edits the person made; every field absent is taken from the read. Since 1.402.0-mut1483, while CHEQUES is on. */
+        ConfirmChequeIntakeRequest: {
+            /**
+             * @description Only for an UNSORTED one: RECEIVED records it now; ISSUED files it on the Out side (nothing is recorded). Absent on an UNSORTED one: 422 CHEQUE_DIRECTION_REQUIRED.
+             * @enum {string}
+             */
+            direction?: "RECEIVED" | "ISSUED";
+            /**
+             * Format: uuid
+             * @description Whose cheque it is. Required (here or from the suggestion) to record a received cheque: 422 CUSTOMER_REQUIRED.
+             */
+            customerId?: string;
+            /**
+             * Format: uuid
+             * @description The Owed it pays, up to what is left of it; null = none. Absent: the suggestion.
+             */
+            receivableId?: string | null;
+            /** @description Absent: the amount read. */
+            amount?: string;
+            currency?: components["schemas"]["Currency"];
+            /** @description The day it was handed over. Absent: today. */
+            receivedOn?: string;
+            /**
+             * @description The cheque number: 1 to 10 digits (spaces and dashes dropped); else 422 CHEQUE_NUMBER_INVALID.
+             * @example 000123
+             */
+            number?: string;
+            /**
+             * @description The bank code as the cheque prints it, 1 to 3 digits (e.g. 12); else 422 BANK_CODE_INVALID.
+             * @example 12
+             */
+            bankCode?: string;
+            /**
+             * @description The branch, 1 to 5 digits; else 422 BRANCH_INVALID.
+             * @example 600
+             */
+            branch?: string;
+            /**
+             * @description The whole account number, 1 to 15 digits; else 422 ACCOUNT_INVALID. Printed on the receipt and in the uniform file (1309); never logged.
+             * @example 123456
+             */
+            account?: string;
+            /** @description The date on the cheque. Absent: the date read. */
+            maturityOn?: string;
+            drawerName?: string | null;
+            payeeName?: string | null;
+        };
+        ChequePage: {
+            items: components["schemas"]["ChequeRow"][];
+            nextCursor: string | null;
+        };
+        /** @description MUT-1443 (ADR-493): one cheque on its payment. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF). */
+        ChequeRow: components["schemas"]["Cheque"] & {
+            /** @description Who is on the other side: the vendor of a cheque you paid with, the client of one received; null when none is named. Since 1.397.0-mut1623. */
+            counterparty: {
+                /** @enum {string} */
+                kind: "VENDOR" | "CUSTOMER";
+                /**
+                 * Format: uuid
+                 * @description Null for an expense whose vendor is only typed.
+                 */
+                id: string | null;
+                name: string;
+            } | null;
+            /** @description What a tap opens: a bill payment’s first bill, the expense it paid, or the income payment. Since 1.397.0-mut1623. */
+            opens: {
+                /** @enum {string} */
+                kind: "BILL" | "EXPENSE" | "PAYMENT";
+                /** Format: uuid */
+                id: string;
+            } | null;
         };
         /** @description Exactly one of paymentId, billPaymentId or expenseId (422 CHEQUE_OWNER_REQUIRED). */
         AttachChequeRequest: {

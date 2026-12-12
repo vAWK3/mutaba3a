@@ -3945,6 +3945,8 @@ export interface LedgerStore {
   paymentAccounts: PaymentAccountRepository;
   /** MUT-1443 (ADR-493): cheques received and paid with, on their payments. Domain `payments`. */
   cheques: ChequeRepository;
+  /** MUT-1483: cheques that arrived by email, waiting to be confirmed. Domain `payments`. */
+  chequeIntakes: ChequeIntakeRepository;
   expenseReceipts: ExpenseReceiptRepository;
   /** MUT-1073 (epic MUT-1067): emails forwarded to receipts@mtb3a.cloud by verified senders. */
   inboundEmails: InboundEmailRepository;
@@ -6464,6 +6466,73 @@ export interface BounceOwedInput {
   postedAt: Date;
   createdByUserId: string;
   requestId: string | null;
+}
+
+// ---- MUT-1483 (epic MUT-1401): cheques that arrive by email -----------------------------------------------
+
+export type ChequeIntakeClass = 'CHEQUE_RECEIVED' | 'CHEQUE_ISSUED' | 'UNSORTED';
+export type ChequeIntakeStatus = 'PENDING' | 'CONFIRMED' | 'DISMISSED';
+
+/** One read field: its value and the reader's confidence, as `cheques/read/extract.ts` reads it. */
+export interface ChequeIntakeField {
+  value: string;
+  confidence: number;
+}
+/** The fields a read found; any may be absent. `amountMinor` is a decimal string of minor units. Customer data: never in a log or an audit row. */
+export type ChequeIntakeFields = Partial<Record<'number' | 'bankCode' | 'branch' | 'account' | 'amountMinor' | 'currency' | 'date' | 'payeeName' | 'drawerName', ChequeIntakeField>>;
+
+export interface ChequeIntakeRecord {
+  id: string;
+  organizationId: string;
+  receiptId: string | null;
+  inboundEmailId: string | null;
+  classifiedAs: ChequeIntakeClass;
+  status: ChequeIntakeStatus;
+  fields: ChequeIntakeFields;
+  directionScore: number;
+  paymentAccountId: string | null;
+  customerId: string | null;
+  receivableId: string | null;
+  imageFileId: string | null;
+  readId: string;
+  receivedOn: IsoDate;
+  chequeId: string | null;
+  resolvedAt: Date | null;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface NewChequeIntake {
+  organizationId: string;
+  receiptId: string | null;
+  inboundEmailId: string | null;
+  classifiedAs: ChequeIntakeClass;
+  fields: ChequeIntakeFields;
+  directionScore: number;
+  paymentAccountId: string | null;
+  customerId: string | null;
+  receivableId: string | null;
+  imageFileId: string | null;
+  readId: string;
+  receivedOn: IsoDate;
+}
+
+/** What a resolution changes: confirm (the cheque written), dismiss, or the person's In/Out choice on an unsorted one. */
+export interface ChequeIntakeResolution {
+  status?: Exclude<ChequeIntakeStatus, 'PENDING'>;
+  classifiedAs?: ChequeIntakeClass;
+  chequeId?: string | null;
+}
+
+export interface ChequeIntakeRepository {
+  /** Idempotent on `receiptId`: a repeat answers the row already filed (`created: false`). */
+  create(input: NewChequeIntake, at: Date): Promise<{ record: ChequeIntakeRecord; created: boolean }>;
+  getById(organizationId: string, id: string): Promise<ChequeIntakeRecord | null>;
+  /** PENDING ones, newest first, at most `limit`; `classifiedAs` narrows. */
+  listPending(organizationId: string, filter: { classifiedAs?: readonly ChequeIntakeClass[] }, limit: number): Promise<ChequeIntakeRecord[]>;
+  /** Only a PENDING row changes; `stale` carries the row as it is (another version, or already resolved). */
+  resolve(organizationId: string, id: string, expectedVersion: number, change: ChequeIntakeResolution, at: Date): Promise<UpdateResult<ChequeIntakeRecord>>;
 }
 
 export interface ChequeRepository {

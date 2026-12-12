@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.401.0-mut1800
+  version: 1.402.0-mut1483
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -15646,68 +15646,210 @@ components:
         - tail
         - label
       description: "MUT-1472: the account a row names (archived ones too). Since 1.337.0-mut1472."
-    ChequePage:
+    ChequeIntakePage:
       type: object
       properties:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/ChequeRow"
-        nextCursor:
-          type: string
-          nullable: true
+            $ref: "#/components/schemas/ChequeIntake"
       required:
         - items
-        - nextCursor
-    ChequeRow:
-      allOf:
-        - $ref: "#/components/schemas/Cheque"
-        - type: object
+      description: Newest first, at most 100.
+    ChequeIntake:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        classifiedAs:
+          $ref: "#/components/schemas/ChequeIntakeClass"
+        source:
+          type: string
+          enum:
+            - email
+        fields:
+          type: object
           properties:
-            counterparty:
-              type: object
+            number:
+              type: string
               nullable: true
-              properties:
-                kind:
-                  type: string
-                  enum:
-                    - VENDOR
-                    - CUSTOMER
-                id:
-                  type: string
-                  nullable: true
-                  format: uuid
-                  description: Null for an expense whose vendor is only typed.
-                name:
-                  type: string
-              required:
-                - kind
-                - id
-                - name
-              description: "Who is on the other side: the vendor of a cheque you paid with, the client of one received; null when none is named. Since 1.397.0-mut1623."
-            opens:
-              type: object
+            bankCode:
+              type: string
               nullable: true
-              properties:
-                kind:
-                  type: string
-                  enum:
-                    - BILL
-                    - EXPENSE
-                    - PAYMENT
-                id:
-                  type: string
-                  format: uuid
-              required:
-                - kind
-                - id
-              description: "What a tap opens: a bill payment’s first bill, the expense it paid, or the income payment. Since 1.397.0-mut1623."
+            branch:
+              type: string
+              nullable: true
+            account:
+              type: string
+              nullable: true
+              description: The whole account number. Never logged.
+            amount:
+              type: string
+              nullable: true
+              pattern: ^-?\d+(\.\d+)?$
+              description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+            currency:
+              allOf:
+                - $ref: "#/components/schemas/Currency"
+                - nullable: true
+            date:
+              type: string
+              nullable: true
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: The date written on the cheque; a post-dated one is in the future. Send it as `maturityOn`.
+            payeeName:
+              type: string
+              nullable: true
+            drawerName:
+              type: string
+              nullable: true
           required:
-            - counterparty
-            - opens
-      description: "MUT-1443 (ADR-493): one cheque on its payment. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
+            - number
+            - bankCode
+            - branch
+            - account
+            - amount
+            - currency
+            - date
+            - payeeName
+            - drawerName
+        confidence:
+          type: object
+          properties:
+            number:
+              type: number
+              minimum: 0
+              maximum: 1
+            bankCode:
+              type: number
+              minimum: 0
+              maximum: 1
+            branch:
+              type: number
+              minimum: 0
+              maximum: 1
+            account:
+              type: number
+              minimum: 0
+              maximum: 1
+            amount:
+              type: number
+              minimum: 0
+              maximum: 1
+            currency:
+              type: number
+              minimum: 0
+              maximum: 1
+            date:
+              type: number
+              minimum: 0
+              maximum: 1
+            payeeName:
+              type: number
+              minimum: 0
+              maximum: 1
+            drawerName:
+              type: number
+              minimum: 0
+              maximum: 1
+          description: Per field read, 0 to 1.
+        directionConfidence:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: How sure the cheque is this profile’s own.
+        paymentAccountId:
+          type: string
+          nullable: true
+          format: uuid
+        match:
+          type: object
+          properties:
+            customerId:
+              type: string
+              nullable: true
+              format: uuid
+            receivableId:
+              type: string
+              nullable: true
+              format: uuid
+          required:
+            - customerId
+            - receivableId
+          description: The customer and their oldest open Owed it suggests; the person confirms or changes them.
+        imageFileId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "The cheque’s document, kept as an attachment: it becomes the cheque’s `imageFileId` on confirm."
+        readId:
+          type: string
+          format: uuid
+        receivedOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: The day the email arrived.
+        version:
+          type: integer
+          minimum: 0
+          exclusiveMinimum: true
+          description: Send it back in If-Match on confirm and dismiss.
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - classifiedAs
+        - source
+        - fields
+        - confidence
+        - directionConfidence
+        - paymentAccountId
+        - match
+        - imageFileId
+        - readId
+        - receivedOn
+        - version
+        - createdAt
+      description: A cheque that arrived by email and waits for the person. Nothing is recorded until confirm. Since 1.402.0-mut1483, while CHEQUES is on.
+    ChequeIntakeClass:
+      type: string
+      enum:
+        - CHEQUE_RECEIVED
+        - CHEQUE_ISSUED
+        - UNSORTED
+    ChequeIntakeOutcome:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        classifiedAs:
+          $ref: "#/components/schemas/ChequeIntakeClass"
+        status:
+          type: string
+          enum:
+            - CONFIRMED
+            - DISMISSED
+            - PENDING
+          description: PENDING after an UNSORTED one was filed on the Out side.
+        paymentId:
+          type: string
+          nullable: true
+          format: uuid
+        cheque:
+          $ref: "#/components/schemas/Cheque"
+      required:
+        - id
+        - classifiedAs
+        - status
+        - paymentId
+        - cheque
+      description: "What a confirm or dismiss did: the payment and cheque it recorded (one each, once), or nothing. Since 1.402.0-mut1483, while CHEQUES is on."
     Cheque:
       type: object
+      nullable: true
       properties:
         id:
           type: string
@@ -15809,6 +15951,132 @@ components:
         - readId
         - version
         - createdAt
+      description: "MUT-1443 (ADR-493): one cheque on its payment. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
+    ConfirmChequeIntakeRequest:
+      type: object
+      properties:
+        direction:
+          type: string
+          enum:
+            - RECEIVED
+            - ISSUED
+          description: "Only for an UNSORTED one: RECEIVED records it now; ISSUED files it on the Out side (nothing is recorded). Absent on an UNSORTED one: 422 CHEQUE_DIRECTION_REQUIRED."
+        customerId:
+          type: string
+          format: uuid
+          description: "Whose cheque it is. Required (here or from the suggestion) to record a received cheque: 422 CUSTOMER_REQUIRED."
+        receivableId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "The Owed it pays, up to what is left of it; null = none. Absent: the suggestion."
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: "Absent: the amount read."
+        currency:
+          $ref: "#/components/schemas/Currency"
+        receivedOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: "The day it was handed over. Absent: today."
+        number:
+          type: string
+          minLength: 1
+          maxLength: 20
+          description: "The cheque number: 1 to 10 digits (spaces and dashes dropped); else 422 CHEQUE_NUMBER_INVALID."
+          example: "000123"
+        bankCode:
+          type: string
+          minLength: 1
+          maxLength: 5
+          description: The bank code as the cheque prints it, 1 to 3 digits (e.g. 12); else 422 BANK_CODE_INVALID.
+          example: "12"
+        branch:
+          type: string
+          minLength: 1
+          maxLength: 8
+          description: The branch, 1 to 5 digits; else 422 BRANCH_INVALID.
+          example: "600"
+        account:
+          type: string
+          minLength: 1
+          maxLength: 30
+          description: The whole account number, 1 to 15 digits; else 422 ACCOUNT_INVALID. Printed on the receipt and in the uniform file (1309); never logged.
+          example: "123456"
+        maturityOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: "The date on the cheque. Absent: the date read."
+        drawerName:
+          type: string
+          nullable: true
+          maxLength: 80
+        payeeName:
+          type: string
+          nullable: true
+          maxLength: 80
+      additionalProperties: false
+      description: The edits the person made; every field absent is taken from the read. Since 1.402.0-mut1483, while CHEQUES is on.
+    ChequePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChequeRow"
+        nextCursor:
+          type: string
+          nullable: true
+      required:
+        - items
+        - nextCursor
+    ChequeRow:
+      allOf:
+        - $ref: "#/components/schemas/Cheque"
+        - type: object
+          properties:
+            counterparty:
+              type: object
+              nullable: true
+              properties:
+                kind:
+                  type: string
+                  enum:
+                    - VENDOR
+                    - CUSTOMER
+                id:
+                  type: string
+                  nullable: true
+                  format: uuid
+                  description: Null for an expense whose vendor is only typed.
+                name:
+                  type: string
+              required:
+                - kind
+                - id
+                - name
+              description: "Who is on the other side: the vendor of a cheque you paid with, the client of one received; null when none is named. Since 1.397.0-mut1623."
+            opens:
+              type: object
+              nullable: true
+              properties:
+                kind:
+                  type: string
+                  enum:
+                    - BILL
+                    - EXPENSE
+                    - PAYMENT
+                id:
+                  type: string
+                  format: uuid
+              required:
+                - kind
+                - id
+              description: "What a tap opens: a bill payment’s first bill, the expense it paid, or the income payment. Since 1.397.0-mut1623."
+          required:
+            - counterparty
+            - opens
       description: "MUT-1443 (ADR-493): one cheque on its payment. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
     AttachChequeRequest:
       type: object
@@ -50710,6 +50978,196 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/cheques/to-confirm:
+    get:
+      tags:
+        - Cheques
+      summary: Cheques that arrived by email and wait for the person
+      description: The read fields, the direction the server gave (RECEIVED, ISSUED, or UNSORTED when unsure) and the customer and Owed it suggests. Newest first, at most 100. ISSUED ones are kept for the Out side (MUT-1424); until the triage inbox ships (MUT-1444) an UNSORTED one shows in In › To confirm with an In or Out choice. Since 1.402.0-mut1483; 404 while CHEQUES is off.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            enum:
+              - RECEIVED
+              - ISSUED
+              - UNSORTED
+            description: "Only this one: RECEIVED (To confirm), ISSUED (the Out side, MUT-1424) or UNSORTED (the person sorts it). Absent: RECEIVED and UNSORTED, the In side’s To confirm."
+          required: false
+          description: "Only this one: RECEIVED (To confirm), ISSUED (the Out side, MUT-1424) or UNSORTED (the person sorts it). Absent: RECEIVED and UNSORTED, the In side’s To confirm."
+          name: direction
+          in: query
+      responses:
+        "200":
+          description: The waiting cheques
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChequeIntakePage"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/cheques/to-confirm/{intakeId}/confirm:
+    post:
+      tags:
+        - Cheques
+      summary: "Confirm an emailed cheque: record its payment and cheque"
+      description: "Records one CHEQUE payment (the client's, paying the Owed named up to what is left of it) and its cheque in one write, with the edited fields over the read ones; the document becomes the cheque's photo. Once only: a repeat answers 409 CHEQUE_INTAKE_RESOLVED. An UNSORTED one needs `direction`: ISSUED files it on the Out side and records nothing; an ISSUED one is not confirmable here (422 CHEQUE_ISSUED_NOT_HERE, MUT-1424). 422 CUSTOMER_REQUIRED without a client; the cheque's field errors as on recording. If-Match. Since 1.402.0-mut1483; 404 while CHEQUES is off."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: intakeId
+          in: path
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmChequeIntakeRequest"
+      responses:
+        "200":
+          description: What it did
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChequeIntakeOutcome"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/cheques/to-confirm/{intakeId}/dismiss:
+    post:
+      tags:
+        - Cheques
+      summary: Dismiss an emailed cheque
+      description: Drops it from the list; nothing is recorded. If-Match. Since 1.402.0-mut1483; 404 while CHEQUES is off.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: intakeId
+          in: path
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+      responses:
+        "200":
+          description: Dismissed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChequeIntakeOutcome"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
           content:
             application/json:
               schema:

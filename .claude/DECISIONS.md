@@ -10016,3 +10016,12 @@ The book reuses the income drawers through a synthetic `HostedProfile` (`clientB
 6. **Suggestions, never auto.** `supplier-credits/suggest.ts`: the expense it is filed on; then the bill or expense whose number (digits) is the one the note names; then the vendor's open bills, then its expenses, dated in the 180 days up to the credit with left ≥ the credit, nearest amount first; at most five.
 7. **VAT seam.** `supplier-credits/vat-effect.ts` returns NONE; the VAT summary calls it and adds nothing until MUT-1811 (D2, pending the accountant). Net and VAT as read are stored on the credit.
 8. **Switch.** `SUPPLIER_CREDITS` (env, off by default): `/v1/supplier-credits*` answer 404 before authentication, detail fields `credits`/`creditLeft` are absent, `/v1/me` names `supplier_credits` when on. Session only, business profiles only, the bills domain and roles (store guard `bills`; an expense's credits read under `expenses`). Hosted only, like bills: not in signed-out local mode and not in the records file.
+
+## ADR-530: A cheque that arrives by email is filed by direction as a `ChequeIntake`, never as an expense receipt; nothing is recorded before the person confirms (MUT-1483), 2026-12-12
+
+- **Where it hooks:** the receipts' reader, after the OCR read of an EMAIL receipt, while CHEQUES is on (`isCheque(lines)`, ADR-526). The receipt row is soft-deleted (it leaves To review) and the document is kept as an attachment for the cheque's `imageFileId`. An upload never takes this path: a person sends a cheque through the cheque photo.
+- **Direction** is MUT-1478's `classifyDirection` (C10): a match with the profile's own payment account or name is ISSUED (the Out side, MUT-1424), none is RECEIVED, between is UNSORTED. Thresholds are config (`CHEQUE_DIRECTION_ISSUED`, `CHEQUE_DIRECTION_RECEIVED`).
+- **Storage:** its own table `cheque_intakes`, not columns on the receipt: the receipts' lists and counts stay as they are. One row per document (`receiptId` unique).
+- **Confirm** writes through MUT-1443's `payments.createMany` with the intake's own request key, so one payment and one cheque exist however often it is asked; UNSORTED needs In or Out (Basel's interim, 2026-12-08), Out files it for the Out side. Dismiss records nothing.
+- **No AI fallback** on an emailed cheque in this ticket (no scan meter to charge, and the confirm lets the person type the rest).
+- **Analytics:** `cheque_recorded.source = email` from the clients on confirm; `cheque_filed` is a server event (a log line off production).
