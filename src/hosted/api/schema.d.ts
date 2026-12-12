@@ -18804,7 +18804,7 @@ export interface paths {
         };
         /**
          * Received and spent per day or month over a range, per currency, with a 12-month history and days to get paid (portal Reports)
-         * @description MUT-175. Received = POSTED payments by receivedOn; spent = expenses by occurredOn. One block per currency — never summed across currencies. The read window runs from `from` (or the first of the 12 calendar months ending with `to`’s month, if earlier) through the last day of `to`’s month, so `history` holds whole months and `dataSince` comes from the same rows; the period figures and buckets cover `from`–`to` only. `daysToPaid` is over Owed entries paid in full, measured to their last payment read in the window; null below 3.
+         * @description MUT-175. Received = POSTED payments by receivedOn; spent = expenses by occurredOn. One block per currency — never summed across currencies. The read window runs from `from` (or the first of the 12 calendar months ending with `to`’s month, if earlier) through the last day of `to`’s month, so `history` holds whole months and `dataSince` comes from the same rows; the period figures and buckets cover `from`–`to` only. `daysToPaid` is over Owed entries paid in full, measured to their last payment read in the window; null below 3. MUT-1810 (since 1.405.0-mut1810): a supplier credit applied to an expense comes off spent on the credit note's date, under the expense's category; a month or category can read negative.
          */
         get: {
             parameters: {
@@ -20703,7 +20703,7 @@ export interface paths {
         };
         /**
          * Expenses per currency for a date range, by category and by client
-         * @description Defaults to this month in the organization timezone; from and to are inclusive. One block per currency — never summed across currencies. customerId null = spending linked to no client. MUT-717: customerId and projectId narrow it to one client or matter; Malafat’s key reads it on a connected firm (scope expenses:read).
+         * @description Defaults to this month in the organization timezone; from and to are inclusive. One block per currency — never summed across currencies. customerId null = spending linked to no client. MUT-717: customerId and projectId narrow it to one client or matter; Malafat’s key reads it on a connected firm (scope expenses:read). MUT-1810 (since 1.405.0-mut1810): supplier credits applied to expenses come off the totals on the credit note's date (never counted as expenses); a total can read negative.
          */
         get: {
             parameters: {
@@ -59149,6 +59149,12 @@ export interface components {
                 at: string;
                 momentId: string;
             }[];
+            /** @description MUT-617: the pushes the server sent this person in the last 48 hours, newest first (moment id and when; never a count, a name or text). The phone drops its own reminder for the same thing (push.receipts_ready replaces receipts_read, push.period_ready replaces period) so nobody gets both. Additive since MUT-617. */
+            serverPushesSent: {
+                /** Format: date-time */
+                at: string;
+                momentId: string;
+            }[];
             /** Format: date-time */
             validUntil: string;
         };
@@ -61137,6 +61143,27 @@ export interface components {
             run: components["schemas"]["BooksCheckRun"] & unknown;
             /** @description A run is going now. */
             running: boolean;
+            /** @description MUT-1788: the newest run in any status, so a FAILED one is visible while `run` still holds the last DONE report. Null before the first run. Absent from servers before 1.401.0-mut1788. */
+            newestRun?: {
+                /** Format: uuid */
+                id: string;
+                /**
+                 * @description A RUNNING run older than 5 minutes died with its process and reads FAILED (reason STALE).
+                 * @enum {string}
+                 */
+                status: "RUNNING" | "DONE" | "FAILED";
+                /** @enum {string} */
+                trigger: "BATCH" | "ON_DEMAND" | "MONTH_CLOSE";
+                /** Format: date-time */
+                startedAt: string;
+                /** Format: date-time */
+                finishedAt: string | null;
+                /** @description Only on a FAILED run: STALE = abandoned past the stale limit, ERROR = the check threw. */
+                failure: {
+                    /** @enum {string} */
+                    reason: "STALE" | "ERROR";
+                } | null;
+            } | null;
             /** @description Open findings, by rule; only with full access. */
             findings?: components["schemas"]["BooksCheckFinding"][];
             /** @description MUT-1062: the findings the person dismissed whose dismissal still holds (the data is unchanged), for the Dismissed list and Restore; only with full access, their records are in `subjects` too. Since 1.312.0-mut1062. */

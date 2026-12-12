@@ -5603,7 +5603,7 @@ export class PrismaLedgerStore implements LedgerStore {
     },
     expenseCreditsBetween: async (organizationId, from, to) => {
       const rows = await this.prisma.supplierCreditApplication.findMany({
-        where: { organizationId, reversedAt: null, appliedOn: { gte: from, lte: to }, expenseId: { not: null }, expense: { deletedAt: null } },
+        where: { organizationId, reversedAt: null, appliedOn: { gte: from, lte: to }, expenseId: { not: null }, expense: { deletedAt: null, approval: 'APPROVED' } },
         include: { credit: { select: { currency: true } }, expense: { select: { categoryId: true, vendorId: true, vendor: true, customerId: true, projectId: true } } },
         orderBy: [{ appliedOn: 'asc' }, { id: 'asc' }],
       });

@@ -211,3 +211,45 @@ describe('MUT-1800: suggest, make and apply', () => {
     expect((await read(r)).error.details.reason).toBe('NOT_A_BUSINESS');
   });
 });
+
+describe('MUT-1810: a credit applied to a paid expense lowers spend on the credit note\'s date', () => {
+  it('that month\'s spend goes down under the expense\'s category; the expense\'s month is unchanged; undo restores; a bill\'s credit changes nothing', async () => {
+    const { app, as, get, addBill, creditNote, make, apply, undo } = await setup();
+    const category = (await read(await get('/v1/expense-categories'))).items[0].id as string;
+    const e = await read(await app.request('/v1/expenses', json({ occurredOn: '2026-11-18', amount: '1000.00', currency: 'ILS', title: 'Paper', vendor: 'Ramallah Print House', categoryId: category }, { ...as, ...idem() })));
+    const spent = async () => {
+      const s = await read(await get('/v1/summaries/activity?from=2026-11-01&to=2026-12-31&bucket=month'));
+      const month = (m: string) => s.history.find((h: Loose) => h.month === m).currencies.find((c: Loose) => c.currency === 'ILS') ?? null;
+      return { nov: month('2026-11')?.spent ?? null, dec: month('2026-12')?.spent ?? null, decCategory: month('2026-12')?.byCategory ?? [] };
+    };
+    const december = async () => (await read(await get('/v1/summaries/expenses?from=2026-12-01&to=2026-12-31'))).currencies;
+    expect(await spent()).toEqual({ nov: '1000.00', dec: null, decCategory: [] });
+
+    const credit = await read(await make(await creditNote({ referencedNumber: undefined }), { amount: '200.00', referencedNumber: null }));
+    const applied = await read(await apply(credit, { expenseId: e.id, amount: '200.00' }));
+    expect(await spent()).toEqual({ nov: '1000.00', dec: '-200.00', decCategory: [{ categoryId: category, total: '-200.00', count: 0 }] });
+    expect(await december()).toEqual([{ currency: 'ILS', total: '-200.00', count: 0, byCategory: [{ categoryId: category, total: '-200.00', count: 0 }], byCustomer: [{ customerId: null, total: '-200.00', count: 0 }] }]);
+    expect((await read(await get('/v1/summaries/expenses?from=2026-11-01&to=2026-11-30'))).currencies[0]).toMatchObject({ total: '1000.00', count: 1 });
+
+    expect((await undo(credit.id, applied.applications[0].id)).status).toBe(200);
+    expect(await spent()).toEqual({ nov: '1000.00', dec: null, decCategory: [] });
+    expect(await december()).toEqual([]);
+
+    const b = await addBill();
+    await make(await creditNote(), { apply: { billId: b.id, amount: '117.00' } });
+    expect(await spent()).toEqual({ nov: '1000.00', dec: null, decCategory: [] });
+  });
+
+  it('applying a credit dated in a closed month to an expense is refused (PERIOD_CLOSED); a bill\'s is not', async () => {
+    const { app, as, store, business, addBill, creditNote, make, apply } = await setup();
+    const e = await read(await app.request('/v1/expenses', json({ occurredOn: '2026-11-18', amount: '1000.00', currency: 'ILS', title: 'Paper', vendor: 'Ramallah Print House' }, { ...as, ...idem() })));
+    const credit = await read(await make(await creditNote({ referencedNumber: undefined }), { amount: '200.00', issueDate: '2026-10-05', referencedNumber: null }));
+    // Month close is a firm's door (/v1/close); the lock it sets is the store's, which every profile's writes honour.
+    expect(await store.organizations.closeMonth(business, '2026-10', null, new Date(), { actorId: null, requestId: null })).toMatchObject({ kind: 'closed' });
+    const r = await apply(credit, { expenseId: e.id, amount: '100.00' });
+    expect(r.status).toBe(409);
+    expect((await read(r)).error.code).toBe('PERIOD_CLOSED');
+    const b = await addBill({ issueDate: '2026-11-20' });
+    expect((await apply(credit, { billId: b.id, amount: '100.00' })).status).toBe(201);
+  });
+});

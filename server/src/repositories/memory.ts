@@ -6155,7 +6155,7 @@ export class MemoryLedgerStore implements LedgerStore {
         .flatMap((a) => {
           const e = this.exps.get(a.expenseId!);
           const c = this.supplierCreditMap.get(a.creditId)!;
-          return e && !e.deletedAt ? [{ applicationId: a.id, expenseId: e.id, currency: c.currency, amountMinor: a.amountMinor, appliedOn: a.appliedOn, categoryId: e.categoryId, vendorId: e.vendorId, vendor: e.vendor, customerId: e.customerId, projectId: e.projectId }] : [];
+          return e && !e.deletedAt && (e.approval ?? 'APPROVED') === 'APPROVED' ? [{ applicationId: a.id, expenseId: e.id, currency: c.currency, amountMinor: a.amountMinor, appliedOn: a.appliedOn, categoryId: e.categoryId, vendorId: e.vendorId, vendor: e.vendor, customerId: e.customerId, projectId: e.projectId }] : [];
         })
         .sort((x, y) => (x.appliedOn !== y.appliedOn ? (x.appliedOn < y.appliedOn ? -1 : 1) : x.applicationId < y.applicationId ? -1 : 1)),
   };

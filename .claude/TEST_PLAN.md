@@ -6438,3 +6438,7 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - `__tests__/routes-event-push-mut617.test.ts`: accept (both paths' hook) reaches the owner's phone with no name; notices off or no phone sends nothing; Done reaches the accountant; ask reaches the owner once per ask; a push never changes the answer.
 - `receipts/__tests__/reader-on-read-mut617.test.ts`: `onRead` once on done, never on skipped.
 - Release-QA: the four flows need a real phone and APNs/FCM: `manual: true`.
+## Spend nets supplier credits (MUT-1810, 2026-12-12)
+- Unit: `summaries/__tests__/spend-credits.test.ts` (negative rows on the credit's date, counts untouched, client/project narrowing, activity month netting, multi-currency), `period-pack/__tests__/report-supplier-credits.test.ts` (gross net, count and VAT unchanged).
+- Routes: `routes-supplier-credits.test.ts` MUT-1810 block (activity history and expense summary per month, undo restores, bill credit changes nothing, PERIOD_CLOSED on a closed month for an expense, allowed for a bill).
+- QA: `portal.reports.credit-note-lowers-spend` (spec, not yet recorded).
