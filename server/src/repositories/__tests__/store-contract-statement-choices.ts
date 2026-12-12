@@ -46,6 +46,18 @@ export function describeLedgerStoreStatementChoicesContract(name: string, makeSt
       expect(after[0]).toMatchObject({ rowKey: 'r1', choice: 'LINK', link: { kind: 'expense', id: '00000000-0000-4000-8000-000000000002' }, description: null });
     });
 
+    it('MUT-1361: a read finishes with the AI’s answer, kept as written; without one it is null', async () => {
+      const store = await makeStore();
+      const a = await org(store, 'A');
+      const id = crypto.randomUUID();
+      const created = await store.bankStatementReads.create({ id, organizationId: a.id, uploadedByUserId: null as unknown as string, storageKey: `k/${id}`, fileSha256: unique().padEnd(64, '0'), mimeType: 'application/pdf', sizeBytes: 10, expiresAt: new Date(Date.UTC(2026, 11, 10)), at: at(0) });
+      if (created.kind !== 'created') throw new Error('not created');
+      const ai = { v: 1 as const, profileId: a.id, model: 'claude-haiku-5-5', rows: { r1: { vendor: 'Adobe', categoryId: '00000000-0000-4000-8000-000000000003' }, r2: { linkId: '00000000-0000-4000-8000-000000000004' } } };
+      expect(await store.bankStatementReads.finish(id, created.record.version, { status: 'DONE', result: reading('1111'), pagesDone: 1, pagesTotal: 1, aiSuggestions: ai }, at(1))).toBe('saved');
+      expect((await store.bankStatementReads.get(a.id, id))!.aiSuggestions).toEqual(ai);
+      expect((await doneRead(store, a.id)).aiSuggestions ?? null).toBeNull();
+    });
+
     it('MUT-1358: stores a row’s profile, with or without a choice of its own, and an upsert replaces it', async () => {
       const store = await makeStore();
       const a = await org(store, 'A');
