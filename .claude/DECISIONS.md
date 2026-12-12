@@ -10134,3 +10134,13 @@ Renumber at merge if another branch took 538.
 7. **Books check R14** reads the written-off items that carry an issued tax invoice (not a credit note or payment request); the fix opens the Written off list, never applies. The accountant desk counts them after the last filed period.
 8. **Reopen by payment** is one rule on every path (single, lump sum, apply): the write-off goes first, the allocation then settles it, and a failure after the reopen writes the same amount off again. A written-off item reads PAID, so the clients offer no Record payment on it: the reopen is for the API and its callers, reported as the server event `receivable_write_off_reopened`; the app event keeps `source: undo` only.
 9. **Where Won't be paid lives** (wireframe option B): the owed item's drawer or sheet footer, beside Record payment; not inside Record payment, and not a Recent action tile.
+
+## ADR-539: The earlier accounts get one script-sent mail, split by real sign-in data; the welcome one is an advertisement (MUT-1852, epic MUT-466; builds on ADR-527), 2026-12-12
+
+- **Why a script, not the flag:** ADR-527's welcome fires at an account's opening; accounts opened before it never get one. Basel: send once after the release, to every earlier account.
+- **Split:** signed in = `users.lastSignInAt` set or any `sessions` row (every sign-in method stamps one). Never signed in gets a fresh setup link (the recovery flow's `accountSetup.issue`, 7 days) in `earlier-setup`; the rest get `earlier-welcome`, the welcome plus one feature chosen per release (`EARLIER_FEATURE`).
+- **Excluded:** not ACTIVE, closing, accountant-provisioned and unclaimed (a code-less link would skip the claim code, ADR-294), Product news or offers off, already welcomed or mailed.
+- **Idempotent** by `earlier:<audience>:<id>` checked before a link is made; capped by the mailer's `MAIL_DAILY_CAP` (stops and says how many are left).
+- **The welcome one is promotional** (it features a feature): advertisement label, sender line, Product news unsubscribe and List-Unsubscribe, like the monthly news. The setup one is a service mail.
+- **Gate:** `EARLIER_MAIL_APPROVED` false until Basel approves the wording; `--apply` refuses.
+

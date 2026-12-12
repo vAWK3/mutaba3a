@@ -6518,3 +6518,7 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - Server: flag off → 404 and no `write_off` feature; lump sum and apply reopen by what each allocation pays; a refused lump sum or past-dated settle restores the write-off; R14 rule, engine counts and dismissal; `taxInvoiceNumber` on the receivable detail; store contracts for the lump sum / apply sequence, the R14 snapshot rows and the desk count (memory and Postgres).
 - Portal: owed item drawer footer (both actions, no Won't be paid with the flag off, Save replaces the actions after a date change); Write off screen (To write off, Paid X of Y, tax invoice badge, Write off {amount}, "Written off ·" toast); Written off drawer; R14 row.
 - Phone: owed item footer, Write off screen, Written off row and sheet, R14 group, flag off hides all.
+
+## Earlier accounts mail (MUT-1852, 2026-12-12)
+`server/src/scripts/__tests__/earlier-accounts-mail.test.ts` over fakes: sign-in split, dry run sends and issues nothing, apply then re-apply, exclusions (opt-out, closing, inactive, unclaimed, later-created, already welcomed), cap stop and resume, draft gate, `--limit`, both templates in three languages, the feature equals its guide file. QA entry `portal-selfservice.mail.earlier-accounts-mail` is manual (a script run).
+
