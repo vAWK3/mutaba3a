@@ -1,5 +1,5 @@
 import { currencyExponent } from '../../lib/utils';
-import { ApiError, apiErrorReason, type CreateSupplierCreditRequest, type Currency, type SupplierCreditSuggestion, type SupplierCreditSuggestions } from '../api/client';
+import { ApiError, apiErrorReason, type Bill, type CreateSupplierCreditRequest, type Currency, type SupplierCreditSuggestion, type SupplierCreditSuggestions } from '../api/client';
 import { amountToMinor, minorToDecimal } from '../lib/expenseVat';
 import { canonicalAmount, payAmountError, type PayAmountError } from './billRules';
 
@@ -119,4 +119,65 @@ export function creditRefusal(error: unknown): CreditRefusal {
 export function ageBucket(createdAt: string, now: Date): 'today' | 'this_week' | 'this_month' | 'older' {
   const days = Math.floor((now.getTime() - new Date(createdAt).getTime()) / 86_400_000);
   return days >= 30 ? 'older' : days >= 7 ? 'this_month' : days >= 1 ? 'this_week' : 'today';
+}
+
+/**
+ * MUT-1826 (pick A, ux.md edges "No supplier read"): the parts of a credit note the reader did not give, which the drawer asks
+ * for before it lists anything. An amount with no currency is taken as given: it is checked once the currency is chosen.
+ */
+export type CreditAskKey = 'vendor' | 'amount' | 'currency' | 'issueDate';
+
+export function missingOf(read: SupplierCreditSuggestions['read'] | undefined): CreditAskKey[] {
+  if (!read) return [];
+  const missing: CreditAskKey[] = [];
+  if (!read.vendor?.trim()) missing.push('vendor');
+  const amount = read.currency && read.amount ? canonicalAmount(read.amount.replace(/^-/, ''), read.currency) : read.amount;
+  if (!amount || !/[1-9]/.test(amount)) missing.push('amount');
+  if (!read.currency) missing.push('currency');
+  if (!read.issueDate) missing.push('issueDate');
+  return missing;
+}
+
+/** What the person typed for the missing parts, as the suggest route's overrides; null until every asked part is usable. */
+export interface CreditAnswers {
+  vendor: string;
+  amount: string;
+  currency: Currency | '';
+  issueDate: string;
+}
+export type CreditOverrides = { vendor?: string; currency?: Currency; amount?: string; issueDate?: string };
+
+export function overridesOf(asked: readonly CreditAskKey[], typed: Partial<CreditAnswers>, read: SupplierCreditSuggestions['read'] | undefined): CreditOverrides | null {
+  if (asked.length === 0 || !read) return null;
+  const out: CreditOverrides = {};
+  const currency = (asked.includes('currency') ? typed.currency : read.currency) || null;
+  if (asked.includes('vendor')) {
+    if (!typed.vendor?.trim()) return null;
+    out.vendor = typed.vendor.trim();
+  }
+  if (asked.includes('currency')) {
+    if (!currency) return null;
+    out.currency = currency;
+  }
+  if (asked.includes('amount')) {
+    const canonical = currency && typed.amount ? canonicalAmount(typed.amount, currency) : null;
+    if (!canonical || !/[1-9]/.test(canonical)) return null;
+    out.amount = canonical;
+  }
+  if (asked.includes('issueDate')) {
+    if (!typed.issueDate || !/^\d{4}-\d{2}-\d{2}$/.test(typed.issueDate)) return null;
+    out.issueDate = typed.issueDate;
+  }
+  return out;
+}
+
+/** "Other bill…": the supplier's open bills in the credit's currency, matched by vendor id or, for a supplier just typed, by name. */
+export function openBillsOf(bills: readonly Bill[], supplier: { vendorId: string | null; vendor: string }, currency: Currency, exclude: readonly string[]): Bill[] {
+  const fold = (v: string) => v.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+  return bills.filter((b) => b.status === 'OPEN' && b.currency === currency && !exclude.includes(b.id) && (supplier.vendorId ? b.vendorId === supplier.vendorId : fold(b.vendor) === fold(supplier.vendor)) && /[1-9]/.test(b.outstanding));
+}
+
+/** A bill the person picked beside the suggestions, in the suggestions' shape (never matched for them). */
+export function suggestionOfBill(bill: Bill): SupplierCreditSuggestion {
+  return { target: { kind: 'bill', id: bill.id }, matchedBy: 'vendor_amount', left: bill.outstanding, vendor: bill.vendor, reference: bill.reference, date: bill.issueDate, amount: bill.amount, title: bill.title };
 }

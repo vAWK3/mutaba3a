@@ -9165,6 +9165,8 @@ export interface SupplierCreditRepository {
   list(organizationId: string, filter: SupplierCreditFilter, page: { limit: number; cursor: SupplierCreditCursor | null }): Promise<{ items: SupplierCreditView[]; nextCursor: SupplierCreditCursor | null }>;
   /** `expectedVersion` null = no If-Match (never from a route). A refusal writes nothing. */
   apply(organizationId: string, creditId: string, expectedVersion: number | null, target: SupplierCreditTarget, amountMinor: bigint, userId: string, at: Date, audit: (view: SupplierCreditView, application: SupplierCreditApplicationRecord) => AuditEventInput[]): Promise<ApplySupplierCreditResult>;
+  /** MUT-1826: files the credit's To-review receipt (Keep as credit on a credit applied in part); a filed one stays as it is. Null when there is no such credit. */
+  keep(organizationId: string, creditId: string, at: Date, audit: (view: SupplierCreditView) => AuditEventInput[]): Promise<SupplierCreditView | null>;
   /** Restores the target's left and the credit's; the row stays with `reversedAt`. Twice: `already_reversed`, nothing written. */
   reverseApplication(organizationId: string, creditId: string, applicationId: string, userId: string, at: Date, audit: (view: SupplierCreditView, application: SupplierCreditApplicationRecord) => AuditEventInput[]): Promise<ReverseSupplierCreditApplicationResult>;
   /** The live applications on a bill, oldest first. */

@@ -6454,3 +6454,10 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - `src/hosted/pages/__tests__/ReviewCreditNote.test.tsx`: drawer lists three and chooses the named bill; Apply in one write, toast, Undo, walk on; nothing chosen without a number match; cap at the field; server refusal at the field and in the banner; Keep as credit; no suggestion; expense with Paid tag; unreadable read falls back to Open; off with the switch off, for a bills reader, without bills.
 - `src/hosted/pages/__tests__/BillCredit.test.tsx`: Credit left line only when it applies, Apply credit pane (reference chosen, If-Match, cap), credit lines with Remove, reader sees lines only.
 - QA (not yet recorded): `portal.expenses.credit-note-apply`, `portal.expenses.credit-note-keep-open`.
+
+## Credit note apply follow-ups (MUT-1826, 2026-12-12)
+- Store contract (memory and Postgres): a credit note applied in part stays in To review carrying its credit; applying the rest files it; `keep` files it (twice changes nothing, unknown credit is null); kept with nothing applied files at once; a note already on an expense stays filed through a partial apply.
+- `routes-supplier-credits.test.ts`: the To review row carries `creditLeft`; suggest speaks for the credit (`creditVersion`, `read.amount` = left); the second application, the keep route and its audit.
+- `ReviewCreditNote.test.tsx`: ask supplier first; ask amount, currency, day; Other bill… picks and applies (`picked`); partial apply stays and the rest goes through the credit (If-Match); Keep on a partial credit; Credit left on the row and the drawer.
+- `supplierCreditRules.test.ts`: `missingOf`, `overridesOf`, `openBillsOf`.
+- QA (not yet recorded): `portal.expenses.credit-note-partial-apply`, `portal.expenses.credit-note-ask-supplier`.

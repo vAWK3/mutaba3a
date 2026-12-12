@@ -5986,6 +5986,8 @@
       "applyPlain": "קיזוז",
       "keep": "השארה כזיכוי",
       "noBill": "אין חשבון פתוח מ{s}",
+      "otherBill": "חשבון אחר…",
+      "date": "תאריך",
       "max": "לא יותר מ־{amount}",
       "applied": "קוזז מחשבון {n}",
       "appliedPlain": "קוזז",
