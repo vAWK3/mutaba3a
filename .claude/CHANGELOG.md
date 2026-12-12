@@ -1,3 +1,9 @@
+## 2026-12-12 — DMARC aggregate reports for the apex (MUT-892, epic MUT-466)
+- Why: the apex DMARC record shipped without `rua`, and the old plan (Email Routing on the apex) would have broken Microsoft 365 (TD-209). The reply address is already `info@mtb3a.com` (MUT-382).
+- `frontdoor/inbound_mail.tf`: when `dmarc_report_address` is on the receipts zone, `cloudflare_dns_record.inbound_mail_dmarc_report_auth` publishes `<apex>._report._dmarc.<receipts domain>` TXT `v=DMARC1` (RFC 7489 §7.1). `production.tfvars.example` names `dmarc@mtb3a.cloud`. The apex records are untouched.
+- `docs/operations/before-release.md` MUT-892: the operator steps (tfvars, verified `info@mtb3a.com` destination and the `dmarc@` routing rule before the catch-all, plan, apply, report within 48 h). Nothing applied.
+- Tests: `frontdoor.tftest.hcl` (rua to the receipts address plus the authorization record; none for an address elsewhere); `terraform test` 20 pass, fmt clean.
+
 ## 2026-12-12 — Arabic mail comes from «متابعة» (MUT-893, epic MUT-466)
 - Why: the From name was the Latin "MTB3A" in both languages (TD-210); whether Resend passes an encoded name could only be seen live.
 - `email/sender.ts`: `senderNameOf(locale, override)` (ar «متابعة», en and he "MTB3A", from `BRAND_NAME`), `displayNameOf` (ASCII name quoted with `"` and `\` escaped; any other name as RFC 2047 UTF-8 base64 encoded words of at most 75 characters), `fromHeaderOf`. The mailer builds From for every template; the English one is now quoted (`"MTB3A" <...>`).
