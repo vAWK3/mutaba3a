@@ -3,6 +3,7 @@ import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { generateSetupToken, setupLinkOrigin, setupUrl } from '../auth/account-setup.js';
 import type { AppEnv, SessionSettings } from '../auth/middleware.js';
+import type { MailHealth } from '../email/mail-health.js';
 import { answerNoEarlierThan, recoveryPurposeOf, SELF_SERVICE_POLICY, SYSTEM_CLOCK, type MonotonicClock } from '../auth/self-service.js';
 import { isSamePortalOrigin, requestClientIp, sessionDigest } from '../auth/sessions.js';
 import { createTurnstileVerifier, TURNSTILE_TEST_SECRETS, type TurnstileAction, type TurnstileVerifier } from '../auth/turnstile.js';
@@ -53,6 +54,8 @@ export interface SelfServiceOptions {
    * reports it, so the portal shows no door that can only fail. Absent = false. Recovery itself stays on either way.
    */
   mailsLinks?: boolean;
+  /** MUT-889: whether a recovery mail can go out now; folded into `recovery`. Absent = always (tests). */
+  mailHealth?: MailHealth;
   turnstile: TurnstileVerifier;
   /** Per client address, both routes (D6). */
   ipLimiter: RateLimiter;
@@ -182,10 +185,10 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
       security: [],
       responses: { 200: { description: 'The doors', content: { 'application/json': { schema: SelfServiceDoorsSchema } } } },
     }),
-    (c) => {
+    async (c) => {
       const mails = options.mailsLinks ?? false;
       c.header('Access-Control-Allow-Origin', '*');
-      return c.json({ signup: mails && options.signupEnabled, recovery: mails, malafatSignIn: options.malafatSignIn ?? false, signInCode: mails, starterPlan: options.starterPlan ?? false, openSignup: options.openSignup ?? false, deviceSignupCaptcha: deviceSignup && Boolean(options.deviceSignupCaptcha), emailReceipts: options.emailReceipts ?? false, booksCheck: options.booksCheck ?? false, support: options.support ?? false }, 200);
+      return c.json({ signup: mails && options.signupEnabled, recovery: mails && (options.mailHealth ? await options.mailHealth.healthy() : true), malafatSignIn: options.malafatSignIn ?? false, signInCode: mails, starterPlan: options.starterPlan ?? false, openSignup: options.openSignup ?? false, deviceSignupCaptcha: deviceSignup && Boolean(options.deviceSignupCaptcha), emailReceipts: options.emailReceipts ?? false, booksCheck: options.booksCheck ?? false, support: options.support ?? false }, 200);
     },
   );
 

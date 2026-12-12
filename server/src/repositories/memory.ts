@@ -8009,6 +8009,12 @@ export class MemoryLedgerStore implements LedgerStore {
       this.emailDeliveries.set(input.keyDigest, { id, recipientDigest: input.recipientDigest, status: 'PENDING', createdAt: input.at });
       return { status: 'claimed', id };
     },
+    recentOutcomes: async (since, limit) =>
+      [...this.emailDeliveries.values()]
+        .filter((row) => row.createdAt >= since)
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        .slice(0, limit)
+        .map((row) => ({ status: row.status, error: row.error ?? null, createdAt: row.createdAt })),
     sentKeys: async (keys) => new Set(keys.filter((key) => {
       const row = this.emailDeliveries.get(keyDigestOf(key));
       return row?.status === 'SENT' || row?.status === 'UNCERTAIN' || (row?.status === 'FAILED' && row.error?.startsWith(FINAL_REJECTION_PREFIX) === true);

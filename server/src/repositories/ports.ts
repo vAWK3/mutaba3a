@@ -3757,6 +3757,11 @@ export interface EmailRepository {
    * accepted, so a job counts it as sent) or a final rejection (MUT-865), in one read. Returns the keys, not their digests.
    */
   sentKeys(keys: readonly string[]): Promise<Set<string>>;
+  /**
+   * MUT-889: the newest send-log rows created at or after `since`, newest first, at most `limit`: their status and
+   * error. Mail health reads these; no address or key leaves the log.
+   */
+  recentOutcomes(since: Date, limit: number): Promise<Array<{ status: 'PENDING' | 'SENT' | 'FAILED' | 'UNCERTAIN'; error: string | null; createdAt: Date }>>;
   /** `uncertain`: a timeout or dropped connection, which the provider may still have accepted; it keeps counting. */
   finishDelivery(id: string, outcome: { providerId: string; at: Date } | { error: string; uncertain: boolean; at: Date }): Promise<void>;
   /** Deletes send-log rows created before `before`; returns how many. */
