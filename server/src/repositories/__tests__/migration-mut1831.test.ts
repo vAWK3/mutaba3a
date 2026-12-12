@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 /** MUT-1831: additive. One nullable column on the receipts (the Confirm that approved one) and its index. */
 const SERVER = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
-const NAME = '20261212200000_mut1831_receipt_statement_confirm';
+const NAME = '20261212210000_mut1831_receipt_statement_confirm';
 const sql = readFileSync(join(SERVER, `prisma/migrations/${NAME}/migration.sql`), 'utf8');
 const statements = sql
   .split('\n')
