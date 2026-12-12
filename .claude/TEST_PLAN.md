@@ -6449,3 +6449,8 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - QA: `portal.reports.credit-note-lowers-spend` (spec, not yet recorded).
 
 - Release-QA: the four flows need a real phone and APNs/FCM: `manual: true`.
+
+## MUT-1424 — Portal: cheques I pay with (2026-12-12)
+- Unit: `components/cheques/__tests__/issuedCheque.test.ts` (payee side of a reading, `toIssuedInput`, `toBillCheques`, next cheque, `amountLeft`, amount and payee differences, `readsAsNoCheque`, `checkExpenseCheque`), `pages/expenses/__tests__/expensesViews.test.ts` (To clear chip: hidden at 0, kept while open).
+- Component: `bills/__tests__/BillPayCheques.test.tsx` (block under Cheque, `cheques[]` in one request with the amount the sum, Use amount, payee note, receipt offer, no cheque refused, draft kept on method switch), `cheques/__tests__/ToClearIssued.test.tsx` (Cleared / Cleared? / Returned, bill-open-again and now-a-bill toasts, closed-month notice).
+- QA (spec written, not recorded): `portal.cheques.{pay-bill-by-cheque,pay-bill-three-cheques,expense-by-cheque,out-to-clear,issued-returned,not-a-cheque}`; `accountant-to-clear-read-only` is manual (the read-only list is the `writable` prop, unit-covered in ToClearList.test).
