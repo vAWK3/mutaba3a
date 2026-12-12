@@ -1027,3 +1027,15 @@ variable "israel_backup_quarter_bucket" {
   type        = string
   default     = ""
 }
+
+variable "welcome_mail_enabled" {
+  description = "MUT-469 (ADR-526): sets WELCOME_MAIL=true: one welcome mail per account replaces \"your password is set\" and \"your account is ready\", with the store badges from config/store-links.json. false (default) = those two mails go as before. Turned on after the client checks (docs/operations/before-release.md, MUT-469); needs mailer = \"resend\"."
+  type        = bool
+  default     = false
+}
+
+variable "store_links_file" {
+  description = "The store listings config, relative to this module (MUT-469). Tests point it at a fixture."
+  type        = string
+  default     = "../../../config/store-links.json"
+}

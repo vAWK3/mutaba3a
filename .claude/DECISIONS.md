@@ -9945,3 +9945,20 @@ The book reuses the income drawers through a synthetic `HostedProfile` (`clientB
 - **Bad params answer 422 `VALIDATION_FAILED`**, the API's existing validation shape (the ticket said 400).
 - **`expense_recorded.payee_source`**, not `vendor_source`: the events contract bans the token `vendor` in property names; values unchanged (`suggestion | picked | typed | none`).
 
+## ADR-526: One welcome mail per account replaces "your password is set" and "your account is ready"; the apps' store links live in config/store-links.json; the sender is «متابعة» in Arabic (epic MUT-466: MUT-469, MUT-1805, MUT-893), 2026-12-12
+
+**Context.** A new account got "Your password is set" (operator-created, or an approved review's later password) or "Your account is ready" (an approved review), and a self-service sign-up got nothing. Basel (intake call): one mail, not two, a person answers replies. The copy deck was approved on the Review Desk 2026-12-12 (Arabic and English final, Hebrew a draft until MUT-689).
+
+**Decision.**
+1. **Template `welcome`**, once per account: send-log key `welcome:<userId>` from both entry points (a verified sign-up's first password, an approval or release). SENT, UNCERTAIN and a finally rejected key (ADR-526 rule 5, MUT-865) are never claimed again (`email.sentKeys`). Two variants: `signup` (step 1, add a client, is the one button) and `approved` (Sign in is the button, the three steps are links). Steps link to `<PORTAL_ORIGIN>/start/<client|income|owed>?from=welcome` (MUT-1806). No trial facts, prices or amounts (ADR-159 §5 stays tested over `welcome`).
+2. **Behind `WELCOME_MAIL`** (Terraform `welcome_mail_enabled`, default false). Off, the callers send exactly what they sent before. The operator's "send again" stays `account-ready`: a reminder, not a second welcome. Every later password change still sends `password-changed{first:false}`.
+3. **Reply-To** is the support desk's address while the desk is on (a reply opens a thread a person answers), else `MAIL_REPLY_TO`.
+4. **Store links** moved from `src/content/download-config.ts` into `config/store-links.json` (the pattern of `config/hosts.json`). The web reads the file; the API container has no `config/`, so Terraform reads it and hands the available listings to the API as `STORE_LINK_IOS` and `STORE_LINK_ANDROID`. A store without a link hides its badge; none hides the apps row. The badges are the stores' official artwork (MUT-1805: Apple serves no Arabic badge, the Arabic file is its English one).
+5. **A rejected send is final** (MUT-865): a 4xx other than 401, 403 and 429 is stored `rejected:` and its key is never claimed again; our own account or domain being refused (401, 403) is stored `refused:` and stays retryable.
+6. **Sender name** (MUT-893): the From display name is the product's in the mail's language («متابعة» in Arabic, "MTB3A" in English and Hebrew), an RFC 2047 encoded word when not ASCII. `MAIL_SENDER_NAME_AR` overrides it (`MTB3A` restores the Latin name if a client shows the Arabic one badly).
+7. **Event** `welcome_mail_sent {variant, locale}` (contract 2.119.0, server; a log line like the API's other events, PostHog behind the gate later).
+
+**Consequences.** One welcome per account in the person's language (Arabic when none). The first password of an operator-created account no longer says "password is set" while the flag is on. The `paid-trial-welcome` of a card-trial sign-up is a second "Welcome" mail; Basel decides on the desk whether it is renamed or folded in (not changed here).
+
+**Alternatives considered.** A welcome series (rejected: one mail, calm). Importing `config/store-links.json` into the server (the image has no `config/`). Reply-To `no-reply` (rejected: the sign-off invites a reply).
+
