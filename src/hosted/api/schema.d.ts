@@ -38466,6 +38466,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cheques/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a cheque from a photo
+         * @description MUT-1478: the raw JPEG or PNG (at most 10 MB). Answers the fields it read, each with its confidence, the direction (RECEIVED, ISSUED or UNSORTED) and the customer and Owed to prefill; nothing is saved but the photo (`imageFileId`). The CMC-7 line is read first; when OCR misses a required field the AI reader fills it. Metered as a scan of the payer’s month (409 PLAN_LIMIT at its cap). 422 CHEQUE_UNREADABLE (a photo nothing can be read from), 413, 504 CHEQUE_READ_UNAVAILABLE. Signed out: 404, the person types the fields. Since 1.399.0-mut1478; 404 while CHEQUES is off.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            responses: {
+                /** @description What the photo says */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ChequeReadResponse"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Over 10 MB */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description The reader did not answer */
+                504: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/public/fx-rates": {
         parameters: {
             query?: never;
@@ -66292,6 +66390,66 @@ export interface components {
              * @description MUT-1328: the expense of this profile to file the receipt onto; null sends it back to To review.
              */
             expenseId: string | null;
+        };
+        /** @description MUT-1478: what a cheque photo says, for the person to confirm. Nothing but the photo is saved. Since 1.399.0-mut1478, while CHEQUES is on. */
+        ChequeReadResponse: {
+            /**
+             * Format: uuid
+             * @description Send it as `readId` in the cheque, for accuracy counts.
+             */
+            readId: string;
+            /**
+             * Format: uuid
+             * @description The photo, kept as an attachment of this profile: send it as `imageFileId` in the cheque.
+             */
+            imageFileId: string;
+            fields: {
+                number: string | null;
+                bankCode: string | null;
+                branch: string | null;
+                /** @description The whole account number. Never logged. */
+                account: string | null;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                amount: string | null;
+                currency: components["schemas"]["Currency"] & unknown;
+                /** @description The date written on the cheque; a post-dated one is in the future. Send it as `maturityOn`. */
+                date: string | null;
+                payeeName: string | null;
+                drawerName: string | null;
+            };
+            /** @description Per field read, 0 to 1. A field under 0.6 is left null. */
+            confidence: {
+                number?: number;
+                bankCode?: number;
+                branch?: number;
+                account?: number;
+                amount?: number;
+                currency?: number;
+                date?: number;
+                payeeName?: number;
+                drawerName?: number;
+            };
+            /** @description The AI fallback filled a field OCR missed. */
+            aiRead: boolean;
+            /**
+             * @description Which way the cheque goes (C10): ISSUED when its drawer is this profile’s own bank account or name; RECEIVED when it is nobody’s of the profile; UNSORTED when unsure.
+             * @enum {string}
+             */
+            direction: "RECEIVED" | "ISSUED" | "UNSORTED";
+            /** @description How sure the cheque is this profile’s own. */
+            directionConfidence: number;
+            /**
+             * Format: uuid
+             * @description ISSUED by account: the matched payment account.
+             */
+            paymentAccountId: string | null;
+            /** @description Suggestions to prefill, never saved: the customer (the MICR account seen on past cheques, else the drawer’s name) and their oldest open Owed in the cheque’s currency. */
+            match: {
+                /** Format: uuid */
+                customerId: string | null;
+                /** Format: uuid */
+                receivableId: string | null;
+            };
         };
         PublicFxRatesResponse: {
             /**

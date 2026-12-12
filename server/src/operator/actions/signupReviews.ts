@@ -1,3 +1,4 @@
+import type { WelcomeMail } from '../../email/welcome.js';
 import type { SessionSettings } from '../../auth/middleware.js';
 import type { Mailer, SendResult } from '../../email/ports.js';
 import { ApiError } from '../../errors.js';
@@ -23,6 +24,8 @@ export interface SignupReviewActionOptions {
   supportAddress: string;
   /** MUT-737 (ADR-289): OPEN_SIGNUP. On, approve and decline answer 409 SIGNUP_REVIEW_RETIRED; list and release stay. Absent = off. */
   openSignup?: boolean;
+  /** MUT-469: the welcome mail (WELCOME_MAIL); an approval sends it in place of `account-ready`. Absent = off. */
+  welcomeMail?: WelcomeMail;
 }
 
 /** D15: what the admin token stores as `decidedBy`; an operator stores `operator:<id>`. */
@@ -54,7 +57,7 @@ export function signupReviewActions(options: SignupReviewActionOptions) {
     });
     if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No signup review for this user');
     if (result.kind === 'already_decided') throw alreadyDecided(result.review);
-    const mail = await sendAccountReady(result.user, `account-ready:${result.review.id}`, ctx.requestUrl);
+    const mail = await sendApproval(result.user, `account-ready:${result.review.id}`, ctx.requestUrl);
     logger.info({ reviewId: result.review.id, domain: result.review.domain, mail }, 'user.signup_approved');
     return { review: serializeReview({ ...result.review, person: { email: result.user.email, displayName: result.user.displayName, locale: result.user.locale } }), mail };
   }
@@ -92,7 +95,7 @@ export function signupReviewActions(options: SignupReviewActionOptions) {
     });
     if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No signup review for this user');
     if (result.kind === 'already_decided') throw alreadyDecided(result.review);
-    const mail = await sendAccountReady(result.user, `account-ready:${result.review.id}`, ctx.requestUrl);
+    const mail = await sendApproval(result.user, `account-ready:${result.review.id}`, ctx.requestUrl);
     logger.info({ reviewId: result.review.id, domain: result.review.domain, mail, operatorUserId: auditActorIdOf(ctx.actor) }, 'user.signup_released');
     return { review: serializeReview({ ...result.review, person: { email: result.user.email, displayName: result.user.displayName, locale: result.user.locale } }), mail };
   }
@@ -115,6 +118,22 @@ export function signupReviewActions(options: SignupReviewActionOptions) {
     }
     logger.info({ reviewId: review.id, domain: review.domain, mail, operatorUserId: auditActorIdOf(ctx.actor) }, 'user.signup_approval_mailed_again');
     return { review: serializeReview({ ...review, person: { email: user.email, displayName: user.displayName, locale: user.locale } }), mail };
+  }
+
+  /**
+   * MUT-469: an approval (or a release) welcomes the person (variant approved) while WELCOME_MAIL is on, else says
+   * "your account is ready". "Send again" stays `account-ready`: a reminder, not a second welcome.
+   */
+  async function sendApproval(user: { id: string; email: string; locale: UserLocale }, idempotencyKey: string, requestUrl: string): Promise<MailOutcome> {
+    const welcome = options.welcomeMail;
+    if (welcome?.enabled) {
+      const outcome = await send(async () => {
+        const result = await welcome.send(user, 'approved', signInLinkOf(settings, requestUrl));
+        return result === 'already' ? { status: 'duplicate' as const } : result === 'off' ? { status: 'disabled' as const } : ({ status: result } as SendResult);
+      });
+      return outcome;
+    }
+    return sendAccountReady(user, idempotencyKey, requestUrl);
   }
 
   function sendAccountReady(user: { email: string; locale: UserLocale }, idempotencyKey: string, requestUrl: string) {

@@ -10,7 +10,7 @@ import { listPriceOf } from './retention.js';
 import { customerIdOf, subscriptionIdOfInvoice } from './stripe/mirror.js';
 
 /**
- * MUT-1356 (epic MUT-466, ADR-527): the mails a card trial owes the person, as the terms (2026-12-07, ADR-468 d5) promise
+ * MUT-1356 (epic MUT-466, ADR-528): the mails a card trial owes the person, as the terms (2026-12-07, ADR-468 d5) promise
  * and Basel decided on 2026-12-12: 7 days before the trial's last day (the Visa rule), 3 days before, on the last day
  * before the charge, and after the first charge. Separate from the card-less trial's mails (trial-mail.ts).
  *

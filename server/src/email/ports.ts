@@ -17,7 +17,7 @@ import type { SupportCategory } from '../support/priority.js';
  * `comeback-offer` names the come-back prices. MUT-559 (ADR-245 override log): `accountant-invite` names the last day
  * its link works, a calendar day and never a money date; so does MUT-1098's `owner-invite` (ADR-387 override log). MUT-535 (ADR-259 override log): `monthly-summary` names the
  * person's own amounts, per profile and per currency (what came in last month, what is still owed and overdue) and the
- * yearly saving; never a client's name or a single entry. MUT-1356 (ADR-527 override log): the `card-trial-*` mails name the
+ * yearly saving; never a client's name or a single entry. MUT-1356 (ADR-528 override log): the `card-trial-*` mails name the
  * plan, its price before VAT, the trial's last day and the charge day, the card's last 4 digits, and after the charge the
  * amount charged and the next payment's day. Money records still never appear in any other mail.
  */
@@ -29,6 +29,8 @@ export const TEMPLATE_IDS = [
   'password-changed',
   'account-under-review',
   'account-ready',
+  // MUT-469: one welcome per account (keyed `welcome:<userId>`), behind WELCOME_MAIL.
+  'welcome',
   'account-declined',
   'review-digest',
   'trial-ending-soon',
@@ -106,7 +108,7 @@ export const TEMPLATE_IDS = [
   'support-call-reminder',
   // MUT-1435 (epic MUT-1400): an issued document sent to a customer, as a link to its PDF.
   'issued-document',
-  // MUT-1356 (epic MUT-466, ADR-527): a card trial's reminders (7 and 3 days before, its last day) and the first charge.
+  // MUT-1356 (epic MUT-466, ADR-528): a card trial's reminders (7 and 3 days before, its last day) and the first charge.
   'card-trial-7-days',
   'card-trial-3-days',
   'card-trial-last-day',
@@ -135,6 +137,8 @@ export const RECIPIENT_CAP_EXEMPT: ReadonlySet<MailTemplateId> = new Set<MailTem
   // (a flood of failed sign-ins is the attack itself). At most one per kind per hour per person (security_alerts).
   'security-alert',
   'account-ready',
+  // MUT-469: sent once per account, after the person set a password or was approved.
+  'welcome',
   'account-declined',
   'review-digest',
   // MUT-419 (D11): only the daily run sends these, at most one a day per person, and a stranger asking for signup links
@@ -188,7 +192,7 @@ export const RECIPIENT_CAP_EXEMPT: ReadonlySet<MailTemplateId> = new Set<MailTem
  * No amount, no client's name. `offLink` is the series' own mail-off page (`pilot-end`).
  */
 /**
- * MUT-1356 (ADR-527, overriding ADR-159 §5 for these mails only): a card trial's reminder. The plan and its interval, the
+ * MUT-1356 (ADR-528, overriding ADR-159 §5 for these mails only): a card trial's reminder. The plan and its interval, the
  * plan's price before VAT (minor units, with its currency), the trial's last day and the day the card is charged
  * (Asia/Jerusalem; written with the weekday), and the last 4 digits of the card on file. `manageLink` opens Billing.
  */
@@ -204,7 +208,7 @@ export interface CardTrialReminderVars {
 }
 
 /**
- * MUT-1356 (ADR-527): the first charge after a card trial: what was charged (VAT included, minor units), the day, the card's
+ * MUT-1356 (ADR-528): the first charge after a card trial: what was charged (VAT included, minor units), the day, the card's
  * last 4 digits, the next payment's day, Billing, and Stripe's hosted invoice (null when Stripe gave none).
  */
 export interface CardTrialChargedVars {
@@ -338,6 +342,11 @@ export interface TemplateVars {
   /** MUT-367. */
   'account-under-review': Record<string, never>;
   'account-ready': { signInLink: string };
+  /**
+   * MUT-469: the welcome. `signup`: step 1 is the button. `approved`: Sign in (`signInLink`) is the button and the three
+   * steps are links. `steps` are the portal's /start/<step>?from=welcome links; a store whose link is null is left out.
+   */
+  welcome: { variant: 'signup' | 'approved'; signInLink?: string; steps: { client: string; income: string; owed: string }; stores: { ios: string | null; android: string | null } };
   'account-declined': { supportAddress: string };
   /** MUT-367: to the operator. */
   'review-digest': { pending: number; command: string; reviewLink: string | null };

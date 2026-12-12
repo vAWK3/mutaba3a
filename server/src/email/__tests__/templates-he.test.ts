@@ -38,6 +38,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'password-changed': { first: false, signInLink: 'https://portal.example.test/' },
   'account-under-review': {},
   'account-ready': { signInLink: 'https://portal.example.test/' },
+  welcome: { variant: 'signup', steps: { client: 'https://portal.example.test/start/client?from=welcome', income: 'https://portal.example.test/start/income?from=welcome', owed: 'https://portal.example.test/start/owed?from=welcome' }, stores: { ios: 'https://apps.apple.com/app/id1', android: 'https://play.google.com/store/apps/details?id=x' } },
   'account-declined': { supportAddress: 'help@example.test' },
   'review-digest': { pending: 3, command: 'npm --prefix server run signups:review', reviewLink: 'https://portal.example.test/operator/signups' },
   'trial-ending-soon': { daysLeft: 3, subscribeLink: SUBSCRIBE },
@@ -105,7 +106,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'paid-trial-welcome': { address: 'receipts@mtb3a.cloud' },
   'upgrade-confirmed': { address: 'receipts@mtb3a.cloud' },
   'receipt-email-gmail-confirm': { email: 'office@studio.example', link: LINK },
-  // MUT-1356: a card trial's reminders and its first charge (ADR-527).
+  // MUT-1356: a card trial's reminders and its first charge (ADR-528).
   'card-trial-7-days': { plan: 'solo', interval: 'month', price: 2900, currency: 'ILS', endDate: { year: 2026, month: 12, day: 21 }, chargeDate: { year: 2026, month: 12, day: 22 }, card4: '4242', manageLink: 'https://portal.example.test/?billing=true' },
   'card-trial-3-days': { plan: 'solo', interval: 'month', price: 2900, currency: 'ILS', endDate: { year: 2026, month: 12, day: 21 }, chargeDate: { year: 2026, month: 12, day: 22 }, card4: '4242', manageLink: 'https://portal.example.test/?billing=true' },
   'card-trial-last-day': { plan: 'solo', interval: 'month', price: 2900, currency: 'ILS', endDate: { year: 2026, month: 12, day: 21 }, chargeDate: { year: 2026, month: 12, day: 22 }, card4: '4242', manageLink: 'https://portal.example.test/?billing=true' },

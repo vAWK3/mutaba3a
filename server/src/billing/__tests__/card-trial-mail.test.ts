@@ -17,7 +17,7 @@ import {
 import type { CardTrialMailSentEvent } from '../trial-events.js';
 
 /**
- * MUT-1356 (epic MUT-466, ADR-527): a card trial's mails. Three reminders before the charge (7 and 3 days before the
+ * MUT-1356 (epic MUT-466, ADR-528): a card trial's mails. Three reminders before the charge (7 and 3 days before the
  * trial's last day, and on it) from the daily job, and one after the first charge from `invoice.paid`. Each once per
  * subscription and stage; Stripe's own subscription decides (trialing, not cancelling, a card on file).
  */

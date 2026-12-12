@@ -390,6 +390,8 @@ const app = createApp({
   productNews: { enabled: config.PRODUCT_NEWS_MAIL, hebrew: config.PRODUCT_NEWS_HEBREW },
   // MUT-1240 (ADR-470): the support desk's person-facing routes, dark unless SUPPORT_DESK_ENABLED.
   supportDesk: config.SUPPORT_DESK_ENABLED,
+  // MUT-469: the welcome mail, and the store listings its badges link to.
+  welcomeMail: { enabled: config.WELCOME_MAIL, stores: { ios: config.STORE_LINK_IOS ?? null, android: config.STORE_LINK_ANDROID ?? null } },
   // MUT-1511: the desk's intake caps.
   supportLimits: {
     threadsPerPersonPerHour: config.SUPPORT_THREADS_PER_PERSON_PER_HOUR,

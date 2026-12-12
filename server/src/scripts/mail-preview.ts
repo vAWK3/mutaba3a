@@ -25,6 +25,7 @@ import type { UserLocale } from '../repositories/ports.js';
 const LOCALES: readonly UserLocale[] = ['ar', 'en', 'he'];
 const SAMPLE_LINK = 'https://app.example.com/setup#sample-token';
 const SAMPLE_SIGN_IN = 'https://app.example.com/sign-in';
+const SAMPLE_PORTAL = 'https://app.example.com';
 const PILOT_END_SAMPLE = (overrides: Partial<PilotEndMailVars> = {}): PilotEndMailVars => ({
   role: 'creator',
   managerName: null,
@@ -46,6 +47,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'password-changed': { first: false, signInLink: SAMPLE_SIGN_IN },
   'account-under-review': {},
   'account-ready': { signInLink: SAMPLE_SIGN_IN },
+  welcome: { variant: 'signup', steps: { client: `${SAMPLE_PORTAL}/start/client?from=welcome`, income: `${SAMPLE_PORTAL}/start/income?from=welcome`, owed: `${SAMPLE_PORTAL}/start/owed?from=welcome` }, stores: { ios: 'https://apps.apple.com/app/id1', android: 'https://play.google.com/store/apps/details?id=com.example' } },
   'account-declined': { supportAddress: 'help@example.com' },
   'review-digest': { pending: 3, command: 'npm --prefix server run signups:review', reviewLink: 'https://app.example.com/operator/signups' },
   'trial-ending-soon': { daysLeft: 3, subscribeLink: 'https://app.example.com/?billing=true&step=subscribe' },
@@ -100,7 +102,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'invoice-copies-held': { held: 3, until: { year: 2027, month: 1, day: 1 }, plansLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/plans` },
   'receipt-email-no-plan': { plansLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/plans` },
   'receipt-email-gmail-confirm': { email: 'office@studio.example', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/expenses/receipts` },
-  // MUT-1356: a card trial's reminders and its first charge (ADR-527).
+  // MUT-1356: a card trial's reminders and its first charge (ADR-528).
   'card-trial-7-days': { plan: 'solo', interval: 'month', price: 2900, currency: 'ILS', endDate: { year: 2026, month: 12, day: 21 }, chargeDate: { year: 2026, month: 12, day: 22 }, card4: '4242', manageLink: 'https://portal.example.test/?billing=true' },
   'card-trial-3-days': { plan: 'solo', interval: 'month', price: 2900, currency: 'ILS', endDate: { year: 2026, month: 12, day: 21 }, chargeDate: { year: 2026, month: 12, day: 22 }, card4: '4242', manageLink: 'https://portal.example.test/?billing=true' },
   'card-trial-last-day': { plan: 'solo', interval: 'month', price: 2900, currency: 'ILS', endDate: { year: 2026, month: 12, day: 21 }, chargeDate: { year: 2026, month: 12, day: 22 }, card4: '4242', manageLink: 'https://portal.example.test/?billing=true' },
@@ -127,6 +129,10 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   },
   'card-failed-reminder': { daysLeft: 6, readOnlyAfter: true, updateLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/?billing=true` },
 };
+/** MUT-469: templates with a second variant get a second preview, named `<id>-<variant>`. */
+const VARIANTS: ReadonlyArray<{ name: string; id: MailTemplateId; vars: TemplateVars[MailTemplateId] }> = [
+  { name: 'welcome-approved', id: 'welcome', vars: { ...SAMPLE.welcome, variant: 'approved', signInLink: SAMPLE_SIGN_IN } },
+];
 const SAMPLE_RECIPIENT = 'rana@example.com';
 /** Rendered with this origin, then rewritten to a relative path so the files open offline. */
 const PLACEHOLDER_ORIGIN = 'https://art.invalid';
@@ -139,12 +145,13 @@ function writePreviews(outDir: string, websiteOrigin: string | undefined): strin
   mkdirSync(outDir, { recursive: true });
   const artPath = `${relative(outDir, artDir)}/`;
   const files: string[] = [];
-  for (const id of TEMPLATE_IDS) {
+  const previews = [...TEMPLATE_IDS.map((id) => ({ name: id as string, id, vars: SAMPLE[id] })), ...VARIANTS];
+  for (const { name: base, id, vars: sample } of previews) {
     for (const locale of LOCALES) {
-      const vars = SAMPLE[id] as never;
+      const vars = sample as never;
       const withArt = renderMail(id, locale, vars, { to: SAMPLE_RECIPIENT, artOrigin: PLACEHOLDER_ORIGIN, websiteOrigin });
       const noArt = renderMail(id, locale, vars, { to: SAMPLE_RECIPIENT, websiteOrigin });
-      const name = `${id}.${locale}`;
+      const name = `${base}.${locale}`;
       writeFileSync(join(outDir, `${name}.html`), withArt.html.split(`${PLACEHOLDER_ORIGIN}${MAIL_ART_PATH}`).join(artPath));
       writeFileSync(join(outDir, `${name}.no-images.html`), noArt.html);
       writeFileSync(join(outDir, `${name}.txt`), `Subject: ${withArt.subject}\n\n${withArt.text}\n`);

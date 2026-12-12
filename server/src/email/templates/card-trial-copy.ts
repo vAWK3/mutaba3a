@@ -5,7 +5,7 @@ import type { CalendarDay, CardTrialChargedVars, CardTrialReminderVars, OfferMai
 import type { CustomerMailBody } from './layout.js';
 
 /**
- * MUT-1356 (epic MUT-466, ADR-527): a card trial's mails, the copy Basel approved on 2026-12-12 (Review Desk deck
+ * MUT-1356 (epic MUT-466, ADR-528): a card trial's mails, the copy Basel approved on 2026-12-12 (Review Desk deck
  * `mut-469-welcome-and-card-trial-mails.md`, mails 3 to 6; ar and en final, he a draft until MUT-689). Built exactly as
  * written: three reminders (7 and 3 days before the trial's last day, and on it) and the mail after the first charge.
  * The price is the plan's before VAT; `amount` is what was charged, VAT included. Days carry the weekday (Levantine

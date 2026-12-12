@@ -54,7 +54,7 @@ export function posthogTrialEvents(options: PostHogTrialOptions): TrialEvents {
 }
 
 /**
- * MUT-1356 (ADR-527): `card_trial_mail_sent`, one per card-trial mail the mailer sent (the three reminders and the mail
+ * MUT-1356 (ADR-528): `card_trial_mail_sent`, one per card-trial mail the mailer sent (the three reminders and the mail
  * after the first charge). The stage and the mail's language only: no address, id or amount. Logged by default; the
  * PostHog sink plugs in behind the server telemetry gate (index.ts), like `trial_started`.
  */

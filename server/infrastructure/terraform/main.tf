@@ -1201,6 +1201,22 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-469 (ADR-527): the welcome mail; off = "your password is set" and "your account is ready" go as before.
+        dynamic "env" {
+          for_each = var.welcome_mail_enabled ? { WELCOME_MAIL = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-469: the store listings the welcome's badges link to, from config/store-links.json (an unavailable one is left out).
+        dynamic "env" {
+          for_each = local.store_link_env
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1240 (ADR-470): the support desk's person-facing routes; off = they answer 404 (the operator's desk stays on).
         dynamic "env" {
           for_each = var.support_desk ? { SUPPORT_DESK_ENABLED = "true" } : {}

@@ -64,8 +64,8 @@ const DOC_TYPES = ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT
 /** Each kind's `detail` codes; null = the kind carries no detail. */
 export const DETAIL_VOCABULARY: Readonly<Record<UsageKind, readonly string[] | null>> = {
   DOCUMENT_ISSUED: DOC_TYPES,
-  // MUT-791: a bank or card statement read counts as one scan. MUT-507: so does each invoice-inbox item.
-  SCAN: ['LIBRARY', 'EXPENSE', 'STATEMENT', 'INVOICE'],
+  // MUT-791: a bank or card statement read counts as one scan. MUT-507: so does each invoice-inbox item. MUT-1478: and each cheque photo read.
+  SCAN: ['LIBRARY', 'EXPENSE', 'STATEMENT', 'INVOICE', 'CHEQUE'],
   EXTERNAL_INVOICE_READ: null,
   ALLOCATION_REQUESTED: ['AUTOMATIC', 'MANUAL'],
   PROFILE_CREATED: null,

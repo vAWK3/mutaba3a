@@ -95,6 +95,8 @@ const EXPENSE_OPERATIONS = [
   'PATCH /v1/cheques/{chequeId}',
   'POST /v1/cheques/{chequeId}/{action}',
   'POST /v1/cheque-bundles',
+  // MUT-1478: a cheque photo read for the person to confirm.
+  'POST /v1/cheques/read',
 ];
 
 /** MUT-65: personal-profile income capture — session-only (Malafat has its own richer payment/allocation routes). */

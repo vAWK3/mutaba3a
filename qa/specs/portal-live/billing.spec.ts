@@ -1200,7 +1200,7 @@ test('An approved accountant takes the Accountant plan at 0; their office has Fi
 
 
 /**
- * MUT-1356 (ADR-527): a card trial's mails. The API's clock is real time, so the reminders come from trials whose end
+ * MUT-1356 (ADR-528): a card trial's mails. The API's clock is real time, so the reminders come from trials whose end
  * puts today on each stage (Jerusalem days: the last day is the day before `trial_end`'s day); the charged mail comes
  * from a trial on a sandbox clock that Stripe charges when the clock passes its end.
  */
