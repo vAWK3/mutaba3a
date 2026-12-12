@@ -23,6 +23,7 @@ import { mailPrefsOf, type UserLocale } from '../repositories/ports.js';
  *   DATABASE_URL=… npm run mail:earlier-accounts                  # dry run: counts per audience and language, sends nothing
  *   DATABASE_URL=… SESSION_TOKEN_PEPPER=… RESEND_API_KEY=… MAIL_FROM_ADDRESS=… MAIL_DAILY_CAP=… PORTAL_ORIGIN=… WEBSITE_ORIGIN=… \
  *     npm run mail:earlier-accounts -- --apply [--limit 5]          # sends
+ *     npm run mail:earlier-accounts -- --apply --only you@example.com  # sends to that one account (the test before the full run)
  *
  * Left out: accounts not ACTIVE, closing, waiting on an accountant's claim code (ADR-294: only his link and code open those),
  * created after `--created-before` (default: now), anyone who already had a welcome (`welcome:<id>`) or this mail, and anyone who
@@ -101,6 +102,8 @@ export interface EarlierOptions {
   apply: boolean;
   createdBefore: Date;
   limit: number | null;
+  /** One address only (case-insensitive): the test send to the owner before the full run. */
+  only?: string | null;
 }
 
 interface Todo {
@@ -110,7 +113,12 @@ interface Todo {
 
 export async function runEarlierAccountsMail(deps: EarlierDeps, options: EarlierOptions): Promise<number> {
   const { out, err } = deps;
-  const all = await deps.people();
+  const only = options.only?.trim().toLowerCase() || null;
+  const all = (await deps.people()).filter((p) => only === null || p.email.toLowerCase() === only);
+  if (only !== null && all.length === 0) {
+    err(`[earlier:mail] no account has the address ${only}. Nothing to do.`);
+    return 2;
+  }
   const skipped = new Map<string, number>();
   const bump = (m: Map<string, number>, key: string) => m.set(key, (m.get(key) ?? 0) + 1);
   const candidates: Todo[] = [];
@@ -194,9 +202,9 @@ export function checkTemplates(): void {
 }
 
 async function main(argv: string[]): Promise<number> {
-  const { values } = parseArgs({ args: argv, options: { apply: { type: 'boolean', default: false }, 'dry-run': { type: 'boolean', default: false }, 'created-before': { type: 'string' }, limit: { type: 'string' } } });
+  const { values } = parseArgs({ args: argv, options: { apply: { type: 'boolean', default: false }, 'dry-run': { type: 'boolean', default: false }, 'created-before': { type: 'string' }, limit: { type: 'string' }, only: { type: 'string' } } });
   if (values.apply && values['dry-run']) {
-    console.error('usage: npm run mail:earlier-accounts -- [--dry-run | --apply] [--created-before ISO] [--limit N]');
+    console.error('usage: npm run mail:earlier-accounts -- [--dry-run | --apply] [--created-before ISO] [--limit N] [--only EMAIL]');
     return 2;
   }
   const createdBefore = values['created-before'] ? new Date(values['created-before']) : new Date();
@@ -277,7 +285,7 @@ async function main(argv: string[]): Promise<number> {
           }) as unknown as EarlierMailer;
         },
       },
-      { apply: values.apply ?? false, createdBefore, limit },
+      { apply: values.apply ?? false, createdBefore, limit, only: values.only ?? null },
     );
   } finally {
     await prisma.$disconnect();
