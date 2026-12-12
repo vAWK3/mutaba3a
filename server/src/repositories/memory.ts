@@ -263,6 +263,7 @@ import type {
   PaymentAccountRepository,
   ChequeDirection,
   ChequeRecord,
+  ChequeRow,
   ChequeRepository,
   NewCheque,
   CreatePaymentAccountInput,
@@ -375,7 +376,7 @@ import { OPEN_PROPOSAL_STATUSES } from '../proposals/transitions.js';
 import { assertExpenseVatColumns } from '../expenses/vat.js';
 import { assertAllocationNumberColumn } from '../jurisdictions/il/allocation-number.js';
 import { billPaymentCounterKey, billPaymentNumber, ledgerYear, paymentNumber, receivableCounterKey, receivableNumber } from '../payments/numbering.js';
-import { planBillPayment } from '../bills/allocate.js';
+import { planBillPayment, splitPlan } from '../bills/allocate.js';
 import { postingFor } from '../bills/posting.js';
 import { changesPaidMoney } from '../bills/state.js';
 import { COPY_REPLAY_MS } from '../issuing/copies.js';
@@ -5870,52 +5871,59 @@ export class MemoryLedgerStore implements LedgerStore {
       const plan = planBillPayment({ currency: input.currency, amountMinor: input.amountMinor, allocations: input.allocations, vendorId: input.vendorId }, candidates);
       if (!plan.ok) return { kind: 'refused', error: plan.error };
       if (input.clientRequestKey && [...this.billPaymentMap.values()].some((p) => p.organizationId === organizationId && p.clientRequestKey === input.clientRequestKey)) throw new UniqueViolation('bill_payments_organizationId_clientRequestKey_key');
-      const year = ledgerYear(input.paidOn);
-      const counterKey = billPaymentCounterKey(organizationId, year);
-      const sequence = (this.billCounters.get(counterKey) ?? 0) + 1;
-      this.billCounters.set(counterKey, sequence);
-      const payment: BillPaymentRecord = {
-        id: randomUUID(),
-        organizationId,
-        number: billPaymentNumber(year, sequence),
-        vendorId: plan.vendorId,
-        currency: input.currency,
-        amountMinor: input.amountMinor,
-        allocatedMinor: input.amountMinor,
-        paidOn: input.paidOn,
-        method: input.method,
-        reference: input.reference,
-        notes: input.notes,
-        status: 'POSTED',
-        reversedAt: null,
-        reversalReason: null,
-        requestId: input.requestId,
-        clientRequestKey: input.clientRequestKey,
-        createdByUserId: input.createdByUserId,
-        version: 1,
-        createdAt: at,
-        updatedAt: at,
-        ...(input.paymentAccountId ? { paymentAccountId: input.paymentAccountId } : {}),
-      };
       if (input.paymentAccountId && !this.paymentAccountMap.has(input.paymentAccountId)) throw new ForeignKeyViolation('bill_payments_paymentAccountId_fkey');
-      this.billPaymentMap.set(payment.id, payment);
-      // MUT-1443: the cheque it was paid with, in the same write.
-      if (input.cheque) this.insertCheque({ organizationId, direction: 'ISSUED', owner: { billPaymentId: payment.id }, amountMinor: payment.amountMinor, currency: payment.currency, createdByUserId: payment.createdByUserId }, input.cheque, at);
-      for (const [i, planned] of plan.allocations.entries()) {
-        const bill = this.billMap.get(planned.billId)!;
-        const posting = postingFor({ bill, billPaymentId: payment.id, paidOn: input.paidOn, amountMinor: planned.amountMinor, vatPostedBeforeMinor: this.billVatPosted(bill.id), createdByUserId: input.createdByUserId, method: input.method, paymentAccountId: input.paymentAccountId ?? null });
-        const expense: ExpenseRecord = { id: randomUUID(), ...posting.expense, vendorId: bill.vendorId, occurredTime: null, version: 1, createdAt: at, updatedAt: at, deletedAt: null };
-        assertExpenseVatColumns(expense);
-        this.exps.set(expense.id, expense);
-        const allocation: BillAllocationRecord = { id: randomUUID(), organizationId, billPaymentId: payment.id, billId: bill.id, amountMinor: planned.amountMinor, vatMinor: posting.vatMinor, expenseId: expense.id, createdAt: new Date(at.getTime() + i) };
-        this.billAllocMap.set(allocation.id, allocation);
-        const paid = bill.paidMinor + planned.amountMinor;
-        Object.assign(bill, { paidMinor: paid, status: paid === bill.grossMinor ? 'SETTLED' : 'OPEN', version: bill.version + 1, updatedAt: at });
-        assertBillColumns(bill);
+      // MUT-1623 G2: one payment, or one per cheque part over the same plan. Everything above is checked before any write,
+      // so the parts are written all or none.
+      const parts = input.parts && input.parts.length > 0 ? input.parts : [{ amountMinor: input.amountMinor, cheque: input.cheque ?? null }];
+      const slices = splitPlan(plan.allocations, parts.map((part) => part.amountMinor));
+      const views: BillPaymentView[] = [];
+      for (const [n, part] of parts.entries()) {
+        const year = ledgerYear(input.paidOn);
+        const counterKey = billPaymentCounterKey(organizationId, year);
+        const sequence = (this.billCounters.get(counterKey) ?? 0) + 1;
+        this.billCounters.set(counterKey, sequence);
+        const payment: BillPaymentRecord = {
+          id: randomUUID(),
+          organizationId,
+          number: billPaymentNumber(year, sequence),
+          vendorId: plan.vendorId,
+          currency: input.currency,
+          amountMinor: part.amountMinor,
+          allocatedMinor: part.amountMinor,
+          paidOn: input.paidOn,
+          method: input.method,
+          reference: input.reference,
+          notes: input.notes,
+          status: 'POSTED',
+          reversedAt: null,
+          reversalReason: null,
+          requestId: input.requestId,
+          clientRequestKey: n === 0 ? input.clientRequestKey : null,
+          createdByUserId: input.createdByUserId,
+          version: 1,
+          createdAt: new Date(at.getTime() + n),
+          updatedAt: at,
+          ...(input.paymentAccountId ? { paymentAccountId: input.paymentAccountId } : {}),
+        };
+        this.billPaymentMap.set(payment.id, payment);
+        // MUT-1443: the cheque it was paid with, in the same write.
+        if (part.cheque) this.insertCheque({ organizationId, direction: 'ISSUED', owner: { billPaymentId: payment.id }, amountMinor: payment.amountMinor, currency: payment.currency, createdByUserId: payment.createdByUserId }, part.cheque, at);
+        for (const [i, planned] of slices[n]!.entries()) {
+          const bill = this.billMap.get(planned.billId)!;
+          const posting = postingFor({ bill, billPaymentId: payment.id, paidOn: input.paidOn, amountMinor: planned.amountMinor, vatPostedBeforeMinor: this.billVatPosted(bill.id), createdByUserId: input.createdByUserId, method: input.method, paymentAccountId: input.paymentAccountId ?? null });
+          const expense: ExpenseRecord = { id: randomUUID(), ...posting.expense, vendorId: bill.vendorId, occurredTime: null, version: 1, createdAt: at, updatedAt: at, deletedAt: null };
+          assertExpenseVatColumns(expense);
+          this.exps.set(expense.id, expense);
+          const allocation: BillAllocationRecord = { id: randomUUID(), organizationId, billPaymentId: payment.id, billId: bill.id, amountMinor: planned.amountMinor, vatMinor: posting.vatMinor, expenseId: expense.id, createdAt: new Date(at.getTime() + i) };
+          this.billAllocMap.set(allocation.id, allocation);
+          const paid = bill.paidMinor + planned.amountMinor;
+          Object.assign(bill, { paidMinor: paid, status: paid === bill.grossMinor ? 'SETTLED' : 'OPEN', version: bill.version + 1, updatedAt: at });
+          assertBillColumns(bill);
+        }
+        views.push(this.billPaymentView(payment));
       }
-      const view = this.billPaymentView(payment);
-      await this.appendAudit(audit(view));
-      return { kind: 'recorded', view };
+      for (const view of views) await this.appendAudit(audit(view));
+      return { kind: 'recorded', view: views[0]!, views };
     },
     findPaymentByClientRequestKey: async (organizationId, clientRequestKey) => {
       const p = [...this.billPaymentMap.values()].find((x) => x.organizationId === organizationId && x.clientRequestKey === clientRequestKey);
@@ -6432,6 +6440,27 @@ export class MemoryLedgerStore implements LedgerStore {
     return { ...record };
   }
 
+  /** MUT-1623 G3: the cheque with its other side and what it opens (ports.ts ChequeRow). */
+  private chequeRow(c: ChequeRecord): ChequeRow {
+    const vendor = (id: string | null, typed: string | null) => {
+      const v = id ? this.vendorMap.get(id) : undefined;
+      const name = v?.canonicalName ?? typed;
+      return name ? { kind: 'VENDOR' as const, id: v?.id ?? null, name } : null;
+    };
+    if (c.billPaymentId) {
+      const p = this.billPaymentMap.get(c.billPaymentId);
+      const first = [...this.billAllocMap.values()].filter((a) => a.billPaymentId === c.billPaymentId).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1))[0];
+      return { ...c, counterparty: p ? vendor(p.vendorId, null) : null, opens: first ? { kind: 'BILL', id: first.billId } : null };
+    }
+    if (c.expenseId) {
+      const e = this.exps.get(c.expenseId);
+      return { ...c, counterparty: e ? vendor(e.vendorId, e.vendor) : null, opens: { kind: 'EXPENSE', id: c.expenseId } };
+    }
+    const customerId = c.paymentId ? (this.pays.get(c.paymentId)?.customerId ?? null) : null;
+    const customer = customerId ? this.custs.get(customerId) : undefined;
+    return { ...c, counterparty: customer ? { kind: 'CUSTOMER', id: customer.id, name: customer.name } : null, opens: c.paymentId ? { kind: 'PAYMENT', id: c.paymentId } : null };
+  }
+
   private ownCheque(organizationId: string, id: string): ChequeRecord | null {
     const c = this.chequeMap.get(id);
     return c && c.organizationId === organizationId ? c : null;
@@ -6439,7 +6468,9 @@ export class MemoryLedgerStore implements LedgerStore {
 
   /** MUT-1443 (ADR-493): cheques. No await between a write's checks and its writes (the stand-in for Postgres's transaction). */
   readonly cheques: ChequeRepository = {
-    attach: async (organizationId, owner, cheque, createdByUserId, at) => {
+    attach: async (organizationId, owner, cheque, createdByUserId, at, expectedOwnerVersion) => {
+      // MUT-1623 G6: If-Match on the money, when the route sends it.
+      const stale = (version: number) => (expectedOwnerVersion !== undefined && version !== expectedOwnerVersion ? { kind: 'stale' as const, currentVersion: version } : null);
       const ownerId = 'paymentId' in owner ? owner.paymentId : 'billPaymentId' in owner ? owner.billPaymentId : owner.expenseId;
       const existing = [...this.chequeMap.values()].find((c) => c.organizationId === organizationId && (c.paymentId === ownerId || c.billPaymentId === ownerId || c.expenseId === ownerId));
       if (existing) return { kind: 'exists', record: { ...existing } };
@@ -6447,18 +6478,24 @@ export class MemoryLedgerStore implements LedgerStore {
         const p = this.pays.get(owner.paymentId);
         if (!p || p.organizationId !== organizationId || p.status !== 'POSTED') return { kind: 'not_found' };
         if (p.method !== 'CHEQUE') return { kind: 'not_cheque' };
+        const moved = stale(p.version);
+        if (moved) return moved;
         return { kind: 'created', record: this.insertCheque({ organizationId, direction: 'RECEIVED', owner, amountMinor: p.amountMinor, currency: p.currency, createdByUserId }, cheque, at) };
       }
       if ('billPaymentId' in owner) {
         const p = this.billPaymentMap.get(owner.billPaymentId);
         if (!p || p.organizationId !== organizationId || p.status !== 'POSTED') return { kind: 'not_found' };
         if (p.method !== 'CHEQUE') return { kind: 'not_cheque' };
+        const moved = stale(p.version);
+        if (moved) return moved;
         return { kind: 'created', record: this.insertCheque({ organizationId, direction: 'ISSUED', owner, amountMinor: p.amountMinor, currency: p.currency, createdByUserId }, cheque, at) };
       }
       const e = this.exps.get(owner.expenseId);
       // A bill payment's posted expense carries its payment's cheque, not one of its own.
       if (!e || e.organizationId !== organizationId || e.deletedAt || e.billPaymentId) return { kind: 'not_found' };
       if (e.paidWith !== 'CHEQUE') return { kind: 'not_cheque' };
+      const moved = stale(e.version);
+      if (moved) return moved;
       return { kind: 'created', record: this.insertCheque({ organizationId, direction: 'ISSUED', owner, amountMinor: e.amountMinor, currency: e.currency, createdByUserId }, cheque, at) };
     },
     getById: async (organizationId, id) => {
@@ -6473,10 +6510,11 @@ export class MemoryLedgerStore implements LedgerStore {
         .filter((c) => !filter.maturityBefore || c.maturityOn <= filter.maturityBefore)
         .filter((c) => !filter.customerId || (c.paymentId !== null && this.pays.get(c.paymentId)?.customerId === filter.customerId))
         .filter((c) => !filter.bundleId || c.bundleId === filter.bundleId)
+        .filter((c) => !filter.same || (c.bankCode === filter.same.bankCode && c.branch === filter.same.branch && c.number === filter.same.number))
         .filter((c) => !page.cursor || c.maturityOn > page.cursor.maturityOn || (c.maturityOn === page.cursor.maturityOn && c.id > page.cursor.id))
         .sort((a, b) => (a.maturityOn !== b.maturityOn ? (a.maturityOn < b.maturityOn ? -1 : 1) : a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
         .slice(0, page.limit + 1);
-      const items = rows.slice(0, page.limit).map((c) => ({ ...c }));
+      const items = rows.slice(0, page.limit).map((c) => this.chequeRow(c));
       const last = items[items.length - 1];
       return { items, nextCursor: rows.length > page.limit && last ? { maturityOn: last.maturityOn, id: last.id } : null };
     },

@@ -21604,7 +21604,7 @@ export interface paths {
         };
         /**
          * Cheques received and paid with, by maturity date
-         * @description toClear=true: RECEIVED in hand or deposited, ISSUED not yet cleared or returned (derived, never stored). Since 1.353.0-mut1443; 404 while CHEQUES is off.
+         * @description toClear=true: RECEIVED in hand or deposited, ISSUED not yet cleared or returned (derived, never stored). Each row carries `counterparty` (the vendor of a cheque you paid with, the client of one received) and `opens` (the bill, expense or payment it belongs to), read with the page (since 1.397.0-mut1623). bankCode + branch + number (all three, else 422 CHEQUE_LOOKUP_INCOMPLETE) find the same cheque recorded before, for the duplicate warning; it never blocks a save, and the account is compared by the client (never in a URL). Since 1.353.0-mut1443; 404 while CHEQUES is off.
          */
         get: {
             parameters: {
@@ -21620,6 +21620,12 @@ export interface paths {
                     maturityBefore?: string;
                     /** @description The RECEIVED cheques of this client. */
                     customerId?: string;
+                    /** @description MUT-1623 G7: with branch and number, the same cheque recorded before (the duplicate warning). Never blocks a save. Since 1.397.0-mut1623. */
+                    bankCode?: string;
+                    /** @description MUT-1623 G7: see bankCode. */
+                    branch?: string;
+                    /** @description MUT-1623 G7: see bankCode. The account is compared by the client from the rows (it never goes in a URL). */
+                    number?: string;
                 };
                 header?: never;
                 path?: never;
@@ -21677,12 +21683,14 @@ export interface paths {
         put?: never;
         /**
          * Add cheque details to a CHEQUE payment saved without them
-         * @description Exactly one of paymentId (income, RECEIVED), billPaymentId or expenseId (paid with, ISSUED) (422 CHEQUE_OWNER_REQUIRED). The money must be POSTED (404) and paid by CHEQUE (422 CHEQUE_METHOD_MISMATCH); a second cheque on it is 409 CHEQUE_EXISTS. Its amount and currency are the money's. Since 1.353.0-mut1443; 404 while CHEQUES is off.
+         * @description Exactly one of paymentId (income, RECEIVED), billPaymentId or expenseId (paid with, ISSUED) (422 CHEQUE_OWNER_REQUIRED). The money must be POSTED (404) and paid by CHEQUE (422 CHEQUE_METHOD_MISMATCH); a second cheque on it is 409 CHEQUE_EXISTS. Its amount and currency are the money's. If-Match: the version of that payment, bill payment or expense (409 VERSION_MISMATCH when it moved; since 1.397.0-mut1623). Since 1.353.0-mut1443; 404 while CHEQUES is off.
          */
         post: {
             parameters: {
                 query?: never;
                 header: {
+                    /** @description The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH. */
+                    "if-match": string;
                     /** @description Client-generated key, unique per operation attempt (plan §14.2). */
                     "idempotency-key": string;
                 };
@@ -21851,7 +21859,7 @@ export interface paths {
         head?: never;
         /**
          * Correct a cheque’s details
-         * @description The fields only, never its amount or state. While it is in hand, deposited or issued (409 CHEQUE_STATE once cleared, bounced or returned). Validation as on recording (422 CHEQUE_NUMBER_INVALID, BANK_CODE_INVALID, BRANCH_INVALID, ACCOUNT_INVALID, MATURITY_INVALID). If-Match. Since 1.353.0-mut1443; 404 while CHEQUES is off.
+         * @description The fields only, never its amount or state. While it is in hand, deposited or issued (409 CHEQUE_STATE once cleared, bounced or returned); the photo and its reading (imageFileId, readId) in any state, since 1.397.0-mut1623: the photo is proof, not money. Validation as on recording (422 CHEQUE_NUMBER_INVALID, BANK_CODE_INVALID, BRANCH_INVALID, ACCOUNT_INVALID, MATURITY_INVALID). If-Match. Since 1.353.0-mut1443; 404 while CHEQUES is off.
          */
         patch: {
             parameters: {
@@ -62174,8 +62182,29 @@ export interface components {
             label: string | null;
         } | null;
         ChequePage: {
-            items: components["schemas"]["Cheque"][];
+            items: components["schemas"]["ChequeRow"][];
             nextCursor: string | null;
+        };
+        /** @description MUT-1443 (ADR-493): one cheque on its payment. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF). */
+        ChequeRow: components["schemas"]["Cheque"] & {
+            /** @description Who is on the other side: the vendor of a cheque you paid with, the client of one received; null when none is named. Since 1.397.0-mut1623. */
+            counterparty: {
+                /** @enum {string} */
+                kind: "VENDOR" | "CUSTOMER";
+                /**
+                 * Format: uuid
+                 * @description Null for an expense whose vendor is only typed.
+                 */
+                id: string | null;
+                name: string;
+            } | null;
+            /** @description What a tap opens: a bill payment’s first bill, the expense it paid, or the income payment. Since 1.397.0-mut1623. */
+            opens: {
+                /** @enum {string} */
+                kind: "BILL" | "EXPENSE" | "PAYMENT";
+                /** Format: uuid */
+                id: string;
+            } | null;
         };
         /** @description MUT-1443 (ADR-493): one cheque on its payment. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF). */
         Cheque: {
@@ -62305,8 +62334,16 @@ export interface components {
             maturityOn?: string;
             drawerName?: string | null;
             payeeName?: string | null;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description The photo: in any state (MUT-1623 G5, since 1.397.0-mut1623).
+             */
             imageFileId?: string | null;
+            /**
+             * Format: uuid
+             * @description The reading that filled it: in any state, like the photo. Since 1.397.0-mut1623.
+             */
+            readId?: string | null;
         };
         ChequeChangeResponse: {
             cheque: components["schemas"]["Cheque"];
@@ -65897,11 +65934,13 @@ export interface components {
             postedExpenseId: string | null;
         };
         RecordedBillPayment: components["schemas"]["BillPayment"] & {
-            /** @description MUT-1448: paying a bill asks for its receipt (קבלה). The client offers Add the receipt (scan, upload, later) for these expenses: attach with the receipts path (target {kind:"expense"}); later leaves them on Needs receipt. The bill's own document never counts. Since 1.330.0-mut1448. */
+            /** @description MUT-1448: paying a bill asks for its receipt (קבלה). The client offers Add the receipt (scan, upload, later) for these expenses: attach with the receipts path (target {kind:"expense"}); later leaves them on Needs receipt. The bill's own document never counts. Since 1.330.0-mut1448. With `cheques`, one ask for the expenses of every payment written. */
             receiptAsk: {
                 /** @description The expenses this payment posted that have no receipt attached and are not marked No receipt. Empty when none. */
                 expenseIds: string[];
             };
+            /** @description MUT-1623 G2: with `cheques`, every bill payment written, one per cheque in the order sent (each with its cheque); the top-level fields are the first. Absent otherwise. Since 1.397.0-mut1623. */
+            payments?: components["schemas"]["BillPayment"][];
         };
         CreateBillPaymentRequest: {
             currency: components["schemas"]["Currency"];
@@ -65930,6 +65969,11 @@ export interface components {
              */
             paymentAccountId?: string | null;
             cheque?: components["schemas"]["ChequeInput"];
+            /** @description MUT-1623 G2: several cheques for these bills (method CHEQUE; not with `cheque`, 422 CHEQUE_OR_CHEQUES). One bill payment per cheque, all in one transaction under the one Idempotency-Key; the allocation is planned for `amount` and cut in the order sent. Their amounts add up to `amount` (422 CHEQUES_SUM_MISMATCH). Errors on one cheque name it (cheques[i].…). Since 1.397.0-mut1623; Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF). */
+            cheques?: (components["schemas"]["ChequeInput"] & {
+                /** @description What this cheque pays; greater than zero. */
+                amount: string;
+            })[];
         };
         ReverseBillPaymentRequest: {
             reason: string;

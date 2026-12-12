@@ -59,6 +59,42 @@ export function describeLedgerStoreBillContract(name: string, makeStore: () => P
       return result.bill;
     }
 
+    it('MUT-1623 G2: parts cut one plan into one payment per cheque, in order, a bill across two; VAT shares still add up', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      const a = await created(store, billInput(p, { grossMinor: 30000n, netMinor: 30000n, vatMinor: 0n, vatTreatment: 'OUT_OF_SCOPE', vatRateBasisPoints: 0, issueDate: '2026-10-01' }));
+      const b = await created(store, billInput(p));
+      const cheque = (number: string) => ({ number, bankCode: '10', branch: '912', account: '55210098', maturityOn: '2026-12-15', drawerName: null, payeeName: null, imageFileId: null, readId: null, handedOn: '2026-11-20', recordedOn: '2026-11-20', bundleId: null });
+      const parts = [
+        { amountMinor: 20000n, cheque: cheque('1') },
+        { amountMinor: 70000n, cheque: cheque('2') },
+        { amountMinor: 57000n, cheque: cheque('3') },
+      ];
+      const result = await store.bills.recordPayment(payInput(p, { method: 'CHEQUE', amountMinor: 147000n, allocations: [{ billId: a.id, amountMinor: 30000n }, { billId: b.id, amountMinor: 117000n }], parts, clientRequestKey: `k-${unique()}` }), at(2), noAudit);
+      if (result.kind !== 'recorded') throw new Error(result.kind);
+      expect(result.views.map((v) => v.payment.amountMinor)).toEqual([20000n, 70000n, 57000n]);
+      expect(result.view.payment.id).toBe(result.views[0]!.payment.id);
+      expect(result.views.map((v) => v.allocations.map((x) => [x.billId, x.amountMinor]))).toEqual([[[a.id, 20000n]], [[a.id, 10000n], [b.id, 60000n]], [[b.id, 57000n]]]);
+      expect(result.views.map((v) => v.payment.clientRequestKey === null)).toEqual([false, true, true]);
+      expect(await store.bills.getById(p.organizationId, a.id)).toMatchObject({ status: 'SETTLED', paidMinor: 30000n });
+      expect(await store.bills.getById(p.organizationId, b.id)).toMatchObject({ status: 'SETTLED', paidMinor: 117000n });
+      const onB = result.views.flatMap((v) => v.allocations).filter((x) => x.billId === b.id);
+      expect(onB.reduce((sum, x) => sum + x.vatMinor!, 0n)).toBe(17000n);
+      const cheques = await store.cheques.forBillPayments(p.organizationId, result.views.map((v) => v.payment.id));
+      expect(result.views.map((v) => [cheques.get(v.payment.id)?.number, cheques.get(v.payment.id)?.amountMinor])).toEqual([['1', 20000n], ['2', 70000n], ['3', 57000n]]);
+    });
+
+    it('MUT-1623 G2: a refused plan writes no part', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      const a = await created(store, billInput(p));
+      const cheque = { number: '1', bankCode: '10', branch: '912', account: '55210098', maturityOn: '2026-12-15', drawerName: null, payeeName: null, imageFileId: null, readId: null, handedOn: '2026-11-20', recordedOn: '2026-11-20', bundleId: null };
+      const result = await store.bills.recordPayment(payInput(p, { method: 'CHEQUE', amountMinor: 200000n, allocations: [{ billId: a.id, amountMinor: 200000n }], parts: [{ amountMinor: 100000n, cheque }, { amountMinor: 100000n, cheque }] }), at(2), noAudit);
+      expect(result.kind).toBe('refused');
+      expect((await store.bills.listPayments(p.organizationId, {}, { limit: 10, cursor: null })).items).toHaveLength(0);
+      expect((await store.cheques.list(p.organizationId, {}, { limit: 10, cursor: null })).items).toHaveLength(0);
+    });
+
     it('creates a bill OPEN, nothing paid, version 1, and reads it back', async () => {
       const store = await makeStore();
       const p = await profile(store);
