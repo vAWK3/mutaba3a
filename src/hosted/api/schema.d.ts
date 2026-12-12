@@ -17072,6 +17072,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/receivables/written-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Written off bucket: owed income the person will not collect (MUT-1662)
+         * @description Per currency the total written off and the count (never summed across currencies), plus a page of the items, newest write-off first. Session only. Since 1.413.0-mut1662.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The bucket */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WrittenOffBucket"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/receivables/{receivableId}": {
         parameters: {
             query?: never;
@@ -17300,6 +17378,197 @@ export interface paths {
                 };
                 /** @description Validation or idempotency-key failure */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/receivables/{receivableId}/write-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write off the unpaid rest of an owed item: it will not be paid (MUT-1662)
+         * @description The unpaid rest (gross − paid − credited) is written off on `date` (default today, never after it) with an optional reason. The item leaves Owed, overdue and the reminders, and joins the Written off view; it counts as no money received. Whatever was already paid stays paid. A tax invoice already issued for it is not touched: no credit note is made, and `taxInvoice` names it so the client can flag it for the accountant. 409 NOTHING_OUTSTANDING when nothing is left to write off. Session only, on a profile the person owns (or a Malafat firm by role). Since 1.413.0-mut1662.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    receivableId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WriteOffRequest"];
+                };
+            };
+            responses: {
+                /** @description Written off */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WriteOffResponse"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/receivables/{receivableId}/undo-write-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a write-off back: the written-off amount is owed again (MUT-1662)
+         * @description All of what was written off is owed again, with its original due date. 409 NOT_WRITTEN_OFF when nothing is written off. A payment recorded on a written-off item reopens only what it pays, on its own. Since 1.413.0-mut1662.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    receivableId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Owed again */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UndoWriteOffResponse"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -60351,6 +60620,14 @@ export interface components {
             credited: string;
             /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
             outstanding: string;
+            /** @description MUT-1662: the unpaid rest the person wrote off (outstanding = gross − paid − credited − written off), its date and reason; null when none. A written-off item reads status PAID with this set. Since 1.413.0-mut1662. */
+            writtenOff: {
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                amount: string;
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                date: string | null;
+                reason: string | null;
+            } | null;
             vatTreatment: components["schemas"]["VatTreatment"];
             vatRateBasisPoints: number;
             notForInvoice: boolean;
@@ -61823,6 +62100,29 @@ export interface components {
             items: components["schemas"]["Receivable"][];
             nextCursor: string | null;
         };
+        WrittenOffBucket: {
+            /** @description Per currency, most rows first; never summed across currencies. Identical on every page. */
+            currencies: components["schemas"]["WithoutBucketCurrency"][];
+            /** @description Newest write-off first, then id. A page of them. */
+            items: components["schemas"]["WrittenOffItem"][];
+            nextCursor: string | null;
+        };
+        WrittenOffItem: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            /** Format: uuid */
+            customerId: string;
+            /** @description The written-off amount. */
+            amount: string;
+            currency: components["schemas"]["Currency"];
+            /** @description The day it was written off. */
+            date: string | null;
+            reason: string | null;
+            /** @description The tax invoice issued for it, when there is one. */
+            taxInvoiceNumber: number | null;
+            version: number;
+        };
         CreditResponse: {
             receivable: components["schemas"]["Receivable"];
             credit: components["schemas"]["Credit"];
@@ -61838,6 +62138,23 @@ export interface components {
         CreditsResponse: {
             receivable: components["schemas"]["Receivable"];
             credits: components["schemas"]["Credit"][];
+        };
+        WriteOffResponse: {
+            receivable: components["schemas"]["Receivable"];
+            /** @description The tax invoice already issued for it, when there is one: the write-off is recorded only, no credit note. */
+            taxInvoice: {
+                number: number;
+            } | null;
+        };
+        WriteOffRequest: {
+            /** @description The day it is written off; defaults to today, never after it. */
+            date?: string;
+            reason?: string;
+        };
+        UndoWriteOffResponse: {
+            receivable: components["schemas"]["Receivable"];
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            reopened: string;
         };
         SettleReceivableResponse: {
             receivable: components["schemas"]["Receivable"];
@@ -62524,6 +62841,13 @@ export interface components {
                 /** @description Each counted entry’s days, ascending; no ids or amounts. Lets a caller combine profiles into one median */
                 samples: number[];
             };
+            /** @description MUT-1662: owed income written off on a day in from–to, per currency (never summed across currencies); not received money and not an expense. Absent when none. Since 1.413.0-mut1662. */
+            writtenOff?: {
+                currency: components["schemas"]["Currency"];
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                amount: string;
+                count: number;
+            }[];
             /** @description MUT-660: invoicing profiles only. The period’s received money split into Invoice income and Not for invoice, per currency; all = their sum = received */
             invoiceSplit?: components["schemas"]["InvoiceSplitRow"][];
         };

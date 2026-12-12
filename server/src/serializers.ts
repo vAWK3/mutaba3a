@@ -384,7 +384,7 @@ export function serializeSupplement(s: SupplementRecord, currency: string) {
 }
 
 export function receivableStatus(r: ReceivableRecord, today: IsoDate): ItemStatus {
-  return itemStatus({ voided: false, posted: true, dueDate: r.dueDate, grossMinor: r.grossMinor, paidMinor: r.paidMinor, creditedMinor: r.creditedMinor, today });
+  return itemStatus({ voided: false, posted: true, dueDate: r.dueDate, grossMinor: r.grossMinor, paidMinor: r.paidMinor, creditedMinor: r.creditedMinor, writtenOffMinor: r.writtenOffMinor ?? 0n, today });
 }
 
 /** MUT-964: where a record was made, from what each record already keeps: Malafat posts installments and retainer charges, records payments through its key, and acts as the person under capture source 'malafat'. */
@@ -414,7 +414,8 @@ export function serializeReceivable(r: ReceivableRecord, today: IsoDate) {
     gross: amt(r.grossMinor, r.currency),
     paid: amt(r.paidMinor, r.currency),
     credited: amt(r.creditedMinor, r.currency),
-    outstanding: amt(r.grossMinor - r.paidMinor - r.creditedMinor, r.currency),
+    outstanding: amt(outstandingMinor(r), r.currency),
+    writtenOff: writtenOffOf(r),
     vatTreatment: r.vatTreatment,
     vatRateBasisPoints: r.vatRateBasisPoints,
     notForInvoice: r.notForInvoice,
@@ -452,8 +453,14 @@ export function serializeCharge(c: RetainerChargeRecord, receivable: ReceivableR
 // ---- Milestone 4 ------------------------------------------------------------
 
 /** What is still owed on a receivable; what statuses and allocations are checked against. */
-export function outstandingMinor(r: Pick<ReceivableRecord, 'grossMinor' | 'paidMinor' | 'creditedMinor'>): bigint {
-  return r.grossMinor - r.paidMinor - r.creditedMinor;
+export function outstandingMinor(r: Pick<ReceivableRecord, 'grossMinor' | 'paidMinor' | 'creditedMinor' | 'writtenOffMinor'>): bigint {
+  return r.grossMinor - r.paidMinor - r.creditedMinor - (r.writtenOffMinor ?? 0n);
+}
+
+/** MUT-1662: the write-off a receivable carries, or null. */
+export function writtenOffOf(r: Pick<ReceivableRecord, 'currency' | 'writtenOffMinor' | 'writtenOffOn' | 'writeOffReason'>) {
+  if (!r.writtenOffMinor || r.writtenOffMinor <= 0n) return null;
+  return { amount: amt(r.writtenOffMinor, r.currency), date: r.writtenOffOn ?? null, reason: r.writeOffReason ?? null };
 }
 
 export function serializeAllocation(a: AllocationRecord, receivable: ReceivableRecord | null, currency: string, today: IsoDate) {

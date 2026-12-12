@@ -1,5 +1,5 @@
 {
-  "version": "2.132.0",
+  "version": "2.133.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1883,6 +1883,21 @@
       "description": "MUT-1651 (epic MUT-1650, contract 2.87.0): a person opened the Without receipt drawer (expenses) or the Without document drawer (income). No amount, currency or category.",
       "properties": {
         "direction": { "type": "enum", "values": ["expense", "income"], "description": "Which bucket: Without receipt on Expenses, Without document on Income." }
+      }
+    },
+    "receivable_written_off": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1662 (epic MUT-1401, contract 2.133.0): a person confirmed Won't be paid on an owed item (the server answered 200). Once per write-off. Never an amount, a client, a reason or an invoice number.",
+      "properties": {
+        "has_tax_invoice": { "type": "boolean", "description": "true when a tax invoice was already issued for it (the write-off is recorded only; no credit note)." },
+        "partial": { "type": "boolean", "description": "true when part of it was already paid or credited, so only the unpaid rest was written off." }
+      }
+    },
+    "receivable_write_off_undone": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1662 (contract 2.133.0): written-off money became owed again. `undo`: the person tapped Undo (the toast or the Written off drawer). `payment`: a payment recorded on the item reopened what it pays. Once per undo.",
+      "properties": {
+        "source": { "type": "enum", "values": ["undo", "payment"], "description": "How it came back." }
       }
     },
     "allocation_manual_entered": {

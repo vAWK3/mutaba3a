@@ -92,6 +92,29 @@
         "owners": "إضافة مالك: "
       }
     },
+    "writeOff": {
+      "action": "لن يُدفع",
+      "rest": "المتبقي",
+      "date": "التاريخ",
+      "reason": "السبب (اختياري)",
+      "taxInvoice": "صدرت فاتورة ضريبية",
+      "taxInvoiceNo": "فاتورة ضريبية {number}",
+      "done": "لن يُدفع: {amount}",
+      "undo": "تراجع",
+      "failed": "لم يُحفظ ذلك. تحقّق من الاتصال وحاول مجددًا.",
+      "row": "مشطوب",
+      "count": {
+        "zero": "بنود · {count}",
+        "one": "بنود · {count}",
+        "two": "بنود · {count}",
+        "few": "بنود · {count}",
+        "many": "بنود · {count}",
+        "other": "بنود · {count}"
+      },
+      "undoItem": "تراجع عن الشطب",
+      "items": "البنود",
+      "chip": "مشطوب"
+    },
     "documentFirst": {
       "withoutReceipt": "بلا إيصال",
       "withoutDocument": "بلا مستند",
@@ -486,7 +509,8 @@
         "PARTIALLY_PAID": "مستلَم جزئيًا",
         "PAID": "مسدّد",
         "VOID": "ملغى",
-        "CANCELLED": "ملغى"
+        "CANCELLED": "ملغى",
+        "WRITTEN_OFF": "مشطوب"
       },
       "customer": {
         "SETTLED": "مسدَّد",
@@ -2925,6 +2949,7 @@
         "breakdownTitle": "المبالغ الدقيقة",
         "rateFooter": "سعر اليوم · {date}"
       },
+      "writtenOff": "مشطوب",
       "owed": {
         "label": "المستحق لك الآن",
         "open": "افتح المستحق لك"

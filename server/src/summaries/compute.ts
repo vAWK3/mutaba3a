@@ -25,8 +25,8 @@ export type ProjectKind = 'FIXED' | 'RETAINER' | 'NONE';
 export const CUSTOMER_STATUSES = ['SETTLED', 'OVERDUE', 'OUTSTANDING', 'UP_TO_DATE'] as const;
 export const PROJECT_STATUSES = ['NONE', 'PENDING', 'OUTSTANDING', 'PARTIALLY_PAID', 'OVERDUE', 'PAID_IN_FULL', 'UP_TO_DATE', 'CANCELLED', 'SETTLED'] as const;
 
-export function outstandingOf(r: Pick<ReceivableRecord, 'grossMinor' | 'paidMinor' | 'creditedMinor'>): bigint {
-  return r.grossMinor - r.paidMinor - r.creditedMinor;
+export function outstandingOf(r: Pick<ReceivableRecord, 'grossMinor' | 'paidMinor' | 'creditedMinor' | 'writtenOffMinor'>): bigint {
+  return r.grossMinor - r.paidMinor - r.creditedMinor - (r.writtenOffMinor ?? 0n);
 }
 
 export function emptyBuckets(): Buckets {
