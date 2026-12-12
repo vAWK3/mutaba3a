@@ -399,7 +399,9 @@ export function describeLedgerStoreAccountantMessagesContract(name: string, make
       const lease = plus(5 * MIN);
       await store.accountantMessages.claimDeliveries({ now: T0, leaseUntil: lease, limit: ALL });
       await store.accountantMessages.finishDelivery({ messageId: messages[0]!.id, recipientUserId: messages[0]!.recipientUserId, channel: 'PUSH', leaseUntil: lease, status: 'SENT', reason: null, providerRef: null, at: T0 });
-      expect(await store.accountantMessages.prune(T0)).toEqual({ sends: 0, deliveries: 0 });
+      // prune is global: on a database shared with other contracts it may take their old rows, so only this send's survival is asserted.
+      await store.accountantMessages.prune(T0);
+      expect(await store.accountantMessages.getSend(acc.id, send.id)).not.toBeNull();
       const pruned = await store.accountantMessages.prune(plus(DAY));
       expect(pruned.sends).toBeGreaterThanOrEqual(1);
       expect(pruned.deliveries).toBeGreaterThanOrEqual(3);
