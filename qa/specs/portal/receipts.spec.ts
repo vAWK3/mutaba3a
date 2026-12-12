@@ -208,7 +208,7 @@ test('Review a receipt beside the prefilled form, use the vendor typeahead, and 
     await expect(page.getByLabel('Amount')).toHaveValue('84.20');
     await expect(page.getByLabel('Amount')).toHaveAttribute('data-suggested', 'true');
     await expect(page.getByLabel('Currency')).toHaveValue('ILS');
-    await expect(page.getByRole('textbox', { name: /^Date\b/ })).toHaveValue('2026-10-24');
+    await expect(page.getByRole('textbox', { name: /^Date\b/ })).toHaveValue('24/10/2026');
     await expect(vendor).toHaveValue('Shufersal');
     for (const field of ['amount', 'currency', 'date', 'vendor']) await expect(page.locator(`[data-hint-for="${field}"]`)).toHaveText('From the receipt');
   });
@@ -645,7 +645,7 @@ test('AI reading: Read on a half-empty receipt fills the gaps, marked to check, 
   await step('Open a receipt the OCR read only a date from', async () => {
     await api.open(page, `${BASE}/receipts`);
     await page.getByRole('link', { name: 'Open cafe.jpg' }).click();
-    await expect(page.getByRole('textbox', { name: /^Date\b/ })).toHaveValue('2026-10-24');
+    await expect(page.getByRole('textbox', { name: /^Date\b/ })).toHaveValue('24/10/2026');
     await expect(page.getByLabel('Vendor')).toHaveValue('');
   });
 

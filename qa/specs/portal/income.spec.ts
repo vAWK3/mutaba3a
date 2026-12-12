@@ -203,7 +203,7 @@ test('Add income dated more than ten years back is refused at the date field, no
   await step('The drawer stays open with the entry as typed', async () => {
     await expect(drawer).toBeVisible();
     await expect(drawer.getByLabel('Amount')).toHaveValue('1,200');
-    await expect(drawer.getByRole('textbox', { name: /^Date\b/ })).toHaveValue('2001-03-04');
+    await expect(drawer.getByRole('textbox', { name: /^Date\b/ })).toHaveValue('04/03/2001');
   });
 });
 
@@ -411,7 +411,7 @@ test('An Owed entry’s date is changed from the Owed list; the Date column show
     await expect(page).toHaveURL(new RegExp(`income=${owed.id}`));
     await expect(drawer).toBeVisible();
     await expect(drawer.getByText('Due Nov 15, 2026 — stays as it is')).toBeVisible();
-    await expect(drawer.getByRole('textbox', { name: /^Date\b/ })).toHaveValue('2026-10-08');
+    await expect(drawer.getByRole('textbox', { name: /^Date\b/ })).toHaveValue('08/10/2026');
     await expect(drawer.getByLabel('Amount')).toHaveCount(0);
   });
 
@@ -441,7 +441,7 @@ test('A Received payment’s date is changed from Payments by its Received cell'
     await api.open(page, `/p/${OFFICE_A}/payments`);
     await row().getByRole('button', { name: 'Oct 8, 2026' }).click();
     await expect(page).toHaveURL(new RegExp(`payment=${received.id}`));
-    await expect(drawer.getByLabel('Received on')).toHaveValue('2026-10-08');
+    await expect(drawer.getByLabel('Received on')).toHaveValue('08/10/2026');
   });
 
   await step('Pick an earlier day and save', async () => {
@@ -548,7 +548,7 @@ test('A date changed on another device is refused on Save; the drawer refills wi
 
   await step('Open the Owed entry; meanwhile it is re-dated elsewhere', async () => {
     await api.open(page, `/p/${OFFICE_A}/receivables?income=${owed.id}`);
-    await expect(drawer.getByRole('textbox', { name: /^Date\b/ })).toHaveValue('2026-10-08');
+    await expect(drawer.getByRole('textbox', { name: /^Date\b/ })).toHaveValue('08/10/2026');
     api.redatedElsewhere(owed.id, '2026-10-05');
   });
 
@@ -556,7 +556,7 @@ test('A date changed on another device is refused on Save; the drawer refills wi
     await drawer.getByRole('textbox', { name: /^Date\b/ }).fill('2026-09-30');
     await drawer.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('alert')).toContainText('This changed elsewhere');
-    await expect(drawer.getByRole('textbox', { name: /^Date\b/ })).toHaveValue('2026-10-05');
+    await expect(drawer.getByRole('textbox', { name: /^Date\b/ })).toHaveValue('05/10/2026');
   });
 
   await step('Pick the day again and save: it goes through at the new version', async () => {

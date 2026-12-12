@@ -1,3 +1,10 @@
+## 2026-12-12 — Portal date picker: picks again, and dates read dd/MM/yyyy (MUT-1807)
+- Why: pressing a day closed the calendar before the click landed (Safari and iOS do not focus a pressed button, so the field blurred to nothing and `onRootBlur` closed the panel). The field also showed `YYYY-MM-DD` while editing, and "Nov 24, 2026" in English.
+- `DateField`: mousedown is prevented on the panel and the calendar button, so focus stays in the field; the month arrows keep focus in the grid when it was there. A day shows and edits as `dd/MM/yyyy` in every language, a month edits as `MM/yyyy`; the month face, the calendar title and the screen-reader text keep the long format (Levantine months). The value stays `YYYY-MM-DD`.
+- `lib/dateGrid.ts`: `typedDay`, `typedMonth`.
+- `AttachExternalInvoiceDrawer`: the invoice date is a date field (it was a text box with a `YYYY-MM-DD` placeholder); the reader's date is normalised with `isoDateOf`.
+- Tests: `DateField.test.tsx` (a press that does not focus the day keeps the panel open; month arrows; dd/MM/yyyy in en, he, ar while editing too), `DateInput.test.tsx`, and the portal tests and `qa/specs/portal/{income,receipts,statements}.spec.ts` that read a date field's visible text now expect `dd/MM/yyyy`. `direction.test.ts`: one `ltr` fewer in the external invoice drawer.
+
 ## 2026-12-12 — Portal: vendor chips in the Record expense drawer (MUT-1031, epic MUT-1027, ADR-525)
 - Why: pick A, refined and approved by Basel 2026-12-12 (`designs/mut-1027/ux.md` §9): the regular bills take one tap.
 - `VendorSuggestionChips` (up to 3 under the empty Vendor input, new expense only, signed in and signed out): usual amount while Amount is empty, one click fills only empty, untouched fields (category, currency, VAT on a business profile, amount), the lit chip undoes exactly that; one Tab stop with arrows in reading direction, order frozen while hovered, focused or pressed, names cut at 180 px with the full name as title. `useVendorChips` (`data/expenseQueries.ts`): the first answer must land within 800 ms of the drawer opening, else no chips now or later (a failure the same); a new amount re-ranks.

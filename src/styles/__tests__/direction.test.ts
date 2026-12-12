@@ -128,7 +128,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/components/ledger/StatementDrawer.tsx': { auto: 1 }, // MUT-665: the note to the client, typed in any script (D)
   'src/hosted/components/ActivatingStatus.tsx': { auto: 1 }, // MUT-770: the customer's name beside Activating
   'src/hosted/components/CodeReveal.tsx': { ltr: 1 }, // MUT-770: the claim code, LTR in both languages (codes are LTR)
-  'src/hosted/components/AttachExternalInvoiceDrawer.tsx': { ltr: 3 }, // MUT-647: the invoice's number, date and total (B)
+  'src/hosted/components/AttachExternalInvoiceDrawer.tsx': { ltr: 2 }, // MUT-647: the invoice's number and total (B); the date is a DateField
   'src/hosted/components/ManualAllocationPanel.tsx': { ltr: 2 }, // MUT-711: the invoice facts to copy (number, date, amount, VAT id) and the 9-digit number field (B)
   'src/hosted/pages/operator/SignupHistory.tsx': { ltr: 1 }, // MUT-737: the sign-up's email address
   'src/hosted/components/ProfileOwnersSection.tsx': { ltr: 4, auto: 1 }, // MUT-373, MUT-1099: owners' and invited partners' emails and the support address; their name (D)

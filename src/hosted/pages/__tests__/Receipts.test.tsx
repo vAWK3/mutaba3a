@@ -212,7 +212,7 @@ describe('the review page (AC3, D7, D8)', () => {
     expect(amount).toHaveValue('84.20');
     expect(amount).toHaveAttribute('data-suggested', 'true');
     expect(screen.getByLabelText(/Currency/)).toHaveValue('ILS');
-    expect(screen.getByLabelText(/^Date/)).toHaveValue('2026-10-24');
+    expect(screen.getByLabelText(/^Date/)).toHaveValue('24/10/2026');
     expect(screen.getByLabelText('Vendor')).toHaveValue('Shufersal');
     expect(document.querySelector('[data-hint-for="amount"]')).toHaveTextContent('From the receipt');
     // Low confidence still fills; only the hint says so
@@ -530,7 +530,7 @@ describe('the server reading the receipt (MUT-441 AC8, R10 #9)', () => {
     await waitFor(() => expect(screen.getByLabelText(/Amount/)).toHaveValue('84.20'));
     expect(screen.queryByText(READING)).toBeNull();
     expect(screen.getByLabelText(/Currency/)).toHaveValue('ILS');
-    expect(screen.getByLabelText(/^Date/)).toHaveValue('2026-10-24');
+    expect(screen.getByLabelText(/^Date/)).toHaveValue('24/10/2026');
     // Typed by the person: kept, and no hint
     expect(screen.getByLabelText('Vendor')).toHaveValue('Corner shop');
     expect(document.querySelector('[data-hint-for="vendor"]')).toBeNull();
@@ -598,7 +598,7 @@ describe('the server reading the receipt (MUT-441 AC8, R10 #9)', () => {
 
     state.current = receipt(R1, { reading: 'done', suggested });
     await tick(3000);
-    await waitFor(() => expect(screen.getByLabelText(/^Date/)).toHaveValue('2026-10-24'));
+    await waitFor(() => expect(screen.getByLabelText(/^Date/)).toHaveValue('24/10/2026'));
     expect(screen.getByLabelText('Vendor')).toHaveValue('');
     expect(screen.getByLabelText(/Amount/)).toHaveValue('');
     expect(document.querySelector('[data-hint-for="vendor"]')).toBeNull();
@@ -658,7 +658,7 @@ describe('the server reading the receipt (MUT-441 AC8, R10 #9)', () => {
 
     release(fail(500, 'INTERNAL'));
     await waitFor(() => expect(screen.getByLabelText('Vendor')).toHaveValue('Shufersal'));
-    expect(screen.getByLabelText(/^Date/)).toHaveValue('2026-10-24');
+    expect(screen.getByLabelText(/^Date/)).toHaveValue('24/10/2026');
     // Typed by the person before Approve: kept.
     expect(screen.getByLabelText(/Amount/)).toHaveValue('10');
   });
