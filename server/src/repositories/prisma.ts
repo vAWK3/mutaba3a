@@ -6877,7 +6877,9 @@ export class PrismaLedgerStore implements LedgerStore {
           result: outcome.status === 'DONE' ? (outcome.result as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
           failReason: outcome.status === 'FAILED' ? outcome.failReason : null,
           windows: [], leaseUntil: null, version: { increment: 1 }, updatedAt: at,
-          ...(outcome.status === 'DONE' ? { pagesDone: outcome.pagesDone, pagesTotal: outcome.pagesTotal, paymentAccountId: outcome.paymentAccountId ?? null, ...summaryColumns(outcome.result) } : {}),
+          ...(outcome.status === 'DONE'
+            ? { pagesDone: outcome.pagesDone, pagesTotal: outcome.pagesTotal, paymentAccountId: outcome.paymentAccountId ?? null, aiSuggestions: outcome.aiSuggestions ? (outcome.aiSuggestions as unknown as Prisma.InputJsonValue) : Prisma.DbNull, ...summaryColumns(outcome.result) }
+            : {}),
         },
       });
       return count === 1 ? 'saved' : 'stale';
@@ -10269,6 +10271,7 @@ function toStatementRead(row: Prisma.BankStatementReadGetPayload<object>): BankS
     firstClaimedAt: row.firstClaimedAt,
     windows: row.windows as unknown as StatementWindowRecord[],
     result: row.result as unknown as BankStatementReadRecord['result'],
+    aiSuggestions: (row.aiSuggestions ?? null) as unknown as BankStatementReadRecord['aiSuggestions'],
     expiresAt: row.expiresAt,
     version: row.version,
     createdAt: row.createdAt,

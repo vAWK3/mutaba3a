@@ -6,6 +6,8 @@ import type { BankStatementReadRecord, LedgerStore, StatementWindowRecord } from
 import { readStatement } from './read.js';
 import { statementThumbnailKey } from './retention.js';
 import { statementAccountKind } from '../payment-accounts/rules.js';
+import { statementAiStep, type StatementAiEvents } from './ai-step.js';
+import type { StatementAiModel } from './ai-model.js';
 
 /**
  * MUT-791: the statement read job. A statement is read two pages at a time (the OCR service's window): each run claims
@@ -53,6 +55,8 @@ export interface StatementReaderOptions {
   dispatcher: ReadDispatcher;
   logger: Logger;
   now: () => Date;
+  /** MUT-1361 (ADR-535): the AI step, once the rows are read. Absent or off: rules only. */
+  ai?: { model: StatementAiModel | null; flagOn: boolean; events?: StatementAiEvents };
 }
 
 /** Where a statement's file lives: under its profile's prefix, so deleting the profile empties it too. */
@@ -139,7 +143,9 @@ export function createStatementReader(options: StatementReaderOptions): Statemen
       // MUT-1472 (ADR-482): a live account of the reading's kind with its last 4 digits is the statement's account.
       const kind = statementAccountKind(reading.kind);
       const account = kind && reading.accountTail ? await scrubbed('store_failed', () => store.paymentAccounts.findByTail(record.organizationId, kind, reading.accountTail!)) : null;
-      const saved = await scrubbed('store_failed', () => reads.finish(record.id, record.version, { status: 'DONE', result: reading, pagesDone, pagesTotal, paymentAccountId: account?.id ?? null }, now()));
+      // MUT-1361: never fails the read; any failure is today's rules-only read.
+      const aiSuggestions = options.ai ? await statementAiStep({ store, logger, ...options.ai }, record, reading, at) : null;
+      const saved = await scrubbed('store_failed', () => reads.finish(record.id, record.version, { status: 'DONE', result: reading, pagesDone, pagesTotal, paymentAccountId: account?.id ?? null, aiSuggestions }, now()));
       return done(saved === 'saved' ? 'done' : 'none', { pages: pagesDone, rows: reading.transactions.length, unreadable: reading.unreadable.length, undecided: reading.undecided?.length ?? 0, engine });
     } catch (err) {
       const failure = err instanceof OcrReadError ? err : new OcrReadError('unavailable');

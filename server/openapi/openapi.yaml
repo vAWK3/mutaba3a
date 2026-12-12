@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.407.0-mut1826
+  version: 1.410.0-mut1361
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -23130,6 +23130,18 @@ components:
         statementMonth:
           type: string
           description: "For `dup`: YYYY-MM of the statement the row was taken from."
+        vendor:
+          type: string
+          description: "MUT-1361 (ADR-535): the vendor’s clean name, read by AI from the bank text; Confirm writes it as the expense’s vendor unless the person wrote their own text. Since 1.410.0-mut1361."
+        ai:
+          type: array
+          items:
+            type: string
+            enum:
+              - vendor
+              - category
+              - link
+          description: "MUT-1361 (ADR-535): the fields of this suggestion AI chose (show them marked for checking). Absent: none. Since 1.410.0-mut1361."
       required:
         - choice
         - reason

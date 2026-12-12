@@ -7983,7 +7983,7 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly statementConfirmMap = new Map<string, StatementConfirmRecord>();
 
   private statementReadCopy(r: BankStatementReadRecord): BankStatementReadRecord {
-    return { ...r, windows: structuredClone(r.windows), result: r.result ? structuredClone(r.result) : null };
+    return { ...r, windows: structuredClone(r.windows), result: r.result ? structuredClone(r.result) : null, aiSuggestions: r.aiSuggestions ? structuredClone(r.aiSuggestions) : null };
   }
 
   readonly bankStatementReads: BankStatementReadRepository = {
@@ -8169,7 +8169,7 @@ export class MemoryLedgerStore implements LedgerStore {
       Object.assign(r, {
         status: outcome.status, result: outcome.status === 'DONE' ? structuredClone(outcome.result) : null, failReason: outcome.status === 'FAILED' ? outcome.failReason : null,
         windows: [], leaseUntil: null, version: r.version + 1, updatedAt: at,
-        ...(outcome.status === 'DONE' ? { pagesDone: outcome.pagesDone, pagesTotal: outcome.pagesTotal, paymentAccountId: outcome.paymentAccountId ?? null, ...memorySummary(outcome.result) } : {}),
+        ...(outcome.status === 'DONE' ? { pagesDone: outcome.pagesDone, pagesTotal: outcome.pagesTotal, paymentAccountId: outcome.paymentAccountId ?? null, aiSuggestions: outcome.aiSuggestions ? structuredClone(outcome.aiSuggestions) : null, ...memorySummary(outcome.result) } : {}),
       });
       return 'saved';
     },

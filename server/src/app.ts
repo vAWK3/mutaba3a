@@ -244,6 +244,8 @@ import type { RenderInWorker } from './receipts/thumbnails/sandbox.js';
 import { createReceiptAiReader } from './receipts/ai/ai-reader.js';
 import type { ReceiptAiModel } from './receipts/ai/model.js';
 import type { ReceiptAiEvents } from './receipts/ai/telemetry.js';
+import { loggedStatementAiEvents, type StatementAiEvents } from './bank-statements/ai-step.js';
+import type { StatementAiModel } from './bank-statements/ai-model.js';
 import { loggedCardTrialMailEvents, loggedTrialEvents, type CardTrialMailEvents, type TrialEvents } from './billing/trial-events.js';
 import { sendCardTrialCharged } from './billing/card-trial-mail.js';
 import type { OcrClient } from './receipts/ocr-client.js';
@@ -477,6 +479,11 @@ export interface AppDependencies {
    * absent = the /v1/bank-statements routes are not mounted. The job checks the same OIDC token as the receipt read's.
    */
   bankStatements?: { dispatcher: ReadDispatcher } | null;
+  /**
+   * MUT-1361 (STATEMENT_AI, ADR-535): the statement read's AI step. Runs only with `receiptAi` on too (the receipts'
+   * opt-in, plan and cap gate it). Absent or null = rules only. `events`: where `statement_ai_read` goes (absent = a log line).
+   */
+  statementAi?: { model: StatementAiModel; events?: StatementAiEvents } | null;
   /**
    * MUT-507 (INVOICE_INBOX, ADR-448): the invoice inbox, read on the receipts' OCR service (`receiptReading.ocr`) and
    * scheduled by its own `dispatcher` (an InlineDispatcher is bound to the reader here). Needs `receiptReading` and
@@ -817,7 +824,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.407.0-mut1826';
+export const API_VERSION = '1.410.0-mut1361';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1485,7 +1492,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   );
   // MUT-791: statements, read on the same OCR service; hosted only (outside PORTAL_ROUTES), and only where turned on.
   if (deps.bankStatements && deps.receiptReading && deps.attachments) {
-    const statementReader = createStatementReader({ store: deps.store, storage: deps.attachments, ocr: deps.receiptReading.ocr, dispatcher: deps.bankStatements.dispatcher, logger: deps.logger, now });
+    const statementAi = deps.statementAi ? { model: deps.statementAi.model, flagOn: deps.receiptAi === true, events: deps.statementAi.events ?? loggedStatementAiEvents(deps.logger) } : null;
+    const statementReader = createStatementReader({ store: deps.store, storage: deps.attachments, ocr: deps.receiptReading.ocr, dispatcher: deps.bankStatements.dispatcher, logger: deps.logger, now, ...(statementAi ? { ai: statementAi } : {}) });
     if (deps.bankStatements.dispatcher instanceof InlineDispatcher) deps.bankStatements.dispatcher.bind((id) => statementReader.readOne(id));
     app.route('/', bankStatementRoutes(store, { storage: deps.attachments, reader: statementReader, verifier: deps.receiptReadVerifier ?? null, logger: deps.logger, render: deps.receiptThumbnails?.render ?? null }));
   }

@@ -77,7 +77,8 @@ export const DETAIL_VOCABULARY: Readonly<Record<UsageKind, readonly string[] | n
   MCP_TOOL_CALL: null,
   MAIL_SENT: null,
   // MUT-1013: FILL = an AI read for empty fields; RECHECK = one for a low-confidence total (it may fill too).
-  AI_READ: ['FILL', 'RECHECK'],
+  // MUT-1361: STATEMENT = one statement's rows, read once (ADR-535).
+  AI_READ: ['FILL', 'RECHECK', 'STATEMENT'],
   AI_CATEGORY: null,
   // MUT-1072: MANUAL = forwarded by the person; AUTO = a Gmail filter forward (MUT-1088).
   EMAIL_RECEIPT: ['MANUAL', 'AUTO'],

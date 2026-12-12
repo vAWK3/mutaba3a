@@ -39,6 +39,7 @@ import type { DocumentEvent } from '../issuing/document-events.js';
 import type { UsageDoor, UsageKind, UsageMeter, UsagePlan } from '../usage/kinds.js';
 import type { StatusClass } from '../usage/route-buckets.js';
 import type { StatementReading, StatementWindow } from '../bank-statements/types.js';
+import type { StatementAiSuggestions } from '../bank-statements/ai.js';
 import type { SenderDisabledReason, SenderStatus } from '../receipt-email/senders.js';
 import type { OwnerInviteRefusal, UnusableReason } from '../co-owner-invites.js';
 import type { Confidence, Finding, FindingAction, FindingRefs, FindingStatus, Rule, RunCounts, RunStatus, RunTrigger } from '../books-check/types.js';
@@ -9229,6 +9230,8 @@ export interface BankStatementReadRecord {
   confirmedAt?: Date | null;
   /** MUT-1472 (ADR-482): the card or bank account this statement is from. Optional: absent reads null. */
   paymentAccountId?: string | null;
+  /** MUT-1361 (ADR-535): the AI step's answer for the upload's profile, kept with the read. Optional: absent reads null. */
+  aiSuggestions?: StatementAiSuggestions | null;
 }
 
 /** A window as stored: the OCR lines, with the page each was read on. */
@@ -9254,7 +9257,7 @@ export type CreateBankStatementReadResult =
 export type BankStatementReadClaim = { kind: 'claimed'; record: BankStatementReadRecord } | { kind: 'busy' } | { kind: 'none' };
 
 /** MUT-1472: `paymentAccountId` is the live account whose kind and last 4 digits the reading names (job.ts), or absent. */
-export type FinishStatementReadOutcome = { status: 'DONE'; result: StatementReading; pagesDone: number; pagesTotal: number; paymentAccountId?: string | null } | { status: 'FAILED'; failReason: string };
+export type FinishStatementReadOutcome = { status: 'DONE'; result: StatementReading; pagesDone: number; pagesTotal: number; paymentAccountId?: string | null; aiSuggestions?: StatementAiSuggestions | null } | { status: 'FAILED'; failReason: string };
 
 /** MUT-792: what a person chose for one statement row. */
 export type StatementChoice = 'EXPENSE' | 'INCOME' | 'LINK' | 'SKIP';
