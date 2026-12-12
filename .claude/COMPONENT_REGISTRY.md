@@ -3016,3 +3016,6 @@ Tests: `src/lib/pricing/__tests__/plans.test.ts`, `src/pages/landing/__tests__/P
 
 ## OfficeWriterLine, clientBookProfile, ClientBookCustomers, EditCustomerDrawer (MUT-1777, epic MUT-1368)
 `components/OfficeWriterLine.tsx` (the «Added by / Edited by ‹office› · date» line in drawers and the customer page; `officeView` reads every office row as Added), `pages/client-books/clientBookProfile.ts` (a synthetic `HostedProfile` for a client's book so the normal drawers run on it), `ClientBookCustomers.tsx` + `EditCustomerDrawer.tsx` (the client's customers in the book). Reuse them for any office-writes surface.
+
+## VendorSuggestionChips, vendorPick, useVendorChips (MUT-1031, epic MUT-1027)
+`hosted/components/expenseForm/VendorSuggestionChips.tsx` (up to three vendor chips under the empty Vendor input: roving tabindex, `aria-pressed` lit chip, order frozen under pointer or focus, 180 px names), `hosted/lib/vendorPick.ts` (pure fills and undo of one vendor pick), `hosted/data/expenseQueries.ts` `useVendorChips` (800 ms cutoff) and `useVendorSuggestions(…, context)`, `hosted/analytics/vendorSuggestions.ts`. `EntityTypeahead` options take `trailing`, the input an `onFocus`; `ExpenseFormFields` takes `categoryAddon`. Turned on by `HostedExpenseFields vendorSuggestions` (the drawer's new expense only).

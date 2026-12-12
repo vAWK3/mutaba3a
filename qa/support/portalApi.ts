@@ -613,7 +613,7 @@ export interface FakeApiSeed {
   /** MUT-1409 (CLIENT_IDENTITY on): each profile's tax identity as seeded (qa/support/identityStub.ts); {} = on, nothing answered yet. */
   identity?: Record<string, Partial<StubIdentity>>;
   /** MUT-260: vendors already saved on the profile (as earlier expenses would have), with their last category. */
-  vendors?: { name: string; categoryId?: string; currency?: string; vat?: VendorVatStub }[];
+  vendors?: { name: string; categoryId?: string; currency?: string; vat?: VendorVatStub; usual?: { amount: string; currency: string } }[];
   /**
    * MUT-561: each owned profile's accountants (MUT-559), which turns accountant access on (/v1/me carries `clients`).
    * Absent: the server has ACCOUNTANT_ACCESS off, so /v1/me has no `clients` and every …/accountants call answers 404.
@@ -1096,7 +1096,7 @@ export class FakeApi {
   private readonly expenses;
   private readonly expenseMoveChanges;
   /** MUT-254 (A18): vendors as the server saves them, matched on a minimal exact key (case and spacing only). */
-  private readonly vendors: { id: string; name: string; keys: Set<string>; lastCategoryId: string | null; lastCurrency: string | null; lastVat: VendorVatStub | null; lastUsed: number }[] = [];
+  private readonly vendors: { id: string; name: string; keys: Set<string>; lastCategoryId: string | null; lastCurrency: string | null; lastVat: VendorVatStub | null; lastUsed: number; usual?: { amount: string; currency: string } }[] = [];
   private readonly conversions;
   /** MUT-665: live statement links as the server keeps them: one live link per client and currency; the token is the id's. */
   readonly statementLinks: StubStatementLink[] = [];
@@ -1333,7 +1333,11 @@ export class FakeApi {
     this.due = { items: [...(seed.documentsDue ?? [])], marked: [] };
     this.invoiceSplit = seed.invoiceSplit ?? null;
     this.shareLinks = seed.shareLinks ? new Map(Object.entries(seed.shareLinks).map(([id, links]) => [id, [...links]])) : null;
-    for (const v of seed.vendors ?? []) this.linkVendor(v.name, v.categoryId ?? null, { currency: v.currency, vat: v.vat ?? null });
+    for (const v of seed.vendors ?? []) {
+      this.linkVendor(v.name, v.categoryId ?? null, { currency: v.currency, vat: v.vat ?? null });
+      // MUT-1031: a vendor's usual amount, as GET /v1/vendors reports it when stable.
+      if (v.usual) this.vendors.find((x) => x.name === v.name.trim())!.usual = v.usual;
+    }
   }
 
   /** MUT-175: GET /v1/summaries/activity for the named profile (defaults: this month, by day). */
@@ -3575,14 +3579,21 @@ export class FakeApi {
     return { vendorId: vendor.id, currency: vendor.lastCurrency, vat: firm ? vendor.lastVat : null, categoryId: vendor.lastCategoryId };
   }
 
-  /** GET /v1/vendors: names containing the query (no fuzzy matching here), else the most recently used. */
+  /**
+   * GET /v1/vendors: names containing the query (no fuzzy matching here), else the most recently used. MUT-1031: with `on`,
+   * `amountMinor` or `currency` the answer says `ranking: context` (the order stays the recent one here) and each vendor
+   * carries its suggested category and usual amount; `limit` is honoured.
+   */
   private vendorAnswer(e: Logged) {
     const q = (e.query.get('q') ?? '').trim().toLowerCase();
+    const limit = Number(e.query.get('limit') ?? '50');
+    const ranked = ['on', 'amountMinor', 'currency'].some((k) => e.query.has(k));
     const items = this.vendors
       .filter((v) => !q || v.name.toLowerCase().includes(q))
       .sort((a, b) => b.lastUsed - a.lastUsed)
-      .map((v) => ({ id: v.id, name: v.name, matchedName: v.name, exact: v.keys.has(q.replace(/\s+/g, ' ')), registrationNo: null, phone: null, email: null, lastCategoryId: v.lastCategoryId, lastCurrency: v.lastCurrency, lastVat: v.lastVat }));
-    return json({ items });
+      .slice(0, limit)
+      .map((v) => ({ id: v.id, name: v.name, matchedName: v.name, exact: v.keys.has(q.replace(/\s+/g, ' ')), registrationNo: null, phone: null, email: null, lastCategoryId: v.lastCategoryId, lastCurrency: v.lastCurrency, lastVat: v.lastVat, suggestedCategoryId: v.lastCategoryId, usualAmount: v.usual ? { amount: v.usual.amount, amountMinor: v.usual.amount.replace('.', ''), currency: v.usual.currency } : null }));
+    return json({ items, ranking: ranked ? 'context' : 'recent' });
   }
 
   private paymentAccountAnswer(e: Logged, id?: string) {

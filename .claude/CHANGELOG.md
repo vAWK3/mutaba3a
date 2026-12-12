@@ -1,3 +1,15 @@
+## 2026-12-12 — Portal: vendor chips in the Record expense drawer (MUT-1031, epic MUT-1027, ADR-525)
+- Why: pick A, refined and approved by Basel 2026-12-12 (`designs/mut-1027/ux.md` §9): the regular bills take one tap.
+- `VendorSuggestionChips` (up to 3 under the empty Vendor input, new expense only, signed in and signed out): usual amount while Amount is empty, one click fills only empty, untouched fields (category, currency, VAT on a business profile, amount), the lit chip undoes exactly that; one Tab stop with arrows in reading direction, order frozen while hovered, focused or pressed, names cut at 180 px with the full name as title. `useVendorChips` (`data/expenseQueries.ts`): the first answer must land within 800 ms of the drawer opening, else no chips now or later (a failure the same); a new amount re-ranks.
+- `lib/vendorPick.ts` (pure): `vendorPickFills`, `undoVendorAccept`, `autofillWords`. The usual amount brings its own currency and never replaces a typed amount or a chosen currency. The typeahead pick (`VendorPicker`) uses the same fills; with nothing typed it also fills the usual amount. Its empty-box list is ranked for the entry (date, amount) and its rows carry the category and usual amount (`EntityTypeahead` gains `trailing` and `onFocus`).
+- The vendor's category as one chip under Category (`ExpenseFormFields.categoryAddon`) when a known vendor is set and Category is empty.
+- Events (contract 2.115.0): `suggestion_shown {place: expense_drawer, count, mode}` once per opening (chips, else the opened list), `suggestion_accepted {rank, field: vendor|category}`, `expense_recorded.payee_source` (suggestion | picked | typed | none). Never sent signed out (ADR-024). `analytics/vendorSuggestions.ts`.
+- Motion (moments pass): chips fade in over `--duration-fade`, press scale from tokens, `.hp-autofill-scope[data-autofill]` is now a word list (category, amount, currency, vat).
+- i18n `hosted.expenses.drawer.vendorChip`, `vendorChipAmount`, `vendorChips` (accessible names only; ar, en, he). No visible new copy.
+- Deviation: the chips are not hidden while the typeahead list is open; the list covers them (no layout change).
+- QA: `portal.expenses.vendor-suggestions` in `qa/features/portal/expenses.yaml`, spec in `qa/specs/portal/expenses.spec.ts`; `qa/support/portalApi.ts` vendors answer `ranking`, `suggestedCategoryId`, `usualAmount`.
+- Tests: `vendorPick.test.ts`, `VendorSuggestionChips.test.tsx`, `ExpenseDrawerVendorChips.test.tsx` (800 ms cutoff, failure, fill, undo, payee_source, category chip), `vendorSuggestions.test.ts`; `VendorPicker` and `ExpenseDrawer` tests updated for the new `onPick` info and `payee_source`.
+
 # CHANGELOG.md — Change History
 
 > **Purpose**: Track all significant changes to the codebase.

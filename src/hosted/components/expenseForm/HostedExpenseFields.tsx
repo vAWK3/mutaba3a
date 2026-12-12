@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Controller, useWatch } from 'react-hook-form';
 import { ExpenseFormFields, type ExpenseFormHintField } from '../../../components/expenses/ExpenseFormFields';
 import { useLanguage } from '../../../lib/i18n/core';
@@ -7,7 +7,12 @@ import { moneyDateCeiling, todayInZone, todayLocalISO } from '../../format/dates
 import { ClientPicker } from '../ClientPicker';
 import { ProjectPicker } from '../ProjectPicker';
 import { VendorPicker } from '../VendorPicker';
-import { vendorDefaultFills } from '../../lib/vendorDefaults';
+import { autofillWords, offeredCategoryId, undoVendorAccept, vendorPickFills, type VendorAccept, type VendorPickFills } from '../../lib/vendorPick';
+import { useVendorChips } from '../../data/expenseQueries';
+import { decimalToMinorString } from '../../format/minor';
+import { modeOfRanking, trackSuggestionAccepted, trackSuggestionShown, type SuggestionMode } from '../../analytics/vendorSuggestions';
+import { VendorSuggestionChips } from './VendorSuggestionChips';
+import type { Currency, VendorSuggestion } from '../../api/client';
 import { effectiveDueOn, type PaidFormValue } from '../../data/paidHow';
 import { termDaysOf } from '../../data/billRules';
 import { useOptionalProfile } from '../../session/me';
@@ -60,30 +65,137 @@ export interface HostedExpenseFieldsProps {
    * (`onUnpaid`).
    */
   paidHow?: { unpaidOffered: boolean; onUnpaid?: () => void; hint?: string; surface?: 'expense' | 'review' };
+  /**
+   * MUT-1031 (ADR-525): suggest vendors for this entry: up to three chips under the empty Vendor input, the vendor's category
+   * as a chip under Category, and a ranked list on focus. On for the drawer's new expense only; the receipt review and an
+   * edit leave it off, and nothing changes there.
+   */
+  vendorSuggestions?: boolean;
 }
+
+/** The amount typed so far, as the API's minor units; undefined while empty or not a valid amount. */
+function amountMinorOf(amount: string, currency: string): string | undefined {
+  const minor = amount ? decimalToMinorString(amount, currency as Currency) : null;
+  return minor ?? undefined;
+}
+
+/** A value that follows `value` after `ms` of quiet (the amount while typing). */
+function useSettled<T>(value: T, ms: number): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), ms);
+    return () => clearTimeout(timer);
+  }, [value, ms]);
+  return settled;
+}
+
+const AMOUNT_SETTLE_MS = 300;
 
 /** MUT-303: the values a vendor's defaults put in the form, so they can be said and later replaced. */
 export type VendorFilled = { currency?: string; vatTreatment?: string; categoryId?: string };
 
-export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddClient = false, readOnly = false, idPrefix = 'hosted-expense', hints, firm = false, allocationNumberNeeded = false, prefillDefaults = false, readFields, vendorFilled: keptFilled, onVendorFill, paidHow }: HostedExpenseFieldsProps) {
+export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddClient = false, readOnly = false, idPrefix = 'hosted-expense', hints, firm = false, allocationNumberNeeded = false, prefillDefaults = false, readFields, vendorFilled: keptFilled, onVendorFill, paidHow, vendorSuggestions = false }: HostedExpenseFieldsProps) {
   const { t } = useLanguage();
-  const { form, categories, labels, clientFlash, picks, unpaid } = expenseForm;
+  const { form, categories, labels, clientFlash, picks, unpaid, vendorOrigin } = expenseForm;
   const profile = useOptionalProfile();
   const termDays = termDaysOf(profile ?? {});
   // MUT-1473: the vendor picked from the saved ones; its last payment answers "As last time".
   const [pickedVendorId, setPickedVendorId] = useState<string | null>(null);
   const lastPayment = useVendorLastPayment(profileId, pickedVendorId).data;
   const { control, formState, getValues, setValue, getFieldState } = form;
-  const [selectedClientId, selectedCurrency, allocationNumber, occurredAt, paidWith, paymentAccountId] = useWatch({ control, name: ['clientId', 'currency', 'allocationNumber', 'occurredAt', 'paidWith', 'paymentAccountId'] });
+  const [selectedClientId, selectedCurrency, allocationNumber, occurredAt, paidWith, paymentAccountId, amountValue, vendorValue, categoryValue] = useWatch({ control, name: ['clientId', 'currency', 'allocationNumber', 'occurredAt', 'paidWith', 'paymentAccountId', 'amount', 'vendor', 'categoryId'] });
   // MUT-303: what a picked vendor filled, for the "from this vendor" line while the field still holds it.
   const [ownFilled, setOwnFilled] = useState<VendorFilled>({});
   const vendorFilled = keptFilled ?? ownFilled;
   const recordFill = (fills: VendorFilled) => (onVendorFill ? onVendorFill(fills) : setOwnFilled((prev) => ({ ...prev, ...fills })));
   const { vendor: vendorHint, allocationNumber: allocationHint, vat: vatHint, ...fieldHints } = hints ?? {};
-  const changed = (name: 'currency' | 'vatTreatment' | 'vatRate') => {
+  const changed = (name: 'currency' | 'vatTreatment' | 'vatRate' | 'amount') => {
     const state = getFieldState(name);
     return state.isDirty || state.isTouched;
   };
+
+  // MUT-1031: the suggestions. `suggest` is the drawer's new expense; chips are asked for only while Vendor is empty.
+  const suggest = vendorSuggestions && !readOnly;
+  const vendorText = (vendorValue ?? '').trim();
+  const settledAmount = useSettled(amountValue ?? '', AMOUNT_SETTLE_MS);
+  const context = {
+    on: /^\d{4}-\d{2}-\d{2}$/.test(occurredAt ?? '') ? occurredAt : todayLocalISO(),
+    amountMinor: amountMinorOf(settledAmount, selectedCurrency),
+    currency: settledAmount ? (selectedCurrency as Currency) : undefined,
+  };
+  const chips = useVendorChips(profileId, context, suggest && vendorText === '');
+  const [accept, setAccept] = useState<VendorAccept | null>(null);
+  const [autofill, setAutofill] = useState('');
+  const [pickedVendor, setPickedVendor] = useState<VendorSuggestion | null>(null);
+  const activeAccept = accept && accept.name === vendorText ? accept : null;
+  const shownCounted = useRef(false);
+  const countShown = (count: number, mode: SuggestionMode) => {
+    if (shownCounted.current) return;
+    shownCounted.current = true;
+    trackSuggestionShown(count, mode);
+  };
+  const chipsReady = chips.status === 'ready' && chips.items.length > 0;
+  const chipCount = chips.status === 'ready' ? chips.items.length : 0;
+  const chipMode = chips.status === 'ready' ? modeOfRanking(chips.ranking) : 'recent';
+  useEffect(() => {
+    if (suggest && chipsReady) countShown(chipCount, chipMode);
+  }, [suggest, chipsReady, chipCount, chipMode]);
+
+  /** Puts a vendor's defaults in the form (only into empty, untouched fields) and says what it filled. */
+  const applyVendorPick = (vendor: VendorSuggestion, withAmount: boolean): VendorPickFills => {
+    const values = getValues();
+    // A VAT the last picked vendor filled is this pick's to replace (review #9), as on the phone.
+    const vendorsVat = vendorFilled.vatTreatment !== undefined && values.vatTreatment === vendorFilled.vatTreatment;
+    const fills = vendorPickFills({
+      vendor,
+      categories: categories ?? [],
+      values: { ...values, vatTreatment: vendorsVat ? '' : values.vatTreatment },
+      locked: { currency: !!readFields?.currency || changed('currency'), vat: !!readFields?.vat || changed('vatTreatment') || changed('vatRate'), amount: changed('amount') },
+      firm,
+      prefillDefaults,
+      withAmount,
+    });
+    // The category is the person's to change later, so it is dirty; the rest are not, so a later receipt reading may replace them (MUT-303).
+    if (fills.categoryId) setValue('categoryId', fills.categoryId, { shouldDirty: true });
+    if (fills.currency) setValue('currency', fills.currency);
+    if (fills.amount) setValue('amount', fills.amount);
+    if (fills.vatTreatment) {
+      setValue('vatTreatment', fills.vatTreatment);
+      setValue('vatRate', fills.vatRate ?? '');
+    }
+    if (fills.currency || fills.vatTreatment) recordFill({ ...(fills.currency ? { currency: fills.currency } : {}), ...(fills.vatTreatment ? { vatTreatment: fills.vatTreatment } : {}) });
+    return fills;
+  };
+  const putBack = (back: VendorPickFills) => {
+    for (const [name, value] of Object.entries(back)) setValue(name as keyof VendorPickFills, value as never);
+  };
+  const acceptChip = (vendor: VendorSuggestion, rank: number) => {
+    // Another chip while one is lit: the lit one's fills go back first.
+    if (activeAccept) putBack(undoVendorAccept(activeAccept, getValues()));
+    const previousCurrency = getValues('currency');
+    setPickedVendorId(vendor.id);
+    setPickedVendor(vendor);
+    const filled = applyVendorPick(vendor, true);
+    setValue('vendor', vendor.name, { shouldDirty: true });
+    setAccept({ vendorId: vendor.id, name: vendor.name, filled, previousCurrency });
+    setAutofill(autofillWords(filled));
+    vendorOrigin.current = { source: 'suggestion', name: vendor.name };
+    trackSuggestionAccepted(rank, 'vendor');
+  };
+  const undoChip = () => {
+    if (!activeAccept) return;
+    putBack(undoVendorAccept(activeAccept, getValues()));
+    setValue('vendor', '', { shouldDirty: true });
+    setAccept(null);
+    setAutofill('');
+    setPickedVendorId(null);
+    setPickedVendor(null);
+    vendorOrigin.current = null;
+  };
+  // The vendor's category as one chip under Category, when a known vendor is set and the category is still empty.
+  const knownVendor = [pickedVendor, ...(chips.status === 'ready' ? chips.items : [])].find((v) => v && v.name === vendorText) ?? null;
+  const categoryOffer = suggest && !categoryValue && knownVendor ? offeredCategoryId(knownVendor, categories ?? []) : null;
+  const categoryOfferName = categoryOffer ? (categories?.find((c) => c.id === categoryOffer)?.name ?? '') : '';
 
   // MUT-1420 (D8): the vendor's last answer is pre-selected, only from that evidence and only into an untouched row; saved
   // with the person's own Save.
@@ -96,6 +208,7 @@ export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddCl
 
   return (
     <>
+      <div className="hp-autofill-scope hp-autofill-fields" data-autofill={autofill || undefined}>
       <ExpenseFormFields
         control={control}
         dateMax={moneyDateCeiling(timezone ? todayInZone(timezone) : todayLocalISO())}
@@ -105,6 +218,23 @@ export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddCl
         amountInputMode="decimalText"
         labels={labels}
         hints={fieldHints}
+        categoryAddon={
+          categoryOffer ? (
+            <button
+              type="button"
+              className="hp-vendor-chip hp-vendor-category-chip"
+              title={t('hosted.expenses.drawer.vendorChip', { name: categoryOfferName })}
+              aria-label={t('hosted.expenses.drawer.vendorChip', { name: categoryOfferName })}
+              onClick={() => {
+                setValue('categoryId', categoryOffer, { shouldDirty: true });
+                setAutofill('category');
+                trackSuggestionAccepted(1, 'category');
+              }}
+            >
+              <bdi className="hp-vendor-chip-name">{categoryOfferName}</bdi>
+            </button>
+          ) : undefined
+        }
         vendorField={
           <>
             <label className="form-label" htmlFor={`${idPrefix}-vendor`}>
@@ -121,29 +251,19 @@ export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddCl
                     value={field.value ?? ''}
                     onChange={field.onChange}
                     onBlur={field.onBlur}
-                    onPick={(vendor) => {
+                    context={suggest ? context : undefined}
+                    categories={categories}
+                    onListShown={suggest ? countShown : undefined}
+                    onPick={(vendor, info) => {
                       setPickedVendorId(vendor.id);
-                      // The vendor's last category, only into an empty field and never an archived one (MUT-254).
-                      const category = categories?.find((c) => c.id === vendor.lastCategoryId);
-                      if (!getValues('categoryId') && category && !category.archived) setValue('categoryId', category.id, { shouldDirty: true });
-                      if (!prefillDefaults) return;
-                      // MUT-303: its last currency and VAT, only into fields nothing read or changed (not dirtied, so a
-                      // later receipt reading may still replace them).
-                      // A VAT the last picked vendor filled is this pick's to replace (review #9), as on the phone.
-                      const values = getValues();
-                      const vendorsVat = vendorFilled.vatTreatment !== undefined && values.vatTreatment === vendorFilled.vatTreatment;
-                      const fills = vendorDefaultFills(
-                        { currency: vendor.lastCurrency, vat: vendor.lastVat },
-                        { ...values, vatTreatment: vendorsVat ? '' : values.vatTreatment },
-                        { currency: !!readFields?.currency || changed('currency'), vat: !!readFields?.vat || changed('vatTreatment') || changed('vatRate') },
-                        firm,
-                      );
-                      if (fills.currency) setValue('currency', fills.currency);
-                      if (fills.vatTreatment) {
-                        setValue('vatTreatment', fills.vatTreatment);
-                        setValue('vatRate', fills.vatRate ?? '');
-                      }
-                      if (fills.currency || fills.vatTreatment) recordFill(fills);
+                      setPickedVendor(vendor);
+                      // Nothing typed before the pick: a suggestion taken from the ranked list, with its usual amount (MUT-1031).
+                      const fromList = suggest && !info.typed;
+                      const filled = applyVendorPick(vendor, fromList);
+                      setAccept(null);
+                      setAutofill(autofillWords(filled));
+                      vendorOrigin.current = { source: fromList ? 'suggestion' : 'picked', name: vendor.name };
+                      if (fromList) trackSuggestionAccepted(info.rank, 'vendor');
                     }}
                     placeholder={t('hosted.expenses.drawer.vendorPlaceholder')}
                     disabled={readOnly}
@@ -151,6 +271,9 @@ export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddCl
                 )}
               />
             </div>
+            {suggest && chips.status === 'ready' && (vendorText === '' || activeAccept) && chips.items.length > 0 && (
+              <VendorSuggestionChips items={chips.items} activeId={activeAccept?.vendorId ?? null} showAmounts={(amountValue ?? '') === ''} onAccept={acceptChip} onUndo={undoChip} />
+            )}
             {vendorHint && (
               <p className="form-hint" data-hint-for="vendor">
                 {vendorHint}
@@ -208,6 +331,7 @@ export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddCl
           </>
         }
       />
+      </div>
       {paidHow && (
         <PaidHowRow
           idPrefix={idPrefix}

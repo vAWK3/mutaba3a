@@ -6405,3 +6405,5 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `src/hosted/local/__tests__/vendors-ranking.local.test.ts`: same ranking signed out through `createLocalApp`.
 - `scripts/__tests__/analytics-taxonomy.test.ts`: contract 2.115.0 pinned, new events' emitters.
 
+## Vendor chips in the Record expense drawer (MUT-1031, 2026-12-12)
+Unit: `vendorPick.test.ts` (fills only empty and untouched, usual amount with its currency, undo exact), `VendorSuggestionChips.test.tsx` (names, roving focus LTR and RTL, frozen order), `vendorSuggestions.test.ts` (events, nothing signed out, payee_source). Integration: `ExpenseDrawerVendorChips.test.tsx` (800 ms cutoff, failure, fill, undo, category chip, payee_source). QA: `portal.expenses.vendor-suggestions`; `vendor-typeahead` stays green.

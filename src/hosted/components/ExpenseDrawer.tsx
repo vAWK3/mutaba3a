@@ -22,6 +22,7 @@ import { ApiError, apiErrorReason, type CreateExpenseRequest, type Currency, typ
 import { HOSTED_CURRENCIES } from '../format/currencies';
 import { BrandLoader } from '../../components/brand/BrandLoader';
 import { trackPortal } from '../analytics/portalAnalytics';
+import { payeeSourceOf } from '../analytics/vendorSuggestions';
 import { InGroupsLine } from './groups/InGroupsLine';
 import { createExpenseBody, updateExpenseAllocationNumber, updateExpenseMoney, updateExpenseVat, useHostedExpenseForm, vatValuesOf, type HostedExpenseFormValues } from './expenseForm/useHostedExpenseForm';
 import { HostedExpenseFields } from './expenseForm/HostedExpenseFields';
@@ -123,7 +124,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
 
   // MUT-319: a new expense opens in the profile's currency; an edit refills from the expense, its own currency kept.
   const expenseForm = useHostedExpenseForm({ profileId, timezone, initialValues: mode === 'create' ? { currency: newExpenseCurrency(defaultCurrency) } : undefined });
-  const { form, categoriesLoading, errorLabels, picks, unpaid } = expenseForm;
+  const { form, categoriesLoading, errorLabels, picks, unpaid, vendorOrigin } = expenseForm;
   const { handleSubmit, reset, setError } = form;
   // Read while rendering, so react-hook-form tracks it (its formState is a proxy that only updates what was read).
   const { isDirty } = form.formState;
@@ -240,7 +241,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
           // MUT-1420: Not paid yet is a bill, not spend: no save confirmation to hold; the expense is made a bill at once.
           const created = await createMutation.mutateAsync({ body: { ...body, paidWith: undefined }, idempotencyKey: attempt.keyFor(body) });
           attempt.succeeded();
-          void trackPortal('expense_recorded', { currency: values.currency });
+          void trackPortal('expense_recorded', { currency: values.currency, payee_source: payeeSourceOf(values.vendor ?? '', vendorOrigin.current) });
           if (!(await toBill(created, values))) markSaved(created.id, true);
           close();
           return;
@@ -260,7 +261,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
         const created = held.value;
         attempt.succeeded();
         // Opt-in usage counts (MUT-155): a new expense only, its currency and nothing else
-        void trackPortal('expense_recorded', { currency: values.currency });
+        void trackPortal('expense_recorded', { currency: values.currency, payee_source: payeeSourceOf(values.vendor ?? '', vendorOrigin.current) });
         if (asked) void trackPortal('expense_paid_answered', { answer: paidAnswerEvent(values.paidWith ?? ''), source: 'manual' });
         if (queued.length > 0 && onCreated) {
           // MUT-491 (R3): the edit drawer opens on the new expense at once (no load), and its uploader sends the files.
@@ -434,7 +435,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
       {postedBy && existingExpense && <PostedByBillNote profileId={profileId} billId={postedBy.billId} vendor={existingExpense.vendor ?? existingExpense.title ?? ''} />}
       <form id="hosted-expense-form" onSubmit={picks.guard(handleSubmit(onSubmit))} noValidate>
         <ReadOnlyFields readOnly={locked}>
-          <HostedExpenseFields expenseForm={expenseForm} profileId={profileId} timezone={timezone} canAddClient={canAddClient} readOnly={locked} firm={firm} prefillDefaults={mode === 'create'} paidHow={asked && postedBy === null ? { unpaidOffered: canUnpaid } : undefined} />
+          <HostedExpenseFields expenseForm={expenseForm} profileId={profileId} timezone={timezone} canAddClient={canAddClient} readOnly={locked} firm={firm} prefillDefaults={mode === 'create'} vendorSuggestions={mode === 'create'} paidHow={asked && postedBy === null ? { unpaidOffered: canUnpaid } : undefined} />
         </ReadOnlyFields>
       </form>
       {mode === 'create' && onCreated && !readOnly && <QueuedReceipts files={queued} onChange={setQueued} />}

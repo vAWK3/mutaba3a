@@ -213,7 +213,7 @@ describe('Expense drawer with the save confirmation (MUT-628)', () => {
     await user.click(screen.getByTestId('save-moment-confirm'));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(posts).toHaveLength(1);
-    expect(trackPortal).toHaveBeenCalledWith('expense_recorded', { currency: expect.any(String) });
+    expect(trackPortal).toHaveBeenCalledWith('expense_recorded', { currency: expect.any(String), payee_source: 'none' });
     expect(trackSaveMoment).toHaveBeenCalledExactlyOnceWith('expense', 'confirmed');
   });
 
