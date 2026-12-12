@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in with MTB3A</title>
+<style>
+/* Mutaba3a Brand v2 tokens (src/styles/brand/mutaba3a.tokens.json, theme.css roles) */
+:root{
+  --bg:#FCF6ED; --surface:#FFFCF7; --surface-2:#F4F2FB; --surface-hover:#F7F1E8;
+  --text:#392F4B; --muted:#564E68; --border:#E6E2ED; --border-strong:#CFC9DA; --border-control:#A9A2B8;
+  --accent:#795DBA; --accent-solid:#5E439E; --accent-text:#5E439E; --on-accent:#FDF8F0;
+  --accent-subtle:#E0D7FF; --on-accent-subtle:#4D387E;
+  --success:#00513E; --success-subtle:#BAEBD4; --warning:#67450A; --warning-subtle:#F6E8B3;
+  --error:#742B35; --error-subtle:#FFCED5; --info:#4D387E; --info-subtle:#E0D7FF;
+  --ring1:#795DBA; --ring2:#2E8A6A; --ring3:#C0475A; --ring4:#B35A1F;
+  --focus:#866EC5; --overlay:rgba(57,47,75,.35);
+  --radius-sm:12px; --radius-md:14px; --radius-lg:18px; --radius-card:24px;
+  --shadow-3:0 12px 32px rgba(57,47,75,.14);
+  --font: "Thmanyah Sans", system-ui, -apple-system, "Segoe UI", "Noto Sans Arabic", "Noto Sans Hebrew", sans-serif;
+  --font-heading: "Thmanyah Serif Display", Georgia, "Noto Naskh Arabic", serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --ease-spring: cubic-bezier(.32,.72,0,1);
+}
+:root[data-theme="dark"]{
+  --bg:#221B2D; --surface:#2E273C; --surface-2:#3B334C; --surface-hover:#352D45;
+  --text:#F4EEE4; --muted:#BAB3C8; --border:#4B435A; --border-strong:#5D546E; --border-control:#7E7690;
+  --accent:#BCA9F7; --accent-solid:#C8B7FF; --accent-text:#C8B7FF; --on-accent:#2B1F3F;
+  --accent-subtle:#453A64; --on-accent-subtle:#DBCEFF;
+  --success:#A5E9CA; --success-subtle:#134E39; --warning:#F0DE99; --warning-subtle:#57451E;
+  --error:#FFC2CB; --error-subtle:#62313A; --info:#DBCEFF; --info-subtle:#453A64;
+  --ring1:#BCA9F7; --ring2:#62C49D; --ring3:#E58491; --ring4:#EEA471;
+  --focus:#B39EF2; --overlay:rgba(0,0,0,.5); --shadow-3:0 12px 32px rgba(0,0,0,.45);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:16px;line-height:1.45}
+button{font:inherit;color:inherit}
+.tool{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--border);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.tool h1{font-family:var(--font-heading);font-size:20px;margin:0 8px 0 0}
+.seg{display:inline-flex;border:1px solid var(--border-control);border-radius:999px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:6px 12px;min-height:36px;cursor:pointer;font-size:13px}
+.seg button[aria-pressed="true"]{background:var(--accent-subtle);color:var(--on-accent-subtle);font-weight:700}
+.lbl{font-size:13px;color:var(--muted);margin-inline-end:4px}
+.wrap{padding:16px;display:grid;grid-template-columns:260px 1fr;gap:16px}
+@media (max-width:1100px){.wrap{grid-template-columns:1fr}}
+.side{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:14px;align-self:start}
+.side h2{font-size:16px;margin:0 0 4px}
+.side p{font-size:13px;color:var(--muted);margin:4px 0 10px}
+.states{display:flex;flex-direction:column;gap:2px}
+.states button{text-align:start;border:0;background:transparent;border-radius:10px;padding:7px 10px;font-size:13px;cursor:pointer;min-height:34px}
+.states button[aria-current="true"]{background:var(--accent-subtle);color:var(--on-accent-subtle);font-weight:700}
+.states .grp{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:10px 10px 2px}
+.thesis{font-size:13px;border-top:1px solid var(--border);margin-top:12px;padding-top:10px}
+.thesis b{display:block;margin-top:6px}
+.stage{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.fcap{font-size:13px;color:var(--muted);margin:0 0 6px}
+/* frames */
+.desk{width:960px;max-width:100%;border:1px solid var(--border-strong);border-radius:14px;overflow:hidden;background:var(--bg);box-shadow:var(--shadow-3)}
+.chrome{height:34px;background:var(--surface-2);display:flex;align-items:center;gap:8px;padding:0 12px;font-size:12px;color:var(--muted);direction:ltr}
+.dots{display:flex;gap:5px}.dots i{width:10px;height:10px;border-radius:50%;background:var(--border-strong);display:block}
+.url{flex:1;background:var(--bg);border-radius:8px;padding:3px 10px;font-family:var(--font-mono);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.phone{width:375px;max-width:100%;height:740px;border:10px solid #15111c;border-radius:44px;overflow:hidden;background:var(--bg);display:flex;flex-direction:column;box-shadow:var(--shadow-3)}
+.sheetbar{background:var(--surface-2);font-size:12px;padding:30px 14px 8px;display:flex;align-items:center;gap:8px;color:var(--muted);border-bottom:1px solid var(--border)}
+.sheetbar .x{color:var(--accent-text);font-weight:700}
+.sheetbar .u{flex:1;text-align:center;font-family:var(--font-mono);font-size:11px;direction:ltr}
+.scr{flex:1;overflow:auto}
+/* portal sign-in layout */
+.signin{min-height:560px;display:flex;flex-direction:column}
+.phone .signin{min-height:100%}
+.top{display:flex;justify-content:flex-end;padding:12px 16px}
+.langpill{font-size:13px;border:1px solid var(--border);border-radius:999px;padding:4px 10px;color:var(--muted)}
+.body{flex:1;display:flex;flex-direction:column;align-items:center;padding:8px 16px 32px;gap:14px}
+.desk .body{flex-direction:row;align-items:flex-start;justify-content:center;gap:48px;padding-top:40px}
+.wordmark{font-family:var(--font-heading);font-weight:700;font-size:22px;letter-spacing:.02em;display:flex;align-items:center;gap:8px}
+.wordmark .ph-mark{width:26px;height:26px}
+.ctxpanel{width:300px;padding-top:8px}
+.ctxpanel .wordmark{margin-bottom:28px}
+.ctxpanel .bridge{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.ctxpanel .arrow{color:var(--muted);font-size:20px}
+[dir="rtl"] .ctxpanel .arrow{transform:scaleX(-1)}
+.ctxpanel h2{font-family:var(--font-heading);font-size:20px;margin:0 0 6px}
+.ctxpanel p{margin:0;color:var(--muted);font-size:13px}
+.card{width:100%;max-width:360px;background:var(--surface);border:1px solid var(--border-control);border-radius:var(--radius-card);padding:24px}
+.phone .card{padding:16px}
+.card h1{font-family:var(--font-heading);font-size:20px;margin:0 0 4px}
+.ctx{font-size:13px;color:var(--muted);margin:0 0 16px;display:flex;align-items:center;gap:6px}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:13px;margin-bottom:4px;font-weight:500}
+.input{width:100%;min-height:44px;border:1px solid var(--border-control);background:var(--surface-2);border-radius:var(--radius-sm);padding:10px 12px;color:var(--text);font-size:16px}
+.input.ltr{direction:ltr;text-align:left}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;border-radius:var(--radius-md);border:1px solid transparent;font-weight:700;cursor:pointer;padding:8px 14px;transition:transform .12s var(--ease-spring)}
+.btn:active{transform:scale(.96)}
+.btn-primary{background:var(--accent-solid);color:var(--on-accent)}
+.btn-secondary{background:var(--surface);border-color:var(--border-control);color:var(--text)}
+.btn+.btn{margin-top:10px}
+.linkbtn{background:none;border:0;color:var(--accent-text);cursor:pointer;padding:10px 0;min-height:44px;font-size:13px;text-decoration:underline}
+.divider{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;margin:12px 0}
+.divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--border)}
+.help{font-size:13px;color:var(--muted);text-align:center;margin:0}
+.banner{display:flex;gap:8px;border-radius:var(--radius-sm);padding:10px 12px;font-size:14px;margin-bottom:14px}
+.banner.err{background:var(--error-subtle);color:var(--error)}
+.banner.info{background:var(--info-subtle);color:var(--info)}
+.banner.warn{background:var(--warning-subtle);color:var(--warning)}
+.who{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--border);border-radius:var(--radius-md);margin-bottom:14px}
+.who .n{font-weight:700}
+.who .e{font-size:13px;color:var(--muted);direction:ltr;unicode-bidi:isolate}
+.avatar{width:40px;height:40px;border-radius:50%;background:var(--accent-subtle);color:var(--on-accent-subtle);display:grid;place-items:center;font-weight:700;flex:none}
+.rows{border:1px solid var(--border);border-radius:var(--radius-md);overflow:hidden;margin-bottom:12px}
+.row{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 12px;border:0;border-bottom:1px solid var(--border);background:var(--surface);cursor:pointer;text-align:start}
+.row:last-child{border-bottom:0}
+.row:hover{background:var(--surface-hover)}
+.row.focus{box-shadow:inset 0 0 0 2px var(--focus)}
+.row .t{flex:1;min-width:0}
+.row .nm{display:block;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .sb{display:block;font-size:13px;color:var(--muted)}
+.row .chev{color:var(--muted)}
+[dir="rtl"] .row .chev{transform:scaleX(-1);display:inline-block}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.pmark{width:36px;height:36px;border-radius:10px;background:var(--surface-2);display:grid;place-items:center;font-size:11px;font-weight:700;flex:none;color:var(--muted)}
+.ph{border:1.5px dashed var(--border-strong);border-radius:10px;display:grid;place-items:center;font-size:9px;line-height:1.1;color:var(--muted);text-align:center;padding:2px;flex:none;background:repeating-linear-gradient(45deg,transparent,transparent 5px,var(--surface-2) 5px,var(--surface-2) 6px)}
+.ph-app{width:44px;height:44px}
+.ph-sm{width:20px;height:20px;border-radius:6px;font-size:7px}
+.ph-mark{width:26px;height:26px;border-radius:50%}
+.ph-scene{width:120px;height:96px;margin:0 auto 12px}
+.spinner{width:28px;height:28px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite;margin:8px auto 12px}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spinner{animation:none}.btn{transition:none}}
+.center{text-align:center}
+.mut{color:var(--muted);font-size:13px}
+.otp{display:flex;gap:6px;direction:ltr;justify-content:center;margin:10px 0 14px}
+.otp span{width:40px;height:48px;border:1px solid var(--border-control);border-radius:10px;background:var(--surface-2);display:grid;place-items:center;font-family:var(--font-mono);font-size:20px}
+.pcard{display:flex;align-items:center;gap:12px;padding:12px;background:var(--surface-2);border-radius:var(--radius-md);margin-bottom:14px}
+.pcard .nm{font-weight:700}
+.pcard .sb{font-size:13px;color:var(--muted)}
+.pcard .chg{margin-inline-start:auto}
+/* app-side frame (alt C, entry) */
+.appside{border:2px dashed var(--border-strong);border-radius:18px;margin:16px;padding:18px;background:var(--surface)}
+.appside .tag{display:inline-block;font-size:11px;font-weight:700;background:var(--warning-subtle);color:var(--warning);border-radius:999px;padding:2px 8px;margin-bottom:10px}
+.appside h2{font-size:18px;margin:6px 0 12px}
+/* You › Connected apps */
+.youpage{display:flex;min-height:560px}
+.youlist{width:300px;border-inline-end:1px solid var(--border);padding:20px}
+.youlist h2{font-family:var(--font-heading);font-size:20px;margin:0 0 12px}
+.yrow{display:flex;justify-content:space-between;padding:12px;border-bottom:1px solid var(--border);font-size:14px}
+.yrow.cur{background:var(--accent-subtle);color:var(--on-accent-subtle);border-radius:10px;font-weight:700}
+.drawer{flex:1;display:flex;justify-content:flex-end;background:var(--overlay)}
+.drawer .pane{width:480px;max-width:100%;background:var(--surface);padding:20px;box-shadow:var(--shadow-3)}
+.phone .youpage{display:block;min-height:100%}
+.phone .youlist{display:none}
+.phone .drawer{background:none}
+.phone .drawer .pane{width:100%;box-shadow:none}
+.pane h2{font-size:16px;margin:0 0 14px;display:flex;justify-content:space-between}
+.arow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:12px 0;border-bottom:1px solid var(--border)}
+.arow .t{flex:1;min-width:180px}
+.arow .nm{font-weight:700}
+.arow .sb{font-size:13px;color:var(--muted)}
+.danger{color:var(--error)}
+.confirm{background:var(--surface-2);border-radius:12px;padding:12px;width:100%}
+.confirm .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
+.confirm .btn{width:auto;min-height:36px;margin:0}
+.btn-danger{background:var(--error);color:var(--surface)}
+.note{max-width:1260px;margin:0 16px 24px;font-size:13px;color:var(--muted)}
+.note b{color:var(--text)}
+bdi{unicode-bidi:isolate}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+(function(){
+"use strict";
+var st = { alt:"A", lang:"en", theme:"light", app:"malafat", state:"signedOut", confirm:false };
+try { var saved = JSON.parse(localStorage.getItem("mut1784-wf")||"null"); if (saved) { st.alt=saved.alt||"A"; st.lang=saved.lang||"en"; st.theme=saved.theme||"light"; } } catch(e) {}
+
+var PEOPLE = { name:"Basel Sader", first:"Basel", email:"basel@saderlaw.ps", initials:"BS" };
+var PROFILES = {
+  law:  { name:"Sader & Co. Law", ring:"var(--ring2)", role:"partner", mark:"SCL" },
+  soft: { name:"Basel Sader Software", ring:"var(--ring4)", role:"owner", mark:"BSS" },
+  pers: { name:"Basel Sader", ring:"var(--ring1)", role:"personal", mark:"BS" }
+};
+/* which profiles each app reaches for Basel: Malafat 2 (picker), HR 1 (straight through), Sondok 0 (dead end) */
+var APPS = {
+  malafat:{ name:"Malafat", profiles:["law","soft"], last:"law", hint:"law" },
+  hr:     { name:"HR", profiles:["law"], last:"law", hint:null },
+  sondok: { name:"Sondok", profiles:[], last:null, hint:null }
+};
+
+var S = {
+ en:{ dir:"ltr", lang:"English",
+  signIn:"Sign in", ctx:"to continue to {app}", email:"Email", password:"Password", show:"Show", submit:"Sign in",
+  or:"or", passkey:"Sign in with a passkey", code:"Email me a sign-in code", forgot:"Forgot your password?",
+  noAcct:"No account?", create:"Create an account", contAs:"Continue as {name}", other:"Use another account",
+  choose:"Choose a profile", partner:"Partner", owner:"Owner", personal:"Personal", bookkeeper:"Bookkeeper",
+  noneT:"No profile connected to {app}", noneB:"Connect a profile from {app}, or ask its owner to add you.",
+  back:"Back to {app}", opening:"Opening {app}…", open:"Open {app}",
+  disabledT:"Can't sign in to {app} right now", expiredT:"This sign-in has expired. Start again from {app}.",
+  goneT:"You no longer have access to {profile}.", chooseOther:"Choose another profile",
+  tfaReqT:"{app} needs two-step sign-in", tfaOn:"Turn on two-step sign-in",
+  tfaT:"Two-step sign-in", tfaB:"Enter the 6-digit code from your authenticator app.", cont:"Continue", recovery:"Use a recovery code instead",
+  codeT:"Check your email", codeB:"If {email} has an MTB3A account, we've sent it a 6-digit code.",
+  signupT:"Create an account", name:"Your name", setPw:"Choose a password", addPk:"Add a passkey", terms:"Terms", createBtn:"Create account",
+  change:"Change", notInT:"You're not in {profile}", in:"in {profile}",
+  appsT:"Connected apps", connected:"Connected {date}", lastUsed:"last used {date}", disconnect:"Disconnect",
+  confirmQ:"Disconnect {app} from {profile}?", keep:"Keep", appsEmpty:"No connected apps.",
+  you:"Settings", acct:"Account", sec:"Sign-in & security", notif:"Notifications", appsRow:"Connected apps",
+  appPickT:"Which office?", appNoneT:"No office connected yet", appSignIn:"Sign in with MTB3A", appWelcome:"Welcome to {app}",
+  d1:"12 Dec, 08:14", d0:"3 Nov 2026", d2:"Yesterday, 17:40", d3:"28 Nov 2026"
+ },
+ ar:{ dir:"rtl", lang:"العربية",
+  signIn:"تسجيل الدخول", ctx:"للدخول إلى {app}", email:"البريد الإلكتروني", password:"كلمة المرور", show:"إظهار", submit:"تسجيل الدخول",
+  or:"أو", passkey:"تسجيل الدخول بمفتاح المرور", code:"أرسل لي رمز دخول بالبريد", forgot:"نسيت كلمة المرور؟",
+  noAcct:"ليس لديك حساب؟", create:"أنشئ حسابًا", contAs:"الدخول باسم {name}", other:"استخدام حساب آخر",
+  choose:"اختر ملفًا", partner:"شريك", owner:"مالك", personal:"شخصي", bookkeeper:"مسؤول الحسابات",
+  noneT:"لا يوجد ملف متصل بـ {app}", noneB:"اربط ملفًا من {app}، أو اطلب من مالكه إضافتك.",
+  back:"العودة إلى {app}", opening:"جارٍ فتح {app}…", open:"افتح {app}",
+  disabledT:"تعذّر الدخول إلى {app} الآن", expiredT:"انتهت صلاحية تسجيل الدخول هذا. ابدأ من جديد من {app}.",
+  goneT:"لم يعد لك وصول إلى {profile}.", chooseOther:"اختر ملفًا آخر",
+  tfaReqT:"يتطلب {app} الدخول بخطوتين", tfaOn:"تفعيل الدخول بخطوتين",
+  tfaT:"الدخول بخطوتين", tfaB:"أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة.", cont:"متابعة", recovery:"استخدم رمز استرداد بدلًا من ذلك",
+  codeT:"تفقّد بريدك الإلكتروني", codeB:"إن كان للعنوان {email} حساب في متابعة، فقد أرسلنا إليه رمزًا من 6 أرقام.",
+  signupT:"أنشئ حسابًا", name:"اسمك", setPw:"اختر كلمة مرور", addPk:"إضافة مفتاح مرور", terms:"الشروط", createBtn:"إنشاء الحساب",
+  change:"تغيير", notInT:"لست ضمن {profile}", in:"في {profile}",
+  appsT:"التطبيقات المتصلة", connected:"متصل منذ {date}", lastUsed:"آخر استخدام {date}", disconnect:"فصل",
+  confirmQ:"فصل {app} عن {profile}؟", keep:"إبقاء", appsEmpty:"لا تطبيقات متصلة.",
+  you:"الإعدادات", acct:"الحساب", sec:"الدخول والأمان", notif:"الإشعارات", appsRow:"التطبيقات المتصلة",
+  appPickT:"أي مكتب؟", appNoneT:"لا مكتب متصل بعد", appSignIn:"الدخول عبر متابعة", appWelcome:"أهلًا بك في {app}",
+  d1:"12 كانون الأول، 08:14", d0:"3 تشرين الثاني 2026", d2:"أمس، 17:40", d3:"28 تشرين الثاني 2026"
+ },
+ he:{ dir:"rtl", lang:"עברית",
+  signIn:"התחברות", ctx:"כדי להמשיך ל-{app}", email:"דוא״ל", password:"סיסמה", show:"הצגה", submit:"התחברות",
+  or:"או", passkey:"התחברות עם מפתח גישה", code:"שליחת קוד התחברות בדוא״ל", forgot:"לא זוכרים את הסיסמה?",
+  noAcct:"אין חשבון?", create:"יצירת חשבון", contAs:"כניסה בתור {name}", other:"שימוש בחשבון אחר",
+  choose:"בחירת פרופיל", partner:"שותף", owner:"בעלים", personal:"אישי", bookkeeper:"מנהל חשבונות",
+  noneT:"אין פרופיל שמחובר ל-{app}", noneB:"חברו פרופיל מתוך {app}, או בקשו מהבעלים להוסיף אתכם.",
+  back:"חזרה אל {app}", opening:"פותחים את {app}…", open:"פתיחת {app}",
+  disabledT:"אי אפשר להיכנס ל-{app} כרגע", expiredT:"פג תוקף ההתחברות הזו. התחילו מחדש מ-{app}.",
+  goneT:"אין עוד גישה אל {profile}.", chooseOther:"בחירת פרופיל אחר",
+  tfaReqT:"{app} דורש אימות דו-שלבי", tfaOn:"הפעלת אימות דו-שלבי",
+  tfaT:"אימות דו-שלבי", tfaB:"הזינו את הקוד בן 6 הספרות מאפליקציית האימות.", cont:"הבא", recovery:"שימוש בקוד שחזור במקום",
+  codeT:"בדקו את הדוא״ל", codeB:"אם לכתובת {email} יש חשבון ב-MTB3A, שלחנו אליה קוד בן 6 ספרות.",
+  signupT:"יצירת חשבון", name:"שם", setPw:"בחירת סיסמה", addPk:"הוספת מפתח גישה", terms:"תנאים", createBtn:"יצירת חשבון",
+  change:"שינוי", notInT:"אין לך גישה אל {profile}", in:"ב-{profile}",
+  appsT:"אפליקציות מחוברות", connected:"מחובר מאז {date}", lastUsed:"שימוש אחרון {date}", disconnect:"ניתוק",
+  confirmQ:"לנתק את {app} מ-{profile}?", keep:"השארה", appsEmpty:"אין אפליקציות מחוברות.",
+  you:"הגדרות", acct:"חשבון", sec:"כניסה ואבטחה", notif:"התראות", appsRow:"אפליקציות מחוברות",
+  appPickT:"איזה משרד?", appNoneT:"עדיין אין משרד מחובר", appSignIn:"התחברות עם MTB3A", appWelcome:"ברוכים הבאים ל-{app}",
+  d1:"12 בדצמ׳, 08:14", d0:"3 בנוב׳ 2026", d2:"אתמול, 17:40", d3:"28 בנוב׳ 2026"
+ }
+};
+
+function esc(s){ return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];}); }
+function t(k, v){
+  var s = S[st.lang][k]; if (s == null) s = S.en[k]; s = esc(s);
+  if (v) Object.keys(v).forEach(function(n){ s = s.split("{"+n+"}").join("<bdi dir=\"auto\">"+esc(v[n])+"</bdi>"); });
+  return s;
+}
+function app(){ return APPS[st.app]; }
+function A(){ return { app: app().name }; }
+function ph(cls, label){ return '<span class="ph '+cls+'" aria-hidden="true">'+esc(label)+'</span>'; }
+function appMark(sz){ var a = app().name; return st.app==="malafat" ? ph(sz||"ph-app","MalafatMark (exists)") : ph(sz||"ph-app","[D? still: "+a+" mark]"); }
+function brandMark(){ return ph("ph-mark","BrandMark"); }
+function go(s){ return ' data-go="'+s+'" '; }
+
+/* ---------- state sets per alternative ---------- */
+var STATES = {
+ A:[ ["Entry",[["entry","App side: the sign-in button"]]],
+     ["Signed out",[["signedOut","Sign in, continue to app"],["code","Emailed code"],["twoFactor","Two-step (has it on)"],["signup","Create an account on the spot"]]],
+     ["Signed in",[["continueAs","One tap: continue as Basel"],["pick","Choose a profile (Malafat: 2)"],["returning","Back to the app"]]],
+     ["No profile for the app",[["returnNone","Sondok (0): returns, identity only"],["appNone","App side: its own next step"]]],
+     ["Errors",[["errDisabled","App turned off"],["errExpired","Request expired"],["errGone","Profile no longer connected"],["err2fa","App needs two-step"]]],
+     ["You",[["apps","Settings › Connected apps"],["appsConfirm","Disconnect, in place"],["appsEmpty","Connected apps, empty"]]] ],
+ B:[ ["Entry",[["entry","App side: the sign-in button"]]],
+     ["Signed out",[["signedOut","Sign in to Sader & Co. Law"],["twoFactor","Two-step (has it on)"],["signup","Create an account on the spot"]]],
+     ["Signed in",[["continueAs","One card: profile + continue"],["change","Change, rows inline"],["notIn","Hinted profile not yours"],["returning","Back to the app"]]],
+     ["No profile for the app",[["returnNone","Sondok (0): returns, identity only"],["appNone","App side: its own next step"]]],
+     ["Errors",[["errDisabled","App turned off"],["errExpired","Request expired"],["err2fa","App needs two-step"]]],
+     ["You",[["apps","Settings › Connected apps"],["appsConfirm","Disconnect, in place"],["appsEmpty","Connected apps, empty"]]] ],
+ C:[ ["Entry",[["entry","App side: the sign-in button"]]],
+     ["MTB3A proves who you are",[["signedOut","Sign in, continue to app"],["twoFactor","Two-step (has it on)"],["signup","Create an account on the spot"],["continueAs","One tap: continue as Basel"],["returning","Back to the app"]]],
+     ["App side (drawn by each app)",[["appPick","App's own office picker"],["returnNone","Sondok (0): returns, identity only"],["appNone","App's own next step"]]],
+     ["Errors",[["errDisabled","App turned off"],["errExpired","Request expired"],["err2fa","App needs two-step"]]],
+     ["You",[["apps","Settings › Connected apps"],["appsConfirm","Disconnect, in place"],["appsEmpty","Connected apps, empty"]]] ]
+};
+var THESES = {
+ A:{ name:"A · MTB3A asks, after sign-in", thesis:"Identity first, then MTB3A shows Choose a profile only when more than one profile reaches the app; the last one is first and focused.", best:"One picker for every app; works with no hint; the lost-access state lives in one place.", cost:"One more screen for people with 2+ profiles (Basel, accountants).", from:"Atlassian site picker, Intuit company picker." },
+ B:{ name:"B · The profile is on the card", thesis:"The app names the profile it wants (from the office address it already knows); the sign-in card leads with that profile, and Change opens the rows inline. No separate picker page.", best:"Fewest taps for firm staff who live in one office; the card says where you'll land before you sign in.", cost:"Each app must send a profile hint; an unknown or wrong hint needs its own 'not yours' state; a profile name is shown before sign-in (only names the app already holds).", from:"Slack workspace URL sign-in; MTB3A's shipped Malafat office-address step." },
+ C:{ name:"C · MTB3A only proves who you are", thesis:"MTB3A signs the person in and returns; each app lists the profiles from GET /v1/me/connections and shows its own picker.", best:"Smallest MTB3A surface; switching office later never leaves the app.", cost:"Three pickers and three dead ends to build and keep the same (Malafat web, Malafat Flutter, Sondok, HR); the token isn't bound to one profile.", from:"Xero (Sign in with Xero + /connections)." }
+};
+
+/* ---------- pieces ---------- */
+function ctxLine(){ return '<p class="ctx">'+appMark("ph-sm")+'<span>'+t("ctx",A())+'</span></p>'; }
+function signInForm(){
+  return '<div class="field"><label>'+t("email")+'</label><input class="input ltr" value="'+PEOPLE.email+'" aria-label="email"></div>'+
+   '<div class="field"><label>'+t("password")+'</label><input class="input ltr" type="password" value="••••••••••" aria-label="password"></div>'+
+   '<button class="btn btn-primary"'+go("afterSignIn")+'>'+t("submit")+'</button>'+
+   '<div class="divider">'+t("or")+'</div>'+
+   '<button class="btn btn-secondary"'+go("afterSignIn")+'>'+ph("ph-sm","PasskeyIcon")+'<span>'+t("passkey")+'</span></button>';
+}
+function belowCard(){
+  return '<p class="help"><button class="linkbtn">'+t("forgot")+'</button> · <button class="linkbtn"'+go("code")+'>'+t("code")+'</button></p>'+
+   '<p class="help">'+t("noAcct")+' <button class="linkbtn"'+go("signup")+'>'+t("create")+'</button></p>';
+}
+function who(){
+  return '<div class="who"><span class="avatar">'+PEOPLE.initials+'</span><span><span class="n"><bdi dir="auto">'+PEOPLE.name+'</bdi></span><br><span class="e">'+PEOPLE.email+'</span></span></div>';
+}
+function roleOf(p){ return t(PROFILES[p].role); }
+function profileRow(p, focus, target){
+  var P = PROFILES[p];
+  return '<button class="row'+(focus?' focus':'')+'"'+go(target||"returning")+' data-profile="'+p+'">'+
+    '<span class="dot" style="background:'+P.ring+'"></span>'+
+    '<span class="pmark">'+P.mark+'</span>'+
+    '<span class="t"><span class="nm"><bdi dir="auto">'+esc(P.name)+'</bdi></span><span class="sb">'+roleOf(p)+'</span></span>'+
+    '<span class="chev">›</span></button>';
+}
+function pcard(p, withChange){
+  var P = PROFILES[p];
+  return '<div class="pcard"><span class="dot" style="background:'+P.ring+'"></span><span class="pmark">'+P.mark+'</span>'+
+   '<span><span class="nm"><bdi dir="auto">'+esc(P.name)+'</bdi></span><br><span class="sb">'+appMark("ph-sm")+' '+esc(app().name)+'</span></span>'+
+   (withChange?'<button class="linkbtn chg"'+go("change")+'>'+t("change")+'</button>':'')+'</div>';
+}
+function chosen(){ return st.profile || app().last || app().hint; }
+
+/* ---------- cards ---------- */
+function cardFor(s){
+  var a = app(), alt = st.alt, n = a.profiles.length;
+  switch(s){
+  case "signedOut":
+    if (alt==="B" && a.hint) return '<div class="card"><h1>'+t("signIn")+'</h1>'+pcard(a.hint,false)+signInForm()+'</div>'+belowCard();
+    return '<div class="card"><h1>'+t("signIn")+'</h1>'+ctxLine()+signInForm()+'</div>'+belowCard();
+  case "code":
+    return '<div class="card"><h1>'+t("codeT")+'</h1>'+ctxLine()+'<p class="mut">'+t("codeB",{email:PEOPLE.email})+'</p><div class="otp"><span>4</span><span>8</span><span>1</span><span>0</span><span>7</span><span></span></div><button class="btn btn-primary"'+go("afterSignIn")+'>'+t("submit")+'</button></div>';
+  case "twoFactor":
+    return '<div class="card"><h1>'+t("tfaT")+'</h1>'+(alt==="B"&&a.hint?pcard(a.hint,false):ctxLine())+'<p class="mut">'+t("tfaB")+'</p><div class="otp"><span>2</span><span>7</span><span>3</span><span>9</span><span></span><span></span></div><button class="btn btn-primary"'+go("afterSignIn")+'>'+t("cont")+'</button><p class="help"><button class="linkbtn">'+t("recovery")+'</button></p></div>';
+  case "signup":
+    return '<div class="card"><h1>'+t("signupT")+'</h1>'+ctxLine()+
+      '<div class="field"><label>'+t("name")+'</label><input class="input" value="Rana Khoury" aria-label="name"></div>'+
+      '<div class="field"><label>'+t("email")+'</label><input class="input ltr" value="rana@saderlaw.ps" aria-label="email"></div>'+
+      '<button class="btn btn-primary"'+go("afterSignup")+'>'+ph("ph-sm","PasskeyIcon")+'<span>'+t("addPk")+'</span></button>'+
+      '<div class="divider">'+t("or")+'</div>'+
+      '<div class="field"><label>'+t("setPw")+'</label><input class="input ltr" type="password" value="•••••••••••" aria-label="new password"></div>'+
+      '<button class="btn btn-secondary"'+go("afterSignup")+'>'+t("createBtn")+'</button>'+
+      '<p class="help"><button class="linkbtn">'+t("terms")+'</button></p></div>';
+  case "continueAs":
+    if (alt==="B") {
+      var p = a.hint || (n===1 ? a.profiles[0] : (a.last||null));
+      return '<div class="card"><h1>'+t("signIn")+'</h1>'+
+        (p ? pcard(p, n>1) : ctxLine())+who()+
+        '<button class="btn btn-primary"'+go(p?"returning":(n===0?"returnNone":"change"))+'>'+t("contAs",{name:PEOPLE.first})+'</button>'+
+        '<button class="btn btn-secondary"'+go("signedOut")+'>'+t("other")+'</button></div>';
+    }
+    return '<div class="card"><h1>'+t("signIn")+'</h1>'+ctxLine()+who()+
+      '<button class="btn btn-primary"'+go("afterContinue")+'>'+t("contAs",{name:PEOPLE.first})+'</button>'+
+      '<button class="btn btn-secondary"'+go("signedOut")+'>'+t("other")+'</button></div>';
+  case "pick":
+    var list = a.profiles.length>1 ? a.profiles : ["law","soft"];
+    var ordered = [a.last].concat(list.filter(function(x){return x!==a.last;}));
+    return '<div class="card"><h1>'+t("choose")+'</h1>'+ctxLine()+'<div class="rows" role="listbox">'+
+      ordered.map(function(p,i){return profileRow(p,i===0);}).join("")+'</div>'+
+      '<button class="linkbtn"'+go("signedOut")+'>'+t("other")+'</button></div>';
+  case "change":
+    var l2 = a.profiles.length ? a.profiles : ["law","soft"];
+    return '<div class="card"><h1>'+t("signIn")+'</h1>'+ctxLine()+who()+'<div class="rows">'+
+      l2.map(function(p,i){return profileRow(p,p===(a.hint||a.last));}).join("")+'</div>'+
+      '<button class="btn btn-secondary"'+go("signedOut")+'>'+t("other")+'</button></div>';
+  case "notIn":
+    return '<div class="card"><h1>'+t("notInT",{profile:"Haddad Accounting"})+'</h1>'+ctxLine()+
+      '<button class="btn btn-primary"'+go("change")+'>'+t("chooseOther")+'</button>'+
+      '<button class="btn btn-secondary"'+go("returnNone")+'>'+t("contAs",{name:PEOPLE.first})+'</button>'+
+      '<button class="linkbtn"'+go("signedOut")+'>'+t("other")+'</button></div>';
+  case "none":
+    return '<div class="card">'+ph("ph-scene","[D? still: nothing connected yet, empty-state scene]")+'<h1>'+t("noneT",A())+'</h1>'+who()+
+      '<p class="mut">'+t("noneB",A())+'</p>'+
+      '<button class="btn btn-primary"'+go("returning")+'>'+t("back",A())+'</button>'+
+      '<button class="btn btn-secondary"'+go("signedOut")+'>'+t("other")+'</button></div>';
+  case "returnNone":
+    return '<div class="card center"><div class="spinner" aria-hidden="true"></div><h1>'+t("opening",A())+'</h1>'+
+      '<button class="linkbtn"'+go("appNone")+'>'+t("open",A())+'</button></div>';
+  case "returning":
+    var p2 = chosen();
+    return '<div class="card center"><div class="spinner" aria-hidden="true"></div><h1>'+t("opening",A())+'</h1>'+
+      (alt!=="C" && p2 && n>0 ? '<p class="mut">'+t("in",{profile:PROFILES[p2].name})+'</p>' : '')+
+      '<button class="linkbtn"'+go(alt==="C"?"appPick":"entry")+'>'+t("open",A())+'</button></div>';
+  case "errDisabled":
+    return '<div class="card"><div class="banner err">'+ph("ph-sm","ErrorIcon")+'<span>'+t("disabledT",A())+'</span></div>'+
+      '<button class="btn btn-secondary"'+go("entry")+'>'+t("back",A())+'</button></div>';
+  case "errExpired":
+    return '<div class="card"><div class="banner err">'+ph("ph-sm","ErrorIcon")+'<span>'+t("expiredT",A())+'</span></div>'+
+      '<button class="btn btn-primary"'+go("entry")+'>'+t("back",A())+'</button></div>';
+  case "errGone":
+    return '<div class="card"><h1>'+t("choose")+'</h1>'+ctxLine()+'<div class="banner err">'+ph("ph-sm","ErrorIcon")+'<span>'+t("goneT",{profile:PROFILES.soft.name})+'</span></div>'+
+      '<div class="rows">'+profileRow("law",true)+'</div><button class="linkbtn"'+go("signedOut")+'>'+t("other")+'</button></div>';
+  case "err2fa":
+    return '<div class="card"><h1>'+t("tfaReqT",A())+'</h1>'+who()+
+      '<button class="btn btn-primary"'+go("twoFactor")+'>'+t("tfaOn")+'</button>'+
+      '<button class="btn btn-secondary"'+go("entry")+'>'+t("back",A())+'</button></div>';
+  }
+  return '';
+}
+
+function ctxPanel(){
+  var a = app();
+  var hint = st.alt==="B" && a.hint && (st.state==="signedOut"||st.state==="continueAs"||st.state==="twoFactor");
+  return '<aside class="ctxpanel"><div class="wordmark">'+brandMark()+'<span>MTB3A</span></div>'+
+    '<div class="bridge">'+ph("ph-app","BrandMark")+'<span class="arrow" aria-hidden="true">→</span>'+appMark()+'</div>'+
+    '<h2>'+esc(a.name)+'</h2>'+
+    (hint ? '<p><bdi dir="auto">'+esc(PROFILES[a.hint].name)+'</bdi></p>' : '<p>'+t("ctx",A())+'</p>')+
+    '</aside>';
+}
+
+function signinScreen(frame){
+  var html = cardFor(st.state);
+  if (frame==="desk") return '<div class="signin"><div class="top"><span class="langpill">'+S[st.lang].lang+'</span></div><div class="body">'+ctxPanel()+'<div style="width:360px;display:flex;flex-direction:column;gap:12px">'+html+'</div></div></div>';
+  return '<div class="signin"><div class="top"><span class="langpill">'+S[st.lang].lang+'</span></div><div class="body"><div class="wordmark">'+brandMark()+'<span>MTB3A</span></div>'+html+'</div></div>';
+}
+
+function entryScreen(){
+  var a = app();
+  return '<div class="appside"><span class="tag">'+esc(a.name)+' · drawn by '+esc(a.name)+', not MTB3A</span>'+
+    '<div style="display:flex;gap:12px;align-items:center">'+appMark()+'<h2>'+t("appWelcome",A())+'</h2></div>'+
+    '<button class="btn btn-primary"'+go("start")+'>'+brandMark()+'<span>'+t("appSignIn")+'</span></button>'+
+    '<p class="mut" style="margin-top:12px">Opens app.mtb3a.com in a browser tab (web) or a browser sheet (Flutter: ASWebAuthenticationSession / Custom Tab).</p></div>';
+}
+function appSide(kind){
+  var a = app();
+  var inner = kind==="appPick"
+    ? '<h2>'+t("appPickT")+'</h2><div class="rows">'+["law","soft"].map(function(p,i){return profileRow(p,i===0,"entry");}).join("")+'</div>'
+    : '<h2>'+t("appNoneT")+'</h2>'+ph("ph-scene","["+a.name+"'s own empty state]")+'<p class="mut">'+esc(a.name)+' got who you are (no profile_id) and offers its own next step: connect a profile, or wait to be added.</p>';
+  return '<div class="appside"><span class="tag">'+esc(a.name)+' · drawn by '+esc(a.name)+(kind==="appPick"?" from GET /v1/me/connections":"")+'</span>'+inner+
+    (kind==="appPick"?'<p class="mut">Each app builds this list, the remembered choice, and the lost-access state itself.</p>':'')+'</div>';
+}
+
+function appsScreen(frame){
+  var rows = st.state==="appsEmpty" ? '<p class="mut">'+t("appsEmpty")+'</p>' : [
+    ["Malafat","law","d0","d1"],["Malafat","soft","d3","d2"],["HR","law","d3",null]
+  ].map(function(r,i){
+    var isMal = r[0]==="Malafat";
+    var mark = isMal ? ph("ph-app","MalafatMark (exists)") : ph("ph-app","[D? still: "+r[0]+" mark]");
+    if (st.state==="appsConfirm" && i===1) return '<div class="arow"><div class="confirm" role="group"><p style="margin:0">'+t("confirmQ",{app:r[0],profile:PROFILES[r[1]].name})+'</p><div class="acts"><button class="btn btn-secondary"'+go("apps")+'>'+t("keep")+'</button><button class="btn btn-danger"'+go("apps")+'>'+t("disconnect")+'</button></div></div></div>';
+    return '<div class="arow">'+mark+'<span class="t"><span class="nm">'+r[0]+' · <bdi dir="auto">'+esc(PROFILES[r[1]].name)+'</bdi></span><br><span class="sb">'+
+      t("connected",{date:S[st.lang][r[2]]})+(r[3]?' · '+t("lastUsed",{date:S[st.lang][r[3]]}):'')+'</span></span>'+
+      '<button class="linkbtn danger"'+go("appsConfirm")+'>'+t("disconnect")+'</button></div>';
+  }).join("");
+  var list = '<div class="youlist"><h2>'+t("you")+'</h2><div class="yrow">'+t("acct")+'</div><div class="yrow">'+t("sec")+'</div><div class="yrow cur">'+t("appsRow")+'</div><div class="yrow">'+t("notif")+'</div></div>';
+  return '<div class="youpage">'+list+'<div class="drawer"><div class="pane"><h2><span>'+t("appsT")+'</span><span aria-label="close">✕</span></h2>'+rows+'</div></div></div>';
+}
+
+function screen(frame){
+  var s = st.state;
+  if (s==="entry") return entryScreen();
+  if (s==="appPick"||s==="appNone") return appSide(s);
+  if (s==="apps"||s==="appsConfirm"||s==="appsEmpty") return appsScreen(frame);
+  return signinScreen(frame);
+}
+function urlFor(){
+  var s = st.state;
+  if (s==="entry"||s==="appPick"||s==="appNone") return st.app+".app (the connected app)";
+  if (s.indexOf("apps")===0) return "app.mtb3a.com/you?connectedApps=1";
+  return "app.mtb3a.com/sign-in?client="+st.app+"&request=req_8Kd2…";
+}
+
+/* ---------- flow ---------- */
+function route(target, profile){
+  var a = app(), n = a.profiles.length;
+  if (profile) st.profile = profile;
+  if (target==="start") return st.alt==="C" ? "signedOut" : "signedOut";
+  if (target==="afterSignIn" || target==="afterSignup") {
+    if (st.alt==="A") return n>1 ? "pick" : (n===1 ? "returning" : "returnNone");
+    if (st.alt==="B") return a.hint ? "returning" : (n>1 ? "change" : (n===1 ? "returning" : "returnNone"));
+    return "returning";
+  }
+  if (target==="afterContinue") return n>1 ? "pick" : (n===1 ? "returning" : "returnNone");
+  return target;
+}
+
+function render(){
+  var L = S[st.lang];
+  document.documentElement.lang = st.lang; document.documentElement.dir = L.dir;
+  document.documentElement.setAttribute("data-theme", st.theme);
+  try { localStorage.setItem("mut1784-wf", JSON.stringify({alt:st.alt,lang:st.lang,theme:st.theme})); } catch(e) {}
+  var th = THESES[st.alt];
+  var seg = function(key, opts){ return '<span class="seg" role="group" aria-label="'+key+'">'+opts.map(function(o){return '<button data-set="'+key+'" data-val="'+o[0]+'" aria-pressed="'+(st[key]===o[0])+'">'+o[1]+'</button>';}).join("")+'</span>'; };
+  var tool = '<div class="tool" dir="ltr"><h1>Sign in with MTB3A · MUT-1784</h1>'+
+    '<span><span class="lbl">Alternative</span>'+seg("alt",[["A","A"],["B","B"],["C","C"]])+'</span>'+
+    '<span><span class="lbl">Language</span>'+seg("lang",[["en","EN"],["ar","العربية"],["he","עברית"]])+'</span>'+
+    '<span><span class="lbl">Theme</span>'+seg("theme",[["light","Light"],["dark","Dark"]])+'</span>'+
+    '<span><span class="lbl">App</span>'+seg("app",[["malafat","Malafat (2 profiles)"],["hr","HR (1)"],["sondok","Sondok (0)"]])+'</span></div>';
+  var side = '<nav class="side" dir="ltr"><h2>'+esc(th.name)+'</h2><p>Click a state, or click through inside the frames.</p><div class="states">'+
+    STATES[st.alt].map(function(g){ return '<div class="grp">'+g[0]+'</div>'+g[1].map(function(x){return '<button data-state="'+x[0]+'" aria-current="'+(st.state===x[0])+'">'+x[1]+'</button>';}).join(""); }).join("")+
+    '</div><div class="thesis"><b>Thesis</b>'+esc(th.thesis)+'<b>Best at</b>'+esc(th.best)+'<b>Costs</b>'+esc(th.cost)+'<b>Learns from</b>'+esc(th.from)+
+    (st.alt==="A"?'<b>Recommended</b>A, with B\'s profile hint taken as a silent shortcut (no extra screen).':'')+'</div></nav>';
+  var stage = '<main class="stage"><div><p class="fcap" dir="ltr">Desktop · portal at full width</p><div class="desk"><div class="chrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">'+esc(urlFor())+'</span></div>'+screen("desk")+'</div></div>'+
+    '<div><p class="fcap" dir="ltr">Phone · the portal in a browser sheet opened by the app (not the MTB3A Flutter app)</p><div class="phone"><div class="sheetbar" dir="ltr"><span class="x">Cancel</span><span class="u">app.mtb3a.com</span><span>AA</span></div><div class="scr">'+screen("phone")+'</div></div></div></main>';
+  var note = '<p class="note" dir="ltr"><b>Placeholders.</b> Hatched boxes are slots, not art: MalafatMark exists; Sondok and HR marks, the empty-state scene and the app icons are [D?] items for the moments-designer. Fonts fall back to system faces here; the portal uses Thmanyah Sans / Serif Display and IBM Plex Mono. Seed: Basel Sader (basel@saderlaw.ps) has Sader &amp; Co. Law (partner), Basel Sader Software (owner) and a personal profile. Malafat reaches 2 of them, HR 1, Sondok none (eligible = member of a profile with that app connected). Decided by Basel 2026-12-12: the Arabic button is «الدخول عبر متابعة»; customers say Connected app; with no profile for the app, sign-in still completes (identity only) and the app shows its own next step.</p>';
+  document.getElementById("app").innerHTML = tool + '<div class="wrap">'+side+stage+'</div>' + note;
+}
+
+document.addEventListener("click", function(ev){
+  var el = ev.target.closest ? ev.target.closest("[data-set],[data-state],[data-go]") : null;
+  if (!el) return;
+  if (el.hasAttribute("data-set")) {
+    var k = el.getAttribute("data-set"); st[k] = el.getAttribute("data-val");
+    if (k==="alt") { st.state="signedOut"; st.profile=null; }
+    if (k==="alt" || k==="app") { var ok = STATES[st.alt].some(function(g){return g[1].some(function(x){return x[0]===st.state;});}); if (!ok) st.state="signedOut"; }
+  } else if (el.hasAttribute("data-state")) {
+    st.state = el.getAttribute("data-state"); st.profile = null;
+    if (st.state==="pick" && st.app!=="malafat") st.app="malafat";
+    if (st.state==="returnNone" && st.app!=="sondok") st.app="sondok";
+    if (st.state==="appNone" && st.app!=="sondok") st.app="sondok";
+    if (st.state==="appPick" && st.app!=="malafat") st.app="malafat";
+  } else {
+    st.state = route(el.getAttribute("data-go"), el.getAttribute("data-profile"));
+  }
+  render();
+});
+render();
+})();
+</script>
+</body>
+</html>
