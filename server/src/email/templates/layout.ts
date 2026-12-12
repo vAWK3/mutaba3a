@@ -73,7 +73,7 @@ export interface MailBody {
   code?: string;
   action?: { label: string; href: string };
   /** A second, quieter link under the button. */
-  secondary?: { label: string; href: string };
+  secondary?: { label: string; href: string } | { label: string; href: string }[];
   /**
    * MUT-535: titled panels after the intro, one per profile: its name, label/value rows on the mood's tint (as
    * `details`), and a link under them. Titles and values are isolated in a `<bdi>`.
@@ -148,6 +148,11 @@ export function escapeHtml(value: string): string {
 function checkedHref(href: string): string {
   if (!/^https?:\/\/[^\s]+$/.test(href)) throw new Error(`mail link must be an absolute http(s) URL, got ${JSON.stringify(href.slice(0, 40))}`);
   return href;
+}
+
+/** MUT-1852: the button may open a new mail (`mailto:<address>`); every other link is http(s). */
+function checkedActionHref(href: string): string {
+  return /^mailto:[^\s?]+$/.test(href) ? href : checkedHref(href);
 }
 
 /** An origin from config, without any path or trailing slash. */
@@ -299,8 +304,8 @@ export function renderLayout(userLocale: UserLocale, body: MailBody, look?: Look
   const rtl = locale === 'ar' || locale === 'he';
   const dir = rtl ? 'rtl' : 'ltr';
   const align = rtl ? 'right' : 'left';
-  const action = body.action ? { label: body.action.label, href: checkedHref(body.action.href) } : null;
-  const secondary = body.secondary ? { label: body.secondary.label, href: checkedHref(body.secondary.href) } : null;
+  const action = body.action ? { label: body.action.label, href: checkedActionHref(body.action.href) } : null;
+  const secondary = (body.secondary ? (Array.isArray(body.secondary) ? body.secondary : [body.secondary]) : []).map((link) => ({ label: link.label, href: checkedHref(link.href) }));
   const artOrigin = frame.artOrigin ? originOf(frame.artOrigin) : undefined;
   const cardTop = body.headline ? 'border-top:0;border-radius:0 0 16px 16px;padding:20px 32px 32px' : 'border-radius:16px;padding:32px';
 
@@ -328,12 +333,11 @@ export function renderLayout(userLocale: UserLocale, body: MailBody, look?: Look
     ...(action
       ? [
           `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 16px;"><tr><td align="center" bgcolor="${LINK}" style="background:${LINK};border-radius:10px;"><a href="${escapeHtml(action.href)}" style="display:inline-block;padding:14px 28px;font-size:16px;line-height:20px;font-weight:700;color:${ON_LINK};text-decoration:none;">${escapeHtml(action.label)}</a></td></tr></table>`,
-          `<p style="margin:0 0 16px;font-size:14px;color:${SECONDARY_INK};">${escapeHtml(COPY_HINT[locale])}<br><bdi dir="ltr">${escapeHtml(action.href)}</bdi></p>`,
+          // A mailto button has no link to copy: its address is printed in the text above it.
+          ...(action.href.startsWith('mailto:') ? [] : [`<p style="margin:0 0 16px;font-size:14px;color:${SECONDARY_INK};">${escapeHtml(COPY_HINT[locale])}<br><bdi dir="ltr">${escapeHtml(action.href)}</bdi></p>`]),
         ]
       : []),
-    ...(secondary
-      ? [`<p style="margin:0 0 16px;font-size:14px;color:${SECONDARY_INK};"><a href="${escapeHtml(secondary.href)}" style="color:${LINK};">${escapeHtml(secondary.label)}</a><br><bdi dir="ltr">${escapeHtml(secondary.href)}</bdi></p>`]
-      : []),
+    ...secondary.map((link) => `<p style="margin:0 0 16px;font-size:14px;color:${SECONDARY_INK};"><a href="${escapeHtml(link.href)}" style="color:${LINK};">${escapeHtml(link.label)}</a><br><bdi dir="ltr">${escapeHtml(link.href)}</bdi></p>`),
     ...(body.steps && body.steps.length > 0 ? [stepsBlock(body.steps, locale, artOrigin)] : []),
     ...(body.apps && body.apps.stores.length > 0 ? [appsBlock(body.apps, artOrigin)] : []),
     ...(body.signoff ? [`<p style="margin:8px 0 4px;color:${INK};">${escapeHtml(body.signoff.text)}</p><p style="margin:0 0 8px;font-weight:700;color:${INK};">${escapeHtml(body.signoff.signed)}</p>`] : []),
@@ -358,7 +362,7 @@ export function renderLayout(userLocale: UserLocale, body: MailBody, look?: Look
     ...(body.details && body.details.length > 0 ? [...body.details.map((row) => `${row.label}: ${row.value}`), ''] : []),
     ...(body.code ? [body.code, ''] : []),
     ...(action ? [`${action.label}:`, action.href, ''] : []),
-    ...(secondary ? [`${secondary.label}:`, secondary.href, ''] : []),
+    ...secondary.flatMap((link) => [`${link.label}:`, link.href, '']),
     ...(body.steps ?? []).flatMap((step, i) => [`${i + 1}. ${step.label}:`, step.href, '']),
     ...(body.apps && body.apps.stores.length > 0 ? [`${body.apps.line}:`, ...body.apps.stores.map(({ store, href }) => `${STORE_BADGES[store].alt}: ${href}`), ''] : []),
     ...(body.signoff ? [body.signoff.text, body.signoff.signed, ''] : []),

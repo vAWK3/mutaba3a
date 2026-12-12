@@ -6523,4 +6523,6 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - Server: `routes-agent-access.test.ts` (new account connects with no grant; without the server switch the grant decides; grant holders stay; off disconnects the live agent, refuses the consent and is audited; idempotent; on then a fresh connect, the old token stays dead; one person's off leaves another's; session only; bad body 422); store contract `features.setAgentAccess` (memory and Postgres); `user-features.test.ts` names the new flag.
 - Portal: `ConnectClaudeDrawer.test.tsx` (row for everyone with Off/On/On · n, switch off with the in-place confirm, cancel, at-once off with Undo, failure banner, on again), `ConsentPage.test.tsx` (off refusal and Open Account), i18n parity.
 - QA (written, not run): `portal-selfservice.connect.switch-off`, `.switch-on`, `.refused`, `.row-hidden`.
+## Earlier accounts mail (MUT-1852, 2026-12-12)
+`server/src/scripts/__tests__/earlier-accounts-mail.test.ts` over fakes: sign-in split, dry run sends and issues nothing, apply then re-apply, exclusions (opt-out, closing, inactive, unclaimed, later-created, already welcomed), cap stop and resume, draft gate, `--limit`, both templates in three languages, the feature equals its guide file. QA entry `portal-selfservice.mail.earlier-accounts-mail` is manual (a script run).
 

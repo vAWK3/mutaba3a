@@ -10145,4 +10145,12 @@ Renumber at merge if another branch took 538.
 - Server kill switches (`MCP_INBOX_WRITES`, OAuth config) stay ops controls; Malafat's delegated access (MUT-593) is unchanged.
 - Telemetry: server event `agent_access_switched {on, agents_disconnected}` (analytics 2.136.0, `serverEvents`).
 - Surfaces: portal Settings › Security › Connect Claude row (for everyone signed in; sub-line Off, On, or On · n connected) and the drawer's "Allow Claude" switch with an in-place confirm naming how many apps lose access; with none connected it goes off at once and the toast offers Undo. Phone: MUT-1393.
+## ADR-540: The earlier accounts get one script-sent mail, split by real sign-in data; the welcome one is an advertisement (MUT-1852, epic MUT-466; builds on ADR-527), 2026-12-12
+
+- **Why a script, not the flag:** ADR-527's welcome fires at an account's opening; accounts opened before it never get one. Basel: send once after the release, to every earlier account.
+- **Split:** signed in = `users.lastSignInAt` set or any `sessions` row (every sign-in method stamps one). Never signed in gets a fresh setup link (the recovery flow's `accountSetup.issue`, 7 days) in `earlier-setup`; the rest get `earlier-welcome`, the welcome plus one feature chosen per release (`EARLIER_FEATURE`).
+- **Excluded:** not ACTIVE, closing, accountant-provisioned and unclaimed (a code-less link would skip the claim code, ADR-294), Product news or offers off, already welcomed or mailed.
+- **Idempotent** by `earlier:<audience>:<id>` checked before a link is made; capped by the mailer's `MAIL_DAILY_CAP` (stops and says how many are left).
+- **The welcome one is promotional** (it features a feature): advertisement label, sender line, Product news unsubscribe and List-Unsubscribe, like the monthly news. The setup one is a service mail.
+- **Gate:** `EARLIER_MAIL_APPROVED`; `--apply` refuses while false. Basel approved the wording and the receipts block 2026-12-12, so it is true (Hebrew a draft until MUT-689).
 
