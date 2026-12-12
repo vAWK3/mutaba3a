@@ -6,6 +6,10 @@ interface ImportMetaEnv {
   readonly VITE_HEBREW_UI?: string;
   /** MUT-1578: 'true' turns the business's details on in the portal's signed-out mode (the server's BUSINESS_DETAILS decides signed in). */
   readonly VITE_BUSINESS_DETAILS?: string;
+  /** MUT-1415: 'true' turns cheques on in the portal's signed-out mode (typed details only; the server's CHEQUES decides signed in). */
+  readonly VITE_CHEQUES?: string;
+  /** MUT-1481: 'true' allows several payment lines on a receipt in the portal's signed-out mode (the server's PAYMENT_LINES decides signed in). */
+  readonly VITE_PAYMENT_LINES?: string;
   /** MUT-1213: "israel" shows the privacy policy's staged me-west1 wording before the live switch flips (builds and QA only). */
   readonly VITE_PRIVACY_HOSTING?: string;
 }

@@ -1,3 +1,4 @@
+import type { RankedVendorSuggestion } from './vendors/suggest.js';
 import { billTermDaysOf } from './bills/term-days.js';
 import { approvalRequired } from './expenses/approval.js';
 import { maskApiKey } from './auth/api-key.js';
@@ -10,6 +11,7 @@ import { profileOwnersOf } from './co-owners.js';
 import { ownerCapOf, ownerInvitesOf } from './co-owner-invites.js';
 import { canCoOwn, isBusinessProfile, ownsProfile, profileOwnerOf, profileTypeOf } from './personal-profile.js';
 import type { IsoDate } from './dates.js';
+import { changeMinorOf } from './issuing/payment-lines.js';
 import { formatMoney, SUPPORTED_CURRENCIES, type Currency } from './money.js';
 import { windowEnd } from './expenses/groups.js';
 import { itemStatus, type ItemStatus } from './agreements/status.js';
@@ -34,6 +36,7 @@ import type {
   OwnerInviteRecord,
   IssuedDocumentLineRecord,
   IssuedDocumentRecord,
+  IssuedPaymentLine,
   IssuerDetailsRecord,
   BillingAccountRecord,
   EntitlementGrantRecord,
@@ -73,8 +76,9 @@ import type {
   UserRecord,
   VatRateRecord,
   VendorRecord,
-  VendorSuggestion,
   BillAllocationRecord,
+  SupplierCreditOnTarget,
+  SupplierCreditView,
   BillPaymentRecord,
   BillPaymentView,
   BillRecord,
@@ -380,7 +384,7 @@ export function serializeSupplement(s: SupplementRecord, currency: string) {
 }
 
 export function receivableStatus(r: ReceivableRecord, today: IsoDate): ItemStatus {
-  return itemStatus({ voided: false, posted: true, dueDate: r.dueDate, grossMinor: r.grossMinor, paidMinor: r.paidMinor, creditedMinor: r.creditedMinor, today });
+  return itemStatus({ voided: false, posted: true, dueDate: r.dueDate, grossMinor: r.grossMinor, paidMinor: r.paidMinor, creditedMinor: r.creditedMinor, writtenOffMinor: r.writtenOffMinor ?? 0n, today });
 }
 
 /** MUT-964: where a record was made, from what each record already keeps: Malafat posts installments and retainer charges, records payments through its key, and acts as the person under capture source 'malafat'. */
@@ -410,7 +414,8 @@ export function serializeReceivable(r: ReceivableRecord, today: IsoDate) {
     gross: amt(r.grossMinor, r.currency),
     paid: amt(r.paidMinor, r.currency),
     credited: amt(r.creditedMinor, r.currency),
-    outstanding: amt(r.grossMinor - r.paidMinor - r.creditedMinor, r.currency),
+    outstanding: amt(outstandingMinor(r), r.currency),
+    writtenOff: writtenOffOf(r),
     vatTreatment: r.vatTreatment,
     vatRateBasisPoints: r.vatRateBasisPoints,
     notForInvoice: r.notForInvoice,
@@ -421,6 +426,7 @@ export function serializeReceivable(r: ReceivableRecord, today: IsoDate) {
     title: r.title,
     capturedByUserId: r.origin === 'ADJUSTMENT' ? r.createdByUserId : null,
     number: r.number,
+    bouncedChequeId: r.bouncedChequeId ?? null,
     version: r.version,
   };
 }
@@ -447,8 +453,14 @@ export function serializeCharge(c: RetainerChargeRecord, receivable: ReceivableR
 // ---- Milestone 4 ------------------------------------------------------------
 
 /** What is still owed on a receivable; what statuses and allocations are checked against. */
-export function outstandingMinor(r: Pick<ReceivableRecord, 'grossMinor' | 'paidMinor' | 'creditedMinor'>): bigint {
-  return r.grossMinor - r.paidMinor - r.creditedMinor;
+export function outstandingMinor(r: Pick<ReceivableRecord, 'grossMinor' | 'paidMinor' | 'creditedMinor' | 'writtenOffMinor'>): bigint {
+  return r.grossMinor - r.paidMinor - r.creditedMinor - (r.writtenOffMinor ?? 0n);
+}
+
+/** MUT-1662: the write-off a receivable carries, or null. */
+export function writtenOffOf(r: Pick<ReceivableRecord, 'currency' | 'writtenOffMinor' | 'writtenOffOn' | 'writeOffReason'>) {
+  if (!r.writtenOffMinor || r.writtenOffMinor <= 0n) return null;
+  return { amount: amt(r.writtenOffMinor, r.currency), date: r.writtenOffOn ?? null, reason: r.writeOffReason ?? null };
 }
 
 export function serializeAllocation(a: AllocationRecord, receivable: ReceivableRecord | null, currency: string, today: IsoDate) {
@@ -656,8 +668,22 @@ export function serializeExpenseGroupOverride(m: ExpenseGroupOverrideRecord) {
 
 /** MUT-254: a typeahead hit; the registration key is an index column and never leaves the server. */
 /** MUT-303 (R10): `withVat` false off firm profiles, which never see VAT. */
-export function serializeVendorSuggestion(s: VendorSuggestion, withVat = true) {
-  return { id: s.vendor.id, name: s.vendor.canonicalName, matchedName: s.matchedName, exact: s.exact, registrationNo: s.vendor.registrationNo, phone: s.vendor.phone, email: s.vendor.email, lastCategoryId: s.vendor.lastCategoryId, ...vendorDefaults(s.vendor, withVat) };
+/** MUT-1029: plus the suggested category and the usual amount (null in a currency the API no longer offers). */
+export function serializeVendorSuggestion(s: RankedVendorSuggestion, withVat = true) {
+  const usual = s.usualAmount && (SUPPORTED_CURRENCIES as readonly string[]).includes(s.usualAmount.currency) ? s.usualAmount : null;
+  return {
+    id: s.vendor.id,
+    name: s.vendor.canonicalName,
+    matchedName: s.matchedName,
+    exact: s.exact,
+    registrationNo: s.vendor.registrationNo,
+    phone: s.vendor.phone,
+    email: s.vendor.email,
+    lastCategoryId: s.vendor.lastCategoryId,
+    ...vendorDefaults(s.vendor, withVat),
+    suggestedCategoryId: s.suggestedCategoryId,
+    usualAmount: usual ? { amount: amt(usual.amountMinor, usual.currency), amountMinor: usual.amountMinor.toString(), currency: usual.currency as Currency } : null,
+  };
 }
 
 /** MUT-303: a vendor's currency and VAT as a client may prefill them; a currency the API no longer offers reads null. */
@@ -1039,6 +1065,25 @@ export function serializeDocumentEvent(e: DocumentEvent, currency: string, hideR
   };
 }
 
+/** MUT-1481 (ADR-534): one payment line; `change` only on a cash line with what was tendered. */
+export function serializeIssuedPaymentLine(l: IssuedPaymentLine, currency: Currency) {
+  const money = (minor: bigint) => formatMoney({ minor, currency });
+  return {
+    index: l.index,
+    method: l.method,
+    amount: money(l.amountMinor),
+    receivedOn: l.receivedOn,
+    reference: l.reference,
+    cheque: l.cheque ? { ...l.cheque } : null,
+    cardLast4: l.cardLast4,
+    cardIssuer: l.cardIssuer,
+    tendered: l.tenderedMinor === null ? null : money(l.tenderedMinor),
+    change: l.method === 'CASH' && l.tenderedMinor !== null ? money(changeMinorOf(l)) : null,
+    paymentId: l.paymentId,
+    chequeId: l.chequeId,
+  };
+}
+
 /** MUT-662: a payment request's facts ride along when the caller read them (`paymentRequestFacts`). */
 export function serializeIssuedDocument(d: IssuedDocumentRecord, facts: PaymentRequestFacts | null = null) {
   return {
@@ -1058,6 +1103,7 @@ export function serializeIssuedDocument(d: IssuedDocumentRecord, facts: PaymentR
     notes: d.notes,
     originalId: d.originalId,
     paymentDetails: d.paymentDetails ? { method: d.paymentDetails.method, reference: d.paymentDetails.reference, receivedOn: d.paymentDetails.receivedOn, ...(d.paymentDetails.cheque ? { cheque: { ...d.paymentDetails.cheque } } : {}) } : null,
+    paymentLines: d.paymentLines.map((l) => serializeIssuedPaymentLine(l, d.currency as Currency)),
     allocationNumber: d.allocationNumber,
     allocationSource: d.allocationSource,
     receivableId: d.receivableId,
@@ -1108,6 +1154,7 @@ export function serializeBill(b: BillRecord, today: IsoDate, receiptIds: readonl
     status: b.status,
     paymentState: billPaymentState(b),
     paid: money(b.paidMinor),
+    credited: money(b.creditedMinor ?? 0n),
     outstanding: money(billOutstanding(b)),
     overdue: days > 0,
     daysOverdue: days,
@@ -1190,4 +1237,49 @@ export function serializePayables(asOf: IsoDate, blocks: readonly PayablesCurren
 function incomeRulesFor(writerOfRecord: ProfileWriter, role: ReturnType<typeof firmRoleOf>, moneyRole: MembershipRecord['role'] | null) {
   const rules = incomeCaptureRulesFor(writerOfRecord, moneyRole);
   return sessionAccessFor('capture', writerOfRecord, role, moneyRole) === 'read-write' ? rules : { ...rules, received: false, owed: false };
+}
+
+// ---- MUT-1800 (ADR-529): supplier credits --------------------------------------------------------------------------
+
+/** A credit with its applications, as the supplier-credit routes answer it. */
+export function serializeSupplierCredit(view: SupplierCreditView) {
+  const { credit } = view;
+  const money = (minor: bigint) => formatMoney({ minor, currency: credit.currency as Currency });
+  return {
+    id: credit.id,
+    vendorId: credit.vendorId,
+    vendor: credit.vendor,
+    currency: credit.currency as Currency,
+    amount: money(credit.amountMinor),
+    applied: money(credit.appliedMinor),
+    left: money(credit.amountMinor - credit.appliedMinor),
+    issueDate: credit.issueDate,
+    reference: credit.reference,
+    referencedNumber: credit.referencedNumber,
+    status: credit.status,
+    receiptId: view.receiptId,
+    applications: view.applications.map((a) => ({
+      id: a.id,
+      target: a.billId ? { kind: 'bill' as const, id: a.billId } : { kind: 'expense' as const, id: a.expenseId! },
+      amount: money(a.amountMinor),
+      appliedOn: a.appliedOn,
+      createdAt: a.createdAt.toISOString(),
+      reversedAt: a.reversedAt?.toISOString() ?? null,
+    })),
+    version: credit.version,
+    createdAt: credit.createdAt.toISOString(),
+    updatedAt: credit.updatedAt.toISOString(),
+  };
+}
+
+/** A live credit on a bill or an expense, as its detail lists it. */
+export function serializeSupplierCreditLine(entry: SupplierCreditOnTarget) {
+  return {
+    id: entry.application.id,
+    creditId: entry.credit.id,
+    reference: entry.credit.reference,
+    issueDate: entry.credit.issueDate,
+    amount: formatMoney({ minor: entry.application.amountMinor, currency: entry.credit.currency as Currency }),
+    receiptId: entry.receiptId,
+  };
 }

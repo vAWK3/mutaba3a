@@ -222,8 +222,8 @@ describe('the statement period control (MUT-803)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Statement' });
     await spreadsheet(user, dialog);
     await user.click(within(dialog).getByRole('button', { name: 'October' }));
-    expect(within(dialog).getByLabelText('From')).toHaveValue('2026-10-01');
-    expect(within(dialog).getByLabelText('To')).toHaveValue('2026-10-31');
+    expect(within(dialog).getByLabelText('From')).toHaveValue('01/10/2026');
+    expect(within(dialog).getByLabelText('To')).toHaveValue('31/10/2026');
     await user.click(within(dialog).getByRole('button', { name: 'Download' }));
     await screen.findByText('Statement downloaded.');
     expect(asked(api.calls).url.searchParams.get('from')).toBe('2026-10-01');
@@ -239,8 +239,8 @@ describe('the statement period control (MUT-803)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'March' }));
     await user.click(within(dialog).getByRole('button', { name: 'Previous year' }));
     await user.click(within(dialog).getByRole('button', { name: 'October' }));
-    expect(within(dialog).getByLabelText('From')).toHaveValue('2025-10-01');
-    expect(within(dialog).getByLabelText('To')).toHaveValue('2026-03-31');
+    expect(within(dialog).getByLabelText('From')).toHaveValue('01/10/2025');
+    expect(within(dialog).getByLabelText('To')).toHaveValue('31/03/2026');
     await user.click(within(dialog).getByRole('button', { name: 'Download' }));
     await screen.findByText('Statement downloaded.');
     expect(asked(api.calls).url.searchParams.get('from')).toBe('2025-10-01');
@@ -268,15 +268,15 @@ describe('the statement period control (MUT-803)', () => {
     await spreadsheet(user, dialog);
     const to = within(dialog).getByLabelText('To');
     await user.type(to, '2027-03-01');
-    expect(to).toHaveValue('2026-12-02');
+    expect(to).toHaveValue('02/12/2026');
   });
 
   it('opens on the card’s period and leaves the card’s own select alone', async () => {
     const { user, router } = portal(`/p/${ORG_A}/clients/${C1}?period=month&statement=true`);
     const dialog = await screen.findByRole('dialog', { name: 'Statement' });
     await spreadsheet(user, dialog);
-    expect(within(dialog).getByLabelText('From')).toHaveValue('2026-12-01');
-    expect(within(dialog).getByLabelText('To')).toHaveValue('2026-12-02');
+    expect(within(dialog).getByLabelText('From')).toHaveValue('01/12/2026');
+    expect(within(dialog).getByLabelText('To')).toHaveValue('02/12/2026');
     await user.click(within(dialog).getByRole('button', { name: 'All movements' }));
     expect(locationOf(router)).toContain('period=month');
   });

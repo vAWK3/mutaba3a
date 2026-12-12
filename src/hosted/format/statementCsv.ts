@@ -61,7 +61,7 @@ function details(line: StatementLine, labels: StatementCsvLabels): string {
     case 'PAYMENT':
       return [method(line.method), line.reference].filter(Boolean).join(' ');
     case 'PAYMENT_REVERSAL':
-      return line.reason ?? '';
+      return [line.reason, line.cheque?.number].filter(Boolean).join(' ');
     case 'REFUND':
       return [method(line.method), line.reference].filter(Boolean).join(' ');
   }

@@ -110,7 +110,7 @@ describe('RedateDrawer — an Owed entry (?income=)', () => {
     stub();
     renderDrawer('owed');
     const input = await dateInput();
-    expect(input.value).toBe('2026-10-08');
+    expect(input.value).toBe('08/10/2026');
     expect(input.max).toBe('2036-10-21'); // MUT-392: an Owed may move ahead, up to today + 3660 days
     expect(input.min).toBe('2016-10-06'); // MUT-227: the server's ten-year floor, today − 3660 days
     expect(screen.getByText(/Due Nov 15, 2026 — stays as it is/)).toBeInTheDocument();
@@ -188,7 +188,7 @@ describe('RedateDrawer — an Owed entry (?income=)', () => {
     await setDate(user, '2026-09-30');
     await user.click(save());
     expect(await screen.findByText(/changed elsewhere/i)).toBeInTheDocument();
-    await waitFor(async () => expect((await dateInput()).value).toBe('2026-10-01'));
+    await waitFor(async () => expect((await dateInput()).value).toBe('01/10/2026'));
     expect(onClose).not.toHaveBeenCalled();
 
     await setDate(user, '2026-09-29');
@@ -219,7 +219,7 @@ describe('RedateDrawer — an Owed entry (?income=)', () => {
   it('closes without a request for an entry already older than the floor whose date did not change (MUT-227)', async () => {
     const api = stub({ getOwed: () => json(owed({ postingDate: '2010-03-01' })) });
     const { user, onClose } = renderDrawer('owed');
-    await waitFor(async () => expect((await dateInput()).value).toBe('2010-03-01'));
+    await waitFor(async () => expect((await dateInput()).value).toBe('01/03/2010'));
     await user.click(save());
     expect(onClose).toHaveBeenCalled();
     expect(api.patches()).toHaveLength(0);
@@ -241,7 +241,7 @@ describe('RedateDrawer — an Owed entry (?income=)', () => {
     await setDate(user, '2026-09-30');
     await queryClient.invalidateQueries();
     await waitFor(() => expect(reads).toBe(2));
-    expect((await dateInput()).value).toBe('2026-09-30');
+    expect((await dateInput()).value).toBe('2026-09-30'); // the typed text stays while focused
     await user.click(save());
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(api.patches()[0]!.headers.get('If-Match')).toBe('4');
@@ -253,7 +253,7 @@ describe('RedateDrawer — an Owed entry (?income=)', () => {
     const { queryClient } = renderDrawer('owed');
     await dateInput();
     await queryClient.invalidateQueries();
-    await waitFor(async () => expect((await dateInput()).value).toBe('2026-10-01'));
+    await waitFor(async () => expect((await dateInput()).value).toBe('01/10/2026'));
   });
 
   it('does not close or toast for a save that answers after the drawer was closed', async () => {
@@ -326,7 +326,7 @@ describe('RedateDrawer — a payment (?payment=)', () => {
   it('saves the new received date with If-Match through PATCH /v1/payments', async () => {
     const api = stub({ patch: () => json(mine({ receivedOn: '2026-10-02', version: 3 })) });
     const { user, onClose } = renderDrawer('payment');
-    expect((await dateInput()).value).toBe('2026-10-08');
+    expect((await dateInput()).value).toBe('08/10/2026');
     await setDate(user, '2026-10-02');
     await user.click(save());
     await waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -524,5 +524,58 @@ describe('RedateDrawer — corrections, review fixes (MUT-453 qa-reconcile)', ()
     await user.click(screen.getByRole('button', { name: 'Cancel amount owed' }));
     expect(await screen.findByText(/more than what’s left now \(.*100\.00.*\)/)).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+/** MUT-1662 (wireframe option B): the owed item's drawer carries Record payment (solid) and Won't be paid (secondary). */
+describe('RedateDrawer — the owed item drawer footer (MUT-1662)', () => {
+  function renderItem(over: { onWriteOff?: (id: string) => void } = {}) {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    const onRecordPayment = vi.fn();
+    const onWriteOff = over.onWriteOff ?? vi.fn();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <HostedLanguageProvider>
+          <ToastProvider>
+            <RedateDrawer kind="owed" profile={PERSONAL} id={R} userId={ME} onClose={vi.fn()} onOpenPayment={vi.fn()} onSeePayments={vi.fn()} onRecordPayment={onRecordPayment} onWriteOff={onWriteOff} />
+          </ToastProvider>
+        </HostedLanguageProvider>
+      </QueryClientProvider>,
+    );
+    return { onRecordPayment, onWriteOff, user: userEvent.setup() };
+  }
+
+  it('shows the summary and the two actions, each opening its own drawer', async () => {
+    stub({ getOwed: () => json(owed({ paid: '200.00', outstanding: '300.00', status: 'OVERDUE' })) });
+    const { user, onRecordPayment, onWriteOff } = renderItem();
+    const summary = await screen.findByTestId('owed-item-summary');
+    expect(summary.textContent).toContain('Customer');
+    expect(summary.textContent).toContain('300.00');
+    expect(summary.textContent).toContain('Overdue');
+    expect(summary.textContent).toMatch(/Paid .*200\.00.* of .*500\.00/);
+    await user.click(screen.getByRole('button', { name: "Won't be paid" }));
+    expect(onWriteOff).toHaveBeenCalledWith(R);
+    await user.click(screen.getByRole('button', { name: 'Record payment' }));
+    expect(onRecordPayment).toHaveBeenCalledWith(R);
+  });
+
+  it('has no Won\'t be paid while write-off is off, and Save replaces the actions once the date changes', async () => {
+    stub();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <HostedLanguageProvider>
+          <ToastProvider>
+            <RedateDrawer kind="owed" profile={PERSONAL} id={R} userId={ME} onClose={vi.fn()} onOpenPayment={vi.fn()} onSeePayments={vi.fn()} onRecordPayment={vi.fn()} />
+          </ToastProvider>
+        </HostedLanguageProvider>
+      </QueryClientProvider>,
+    );
+    await screen.findByTestId('owed-item-summary');
+    expect(screen.queryByRole('button', { name: "Won't be paid" })).toBeNull();
+    await setDate(user, '2026-09-30');
+    expect(screen.queryByRole('button', { name: 'Record payment' })).toBeNull();
+    expect(save()).toBeInTheDocument();
   });
 });

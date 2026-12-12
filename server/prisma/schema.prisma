@@ -157,6 +157,8 @@ enum PaymentMethod {
   CARD
   /// MUT-1448 (ADR-480): a cheque; its details (number, bank, branch, maturity) arrive with MUT-1443.
   CHEQUE
+  /// MUT-1481 (ADR-534): any other way (e.g. Bit); an issued document's payment line names it in `reference`. D120 1306 = 9.
+  OTHER
 }
 
 enum PaymentStatus {
@@ -262,6 +264,7 @@ model Organization {
   paymentAccounts       PaymentAccount[]
   /// MUT-1443 (ADR-493): cheques received and paid with.
   cheques               Cheque[]
+  chequeIntakes         ChequeIntake[]
   vendors               Vendor[]
   vendorNames           VendorName[]
   expenseReceipts       ExpenseReceipt[]
@@ -335,6 +338,9 @@ model Organization {
   /// MUT-308 (ADR-360): what a firm owes its vendors, and what it paid on it.
   bills              Bill[]
   billPayments       BillPayment[]
+  /// MUT-1800: supplier credits and their applications.
+  supplierCredits            SupplierCredit[]
+  supplierCreditApplications SupplierCreditApplication[]
   /// MUT-1240 (epic MUT-1238): support threads asked from inside this profile (CASCADE with the profile).
   supportThreads     SupportThread[]
 
@@ -1549,6 +1555,12 @@ model Receivable {
   number             String
   /// MUT-1443 (ADR-493): the bounced cheque this Owed was raised for (a Received with nothing to reopen). No FK, like customerId.
   bouncedChequeId    String?             @db.Uuid
+  /// MUT-1662: the unpaid rest the person will not collect. Outstanding = gross − paid − credited − written off; 0 = none.
+  writtenOffMinor    BigInt              @default(0)
+  /// MUT-1662: the day the write-off is dated (default the day it was made); null with no write-off.
+  writtenOffOn       String?             @db.VarChar(10)
+  writtenOffAt       DateTime?
+  writeOffReason     String?
   version            Int                 @default(1)
   createdAt          DateTime            @default(now())
   allocations        PaymentAllocation[]
@@ -1959,6 +1971,8 @@ model Expense {
   receipts        ExpenseReceipt[]
   /// MUT-308: the allocation this expense was posted for.
   billAllocations BillAllocation[]
+  /// MUT-1800: supplier credits applied to this expense.
+  supplierCreditApplications SupplierCreditApplication[]
   /// MUT-267: keep/leave-out marks on this expense, one per group at most.
   groupOverrides  ExpenseGroupOverride[]
   /// MUT-1443 (ADR-493): the cheque a direct expense was paid with (paidWith CHEQUE).
@@ -2045,6 +2059,7 @@ model Vendor {
   /// MUT-308: a vendor with a bill is never removed as unused.
   bills        Bill[]
   billPayments BillPayment[]
+  supplierCredits SupplierCredit[]
 
   @@unique([organizationId, registrationKey])
   @@index([organizationId, lastUsedAt(sort: Desc)])
@@ -2110,6 +2125,10 @@ model ExpenseReceipt {
   /// FILED exactly when one is set. RESTRICT: bills are only soft-deleted.
   billId             String?             @db.Uuid
   bill               Bill?               @relation(fields: [billId], references: [id], onDelete: Restrict)
+  /// MUT-1800: the supplier credit this credit note made (at most one). A To-review credit note it files is FILED with only
+  /// this set (CHECK, raw SQL). RESTRICT: credits are never deleted.
+  supplierCreditId   String?             @unique @db.Uuid
+  supplierCredit     SupplierCredit?     @relation(fields: [supplierCreditId], references: [id], onDelete: Restrict)
   filename           String
   mimeType           String
   sizeBytes          Int
@@ -2175,7 +2194,7 @@ model ExpenseReceipt {
   layoutHash         String?             @db.Char(64)
   /// MUT-1092: one uuid per upload batch (a portal multi-drop, a phone scan batch, a multi-share), sent by the client.
   uploadBatchId      String?             @db.Uuid
-  /// MUT-1421 (epic MUT-1402): what kind of document the scan is (RECEIPT, BILL, TAX_INVOICE, TAX_INVOICE_RECEIPT, CARD_SLIP, OTHER;
+  /// MUT-1421 (epic MUT-1402): what kind of document the scan is (RECEIPT, BILL, TAX_INVOICE, TAX_INVOICE_RECEIPT, CARD_SLIP, CREDIT_NOTE (MUT-1799), OTHER;
   /// closed in code, CHECKed in the migration); null = not read. `documentKindSource` READER | PERSON: a person's value is never overwritten by a read.
   documentKind       String?             @db.VarChar(20)
   documentKindSource String?             @db.VarChar(8)
@@ -2207,6 +2226,9 @@ model ExpenseReceipt {
   /// The backfill's partial index WHERE scanStatus = CLEAN AND thumbnailStatus IS NULL is raw SQL in the migration.
   thumbnailStatus    String?             @db.VarChar(12)
   thumbnailAt        DateTime?
+  /// MUT-1831: the statement Confirm that approved this To-review receipt as a row's expense; its Undo puts the receipt
+  /// back To review. Null on every other receipt. No foreign key (Confirm rows are never deleted).
+  statementConfirmId String?             @db.Uuid
 
   @@index([scanStatus, scanQueuedAt])
   /// The receipts of one expense.
@@ -2223,6 +2245,8 @@ model ExpenseReceipt {
   @@index([organizationId, filingStatus, receivedOn, createdAt])
   /// MUT-1335: the library's invoice-date range and sort.
   @@index([organizationId, invoiceOn, createdAt])
+  /// MUT-1831: the receipts one statement Confirm approved (its Undo).
+  @@index([statementConfirmId])
   @@map("expense_receipts")
 }
 
@@ -2253,8 +2277,10 @@ model Bill {
   issueDate          String           @db.VarChar(10)
   dueDate            String           @db.VarChar(10)
   status             BillStatus       @default(OPEN)
-  /// Σ allocations of POSTED bill payments. Outstanding = gross − paid.
+  /// Σ allocations of POSTED bill payments. Outstanding = gross − paid − credited (MUT-1800).
   paidMinor          BigInt           @default(0)
+  /// MUT-1800: Σ live supplier credit applications on the bill (written with them, under the profile lock).
+  creditedMinor      BigInt           @default(0)
   title              String?
   /// The vendor's own invoice number.
   reference          String?          @db.VarChar(120)
@@ -2273,6 +2299,7 @@ model Bill {
   allocations    BillAllocation[]
   receipts       ExpenseReceipt[]
   postedExpenses Expense[]        @relation("PostedExpenses")
+  supplierCreditApplications SupplierCreditApplication[]
 
   /// firm-books §8.1: open bills by due date (payables, the phone's "due this week").
   @@index([organizationId, status, dueDate])
@@ -3660,6 +3687,10 @@ model IssuedDocument {
   @@index([organizationId, paymentId])
   /// MUT-725: a matter's documents (Malafat lists them, MUT-1739).
   @@index([organizationId, projectId, issuedAt])
+  /// MUT-1641: cursor paging newest first within a profile (the migration's own index, named so migrate diff finds no drift).
+  @@index([organizationId, issuedAt(sort: Desc), id(sort: Desc)], map: "issued_documents_organizationId_issuedAt_id_idx")
+  /// MUT-1635: the documents list's date sort, newest first.
+  @@index([organizationId, documentDate(sort: Desc), issuedAt(sort: Desc), id(sort: Desc)], map: "issued_documents_organizationId_documentDate_issuedAt_id_idx")
   @@map("issued_documents")
 }
 
@@ -3707,6 +3738,42 @@ model IssuedDocumentLine {
   @@map("issued_document_lines")
 }
 
+/// MUT-1481 (ADR-534): how a receipt (400) or invoice-receipt (320) was paid, one row per line, each its own Payment
+/// (`paymentId`). The lines add up to the document's gross; VAT stays on the document. INSERT-only (the issuing trigger,
+/// as issued_document_lines), kept 7 years with its document (MUT-644). No foreign keys, like the document itself. The
+/// cheque columns are the cheque as printed (the cheques row may change later; the document never does). Change on cash
+/// is `tenderedMinor` − `amountMinor`: printed, never money in. `paymentDetails` on the document mirrors line 0.
+model IssuedDocumentPaymentLine {
+  documentId       String        @db.Uuid
+  index            Int
+  organizationId   String        @db.Uuid
+  method           PaymentMethod
+  amountMinor      BigInt
+  /// YYYY-MM-DD
+  receivedOn       String        @db.VarChar(10)
+  /// OTHER requires it (e.g. "Bit").
+  reference        String?       @db.VarChar(100)
+  /// The Payment the line created or took over.
+  paymentId        String?       @db.Uuid
+  /// The MUT-1443 cheques row of a CHEQUE line.
+  chequeId         String?       @db.Uuid
+  chequeNumber     String?       @db.VarChar(12)
+  chequeBankCode   String?       @db.VarChar(3)
+  chequeBranch     String?       @db.VarChar(5)
+  chequeAccount    String?       @db.VarChar(20)
+  /// YYYY-MM-DD, the date on the cheque.
+  chequeMaturityOn String?       @db.VarChar(10)
+  /// MUT-1273: a card's last 4 digits only, never the full number; and its issuer.
+  cardLast4        String?       @db.VarChar(4)
+  cardIssuer       String?       @db.VarChar(20)
+  /// CASH only: what was handed over (≥ amountMinor).
+  tenderedMinor    BigInt?
+
+  @@id([documentId, index])
+  @@index([organizationId, paymentId])
+  @@map("issued_document_payment_lines")
+}
+
 /// One row per copy produced (download, email, share): copy 0 reads "מקור", every later one "העתק".
 model IssuedDocumentCopy {
   documentId       String   @db.Uuid
@@ -3725,6 +3792,8 @@ model IssuedDocumentCopy {
   @@id([documentId, copyIndex])
   @@unique([documentId, requestKey])
   @@index([organizationId])
+  /// MUT-1641: the delivery lookups (latest send, send count, latest share) per document; Postgres cut the name at 63 characters.
+  @@index([organizationId, documentId, channel, producedAt], map: "issued_document_copies_organizationId_documentId_channel_produc")
   @@map("issued_document_copies")
 }
 
@@ -3770,7 +3839,7 @@ model DigitalDocumentConsent {
   requestKey       String   @db.VarChar(128)
 
   @@unique([organizationId, requestKey])
-  @@index([organizationId, contactKind, contact, recordedAt])
+  @@index([organizationId, contactKind, contact, recordedAt], map: "digital_document_consents_organizationId_contactKind_contact_re")
   @@index([organizationId, customerId])
   @@map("digital_document_consents")
 }
@@ -4057,6 +4126,8 @@ model BankStatementRead {
   windows          Json         @default("[]")
   /// The reading (bank-statements/types.ts StatementReading) once DONE.
   result           Json?
+  /// MUT-1361 (ADR-536): the AI step's answer for the upload's profile (ids and clean vendor names, never bank text).
+  aiSuggestions    Json?
   /// NULL while CONFIRMED (MUT-1495, ADR-510: kept until the person deletes it); Undo sets it to 7 days on.
   expiresAt        DateTime?
   version          Int          @default(1)
@@ -5360,6 +5431,8 @@ model Cheque {
   expense         Expense?        @relation(fields: [expenseId], references: [id], onDelete: Restrict)
   number          String          @db.VarChar(12)
   bankCode        String          @db.VarChar(3)
+  /// MUT-1825: the bank's name as typed, for a bank outside the Israeli list (a Palestinian bank). Null otherwise.
+  bankName        String?         @db.VarChar(60)
   branch          String          @db.VarChar(5)
   account         String          @db.VarChar(20)
   amountMinor     BigInt
@@ -5390,4 +5463,118 @@ model Cheque {
   @@index([organizationId, direction, state, maturityOn])
   @@index([organizationId, bundleId])
   @@map("cheques")
+}
+
+/// MUT-1483 (epic MUT-1401): where a cheque that arrived by email waits. CHEQUE_RECEIVED: in To confirm, nothing creates
+/// money before the confirm. CHEQUE_ISSUED: kept for the Out side (MUT-1424). UNSORTED: the person picks In or Out.
+enum ChequeIntakeClass {
+  CHEQUE_RECEIVED
+  CHEQUE_ISSUED
+  UNSORTED
+}
+
+enum ChequeIntakeStatus {
+  PENDING
+  CONFIRMED
+  DISMISSED
+}
+
+model ChequeIntake {
+  id               String             @id @default(uuid()) @db.Uuid
+  organizationId   String             @db.Uuid
+  organization     Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// The emailed document it was read from (kept as the intake's own receipt row, soft-deleted once filed here); one intake per document.
+  receiptId        String?            @unique @db.Uuid
+  inboundEmailId   String?            @db.Uuid
+  classifiedAs     ChequeIntakeClass
+  status           ChequeIntakeStatus @default(PENDING)
+  /// The read fields: `{ number, bankCode, branch, account, amountMinor, currency, date, payeeName, drawerName }`, each `{ value, confidence }` or absent.
+  fields           Json
+  /// 0..1: how sure the cheque is the profile's own.
+  directionScore   Float
+  paymentAccountId String?            @db.Uuid
+  customerId       String?            @db.Uuid
+  receivableId     String?            @db.Uuid
+  /// The kept copy of the document (an attachment of the profile), for the cheque's `imageFileId` once confirmed.
+  imageFileId      String?            @db.Uuid
+  readId           String             @db.Uuid
+  receivedOn       String             @db.VarChar(10)
+  chequeId         String?            @db.Uuid
+  resolvedAt       DateTime?
+  version          Int                @default(1)
+  createdAt        DateTime
+  updatedAt        DateTime
+
+  /// To confirm: a profile's waiting items, newest first.
+  @@index([organizationId, status, createdAt])
+  @@map("cheque_intakes")
+}
+
+/// MUT-1800 (epic MUT-1402, ADR-529): a supplier's credit note as money the supplier owes back, set against its bills or
+/// expenses. Its own record, never a negative bill or expense (ADR-004: positive minor units). Never deleted.
+model SupplierCredit {
+  id               String                      @id @default(uuid()) @db.Uuid
+  organizationId   String                      @db.Uuid
+  organization     Organization                @relation(fields: [organizationId], references: [id])
+  vendorId         String                      @db.Uuid
+  vendorRef        Vendor                      @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  /// The vendor as typed.
+  vendor           String
+  currency         String                      @db.VarChar(3)
+  /// > 0 (CHECK).
+  amountMinor      BigInt
+  /// Σ live applications; 0 ≤ applied ≤ amount (CHECK).
+  appliedMinor     BigInt                      @default(0)
+  issueDate        String                      @db.VarChar(10)
+  /// The credit note's own number.
+  reference        String?                     @db.VarChar(120)
+  /// The invoice number it names, as read or typed; used only to suggest a match.
+  referencedNumber String?                     @db.VarChar(40)
+  /// As read; unused until MUT-1811 (VAT effect).
+  netMinor         BigInt?
+  vatMinor         BigInt?
+  /// OPEN | APPLIED (closed in code; CHECK: APPLIED exactly when applied = amount).
+  status           String                      @default("OPEN") @db.VarChar(8)
+  /// A plain id, no foreign key.
+  createdByUserId  String?                     @db.Uuid
+  version          Int                         @default(1)
+  createdAt        DateTime
+  updatedAt        DateTime
+
+  applications SupplierCreditApplication[]
+  receipts     ExpenseReceipt[]
+
+  @@index([organizationId, vendorId, currency, status])
+  @@index([organizationId, issueDate])
+  @@index([vendorId])
+  @@map("supplier_credits")
+}
+
+/// MUT-1800: one credit's share set against one bill or one expense (CHECK: exactly one). Append-only: an undo sets
+/// reversedAt and lowers the sums; the row stays (MUT-566).
+model SupplierCreditApplication {
+  id               String         @id @default(uuid()) @db.Uuid
+  organizationId   String         @db.Uuid
+  organization     Organization   @relation(fields: [organizationId], references: [id])
+  creditId         String         @db.Uuid
+  credit           SupplierCredit @relation(fields: [creditId], references: [id], onDelete: Restrict)
+  billId           String?        @db.Uuid
+  bill             Bill?          @relation(fields: [billId], references: [id], onDelete: Restrict)
+  expenseId        String?        @db.Uuid
+  expense          Expense?       @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+  /// > 0 (CHECK).
+  amountMinor      BigInt
+  /// = the credit's issue date: the day MUT-1810 lowers spend on.
+  appliedOn        String         @db.VarChar(10)
+  /// Plain ids, no foreign key.
+  createdByUserId  String?        @db.Uuid
+  createdAt        DateTime
+  reversedAt       DateTime?
+  reversedByUserId String?        @db.Uuid
+
+  @@index([organizationId, billId])
+  @@index([organizationId, expenseId])
+  @@index([organizationId, appliedOn])
+  @@index([creditId])
+  @@map("supplier_credit_applications")
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planBillPayment, type PayableBill } from '../allocate.js';
+import { planBillPayment, splitPlan, type PayableBill } from '../allocate.js';
 
 /** MUT-308 (B308-4..6): a bill payment is fully allocated, to one vendor, in one currency; oldest due first when asked. */
 describe('planBillPayment', () => {
@@ -63,5 +63,32 @@ describe('planBillPayment', () => {
 
   it('a zero or negative amount is refused', () => {
     expect(planBillPayment({ currency: 'ILS', amountMinor: 0n, vendorId: V1 }, [bill('b1')])).toMatchObject({ ok: false, error: { reason: 'AMOUNT_INVALID' } });
+  });
+});
+
+describe('splitPlan (MUT-1623 G2: several cheques for the same bills)', () => {
+  const plan = [
+    { billId: 'a', amountMinor: 300n },
+    { billId: 'b', amountMinor: 500n },
+  ];
+
+  it('cuts the plan in the order sent; a bill may span two parts', () => {
+    expect(splitPlan(plan, [200n, 400n, 200n])).toEqual([
+      [{ billId: 'a', amountMinor: 200n }],
+      [
+        { billId: 'a', amountMinor: 100n },
+        { billId: 'b', amountMinor: 300n },
+      ],
+      [{ billId: 'b', amountMinor: 200n }],
+    ]);
+  });
+
+  it('one part is the plan itself', () => {
+    expect(splitPlan(plan, [800n])).toEqual([plan]);
+  });
+
+  it('refuses parts that do not add up, or a part of zero', () => {
+    expect(() => splitPlan(plan, [100n])).toThrow();
+    expect(() => splitPlan(plan, [800n, 0n])).toThrow();
   });
 });

@@ -1,6 +1,6 @@
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, office } from '../../support/portal';
-import { FakeApi, apiError, category, expense, expenseGroup, todayInJerusalem, uid } from '../../support/portalApi';
+import { FakeApi, apiError, category, expense, expenseGroup, todayInJerusalem, uid, dmy } from '../../support/portalApi';
 
 /**
  * Expense groups in the portal (MUT-268, on MUT-267's API): Expenses › Groups,
@@ -53,7 +53,7 @@ test('Create a trip group and land on it with every expense in its dates, oldest
   await step('Choose New group and save it empty', async () => {
     await page.getByRole('button', { name: 'New group' }).first().click();
     await expect(drawer).toBeVisible();
-    await expect(drawer.getByRole('textbox', { name: /^From\b/ })).toHaveValue(todayInJerusalem());
+    await expect(drawer.getByRole('textbox', { name: /^From\b/ })).toHaveValue(dmy(todayInJerusalem()));
     await drawer.getByRole('button', { name: 'Create group' }).click();
     await expect(drawer.getByText('Give the group a name')).toBeVisible();
     await expect(drawer.getByText('Pick an end date, or tick Still going')).toBeVisible();

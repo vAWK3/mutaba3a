@@ -1,3 +1,4 @@
+import type { WelcomeMail } from '../email/welcome.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { setupLinkOrigin, setupLinkState, type SetupLinkState } from '../auth/account-setup.js';
@@ -67,6 +68,8 @@ export interface AccountSetupRouteOptions {
   partnerProgram?: PartnerProgramConfig;
   /** MUT-1721: told when a sign-up starts its trial. Absent = nothing. */
   trialEvents?: TrialEvents;
+  /** MUT-469: the welcome mail (WELCOME_MAIL). Absent = off. */
+  welcomeMail?: WelcomeMail;
 }
 
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
@@ -314,11 +317,14 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
     // The database lockout is cleared by the redeem; the in-process sign-in throttle is cleared here, so the sign-in that follows works.
     throttle.clear(normalizeEmail(redeemed.email));
     // MUT-359 (A5): after the commit, and never able to change this answer. "Set" when the person had no password.
-    await sendPasswordNotice(mailer, logger, { id: person.id, email: redeemed.email, locale: person.locale }, {
-      first: person.passwordHash === null,
-      signInLink: signInLinkOf(settings, c.req.url),
-      requestId: c.get('requestId'),
-    });
+    // MUT-469: with WELCOME_MAIL on, the first password's mail is the welcome (once per account: an approved person who
+    // already had theirs gets nothing); a later change is still told "changed".
+    const first = person.passwordHash === null;
+    const signInLink = signInLinkOf(settings, c.req.url);
+    const welcomed = first && options.welcomeMail ? await options.welcomeMail.send({ id: person.id, email: redeemed.email, locale: person.locale }, 'signup', signInLink) : 'off';
+    if (welcomed === 'off') {
+      await sendPasswordNotice(mailer, logger, { id: person.id, email: redeemed.email, locale: person.locale }, { first, signInLink, requestId: c.get('requestId') });
+    }
     return { email: redeemed.email, status: redeemedStatus(redeemed.status) };
   }
 
@@ -376,6 +382,8 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
     });
     if (!created) throw unusable(await stateAfterLosing(body.token, at));
     if (outcome.status === 'PENDING_REVIEW') await afterPendingSignup(created.user);
+    // MUT-469: an account that opens at once is welcomed; one under review is, when it is approved.
+    else if (options.welcomeMail) await options.welcomeMail.send({ id: created.user.id, email: created.user.email, locale: created.user.locale }, 'signup', signInLinkOf(settings, c.req.url));
     if (outcome.trialStartsAt) options.trialEvents?.trialStarted(businessTrialStarted());
     // MUT-582: only while the program is on, and a VOID referral (self, colleague) is not one; never the partner or the code.
     const referredFlag = options.partnerProgram?.on ? { referred: referral !== null && referral.status !== 'VOID' } : {};

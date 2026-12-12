@@ -9,7 +9,7 @@
   min-inline-size: 0;
 }
 
-/* The ISO text is for editing: hidden behind the face until the field has focus. */
+/* The typed text (dd/MM/yyyy) is for editing: hidden behind the face until the field has focus. */
 .date-input > .date-input-native {
   position: relative;
   padding-inline-end: calc(var(--space-3) + var(--space-8));
@@ -17,7 +17,7 @@
   color: transparent;
   caret-color: var(--text);
 }
-/* The field is dir="ltr" (ISO digits), but the icon sits at the page's inline end: on the left in Arabic and Hebrew. */
+/* The field is dir="ltr" (dd/MM/yyyy digits), but the icon sits at the page's inline end: on the left in Arabic and Hebrew. */
 .date-input:dir(rtl) > .date-input-native {
   padding-inline: calc(var(--space-3) + var(--space-8)) var(--space-3);
 }

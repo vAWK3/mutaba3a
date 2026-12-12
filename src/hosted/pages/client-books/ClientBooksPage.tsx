@@ -27,16 +27,15 @@ import { DeskActivating } from './DeskActivating';
 import { DeskBadge, ViaLinkBadge } from './DeskBadge';
 import { TrialBadge } from './DeskTrial';
 import { PartnerTab } from './PartnerTab';
-import { MessagesTab } from './messages/MessagesTab';
-import { TemplateEditor } from './messages/TemplateEditor';
+import { MessagesPage } from './messages/MessagesPage';
 import { SendFlow } from './messages/SendFlow';
-import { SendDetail } from './messages/SendLists';
 import { useAccountantMessagesOn } from '../../data/accountantMessageQueries';
-import { useConversationInbox, useConversationsOn } from '../../conversations/useConversations';
+import { openedInPortal } from '../../conversations/useConversationDrawers';
 import { useClientVatPeriods } from '../../data/vatPeriodQueries';
 import { Scene as VatScene } from '../../components/Scene';
 import { VatPeriodDrawer } from './VatPeriodDrawer';
 import { VatBadge } from './VatBadge';
+import { useDeskOrder } from './useDeskOrder';
 import { useMediaQuery } from '../../../lib/motion/mediaQuery';
 import { useTp } from '../../../lib/i18n/plural';
 import { allVatConfirmed, FILING_FILTERS, filingCounts, lastFiledWords, matchesFiling, matchesVatFilter, vatDueWords, vatFilterCounts, vatPeriodWords, VAT_FILTERS, type ClientVat, type FilingFilter, type VatFilter } from './vatPeriodRules';
@@ -46,6 +45,10 @@ import { ClientDrawer } from './ClientDrawer';
 import { ClientNumbersRow, NumberRangesDrawer } from './ClientNumbers';
 import { changedByClientOf, registrationOf, sortRows, type DeskSort } from './clientIdentityRules';
 import { DeskList } from './DeskList';
+import { FeesTab } from './FeesTab';
+import { useClientBilling } from '../../data/clientFeesQueries';
+import { formatDecimal } from '../../format/DecimalAmount';
+import { todayLocalISO } from '../../format/dates';
 import { ManagerBar } from './ManagerBar';
 import { defaultScope, hasManagers, managerName, matchesScope, needsOfficeSetup, officeOf, ownedBusinesses, type ManagerScope } from './managerRules';
 import { OfficeSetupDrawer } from './OfficeSetupDrawer';
@@ -135,11 +138,20 @@ export function ClientBooksPage() {
   // deep links. Anyone else (or the program off) has no tab, and `?view=partner` falls back to Clients.
   const isPartner = me.user.partner === true;
   const partnerView = isPartner && search.view === 'partner';
-  // MUT-982 (design A): the Messages tab, only while the server's switch is on and this person is an accountant.
+  // MUT-982 (design A): Messages, only while the server's switch is on and this person is an accountant. MUT-1818: it is
+  // its own page (the pill's middle entry, `MessagesPage`), not a tab of this one.
   const messagesOn = useAccountantMessagesOn(isAccountantRole(me)).data != null;
   const messagesView = messagesOn && search.view === 'messages';
-  // MUT-1712: with ACCOUNTANT_THREADS on, Messages opens on Conversations (the first subtab).
-  const conversationsOn = useConversationsOn();
+  // MUT-1818: a mail or push link to a conversation (`?talk=`, no view) lands on the Messages page, the thread open. A
+  // conversation opened from a client's drawer on this desk (`openedInPortal`) stays over Client books.
+  const talk = search.talk;
+  useEffect(() => {
+    if (messagesOn && talk && !search.view && !openedInPortal(talk)) void navigate({ to: '/client-books', search: { view: 'messages', tab: 'conversations', talk }, replace: true });
+  }, [messagesOn, talk, search.view, navigate]);
+  // MUT-1730: the Fees tab (Bill clients) for an office member while the server's CLIENT_FEES is on (a 404 on billing: off).
+  const billing = useClientBilling(office !== null);
+  const feesOn = office !== null && billing.query.data != null;
+  const feesView = feesOn && search.view === 'fees';
   const addButton = approved ? (
     <Button type="button" onClick={() => goTo({ newCustomer: true })}>
       {t('hosted.desk.add')}
@@ -220,61 +232,64 @@ export function ClientBooksPage() {
     </>
   );
 
+  // MUT-1818: Messages is its own page.
+  if (messagesView) return <MessagesPage />;
+
   return (
     <div className="hp-desk">
       <PageHeader help="client-books" title={t('hosted.clientBooks.title')}>
-        {!partnerView && !messagesView && rows.length > 0 && (
+        {!partnerView && rows.length > 0 && (
           <div className="hp-search">
             <SearchInput value={query} onChange={setQuery} placeholder={t(identityOn ? 'hosted.desk.search' : 'hosted.clientBooks.search')} />
           </div>
         )}
         {!partnerView && messagesOn && (
-          <Button type="button" variant={messagesView ? 'primary' : 'secondary'} onClick={() => goTo({ ...(messagesView ? { view: 'messages' as const, tab: search.tab ?? 'sent' } : {}), send: true })} data-testid="send-message-button">
+          <Button type="button" variant="secondary" onClick={() => goTo({ send: true })} data-testid="send-message-button">
             {t('hosted.msg.send.cta')}
           </Button>
         )}
-        {!partnerView && !messagesView && identityOn && rows.length > 0 && (
+        {!partnerView && identityOn && rows.length > 0 && (
           <Button type="button" variant="secondary" onClick={() => goTo({ ranges: true })} data-testid="client-numbers-open">
             {t('hosted.desk.identity.ranges.title')}
           </Button>
         )}
-        {!partnerView && !messagesView && office && (
+        {!partnerView && !feesView && office && (
           <Link to="/p/$profileId/firm" params={{ profileId: office.profileId }} className="btn btn-secondary btn-md" data-testid="office-team-open">
             {t('hosted.office.team')}
           </Link>
         )}
-        {!partnerView && !messagesView && approved && needsOfficeSetup(me, approved) && (
+        {!partnerView && approved && needsOfficeSetup(me, approved) && (
           <Button type="button" variant="secondary" onClick={() => setSettingUpOffice(true)} data-testid="office-setup-open">
             {t('hosted.office.setup.cta')}
           </Button>
         )}
-        {!partnerView && !messagesView && addButton}
+        {!partnerView && addButton}
       </PageHeader>
       {settingUpOffice && <OfficeSetupDrawer owned={ownedBusinesses(me.profiles)} onClose={() => setSettingUpOffice(false)} />}
-      {(isPartner || messagesOn) && (
+      {(isPartner || feesOn) && (
         <ClientBooksTabs
-          view={partnerView ? 'partner' : messagesView ? 'messages' : 'clients'}
+          view={partnerView ? 'partner' : feesView ? 'fees' : 'clients'}
           partner={isPartner}
-          messages={messagesOn}
+          fees={feesOn}
           clients={books.data ? rows.length : null}
-          onPick={(view) => goTo(view === 'clients' ? {} : view === 'partner' ? { view: 'partner' } : { view: 'messages', tab: conversationsOn ? 'conversations' : 'templates' })}
+          onPick={(view) => goTo(view === 'clients' ? {} : view === 'partner' ? { view: 'partner' } : { view: 'fees' })}
         />
       )}
-      {partnerView ? <PartnerTab /> : messagesView ? <MessagesTab tab={search.tab === 'conversations' && !conversationsOn ? 'templates' : (search.tab ?? 'templates')} goTo={goTo} conversations={conversationsOn} /> : clientsView}
+      {feesView && office ? (
+        <FeesTab
+          officeProfileId={office.profileId}
+          officeCurrency={me.profiles.find((p) => p.id === office.profileId)?.defaultCurrency ?? 'ILS'}
+          today={todayLocalISO()}
+          openId={search.fee}
+          onOpen={(fee) => goTo(fee ? { view: 'fees', fee } : { view: 'fees' }, true)}
+          numbers={new Map(rows.flatMap((row) => (row.client ? [[row.client.profileId, row.client.clientNumber ?? null] as const] : [])))}
+        />
+      ) : partnerView ? <PartnerTab /> : clientsView}
       {messagesOn && search.send && (
         <SendFlow
           tpl={search.tpl}
-          onClose={() => goTo(messagesView ? { view: 'messages', tab: search.tab ?? 'sent' } : {}, true)}
+          onClose={() => goTo({}, true)}
           onSent={(scheduled) => goTo({ view: 'messages', tab: scheduled ? 'scheduled' : 'sent' }, true)}
-        />
-      )}
-      {messagesView && search.msg && <SendDetail key={search.msg} id={search.msg} onClose={() => goTo({ view: 'messages', tab: 'sent' }, true)} />}
-      {messagesView && search.template && (
-        <TemplateEditor
-          key={search.template}
-          id={search.template}
-          onClose={() => goTo({ view: 'messages', tab: search.tab ?? 'templates' }, true)}
-          onSaved={(saved) => goTo({ view: 'messages', tab: 'templates', template: saved }, true)}
         />
       )}
     </div>
@@ -288,31 +303,26 @@ export function ClientBooksPage() {
 function ClientBooksTabs({
   view,
   partner,
-  messages,
+  fees,
   clients,
   onPick,
 }: {
-  view: 'clients' | 'messages' | 'partner';
+  view: 'clients' | 'partner' | 'fees';
   partner: boolean;
-  messages: boolean;
+  fees: boolean;
   clients: number | null;
-  onPick: (view: 'clients' | 'messages' | 'partner') => void;
+  onPick: (view: 'clients' | 'partner' | 'fees') => void;
 }) {
   const { t } = useLanguage();
-  // MUT-1712: a dot on Messages while a client's message is unread.
-  const conversationsOn = useConversationsOn();
-  const inbox = useConversationInbox(conversationsOn && messages);
-  const unreadConversation = inbox.data?.pages.some((page) => page.threads.some((item) => item.unread)) === true;
   return (
     <div className="hp-tabs hp-client-books-tabs" role="tablist" aria-label={t('hosted.clientBooks.title')}>
       <button type="button" role="tab" className="hp-tab press" aria-selected={view === 'clients'} onClick={() => onPick('clients')}>
         {t('hosted.clientBooks.tabs.clients')}
         {clients !== null && <span className="hp-tab-count"> · {clients}</span>}
       </button>
-      {messages && (
-        <button type="button" role="tab" className="hp-tab press" aria-selected={view === 'messages'} onClick={() => onPick('messages')} data-testid="messages-tab-button">
-          {t('hosted.msg.title')}
-          {unreadConversation && <span className="hp-section-tab-dot" role="img" aria-label={t('hosted.msg.client.unread')} data-testid="messages-tab-dot" />}
+      {fees && (
+        <button type="button" role="tab" className="hp-tab press" aria-selected={view === 'fees'} onClick={() => onPick('fees')} data-testid="fees-tab-button">
+          {t('hosted.fees.title')}
         </button>
       )}
       {partner && (
@@ -460,6 +470,8 @@ function ClientBooksTable({ identity, onClient, items, query, filter, manager, v
     );
     return sort === 'urgency' ? sortByUrgency(shown, vatBy, now) : sortRows(shown, sort);
   }, [items, matchOf, filter, manager, vatBy, vatFilter, filing, now, sort]);
+  // MUT-1728: a book's ‹ › step through these rows, in this order; Back flashes the row the person finished on.
+  useDeskOrder(rows.flatMap((row) => (row.client && row.state !== 'ended' && !needsPlan(row.client) ? [row.client.profileId] : [])));
   const searched = query.trim() !== '';
   const lookingUp = idQuery !== null && !localHit && online && lookup.isFetching;
   const idOffline = idQuery !== null && !localHit && !online;
@@ -484,6 +496,8 @@ function ClientBooksTable({ identity, onClient, items, query, filter, manager, v
     if (!data || !data.items.some((item) => item.active > 0)) return null;
     return { month: data.month, by: new Map(data.items.map((item) => [item.profileId, item])) };
   }, [payrollStatus.data]);
+  // MUT-1730: the office's owed figure per client, a column only while the server sends it (an office with ACCOUNTANT_OFFICE on).
+  const hasOfficeOwed = items.some((row) => row.client?.officeOwed != null);
   const columns = useMemo<Column<DeskRow>[]>(
     () => [
       {
@@ -532,6 +546,7 @@ function ClientBooksTable({ identity, onClient, items, query, filter, manager, v
             )}
             {needsPlan(row.client) && row.state !== 'ended' && <div className="hp-ended-note">{t('hosted.clientBooks.needsPlan')}</div>}
             {(row.client?.overdueBills ?? 0) > 0 && row.state !== 'ended' && <div className="hp-desk-cant">{tp('hosted.desk.overdueBills', row.client!.overdueBills!)}</div>}
+            {(row.client?.writtenOffInvoiced ?? 0) > 0 && row.state !== 'ended' && <div className="hp-desk-cant">{t('hosted.desk.writtenOffInvoiced', { count: row.client!.writtenOffInvoiced! })}</div>}
           </>
         ),
       },
@@ -600,6 +615,29 @@ function ClientBooksTable({ identity, onClient, items, query, filter, manager, v
                     )}
                     {changedByClientOf(row.client).has('withholdingFileNumber') && <ChangedDot label={t('hosted.desk.identity.changedByClient')} />}
                   </>
+                );
+              },
+            },
+          ] satisfies Column<DeskRow>[])
+        : []),
+      ...(hasOfficeOwed
+        ? ([
+            {
+              key: 'officeOwed',
+              header: t('hosted.fees.cols.owed'),
+              numeric: true,
+              cell: (row) => {
+                const owed = (row.client?.officeOwed ?? []).filter((o) => !/^-?0+(\.0+)?$/.test(o.balance));
+                return owed.length === 0 ? (
+                  <span className="hp-muted">—</span>
+                ) : (
+                  <span data-testid="desk-office-owed">
+                    {owed.map((o) => (
+                      <bdi key={o.currency} dir="ltr" className="hp-fee-owed-line">
+                        {formatDecimal(o.balance, o.currency, language)}
+                      </bdi>
+                    ))}
+                  </span>
                 );
               },
             },
@@ -775,7 +813,7 @@ function ClientBooksTable({ identity, onClient, items, query, filter, manager, v
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `tp` follows `t`; `itemOf` closes over `vatBy`
-    [t, tp, language, onSubscribe, onOpen, onContact, vatBy, onVat, now, payslips, matchOf, searched, identity, onClient, sort, manager],
+    [t, tp, language, onSubscribe, onOpen, onContact, vatBy, onVat, now, payslips, matchOf, searched, identity, onClient, sort, manager, hasOfficeOwed],
   );
   if (rows.length === 0) return <p className="hp-muted" role="status">{lookingUp ? t('hosted.desk.lookingUp') : idOffline ? t('hosted.taxIdentity.offline') : query.trim() ? t('hosted.clientBooks.searchEmpty', { query: query.trim() }) : t('hosted.desk.noMatch')}</p>;
   if (isPhone) return <DeskList rows={rows} vatBy={vatBy} now={now} label={t('hosted.clientBooks.title')} onContact={onContact} payslips={payslips} hints={new Map(rows.map((row) => [row.key, searched ? hintOf(row, matchOf.get(row.key)) : null]))} />;

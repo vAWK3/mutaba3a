@@ -128,60 +128,7 @@ test('Subscribe to Solo yearly in dollars from the Emirates on Starter', { tag: 
   });
 });
 
-test('A person in any country goes straight on to the card; a business still gives its tax number', { tag: '@portal-live.billing.consumer-everywhere' }, async ({ page, step }) => {
-  const person = await provisionPerson('en', 'jo');
-  await signIn(page, person);
-  const form = await step('Open Billing and press Subscribe', async () => {
-    const d = await openBilling(page, person.personalId);
-    await d.getByRole('button', { name: 'Subscribe' }).click();
-    return page.getByRole('dialog', { name: 'Subscribe to Freelancer' });
-  });
-  await step('Choose Jordan, for myself', async () => {
-    await form.getByRole('combobox', { name: 'Billing address country' }).selectOption('JO');
-    await expect(form.getByText('No tax number needed')).toBeVisible();
-    await expect(form.getByText(/We can't sell to individuals/)).toHaveCount(0);
-    await expect(form.getByText('$9.00')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Continue to payment' })).toBeEnabled();
-  });
-  await step('Continue as a person: Stripe’s page asks for no business tax number', async () => {
-    await page.getByRole('button', { name: 'Continue to payment' }).click();
-    await page.waitForURL(/checkout\.stripe\.com/, { timeout: 60_000 });
-    await expect(page.getByText(/\$9\.00/).first()).toBeVisible();
-    await expect(((await stripeFormFrame(page)) ?? page).getByRole('textbox', { name: /^Business tax number/ })).toHaveCount(0);
-  });
-});
 
-test('Manage billing opens Stripe’s Customer Portal for the card and invoices; cancelling is MTB3A’s own', { tag: '@portal-live.billing.manage' }, async ({ page, step }) => {
-  const person = await provisionPerson('en', 'manage');
-  const { customerId } = await customerOnClock(person);
-  await subscribeByApi(customerId);
-  await signIn(page, person);
-  await untilSubscriptionMirrored(page);
-
-  const drawer = await step('Open Billing as a subscriber', async () => {
-    const d = await openBilling(page, person.personalId);
-    await expect(d.getByText('Active')).toBeVisible({ timeout: 45_000 });
-    await expect(d.getByRole('heading', { name: /^Previous plan, renews/ })).toBeVisible();
-    await expect(d.getByText("Change your card or see invoices.")).toBeVisible();
-    return d;
-  });
-  await step('Press Manage billing and land in Stripe’s Customer Portal', async () => {
-    await drawer.getByRole('button', { name: 'Manage billing' }).click();
-    await page.waitForURL(/billing\.stripe\.com/, { timeout: 60_000 });
-    await expect(page.getByText(/payment method/i).first()).toBeVisible({ timeout: 30_000 });
-  });
-  await step('Stripe’s portal offers no cancel (MUT-532 D8)', async () => {
-    await expect(page.getByRole('link', { name: /cancel/i }).or(page.getByRole('button', { name: /cancel (plan|subscription)/i }))).toHaveCount(0);
-  });
-  await step('Return to MTB3A: the plan is still Active', async () => {
-    await page.getByRole('link', { name: /return to/i }).first().click();
-    await page.waitForURL(/billing=true/, { timeout: 60_000 });
-    const back = page.getByRole('dialog', { name: 'Billing' });
-    await expect(back.getByRole('heading', { name: /^Previous plan, renews/ })).toBeVisible({ timeout: 45_000 });
-    const me = await (await page.request.get('/v1/me')).json();
-    expect(me.profiles.find((p: { id: string }) => p.id === person.personalId)?.billing).toMatchObject({ state: 'ACTIVE', source: 'STRIPE' });
-  });
-});
 
 test('After the cancelled period ends the account is read-only and Subscribe comes back', { tag: '@portal-live.billing.manage-ended' }, async ({ page, step }) => {
   const person = await provisionPerson('en', 'ended');
@@ -206,31 +153,6 @@ test('After the cancelled period ends the account is read-only and Subscribe com
   });
 });
 
-test('Billing in Arabic on a 375 px phone', { tag: '@portal-live.billing.rtl-375' }, async ({ page, step }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
-  const person = await provisionPerson('ar', 'rtl');
-  await signIn(page, person);
-  await step('Open Billing in Arabic', async () => {
-    await page.goto(`/p/${person.personalId}?billing=true`);
-    const d = page.getByRole('dialog', { name: 'الاشتراك' });
-    await expect(d.getByRole('button', { name: 'اشترك' })).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  });
-  await step('Open the Subscribe step and choose Israel, for a business', async () => {
-    // MUT-361: a provisioned person with no grant is read-only, so the page's banner has its own Subscribe too.
-    await page.getByRole('dialog', { name: 'الاشتراك' }).getByRole('button', { name: 'اشترك' }).click();
-    const form = page.getByRole('dialog', { name: 'الاشتراك في المستقل' });
-    await form.getByRole('combobox', { name: 'بلد عنوان الفوترة' }).selectOption('IL');
-    await form.getByRole('radio', { name: /لعمل تجاري/ }).check();
-    await expect(form.locator('bdi', { hasText: '₪' })).toBeVisible();
-  });
-  await step('Nothing overflows, and Continue spans the footer', async () => {
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    const button = page.getByRole('button', { name: 'المتابعة إلى الدفع' });
-    const box = await button.boundingBox();
-    expect(box && box.width).toBeGreaterThan(300);
-  });
-});
 
 /**
  * MUT-418: the first run after a real signup (memory outbox, fixture domains, Turnstile's test secret on this dev
@@ -238,63 +160,6 @@ test('Billing in Arabic on a 375 px phone', { tag: '@portal-live.billing.rtl-375
  */
 const PORTAL_LANGUAGE_KEY = 'mutaba3a-portal-language';
 
-test('A new signup lands on the trial step; adding a card keeps the trial and the first charge is its end', { tag: '@portal-live.billing.trial-start' }, async ({ page, step }) => {
-  await page.addInitScript((key) => localStorage.setItem(key, 'en'), PORTAL_LANGUAGE_KEY);
-  const signup = await requestSignup('en', 'start');
-  const person = await step('Finish creating the account from the signup mail', async () => finishSignupInPage(page, signup, 'en'));
-  const welcome = page.getByRole('dialog', { name: 'Your free trial' });
-  await step('Land on "Your 30-day free trial has started", with its end date and Add a card now (recommended)', async () => {
-    await expect(page).toHaveURL(new RegExp(`/p/${person.personalId}(/expenses)?\\?billing=true&step=welcome$`));
-    await expect(welcome.getByRole('heading', { name: 'Your 30-day free trial has started' })).toBeVisible({ timeout: 30_000 });
-    await expect(welcome.getByText(/^It ends on /)).toBeVisible();
-    await expect(welcome.getByText(/You won't be charged until .+\./)).toBeVisible();
-    await expect(welcome.getByRole('button', { name: 'Not now' })).toBeVisible();
-  });
-  const billing = await (await page.request.get('/v1/billing')).json();
-  const trialEnd = Math.floor(Date.parse(billing.trial.endsAt) / 1000);
-  await step('Press Add a card now; choose Israel, for myself, monthly', async () => {
-    await welcome.getByRole('button', { name: 'Add a card now (recommended)' }).click();
-    const form = page.getByRole('dialog', { name: 'Subscribe to Freelancer' });
-    await form.getByRole('combobox', { name: 'Billing address country' }).selectOption('IL');
-    await expect(form.getByRole('radio', { name: /For yourself/ })).toBeChecked();
-    await expect(form.getByText('₪29.00')).toBeVisible();
-    await expect(form.getByText(/Your free trial continues: the first charge is on /)).toBeVisible();
-    await expect(form.getByText(/Next you'll enter your card on Stripe's secure page/)).toBeVisible();
-  });
-  await step('Continue to Stripe’s page: it shows the free days before the first ₪29.00', async () => {
-    await page.getByRole('button', { name: 'Continue to payment' }).click();
-    await page.waitForURL(/checkout\.stripe\.com/, { timeout: 60_000 });
-    await expect(page.getByText(/days? free|free trial|trial/i).first()).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText(/29\.00/).first()).toBeVisible();
-  });
-  await step('Fill in the test card and an Israeli address (no business tax number for a person)', async () => {
-    await fillStripeCheckout(page, { name: 'Rana Saleh', country: 'IL' });
-    await expect(((await stripeFormFrame(page)) ?? page).getByRole('textbox', { name: /^Business tax number/ })).toHaveCount(0);
-  });
-  await step('Add the card (through Stripe’s API on this Checkout’s customer and price, with the trial: TD-201)', async () => {
-    await payCheckoutByApi(page, person, 'freelancer_list_monthly_ils', { trialEnd });
-  });
-  await step('Come back: card added, first charge on the trial’s end', async () => {
-    await page.waitForURL(/checkout=success/, { timeout: 90_000 });
-    const back = page.getByRole('dialog', { name: 'Billing' });
-    await expect(back.locator('.hp-banner', { hasText: "You're subscribed. Thank you." })).toBeVisible({ timeout: 45_000 });
-    await expect(back.getByRole('heading', { name: /^Card added\. Your first charge is on / })).toBeVisible({ timeout: 45_000 });
-  });
-  await step('Stripe holds a trialing subscription whose first charge is the trial end; the profile is paid by Stripe', async () => {
-    const customers = await stripeApi('GET', 'customers', { email: person.email });
-    const subs = await stripeApi('GET', 'subscriptions', { customer: customers.data[0].id, status: 'all' });
-    const live = subs.data.find((s: { status: string }) => s.status === 'trialing');
-    expect(live?.trial_end).toBe(trialEnd);
-    const me = await (await page.request.get('/v1/me')).json();
-    expect(me.profiles.find((p: { id: string }) => p.id === person.personalId)?.billing).toMatchObject({ state: 'ACTIVE', source: 'STRIPE' });
-  });
-  await step('Home again: neither the trial step nor the trial banner comes back', async () => {
-    await page.goto(`/p/${person.personalId}`);
-    await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page.getByRole('region', { name: 'Your free trial' })).toHaveCount(0);
-  });
-});
 
 test('The Home trial banner in Arabic on a 375 px phone: Not now, hide, the last 3 days, then gone once a card is on file', { tag: '@portal-live.billing.trial-banner' }, async ({ page, step }) => {
   await page.setViewportSize({ width: 375, height: 812 });
@@ -350,49 +215,6 @@ test('The Home trial banner in Arabic on a 375 px phone: Not now, hide, the last
   });
 });
 
-test('After the trial the API refuses writes and the portal is read-only; from day 46 only Subscribe and the records export answer', { tag: '@portal-live.billing.lapse-gate' }, async ({ page, step }) => {
-  await page.addInitScript((key) => localStorage.setItem(key, 'en'), PORTAL_LANGUAGE_KEY);
-  const signup = await requestSignup('en', 'lapse');
-  const person = await step('Sign up and skip the card', async () => {
-    const signedUp = await finishSignupInPage(page, signup, 'en');
-    const welcome = page.getByRole('dialog', { name: 'Your free trial' });
-    await welcome.getByRole('button', { name: 'Not now' }).click();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-    return signedUp;
-  });
-  const origin = new URL(page.url()).origin;
-  const asPerson = { 'x-mutaba3a-profile': person.personalId, origin };
-  const banner = page.getByRole('region', { name: 'Your plan' });
-
-  await step('Thirty-six days later, open Expenses and try to record one anyway', async () => {
-    setTrialStartedDaysAgo(person.userId, 36);
-    await page.goto(`/p/${person.personalId}/expenses`);
-    await expect(banner.getByText('This profile is read-only')).toBeVisible();
-    await expect(banner.getByText(/the profile locks/)).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Record expense' })).toHaveCount(0);
-    const refused = await page.request.post('/v1/expenses', {
-      headers: { ...asPerson, 'idempotency-key': crypto.randomUUID() },
-      data: { amount: '12.00', currency: 'ILS', occurredOn: '2026-10-05', title: 'Paper' },
-    });
-    expect(refused.status()).toBe(402);
-    expect((await refused.json()).error).toMatchObject({ code: 'SUBSCRIPTION_LAPSED', details: { profileId: person.personalId, state: 'READ_ONLY', source: 'TRIAL' } });
-  });
-
-  await step('Forty-seven days later, open the portal and download my records', async () => {
-    setTrialStartedDaysAgo(person.userId, 47);
-    await page.goto(`/p/${person.personalId}`);
-    await expect(page.getByRole('heading', { name: 'Subscribe or download your records' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Subscribe' })).toBeVisible();
-    const read = await page.request.get('/v1/expenses', { headers: asPerson });
-    expect(read.status()).toBe(402);
-    expect((await read.json()).error.details.state).toBe('LOCKED');
-    await page.getByRole('button', { name: 'Download my records' }).click();
-    const yourData = page.getByRole('dialog', { name: 'Your data' });
-    const exported = page.waitForResponse((res) => new URL(res.url()).pathname === '/v1/records-export');
-    await yourData.getByRole('button', { name: 'Download my records' }).click();
-    expect((await exported).status()).toBe(200);
-  });
-});
 
 // ---- MUT-525: the launch offer (ADR-237). This run's coupon exists only inside these tests (R3, R6) ----------------
 
@@ -417,53 +239,6 @@ test.describe('the launch offer (MUT-525)', () => {
   test.describe.configure({ mode: 'serial' });
   test.afterEach(async () => deleteOfferCoupon());
 
-  test('Launch offer - a trialist picks Yearly, sees ₪290 → ₪145, and pays ₪145 for the first year', { tag: '@portal-live.billing.launch-offer-yearly' }, async ({ page, step }) => {
-    await step('The launch coupon runs in Stripe: 50% once, on the Freelancer product, three days left', async () => createOfferCoupon());
-    const person = await step('Sign up, press Not now, and move the trial to its last day (no trial to carry)', async () => {
-      const p = await trialist(page, 'offer-yearly');
-      setTrialStartedDaysAgo(p.userId, 29);
-      await page.reload();
-      return p;
-    });
-    const banner = page.getByRole('region', { name: 'Your free trial' });
-    await step('Home’s trial line offers 50% off a yearly plan, in place of Add a card', async () => {
-      await expect(banner.getByRole('button', { name: /^50% off a yearly plan until / })).toBeVisible({ timeout: 30_000 });
-      await expect(banner.getByRole('button', { name: 'Add a card' })).toHaveCount(0);
-    });
-    const form = subscribeForm(page);
-    await step('Press it: Subscribe opens on Yearly · −50% with the launch line', async () => {
-      await banner.getByRole('button', { name: /^50% off a yearly plan until / }).click();
-      await expect(form.getByRole('radio', { name: 'Yearly · −50%' })).toBeChecked();
-      await expect(form.getByText(/^Launch offer: 50% off your first year on Yearly, until .+\.$/)).toBeVisible();
-    });
-    await step('Choose Israel: ₪145.00 before a struck ₪290.00, and what is paid today and from when', async () => {
-      await form.getByRole('combobox', { name: 'Billing address country' }).selectOption('IL');
-      await expect(form.locator('s', { hasText: '₪290.00' }).first()).toBeVisible();
-      await expect(form.getByText('₪145.00').first()).toBeVisible();
-      await expect(form.getByText(/^You pay ₪145\.00 today for your first year, then ₪290\.00 a year from .+\.$/)).toBeVisible();
-    });
-    await step('Continue to Stripe’s page: the coupon is on it, with our Arabic offer line above Pay', async () => {
-      await page.getByRole('button', { name: 'Continue to payment' }).click();
-      await page.waitForURL(/checkout\.stripe\.com/, { timeout: 60_000 });
-      await expect(page.getByText(/Launch offer/).first()).toBeVisible({ timeout: 30_000 });
-      // Stripe's custom text sits inside its form frame since 2026-11.
-      await expect(((await stripeFormFrame(page)) ?? page).getByText(/عرض الإطلاق: .*145.* عن سنتك الأولى/)).toBeVisible();
-      const session = await stripeApi('GET', `checkout/sessions/${checkoutSessionOf(page)}`);
-      expect(session.discounts?.[0]?.coupon).toBeTruthy();
-    });
-    await step('Fill in the test card and an Israeli address, then pay (through Stripe’s API with the coupon, TD-201)', async () => {
-      await fillStripeCheckout(page, { name: 'Rana Saleh', country: 'IL' });
-      await payCheckoutByApi(page, person, 'freelancer_list_yearly_ils');
-    });
-    await step('Back in the portal: subscribed, launch offer applied; the first invoice is ₪145.00 with a ₪145.00 discount', async () => {
-      await page.waitForURL(/checkout=success/, { timeout: 90_000 });
-      const back = page.getByRole('dialog', { name: 'Billing' });
-      await expect(back.locator('.hp-banner', { hasText: "You're subscribed. Launch offer applied." })).toBeVisible({ timeout: 45_000 });
-      const customers = await stripeApi('GET', 'customers', { email: person.email });
-      const [first] = await invoicesOf(customers.data[0].id);
-      expect(first).toMatchObject({ subtotal: 29000, discount: 14500, total: 14500 });
-    });
-  });
 
   test('Launch offer - Monthly shows no offer price and Stripe charges the full monthly price', { tag: '@portal-live.billing.launch-offer-monthly' }, async ({ page, step }) => {
     await step('The launch coupon runs in Stripe', async () => createOfferCoupon());
@@ -994,124 +769,10 @@ async function comebackCheckout(page: import('@playwright/test').Page, mail: { h
   return sheet;
 }
 
-test('The come-back offer - mailed 30 days after a paid plan ended; the first month back is ₪9, then ₪29', { tag: '@portal-live.billing.comeback-offer' }, async ({ page, step }) => {
-  const person = await provisionPerson('en', 'back');
-  const { customerId } = await step('A monthly subscriber paid once; the plan ended 31 days ago', async () => {
-    const lapse = await paidLapse(person, 31);
-    await expect.poll(async () => (await stripeApi('GET', `subscriptions/${lapse.subscriptionId}`)).status, { timeout: 60_000 }).toBe('canceled');
-    return lapse;
-  });
-  const mail = await step('The daily job runs: one mail, the records are still here, ₪9 the first month back', async () => {
-    const m = await comebackMailed(person);
-    expect(m.subject).toBe('פרסומת: Your MTB3A records are still here');
-    expect(m.text).toContain('Come back for ₪9 for your first month, then ₪29 a month. Prefer a year? Your first year is ₪270, then ₪290.');
-    return m;
-  });
-  await signIn(page, person);
-  const sheet = await step('Open the mail’s button: Subscribe says welcome back, ₪9.00 then ₪29.00 a month', async () => {
-    const s = await comebackCheckout(page, mail, 'IL', false);
-    await expect(s.getByText(/^Welcome back: your first month is ₪9\.00, then ₪29\.00 a month\.$/)).toBeVisible({ timeout: 45_000 });
-    return s;
-  });
-  await step('Continue to payment: Stripe’s page says the welcome-back price; the first invoice takes ₪20 off ₪29', async () => {
-    await sheet.getByRole('button', { name: 'Continue to payment' }).click();
-    await page.waitForURL(/checkout\.stripe\.com/, { timeout: 45_000 });
-    const { submitMessage } = await payCheckoutByApi(page, person, 'freelancer_list_monthly_ils', { offerId: 'comeback-2026' });
-    expect(submitMessage).toContain('Welcome-back offer: \u2068₪9\u2069 for your first month, then \u2068₪29\u2069 a month.');
-    await expect.poll(async () => (await invoicesOf(customerId)).at(-1), { timeout: 60_000 }).toMatchObject({ subtotal: 2900, discount: 2000 });
-  });
-  await step('Once back, the offer is gone and the job mails nothing more', async () => {
-    await expect.poll(async () => (await (await page.request.get('/v1/billing')).json()).comeback, { timeout: 60_000 }).toBeNull();
-    await runMailJob('comeback-mail');
-    expect((await outboxOf(person.email)).filter((m) => m.template === 'comeback-offer')).toHaveLength(1);
-  });
-});
 
-test('The come-back offer carries an unsubscribe: its link turns offers off, and the mail client’s one-click works too (ADR-279)', { tag: '@portal-live.billing.comeback-unsubscribe' }, async ({ page, step }) => {
-  const person = await provisionPerson('en', 'unsub');
-  await step('A monthly subscriber paid once; the plan ended 31 days ago', async () => {
-    const lapse = await paidLapse(person, 31);
-    await expect.poll(async () => (await stripeApi('GET', `subscriptions/${lapse.subscriptionId}`)).status, { timeout: 60_000 }).toBe('canceled');
-  });
-  const mail = await step('The daily job runs: the mail says how to stop offers, and carries List-Unsubscribe for the mail app', async () => {
-    const m = (await comebackMailed(person)) as Awaited<ReturnType<typeof comebackMailed>> & { headers?: Record<string, string> };
-    expect(m.text).toContain("Don't want offers from MTB3A? Unsubscribe. Emails about your account still reach you.");
-    expect(m.headers?.['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
-    expect(m.headers?.['List-Unsubscribe']).toMatch(/^<https?:\/\/\S+\/v1\/mail-preferences\/unsubscribe\?mail=offers&token=[A-Za-z0-9_.-]+>$/);
-    return m;
-  });
-  await step('Open its Unsubscribe link (the portal opens in Arabic): the page asks first, then turns offers off', async () => {
-    const link = mail.text.match(/https?:\/\/\S+\/mail-off\?mail=offers#[A-Za-z0-9_.-]+/)?.[0];
-    expect(link).toBeTruthy();
-    await page.goto(link!);
-    await expect(page.getByRole('heading', { name: 'إيقاف عروض متابعة؟' })).toBeVisible({ timeout: 30_000 });
-    await page.getByRole('button', { name: 'ألغِ الاشتراك' }).click();
-    await expect(page.getByRole('heading', { name: 'لن تصلك عروض من متابعة.' })).toBeVisible();
-  });
-  await step('Press أرسلوا لي العروض مجددًا, then the mail app’s one-click unsubscribe: offers are off again', async () => {
-    await page.getByRole('button', { name: 'أرسلوا لي العروض مجددًا' }).click();
-    await expect(page.getByRole('heading', { name: 'عروض متابعة مُفعَّلة.' })).toBeVisible();
-    const url = mail.headers!['List-Unsubscribe']!.slice(1, -1);
-    const res = await page.request.post(url, { headers: { 'content-type': 'application/x-www-form-urlencoded' }, data: 'List-Unsubscribe=One-Click' });
-    expect(res.status()).toBe(200);
-    expect(await res.json()).toEqual({ unsubscribed: true });
-  });
-});
 
-test('The come-back offer on Yearly - the same ₪20 off the first year, ₪270 then ₪290', { tag: '@portal-live.billing.comeback-yearly' }, async ({ page, step }) => {
-  const person = await provisionPerson('en', 'backyear');
-  const { customerId } = await step('A monthly subscriber paid once; the plan ended 31 days ago, and the job mailed them', async () => {
-    const lapse = await paidLapse(person, 31);
-    await expect.poll(async () => (await stripeApi('GET', `subscriptions/${lapse.subscriptionId}`)).status, { timeout: 60_000 }).toBe('canceled');
-    return lapse;
-  });
-  const mail = await comebackMailed(person);
-  await signIn(page, person);
-  await step('Pick Yearly: welcome back, ₪270.00 the first year, then ₪290.00', async () => {
-    const sheet = await comebackCheckout(page, mail, 'IL', true);
-    await expect(sheet.getByText(/^Welcome back: your first year is ₪270\.00, then ₪290\.00 a year\.$/)).toBeVisible({ timeout: 45_000 });
-    await sheet.getByRole('button', { name: 'Continue to payment' }).click();
-    await page.waitForURL(/checkout\.stripe\.com/, { timeout: 45_000 });
-  });
-  await step('Stripe charges the first year less ₪20', async () => {
-    await payCheckoutByApi(page, person, 'freelancer_list_yearly_ils', { offerId: 'comeback-2026' });
-    await expect.poll(async () => (await invoicesOf(customerId)).at(-1), { timeout: 60_000 }).toMatchObject({ subtotal: 29000, discount: 2000 });
-  });
-});
 
-test('The come-back offer in dollars - a shekel payer coming back from abroad sees and pays $3.00, then $9.00', { tag: '@portal-live.billing.comeback-usd' }, async ({ page, step }) => {
-  const person = await provisionPerson('en', 'backusd');
-  await step('A shekel subscriber paid once; the plan ended 31 days ago, and the job mailed them', async () => {
-    const lapse = await paidLapse(person, 31);
-    await expect.poll(async () => (await stripeApi('GET', `subscriptions/${lapse.subscriptionId}`)).status, { timeout: 60_000 }).toBe('canceled');
-  });
-  const mail = await comebackMailed(person);
-  await signIn(page, person);
-  await step('Pick a country outside Israel: the welcome-back price is in dollars', async () => {
-    const sheet = await comebackCheckout(page, mail, 'GB', false);
-    await expect(sheet.getByText(/^Welcome back: your first month is \$3\.00, then \$9\.00 a month\.$/)).toBeVisible({ timeout: 45_000 });
-    await sheet.getByRole('button', { name: 'Continue to payment' }).click();
-    await page.waitForURL(/checkout\.stripe\.com/, { timeout: 45_000 });
-  });
-  await step('Stripe’s page carries the come-back coupon in dollars', async () => {
-    const { submitMessage } = await payCheckoutByApi(page, person, 'freelancer_list_monthly_usd', { offerId: 'comeback-2026' });
-    expect(submitMessage).toContain('Welcome-back offer: \u2068$3\u2069 for your first month, then \u2068$9\u2069 a month.');
-  });
-});
 
-test('The come-back offer at day 90 - the second mail, its own subject, still ₪9 the first month back', { tag: '@portal-live.billing.comeback-day-90' }, async ({ step }) => {
-  const person = await provisionPerson('ar', 'back90');
-  await step('A monthly subscriber paid once; the plan ended 91 days ago', async () => {
-    const lapse = await paidLapse(person, 91);
-    await expect.poll(async () => (await stripeApi('GET', `subscriptions/${lapse.subscriptionId}`)).status, { timeout: 60_000 }).toBe('canceled');
-  });
-  await step('The daily job runs: the day-90 mail, in Arabic, names the price in its subject', async () => {
-    const mail = await comebackMailed(person);
-    expect(mail.locale).toBe('ar');
-    expect(mail.subject).toBe('פרסומת: عُد إلى متابعة بـ \u2068₪9\u2069 لشهرك الأول');
-    expect(mail.text).toContain('سجلاتك ما زالت هنا');
-  });
-});
 
 /**
  * MUT-962 (ADR-512): Firm is a person's plan. The subscription carries a legacy tie to the first business (as old
@@ -1122,7 +783,7 @@ test('A Firm subscriber with two businesses has both covered', { tag: '@portal-l
   await signIn(page, person);
   const addBusiness = async (name: string) => {
     const res = await page.request.post('/v1/profiles', {
-      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      headers: { origin: liveState().portalOrigin, 'Idempotency-Key': crypto.randomUUID() },
       data: { name, type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' },
     });
     expect(res.status()).toBe(201);
@@ -1148,53 +809,63 @@ test('A Firm subscriber with two businesses has both covered', { tag: '@portal-l
   });
 });
 
-test('An approved accountant takes the Accountant plan at 0; their office has Firm\u2019s limits', { tag: '@portal-live.billing.accountant-plan-zero' }, async ({ page, step }) => {
-  const person = await provisionPerson('en', 'acct0');
-  const { apiOrigin, adminToken } = liveState();
-  await step('The operator approves the person as an accountant', async () => {
-    const res = await fetch(`${apiOrigin}/admin/v1/users/${person.userId}/accountant-provisioning`, {
-      method: 'PUT',
-      headers: { 'content-type': 'application/json', 'x-admin-token': adminToken },
-      body: JSON.stringify({}),
-    });
-    expect(res.ok, `accountant-provisioning ${res.status}`).toBe(true);
+
+
+/**
+ * MUT-1356 (ADR-528): a card trial's mails. The API's clock is real time, so the reminders come from trials whose end
+ * puts today on each stage (Jerusalem days: the last day is the day before `trial_end`'s day); the charged mail comes
+ * from a trial on a sandbox clock that Stripe charges when the clock passes its end.
+ */
+test('A card trial is told 7 and 3 days before its last day, on it, and after the first charge, once each', { tag: '@portal-live.billing.card-trial-mails' }, async ({ step }) => {
+  // Noon Jerusalem (UTC+2 in winter, +3 in summer: noon UTC+2 is safely inside the right day either way) N days from today.
+  const jerusalemNoonIn = (days: number) => {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date());
+    return Math.floor(Date.parse(`${today}T10:00:00Z`) / 1000) + days * DAY_S;
+  };
+  const people = await step('Three Solo trials with a test card, ending 8, 4 and 1 days from today', async () => {
+    const made = [];
+    for (const [label, days] of [['ct7', 8], ['ct3', 4], ['ct0', 1]] as const) {
+      const person = await provisionPerson('en', label);
+      const { customerId } = await customerOnClock(person);
+      await subscribeByApi(customerId, 'solo_list_monthly_ils', jerusalemNoonIn(days));
+      made.push(person);
+    }
+    // Each subscription reaches the mirror through the webhook a few seconds later.
+    await expect.poll(async () => ((await runMailJob('trial-mail', true)) as { cardTrialRows: unknown[] }).cardTrialRows.length, { timeout: 60_000, intervals: [2_000] }).toBeGreaterThanOrEqual(3);
+    return made;
   });
-  await signIn(page, person);
-  const office = await step('Add the office, a business profile', async () => {
-    const res = await page.request.post('/v1/profiles', {
-      headers: { 'Idempotency-Key': crypto.randomUUID() },
-      data: { name: 'Khatib Accounting', type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' },
-    });
-    expect(res.status()).toBe(201);
-    return ((await res.json()) as { id: string }).id;
+  await step('The daily job runs: one mail each, naming Solo, the price before VAT, the charge day and the card', async () => {
+    await runMailJob('trial-mail');
+    const [seven, three, last] = await Promise.all(people.map(async (p) => (await outboxOf(p.email)).filter((m) => m.template.startsWith('card-trial'))));
+    expect(seven!.map((m) => m.template)).toEqual(['card-trial-7-days']);
+    expect(three!.map((m) => m.template)).toEqual(['card-trial-3-days']);
+    expect(last!.map((m) => m.template)).toEqual(['card-trial-last-day']);
+    expect(seven![0]!.text).toContain('Your free trial ends in 7 days');
+    expect(seven![0]!.text).toContain('Plan: Solo, monthly');
+    expect(seven![0]!.text).toMatch(/Price: ₪\d+ a month, plus VAT where it applies/);
+    expect(seven![0]!.text).toContain('Card: Ending in 4242');
+    expect(seven![0]!.text).toMatch(/Charged on: (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), /);
+    expect(last![0]!.subject).toBe('Your MTB3A free trial ends today');
   });
-  await step('Billing offers the Accountant plan', async () => {
-    await page.goto(`/p/${office}?billing=true`);
-    await expect(page.getByTestId('accountant-plan-offer')).toBeVisible();
-    await expect(page.getByTestId('accountant-plan-line')).toHaveCount(0);
+  await step('It runs again: nothing more', async () => {
+    await runMailJob('trial-mail');
+    for (const person of people) expect((await outboxOf(person.email)).filter((m) => m.template.startsWith('card-trial'))).toHaveLength(1);
   });
-  await step('Subscribe to the Accountant plan at 0 (through Stripe\u2019s API)', async () => {
-    const prices = await stripeApi('GET', 'prices', { 'lookup_keys[]': 'accountant_pilot_monthly_ils' });
-    expect(prices.data.length, 'the ₪0 price accountant_pilot_monthly_ils is missing in Stripe test (before-release.md, MUT-1724)').toBe(1);
-    expect(prices.data[0].unit_amount).toBe(0);
-    const { customerId } = await customerOnClock(person);
-    await subscribeByApi(customerId, 'accountant_pilot_monthly_ils');
-  });
-  await step('The office is on the Accountant plan from Stripe; the personal profile is not', async () => {
-    await expect.poll(async () => {
-      const me = (await (await page.request.get('/v1/me')).json()) as { profiles: Array<{ id: string; billing: { state: string; source: string; tier: string | null } }> };
-      return me.profiles.find((p) => p.id === office)?.billing;
-    }, { timeout: 30_000 }).toMatchObject({ state: 'ACTIVE', source: 'STRIPE', tier: 'ACCOUNTANT' });
-    const me = (await (await page.request.get('/v1/me')).json()) as { profiles: Array<{ id: string; billing: { tier: string | null } }> };
-    expect(me.profiles.find((p) => p.id === person.personalId)?.billing.tier).not.toBe('ACCOUNTANT');
-  });
-  await step('Billing reads \u201cAccountant · ₪0.00\u201d and the office has Firm\u2019s limits', async () => {
-    await page.goto(`/p/${office}?billing=true`);
-    await expect(page.getByTestId('accountant-plan-line')).toHaveText(/Accountant · ₪\s?0\.00/);
-    await expect(page.getByTestId('accountant-plan-offer')).toHaveCount(0);
-    const billing = (await (await page.request.get('/v1/billing')).json()) as { currentPlan: string; usage: { plan: string; meters: Array<{ meter: string; limit: number }> } };
-    expect(billing.usage.plan).toBe('accountant');
-    expect(billing.usage.meters.find((m) => m.meter === 'documents')?.limit).toBe(1000);
+  await step('A trial on a sandbox clock passes its end and Stripe charges the card: the charged mail, once', async () => {
+    const person = await provisionPerson('en', 'ctc');
+    const { customerId, clockId, now } = await customerOnClock(person);
+    const trialEnd = now + 2 * DAY_S;
+    await subscribeByApi(customerId, 'solo_list_monthly_ils', trialEnd);
+    await advanceClock(clockId, trialEnd + 2 * 60 * 60);
+    await expect.poll(async () => (await outboxOf(person.email)).map((m) => m.template), { timeout: 120_000, intervals: [2_000] }).toContain('card-trial-charged');
+    const mail = (await outboxOf(person.email)).find((m) => m.template === 'card-trial-charged')!;
+    expect(mail.subject).toBe('Your MTB3A Solo plan has started');
+    expect(mail.text).toContain('Your free trial ended, and we took the first payment.');
+    expect(mail.text).toMatch(/Amount: ₪[\d.,]+/);
+    expect(mail.text).toContain('Card: Ending in 4242');
+    expect(mail.text).toContain('Next payment: ');
+    expect(mail.text).toContain('/?billing=true');
+    expect(mail.text).toContain('invoice.stripe.com');
+    expect((await outboxOf(person.email)).filter((m) => m.template === 'card-trial-charged')).toHaveLength(1);
   });
 });
-

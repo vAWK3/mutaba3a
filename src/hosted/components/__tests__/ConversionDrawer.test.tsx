@@ -157,7 +157,7 @@ describe('ConversionDrawer (hosted)', () => {
     vi.setSystemTime(new Date('2026-10-13T22:30:00Z'));
     try {
       renderDrawer({ timezone: 'Asia/Jerusalem' });
-      expect((await screen.findAllByDisplayValue('2026-10-14')).length).toBeGreaterThan(0); // the visible field and the hidden value input (MUT-588)
+      expect((await screen.findAllByDisplayValue('14/10/2026')).length).toBeGreaterThan(0);
     } finally {
       vi.useRealTimers();
     }
@@ -222,7 +222,7 @@ describe('ConversionDrawer (hosted) edit mode (MUT-194)', () => {
     expect(f.fromCurrency.value).toBe('USD');
     expect(f.toAmount.value).toBe('365.00');
     expect(f.toCurrency.value).toBe('ILS');
-    expect(f.date.value).toBe('2026-10-05');
+    expect(f.date.value).toBe('05/10/2026');
     expect(f.notes.value).toBe('Transferred to ILS account');
     expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
   });

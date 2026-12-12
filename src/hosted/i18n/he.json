@@ -27,6 +27,27 @@
     "loadingSlow": "עדיין נטען…"
   },
   "hosted": {
+    "officeBook": {
+      "recordIncome": "רישום הכנסה",
+      "band": "כרטסת {client}",
+      "previous": "הלקוח הקודם: {client}",
+      "next": "הלקוח הבא: {client}",
+      "position": "{a} מתוך {b}",
+      "readOnly": "לקריאה בלבד",
+      "readOnlyOff": "הבעלים כיבה הוספה ועריכה",
+      "writer": {
+        "added": "נוסף ע\"י {office}",
+        "edited": "נערך ע\"י {office}",
+        "addedOn": "נוסף ע\"י {office} · {date} {time}",
+        "editedOn": "נערך ע\"י {office} · {date} {time}",
+        "addedPlain": "נוסף ע\"י רואה החשבון",
+        "editedPlain": "נערך ע\"י רואה החשבון"
+      },
+      "sharing": {
+        "canWrite": "יכול להוסיף ולערוך"
+      },
+      "saveFailed": "לא ניתן לשמור. בדקו את החיבור ונסו שוב."
+    },
     "coverageEnding": {
       "label": "סיום המסלול",
       "closing": "המסלול שמכסה את הפרופיל הזה מסתיים ב-{date}: מי שיצר אותו סגר את החשבון",
@@ -67,6 +88,29 @@
       "askSubject": {
         "owners": "הוספת בעלים: "
       }
+    },
+    "writeOff": {
+      "action": "לא ישולם",
+      "rest": "יימחק",
+      "paidOf": "שולם {paid} מתוך {total}",
+      "date": "תאריך",
+      "reason": "סיבה (לא חובה)",
+      "taxInvoiceIssued": "הופקה חשבונית מס {number}",
+      "confirm": "מחיקת {amount}",
+      "done": "נמחק · {amount}",
+      "undo": "ביטול",
+      "failed": "לא נשמר. בדקו את החיבור ונסו שוב.",
+      "row": "נמחק",
+      "count": {
+        "one": "{count} פריטים",
+        "two": "{count} פריטים",
+        "other": "{count} פריטים"
+      },
+      "undoItem": "ביטול המחיקה",
+      "items": "פריטים",
+      "writtenOn": "נמחק {date}",
+      "customer": "לקוח",
+      "chip": "נמחק"
     },
     "documentFirst": {
       "withoutReceipt": "ללא קבלה",
@@ -450,7 +494,8 @@
         "PARTIALLY_PAID": "התקבל חלקית",
         "PAID": "מסולק",
         "VOID": "בוטל",
-        "CANCELLED": "בוטל"
+        "CANCELLED": "בוטל",
+        "WRITTEN_OFF": "נמחק"
       },
       "customer": {
         "SETTLED": "מסולק",
@@ -517,6 +562,7 @@
     },
     "client": {
       "back": "כל הלקוחות",
+      "clientBook": "ספרי הלקוח",
       "notFound": {
         "title": "הלקוח הזה לא נמצא בפרופיל הזה"
       },
@@ -631,6 +677,153 @@
         "title": "אין כרגע חובות פתוחים בפרופיל הזה"
       }
     },
+    "cheques": {
+      "toConfirm": {
+        "title": "לאישור",
+        "byEmail": "בדוא״ל · {date}",
+        "confirm": "אישור",
+        "dismiss": "התעלמות",
+        "incomeOrExpense": "הכנסה או הוצאה?",
+        "income": "הכנסה",
+        "expense": "הוצאה",
+        "drawerTitle": "אישור הצ'ק",
+        "handedOn": "תאריך קבלה",
+        "client": "לקוח",
+        "confirmed": "הצ'ק {number} נרשם",
+        "dismissed": "הוסר",
+        "filedOut": "הועבר להוצאות",
+        "resolved": "כבר טופל · רעננו"
+      },
+      "cheque": "צ'ק",
+      "drop": "גררו לכאן את תמונות הצ'קים",
+      "upload": "העלאה",
+      "input": "תמונות צ'קים",
+      "forward": "או שלחו אל {address}",
+      "typeIt": "הקלדה",
+      "addCheque": "הוספת צ'ק",
+      "reading": {
+        "one": "קוראים צ'ק אחד",
+        "two": "קוראים שני צ'קים",
+        "other": "קוראים {count} צ'קים"
+      },
+      "readFailed": "לא הצלחנו לקרוא · הקלידו את השדות",
+      "own": "הצ'ק שלך · {account}",
+      "recordAsPayment": "לרשום כתשלום",
+      "whatPays": "על מה התשלום?",
+      "whatPaysBill": "חשבון {date} · נותר {amount}",
+      "whatPaysExpense": "הוצאה",
+      "itsReceived": "התקבל אצלי",
+      "newCustomer": "לקוח חדש: {name}",
+      "next": "+ צ'ק נוסף",
+      "remove": "הסרת צ'ק {number}",
+      "removeShort": "הסרה",
+      "details": "פרטים",
+      "checkThis": "לבדוק",
+      "issueOne": {
+        "one": "הפקת קבלה",
+        "two": "הפקת קבלה אחת · שני צ'קים",
+        "other": "הפקת קבלה אחת · {count} צ'קים"
+      },
+      "otherBank": "בנק אחר",
+      "bounced": "צ'ק חוזר",
+      "fromBounce": "צ'ק חוזר · {date}",
+      "pays": "משלם את",
+      "oldestOpen": "הישן ביותר",
+      "fromPhoto": "מהתמונה",
+      "fromCheques": "מהצ'קים",
+      "photoAlt": "תמונת הצ'ק",
+      "duplicate": "כבר נרשם · {date}",
+      "open": "פתיחה",
+      "undo": "ביטול",
+      "fields": {
+        "number": "מספר צ'ק",
+        "bankCode": "בנק",
+        "branch": "סניף",
+        "account": "חשבון",
+        "maturityOn": "תאריך פירעון",
+        "amount": "סכום",
+        "drawerName": "מושך",
+        "bankName": "שם הבנק",
+        "payeeName": "מוטב"
+      },
+      "errors": {
+        "number": "מספר הצ'ק הוא 1 עד 10 ספרות",
+        "bankCode": "קוד הבנק הוא 1 עד 3 ספרות",
+        "branch": "הסניף הוא 1 עד 5 ספרות",
+        "account": "החשבון הוא 1 עד 15 ספרות",
+        "maturity": "תאריך הפירעון לא תקין",
+        "name": "השם ארוך מדי",
+        "image": "תמונת הצ'ק לא נמצאה",
+        "method": "פרטי צ'ק שייכים לאמצעי התשלום צ'ק",
+        "required": "פרטי הצ'ק נדרשים",
+        "none": "הוסיפו את הצ'ק",
+        "fileType": "תמונת צ'ק היא JPEG או PNG",
+        "fileTooLarge": "תמונת צ'ק היא עד 10 MB",
+        "periodClosed": "החודש הזה סגור",
+        "sumMismatch": "סכום הצ'קים שונה מהסכום",
+        "exists": "לתשלום הזה כבר יש צ'ק",
+        "changed": "הצ'ק השתנה · רעננו",
+        "owedPaid": "החוב כבר שולם",
+        "network": "לא הצלחנו להגיע לשרת",
+        "failed": "לא הצלחנו לשמור"
+      },
+      "toClear": "ממתין לפירעון",
+      "toClearCount": "ממתין לפירעון · {count}",
+      "from": "מ{account}",
+      "newAccount": "חשבון חדש · {account}",
+      "amountDiffers": "בצ'ק כתוב {amount}",
+      "useAmount": "להשתמש ב-{amount}",
+      "payeeDiffers": "על הצ'ק: {name}",
+      "notCheque": "נראה כמו קבלה",
+      "useAsReceipt": "לצרף כקבלה",
+      "dueOn": "לפירעון {date}",
+      "postDated": "דחוי",
+      "returnedTag": "צ'ק חזר · {date}",
+      "addDetails": "הוספת פרטי צ'ק",
+      "saveDetails": "שמירה",
+      "empty": "אין צ'קים לפירעון.",
+      "group": {
+        "due": "לפירעון · באיחור",
+        "later": "בהמשך"
+      },
+      "columns": {
+        "client": "לקוח",
+        "supplier": "ספק",
+        "state": "מצב",
+        "actions": "פעולות"
+      },
+      "state": {
+        "IN_HAND": "בידיים",
+        "DEPOSITED": "הופקד",
+        "CLEARED": "נפרע",
+        "BOUNCED": "חזר",
+        "ISSUED": "נמסר",
+        "RETURNED": "חזר"
+      },
+      "dueToday": "לפירעון היום",
+      "pastDue": "באיחור",
+      "action": {
+        "deposit": "הופקד",
+        "clear": "נפרע",
+        "clearAsk": "נפרע?",
+        "bounce": "חזר",
+        "return": "חזר"
+      },
+      "toast": {
+        "deposit": "הצ'ק {number} הופקד",
+        "clear": "הצ'ק נפרע",
+        "bounce": "הצ'ק חזר · {amount} חוב שוב",
+        "return": "הצ'ק חזר · החשבון פתוח שוב · {amount}",
+        "returnExpense": "הצ'ק חזר · נוצר חשבון · לתשלום {date}"
+      },
+      "saved": {
+        "bundle": {
+          "one": "נרשם צ'ק",
+          "two": "נרשמו שני צ'קים",
+          "other": "נרשמו {count} צ'קים"
+        }
+      }
+    },
     "payments": {
       "title": "כסף נכנס",
       "columns": {
@@ -718,6 +911,9 @@
         "vendorPlaceholder": "שם העסק או הספק",
         "vendorNew": "ספק חדש",
         "vendorAlias": "תואם ל-“{name}”",
+        "vendorChips": "הצעות",
+        "vendorChip": "{name}",
+        "vendorChipAmount": "{name}, {amount}",
         "client": "לקוח",
         "clientPlaceholder": "חיפוש לקוח",
         "matter": "עניין",
@@ -849,7 +1045,8 @@
         "review": "לבדיקה",
         "bills": "חשבונות",
         "receipts": "קבלות",
-        "needs": "חסרה קבלה"
+        "needs": "חסרה קבלה",
+        "clear": "ממתין לפירעון"
       },
       "layout": {
         "label": "תצוגה",
@@ -1167,7 +1364,7 @@
         "leaving": "עזיבה…",
         "removed": "הגישה של {name} ל-{profile} בוטלה",
         "left": "עזיבת {profile} בוצעה",
-        "creatorCannotLeave": "לא ניתן לצאת מפרופיל שנוצר. לשם העברה, כתבו לנו.",
+        "creatorCannotLeave": "אתם הבעלים הראשיים של הפרופיל הזה. יש להעביר קודם את הבעלות לשותף.",
         "notCreator": "הסרת בעלים אפשרית רק ליוצר הפרופיל.",
         "solo": "הפרופיל הזה בבעלותכם בלבד.",
         "invite": "הזמנה לשותפות",
@@ -1501,6 +1698,7 @@
       "possible": "אפשרית",
       "g": {
         "billproof": "קבלה חסרה",
+        "writtenoff": "נמחק ויש חשבונית מס",
         "billdue": "חשבונות שעבר מועדם",
         "paywith": "איך שולם?",
         "cheque": "צ׳קים ללא תמונה",
@@ -1515,6 +1713,7 @@
         "R10": "אין תשובה",
         "R11": "לתשלום עד {date}",
         "R12": "שולם {date}, ללא קבלה",
+        "R14": "חשבונית מס {number}",
         "R1": "אותו קובץ",
         "R8r": "אותו קובץ",
         "R8e": "אותו סכום, תאריכים קרובים",
@@ -1536,6 +1735,7 @@
         "R10": "מענה",
         "R11": "תשלום",
         "R12": "הוספת קבלה",
+        "R14": "נמחק",
         "R1": "מחיקת העותק",
         "R2": "רישום כהוצאה אחת",
         "R3": "אישור",
@@ -1631,6 +1831,7 @@
           "TAX_INVOICE": "חשבונית מס",
           "TAX_INVOICE_RECEIPT": "חשבונית מס קבלה",
           "CARD_SLIP": "שובר אשראי",
+          "CREDIT_NOTE": "חשבונית זיכוי",
           "OTHER": "אחר"
         },
       "listLabel": "קבלות",
@@ -1684,6 +1885,7 @@
         "filedTitle": "קבלה שנרשמה",
         "fromReceipt": "מתוך הקבלה",
         "fromReceiptUnsure": "מתוך הקבלה — בדקו אותה",
+        "dateNotRead": "התאריך לא נקרא",
         "receiptSays": "הקבלה מציגה {currency} {amount}. בחרו את המטבע שלה.",
         "receiptSaysCurrency": "הקבלה מציגה {currency}. בחרו את המטבע שלה.",
         "pickCurrency": "בחרו את המטבע של הקבלה הזו",
@@ -2622,6 +2824,7 @@
         "breakdownTitle": "סכומים מדויקים",
         "rateFooter": "שער היום · {date}"
       },
+      "writtenOff": "נמחק",
       "owed": {
         "label": "חוב פתוח כעת",
         "open": "פתיחת חוב פתוח"
@@ -2805,10 +3008,7 @@
     },
     "connect": {
       "title": "חיבור Claude",
-      "rowSub": "מאפשר ל-Claude לקרוא רשומות ולהוסיף אליהן",
-      "notEnabled": "חיבור Claude לא הופעל בחשבון הזה. פנו לתמיכת MTB3A.",
       "notAvailable": "חיבור Claude עדיין לא זמין.",
-      "intro": "Claude יכול לקרוא רשומות ולהוסיף הוצאות, כאשר מאשרים זאת בצ׳אט.",
       "urlLabel": "כתובת MCP",
       "howTitle": "אופן החיבור",
       "howClaudeAi": "Claude.ai: הגדרות › מחברים › הוספת מחבר מותאם, ואז הדביקו את הכתובת הזו.",
@@ -2829,7 +3029,27 @@
       "revokeLabel": "ניתוק {name}",
       "confirm": "לנתק את {name}? הגישה תבוטל מיד.",
       "revoked": "{name} נותק",
-      "revokeFailed": "לא ניתן לנתק. בדקו את החיבור ונסו שוב."
+      "revokeFailed": "לא ניתן לנתק. בדקו את החיבור ונסו שוב.",
+      "switch": "לאפשר ל-Claude",
+      "rowOn": "פעיל",
+      "rowOnCount": {
+        "one": "פעיל · {count} מחובר",
+        "two": "פעיל · {count} מחוברים",
+        "other": "פעיל · {count} מחוברים"
+      },
+      "rowOff": "כבוי",
+      "offConfirm": {
+        "one": "לכבות? אפליקציה מחוברת אחת תאבד גישה מיד.",
+        "two": "לכבות? שתי אפליקציות מחוברות יאבדו גישה מיד.",
+        "other": "לכבות? {count} אפליקציות מחוברות יאבדו גישה מיד."
+      },
+      "offAction": "כיבוי",
+      "offDone": "Claude כבוי",
+      "offFailed": "לא הצלחנו לכבות. כדאי לבדוק את החיבור ולנסות שוב.",
+      "onFailed": "לא הצלחנו להפעיל. כדאי לבדוק את החיבור ולנסות שוב.",
+      "undo": "ביטול",
+      "consentOff": "חיבור Claude כבוי בחשבון שלך.",
+      "openAccount": "פתיחת החשבון"
     },
     "consent": {
       "title": "חיבור אפליקציה",
@@ -2856,8 +3076,6 @@
         "unknown": "אירעה שגיאה בבקשה הזו."
       },
       "refused": {
-        "title": "חיבור אפליקציות לא מופעל בחשבון",
-        "body": "פנו לתמיכת MTB3A כדי להפעיל אותו.",
         "back": "חזרה אל {name}"
       }
     },
@@ -3873,11 +4091,16 @@
         "gross": "סה״כ",
         "lines": "פריטים"
       },
+      "customers": {
+        "email": "דוא״ל",
+        "phone": "טלפון"
+      },
       "views": {
         "label": "הצגה",
         "entries": "רשומות",
         "invoices": "חשבוניות",
-        "payroll": "שכר"
+        "payroll": "שכר",
+        "customers": "לקוחות"
       },
       "tabs": {
         "clients": "לקוחות",
@@ -5434,6 +5657,53 @@
         "invoice": "החשבונית הראשונה הופקה"
       }
     },
+    "fees": {
+      "title": "שכר טרחה",
+      "cols": {
+        "inOffice": "בספרי המשרד",
+        "fee": "שכר טרחה",
+        "next": "החיוב הבא",
+        "owed": "חוב למשרד"
+      },
+      "notLinked": "לא מקושר",
+      "drawer": {
+        "title": "שכר טרחה · {client}"
+      },
+      "link": {
+        "heading": "כרטיס בספרי המשרד",
+        "link": "קישור",
+        "change": "החלפה",
+        "unlink": "ביטול הקישור",
+        "new": "כרטיס חדש: {client}",
+        "open": "פתיחה בספרי המשרד"
+      },
+      "cadence": {
+        "MONTHLY": "חודשי",
+        "BIMONTHLY": "דו-חודשי",
+        "YEARLY": "שנתי",
+        "NONE": "ללא"
+      },
+      "amount": "סכום",
+      "starts": "החל מ-",
+      "billingDay": "יום החיוב",
+      "oneOff": {
+        "title": "שירות חד-פעמי",
+        "descr": "תיאור",
+        "add": "הוספה",
+        "added": "נוסף"
+      },
+      "saved": "נשמר",
+      "errors": {
+        "vatRateMissing": "יש להגדיר שיעור מע״מ תחילה",
+        "notLinked": "יש לקשר כרטיס תחילה",
+        "startCovered": "התחלה מ-{month}",
+        "customerLinked": "הכרטיס מקושר ללקוח אחר",
+        "amount": "יש לבדוק את הסכום",
+        "currency": "המטבע אינו תואם לשכר הטרחה",
+        "customerGone": "הכרטיס לא נמצא",
+        "failed": "אירעה שגיאה"
+      }
+    },
     "office": {
       "team": "צוות",
       "setup": {
@@ -5579,6 +5849,7 @@
         "two": "{count} חשבונות באיחור",
         "other": "{count} חשבונות באיחור"
       },
+      "writtenOffInvoiced": "{count} נמחקו עם חשבונית מס",
       "contact": {
         "title": "קשר",
         "email": "דוא״ל",
@@ -5779,6 +6050,47 @@
       "count": "קבלות שהתבקשו",
       "preview": "מה שבעל הפרופיל יקבל",
       "askLimit": "כבר ביקשתם פעמיים לתקופה הזו."
+    },
+    "credits": {
+      "applyTo": "קיזוז מ",
+      "billN": "חשבון {n}",
+      "expense": "הוצאה",
+      "ref": "אסמכתא {n}",
+      "paid": "שולם",
+      "left": "נותר {amount}",
+      "amount": "סכום",
+      "apply": "קיזוז {amount}",
+      "applyPlain": "קיזוז",
+      "keep": "השארה כזיכוי",
+      "noBill": "אין חשבון פתוח מ{s}",
+      "otherBill": "חשבון אחר…",
+      "date": "תאריך",
+      "max": "לא יותר מ־{amount}",
+      "applied": "קוזז מחשבון {n}",
+      "appliedPlain": "קוזז",
+      "kept": "נשמר כזיכוי",
+      "undo": "ביטול",
+      "undone": "בוטל",
+      "section": "זיכוי",
+      "amountsLabel": "זיכוי",
+      "line": "זיכוי {n}",
+      "linePlain": "זיכוי",
+      "remove": "הסרה",
+      "creditLeft": "יתרת זיכוי {amount}",
+      "creditLeftApply": "קיזוז",
+      "paneTitle": "קיזוז זיכוי · {vendor}",
+      "paneChoose": "זיכוי",
+      "noCredit": "אין יתרת זיכוי",
+      "recorded": "הזיכוי קוזז · נותר {amount}",
+      "errors": {
+        "over": "יותר ממה שנותר",
+        "currency": "מטבע אחר",
+        "alreadyApplied": "כבר קוזז",
+        "billGone": "החשבון כבר לא קיים",
+        "vendor": "של ספק אחר",
+        "closed": "החודש סגור",
+        "deleteHasCredit": "יש להסיר את הזיכוי קודם"
+      }
     },
     "bills": {
       "tab": "חשבוניות ספקים",
@@ -7212,6 +7524,8 @@
       "categoryLabel": "קטגוריה",
       "noCategory": "ללא קטגוריה",
       "entryLabel": "רשומה",
+      "receiptMatch": "קבלה",
+      "aiCheck": "בדקו",
       "descriptionLabel": "תיאור",
       "dateLabel": "תאריך",
       "moneyIn": "נכנס",
@@ -7727,6 +8041,7 @@
           "RECEIPT": "קבלה",
           "BILL": "חשבון ספק",
           "TAX_INVOICE": "חשבונית מס",
+          "CREDIT_NOTE": "חשבונית זיכוי",
           "INVOICE_COPY": "העתק חשבונית",
           "CHEQUE": "צ׳ק",
           "STATEMENT": "דף חשבון",

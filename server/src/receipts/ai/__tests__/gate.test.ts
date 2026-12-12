@@ -24,8 +24,9 @@ describe('receiptAiGate (AC7, AC8)', () => {
     ['consent under an older version (AC12)', { uploader: { consentAt: NOW, consentVersion: '2026-01' } }, 'not_opted_in'],
     ['Starter (or downgraded to it, consent kept)', { plan: 'starter', limit: 0 }, 'plan'],
     ['legacy Freelancer', { plan: 'freelancer', limit: null }, 'plan'],
-    ['Malafat-covered', { plan: 'malafat', limit: null }, 'plan'],
     ['no plan', { plan: 'none', limit: null }, 'plan'],
+    ['Malafat-covered, under the Firm cap (MUT-1791 AC1)', { plan: 'malafat', used: 10, limit: 2000 }, null],
+    ['Malafat-covered, at the Firm cap refuses with cap, not plan (MUT-1791 AC3)', { plan: 'malafat', used: 2000, limit: 2000 }, 'cap'],
     ['Business under the cap', { plan: 'business', used: 499, limit: 500 }, null],
     ['Firm at the cap', { plan: 'firm', used: 2000, limit: 2000 }, 'cap'],
     ['a paid plan with no AI limit', { limit: null }, 'cap'],
@@ -62,6 +63,8 @@ describe('the AI-read limit and meter (AC4, AC5, AC6)', () => {
     expect(hardCapOf('solo', 'AI_READS', { paidHardCaps: false, giftMeter: null, giftAvailable: false })).toBe(100);
     expect(hardCapOf('business', 'AI_READS', { paidHardCaps: true, giftMeter: 'SCANS', giftAvailable: false })).toBe(500);
     expect(hardCapOf('starter', 'AI_READS')).toBe(0);
+    // MUT-1791: a Malafat-covered profile is capped by the Firm row, so the gate has a limit to count against.
+    expect(hardCapOf('malafat', 'AI_READS')).toBe(2000);
     expect(hardCapOf('firm', 'SCANS')).toBeNull();
   });
 

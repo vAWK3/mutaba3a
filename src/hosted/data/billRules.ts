@@ -150,7 +150,7 @@ export function billPaymentBody(bill: Pick<Bill, 'id' | 'currency'>, values: { a
     amount,
     paidOn: values.paidOn,
     method: values.method,
-    ...(values.paymentAccountId && (values.method === 'CARD' || values.method === 'BANK') ? { paymentAccountId: values.paymentAccountId } : {}),
+    ...(values.paymentAccountId && (values.method === 'CARD' || values.method === 'BANK' || values.method === 'CHEQUE') ? { paymentAccountId: values.paymentAccountId } : {}),
     ...(reference ? { reference } : {}),
     allocations: [{ billId: bill.id, amount }],
   };

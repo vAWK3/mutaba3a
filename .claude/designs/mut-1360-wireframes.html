@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUT-1360 · Phone: a profile per statement row</title>
+<meta name="claude:search" content="Wireframes for a phone screen that reviews bank statement rows: three layouts for sending a row to another profile, moving several rows at once and seeing counts per profile. Phone frames in Arabic, right to left, with an iPad sheet and a portal table strip. A layout pick page.">
+<style>
+  :root { --bg:#f6f5f2; --ink:#1d1d1f; --mute:#6e6e73; --line:#e3e1dc; --card:#fff; --accent:#1f6f5c; --warm:#fff4dc; --chk:#8a5a00; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 -apple-system, "SF Arabic", "Geeza Pro", system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  header.top { padding:24px 28px 8px; }
+  header.top h1 { font-size:20px; margin:0 0 4px; }
+  header.top p { margin:0; color:var(--mute); max-width:900px; }
+  .opts { display:flex; gap:28px; padding:20px 28px 8px; overflow-x:auto; align-items:flex-start; }
+  .opt { flex:0 0 auto; }
+  .opt h2 { font-size:16px; margin:0 0 2px; }
+  .opt .tag { display:inline-block; font-size:11px; background:var(--accent); color:#fff; border-radius:10px; padding:1px 8px; margin-inline-start:6px; vertical-align:middle; }
+  .opt .note { color:var(--mute); font-size:12.5px; max-width:640px; margin:0 0 10px; direction:ltr; text-align:left; }
+  .frames { display:flex; gap:16px; }
+  .phone { width:300px; height:600px; background:var(--card); border:1px solid var(--line); border-radius:34px; overflow:hidden; display:flex; flex-direction:column; position:relative; box-shadow:0 1px 2px rgba(0,0,0,.04); }
+  .cap { font-size:12px; color:var(--mute); text-align:center; margin-top:6px; direction:ltr; }
+  .bar { height:44px; display:flex; align-items:center; justify-content:space-between; padding:0 14px; border-bottom:1px solid var(--line); font-weight:600; }
+  .bar .act { color:var(--accent); font-weight:500; font-size:13px; }
+  .scroll { flex:1; overflow:hidden; }
+  .acct { padding:8px 14px; color:var(--mute); font-size:12px; }
+  .sec { padding:12px 14px 4px; font-size:12px; font-weight:700; color:var(--mute); }
+  .row { display:flex; gap:8px; padding:9px 14px; border-bottom:1px solid #f0eee9; align-items:flex-start; }
+  .row.dec { background:var(--warm); }
+  .row.sel { background:#e8f2ef; }
+  .row .main { flex:1; min-width:0; }
+  .row .t { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .row .s { font-size:12px; color:var(--mute); }
+  .row .amt { direction:ltr; unicode-bidi:isolate; font-variant-numeric:tabular-nums; }
+  .to { color:var(--accent); font-weight:600; }
+  .chk { font-size:11px; color:var(--chk); border:1px solid #e9cf9a; border-radius:9px; padding:0 6px; margin-inline-start:4px; }
+  .chip { display:inline-block; font-size:12px; border:1px solid var(--line); border-radius:14px; padding:1px 9px; margin-top:4px; }
+  .chip.sug { border-color:var(--accent); color:var(--accent); }
+  .pchip { font-size:11.5px; border:1px solid var(--line); border-radius:12px; padding:1px 8px; white-space:nowrap; align-self:center; }
+  .pchip.moved { border-color:var(--accent); color:var(--accent); }
+  .box { width:18px; height:18px; border:1.5px solid #b9b6af; border-radius:5px; flex:0 0 18px; margin-top:2px; }
+  .box.on { background:var(--accent); border-color:var(--accent); }
+  .foot { border-top:1px solid var(--line); padding:10px 14px; display:flex; gap:8px; align-items:center; }
+  .foot .cnt { flex:1; font-size:11.5px; color:var(--mute); }
+  .btn { background:var(--accent); color:#fff; border-radius:10px; padding:8px 14px; font-weight:600; font-size:13px; white-space:nowrap; }
+  .btn.ghost { background:#eef3f1; color:var(--accent); }
+  .sheet { position:absolute; inset:auto 0 0 0; background:#fff; border-radius:18px 18px 0 0; box-shadow:0 -6px 24px rgba(0,0,0,.12); padding:8px 0 14px; }
+  .dim { position:absolute; inset:0; background:rgba(0,0,0,.25); }
+  .grab { width:36px; height:4px; background:#d6d3cc; border-radius:2px; margin:0 auto 8px; }
+  .fr { display:flex; justify-content:space-between; align-items:center; padding:11px 16px; border-bottom:1px solid #f0eee9; }
+  .fr .l { color:var(--mute); }
+  .fr .v { display:flex; align-items:center; gap:4px; }
+  .chev { color:#b9b6af; }
+  .seg { display:flex; margin:8px 14px; border:1px solid var(--line); border-radius:9px; overflow:hidden; font-size:12.5px; }
+  .seg span { flex:1; text-align:center; padding:5px 0; }
+  .seg span.on { background:var(--accent); color:#fff; }
+  .opt-list .fr .tick { color:var(--accent); font-weight:700; }
+  .sum { padding:22px 16px; }
+  .sum h3 { margin:0 0 12px; }
+  .sum .p { padding:10px 0; border-bottom:1px solid #f0eee9; }
+  .sum .p b { display:block; }
+  .sum a { color:var(--accent); font-size:13px; text-decoration:none; }
+  section.shared { padding:8px 28px 28px; }
+  section.shared h2 { font-size:16px; margin:12px 0 4px; }
+  .portal { width:760px; background:#fff; border:1px solid var(--line); border-radius:12px; overflow:hidden; direction:rtl; }
+  .portal table { width:100%; border-collapse:collapse; font-size:13px; }
+  .portal th, .portal td { padding:8px 10px; border-bottom:1px solid #f0eee9; text-align:start; }
+  .portal th { color:var(--mute); font-weight:600; font-size:12px; }
+  .sel-ui { border:1px solid var(--line); border-radius:7px; padding:3px 8px; display:inline-block; min-width:90px; }
+  .ipad { width:760px; height:420px; background:#fff; border:1px solid var(--line); border-radius:22px; position:relative; overflow:hidden; }
+  .ipad .form { position:absolute; width:340px; left:50%; top:50%; transform:translate(-50%,-50%); background:#fff; border-radius:14px; box-shadow:0 8px 40px rgba(0,0,0,.18); padding:6px 0 10px; }
+  .ltr { direction:ltr; text-align:left; }
+  ul.notes { direction:ltr; text-align:left; color:var(--mute); font-size:12.5px; margin:6px 0 0; padding-left:18px; max-width:900px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>MUT-1360 · الهاتف: ملف لكل سطر في مراجعة الكشف</h1>
+  <p class="ltr">Phone version of what the portal shipped in MUT-1359: send a statement row to another profile, move several at once, take the suggested profile in one tap, see counts per profile, and see AI suggestions marked (MUT-1361). This only shows when the person writes expenses in two or more profiles. With one profile the review stays exactly as it is today. Pick a layout for the row and the bulk move. The summary, the AI mark and iPad are the same in all three.</p>
+</header>
+
+<div class="opts">
+
+  <!-- ===================== A ===================== -->
+  <div class="opt">
+    <h2>A · The profile shows only when it changes<span class="tag">Recommended</span></h2>
+    <p class="note">The row's second line ends in "→ Studio" once the row is going to another profile. The suggested profile is a chip under the row, one tap. The row sheet gets a Profile line at the top. Long-press a row to select several, and the bottom bar offers "Move to profile". The list stays as calm as today, and the move lives where you already open a row.</p>
+    <div class="frames">
+      <div>
+        <div class="phone">
+          <div class="bar"><span>كشف لئومي •••• 5521</span><span class="act"></span></div>
+          <div class="scroll">
+            <div class="acct">الحساب: بطاقة •••• 5521 · كانون الأول</div>
+            <div class="sec">لتقرّر · 1</div>
+            <div class="row dec"><div class="main"><div class="t">PAYPAL *ADOBE 4029357733</div><div class="s">12 كانون الأول · مصروف · Adobe <span class="chk">تحقّق</span></div></div><div class="amt">₪ -89.00</div></div>
+            <div class="sec">للإضافة · 4</div>
+            <div class="row"><div class="main"><div class="t">ARCAFFE TLV</div><div class="s">10 كانون الأول · مصروف · <span class="to">← استوديو</span></div></div><div class="amt">₪ -24.00</div></div>
+            <div class="row"><div class="main"><div class="t">SUPER-PHARM</div><div class="s">9 كانون الأول · مصروف</div><span class="chip sug">نقل إلى البيت</span></div><div class="amt">₪ -61.90</div></div>
+            <div class="row"><div class="main"><div class="t">GOOGLE *WORKSPACE</div><div class="s">3 كانون الأول · مصروف</div></div><div class="amt">₪ -26.00</div></div>
+            <div class="row"><div class="main"><div class="t">PAZ YELLOW</div><div class="s">2 كانون الأول · مصروف</div></div><div class="amt">₪ -210.00</div></div>
+          </div>
+          <div class="foot"><div class="cnt">عملي: 3 مصاريف · 0 دخل · 0 مربوطة · 0 متروكة<br>استوديو: 1 مصاريف · 0 دخل · 0 مربوطة · 0 متروكة</div><div class="btn">تأكيد</div></div>
+        </div>
+        <div class="cap">Review: moved row "→ Studio", a suggestion chip, the AI row marked Check, counts per profile</div>
+      </div>
+      <div>
+        <div class="phone">
+          <div class="bar"><span>كشف لئومي •••• 5521</span></div>
+          <div class="scroll">
+            <div class="sec">للإضافة · 4</div>
+            <div class="row"><div class="main"><div class="t">ARCAFFE TLV</div></div></div>
+          </div>
+          <div class="dim"></div>
+          <div class="sheet">
+            <div class="grab"></div>
+            <div class="fr"><span class="l">الملف</span><span class="v">استوديو <span class="chev">‹</span></span></div>
+            <div class="fr"><span class="l">الاختيار</span><span class="v"><span class="chip">مصروف</span> <span class="chip">ربط</span> <span class="chip">تخطٍّ</span></span></div>
+            <div class="fr"><span class="l">المورّد</span><span class="v">Arcaffe <span class="chk">تحقّق</span></span></div>
+            <div class="fr"><span class="l">التصنيف</span><span class="v">ضيافة <span class="chk">تحقّق</span> <span class="chev">‹</span></span></div>
+            <div class="fr"><span class="l">الوصف</span><span class="v">ARCAFFE TLV</span></div>
+          </div>
+        </div>
+        <div class="cap">Row sheet: Profile at the top. Category and vendor lists are the chosen profile's. AI values say Check.</div>
+      </div>
+      <div>
+        <div class="phone">
+          <div class="bar"><span>2 محدّدة</span><span class="act">إلغاء</span></div>
+          <div class="scroll">
+            <div class="sec">للإضافة · 4</div>
+            <div class="row sel"><span class="box on"></span><div class="main"><div class="t">ARCAFFE TLV</div><div class="s">10 كانون الأول · مصروف</div></div><div class="amt">₪ -24.00</div></div>
+            <div class="row sel"><span class="box on"></span><div class="main"><div class="t">SUPER-PHARM</div><div class="s">9 كانون الأول · مصروف</div></div><div class="amt">₪ -61.90</div></div>
+            <div class="row"><span class="box"></span><div class="main"><div class="t">GOOGLE *WORKSPACE</div><div class="s">3 كانون الأول · مصروف</div></div><div class="amt">₪ -26.00</div></div>
+            <div class="row"><span class="box"></span><div class="main"><div class="t">PAZ YELLOW</div><div class="s">2 كانون الأول · مصروف</div></div><div class="amt">₪ -210.00</div></div>
+          </div>
+          <div class="foot"><div class="btn ghost" style="flex:1;text-align:center">نقل إلى ملف</div><div class="btn ghost" style="flex:1;text-align:center">تعيين الاختيار</div></div>
+        </div>
+        <div class="cap">Long-press → select mode. Bottom bar: "Move to profile", "Set choice"</div>
+      </div>
+      <div>
+        <div class="phone">
+          <div class="bar"><span>2 محدّدة</span></div>
+          <div class="scroll"></div>
+          <div class="dim"></div>
+          <div class="sheet opt-list">
+            <div class="grab"></div>
+            <div class="fr"><span>عملي</span><span class="tick"></span></div>
+            <div class="fr"><span>استوديو</span><span class="tick">✓</span></div>
+            <div class="fr"><span>البيت</span><span class="tick"></span></div>
+          </div>
+        </div>
+        <div class="cap">Profile list (the same sheet from the row and from the bar). Only the profiles where you write expenses.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== B ===================== -->
+  <div class="opt">
+    <h2>B · Every row has a profile chip</h2>
+    <p class="note">When there are 2+ profiles, every row ends in a small chip with its profile name (highlighted once moved). Tapping the chip opens the profile list straight away, without the row sheet. A "Select" button in the top bar turns on selection for bulk moves. It's the closest match to the portal's column, at the cost of one more thing on every row.</p>
+    <div class="frames">
+      <div>
+        <div class="phone">
+          <div class="bar"><span>كشف لئومي •••• 5521</span><span class="act">تحديد</span></div>
+          <div class="scroll">
+            <div class="sec">للإضافة · 4</div>
+            <div class="row"><div class="main"><div class="t">ARCAFFE TLV</div><div class="s">10 كانون الأول · مصروف · ₪ -24.00</div></div><span class="pchip moved">استوديو</span></div>
+            <div class="row"><div class="main"><div class="t">SUPER-PHARM</div><div class="s">9 كانون الأول · مصروف · ₪ -61.90</div><span class="chip sug">نقل إلى البيت</span></div><span class="pchip">عملي</span></div>
+            <div class="row"><div class="main"><div class="t">GOOGLE *WORKSPACE</div><div class="s">3 كانون الأول · مصروف · ₪ -26.00</div></div><span class="pchip">عملي</span></div>
+            <div class="row"><div class="main"><div class="t">PAYPAL *ADOBE</div><div class="s">12 كانون الأول · Adobe <span class="chk">تحقّق</span> · ₪ -89.00</div></div><span class="pchip">عملي</span></div>
+          </div>
+          <div class="foot"><div class="cnt">عملي: 3 مصاريف…<br>استوديو: 1 مصاريف…</div><div class="btn">تأكيد</div></div>
+        </div>
+        <div class="cap">The chip on every row, the amount moved onto the second line, "Select" in the bar</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== C ===================== -->
+  <div class="opt">
+    <h2>C · Rows grouped by profile</h2>
+    <p class="note">A segmented control at the top switches between profiles ("My work 7 · Studio 1"). Each tab lists only the rows going to that profile. You move a row from the row sheet or with selection. You can see clearly what each profile gets, but the statement no longer reads in its own order, and the sections (To decide, To add) repeat on every tab.</p>
+    <div class="frames">
+      <div>
+        <div class="phone">
+          <div class="bar"><span>كشف لئومي •••• 5521</span><span class="act">تحديد</span></div>
+          <div class="seg"><span class="on">عملي · 7</span><span>استوديو · 1</span><span>البيت · 0</span></div>
+          <div class="scroll">
+            <div class="sec">للإضافة · 3</div>
+            <div class="row"><div class="main"><div class="t">SUPER-PHARM</div><div class="s">9 كانون الأول · مصروف</div><span class="chip sug">نقل إلى البيت</span></div><div class="amt">₪ -61.90</div></div>
+            <div class="row"><div class="main"><div class="t">GOOGLE *WORKSPACE</div><div class="s">3 كانون الأول · مصروف</div></div><div class="amt">₪ -26.00</div></div>
+            <div class="row"><div class="main"><div class="t">PAZ YELLOW</div><div class="s">2 كانون الأول · مصروف</div></div><div class="amt">₪ -210.00</div></div>
+          </div>
+          <div class="foot"><div class="cnt">3 مصاريف · 0 دخل · 0 مربوطة · 0 متروكة</div><div class="btn">تأكيد</div></div>
+        </div>
+        <div class="cap">A tab per profile; the counts follow the open tab</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<section class="shared">
+  <h2 class="ltr">Shared by all three</h2>
+  <div class="frames" style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start">
+    <div>
+      <div class="phone" style="height:430px">
+        <div class="bar"><span>كشف لئومي •••• 5521</span></div>
+        <div class="sum">
+          <h3>مؤكَّد</h3>
+          <div class="p"><b>عملي</b>3 مصاريف · 0 دخل · 0 مربوطة · 0 متروكة<br><a>بحاجة لإيصال ‹</a></div>
+          <div class="p"><b>استوديو</b>1 مصاريف · 0 دخل · 0 مربوطة · 0 متروكة<br><a>بحاجة لإيصال ‹</a></div>
+          <div style="margin-top:14px"><span class="btn ghost">تراجع</span></div>
+        </div>
+      </div>
+      <div class="cap">After Confirm: each profile with its counts and its own Needs receipt link (as the portal)</div>
+    </div>
+    <div>
+      <div class="ipad">
+        <div style="padding:14px 18px;color:var(--mute);font-size:12px" class="ltr">iPad, QA iPad portrait/landscape: the statement review (as it is today, or MUT-1671's split once it is built)</div>
+        <div class="dim"></div>
+        <div class="form opt-list">
+          <div class="fr" style="font-weight:600">نقل إلى ملف</div>
+          <div class="fr"><span>عملي</span><span class="tick"></span></div>
+          <div class="fr"><span>استوديو</span><span class="tick">✓</span></div>
+          <div class="fr"><span>البيت</span><span class="tick"></span></div>
+        </div>
+      </div>
+      <div class="cap">iPad: the profile list and the row sheet open as the centred ~540pt form sheet; counts per profile stay in the footer beside the rows</div>
+    </div>
+    <div>
+      <div class="portal">
+        <table>
+          <tr><th>التاريخ</th><th>الوصف</th><th>المبلغ</th><th>الاختيار</th><th>الملف</th><th></th></tr>
+          <tr><td>12/12</td><td>PAYPAL *ADOBE 4029357733</td><td class="amt">₪ -89.00</td><td><span class="sel-ui">مصروف</span></td><td><span class="sel-ui">عملي</span></td><td><span class="sel-ui">برمجيات</span> <span class="chk">تحقّق</span></td></tr>
+          <tr><td>10/12</td><td>ARCAFFE TLV</td><td class="amt">₪ -24.00</td><td><span class="sel-ui">ربط</span> <span class="chk">تحقّق</span></td><td><span class="sel-ui">استوديو</span></td><td><span class="sel-ui">Arcaffe · 8 كانون الأول</span></td></tr>
+        </table>
+      </div>
+      <div class="cap">Portal (MUT-1361's mark): a vendor, category or link that came from AI carries a small "Check" badge (the word the phone uses for AI-read receipt fields) until the person changes it</div>
+    </div>
+  </div>
+  <ul class="notes">
+    <li>With one writable profile: no profile line, no chip, no "Move to profile", counts as today.</li>
+    <li>Copy reused from the portal: الملف / Profile, نقل إلى {name} / Move to {name}, نقل إلى ملف / Move to profile. Hebrew follows the portal's he.json.</li>
+    <li>Events as the portal's: statement_row_profile_set, statement_rows_moved, and statement_confirmed with profiles.</li>
+    <li>No new icons: the selection boxes, chevron and tick are from the existing set.</li>
+  </ul>
+</section>
+</body>
+</html>

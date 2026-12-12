@@ -74,6 +74,29 @@ export function describeLedgerStoreBillingContract(name: string, makeStore: () =
       expect(found).toEqual([{ stripeSubscriptionId: due.stripeSubscriptionId, offerId: 'launch-2026', currentPeriodEnd: at(20), userId: user.id, email: user.email, locale: user.locale }]);
     });
 
+    it('cardTrialCandidates: trialing subscriptions, not cancelling, ending in the window, with a linked active payer (MUT-1356)', async () => {
+      const store = await makeStore();
+      const { user } = await store.users.create(userInput());
+      const customer = `cus_${unique()}`;
+      await store.billing.saveAccount(account(customer, user.id));
+      const save = (over: Record<string, unknown>) => store.billing.saveSubscription({ ...subscription(customer), status: 'trialing', ...over });
+      const later = (await save({ currentPeriodEnd: at(25) })).subscription;
+      const sooner = (await save({ currentPeriodEnd: at(20) })).subscription;
+      await save({ currentPeriodEnd: at(40) });
+      await save({ currentPeriodEnd: at(10) });
+      await save({ currentPeriodEnd: at(20), status: 'active' });
+      await save({ currentPeriodEnd: at(20), cancelAtPeriodEnd: true });
+      const unlinked = `cus_${unique()}`;
+      await store.billing.saveAccount(account(unlinked, null));
+      const orphan = (await store.billing.saveSubscription({ ...subscription(unlinked), status: 'trialing', currentPeriodEnd: at(20) })).subscription;
+      const found = await store.billing.cardTrialCandidates({ endsAfter: at(10), endsUpTo: at(30) });
+      expect(found.filter((c) => c.userId === user.id)).toEqual([
+        { stripeSubscriptionId: sooner.stripeSubscriptionId, tier: sooner.tier, currentPeriodEnd: at(20), userId: user.id, email: user.email, locale: user.locale },
+        { stripeSubscriptionId: later.stripeSubscriptionId, tier: later.tier, currentPeriodEnd: at(25), userId: user.id, email: user.email, locale: user.locale },
+      ]);
+      expect(found.some((c) => c.stripeSubscriptionId === orphan.stripeSubscriptionId)).toBe(false);
+    });
+
     it('pastDueCandidates: past_due subscriptions with a linked active payer, oldest first (MUT-533)', async () => {
       const store = await makeStore();
       const { user } = await store.users.create(userInput());

@@ -35,6 +35,8 @@ function harness() {
     keyEnvironment: 'test',
     version: '0.1.0-test',
     now: () => clock.now,
+    // WRITE_OFF is on for everyone (MUT-1662); these tests are about what an operator grants.
+    writeOff: false,
     sessions: { pepper: 'session-pepper-with-at-least-32-chars!!', idleMinutes: 60 * 24 * 400, absoluteHours: 24 * 400, secureCookie: true, trustedProxyHops: 1 },
   });
   return { app, store, clock };
@@ -66,7 +68,7 @@ const featureAudit = async (h: Harness, organizationId: string) =>
 
 describe('the feature list (D2)', () => {
   it('names agent_access, accountant_access (MUT-577) and invoicing (MUT-568) and nothing else; anything else is not a feature (MUT-659 retired receipt_reading)', () => {
-    expect(FEATURES).toEqual(['agent_access', 'accountant_access', 'invoicing', 'partner_program', 'email_receipts', 'invoice_inbox', 'invoice_inbox_off', 'trial_cap_90', 'team_access']);
+    expect(FEATURES).toEqual(['agent_access', 'agent_access_off', 'accountant_access', 'invoicing', 'partner_program', 'email_receipts', 'invoice_inbox', 'invoice_inbox_off', 'trial_cap_90', 'team_access']);
     expect(isFeature('agent_access')).toBe(true);
     expect(isFeature('receipt_reading')).toBe(false);
     expect(isFeature('AGENT_ACCESS')).toBe(false);

@@ -1,9 +1,10 @@
-import type { IssuedDocumentRecord } from '../../repositories/ports.js';
+import type { IssuedDocumentRecord, IssuedPaymentLine } from '../../repositories/ports.js';
 import { israeliBankByCode } from '../../banking/israeli-banks.js';
 import { roundHalfUpDiv } from '../../vat.js';
 import { CANCELLED_MARK, DOCUMENT_LANGUAGES, documentNumberLabel, PAYMENT_REQUEST_NOTICE, type DocumentLanguage } from '../labels.js';
 import { DOC_TYPE_TITLES, PDF_LABELS, type PdfLabels } from './labels.js';
 import { accentOf, type AccentKey } from '../types.js';
+import { changeMinorOf, linesOfDocument } from '../payment-lines.js';
 
 /**
  * MUT-640: what a document prints, as plain view data, the same for every style. A style decides where things go and
@@ -185,23 +186,7 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
     doc.docType === 'PAYMENT_REQUEST'
       ? [PAYMENT_REQUEST_NOTICE[language], ...(options.cancelledAs ? [`${CANCELLED_MARK[language]} · ${documentNumberLabel('CANCELLATION', options.cancelledAs)}`] : [])].join(' · ')
       : null;
-  const payment: LabelValue[] = doc.paymentDetails
-    ? [
-        { label: l.paymentHeading, value: l.method[doc.paymentDetails.method] },
-        // MUT-1443 (§5(ב)): a cheque's number, bank, branch, account and the date on it.
-        ...(doc.paymentDetails.cheque
-          ? [
-              { label: l.cheque.number, value: doc.paymentDetails.cheque.number },
-              { label: l.transfer.bank, value: doc.paymentDetails.cheque.bankCode },
-              { label: l.transfer.branch, value: doc.paymentDetails.cheque.branch },
-              { label: l.transfer.account, value: doc.paymentDetails.cheque.account },
-              { label: l.cheque.maturityOn, value: formatDate(doc.paymentDetails.cheque.maturityOn) },
-            ]
-          : []),
-        ...(doc.paymentDetails.reference ? [{ label: l.reference, value: doc.paymentDetails.reference }] : []),
-        { label: l.receivedOn, value: formatDate(doc.paymentDetails.receivedOn) },
-      ]
-    : [];
+  const payment = paymentRows(doc, l, money);
   return {
     language,
     rtl: language !== 'en',
@@ -241,4 +226,50 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
     notes: doc.notes,
     footer: l.footer,
   };
+}
+
+/**
+ * How the document was paid. One line (every document before MUT-1481, and most after): method, the MUT-1443 cheque
+ * (number, bank, branch, account, the date on it), reference, date; a card's last 4 and a cash line's tendered and change
+ * when given. MUT-1481 (L7): several lines print one row each (method and its details, then its amount), then the change.
+ */
+function paymentRows(doc: IssuedDocumentRecord, l: PdfLabels, money: (minor: bigint) => string): LabelValue[] {
+  const lines = linesOfDocument(doc);
+  const change = lines.reduce((sum, line) => sum + changeMinorOf(line), 0n);
+  const tendered = lines.find((line) => line.tenderedMinor !== null)?.tenderedMinor ?? null;
+  const cashRows = tendered !== null ? [{ label: l.tendered, value: money(tendered) }, { label: l.change, value: money(change) }] : [];
+  if (lines.length > 1) {
+    const rows = lines.map((line) => ({ label: [l.method[line.method], ...lineDetails(line, l)].join(' · '), value: money(line.amountMinor) }));
+    return [{ label: l.paymentHeading, value: formatDate(lines[0]!.receivedOn) }, ...rows, ...(change > 0n ? [{ label: l.change, value: money(change) }] : [])];
+  }
+  const line = lines[0];
+  if (!line) return [];
+  return [
+    { label: l.paymentHeading, value: l.method[line.method] },
+    // MUT-1443 (§5(ב)): a cheque's number, bank, branch, account and the date on it.
+    ...(line.cheque
+      ? [
+          { label: l.cheque.number, value: line.cheque.number },
+          { label: l.transfer.bank, value: line.cheque.bankCode },
+          { label: l.transfer.branch, value: line.cheque.branch },
+          { label: l.transfer.account, value: line.cheque.account },
+          { label: l.cheque.maturityOn, value: formatDate(line.cheque.maturityOn) },
+        ]
+      : []),
+    ...(line.cardLast4 ? [{ label: l.method.CARD, value: cardText(line) }] : []),
+    ...(line.reference ? [{ label: l.reference, value: line.reference }] : []),
+    { label: l.receivedOn, value: formatDate(line.receivedOn) },
+    ...cashRows,
+  ];
+}
+
+/** One line's details on a multi-line document: the cheque (number, bank/branch/account, its date), the card, the reference. */
+function lineDetails(line: IssuedPaymentLine, l: PdfLabels): string[] {
+  if (line.cheque) return [`${l.cheque.number} ${line.cheque.number}`, `${line.cheque.bankCode}/${line.cheque.branch}/${line.cheque.account}`, formatDate(line.cheque.maturityOn)];
+  if (line.method === 'CARD' && (line.cardLast4 || line.cardIssuer)) return [cardText(line)];
+  return line.reference ? [line.reference] : [];
+}
+
+function cardText(line: Pick<IssuedPaymentLine, 'cardLast4' | 'cardIssuer'>): string {
+  return [line.cardIssuer, line.cardLast4 ? `••••${line.cardLast4}` : null].filter((v): v is string => !!v).join(' ');
 }

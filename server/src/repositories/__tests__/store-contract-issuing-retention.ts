@@ -113,8 +113,8 @@ export function describeLedgerStoreIssuingRetentionContract(name: string, makeSt
       expect(await store.issuing.getById(o.business.id, receipt.id)).not.toBeNull();
       const firstAt = new Date('2032-01-01T00:00:00Z');
       const first = await store.issuingRetention.sweep(o.business.id, sweepCutoff(firstAt), firstAt);
-      // The receipt, its line, its copy and its kept original.
-      expect(first).toMatchObject({ kind: 'swept', documents: 1, cancellations: 0, rows: 4, remaining: 1, profileRows: false });
+      // The receipt, its line, its payment line (MUT-1481), its copy and its kept original.
+      expect(first).toMatchObject({ kind: 'swept', documents: 1, cancellations: 0, rows: 5, remaining: 1, profileRows: false });
       if (first.kind !== 'swept') throw new Error('not swept');
       expect(await store.issuing.getById(o.business.id, receipt.id)).toBeNull();
       expect(await store.issuing.getOriginalPdf(o.business.id, receipt.id)).toBeNull();
@@ -146,7 +146,7 @@ export function describeLedgerStoreIssuingRetentionContract(name: string, makeSt
 
       // Audited where the profile can't be: the retention log.
       expect(await store.issuingRetention.events(o.business.id)).toEqual([
-        { id: first.event.id, organizationId: o.business.id, action: 'SWEPT', createdAt: firstAt, metadata: { documents: 1, cancellations: 0, rows: 4, remaining: 1, oldestDocumentDate: '2024-03-10', newestDocumentDate: '2024-03-10', profileRows: false } },
+        { id: first.event.id, organizationId: o.business.id, action: 'SWEPT', createdAt: firstAt, metadata: { documents: 1, cancellations: 0, rows: 5, remaining: 1, oldestDocumentDate: '2024-03-10', newestDocumentDate: '2024-03-10', profileRows: false } },
         { id: last.event.id, organizationId: o.business.id, action: 'SWEPT', createdAt: lastAt, metadata: { documents: 1, cancellations: 1, rows: last.rows, remaining: 0, oldestDocumentDate: '2027-01-01', newestDocumentDate: '2027-01-01', profileRows: true } },
       ]);
     });

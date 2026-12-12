@@ -16,6 +16,8 @@ import { ClientBalance } from '../../components/ledger/ClientBalance';
 import { DecimalAmount, isZeroDecimal } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
 import { MalafatClientsCard } from '../../components/MalafatPortal';
+import { OfficeWroteMark } from '../../components/OfficeWroteMark';
+import { writerOf, type OfficeWriterOf } from '../client-books/clientBookWriteRules';
 import { useProfile, useWriteGate } from '../../session/me';
 import { PageHeader, ShowMore, StatusBadge, laterDay } from './shared';
 
@@ -28,6 +30,8 @@ import { PageHeader, ShowMore, StatusBadge, laterDay } from './shared';
 interface ClientRow {
   id: string;
   name: string;
+  /** MUT-1777: the accountant's office added or amended this client (customers carry no creator, so always «Added by»). */
+  writer: OfficeWriterOf | null;
   amounts: { currency: Currency; outstanding: string; overdue: string }[];
   lastPaymentOn: string | null;
   status: string | null;
@@ -39,7 +43,7 @@ const STATUS_WEIGHT: Record<string, number> = { OVERDUE: 3, OUTSTANDING: 2, UP_T
 function shape(customers: Map<string, Customer>, summary: OrganizationSummary, locale: string): ClientRow[] {
   const rows = new Map<string, ClientRow>();
   for (const customer of customers.values()) {
-    rows.set(customer.id, { id: customer.id, name: customer.name, amounts: [], lastPaymentOn: null, status: null });
+    rows.set(customer.id, { id: customer.id, name: customer.name, writer: writerOf(customer, null), amounts: [], lastPaymentOn: null, status: null });
   }
   for (const block of summary.currencies) {
     for (const line of block.customers) {
@@ -115,7 +119,18 @@ function ClientsTable({ customers, summary, balances, query }: { customers: Map<
 
   const columns = useMemo<Column<ClientRow>[]>(
     () => [
-      { key: 'name', header: t('hosted.clients.columns.name'), cell: (row) => <Link to={`/p/${profile.id}/clients/${row.id}`}>{row.name}</Link> },
+      { key: 'name', header: t('hosted.clients.columns.name'), cell: (row) => (
+          <>
+            <Link to={`/p/${profile.id}/clients/${row.id}`}>{row.name}</Link>
+            {row.writer && (
+              <>
+                {' '}
+                <OfficeWroteMark writer={row.writer} />
+              </>
+            )}
+          </>
+        ),
+      },
       // MUT-774 (wireframe A): one Balance column, one line per currency stacked, never summed; below zero "Client in credit".
       {
         key: 'balance',

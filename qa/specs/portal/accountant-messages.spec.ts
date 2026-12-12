@@ -3,6 +3,7 @@ import { test, expect } from '../../support/qa';
 import { OFFICE_A } from '../../support/portal';
 import { ClientBooksApi, LINA, RANA } from '../../support/clientBooksApi';
 import { MessagesStub } from '../../support/messagesStub';
+import { ConversationsStub } from '../../support/conversationsStub';
 
 /**
  * MUT-982/983 (epic MUT-977, design A): the accountant's Messages tab and send drawer on MUT-980/981's routes, over the
@@ -15,10 +16,10 @@ test('Copy a ready-made template, add a chip, preview for a client and save a ne
   const messages = new MessagesStub();
   const api = new ClientBooksApi({ clients: [RANA, LINA_ACTIVE], messages });
 
-  await step('Open Client books › Messages › Ready-made and copy the receipts message', async () => {
+  await step('Open Client books, press Messages in the pill, then Ready-made and copy the receipts message', async () => {
     await api.open(page, `/p/${OFFICE_A}`);
     await page.getByRole('link', { name: 'Client books' }).click();
-    await page.getByTestId('messages-tab-button').click();
+    await page.getByTestId('desk-pill-messages').click();
     await page.getByTestId('msg-part-ready').click();
     await page.getByRole('button', { name: 'Copy' }).first().click();
     await expect(page.getByLabel('Text')).toBeVisible();
@@ -50,10 +51,10 @@ test('Send me a test from a template: it goes to the accountant only', { tag: '@
   const messages = new MessagesStub();
   const api = new ClientBooksApi({ clients: [RANA, LINA_ACTIVE], messages });
 
-  await step('Open Client books › Messages › Ready-made and copy the receipts message', async () => {
+  await step('Open Client books, press Messages in the pill, then Ready-made and copy the receipts message', async () => {
     await api.open(page, `/p/${OFFICE_A}`);
     await page.getByRole('link', { name: 'Client books' }).click();
-    await page.getByTestId('messages-tab-button').click();
+    await page.getByTestId('desk-pill-messages').click();
     await page.getByTestId('msg-part-ready').click();
     await page.getByRole('button', { name: 'Copy' }).first().click();
     await expect(page.getByLabel('Text')).toBeVisible();
@@ -215,5 +216,46 @@ test('Pick can be searched by company number and the ticks stay', { tag: '@porta
     await expect(page.getByRole('checkbox', { name: /Bakery/ })).toHaveCount(0);
     await page.getByPlaceholder('Name, number, ID or phone').fill('');
     await expect(page.getByRole('checkbox', { name: /Bakery/ })).toBeChecked();
+  });
+});
+
+test("Messages is its own entry in the desk's pill with the unread count, and a mail link lands on it", { tag: '@portal.accountant-messages.messages-pill' }, async ({ page, step }) => {
+  const conversations = new ConversationsStub({ [OFFICE_A]: 'Sami Khoury' });
+  conversations.seed(OFFICE_A, [{ from: 'client', body: 'Here are the receipts.' }]);
+  const api = new ClientBooksApi({ clients: [RANA, LINA_ACTIVE], conversations, messages: new MessagesStub(), businessProfile: true, features: ['accountant_threads'] });
+  const pill = page.getByRole('navigation', { name: /Client books/ });
+
+  await step('Open the desk: the pill reads Client books, Messages 1, My books', async () => {
+    await api.open(page, '/client-books');
+    await expect(pill.getByTestId('desk-pill-messages')).toContainText('1');
+    await expect(pill.getByRole('link')).toHaveText([/Client books/, /Messages/, /My books/]);
+  });
+
+  await step('Press Messages: the page is titled Messages, Conversations shows 1 and the entry is lit', async () => {
+    await pill.getByTestId('desk-pill-messages').click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Messages' })).toBeVisible();
+    await expect(page.getByTestId('msg-tab-conversations')).toContainText('1');
+    await expect(pill.getByTestId('desk-pill-messages')).toHaveAttribute('aria-current', 'page');
+  });
+
+  await step('Press the conversation: it opens in the drawer, and closing it returns to the Messages page', async () => {
+    await page.getByTestId('conversation-row').first().getByRole('button').click();
+    await expect(page.getByTestId('conversation-thread')).toContainText('Here are the receipts.');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('heading', { level: 1, name: 'Messages' })).toBeVisible();
+  });
+
+  await step('Follow a mail link to the conversation: it lands on the Messages page with the conversation open', async () => {
+    await page.goto('about:blank');
+    await api.open(page, `/client-books?talk=${OFFICE_A}`);
+    await expect(page).toHaveURL(/view=messages/);
+    await expect(page.getByTestId('conversation-thread')).toContainText('Here are the receipts.');
+  });
+
+  await step('Close the conversation, press Client books: the clients table shows and there is no Messages tab in it', async () => {
+    await page.keyboard.press('Escape');
+    await pill.getByRole('link', { name: 'Client books' }).click();
+    await expect(page.getByRole('table', { name: 'Client books' })).toBeVisible();
+    await expect(page.getByTestId('messages-tab-button')).toHaveCount(0);
   });
 });

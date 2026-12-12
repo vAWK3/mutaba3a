@@ -3,7 +3,8 @@ import { test, expect, type Step } from '../../support/qa';
 import { OFFICE_A, OFFICE_B, customer, office, type StubProfile } from '../../support/portal';
 import { switchLanguage } from '../../support/you';
 import { stubBill } from '../../support/billsApi';
-import { FakeApi, STORAGE, apiError, category, ceilingOf, daysAfter, expense, libraryReceipt, project, todayInJerusalem } from '../../support/portalApi';
+import { CREDIT_BILL, CREDIT_PARTY, OTHER_BILL, PROFILE as REVIEW_PROFILE, REVIEW, ReviewApi } from '../../support/reviewApi';
+import { FakeApi, STORAGE, apiError, category, ceilingOf, daysAfter, expense, libraryReceipt, project, todayInJerusalem, dmy } from '../../support/portalApi';
 
 /**
  * Expenses in the portal (MUT-44): the list, the Record/Edit expense drawer and
@@ -94,7 +95,7 @@ test('Record an expense: the drawer says what is missing, a currency’s own dec
   });
 
   await step('Save it empty', async () => {
-    await expect(drawer.getByRole('textbox', { name: /^Date\b/ })).toHaveValue(todayInJerusalem());
+    await expect(drawer.getByRole('textbox', { name: /^Date\b/ })).toHaveValue(dmy(todayInJerusalem()));
     await drawer.getByRole('button', { name: 'Save' }).click();
     await expect(drawer.getByText('Enter a valid amount')).toBeVisible();
     await expect(drawer.getByText('Required')).toBeVisible();
@@ -619,6 +620,59 @@ test('The vendor field suggests saved vendors: a new one is kept as typed, and p
   });
 });
 
+test('The Record expense drawer offers vendor chips with usual amounts: a click fills what is empty, the lit chip undoes it (MUT-1031)', { tag: '@portal.expenses.vendor-suggestions' }, async ({ page, step }) => {
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    categories: [office_, travel],
+    vendors: [
+      { name: 'Bezeq', categoryId: office_.id, currency: 'ILS', usual: { amount: '119.90', currency: 'ILS' } },
+      { name: 'Pango', categoryId: travel.id },
+      { name: 'Aroma', categoryId: office_.id, currency: 'ILS', usual: { amount: '18.00', currency: 'ILS' } },
+    ],
+  });
+  const drawer = page.getByRole('dialog', { name: 'Record expense' });
+  const chips = drawer.getByRole('group', { name: 'Suggestions' });
+  const aroma = chips.getByRole('button', { name: /^Aroma/ });
+
+  await step('Open Record expense with three saved vendors', async () => {
+    await api.open(page, `/p/${OFFICE_A}/expenses`);
+    await page.getByRole('button', { name: 'Record expense' }).first().click();
+    await expect(drawer).toBeVisible();
+  });
+
+  await step('Read the chips under Vendor: three, the usual amount on the vendors that have one', async () => {
+    await expect(chips.getByRole('button')).toHaveCount(3);
+    await expect(aroma).toContainText('18.00');
+    await expect(chips.getByRole('button', { name: 'Pango' })).toBeVisible();
+    const call = api.calls('GET', /^\/v1\/vendors$/).find((r) => r.query.get('limit') === '3');
+    expect(call?.query.get('on')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  await step('Click the first chip: Vendor, Category, Currency and Amount fill, and the chip is pressed', async () => {
+    await aroma.click();
+    await expect(drawer.getByLabel('Vendor')).toHaveValue('Aroma');
+    await expect(drawer.getByLabel('Category')).toHaveValue(office_.id);
+    await expect(drawer.getByLabel('Currency')).toHaveValue('ILS');
+    await expect(drawer.getByLabel('Amount')).toHaveValue('18.00');
+    await expect(aroma).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  await step('Click the lit chip: exactly those fields go back', async () => {
+    await aroma.click();
+    await expect(drawer.getByLabel('Vendor')).toHaveValue('');
+    await expect(drawer.getByLabel('Amount')).toHaveValue('');
+    await expect(drawer.getByLabel('Category')).toHaveValue('');
+    await expect(aroma).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  await step('Click it once more and save: the server gets the vendor, its category and the usual amount', async () => {
+    await aroma.click();
+    await drawer.getByRole('button', { name: 'Save' }).click();
+    await expect(drawer).toHaveCount(0);
+    expect(api.last('POST', /^\/v1\/expenses$/)?.body).toMatchObject({ amount: '18.00', currency: 'ILS', vendor: 'Aroma', categoryId: office_.id });
+  });
+});
+
 /**
  * MUT-464: a seeded category is named in the language the portal shows (the server reads Accept-Language), and a
  * switch refetches the names; a category a person named keeps its name in both.
@@ -873,11 +927,11 @@ test('A firm\'s ₪5,000+ ILS expense with VAT and no allocation number is flagg
   });
 });
 
-test('A profile without firm features has no VAT row on its expense form (MUT-302 AC3)', { tag: '@portal.expenses.vat-none-personal' }, async ({ page, step }) => {
-  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], categories: [office_, travel] });
+test('A personal profile has no VAT row on its expense form (MUT-302 AC3; the row follows the profile type since MUT-960)', { tag: '@portal.expenses.vat-none-personal' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [{ ...office(OFFICE_A, 'Nour Studio'), type: 'PERSONAL' }], categories: [office_, travel] });
   const drawer = page.getByRole('dialog', { name: 'Record expense' });
 
-  await step('Open Record expense on a profile without firm features', async () => {
+  await step('Open Record expense on a personal profile', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses`);
     await page.getByRole('button', { name: 'Record expense' }).first().click();
     await expect(drawer.getByLabel('Amount')).toBeVisible();
@@ -1107,7 +1161,7 @@ test('Log expense answered Not paid yet becomes a bill due in 30 days', { tag: '
   });
   await step('Choose Not paid yet', async () => {
     await paidQuestion(page).getByRole('button', { name: 'Not paid yet' }).click();
-    await expect(paidQuestion(page).getByLabel('Due date')).toHaveValue(daysAfter(today, 30));
+    await expect(paidQuestion(page).getByLabel('Due date')).toHaveValue(dmy(daysAfter(today, 30)));
   });
   await step('Save', async () => {
     await page.getByRole('button', { name: 'Save' }).click();
@@ -1136,3 +1190,113 @@ test('Saving with no answer keeps the expense unanswered', { tag: '@portal.expen
   });
 });
 
+
+/**
+ * MUT-1809 (epic MUT-1402, Basel's pick A): a supplier's credit note applies inside the To review drawer, and from the bill.
+ * The in-memory API (qa/support/reviewApi.ts, `credits`) answers the supplier-credit and bill routes like the server's.
+ */
+const creditDrawer = (page: Page) => page.getByRole('dialog', { name: CREDIT_PARTY });
+const billsAt = `/p/${REVIEW_PROFILE}/expenses?view=bills&bill=${CREDIT_BILL}`;
+
+test('A credit note is applied to the bill it names from the To review drawer, and Undo takes it back', { tag: '@portal.expenses.credit-note-apply' }, async ({ page, step }) => {
+  const api = new ReviewApi({ credits: true });
+  await step('Open To review and the credit note', async () => {
+    await api.open(page, REVIEW);
+    await page.getByRole('button', { name: new RegExp(CREDIT_PARTY) }).click();
+    await expect(creditDrawer(page)).toBeVisible();
+  });
+  await step('The bill it names is chosen, with the amount', async () => {
+    await expect(creditDrawer(page).getByRole('radio', { name: /Bill INV-4471/ })).toBeChecked();
+    await expect(creditDrawer(page).getByLabel('Amount')).toHaveValue('234.00');
+  });
+  await step('Apply', async () => {
+    await creditDrawer(page).getByRole('button', { name: 'Apply ₪234.00' }).click();
+    await expect.poll(() => api.calls('POST', /\/v1\/supplier-credits$/).length).toBe(1);
+    expect(api.calls('POST', /\/v1\/supplier-credits$/)[0]?.body).toMatchObject({ apply: { amount: '234.00' } });
+    await expect(page.getByText('Applied to bill INV-4471')).toBeVisible();
+  });
+  await step('The bill is lower by the credit and lists it', async () => {
+    await page.goto(billsAt);
+    const drawer = page.getByRole('dialog', { name: CREDIT_PARTY });
+    await expect(drawer.getByRole('group', { name: 'Amounts' })).toContainText('₪936.00');
+    await expect(drawer.getByText('Credit note CN-1043')).toBeVisible();
+  });
+  await step('Remove the credit: the bill owes it again', async () => {
+    await page.getByRole('dialog', { name: CREDIT_PARTY }).getByRole('button', { name: 'Remove' }).click();
+    await expect(page.getByRole('dialog', { name: CREDIT_PARTY }).getByRole('group', { name: 'Amounts' })).toContainText('₪1,170.00');
+  });
+});
+
+test('A credit note kept on the supplier is applied later from the supplier\'s bill', { tag: '@portal.expenses.credit-note-keep-open' }, async ({ page, step }) => {
+  const api = new ReviewApi({ credits: true });
+  await step('Open the credit note and keep it as credit', async () => {
+    await api.open(page, REVIEW);
+    await page.getByRole('button', { name: new RegExp(CREDIT_PARTY) }).click();
+    await creditDrawer(page).getByRole('radio', { name: /Bill INV-4471/ }).waitFor();
+    await creditDrawer(page).getByRole('button', { name: 'Keep as credit' }).click();
+    await expect.poll(() => api.calls('POST', /\/v1\/supplier-credits$/).length).toBe(1);
+    expect(api.calls('POST', /\/v1\/supplier-credits$/)[0]?.body).not.toHaveProperty('apply');
+    await expect(page.getByText('Kept as credit')).toBeVisible();
+  });
+  await step('The supplier\'s bill offers the credit left', async () => {
+    await page.goto(billsAt);
+    const drawer = page.getByRole('dialog', { name: CREDIT_PARTY });
+    await expect(drawer.getByText('Credit left ₪234.00')).toBeVisible();
+    await drawer.getByRole('button', { name: 'Apply', exact: true }).click();
+  });
+  await step('Apply credit chooses the credit that names this bill and applies it', async () => {
+    const pane = page.getByRole('dialog', { name: `Apply credit · ${CREDIT_PARTY}` });
+    await expect(pane.getByRole('radio', { name: /Credit note CN-1043/ })).toBeChecked();
+    await pane.getByRole('button', { name: 'Apply ₪234.00' }).click();
+    await expect.poll(() => api.calls('POST', /\/applications$/).length).toBe(1);
+  });
+  await step('The bill is lower by the credit', async () => {
+    const drawer = page.getByRole('dialog', { name: CREDIT_PARTY });
+    await expect(drawer.getByRole('group', { name: 'Amounts' })).toContainText('₪936.00');
+    await expect(drawer.getByText('Credit note CN-1043')).toBeVisible();
+  });
+});
+
+/** MUT-1826 (MUT-1809 follow-up, pick A): part applied stays in To review, "Other bill…", and the supplier asked first. */
+test('A credit note applied in part stays in To review with what is left; the rest goes to another bill', { tag: '@portal.expenses.credit-note-partial-apply' }, async ({ page, step }) => {
+  const api = new ReviewApi({ credits: true, otherBill: true });
+  await step('Open the credit note and apply part of it to the bill it names', async () => {
+    await api.open(page, REVIEW);
+    await page.getByRole('button', { name: new RegExp(CREDIT_PARTY) }).click();
+    await expect(creditDrawer(page).getByRole('radio', { name: /Bill INV-4471/ })).toBeChecked();
+    await creditDrawer(page).getByLabel('Amount').fill('100');
+    await creditDrawer(page).getByRole('button', { name: 'Apply ₪100.00' }).click();
+    await expect.poll(() => api.calls('POST', /\/v1\/supplier-credits$/).length).toBe(1);
+    await expect(page.getByText('Applied to bill INV-4471')).toBeVisible();
+  });
+  await step('The credit note stays, saying what is left', async () => {
+    await expect(creditDrawer(page)).toBeVisible();
+    await expect(creditDrawer(page).getByText('Credit left ₪134.00')).toBeVisible();
+  });
+  await step('Pick another bill of the supplier and apply the rest through the same credit', async () => {
+    await creditDrawer(page).getByRole('combobox', { name: 'Other bill…' }).selectOption(`bill:${OTHER_BILL}`);
+    await expect(creditDrawer(page).getByRole('radio', { name: /Bill INV-5000/ })).toBeChecked();
+    await creditDrawer(page).getByRole('button', { name: 'Apply ₪134.00' }).click();
+    await expect.poll(() => api.calls('POST', /\/applications$/).length).toBe(1);
+    expect(api.calls('POST', /\/applications$/)[0]?.body).toMatchObject({ billId: OTHER_BILL, amount: '134.00' });
+  });
+  await step('The credit note has left To review', async () => {
+    await expect(page.getByRole('button', { name: new RegExp(CREDIT_PARTY) })).toHaveCount(0);
+  });
+});
+
+test('A credit note whose read lacks the supplier asks for it first', { tag: '@portal.expenses.credit-note-ask-supplier' }, async ({ page, step }) => {
+  const api = new ReviewApi({ credits: true, askSupplier: true });
+  await step('Open the credit note: it asks for the supplier and offers no bill yet', async () => {
+    await api.open(page, REVIEW);
+    await page.getByRole('button', { name: new RegExp(CREDIT_PARTY) }).click();
+    await expect(page.getByLabel('Vendor')).toBeVisible();
+    await expect(page.getByRole('radiogroup')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Keep as credit' })).toBeDisabled();
+  });
+  await step('Type the supplier: its bills are listed', async () => {
+    await page.getByLabel('Vendor').fill(CREDIT_PARTY);
+    await expect(page.getByRole('radio', { name: /Bill INV-4471/ })).toBeChecked();
+    await expect(page.getByRole('button', { name: 'Keep as credit' })).toBeEnabled();
+  });
+});

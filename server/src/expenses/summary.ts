@@ -19,7 +19,13 @@ export interface ExpenseSummaryBlock extends ExpenseBucket {
   byCustomer: Array<{ customerId: string | null } & ExpenseBucket>;
 }
 
-type Summarized = Pick<ExpenseRecord, 'currency' | 'amountMinor' | 'categoryId' | 'customerId'>;
+/** MUT-1810: `credit` marks a supplier credit's spend row (summaries/spend-credits.ts): in totals, never in counts. */
+type Summarized = Pick<ExpenseRecord, 'currency' | 'amountMinor' | 'categoryId' | 'customerId'> & { credit?: boolean };
+
+/** How many expenses: a supplier credit's row is not one. */
+export function countOf(rows: ReadonlyArray<{ credit?: boolean }>): number {
+  return rows.filter((r) => r.credit !== true).length;
+}
 
 export function summarizeExpenses(expenses: readonly Summarized[]): ExpenseSummaryBlock[] {
   const currencies = [...new Set(expenses.map((e) => e.currency))].sort() as Currency[];
@@ -29,9 +35,9 @@ export function summarizeExpenses(expenses: readonly Summarized[]): ExpenseSumma
     return {
       currency,
       total: fmt(sum(rows)),
-      count: rows.length,
-      byCategory: breakdown(rows, (e) => e.categoryId).map(([categoryId, group]) => ({ categoryId, total: fmt(sum(group)), count: group.length })),
-      byCustomer: breakdown(rows, (e) => e.customerId).map(([customerId, group]) => ({ customerId, total: fmt(sum(group)), count: group.length })),
+      count: countOf(rows),
+      byCategory: breakdown(rows, (e) => e.categoryId).map(([categoryId, group]) => ({ categoryId, total: fmt(sum(group)), count: countOf(group) })),
+      byCustomer: breakdown(rows, (e) => e.customerId).map(([customerId, group]) => ({ customerId, total: fmt(sum(group)), count: countOf(group) })),
     };
   });
 }

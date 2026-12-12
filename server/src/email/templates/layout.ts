@@ -1,6 +1,6 @@
 import type { UserLocale } from '../../repositories/ports.js';
 import type { RenderedMail } from '../ports.js';
-import { artFor, MAIL_ART_PATH, MOODS, type Look } from './look.js';
+import { artFor, MAIL_ART_PATH, MOODS, STORE_BADGES, stepChipFor, type Look, type StepChip, type StoreId } from './look.js';
 
 /**
  * The one frame every mail is drawn in (brief §8.4; MUT-468 frame 1b "full-bleed"): one language per mail,
@@ -73,7 +73,7 @@ export interface MailBody {
   code?: string;
   action?: { label: string; href: string };
   /** A second, quieter link under the button. */
-  secondary?: { label: string; href: string };
+  secondary?: { label: string; href: string } | { label: string; href: string }[];
   /**
    * MUT-535: titled panels after the intro, one per profile: its name, label/value rows on the mood's tint (as
    * `details`), and a link under them. Titles and values are isolated in a `<bdi>`.
@@ -83,6 +83,15 @@ export interface MailBody {
   optOut?: { text: string; label: string; href: string; after: string };
   /** Communications Law s.30A: an advertisement names its sender (name, address, contact) in the message. */
   sender?: string;
+  /**
+   * MUT-469: numbered first steps after the button: each its icon, the number as text (so the order survives images
+   * off), and a link, or the one button (`button`). Every link also shows its raw URL, as everywhere (ADR-101).
+   */
+  steps?: { chip: StepChip; label: string; href: string; button?: boolean }[];
+  /** MUT-469: a line and the official store badges (look.ts `STORE_BADGES`), each linking its store. */
+  apps?: { line: string; stores: { store: StoreId; href: string }[] };
+  /** MUT-469: the human close: an invitation to reply, and who signs. */
+  signoff?: { text: string; signed: string };
   /** The note under a rule after the button (what to do if this wasn't you). */
   outro?: Inline[][];
 }
@@ -139,6 +148,11 @@ export function escapeHtml(value: string): string {
 function checkedHref(href: string): string {
   if (!/^https?:\/\/[^\s]+$/.test(href)) throw new Error(`mail link must be an absolute http(s) URL, got ${JSON.stringify(href.slice(0, 40))}`);
   return href;
+}
+
+/** MUT-1852: the button may open a new mail (`mailto:<address>`); every other link is http(s). */
+function checkedActionHref(href: string): string {
+  return /^mailto:[^\s?]+$/.test(href) ? href : checkedHref(href);
 }
 
 /** An origin from config, without any path or trailing slash. */
@@ -206,6 +220,36 @@ function top(locale: UserLocale, body: MailBody, look: Look | undefined, artOrig
   ].join('\n');
 }
 
+const buttonHtml = (label: string, href: string) =>
+  `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0;"><tr><td align="center" bgcolor="${LINK}" style="background:${LINK};border-radius:10px;"><a href="${escapeHtml(href)}" style="display:inline-block;padding:14px 28px;font-size:16px;line-height:20px;font-weight:700;color:${ON_LINK};text-decoration:none;">${escapeHtml(label)}</a></td></tr></table>`;
+
+/** MUT-469: the numbered steps; rows of icon, then the number and its link (or the one button) over the raw URL. */
+function stepsBlock(steps: NonNullable<MailBody['steps']>, locale: UserLocale, artOrigin: string | undefined): string {
+  const row = (step: (typeof steps)[number], index: number) => {
+    const href = checkedHref(step.href);
+    const chip = stepChipFor(step.chip, locale);
+    const picture = artOrigin ? img(`${artOrigin}${MAIL_ART_PATH}${chip.file}`, chip.alt, CHIP_PX, '0') : '';
+    const lead = step.button
+      ? `<div style="margin:0 0 6px;"><span style="font-weight:700;color:${SECONDARY_INK};">${index + 1}</span></div>${buttonHtml(step.label, href)}`
+      : `<span style="font-weight:700;color:${SECONDARY_INK};">${index + 1}</span>&nbsp; <a href="${escapeHtml(href)}" style="color:${LINK};font-weight:700;">${escapeHtml(step.label)}</a>`;
+    return `<tr><td width="56" valign="top" style="width:56px;padding:0 0 18px;">${picture}</td><td valign="top" style="padding:0 0 18px;font-size:16px;line-height:1.5;">${lead}<br><span style="font-size:12px;color:${SECONDARY_INK};"><bdi dir="ltr">${escapeHtml(href)}</bdi></span></td></tr>`;
+  };
+  return `<table data-steps role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 8px;">${steps.map(row).join('')}</table>`;
+}
+
+/** MUT-469: the apps line and the official badges (a text link with the badge's words when no art origin is set). */
+function appsBlock(apps: NonNullable<MailBody['apps']>, artOrigin: string | undefined): string {
+  const badges = apps.stores.map(({ store, href }) => {
+    const badge = STORE_BADGES[store];
+    const link = checkedHref(href);
+    const inner = artOrigin
+      ? `<img src="${escapeHtml(`${artOrigin}${MAIL_ART_PATH}${badge.file}`)}" alt="${escapeHtml(badge.alt)}" width="${badge.width}" height="${badge.height}" style="display:block;border:0;width:${badge.width}px;height:${badge.height}px;">`
+      : escapeHtml(badge.alt);
+    return `<td valign="middle" style="padding:0 12px 0 0;"><a href="${escapeHtml(link)}" style="color:${LINK};">${inner}</a></td>`;
+  });
+  return `<p data-apps style="margin:16px 0 4px;font-weight:700;color:${INK};">${escapeHtml(apps.line)}</p><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px;"><tr>${badges.join('')}</tr></table>`;
+}
+
 function details(rows: NonNullable<MailBody['details']>, look: Look | undefined, align: string): string {
   const panel = look ? MOODS[look.mood].panel : CANVAS;
   const cell = (content: string, weight: number) =>
@@ -260,8 +304,8 @@ export function renderLayout(userLocale: UserLocale, body: MailBody, look?: Look
   const rtl = locale === 'ar' || locale === 'he';
   const dir = rtl ? 'rtl' : 'ltr';
   const align = rtl ? 'right' : 'left';
-  const action = body.action ? { label: body.action.label, href: checkedHref(body.action.href) } : null;
-  const secondary = body.secondary ? { label: body.secondary.label, href: checkedHref(body.secondary.href) } : null;
+  const action = body.action ? { label: body.action.label, href: checkedActionHref(body.action.href) } : null;
+  const secondary = (body.secondary ? (Array.isArray(body.secondary) ? body.secondary : [body.secondary]) : []).map((link) => ({ label: link.label, href: checkedHref(link.href) }));
   const artOrigin = frame.artOrigin ? originOf(frame.artOrigin) : undefined;
   const cardTop = body.headline ? 'border-top:0;border-radius:0 0 16px 16px;padding:20px 32px 32px' : 'border-radius:16px;padding:32px';
 
@@ -289,12 +333,14 @@ export function renderLayout(userLocale: UserLocale, body: MailBody, look?: Look
     ...(action
       ? [
           `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 16px;"><tr><td align="center" bgcolor="${LINK}" style="background:${LINK};border-radius:10px;"><a href="${escapeHtml(action.href)}" style="display:inline-block;padding:14px 28px;font-size:16px;line-height:20px;font-weight:700;color:${ON_LINK};text-decoration:none;">${escapeHtml(action.label)}</a></td></tr></table>`,
-          `<p style="margin:0 0 16px;font-size:14px;color:${SECONDARY_INK};">${escapeHtml(COPY_HINT[locale])}<br><bdi dir="ltr">${escapeHtml(action.href)}</bdi></p>`,
+          // A mailto button has no link to copy: its address is printed in the text above it.
+          ...(action.href.startsWith('mailto:') ? [] : [`<p style="margin:0 0 16px;font-size:14px;color:${SECONDARY_INK};">${escapeHtml(COPY_HINT[locale])}<br><bdi dir="ltr">${escapeHtml(action.href)}</bdi></p>`]),
         ]
       : []),
-    ...(secondary
-      ? [`<p style="margin:0 0 16px;font-size:14px;color:${SECONDARY_INK};"><a href="${escapeHtml(secondary.href)}" style="color:${LINK};">${escapeHtml(secondary.label)}</a><br><bdi dir="ltr">${escapeHtml(secondary.href)}</bdi></p>`]
-      : []),
+    ...secondary.map((link) => `<p style="margin:0 0 16px;font-size:14px;color:${SECONDARY_INK};"><a href="${escapeHtml(link.href)}" style="color:${LINK};">${escapeHtml(link.label)}</a><br><bdi dir="ltr">${escapeHtml(link.href)}</bdi></p>`),
+    ...(body.steps && body.steps.length > 0 ? [stepsBlock(body.steps, locale, artOrigin)] : []),
+    ...(body.apps && body.apps.stores.length > 0 ? [appsBlock(body.apps, artOrigin)] : []),
+    ...(body.signoff ? [`<p style="margin:8px 0 4px;color:${INK};">${escapeHtml(body.signoff.text)}</p><p style="margin:0 0 8px;font-weight:700;color:${INK};">${escapeHtml(body.signoff.signed)}</p>`] : []),
     ...(body.outro && body.outro.length > 0
       ? [`<div style="margin-top:24px;padding-top:20px;border-top:1px solid ${LINE};">`, ...body.outro.map((p) => paragraphHtml(p, SECONDARY_INK)), '</div>']
       : []),
@@ -316,7 +362,10 @@ export function renderLayout(userLocale: UserLocale, body: MailBody, look?: Look
     ...(body.details && body.details.length > 0 ? [...body.details.map((row) => `${row.label}: ${row.value}`), ''] : []),
     ...(body.code ? [body.code, ''] : []),
     ...(action ? [`${action.label}:`, action.href, ''] : []),
-    ...(secondary ? [`${secondary.label}:`, secondary.href, ''] : []),
+    ...secondary.flatMap((link) => [`${link.label}:`, link.href, '']),
+    ...(body.steps ?? []).flatMap((step, i) => [`${i + 1}. ${step.label}:`, step.href, '']),
+    ...(body.apps && body.apps.stores.length > 0 ? [`${body.apps.line}:`, ...body.apps.stores.map(({ store, href }) => `${STORE_BADGES[store].alt}: ${href}`), ''] : []),
+    ...(body.signoff ? [body.signoff.text, body.signoff.signed, ''] : []),
     ...(body.outro ?? []).map((p) => p.map(inlineText).join('')).flatMap((p) => [p, '']),
     ...(body.sender ? [body.sender, ''] : []),
     ...(body.optOut ? [`${body.optOut.text} ${body.optOut.label} ${body.optOut.after}`, body.optOut.href, ''] : []),

@@ -129,8 +129,8 @@ test('the privacy policy says the usage answer is kept with the account and when
     await expect(usage).toContainText('start only after you say yes');
     const mobile = section(privacy.en.mobile.title);
     await expect(mobile).toContainText("we keep that phone's push token with your account for as long as you stay signed in on it");
-    await expect(mobile).toContainText('A notification carries only a count');
-    await expect(mobile).toContainText('removes it');
+    await expect(mobile).toContainText('A notice says what happened. It sometimes carries a count');
+    await expect(mobile).toContainText('removes the token');
   });
 
   await step('Open it in Arabic: the same, right to left', async () => {
@@ -140,7 +140,7 @@ test('the privacy policy says the usage answer is kept with the account and when
     await expect(section(privacy.ar.usageAnalytics.title)).toContainText('فلا تسألك أجهزتك الأخرى مجددًا');
     await expect(section(privacy.ar.usageAnalytics.title)).toContainText('لا نسألك مرة أخرى إلا إذا غيّرنا لاحقًا معنى السؤال');
     await expect(section(privacy.ar.mobile.title)).toContainText('نحتفظ برمز الإشعارات الخاص بذلك الهاتف مع حسابك');
-    await expect(section(privacy.ar.mobile.title)).toContainText('ولا يحمل الإشعار إلا عددًا');
+    await expect(section(privacy.ar.mobile.title)).toContainText('يقول الإشعار ما حدث فقط، وأحيانًا عددًا');
   });
 });
 

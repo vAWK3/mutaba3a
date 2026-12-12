@@ -99,6 +99,11 @@ export interface StripeSyncDependencies {
    * emailed receipts file now, oldest first, up to the new cap. Best effort: a failure is logged, never the sync's.
    */
   onSubscriptionChanged?: (payerUserId: string, change: SubscriptionChange) => Promise<unknown>;
+  /**
+   * MUT-1356: a paid invoice, after its subscription is mirrored and the invoice recorded (the card trial's charged mail
+   * reads both). Best effort: a failure is logged, never the event's; the send log keeps a replay from mailing twice.
+   */
+  onInvoicePaid?: (invoice: Stripe.Invoice) => Promise<unknown>;
 }
 
 /**
@@ -430,7 +435,11 @@ export function createStripeSync(deps: StripeSyncDependencies): StripeSync {
         const synced = id ? await sync(id) : { result: 'noop' as const, codes: [] };
         if (synced.result === 'error') return synced;
         // MUT-581: after the subscription, so a first invoice's payer is already linked to its person.
-        return (await recordPaidInvoice(event.data.object)) ? { result: 'processed', codes: synced.codes } : synced;
+        const recorded = await recordPaidInvoice(event.data.object);
+        if (deps.onInvoicePaid) {
+          await deps.onInvoicePaid(event.data.object).catch((err: unknown) => logger.error({ err, eventId: event.id, code: 'invoice_paid_hook_failed' }, 'paid invoice follow-up failed; no mail sent'));
+        }
+        return recorded ? { result: 'processed', codes: synced.codes } : synced;
       }
       case 'invoice.payment_failed': {
         const id = subscriptionIdOfInvoice(event.data.object);

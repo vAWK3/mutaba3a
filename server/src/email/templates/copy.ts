@@ -4,6 +4,7 @@ import type { UserLocale } from '../../repositories/ports.js';
 import { categoryOptOut } from './opt-out.js';
 import { pilotEndBody } from './pilot-end-copy.js';
 import { accountantTrialBody } from './accountant-trial-copy.js';
+import { cardTrialChargedBody, cardTrialReminderBody } from './card-trial-copy.js';
 import { supportAlertBody, supportCallBody, supportDigestBody, supportReceivedBody, supportReplyBody, supportWeeklyBody } from './support-copy.js';
 import { formatMinor } from '../../billing/money.js';
 import { ARABIC_LOCALE, HEBREW_LOCALE } from '../../dates.js';
@@ -16,7 +17,8 @@ import type { CustomerTemplateId } from './look.js';
  * per language is enough (precedent: PERSONAL_PROFILE_NAME); there is no i18n library on the server. Arabic is the
  * default wherever a caller has no language (ADR-077). No amount, currency or date ever appears (ADR-159 §5), except
  * the deletion day of `account-closing` (MUT-333, ADR-188), never a money date, and the launch offer's percent and
- * last day in the trial mails and the renewal price and day of `offer-renewing-soon` (MUT-525, ADR-237).
+ * last day in the trial mails and the renewal price and day of `offer-renewing-soon` (MUT-525, ADR-237), and the plan,
+ * price, days and card digits of the `card-trial-*` mails (MUT-1356, ADR-528).
  *
  * MUT-468 (plan §4): each customer mail also has a headline and an inbox preview line, in the approved mail kit's
  * shape, with the kit's sample facts corrected. Subjects are unchanged.
@@ -313,6 +315,86 @@ const accountReady: Copy<'account-ready'> = {
     intro: [['בשורה טובה: אישרנו את החשבון שלכם. התחברו כדי להתחיל.']],
     action: { label: 'התחברות', href: signInLink },
   }),
+};
+
+/**
+ * MUT-469: the welcome, from the approved Review Desk deck (Basel, 2026-12-12; Arabic and English final, Hebrew a draft
+ * until a native reader, MUT-689). No trial facts, prices or amounts (ADR-159 §5). `signup`: step 1 is the one button;
+ * `approved`: Sign in is, and the steps are links.
+ */
+const WELCOME_WORDS = {
+  en: {
+    signupSubject: 'Welcome to MTB3A',
+    signupPreheader: 'Your account is ready. Start by adding a client.',
+    signupBody: 'Your account is ready.',
+    approvedSubject: 'Your MTB3A account is ready',
+    approvedPreheader: 'We approved your account.',
+    approvedBody: "We approved your account. It's ready.",
+    headline: 'Welcome to MTB3A',
+    signIn: 'Sign in',
+    steps: { client: 'Add a client', income: 'Record income', owed: "See what's owed" },
+    apps: 'Get the app on your phone',
+    signoff: 'Reply to this email and a person will answer.',
+    signed: 'The MTB3A team',
+  },
+  ar: {
+    signupSubject: 'أهلًا بك في متابعة',
+    signupPreheader: 'حسابك جاهز. ابدأ بإضافة زبون.',
+    signupBody: 'حسابك جاهز.',
+    approvedSubject: 'حسابك في متابعة جاهز',
+    approvedPreheader: 'وافقنا على حسابك.',
+    approvedBody: 'وافقنا على حسابك، وهو جاهز.',
+    headline: 'أهلًا بك في متابعة',
+    signIn: 'تسجيل الدخول',
+    steps: { client: 'أضف زبونًا', income: 'سجّل دخلًا', owed: 'شاهد المستحق لك' },
+    apps: 'حمّل التطبيق على هاتفك',
+    signoff: 'ردّ على هذه الرسالة وسيجيبك شخص من فريقنا.',
+    signed: 'فريق متابعة',
+  },
+  he: {
+    signupSubject: 'ברוכים הבאים ל-MTB3A',
+    signupPreheader: 'החשבון מוכן. אפשר להתחיל בהוספת לקוח.',
+    signupBody: 'החשבון שלכם מוכן.',
+    approvedSubject: 'החשבון שלכם ב-MTB3A מוכן',
+    approvedPreheader: 'אישרנו את החשבון שלכם.',
+    approvedBody: 'אישרנו את החשבון שלכם, והוא מוכן.',
+    headline: 'ברוכים הבאים ל-MTB3A',
+    signIn: 'התחברות',
+    steps: { client: 'הוספת לקוח', income: 'רישום הכנסה', owed: 'צפייה בחוב הפתוח' },
+    apps: 'האפליקציה בטלפון',
+    signoff: 'השיבו להודעה זו, ואדם מהצוות יענה לכם.',
+    signed: 'צוות MTB3A',
+  },
+} satisfies Record<UserLocale, Record<string, unknown>>;
+
+function welcomeBody(locale: UserLocale, vars: TemplateVars['welcome']): CustomerMailBody {
+  const w = WELCOME_WORDS[locale];
+  const approved = vars.variant === 'approved';
+  if (approved && !vars.signInLink) throw new Error('the approved welcome needs a sign-in link');
+  const stores = [
+    ...(vars.stores.ios ? [{ store: 'app-store' as const, href: vars.stores.ios }] : []),
+    ...(vars.stores.android ? [{ store: 'google-play' as const, href: vars.stores.android }] : []),
+  ];
+  return {
+    subject: approved ? w.approvedSubject : w.signupSubject,
+    preheader: approved ? w.approvedPreheader : w.signupPreheader,
+    headline: w.headline,
+    intro: [[approved ? w.approvedBody : w.signupBody]],
+    ...(approved ? { action: { label: w.signIn, href: vars.signInLink! } } : {}),
+    steps: [
+      { chip: 'client', label: w.steps.client, href: vars.steps.client, ...(approved ? {} : { button: true }) },
+      { chip: 'receipt', label: w.steps.income, href: vars.steps.income },
+      { chip: 'insights', label: w.steps.owed, href: vars.steps.owed },
+    ],
+    ...(stores.length > 0 ? { apps: { line: w.apps, stores } } : {}),
+    signoff: { text: w.signoff, signed: w.signed },
+  };
+}
+
+const welcome: Copy<'welcome'> = {
+  en: (vars) => welcomeBody('en', vars),
+  ar: (vars) => welcomeBody('ar', vars),
+  he: (vars) => welcomeBody('he', vars),
 };
 
 const accountDeclined: Copy<'account-declined'> = {
@@ -2089,24 +2171,24 @@ const invoiceCopiesHeld: Copy<'invoice-copies-held'> = {
   }),
 };
 
-/** MUT-1144 (copy deck §9.6): the welcome of a paid trial and the confirmation of an upgrade; the address is read left to right in any language. */
+/** MUT-1144 (copy deck §9.6), MUT-1821 (own subject and headline, so a card-trial sign-up's two mails are not both "Welcome"; Hebrew a draft until MUT-689): the receipts-address mail of a paid trial and the confirmation of an upgrade; the address is read left to right in any language. */
 const paidTrialWelcome: Copy<'paid-trial-welcome'> = {
   ar: ({ address }) => ({
-    subject: 'أهلًا بك في متابعة',
+    subject: 'عنوان إيصالاتك',
     preheader: `أعِد توجيه الإيصالات إلى ${address}`,
-    headline: 'أهلًا بك في متابعة',
+    headline: 'عنوان إيصالاتك',
     intro: [['أعِد توجيه الإيصالات إلى ', { ltr: address }]],
   }),
   en: ({ address }) => ({
-    subject: 'Welcome to MTB3A',
+    subject: 'Your receipts address',
     preheader: `Forward receipts to ${address}`,
-    headline: 'Welcome to MTB3A',
+    headline: 'Your receipts address',
     intro: [['Forward receipts to ', { ltr: address }]],
   }),
   he: ({ address }) => ({
-    subject: 'ברוכים הבאים ל-MTB3A',
+    subject: 'כתובת הקבלות שלכם',
     preheader: `אפשר להעביר קבלות אל ${address}`,
-    headline: 'ברוכים הבאים ל-MTB3A',
+    headline: 'כתובת הקבלות שלכם',
     intro: [['אפשר להעביר קבלות אל ', { ltr: address }]],
   }),
 };
@@ -2312,6 +2394,136 @@ function productNewsBody(vars: TemplateVars['product-news'], locale: UserLocale)
 }
 const productNews: Copy<'product-news'> = { en: (v) => productNewsBody(v, 'en'), ar: (v) => productNewsBody(v, 'ar'), he: (v) => productNewsBody(v, 'he') };
 
+/**
+ * MUT-1852: the one-time mail to every earlier account (a script, run after the release that turns the welcome on). Same look
+ * as the welcome (MUT-469). Arabic and English are a draft until Basel approves them on the Review Desk; Hebrew a draft until
+ * MUT-689. `earlier-setup` (never signed in): a fresh setup link. `earlier-welcome` (signed in): the welcome and ONE feature,
+ * set here for the release (`EARLIER_FEATURE`: its guide's id, as in src/content/guides, and the guide's own title and lead).
+ */
+export const EARLIER_FEATURE = {
+  guideId: 'scan-a-receipt',
+  title: { en: 'Scan a receipt', ar: 'مسح إيصال', he: 'סריקת קבלה' },
+  lead: {
+    en: 'Photograph a receipt and MTB3A reads the vendor, total, currency and date.',
+    ar: 'صوّر الإيصال فيقرأ «متابعة» المورّد والمجموع والعملة والتاريخ.',
+    he: 'צלמו קבלה, ו-MTB3A תקרא את הספק, הסכום, המטבע והתאריך.',
+  },
+} as const;
+
+/** MUT-1852: the wording of `earlier-setup` and `earlier-welcome` (ar, en; he stays a draft until MUT-689), approved by Basel 2026-12-12, receipts block included. */
+export const EARLIER_MAIL_APPROVED = true;
+
+const EARLIER_WORDS = {
+  en: {
+    setupSubject: 'Continue setting up your MTB3A account',
+    setupPreheader: 'Set a password to start.',
+    setupHeadline: 'Your account is waiting',
+    setupBody: 'Your account is ready. Set a password to start.',
+    setupButton: 'Set your password',
+    validity: (days: number) => `The link works once and expires in ${enDays(days)}.`,
+    welcomeSubject: 'Welcome to MTB3A',
+    welcomePreheader: `One thing to try: ${EARLIER_FEATURE.title.en.toLowerCase()}.`,
+    welcomeHeadline: 'Welcome to MTB3A',
+    welcomeBody: 'One thing worth trying:',
+    guide: 'Open the guide',
+    receiptsLine: 'Or email a receipt to',
+    receiptsButton: 'Send a receipt now',
+    guideOf: (title: string) => `Guide: ${title}`,
+    receiptsGuide: 'Receipts by email',
+    apps: 'Get the app on your phone',
+    signoff: 'Reply to this email and a person will answer.',
+    signed: 'The MTB3A team',
+    optOut: { text: "Don't want product news from MTB3A?", label: 'Unsubscribe.', after: 'Emails about your account still reach you.' },
+  },
+  ar: {
+    setupSubject: 'أكمل إعداد حسابك في متابعة',
+    setupPreheader: 'عيّن كلمة المرور لتبدأ.',
+    setupHeadline: 'حسابك بانتظارك',
+    setupBody: 'حسابك جاهز. عيّن كلمة المرور لتبدأ.',
+    setupButton: 'تعيين كلمة المرور',
+    validity: (days: number) => `يعمل الرابط مرة واحدة وتنتهي صلاحيته بعد ${arDays(days)}.`,
+    welcomeSubject: 'أهلًا بك في متابعة',
+    welcomePreheader: `شيء واحد يستحق التجربة: ${EARLIER_FEATURE.title.ar}.`,
+    welcomeHeadline: 'أهلًا بك في متابعة',
+    welcomeBody: 'شيء واحد يستحق التجربة:',
+    guide: 'افتح الدليل',
+    receiptsLine: 'أو أرسل إيصالًا بالبريد إلى',
+    receiptsButton: 'أرسل إيصالًا الآن',
+    guideOf: (title: string) => `دليل: ${title}`,
+    receiptsGuide: 'الإيصالات بالبريد',
+    apps: 'حمّل التطبيق على هاتفك',
+    signoff: 'ردّ على هذه الرسالة وسيجيبك شخص من فريقنا.',
+    signed: 'فريق متابعة',
+    optOut: { text: 'لا تريد أخبار المنتج من متابعة؟', label: 'ألغِ الاشتراك.', after: 'وتبقى الرسائل المتعلقة بحسابك تصلك.' },
+  },
+  he: {
+    setupSubject: 'השלמת הגדרת חשבון MTB3A',
+    setupPreheader: 'הגדירו סיסמה כדי להתחיל.',
+    setupHeadline: 'החשבון שלכם מחכה',
+    setupBody: 'החשבון שלכם מוכן. הגדירו סיסמה כדי להתחיל.',
+    setupButton: 'הגדרת סיסמה',
+    validity: (days: number) => `הקישור תקף לשימוש חד-פעמי ותוקפו יפוג בעוד ${heDays(days)}.`,
+    welcomeSubject: 'ברוכים הבאים ל-MTB3A',
+    welcomePreheader: `דבר אחד שכדאי לנסות: ${EARLIER_FEATURE.title.he}.`,
+    welcomeHeadline: 'ברוכים הבאים ל-MTB3A',
+    welcomeBody: 'דבר אחד שכדאי לנסות:',
+    guide: 'פתיחת המדריך',
+    receiptsLine: 'או שלחו קבלה בדוא״ל אל',
+    receiptsButton: 'שלחו קבלה עכשיו',
+    guideOf: (title: string) => `מדריך: ${title}`,
+    receiptsGuide: 'קבלות בדוא״ל',
+    apps: 'האפליקציה בטלפון',
+    signoff: 'השיבו להודעה זו, ואדם מהצוות יענה לכם.',
+    signed: 'צוות MTB3A',
+    optOut: { text: 'להפסיק לקבל חדשות מוצר מ-MTB3A?', label: 'ביטול הרישום.', after: 'הודעות על החשבון ממשיכות להישלח.' },
+  },
+} satisfies Record<UserLocale, Record<string, unknown>>;
+
+function earlierSetupBody(locale: UserLocale, vars: TemplateVars['earlier-setup']): CustomerMailBody {
+  const w = EARLIER_WORDS[locale];
+  return {
+    subject: w.setupSubject,
+    preheader: w.setupPreheader,
+    headline: w.setupHeadline,
+    intro: [[w.setupBody], [w.validity(vars.validDays)]],
+    action: { label: w.setupButton, href: vars.link },
+    outro: [[IGNORE[locale]]],
+    signoff: { text: w.signoff, signed: w.signed },
+  };
+}
+
+function earlierWelcomeBody(locale: UserLocale, vars: TemplateVars['earlier-welcome']): CustomerMailBody {
+  const w = EARLIER_WORDS[locale];
+  const stores = [
+    ...(vars.stores.ios ? [{ store: 'app-store' as const, href: vars.stores.ios }] : []),
+    ...(vars.stores.android ? [{ store: 'google-play' as const, href: vars.stores.android }] : []),
+  ];
+  return {
+    // The feature makes it an advertisement (s.30A), like the product news: its label, its sender, its way out.
+    subject: `${ADVERTISEMENT_LABEL}: ${w.welcomeSubject}`,
+    preheader: w.welcomePreheader,
+    headline: w.welcomeHeadline,
+    intro: [[w.welcomeBody], [EARLIER_FEATURE.title[locale]], [EARLIER_FEATURE.lead[locale]], ...(vars.receipts ? [[w.receiptsLine, ' ', { mailto: vars.receipts.address }] as Inline[]] : [])],
+    // The person who can email receipts gets a button that opens a new mail to their address (a mail client runs no script, so no copy button); the guides follow as links.
+    ...(vars.receipts
+      ? {
+          action: { label: w.receiptsButton, href: `mailto:${vars.receipts.address}` },
+          secondary: [
+            { label: w.guideOf(EARLIER_FEATURE.title[locale]), href: vars.featureLink },
+            { label: w.guideOf(w.receiptsGuide), href: vars.receipts.guideLink },
+          ],
+        }
+      : { action: { label: w.guide, href: vars.featureLink } }),
+    ...(stores.length > 0 ? { apps: { line: w.apps, stores } } : {}),
+    signoff: { text: w.signoff, signed: w.signed },
+    optOut: { text: w.optOut.text, label: w.optOut.label, href: vars.offLink, after: w.optOut.after },
+    sender: ADVERTISER_SENDER[locale],
+  };
+}
+
+const earlierSetup: Copy<'earlier-setup'> = { en: (v) => earlierSetupBody('en', v), ar: (v) => earlierSetupBody('ar', v), he: (v) => earlierSetupBody('he', v) };
+const earlierWelcome: Copy<'earlier-welcome'> = { en: (v) => earlierWelcomeBody('en', v), ar: (v) => earlierWelcomeBody('ar', v), he: (v) => earlierWelcomeBody('he', v) };
+
 export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'finish-signup': finishSignup,
   'account-exists': accountExists,
@@ -2320,6 +2532,9 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'password-changed': passwordChanged,
   'account-under-review': accountUnderReview,
   'account-ready': accountReady,
+  welcome,
+  'earlier-setup': earlierSetup,
+  'earlier-welcome': earlierWelcome,
   'account-declined': accountDeclined,
   'review-digest': reviewDigest,
   'trial-ending-soon': trialEndingSoon,
@@ -2374,6 +2589,11 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   // MUT-1355: the accountant's after-pilot trial ends (accountant-trial-copy.ts).
   'accountant-trial-ending': { en: (v) => accountantTrialBody('ending', v, 'en'), ar: (v) => accountantTrialBody('ending', v, 'ar'), he: (v) => accountantTrialBody('ending', v, 'he') },
   'accountant-trial-ended': { en: (v) => accountantTrialBody('ended', v, 'en'), ar: (v) => accountantTrialBody('ended', v, 'ar'), he: (v) => accountantTrialBody('ended', v, 'he') },
+  // MUT-1356 (ADR-528): a card trial's reminders and the mail after its first charge (card-trial-copy.ts).
+  'card-trial-7-days': { en: (v) => cardTrialReminderBody('7-days', v, 'en'), ar: (v) => cardTrialReminderBody('7-days', v, 'ar'), he: (v) => cardTrialReminderBody('7-days', v, 'he') },
+  'card-trial-3-days': { en: (v) => cardTrialReminderBody('3-days', v, 'en'), ar: (v) => cardTrialReminderBody('3-days', v, 'ar'), he: (v) => cardTrialReminderBody('3-days', v, 'he') },
+  'card-trial-last-day': { en: (v) => cardTrialReminderBody('last-day', v, 'en'), ar: (v) => cardTrialReminderBody('last-day', v, 'ar'), he: (v) => cardTrialReminderBody('last-day', v, 'he') },
+  'card-trial-charged': { en: (v) => cardTrialChargedBody(v, 'en'), ar: (v) => cardTrialChargedBody(v, 'ar'), he: (v) => cardTrialChargedBody(v, 'he') },
   'move-notice': moveNotice,
   // MUT-1374 (ADR-476): the support desk's mail (support-copy.ts).
   'support-received': { en: (v) => supportReceivedBody(v, 'en'), ar: (v) => supportReceivedBody(v, 'ar'), he: (v) => supportReceivedBody(v, 'he') },

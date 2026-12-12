@@ -2,11 +2,15 @@ app: portal
 area: accountant-messages
 title: Accountant messages, the accountant's side (MUT-982, MUT-983; epic MUT-977)
 tier: secondary
-# Design A (Basel, 2026-12-03): the desk's Messages tab (Scheduled, Sent, Templates) and the send drawer. In-memory API:
+# Design A (Basel, 2026-12-03): the desk's Messages (Scheduled, Sent, Templates) and the send drawer; MUT-1818 (option B,
+# 2026-12-12) makes it its own entry in the desk's pill. In-memory API:
 # qa/support/clientBooksApi.ts with `messages: new MessagesStub()` (qa/support/messagesStub.ts). The server half is
 # MUT-980/981's tests. "Send me a test" (MUT-1189 server, MUT-1198 portal) is the templates-test-send flow.
 paths:
   - src/hosted/pages/client-books/ClientBooksPage.tsx
+  - src/hosted/pages/client-books/DeskPill.tsx
+  - src/hosted/pages/client-books/messages/MessagesPage.tsx
+  - src/hosted/pages/client-books/messages/useUnreadConversations.ts
   - src/hosted/pages/client-books/messages/TemplatesPanel.tsx
   - src/hosted/pages/client-books/messages/TemplateEditor.tsx
   - src/hosted/pages/client-books/messages/VariableChips.tsx
@@ -27,7 +31,7 @@ features:
     tier: secondary
     tickets: [MUT-982]
     steps:
-      - On Client books, open Messages, then Ready-made, and Copy "Send me the receipts"
+      - On Client books, press Messages in the pill, then Ready-made, and Copy "Send me the receipts"
       - In the editor, put the caret after "Hi" and press the Client name chip
       - Pick the client whose VAT due date is missing in the preview
       - Save
@@ -40,7 +44,7 @@ features:
     tier: secondary
     tickets: [MUT-1198, MUT-1189]
     steps:
-      - On Client books, open Messages, then Ready-made, and Copy "Send me the receipts"
+      - On Client books, press Messages in the pill, then Ready-made, and Copy "Send me the receipts"
       - Pick Studio in For client
       - Press Send me a test
     expect:
@@ -109,4 +113,19 @@ features:
     expect:
       - The list shows the client number before each name
       - Only the client holding that company number is listed, and the earlier tick is still there when the search is cleared
-
+  - id: messages-pill
+    title: Messages is its own entry in the desk's pill with the unread count, and a mail link to a conversation lands on it (MUT-1818)
+    tier: secondary
+    tickets: [MUT-1818]
+    steps:
+      - The accountant opens the desk, with one client's message unread
+      - Press Messages in the pill
+      - Press the conversation's row, then close it
+      - Follow a mail link to a conversation (Client books with ?talk=)
+      - Close the conversation and press Client books in the pill
+    expect:
+      - The pill reads Client books, Messages with 1, My books
+      - The page is titled Messages, Conversations shows 1 and Messages is the lit entry in the pill
+      - The conversation opens in the drawer and closing it returns to the Messages page
+      - The link lands on the Messages page with the conversation open
+      - The clients table shows and Client books has no Messages tab

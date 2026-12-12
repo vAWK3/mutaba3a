@@ -9,7 +9,8 @@ import { GuideButton } from '../../components/GuideButton';
 import { InPlaceConfirm } from '../../components/InPlaceConfirm';
 import { QueryView, type QueryState } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
-import { useRevokeAccountant } from '../../data/sharingQueries';
+import { Switch } from '../../../components/ui/Switch';
+import { useRevokeAccountant, useSetAccountantWrite } from '../../data/sharingQueries';
 import { grantRow, isolate, revokeErrorOf, type GrantRow } from './sharingRules';
 
 /**
@@ -103,6 +104,7 @@ function AccountantItem({ grant, profile, flash, writable, reinviting, atLimit, 
   const { t, language } = useLanguage();
   const showToast = useToast();
   const revoke = useRevokeAccountant(profile.id);
+  const setWrite = useSetAccountantWrite(profile.id);
   const [confirming, setConfirming] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const itemRef = useRef<HTMLLIElement>(null);
@@ -166,6 +168,13 @@ function AccountantItem({ grant, profile, flash, writable, reinviting, atLimit, 
           )}
           {row.meta.length > 0 && <span className="hp-option-sub">{row.meta.map((line) => t(line.key, line.vars)).join(' · ')}</span>}
         </span>
+        {/* MUT-1728: «Can add and edit», only while the server publishes the level (ACCOUNTANT_WRITE on) and the person is reading with us */}
+        {grant.status === 'active' && grant.canWrite !== undefined && !confirming && (
+          <span className="hp-sharing-write">
+            <span id={`${grant.id}-write`}>{t('hosted.officeBook.sharing.canWrite')}</span>
+            <Switch labelledBy={`${grant.id}-write`} checked={grant.canWrite} onChange={(canWrite) => setWrite.mutate({ grantId: grant.id, canWrite })} />
+          </span>
+        )}
         {/* Under the lapse gate taking access back still works; only a new invite waits (plan › failure modes) */}
         {row.action !== 'none' && (writable || row.action !== 'inviteAgain') && !confirming && <RowAction row={row} name={name} triggerRef={triggerRef} busy={reinviting} blockedBy={atLimit ? limitId : null} onAsk={() => setConfirming(true)} onInviteAgain={onInviteAgain} />}
       </div>

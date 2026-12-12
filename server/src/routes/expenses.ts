@@ -1,4 +1,6 @@
 import { officeWriterField, officeWritersOf } from '../office-writes/writers.js';
+
+import { spendCreditsBetween, withSpendCredits } from '../summaries/spend-credits.js';
 import { auditCheque, chequeFromBody, chequeOf, serializeCheque, type ChequeBody } from '../cheques/service.js';
 import { requestUsage } from '../usage/request.js';
 import { removeThumbnail } from '../receipts/thumbnails/keys.js';
@@ -57,7 +59,7 @@ import {
   StreakResponseSchema,
   UpdateExpenseRequestSchema,
 } from '../schemas.js';
-import { expenseContextOf, serializeExpense, serializeExpenseReceipt } from '../serializers.js';
+import { expenseContextOf, serializeExpense, serializeExpenseReceipt, serializeSupplierCreditLine } from '../serializers.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, ledgerPageStart, notFoundResponse, requestLanguage, validationResponse, versionMismatch } from './shared.js';
 import { PERSON, PERSON_OR_MALAFAT, PERSON_OR_MALAFAT_KEY_READ } from './security.js';
 import { DELEGATED_CAPTURE_SOURCE } from '../auth/delegation.js';
@@ -242,7 +244,9 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       // MUT-1443: a cheque-paid expense carries its cheque.
       const cheque = expense.paidWith === 'CHEQUE' ? chequeOf(await store.cheques.forExpenses(organization.id, [expense.id]), expense.id) : null;
       const writers = await officeWritersOf(store, organization.id, 'expense', [expense.id]);
-      return c.json({ ...serializeExpense(expense, await contextWithAccounts(organization)), ...officeWriterField(writers, expense.id), cheque, receipts: receipts.map(serializeExpenseReceipt) }, 200);
+      // MUT-1800 (ADR-529): the supplier credits set against it, while SUPPLIER_CREDITS is on.
+      const credits = c.get('supplierCredits') ? { credits: (await store.supplierCredits.ofExpense(organization.id, expense.id)).map(serializeSupplierCreditLine) } : {};
+      return c.json({ ...serializeExpense(expense, await contextWithAccounts(organization)), ...officeWriterField(writers, expense.id), cheque, receipts: receipts.map(serializeExpenseReceipt), ...credits }, 200);
     },
   );
 
@@ -581,7 +585,7 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       path: '/v1/summaries/expenses',
       tags: ['Expenses'],
       summary: 'Expenses per currency for a date range, by category and by client',
-      description: 'Defaults to this month in the organization timezone; from and to are inclusive. One block per currency — never summed across currencies. customerId null = spending linked to no client. MUT-717: customerId and projectId narrow it to one client or matter; Malafat’s key reads it on a connected firm (scope expenses:read).',
+      description: 'Defaults to this month in the organization timezone; from and to are inclusive. One block per currency — never summed across currencies. customerId null = spending linked to no client. MUT-717: customerId and projectId narrow it to one client or matter; Malafat’s key reads it on a connected firm (scope expenses:read). MUT-1810 (since 1.405.0-mut1810): supplier credits applied to expenses come off the totals on the credit note\'s date (never counted as expenses); a total can read negative.',
       security: PERSON_OR_MALAFAT_KEY_READ,
       middleware: [requireScope('expenses:read')] as const,
       request: { query: ExpenseSummaryQuerySchema },
@@ -602,7 +606,9 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
         expenses.push(...page.items);
         cursor = page.nextCursor;
       } while (cursor);
-      return c.json({ from, to, currencies: summarizeExpenses(expenses) }, 200);
+      // MUT-1810: supplier credits applied to expenses come off spend on the credit note's date.
+      const credits = await spendCreditsBetween(store, organization.id, from, to);
+      return c.json({ from, to, currencies: summarizeExpenses(withSpendCredits(expenses, credits, { customerId: q.customerId, projectId: q.projectId })) }, 200);
     },
   );
 

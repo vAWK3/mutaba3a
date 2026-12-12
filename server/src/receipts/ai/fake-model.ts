@@ -1,5 +1,6 @@
 import type { ReceiptSuggestion, SuggestedField } from '../../repositories/ports.js';
 import { aiReaderVersion, type AiCategoryInput, type AiReadInput, type AiTier, type ReceiptAiModel } from './model.js';
+import type { ChequeFields } from '../../cheques/read/extract.js';
 import type { AiRead } from './schema.js';
 
 /**
@@ -30,6 +31,12 @@ export class FakeReceiptAiModel implements ReceiptAiModel {
     };
     const category = input.categories[0];
     return { suggestion, ...(category ? { categoryId: field(category.id) } : {}) };
+  }
+
+  /** MUT-1478: a fixed cheque, so a QA read with the AI on has something to fill. */
+  async readCheque(): Promise<ChequeFields> {
+    const f = <T>(value: T) => ({ value, confidence: 0.9 });
+    return { number: f('00000042'), bankCode: f('12'), branch: f('600'), account: f('123456'), amountMinor: f('4200'), currency: f('ILS'), date: f('2027-01-15') };
   }
 
   async pickCategory(input: AiCategoryInput): Promise<SuggestedField<string> | null> {

@@ -163,6 +163,9 @@ export const PAYMENT_METHOD_LABELS: Readonly<Record<string, Words>> = {
   CHEQUE: { en: 'Cheque', ar: 'شيك', he: 'שיק' },
 };
 
+/** MUT-1810: the note on a supplier credit's Expenses row (Arabic and Hebrew drafts, docs/i18n/arabic-copy.md). */
+export const SUPPLIER_CREDIT_NOTE = { en: 'Supplier credit note', ar: 'إشعار دائن من المورّد', he: 'חשבונית זיכוי מספק' } as const satisfies Words;
+
 /** MUT-643: the note on a refund's Income row. */
 export const REFUND_NOTE = { en: 'Refund with a credit note', ar: 'مبلغ مُعاد مع إشعار دائن', he: 'החזר עם חשבונית זיכוי' } as const satisfies Words;
 

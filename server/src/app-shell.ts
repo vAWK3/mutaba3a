@@ -54,6 +54,12 @@ export interface ApiShellDependencies {
   businessDetails?: boolean;
   /** MUT-1443 (CHEQUES, ADR-493): cheques; off, the routes answer 404 and the `cheque` field is refused. Absent = off. */
   cheques?: boolean;
+  /** MUT-1800 (SUPPLIER_CREDITS, ADR-529): supplier credits; off, the routes answer 404 and the detail fields are absent. Absent = off. */
+  supplierCredits?: boolean;
+  /** MUT-1662 (WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. Absent = ON. */
+  writeOff?: boolean;
+  /** MUT-1481 (PAYMENT_LINES, ADR-534): several payment lines on one issued document; off, more than one is 422 PAYMENT_LINES_OFF. Absent = off. */
+  paymentLines?: boolean;
   /** MUT-1615 (DOCUMENT_LOOK_V2): whether /v1/me names `document_look` in features and the letterhead preview answers. Absent = off. */
   documentLook?: boolean;
   /** MUT-1711 (ACCOUNTANT_THREADS, ADR-508): /v1/me names `accountant_threads` and carries `accountantUnread`. Absent = off. */
@@ -68,6 +74,8 @@ export interface ApiShellDependencies {
   twoFactorIssuingGate?: boolean;
   /** MUT-736 (ADR-282, INVOICING_FOR_ALL): every business profile issues, no operator grant. Absent = off (the grant decides). */
   invoicingForAll?: boolean;
+  /** MUT-1158 (AGENT_ACCESS_FOR_ALL): the person's Claude switch decides, no operator grant. Absent = off. */
+  agentAccessForAll?: boolean;
   /** MUT-725 (ADR-513, MALAFAT_FIRM_ISSUING): issuing on Malafat firms. Absent = off. */
   malafatFirmIssuing?: boolean;
   /** MUT-740 (ADR-287, INVOICING_JURISDICTIONS): the countries whose invoicing rules are live. Absent = Israel only. */
@@ -121,6 +129,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('passkeys', deps.passkeys ?? false);
     c.set('twoFactorIssuingGate', deps.twoFactorIssuingGate ?? false);
     c.set('invoicingForAll', deps.invoicingForAll ?? false);
+    c.set('agentAccessForAll', deps.agentAccessForAll ?? false);
     c.set('malafatFirmIssuing', deps.malafatFirmIssuing ?? false);
     c.set('invoicingJurisdictions', deps.invoicingJurisdictions ?? DEFAULT_LIVE_JURISDICTIONS);
     c.set('planCheckout', deps.planCheckout ?? false);
@@ -146,6 +155,10 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('reviewInbox', deps.reviewInbox ?? false);
     c.set('businessDetails', deps.businessDetails ?? false);
     c.set('cheques', deps.cheques ?? false);
+    c.set('supplierCredits', deps.supplierCredits ?? false);
+    c.set('writeOff', deps.writeOff ?? true);
+    c.set('serverEvents', logger);
+    c.set('paymentLines', deps.paymentLines ?? false);
     c.set('documentLook', deps.documentLook ?? false);
     c.set('accountantThreads', deps.accountantThreads ?? false);
     c.set('accountantPlan', deps.accountantPlan ?? ACCOUNTANT_PLAN_OFF);

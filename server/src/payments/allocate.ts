@@ -22,6 +22,8 @@ export interface AllocatableReceivable {
   grossMinor: bigint;
   paidMinor: bigint;
   creditedMinor: bigint;
+  /** MUT-1662: absent reads 0. */
+  writtenOffMinor?: bigint;
   status: 'OPEN' | 'SETTLED';
 }
 
@@ -54,8 +56,8 @@ export interface ValidatedAllocations {
 }
 
 /** What is still owed on a receivable: gross − paid − credited. */
-export function outstandingOf(r: Pick<AllocatableReceivable, 'grossMinor' | 'paidMinor' | 'creditedMinor'>): bigint {
-  return r.grossMinor - r.paidMinor - r.creditedMinor;
+export function outstandingOf(r: Pick<AllocatableReceivable, 'grossMinor' | 'paidMinor' | 'creditedMinor' | 'writtenOffMinor'>): bigint {
+  return r.grossMinor - r.paidMinor - r.creditedMinor - (r.writtenOffMinor ?? 0n);
 }
 
 /** Receivables a payment of this customer and currency may be allocated to, oldest due first. */
@@ -71,7 +73,7 @@ function oldestFirst(a: AllocatableReceivable, b: AllocatableReceivable): number
  * What validation reads of a receivable. MUT-85 (D5): no matter and no dates, so a person's Owed with no matter is
  * checked by the same rules as Malafat's.
  */
-export type AllocationTarget = Pick<AllocatableReceivable, 'id' | 'customerId' | 'currency' | 'grossMinor' | 'paidMinor' | 'creditedMinor' | 'status'>;
+export type AllocationTarget = Pick<AllocatableReceivable, 'id' | 'customerId' | 'currency' | 'grossMinor' | 'paidMinor' | 'creditedMinor' | 'writtenOffMinor' | 'status'>;
 
 export interface ValidateInput {
   customerId: string;
@@ -197,7 +199,7 @@ export function releaseAllocations<T extends AllocatableReceivable>(receivables:
     const amount = sums.get(r.id);
     if (amount === undefined || amount === 0n) return r;
     const paidMinor = r.paidMinor - amount;
-    return { ...r, paidMinor, status: r.grossMinor - paidMinor - r.creditedMinor > 0n ? 'OPEN' : 'SETTLED' };
+    return { ...r, paidMinor, status: r.grossMinor - paidMinor - r.creditedMinor - (r.writtenOffMinor ?? 0n) > 0n ? 'OPEN' : 'SETTLED' };
   });
 }
 
@@ -213,7 +215,7 @@ export function releaseAllocations<T extends AllocatableReceivable>(receivables:
 export function resultingBalances(allocations: readonly AllocationRequest[], scope: readonly AllocatableReceivable[], today: IsoDate, released: readonly AllocationRequest[] = []): ResultingBalances {
   const alloc = byReceivable(allocations);
   for (const [id, amount] of byReceivable(released)) alloc.set(id, (alloc.get(id) ?? 0n) - amount);
-  const status = (r: AllocatableReceivable, paidMinor: bigint): ItemStatus => itemStatus({ voided: false, posted: true, dueDate: r.dueDate, grossMinor: r.grossMinor, paidMinor, creditedMinor: r.creditedMinor, today });
+  const status = (r: AllocatableReceivable, paidMinor: bigint): ItemStatus => itemStatus({ voided: false, posted: true, dueDate: r.dueDate, grossMinor: r.grossMinor, paidMinor, creditedMinor: r.creditedMinor, writtenOffMinor: r.writtenOffMinor ?? 0n, today });
   const receivables: ReceivableBalance[] = [];
   const projects = new Map<string, ProjectBalance>();
   const customer = { before: { outstandingMinor: 0n, overdueMinor: 0n }, after: { outstandingMinor: 0n, overdueMinor: 0n } };

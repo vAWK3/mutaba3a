@@ -90,6 +90,12 @@ export function parseTypedDay(text: string): string | null {
   return isRealDay(iso) ? iso : null;
 }
 
+/** A day as a person reads and types it: `YYYY-MM-DD` to `dd/MM/yyyy`, Latin digits in every language. */
+export const typedDay = (day: string): string => `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}`;
+
+/** A month as a person types it: `YYYY-MM` to `MM/yyyy`. */
+export const typedMonth = (month: string): string => `${month.slice(5, 7)}/${month.slice(0, 4)}`;
+
 /** The month field's typed text, to `YYYY-MM`: the ISO form, or month / year (`11/2026`). */
 export function parseTypedMonth(text: string): string | null {
   const latin = text.trim().replace(/[٠-٩]/g, (ch) => String(ch.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, (ch) => String(ch.charCodeAt(0) - 0x06f0));

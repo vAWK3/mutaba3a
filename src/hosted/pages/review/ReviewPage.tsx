@@ -178,6 +178,7 @@ function ReviewBody({ view, open, setView, setOpen }: { view: ReviewView; open: 
           onRemove={() => removeItem(openItem)}
           onRoute={(change) => routeItem(openItem, change)}
           onKind={(next) => changeKind(openItem, next)}
+          onCreditDone={() => setOpen(afterConfirm(items, openItem.id)?.id)}
         />
       )}
       <SegmentedTabs<ReviewView> label={t('hosted.review.views.label')} options={chips} value={view} onChange={setView} />

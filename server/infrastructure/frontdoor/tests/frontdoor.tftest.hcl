@@ -216,6 +216,46 @@ run "a_report_address_adds_rua" {
   }
 }
 
+# MUT-892: DMARC reports go to an address on the receipts zone, which then authorizes the apex to send them there.
+run "dmarc_reports_on_the_receipts_zone_are_authorized" {
+  command = plan
+
+  variables {
+    hosts_file           = "../../../config/fixtures/hosts.placeholder.json"
+    resend_dkim_value    = "p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC"
+    dmarc_report_address = "dmarc@receipts.example.test"
+    inbound_mail_enabled = true
+    inbound_mail_domain  = "receipts.example.test"
+  }
+
+  assert {
+    condition     = cloudflare_dns_record.email["dmarc"].content == "v=DMARC1; p=none; rua=mailto:dmarc@receipts.example.test"
+    error_message = "The apex DMARC record reports to the receipts-zone address."
+  }
+
+  assert {
+    condition     = one(cloudflare_dns_record.inbound_mail_dmarc_report_auth[*].name) == "placeholder.example._report._dmarc.receipts.example.test" && one(cloudflare_dns_record.inbound_mail_dmarc_report_auth[*].content) == "\"v=DMARC1\""
+    error_message = "The receipts zone authorizes the apex to send its reports there."
+  }
+}
+
+run "no_report_authorization_for_an_address_elsewhere" {
+  command = plan
+
+  variables {
+    hosts_file           = "../../../config/fixtures/hosts.placeholder.json"
+    resend_dkim_value    = "p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC"
+    dmarc_report_address = "dmarc@placeholder.example"
+    inbound_mail_enabled = true
+    inbound_mail_domain  = "receipts.example.test"
+  }
+
+  assert {
+    condition     = length(cloudflare_dns_record.inbound_mail_dmarc_report_auth) == 0
+    error_message = "An address off the receipts zone needs no authorization record there."
+  }
+}
+
 run "a_malformed_dkim_value_is_refused" {
   command = plan
 

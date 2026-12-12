@@ -52,6 +52,7 @@ export { LogoutIcon } from './LogoutIcon';
 export { MatterIcon } from './MatterIcon';
 export { MoveIcon } from './MoveIcon';
 export { NeedsReviewIcon } from './NeedsReviewIcon';
+export { OfficeWroteIcon } from './OfficeWroteIcon';
 export { OfflineIcon } from './OfflineIcon';
 export { OverflowIcon } from './OverflowIcon';
 export { PasswordIcon } from './PasswordIcon';

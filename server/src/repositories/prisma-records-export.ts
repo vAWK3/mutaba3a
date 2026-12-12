@@ -71,7 +71,7 @@ const RECEIVABLE = cols<ReceivableRecord>()({
   id: true, organizationId: true, customerId: true, projectId: true, agreementId: true, origin: true, originId: true, currency: true, netMinor: true,
   vatMinor: true, grossMinor: true, paidMinor: true, creditedMinor: true, vatTreatment: true, vatRateBasisPoints: true, title: true, dueDate: true,
   postingDate: true, postedAt: true, status: true, createdByUserId: true, deletedAt: true, notForInvoice: true, number: true, version: true, createdAt: true,
-  bouncedChequeId: true,
+  bouncedChequeId: true, writtenOffMinor: true, writtenOffOn: true, writtenOffAt: true, writeOffReason: true,
 });
 const SUPPLEMENT = cols<SupplementRecord>()({ id: true, organizationId: true, agreementId: true, amountMinor: true, resultingAmountMinor: true, distribution: true, effectiveDate: true, description: true, reasonCode: true, appliedGrossMinor: true, creditedMinor: true, requestId: true, createdAt: true });
 const RETAINER_VERSION = cols<RetainerVersionRecord>()({
@@ -119,7 +119,8 @@ const EXPENSE_CATEGORY = cols<ExpenseCategoryRecord>()({ id: true, organizationI
 // MUT-441: the server's reading state and capture hint stay on the server too; the local records format is unchanged.
 // MUT-1332: the thumbnail is derived from the file, kept on the server only (the file itself exports).
 // MUT-1421: the document kind is the server's reading (and a person's correction of it); it stays on the server like the reading state.
-const EXPENSE_RECEIPT = cols<Omit<ExpenseReceiptRecord, keyof ReceiptReadState | keyof ScanState | 'billId' | 'thumbnailKey' | 'thumbnailStatus' | 'thumbnailAt' | 'documentKind' | 'documentKindSource'>>()({
+// MUT-1831: the statement Confirm that approved a receipt is the server's Undo bookkeeping; it stays on the server too.
+const EXPENSE_RECEIPT = cols<Omit<ExpenseReceiptRecord, keyof ReceiptReadState | keyof ScanState | 'billId' | 'supplierCreditId' | 'thumbnailKey' | 'thumbnailStatus' | 'thumbnailAt' | 'documentKind' | 'documentKindSource' | 'statementConfirmId'>>()({
   id: true, organizationId: true, expenseId: true, filename: true, mimeType: true, sizeBytes: true, status: true, storageKey: true, uploadedByUserId: true,
   requestId: true, createdAt: true, completedAt: true, deletedAt: true,
   // MUT-255: the receipts library — To-review receipts (no expense) export too, with what was read and approved.
@@ -145,7 +146,7 @@ const PAYMENT_ACCOUNT = cols<PaymentAccountRecord>()({
 });
 // MUT-1443 (ADR-493): a cheque on its payment, whole (the receipt and the uniform file print its account).
 const CHEQUE = cols<ChequeRecord>()({
-  id: true, organizationId: true, direction: true, paymentId: true, billPaymentId: true, expenseId: true, number: true, bankCode: true, branch: true, account: true,
+  id: true, organizationId: true, direction: true, paymentId: true, billPaymentId: true, expenseId: true, number: true, bankCode: true, bankName: true, branch: true, account: true,
   amountMinor: true, currency: true, maturityOn: true, handedOn: true, drawerName: true, payeeName: true, state: true, previousState: true, stateOn: true, bundleId: true,
   imageFileId: true, readId: true, createdByUserId: true, version: true, createdAt: true, updatedAt: true,
 });

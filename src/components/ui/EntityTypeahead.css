@@ -111,3 +111,12 @@
     border-color: var(--success);
   }
 }
+
+.entity-typeahead-trailing {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-label);
+  color: var(--muted);
+  white-space: nowrap;
+}

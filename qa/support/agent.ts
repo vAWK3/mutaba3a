@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { expect } from './qa';
-import { address, grantFeature, liveState, operatorAccount, signInThroughForm } from './selfService';
+import { address, liveState, operatorAccount, signInThroughForm } from './selfService';
 
 /**
  * MUT-434/435: the agent's half of connecting to MTB3A, played with fetch against the live dev API — DCR registration,
@@ -90,12 +90,23 @@ export async function mcpCall(accessToken: string, method: string, params: Recor
   return (await res.json()) as { result?: Record<string, unknown>; error?: unknown };
 }
 
-/** A person signed in to the portal through the form, with agent access or without; their id and personal profile. */
+/**
+ * A person signed in to the portal through the form; their id and personal profile. MUT-1158: Claude is on for everyone
+ * (AGENT_ACCESS_FOR_ALL in selfservice-live.mjs), so no operator grant is needed; `agentAccess` is kept for the specs that
+ * name what they use. To test the off state, press the person's own switch (`switchClaude`).
+ */
 export async function person(page: Page, { agentAccess }: { agentAccess: boolean }): Promise<{ id: string; profileId: string }> {
+  void agentAccess;
   const email = address('agent');
   const { id } = await operatorAccount(email, 'en', PASSWORD);
-  if (agentAccess) await grantFeature(id);
   await signInThroughForm(page, email, PASSWORD);
   await expect(page).toHaveURL(HOME);
   return { id, profileId: new URL(page.url()).pathname.split('/')[2] ?? '' };
+}
+
+/** The person's own Claude switch (PUT /v1/me/agent-access) with the page's session, as the drawer does. */
+export async function switchClaude(page: Page, on: boolean): Promise<void> {
+  const { origin } = liveState();
+  const res = await page.request.put(`${origin}/v1/me/agent-access`, { headers: { origin }, data: { on } });
+  expect(res.status(), `agent-access ${await res.text()}`).toBe(200);
 }

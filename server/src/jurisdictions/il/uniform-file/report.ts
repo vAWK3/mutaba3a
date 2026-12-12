@@ -40,7 +40,7 @@ const LABELS = {
     docNumber: 'نوع المستند',
     docType: 'المستند',
     amount: 'المجموع (₪)',
-    none: 'لا مستندات في هذه التواريخ.',
+    none: 'لا توجد مستندات في هذه التواريخ.',
     trialBalance: 'ميزان المراجعة',
     account: 'الحساب',
     accountName: 'الاسم',

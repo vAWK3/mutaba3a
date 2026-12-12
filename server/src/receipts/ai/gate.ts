@@ -10,13 +10,16 @@ import { RECEIPT_AI_CONSENT_VERSION, receiptAiOn, type ReceiptAiState } from './
 /**
  * MUT-1013 (epic MUT-1006, Basel 2026-12-02): whether a receipt may go to the AI reader. Every gate is required: the
  * deploy flag (RECEIPT_AI), the uploader's opt-in under the current consent version, a paid plan (Solo, Business,
- * Firm) on the payer of the receipt's profile, and that payer's monthly AI-read cap. Used by the reader (MUT-1009) and
+ * Firm, or a Malafat-covered profile, MUT-1791) on the payer of the receipt's profile, and that payer's monthly AI-read cap. Used by the reader (MUT-1009) and
  * the category suggestion (MUT-1010) before anything is sent; the cap is checked again, atomically, when the read is
  * counted (`meterAiRead`).
  */
 
-/** The plans that read with AI. Starter never; legacy Freelancer, Malafat and no plan have no AI-read limit. */
-export const RECEIPT_AI_PLANS: ReadonlySet<UsagePlan> = new Set<UsagePlan>(['solo', 'business', 'firm']);
+/**
+ * The plans that read with AI. Starter never; legacy Freelancer and no plan have no AI-read limit. A Malafat-covered
+ * profile reads, capped by the Firm row (MUT-1722 `limitsPlanOf`, MUT-1791: it was left out and never got a read).
+ */
+export const RECEIPT_AI_PLANS: ReadonlySet<UsagePlan> = new Set<UsagePlan>(['solo', 'business', 'firm', 'malafat']);
 
 export type ReceiptAiRefusal = 'flag_off' | 'no_uploader' | 'not_opted_in' | 'plan' | 'cap';
 export type ReceiptAiVerdict = { ok: true } | { ok: false; reason: ReceiptAiRefusal };

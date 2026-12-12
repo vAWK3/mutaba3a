@@ -116,6 +116,8 @@ export interface PaymentFilters {
   status?: PaymentStatusFilter;
   receivedFrom?: string;
   receivedTo?: string;
+  /** MUT-1415: `?toClear=1` shows the cheques still to clear in place of the table (Received › To clear). */
+  toClear?: true;
 }
 export const parsePayments = (raw: Raw): PaymentFilters =>
   compact({
@@ -123,6 +125,7 @@ export const parsePayments = (raw: Raw): PaymentFilters =>
     status: oneOf(raw.status, PAYMENT_STATUSES),
     receivedFrom: day(raw.receivedFrom),
     receivedTo: day(raw.receivedTo),
+    toClear: raw.toClear === '1' || raw.toClear === 1 || raw.toClear === true ? (true as const) : undefined,
   });
 
 export interface ExpenseFilters {
@@ -170,7 +173,7 @@ export const parseExpensesPage = (raw: Raw): ExpensesPageSearch => ({ ...parseEx
  * receipts wait, else Receipts. Receipts is the expenses list, `?layout=grid` its receipts gallery (MUT-1331). Each view
  * keeps the search of the list it was: the gallery's, the bills', the expenses' with their drawers.
  */
-export const EXPENSE_VIEWS = ['review', 'bills', 'receipts', 'needs'] as const;
+export const EXPENSE_VIEWS = ['review', 'bills', 'receipts', 'needs', 'clear'] as const;
 export type ExpenseView = (typeof EXPENSE_VIEWS)[number];
 export const EXPENSE_LAYOUTS = ['grid'] as const;
 
@@ -334,9 +337,9 @@ export const parseReceiptReview = (raw: Raw): ReceiptReviewSearch =>
 
 /**
  * MUT-309: Spent › Bills. The list's filter and currency, plus the bill drawer's state: `bill` opens one, `billPane`
- * swaps its pane (pay, edit), `newBill` adds one.
+ * swaps its pane (pay, edit, credit: MUT-1809's Apply credit), `newBill` adds one.
  */
-export const BILL_PANES = ['pay', 'edit'] as const;
+export const BILL_PANES = ['pay', 'edit', 'credit'] as const;
 export type BillPane = (typeof BILL_PANES)[number];
 export interface BillsPageSearch extends SupplierDateFilters {
   status?: BillFilter;
@@ -388,6 +391,8 @@ export interface IncomeDrawerSearch {
   applyPayment?: string;
   income?: string;
   payment?: string;
+  /** MUT-1662: `?writeOff=<receivableId>` opens Won't be paid for that owed entry. */
+  writeOff?: string;
 }
 export const parseIncomeDrawer = (raw: Raw): IncomeDrawerSearch =>
   compact({
@@ -397,6 +402,7 @@ export const parseIncomeDrawer = (raw: Raw): IncomeDrawerSearch =>
     applyPayment: id(raw.applyPayment),
     income: id(raw.income),
     payment: id(raw.payment),
+    writeOff: id(raw.writeOff),
   });
 
 export type ReceivablesPageSearch = ReceivableFilters & IncomeDrawerSearch;
@@ -455,18 +461,20 @@ export type IncomePageSearch = IncomeDrawerSearch & { view?: Exclude<IncomeView,
   Omit<PaymentFilters, 'status'> & { status?: ReceivableStatusFilter | PaymentStatusFilter } & {
     /** MUT-1652 (MUT-1650 D9): `?withoutDocument=1` opens the Without document drawer over Documents. */
     withoutDocument?: true;
+    /** MUT-1662: `?writtenOff=1` opens the Written off drawer over Owed. */
+    writtenOff?: true;
   } & DocumentsListSearch;
 export const parseIncomeView = (raw: Raw): IncomeView => oneOf(raw.view, INCOME_VIEWS) ?? DEFAULT_INCOME_VIEW;
 export function parseIncomePage(raw: Raw): IncomePageSearch {
   const view = parseIncomeView(raw);
-  const own = view === 'owed' ? parseReceivables(raw) : view === 'received' ? parsePayments(raw) : view === 'documents' ? { ...parseDocumentsList(raw), withoutDocument: raw.withoutDocument === '1' || raw.withoutDocument === true ? (true as const) : undefined } : {};
+  const own = view === 'owed' ? { ...parseReceivables(raw), writtenOff: raw.writtenOff === '1' || raw.writtenOff === true ? (true as const) : undefined } : view === 'received' ? parsePayments(raw) : view === 'documents' ? { ...parseDocumentsList(raw), withoutDocument: raw.withoutDocument === '1' || raw.withoutDocument === true ? (true as const) : undefined } : {};
   return compact({ view: view === DEFAULT_INCOME_VIEW ? undefined : view, ...own, ...parseIncomeDrawer(raw) }) as IncomePageSearch;
 }
 
 /** Splits a page's search into the list's filters and the drawer state, so the list never sees the latter. */
 export function splitIncomeDrawer<T extends IncomeDrawerSearch>(search: T): { filters: Omit<T, keyof IncomeDrawerSearch>; drawer: IncomeDrawerSearch } {
-  const { newIncome, settle, settleClient, applyPayment, income, payment, ...filters } = search;
-  return { filters, drawer: compact({ newIncome, settle, settleClient, applyPayment, income, payment }) };
+  const { newIncome, settle, settleClient, applyPayment, income, payment, writeOff, ...filters } = search;
+  return { filters, drawer: compact({ newIncome, settle, settleClient, applyPayment, income, payment, writeOff }) };
 }
 
 export const DOCUMENT_KINDS = ['INVOICE', 'RECEIPT', 'OTHER'] as const;
@@ -646,7 +654,9 @@ export interface DeskSearch {
   /** MUT-762: a client's contact drawer (the client's profile id): email, phone, the accountant's phone note. */
   contact?: string;
   /** MUT-583: the Partner tab (partners only; anyone else sees Clients). */
-  view?: 'partner' | 'messages';
+  view?: 'partner' | 'messages' | 'fees';
+  /** MUT-1730: a client's fee drawer on the Fees tab (the client's profile id). */
+  fee?: string;
   /** MUT-982 (epic MUT-977): the Messages tab's part. */
   tab?: 'conversations' | 'scheduled' | 'sent' | 'templates';
   /** MUT-982: a template's editor: a template id, or `new`. */
@@ -656,10 +666,12 @@ export interface DeskSearch {
   tpl?: string;
   /** MUT-983: one send's detail (a send id). */
   msg?: string;
+  /** MUT-1818: the accountant's conversation with one client (the client's profile id), the shell's `?talk=` kept through a desk navigation. */
+  talk?: string;
 }
 const MESSAGE_TABS = ['conversations', 'scheduled', 'sent', 'templates'] as const;
 export const parseDeskSearch = (raw: Raw): DeskSearch => {
-  const view = raw.view === 'partner' ? ('partner' as const) : raw.view === 'messages' ? ('messages' as const) : undefined;
+  const view = raw.view === 'partner' ? ('partner' as const) : raw.view === 'messages' ? ('messages' as const) : raw.view === 'fees' ? ('fees' as const) : undefined;
   const tab = MESSAGE_TABS.find((key) => key === raw.tab);
   return compact({
     newCustomer: flag(raw.newCustomer),
@@ -668,12 +680,14 @@ export const parseDeskSearch = (raw: Raw): DeskSearch => {
     vat: id(raw.vat),
     contact: id(raw.contact),
     client: id(raw.client),
+    fee: view === 'fees' ? id(raw.fee) : undefined,
     ranges: flag(raw.ranges),
     view,
     tab: view === 'messages' ? tab ?? 'templates' : undefined,
     template: view === 'messages' ? (text(raw.template) === 'new' ? 'new' : id(raw.template)) : undefined,
     send: flag(raw.send),
     msg: view === 'messages' ? id(raw.msg) : undefined,
+    talk: id(raw.talk),
     tpl: /^starter:[a-zA-Z]{1,40}$/.test(text(raw.tpl) ?? '') ? text(raw.tpl) : id(raw.tpl),
   });
 };

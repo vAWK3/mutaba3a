@@ -323,7 +323,7 @@ describe('IncomeCaptureDrawer (MUT-133)', () => {
     stub((r) => created(r.body));
     const { user } = renderDrawer({ defaultCustomerId: C1, initialKind: 'received' });
     await user.click(screen.getByRole('button', { name: /More details/ }));
-    expect(screen.getByLabelText('Date')).toHaveValue('2026-10-14');
+    expect(screen.getByLabelText('Date')).toHaveValue('14/10/2026');
     expect(screen.getByLabelText('Date')).toHaveAttribute('max', '2026-10-14');
   });
 

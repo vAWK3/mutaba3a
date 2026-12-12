@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
+import { typedDay } from '../../../lib/dateGrid';
 import { ORG_A, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, type Handler } from '../../__tests__/harness';
 import type { ExpenseReceipt } from '../../api/client';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
@@ -81,8 +82,8 @@ describe('Review receipt › Bill (S7, D1)', () => {
     // The receipt's reading fills the bill: vendor, amount, currency, and its date as the bill date.
     expect(screen.getByLabelText(/^Vendor(?!['’])/)).toHaveValue('Al-Quds Office Supplies');
     expect(screen.getByLabelText(/^Amount\b/)).toHaveValue('1170.00');
-    expect(screen.getByLabelText(/^Bill date/)).toHaveValue(day(-28));
-    expect(screen.getByLabelText(/^Due date/)).toHaveValue(day(2));
+    expect(screen.getByLabelText(/^Bill date/)).toHaveValue(typedDay(day(-28)));
+    expect(screen.getByLabelText(/^Due date/)).toHaveValue(typedDay(day(2)));
 
     await user.click(screen.getByRole('button', { name: 'Save bill' }));
     await waitFor(() => expect(api.count('POST /v1/bills')).toBe(1));

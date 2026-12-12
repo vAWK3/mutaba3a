@@ -76,6 +76,7 @@ export function ReviewRow({
       <div className="hp-review-state">
         {item.documentKind && item.opens.kind === 'RECEIPT' && <DocumentKindChip kind={item.documentKind} disabled={busy} onChange={onKind} />}
         {chip && <span className={`hp-review-chip hp-review-chip-${chip}`}>{chipLabel(t, item, chip)}</span>}
+        {item.creditLeft && <span className="hp-review-chip">{t('hosted.credits.creditLeft', { amount: formatDecimal(minorStringToDecimal(item.creditLeft.amountMinor, item.creditLeft.currency as Currency), item.creditLeft.currency as Currency, language) })}</span>}
       </div>
       <div className="hp-review-act">
         {action === 'confirm' && (

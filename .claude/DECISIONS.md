@@ -5041,7 +5041,7 @@ pass and a red team) found that billing could fail open. Accepted fixes:
 
 **Consequences:**
 - Typos and one-off spellings become vendors and linger in suggestions until a vendor page with merge and delete exists (TD-224).
-- The typeahead reads at most 250 name rows per keystroke; profiles with huge vendor lists get prefix/contains hits but fuzzy only among the recent 50 (TD-225).
+- The typeahead reads at most 250 name rows per keystroke; profiles with huge vendor lists get prefix/contains hits but fuzzy only among the recent 50 (TD-225). Amended by MUT-869 / ADR-525 §8 (2026-12-12): fuzzy now scores up to 5,000 of the profile's names (most recently used first), not the recent 50; TD-225 resolved.
 - API 1.62.0-mut254 (additive: `Expense.vendorId`, `vendorDetails`, `GET /v1/vendors`).
 
 ---
@@ -7616,7 +7616,7 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 **Consequences:** The server stores no plan intent, so a customer who chose the free Starter plan reads Needs card like any claimed customer who has not paid. The two buttons that make one call stay until Basel picks one label. Both are noted for a later ticket, not hidden. The activation `returnPath` pattern accepts `/client-books` although the OpenAPI text names only `/` and profile paths.
 ## ADR-301: An Accepted Analytics Choice Is Kept for Good on the Browser; Declining the First Question Is Asked Again (Basel, 2026-11-27; overrides ADR-090 rule 6 for the portal)
 
-**Status**: Active
+**Status**: Superseded by ADR-386 (MUT-1110/1113, 2026-12-03) and its MUT-778 amendment (2026-12-12). What still holds on the portal: rule 1's sign-out keeps a yes and its ID on that browser, and carries it to another account only when the server's answer can't be read (offline, an old server); with it, each person's own answer decides. Rule 2 is replaced by ADR-386 rule 5 (a no is kept with the account; a prompt decline is asked once more only under a newer question version). The "Not done" below was done by ADR-386.
 **Context**: The portal asked about anonymous usage again after every sign-out and for every other account on the same browser (README rule 6), so a person who had said yes kept being asked. Basel: once someone accepts, always count and don't ask again; ask again only after a rejection.
 **Decision**:
 1. A stored "on" belongs to the browser: sign-out keeps it and the random ID and sends nothing; the next sign-in, any account, counts `portal_opened` without a prompt.
@@ -8367,6 +8367,8 @@ Date: 2026-12-03. Status: accepted for the server (MUT-1112); Q1 (one answer per
 **Alternatives rejected.** A catalog fetched from the server (the phone must ask offline on first run); counting the screen's view in PostHog (breaks "nothing before a yes"); an answer history table (adds data without a use).
 
 **Amendment (MUT-1253, 2026-12-04, catalog 1.2.0):** an entry's strings may carry plain `points` (1–4 short sentences, no ✓/✕) instead of, or beside, the `taken`/`notTaken` pair (which stay together); `illustration` and `motif` are optional. Every existing entry renders as before. First user: `receipt_ai` v1 (person; ios, android, portal), the agreement AI receipt reading needs (ADR-371). An agreement is checked as **a yes under the entry's current version** (`acceptedCurrent`, `server/src/consent/view.ts`), not by `ask`: a yes under an older version no longer counts once its wording changes. The client's "Not now" on an agreement sends nothing (it is neither a yes nor a no to the ask), so the person is simply asked again the next time they try to turn it on.
+
+**Amendment (MUT-778, 2026-12-12):** "Turn it off in Settings: it stays off on every device" now holds without a relaunch. A phone that is counting re-reads the account's answer when it comes back to the foreground, at most every 10 minutes (`UsageStatusNotifier.recheck`). An off from another device is adopted like any other answer (the last `analytics_opted_out` note, then the ID is deleted), and nothing is sent to the account. The portal already does this through `/v1/me`'s refetch on focus once stale (60 s). Basel's calls of 2026-12-12 on the three points where MUT-778's 2026-11-27 text and this ADR differed: (1) a second account on the same device is asked for itself, as built (the answer is the person's own); (2) a "Don't share" at the ask is asked again 90 days after it was given: catalog 1.4.0 gives `usage_analytics` `reask.declinedPromptAfterDays: 90`, `shouldAsk` takes `now` and the answer's `answeredAt`, a Settings off stays final, and the shared case table is version 2; (3) the portal forgets the random ID at sign-out (`endPortalUsage`: opt-out and `reset(true)`, `ph_` storage removed, nothing sent), as the privacy policy says, and keeps the yes on that browser so the next sign-in counts under a fresh ID without asking. This retires ADR-301 rule 1's "keeps its ID". Phone store privacy answers now name the account-kept answer (`docs/privacy/store-privacy-answers.md`).
 
 ## ADR-382: The Owner's Reporting Rhythm Lives on `VatPeriodSetting`; Owner-Set Rhythms Get Period Records Without Mail (MUT-603, epic MUT-601; amends ADR-343)
 
@@ -9832,3 +9834,323 @@ MUT-721's "only Firm profiles bind to Malafat" is overridden: Malafat binds to a
 **Built (MUT-1726, §17.1).** The link is `accountant_client_records.customerId` (unique per office) with `customerLinkedAt` stamped once, so automatic linking never undoes an unlink. No SQL backfill: matching by ID number needs the session pepper, so the server links at office set-up (idempotent) and at accept. `client_customer_linked` is a server event (log line), since two of its three causes happen on the server.
 
 **Built (MUT-1727, §17.2).** A client's fee is a RECURRING agreement on the office's books marked with `officeClientId`, charged every 1, 2 or 12 months (`intervalMonths`), so charges stay unique per service month and every ledger read (owed, statements, payments) works unchanged. A fee is never versioned in place: a change stops the current fee after its last charged month and starts a new one after the period it covered, which keeps each period charged once at the price in force when it was billed. Fees and one-off charges post owed income only, on a per-customer, per-currency matter «خدمات محاسبة». `client_fee_billed` is emitted where the office reads its fees or billing; a period another read posts first is not counted (the `retainer.charged` audit row is the full record).
+
+## ADR-514: MTB3A is the suite's core: it hosts partner apps (Malafat, Sondok, HR) through one provider list, one scope model, one add-on catalog, one sign-in and one billing (suite plan, epics MUT-1747 and MUT-1748), 2026-12-12
+
+**Status:** Accepted (Basel, 2026-12-12). Plan page: Confluence MTB3A "Suite plan: MTB3A as the core, with Malafat, Sondok and HR as partner apps (2026-12-12)". Renumber at merge if ADR-514 is taken.
+
+**Context.** MTB3A already serves Malafat as a partner (integration bind, delegated OAuth ADR-254, vendored contract). Sondok (POS) and an HR app are next. Each partner so far brought its own add-ons (Malafat `ADDON_REGISTRY` in Firestore, MTB3A `PLAN_FEATURES` / `UserFeatureGrant` / `EntitlementGrant`), its own sign-in direction (Malafat is the OIDC provider for MTB3A, MAL-1539) and its own billing. Basel: MTB3A is the financial backbone of every product, and the apps must play nicely together.
+
+**Decision.**
+1. **Providers.** `IntegrationProvider` gains `SONDOK` and `HR` beside `MALAFAT` (MUT-1750). The HR value is a neutral code; the brand comes later (MUT-1692).
+2. **Scopes.** Scope sets are per partner app and apply alike to API keys, delegated OAuth and device credentials (MUT-1752). New families: `hr:read`, `hr:write`; `ledger:post` is planned here and built with MUT-1290.
+3. **Device credentials** (MUT-1176) are generalized to any partner app's devices (a Sondok till, later an HR kiosk) and move to High priority.
+4. **One entitlement catalog** in MTB3A (MUT-1751): per-profile entitlements every app reads by key (`hr.work_hours` first). Partner apps may cache; MTB3A wins on conflict; an unknown key grants nothing.
+5. **Sign in with MTB3A** is the default in every app (MUT-1753). MTB3A becomes the identity provider; Malafat's provider role (MAL-1539) is retired once Malafat signs in with MTB3A (MAL-1691).
+6. **Billing.** MTB3A bills every app; Malafat is an add-on sold through MTB3A (MUT-1748, MAL-1690).
+7. **Lanes.** Lane A, the ledger (MUT-1277), and lane B, the platform (items 1–5), run in parallel; the partner posting API (MUT-1290) follows once both are in.
+
+**Overrides.** MUT-1277 G5 ("no partner postings"): partners post through `ledger:post` (MUT-1290). The Malafat-as-provider direction of MAL-1539 (ADR-254 keeps its delegated-OAuth mechanics).
+
+**Consequences.** Every new partner is a provider value, a scope set and catalog keys, with no new mechanism. Malafat's Firestore add-ons become a cache (MAL-1689). Moving existing Malafat subscriptions to MTB3A billing needs its own rulings (MAL-1690).
+
+## ADR-515: HR is a module inside the MTB3A server, sold as the add-on `hr.work_hours`; one employee record extends MUT-989's `Employee`; employees exist on their own, each with a supervisor or "No supervisor" (MUT-1643; overrides MUT-1643's "not now" and MUT-989's out-of-scope hours), 2026-12-12
+
+**Status:** Accepted (Basel, 2026-12-12; MUT-1687 and MUT-1688 closed as decided). Renumber at merge if taken.
+
+**Context.** MUT-1643 (2026-12-10/11) shaped an HR app "like Sondok" and parked it; MUT-989 copied Malafat's HR Desk employee checklist and payslips into MTB3A and left hours out of scope. Basel now moves Malafat's Work Hours to MTB3A first, with Sader law firm as the first customer, and wants Malafat to keep using it.
+
+**Decision.**
+1. HR's server side lives in this server (`server/src/hr/` beside `server/src/payroll/`), behind the `hr.work_hours` entitlement. Its branded employee app comes later (MUT-1770); v1 surfaces are the MTB3A portal and phone plus Malafat web and Flutter.
+2. **One employee table:** MUT-989's `Employee`, extended with an optional MTB3A user link, an optional partner user ref (Malafat `User.id` under the profile's MALAFAT connection), a supervisor (another employee) or `noSupervisor`, and active/ended (MUT-1754). No second employee table in MTB3A, Malafat or the HR app.
+3. Employees exist on their own: some Malafat users aren't employees, and some HR employers never use Malafat.
+4. Every timesheet needs approval: by the employee's supervisor, or the profile's owners when "No supervisor".
+5. Work sessions port Malafat's Work Hours rules (check in/out, manual entries with approval, auto-close) with their tests (MUT-1755). Malafat's `WorkSession` table is retired after Sader's history moves (MUT-1762, MAL-1688).
+6. v1 is employees, check-in/out and the monthly cycle (ADR-516). Schedules, holidays, leave, sick leave and shifts are `hr-v2`; the kiosk, branded app and onboarding/termination are `hr-v3`; pay calculation is `hr-v4`.
+
+**Overrides.** MUT-1643's "not now" (the module starts now). MUT-989's out-of-scope list for hours and timesheets.
+
+**Consequences.** HR tickets carry the `hr-app` label so they can move to their own Jira project (MUT-1763) without changing the code's home. Personal-data rules of ADR-393/ADR-396 apply to every new field.
+
+## ADR-516: The monthly hours cycle: the month closes on the 1st at 09:00 Israel time, the supervisor approves, approval locks it (later changes are audited amendments), the owner sends it to the accountant office or by XLSX/PDF email, a reminder on the 5th (next working day on Shabbat or a holiday), and the month ends Paid with a payslip and proof of payment (MUT-1756, MUT-1757, MUT-1758), 2026-12-12
+
+**Status:** Accepted (Basel, 2026-12-12; the timings are his). Renumber at merge if taken.
+
+**Decision.**
+1. **1st, 09:00 Asia/Jerusalem:** each active employee's previous month becomes one timesheet; its approver gets a push and an email.
+2. **Approval locks the month.** A change after approval is an amendment (who, when, why, before/after) that needs approval again; a sent month shows a new version to resend.
+3. **Send:** to the profile's accountant office in MTB3A (MUT-1368's office model; appears on the desk), or by email to an address the owner sets, with XLSX and PDF attached. Only approved months can be sent.
+4. **5th, 09:00 Asia/Jerusalem:** a reminder to the owners if an approved month is unsent or a timesheet still awaits approval; Shabbat or a holiday moves it to the next working day.
+5. **Close:** the payslip is filed by the accountant or the owner (MUT-1575's upload), proof of payment is any document, and the month shows Paid. One status line per employee per month.
+6. The cycle uses today's payroll tables and does not wait for the ledger. Its payroll-run event posts to the ledger once MUT-1290 exists (MUT-1689).
+7. Record-keeping rules from MUT-1690 must be met before the lock is switched on for customers.
+
+**Consequences.** Two scheduled jobs (1st, 5th) join the cron fleet, both idempotent per profile and month. Email bodies carry no hours, ID numbers or salaries; files are generated on the server.
+
+## ADR-517: Payroll phase A: pay is calculated in the accountant's payroll software and imported (or the accountant files payslips); salary figures may be stored on the payroll month, never on the employee (MUT-1761; amends ADR-396), 2026-12-12
+
+**Status:** Accepted (Basel, 2026-12-12). Renumber at merge if taken.
+
+**Context.** ADR-396 keeps salary and bank fields off the employee. The monthly cycle needs each month's net, gross and employer cost to show Paid, feed the Salaries expense and later post a payroll run. Basel: start with the accountant's software; MTB3A calculates pay itself later, after talking to the accountant.
+
+**Decision.**
+1. Phase A: the accountant uploads payslip PDFs (MUT-1575, MUT-997), or MTB3A imports the payroll run file their software exports (the pilot accountant's format first). Re-imports are idempotent; a corrected run replaces the previous one with an audit line.
+2. Net, gross and employer cost are stored **on the payroll month record**, not on `Employee`. ADR-396's rule for the employee row stands.
+3. Pay calculation in MTB3A is `hr-v4` (MUT-1772), a regulated product of its own, scoped after the accountant consultation.
+
+**Amends.** ADR-396 (salary figures now exist per month, under the same sealing, audited-read and no-logs rules).
+### ADR-512 addendum (MUT-1728, 2026-12-12): how the portal works in a client's book
+The portal reads `canWrite` on the client rows and, when it is published, shows the acting-for band and the normal drawers on the client's profile (`X-Mutaba3a-Profile`); absent keeps the read-only book. Added vs Edited is decided on the client's side: a row with `createdBy` whose person is the signed-in owner was made by the owner and amended by the office. The desk keeps its visible order in sessionStorage so ‹ › step through the rows as they were on screen. The close notice offers Reopen to an office (decision #8) through `POST /v1/close/reopen` with the refused month.
+
+### ADR-512 addendum (MUT-1777, 2026-12-12): income and customers in a client's book
+The book reuses the income drawers through a synthetic `HostedProfile` (`clientBookProfile`, access from `canWrite`) rather than a parallel set of forms. Receivables and payments now carry the office `createdBy` (API 1.395.0-mut1777) so the owner's lists show the mark. OPEN: the ticket's «closed month refuses income, Reopen» conflicts with ADR-099 D11 (income is never locked); not built, Basel decides (Epic Inbox `mut-1777-1212073446`: A keep D11, B lock income in closed months).
+
+## ADR-525: Vendor suggestions rank a profile's own vendors by recency-weighted frequency, weekday, hour and amount closeness; a pick fills only empty fields (MUT-1027, MUT-1028, MUT-1029), 2026-12-12
+
+**Status:** Accepted (MUT-1028, 2026-12-12). The replay on the synthetic set (`.claude/designs/mut-1027/replay.md`) kept every constant in §3-§4: tau 45, w_wd = w_h = w_a = 1, cold start 8, window 365 days (best grid row beat the defaults by 0.4 points top-3, under the 2-point rule); D top-3 82.8% against A's 55.8%. Rules added by the build: a row's age is clamped at 0 (a back-dated or future entry never gives a row more than weight 1; rows dated after the entry date still count); a vendor whose rows all fall outside the window is not a candidate in the context ranking (the recent list still has it); `usualAmount` ignores zero amounts; the grid never changes the cold-start threshold. Number picked above other open plan branches (ADR-518..520 are taken there); renumber at merge if taken. Extends ADR-183 §5 and ADR-239; Basel's product calls are in memory "Suggestion engine MUT-1027" (2026-12-02). Plan: `.claude/designs/mut-1027/`.
+
+**Context.** With nothing typed, `GET /v1/vendors` returns the most recently used vendors (ADR-183 §5), so a vendor logged every weekday at 8 sits under yesterday evening's one-off and people search for it again. Basel (2026-12-02): per-profile learning only, our own algorithm, no LLM, every plan, suggest with one tap, never change a field the person set.
+
+**Decision.**
+1. **Where it runs.** One pure ranker, `server/src/vendors/ranking.ts` (`rankVendors(history, context, now, options)`), used by both stores (`repositories/prisma.ts` and `repositories/memory.ts`), so signed-out local mode ranks exactly like the API. No new table and no stored counters in v1: history is read per request.
+2. **History.** The profile's live expenses (`deletedAt` null) linked to a vendor, with `occurredOn` in the last **365 days**, capped at the **2,000** most recently created (index `[organizationId, createdAt desc, id desc]` exists). Each row gives `vendorId, occurredOn, occurredTime, createdAt, amountMinor, currency, categoryId`. The hour of a row is `occurredTime` when present, else the hour of `createdAt` in the profile's timezone when that local date equals `occurredOn`; otherwise the row has no hour.
+3. **Score** for each vendor v in history (all logarithms natural):
+   - `base(v) = Σ exp(−ageDays / τ)` over v's rows, `ageDays` from `occurredOn` to the entry date, **τ = 45**.
+   - Weekday lift: `Lwd = ((n_v,wd + 1) / (n_v + 7)) / ((N_wd + 1) / (N + 7))` for the entry date's weekday (profile timezone), where n counts v's rows and N all rows.
+   - Hour lift, **only when the entry date is today** in the profile's timezone: 8 buckets of 3 hours, the current bucket b, `Lh = ((n_v,b + 1) / (n_v,h + 8)) / ((N_b + 1) / (N_h + 8))` over rows that have an hour.
+   - Amount term, only when the request carries an amount and currency and v has at least 2 rows in that currency: `A = max(0.2, exp(−|ln(amount / median_v)| / 0.35))`, median over v's rows in that currency; v with no rows in that currency gets `A = 0.5`; otherwise `A = 1`.
+   - Lifts are clamped to [0.25, 4]. `score(v) = ln base(v) + w_wd·ln Lwd + w_h·ln Lh + w_a·ln A`, defaults **w_wd = w_h = w_a = 1**.
+   - Order: score desc, then `lastUsedAt` desc, then id.
+4. **Cold start.** A profile with fewer than **8** vendor-linked rows in the window gets today's list unchanged (most recently used). The response says which (`ranking: "context" | "recent"`); clients must not show it differently.
+5. **Typed text.** Matching is unchanged (exact, then name score, ADR-183 §5); when context is sent, the context score replaces `lastUsedAt` as the tiebreak. Fuzzy matching reads every name of the profile (MUT-869, §8), not only the recent 50.
+6. **What a suggested vendor carries.** `suggestedCategoryId`: the category used in at least 2 of the vendor's last 3 rows, else `lastCategoryId` (YNAB's 2-of-3, so one correction does not hijack it), and null when that category is archived. `lastCurrency` and `lastVat` as today (VAT null off firms, ADR-239). `usualAmount` `{amountMinor, currency}`: among the vendor's last 5 rows in the requested currency (else its `lastCurrency`), when at least 3 lie within ±5% of their median, the median of those rows; otherwise null.
+7. **Filling stays ADR-239's rule.** A pick fills only fields nobody set and nothing read; currency only while no amount is typed; VAT only on a firm; never in an edit drawer except the vendor itself and an empty category (phone edit sheet today). `usualAmount` fills only an empty amount, only on create. Nothing saves without the person.
+8. **MUT-869 without an extension.** Fuzzy scoring loads the profile's name keys (`id, vendorId, nameKey`, up to 5,000, most recently used vendors first) and scores them in JS as today; no `pg_trgm`, no migration, identical in the memory store. A profile over 5,000 names keeps prefix/contains for the rest (debt ticket if one appears).
+9. **API (additive, contract minor bump).** `GET /v1/vendors` gains optional `on` (YYYY-MM-DD), `amountMinor` (integer string) and `currency`; each item gains `suggestedCategoryId` and `usualAmount`; the list gains `ranking`. Old clients are unaffected. Hour is derived on the server from the profile's clock; clients never send an hour.
+10. **Telemetry.** New events `suggestion_shown {place, count, mode}` and `suggestion_accepted {place, rank, field}`, and `expense_recorded.vendor_source` (`suggestion | picked | typed | none`), in `docs/analytics/events.json` before any client sends them. Never a vendor name, an amount or a category name (ADR-236 release-only).
+
+**Consequences.**
+- One extra indexed read (≤ 2,000 narrow rows) per empty-vendor focus; p95 ≤ 150 ms on a 5,000-expense profile is a test in MUT-1029. If it misses, a per-vendor stats table maintained by `vendors.touch` is the fallback (Jira tech-debt ticket, not built now).
+- Typo vendors remain until a vendors page with merge exists (MUT-867, outside this epic); frequency weighting keeps one-offs low.
+- Replay harness `server/scripts/vendor-ranking-replay.ts` (MUT-1028) reports aggregate top-1/top-3 only; real-profile runs are an operator step, never exporting names.
+
+**Alternatives considered.**
+- An LLM or third-party ranker. Rejected: Basel 2026-12-02 (AI stays receipt-only, MUT-1006).
+- `pg_trgm` for MUT-869. Rejected for v1: an extension and migration on Cloud SQL for profiles that have hundreds of vendors; JS scoring over all name keys is fast enough and identical in local mode.
+- Stored per-vendor counters (weekday/hour histograms) on `vendors`. Deferred: needs backfill, local snapshot migration and lock-order work; read-time ranking first.
+- Client sends its hour. Rejected: the profile's timezone is the truth for books (ADR on `occurredOn`), and clients' clocks differ.
+
+### ADR-525 addendum (MUT-1029, 2026-12-12): how the API carries the ranking
+- **Context is opt-in per request.** The list is ranked only when the request sends at least one of `on`, `amountMinor`, `currency`; without any, it is today's recent list (`ranking: recent`), so old clients see the same order (AC6). With context but no `on`, the entry date is today in the profile's timezone.
+- **The ranking runs above the port**, in `vendors/suggest.ts`, not inside each store's `search` (the plan's `search(…, context)`): one implementation over `vendors.history` / `vendors.listByIds` / `vendors.search`, which both stores already share, so local mode cannot drift. A typed search with context reads up to 50 matches, re-orders them (exact, name score, context score, last use) and cuts the page.
+- **`usualAmount` is `{amount, amountMinor, currency}`**: the canonical decimal every other amount uses plus the integer minor-unit string the ticket names; never a number.
+- **Bad params answer 422 `VALIDATION_FAILED`**, the API's existing validation shape (the ticket said 400).
+- **`expense_recorded.payee_source`**, not `vendor_source`: the events contract bans the token `vendor` in property names; values unchanged (`suggestion | picked | typed | none`).
+
+## ADR-527: One welcome mail per account replaces "your password is set" and "your account is ready"; the apps' store links live in config/store-links.json; the sender is «متابعة» in Arabic (epic MUT-466: MUT-469, MUT-1805, MUT-893), 2026-12-12
+
+**Context.** A new account got "Your password is set" (operator-created, or an approved review's later password) or "Your account is ready" (an approved review), and a self-service sign-up got nothing. Basel (intake call): one mail, not two, a person answers replies. The copy deck was approved on the Review Desk 2026-12-12 (Arabic and English final, Hebrew a draft until MUT-689).
+
+**Decision.**
+1. **Template `welcome`**, once per account: send-log key `welcome:<userId>` from both entry points (a verified sign-up's first password, an approval or release). SENT, UNCERTAIN and a finally rejected key (ADR-527 rule 5, MUT-865) are never claimed again (`email.sentKeys`). Two variants: `signup` (step 1, add a client, is the one button) and `approved` (Sign in is the button, the three steps are links). Steps link to `<PORTAL_ORIGIN>/start/<client|income|owed>?from=welcome` (MUT-1806). No trial facts, prices or amounts (ADR-159 §5 stays tested over `welcome`).
+2. **Behind `WELCOME_MAIL`** (Terraform `welcome_mail_enabled`, default false). Off, the callers send exactly what they sent before. The operator's "send again" stays `account-ready`: a reminder, not a second welcome. Every later password change still sends `password-changed{first:false}`.
+3. **Reply-To** is the support desk's address while the desk is on (a reply opens a thread a person answers), else `MAIL_REPLY_TO`.
+4. **Store links** moved from `src/content/download-config.ts` into `config/store-links.json` (the pattern of `config/hosts.json`). The web reads the file; the API container has no `config/`, so Terraform reads it and hands the available listings to the API as `STORE_LINK_IOS` and `STORE_LINK_ANDROID`. A store without a link hides its badge; none hides the apps row. The badges are the stores' official artwork (MUT-1805: Apple serves no Arabic badge, the Arabic file is its English one).
+5. **A rejected send is final** (MUT-865): a 4xx other than 401, 403 and 429 is stored `rejected:` and its key is never claimed again; our own account or domain being refused (401, 403) is stored `refused:` and stays retryable.
+6. **Sender name** (MUT-893): the From display name is the product's in the mail's language («متابعة» in Arabic, "MTB3A" in English and Hebrew), an RFC 2047 encoded word when not ASCII. `MAIL_SENDER_NAME_AR` overrides it (`MTB3A` restores the Latin name if a client shows the Arabic one badly).
+7. **Event** `welcome_mail_sent {variant, locale}` (contract 2.119.0, server; a log line like the API's other events, PostHog behind the gate later).
+
+**Consequences.** One welcome per account in the person's language (Arabic when none). The first password of an operator-created account no longer says "password is set" while the flag is on. The `paid-trial-welcome` of a card-trial sign-up is a second "Welcome" mail; Basel decides on the desk whether it is renamed or folded in (not changed here).
+
+**Alternatives considered.** A welcome series (rejected: one mail, calm). Importing `config/store-links.json` into the server (the image has no `config/`). Reply-To `no-reply` (rejected: the sign-off invites a reply).
+
+## ADR-526: A cheque photo is read by the receipts' OCR sidecar (CMC-7 line first) with the AI reader as fallback; the read saves only the photo and is metered as a scan (MUT-1478), 2026-12-12
+
+- **Reader:** no new service. `receipts/ocr-client.ts` and the sidecar contract v1; `cheques/read/cmc7.ts` parses the Bank of Israel CMC-7 line (number, bank, branch, account) before any text line; amount, date and names come from the text lines.
+- **AI fallback** runs whenever a required field (number, bank, branch, account, amount, date) is still empty, on every plan that has cheques, metered (Basel 2026-12-08).
+- **Direction** (RECEIVED, ISSUED, UNSORTED) from the drawer against the profile's own payment accounts (`direction.ts`, `DIRECTION_THRESHOLDS`); the answer prefills the customer or Owed to.
+- **Nothing but the photo is saved** (an attachment, returned as `imageFileId` for `cheque.imageFileId`). Never logs a field, an account number or OCR text. Signed out: 404.
+- **Open:** accuracy targets (95% number, bank, branch, account; 90% amount and date) are checked with `scripts/cheque-bench.ts` once the accountant's real samples arrive; thresholds are then fixed here.
+
+
+## ADR-528: A card trial's mails name the plan, price, charge day and card's last 4 digits; four of them, once per subscription and stage (MUT-1356, epic MUT-466), 2026-12-12
+
+**Status**: Accepted (Basel, 2026-12-12, MUT-1356 comments: card details yes for these mails only; the 7-day Visa reminder yes; the copy deck approved, ar and en final, he a draft until MUT-689).
+**Context**: Terms 2026-12-07 (MUT-732, ADR-468 d5) promise that a card trial turning into a paid plan sends three emails: 3 days before the trial ends, on the day it ends before the charge, and after the charge. Visa's rules for free trials with a stored card also ask for a reminder about 7 days before. ADR-159 §5 keeps amounts, currencies, dates and card details out of every mail unless an ADR lists the exception.
+
+**Decision**:
+1. **Four mails, `card-trial-7-days`, `card-trial-3-days`, `card-trial-last-day`, `card-trial-charged`** (`server/src/billing/card-trial-mail.ts`, copy in `email/templates/card-trial-copy.ts`), in the person's language (Arabic by default).
+2. **Days are Asia/Jerusalem days.** The charge day is `trial_end`'s day; the trial's last day (`endDate`) is the day before, so "cancel by the end of {endDate}" and "cancel today" are always before the charge, whatever the hour Stripe charges. The reminders are due 7 and 3 days before the last day (each also the day after, so a missed daily run catches up once) and on the last day while the trial still runs. Never on the charge day.
+3. **Who:** the mirror's `trialing`, not-cancelling subscriptions of a linked active payer (`billing.cardTrialCandidates`); Stripe's subscription then decides: still trialing, not cancelling (`cancel_at_period_end` or a `cancel_at` at the period end), a card on file (the subscription's payment method, else the customer's invoice default). The reminders run first inside the daily trial-mail job (`/jobs/v1/billing/trial-mail`) with a 40 s share of its 200 s budget.
+4. **After the charge:** `invoice.paid`, after the subscription is mirrored and the invoice recorded, for a `subscription_cycle` invoice that charged more than 0 and whose period starts at the subscription's `trial_end` (the first after the trial). A later renewal, a plan change, a cancelled trial and a failed payment never qualify. Best effort: a failure is logged, never the webhook's.
+5. **Once:** keys `card-trial:<subscriptionId>:<stage>` in the mailer's send log; a key already sent, uncertain or finally rejected (MUT-865) is not read again, so job re-runs and webhook replays send nothing more and a rejected send is never retried daily. Outside the per-recipient cap (`RECIPIENT_CAP_EXEMPT`).
+6. **What they say (the exception):** the plan and its interval, the plan's price before VAT with its currency ("plus VAT where it applies"), the trial's last day and the charge day with their weekdays, the card's last 4 digits, one Manage billing button; after the charge, the amount actually charged (VAT included), the day, the card, the next payment's day and Stripe's hosted invoice link when there is one. Nothing else.
+7. **Analytics:** server event `card_trial_mail_sent {stage: seven_days|three_days|last_day|charged, locale}` (contract 2.121.0), PostHog only from a production API (ADR-236), a log line elsewhere.
+8. **Gate:** card trials are offered only once `SOLO_TRIAL_OFFER_SINCE` is set (MUT-731) and the portal's `SOLO_TRIAL_CHECKOUT` is on; nothing new gates these mails, which go to any card trial Stripe holds.
+
+**Override log**:
+
+| Overridden | What it said | Replaced by | Why | Date |
+|---|---|---|---|---|
+| ADR-159 §5 ("money records never enter an email"; no amount, currency or date in mail) | No mail names an amount, a currency, a date or a card | The four `card-trial-*` mails only name the plan, price before VAT, the trial's last day and charge day, the card's last 4 digits, the amount charged and the next payment's day (decision 6); `templates.test.ts` allow-lists exactly these | The terms and Visa's trial rules require the person be told what is charged, when, and to which card; Basel, 2026-12-12 | 2026-12-12 |
+| Basel's 2026-11-02 "no card digits" call on the card-failed mails (MUT-533) | Mails never show the card's digits | Kept for `card-failed*`; the `card-trial-*` mails show the last 4 digits | Basel, 2026-12-12 (deck note, decision 1) | 2026-12-12 |
+
+**Consequences**:
+- Stripe's own trial-ending reminder email must stay off in the Stripe dashboard (Settings › Billing › Subscriptions and emails), or the person gets two (operator step in `docs/operations/before-release.md`).
+- A trial without a card (`missing_payment_method: cancel`) gets no reminder: it ends without a charge.
+- `TrialMailSummary` gains `cardTrial` and the operator run `cardTrialRows` (API 1.400.0-mut1356).
+
+**Alternatives considered**:
+- Stripe's `customer.subscription.trial_will_end` webhook for the 3-day mail. Rejected: it fires once, 3 days before `trial_end` by the clock (not by the Jerusalem day), and gives no 7-day or last-day signal; the daily job covers all three alike.
+- Sending the last-day mail on the charge day before the charge. Rejected: "cancel today and nothing is charged" would be false after the charge hour.
+- Strict single-day windows. Rejected: one missed run would lose a mail the terms promise; one catch-up day keeps the headline's count off by at most one, with the exact day in the subject.
+
+## ADR-529: Supplier credits are their own record; a bill's outstanding = gross − paid − credited (MUT-1800, epic MUT-1402), 2026-12-12
+
+**Status:** Accepted (MUT-1800, 2026-12-12). Extends ADR-360 (bills) the way ReceivableCredit extends receivables; overrides nothing. Plan: `.claude/designs/mut-1402/credit-notes/plan.md` (T5–T9).
+
+**Decision.**
+1. **Own record.** A supplier's credit note made a credit is a `SupplierCredit` (positive minor units in its own currency, ADR-004; OPEN until all of it is applied, then APPLIED), never a negative bill or expense. Applications are `SupplierCreditApplication` rows against exactly one bill or one expense (CHECK), dated `appliedOn` = the credit's issue date. Append-only: undo sets `reversedAt`; nothing is deleted (MUT-566).
+2. **Denormalised sums under the lock.** `Bill.creditedMinor` and `SupplierCredit.appliedMinor` are the sums of live applications, written in the same transaction under the profile row lock (as `paidMinor`, ADR-360). `bills/state.ts` is the only reader of a bill's outstanding: gross − paid − credited; SETTLED exactly when paid + credited = gross (the bills CHECKs now say so). Payment allocation, aging, overdue, payables and the phone's `outstanding` all read it. A credited bill keeps its money fields and is not deleted (409 BILL_HAS_CREDITS) until the credit is undone.
+3. **Caps.** An application is at most min(credit left, target left), same currency (no conversion in v1), same supplier (a bill's vendorId; an expense's vendorId, or its typed name case-folded). An expense's left is its amount less live credits on it; only counted (APPROVED) expenses take one. Refusals: AMOUNT_OVER_LEFT (with the most that fits), CURRENCY_MISMATCH, ALREADY_APPLIED, TARGET_NOT_LIVE, VENDOR_MISMATCH, PERIOD_CLOSED.
+4. **Month close.** Applying to (or undoing on) an expense is refused when the credit's date is in a closed month: it lowers that month's spend (MUT-1810). A bill's never changes spend, so it is allowed in any month. MUT-1810 (Basel 2026-12-12, Q1 = A): every spend reader nets live expense applications as negative rows on `appliedOn` under the expense's category, client, project and vendor (`summaries/spend-credits.ts`, the one source); totals only, never expense counts; never a negative expense on the wire; months before the credit's date never change.
+5. **The credit note's receipt.** The link is on the receipt (`expense_receipts.supplierCreditId`, unique, RESTRICT), like `billId`. A To-review credit note is FILED by its credit with only that link set (the filing CHECK widened: FILED when on an expense or a bill, or when it is a credit's document). One already filed on an expense keeps that link too; it becomes the first suggestion. A receipt makes at most one credit. This is To review's "Keep" for a credit note (deferred from MUT-1799).
+6. **Suggestions, never auto.** `supplier-credits/suggest.ts`: the expense it is filed on; then the bill or expense whose number (digits) is the one the note names; then the vendor's open bills, then its expenses, dated in the 180 days up to the credit with left ≥ the credit, nearest amount first; at most five.
+7. **VAT seam.** `supplier-credits/vat-effect.ts` returns NONE; the VAT summary calls it and adds nothing until MUT-1811 (D2, pending the accountant). Net and VAT as read are stored on the credit.
+8. **Switch.** `SUPPLIER_CREDITS` (env, off by default): `/v1/supplier-credits*` answer 404 before authentication, detail fields `credits`/`creditLeft` are absent, `/v1/me` names `supplier_credits` when on. Session only, business profiles only, the bills domain and roles (store guard `bills`; an expense's credits read under `expenses`). Hosted only, like bills: not in signed-out local mode and not in the records file.
+9. **Applied in part stays in To review (MUT-1826, Basel's pick A, ux.md F3.5).** A credit note leaves To review when it is kept (nothing applied) or all of it is applied; one applied in part keeps `filingStatus` TO_REVIEW with `supplierCreditId` set (the CHECK of item 5 already allows it) and its row shows what is left (`creditLeft`). The next application goes through its credit (`POST …/applications`, If-Match); the application that takes the last of it files the receipt; `POST …/keep` files it with the rest left on the supplier. Suggest for such a receipt speaks for the credit.
+
+## ADR-530: A cheque that arrives by email is filed by direction as a `ChequeIntake`, never as an expense receipt; nothing is recorded before the person confirms (MUT-1483), 2026-12-12
+
+- **Where it hooks:** the receipts' reader, after the OCR read of an EMAIL receipt, while CHEQUES is on (`isCheque(lines)`, ADR-526). The receipt row is soft-deleted (it leaves To review) and the document is kept as an attachment for the cheque's `imageFileId`. An upload never takes this path: a person sends a cheque through the cheque photo.
+- **Direction** is MUT-1478's `classifyDirection` (C10): a match with the profile's own payment account or name is ISSUED (the Out side, MUT-1424), none is RECEIVED, between is UNSORTED. Thresholds are config (`CHEQUE_DIRECTION_ISSUED`, `CHEQUE_DIRECTION_RECEIVED`).
+- **Storage:** its own table `cheque_intakes`, not columns on the receipt: the receipts' lists and counts stay as they are. One row per document (`receiptId` unique).
+- **Confirm** writes through MUT-1443's `payments.createMany` with the intake's own request key, so one payment and one cheque exist however often it is asked; UNSORTED needs In or Out (Basel's interim, 2026-12-08), Out files it for the Out side. Dismiss records nothing.
+- **No AI fallback** on an emailed cheque in this ticket (no scan meter to charge, and the confirm lets the person type the rest).
+- **Analytics:** `cheque_recorded.source = email` from the clients on confirm; `cheque_filed` is a server event (a log line off production).
+## ADR-531: Server Push for the Events the Phone Can't Know Offline: One Gate over `notifyUser`, Skipped Not Held, the Phone Drops Its Own Reminder (MUT-617, epic MUT-1222; builds on ADR-350..352, ADR-441, ADR-442)
+
+**Date:** 2026-12-11. **Status:** Accepted (builder's technical choices; the privacy line approved by Basel on the Review Desk, 2026-12-11). **Number:** renumbered 507 → 508 → 527 → 528 (2026-12-12) as mac-main took 507..527 → 531 (MUT-1356 took 528 on mac-main).
+
+**Decisions:**
+1. **Nothing new in the registry or the sender.** `push_devices` (ADR-351) already holds one token per signed-in phone session, deleted on sign-out, with the person on account close (ADR-188, the purge catalog) and when FCM reports the token gone (ADR-350). APNs stays FCM's transport on iOS (ADR-350 d1): the "APNs and FCM sender" of the ticket is the one FCM sender, with the APNs auth keys in the Firebase project.
+2. **Four events, one door.** `receipts_ready` (the OCR read finished with a suggestion and no AI read is coming: to the uploader), `accountant_accepted` and `receipts_asked` (to each owner of the profile, beside the existing mails), `period_ready` (to each accountant with an ACTIVE grant, beside the period-ready mail). The server has no "period acknowledged" event: the owner's Done is the one event, so that is what the accountant's phone hears. `push/event-push.ts` (`EventPush.send`) is the only caller of `notifyUser` for them.
+3. **The gate, same rules as the phone's reminders and the moments budget.** First match skips: push off; the operator's moment switch; person gone; the person's own switch (receipts: `kinds.receipts`; the three accountant events: the accountant-notices mail category, the one switch the person has for that series); quiet hours 21:00–08:30 in the person's zone (ADR-384); receipts only (a system nudge, not something a person did): a day off, outside a fixed best time or the learned push hour; the push budget's per-day cap, counted over local and server pushes together (service and accountant classes are never refused by the week, ADR-442). One `sent` ledger row per event (`push_server`), idempotent by `moment:person:key`.
+4. **Skipped, not held.** A held push needs a table and a sweep. A skipped event is not sent later; the phone's local reminder, still scheduled at the person's slot, carries it. Revisit if the `event_push_skipped` log counts show most receipts pushes skipped.
+5. **One thing, one notification.** The push carries `data.replaces` (the local reminder kind: `receipts_read`, `period`) and `GET /v1/me/moments/push-plan` gains `serverPushesSent` (moment id and time, last 48 hours, newest first). The phone drops its own reminder for the same thing when the push was sent; a skipped push drops nothing.
+6. **Lock screen.** What happened, no name, no count, no amount, no text; ar/en/he. Telemetry: the server sends no analytics (ADR-090) and stays release-only (ADR-236); counts only in the logs.
+7. **Catalog 1.10.0:** `push.receipts_ready` (service), `push.accountant_accepted`, `push.receipts_asked`, `push.period_ready` (accountant); the phone's copy is re-synced.
+
+**Consequences:** API 1.404.0-mut617 (additive: one response field). No migration, no new env or scheduler job. The four events are on whenever `FCM_PROJECT_ID` is set, like every push. The device-token line in the privacy policy is a Basel approval item (design brief).
+
+## ADR-532: Messages is in every phone bar; an accountant's bar has Clients; Customers and Income move into More (MUT-1819, epic MUT-1403; overrides ADR-487 point 5 and the 2026-12-11 "Client books lives in More" decision of MUT-1660), 2026-12-12
+Number: renumber at merge if another branch took 532. Wireframe https://claude.ai/artifact/JQcu5vEdELCqoBMDxp7b2E (MUT-1817), approved by Basel 2026-12-12 (Jira MUT-1819 comments 17504 to 17506, MUT-1817 comment 17503). Brief `.claude/designs/mut-1819-messages-bar.md` in the Flutter repo.
+
+**Context:** a client or an accountant who wants to start a chat had to find it in More (the accountant's inbox was not on the phone at all). Either side may start one, so the entry belongs in the bar for everyone.
+
+**Decision (phone only; no API change):**
+1. **Messages is the fourth slot of every bar**, with an unread badge. The keypad stays dead centre; the side with fewer items hands its spare share to the item next to the keypad's far edge (`barWeightsFor`).
+   - Business and firm: Income · Expenses · keypad · Messages · More.
+   - Personal: Income · Expenses · keypad · Messages · More; Income still hidden when the profile takes no Received.
+   - Firm submitter: Expenses · keypad · Messages · More.
+   - Accountant (has client books): Clients · Expenses · keypad · Messages · More. A person who is both gets this bar.
+2. **Overrides.** ADR-487 point 5 ("Business and firm: Income · Expenses · keypad · Customers · More") is replaced by point 1 above: Customers leaves the bar and is a row of More on a business or firm profile (not a submitter's). The 2026-12-11 decision (MUT-1660, `you-area/ux.md`: Client books is the first row of More for people with client books) is replaced: Client books is the accountant bar's first item and leaves More; Income, which the accountant bar drops, is a row of More wherever the regular bar would have shown it. **Why:** Basel, 2026-12-12: Messages is always reachable, and an accountant's daily places are Clients, Expenses and Messages. **Date:** 2026-12-12.
+3. **The page.** An accountant sees the inbox of all clients (filters All, Unread, Waiting for client, from `lastFrom`; a segmented control Conversations · Scheduled · Sent, the last two read-only from `GET /v1/clients/messages?state=`; sending and Templates stay on the web). Everyone else sees "From your accountant" for the page's own profile (the ADR-487 chip, `page_profile_switched.page = messages`): one row per accountant with an "Access ended" chip, the accountants they can still start a chat with, and the existing empty line with none. Where `accountant_threads` is off the page shows the MUT-985 one-way list instead.
+4. **The badge.** An accountant: unread conversations in the inbox. Everyone else: the sum of `/v1/me.accountantUnread` across all profiles (as Expenses counts To review across profiles, ADR-487 point 4); each profile's own count stays on its chip row.
+5. **A push tap opens the thread inside Messages**: Back from it lands on the Messages page, not on Capture.
+6. **Events (contract 2.126.0):** `nav_bar_opened.destination` gains `clients`, `messages` (`customers` stays for older apps); `more_item_opened.item` gains `customers`, `income`; `page_profile_switched.page` gains `messages`.
+
+**Alternatives rejected:** Messages only for people with an accountant (Basel: either side may start a chat); keeping Customers in the bar and dropping Income (Income is the first thing a business checks).
+
+**Consequences:** the phone's QA flows that tap the Customers bar item or Client books in More move to More and the new keys within MUT-1819. The portal's desk pill (MUT-1818) is its own ticket.
+
+## ADR-534: A receipt or invoice-receipt records how it was paid as lines: one Payment each with its own method, cash may carry tendered and change, a cash-limit warning from the jurisdiction pack; `paymentDetails` stays as the mirror of line 0 (MUT-1481, epics MUT-1401 / MUT-1175), 2026-12-12
+
+**Date:** 2026-12-12. **Status:** Accepted (planner's L1–L10, plan comment 16810; builder's technical choices below). **Number:** 532 and 533 were taken on mac-main and on `feature/mut-1825-cheques-followups`.
+
+**Decisions:**
+1. **Lines are rows** (`issued_document_payment_lines`, PK `(documentId, index)`, INSERT-only under the issuing trigger, kept 7 years with the document and swept with it, no foreign keys like the document). Each line: method (CASH, BANK, CARD, CHEQUE, OTHER — OTHER is a new `PaymentMethod` value, D120 1306 = 9, accepted on every payment write), amount, date, reference (OTHER requires it), the Payment it is (`paymentId`), the cheque (`chequeId` plus the cheque **as printed**: number, bank, branch, account, date — the cheques row may change later, the document never does), a card's last 4 and issuer (never the number), and `tenderedMinor` on cash. `paymentDetails` keeps being written as line 0 (deprecated in OpenAPI).
+2. **One Payment per line**, posted in the issue's transaction under its idempotency key (a retry returns the same document and Payments). Allocation follows the document as before (320: its own Owed; 400: the invoice or payment request it applies to; otherwise unallocated). The paid state follows from the Payments (MUT-1641), so payment lines add no state rule; a bounced cheque line reverses its Payment and reopens what it paid, the receipt stays as issued.
+3. **The request** takes `payments[]` (1–24) XOR `payment`; both normalise to lines at the route edge (`routes/issuing-payment-lines.ts`), errors per line at `payments[i].…`. Sum = gross (422 `PAYMENT_LINES_TOTAL`), all in the document's currency; VAT stays on the document. `PAYMENT_LINES` off: more than one line is 422 `PAYMENT_LINES_OFF`.
+4. **Bundle receipt (C3):** `fromEntry {kind: 'bundle', bundleId}` → a receipt (only) that takes over every Received of the bundle (origin becomes ISSUED_DOCUMENT; their allocations stay; no new Received), one line per cheque from the cheque rows. The route carries it as `fromBundle`, so every entry path keeps `fromEntry.id`; the store locks the Payments in id order and re-checks each (live, captured, undocumented, same client and currency, its line's amount; together the gross). Needs `CHEQUES` and `PAYMENT_LINES`.
+5. **Change on cash** is printed and returned (`change` on the line), never money in: only the line's amount is a Payment, a D120 amount or a journal debit.
+6. **Cash-limit warning:** `cashLimits` on the jurisdiction pack (Israel: 6,000 ₪ for a business and for a private person, `verified: false`, `[verify on official source]`; the 10% rule not modelled). Above it, the preview and the issue answer `warnings: [{code: CASH_OVER_LIMIT, limit, currency}]` and the issue goes through. A walk-in counts as a private person; a pack without `cashLimits` never warns. The pack version is not bumped: the warning changes no document.
+7. **Every "is this payment documented" read sees later lines:** `moneyDocumentOn` (the HAS_DOCUMENT guard), the income context, the invoice inbox's match facts and the memory store's linked documents read the payment lines too.
+8. **Readers:** the uniform file writes one D120 per line (1305 = line number, 1312 = its amount; cards 1313 company code when the issuer is one the spec codes, 1314 the issuer, 1315 = 1); the journal debits each line's account; the PDF prints one row per line (method and details, then its amount) and the change, through the existing payment panel in both looks. A record read without lines (a document the backfill has not reached, a signed-out snapshot from before) reads one line from `paymentDetails` for its gross, exactly the backfill's row.
+9. **Analytics 2.129.0:** `document_issued` gains `payment_lines` (one | two_to_three | four_plus), `paid_cash`/`paid_bank`/`paid_card`/`paid_cheque`/`paid_other` (the plan's `methods` list, as booleans: the contract has no list type), `cash_change`, `cash_limit_warned`. Clients send them with their drawers.
+
+**Alternatives rejected:** extending the JSON column (no Payment link, no per-line D120, no constraint); a `fromEntry` union all the way into the store (every entry path reads `fromEntry.id`); a per-method `methods` enum of joined strings (31 values).
+
+**Consequences:** the backfill migration runs on live data (idempotent, touches only the new table; `docs/operations/before-release.md`). The portal and phone drawers that add several lines, tendered cash and the warning are client tickets (MUT-1415 bundle step, MUT-1480; a general split-payment drawer has no ticket yet).
+
+## ADR-535: Deposit and clear undo any day; a cheque names a typed bank; an Owed raised by a bounce says so (MUT-1825, epic MUT-1401; builds on ADR-493), 2026-12-12
+Renumber at merge if another branch took 533.
+1. **`undo-deposit` and `undo-clear`** join `undo-bounce` and `undo-return` on `POST /v1/cheques/{id}/{action}`. They move the state only (cash basis: no money moved), so, unlike a bounce or a return, they have no same-day limit. A clear records the state it came from in `previousState` (the undo of a bounce or a return already used it), so its undo returns there (a received cheque cleared straight from in hand goes back to in hand).
+2. **`bankName`** (varchar 60, nullable, on `cheques`): a bank outside the Israeli list (a Palestinian bank) keeps the code the cheque prints and the name as typed. The uniform file still takes the code only (ADR-488).
+3. **`Receivable.bouncedChequeId`** is exposed (it was stored since ADR-493 C4) so a client can tag the Owed raised for a bounce. The statement's reversal line already carried `reasonCode CHEQUE_BOUNCED`; the schema now says so.
+4. **Generated types:** `.nullable()` on a schema registered with `.openapi('Name')` marks the whole component nullable in the OpenAPI document; where a null is meant, use `z.union([Schema, z.null()])`.
+5. **Local mode:** snapshot format 40 (`bankName` null on every cheque a device holds).
+**Consequences:** API 1.409.0-mut1825; migration `20261212180000_mut1825_cheque_bank_name` (additive); analytics 2.130.0.
+
+## ADR-536: An AI fallback on statement rows: one call per statement, only the rows the rules leave open, only the profile's own lists, marked for checking (MUT-1361, epic MUT-1369; builds on ADR-448, ADR-464, ADR-503, ADR-504), 2026-12-12
+Renumber at merge if another branch took 536.
+1. **When.** Once per statement read, in the read job after the rows are read and before the read is DONE (`bank-statements/ai-step.ts`). Behind `STATEMENT_AI` (needs `RECEIPT_AI` and `BANK_STATEMENTS`; the config refuses it otherwise) and the receipts' gate (`receiptAiGate`): the uploader opted in to AI reading, a paid plan, AI reads left this month. Any failure is the rules-only read of today; the read never fails because of the AI.
+2. **Which rows.** Only money out the rules left as a plain Expense with no category and no match (`qualifies`), earliest first, at most 80. Undecided and unreadable rows never go (ADR-362).
+3. **What it may choose.** A clean vendor name; a vendor, a category and a link only from the upload profile's own lists, sent as short refs (`v1`, `c1`, `e1`), so it cannot invent an id and no id is sent. The link candidates are the ones the date rule cannot see: the original currency and amount of a purchase made abroad within 7 days, or the same amount 4 to 7 days away. A row under 0.6 confidence is dropped; an unknown ref drops that field only.
+4. **Rules win.** The stored answer (`bank_statement_reads.aiSuggestions`, JSONB) is applied under the rules each time the review is built (`applyAi`): a row the rules settle since, a category archived since or an expense deleted since keeps the rules' result. The clean name goes with a row to any target profile (ADR-504) and finds that profile's vendor memory; ids apply only in the profile they were picked from.
+5. **Marked.** `suggestion.vendor` (the clean name) and `suggestion.ai` (`vendor`, `category`, `link`): clients show those fields with the receipts' Check mark (portal MUT-1829, phone MUT-1360). Confirm writes the clean name as the expense's vendor unless the person wrote their own text.
+6. **Metered.** One `AI_READ` (detail `STATEMENT`, entity key `statement-ai:<readId>`) on the payer, after an answer parses: a failed call, a refusal or an unparseable answer counts nothing, and a retried job counts nothing more. At the cap (a race at the last read) the answer is dropped.
+7. **Text.** One text-only call on `RECEIPT_AI_MODEL` (Haiku), no escalation; logs and `statement_ai_read` carry ids, codes and counts only.
+
+**Alternatives rejected:** an AI call per row (cost, and 80 calls for one statement); an AI link inside the 3-day window (the rules already link those); linking to a To-review receipt (Confirm has no receipt link kind; a follow-up); the AI creating vendors or categories (the person's lists stay theirs).
+
+**Consequences:** API 1.412.0-mut1361 (`StatementSuggestion.vendor`, `.ai`); migration `20261212160000_mut1361_statement_ai_suggestions` (additive); analytics 2.132.0 (`statement_ai_read`); Terraform `statement_ai_enabled` (default false). Stays off until the portal and the phone show the mark.
+
+## ADR-537: Won't be paid writes off the unpaid rest of an owed item: it settles the row, keeps what was written off on it, and counts as no money received (MUT-1662, epic MUT-1401; builds on ADR-004, ADR-457), 2026-12-12
+Renumber at merge if another branch took 537.
+1. **Where it lives.** Four columns on `receivables` (`writtenOffMinor`, `writtenOffOn`, `writtenOffAt`, `writeOffReason`); outstanding = gross − paid − credited − written off. A write-off takes all the unpaid rest at that moment and the row goes SETTLED, so every query that reads Owed, overdue, reminders and documents-due through the OPEN status drops it with no change. Not a credit: a credit note reduces what was billed (and the VAT), a write-off leaves the bill as it was.
+2. **Reports.** Its own Written off line per currency for the period by its date, never summed across currencies; not received money, not an expense. The general ledger epic (MUT-1277) posts it as bad-debt expense.
+3. **Tax invoice.** An issued tax invoice is not touched and no credit note is made; the response and the Written off drawer name the invoice so the accountant can handle the VAT bad-debt relief.
+4. **Undo.** From the item (all of it), or by a payment on it (only what it pays). Invariant: an OPEN row holds no write-off once a payment has settled it; the single settle reopens first and writes the same amount off again if the payment fails.
+5. **Status.** A written-off item reads `PAID` with `writtenOff` set (no new status value, so no client breaks); clients show the Written off chip from `writtenOff`.
+
+**Alternatives rejected:** a new row status (every client's enum); crediting the amount (it would cut billed income and VAT); a separate table (every Owed reader would join it).
+
+**Consequences:** API 1.413.0-mut1662, migration `20261212200000_mut1662_receivable_write_off` (additive), analytics 2.133.0. Not built: the Books check rule, the accountant-desk flag, the phone.
+
+## ADR-538: A statement row may link to a To-review receipt: Confirm approves it as the row's expense, Undo puts it back (MUT-1831, epic MUT-1369; builds on ADR-504, ADR-536), 2026-12-12
+Renumber at merge if another branch took 538.
+1. **Link kinds.** A row's link is an expense already there or a To-review receipt (`link.kind` `expense | receipt` on the suggestion, the match, the choice and `linkTo`).
+2. **Rules.** The same-purchase matcher (same currency and amount, within 3 days) also reads the profile's To-review receipts as read (total, currency, date; never a credit note). An expense wins over a receipt; a receipt is suggested for one row only.
+3. **AI.** Receipts join ADR-536's wider candidates; a pick applies only from that row's own candidates and only while no other row has the receipt.
+4. **Confirm.** The receipt becomes the row's expense in Confirm's transaction: its date, vendor and live AI category, the bank's amount and currency, the statement's account; the receipt is filed on it, approved, with `statementConfirmId`. A receipt no longer To review refuses the whole Confirm (`LINK_TARGET_NOT_FOUND`). It counts as `linked` (and `linkedReceipts`), and as an expense for the closed-month check.
+5. **Undo.** Allowed while that receipt is live and still on the expense and no other receipt was added; the receipt goes back To review, unapproved (its `approved` cleared: no person approved it).
+
+**Alternatives rejected:** approving the receipt with the person's To-review defaults first and then linking (two writes, two transactions, and Undo could not tell); taking the bank's date (the receipt's is the purchase date); a separate `receipt` entry kind in the store (the expense insert, the closed-month check and the audit row are the expense's).
+
+**Consequences:** API 1.414.0-mut1831; migration `20261212210000_mut1831_receipt_statement_confirm` (additive); analytics 2.134.0 (`statement_confirmed.linked_receipts`); portal and phone show "Receipt · date".
+### ADR-537 addendum (MUT-1662 finish, 2026-12-12, Basel: "put it behind a flag, but on, and finish it completely")
+6. **Flag.** `WRITE_OFF`, default on, `write_off` in /v1/me features. Absent the flag = on everywhere in code (`deps.writeOff ?? true`), so only an explicit false hides it. Terraform `write_off` (default true) always sets the env.
+7. **Books check R14** reads the written-off items that carry an issued tax invoice (not a credit note or payment request); the fix opens the Written off list, never applies. The accountant desk counts them after the last filed period.
+8. **Reopen by payment** is one rule on every path (single, lump sum, apply): the write-off goes first, the allocation then settles it, and a failure after the reopen writes the same amount off again. A written-off item reads PAID, so the clients offer no Record payment on it: the reopen is for the API and its callers, reported as the server event `receivable_write_off_reopened`; the app event keeps `source: undo` only.
+9. **Where Won't be paid lives** (wireframe option B): the owed item's drawer or sheet footer, beside Record payment; not inside Record payment, and not a Recent action tile.
+
+## ADR-539: Connecting your own AI is on for everyone; the person's own switch is the only gate (MUT-1158, epic MUT-432; overrides ADR-196 for `agent_access` only; builds on ADR-197), 2026-12-12
+
+**Decision (Basel, 2026-12-03):** MCP is on for everyone. Each person turns it off, and back on, in their own Settings. No operator grant, no per-person env.
+- **Override log (ADR-196, "every flag is off until granted"):** for `agent_access` only. Why: nobody found the operator grant on their own. What replaces it: env `AGENT_ACCESS_FOR_ALL` (default false in code, true in `production.tfvars` at release; the shape of `INVOICE_INBOX_FOR_ALL`) and the DENY flag `agent_access_off`, set by the person (`PUT /v1/me/agent-access {on}`), never named in `/v1/me`'s features.
+- **Rule** (`hasAgentAccess`, `agentAccessOf` in `server/src/features.ts`): not `agent_access_off` AND (`AGENT_ACCESS_FOR_ALL` OR the `agent_access` grant). Read on every call (agent auth, consent page, consent decision, grants list, Get started). The grant still works, so nobody loses a connection and there is no data migration; `npm run feature:grant` is no longer needed.
+- **Off** revokes every live agent grant in the same transaction (`features.setAgentAccess`, reason `switch_off`; Malafat's confidential client is left alone) and refuses new consents (the existing `FEATURE_NOT_ENABLED`, the consent page says "Connecting Claude is off for your account."). **On** only clears the flag: nothing is restored, a fresh connect is needed. Both are idempotent; a session or device session only (not an API key, an agent or Malafat's token), audited `user.agent_access_off|on` (session-only audit actions) plus `user.agent_disconnected {reason: switch_off}` per profile.
+- `/v1/me` gains `agentAccess: {on}` and keeps naming `agent_access` in `features` exactly while it is on, so older clients read the same thing. The switch is per person: a co-owner's choice never changes another's.
+- Server kill switches (`MCP_INBOX_WRITES`, OAuth config) stay ops controls; Malafat's delegated access (MUT-593) is unchanged.
+- Telemetry: server event `agent_access_switched {on, agents_disconnected}` (analytics 2.136.0, `serverEvents`).
+- Surfaces: portal Settings › Security › Connect Claude row (for everyone signed in; sub-line Off, On, or On · n connected) and the drawer's "Allow Claude" switch with an in-place confirm naming how many apps lose access; with none connected it goes off at once and the toast offers Undo. Phone: MUT-1393.
+## ADR-540: The earlier accounts get one script-sent mail, split by real sign-in data; the welcome one is an advertisement (MUT-1852, epic MUT-466; builds on ADR-527), 2026-12-12
+
+- **Why a script, not the flag:** ADR-527's welcome fires at an account's opening; accounts opened before it never get one. Basel: send once after the release, to every earlier account.
+- **Split:** signed in = `users.lastSignInAt` set or any `sessions` row (every sign-in method stamps one). Never signed in gets a fresh setup link (the recovery flow's `accountSetup.issue`, 7 days) in `earlier-setup`; the rest get `earlier-welcome`, the welcome plus one feature chosen per release (`EARLIER_FEATURE`).
+- **Excluded:** not ACTIVE, closing, accountant-provisioned and unclaimed (a code-less link would skip the claim code, ADR-294), Product news or offers off, already welcomed or mailed.
+- **Idempotent** by `earlier:<audience>:<id>` checked before a link is made; capped by the mailer's `MAIL_DAILY_CAP` (stops and says how many are left).
+- **The welcome one is promotional** (it features a feature): advertisement label, sender line, Product news unsubscribe and List-Unsubscribe, like the monthly news. The setup one is a service mail.
+- **Gate:** `EARLIER_MAIL_APPROVED`; `--apply` refuses while false. Basel approved the wording and the receipts block 2026-12-12, so it is true (Hebrew a draft until MUT-689).
+

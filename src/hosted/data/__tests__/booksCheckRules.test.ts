@@ -140,7 +140,7 @@ describe('what the page is', () => {
   const exactOne = () => finding({ rule: 'R1', action: 'DELETE_COPY' }, 99);
 
   it('counts per kind for a free plan', () => {
-    expect(kindCountsOf({ R1: 2, R2: 1, R3: 3, R4: 4, R5: 5, R6: 1, R7: 6, R8: 2 } as Parameters<typeof kindCountsOf>[0])).toEqual({ copy: 3, profiles: 2, match: 6, unfiled: 3, noreceipt: 4, billproof: 0, billdue: 0, paywith: 0, cheque: 0, detail: 6 });
+    expect(kindCountsOf({ R1: 2, R2: 1, R3: 3, R4: 4, R5: 5, R6: 1, R7: 6, R8: 2 } as Parameters<typeof kindCountsOf>[0])).toEqual({ copy: 3, profiles: 2, match: 6, unfiled: 3, noreceipt: 4, billproof: 0, billdue: 0, paywith: 0, cheque: 0, writtenoff: 0, detail: 6 });
   });
 
   it('the banner says nothing for a batch still reading, not checked, or with nothing to say', () => {
@@ -192,6 +192,16 @@ describe('MUT-1422: the expense gaps', () => {
     expect(expensePair.cause).toEqual({ key: 'R8e' });
     expect(groupsOf([both.finding, finding({ rule: 'R6', confidence: 'SUGGESTED', action: 'DELETE_EXTRA', actionArgs: {}, expenseIds: [E(1), E(2)] }, 6)], subjects).map((g) => g.kind)).toEqual(['copy', 'profiles']);
     expect(summaryOf([both.finding])).toEqual({ fixAll: 0, need: 1 });
+  });
+
+  it('R14: a written-off item with its tax invoice opens the Written off list; never in Fix all', () => {
+    const f = finding({ rule: 'R14', confidence: 'SUGGESTED', action: 'OPEN_WRITTEN_OFF', actionArgs: { receivableId: id(300), amountMinor: '250000', currency: 'ILS', writtenOffOn: '2026-12-01', taxInvoiceNumber: 1038, customerName: 'Nadi Design' } }, 14);
+    const row = rowOf(f, subjects);
+    expect(row.kind).toBe('writtenoff');
+    expect(row.cause).toEqual({ key: 'R14', vars: { number: '1038' } });
+    expect(row.action).toEqual({ type: 'writtenOff', labelKey: 'act.R14' });
+    expect(row.headline).toMatchObject({ vendor: 'Nadi Design', amountMinor: '250000', currency: 'ILS', date: '2026-12-01' });
+    expect(summaryOf([f])).toEqual({ fixAll: 0, need: 1 });
   });
 
   it('R13 is dark: no button', () => {

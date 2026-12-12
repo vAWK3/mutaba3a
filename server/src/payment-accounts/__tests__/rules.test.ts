@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../errors.js';
-import { accountKindFor, assertAccountFits, checkedBankCode, checkedIssuer, checkedLabel, checkedTail, looksLikeAccountNumber, statementAccountKind } from '../rules.js';
+import { accountKindFor, assertAccountFits, namedAccountKindFor, checkedBankCode, checkedIssuer, checkedLabel, checkedTail, looksLikeAccountNumber, statementAccountKind } from '../rules.js';
 
 /** MUT-1472 (ADR-482): last 4 digits only; the kind an account must be for each payment method and use. */
 function reasonOf(fn: () => unknown): string | undefined {
@@ -84,6 +84,15 @@ describe('accountKindFor', () => {
   });
 });
 
+describe('namedAccountKindFor (MUT-1827)', () => {
+  it('a cheque the business pays with names the bank account it is drawn on; income cheques take none', () => {
+    expect(namedAccountKindFor('expense', 'CHEQUE')).toBe('BANK');
+    expect(namedAccountKindFor('billPayment', 'CHEQUE')).toBe('BANK');
+    expect(namedAccountKindFor('income', 'CHEQUE')).toBeNull();
+    expect(namedAccountKindFor('expense', 'CARD')).toBe('CARD');
+  });
+});
+
 describe('assertAccountFits', () => {
   const card = { kind: 'CARD' as const, archivedAt: null };
   const bank = { kind: 'BANK' as const, archivedAt: null };
@@ -91,12 +100,16 @@ describe('assertAccountFits', () => {
     expect(() => assertAccountFits('expense', 'CARD', card)).not.toThrow();
     expect(() => assertAccountFits('billPayment', 'BANK', bank)).not.toThrow();
     expect(() => assertAccountFits('income', 'CARD', bank)).not.toThrow();
+    expect(() => assertAccountFits('billPayment', 'CHEQUE', bank)).not.toThrow();
+    expect(() => assertAccountFits('expense', 'CHEQUE', bank)).not.toThrow();
   });
   it('refuses a kind that does not match, or a method that takes none', () => {
     expect(reasonOf(() => assertAccountFits('expense', 'CARD', bank))).toBe('ACCOUNT_KIND_MISMATCH');
     expect(reasonOf(() => assertAccountFits('income', 'CARD', card))).toBe('ACCOUNT_KIND_MISMATCH');
     expect(reasonOf(() => assertAccountFits('expense', 'CASH', card))).toBe('ACCOUNT_KIND_MISMATCH');
     expect(reasonOf(() => assertAccountFits('expense', null, card))).toBe('ACCOUNT_KIND_MISMATCH');
+    expect(reasonOf(() => assertAccountFits('expense', 'CHEQUE', card))).toBe('ACCOUNT_KIND_MISMATCH');
+    expect(reasonOf(() => assertAccountFits('income', 'CHEQUE', bank))).toBe('ACCOUNT_KIND_MISMATCH');
   });
   it('refuses an archived account', () => {
     expect(reasonOf(() => assertAccountFits('expense', 'CARD', { kind: 'CARD', archivedAt: new Date() }))).toBe('ACCOUNT_ARCHIVED');

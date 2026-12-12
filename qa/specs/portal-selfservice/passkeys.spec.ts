@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
-import { address, chooseLanguage, chooseSignupPath, lapsePasskeyPromptHide, mailTo, operatorAccount, passReceiptTour, setupLinkIn, signInThroughForm, skipSetupPasskey } from '../../support/selfService';
+import { reachHome, address, chooseLanguage, chooseSignupPath, lapsePasskeyPromptHide, mailTo, operatorAccount, passReceiptTour, setupLinkIn, signInThroughForm, skipSetupPasskey } from '../../support/selfService';
 import { stubTurnstile } from '../../support/turnstile';
 import { addVirtualAuthenticator, type VirtualAuthenticator } from '../../support/passkeys';
 import { openYou, openYouEnd, youRow } from '../../support/you';
@@ -23,7 +23,7 @@ async function signedIn(page: Page, language: 'en' | 'ar' = 'en'): Promise<{ ema
   await operatorAccount(email, language, PASSWORD);
   const authenticator = await addVirtualAuthenticator(page);
   await signInThroughForm(page, email, PASSWORD, language);
-  await expect(page).toHaveURL(HOME);
+  await reachHome(page);
   return { email, authenticator };
 }
 
@@ -81,7 +81,7 @@ test('Sign in with a passkey, after signing out', { tag: '@portal-selfservice.pa
     await signInWithPasskey(page, authenticator);
   });
   await step('Signed in, on Home, with no password typed', async () => {
-    await expect(page).toHaveURL(HOME);
+    await reachHome(page);
     await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
   });
   await step('Passkeys shows it was used today', async () => {
@@ -135,7 +135,7 @@ test('Changing the password keeps the passkey', { tag: '@portal-selfservice.pass
     await signInWithPasskey(page, authenticator);
   });
   await step('Signed in with the passkey', async () => {
-    await expect(page).toHaveURL(HOME);
+    await reachHome(page);
   });
 });
 
@@ -225,7 +225,7 @@ test('The email field offers the passkey (autofill)', { tag: '@portal-selfservic
   await step('Pick the passkey the field offers (the virtual device answers the field at once), without pressing anything', async () => {
     await authenticator.setPresence(true);
     await page.reload();
-    await expect(page).toHaveURL(HOME, { timeout: 15_000 });
+    await reachHome(page);
     await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
   });
 });
@@ -237,7 +237,7 @@ test('Passkeys in Arabic on a phone: مفاتيح المرور, right to left, t
   await operatorAccount(email, 'ar', PASSWORD);
   const authenticator = await addVirtualAuthenticator(page);
   await signInThroughForm(page, email, PASSWORD, 'ar');
-  await expect(page).toHaveURL(HOME);
+  await reachHome(page);
   await step('Open أنت › الحساب › مفاتيح المرور and add one', async () => {
     await openYou(page, 'account');
     await youRow(page, 'مفاتيح المرور').click();
@@ -290,9 +290,9 @@ test('After signup, a Not now on the setup step means Home does not ask again ri
     await passReceiptTour(page, 'en');
     await page.goto('/');
   });
-  await step('Home on Starter (no trial step, TD-371): no passkey card, the offer was just answered', async () => {
+  await step('Home opens on the free-trial step (MUT-1721); close it: no passkey card, the offer was just answered', async () => {
+    await reachHome(page);
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page).toHaveURL(HOME);
     await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
     await expect(page.getByText(SUGGESTION)).toHaveCount(0);
   });
@@ -344,7 +344,7 @@ test('Add a passkey from the suggestion, then sign in with it', { tag: '@portal-
   });
   await step('Sign in with a passkey: Home, and no card', async () => {
     await signInWithPasskey(page, authenticator);
-    await expect(page).toHaveURL(HOME);
+    await reachHome(page);
     await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
     await expect(suggestion(page)).toHaveCount(0);
   });
@@ -361,7 +361,7 @@ test('Someone who already has a passkey is never shown the suggestion', { tag: '
   });
   await step('Home: no card, then or after a reload', async () => {
     await page.goto('/');
-    await expect(page).toHaveURL(HOME);
+    await reachHome(page);
     await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
     await expect(suggestion(page)).toHaveCount(0);
     await page.reload();

@@ -110,6 +110,8 @@ export type AppEnv = {
     twoFactorIssuingGate: boolean;
     /** MUT-736 (ADR-282): whether every business profile issues (app-shell.ts, from INVOICING_FOR_ALL); off = the operator grant decides. */
     invoicingForAll: boolean;
+    /** MUT-1158 (app-shell.ts, from AGENT_ACCESS_FOR_ALL): connecting an agent is on for everyone unless the person switched it off. */
+    agentAccessForAll: boolean;
     /** MUT-725 (ADR-513): issuing on Malafat firms (app-shell.ts, from MALAFAT_FIRM_ISSUING); off = 404 there, as before. */
     malafatFirmIssuing: boolean;
     /** MUT-1738 (ADR-513 d3): set once a delegated call's Malafat step-up assertion passed (its `amr`, for the audit rows). */
@@ -169,6 +171,14 @@ export type AppEnv = {
     businessDetails: boolean;
     /** MUT-1443 (app-shell.ts, from CHEQUES, ADR-493): cheques; off, `/v1/cheques*` answers 404 and the `cheque` field is refused. */
     cheques: boolean;
+    /** MUT-1800 (app-shell.ts, from SUPPLIER_CREDITS, ADR-529): supplier credits; off, `/v1/supplier-credits*` answers 404. */
+    supplierCredits: boolean;
+    /** MUT-1662 (app-shell.ts, from WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. */
+    writeOff: boolean;
+    /** MUT-1662: the sink of the server's own analytics events (`serverEvents` in docs/analytics/events.json): a structured log line until the API has a PostHog client. */
+    serverEvents: { info: (obj: object, msg: string) => void };
+    /** MUT-1481 (app-shell.ts, from PAYMENT_LINES, ADR-534): several payment lines on one issued document; off, more than one is 422 PAYMENT_LINES_OFF. */
+    paymentLines: boolean;
     /** MUT-1615 (app-shell.ts, from DOCUMENT_LOOK_V2): /v1/me names `document_look`; the letterhead preview PDF answers. */
     documentLook: boolean;
     /** MUT-1711 (app-shell.ts, from ACCOUNTANT_THREADS): /v1/me names `accountant_threads`, carries `accountantUnread`, and its unread count reads the threads. */

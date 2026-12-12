@@ -13,6 +13,8 @@ import { useProfile, useWriteGate } from '../../session/me';
 import { useIsLocalMode } from '../../session/mode';
 import { DocumentsList } from '../views/DocumentsList';
 import { WithoutDocument } from '../../components/documentFirst/WithoutDocument';
+import { WrittenOff } from '../../components/documentFirst/WrittenOff';
+import { useWriteOffOn } from '../../data/writeOffQueries';
 import { DocumentsDuePage } from '../views/DocumentsDuePage';
 import { IssuedDocumentsPage } from '../views/IssuedDocuments';
 import { PaymentsList } from '../views/PaymentsList';
@@ -46,6 +48,7 @@ export function IncomePage({ search, setSearch }: IncomePageProps) {
   const go = (next: IncomePageSearch) => setSearch({ ...(view === 'owed' ? {} : { view }), ...next });
   // MUT-361: nothing to add, settle or re-date on a read-only profile.
   const { writable } = useWriteGate();
+  const writeOffOn = useWriteOffOn();
   const { kinds, canSettle } = incomeAffordancesFor(profile, writable);
   const redate = redateAffordancesFor(profile, writable);
   const canIssue = useCanIssue(profile) && facts.issuing && !facts.issuesElsewhere;
@@ -89,6 +92,16 @@ export function IncomePage({ search, setSearch }: IncomePageProps) {
             onRecordPayment={canSettle ? (receivableId) => go({ ...filters, settle: receivableId } as IncomePageSearch) : undefined}
             onRedate={redate.owed ? (receivableId) => go({ ...filters, income: receivableId } as IncomePageSearch) : undefined}
           />
+          {/* MUT-1662: Owed's last row, what the person will not collect; hidden when empty. */}
+          {writeOffOn && (
+          <WrittenOff
+            profile={profile}
+            writable={writable}
+            open={filters.writtenOff === true}
+            onOpen={() => go({ ...filters, writtenOff: true } as IncomePageSearch)}
+            onClose={() => go({ ...filters, writtenOff: undefined } as IncomePageSearch)}
+          />
+          )}
         </>
       ) : view === 'received' ? (
         <PaymentsList

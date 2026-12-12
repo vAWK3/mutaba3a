@@ -1,4 +1,7 @@
+import { CHEQUE_SYSTEM_PROMPT, parseRecordCheque, RECORD_CHEQUE_INPUT_SCHEMA, RECORD_CHEQUE_TOOL } from '../../cheques/read/ai-schema.js';
+import type { ChequeFields } from '../../cheques/read/extract.js';
 import type { SuggestedField } from '../../repositories/ports.js';
+import type { AiImage } from '../ocr-client.js';
 import { aiErrorOf, AiReadError, aiReaderVersion, type AiCategoryInput, type AiReadInput, type AiTier, type ReceiptAiModel } from './model.js';
 import { AI_CATEGORY_SYSTEM_PROMPT, AI_SYSTEM_PROMPT, categoryUserContent, userContent } from './prompt.js';
 import { parsePickCategory, parseRecordReceipt, PICK_CATEGORY_INPUT_SCHEMA, PICK_CATEGORY_TOOL, RECORD_RECEIPT_INPUT_SCHEMA, RECORD_RECEIPT_TOOL, type AiRead } from './schema.js';
@@ -92,6 +95,32 @@ export class ClaudeMessagesModel implements ReceiptAiModel {
     });
     const call = toolCall(response, PICK_CATEGORY_TOOL);
     return call ? parsePickCategory(call.input, new Set(input.categories.map((c) => c.id))) : null;
+  }
+
+  /** MUT-1478: the cheque's fields, from the photo the OCR service downscaled; the primary model, one call. */
+  async readCheque(input: { image: AiImage }): Promise<ChequeFields | null> {
+    const { model } = this.describe('primary');
+    const response = await this.call({
+      model,
+      max_tokens: AI_MAX_TOKENS,
+      ...toolCallFields(model, RECORD_CHEQUE_TOOL),
+      system: CHEQUE_SYSTEM_PROMPT,
+      tools: [{ name: RECORD_CHEQUE_TOOL, description: 'Record what the cheque says.', input_schema: RECORD_CHEQUE_INPUT_SCHEMA }],
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'image', source: { type: 'base64', media_type: input.image.mime, data: input.image.base64 } },
+            { type: 'text', text: `Call ${RECORD_CHEQUE_TOOL} now.` },
+          ],
+        },
+      ],
+    });
+    const call = toolCall(response, RECORD_CHEQUE_TOOL);
+    if (!call) return null;
+    const read = parseRecordCheque(call.input);
+    if (!read) throw new AiReadError('invalid');
+    return read;
   }
 
   private async call(body: Record<string, unknown>): Promise<Answer> {

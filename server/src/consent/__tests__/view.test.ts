@@ -21,6 +21,15 @@ describe('consentStatesOf', () => {
     expect(consentStatesOf([{ ...base, version: 1, choice: 'yes', source: 'prompt' }])[0]!.ask).toBe(false);
     expect(consentStatesOf([{ ...base, version: 1, choice: 'no', source: 'settings' }])[0]!.ask).toBe(false);
   });
+
+  it('MUT-778: asks again 90 days after a "Don\'t share" at the prompt, never after a Settings off', () => {
+    const now = new Date('2026-12-12T09:00:00Z');
+    const days = (n: number) => new Date(now.getTime() - n * 86_400_000);
+    const no = (source: 'prompt' | 'settings', answeredAt: Date) => ({ userId: 'u', consentId: 'usage_analytics', surface: 'portal' as const, version: 2, choice: 'no' as const, source, answeredAt });
+    expect(consentStatesOf([no('prompt', days(89))], undefined, now)[0]!.ask).toBe(false);
+    expect(consentStatesOf([no('prompt', days(90))], undefined, now)[0]!.ask).toBe(true);
+    expect(consentStatesOf([no('settings', days(400))], undefined, now)[0]!.ask).toBe(false);
+  });
 });
 
 describe('checkedEntry', () => {

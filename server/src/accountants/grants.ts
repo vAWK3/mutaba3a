@@ -146,6 +146,8 @@ export interface DeskFields {
   invoicesSince: number | null;
   receiptsSince: number | null;
   receiptsCantClaim: number | null;
+  /** MUT-1662: owed items written off after the last filed period while a tax invoice stands for them; the accountant handles the VAT. */
+  writtenOffInvoiced: number | null;
   /** MUT-1197: live OPEN bills past their due date, as of the profile's own today. */
   overdueBills: number | null;
   /** MUT-1651 (D10): the Without receipt bucket's totals per currency and category share, no rows (ADR-258). */
@@ -335,6 +337,7 @@ export async function clientBooksOf(store: LedgerStore, userId: string, cap: num
       invoicesSince: counts ? counts.invoices : null,
       receiptsSince: counts ? counts.receipts : null,
       receiptsCantClaim: counts ? counts.cantClaim : null,
+      writtenOffInvoiced: counts ? counts.writtenOffInvoiced : null,
       overdueBills: readable ? (overdueBills.get(row.profileId) ?? 0) : null,
       withoutReceipt: readable ? serializeWithoutCurrencies(withoutReceipt.get(row.profileId) ?? []) : null,
       needsReceiptCount: readable ? (needsReceiptCount.get(row.profileId) ?? 0) : null,

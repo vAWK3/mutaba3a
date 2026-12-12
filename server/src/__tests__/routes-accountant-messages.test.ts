@@ -563,3 +563,19 @@ describe('the push is a ledger row and spends the push budget (MUT-1247, ADR-441
     expect((await read(await call(d, 'GET', '/v1/me/moments/push-plan?days=1', d.owners[0]!))).serverPushesPlanned).toHaveLength(1);
   });
 });
+
+// MUT-1814: «from your accountant» is the client's line; a broadcast never pushes or mails it to an accountant who owns the book.
+describe('a broadcast to a book the accountant also owns (MUT-1814)', () => {
+  it('the sender who co-owns the book gets the app row only; the client gets the push', async () => {
+    const d = await desk(1);
+    const granted = await d.store.memberships.grantOwner(d.accountant.userId, d.books[0]!, T0, 5, { organizationId: d.books[0]!, actorType: 'USER', actorId: d.owners[0]!.userId, action: 'membership.owner_granted', entityType: 'membership', entityId: d.accountant.userId, requestId: null });
+    expect(granted.kind).toBe('granted');
+    await registerPhone(d, d.accountant, 'acct-phone');
+    await registerPhone(d, d.owners[0]!, 'owner-phone');
+    await sendNow(d);
+    await drain(d);
+    expect(d.sender.deliveries.filter((p) => p.token === 'acct-phone')).toHaveLength(0);
+    expect(d.h.transport.list({ to: d.accountant.email }).filter((m) => m.template === 'accountant-message')).toHaveLength(0);
+    expect(d.sender.deliveries.filter((p) => p.token === 'owner-phone').map((p) => p.body)).toEqual(['New message from your accountant']);
+  });
+});

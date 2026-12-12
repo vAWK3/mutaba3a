@@ -6,6 +6,7 @@ import { todayFor, validationError } from '../agreements/compose.js';
 import { postDueItems } from '../agreements/posting.js';
 import { buildStatement, decodeStatementCursor } from '../statements/build.js';
 import { serializeStatement } from '../statements/serialize.js';
+import { chequeRefsFor } from '../statements/cheque-refs.js';
 import { statementTags, type StatementLineTags } from '../statements/tags.js';
 import { customerBalances } from '../statements/balances.js';
 import { ledgerEntries } from '../statements/lines.js';
@@ -342,7 +343,8 @@ export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const view = { asOf, timezone: organization.timezone, from: q.from ?? null, to: q.to ?? null, projectId: q.projectId ?? null };
       const page = buildStatement(sources, view, { limit: q.limit, cursor, order: q.order });
       const tags = await tagsFor(store, organization, customer.id, q.currency, page.lines, c.get('invoicingForAll'), c.get('malafatFirmIssuing'));
-      return c.json(serializeStatement({ customerId: customer.id, currency: q.currency, view, page, tags }), 200);
+      const cheques = await chequeRefsFor(store, organization.id, page.lines);
+      return c.json(serializeStatement({ customerId: customer.id, currency: q.currency, view, page, tags, cheques }), 200);
     },
   );
 

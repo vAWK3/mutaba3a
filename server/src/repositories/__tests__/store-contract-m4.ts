@@ -221,6 +221,73 @@ export function describeLedgerStoreM4Contract(name: string, makeStore: () => Pro
       void c;
     });
 
+    it('write-off (MUT-1662): the unpaid rest settles the row, undo reopens all or part, the list and the audit follow', async () => {
+      const store = await makeStore();
+      const a = await org(store, 'A');
+      const b = await org(store, 'B');
+      const { c, p, receivables } = await seed(store, a.id, [100000n, 50000n]);
+      const r = receivables[0]!;
+      await store.payments.create(payment(a.id, c.id, 30000n, [{ receivableId: r.id, amountMinor: 30000n }]), at(10));
+      const written = await store.receivables.writeOff(a.id, r.id, { date: '2026-10-11', reason: 'closed' }, at(11), {
+        auditFor: (res) => [{ organizationId: a.id, actorType: 'USER', actorId: null, action: 'receivable.written_off', entityType: 'receivable', entityId: r.id, metadata: { minor: res.writtenOffMinor.toString() }, requestId: null }],
+      });
+      expect(written).toMatchObject({ kind: 'done', writtenOffMinor: 70000n });
+      if (written.kind !== 'done') throw new Error('unreachable');
+      expect(written.receivable).toMatchObject({ paidMinor: 30000n, writtenOffMinor: 70000n, writtenOffOn: '2026-10-11', writeOffReason: 'closed', status: 'SETTLED' });
+      expect(await store.receivables.countOutstandingByProject(a.id, p.id)).toBe(1);
+      expect((await store.receivables.listEligible(a.id, c.id, 'ILS')).map((x) => x.id)).toEqual([receivables[1]!.id]);
+      expect((await store.receivables.listWrittenOff(a.id)).map((x) => x.id)).toEqual([r.id]);
+      expect(await store.receivables.listWrittenOff(b.id)).toEqual([]);
+      expect((await store.audit.list(a.id, { action: 'receivable.written_off' }, { limit: 5, cursor: null })).items).toHaveLength(1);
+      expect(await store.receivables.writeOff(a.id, r.id, { date: '2026-10-12', reason: null }, at(12))).toEqual({ kind: 'nothing_outstanding' });
+      expect(await store.receivables.writeOff(b.id, r.id, { date: '2026-10-12', reason: null }, at(12))).toEqual({ kind: 'not_found' });
+      // A part comes back: outstanding is that part, the rest stays written off.
+      const part = await store.receivables.undoWriteOff(a.id, r.id, { amountMinor: 20000n }, at(13));
+      expect(part).toMatchObject({ kind: 'done', reopenedMinor: 20000n });
+      if (part.kind !== 'done') throw new Error('unreachable');
+      expect(part.receivable).toMatchObject({ writtenOffMinor: 50000n, status: 'OPEN' });
+      const rest = await store.receivables.undoWriteOff(a.id, r.id, { amountMinor: null }, at(14));
+      expect(rest).toMatchObject({ kind: 'done', reopenedMinor: 50000n });
+      if (rest.kind !== 'done') throw new Error('unreachable');
+      expect(rest.receivable).toMatchObject({ writtenOffMinor: 0n, writtenOffOn: null, writeOffReason: null, status: 'OPEN' });
+      expect(await store.receivables.undoWriteOff(a.id, r.id, { amountMinor: null }, at(15))).toEqual({ kind: 'not_written_off' });
+      expect(await store.receivables.listWrittenOff(a.id)).toEqual([]);
+      await expect(
+        store.receivables.writeOff(a.id, r.id, { date: '2026-10-16', reason: null }, at(16), { auditFor: () => { throw new Error('audit down'); } }),
+      ).rejects.toThrow('audit down');
+      expect((await store.receivables.getById(a.id, r.id))!).toMatchObject({ writtenOffMinor: 0n, status: 'OPEN' });
+    });
+
+    it('write-off reopened by a lump sum and by an apply (MUT-1662): only what each allocation pays comes back, the rest stays written off', async () => {
+      const store = await makeStore();
+      const a = await org(store, 'A');
+      const { c, receivables } = await seed(store, a.id, [100000n, 50000n, 40000n]);
+      const [x, y, z] = receivables as [ReceivableRecord, ReceivableRecord, ReceivableRecord];
+      for (const r of [x, y, z]) expect(await store.receivables.writeOff(a.id, r.id, { date: '2026-10-11', reason: 'closed' }, at(10))).toMatchObject({ kind: 'done' });
+      // The route reopens first (what the payment pays), then the payment settles it: x by 30000 of 100000, y fully.
+      const reopenX = await store.receivables.undoWriteOff(a.id, x.id, { amountMinor: 30000n }, at(11));
+      const reopenY = await store.receivables.undoWriteOff(a.id, y.id, { amountMinor: 50000n }, at(11));
+      expect(reopenX).toMatchObject({ kind: 'done', reopenedMinor: 30000n });
+      expect(reopenY).toMatchObject({ kind: 'done', reopenedMinor: 50000n });
+      const lump = await store.payments.create(payment(a.id, c.id, 80000n, [{ receivableId: x.id, amountMinor: 30000n }, { receivableId: y.id, amountMinor: 50000n }], { origin: 'CAPTURE' }), at(12));
+      expect(lump.allocations).toHaveLength(2);
+      const [rx, ry, rz] = await store.receivables.getByIds(a.id, [x.id, y.id, z.id]);
+      expect(rx).toMatchObject({ paidMinor: 30000n, writtenOffMinor: 70000n, status: 'SETTLED' });
+      expect(ry).toMatchObject({ paidMinor: 50000n, writtenOffMinor: 0n, status: 'SETTLED' });
+      expect(rz).toMatchObject({ paidMinor: 0n, writtenOffMinor: 40000n, status: 'SETTLED' });
+      expect((await store.receivables.listWrittenOff(a.id)).map((r) => r.id).sort()).toEqual([x.id, z.id].sort());
+      // Apply: money logged first, with no allocation, then applied to the third written-off entry after its reopen.
+      const money = await store.payments.create(payment(a.id, c.id, 15000n, [], { origin: 'CAPTURE' }), at(13));
+      expect(await store.receivables.undoWriteOff(a.id, z.id, { amountMinor: 15000n }, at(14))).toMatchObject({ kind: 'done', reopenedMinor: 15000n });
+      const applied = await store.payments.allocate(a.id, money.payment.id, [{ receivableId: z.id, amountMinor: 15000n }], at(15), 'apply-1662');
+      expect(applied).not.toBeNull();
+      expect((await store.receivables.getByIds(a.id, [z.id]))[0]).toMatchObject({ paidMinor: 15000n, writtenOffMinor: 25000n, status: 'SETTLED' });
+      // A payment that then fails writes the same amount off again, as it was.
+      expect(await store.receivables.undoWriteOff(a.id, z.id, { amountMinor: 5000n }, at(16))).toMatchObject({ kind: 'done' });
+      expect(await store.receivables.writeOff(a.id, z.id, { date: '2026-10-11', reason: 'closed' }, at(17))).toMatchObject({ kind: 'done', writtenOffMinor: 5000n });
+      expect((await store.receivables.getByIds(a.id, [z.id]))[0]).toMatchObject({ writtenOffMinor: 25000n, status: 'SETTLED' });
+    });
+
     it('sums equal their rows after a sequence of create / allocate / reverse / credit', async () => {
       const store = await makeStore();
       const a = await org(store, 'A');

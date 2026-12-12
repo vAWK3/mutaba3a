@@ -73,7 +73,7 @@ export function AttachExternalInvoiceDrawer({ profile, entry, existing, initialF
     setReading(true);
     try {
       const read = await api.readExternalInvoice(profile.id, chosen);
-      setFields({ number: read.number ?? '', date: read.documentDate ?? '', amount: read.amount ?? '' });
+      setFields({ number: read.number ?? '', date: isoDateOf(read.documentDate ?? '') ?? '', amount: read.amount ?? '' });
     } catch {
       setFields({ number: '', date: '', amount: '' });
     } finally {
@@ -197,7 +197,7 @@ export function AttachExternalInvoiceDrawer({ profile, entry, existing, initialF
             <bdi>{file.name}</bdi>
           </p>
           <Input label={t('hosted.external.number')} id={`${formId}-number`} value={fields.number} dir="ltr" maxLength={64} onChange={(e) => setFields({ ...fields, number: e.target.value })} error={tried && !numberOk ? t('hosted.external.numberRequired') : undefined} />
-          <Input label={t('hosted.external.date')} id={`${formId}-date`} value={fields.date} dir="ltr" placeholder="YYYY-MM-DD" onChange={(e) => setFields({ ...fields, date: e.target.value })} error={tried && !date ? t('hosted.external.dateInvalid') : undefined} />
+          <Input label={t('hosted.external.date')} id={`${formId}-date`} type="date" value={fields.date} onChange={(e) => setFields({ ...fields, date: e.target.value })} error={tried && !date ? t('hosted.external.dateInvalid') : undefined} />
           <Input label={t('hosted.external.amount')} id={`${formId}-amount`} value={fields.amount} dir="ltr" inputMode="decimal" onChange={(e) => setFields({ ...fields, amount: e.target.value })} />
           {typed !== null && (
             <p className={mismatch ? 'hp-external-mismatch' : 'hp-muted'} role="status" data-testid="external-amount-note">

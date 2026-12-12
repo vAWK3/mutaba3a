@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import Stripe from 'stripe';
 import { CHECKOUT_PLAN_METADATA_KEY, expectedTierOfLookupKey, ISRAEL_VAT, OFFER_METADATA_KEY, type BillingAddress, type CheckoutPlanName, type ProductTier, type SubscriptionState } from '../checkout.js';
 import type { CouponFact } from '../offer.js';
+import type { CardTrialFacts } from '../card-trial-mail.js';
 import type { RenewalFacts } from '../renewal-mail.js';
 import { STRIPE_API_VERSION, StripeGatewayError, toGatewayError } from './gateway.js';
 import { periodEndOf, stateOf, tierOfItems } from './mirror.js';
@@ -66,6 +67,8 @@ export interface CheckoutGateway {
   couponById(id: string, options?: { fresh?: boolean }): Promise<CouponFact | null>;
   /** MUT-525 (DD8): what the renewal notice needs of a subscription; null when Stripe no longer has it. */
   renewalOf(subscriptionId: string): Promise<RenewalFacts | null>;
+  /** MUT-1356: what a card trial's mails need of a subscription (its trial, price and card); null when Stripe no longer has it. */
+  cardTrialOf(subscriptionId: string): Promise<CardTrialFacts | null>;
   /** MUT-702 Part B: the billing address the person gave, saved on the customer before Checkout (Stripe Tax reads it). */
   setCustomerAddress(customer: string, address: BillingAddress): Promise<void>;
   /** MUT-702 Part B: the customer's saved address, to prefill the form; null when it has no full one. */
@@ -265,6 +268,16 @@ export function createCheckoutGateway(options: CheckoutGatewayOptions): Checkout
         throw err;
       }
     },
+    async cardTrialOf(subscriptionId) {
+      try {
+        // The card Stripe charges: the subscription's own payment method, else the customer's invoice default.
+        const sub = await wrapped(() => stripe.subscriptions.retrieve(subscriptionId, { expand: ['default_payment_method', 'customer.invoice_settings.default_payment_method'] }));
+        return cardTrialFactsOf(sub);
+      } catch (err) {
+        if (err instanceof StripeGatewayError && err.code === 'resource_missing') return null;
+        throw err;
+      }
+    },
     async setCustomerAddress(customer, address) {
       await wrapped(() => stripe.customers.update(customer, { address: { country: address.country, line1: address.line1, city: address.city, postal_code: address.postalCode } }));
     },
@@ -323,6 +336,28 @@ function renewalFactsOf(sub: Stripe.Subscription): RenewalFacts | null {
     firstPaidPeriod: periodStart === (sub.trial_end ?? sub.start_date),
     unitAmount: item.price.unit_amount,
     currency: item.price.currency.toUpperCase(),
+    lookupKey: item.price.lookup_key ?? null,
+  };
+}
+
+/** MUT-1356: the card's last 4 digits from an expanded payment method; null for anything that isn't a card. */
+function last4Of(method: string | Stripe.PaymentMethod | null | undefined): string | null {
+  return method && typeof method === 'object' && method.type === 'card' ? (method.card?.last4 ?? null) : null;
+}
+
+export function cardTrialFactsOf(sub: Stripe.Subscription): CardTrialFacts | null {
+  const item = sub.items.data[0];
+  if (!item || typeof item.price.unit_amount !== 'number') return null;
+  const state = stateOf(sub);
+  const customer = typeof sub.customer === 'object' && !('deleted' in sub.customer && sub.customer.deleted) ? (sub.customer as Stripe.Customer) : null;
+  return {
+    status: state.status,
+    cancelAtPeriodEnd: state.cancelAtPeriodEnd,
+    trialEnd: typeof sub.trial_end === 'number' ? new Date(sub.trial_end * 1000) : null,
+    card4: last4Of(sub.default_payment_method) ?? last4Of(customer?.invoice_settings?.default_payment_method),
+    unitAmount: item.price.unit_amount,
+    currency: item.price.currency.toUpperCase(),
+    interval: item.price.recurring?.interval === 'year' ? 'year' : 'month',
     lookupKey: item.price.lookup_key ?? null,
   };
 }

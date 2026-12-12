@@ -3,6 +3,7 @@ import { ApiError } from '../errors.js';
 import type { Logger } from '../logger.js';
 import type { LedgerStore, NewThreadDelivery, UserLocale } from '../repositories/ports.js';
 import { ACCOUNTANT_POLICY, clientSideOf } from './kinds/accountant.js';
+import { accountantStaffOf, clientChannelsOnly } from './kinds/accountant-side.js';
 import { accountantSideOf, routedSideOf } from './kinds/accountant-side.js';
 import { nextSendableAt } from '../accountant-messages/rules.js';
 import { mailWanted } from '../email/unsubscribe.js';
@@ -119,7 +120,10 @@ async function accountantWrites(deps: ThreadDeps, thread: ConversationThreadReco
   const written = await append(deps, thread, { authorKind: 'accountant', authorUserId: input.userId, authorName: (author?.displayName ?? '').slice(0, 120), body: input.body, now: input.now });
   // The owners' channels, exactly as a broadcast decides them for this accountant now (no template: no text to fill).
   const [book] = await resolveBooks(deps.resolver, [thread.organizationId], { accountantUserId: input.userId, bodies: null, sendAt: input.now, now: input.now });
-  const rows: NewThreadDelivery[] = (book?.owners ?? []).flatMap((owner) => owner.channels.map((p) => ({ messageId: written.message.id, recipientUserId: owner.userId, channel: p.channel, status: p.status, reason: p.reason, notBefore: p.notBefore })));
+  // MUT-1814: an owner who is also on the accountant side (the writer, another accountant) gets the app row only.
+  const staff = await accountantStaffOf(deps.resolver, thread.organizationId);
+  staff.add(input.userId);
+  const rows: NewThreadDelivery[] = (book?.owners ?? []).flatMap((owner) => clientChannelsOnly(owner.channels, staff.has(owner.userId)).map((p) => ({ messageId: written.message.id, recipientUserId: owner.userId, channel: p.channel, status: p.status, reason: p.reason, notBefore: p.notBefore })));
   await deps.store.accountantMessages.recordDeliveries(rows, input.now);
   const waits = rows.filter((r) => r.status === 'PENDING' && r.notBefore !== null).map((r) => r.notBefore!.getTime());
   const deferredUntil = waits.length > 0 ? new Date(Math.min(...waits)) : null;

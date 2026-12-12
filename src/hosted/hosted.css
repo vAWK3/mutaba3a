@@ -428,6 +428,8 @@ html:has(.hp-chrome) { scroll-padding-block: var(--hp-chrome-top) var(--hp-chrom
 }
 .hp-pill a:hover { color: var(--text); }
 .hp-pill a.hp-tab-on { background: var(--surface); color: var(--text); font-weight: var(--weight-semibold); box-shadow: var(--shadow-1); }
+/* MUT-1818: a count on the desk pill's Messages entry and on the Messages subtabs (unread conversations, scheduled sends) */
+.hp-count-badge { display: inline-grid; place-items: center; min-inline-size: 1.25rem; block-size: 1.25rem; padding-inline: var(--space-1-5); margin-inline-start: var(--space-2); border-radius: var(--radius-pill); background: var(--accent-solid); color: var(--on-accent); font-family: var(--font-mono); font-size: var(--text-micro); font-weight: var(--weight-medium); line-height: 1; font-variant-numeric: tabular-nums; }
 /* MUT-657 (E-2): home is a word on a desktop and its icon on a phone, where five items and the island share 375px */
 .hp-tab-icon { display: none; }
 .hp-island {
@@ -794,6 +796,8 @@ button.hp-profile-row[aria-disabled="true"] .hp-profile-row-name { color: var(--
 .hp-receipt-filed-facts dt { color: var(--muted); }
 .hp-receipt-filed-facts dd { margin: 0; }
 .form-hint[data-hint-for] { margin-block-start: var(--space-1); }
+/* MUT-1792: the reader found no date (attention, not an error). */
+.form-hint[data-unread] { color: var(--warning); }
 /* MUT-302: the expense VAT row: the rate with its % sign, and net and VAT read-only (as the filed receipt's facts). */
 .hp-expense-vat-rate { display: flex; align-items: center; gap: var(--space-2); }
 .hp-expense-vat-rate .input { max-width: 8rem; }
@@ -1239,6 +1243,11 @@ button.hp-profile-row:hover, button.hp-profile-row:focus-visible { background: v
 .hp-report-breakdown-table th, .hp-report-breakdown-table td { padding: var(--space-1) var(--space-2); text-align: end; }
 .hp-report-breakdown-table th:first-child { text-align: start; }
 .hp-report-owed { margin: var(--space-2) 0 var(--space-4); }
+.hp-report-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); margin-block: var(--space-3) var(--space-4); }
+.hp-report-card { padding: var(--space-3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.hp-report-card-label { margin: 0 0 var(--space-1); font-size: var(--text-label); color: var(--muted); font-weight: 600; }
+.hp-report-card-big { margin: 0; font-size: var(--text-title); font-weight: 600; }
+.hp-report-card-line { margin: var(--space-0-5) 0 0; color: var(--muted); }
 .hp-report-combined { margin-bottom: var(--space-2); }
 .hp-report-profiles { margin: var(--space-1) 0; padding-inline-start: var(--space-4); font-size: var(--text-label); }
 .hp-report-section { margin-top: var(--space-6); }
@@ -2859,14 +2868,21 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
    draws from inline-start (160 ms spring, fading in over 80 ms), holds 1.2 s, then fades (240 ms linear). Reduced
    motion: shown at once, then the same fade. */
 @property --hp-autofill-ink { syntax: '<color>'; inherits: false; initial-value: transparent; }
-.hp-autofill-scope[data-autofill="category"] #expense-category {
+/* MUT-1031: `data-autofill` is a word list (category, amount, currency, vat): a vendor click fills several rows at once. */
+.hp-autofill-scope[data-autofill~="category"] #expense-category,
+.hp-autofill-scope[data-autofill~="amount"] #expense-amount,
+.hp-autofill-scope[data-autofill~="currency"] #expense-currency,
+.hp-autofill-scope[data-autofill~="vat"] #hosted-expense-vat-treatment {
   background-image: linear-gradient(var(--hp-autofill-ink), var(--hp-autofill-ink));
   background-repeat: no-repeat;
   background-position: left bottom;
   background-size: 100% 3px;
   animation: hp-autofill-draw 160ms var(--ease-spring) both, hp-autofill-ink 1640ms linear both;
 }
-[dir="rtl"] .hp-autofill-scope[data-autofill="category"] #expense-category { background-position: right bottom; }
+[dir="rtl"] .hp-autofill-scope[data-autofill~="category"] #expense-category,
+[dir="rtl"] .hp-autofill-scope[data-autofill~="amount"] #expense-amount,
+[dir="rtl"] .hp-autofill-scope[data-autofill~="currency"] #expense-currency,
+[dir="rtl"] .hp-autofill-scope[data-autofill~="vat"] #hosted-expense-vat-treatment { background-position: right bottom; }
 @keyframes hp-autofill-draw { from { background-size: 0% 3px; } to { background-size: 100% 3px; } }
 @keyframes hp-autofill-ink {
   0% { --hp-autofill-ink: transparent; }
@@ -2875,7 +2891,10 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
   100% { --hp-autofill-ink: transparent; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hp-autofill-scope[data-autofill="category"] #expense-category { animation: hp-autofill-ink 1640ms linear both; }
+  .hp-autofill-scope[data-autofill~="category"] #expense-category,
+  .hp-autofill-scope[data-autofill~="amount"] #expense-amount,
+  .hp-autofill-scope[data-autofill~="currency"] #expense-currency,
+  .hp-autofill-scope[data-autofill~="vat"] #hosted-expense-vat-treatment { animation: hp-autofill-ink 1640ms linear both; }
 }
 
 /* MUT-783: VAT period (Claude Design, 2026-11-28). Logical properties only, so Arabic mirrors itself. */
@@ -3014,6 +3033,9 @@ html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir
 .hp-bill-payment-meta { font-size: var(--text-label); color: var(--muted); }
 .hp-bill-payment--reversed .hp-bill-payment-main bdi, .hp-bill-payment--reversed .num { text-decoration: line-through; color: var(--muted); }
 .hp-bill-payment .hp-passkey-confirm { width: 100%; }
+/* MUT-1809: a credit line sits with the payments; the quiet Credit left line under the amounts. */
+.hp-credit-line-name { display: inline-flex; align-items: center; gap: var(--space-2); }
+.hp-bill-credit-left { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin: var(--space-2) 0 0; color: var(--text-secondary); font-size: var(--text-label); }
 .hp-bill-method { border: 0; padding: 0; margin: 0 0 var(--space-4); }
 .hp-bill-method-options { display: flex; gap: var(--space-2); }
 .hp-bill-method-option { flex: 1; display: flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; }
@@ -3634,3 +3656,43 @@ div.hp-msg-row-main { cursor: default; }
 .hp-mf-fix { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 44px; }
 .hp-mf-fix-icon { flex: none; }
 @media (max-width: 480px) { .hp-mf-row { grid-template-columns: minmax(0, 1fr); gap: 0; padding-block: var(--space-1); } }
+
+/* MUT-1730: Bill clients. The Fees drawer's sections and the table's «not linked» chip (the one problem state shown). */
+.hp-fee-section { display: grid; gap: var(--space-2); padding-block: var(--space-3); border-block-end: 1px solid var(--border); }
+.hp-fee-heading { margin: 0; font-size: var(--text-label); color: var(--text-secondary); font-weight: 600; }
+.hp-fee-unlinked .hp-fee-heading { color: var(--error); }
+.hp-fee-linked { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin: 0; }
+.hp-fee-actions { display: inline-flex; gap: var(--space-2); }
+.hp-fee-picker { display: grid; gap: var(--space-2); }
+.hp-fee-choices { list-style: none; margin: 0; padding: 0; display: grid; max-block-size: 16rem; overflow-y: auto; }
+.hp-fee-choice { inline-size: 100%; min-block-size: 44px; text-align: start; background: none; border: 0; border-block-end: 1px solid var(--border); padding-inline: var(--space-2); color: inherit; font: inherit; cursor: pointer; }
+.hp-fee-choice:disabled { opacity: 0.5; cursor: default; }
+.hp-fee-unlinked-chip { color: var(--error); font-weight: 600; }
+.hp-fee-owed-line { display: block; }
+
+/* MUT-1031 (epic MUT-1027): vendor chips under the empty Vendor input. Tokens only; reduced motion zeroes the durations and the press scale. */
+.hp-vendor-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-start: var(--space-2); animation: hp-vendor-chips-in var(--duration-fade) linear both; }
+@keyframes hp-vendor-chips-in { from { opacity: 0; } to { opacity: 1; } }
+.hp-vendor-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: 32px;
+  max-inline-size: 100%;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color var(--duration-press) var(--ease-spring), scale var(--duration-press) var(--ease-spring);
+}
+.hp-vendor-chip:hover { background: var(--accent-subtle); }
+.hp-vendor-chip:active { scale: var(--press-scale); }
+.hp-vendor-chip:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-vendor-chip[aria-pressed='true'] { background: var(--accent-subtle); color: var(--on-accent-subtle); border-color: transparent; }
+.hp-vendor-chip-name { max-inline-size: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hp-vendor-chip-amount { flex: none; font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+.hp-vendor-category-chip { margin-block-start: var(--space-2); }
+.hp-autofill-fields { display: contents; }

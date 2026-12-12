@@ -255,16 +255,30 @@ describe('another tab (review F1)', () => {
 });
 
 describe('sign-out and another account (rule 6)', () => {
-  it('sign-out sends nothing and keeps an accepted choice and its ID for the next sign-in', async () => {
+  // MUT-778 (Basel, 2026-12-12): the ID goes at sign-out, as the privacy policy says; the yes stays with the account.
+  it('sign-out sends nothing, drops the ID and keeps an accepted choice for the next sign-in', async () => {
     await syncPortalUsage(ME);
     await choosePortalUsage('on', 'first_run');
     localStorage.setItem('ph_phc_x_posthog', '{}');
+    sessionStorage.setItem('ph_phc_x_window_id', 'w');
     calls.length = 0;
     endPortalUsage();
-    expect(calls).toEqual([]);
+    expect(calls).toEqual(['opt_out', 'reset']);
+    expect(sdk.capture).not.toHaveBeenCalledWith('analytics_opted_out');
     expect(record()).toEqual({ owner: ME, choice: 'on' });
-    expect(Object.keys(localStorage).filter((k) => /ph_/.test(k))).toEqual(['ph_phc_x_posthog']);
+    expect(Object.keys(localStorage).filter((k) => /ph_/.test(k))).toEqual([]);
+    expect(Object.keys(sessionStorage).filter((k) => /ph_/.test(k))).toEqual([]);
     expect(usePortalUsage.getState().choice).toBeNull();
+  });
+
+  it('MUT-778: the same person signing in again counts under a fresh ID, without being asked', async () => {
+    await syncPortalUsage(ME);
+    await choosePortalUsage('on', 'first_run');
+    endPortalUsage();
+    calls.length = 0;
+    await syncPortalUsage(ME);
+    expect(usePortalUsage.getState()).toMatchObject({ choice: 'on', owner: ME, ask: false });
+    expect(calls).toEqual(['reset', 'opt_in', 'capture:portal_opened']);
   });
 
   it('sign-out forgets a deliberate "off" and the ID', async () => {
@@ -279,7 +293,9 @@ describe('sign-out and another account (rule 6)', () => {
     expect(Object.keys(localStorage).filter((k) => /ph_/.test(k))).toEqual([]);
   });
 
-  it('another account signing in on this browser is not asked again: the accepted choice is the browser\'s', async () => {
+  // MUT-778: only without the server's copy (offline, an old server) does the browser's yes carry over to another
+  // account; with it, the person's own answer decides and someone with none is asked (UsageConsent.test.tsx, ADR-386).
+  it('with no server answer to read, another account on this browser keeps the browser\'s yes', async () => {
     localStorage.setItem(USAGE_RECORD_KEY, JSON.stringify({ owner: ME, choice: 'on' }));
     await syncPortalUsage(OTHER);
     expect(usePortalUsage.getState()).toMatchObject({ choice: 'on', owner: OTHER });

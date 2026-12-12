@@ -1,5 +1,5 @@
 {
-  "version": "1.9.0",
+  "version": "1.10.0",
   "classes": ["required", "consent", "service", "accountant", "celebration", "discovery", "commercial"],
   "moments": [
     { "id": "gate.update_forced", "class": "required", "surfaces": ["phone"], "interrupting": true, "source": { "kind": "client", "detector": "update_forced" }, "goal": "moment_accepted", "goalWindowDays": 7 },
@@ -22,6 +22,10 @@
 
     { "id": "accountant.message", "class": "accountant", "surfaces": ["phone", "portal"], "interrupting": true, "source": { "kind": "server", "detector": "accountant_message" }, "goal": "moment_accepted", "goalWindowDays": 7 },
     { "id": "push.accountant_message", "class": "accountant", "surfaces": ["push"], "interrupting": false, "source": { "kind": "server", "detector": "accountant_message_push" }, "goal": "moment_opened", "goalWindowDays": 3 },
+    { "id": "push.receipts_ready", "class": "service", "surfaces": ["push"], "interrupting": false, "source": { "kind": "server", "detector": "receipts_ready_push" }, "goal": "entry_logged", "goalWindowDays": 3 },
+    { "id": "push.accountant_accepted", "class": "accountant", "surfaces": ["push"], "interrupting": false, "source": { "kind": "server", "detector": "accountant_accepted_push" }, "goal": "moment_opened", "goalWindowDays": 3 },
+    { "id": "push.receipts_asked", "class": "accountant", "surfaces": ["push"], "interrupting": false, "source": { "kind": "server", "detector": "receipts_asked_push" }, "goal": "moment_opened", "goalWindowDays": 3 },
+    { "id": "push.period_ready", "class": "accountant", "surfaces": ["push"], "interrupting": false, "source": { "kind": "server", "detector": "period_ready_push" }, "goal": "moment_opened", "goalWindowDays": 3 },
 
     { "id": "celebration.milestone", "class": "celebration", "surfaces": ["phone", "portal"], "interrupting": true, "source": { "kind": "client", "detector": "milestone" }, "freeInSaveConfirmation": true, "goal": "entry_logged", "goalWindowDays": 7 },
     { "id": "celebration.streak", "class": "celebration", "surfaces": ["phone"], "interrupting": true, "source": { "kind": "client", "detector": "streak" }, "freeInSaveConfirmation": true, "goal": "entry_logged", "goalWindowDays": 7 },

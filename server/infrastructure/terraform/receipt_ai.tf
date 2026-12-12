@@ -12,9 +12,12 @@
 # The API's own egress is open already (Cloud SQL, Stripe, mail), so there is no network change.
 
 locals {
-  ai_enabled      = local.ocr_enabled && var.receipt_ai_enabled
-  ai_on_vertex    = local.ai_enabled && var.receipt_ai_provider == "vertex"
-  ai_on_anthropic = local.ai_enabled && var.receipt_ai_provider == "anthropic"
+  ai_enabled = local.ocr_enabled && var.receipt_ai_enabled
+  # MUT-1361 (ADR-536): the AI fallback on statement rows rides on receipt AI's provider and model; it needs both
+  # switches on (the API refuses STATEMENT_AI without RECEIPT_AI and BANK_STATEMENTS). Off: no env at all.
+  statement_ai_api_env = local.ai_enabled && local.statements_enabled && var.statement_ai_enabled ? { STATEMENT_AI = "true" } : {}
+  ai_on_vertex         = local.ai_enabled && var.receipt_ai_provider == "vertex"
+  ai_on_anthropic      = local.ai_enabled && var.receipt_ai_provider == "anthropic"
   # MUT-1319: the key's secret exists whenever the provider is anthropic, so the version can be added before the switch.
   secret_anthropic_api_key = "mutaba3a-api-anthropic-api-key${local.suffix}"
   # The multi-region endpoint (aiplatform.eu.rep.googleapis.com): processing stays in the EU. Not a variable on purpose.

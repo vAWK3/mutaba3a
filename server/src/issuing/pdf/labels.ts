@@ -47,6 +47,9 @@ export interface PdfLabels {
   /** MUT-1443 (§5(ב); drafts until the Arabic copy pass): a cheque's number and the date on it (bank, branch and account as `transfer`). */
   cheque: { number: string; maturityOn: string };
   method: Record<PaymentMethod, string>;
+  /** MUT-1481 (drafts until the Arabic copy pass): what was handed over in cash, and the change given back. */
+  tendered: string;
+  change: string;
   reference: string;
   receivedOn: string;
   notes: string;
@@ -99,7 +102,9 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     paymentHeading: 'פרטי התשלום',
     transfer: { heading: 'פרטי העברה בנקאית', bank: 'בנק', branch: 'סניף', account: 'חשבון', holder: 'שם בעל החשבון', iban: 'IBAN' },
     cheque: { number: 'מספר שיק', maturityOn: 'תאריך פירעון' },
-    method: { CASH: 'מזומן', BANK: 'העברה בנקאית', CARD: 'כרטיס אשראי', CHEQUE: 'שיק' },
+    method: { CASH: 'מזומן', BANK: 'העברה בנקאית', CARD: 'כרטיס אשראי', CHEQUE: 'שיק', OTHER: 'אחר' },
+    tendered: 'התקבל במזומן',
+    change: 'עודף',
     reference: 'אסמכתא',
     receivedOn: 'תאריך התשלום',
     notes: 'הערות',
@@ -147,7 +152,9 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     paymentHeading: 'تفاصيل الدفع',
     transfer: { heading: 'بيانات التحويل البنكي', bank: 'البنك', branch: 'الفرع', account: 'رقم الحساب', holder: 'اسم صاحب الحساب', iban: 'IBAN' },
     cheque: { number: 'رقم الشيك', maturityOn: 'تاريخ الاستحقاق' },
-    method: { CASH: 'نقدًا', BANK: 'تحويل بنكي', CARD: 'بطاقة ائتمان', CHEQUE: 'شيك' },
+    method: { CASH: 'نقدًا', BANK: 'تحويل بنكي', CARD: 'بطاقة ائتمان', CHEQUE: 'شيك', OTHER: 'أخرى' },
+    tendered: 'المبلغ المدفوع نقدًا',
+    change: 'الباقي',
     reference: 'المرجع',
     receivedOn: 'تاريخ الدفع',
     notes: 'ملاحظات',
@@ -195,7 +202,9 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     paymentHeading: 'Payment',
     transfer: { heading: 'Transfer details', bank: 'Bank', branch: 'Branch', account: 'Account', holder: 'Account holder', iban: 'IBAN' },
     cheque: { number: 'Cheque no.', maturityOn: 'Cheque date' },
-    method: { CASH: 'Cash', BANK: 'Bank transfer', CARD: 'Credit card', CHEQUE: 'Cheque' },
+    method: { CASH: 'Cash', BANK: 'Bank transfer', CARD: 'Credit card', CHEQUE: 'Cheque', OTHER: 'Other' },
+    tendered: 'Cash tendered',
+    change: 'Change',
     reference: 'Reference',
     receivedOn: 'Received on',
     notes: 'Notes',

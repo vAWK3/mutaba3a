@@ -168,7 +168,7 @@ describe('New group (14A, 9A, 10A)', () => {
     await user.click((await screen.findAllByRole('button', { name: 'New group' }))[0]!);
     const drawer = await screen.findByRole('dialog', { name: 'New group' });
     expect(locationOf(router)).toContain('newGroup=true');
-    expect(within(drawer).getByLabelText('From')).toHaveValue('2026-10-18');
+    expect(within(drawer).getByLabelText('From')).toHaveValue('18/10/2026');
     expect(within(drawer).getByLabelText('Still going (no end date yet)')).not.toBeChecked();
     expect(within(drawer).getByText('Up to Oct 18, 2027')).toBeInTheDocument();
     await user.click(within(drawer).getByRole('button', { name: 'Create group' }));

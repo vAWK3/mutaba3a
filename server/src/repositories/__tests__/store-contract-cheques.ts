@@ -44,6 +44,59 @@ export function describeLedgerStoreChequeContract(name: string, makeStore: () =>
 
     const bounceOwed = (p: { userId: string; customerId: string }) => ({ customerId: p.customerId, projectId: null, postingDate: '2026-12-08', dueDate: '2026-12-08', postedAt: at(5), createdByUserId: p.userId, requestId: null });
 
+    it('MUT-1483: an emailed cheque waits in chequeIntakes: one per document, pending newest first, resolved once', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      const base = { organizationId: p.organizationId, receiptId: null, inboundEmailId: null, classifiedAs: 'CHEQUE_RECEIVED' as const, fields: { number: { value: '000123', confidence: 0.95 } }, directionScore: 0.1, paymentAccountId: null, customerId: p.customerId, receivableId: null, imageFileId: null, readId: crypto.randomUUID(), receivedOn: '2026-12-12' };
+      const receiptId = crypto.randomUUID();
+      const first = await store.chequeIntakes.create({ ...base, receiptId }, at(1));
+      expect(first).toMatchObject({ created: true, record: { status: 'PENDING', version: 1, fields: { number: { value: '000123' } } } });
+      const repeat = await store.chequeIntakes.create({ ...base, receiptId }, at(2));
+      expect(repeat).toMatchObject({ created: false, record: { id: first.record.id } });
+      const second = await store.chequeIntakes.create({ ...base, classifiedAs: 'UNSORTED' }, at(3));
+      expect((await store.chequeIntakes.listPending(p.organizationId, {}, 10)).map((r) => r.id)).toEqual([second.record.id, first.record.id]);
+      expect((await store.chequeIntakes.listPending(p.organizationId, { classifiedAs: ['UNSORTED'] }, 10)).map((r) => r.id)).toEqual([second.record.id]);
+      expect(await store.chequeIntakes.getById(crypto.randomUUID(), first.record.id)).toBeNull();
+
+      const stale = await store.chequeIntakes.resolve(p.organizationId, first.record.id, 7, { status: 'DISMISSED' }, at(4));
+      expect(stale.kind).toBe('stale');
+      const moved = await store.chequeIntakes.resolve(p.organizationId, second.record.id, 1, { classifiedAs: 'CHEQUE_ISSUED' }, at(4));
+      expect(moved).toMatchObject({ kind: 'updated', record: { classifiedAs: 'CHEQUE_ISSUED', status: 'PENDING', version: 2 } });
+      const done = await store.chequeIntakes.resolve(p.organizationId, first.record.id, 1, { status: 'CONFIRMED', chequeId: null }, at(5));
+      expect(done).toMatchObject({ kind: 'updated', record: { status: 'CONFIRMED', version: 2, resolvedAt: at(5) } });
+      // Resolved: it never resolves twice, at any version.
+      expect((await store.chequeIntakes.resolve(p.organizationId, first.record.id, 2, { status: 'DISMISSED' }, at(6))).kind).toBe('stale');
+      expect((await store.chequeIntakes.resolve(p.organizationId, crypto.randomUUID(), 1, { status: 'DISMISSED' }, at(6))).kind).toBe('not_found');
+      expect((await store.chequeIntakes.listPending(p.organizationId, {}, 10)).map((r) => r.id)).toEqual([second.record.id]);
+    });
+
+    it('MUT-1623 G3: a list row names the client and opens the payment', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      const { payment: paid } = await store.payments.create(payment(p, { cheque: cheque() }), at(1));
+      const [row] = (await store.cheques.list(p.organizationId, { toClear: true }, { limit: 10, cursor: null })).items;
+      expect(row).toMatchObject({ paymentId: paid.id, counterparty: { kind: 'CUSTOMER', id: p.customerId, name: 'Haddad' }, opens: { kind: 'PAYMENT', id: paid.id } });
+    });
+
+    it('MUT-1623 G7: the same bank, branch and number, across payments', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      await store.payments.create(payment(p, { cheque: cheque() }), at(1));
+      await store.payments.create(payment(p, { cheque: cheque({ number: '000124' }) }), at(2));
+      const same = await store.cheques.list(p.organizationId, { same: { bankCode: '12', branch: '600', number: '000123' } }, { limit: 10, cursor: null });
+      expect(same.items.map((c) => c.number)).toEqual(['000123']);
+      expect((await store.cheques.list(p.organizationId, { same: { bankCode: '12', branch: '601', number: '000123' } }, { limit: 10, cursor: null })).items).toEqual([]);
+    });
+
+    it('MUT-1623 G6: attach on the payment’s version; a stale one writes nothing', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      const { payment: bare } = await store.payments.create(payment(p), at(1));
+      expect(await store.cheques.attach(p.organizationId, { paymentId: bare.id }, cheque(), p.userId, at(2), bare.version + 1)).toEqual({ kind: 'stale', currentVersion: bare.version });
+      expect((await store.cheques.forPayments(p.organizationId, [bare.id])).size).toBe(0);
+      expect(await store.cheques.attach(p.organizationId, { paymentId: bare.id }, cheque(), p.userId, at(2), bare.version)).toMatchObject({ kind: 'created' });
+    });
+
     it('writes the cheque with its payment: amount, currency and maker from it; one per payment', async () => {
       const store = await makeStore();
       const p = await profile(store);
@@ -92,6 +145,19 @@ export function describeLedgerStoreChequeContract(name: string, makeStore: () =>
       expect(await store.cheques.setState(p.organizationId, c.id, 1, ['DEPOSITED'], 'CLEARED', '2026-12-08', at(2))).toMatchObject({ kind: 'stale' });
       expect(await store.cheques.setState(p.organizationId, c.id, 1, ['IN_HAND'], 'DEPOSITED', '2026-12-08', at(2))).toMatchObject({ kind: 'updated', record: { state: 'DEPOSITED', version: 2 } });
       expect(await store.cheques.setState(p.organizationId, c.id, 1, ['DEPOSITED'], 'CLEARED', '2026-12-08', at(3))).toMatchObject({ kind: 'stale' });
+    });
+
+    it('MUT-1825: a clear remembers the state it came from; the typed bank name is stored and patched', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      const { payment: paid } = await store.payments.create(payment(p, { cheque: cheque({ bankCode: '93', bankName: 'Bank of Palestine' }) }), at(1));
+      const c = (await store.cheques.forPayments(p.organizationId, [paid.id])).get(paid.id)!;
+      expect(c.bankName).toBe('Bank of Palestine');
+      const cleared = await store.cheques.setState(p.organizationId, c.id, 1, ['IN_HAND'], 'CLEARED', '2026-12-08', at(2));
+      expect(cleared).toMatchObject({ kind: 'updated', record: { state: 'CLEARED', previousState: 'IN_HAND' } });
+      const back = await store.cheques.setState(p.organizationId, c.id, 2, ['CLEARED'], 'IN_HAND', '2026-12-09', at(3));
+      expect(back).toMatchObject({ kind: 'updated', record: { state: 'IN_HAND', previousState: null } });
+      expect(await store.cheques.update(p.organizationId, c.id, 3, { bankName: null }, at(4))).toMatchObject({ kind: 'updated', record: { bankName: null } });
     });
 
     it('bounce reverses the payment, reopens what it paid and raises an Owed for the rest; undo restores all', async () => {

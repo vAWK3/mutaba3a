@@ -25,11 +25,15 @@ const PINNED_VERSIONS: Record<string, string> = {
   '1.2.0': 'da969af06c8b28ca3d9258b2041c7dedac801fe24833eb880b8298b506f7e34e',
   // MUT-1319 (ADR-464): receipt_ai v2 (history [1]): AI reading by Anthropic, in whatever region it uses.
   '1.3.0': 'b0e3e664ee1e1be8f34ebf2a9cb94fc4cf095ecc21e8ce8c9e3629697e73f756',
+  // MUT-778 (Basel, 2026-12-12): usage_analytics re-asks a prompt decline after 90 days (reask.declinedPromptAfterDays).
+  '1.4.0': '00cd47324bfa0662c7feb403be50ee755e00a5067115ccda213931f52958a93c',
 };
 
 /** sha256 of reask-cases.json per its `version`, append-only, for the phone's copy (MUT-1113). */
 const PINNED_CASES: Record<number, string> = {
   1: '57a493dc9f799f0beb6c044e72e1ebb67891d1e113d9e33652b456c5bb06b840',
+  // MUT-778: a fixed `now`, `answeredAt` on answers, the 90-day prompt re-ask cases.
+  2: '5584b7e1a7a8ca04943288847f36d9aa600db50f5d24dd0192a4e15c73e99fec',
 };
 
 const sha256 = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex');

@@ -26,6 +26,7 @@ import { billingGateOf } from '../data/trialPrompt';
 import { mayOpenPath, roleLandingPath } from '../data/roleAccess';
 import { pickShellOverlay } from '../data/filters';
 import { useSignOut } from './useSignOut';
+import { trackWelcomeStepOpened } from '../analytics/portalAnalytics';
 
 /** `/` under the gate: the route the welcome answers for (router.tsx `homeRoute`). */
 const HOME_ROUTE_ID = '/authed/';
@@ -156,6 +157,36 @@ export function HomeRedirect() {
  */
 export function CaptureRedirect() {
   return <FirstProfileRedirect to="/expenses" />;
+}
+
+/** MUT-1806: where each of the welcome mail's step links lands on the person's first profile (the drawer's own key opens it). */
+const START_STEPS = {
+  client: { to: '/clients', search: { newClient: true } },
+  income: { to: '/owed', search: { newIncome: 'received' } },
+  owed: { to: '/owed', search: {} },
+} as const;
+
+/**
+ * MUT-1806: `/start/<client|income|owed>`, the welcome mail's links: the same for everyone (no profile id in them), so
+ * this finds the first profile, as `/capture` does, and replaces itself with the step's page, its drawer open. Signed out
+ * the gate sends them to sign-in and back here; on this device (local mode) it is the same. `?from=welcome` counts one
+ * `welcome_mail_step_opened` per landing and is not carried on, so a reload or Back doesn't count it again. An unknown
+ * step is `/`.
+ */
+export function StartRedirect({ step, fromWelcome }: { step: string; fromWelcome: boolean }) {
+  const { profiles } = useMe();
+  const known = Object.hasOwn(START_STEPS, step) ? (step as keyof typeof START_STEPS) : null;
+  const counted = useRef(false);
+  useEffect(() => {
+    if (known && fromWelcome && profiles.length > 0 && !counted.current) {
+      counted.current = true;
+      trackWelcomeStepOpened(known);
+    }
+  }, [known, fromWelcome, profiles.length]);
+  if (!known) return <Navigate to="/" replace />;
+  if (profiles.length === 0) return <NoProfiles />;
+  const target = START_STEPS[known];
+  return <Navigate to={`/p/${profiles[0].id}${target.to}`} search={target.search as never} replace />;
 }
 
 /**

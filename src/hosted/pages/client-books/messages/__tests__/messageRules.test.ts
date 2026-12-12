@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MessageRecipient, MessageVariable } from '../../../../api/client';
-import { bodiesOf, channelCounts, channelsKey, earliestScheduleDay, fromDisplay, insertAt, jerusalemInstant, localesOffered, recipientsBucket, scheduleTimes, toDisplay } from '../messageRules';
+import { bodiesOf, channelCounts, channelsKey, earliestScheduleDay, fromDisplay, insertAt, jerusalemInstant, localesOffered, recipientsBucket, scheduleTimes, toDisplay, unreadBadge } from '../messageRules';
 
 const labels: Record<MessageVariable, string> = {
   clientName: 'اسم العميل',
@@ -72,5 +72,14 @@ describe('counts for the send', () => {
     expect(channelsKey(list)).toBe('app_push_email');
     expect(channelsKey([recipient(['app'])])).toBe('app');
     expect(channelCounts(list)).toEqual({ app: 3, push: 2, email: 1 });
+  });
+});
+
+describe('unreadBadge (MUT-1818)', () => {
+  it('shows nothing at 0, the number up to 99 and 99+ beyond', () => {
+    expect(unreadBadge(0)).toBeNull();
+    expect(unreadBadge(3)).toBe('3');
+    expect(unreadBadge(99)).toBe('99');
+    expect(unreadBadge(100)).toBe('99+');
   });
 });

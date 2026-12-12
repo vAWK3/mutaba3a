@@ -99,9 +99,9 @@ features:
     expect:
       - Signed in straight away on Home, with no review
   - id: webmail-starter
-    title: A webmail signup opens at once on Starter, with no review and no trial, in English and Arabic
+    title: A webmail signup opens at once on the 30-day trial, with no review, in English and Arabic
     tier: core
-    tickets: [MUT-737, TD-371]
+    tickets: [MUT-737, TD-371, MUT-1721]
     paths:
       - server/src/email/domains/**
       - src/hosted/pages/auth/UnderReviewNotice.tsx
@@ -111,8 +111,8 @@ features:
       - On a new browser, sign in with the new password
       - Again in Arabic
     expect:
-      - Signed in straight away on Home, with no review and no trial step
-      - Billing says "You're on Starter, free"
+      - Signed in straight away on Home, with no review; the free-trial step closes
+      - Billing shows the days left in the free trial
       - Home again
       - The same in Arabic
 

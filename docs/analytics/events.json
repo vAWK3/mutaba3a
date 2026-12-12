@@ -1,11 +1,11 @@
 {
-  "version": "2.114.0",
+  "version": "2.137.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
       "type": "enum",
       "values": ["landing", "portal", "ios", "android"],
-      "description": "Where the event came from. Sent on every event, $pageview included. The local web app, desktop and the server never send events (ADR-024, ADR-090)."
+      "description": "Where the event came from. Sent on every event, $pageview included. The local web app and desktop never send events (ADR-024, ADR-090). The API's own events are under `serverEvents`; they carry no surface."
     },
     "app_version": {
       "type": "semver",
@@ -104,7 +104,26 @@
         "currency": { "type": "currency", "description": "The expense's currency code. Never the amount." },
         "source": { "type": "enum", "values": ["email", "upload"], "description": "MUT-1080 (2.40.0): only when the expense was filed by approving a receipt in review: email = the receipt came by a forwarded email, upload = a photo or file. The portal sends it today; the phone follows in the Flutter copy." },
         "edited": { "type": "boolean", "description": "MUT-1080: only with source. True when the person changed a field the receipt had read before approving; filling a field it had not read is not an edit." },
-        "hours_to_approval": { "type": "integer", "description": "MUT-1080: only with source = email. Whole hours from the email's arrival to the approval; never a date." }
+        "hours_to_approval": { "type": "integer", "description": "MUT-1080: only with source = email. Whole hours from the email's arrival to the approval; never a date." },
+        "payee_source": { "type": "enum", "values": ["suggestion", "picked", "typed", "none"], "description": "MUT-1029 (2.115.0, ADR-525): where the expense's vendor came from (named payee_source because `vendor` is a banned property token; the plan's vendor_source): suggestion = a suggested vendor was accepted (chip or ghost), picked = chosen from the typeahead list or picker, typed = typed text saved as the vendor, none = no vendor. Never the vendor's name." }
+      }
+    },
+    "suggestion_shown": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1029 (2.115.0, epic MUT-1027, ADR-525): vendor suggestions were shown for an empty Vendor field (portal chips, phone ghost), once per form open. Never a vendor name, an amount or a category name.",
+      "properties": {
+        "place": { "type": "enum", "values": ["details_sheet", "expense_form", "expense_drawer"], "description": "Where: the phone's Details sheet after Capture, the phone's edit sheet (or iPad form), or the portal's Record expense drawer." },
+        "count": { "type": "integer", "description": "How many suggestions were shown (the phone's ghost is 1)." },
+        "mode": { "type": "enum", "values": ["ranked", "recent"], "description": "ranked = the list was ranked for the entry (GET /v1/vendors `ranking: context`), recent = the plain most-recently-used list." }
+      }
+    },
+    "suggestion_accepted": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1029 (2.115.0, epic MUT-1027): a vendor suggestion was accepted with one tap. Never a vendor name, an amount or a category name.",
+      "properties": {
+        "place": { "type": "enum", "values": ["details_sheet", "expense_form", "expense_drawer"], "description": "Where, as in suggestion_shown." },
+        "rank": { "type": "integer", "description": "The accepted suggestion's position, 1 for the first." },
+        "field": { "type": "enum", "values": ["vendor", "category", "amount"], "description": "What was accepted: the vendor (with whatever it filled), or a category or amount suggested on its own." }
       }
     },
     "payment_recorded": {
@@ -112,6 +131,70 @@
       "description": "A payment received was saved. Phone: on the local save. Portal: when the server confirms Record payment.",
       "properties": {
         "currency": { "type": "currency", "description": "The payment's currency code. Never the amount." }
+      }
+    },
+    "supplier_credit_suggested": {
+      "emitters": ["portal"],
+      "description": "MUT-1809 (epic MUT-1402, contract 2.125.0): suggestions were shown for a supplier credit note, once per open. Counts and closed lists only; never an amount, a supplier or a number.",
+      "properties": {
+        "match": {
+          "type": "enum",
+          "values": ["reference", "supplier_amount", "none"],
+          "description": "How the best suggestion was found: the number the credit note names, the same supplier and an amount that fits, or no suggestion."
+        },
+        "candidates": { "type": "integer", "description": "How many suggestions the drawer lists (0 to 3)." },
+        "place": { "type": "enum", "values": ["review", "bill"], "description": "Where they were shown: the To review drawer, or a bill's Apply credit pane." }
+      }
+    },
+    "supplier_credit_applied": {
+      "emitters": ["portal"],
+      "description": "MUT-1809 (contract 2.125.0): a supplier credit was set against a bill or an expense, once the server confirmed it. Never an amount or a name.",
+      "properties": {
+        "match": {
+          "type": "enum",
+          "values": ["reference", "supplier_amount", "picked"],
+          "description": "How the target was found: its number is the one the credit note names, a same-supplier suggestion, or the person's own pick."
+        },
+        "target": { "type": "enum", "values": ["bill", "expense"], "description": "What it was set against." },
+        "place": { "type": "enum", "values": ["review", "bill"], "description": "Where it was applied: the To review drawer, or the bill's Apply credit pane." },
+        "currency": { "type": "currency", "description": "The credit's currency code. Never the amount." },
+        "partial": { "type": "boolean", "description": "true when part of the credit is left on the supplier." },
+        "settled": { "type": "boolean", "description": "true when the bill now has nothing left to pay (always false for an expense)." }
+      }
+    },
+    "credit_note_kept": {
+      "emitters": ["portal"],
+      "description": "MUT-1809 (contract 2.125.0): a credit note was kept as credit on its supplier, applied to nothing. Never an amount or a name.",
+      "properties": {
+        "source": {
+          "type": "enum",
+          "values": ["scan", "upload", "email", "share", "pos", "statement", "claude", "capture"],
+          "description": "Where the credit note came from."
+        },
+        "currency": { "type": "currency", "description": "The credit's currency code." },
+        "had_suggestions": { "type": "boolean", "description": "true when the drawer listed at least one suggestion." },
+        "partial": { "type": "boolean", "description": "MUT-1826: true when part of the credit had already been applied (the note waited in To review with what was left)." }
+      }
+    },
+    "supplier_credit_unapplied": {
+      "emitters": ["portal"],
+      "description": "MUT-1809 (contract 2.125.0): an applied credit was undone, once the server confirmed it.",
+      "properties": {
+        "via": { "type": "enum", "values": ["toast", "line"], "description": "The Undo on the toast right after, or Remove on the credit's line later." },
+        "target": { "type": "enum", "values": ["bill", "expense"], "description": "What it had been set against." },
+        "age_days_bucket": { "type": "enum", "values": ["today", "this_week", "this_month", "older"], "description": "How old the credit note was when undone, by its date: today, 1 to 6 days, 7 to 29, 30 or more." }
+      }
+    },
+    "supplier_credit_refused": {
+      "emitters": ["portal"],
+      "description": "MUT-1809 (contract 2.125.0): the server refused to apply a supplier credit.",
+      "properties": {
+        "reason": {
+          "type": "enum",
+          "values": ["over_outstanding", "currency", "already_applied", "bill_gone", "vendor", "closed_month"],
+          "description": "Why: more than is left, another currency, nothing left on the credit (or changed meanwhile), the bill or expense is gone, another supplier's, or a closed month."
+        },
+        "place": { "type": "enum", "values": ["review", "bill"], "description": "Where it was tried." }
       }
     },
     "bill_payment_recorded": {
@@ -329,7 +412,7 @@
       "description": "MUT-1473 (epic MUT-1402, contract 2.54.0): a card or bank account was added by its last 4 digits. Never the digits or the name.",
       "properties": {
         "kind": { "type": "enum", "values": ["card", "bank"], "description": "The kind added." },
-        "source": { "type": "enum", "values": ["inline", "statement"], "description": "inline = from the account line in a form; statement = from a statement's suggestion." }
+        "source": { "type": "enum", "values": ["inline", "statement", "cheque"], "description": "inline = from the account line in a form; statement = from a statement's suggestion; cheque = the bank account a cheque the business paid with is drawn on, added on save (MUT-1827)." }
       }
     },
     "payment_account_picked": {
@@ -448,9 +531,9 @@
     },
     "nav_bar_opened": {
       "emitters": ["ios", "android"],
-      "description": "MUT-1441: the person tapped Income, Expenses or Customers on the phone's Capture bar. The keypad slot is Capture itself and counts nothing.",
+      "description": "MUT-1441: the person tapped Income, Expenses or Customers on the phone's Capture bar. The keypad slot is Capture itself and counts nothing. MUT-1819 (contract 2.128.0): Messages joins every bar and an accountant's bar has Clients; Customers moved into More (`more_item_opened`), so older apps still send `customers` and newer ones never do.",
       "properties": {
-        "destination": { "type": "enum", "values": ["income", "expenses", "customers"], "description": "Which bar item was tapped." },
+        "destination": { "type": "enum", "values": ["income", "expenses", "customers", "clients", "messages"], "description": "Which bar item was tapped. `clients` (MUT-1819) is Client books on an accountant's bar; `messages` is the Messages item every bar has." },
         "profile_kind": { "type": "enum", "values": ["personal", "business", "firm", "signed_out"], "description": "MUT-1537 (contract 2.60.0): the kind of Capture's recording profile when the bar item was tapped; signed_out when nobody is signed in. Additive: `destination` keeps its values." }
       }
     },
@@ -458,7 +541,7 @@
       "emitters": ["ios", "android"],
       "description": "MUT-1537 (epic MUT-1530, contract 2.60.0): the person changed the profile of a browsing page with its profile chip. Never sent when the page starts on Capture's profile by itself. Never a profile name or id.",
       "properties": {
-        "page": { "type": "enum", "values": ["income", "expenses", "customers", "entries"], "description": "The page whose profile changed: Income, Expenses, Customers or the entries sheet." },
+        "page": { "type": "enum", "values": ["income", "expenses", "customers", "entries", "messages"], "description": "The page whose profile changed: Income, Expenses, Customers, the entries sheet or Messages (MUT-1819, contract 2.128.0)." },
         "profile_kind": { "type": "enum", "values": ["personal", "business", "firm", "signed_out"], "description": "The kind of the profile the page changed to." }
       }
     },
@@ -589,6 +672,13 @@
         "source": { "type": "enum", "values": ["settings", "email"], "description": "settings = the switch under Notifications or Settings; email = the link in the email." }
       }
     },
+    "accountant_messages_pill_tapped": {
+      "emitters": ["portal"],
+      "description": "MUT-1818 (epic MUT-1403, contract 2.128.0): the accountant tapped Messages in the desk's pill. Never a count, a name or a client.",
+      "properties": {
+        "unread": { "type": "boolean", "description": "true when at least one conversation was unread (the pill showed a count)." }
+      }
+    },
     "vat_summary_opened": {
       "emitters": ["portal"],
       "description": "MUT-313: an owner or bookkeeper opened Firm › VAT. Never the period, the figures or the firm."
@@ -646,7 +736,15 @@
       "description": "MUT-1695 (contract 2.99.0, epic MUT-1101): a document was issued and the server accepted it. Once per document. Never the number, the client, an amount or a date.",
       "properties": {
         "doc_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt", "receipt", "credit_note", "payment_request"], "description": "The document's type." },
-        "allocation": { "type": "enum", "values": ["api", "manual", "none"], "description": "Where its allocation number came from: api = MTB3A requested it, manual = the business entered it, none = the document took none." }
+        "allocation": { "type": "enum", "values": ["api", "manual", "none"], "description": "Where its allocation number came from: api = MTB3A requested it, manual = the business entered it, none = the document took none." },
+        "payment_lines": { "type": "enum", "values": ["one", "two_to_three", "four_plus"], "description": "MUT-1481 (contract 2.129.0): an invoice-receipt or receipt: how many payment lines it was paid in, as a bucket (1, 2–3, 4 or more). Absent on other types." },
+        "paid_cash": { "type": "boolean", "description": "MUT-1481 (contract 2.129.0): an invoice-receipt or receipt: a line was paid in cash. Absent on other types. (The plan's `methods` list, as one boolean per method: the contract has no list type.)" },
+        "paid_bank": { "type": "boolean", "description": "MUT-1481 (contract 2.129.0): a line was a bank transfer. Absent on other types." },
+        "paid_card": { "type": "boolean", "description": "MUT-1481 (contract 2.129.0): a line was paid by card. Absent on other types." },
+        "paid_cheque": { "type": "boolean", "description": "MUT-1481 (contract 2.129.0): a line was a cheque. Absent on other types." },
+        "paid_other": { "type": "boolean", "description": "MUT-1481 (contract 2.129.0): a line was another way (e.g. Bit). Absent on other types." },
+        "cash_change": { "type": "boolean", "description": "MUT-1481 (contract 2.129.0): a cash line carried what was tendered and change was given. Absent on other types." },
+        "cash_limit_warned": { "type": "boolean", "description": "MUT-1481 (contract 2.129.0): the issue answered the CASH_OVER_LIMIT warning (it went through). Absent on other types." }
       }
     },
     "document_issue_refused": {
@@ -1087,7 +1185,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1226 / MUT-1225 (epic MUT-1222, ADR-441, ADR-443): a moment from the arbiter was fully on screen for 1 second. Once per showing; a moment closed sooner is not counted. Counts which moment, never who or what was behind it.",
       "properties": {
-        "moment": { "type": "enum", "values": ["gate_update_forced", "gate_terms", "gate_closing", "gate_app_lock_unlock", "consent_usage_analytics", "consent_notifications_desk", "ask_notifications", "ask_rhythm", "ask_daily_checkin", "gate_update_soft", "notice_plan_limit", "service_backoff_line", "service_get_started", "push_daily_checkin", "push_reminder", "accountant_message", "push_accountant_message", "celebration_milestone", "celebration_streak", "celebration_pilot_milestone", "tip_scan", "tip_bank_texts", "tip_portal", "ask_app_lock", "ask_passkey", "ask_second_way_in", "tip_issue_offer", "tip_voice", "tip_widgets", "tip_malafat", "tip_co_owners", "tip_tax_authority", "tip_claude", "tip_invoicing", "ask_invite_accountant", "ask_business_type", "notice_trial", "notice_pilot_recap", "notice_pilot_starter"], "description": "The catalog id (server/src/moments/catalog.json) with its dots as underscores." },
+        "moment": { "type": "enum", "values": ["gate_update_forced", "gate_terms", "gate_closing", "gate_app_lock_unlock", "consent_usage_analytics", "consent_notifications_desk", "ask_notifications", "ask_rhythm", "ask_daily_checkin", "gate_update_soft", "notice_plan_limit", "service_backoff_line", "service_get_started", "push_daily_checkin", "push_reminder", "accountant_message", "push_accountant_message", "push_receipts_ready", "push_accountant_accepted", "push_receipts_asked", "push_period_ready", "celebration_milestone", "celebration_streak", "celebration_pilot_milestone", "tip_scan", "tip_bank_texts", "tip_portal", "ask_app_lock", "ask_passkey", "ask_second_way_in", "tip_issue_offer", "tip_voice", "tip_widgets", "tip_malafat", "tip_co_owners", "tip_tax_authority", "tip_claude", "tip_invoicing", "ask_invite_accountant", "ask_business_type", "notice_trial", "notice_pilot_recap", "notice_pilot_starter"], "description": "The catalog id (server/src/moments/catalog.json) with its dots as underscores." },
         "moment_class": { "type": "enum", "values": ["required", "consent", "service", "accountant", "celebration", "discovery", "commercial"], "description": "The moment's class." },
         "channel": { "type": "enum", "values": ["phone", "portal"], "description": "Where it was shown: the phone app or the portal (the shared surface says which app)." },
         "slot": { "type": "enum", "values": ["after_save", "idle", "launch"], "description": "The slot the client asked in." }
@@ -1097,7 +1195,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1226 / MUT-1225 (epic MUT-1222, ADR-443): the person answered a moment (the same answer the ledger records). A consent moment's Share is accept and Don't share is stop.",
       "properties": {
-        "moment": { "type": "enum", "values": ["gate_update_forced", "gate_terms", "gate_closing", "gate_app_lock_unlock", "consent_usage_analytics", "consent_notifications_desk", "ask_notifications", "ask_rhythm", "ask_daily_checkin", "gate_update_soft", "notice_plan_limit", "service_backoff_line", "service_get_started", "push_daily_checkin", "push_reminder", "accountant_message", "push_accountant_message", "celebration_milestone", "celebration_streak", "celebration_pilot_milestone", "tip_scan", "tip_bank_texts", "tip_portal", "ask_app_lock", "ask_passkey", "ask_second_way_in", "tip_issue_offer", "tip_voice", "tip_widgets", "tip_malafat", "tip_co_owners", "tip_tax_authority", "tip_claude", "tip_invoicing", "ask_invite_accountant", "ask_business_type", "notice_trial", "notice_pilot_recap", "notice_pilot_starter"], "description": "The catalog id with its dots as underscores." },
+        "moment": { "type": "enum", "values": ["gate_update_forced", "gate_terms", "gate_closing", "gate_app_lock_unlock", "consent_usage_analytics", "consent_notifications_desk", "ask_notifications", "ask_rhythm", "ask_daily_checkin", "gate_update_soft", "notice_plan_limit", "service_backoff_line", "service_get_started", "push_daily_checkin", "push_reminder", "accountant_message", "push_accountant_message", "push_receipts_ready", "push_accountant_accepted", "push_receipts_asked", "push_period_ready", "celebration_milestone", "celebration_streak", "celebration_pilot_milestone", "tip_scan", "tip_bank_texts", "tip_portal", "ask_app_lock", "ask_passkey", "ask_second_way_in", "tip_issue_offer", "tip_voice", "tip_widgets", "tip_malafat", "tip_co_owners", "tip_tax_authority", "tip_claude", "tip_invoicing", "ask_invite_accountant", "ask_business_type", "notice_trial", "notice_pilot_recap", "notice_pilot_starter"], "description": "The catalog id with its dots as underscores." },
         "answer": { "type": "enum", "values": ["later", "accept", "stop", "keep", "fewer", "turn_off", "ignored", "fewer_like_this", "undo"], "description": "The ledger's answer: the server's MomentEventInput answer list." }
       }
     },
@@ -1116,10 +1214,11 @@
       "properties": {
         "added_expense": { "type": "integer", "description": "Rows added as expenses." },
         "added_income": { "type": "integer", "description": "Rows added as income." },
-        "linked": { "type": "integer", "description": "Rows matched to an expense already there." },
+        "linked": { "type": "integer", "description": "Rows matched to an expense already there, or (MUT-1831) to a To-review receipt approved as their expense." },
+        "linked_receipts": { "type": "integer", "description": "MUT-1831: of linked, the rows whose To-review receipt was approved as their expense. Absent when none." },
         "skipped": { "type": "integer", "description": "Rows skipped, duplicates included." },
         "duplicates": { "type": "integer", "description": "Rows skipped because an earlier statement already took them." },
-        "profiles": { "type": "integer", "description": "MUT-1358: how many profiles the rows went to, when any went to a profile other than the one the statement was uploaded in. Absent otherwise (portal only until the phone follows, MUT-1360)." }
+        "profiles": { "type": "integer", "description": "MUT-1358: how many profiles the rows went to, when any went to a profile other than the one the statement was uploaded in. Absent otherwise." }
       }
     },
     "statement_confirm_undone": {
@@ -1127,7 +1226,7 @@
       "description": "MUT-1135: the person undid a statement's Confirm (it went through: nothing it made had been touched)."
     },
     "statement_rows_moved": {
-      "emitters": ["portal"],
+      "emitters": ["portal", "ios", "android"],
       "description": "MUT-1358 (epic MUT-1369): the person sent statement rows to another of their profiles in the review (one row, a selection, or the suggested profile). Counts only; never a profile name, a vendor or an amount.",
       "properties": {
         "rows": { "type": "integer", "description": "Rows moved by this action." },
@@ -1305,7 +1404,8 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1060 (epic MUT-1055): the person asked for a books check (the server answered 201 or 202). Runs after a batch are the server's and send nothing.",
       "properties": {
-        "trigger": { "type": "enum", "values": ["on_demand", "month_close"], "description": "on_demand: Check now; month_close: from the month close (MUT-971)." }
+        "trigger": { "type": "enum", "values": ["on_demand", "month_close"], "description": "on_demand: Check now; month_close: from the month close (MUT-971)." },
+        "outcome": { "type": "enum", "values": ["done", "failed", "offline", "timeout"], "description": "MUT-1789 (2.123.0, phone only): how the check ended, sent once when it does: done = the run finished, failed = the run ended FAILED or the request was refused, offline = no connection or the server unreachable, timeout = the phone stopped waiting while the run was still going. Absent from the portal and from older phones." }
       }
     },
     "books_check_report_opened": {
@@ -1345,8 +1445,8 @@
       }
     },
     "books_check_window_changed": {
-      "emitters": ["portal"],
-      "description": "MUT-1654 (epic MUT-1650, contract 2.92.0): a person chose another period on the Books check (the server answered 200). Home's count and the reminder always read the default, M3. The phone adds it with its own picker.",
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1654 (epic MUT-1650, contract 2.92.0), phone from MUT-1665 (2.116.0): a person chose another period on the Books check (the server answered 200). Home's count and the reminder always read the default, M3.",
       "properties": {
         "window": { "type": "enum", "values": ["month", "m3", "m12"], "description": "The period chosen: this month, the last 3 months, the last 12 months." }
       }
@@ -1497,7 +1597,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1657 (epic MUT-1404, contract 2.90.0; used by MUT-1660/MUT-1661): a row of the ✦ More menu or sheet was opened. Once per tap. Never a name or an id.",
       "properties": {
-        "item": { "type": "enum", "values": ["client_books", "reports", "exchange", "groups"], "description": "Which row." }
+        "item": { "type": "enum", "values": ["client_books", "reports", "exchange", "groups", "customers", "income"], "description": "Which row. `customers` and `income` (MUT-1819, contract 2.128.0) are the rows the bar gave up: Customers on a business or firm bar, Income on an accountant's." }
       }
     },
     "setting_info_opened": {
@@ -1611,7 +1711,7 @@
       "description": "MUT-1489 (contract 2.65.0): a To review row was opened in its own review.",
       "properties": {
         "source": { "type": "enum", "values": ["scan", "upload", "email", "share", "pos", "statement", "claude", "capture"], "description": "Where the item came from." },
-        "kind": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "invoice_copy", "cheque", "statement", "batch", "entry", "unknown"], "description": "What the item is." }
+        "kind": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "credit_note", "invoice_copy", "cheque", "statement", "batch", "entry", "unknown"], "description": "What the item is." }
       }
     },
     "review_item_confirmed": {
@@ -1619,7 +1719,7 @@
       "description": "MUT-1489 (contract 2.65.0): a To review item was confirmed into the books, one by one or in bulk.",
       "properties": {
         "source": { "type": "enum", "values": ["scan", "upload", "email", "share", "pos", "statement", "claude", "capture"], "description": "Where the item came from." },
-        "kind": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "invoice_copy", "cheque", "statement", "batch", "entry", "unknown"], "description": "What the item was when confirmed." },
+        "kind": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "credit_note", "invoice_copy", "cheque", "statement", "batch", "entry", "unknown"], "description": "What the item was when confirmed." },
         "direction": { "type": "enum", "values": ["in", "out"], "description": "Money in or money out." },
         "changed_kind": { "type": "boolean", "description": "True when the person changed what the item is before confirming." },
         "changed_direction": { "type": "boolean", "description": "True when the person changed its direction before confirming." },
@@ -1630,8 +1730,8 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1489 (contract 2.65.0): a To review item was moved to another kind, direction or profile without uploading it again.",
       "properties": {
-        "from_kind": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "invoice_copy", "cheque", "entry", "unknown"], "description": "What it was." },
-        "to_kind": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "invoice_copy", "cheque", "entry", "unknown"], "description": "What it became." },
+        "from_kind": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "credit_note", "invoice_copy", "cheque", "entry", "unknown"], "description": "What it was." },
+        "to_kind": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "credit_note", "invoice_copy", "cheque", "entry", "unknown"], "description": "What it became." },
         "changed_profile": { "type": "boolean", "description": "True when it also moved to another profile." }
       }
     },
@@ -1705,10 +1805,14 @@
       "description": "MUT-1443 (ADR-493): one or more cheques saved with their money (one event per save; a bundle is one). Never a number, bank, branch, account, name or amount.",
       "properties": {
         "direction": { "type": "enum", "values": ["received", "issued"], "description": "A cheque handed to the business, or one it paid with." },
-        "source": { "type": "enum", "values": ["scan", "manual"], "description": "Read from a photo (MUT-1478) or typed." },
+        "source": { "type": "enum", "values": ["scan", "manual", "email"], "description": "Read from a photo (MUT-1478), typed, or confirmed from a cheque that arrived by email (MUT-1483, contract 2.125.0)." },
         "count": { "type": "integer", "description": "How many cheques this save recorded: 1, or a bundle's size." },
         "post_dated": { "type": "boolean", "description": "Whether any of them is dated after the day it was handed over." },
-        "place": { "type": "enum", "values": ["income", "owed", "bundle", "bill_payment", "expense", "issue", "cheques"], "description": "Where it was recorded (the shared `surface` says which app)." }
+        "place": { "type": "enum", "values": ["income", "owed", "bundle", "bill_payment", "expense", "issue", "cheques"], "description": "Where it was recorded (the shared `surface` says which app)." },
+        "on": { "type": "enum", "values": ["bill_payment", "expense"], "description": "MUT-1623: an issued cheque's money: a bill payment (one or several cheques for bills) or an expense paid directly. Absent on a received cheque." },
+        "read_differed": { "type": "boolean", "description": "MUT-1623: the amount read from the photo differed from what was left to pay and the person kept or changed it. Never the amounts." },
+        "other_bank": { "type": "boolean", "description": "MUT-1825 (contract 2.130.0): any cheque of the save carries a typed bank name (a bank outside the Israeli list). Never the name." },
+        "pays_owed": { "type": "boolean", "description": "MUT-1825 (contract 2.130.0): the save applied the Owed the photo's reading suggested." }
       }
     },
     "cheque_read": {
@@ -1716,7 +1820,24 @@
       "description": "MUT-1443/MUT-1478: a cheque photo was read and the person confirmed it. Counts only, never a value.",
       "properties": {
         "fields_read": { "type": "integer", "description": "How many of the cheque's fields the reading filled." },
-        "fields_edited": { "type": "integer", "description": "How many of those the person changed before saving." }
+        "fields_edited": { "type": "integer", "description": "How many of those the person changed before saving." },
+        "not_a_cheque": { "type": "boolean", "description": "MUT-1623: the photo was not a cheque and was offered back as the receipt." },
+        "direction": { "type": "enum", "values": ["received", "issued"], "description": "MUT-1623: which way the reading sorted it (issued: the business's own cheque)." }
+      }
+    },
+    "cheque_own_recorded": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1827: the business's own cheque, found on a received-cheque read, was recorded as a payment instead (the card's Record as a payment, then What does it pay?). Which target the person chose; never a value.",
+      "properties": {
+        "target": { "type": "enum", "values": ["bill", "expense"], "description": "An open bill of the payee, or An expense." }
+      }
+    },
+    "cheque_details_added": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1827: Add cheque details saved a cheque on an older CHEQUE payment or expense. Never a value.",
+      "properties": {
+        "on": { "type": "enum", "values": ["bill_payment", "expense"], "description": "Which money the cheque was added to." },
+        "source": { "type": "enum", "values": ["scan", "manual"], "description": "Read from a photo or typed." }
       }
     },
     "cheque_state_changed": {
@@ -1724,7 +1845,8 @@
       "description": "MUT-1443: a cheque was deposited, cleared, bounced or returned, or a bounce or return undone.",
       "properties": {
         "direction": { "type": "enum", "values": ["received", "issued"], "description": "A cheque handed to the business, or one it paid with." },
-        "to": { "type": "enum", "values": ["deposited", "cleared", "bounced", "returned", "in_hand", "issued"], "description": "The state it moved to (in_hand or issued after an undo)." }
+        "to": { "type": "enum", "values": ["deposited", "cleared", "bounced", "returned", "in_hand", "issued"], "description": "The state it moved to (in_hand or issued after an undo)." },
+        "undo": { "type": "boolean", "description": "MUT-1825 (contract 2.130.0): the change was an undo of an earlier one (deposit, clear, bounce or return); sent on every undo." }
       }
     },
     "cheques_to_clear_opened": {
@@ -1739,8 +1861,8 @@
       "emitters": ["portal"],
       "description": "MUT-1421 (epic MUT-1402, contract 2.75.0): a person corrected what kind of document a To-review receipt is (the chip's menu). Kinds only; never an amount, a name or file text.",
       "properties": {
-        "from": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "tax_invoice_receipt", "card_slip", "other"], "description": "The kind the reader (or an earlier answer) said." },
-        "to": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "tax_invoice_receipt", "card_slip", "other"], "description": "The kind the person chose." }
+        "from": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "tax_invoice_receipt", "card_slip", "credit_note", "other"], "description": "The kind the reader (or an earlier answer) said." },
+        "to": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "tax_invoice_receipt", "card_slip", "credit_note", "other"], "description": "The kind the person chose." }
       }
     },
     "needs_receipt_month_waived": {
@@ -1762,6 +1884,21 @@
       "description": "MUT-1651 (epic MUT-1650, contract 2.87.0): a person opened the Without receipt drawer (expenses) or the Without document drawer (income). No amount, currency or category.",
       "properties": {
         "direction": { "type": "enum", "values": ["expense", "income"], "description": "Which bucket: Without receipt on Expenses, Without document on Income." }
+      }
+    },
+    "receivable_written_off": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1662 (epic MUT-1401, contract 2.133.0): a person confirmed Won't be paid on an owed item (the server answered 200). Once per write-off. Never an amount, a client, a reason or an invoice number.",
+      "properties": {
+        "has_tax_invoice": { "type": "boolean", "description": "true when a tax invoice was already issued for it (the write-off is recorded only; no credit note)." },
+        "partial": { "type": "boolean", "description": "true when part of it was already paid or credited, so only the unpaid rest was written off." }
+      }
+    },
+    "receivable_write_off_undone": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1662 (contract 2.133.0): written-off money became owed again because the person tapped Undo (the toast or the Written off drawer). Once per undo.",
+      "properties": {
+        "source": { "type": "enum", "values": ["undo"], "description": "How it came back: the Undo on the toast or in the Written off drawer. A payment that reopens it is the server event receivable_write_off_reopened." }
       }
     },
     "allocation_manual_entered": {
@@ -2003,14 +2140,50 @@
       "properties": {
         "place": { "type": "enum", "values": ["chip", "profile", "list"], "description": "Where: chip = the profile chip's sheet; profile = the profile's Accountant section; list = the profile's conversations list (two or more accountants)." }
       }
+    },
+    "welcome_mail_step_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-1806 (epic MUT-466, contract 2.120.0): a step link of the welcome mail (MUT-469) was opened: the portal's /start/<step>?from=welcome, once per landing, after sign-in. Never an id or a profile.",
+      "properties": {
+        "step": { "type": "enum", "values": ["client", "income", "owed"], "description": "Which step: add a client, record income, see what is owed." }
+      }
     }
   },
   "serverEvents": {
+    "agent_access_switched": {
+      "description": "MUT-1158 (epic MUT-432, contract 2.136.0): the person turned their own Claude switch on or off (PUT /v1/me/agent-access), once per call from the portal or the phone. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile; never an agent's name, a client or an id.",
+      "properties": {
+        "on": { "type": "boolean", "description": "The switch after the call." },
+        "agents_disconnected": { "type": "integer", "description": "Connected agents the call disconnected: 0 when turning on, when it was already off or when none was connected." }
+      }
+    },
+    "receivable_write_off_reopened": {
+      "description": "MUT-1662 (epic MUT-1401, ADR-537, contract 2.135.0): a payment recorded on a written-off owed item took back what it pays, once per reopened item. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile; never an amount, a client or an id.",
+      "properties": {
+        "path": { "type": "enum", "values": ["single", "lump_sum", "apply"], "description": "How the payment arrived: the single settle, one payment for several entries, or received money applied to entries." }
+      }
+    },
+    "cheque_filed": {
+      "description": "MUT-1483 (epic MUT-1401, contract 2.125.0): a document that arrived by email was read as a cheque and filed by its direction, once per cheque, while CHEQUES is on. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile; never a number, a bank, an account, a name or an amount.",
+      "properties": {
+        "direction": { "type": "enum", "values": ["received", "issued", "unsorted"], "description": "Where it was filed: received (To confirm), issued (the Out side) or unsorted (the person chooses In or Out)." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
     "receipt_ai_read": {
       "description": "MUT-1009 / MUT-1018, documented here by MUT-1695 (contract 2.99.0): the API's one PostHog event, sent only from a production API (ADR-236; anywhere else it is a log line). One per AI read of a receipt that reached an end. No person profile, and no surface, locale or app_version: it is not an app event. It also carries `reason` (the short code of a skipped, failed or retried read: cap, not_opted_in, timeout and so on), `model` (the last model id that answered) and `recheck` (the second look's outcome): codes the API picks from its own lists, never a word or an amount from the receipt.",
       "properties": {
         "outcome": { "type": "enum", "values": ["done", "skipped", "failed", "retry"], "description": "How the read ended." },
         "filled_count": { "type": "integer", "description": "How many suggestion fields the AI wrote." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "statement_ai_read": {
+      "description": "MUT-1361 (epic MUT-1369, ADR-536, contract 2.132.0; the same version adds ios and android to statement_rows_moved for MUT-1360): one per statement read whose AI step ran or was skipped by its gate, sent only from a production API (ADR-236; anywhere else it is a log line, as receipt_ai_read). No person profile, no surface, locale or app_version. `reason` is a code from the API's own list (not_opted_in, cap, no_rows, timeout, invalid and so on), `model` the model id; never statement text, a vendor, an amount or an id.",
+      "properties": {
+        "outcome": { "type": "enum", "values": ["done", "skipped", "failed"], "description": "How the step ended. done is one AI read counted." },
+        "rows_sent": { "type": "integer", "description": "How many rows went to the model (0 when skipped)." },
+        "filled_count": { "type": "integer", "description": "How many fields the answer filled, over all rows: a clean name, a known vendor, a category, a link." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },
@@ -2037,6 +2210,21 @@
         "plan": { "type": "enum", "values": ["business"], "description": "The plan the trial gives." },
         "days": { "type": "integer", "description": "The trial's length in days (30)." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "welcome_mail_sent": {
+      "description": "MUT-469 (epic MUT-466, contract 2.119.0): the API sent the welcome mail, once per account (the send-log key `welcome:<userId>`), while WELCOME_MAIL is on. variant signup = after a verified sign-up's first password; approved = after a signup review was approved. Sent only from a production API (ADR-236; anywhere else it is a log line, like the API's other events). No person profile, no surface; never an address, a name or an id.",
+      "properties": {
+        "variant": { "type": "enum", "values": ["signup", "approved"], "description": "Which welcome: after a verified sign-up's first password, or after a review was approved." },
+        "locale": { "type": "enum", "values": ["ar", "en", "he"], "description": "The mail's language." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "earlier_mail_sent": {
+      "description": "MUT-1852 (epic MUT-466, contract 2.137.0): the one-time script mailed an account that existed before the welcome mail (npm run mail:earlier-accounts -- --apply), once per account (send-log key `earlier:<audience>:<userId>`). audience setup = never signed in, a fresh setup link; welcome = signed in, the welcome and one feature. A log line from the operator's script, like the API's other server events; no person profile, no surface; never an address, a name or an id.",
+      "properties": {
+        "audience": { "type": "enum", "values": ["setup", "welcome"], "description": "setup = never signed in (a fresh setup link); welcome = signed in at least once (the welcome and one feature)." },
+        "locale": { "type": "enum", "values": ["ar", "en", "he"], "description": "The mail's language." }
       }
     },
     "client_alert_routed": {
@@ -2106,6 +2294,14 @@
       "description": "MUT-1727 (contract 2.113.0): one period of a client's fee was posted as owed income on the office's books, seen when the office reads the fee or its billing (a charge another read posted first is not counted). Sent only from a production API (ADR-236). Never an amount, a name or an id.",
       "properties": {
         "cadence": { "type": "enum", "values": ["monthly", "bimonthly", "yearly"], "description": "How often the fee is charged." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "card_trial_mail_sent": {
+      "description": "MUT-1356 (epic MUT-466, ADR-528, contract 2.121.0): the API mailed a card trial's reminder or the mail after its first charge, once per subscription and stage. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile, no surface or app_version; never an address, an amount or an id.",
+      "properties": {
+        "stage": { "type": "enum", "values": ["seven_days", "three_days", "last_day", "charged"], "description": "Which mail: 7 or 3 days before the trial's last day, on the last day, or after the first charge." },
+        "locale": { "type": "enum", "values": ["ar", "en", "he"], "description": "The mail's language (the person's, Arabic by default)." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },

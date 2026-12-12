@@ -26,6 +26,8 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const OWN_VALUE_FILES = new Set([
   // MUT-1455: the web guide tells people the address to open (guides have no host placeholder); change it with config/hosts.json
   'src/content/guides/use-mtb3a-on-the-web.json',
+  // MUT-1244: the support assistant's generated copy of that guide (`npm run guides:sync`), so it carries the same address
+  'server/src/support/ai/guides.generated.ts',
   'public/.well-known/oauth-client.json',
   'src/services/oauth/oauth-client.ts',
 ]);

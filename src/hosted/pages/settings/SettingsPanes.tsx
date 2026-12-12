@@ -6,6 +6,7 @@ import { useTp } from '../../../lib/i18n/plural';
 import { APP_VERSION } from '../../../lib/appVersion';
 import { api, type HostedProfile, type Schemas } from '../../api/client';
 import { AppDownloadRows } from '../../components/AppDownloadRows';
+import { ConnectClaudeRowSub } from '../../components/ConnectClaudeDrawer';
 import { Wordmark } from '../../components/Brand';
 import { MalafatRows } from '../../components/MalafatPortal';
 import { ReceiptAiSwitchRow } from '../../components/ReceiptAiSwitchRow';
@@ -15,7 +16,7 @@ import { CONNECTED_APPS_KEY } from '../../data/oauthQueries';
 import { useReceiptEmail } from '../../data/receiptEmailQueries';
 import { billingRowOf, type BillingRow } from '../../data/trialPrompt';
 import { passkeySupport } from '../../passkeys/webauthn';
-import { useHasFeature, useIsOperator } from '../../session/features';
+import { useAgentAccess, useIsOperator } from '../../session/features';
 import { useMe } from '../../session/me';
 import { clientIdentityOn } from '../../data/taxIdentityRules';
 import { isAccountantRole } from '../client-books/clientBooksRules';
@@ -39,7 +40,7 @@ export function SecurityPane() {
   const drawers = useAccountDrawers();
   const me = useMe();
   const local = useIsLocalMode();
-  const agentAccess = useHasFeature('agent_access');
+  const agentAccess = useAgentAccess();
   // MUT-596: the row shows only where the server has Malafat access on (the list answers 404 elsewhere).
   const connectedApps = useQuery({ queryKey: CONNECTED_APPS_KEY, queryFn: ({ signal }) => api.listConnectedApps(signal), enabled: !local, retry: false });
   return (
@@ -51,8 +52,8 @@ export function SecurityPane() {
       {passkeySupport() && <RowButton label={t('hosted.account.passkeys.title')} sub={t('hosted.account.passkeys.rowSub')} onClick={drawers.openPasskeys} />}
       {/* MUT-710: after the other ways in; an API older than 1.135.0 sends no twoFactor */}
       {me.user.twoFactor && <RowButton label={t('hosted.twoFactor.title')} sub={twoFactorRowSub(me.user.twoFactor, t)} onClick={drawers.openTwoFactor} />}
-      {/* MUT-434: only for a person the operator gave agent_access */}
-      {agentAccess && <RowButton label={t('hosted.connect.title')} sub={t('hosted.connect.rowSub')} onClick={drawers.openConnectClaude} />}
+      {/* MUT-1158: for everyone signed in; the person's own switch is inside the drawer */}
+      {!local && <RowButton label={t('hosted.connect.title')} sub={<ConnectClaudeRowSub on={agentAccess} />} onClick={drawers.openConnectClaude} />}
       {connectedApps.data && <RowButton label={t('hosted.connectedApps.title')} onClick={drawers.openConnectedApps} />}
       {/* MUT-1631: an accountant's client number ranges (the desk's own button opens the same drawer) */}
       {!local && clientIdentityOn(me) && isAccountantRole(me) && <RowNavLink label={t('hosted.desk.identity.ranges.title')} to="/client-books" search={{ ranges: true }} />}

@@ -197,6 +197,7 @@ test('An associate records an expense on the office and sees only their own', { 
     await expect(drawer).toHaveCount(0);
   });
   await step('Their expense is listed on the office, and the partner’s is not', async () => {
+    await page.goto(`/p/${associate.organizationId}/expenses?view=receipts`);
     await expect(page.getByRole('row', { name: /Associate filing stamp/ })).toBeVisible();
     await expect(page.getByRole('row', { name: /Partner court fee/ })).toHaveCount(0);
   });

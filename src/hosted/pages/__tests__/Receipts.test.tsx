@@ -212,7 +212,7 @@ describe('the review page (AC3, D7, D8)', () => {
     expect(amount).toHaveValue('84.20');
     expect(amount).toHaveAttribute('data-suggested', 'true');
     expect(screen.getByLabelText(/Currency/)).toHaveValue('ILS');
-    expect(screen.getByLabelText(/^Date/)).toHaveValue('2026-10-24');
+    expect(screen.getByLabelText(/^Date/)).toHaveValue('24/10/2026');
     expect(screen.getByLabelText('Vendor')).toHaveValue('Shufersal');
     expect(document.querySelector('[data-hint-for="amount"]')).toHaveTextContent('From the receipt');
     // Low confidence still fills; only the hint says so
@@ -530,7 +530,7 @@ describe('the server reading the receipt (MUT-441 AC8, R10 #9)', () => {
     await waitFor(() => expect(screen.getByLabelText(/Amount/)).toHaveValue('84.20'));
     expect(screen.queryByText(READING)).toBeNull();
     expect(screen.getByLabelText(/Currency/)).toHaveValue('ILS');
-    expect(screen.getByLabelText(/^Date/)).toHaveValue('2026-10-24');
+    expect(screen.getByLabelText(/^Date/)).toHaveValue('24/10/2026');
     // Typed by the person: kept, and no hint
     expect(screen.getByLabelText('Vendor')).toHaveValue('Corner shop');
     expect(document.querySelector('[data-hint-for="vendor"]')).toBeNull();
@@ -598,7 +598,7 @@ describe('the server reading the receipt (MUT-441 AC8, R10 #9)', () => {
 
     state.current = receipt(R1, { reading: 'done', suggested });
     await tick(3000);
-    await waitFor(() => expect(screen.getByLabelText(/^Date/)).toHaveValue('2026-10-24'));
+    await waitFor(() => expect(screen.getByLabelText(/^Date/)).toHaveValue('24/10/2026'));
     expect(screen.getByLabelText('Vendor')).toHaveValue('');
     expect(screen.getByLabelText(/Amount/)).toHaveValue('');
     expect(document.querySelector('[data-hint-for="vendor"]')).toBeNull();
@@ -658,7 +658,7 @@ describe('the server reading the receipt (MUT-441 AC8, R10 #9)', () => {
 
     release(fail(500, 'INTERNAL'));
     await waitFor(() => expect(screen.getByLabelText('Vendor')).toHaveValue('Shufersal'));
-    expect(screen.getByLabelText(/^Date/)).toHaveValue('2026-10-24');
+    expect(screen.getByLabelText(/^Date/)).toHaveValue('24/10/2026');
     // Typed by the person before Approve: kept.
     expect(screen.getByLabelText(/Amount/)).toHaveValue('10');
   });
@@ -988,3 +988,36 @@ describe('AI reading in the review (MUT-1011)', () => {
   });
 });
 
+
+describe('a date the reader did not read (MUT-1792 AC5)', () => {
+  const noDate = { readerVersion: 'server-ocr-1', totalMinor: { value: '12000', source: 'pdf-text' as const, confidence: 0.9 }, currency: { value: 'ILS', source: 'pdf-text' as const, confidence: 0.9 }, vendorName: { value: 'Cellopark', source: 'pdf-text' as const, confidence: 0.9 } };
+  const unread = () => document.querySelector('[data-hint-for="date"][data-unread="true"]');
+
+  it('says the date is unread, and does not mark the date as filled from the receipt', async () => {
+    portal(`${BASE}/${R1}`, { receipts: [receipt(R1, { reading: 'done', suggested: noDate })] });
+    await screen.findByLabelText(/Amount/);
+    expect(unread()).toHaveTextContent('Date not read');
+    expect(screen.getByLabelText(/^Date/)).not.toHaveAttribute('data-suggested');
+  });
+
+  it('a date that was read says nothing of the kind', async () => {
+    portal(`${BASE}/${R1}`, { receipts: [receipt(R1, { reading: 'done', suggested })] });
+    await screen.findByLabelText(/Amount/);
+    expect(unread()).toBeNull();
+    expect(document.querySelector('[data-hint-for="date"]')).toHaveTextContent('From the receipt');
+  });
+
+  it('nothing while the server is still reading, nor for a receipt that was never read (local mode)', async () => {
+    portal(`${BASE}/${R1}`, { receipts: [receipt(R1, { reading: 'pending', suggested: noDate })] });
+    await screen.findByLabelText(/Amount/);
+    expect(unread()).toBeNull();
+  });
+
+  it('goes once the person sets the date', async () => {
+    portal(`${BASE}/${R1}`, { receipts: [receipt(R1, { reading: 'done', suggested: noDate })] });
+    const date = await screen.findByLabelText(/^Date/);
+    expect(unread()).not.toBeNull();
+    fireEvent.change(date, { target: { value: '2026-01-25' } });
+    await waitFor(() => expect(unread()).toBeNull());
+  });
+});

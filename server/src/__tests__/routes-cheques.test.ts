@@ -84,12 +84,14 @@ describe('MUT-1443: recording a cheque with its money', () => {
     const { post } = await setup();
     const paid = await read(await post('/v1/income', { kind: 'received', amount: '50.00', currency: 'ILS', occurredOn: '2026-12-08', method: 'CHEQUE' }));
     expect(paid.cheque).toBeUndefined();
-    const added = await post('/v1/cheques', { paymentId: paid.id, ...cheque({ maturityOn: '2026-12-08' }) });
+    // MUT-1623 G6: If-Match on the payment's version.
+    const on = (v: { version: number }) => ({ 'if-match': String(v.version) });
+    const added = await post('/v1/cheques', { paymentId: paid.id, ...cheque({ maturityOn: '2026-12-08' }) }, on(paid));
     expect(added.status).toBe(201);
     expect(await read(added)).toMatchObject({ paymentId: paid.id, amount: '50.00', postDated: false });
-    expect((await read(await post('/v1/cheques', { paymentId: paid.id, ...cheque() }))).error.details.reason).toBe('CHEQUE_EXISTS');
+    expect((await read(await post('/v1/cheques', { paymentId: paid.id, ...cheque() }, on(paid)))).error.details.reason).toBe('CHEQUE_EXISTS');
     const cash = await read(await post('/v1/income', { kind: 'received', amount: '5.00', currency: 'ILS', occurredOn: '2026-12-08', method: 'CASH' }));
-    expect((await read(await post('/v1/cheques', { paymentId: cash.id, ...cheque() }))).error.details.reason).toBe('CHEQUE_METHOD_MISMATCH');
+    expect((await read(await post('/v1/cheques', { paymentId: cash.id, ...cheque() }, on(cash)))).error.details.reason).toBe('CHEQUE_METHOD_MISMATCH');
   });
 });
 
@@ -267,5 +269,58 @@ describe('MUT-1443 AC 7: the deposit reminder feed', () => {
     expect(status.cheques).toEqual({ toDeposit: [{ on: '2026-12-20', count: 1 }] });
     const off = await owned(false);
     expect((await read(await off.app.request(`/v1/profiles/${off.profileId}/period-status`, { headers: off.on }))).cheques).toBeNull();
+  });
+});
+
+describe('MUT-1825: what MUT-1415 left unbuilt, on the server', () => {
+  it('undo-deposit puts a deposited cheque back in hand; undo-clear returns a cleared one to where it was, any day', async () => {
+    const { post, act, clock } = await setup();
+    const paid = await read(await post('/v1/income', { kind: 'received', amount: '30.00', currency: 'ILS', occurredOn: '2026-12-08', method: 'CHEQUE', cheque: cheque() }));
+    expect((await read(await act(paid.cheque, 'undo-deposit'))).error.details.reason).toBe('CHEQUE_STATE');
+    const deposited = (await read(await act(paid.cheque, 'deposit'))).cheque;
+    const back = (await read(await act(deposited, 'undo-deposit'))).cheque;
+    expect(back).toMatchObject({ state: 'IN_HAND', toClear: true });
+    // Cleared straight from in hand: its undo goes back to in hand; from deposited, to deposited.
+    const cleared = (await read(await act(back, 'clear'))).cheque;
+    clock.now = new Date('2026-12-20T09:00:00Z');
+    const reopened = (await read(await act(cleared, 'undo-clear'))).cheque;
+    expect(reopened).toMatchObject({ state: 'IN_HAND', toClear: true });
+    const again = (await read(await act((await read(await act(reopened, 'deposit'))).cheque, 'clear'))).cheque;
+    expect((await read(await act(again, 'undo-clear'))).cheque.state).toBe('DEPOSITED');
+  });
+
+  it('an issued cheque cleared can be undone to issued', async () => {
+    const { post, act } = await setup();
+    const vendor = await read(await post('/v1/vendors', { name: 'Supplier' }));
+    const expense = await read(await post('/v1/expenses', { amount: '50.00', currency: 'ILS', occurredOn: '2026-12-08', vendorId: vendor.id, paidWith: 'CHEQUE', cheque: cheque({ drawerName: undefined, payeeName: 'Supplier' }) }));
+    expect(expense.cheque?.direction).toBe('ISSUED');
+    const cleared = (await read(await act(expense.cheque, 'clear'))).cheque;
+    expect((await read(await act(cleared, 'undo-clear'))).cheque.state).toBe('ISSUED');
+  });
+
+  it('a bank outside the Israeli list keeps its typed name; PATCH changes it; too long is refused', async () => {
+    const { post, app, as } = await setup();
+    const paid = await read(await post('/v1/income', { kind: 'received', amount: '30.00', currency: 'ILS', occurredOn: '2026-12-08', method: 'CHEQUE', cheque: cheque({ bankCode: '93', bankName: '  Bank of Palestine ' }) }));
+    expect(paid.cheque).toMatchObject({ bankCode: '93', bankName: 'Bank of Palestine' });
+    const plain = await read(await post('/v1/income', { kind: 'received', amount: '30.00', currency: 'ILS', occurredOn: '2026-12-08', method: 'CHEQUE', cheque: cheque({ number: '9' }) }));
+    expect(plain.cheque.bankName).toBeNull();
+    const patch = await app.request(`/v1/cheques/${paid.cheque.id}`, json({ bankName: 'Quds Bank' }, { ...as, 'if-match': '1' }, 'PATCH'));
+    expect(await read(patch)).toMatchObject({ bankName: 'Quds Bank', bankCode: '93' });
+    const long = await post('/v1/income', { kind: 'received', amount: '30.00', currency: 'ILS', occurredOn: '2026-12-08', method: 'CHEQUE', cheque: cheque({ number: '8', bankName: 'x'.repeat(61) }) });
+    expect(long.status).toBe(422);
+  });
+
+  it('the Owed raised for a bounced cheque names it; the statement line says why it was reversed', async () => {
+    const { post, act, get, client } = await setup();
+    const paid = await read(await post('/v1/income', { kind: 'received', amount: '250.00', currency: 'ILS', occurredOn: '2026-12-08', method: 'CHEQUE', customerId: client.id, cheque: cheque() }));
+    const bounced = await read(await act(paid.cheque, 'bounce'));
+    const raised = await get(`/v1/receivables/${bounced.owedId}`);
+    expect(raised).toMatchObject({ bouncedChequeId: paid.cheque.id, postingDate: '2026-12-08' });
+    const statement = await get(`/v1/customers/${client.id}/statement?currency=ILS`);
+    expect(statement.lines.find((l: Loose) => l.kind === 'PAYMENT_REVERSAL')).toMatchObject({ reasonCode: 'CHEQUE_BOUNCED', reason: 'Cheque bounced', cheque: { number: '000123', bankCode: '12', bankName: null } });
+    // MUT-1830: the account never rides on the statement.
+    expect(JSON.stringify(statement)).not.toContain(ACCOUNT);
+    const ordinary = await read(await post('/v1/income', { kind: 'owed', amount: '10.00', currency: 'ILS', occurredOn: '2026-12-08', customerId: client.id }));
+    expect((await get(`/v1/receivables/${ordinary.id}`)).bouncedChequeId).toBeNull();
   });
 });

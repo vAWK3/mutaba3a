@@ -2,6 +2,7 @@ import { createRoute, OpenAPIHono, type z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { actorOf, lazyPostingOf, requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { boundedDate, parseAmount, todayFor, validationError } from '../agreements/compose.js';
+import type { IsoDate } from '../dates.js';
 import { postDueItems } from '../agreements/posting.js';
 import { ApiError } from '../errors.js';
 import { accountSummaries, resolvePaymentAccount } from '../payment-accounts/compose.js';
@@ -28,9 +29,24 @@ import {
   ReceivableSchema,
   SettleReceivableRequestSchema,
   SettleReceivableResponseSchema,
+  UndoWriteOffResponseSchema,
+  WriteOffRequestSchema,
+  WriteOffResponseSchema,
+  WrittenOffBucketSchema,
+  WrittenOffQuerySchema,
 } from '../schemas.js';
+import { decodeDateCursor, encodeDateCursor, serializeWithoutCurrencies } from './without-bucket.js';
+import type { WithoutReceiptCurrency } from '../repositories/ports.js';
+import { officeWriterField, officeWritersOf } from '../office-writes/writers.js';
 import { outstandingMinor, serializeAllocation, serializeCredit, serializePayment, serializeReceivable } from '../serializers.js';
 import { conflictResponse, encodeNextCursor, errorResponses, IdempotencyHeaderSchema, notFoundResponse, toPageRequest, validationResponse } from './shared.js';
+
+/** MUT-1662 (ADR-537): Won't be paid's three routes; app.ts answers them 404 before authentication when WRITE_OFF is off. */
+export const WRITE_OFF_ENDPOINTS: ReadonlySet<string> = new Set([
+  'GET /v1/receivables/written-off',
+  'POST /v1/receivables/:receivableId/write-off',
+  'POST /v1/receivables/:receivableId/undo-write-off',
+]);
 
 const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
 
@@ -42,9 +58,10 @@ const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'appli
 export async function settleOwed(
   store: LedgerStore,
   c: Context<AppEnv>,
-  receivable: ReceivableRecord,
+  asked: ReceivableRecord,
   body: z.infer<typeof SettleReceivableRequestSchema>,
 ): Promise<{ receivable: ReturnType<typeof serializeReceivable>; payment: ReturnType<typeof serializePayment>; earlier: boolean }> {
+  let receivable = asked;
   const { organization, user } = sessionAuth(c);
   const now = c.get('now')();
   const today = todayFor(organization, now);
@@ -57,6 +74,11 @@ export async function settleOwed(
         const allocations = (await store.payments.listAllocations(organization.id, earlier.id)).map((a) => serializeAllocation(a, receivable, currency, today));
         return { receivable: serializeReceivable(receivable, today), payment: serializePayment(earlier, allocations, null, { userId: user.id, displayName: user.displayName }, 0n, undefined, await accountsOf(store, organization.id, earlier)), earlier: true };
       }
+      // MUT-1662: money paid on a written-off Owed brings back what it pays (and no more): the write-off goes first, the
+      // payment then settles it again. A payment that then fails writes the same amount off again, as it was.
+      const reopen = await reopenForPayment(store, c, receivable, body.amount ? parseAmount(body.amount, currency) : null);
+      if (reopen) receivable = reopen.receivable;
+      try {
       const outstanding = receivable.deletedAt ? 0n : outstandingMinor(receivable);
       if (outstanding <= 0n) throw validationError('RECEIVABLE_NOT_OPEN', 'Nothing is outstanding on this receivable');
       const amountMinor = body.amount ? parseAmount(body.amount, currency) : outstanding;
@@ -86,6 +108,67 @@ export async function settleOwed(
       if (!settled) throw new ApiError('INTERNAL', 'The receivable vanished mid-settle');
       const allocationViews = created.allocations.map((a) => serializeAllocation(a, settled, currency, today));
       return { receivable: serializeReceivable(settled, today), payment: serializePayment(created.payment, allocationViews, null, { userId: user.id, displayName: user.displayName }, 0n, undefined, await accountsOf(store, organization.id, created.payment)), earlier: false };
+      } catch (err) {
+        // Whatever fails after the reopen (a date, an account, a race), the write-off goes back as it was.
+        await restoreWriteOffs(store, c, reopen ? [reopen] : []);
+        throw err;
+      }
+}
+
+/**
+ * MUT-1662: a payment on a written-off Owed takes the write-off back by what it pays: the part of the amount the Owed's
+ * own outstanding does not cover (all of the write-off when no amount is given). Audited as an undo with source
+ * `payment`. Null when nothing is written off or the amount fits what is outstanding.
+ */
+interface ReopenedWriteOff {
+  receivable: ReceivableRecord;
+  date: IsoDate;
+  reason: string | null;
+}
+
+async function reopenForPayment(store: LedgerStore, c: Context<AppEnv>, receivable: ReceivableRecord, amountMinor: bigint | null, path: 'single' | 'lump_sum' | 'apply' = 'single'): Promise<ReopenedWriteOff | null> {
+  const held = receivable.writtenOffMinor ?? 0n;
+  if (held <= 0n || receivable.deletedAt) return null;
+  const open = outstandingMinor(receivable);
+  const need = amountMinor === null ? held : amountMinor - open;
+  if (need <= 0n) return null;
+  const { organization, user } = sessionAuth(c);
+  const now = c.get('now')();
+  const result = await store.receivables.undoWriteOff(organization.id, receivable.id, { amountMinor: need }, now, {
+    auditFor: (r) => [{ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'receivable.write_off_undone', entityType: 'receivable', entityId: receivable.id, metadata: { source: 'payment', amount: formatMoney({ minor: r.reopenedMinor, currency: receivable.currency as Currency }) }, requestId: c.get('requestId') }],
+  });
+  if (result.kind !== 'done') return null;
+  // docs/analytics/events.json `serverEvents.receivable_write_off_reopened` (contract 2.134.0): the way the payment arrived, nothing else.
+  c.get('serverEvents').info({ event: 'receivable_write_off_reopened', path }, 'receivable_write_off_reopened');
+  return { receivable: result.receivable, date: receivable.writtenOffOn ?? todayFor(organization, now), reason: receivable.writeOffReason ?? null };
+}
+
+/**
+ * MUT-1662: the lump sum and the apply path: each entry of the request that is written off takes back what its allocation
+ * needs, before the allocations are checked (a written-off entry reads as nothing outstanding). Returns the entries as
+ * they read now, in the request's order, and what was reopened, for `restoreWriteOffs` when the write fails.
+ */
+async function reopenForPayments(store: LedgerStore, c: Context<AppEnv>, owed: readonly ReceivableRecord[], amountsMinor: ReadonlyArray<bigint>, path: 'lump_sum' | 'apply'): Promise<{ owed: ReceivableRecord[]; reopened: ReopenedWriteOff[] }> {
+  const reopened: ReopenedWriteOff[] = [];
+  const now: ReceivableRecord[] = [];
+  try {
+    for (const [i, r] of owed.entries()) {
+      const reopen = await reopenForPayment(store, c, r, amountsMinor[i] ?? null, path);
+      if (reopen) reopened.push(reopen);
+      now.push(reopen?.receivable ?? r);
+    }
+  } catch (err) {
+    await restoreWriteOffs(store, c, reopened);
+    throw err;
+  }
+  return { owed: now, reopened };
+}
+
+/** MUT-1662: writes off again, dated and reasoned as before, what a payment that then failed had reopened. */
+async function restoreWriteOffs(store: LedgerStore, c: Context<AppEnv>, reopened: readonly ReopenedWriteOff[]): Promise<void> {
+  const { organization } = sessionAuth(c);
+  const now = c.get('now')();
+  for (const r of reopened) await store.receivables.writeOff(organization.id, r.receivable.id, { date: r.date, reason: r.reason }, now);
 }
 
 /**
@@ -217,11 +300,14 @@ export async function applyReceived(
 
   if (!payment.customerId) throw validationError('CUSTOMER_REQUIRED', 'Link this payment to a client first (PUT /v1/payments/{id}/client)', { paymentId: payment.id });
   const ids = body.allocations.map((a) => a.receivableId);
-  const owed = await recordedOwedOf(store, organization.id, payment.customerId, ids);
+  const found = await recordedOwedOf(store, organization.id, payment.customerId, ids);
   const allocations = body.allocations.map((a, i) => ({ receivableId: a.receivableId, amountMinor: parseAmount(a.amount, currency, `allocations[${i}].amount`) }));
   const unallocated = payment.amountMinor - payment.allocatedMinor;
   const requested = allocations.reduce((sum, a) => sum + a.amountMinor, 0n);
   if (unallocated <= 0n) throw allocationFailure({ reason: 'ALLOCATION_EXCEEDS_PAYMENT', excessMinor: requested }, currency);
+  // MUT-1662: an entry that is written off takes back what its allocation pays, before the allocations are checked.
+  const { owed, reopened } = await reopenForPayments(store, c, found, allocations.map((a) => a.amountMinor), 'apply');
+  try {
   const checked = validateAllocations({ customerId: payment.customerId, currency, amountMinor: unallocated, allocations, receivables: owed });
   if (!checked.ok) throw allocationFailure(checked.error, currency);
 
@@ -268,6 +354,10 @@ export async function applyReceived(
   });
   await auditSettled(store, c, payment.id, receivables);
   return { ...(await view(applied.payment, receivables)), receivables, documented: document !== null, earlier: false };
+  } catch (err) {
+    await restoreWriteOffs(store, c, reopened);
+    throw err;
+  }
 }
 
 /**
@@ -302,9 +392,12 @@ export async function settleOwedBatch(
     return { payment: await view(earlier, allocations, receivables), receivables: allocations.flatMap((a) => byId.get(a.receivableId) ?? []), earlier: true };
   }
 
-  const owed = await recordedOwedOf(store, organization.id, body.customerId, ids);
+  const found = await recordedOwedOf(store, organization.id, body.customerId, ids);
   const allocations = body.allocations.map((a, i) => ({ receivableId: a.receivableId, amountMinor: parseAmount(a.amount, currency, `allocations[${i}].amount`) }));
   const amountMinor = allocations.reduce((sum, a) => sum + a.amountMinor, 0n);
+  // MUT-1662: an entry that is written off takes back what its allocation pays, before the allocations are checked.
+  const { owed, reopened } = await reopenForPayments(store, c, found, allocations.map((a) => a.amountMinor), 'lump_sum');
+  try {
   const checked = validateAllocations({ customerId: body.customerId, currency, amountMinor, allocations, receivables: owed });
   if (!checked.ok) throw allocationFailure(checked.error, currency);
   const paidAt = body.paidAt ? pastMoneyDate(body.paidAt, today, 'paidAt') : today;
@@ -322,6 +415,10 @@ export async function settleOwedBatch(
     { receivableIds: ids, entries: ids.length },
   );
   return { payment: await view(created.payment, created.allocations, created.receivables), receivables: created.receivables, earlier: false };
+  } catch (err) {
+    await restoreWriteOffs(store, c, reopened);
+    throw err;
+  }
 }
 
 /** /v1/receivables — what is owed, with statuses computed in the organization timezone (M3 brief §2.3). */
@@ -360,7 +457,55 @@ export function receivableRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         },
         toPageRequest(q),
       );
-      return c.json({ items: page.items.map((r) => serializeReceivable(r, today)), nextCursor: encodeNextCursor(page.nextCursor) }, 200);
+      // MUT-1777: "Added by ‹office›" on the Owed an accountant's office recorded or amended.
+      const writers = await officeWritersOf(store, organization.id, 'receivable', page.items.map((r) => r.id));
+      return c.json({ items: page.items.map((r) => ({ ...serializeReceivable(r, today), ...officeWriterField(writers, r.id) })), nextCursor: encodeNextCursor(page.nextCursor) }, 200);
+    },
+  );
+
+  // ---- MUT-1662: the Written off view, before `/{receivableId}` so the word is never read as an id ----
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/receivables/written-off',
+      tags: ['Receivables'],
+      summary: 'The Written off bucket: owed income the person will not collect (MUT-1662)',
+      description: 'Per currency the total written off and the count (never summed across currencies), plus a page of the items, newest write-off first. Session only. Since 1.413.0-mut1662.',
+      security: [{ session: [] }, { deviceSession: [] }],
+      middleware: [requireScope('payments:read')] as const,
+      request: { query: WrittenOffQuerySchema },
+      responses: { 200: { description: 'The bucket', content: { 'application/json': { schema: WrittenOffBucketSchema } } }, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { organization } = sessionAuth(c);
+      const q = c.req.valid('query');
+      const rows = (await store.receivables.listWrittenOff(organization.id)).filter((r) => r.origin === 'ADJUSTMENT' || r.origin === 'ISSUED_DOCUMENT');
+      const cursor = q.cursor ? decodeDateCursor(q.cursor) : null;
+      const dateOf = (r: ReceivableRecord) => r.writtenOffOn ?? '';
+      const after = cursor ? rows.filter((r) => dateOf(r) < cursor.occurredOn || (dateOf(r) === cursor.occurredOn && r.id < cursor.id)) : rows;
+      const limit = q.limit ?? 50;
+      const page = after.slice(0, limit);
+      const last = page[page.length - 1];
+      const byCurrency = new Map<string, WithoutReceiptCurrency>();
+      for (const r of rows) {
+        const row = byCurrency.get(r.currency) ?? { currency: r.currency, totalMinor: 0n, count: 0, categories: [] };
+        byCurrency.set(r.currency, { ...row, totalMinor: row.totalMinor + (r.writtenOffMinor ?? 0n), count: row.count + 1 });
+      }
+      const currencies = [...byCurrency.values()].sort((a, b) => b.count - a.count || (a.currency < b.currency ? -1 : 1));
+      const items = await Promise.all(
+        page.map(async (r) => ({
+          id: r.id,
+          number: r.number,
+          customerId: r.customerId,
+          amount: formatMoney({ minor: r.writtenOffMinor ?? 0n, currency: r.currency as Currency }),
+          currency: r.currency as Currency,
+          date: r.writtenOffOn ?? null,
+          reason: r.writeOffReason ?? null,
+          taxInvoiceNumber: (await store.issuing.invoiceDocumentOn(organization.id, r.id))?.number ?? null,
+          version: r.version,
+        })),
+      );
+      return c.json({ currencies: serializeWithoutCurrencies(currencies), items, nextCursor: after.length > limit && last ? encodeDateCursor({ occurredOn: dateOf(last), id: last.id }) : null }, 200);
     },
   );
 
@@ -380,7 +525,10 @@ export function receivableRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const today = todayFor(organization, c.get('now')());
       const receivable = await store.receivables.getById(organization.id, c.req.valid('param').receivableId);
       if (!receivable) throw new ApiError('NOT_FOUND', 'No such receivable');
-      return c.json(serializeReceivable(receivable, today), 200);
+      const writers = await officeWritersOf(store, organization.id, 'receivable', [receivable.id]);
+      // MUT-1662: Won't be paid names the tax invoice the write-off leaves standing, before it is confirmed.
+      const taxInvoice = await store.issuing.invoiceDocumentOn(organization.id, receivable.id);
+      return c.json({ ...serializeReceivable(receivable, today), taxInvoiceNumber: taxInvoice?.number ?? null, ...officeWriterField(writers, receivable.id) }, 200);
     },
   );
 
@@ -463,6 +611,85 @@ export function receivableRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (!receivable) throw new ApiError('NOT_FOUND', 'No such receivable');
       const credits = await store.receivables.listCredits(organization.id, receivable.id);
       return c.json({ receivable: serializeReceivable(receivable, today), credits: credits.map((x) => serializeCredit(x, receivable.currency)) }, 200);
+    },
+  );
+
+  // ---- MUT-1662: won't be paid ----
+  /** The credit rule's gate (the owner's, or a Malafat firm's role), checked before any lookup. */
+  function assertMayWriteOff(c: Context<AppEnv>): void {
+    const { organization, user, membershipRole, writerOfRecord } = sessionAuth(c);
+    if (writerOfRecord === 'MALAFAT') {
+      if (!mayCorrectMoney(organization, user.id, membershipRole, writerOfRecord, 'owed')) throw writeRefusal('payments', writerOfRecord, membershipRole);
+    } else if (!isOwnProfile(organization, user.id, membershipRole)) throw notOwner();
+  }
+
+  /** A person writes off only an Owed a person recorded or an issued document made; an installment or retainer charge stays Malafat's. */
+  async function writableOwed(c: Context<AppEnv>, receivableId: string): Promise<ReceivableRecord> {
+    const { organization } = sessionAuth(c);
+    const receivable = await store.receivables.getById(organization.id, receivableId);
+    if (!receivable || (receivable.origin !== 'ADJUSTMENT' && receivable.origin !== 'ISSUED_DOCUMENT')) throw new ApiError('NOT_FOUND', 'No such receivable');
+    return receivable;
+  }
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/receivables/{receivableId}/write-off',
+      tags: ['Receivables'],
+      summary: 'Write off the unpaid rest of an owed item: it will not be paid (MUT-1662)',
+      description:
+        'The unpaid rest (gross − paid − credited) is written off on `date` (default today, never after it) with an optional reason. The item leaves Owed, overdue and the reminders, and joins the Written off view; it counts as no money received. Whatever was already paid stays paid. A tax invoice already issued for it is not touched: no credit note is made, and `taxInvoice` names it so the client can flag it for the accountant. 409 NOTHING_OUTSTANDING when nothing is left to write off. Session only, on a profile the person owns (or a Malafat firm by role). Since 1.413.0-mut1662.',
+      security: [{ session: [] }, { deviceSession: [] }, { delegated: [] }],
+      middleware: [requireScope('payments:write'), idempotent(store, 'receivables.write-off')] as const,
+      request: { params: ReceivableIdParamSchema, headers: IdempotencyHeaderSchema, body: jsonBody(WriteOffRequestSchema) },
+      responses: { 200: { description: 'Written off', content: { 'application/json': { schema: WriteOffResponseSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      assertMayWriteOff(c);
+      const { organization, user } = sessionAuth(c);
+      const body = c.req.valid('json');
+      const now = c.get('now')();
+      const today = todayFor(organization, now);
+      const receivable = await writableOwed(c, c.req.valid('param').receivableId);
+      const date = body.date ? pastMoneyDate(body.date, today, 'date') : today;
+      const taxInvoice = await store.issuing.invoiceDocumentOn(organization.id, receivable.id);
+      const currency = receivable.currency as Currency;
+      const result = await store.receivables.writeOff(organization.id, receivable.id, { date, reason: body.reason ?? null }, now, {
+        auditFor: (r) => [
+          { organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'receivable.written_off', entityType: 'receivable', entityId: receivable.id, metadata: { amount: formatMoney({ minor: r.writtenOffMinor, currency }), currency, date, ...(body.reason ? { reason: body.reason } : {}), partial: r.receivable.paidMinor > 0n || r.receivable.creditedMinor > 0n, ...(taxInvoice ? { taxInvoiceNumber: taxInvoice.number } : {}) }, requestId: c.get('requestId') },
+        ],
+      });
+      if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such receivable');
+      if (result.kind === 'nothing_outstanding') throw new ApiError('CONFLICT', 'Nothing is outstanding on this receivable', { reason: 'NOTHING_OUTSTANDING' });
+      return c.json({ receivable: serializeReceivable(result.receivable, today), taxInvoice: taxInvoice ? { number: taxInvoice.number } : null }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/receivables/{receivableId}/undo-write-off',
+      tags: ['Receivables'],
+      summary: 'Take a write-off back: the written-off amount is owed again (MUT-1662)',
+      description: 'All of what was written off is owed again, with its original due date. 409 NOT_WRITTEN_OFF when nothing is written off. A payment recorded on a written-off item reopens only what it pays, on its own. Since 1.413.0-mut1662.',
+      security: [{ session: [] }, { deviceSession: [] }, { delegated: [] }],
+      middleware: [requireScope('payments:write'), idempotent(store, 'receivables.undo-write-off')] as const,
+      request: { params: ReceivableIdParamSchema, headers: IdempotencyHeaderSchema },
+      responses: { 200: { description: 'Owed again', content: { 'application/json': { schema: UndoWriteOffResponseSchema } } }, ...notFoundResponse, ...conflictResponse, ...errorResponses },
+    }),
+    async (c) => {
+      assertMayWriteOff(c);
+      const { organization, user } = sessionAuth(c);
+      const now = c.get('now')();
+      const today = todayFor(organization, now);
+      const receivable = await writableOwed(c, c.req.valid('param').receivableId);
+      const currency = receivable.currency as Currency;
+      const result = await store.receivables.undoWriteOff(organization.id, receivable.id, { amountMinor: null }, now, {
+        auditFor: (r) => [{ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'receivable.write_off_undone', entityType: 'receivable', entityId: receivable.id, metadata: { source: 'undo', amount: formatMoney({ minor: r.reopenedMinor, currency }) }, requestId: c.get('requestId') }],
+      });
+      if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such receivable');
+      if (result.kind === 'not_written_off') throw new ApiError('CONFLICT', 'Nothing is written off on this receivable', { reason: 'NOT_WRITTEN_OFF' });
+      return c.json({ receivable: serializeReceivable(result.receivable, today), reopened: formatMoney({ minor: result.reopenedMinor, currency }) }, 200);
     },
   );
 

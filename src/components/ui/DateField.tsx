@@ -12,7 +12,7 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from 'react';
-import { addDays, addMonths, addMonthsToMonth, clampDay, endOfWeek, inRange, isRealDay, isRealMonth, monthGrid, parseTypedDay, parseTypedMonth, startOfWeek } from '../../lib/dateGrid';
+import { addDays, addMonths, addMonthsToMonth, clampDay, endOfWeek, inRange, isRealDay, isRealMonth, monthGrid, parseTypedDay, parseTypedMonth, startOfWeek, typedDay, typedMonth } from '../../lib/dateGrid';
 import { isCalendarDate, todayLocalISO } from '../../lib/dates';
 import { getLocale, useLanguage } from '../../lib/i18n/core';
 import { CalendarIcon, ChevronIcon } from '../icons/generated';
@@ -26,8 +26,12 @@ import './DateField.css';
  *
  * The value contract is the native one: `YYYY-MM-DD` (`YYYY-MM` in month mode), '' for none. Typing commits as soon as
  * the text is a real date (ISO, or day/month/year) and is never blocked by min/max, so a form's own range error still
- * fires; the grid disables what is out of range. The text is the browser-free ISO value while editing and a face in the
- * person's language otherwise (`formatDay`-style, aria-hidden; screen readers get the same words from a described-by).
+ * fires; the grid disables what is out of range. A day reads `dd/MM/yyyy` (Latin digits) both while editing and in the
+ * face, never `YYYY-MM-DD`; a month is typed `MM/yyyy` and its face names the month (aria-hidden; screen readers get the
+ * same words from a described-by).
+ *
+ * Presses inside the panel and on the calendar button never take focus (mousedown is prevented): Safari and iOS do not
+ * focus a pressed button, so the field would blur to nothing and close the panel before the click lands.
  */
 
 export type DateFieldMode = 'day' | 'month';
@@ -58,6 +62,8 @@ const SUNDAY_ANCHOR = '2026-01-04';
 
 const parse = (mode: DateFieldMode, text: string) => (mode === 'day' ? parseTypedDay(text) : parseTypedMonth(text));
 const valid = (mode: DateFieldMode, value: string) => (mode === 'day' ? isRealDay(value) : isRealMonth(value));
+const typed = (mode: DateFieldMode, value: string) => (value === '' ? '' : mode === 'day' ? typedDay(value) : typedMonth(value));
+const keepFocus = (event: MouseEvent) => event.preventDefault();
 
 export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function DateField(
   { value, onValueChange, onChange, name, mode = 'day', min, max, className = 'input', onBlur, onFocus, onClick, onKeyDown, disabled, readOnly, required, 'aria-describedby': describedBy, ...rest },
@@ -92,12 +98,14 @@ export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function D
   const clamp = (v: string) => (mode === 'day' ? clampDay(v, bounds.min, bounds.max) : bounds.min && v < bounds.min ? bounds.min : bounds.max && v > bounds.max ? bounds.max : v);
 
   const dateFormat = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' });
-  const faceFormat = dateFormat(mode === 'day' ? { dateStyle: 'medium' } : { month: 'long', year: 'numeric' });
+  const monthFace = dateFormat({ month: 'long', year: 'numeric' });
   const at = (v: string) => new Date(`${mode === 'day' ? v : `${v}-01`}T00:00:00Z`);
-  const face = current ? faceFormat.format(at(current)) : '';
+  const faceOf = (v: string) => (mode === 'day' ? typedDay(v) : monthFace.format(at(v)));
+  const face = current ? faceOf(current) : '';
+  const spoken = current ? (mode === 'day' ? dateFormat({ dateStyle: 'long' }).format(at(current)) : face) : '';
   // What a person typed shows until it is a date the parent then did not keep (a clamp, a refusal): then the value does.
   const typedAs = draft === null ? null : parse(mode, draft);
-  const shown = draft !== null && (typedAs === null || typedAs === current) ? draft : current;
+  const shown = draft !== null && (typedAs === null || typedAs === current) ? draft : typed(mode, current);
 
   const commit = (next: string) => {
     if (next === value || !valueRef.current) return;
@@ -111,8 +119,8 @@ export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function D
 
   // The browser's own range check, in the person's language: a form with a day outside min..max does not submit.
   const rangeMessage = () => {
-    const from = bounds.min ? faceFormat.format(at(bounds.min)) : '';
-    const to = bounds.max ? faceFormat.format(at(bounds.max)) : '';
+    const from = bounds.min ? faceOf(bounds.min) : '';
+    const to = bounds.max ? faceOf(bounds.max) : '';
     if (bounds.min && bounds.max) return t('common.dateField.between', { min: from, max: to });
     return bounds.min ? t('common.dateField.onOrAfter', { min: from }) : t('common.dateField.onOrBefore', { max: to });
   };
@@ -275,7 +283,11 @@ export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function D
   const dayLabel = dateFormat({ dateStyle: 'full' });
   const prevDisabled = mode === 'day' ? Boolean(bounds.min) && addMonths(`${month}-01`, 0) <= `${bounds.min!.slice(0, 7)}-01` : Boolean(bounds.min) && year <= bounds.min!.slice(0, 4);
   const nextDisabled = mode === 'day' ? Boolean(bounds.max) && month >= bounds.max!.slice(0, 7) : Boolean(bounds.max) && year >= bounds.max!.slice(0, 4);
-  const shiftView = (n: number) => setCursor(clamp(mode === 'day' ? addMonths(cursor, n) : addMonthsToMonth(cursor, n * 12)));
+  const shiftView = (n: number) => {
+    // A day keeps focus in the grid as the month turns, so the field does not lose it with the old month's cells.
+    focusCell.current = Boolean(panelRef.current?.contains(document.activeElement));
+    setCursor(clamp(mode === 'day' ? addMonths(cursor, n) : addMonthsToMonth(cursor, n * 12)));
+  };
   const label = t(mode === 'day' ? 'common.dateField.openDay' : 'common.dateField.openMonth');
 
   const cell = (value: string, text: string, spoken: string, muted = false) => {
@@ -341,14 +353,14 @@ export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function D
       </span>
       {face && (
         <span id={spokenId} className="sr-only">
-          {face}
+          {spoken}
         </span>
       )}
-      <button type="button" className="date-input-icon date-field-open press" aria-label={label} aria-haspopup="dialog" aria-expanded={open} disabled={disabled || readOnly} onClick={() => (open ? closePanel(true) : openPanel(true))}>
+      <button type="button" className="date-input-icon date-field-open press" aria-label={label} aria-haspopup="dialog" aria-expanded={open} disabled={disabled || readOnly} onMouseDown={keepFocus} onClick={() => (open ? closePanel(true) : openPanel(true))}>
         <CalendarIcon size={16} />
       </button>
       {open && (
-        <div ref={panelRef} id={panelId} role="dialog" aria-label={label} className="date-field-panel" onKeyDown={onPanelKeyDown}>
+        <div ref={panelRef} id={panelId} role="dialog" aria-label={label} className="date-field-panel" onKeyDown={onPanelKeyDown} onMouseDown={keepFocus}>
           <div className="date-field-head">
             <button type="button" className="date-field-nav press" aria-label={t(mode === 'day' ? 'common.dateField.prevMonth' : 'common.dateField.prevYear')} disabled={prevDisabled} onClick={() => shiftView(-1)}>
               <ChevronIcon size={16} className="date-field-chevron date-field-chevron-prev" />
@@ -389,7 +401,7 @@ export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function D
                 const value = `${year}-${String(i + 1).padStart(2, '0')}`;
                 return (
                   <div key={value} role="gridcell">
-                    {cell(value, monthName.format(at(value)), dateFormat({ month: 'long', year: 'numeric' }).format(at(value)))}
+                    {cell(value, monthName.format(at(value)), monthFace.format(at(value)))}
                   </div>
                 );
               })}

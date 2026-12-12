@@ -76,11 +76,11 @@ function momentView(entry: MomentEntry, profileId: string | null, prompt: Featur
 }
 
 /** The legacy rule (MOMENTS_ENGINE off): the one feature prompt GET /v1/me/prompts/next would offer, as its moment. */
-async function legacyFeatureMoment(store: LedgerStore, userId: string, input: { surface: 'phone' | 'portal'; tipsOn: boolean; stored: unknown; now: Date; periodReviewedOnPhone: boolean; invoicingForAll: boolean; taxEnvironment: string | null }) {
+async function legacyFeatureMoment(store: LedgerStore, userId: string, input: { surface: 'phone' | 'portal'; tipsOn: boolean; stored: unknown; now: Date; periodReviewedOnPhone: boolean; invoicingForAll: boolean; agentAccessForAll: boolean; taxEnvironment: string | null }) {
   if (!featurePromptsOpen(input)) return null;
   const [counts, started, me] = await Promise.all([
     featureCountsOf(store, userId, input.now),
-    getStartedFactsOf({ store, userId, now: input.now, invoicingForAll: input.invoicingForAll, taxEnvironment: input.taxEnvironment }),
+    getStartedFactsOf({ store, userId, now: input.now, invoicingForAll: input.invoicingForAll, agentAccessForAll: input.agentAccessForAll, taxEnvironment: input.taxEnvironment }),
     store.users.getById(userId),
   ]);
   const steps = getStartedSteps(started);
@@ -138,6 +138,7 @@ export function momentRoutes(options: MomentRouteOptions): OpenAPIHono<AppEnv> {
       const excluded = new Set((query.exclude ?? '').split(',').filter((id) => id.length > 0));
       const periodReviewedOnPhone = query.periodReviewedOnPhone === 'true';
       const invoicingForAll = c.get('invoicingForAll');
+      const agentAccessForAll = c.get('agentAccessForAll');
       const taxEnvironment = options.taxEnvironment ?? null;
       let profileId: string | null = null;
       if (query.profileId) {
@@ -151,7 +152,7 @@ export function momentRoutes(options: MomentRouteOptions): OpenAPIHono<AppEnv> {
 
       if (!settings.engine) {
         const budget = budgetLeft(events, settings.budget, now);
-        const legacy = await legacyFeatureMoment(store, user.id, { surface: query.surface, tipsOn: prefs.tips, stored: userPrompts, now, periodReviewedOnPhone, invoicingForAll, taxEnvironment });
+        const legacy = await legacyFeatureMoment(store, user.id, { surface: query.surface, tipsOn: prefs.tips, stored: userPrompts, now, periodReviewedOnPhone, invoicingForAll, agentAccessForAll, taxEnvironment });
         const moment = legacy && !off.has(legacy.entry.id) && !excluded.has(legacy.entry.id) ? momentView(legacy.entry, null, legacy.prompt) : null;
         return c.json(
           { moment, allowance: { inApp: Math.min(1, budget.inApp.left), push: budget.push.left, validUntil: new Date(now.getTime() + DAY_MS).toISOString() }, tipsLevel, holdout: false, engine: false, off: [...off].sort() },
@@ -172,6 +173,7 @@ export function momentRoutes(options: MomentRouteOptions): OpenAPIHono<AppEnv> {
         ladder: ladderOf(settings),
         periodReviewedOnPhone,
         invoicingForAll,
+        agentAccessForAll,
         taxEnvironment,
         ownerInvites: c.get('ownerInvites'),
         now,
@@ -321,6 +323,10 @@ export function momentRoutes(options: MomentRouteOptions): OpenAPIHono<AppEnv> {
           sentThisWeek: budget.push.week,
           serverSentThisWeek,
           // MUT-1247: a held accountant push spends once it goes; with the switch off it is recorded only, so it plans nothing.
+          serverPushesSent: rows
+            .filter((r) => r.kind === 'sent' && r.channel === 'push_server' && r.at.getTime() > now.getTime() - 2 * DAY_MS)
+            .sort((x, y) => y.at.getTime() - x.at.getTime())
+            .map((r) => ({ at: r.at.toISOString(), momentId: r.momentId })),
           serverPushesPlanned: settings.budget.accountantSpends ? due.map((at) => ({ at: at.toISOString(), momentId: ACCOUNTANT_PUSH })) : [],
           validUntil: new Date(now.getTime() + DAY_MS).toISOString(),
         },

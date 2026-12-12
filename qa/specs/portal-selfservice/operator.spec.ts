@@ -154,7 +154,7 @@ test('The same in Arabic on a 375 px phone', { tag: '@portal-selfservice.operato
   });
   await step('Choose التسجيلات: the history', async () => {
     await page.getByRole('radio', { name: 'التسجيلات' }).click();
-    await expect(page.getByText('لا سجل')).toBeVisible();
+    await expect(page.getByText('لا يوجد سجل')).toBeVisible();
     await expectNoHorizontalOverflow(page, 'the signup history at 375 px');
   });
 });
@@ -713,7 +713,7 @@ test('Switch accountant access on your own account with the passkey; the blocked
   const flag = () => page.getByRole('region', { name: 'Features' }).getByRole('switch', { name: /Accountant access/ });
   await step('Open your own account from the list: one note, no Access rows, no Grant row', async () => {
     await openAccount(page, me.email);
-    await expect(page.getByText('This is your account. Sign-in and security are in You › Account.')).toBeVisible();
+    await expect(page.getByText('This is your account.')).toBeVisible();
     await expect(page.getByText(/This is your account/)).toHaveCount(1);
     await expect(page.getByRole('region', { name: 'Access' })).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Billing' }).getByRole('button', { name: /Grant coverage/ })).toHaveCount(0);

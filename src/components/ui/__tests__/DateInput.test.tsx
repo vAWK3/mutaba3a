@@ -3,7 +3,6 @@ import { useState, type ReactNode } from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { I18nProvider } from '../../../lib/i18n/core';
 import type { Language } from '../../../lib/i18n/types';
-import { formatDay } from '../../../lib/dates';
 import { DateInput } from '../DateInput';
 import { Input } from '../Input';
 
@@ -24,22 +23,22 @@ describe('DateInput', () => {
   it('shows the day in Arabic as dd/mm/yyyy, never the browser’s "2026 Nov 24"', () => {
     render(<DateInput aria-label="Date" value="2026-11-24" onChange={noop} />, { wrapper: inLanguage('ar') });
     expect(strip(face().textContent)).toBe('24/11/2026');
-    expect(face().textContent).toBe(formatDay('2026-11-24', 'ar'));
   });
 
-  it('shows the day through formatDay in Hebrew and English', () => {
+  it('shows the day as dd/MM/yyyy in Hebrew and English too', () => {
     const { unmount } = render(<DateInput aria-label="Date" value="2026-11-24" onChange={noop} />, { wrapper: inLanguage('he') });
-    expect(face().textContent).toBe(formatDay('2026-11-24', 'he'));
+    expect(face().textContent).toBe('24/11/2026');
     unmount();
     render(<DateInput aria-label="Date" value="2026-11-24" onChange={noop} />, { wrapper: inLanguage('en') });
-    expect(face().textContent).toBe('Nov 24, 2026');
+    expect(face().textContent).toBe('24/11/2026');
   });
 
   it('keeps the YYYY-MM-DD value in a field of its own (no native date control), hiding the face from assistive tech', () => {
     render(<DateInput aria-label="Date" value="2026-11-24" onChange={noop} />, { wrapper: inLanguage('ar') });
     const input = screen.getByLabelText('Date') as HTMLInputElement;
     expect(input.type).toBe('text');
-    expect(input.value).toBe('2026-11-24');
+    expect(input.value).toBe('24/11/2026');
+    expect(screen.getByTestId('date-input-value')).toHaveValue('2026-11-24');
     expect(input).toHaveClass('input', 'date-input-native');
     expect(face()).toHaveAttribute('aria-hidden', 'true');
   });
@@ -56,15 +55,15 @@ describe('DateInput', () => {
     }
     render(<Controlled />, { wrapper: inLanguage('en') });
     fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-03-09' } });
-    expect(face().textContent).toBe('Mar 9, 2026');
+    expect(face().textContent).toBe('09/03/2026');
   });
 
   it('follows an uncontrolled value from its default and from typing', () => {
     const onChange = vi.fn();
     render(<DateInput aria-label="Date" defaultValue="2026-01-05" onChange={onChange} />, { wrapper: inLanguage('en') });
-    expect(face().textContent).toBe('Jan 5, 2026');
+    expect(face().textContent).toBe('05/01/2026');
     fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-02-01' } });
-    expect(face().textContent).toBe('Feb 1, 2026');
+    expect(face().textContent).toBe('01/02/2026');
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 

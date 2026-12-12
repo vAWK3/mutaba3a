@@ -1,6 +1,10 @@
 import { useId, useState } from 'react';
 import { useLanguage } from '../../../lib/i18n/core';
-import type { BillDetail, Currency, HostedProfile } from '../../api/client';
+import type { BillDetail, BillPayment, Currency, HostedProfile } from '../../api/client';
+import { Badge } from '../../../components/ui/Badge';
+import { ChequeDetailsAdder } from '../cheques/ChequeDetailsAdder';
+import { ChequeThumb } from '../cheques/ChequeThumb';
+import { useAttachBillPaymentCheque } from '../../data/chequeQueries';
 import { useAttemptKey } from '../../data/attemptKey';
 import { useReverseBillPayment } from '../../data/billQueries';
 import { DecimalAmount, formatDecimal } from '../../format/DecimalAmount';
@@ -18,7 +22,10 @@ import { ClosedMonthNotice } from '../ClosedMonthNotice';
  */
 const REASON_MAX = 500;
 
-export function BillPaymentRow({ profile, payment, currency, canWrite, onReversed, onReread }: { profile: HostedProfile; payment: BillDetail['payments'][number]; currency: Currency; canWrite: boolean; onReversed: () => void; onReread: () => void }) {
+/** MUT-1424: what is known of a CHEQUE payment's cheque; absent while CHEQUES is off or the payments are still loading. */
+export type PaymentCheques = { ready: false } | { ready: true; cheque: BillPayment['cheque'] | null; version: number };
+
+export function BillPaymentRow({ profile, payment, currency, canWrite, onReversed, onReread, cheques }: { profile: HostedProfile; payment: BillDetail['payments'][number]; currency: Currency; canWrite: boolean; onReversed: () => void; onReread: () => void; cheques?: PaymentCheques }) {
   const { t, language } = useLanguage();
   const showToast = useToast();
   const attempt = useAttemptKey();
@@ -29,6 +36,10 @@ export function BillPaymentRow({ profile, payment, currency, canWrite, onReverse
   const [error, setError] = useState<string | null>(null);
   const [closedMonth, setClosedMonth] = useState<string | null>(null);
   const reversed = payment.status === 'REVERSED';
+  const attach = useAttachBillPaymentCheque(profile.id);
+  const cheque = cheques?.ready ? cheques.cheque : null;
+  const canAddCheque = cheques?.ready === true && !cheque && payment.method === 'CHEQUE' && !reversed && canWrite;
+
   const amount = formatDecimal(payment.amount, currency, language);
 
   const cancel = () => {
@@ -105,7 +116,7 @@ export function BillPaymentRow({ profile, payment, currency, canWrite, onReverse
   }
 
   return (
-    <li className={`hp-bill-payment ${reversed ? 'hp-bill-payment--reversed' : ''}`}>
+    <li className={`hp-bill-payment ${reversed ? 'hp-bill-payment--reversed' : ''}`} data-testid={cheque ? `bill-payment-cheque-${cheque.state}` : undefined}>
       <span className="hp-bill-payment-main">
         <bdi dir="ltr">{payment.number}</bdi>
         <span className="hp-bill-payment-meta">
@@ -114,6 +125,24 @@ export function BillPaymentRow({ profile, payment, currency, canWrite, onReverse
         </span>
       </span>
       <DecimalAmount value={payment.amount} currency={currency} />
+      {cheque && (
+        <span className="hp-bill-payment-cheque" data-testid="bill-payment-cheque">
+          {t('hosted.cheques.cheque')} <bdi dir="ltr">{cheque.number}</bdi> · {t('hosted.cheques.dueOn', { date: formatDay(cheque.maturityOn, language) })}{' '}
+          {cheque.state === 'RETURNED' ? (
+            <Badge variant="error" size="sm">
+              {t('hosted.cheques.returnedTag', { date: formatDay(cheque.stateOn, language) })}
+            </Badge>
+          ) : (
+            <Badge variant={cheque.state === 'CLEARED' ? 'success' : 'neutral'} size="sm">
+              {cheque.state === 'ISSUED' ? t('hosted.cheques.toClear') : t(`hosted.cheques.state.${cheque.state}`)}
+            </Badge>
+          )}
+          <ChequeThumb profileId={profile.id} imageFileId={cheque.imageFileId} />
+        </span>
+      )}
+      {canAddCheque && cheques?.ready && (
+        <ChequeDetailsAdder profileId={profile.id} currency={currency} on="bill_payment" handedOn={payment.paidOn} busy={attach.isPending} save={(input) => attach.mutateAsync({ billPaymentId: payment.billPaymentId, cheque: input, version: cheques.version })} />
+      )}
       {canWrite && !reversed && (
         <button type="button" className="hp-link-button hp-danger press" onClick={() => setConfirming(true)}>
           {t('hosted.bills.reverse.action')}

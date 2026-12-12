@@ -9,6 +9,7 @@ import { unsubscribeToken } from '../email/unsubscribe.js';
 import { createMailer } from '../email/mailer.js';
 import { MemoryMailTransport } from '../email/transports/memory.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
+import { keyDigestOf } from '../email/key-digest.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
 import { provisionUser } from './helpers/provision.js';
 
@@ -233,8 +234,63 @@ describe('MUT-535: the monthly summary run', () => {
     expect(h.mailsTo(p.email)).toHaveLength(0);
     await h.run();
     const again = await h.run();
-    expect(again.summary).toMatchObject({ sent: 0, duplicate: 1 });
+    expect(again.summary).toMatchObject({ sent: 0, duplicate: 0, skipped: { alreadySent: 1 } });
     expect(h.mailsTo(p.email)).toHaveLength(1);
+  });
+
+  describe('MUT-866: people already mailed this month are not read again', () => {
+    async function mailedOnce() {
+      const h = await harness();
+      const p = await h.person();
+      await p.income({ kind: 'received', amount: '400.00', occurredOn: '2026-11-05' });
+      const { summary } = await h.run({ dryRun: true });
+      return { h, p, key: `monthly-summary:${p.userId}:${summary.month}` };
+    }
+    /** Fails the test if the run reads the person's figures. */
+    const watchReads = (h: Awaited<ReturnType<typeof harness>>) => {
+      let reads = 0;
+      const list = h.store.receivables.list.bind(h.store.receivables);
+      h.store.receivables.list = async (...a: Parameters<typeof list>) => {
+        reads++;
+        return list(...a);
+      };
+      return () => reads;
+    };
+
+    it('a person mailed on day 1 is not read on day 2', async () => {
+      const { h, p } = await mailedOnce();
+      await h.run();
+      const reads = watchReads(h);
+      const again = await h.run();
+      expect(reads()).toBe(0);
+      expect(again.rows.find((r) => r.userId === p.userId)).toMatchObject({ action: 'skip', skip: 'already-sent' });
+      expect(h.mailsTo(p.email)).toHaveLength(1);
+    });
+
+    it('an UNCERTAIN send counts as sent', async () => {
+      const { h, p, key } = await mailedOnce();
+      const at = new Date();
+      const claim = await h.store.email.claimDelivery({ keyDigest: keyDigestOf(key), recipientDigest: 'r', template: 'monthly-summary', locale: 'en', at, since: new Date(at.getTime() - 86_400_000), staleBefore: new Date(at.getTime() - 600_000), limit: { total: 100, perRecipient: null } });
+      if (claim.status !== 'claimed') throw new Error('expected a claim');
+      await h.store.email.finishDelivery(claim.id, { error: 'timeout: x', uncertain: true, at });
+      const reads = watchReads(h);
+      const { rows } = await h.run();
+      expect(reads()).toBe(0);
+      expect(rows.find((r) => r.userId === p.userId)?.skip).toBe('already-sent');
+      expect(h.mailsTo(p.email)).toHaveLength(0);
+    });
+
+    it('a FAILED key is read and sent again', async () => {
+      const { h, p, key } = await mailedOnce();
+      const at = new Date();
+      const claim = await h.store.email.claimDelivery({ keyDigest: keyDigestOf(key), recipientDigest: 'r', template: 'monthly-summary', locale: 'en', at, since: new Date(at.getTime() - 86_400_000), staleBefore: new Date(at.getTime() - 600_000), limit: { total: 100, perRecipient: null } });
+      if (claim.status !== 'claimed') throw new Error('expected a claim');
+      await h.store.email.finishDelivery(claim.id, { error: 'unavailable: x', uncertain: false, at });
+      expect(await h.store.email.sentKeys([key])).toEqual(new Set());
+      const { summary } = await h.run();
+      expect(summary).toMatchObject({ sent: 1 });
+      expect(h.mailsTo(p.email)).toHaveLength(1);
+    });
   });
 
   it('stops at its send budget and continues on the next run (D12)', async () => {
@@ -244,7 +300,7 @@ describe('MUT-535: the monthly summary run', () => {
     const first = await h.run({ sendBudget: 2 });
     expect(first.summary).toMatchObject({ sent: 2, incomplete: true });
     const second = await h.run({ sendBudget: 2 });
-    expect(second.summary).toMatchObject({ sent: 1, duplicate: 2, incomplete: false });
+    expect(second.summary).toMatchObject({ sent: 1, duplicate: 0, skipped: { alreadySent: 2 }, incomplete: false });
   });
 
   it('stops at the first mail the daily cap refuses, so other mail still goes (D12)', async () => {

@@ -98,7 +98,7 @@ export function reviewActionRoutes(store: LedgerStore, rawStore: LedgerStore, op
       const toOther = body.profileId !== undefined && body.profileId !== organization.id;
       if (body.profileId === organization.id && !body.direction && !body.kind) throw new ApiError('VALIDATION_FAILED', 'The item is already on this profile', { reason: 'SAME_PROFILE' });
       // MUT-1421: a kind that keeps the direction (a receipt, a bill, a tax invoice: money out) is a field edit on the same receipt, not a move.
-      const documentKind = body.kind === 'RECEIPT' || body.kind === 'BILL' || body.kind === 'TAX_INVOICE' ? body.kind : undefined;
+      const documentKind = body.kind === 'RECEIPT' || body.kind === 'BILL' || body.kind === 'TAX_INVOICE' || body.kind === 'CREDIT_NOTE' ? body.kind : undefined;
       if (body.kind && body.kind !== 'INVOICE_COPY' && !documentKind) throw new ApiError('CONFLICT', 'That kind cannot be set', { reason: 'KIND_NOT_SUPPORTED' });
       if (documentKind && documentKind !== 'RECEIPT' && found.source.prefix !== 'receipt') throw new ApiError('CONFLICT', 'That kind cannot be set on money in', { reason: 'KIND_NOT_SUPPORTED' });
       const direction = body.direction ?? (body.kind === 'INVOICE_COPY' ? 'IN' : body.kind === 'RECEIPT' && found.source.prefix === 'invoice' ? 'OUT' : undefined);
@@ -177,6 +177,8 @@ export function reviewActionRoutes(store: LedgerStore, rawStore: LedgerStore, op
       if (receipt.filingStatus !== 'TO_REVIEW' || receipt.version !== item.version) return refused('REVIEW_ITEM_CHANGED', { currentVersion: receipt.version });
       // A bill (חשבון עסקה) is not paid yet: it becomes a Bill with its due date and supplier, which a person chooses in its own review.
       if (receipt.documentKind === 'BILL') return refused('REVIEW_ITEM_OPENS_ONLY', { why: 'BILL' });
+      // MUT-1799: a supplier's credit note is never a purchase; it opens its own review.
+      if (receipt.documentKind === 'CREDIT_NOTE') return refused('REVIEW_ITEM_OPENS_ONLY', { why: 'CREDIT_NOTE' });
       const row = receiptItem(receipt);
       if (row.readState === 'READING' || row.missing.length > 0) return refused('REVIEW_ITEM_INCOMPLETE', { missing: row.missing, readState: row.readState });
       const s = receipt.suggested!;

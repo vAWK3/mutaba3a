@@ -74,6 +74,21 @@ describe('LedgerCard (MUT-664)', () => {
     expect(asked.url.searchParams.get('limit')).toBe('50');
   });
 
+  it('a bounced cheque line names the cheque and its bank (MUT-1830); a typed bank shows as typed', async () => {
+    stubApi({
+      [`GET /v1/customers/${C}/statement`]: () =>
+        ok(page([
+          line({ id: 'x2', kind: 'PAYMENT_REVERSAL', date: '2026-11-23', debit: '90.00', runningBalance: '90.00', paymentId: 'p2', reasonCode: 'CHEQUE_BOUNCED', cheque: { number: '000777', bankCode: '93', bankName: 'Quds Bank' } }),
+          line({ id: 'x1', kind: 'PAYMENT_REVERSAL', date: '2026-11-22', debit: '100.00', runningBalance: '0.00', paymentId: 'p1', reasonCode: 'CHEQUE_BOUNCED', cheque: { number: '004811', bankCode: '10', bankName: null } }),
+        ])),
+    });
+    renderCard();
+    const lines = await screen.findAllByTestId('ledger-line');
+    expect(lines[0]).toHaveTextContent('Cheque bounced');
+    expect(lines[0]).toHaveTextContent(/000777.? · Quds Bank/);
+    expect(lines[1]).toHaveTextContent(/004811.? · Bank Leumi/);
+  });
+
   it('a balance below zero reads Client in credit, never a minus (D15); view only shows its chip', async () => {
     stubApi({ [`GET /v1/customers/${C}/statement`]: () => ok(page([line({ id: 'p1', kind: 'PAYMENT', date: '2026-11-22', credit: '200.00', runningBalance: '-200.00', paymentId: 'p1' })], { closingBalance: '-200.00' })) });
     renderCard({ writable: false });

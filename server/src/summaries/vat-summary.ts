@@ -1,4 +1,5 @@
-import type { BillRecord, CreditInPeriod, ExpenseRecord, ReceivableRecord } from '../repositories/ports.js';
+import type { BillRecord, CreditInPeriod, ExpenseRecord, ReceivableRecord, SupplierCreditOnTarget } from '../repositories/ports.js';
+import { supplierCreditVatEffect } from '../supplier-credits/vat-effect.js';
 import { isClosedDate } from '../close/period.js';
 import type { IsoDate } from '../dates.js';
 
@@ -48,9 +49,11 @@ export interface VatSources {
   bills: readonly BillRecord[];
   /** APPROVED expenses of the period (the route filters); bill-posted ones are dropped here. */
   expenses: readonly ExpenseRecord[];
+  /** MUT-1800 (plan T8): supplier credits applied in the period. Their VAT effect is the seam's (MUT-1811); v1 adds nothing. */
+  supplierCredits?: readonly SupplierCreditOnTarget[];
 }
 
-export function vatRowsOf({ receivables, credits = [], bills, expenses }: VatSources): VatRow[] {
+export function vatRowsOf({ receivables, credits = [], bills, expenses, supplierCredits = [] }: VatSources): VatRow[] {
   const rows: VatRow[] = [];
   for (const r of receivables) {
     rows.push({ kind: 'receivable', id: r.id, side: 'output', date: r.postingDate, currency: r.currency, netMinor: r.netMinor, vatMinor: r.vatMinor, grossMinor: r.grossMinor, title: r.title ?? null, vendor: null, customerId: r.customerId, projectId: r.projectId });
@@ -66,6 +69,11 @@ export function vatRowsOf({ receivables, credits = [], bills, expenses }: VatSou
     if (e.billPaymentId) continue;
     const recorded = e.vatTreatment !== null && e.vatMinor !== null;
     rows.push({ kind: 'expense', id: e.id, side: recorded ? 'input' : 'unrecorded', date: e.occurredOn, currency: e.currency, netMinor: e.netMinor, vatMinor: e.vatMinor, grossMinor: e.amountMinor, title: e.title, vendor: e.vendor, customerId: e.customerId, projectId: e.projectId });
+  }
+  for (const { credit, application } of supplierCredits) {
+    // D2 pending the accountant: NONE adds no row. MUT-1811 turns an effect into a negative input row here.
+    const effect = supplierCreditVatEffect(credit, application);
+    if (effect.kind !== 'NONE') throw new Error('supplier credit VAT effects arrive with MUT-1811');
   }
   return rows;
 }

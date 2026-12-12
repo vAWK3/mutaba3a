@@ -20,6 +20,7 @@ const FIELD_REASONS: Record<string, { field: keyof BillFormValues | 'paidOn'; ke
 
 const BANNER_REASONS: Record<string, { key: string; reread?: boolean }> = {
   BILL_HAS_PAYMENTS: { key: 'hosted.bills.errors.hasPayments', reread: true },
+  BILL_HAS_CREDITS: { key: 'hosted.credits.errors.deleteHasCredit', reread: true },
   VERSION_MISMATCH: { key: 'hosted.bills.errors.stale', reread: true },
   BILL_NOT_OPEN: { key: 'hosted.bills.errors.notOpen', reread: true },
   BILL_NOT_FOUND: { key: 'hosted.bills.errors.gone', reread: true },

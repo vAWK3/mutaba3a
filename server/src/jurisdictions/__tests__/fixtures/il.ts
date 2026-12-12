@@ -58,6 +58,8 @@ function uniformDoc(docType: IssuedDocType, number: number, n: number, dealerTyp
     customer: { name: 'שירותי ענן בע"מ', taxId: '514713288', address: 'הרצל 5' },
     originalId: null,
     paymentDetails: docType === 'TAX_INVOICE_RECEIPT' || docType === 'RECEIPT' ? { method: 'BANK', reference: null, receivedOn: '2026-03-10' } : null,
+    paymentLines: [],
+    paymentId: null,
     lines: c.lines.map((l) => ({ index: l.index, description: l.description, kind: l.kind, quantityMilli: l.quantityMilli, unitPriceMinor: l.unitPriceMinor, discountMinor: l.discountMinor, netMinor: l.netMinor, pricesIncludeVat: l.pricesIncludeVat, vatRateBasisPoints: l.vatRateBasisPoints, vatMinor: l.vatMinor })),
   };
 }

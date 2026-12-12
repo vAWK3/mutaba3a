@@ -7,12 +7,9 @@ import type { AppEnv } from '../auth/middleware.js';
 import { setupLinkOrigin } from '../auth/account-setup.js';
 import {
   accountantCatalogFrom,
-  accountantCheckoutRefusalOf,
   ALL_ACCOUNTANT_LOOKUP_KEYS,
   checkoutRefusalOf,
-  planAccountantCheckout,
   type AccountantCatalog,
-  type AccountantPersonBilling,
   currentSubscription,
   EVERY_COUNTRY,
   isReturnPath,
@@ -183,7 +180,9 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
       // MUT-1105 (ADR-388): the tester's own running pilot opens the pilot offer (PILOT_END on; null for everyone else).
       const pilotWindow = pilotOfferWindowOf(store, user.id, owned, now);
       const shownOffers = options.checkout ? await offersView(store, user.id, subscriptions, now, offers, options.checkout, catalogs, provider !== null, options.logger, requestId, pilotWindow) : null;
-      const accountantPlan = options.accountantAccess ? await accountantPlanView(store, user.id, summary, now, options.checkout, options.logger, requestId) : null;
+      const accountantView = options.accountantAccess ? await accountantPlanView(store, user.id, summary, now, options.checkout, options.logger, requestId) : null;
+      // Granted only by an operator (Basel, 2026-12-12): shown to a person who has it, never as an offer to one who has not.
+      const accountantPlan = accountantView && accountantView.state !== 'NONE' ? accountantView : null;
       const yearlySwitch = shown && options.plan ? await yearlySwitchLine(store, user.id, options.plan, shown, catalogs, now, options.logger, requestId) : null;
       const [plans, billingAddress] = provider
         ? await Promise.all([plansView(catalogs.plans, shownOffers, await limitsOf(store, now)), summary.account ? addressOrNothing(provider, summary.account.stripeCustomerId, options.logger, requestId) : null])
@@ -266,10 +265,8 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
       const returnUrl = returnUrlOf(c, body.returnPath, options.portalOrigin);
       // MUT-565 (ADR-251): the Accountant plan's Checkout is its own path; nothing below applies to it.
       if (body.plan === 'accountant') {
-        // MUT-1724: sold (at 0) wherever ACCOUNTANT_ACCESS is on; the retired ACCOUNTANT_PLAN cap no longer gates it.
-        if (!options.accountantAccess) throw new ApiError('NOT_FOUND', 'Not found');
-        const url = await accountantCheckout(c, store, checkout, user, body, returnUrl, now, options);
-        return c.json({ url }, 200);
+        // Basel, 2026-12-12: nobody chooses or signs up for the Accountant plan; an operator grants it. Checkout never opens.
+        throw new ApiError('NOT_FOUND', 'Not found');
       }
       if (body.plan === 'solo' || body.plan === 'business' || body.plan === 'firm') {
         const url = await planSale(c, store, checkout, user, { ...body, plan: body.plan }, returnUrl, now, options, provider);
@@ -985,50 +982,6 @@ async function accountantCatalogOrNothing(checkout: CheckoutGateway, logger: Pic
 
 function intervalOf(lookupKey: string | null): 'month' | 'year' | null {
   return lookupKey?.includes('_yearly_') ? 'year' : lookupKey?.includes('_monthly_') ? 'month' : null;
-}
-
-/**
- * MUT-565 (ADR-251, P7): a Checkout for the Accountant plan. The same customer as the Freelancer plan (one per person,
- * two subscriptions), the same "ask Stripe first" re-check (filtered to this plan) and the same expiry of open
- * Checkouts; monthly only, no trial carried over, no offers. Audited `billing.checkout_started` with `plan: accountant`.
- */
-async function accountantCheckout(
-  c: Context<AppEnv>,
-  store: LedgerStore,
-  checkout: CheckoutGateway,
-  user: UserRecord,
-  body: { interval: BillingInterval; country: string; buyer: 'person' | 'business' },
-  returnUrl: string,
-  now: Date,
-  options: BillingRouteOptions,
-): Promise<string> {
-  const [summary, facts] = await Promise.all([store.billing.summaryOf(user.id), store.billing.factsFor({ ownerUserIds: [user.id], organizationIds: [] })]);
-  const person: AccountantPersonBilling = { subscriptions: accountantPlanSubscriptions(summary.subscriptions), grants: facts.grants.filter((g) => g.userId === user.id) };
-  const refusal = accountantCheckoutRefusalOf({ ...body, now }, person, options.countries);
-  if (refusal === 'VALIDATION_FAILED' && body.interval !== 'month') throw new ApiError('VALIDATION_FAILED', 'The Accountant plan is monthly', { field: 'interval' });
-  if (refusal) throw refusalError(refusal);
-  const catalog = await viaStripe(() => accountantCatalogOf(checkout), user, null, options.logger);
-  const input = { userId: user.id, ...body, returnUrl, now, trialEndsAt: null };
-  const plan = planAccountantCheckout(input, person, options.countries, catalog);
-  if (!plan.ok) throw refusalError(plan.code);
-  const linked = summary.account?.stripeCustomerId ?? null;
-  const { url } = await viaStripe(
-    async () => {
-      const customer = linked ?? (await checkout.findOrCreateCustomer(personOf(user)));
-      const inStripe = accountantPlanSubscriptions(await checkout.subscriptionsOf(customer));
-      const stillRefused = accountantCheckoutRefusalOf({ ...body, now }, { ...person, subscriptions: [...person.subscriptions, ...inStripe] }, options.countries);
-      if (stillRefused) throw refusalError(stillRefused);
-      // Review: only this plan's open Checkouts; a Freelancer one in another tab stays payable.
-      await checkout.expireOpenCheckouts(customer, 'accountant');
-      return checkout.createCheckoutSession({ ...plan.params, customer });
-    },
-    user,
-    linked,
-    options.logger,
-  );
-  const profiles = await ownedProfilesOf(store, user.id);
-  await auditOn(store, profiles, user, 'billing.checkout_started', { plan: 'accountant', interval: body.interval, currency: plan.currency, buyer: body.buyer, country: body.country, offer: null }, c.get('requestId'), options.logger);
-  return url;
 }
 
 /**

@@ -23,6 +23,20 @@ export type ConsentState = Schemas['ConsentState'];
 export type ReceiptEmail = Schemas['ReceiptEmail'];
 export type ReceiptEmailSender = Schemas['ReceiptEmailSender'];
 export type ReceiptEmailArrival = Schemas['ReceiptEmailArrival'];
+/** MUT-1415 (epic MUT-1401, ADR-493): cheques received and paid with. */
+export type Cheque = Schemas['Cheque'];
+export type ChequeRow = Schemas['ChequeRow'];
+export type ChequeRead = Schemas['ChequeReadResponse'];
+export type ChequeInput = Schemas['ChequeInput'];
+export type ChequeBundleRequest = Schemas['ChequeBundleRequest'];
+export type ChequeBundleResponse = Schemas['ChequeBundleResponse'];
+export type ChequeChange = Schemas['ChequeChangeResponse'];
+export type ChequeDirection = Schemas['ChequeDirection'];
+/** MUT-1483: a cheque that arrived by email and waits To confirm, what the person edits on confirm, and what confirming did. */
+export type ChequeIntake = Schemas['ChequeIntake'];
+export type ConfirmChequeIntakeRequest = Schemas['ConfirmChequeIntakeRequest'];
+export type ChequeIntakeOutcome = Schemas['ChequeIntakeOutcome'];
+export type ChequeAction = 'deposit' | 'undo-deposit' | 'clear' | 'undo-clear' | 'bounce' | 'undo-bounce' | 'return' | 'undo-return';
 /** MUT-980/981 (epic MUT-977): accountant messages. */
 export type MessageTemplate = Schemas['MessageTemplate'];
 export type MessageStarter = Schemas['MessageStarter'];
@@ -206,6 +220,11 @@ export type WithoutBucketCurrency = Schemas['WithoutBucketCurrency'];
 export type WithoutReceiptBucket = Schemas['WithoutReceiptBucket'];
 export type WithoutDocumentBucket = Schemas['WithoutDocumentBucket'];
 export type WithoutDocumentItem = Schemas['WithoutDocumentItem'];
+/** MUT-1662: won't be paid. */
+export type WriteOffResponse = Schemas['WriteOffResponse'];
+export type UndoWriteOffResponse = Schemas['UndoWriteOffResponse'];
+export type WrittenOffBucket = Schemas['WrittenOffBucket'];
+export type WrittenOffItem = Schemas['WrittenOffItem'];
 export type DueKind = Schemas['DueKind'];
 export type DueReason = Schemas['DueReason'];
 export type DueEntryRef = Schemas['DueEntryRef'];
@@ -242,6 +261,13 @@ export type ReceiptDocumentKind = NonNullable<Schemas['ReceiptDocumentKind']>;
 export type ReviewCounts = Schemas['ReviewCounts'];
 export type ReviewConfirmResult = Schemas['ReviewConfirmResult'];
 export type BillDetail = Schemas['BillDetail'];
+/** MUT-1809 (epic MUT-1402, ADR-529): supplier credits set against bills and expenses. */
+export type SupplierCredit = Schemas['SupplierCredit'];
+export type SupplierCreditSuggestions = Schemas['SupplierCreditSuggestions'];
+export type SupplierCreditSuggestion = Schemas['SupplierCreditSuggestion'];
+export type SupplierCreditLine = Schemas['SupplierCreditLine'];
+export type CreateSupplierCreditRequest = Schemas['CreateSupplierCreditRequest'];
+export type ApplySupplierCreditRequest = Schemas['ApplySupplierCreditRequest'];
 export type BillPayment = Schemas['BillPayment'];
 export type PaymentAccount = Schemas['PaymentAccount'];
 export type PaymentAccountKind = Schemas['PaymentAccountKind'];
@@ -1028,6 +1054,8 @@ export const api = {
   listOauthGrants: (signal?: AbortSignal) => request<Schemas['OAuthGrantList']>('GET', '/v1/oauth/grants', { signal }),
   /** MUT-434: the agent loses access on its next call. */
   revokeOauthGrant: (grantId: string) => request<void>('DELETE', `/v1/oauth/grants/${encodeURIComponent(grantId)}`),
+  /** MUT-1158: the person's own Claude switch. Off disconnects every agent they hold; on needs a fresh connect. */
+  setAgentAccess: (on: boolean) => request<Schemas['AgentAccess']>('PUT', '/v1/me/agent-access', { body: { on } }),
   /** MUT-115: a single-use sign-in challenge (public). */
   passkeyChallenge: (signal?: AbortSignal) => request<Schemas['PasskeySignInChallenge']>('POST', '/v1/passkey-challenges', { signal }),
   signInWithPasskey: (body: Schemas['PasskeySignInRequest']) => request<OkJson<'/v1/sessions/passkey', 'post'>>('POST', PASSKEY_SIGN_IN_PATH, { body }),
@@ -1375,6 +1403,22 @@ export const api = {
     request<Get<'/v1/payments'>>('GET', '/v1/payments', { profileId, query }),
   payment: (profileId: string, paymentId: string) =>
     request<Get<'/v1/payments/{paymentId}'>>('GET', `/v1/payments/${encodeURIComponent(paymentId)}`, { profileId }),
+  /** MUT-1415: cheques by maturity date; `toClear` keeps those still to clear; 404 while CHEQUES is off. */
+  cheques: (profileId: string, query: Query<'/v1/cheques'> = {}, signal?: AbortSignal) => request<Get<'/v1/cheques'>>('GET', '/v1/cheques', { profileId, query, signal }),
+  /** MUT-1483: emailed cheques waiting for the person (In: received and unsorted), newest first. */
+  chequeIntakes: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/cheques/to-confirm'>>('GET', '/v1/cheques/to-confirm', { profileId, signal }),
+  confirmChequeIntake: (profileId: string, intakeId: string, version: number, body: ConfirmChequeIntakeRequest) =>
+    request<ChequeIntakeOutcome>('POST', `/v1/cheques/to-confirm/${encodeURIComponent(intakeId)}/confirm`, { profileId, body, ifMatchVersion: String(version) }),
+  dismissChequeIntake: (profileId: string, intakeId: string, version: number) =>
+    request<ChequeIntakeOutcome>('POST', `/v1/cheques/to-confirm/${encodeURIComponent(intakeId)}/dismiss`, { profileId, ifMatchVersion: String(version) }),
+  /** MUT-1478: the raw photo in, the fields it read out (nothing saved but the photo). Signed out: 404, the person types. */
+  readCheque: (profileId: string, file: Blob) => request<ChequeRead>('POST', '/v1/cheques/read', { profileId, file }),
+  /** MUT-1443: deposit, clear, bounce, return or their undo; If-Match is the cheque's version. */
+  changeCheque: (profileId: string, chequeId: string, action: ChequeAction, version: number, dueDate?: string) =>
+    request<ChequeChange>('POST', `/v1/cheques/${encodeURIComponent(chequeId)}/${action}`, { profileId, ifMatchVersion: String(version), ...(dueDate ? { query: { dueDate } } : {}) }),
+  /** MUT-1443: several cheques from one client, one payment each, one write, under one Idempotency-Key. */
+  createChequeBundle: (profileId: string, body: ChequeBundleRequest, idempotencyKey: string, keepalive = false) =>
+    request<ChequeBundleResponse>('POST', '/v1/cheque-bundles', { profileId, body, idempotencyKey, keepalive }),
   attachments: (profileId: string, query: Query<'/v1/attachments'> = {}) =>
     request<Get<'/v1/attachments'>>('GET', '/v1/attachments', { profileId, query }),
   attachmentDownload: (profileId: string, attachmentId: string) =>
@@ -1611,7 +1655,29 @@ export const api = {
     request<RecordedBillPayment>('POST', '/v1/bill-payments', { profileId, body, idempotencyKey }),
   reverseBillPayment: (profileId: string, billPaymentId: string, reason: string, idempotencyKey: string) =>
     request<BillPayment>('POST', `/v1/bill-payments/${encodeURIComponent(billPaymentId)}/reverse`, { profileId, body: { reason }, idempotencyKey }),
+  /** MUT-1424: a bill's payments with their cheques (reversed ones too, newest first). */
+  billPaymentsOf: (profileId: string, billId: string, signal?: AbortSignal) => request<Get<'/v1/bill-payments'>>('GET', '/v1/bill-payments', { profileId, query: { billId, limit: 100 }, signal }),
+  /** MUT-1623 G6: cheque details for a CHEQUE bill payment saved without them; If-Match is that bill payment's version. */
+  attachChequeToBillPayment: (profileId: string, body: ChequeInput, billPaymentId: string, version: number) =>
+    request<Cheque>('POST', '/v1/cheques', { profileId, body: { ...body, billPaymentId }, ifMatchVersion: String(version) }),
+  /** MUT-1827 (G6): cheque details for a CHEQUE expense saved without them; If-Match is that expense's version. */
+  attachChequeToExpense: (profileId: string, body: ChequeInput, expenseId: string, version: number) =>
+    request<Cheque>('POST', '/v1/cheques', { profileId, body: { ...body, expenseId }, ifMatchVersion: String(version) }),
   payablesSummary: (profileId: string) => request<PayablesSummary>('GET', '/v1/summaries/payables', { profileId }),
+
+  // Supplier credits (MUT-1800, MUT-1809): business profiles, session only; 404 while SUPPLIER_CREDITS is off.
+  supplierCreditSuggest: (profileId: string, query: { receiptId?: string; creditId?: string; vendor?: string; currency?: Currency; amount?: string; issueDate?: string }) =>
+    request<SupplierCreditSuggestions>('GET', '/v1/supplier-credits/suggest', { profileId, query }),
+  supplierCredits: (profileId: string, query: { vendorId?: string; currency?: Currency; status?: 'OPEN' | 'APPLIED' }) =>
+    request<Schemas['SupplierCreditPage']>('GET', '/v1/supplier-credits', { profileId, query: { limit: 100, ...query } }),
+  createSupplierCredit: (profileId: string, body: CreateSupplierCreditRequest, idempotencyKey: string) =>
+    request<SupplierCredit>('POST', '/v1/supplier-credits', { profileId, body, idempotencyKey }),
+  applySupplierCredit: (profileId: string, creditId: string, body: ApplySupplierCreditRequest, version: number, idempotencyKey: string) =>
+    request<SupplierCredit>('POST', `/v1/supplier-credits/${encodeURIComponent(creditId)}/applications`, { profileId, body, idempotencyKey, ifMatchVersion: String(version) }),
+  /** MUT-1826: Keep as credit on a credit applied in part: its credit note leaves To review. */
+  keepSupplierCredit: (profileId: string, creditId: string) => request<SupplierCredit>('POST', `/v1/supplier-credits/${encodeURIComponent(creditId)}/keep`, { profileId }),
+  reverseSupplierCredit: (profileId: string, creditId: string, applicationId: string) =>
+    request<SupplierCredit>('POST', `/v1/supplier-credits/${encodeURIComponent(creditId)}/applications/${encodeURIComponent(applicationId)}/reverse`, { profileId }),
 
   // Income (MUT-133) — personal profiles only (data/incomeAffordances.ts). Both writes carry an
   // attempt-scoped Idempotency-Key (data/attemptKey.ts), never one minted per click.
@@ -1631,6 +1697,13 @@ export const api = {
   // MUT-453: correcting money a person recorded. Both carry the attempt's Idempotency-Key.
   reversePayment: (profileId: string, paymentId: string, body: ReversePaymentRequest, idempotencyKey: string) =>
     request<Payment>('POST', `/v1/payments/${encodeURIComponent(paymentId)}/reverse`, { profileId, body, idempotencyKey }),
+  /** MUT-1662: the unpaid rest of an Owed will not be paid; the date and reason are optional. */
+  writeOffReceivable: (profileId: string, receivableId: string, body: Schemas['WriteOffRequest'], idempotencyKey: string) =>
+    request<WriteOffResponse>('POST', `/v1/receivables/${encodeURIComponent(receivableId)}/write-off`, { profileId, body, idempotencyKey }),
+  undoWriteOff: (profileId: string, receivableId: string, idempotencyKey: string) =>
+    request<UndoWriteOffResponse>('POST', `/v1/receivables/${encodeURIComponent(receivableId)}/undo-write-off`, { profileId, body: {}, idempotencyKey }),
+  writtenOff: (profileId: string, query: { limit?: number; cursor?: string } = {}, signal?: AbortSignal) =>
+    request<WrittenOffBucket>('GET', '/v1/receivables/written-off', { profileId, query, signal }),
   creditReceivable: (profileId: string, receivableId: string, body: CreditRequest, idempotencyKey: string) =>
     request<CreditResponse>('POST', `/v1/receivables/${encodeURIComponent(receivableId)}/credits`, { profileId, body, idempotencyKey }),
   receivableCredits: (profileId: string, receivableId: string) =>
@@ -1678,6 +1751,9 @@ export const api = {
     request<AccountantGrantList>('GET', `/v1/profiles/${encodeURIComponent(profileId)}/accountants`, { signal }),
   inviteAccountant: (profileId: string, body: InviteAccountantRequest) =>
     request<AccountantGrant>('POST', `/v1/profiles/${encodeURIComponent(profileId)}/accountants`, { body }),
+  /** MUT-1728 (ADR-512 d5): the owner switches an accountant's adding and editing on or off; reading stays. 404 while ACCOUNTANT_WRITE is off. */
+  setAccountantWrite: (profileId: string, grantId: string, canWrite: boolean) =>
+    request<AccountantGrant>('PUT', `/v1/profiles/${encodeURIComponent(profileId)}/accountants/${encodeURIComponent(grantId)}/write`, { body: { canWrite } }),
   revokeAccountant: (profileId: string, grantId: string) =>
     request<void>('DELETE', `/v1/profiles/${encodeURIComponent(profileId)}/accountants/${encodeURIComponent(grantId)}`),
   // MUT-561 (MUT-560, ADR-247): the owner's share links. A 404 on the list is SHARE_LINKS off (or no such profile).
@@ -1756,6 +1832,14 @@ export const api = {
   setUpOffice: (body: { profileId: string } | { name: string; defaultCurrency: string; timezone: string }) =>
     request<{ office: { profileId: string; role: 'OWNER' | 'BOOKKEEPER' | 'SUBMITTER' } }>('PUT', '/v1/accountant-office', { body }),
   reassignClientManagers: (body: { fromUserId: string; toUserId: string | null }) => request<{ moved: number }>('POST', '/v1/clients/manager-reassign', { body }),
+  // MUT-1730 (server MUT-1726, MUT-1727): bill clients. 404 on billing = CLIENT_FEES off (or no office).
+  clientBilling: (signal?: AbortSignal) => request<Schemas['ClientBilling']>('GET', '/v1/clients/billing', { signal }),
+  clientFee: (profileId: string, signal?: AbortSignal) => request<Schemas['ClientFeeView']>('GET', `/v1/clients/${encodeURIComponent(profileId)}/fee`, { signal }),
+  setClientFee: (profileId: string, body: Schemas['SetClientFeeRequest']) => request<Schemas['ClientFeeView']>('PUT', `/v1/clients/${encodeURIComponent(profileId)}/fee`, { body }),
+  addClientCharge: (profileId: string, body: Schemas['AddClientChargeRequest'], idempotencyKey: string) =>
+    request<Schemas['ClientCharge']>('POST', `/v1/clients/${encodeURIComponent(profileId)}/charges`, { body, idempotencyKey }),
+  setClientCustomerLink: (profileId: string, customerId: string | null) =>
+    request<Schemas['ClientCustomerLink']>('PUT', `/v1/clients/${encodeURIComponent(profileId)}/customer-link`, { body: { customerId } }),
   // MUT-762 (desk v2): the accountant's own phone note for a client, and the person's own phone. Both answer 422 VALIDATION_FAILED for a bad number.
   setClientContactPhone: (profileId: string, contactPhone: string | null) =>
     request<{ contactPhone: string | null }>('PATCH', `/v1/clients/${encodeURIComponent(profileId)}`, { body: { contactPhone } }),

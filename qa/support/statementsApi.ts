@@ -17,6 +17,8 @@ export const OTHER_PROFILE = OFFICE_B;
 const CATEGORY = 'c0000000-0000-4000-8000-00000000000a';
 const OTHER_CATEGORY = 'c0000000-0000-4000-8000-00000000000b';
 const EXPENSE = 'e0000000-0000-4000-8000-000000000001';
+/** MUT-1831: a To-review receipt PAPER SHOP may be (with `receipt`). */
+export const RECEIPT_ID = 'f0000000-0000-4000-8000-000000000001';
 const STAMP = '2026-12-03T09:00:00.000Z';
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -28,7 +30,7 @@ export interface Logged {
   body: Record<string, unknown> | null;
 }
 
-type Choice = { choice: string | null; categoryId: string | null; customerId: string | null; link: { kind: 'expense'; id: string } | null; description: string | null; occurredOn: string | null; sign: 'IN' | 'OUT' | null; targetProfileId: string | null; updatedAt: string };
+type Choice = { choice: string | null; categoryId: string | null; customerId: string | null; link: { kind: 'expense' | 'receipt'; id: string } | null; description: string | null; occurredOn: string | null; sign: 'IN' | 'OUT' | null; targetProfileId: string | null; updatedAt: string };
 
 const row = (n: number, description: string, minor: string, suggestion: Record<string, unknown>, matches: unknown[] = []) => ({
   page: 1, date: `2026-11-0${n}`, description, category: null, amountMinor: minor, currency: 'ILS', original: null, installment: null, balanceMinor: null, rowKey: `row${n}`, suggestion, matches,
@@ -47,6 +49,10 @@ export interface StatementsOptions {
   split?: boolean;
   /** MUT-1496: a second, confirmed statement with its file in the list (the archive); Open file and Delete work on it. */
   archive?: boolean;
+  /** MUT-1829: the statement AI read SUPER-PHARM's vendor and category and PAPER SHOP's link (suggestion.vendor and suggestion.ai). */
+  ai?: boolean;
+  /** MUT-1831: PAPER SHOP also matches a To-review receipt (listed after the expense); Confirm counts it when chosen. */
+  receipt?: boolean;
 }
 
 export class StatementsApi {
@@ -94,9 +100,13 @@ export class StatementsApi {
   }
 
   private reading() {
+    const ai = this.options.ai;
     const transactions = [
-      row(1, 'SUPER-PHARM', '-4500', { choice: 'EXPENSE', reason: null, categoryId: CATEGORY }),
-      row(2, 'PAPER SHOP', '-900', { choice: 'LINK', reason: 'match', link: { kind: 'expense', id: EXPENSE } }, [{ kind: 'expense', id: EXPENSE, score: 0.9, daysApart: 0, reasons: ['amount'], vendorMatch: 'similar', occurredOn: '2026-11-02', vendor: 'Paper Shop' }]),
+      row(1, ai ? 'PAYPAL *ADOBE 4029357733' : 'SUPER-PHARM', '-4500', { choice: 'EXPENSE', reason: null, categoryId: CATEGORY, ...(ai ? { vendor: 'Adobe', ai: ['vendor', 'category'] } : {}) }),
+      row(2, 'PAPER SHOP', '-900', { choice: 'LINK', reason: 'match', link: { kind: 'expense', id: EXPENSE }, ...(ai ? { ai: ['link'] } : {}) }, [
+        { kind: 'expense', id: EXPENSE, score: 0.9, daysApart: 0, reasons: ['amount'], vendorMatch: 'similar', occurredOn: '2026-11-02', vendor: 'Paper Shop' },
+        ...(this.options.receipt ? [{ kind: 'receipt', id: RECEIPT_ID, score: 0.8, daysApart: 1, reasons: ['amount'], vendorMatch: 'unknown', occurredOn: '2026-11-01', vendor: 'Paper Shop' }] : []),
+      ]),
       row(3, 'ISRACARD', '-10000', { choice: 'SKIP', reason: 'cardTotal' }),
     ].map((t) => ({ ...t, choice: this.choiceOf(t.rowKey), suggestedProfileId: this.options.split && t.rowKey === 'row1' ? OTHER_PROFILE : null }));
     const undecided = [{ page: 2, date: '2026-11-06', description: 'TRANSFER X', amountMinor: '7000', currency: 'ILS', rowKey: 'u1', suggestion: { choice: 'SKIP', reason: 'sign' }, matches: [], choice: this.choiceOf('u1'), suggestedProfileId: null }];
@@ -159,7 +169,8 @@ export class StatementsApi {
         const moved = [...this.choices.values()].some((c) => c.targetProfileId);
         // MUT-1358: with a row moved, SUPER-PHARM's expense went to the other profile.
         const profiles = moved ? [{ profileId: PROFILE, addedExpense: 0, addedIncome: 0, linked: 1, skipped: 2 }, { profileId: OTHER_PROFILE, addedExpense: 1, addedIncome: 0, linked: 0, skipped: 0 }] : undefined;
-        return json({ readId: id, confirmId: 'c0000000-0000-4000-8000-0000000000c1', status: 'CONFIRMED', statementMonth: '2026-11', counts: { addedExpense: 1, addedIncome: moved ? 0 : 1, linked: 1, skipped: 2, duplicates: 0, ...(profiles ? { profiles } : {}) } });
+        const receipts = this.choices.get('row2')?.link?.kind === 'receipt' ? 1 : 0;
+        return json({ readId: id, confirmId: 'c0000000-0000-4000-8000-0000000000c1', status: 'CONFIRMED', statementMonth: '2026-11', counts: { addedExpense: 1, addedIncome: moved ? 0 : 1, linked: 1, skipped: 2, duplicates: 0, ...(receipts ? { linkedReceipts: receipts } : {}), ...(profiles ? { profiles } : {}) } });
       }
       if (method === 'POST' && tail === '/confirm/undo') {
         this.status = 'REVIEW';

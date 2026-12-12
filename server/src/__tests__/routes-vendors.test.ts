@@ -75,7 +75,7 @@ describe('the expense writers link the typed vendor (MUT-254)', () => {
     expect((await create({})).vendorId).toBeNull();
     // What saves as this vendor says so, however it is written.
     expect((await suggest('SUPER DEAL, inc.'))[0]).toMatchObject({ id: first.vendorId, exact: true });
-    expect(await suggest('super')).toEqual([{ id: first.vendorId, name: 'Super Deal Ltd', matchedName: 'Super Deal Ltd', exact: false, registrationNo: null, phone: null, email: null, lastCategoryId: null, lastCurrency: 'ILS', lastVat: null }]);
+    expect(await suggest('super')).toEqual([{ id: first.vendorId, name: 'Super Deal Ltd', matchedName: 'Super Deal Ltd', exact: false, registrationNo: null, phone: null, email: null, lastCategoryId: null, lastCurrency: 'ILS', lastVat: null, suggestedCategoryId: null, usualAmount: null }]);
   });
 
   it('vendorDetails: a matching registration number reuses the vendor under another name, which becomes an alias', async () => {

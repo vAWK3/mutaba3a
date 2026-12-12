@@ -245,6 +245,52 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.113.0': '1bb71127ce5d0ee0c5d17d48323f5cf428c58ef3d7129b678685dc9be1e435fd',
   // MUT-1368 round 2: MUT-1725 (accountant_entry_recorded, accountant_entry_amended, accountant_write_switched), MUT-1726 (server client_customer_linked) and MUT-1727's events, merged as one version.
   '2.114.0': '64d1f2c9fbc45af454c94fb873c666a31bd13f9199ef45b3cdec174b77877267',
+  // MUT-1029 (epic MUT-1027, ADR-525): suggestion_shown (place, count, mode), suggestion_accepted (place, rank, field) and expense_recorded.payee_source (where the vendor came from; `vendor` is a banned token).
+  '2.115.0': '3f746ea55bd6837c4a92e27e71a49308720b4278fea168a91e7282c6f4844d83',
+  // MUT-1665 (epic MUT-1402): books_check_window_changed gains the phone (ios, android).
+  '2.116.0': 'c589c298be82396e06bf5ede5cf97b365777a98342fd27263dd8da0b96e9a39d',
+  // MUT-1623 (epic MUT-1402): cheque_recorded gains on (bill_payment | expense) and read_differed (named amount_differed in the plan: `amount` is a banned token); cheque_read gains not_a_cheque and direction.
+  '2.117.0': '7e6e4391a09270141b68f918e544c9370029f5da17de9a1437a02007c949bfe9',
+  // MUT-1799 (epic MUT-1402): receipt_kind_corrected from/to and the review_item_* kind enums gain credit_note.
+  '2.118.0': '3da6ed7775e4e446e79d0d38cd5ea94aed0f6d9a95b3c59083aa73f197543f9d',
+  // MUT-469 (epic MUT-466): welcome_mail_sent (server).
+  '2.119.0': '32aa4bc62b3a285ff9c4c7931c7d9dbccc3a5abfe51b82c0f899b7814e90a9f4',
+  // MUT-1806 (epic MUT-466): welcome_mail_step_opened (portal).
+  '2.120.0': 'a68759d7c553e04a8dcfb2786406cb9fa76dcc23906feecc06cd07d34eca0d83',
+  // MUT-1356 (epic MUT-466, ADR-528): `serverEvents` documents card_trial_mail_sent (stage, locale).
+  '2.121.0': '9fb955d4ef99e1219e5590860caeeab2bb953e9e198ba081f2b2bd5a22d35269',
+  // MUT-1483 (epic MUT-1401): cheque_recorded.source gains email; `serverEvents` documents cheque_filed (direction).
+  '2.122.0': 'baf7bd1714cbbbf4a4fe939d6b7c17da21a41ddad323b44929df85ac4146b86e',
+  // MUT-1789 (epic MUT-1055): books_check_run gains the phone's outcome (done, failed, offline, timeout).
+  '2.123.0': 'bbb0dd2ebfe2346ce842acfff1ae0d1feaad5b15c6e3f26b957b1b2fb0ce341f',
+  // MUT-617 (epic MUT-1222, ADR-531): the four server push moments (push_receipts_ready, push_accountant_accepted, push_receipts_asked, push_period_ready) join moment_shown and moment_answered. Renumbered from 2.102.0, 2.119.0 and 2.121.0 onto mac-main's 2.123.0.
+  '2.124.0': '092c44fcf378995e71508b5324274109bbfc59dbea671734f077349408f578cc',
+  // MUT-1809 (epic MUT-1402): supplier_credit_suggested, supplier_credit_applied, credit_note_kept, supplier_credit_unapplied, supplier_credit_refused (portal).
+  '2.125.0': 'f24f9a029b1b25517eb50592b86e070e8fea30b8bc08b4496b870821b86da9e2',
+  // MUT-1819 (epic MUT-1403): the phone bar gains Messages for everyone and Clients for an accountant: nav_bar_opened.destination gains clients and messages, page_profile_switched.page gains messages, more_item_opened.item gains customers and income.
+  '2.126.0': 'e85dd5476626e75057be12af482e2378be178d9dd647532d3912a43bcbc0301b',
+  // MUT-1826 (epic MUT-1402): credit_note_kept gains partial (the note already had part applied).
+  '2.127.0': '40e0c235c74890cfdd2789d6abd9f6c3948928963ad2e3ee2568d2dcb8bbb3bf',
+  // MUT-1818 (epic MUT-1403): accountant_messages_pill_tapped (portal; unread).
+  '2.128.0': '5796329408e835927a65d8378ef3a35d0bd45899d982fe1b49486b8e76d7b68a',
+  // MUT-1481 (epic MUT-1401): document_issued gains payment_lines, paid_cash/bank/card/cheque/other, cash_change, cash_limit_warned.
+  '2.129.0': '2f773979a91b8ad46b1155aa333ca6c911d150cf39dfa3dd92d5521e56044660',
+  // MUT-1825 (epic MUT-1401): cheque_recorded gains other_bank and pays_owed, cheque_state_changed gains undo (portal; the phone follows).
+  '2.130.0': '8936828a0ee88d5b768df7e25fce31601a93c215d727f67e5b79a059ff5d25d7',
+  // MUT-1827 (epic MUT-1402): cheque_own_recorded and cheque_details_added (portal); payment_account_added.source gains cheque.
+  '2.131.0': '212c243668fbf06bdda4c549951137b4680f0b6dce3b19e9ac240c54e453a048',
+  // MUT-1361 (epic MUT-1369, ADR-536): `serverEvents` documents statement_ai_read (outcome, rows_sent, filled_count); statement_rows_moved gains ios and android (MUT-1360).
+  '2.132.0': 'bf5b2add6774958f6fbde7022109b0604e7675cf5b152c0467e80137ac7a36bc',
+  // MUT-1662 (epic MUT-1401): receivable_written_off (has_tax_invoice, partial) and receivable_write_off_undone (source).
+  '2.133.0': '4b04a8fa6c0ccf4c6e6e54aa35d01e00ae15a7b2bc0fb2e857106574125ff62f',
+  // MUT-1831 (epic MUT-1369): statement_confirmed gains linked_receipts (rows whose To-review receipt was approved as their expense).
+  '2.134.0': '39352b8a9787c95e5bdfce3ce4095afa1757d443277ddfe318a45be8fc513d57',
+  // MUT-1662 (epic MUT-1401, ADR-537): receivable_write_off_undone.source is undo only; `serverEvents` documents receivable_write_off_reopened (path).
+  '2.135.0': '43687a8c1f346c1d176163c097df39ce2eddbb0fef0d1f7a58d0cb6f96f9b070',
+  // MUT-1158 (epic MUT-432): `serverEvents` documents agent_access_switched (on, agents_disconnected).
+  '2.136.0': 'b52e6b91cd92486110e9f449c5d517ce519428f3eaad4539f51267fcca752604',
+  // MUT-1852 (epic MUT-466): `serverEvents` documents earlier_mail_sent (audience, locale), the one-time mail to earlier accounts.
+  '2.137.0': '9bc60b74cc99fbca742b3c02831a9f72167e8a6ff7d68ac032f38bce4df9c1a2',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -508,13 +554,18 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       accountant_entry_recorded: ['portal', 'ios', 'android'],
       accountant_entry_amended: ['portal', 'ios', 'android'],
       accountant_write_switched: ['portal', 'ios', 'android'],
+      suggestion_shown: ['portal', 'ios', 'android'],
+      suggestion_accepted: ['portal', 'ios', 'android'],
       client_search_used: ['portal', 'ios', 'android'],
+      welcome_mail_step_opened: ['portal'],
       tax_identity_answered: ['portal', 'ios', 'android'],
       tax_identity_later: ['portal', 'ios', 'android'],
       bill_receipt_asked: ['portal', 'ios', 'android'],
       // MUT-1443 (contract 2.76.0): cheques received and paid with.
       cheque_recorded: ['portal', 'ios', 'android'],
       cheque_read: ['portal', 'ios', 'android'],
+      cheque_own_recorded: ['portal', 'ios', 'android'],
+      cheque_details_added: ['portal', 'ios', 'android'],
       cheque_state_changed: ['portal', 'ios', 'android'],
       cheques_to_clear_opened: ['portal', 'ios', 'android'],
       bill_receipt_added: ['portal', 'ios', 'android'],
@@ -530,6 +581,12 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       payment_recorded: ['portal', 'ios', 'android'],
       // MUT-309: a payment on a vendor bill (the portal's bill drawer; the phone follows).
       bill_payment_recorded: ['portal', 'ios', 'android'],
+      // MUT-1809: supplier credit notes (portal).
+      supplier_credit_suggested: ['portal'],
+      supplier_credit_applied: ['portal'],
+      credit_note_kept: ['portal'],
+      supplier_credit_unapplied: ['portal'],
+      supplier_credit_refused: ['portal'],
       trial_card_prompt_shown: ['portal'],
       trial_card_prompt_accepted: ['portal'],
       trial_card_prompt_skipped: ['portal'],
@@ -591,6 +648,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       document_issue_refused: ['portal', 'ios', 'android'],
       receipt_filed: ['portal', 'ios', 'android'],
       uniform_file_downloaded: ['portal'],
+      accountant_messages_pill_tapped: ['portal'],
       accountant_plan_offer_shown: ['portal', 'ios', 'android'],
       // MUT-1368 merge: events whose branches did not list their emitters.
       accountant_plan_subscribed: ['portal'],
@@ -645,6 +703,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       receipts_filtered: ['portal'],
       receipts_selected_downloaded: ['portal'],
       receipts_zip_refused: ['portal'],
+      receivable_write_off_undone: ['portal', 'ios', 'android'],
+      receivable_written_off: ['portal', 'ios', 'android'],
       reminder_opened: ['ios', 'android'],
       reminder_settings_changed: ['portal', 'ios', 'android'],
       reporting_rhythm_set: ['portal', 'ios', 'android'],
@@ -658,7 +718,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-1135 (epic MUT-790): a statement's Confirm, its Undo, and No receipt (MUT-793/794/795 send them).
       statement_confirmed: ['portal', 'ios', 'android'],
       // MUT-1358 (epic MUT-1369): rows sent to another profile in a statement's review.
-      statement_rows_moved: ['portal'],
+      statement_rows_moved: ['portal', 'ios', 'android'],
       // MUT-1496 (epic MUT-1493): the statements archive, portal only until the phone follows (MUT-1497).
       statement_view_changed: ['portal'],
       statement_file_opened: ['portal'],
@@ -716,8 +776,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       acct_msg_test_sent: ['portal'],
       client_acct_msg_opened: ['portal', 'ios', 'android'],
       client_acct_msg_muted: ['portal', 'ios', 'android'],
-      // MUT-1654: the period picker's event is the portal's alone until the phone has the picker.
-      books_check_window_changed: ['portal'],
+      // MUT-1654 / MUT-1665: the period picker's event is on the portal and the phone.
+      books_check_window_changed: ['portal', 'ios', 'android'],
       // MUT-1060 (epic MUT-1055): the books check (MUT-1062/1063 send them; MUT-1094 the fixes).
       ...Object.fromEntries(
         ['books_check_run', 'books_check_report_opened', 'books_check_finding_applied', 'books_check_fix_all', 'books_check_fix_all_undone', 'books_check_finding_dismissed', 'books_check_teaser_seen', 'books_check_upgrade_clicked', 'books_check_returned'].map((e) => [e, ['portal', 'ios', 'android']]),
@@ -816,7 +876,19 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
   const DOC_TYPES = ['tax_invoice', 'tax_invoice_receipt', 'receipt', 'credit_note', 'payment_request'];
 
   it('document_issued, document_issue_refused, receipt_filed and uniform_file_downloaded carry closed lists only', () => {
-    expect(shape('document_issued')).toEqual({ doc_type: DOC_TYPES, allocation: ['api', 'manual', 'none'] });
+    expect(shape('document_issued')).toEqual({
+      doc_type: DOC_TYPES,
+      allocation: ['api', 'manual', 'none'],
+      // MUT-1481 (2.129.0): how a receipt or invoice-receipt was paid.
+      payment_lines: ['one', 'two_to_three', 'four_plus'],
+      paid_cash: 'boolean',
+      paid_bank: 'boolean',
+      paid_card: 'boolean',
+      paid_cheque: 'boolean',
+      paid_other: 'boolean',
+      cash_change: 'boolean',
+      cash_limit_warned: 'boolean',
+    });
     expect(shape('document_issue_refused').doc_type).toEqual(DOC_TYPES);
     expect(shape('document_issue_refused').code).toContain('allocation_number_required');
     expect((shape('document_issue_refused').code as string[]).at(-1)).toBe('other');

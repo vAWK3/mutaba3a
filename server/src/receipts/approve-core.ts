@@ -36,7 +36,9 @@ export async function approveReceipt(i: ApproveReceiptInput): Promise<ApproveRec
   const audit = receiptAudit(store, { organizationId: organization.id, userId, requestId: i.requestId });
   const prepared = await prepareExpenseCreate(store, organization.id, userId, todayFor(organization, now), body);
   // MUT-1059: approving copies the time the reader found beside the same date, unless the person sent one (or the date was changed).
-  const stored = prepared.occurredTime === undefined ? await store.expenseReceipts.getById(organization.id, receiptId) : null;
+  const stored = await store.expenseReceipts.getById(organization.id, receiptId);
+  // MUT-1799: a supplier's credit note is never a purchase. The one place every approval passes (route and bulk confirm), so no path records it as spend.
+  if (stored?.documentKind === 'CREDIT_NOTE') throw new ApiError('CONFLICT', 'A credit note is not an expense', { reason: 'RECEIPT_IS_CREDIT_NOTE' });
   const read = stored?.suggested ?? body.suggested;
   if (prepared.occurredTime === undefined && read?.time && read.date?.value === prepared.occurredOn) prepared.occurredTime = read.time.value;
   // MUT-254: before the receipt lock, after every body check. A replay or an already-filed receipt finds (never

@@ -229,3 +229,12 @@ describe('MUT-9: the statement drawer key', () => {
     expect(parseClientDetail({ statement: 'yes' })).toEqual({});
   });
 });
+
+describe('MUT-1415: Received › To clear', () => {
+  it('?toClear=1 (or true) shows the cheques still to clear; anything else is dropped', () => {
+    expect(parsePaymentsPage({ toClear: '1' })).toEqual({ toClear: true });
+    expect(parsePaymentsPage({ toClear: true })).toEqual({ toClear: true });
+    expect(parsePaymentsPage({ toClear: 1 })).toEqual({ toClear: true });
+    expect(parsePaymentsPage({ toClear: 'no' })).toEqual({});
+  });
+});

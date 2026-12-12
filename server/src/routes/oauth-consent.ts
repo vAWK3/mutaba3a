@@ -1,14 +1,15 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
-import { hasFeature } from '../features.js';
+import { hasAgentAccess } from '../features.js';
 import { mcpResourceUrl, OAUTH_SCOPES, type OAuthScope } from '../oauth/protocol.js';
 import type { OAuthService } from '../oauth/service.js';
 import { clientTrust } from '../oauth/trust.js';
 import type { LedgerStore, OAuthAuthorizationRequestRecord, OAuthGrantListing } from '../repositories/ports.js';
-import { ErrorEnvelopeSchema, OAuthAuthorizationRequestSchema, OAuthDecisionRequestSchema, OAuthDecisionSchema, OAuthGrantListSchema } from '../schemas.js';
-import { agentAuditFor } from '../oauth/audit.js';
+import { AgentAccessRequestSchema, AgentAccessSchema, ErrorEnvelopeSchema, OAuthAuthorizationRequestSchema, OAuthDecisionRequestSchema, OAuthDecisionSchema, OAuthGrantListSchema } from '../schemas.js';
+import { AGENT_ACCESS_OFF, AGENT_ACCESS_ON, agentAuditFor } from '../oauth/audit.js';
 import { mayDelegate } from '../auth/delegation.js';
+import { PERSON } from './security.js';
 
 /**
  * MUT-434: what the portal needs to connect an agent — the consent page's request and decision, and Connected apps
@@ -19,6 +20,7 @@ export const OAUTH_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Se
   'POST /v1/oauth/requests/:requestId/decision',
   'GET /v1/oauth/grants',
   'DELETE /v1/oauth/grants/:grantId',
+  'PUT /v1/me/agent-access',
 ]);
 
 const OWN = [{ session: [] }];
@@ -47,8 +49,8 @@ function delegationRefusal(): ApiError {
  * membership of the firm its tenant names, with delegation on for that firm (R6: Malafat may name only a firm the
  * person is in).
  */
-async function mayApprove(store: LedgerStore, userId: string, request: OAuthAuthorizationRequestRecord): Promise<boolean> {
-  return request.tenantId !== null ? mayDelegate(store, userId, request.tenantId) : hasFeature(store, userId, 'agent_access');
+async function mayApprove(store: LedgerStore, userId: string, request: OAuthAuthorizationRequestRecord, forAll: boolean): Promise<boolean> {
+  return request.tenantId !== null ? mayDelegate(store, userId, request.tenantId) : hasAgentAccess(store, userId, forAll);
 }
 
 function serializeGrant(g: OAuthGrantListing & { clientKind: 'DCR' | 'CIMD' }) {
@@ -64,8 +66,9 @@ function serializeGrant(g: OAuthGrantListing & { clientKind: 'DCR' | 'CIMD' }) {
   };
 }
 
-export function oauthConsentRoutes(options: { store: LedgerStore; service: OAuthService | null }): OpenAPIHono<AppEnv> {
+export function oauthConsentRoutes(options: { store: LedgerStore; service: OAuthService | null; forAll?: boolean }): OpenAPIHono<AppEnv> {
   const { store } = options;
+  const forAll = options.forAll ?? false;
   const app = new OpenAPIHono<AppEnv>();
   const service = (): OAuthService => {
     if (!options.service) throw notConfigured();
@@ -100,7 +103,7 @@ export function oauthConsentRoutes(options: { store: LedgerStore; service: OAuth
           client: { name: client.clientName, kind: client.kind, trust: clientTrust(request.redirectUri), redirectHost: hostOf(request.redirectUri) },
           scopes: scopesOf(request.scopes),
           expiresAt: request.expiresAt.toISOString(),
-          agentAccess: await mayApprove(store, c.get('identity').user.id, request),
+          agentAccess: await mayApprove(store, c.get('identity').user.id, request, forAll),
         },
         200,
       );
@@ -131,8 +134,8 @@ export function oauthConsentRoutes(options: { store: LedgerStore; service: OAuth
       if (approve) {
         const described = await oauth.describeRequest(c.req.valid('param').requestId, c.get('now')());
         if (described?.request.tenantId) {
-          if (!(await mayApprove(store, user.id, described.request))) throw delegationRefusal();
-        } else if (!(await hasFeature(store, user.id, 'agent_access'))) throw featureRefusal();
+          if (!(await mayApprove(store, user.id, described.request, forAll))) throw delegationRefusal();
+        } else if (!(await hasAgentAccess(store, user.id, forAll))) throw featureRefusal();
       }
       const result = await oauth.decide({ requestId: c.req.valid('param').requestId, userId: user.id, approve, at: c.get('now')(), actor: { actorType: 'USER', actorId: user.id }, requestIdForAudit: c.get('requestId') });
       if (result.kind === 'gone') throw new ApiError('CONFLICT', 'This request was already answered or has expired; start again from your agent', { reason: 'REQUEST_GONE' });
@@ -157,7 +160,7 @@ export function oauthConsentRoutes(options: { store: LedgerStore; service: OAuth
     async (c) => {
       const oauth = service();
       const { user } = c.get('identity');
-      if (!(await hasFeature(store, user.id, 'agent_access'))) throw featureRefusal();
+      if (!(await hasAgentAccess(store, user.id, forAll))) throw featureRefusal();
       const grants = await store.oauth.listLiveGrants(user.id, c.get('now')());
       // MUT-593: Malafat's connections are listed in Connected apps (/v1/me/connected-apps), not with the agents.
       const agents = grants.filter((g): g is OAuthGrantListing & { clientKind: 'DCR' | 'CIMD' } => g.clientKind !== 'CONFIDENTIAL');
@@ -189,6 +192,37 @@ export function oauthConsentRoutes(options: { store: LedgerStore; service: OAuth
       const revoked = await store.oauth.revokeGrant({ grantId: c.req.valid('param').grantId, userId: user.id, reason: 'user', at: c.get('now')(), audit });
       if (!revoked) throw new ApiError('NOT_FOUND', 'No such connection');
       return c.body(null, 204);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'put',
+      path: '/v1/me/agent-access',
+      tags: ['Agents'],
+      summary: 'Turn your own Claude access on or off (MUT-1158)',
+      description:
+        'The person’s own switch, on by default. Off disconnects every agent they hold in the same step (each loses access on its next call) and refuses new consents; on needs a fresh connect, nothing is restored. Same answer when repeated. A session only: an API key or an agent cannot flip it.',
+      security: PERSON,
+      request: { body: { required: true, content: { 'application/json': { schema: AgentAccessRequestSchema } } } },
+      responses: {
+        200: { description: 'The switch now, and how many agents it disconnected', content: { 'application/json': { schema: AgentAccessSchema } } },
+        401: errorResponse('No valid session'),
+        403: errorResponse('PRINCIPAL_NOT_ACCEPTED, CROSS_SITE_REQUEST or ACCOUNT_CLOSING'),
+      },
+    }),
+    async (c) => {
+      const { user } = c.get('identity');
+      const { on } = c.req.valid('json');
+      const at = c.get('now')();
+      const requestId = c.get('requestId');
+      const memberships = await store.memberships.listByUser(user.id);
+      const rows = (action: string) => memberships.map((m) => ({ organizationId: m.organizationId, actorType: 'USER' as const, actorId: user.id, action, entityType: 'user', entityId: user.id, requestId }));
+      const audit = on ? [] : await agentAuditFor(store)({ userId: user.id, action: 'user.agent_disconnected', metadata: { reason: 'switch_off' }, actor: { actorType: 'USER', actorId: user.id }, requestId });
+      const { agentGrantsRevoked } = await store.features.setAgentAccess({ userId: user.id, on, at, audit: rows(on ? AGENT_ACCESS_ON : AGENT_ACCESS_OFF), agentGrants: { audit } });
+      // docs/analytics/events.json `serverEvents.agent_access_switched` (contract 2.136.0): the switch and the count, nothing else.
+      c.get('serverEvents').info({ event: 'agent_access_switched', on, agents_disconnected: agentGrantsRevoked }, 'agent_access_switched');
+      return c.json({ on, agentGrantsRevoked }, 200);
     },
   );
 

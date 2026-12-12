@@ -39,6 +39,8 @@ export function useConversationDrawers() {
 
 export type ConversationPlace = 'list' | 'push' | 'email' | 'link' | 'inbox' | 'client_books';
 const lastPlace = new Map<string, ConversationPlace>();
+/** MUT-1818: a conversation opened from inside the portal (a row, a client's drawer) set its place; one that arrived on an address did not. */
+export const openedInPortal = (key: string): boolean => lastPlace.has(key);
 /** Where this conversation was opened from (default `link`: it came from an address, a push or an email). */
 export function placeOf(key: string): ConversationPlace {
   return lastPlace.get(key) ?? 'link';

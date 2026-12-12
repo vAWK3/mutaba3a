@@ -46,6 +46,7 @@ export const STORE_ACCESS: StoreAccess = {
   organizations: {
     create: 'operator',
     getById: 'read',
+    getByIds: 'read',
     getBySlug: 'read',
     list: 'read',
     // MUT-182: a person's own standalone profiles. Owner checks live in the queries (`ownerUserId`); an API key has no
@@ -125,7 +126,7 @@ export const STORE_ACCESS: StoreAccess = {
   // checks run inside removeOwner's transaction). The owners list is read on /v1/me.
   // MUT-306: an owner changes a member's role and removes a member from their own session (the route checks they are the
   // firm's OWNER); the operator's role change runs on /admin, unguarded, as before.
-  memberships: { grant: 'operator', revoke: 'operator', grantOwner: 'operator', removeOwner: 'sessionOnly', handOver: 'operator', setRole: 'sessionOnly', removeMember: 'sessionOnly', find: 'read', listByUser: 'read', listByOrganization: 'read', listOwnersOf: 'read' },
+  memberships: { grant: 'operator', revoke: 'operator', grantOwner: 'operator', removeOwner: 'sessionOnly', handOver: 'operator', setRole: 'sessionOnly', removeMember: 'sessionOnly', find: 'read', listByUser: 'read', listByUsers: 'read', listByOrganization: 'read', listOwnersOf: 'read' },
   sessions: { create: { write: 'identity' }, findByDigest: 'read', getById: 'operator', touch: 'control', revoke: { write: 'identity' }, revokeAllForUser: 'operator', markStepUp: { write: 'identity' }, countLiveForUser: 'operator' },
   // MUT-115: a person's own passkeys, written by their session (identity row, like changePassword). Sign-in finds a
   // credential, stamps its use and consumes its challenge on the public routes, which run with no guard, so those
@@ -162,7 +163,7 @@ export const STORE_ACCESS: StoreAccess = {
   issuingRetention: { listClosed: 'operator', getClosed: 'operator', sweep: 'operator', erase: 'operator', record: 'operator', events: 'operator' },
   // MUT-433: /v1/me reads the person's own flags on the session-scoped store; only the operator (admin routes) writes or
   // lists them. MUT-434's agent principal reads activeFor on the raw store, as authenticate() reads sessions (C4).
-  features: { activeFor: 'sessionOnly', grant: 'operator', revoke: 'operator', holders: 'operator' },
+  features: { activeFor: 'sessionOnly', grant: 'operator', revoke: 'operator', setAgentAccess: 'sessionOnly', holders: 'operator' },
   // MUT-580 (ADR-374): a partner reads his own link and counts (GET /v1/partner); attribution runs on the base store in
   // the public sign-up routes and inside the account-creating writes; rotation, overrides and the sweep are the operator's.
   partners: {
@@ -349,6 +350,7 @@ export const STORE_ACCESS: StoreAccess = {
   malafatSignIns: { create: 'operator', claimCallback: 'operator', recordResult: 'operator', claimResult: 'operator', issueTicket: 'operator', findByTicket: 'operator', proveLink: 'operator', claimCompletion: 'operator' },
   integrations: {
     findByOrganizationAndProvider: 'read',
+    listByOrganizationsAndProvider: 'read',
     findByProviderAndTenant: 'read',
     listByOrganization: 'read',
     connect: { write: 'integration' },
@@ -424,6 +426,10 @@ export const STORE_ACCESS: StoreAccess = {
     periodSources: 'read',
     countOutstandingByProject: 'read',
     credit: { write: 'payments' },
+    // MUT-1662: won't be paid is the person's own money write, as a credit is.
+    writeOff: { write: 'payments' },
+    undoWriteOff: { write: 'payments' },
+    listWrittenOff: 'read',
     listCredits: 'read',
     creditsIn: 'read',
     // MUT-65: "Owed", a bare receivable written outside an Agreement.
@@ -548,12 +554,23 @@ export const STORE_ACCESS: StoreAccess = {
     undoReturn: { write: 'bills' },
     toDepositByDay: { read: 'payments' },
   },
+  // MUT-1483: a cheque that arrived by email. The intake (a job, on the unguarded store) writes it; the person reads their
+  // To confirm list (payments) and confirms or dismisses with the same capture write as a recorded cheque.
+  chequeIntakes: {
+    create: 'operator',
+    getById: { read: 'payments' },
+    listPending: { read: 'payments' },
+    resolve: { write: 'capture' },
+  },
   // MUT-254: vendors are expense data — session-only; Malafat's API key never reads or writes them (MUT-298 D1).
   vendors: {
     resolve: { write: 'expenses' },
     touch: { write: 'expenses' },
     getById: { read: 'expenses' },
     search: { read: 'expenses' },
+    // MUT-1029: the ranking's history and the ranked vendors.
+    history: { read: 'expenses' },
+    listByIds: { read: 'expenses' },
     // MUT-441: the read job fills a receipt's vendor by registration no. (it runs unguarded; a session may read it too).
     findByRegistration: { read: 'expenses' }, findByName: { read: 'expenses' },
     // MUT-589 TD-308: a failed move takes back the vendor it just made.
@@ -794,6 +811,8 @@ export const STORE_ACCESS: StoreAccess = {
     trialMailCandidates: 'operator',
     accountantTrialCandidates: 'operator',
     offerRenewalCandidates: 'operator',
+    // MUT-1356: the daily card-trial reminders (inside the trial-mail run).
+    cardTrialCandidates: 'operator',
     // MUT-533: the hourly failed-card mail run.
     pastDueCandidates: 'operator',
     // MUT-534: the daily come-back run.
@@ -831,7 +850,7 @@ export const STORE_ACCESS: StoreAccess = {
    * both built on the unguarded store. No principal's request may (a key could otherwise stop mail to an address or
    * wipe the cap ledger).
    */
-  email: { isSuppressed: 'operator', suppress: 'operator', claimDelivery: 'operator', finishDelivery: 'operator', pruneDeliveries: 'operator', countDeliveries: 'operator' },
+  email: { isSuppressed: 'operator', suppress: 'operator', claimDelivery: 'operator', sentKeys: 'operator', recentOutcomes: 'operator', finishDelivery: 'operator', pruneDeliveries: 'operator', countDeliveries: 'operator' },
   /**
    * MUT-559 (ADR-245): an owner invites, lists and revokes from their session (the route checks they own the profile);
    * an accountant accepts, leaves and reads their clients from theirs. The public invite routes and selectProfile's
@@ -929,6 +948,23 @@ export const STORE_ACCESS: StoreAccess = {
     getPayment: { read: 'bills' },
     listPayments: { read: 'bills' },
     reversePayment: { write: 'bills' },
+  },
+  // MUT-1800 (ADR-529): supplier credits are a business's books beside its bills: the same domain and the same roles.
+  supplierCredits: {
+    create: { write: 'bills' },
+    getById: { read: 'bills' },
+    findByReceipt: { read: 'bills' },
+    list: { read: 'bills' },
+    apply: { write: 'bills' },
+    keep: { write: 'bills' },
+    reverseApplication: { write: 'bills' },
+    ofBill: { read: 'bills' },
+    // An expense's detail lists its credits, read where expenses are (a Malafat key reads expenses, never bills).
+    ofExpense: { read: 'expenses' },
+    leftForVendor: { read: 'bills' },
+    candidates: { read: 'bills' },
+    // MUT-1810: spend reports read it beside expenses.
+    expenseCreditsBetween: { read: 'expenses' },
   },
   // MUT-1072 (epic MUT-1067): a person's own senders, from their session on the /v1/receipt-email routes (the routes
   // check the profile: theirs to write, or a client's under an active grant). The public verify and the intake (MUT-1073)

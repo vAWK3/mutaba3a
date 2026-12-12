@@ -140,7 +140,7 @@ describe('Spent › Statements (MUT-793)', () => {
     });
     await screen.findByRole('region', { name: 'To decide' });
     const dates = screen.getAllByLabelText('Date') as HTMLInputElement[];
-    const field = dates.find((input) => input.value === '2026-11-03')!;
+    const field = dates.find((input) => input.value === '03/11/2026')!;
     await user.click(field);
     await user.clear(field);
     await user.type(field, '10/11/2026');
@@ -430,5 +430,96 @@ describe('a profile per row (MUT-1359)', () => {
     await user.click(await screen.findByTestId('statement-confirm'));
     const lines = await screen.findAllByTestId('statement-summary-profile');
     expect(lines.map((l) => l.textContent)).toEqual(['Studio A · 0 expenses · 0 income · 1 linked · 2 skipped', 'Studio B · 1 expenses · 0 income · 0 linked · 0 skipped']);
+  });
+});
+
+describe('AI marks on a statement review (MUT-1829, ADR-536)', () => {
+  const CAT2 = 'c0000000-0000-4000-8000-00000000000b';
+  const withAi = (over: Partial<StatementRead> = {}) => {
+    const base = read();
+    const tx = base.reading!.transactions;
+    tx[0] = { ...tx[0], description: 'PAYPAL *ADOBE 4029357733', suggestion: suggestion({ vendor: 'Adobe', ai: ['vendor', 'category'] }) } as never;
+    tx[1] = { ...tx[1], suggestion: { choice: 'LINK', reason: 'match', link: { kind: 'expense', id: E1 }, ai: ['link'] } } as never;
+    return { ...base, ...over } as StatementRead;
+  };
+  const categories = () => ({ items: [CAT, CAT2].map((id, i) => ({ id, name: i ? 'Software' : 'Groceries', color: null, archived: false, version: 1, createdAt: '', updatedAt: '' })) });
+
+  it('shows the clean vendor under the bank text, with a Check mark on the AI vendor, category and linked entry', async () => {
+    portal(`${BASE}/statements/${READ}`, { read: withAi() });
+    const vendor = await screen.findByTestId('statement-vendor');
+    expect(vendor.textContent).toContain('Adobe');
+    expect(within(vendor).getByText('Check')).toBeTruthy();
+    const add = screen.getByRole('region', { name: 'To add' });
+    expect(within(add).getAllByText('Check')).toHaveLength(2);
+    const inBooks = screen.getByRole('region', { name: 'Already in your books' });
+    expect(within(inBooks).getAllByText('Check')).toHaveLength(1);
+  });
+
+  it('changing the category takes its mark off and keeps the vendor’s', async () => {
+    const { user, setRead } = portal(`${BASE}/statements/${READ}`, {
+      read: withAi(),
+      routes: {
+        'GET /v1/expense-categories': () => ok(categories()),
+        [`PUT /v1/bank-statements/reads/${READ}/choices`]: () => {
+          const next = withAi({ version: 4 });
+          next.reading!.transactions[0].choice = { choice: 'EXPENSE', categoryId: CAT2, customerId: null, link: null, description: null, occurredOn: null, sign: null, targetProfileId: null, updatedAt: '2026-12-03T00:00:00Z' };
+          setRead(next);
+          return ok(next);
+        },
+      },
+    });
+    const add = await screen.findByRole('region', { name: 'To add' });
+    expect(within(add).getAllByText('Check')).toHaveLength(2);
+    await waitFor(() => expect(within(add).getByRole('option', { name: 'Software' })).toBeTruthy());
+    await user.selectOptions(within(add).getByRole('combobox', { name: 'Category' }), CAT2);
+    await waitFor(() => expect(within(add).getAllByText('Check')).toHaveLength(1));
+    expect(within(screen.getByTestId('statement-vendor')).getByText('Check')).toBeTruthy();
+  });
+
+  it('a description the person wrote replaces the AI’s vendor line (Confirm writes theirs)', async () => {
+    const read1 = withAi();
+    read1.reading!.transactions[0].choice = { choice: 'EXPENSE', categoryId: CAT, customerId: null, link: null, description: 'Adobe CC yearly', occurredOn: null, sign: null, targetProfileId: null, updatedAt: '2026-12-03T00:00:00Z' };
+    portal(`${BASE}/statements/${READ}`, { read: read1 });
+    await screen.findByRole('region', { name: 'To add' });
+    expect(screen.queryByTestId('statement-vendor')).toBeNull();
+  });
+
+  it('without ai and vendor the review has no marks and no vendor line', async () => {
+    portal(`${BASE}/statements/${READ}`);
+    await screen.findByRole('region', { name: 'To add' });
+    expect(screen.queryByText('Check')).toBeNull();
+    expect(screen.queryByTestId('statement-vendor')).toBeNull();
+  });
+});
+
+describe('a row linked to a To-review receipt (MUT-1831)', () => {
+  const R1 = 'f0000000-0000-4000-8000-000000000001';
+  const withReceipt = (): StatementRead => {
+    const base = read();
+    const tx = base.reading!.transactions;
+    tx[1] = {
+      ...tx[1],
+      suggestion: { choice: 'LINK', reason: 'match', link: { kind: 'expense', id: E1 } },
+      matches: [tx[1].matches[0], { kind: 'receipt', id: R1, score: 0.8, daysApart: 1, reasons: ['amount'], vendorMatch: 'unknown', occurredOn: '2026-11-03', vendor: 'Paper' }],
+    } as never;
+    return base;
+  };
+
+  it('shows the receipt as “Receipt · date”, and choosing it sends a receipt link', async () => {
+    let sent: unknown = null;
+    const { user } = portal(`${BASE}/statements/${READ}`, {
+      read: withReceipt(),
+      routes: {
+        [`PUT /v1/bank-statements/reads/${READ}/choices`]: (req) => {
+          sent = req.body;
+          return ok(withReceipt());
+        },
+      },
+    });
+    const inBooks = await screen.findByRole('region', { name: 'Already in your books' });
+    const entry = within(inBooks).getByRole('combobox', { name: 'Entry' });
+    expect(within(entry).getByRole('option', { name: /^Receipt · / })).toBeTruthy();
+    await user.selectOptions(entry, R1);
+    await waitFor(() => expect(sent).toMatchObject({ choices: [{ rowKey: 'k2', choice: 'LINK', linkTo: { kind: 'receipt', id: R1 } }] }));
   });
 });

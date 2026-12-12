@@ -1,0 +1,139 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`MUT-1481: the payments on the PDF > ar: one cash line prints its tendered amount and the change 1`] = `
+[
+  {
+    "label": "تفاصيل الدفع",
+    "value": "نقدًا",
+  },
+  {
+    "label": "تاريخ الدفع",
+    "value": "12/12/2026",
+  },
+  {
+    "label": "المبلغ المدفوع نقدًا",
+    "value": "1,200.00 ₪",
+  },
+  {
+    "label": "الباقي",
+    "value": "20.00 ₪",
+  },
+]
+`;
+
+exports[`MUT-1481: the payments on the PDF > ar: several lines print one row each, then the change 1`] = `
+[
+  {
+    "label": "تفاصيل الدفع",
+    "value": "12/12/2026",
+  },
+  {
+    "label": "نقدًا",
+    "value": "500.00 ₪",
+  },
+  {
+    "label": "بطاقة ائتمان · Isracard ••••1234",
+    "value": "180.00 ₪",
+  },
+  {
+    "label": "شيك · رقم الشيك 777 · 12/600/987654 · 20/12/2026",
+    "value": "500.00 ₪",
+  },
+  {
+    "label": "الباقي",
+    "value": "100.00 ₪",
+  },
+]
+`;
+
+exports[`MUT-1481: the payments on the PDF > en: one cash line prints its tendered amount and the change 1`] = `
+[
+  {
+    "label": "Payment",
+    "value": "Cash",
+  },
+  {
+    "label": "Received on",
+    "value": "12/12/2026",
+  },
+  {
+    "label": "Cash tendered",
+    "value": "₪1,200.00",
+  },
+  {
+    "label": "Change",
+    "value": "₪20.00",
+  },
+]
+`;
+
+exports[`MUT-1481: the payments on the PDF > en: several lines print one row each, then the change 1`] = `
+[
+  {
+    "label": "Payment",
+    "value": "12/12/2026",
+  },
+  {
+    "label": "Cash",
+    "value": "₪500.00",
+  },
+  {
+    "label": "Credit card · Isracard ••••1234",
+    "value": "₪180.00",
+  },
+  {
+    "label": "Cheque · Cheque no. 777 · 12/600/987654 · 20/12/2026",
+    "value": "₪500.00",
+  },
+  {
+    "label": "Change",
+    "value": "₪100.00",
+  },
+]
+`;
+
+exports[`MUT-1481: the payments on the PDF > he: one cash line prints its tendered amount and the change 1`] = `
+[
+  {
+    "label": "פרטי התשלום",
+    "value": "מזומן",
+  },
+  {
+    "label": "תאריך התשלום",
+    "value": "12/12/2026",
+  },
+  {
+    "label": "התקבל במזומן",
+    "value": "1,200.00 ₪",
+  },
+  {
+    "label": "עודף",
+    "value": "20.00 ₪",
+  },
+]
+`;
+
+exports[`MUT-1481: the payments on the PDF > he: several lines print one row each, then the change 1`] = `
+[
+  {
+    "label": "פרטי התשלום",
+    "value": "12/12/2026",
+  },
+  {
+    "label": "מזומן",
+    "value": "500.00 ₪",
+  },
+  {
+    "label": "כרטיס אשראי · Isracard ••••1234",
+    "value": "180.00 ₪",
+  },
+  {
+    "label": "שיק · מספר שיק 777 · 12/600/987654 · 20/12/2026",
+    "value": "500.00 ₪",
+  },
+  {
+    "label": "עודף",
+    "value": "100.00 ₪",
+  },
+]
+`;

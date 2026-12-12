@@ -145,7 +145,7 @@ describe('3. GET /v1/clients (MUT-575)', () => {
     expect(items[2]).toMatchObject({ entriesThisMonth: null, lastActivityAt: null, endedReason: 'revoked' });
     // The same rows as /v1/me, plus the stats.
     // MUT-762 (desk v2): the desk's own fields ride on /v1/clients only; /v1/me stays lean.
-    const STATS = ['entriesThisMonth', 'lastActivityAt', 'ownerEmail', 'ownerPhone', 'contactPhone', 'lastFiled', 'invoicesSince', 'receiptsSince', 'receiptsCantClaim', 'overdueBills', 'viaPartnerLink', 'withoutReceipt', 'needsReceiptCount'];
+    const STATS = ['entriesThisMonth', 'lastActivityAt', 'ownerEmail', 'ownerPhone', 'contactPhone', 'lastFiled', 'invoicesSince', 'receiptsSince', 'receiptsCantClaim', 'writtenOffInvoiced', 'overdueBills', 'viaPartnerLink', 'withoutReceipt', 'needsReceiptCount'];
     const withoutStats = (row: Loose) => Object.fromEntries(Object.entries(row).filter(([key]) => !STATS.includes(key)));
     expect((await me(h, acc)).clients).toEqual(items.map(withoutStats));
   });
@@ -412,7 +412,7 @@ describe('9. /v1/profile-entries as an owner or member (MUT-575)', () => {
   it('a LOCKED profile answers 402 to its member', async () => {
     const h = accountantHarness({ billingGate: true });
     const owner = await person(h);
-    await h.store.billing.setTrialStart(owner.userId, new Date(T0.getTime() - 40 * DAY));
+    await h.store.billing.setTrialStart(owner.userId, new Date(T0.getTime() - 50 * DAY));
     const res = await h.app.request('/v1/profile-entries', { headers: owner.on(owner.personalId) });
     expect(res.status).toBe(402);
   });

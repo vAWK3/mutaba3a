@@ -28,7 +28,7 @@ const ISRAELI_ID_DIGITS = 9;
 /** An amount printed with two or three decimals (JOD) ends the block: the items or totals have started. */
 const MONEY_SCALE = 3;
 
-function isCustomerLabel(row: Row): boolean {
+export function isCustomerLabel(row: Pick<Row, 'folded'>): boolean {
   const folded = NOT_CUSTOMER.reduce((text, pattern) => text.replace(new RegExp(pattern.source, 'gu'), ' '), row.folded);
   return hasKeyword(folded, CUSTOMER);
 }

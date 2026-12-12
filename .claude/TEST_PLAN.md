@@ -6,6 +6,8 @@
 
 ---
 
+- **MUT-1827 (2026-12-12):** cheques I pay with, the unbuilt part: server `routes-cheque-read` (notCheque), `routes-payment-account-links` and `rules` (a cheque names a BANK account); portal `WhatPaysSheet`, `useRecordAsPayment`, `ExpenseDrawerCheques`, `BillPaymentRowCheque`, new account and hand-over cases in `BillPayCheques`. QA specs `portal.cheques.{own-cheque-record-as-payment,new-account,payment-photo,details-on-expense}` written, not recorded.
+
 ## Testing Pyramid
 
 ```
@@ -91,7 +93,14 @@ the M1 exit criterion, the e2e scripts above are the Money v1 one.
 
 ---
 
+## Suite-green pass before the 2026-12 release (2026-12-12)
+- Server `npm test`, root `npm run test:run`, server `test:db` on a scratch database, both typechecks, both lints and `openapi:check` run green on mac-main plus `fix/suite-green`.
+- `prisma-account-purge-catalog.test.ts` now seeds `cheque_intakes`, `office_entries` and `office_member_scopes` before the purge, and the table query reads base tables only (a view with an `organizationId` column is not a table to purge).
+- Route lists to extend when a route is added: `route-security.test.ts` (session lists), `accountant-route-matrix.test.ts` (`ALLOWED_GETS`, a seeded record and `QUERIES` for it), `writability-routes.test.ts` (the session-read count and its `okOn`), `billing-gate-routes.test.ts` (via `PERSON_LEVEL_GATE`). A dark route's flag must be set in those harnesses (`cheques`, `supplierCredits`).
+- `test:db` needs a database nobody else used: `expireDue`, `listPendingForSweep`, the vendor backfill and `prune` act on the whole database. Create one (`CREATE DATABASE`, `prisma migrate deploy`), run, drop it.
+
 ## Cheques received and paid with (MUT-1443, ADR-493, 2026-12-10)
+- MUT-1825: `routes-cheques.test.ts` (undo-deposit/undo-clear, bank name, bounced Owed and statement line), `states.test.ts`, store contract (clear remembers its state, bankName), local format 40 (`cheques.test.ts`), portal `toClear`, `ToClearList` (Undo on Deposited), `IncomeCapture`/`RecordPayment` bundle toast (plural).
 - `server/src/cheques/__tests__/states.test.ts`: every (direction, state, action) of the table; derived to-clear and editable; field rules (digits, widths, dates, post-dated).
 - `server/src/__tests__/routes-cheques.test.ts`: record with income, reasons per field, Add cheque details once, deposit/clear/stale If-Match/CHEQUE_STATE, PATCH, bounce reopens the Owed and undo restores, bounce raises an Owed and undo removes it, same-day only, bundle oldest first and idempotent, all-or-nothing bundle, bill payment return/undo, direct expense return makes a bill, flag off (404, FEATURE_OFF), account number never in logs or audits, deposit counts, period-status feed.
 - `server/src/__tests__/routes-issuing-cheque.test.ts`: CHEQUE_DETAILS_REQUIRED kept without a cheque; with one the document carries it and the posted payment records it; from a Received; reasons; FEATURE_OFF.
@@ -3281,6 +3290,7 @@ Not exercised here: the portal `/setup` page (MUT-236, which carries the UI rele
   - `trackPortal` is a no-op unless on;
   - `portal_opened` once per page load;
   - on again after off → `opt_in_capturing` with no `$opt_in`.
+- **MUT-778** (2026-12-12): flutter `test/presentation/providers/usage_recheck_test.dart` (3: an off from another device stops counting on resume; once per 10 minutes; nothing while off or offline) and the QA scenario `consent_usage_off_elsewhere_scenario.dart` in `ios.consent.usage`; portal `portalAnalytics.test.ts` retitled (the no-server-answer path only; the real sign-in path is UsageConsent's). Basel's calls: server `rules.test.ts` (shared table v2: 89 days not yet, 90 days asked, Settings off and yes final, no `declinedPromptAfterDays` final), `view.test.ts` (`consentStatesOf` with `now`), `catalog.test.ts` (the optional key's validation), `consent-catalog.test.ts` (catalog 1.4.0 and table v2 pinned); portal `portalAnalytics.test.ts` (sign-out drops the ID and keeps the yes; the same person's next sign-in counts under a fresh ID unasked) and `UsageConsent.test.tsx` (sign-out through the shell resets the ID); flutter `consent_catalog_test.dart` (catalog 1.4.0 pinned, 90 days parsed, the Dart twin on table v2).
 - **`src/hosted/shell/__tests__/UsageConsent.test.tsx`** (8, through the real shell):
   - the prompt with two equal buttons and no SDK;
   - on from the prompt (`first_run`);
@@ -6271,6 +6281,17 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `components/__tests__/PilotEnd.test.tsx` "the paid moment": playful, restrained for a firm, RTL art, none for a normal Checkout.
 - Release-QA: `portal.pilot.starter-moment`, `portal.pilot.pilot-kept` (passed once on a dev server).
 
+## MUT-1829 — AI marks on the statement review (2026-12-12, ADR-536)
+- `Statements.test.tsx` › "AI marks": vendor line + Check beside AI vendor, category and linked entry; changing the category removes its mark and keeps the vendor's; a written description removes the vendor's mark; no `ai`/`vendor` = no marks, no vendor line.
+- QA: `portal.statements.ai-suggestions` (written, not recorded).
+
+## MUT-1361 — statement AI fallback (2026-12-12, ADR-536)
+- `server/src/bank-statements/__tests__/ai.test.ts`: which rows go (open money out only, earliest first, capped), the wider link candidates (late posting, purchase abroad), the prompt (refs not ids, text cleaned), the answer kept field by field (confidence floor, unknown refs, wrong shape), the answer applied (vendor's category, the profile's category, a link, archived or deleted dropped, rules win, another profile gets the name only).
+- `server/src/bank-statements/__tests__/ai-model.test.ts`: one forced-tool call on Haiku; null on a refusal or no tool; a failure is `AiReadError` without the request's text.
+- `server/src/__tests__/routes-bank-statement-ai.test.ts`: end to end over the memory store: AC1–AC3 (vendor, category, AI mark, one AI read, Confirm writes the clean name, the person's own text wins), AC5 (no opt-in, no plan, receipt AI off: no call, nothing counted), AC6 (a failed call or bad answer: rules-only read, nothing counted), no text in logs, a row moved to another profile keeps the name only.
+- `server/src/repositories/__tests__/store-contract-statement-choices.ts` (both stores): `aiSuggestions` round trip. `migration-mut1361.test.ts`: additive.
+- Release-QA: none of its own: the server is dark and adds no screen; the marks are QA'd with MUT-1829 (portal) and MUT-1360 (phone).
+
 ## MUT-1358 / MUT-1359 — statement rows to profiles (2026-12-11, ADR-504)
 - `server/src/bank-statements/__tests__/confirm.test.ts`: the confirm plan per target profile (entries, row keys, LINK marks per target; counts per profile only when a row moved).
 - `server/src/repositories/__tests__/store-contract-statement-{choices,confirm}.ts` (both stores): a choice with only a target, confirm across profiles in one transaction, undo all or nothing.
@@ -6368,6 +6389,10 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - Updated: route-security (new owner route, delegated by its path's profile), store-guard (`officeEntries` classified; `note` operator-only), client-rows (`canWrite`), analytics-taxonomy (2.109.0 + 2.111.0 pins, funnel events).
 - Not covered: Prisma `office_entries` contract test against Postgres (CI test:db), createdBy on payments/receivables detail.
 
+## MUT-1730 — Bill clients in the portal (2026-12-12)
+- Unit: `feesRules.test.ts` (form, bodies, refusals, customer matching, months). Integration: `Fees.test.tsx` (table per-currency owed, unlinked chip, tab hidden on 404, fee PUT body, VAT-rate and covered-start banners, Save disabled while unlinked, link/unlink, one-off charge, desk owed column, Client book › on the customer page).
+- QA: `portal.client-books.customer-link`, `portal.client-books.client-fees` (spec in `qa/specs/portal/client-books.spec.ts`).
+
 ## MUT-1727 — client fees and charges on the office's books (2026-12-11)
 - `server/src/__tests__/routes-client-fees.test.ts` (8): flags off → 404; a monthly fee posts each due month once to the linked customer, the same fee again and reads change nothing (events counted); every two months and yearly across the year boundary; a new amount refused for a covered month (START_MONTH_COVERED {from}) and owed from the next with earlier months unchanged; null stops the fee and posted months stay; 422 CLIENT_NOT_LINKED and 404 for a client the person does not open; a one-off charge is owed and billing lists fee, next billing and owed; no office → 404.
 - `server/src/retainers/__tests__/schedule.test.ts`: interval 2 across a year boundary, yearly on its billing day, cancellation with an interval, only 1/2/12 valid.
@@ -6379,3 +6404,125 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `server/src/__tests__/routes-client-customer-link.test.ts` (11): set-up backfill matches by company number (idempotent), by ID number, by exact legal name, else creates a BUSINESS customer from the tax identity; a customer billed for another client is passed over; accept links a client the office takes on, none with the flag off; PUT relink/unlink (customer stays, no relink at set-up), 422 CUSTOMER_NOT_FOUND, 409 CUSTOMER_LINKED, 404 stranger/flag off; desk rows `customerId` + `officeOwed` per currency; office customer reads `clientBook`, none with the flag off; events and audit.
 - Store contract (memory + Postgres): `setCustomerLink` unique per office, `customerLinkedAt` kept through an unlink, `clientsOfCustomers`, `customers.findByName`.
 - Updated: route-security (new session-only route), routes-client-records (record PUT after accept takes the desk row's If-Match), analytics-taxonomy (2.112.0 pin).
+
+## MUT-1728 — work in a client's book (2026-12-12)
+- `clientBookWriteRules.test.ts` (12): canWrite absent = read-only, stepping stops at the ends, the desk order, the pressed arrow's screen side per direction, Added vs Edited.
+- `ClientBookWrite.test.tsx` (7): the band, ‹ › and Back; no issue/Sharing/settings in the book; Record posts on the client's profile and the list is read again; a row opens in edit with the mark and Delete; a closed month offers Reopen with a reason; writing off shows the chip and no Record; flag off keeps today's header.
+- `OfficeWroteMark.test.tsx` (3), `AccountantWriteSwitch.test.tsx` (3: switch, undo on refusal, hidden without the level).
+- Release-QA (stubbed API, specs written, run state in the Jira hand-off): `portal.client-books.office-writes`, `office-write-limits`, `office-write-off`.
+
+## MUT-1777 — income and customers in a client's book (2026-12-12)
+- `clientBookProfile.test.ts` (4), `ClientBookIncome.test.tsx` (6: record income on the client's profile, payment drawer with the office line, profile header on PATCH, no new analytics event, Customers add/edit with If-Match, read-only without canWrite), `OfficeMarks.test.tsx` (4: Owed, Owed Edited by, Payments, Customers + page line).
+- Server `routes-accountant-write.test.ts` (+2): office `createdBy` on receivables/payments, none on the owner's own.
+- Release-QA (stubbed API, both passed once): `portal.client-books.office-income`, `office-customers`.
+
+## MUT-869 — typed vendor search over every vendor (2026-12-12)
+- Contract (memory and Prisma): near-miss of a 180-day-old vendor among 100, prefix/contains above fuzzy, Arabic near-miss, injected name cap. Prisma: 3,000-vendor p95 timing. The portal QA feature `portal.expenses.vendor-typeahead` runs against a fake API, so it cannot see this change; no spec step added.
+
+## MUT-1029 — vendor suggestions ranked for the entry (2026-12-12)
+- `server/src/__tests__/routes-vendors-ranking.test.ts`: Monday-08:00 vs Sunday-evening (Asia/Jerusalem), profile clock in America/New_York, cold start, amount closeness, recent fill, typed tiebreak, 2-of-3 category, archived category, lastVat off business, 3-of-5 ±5% usual amount, bad params 422, no-params shape, no vendor text in logs.
+- `store-contract-vendors.ts` (memory + Prisma): `history` filter/order/cap/vendorIds, `listByIds` scoping, ranked list equals the pure ranker on the synthetic fixture.
+- `store-prisma-vendors.test.ts`: ranked list p95 over 5,000 expenses / 120 vendors (asserted < 300 ms; measured 27.8 ms).
+- `src/hosted/local/__tests__/vendors-ranking.local.test.ts`: same ranking signed out through `createLocalApp`.
+- `scripts/__tests__/analytics-taxonomy.test.ts`: contract 2.115.0 pinned, new events' emitters.
+
+## Vendor chips in the Record expense drawer (MUT-1031, 2026-12-12)
+Unit: `vendorPick.test.ts` (fills only empty and untouched, usual amount with its currency, undo exact), `VendorSuggestionChips.test.tsx` (names, roving focus LTR and RTL, frozen order), `vendorSuggestions.test.ts` (events, nothing signed out, payee_source). Integration: `ExpenseDrawerVendorChips.test.tsx` (800 ms cutoff, failure, fill, undo, category chip, payee_source). QA: `portal.expenses.vendor-suggestions`; `vendor-typeahead` stays green.
+
+## Cheque read (MUT-1478, ADR-526, 2026-12-12)
+- `routes-cheque-read.test.ts`: fields and confidences, direction, AI fallback only on a missing required field, metering and PLAN_LIMIT, 413, 422, 504, signed out 404, flag off 404, no account number in logs.
+- `cheques/read/__tests__/`: CMC-7 extraction on synthetic lines, direction rules, bench scoring.
+- Open: accuracy on the accountant's real cheque photos (`scripts/cheque-bench.ts`).
+
+## Supplier credit notes: recognise (MUT-1799, 2026-12-12)
+Unit: `document-kind.test.ts` (he/ar/en titles; card refund, voucher, debit note, body-only mentions say nothing), `credit-note.test.ts` (kind, own number, referenced invoice, positive total). Routes: `routes-review-actions.test.ts` (row kind, filter, chip menu, bulk confirm refused, approve 409 RECEIPT_IS_CREDIT_NOTE). Store contract (memory and Postgres): a credit note on an expense stays in Needs receipt. Portal: `reviewRows.test.ts`. QA: `portal.review.credit-note-kind`.
+
+## Cheques received, portal (MUT-1415)
+Unit: `chequeForm.test.ts` (read to draft with Check this, next number and month, the server's field rules, bundle request, same-cheque), `toClear.test.ts` (groups, per-currency sums, row actions by state and date, undo only for bounce and return). Components: `ChequeBlock.test.tsx` (drop zone first, read in place, several photos, unreadable photo, wrong file type, Type it, + Next cheque, signed out, own cheque, New customer, duplicate warning), `ToClearList.test.tsx` (order, tags, one-tap actions with If-Match, Undo, read only, empty, stale version). Drawers: `IncomeCaptureDrawer.cheques.test.tsx`, `RecordPaymentDrawer.cheques.test.tsx` (one cheque with its income or settle, two as a bundle, refusals at the field, analytics carry no value). `filters.test.ts` (`toClear`). QA: `qa/features/portal/cheques.yaml`, `qa/specs/portal/cheques.spec.ts` (not yet recorded). `ToConfirm.test.tsx` (the group above everything, Income or expense?, Confirm prefilled with the version and edits, a client needed, Expense, Dismiss, never for an accountant). Open: Issue one receipt (MUT-1481).
+
+## Welcome mail (MUT-469, 2026-12-12)
+Unit: `welcome-template.test.ts` (subjects, preview lines, one button, numbered steps, official badges, a store without a link, mirrored art, alt text, nothing about a trial or a price), `templates.test.ts` (every template, welcome included), `look.test.ts` (the badge and chip files ship). Integration: `routes-signup-review.test.ts` W1-W6 (sign-up welcome, off = nothing, desk Reply-To, approval, resend stays `account-ready`, once per account, a failing send log), `routes-password-notice.test.ts` (first password with the flag on and off). Infra: `welcome_mail.tftest.hcl`. QA: `portal-selfservice.mail.welcome` (written, not run), `welcome-approved` manual.
+
+## Card trial mails (MUT-1356, 2026-12-12)
+Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and across the March clock change; the whole trial day by day sends exactly 7-days, 3-days, last-day; a missed day catches up once; Arabic default; yearly; Stripe skips: cancelling, not trialing, no card, gone; mirror-cancelled and unlinked are not candidates; dry run; MUT-865 rejected send final; one Stripe failure; budget; charged: first cycle invoice after the trial, replay answers from the send log without Stripe, later renewal / create / $0 / no subscription / no trial send nothing, no invoice link, unlinked payer). Templates: `templates.test.ts` (subjects, ADR-528 allow-list), `templates-he.test.ts`, `mailer.test.ts`. Routes: `routes-trial-mail.test.ts` (card pass counts, no address in the job answer, operator `cardTrialRows`). Sync: `sync.test.ts` (`onInvoicePaid` after the mirror; its failure never fails the event). Store: `store-contract-billing.ts` (`cardTrialCandidates`). Contract: `analytics-taxonomy.test.ts` 2.121.0. QA: `portal-live.billing.card-trial-mails` (spec written, not yet recorded).
+
+## Supplier credits (MUT-1800, 2026-12-12)
+- Unit: `supplier-credits/__tests__/state.test.ts` (outstanding net of credits, settle, aging, allocation pays the net, caps and refusals), `suggest.test.ts` (filed, reference by digits, vendor + amount window, five max), `vat-effect.test.ts` (NONE pinned; VAT summary adds nothing).
+- Store contract (memory + Postgres): `store-contract-supplier-credits.ts`: create + apply in one write files the credit note; one credit per receipt; keep open then apply later; refusals write nothing; undo keeps the row and reopens a settled bill; payment after a credit; expense caps, closed month, `expenseCreditsBetween`; two concurrent applications never overshoot; keyset list.
+- Routes: `routes-supplier-credits.test.ts` (switch off 404 / on in /v1/me, suggest, apply, keep open, undo, BILL_HAS_CREDITS, expense credits, idempotent create, NOT_A_BUSINESS).
+- QA: server only; the recorded flows (`credit-note-apply`, `credit-note-keep-open`) come with MUT-1809.
+
+## Cheques by email (MUT-1483, ADR-530, 2026-12-12)
+- `server/src/cheques/__tests__/intake.test.ts`: received, issued (own bank account), unsorted, thresholds as config, one intake per document, not a cheque, CHEQUES off, an upload, no account number in a log or audit row.
+- `server/src/__tests__/routes-cheque-intake.test.ts`: list (In side, ISSUED filter, flag off), confirm (one payment and cheque, the Owed paid, the document as photo, edits, once only, a race, stale version, no customer, a missing field, unsorted In/Out, issued refused, another profile, no account in a log), dismiss.
+- `store-contract-cheques.ts` (memory and Postgres): one intake per document, newest first, resolved once. `src/hosted/local/__tests__/cheques.test.ts`: signed out, an empty list.
+
+- `store-contract-cheques.ts` (memory and Postgres): one intake per document, newest first, resolved once. `src/hosted/local/__tests__/cheques.test.ts`: signed out, an empty list.
+## MUT-617 (2026-12-11): server push for the four events
+- `push/__tests__/event-push.test.ts`: the gate (sent, quiet hours, per-day cap, local pushes counted, person's switches, days off and best time with `replaces`, off / operator switch / no phone, idempotent row), `insideBestTime`, who hears it, the four lines in ar/en/he without digits.
+- `__tests__/routes-event-push-mut617.test.ts`: accept (both paths' hook) reaches the owner's phone with no name; notices off or no phone sends nothing; Done reaches the accountant; ask reaches the owner once per ask; a push never changes the answer.
+- `receipts/__tests__/reader-on-read-mut617.test.ts`: `onRead` once on done, never on skipped.
+- Release-QA: the four flows need a real phone and APNs/FCM: `manual: true`.
+## Spend nets supplier credits (MUT-1810, 2026-12-12)
+- Unit: `summaries/__tests__/spend-credits.test.ts` (negative rows on the credit's date, counts untouched, client/project narrowing, activity month netting, multi-currency), `period-pack/__tests__/report-supplier-credits.test.ts` (gross net, count and VAT unchanged).
+- Routes: `routes-supplier-credits.test.ts` MUT-1810 block (activity history and expense summary per month, undo restores, bill credit changes nothing, PERIOD_CLOSED on a closed month for an expense, allowed for a bill).
+- QA: `portal.reports.credit-note-lowers-spend` (spec, not yet recorded).
+
+- Release-QA: the four flows need a real phone and APNs/FCM: `manual: true`.
+
+## MUT-1424 — Portal: cheques I pay with (2026-12-12)
+- Unit: `components/cheques/__tests__/issuedCheque.test.ts` (payee side of a reading, `toIssuedInput`, `toBillCheques`, next cheque, `amountLeft`, amount and payee differences, `readsAsNoCheque`, `checkExpenseCheque`), `pages/expenses/__tests__/expensesViews.test.ts` (To clear chip: hidden at 0, kept while open).
+- Component: `bills/__tests__/BillPayCheques.test.tsx` (block under Cheque, `cheques[]` in one request with the amount the sum, Use amount, payee note, receipt offer, no cheque refused, draft kept on method switch), `cheques/__tests__/ToClearIssued.test.tsx` (Cleared / Cleared? / Returned, bill-open-again and now-a-bill toasts, closed-month notice).
+- QA (spec written, not recorded): `portal.cheques.{pay-bill-by-cheque,pay-bill-three-cheques,expense-by-cheque,out-to-clear,issued-returned,not-a-cheque}`; `accountant-to-clear-read-only` is manual (the read-only list is the `writable` prop, unit-covered in ToClearList.test).
+
+## Portal: apply a supplier credit note (MUT-1809, 2026-12-12)
+- `src/hosted/data/__tests__/supplierCreditRules.test.ts`: three suggestions, only a reference match chosen, cap = min(credit, target), amount errors, the read a credit needs, the write body, digits-only number match, refusal mapping, age buckets.
+- `src/hosted/pages/__tests__/ReviewCreditNote.test.tsx`: drawer lists three and chooses the named bill; Apply in one write, toast, Undo, walk on; nothing chosen without a number match; cap at the field; server refusal at the field and in the banner; Keep as credit; no suggestion; expense with Paid tag; unreadable read falls back to Open; off with the switch off, for a bills reader, without bills.
+- `src/hosted/pages/__tests__/BillCredit.test.tsx`: Credit left line only when it applies, Apply credit pane (reference chosen, If-Match, cap), credit lines with Remove, reader sees lines only.
+- QA (not yet recorded): `portal.expenses.credit-note-apply`, `portal.expenses.credit-note-keep-open`.
+
+## Credit note apply follow-ups (MUT-1826, 2026-12-12)
+- Store contract (memory and Postgres): a credit note applied in part stays in To review carrying its credit; applying the rest files it; `keep` files it (twice changes nothing, unknown credit is null); kept with nothing applied files at once; a note already on an expense stays filed through a partial apply.
+- `routes-supplier-credits.test.ts`: the To review row carries `creditLeft`; suggest speaks for the credit (`creditVersion`, `read.amount` = left); the second application, the keep route and its audit.
+- `ReviewCreditNote.test.tsx`: ask supplier first; ask amount, currency, day; Other bill… picks and applies (`picked`); partial apply stays and the rest goes through the credit (If-Match); Keep on a partial credit; Credit left on the row and the drawer.
+- `supplierCreditRules.test.ts`: `missingOf`, `overridesOf`, `openBillsOf`.
+- QA (not yet recorded): `portal.expenses.credit-note-partial-apply`, `portal.expenses.credit-note-ask-supplier`.
+
+## Receipt reader, Cellopark tax invoices (MUT-1792, 2026-12-12)
+- `server/src/receipts/extract/__tests__/`: `mut1792-docno`, `mut1792-exempt-vat`, `mut1792-vendor-beside-addressee`, `mut1792-payment`, `cellopark-graded` (four hand-built invoices in `__fixtures__/cellopark.ts`, every truth field must read right). `routes-receipt-payment-account` (the saved card by tail). Portal: `Receipts.test.tsx` «a date the reader did not read».
+- Accuracy before a change: `server/ocr/bench/run.py --rescore <earlier out> --server <baseline server dir>`, then again with `--compare <that out>`; the real folder's `reads.json` is rewritten by the run, back it up first.
+## Accountant desk: Messages in the pill (MUT-1818, 2026-12-12)
+- `src/hosted/pages/client-books/__tests__/DeskPill.test.tsx`: pill order and the unread count with its name, no badge at 0, absent when the switch is off (404) or the person is not an accountant, no count and no inbox read while ACCOUNTANT_THREADS is off, lit entry follows the view, the tap opens Conversations (or Templates) and counts `accountant_messages_pill_tapped`; the page title, Send, subtab counts; no Messages tab or dot on Client books; `?view=messages` with the switch off falls back to Clients.
+- `conversations/__tests__/ConversationDeepLink.test.tsx`: `/client-books?talk=` lands on Messages with the conversation; stays over Client books while Messages is off.
+- `messages/__tests__/messageRules.test.ts`: `unreadBadge`. `Messages.test.tsx`: reached through the pill.
+- QA: `portal.accountant-messages.messages-pill` (recorded, passing); skipped as unaffected: `client-messages` (client side untouched).
+
+## Payment lines on issued documents (MUT-1481, 2026-12-12)
+- `server/src/__tests__/routes-issuing-payment-lines.test.ts`: split cash + card 320 with change, a 3-line 320 keeps one VAT, a 6-cheque receipt, the refusals (sum, both shapes, CHEQUE without cheque at `payments[1].cheque`, OTHER without reference, tendered below, card fields off a card, a full card number), a retry returns the same document and Payments, `PAYMENT_LINES` off, the single `payment` unchanged, the cash warning on both sides (preview and issue, walk-in, only cash counts), the bundle receipt (one line per cheque, no new Received, every Payment documented, one receipt only, gross and type and flags), AC11 (3-line receipt pays a tax invoice; a bounced cheque line reopens it, the receipt stays).
+- `server/src/issuing/__tests__/payment-lines.test.ts` (lines, legacy line, mirror, change, bucket, cash limits incl. non-IL and another currency), `server/src/issuing/pdf/__tests__/payment-lines.test.ts` (ar/he/en snapshots, render in both looks), uniform-file `export.test.ts` (one D120 per line, card fields, OTHER = 9), the issuing store contract (memory + Postgres: 3-line 320, single line), `server/src/repositories/__tests__/migration-mut1481.test.ts` (test:db: backfill count, every existing row unchanged, idempotent, INSERT-only + retention bypass).
+
+## Won't be paid (MUT-1662, 2026-12-12)
+- `server/src/__tests__/receivables-write-off.test.ts`: write-off leaves Owed, overdue and the summary, joins the bucket and the Reports line (not received); only the unpaid rest of a part-paid item; refusals (future date, nothing left, unknown); undo reopens and a second undo is refused; a payment reopens only what it pays, and a full payment reopens all.
+- `src/hosted/components/__tests__/WriteOff.test.tsx`: the drawer shows the unpaid rest, sends the date and reason, offers Undo and sends the two events; the issued-invoice line; the Written off row hidden when empty, its drawer lists items with Undo.
+- QA: `portal.income.write-off` (written, not recorded). Skipped as unaffected: `portal.reports.*` (the Reports line only shows when the API sends `writtenOff`; the existing stubs send none), `portal.documents-list.*`.
+
+## Statement rows link to a To-review receipt (MUT-1831, 2026-12-12)
+- `server/src/bank-statements/__tests__/{suggest,ai,confirm}.test.ts`: a receipt within 3 days links, 4 days doesn't; an expense wins; one row per receipt; never a refund; the AI's receipt candidate (named in the prompt, never its id), only the row's own, once; the plan's expense from the receipt with the bank's amount and the account, counted linked.
+- `server/src/repositories/__tests__/store-contract-statement-confirm.ts` (memory and Postgres): AC1 filed and approved; AC2 Undo back To review and Confirm again; a receipt filed since or used twice is `link_gone` with nothing written; Undo too late after another receipt or a moved one.
+- `server/src/__tests__/routes-bank-statement-receipt-link.test.ts`: the three ACs over HTTP, a chosen receipt link, LINK_TARGET_NOT_FOUND, no suggestion for a credit note or an unread total.
+- `src/hosted/pages/__tests__/Statements.test.tsx`: "Receipt · date" in the Entry list; choosing it sends `kind: receipt`.
+- Phone: `test/domain/models/bank_statement_test.dart` (match kind, `linkTo.kind`).
+- QA: `portal.statements.receipt-link` passed (preview build). In the same file run `portal.statements.needs-vat-period` failed on its own assertion (From expects `01/11/2026`, To `2026-12-31`); not touched by this change.
+
+## Won't be paid, finished (MUT-1662, 2026-12-12)
+- Server: flag off → 404 and no `write_off` feature; lump sum and apply reopen by what each allocation pays; a refused lump sum or past-dated settle restores the write-off; R14 rule, engine counts and dismissal; `taxInvoiceNumber` on the receivable detail; store contracts for the lump sum / apply sequence, the R14 snapshot rows and the desk count (memory and Postgres).
+- Portal: owed item drawer footer (both actions, no Won't be paid with the flag off, Save replaces the actions after a date change); Write off screen (To write off, Paid X of Y, tax invoice badge, Write off {amount}, "Written off ·" toast); Written off drawer; R14 row.
+- Phone: owed item footer, Write off screen, Written off row and sheet, R14 group, flag off hides all.
+
+## Connect your own AI: on for everyone (MUT-1158, 2026-12-12)
+- Server: `routes-agent-access.test.ts` (new account connects with no grant; without the server switch the grant decides; grant holders stay; off disconnects the live agent, refuses the consent and is audited; idempotent; on then a fresh connect, the old token stays dead; one person's off leaves another's; session only; bad body 422); store contract `features.setAgentAccess` (memory and Postgres); `user-features.test.ts` names the new flag.
+- Portal: `ConnectClaudeDrawer.test.tsx` (row for everyone with Off/On/On · n, switch off with the in-place confirm, cancel, at-once off with Undo, failure banner, on again), `ConsentPage.test.tsx` (off refusal and Open Account), i18n parity.
+- QA (written, not run): `portal-selfservice.connect.switch-off`, `.switch-on`, `.refused`, `.row-hidden`.
+## Earlier accounts mail (MUT-1852, 2026-12-12)
+`server/src/scripts/__tests__/earlier-accounts-mail.test.ts` over fakes: sign-in split, dry run sends and issues nothing, apply then re-apply, exclusions (opt-out, closing, inactive, unclaimed, later-created, already welcomed), cap stop and resume, draft gate, `--limit`, both templates in three languages, the feature equals its guide file. QA entry `portal-selfservice.mail.earlier-accounts-mail` is manual (a script run).
+

@@ -10,6 +10,22 @@ import { DEFAULT_BOOKS_CHECK_WINDOW, filterByWindow } from './window.js';
 /** A RUNNING run older than this died with its process: the next start marks it FAILED and runs again. */
 export const RUN_STALE_AFTER_MS = 5 * 60_000;
 
+/**
+ * MUT-1788: the profile's newest run as a client may read it, whatever its status. A RUNNING row past
+ * `RUN_STALE_AFTER_MS` died with its process (the next start would mark it FAILED): it reads as FAILED here too, with
+ * reason STALE, so no client waits on it. Any other FAILED run says ERROR. The stored row is not changed.
+ */
+export type NewestRunFailure = { reason: 'STALE' | 'ERROR' };
+export interface NewestRunView {
+  run: BooksCheckRunRecord;
+  status: BooksCheckRunRecord['status'];
+  failure: NewestRunFailure | null;
+}
+export function newestRunView(run: BooksCheckRunRecord, now: Date): NewestRunView {
+  if (run.status === 'RUNNING' && now.getTime() - run.startedAt.getTime() > RUN_STALE_AFTER_MS) return { run, status: 'FAILED', failure: { reason: 'STALE' } };
+  return { run, status: run.status, failure: run.status === 'FAILED' ? { reason: 'ERROR' } : null };
+}
+
 export interface BooksCheckRunDeps {
   /** MUT-1364: `organizations` finds the person's other profiles for R8 (siblings.ts). */
   store: Pick<LedgerStore, 'booksCheck' | 'expenses' | 'organizations'>;
@@ -17,6 +33,8 @@ export interface BooksCheckRunDeps {
   taxIdentities?: Pick<LedgerStore['taxIdentities'], 'statesOf'> | null;
   /** MUT-1422 (BOOKS_CHECK_PAID_WITH_SINCE): R10 looks at expenses entered on or after this day; absent or null = R10 is off. */
   paidWithSince?: string | null;
+  /** MUT-1662 (WRITE_OFF on): R14 reads the written-off owed items that carry a tax invoice. Absent = off. */
+  writeOff?: boolean;
   /** Historical FX (MUT-1093) on the store beneath the guard (`fxDaily` is the server's, never a person's); null = no FX candidates. */
   fx: FxHistoryDeps | null;
   logger: Logger;
@@ -50,7 +68,7 @@ export function beginRun(deps: BooksCheckRunDeps, organization: Organization, in
 export async function executeRun(deps: BooksCheckRunDeps, organization: Organization, run: BooksCheckRunRecord): Promise<BooksCheckRunRecord> {
   const started = deps.now();
   try {
-    const { snapshot, fxSkipped } = await loadSnapshot(deps.store, organization, started, deps.fx, deps.taxIdentities ?? null, (deps.paidWithSince as IsoDate | null | undefined) ?? null);
+    const { snapshot, fxSkipped } = await loadSnapshot(deps.store, organization, started, deps.fx, deps.taxIdentities ?? null, (deps.paidWithSince as IsoDate | null | undefined) ?? null, deps.writeOff ?? false);
     const { findings, suppressed } = runBooksCheck(snapshot);
     // MUT-1654 (D11): the run keeps every finding of the widest window; its counts (Home, the reminder) are the default window's.
     const counts = countsOf(filterByWindow(findings, snapshot.today, DEFAULT_BOOKS_CHECK_WINDOW), fxSkipped);

@@ -57,6 +57,7 @@ import { formatAxis, formatBucket, formatMinor, formatMonth, formatPeriod, forma
 import { useMe, useProfile, useWriteGate } from '../../session/me';
 import { useIsLocalMode } from '../../session/mode';
 import { PageHeader } from './shared';
+import { useWriteOffOn } from '../../data/writeOffQueries';
 
 /**
  * Reports (MUT-175): what came in, where it went, who paid, and what the
@@ -122,6 +123,7 @@ export function ReportsPage({ search, setSearch }: ReportsPageProps) {
   const me = useMe();
   const profile = useProfile();
   const { t, language } = useLanguage();
+  const writeOffOn = useWriteOffOn();
   const reducedMotion = usePrefersReducedMotion();
   const local = useIsLocalMode();
   const { writable } = useWriteGate();
@@ -232,6 +234,8 @@ export function ReportsPage({ search, setSearch }: ReportsPageProps) {
         )}
         {all && <CombinedLines view={view} profile={profile} unit={unit} />}
         {!holdForRates && <OwedLine owed={owed} unit={unit} profileId={profile.id} />}
+        {/* MUT-1662: what was written off in the period, per currency, beside Received; never summed across currencies. */}
+        {writeOffOn && <ReceivedWrittenOffCards loads={view} received={viewed.received} primary={profile.defaultCurrency} />}
         {/* MUT-660: one profile at a time, where invoicing is on (the server sends the split only there). */}
         {!all && view[0]?.data?.invoiceSplit && <InvoiceSplitCard rows={view[0].data.invoiceSplit} />}
         {insights.length > 0 && <InsightList insights={insights} unit={unit.currency} singleCurrency={unit.singleCurrency} today={today} teaser={teaser} />}
@@ -459,6 +463,43 @@ function OwedLine({ owed, unit, profileId }: { owed: ReturnType<typeof useOwedSu
         {label} <bdi>{figures.join(' · ')}</bdi> <span aria-hidden="true">›</span>
       </Link>
     </p>
+  );
+}
+
+/**
+ * MUT-1662 (wireframe option B): Received and Written off side by side for the period, each its biggest figure with the
+ * other currencies as lines under it (never summed across currencies, ADR-004). Drawn only when something was written off.
+ */
+function ReceivedWrittenOffCards({ loads, received, primary }: { loads: readonly ProfileLoad<ActivitySummary>[]; received: Money; primary: Currency }) {
+  const { t, language } = useLanguage();
+  const totals = new Map<Currency, number>();
+  for (const load of loads) {
+    for (const row of load.data?.writtenOff ?? []) totals.set(row.currency, (totals.get(row.currency) ?? 0) + parseAmountToMinor(row.amount, row.currency));
+  }
+  if (totals.size === 0) return null;
+  return (
+    <div className="hp-report-pair" data-testid="report-written-off">
+      <ReportCard label={t(`${K}.hero.received`)} money={received} primary={primary} language={language} testId="report-card-received" />
+      <ReportCard label={t(`${K}.writtenOff`)} money={totals} primary={primary} language={language} testId="report-card-written-off" />
+    </div>
+  );
+}
+
+function ReportCard({ label, money, primary, language, testId }: { label: string; money: Money; primary: Currency; language: Language; testId: string }) {
+  const rows = [...money].filter(([, minor]) => minor !== 0).sort(([a], [b]) => (a === primary ? -1 : b === primary ? 1 : a < b ? -1 : 1));
+  const [first, ...rest] = rows;
+  return (
+    <section className="hp-report-card" data-testid={testId}>
+      <h2 className="hp-report-card-label">{label}</h2>
+      <p className="hp-report-card-big">
+        <bdi>{formatWhole(first ? first[1] : 0, first ? first[0] : primary, language)}</bdi>
+      </p>
+      {rest.map(([currency, minor]) => (
+        <p key={currency} className="hp-report-card-line">
+          <bdi>{formatWhole(minor, currency, language)}</bdi>
+        </p>
+      ))}
+    </section>
   );
 }
 

@@ -51,6 +51,7 @@ export function fixture(lang: Lang, style: string, ink: 'BLACK' | 'BLUE'): Issue
     notes: null,
     originalId: null,
     paymentDetails: null,
+    paymentLines: [],
     allocationNumber: '246813579',
     allocationSource: 'API',
     receivableId: null,

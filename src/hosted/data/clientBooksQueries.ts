@@ -305,3 +305,9 @@ export function useClientDocuments(profileId: string, period: Period, kind: Kind
     sources,
   };
 }
+
+/** MUT-1728: after the office saves or deletes in a client's book, its entries and totals are read again. */
+export function useRefreshClientBook(profileId: string): () => void {
+  const queryClient = useQueryClient();
+  return () => void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'clientBooks') });
+}

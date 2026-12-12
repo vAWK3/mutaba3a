@@ -391,3 +391,52 @@ resource "google_monitoring_alert_policy" "security" {
 
   notification_channels = local.alert_channels
 }
+
+# MUT-865 (TD-223): the daily trial reminders page like the reconcile does. The run logs `trial mail run incomplete` at
+# ERROR when its time budget ran out (the next run continues, but a run that never finishes means reminders are late),
+# and Scheduler logs an attempt that got no 2xx at ERROR. Only while the job exists, on the MUT-328 channels.
+locals {
+  trial_mail_alerts = {
+    run = {
+      display_name = "Trial reminders run incomplete"
+      severity     = "ERROR"
+      filter       = "${local.stripe_api_logs} AND jsonPayload.msg=\"trial mail run incomplete\""
+      doc          = "The daily trial-reminder run hit its time budget before reaching everyone in a reminder window. The next run continues, but reminders are late until it finishes. Run `npm --prefix server run billing:trial-mail -- --dry-run` against the API to see how many are due, and check whether the store reads are slow."
+    }
+    scheduler = {
+      display_name = "Trial reminders job failed"
+      severity     = "ERROR"
+      filter       = "resource.type=\"cloud_scheduler_job\" AND resource.labels.job_id=\"${local.trial_mail_job}\" AND severity>=ERROR"
+      doc          = "Cloud Scheduler's `${local.trial_mail_job}` got no 2xx: 401 (job token rotated, the revision not rolled), 503 (jobs not configured) or a timeout. Trial reminders stop until it runs. Read the attempt in Scheduler's logs, fix, then `gcloud scheduler jobs run ${local.trial_mail_job} --location=${var.region}`."
+    }
+  }
+}
+
+resource "google_monitoring_alert_policy" "trial_mail" {
+  for_each     = local.alerting_enabled && local.trial_mail_enabled ? local.trial_mail_alerts : {}
+  project      = var.project_id
+  display_name = each.value.display_name
+  combiner     = "OR"
+  severity     = each.value.severity
+
+  conditions {
+    display_name = each.value.display_name
+    condition_matched_log {
+      filter = each.value.filter
+    }
+  }
+
+  alert_strategy {
+    notification_rate_limit {
+      period = "3600s"
+    }
+    auto_close = "1800s"
+  }
+
+  documentation {
+    mime_type = "text/markdown"
+    content   = each.value.doc
+  }
+
+  notification_channels = local.alert_channels
+}

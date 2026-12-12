@@ -1,10 +1,11 @@
 import { approvalOf } from '../expenses/approval.js';
+import { spendCreditsBetween } from '../summaries/spend-credits.js';
 import { displayCategoryNames } from '../expenses/presets.js';
 import { invoiceStatusOf, type InvoiceStatus } from '../income/invoice-class.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
 import { moneyDateOf } from '../entries/merge.js';
 import { DOC_TYPE_TITLES, documentNumberLabel } from '../issuing/labels.js';
-import type { EntryRow, ExpenseRecord, IncomeContextRecord, IssuedDocumentRecord, LedgerStore, Organization, PaymentRecord, PeriodBounds, PeriodReceiptRecord, RefundRecord } from '../repositories/ports.js';
+import type { EntryRow, ExpenseCreditInRange, ExpenseRecord, IncomeContextRecord, IssuedDocumentRecord, LedgerStore, Organization, PaymentRecord, PeriodBounds, PeriodReceiptRecord, RefundRecord } from '../repositories/ports.js';
 import { addDays } from '../dates.js';
 import type { ProfileActivity } from '../tax-identity/business-type.js';
 import type { Lang } from './columns.js';
@@ -70,6 +71,16 @@ export interface CollectOptions {
   clientIdentity?: boolean;
 }
 
+/** MUT-1810: a supplier credit applied to an expense, on the Expenses sheet as a negative row on its date (ref C-n). */
+export interface SupplierCreditLine {
+  ref: string;
+  credit: ExpenseCreditInRange;
+  vendor: string | null;
+  category: string | null;
+  client: string | null;
+  project: string | null;
+}
+
 /** MUT-643: a refund on the Income sheet (ref R-n). */
 export interface RefundLine {
   ref: string;
@@ -87,6 +98,8 @@ export interface PeriodRows {
   income: IncomeLine[];
   /** MUT-643: money credit notes gave back in the range; the Income sheet lists each as a negative row. */
   refunds?: RefundLine[];
+  /** MUT-1810: supplier credits applied to expenses, dated in the range; the Expenses sheet lists each as a negative row. */
+  supplierCredits?: SupplierCreditLine[];
   /** MUT-660: invoicing is on, so the Income sheet carries the invoice status. */
   invoicing?: boolean;
   /** MUT-1416: a business profile's line of business, for the Summary (own downloads, CLIENT_IDENTITY on). */
@@ -109,7 +122,7 @@ export function receiptExtension(mimeType: string): string {
   return RECEIPT_EXTENSIONS[mimeType.toLowerCase()] ?? 'bin';
 }
 
-export function refOf(prefix: 'E' | 'I' | 'R', index: number): string {
+export function refOf(prefix: 'E' | 'I' | 'R' | 'C', index: number): string {
   return `${prefix}${String(index + 1).padStart(4, '0')}`;
 }
 
@@ -230,8 +243,9 @@ export async function collectRows(store: LedgerStore, organization: Organization
   const missing = [...new Set(refundRecords.map((f) => f.customerId).filter((id) => !names.customers.has(id)))];
   const more = new Map((await Promise.all(missing.map((id) => store.customers.getById(organization.id, id)))).filter((c) => c !== null).map((c) => [c!.id, c!.name]));
   const refunds = refundRecords.map((record, i): RefundLine => ({ ref: refOf('R', i), record, client: names.customers.get(record.customerId) ?? more.get(record.customerId) ?? null }));
+  const supplierCredits = report ? await creditLinesOf(store, organization.id, range, lang, names) : [];
   const identity = report && options.clientIdentity && !options.forLink ? await store.taxIdentities.get(organization.id) : null;
-  return { organization, range, asOf, lang, forLink: options.forLink, expenses: expenseLines, income: incomeLines, ...(refunds.length > 0 ? { refunds } : {}), ...(invoicing ? { invoicing: true } : {}), ...(identity?.businessType ? { activity: identity.activity } : {}) };
+  return { organization, range, asOf, lang, forLink: options.forLink, expenses: expenseLines, income: incomeLines, ...(refunds.length > 0 ? { refunds } : {}), ...(supplierCredits.length > 0 ? { supplierCredits } : {}), ...(invoicing ? { invoicing: true } : {}), ...(identity?.businessType ? { activity: identity.activity } : {}) };
 }
 
 function statusOf(p: PaymentRecord, ctx: IncomeContextRecord): InvoiceStatus {
@@ -279,4 +293,28 @@ async function namesOf(store: LedgerStore, organizationId: string, expenses: rea
     categoryIds.size ? store.expenseCategories.list(organizationId, { includeArchived: true }) : Promise.resolve([]),
   ]);
   return { ...batch, categories: new Map(displayCategoryNames(categories, lang).map((c) => [c.id, c.name] as const)) };
+}
+
+/**
+ * MUT-1810: the range's supplier credits on expenses (spend-credits.ts's one source), named like the expense rows. A
+ * name the period's expenses did not bring is read here (a credit may sit on an expense from an earlier period).
+ */
+async function creditLinesOf(store: LedgerStore, organizationId: string, range: PeriodRange, lang: Lang, names: Awaited<ReturnType<typeof namesOf>>): Promise<SupplierCreditLine[]> {
+  const credits = await spendCreditsBetween(store, organizationId, range.from, range.to);
+  if (credits.length === 0) return [];
+  const missing = (ids: Iterable<string | null>, known: ReadonlyMap<string, string>) => new Set([...ids].filter((id): id is string => id !== null && !known.has(id)));
+  const [batch, categories] = await Promise.all([
+    store.periodPack.names(organizationId, { customers: missing(credits.map((c) => c.customerId), names.customers), projects: missing(credits.map((c) => c.projectId), names.projects), vendors: missing(credits.map((c) => c.vendorId), names.vendors), users: new Set() }),
+    missing(credits.map((c) => c.categoryId), names.categories).size ? store.expenseCategories.list(organizationId, { includeArchived: true }) : Promise.resolve([]),
+  ]);
+  const categoryNames = new Map(displayCategoryNames(categories, lang).map((c) => [c.id, c.name] as const));
+  const name = (id: string | null, ...maps: ReadonlyArray<ReadonlyMap<string, string>>) => (id === null ? null : (maps.map((m) => m.get(id)).find((v) => v !== undefined) ?? null));
+  return credits.map((credit, i) => ({
+    ref: refOf('C', i),
+    credit,
+    vendor: name(credit.vendorId, names.vendors, batch.vendors) ?? credit.vendor,
+    category: name(credit.categoryId, names.categories, categoryNames),
+    client: name(credit.customerId, names.customers, batch.customers),
+    project: name(credit.projectId, names.projects, batch.projects),
+  }));
 }

@@ -6,6 +6,8 @@ import type { Currency, ShareLinkEntry } from '../api/client';
 import { DecimalAmount } from '../format/DecimalAmount';
 import { moneyDay, type DeskEntry } from '../pages/client-books/clientBooksRules';
 import { HostedTable, type Column } from './HostedTable';
+import { OfficeWroteMark } from './OfficeWroteMark';
+import { writerOf, type OfficeWriterOf } from '../pages/client-books/clientBookWriteRules';
 
 /**
  * MUT-562 (D10): one table for a client's entries on the Client books desk and on a share link's page. The two read
@@ -28,6 +30,10 @@ export interface EntryRow {
   currency: Currency;
   /** The expense id (desk) or the entry key (link page) the receipt pane opens with. */
   receiptRef: string | null;
+  /** MUT-1777: a received row's payment id, which the office's income drawer opens with; null on every other row. */
+  incomeId?: string | null;
+  /** MUT-1728: the accountant's office wrote or amended this row (its mark); absent on a share link's rows. */
+  writer?: OfficeWriterOf | null;
 }
 
 const negate = (amount: string) => (amount.startsWith('-') ? amount.slice(1) : `-${amount}`);
@@ -46,10 +52,11 @@ export function deskRow(entry: DeskEntry, categories: ReadonlyMap<string, string
       amount: negate(expense.amount),
       currency: expense.currency,
       receiptRef: expense.id,
+      writer: writerOf(entry, null),
     };
   }
   const { income } = entry;
-  return { key: `r:${income.id}`, kind: 'income', date: income.occurredOn, what: income.title ?? null, category: null, receiptCount: null, amount: income.amount, currency: income.currency, receiptRef: null };
+  return { key: `r:${income.id}`, kind: 'income', date: income.occurredOn, what: income.title ?? null, category: null, receiptCount: null, amount: income.amount, currency: income.currency, receiptRef: null, incomeId: entry.kind === 'received' ? income.id : null, writer: writerOf(entry, null) };
 }
 
 /** A share link's row: names already, an opaque key instead of an id. */
@@ -79,9 +86,13 @@ interface EntriesTableProps {
   onOpenReceipt?: (row: EntryRow) => void;
   /** The open row, marked in the table while its pane shows. */
   openKey?: string | null;
+  /** MUT-1728: which rows open (default: those with a receipt); the page decides what a row opens. */
+  canOpenRow?: (row: EntryRow) => boolean;
+  /** MUT-1728: the after-save `row-flash` for a row's key. */
+  flashed?: (row: EntryRow) => boolean;
 }
 
-export function EntriesTable({ rows, label, onOpenReceipt, openKey = null }: EntriesTableProps) {
+export function EntriesTable({ rows, label, onOpenReceipt, openKey = null, canOpenRow, flashed }: EntriesTableProps) {
   const { t, language } = useLanguage();
   const tp = useTp();
   const columns = useMemo<Column<EntryRow>[]>(
@@ -90,7 +101,17 @@ export function EntriesTable({ rows, label, onOpenReceipt, openKey = null }: Ent
       {
         key: 'what',
         header: t('hosted.clientBooks.table.what'),
-        cell: (row) => <bdi dir="auto">{row.what ?? t(row.kind === 'expense' ? 'hosted.clientBooks.table.untitled' : 'hosted.clientBooks.table.receivedFrom')}</bdi>,
+        cell: (row) => (
+          <>
+            <bdi dir="auto">{row.what ?? t(row.kind === 'expense' ? 'hosted.clientBooks.table.untitled' : 'hosted.clientBooks.table.receivedFrom')}</bdi>
+            {row.writer && (
+              <>
+                {' '}
+                <OfficeWroteMark writer={row.writer} />
+              </>
+            )}
+          </>
+        ),
       },
       {
         key: 'category',
@@ -114,8 +135,8 @@ export function EntriesTable({ rows, label, onOpenReceipt, openKey = null }: Ent
       label={label}
       linkColumn="what"
       onRowClick={onOpenReceipt}
-      canOpen={(row) => (row.receiptCount ?? 0) > 0}
-      rowClassName={(row) => (row.key === openKey ? 'hp-row-open' : undefined)}
+      canOpen={canOpenRow ?? ((row) => (row.receiptCount ?? 0) > 0)}
+      rowClassName={(row) => [row.key === openKey ? 'hp-row-open' : '', flashed?.(row) ? 'row-flash' : ''].filter(Boolean).join(' ') || undefined}
     />
   );
 }

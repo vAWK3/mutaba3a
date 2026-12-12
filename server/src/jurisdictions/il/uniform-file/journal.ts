@@ -6,6 +6,7 @@ import {
   type BookAccount,
 } from './accounts.js';
 import type { UniformFileDocument } from './export.js';
+import { linesOfDocument } from '../../../issuing/payment-lines.js';
 
 /**
  * MUT-1156 (ADR-397): the double-entry journal (B100) MTB3A's records make, on a cash basis (Basel, 2026-12-03): income is
@@ -154,6 +155,12 @@ function documentEntry(doc: UniformFileDocument, input: JournalInput, accounts: 
     accounts.set(account.key, account);
     lines.push({ account: account.key, side, minor });
   };
+  /** MUT-1481: a 320's or 400's money, one debit per payment line on its method's account (change on cash never counts). */
+  const paidLines = (side: Side) => {
+    const lines = linesOfDocument(doc);
+    if (lines.length === 0) return moneyLine(side, doc.grossMinor, undefined);
+    for (const line of lines) moneyLine(side, line.amountMinor, line.method);
+  };
   const vatLine = (side: Side) => {
     accounts.set(VAT_OUT.key, VAT_OUT);
     lines.push({ account: VAT_OUT.key, side, minor: vat });
@@ -180,7 +187,7 @@ function documentEntry(doc: UniformFileDocument, input: JournalInput, accounts: 
       vatLine('C');
       return entry();
     case 'TAX_INVOICE_RECEIPT':
-      moneyLine('D', doc.grossMinor, doc.paymentDetails?.method);
+      paidLines('D');
       lines.push(...incomeLines('C'));
       vatLine('C');
       return entry();
@@ -200,7 +207,7 @@ function documentEntry(doc: UniformFileDocument, input: JournalInput, accounts: 
       return entry();
     }
     case 'RECEIPT':
-      moneyLine('D', doc.grossMinor, doc.paymentDetails?.method);
+      paidLines('D');
       if (input.dealerType === 'EXEMPT') {
         const account = incomeAccount(0);
         accounts.set(account.key, account);

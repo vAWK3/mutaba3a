@@ -1,5 +1,5 @@
 import type { ExpenseReceiptRecord, LedgerStore, Organization, ReceiptSuggestion, VendorRecord } from '../repositories/ports.js';
-import { vendorDefaults } from '../serializers.js';
+import { paymentAccountSummaryOf, vendorDefaults } from '../serializers.js';
 import { isBusinessProfile } from '../personal-profile.js';
 
 /**
@@ -51,4 +51,17 @@ async function liveCategoryId(store: LedgerStore, organizationId: string, catego
   if (!categoryId) return null;
   const category = await store.expenseCategories.getById(organizationId, categoryId);
   return category && category.archivedAt === null ? category.id : null;
+}
+
+/**
+ * MUT-1792 (AC2): the profile's saved card whose last four digits the receipt's payments table printed, for a To-review
+ * receipt that was not read as paid another way. Worked out when read, never written into `suggested` (the card may be
+ * archived or added later). Null when no tail was read, none or more than one live card has it, or the receipt is filed.
+ */
+export async function suggestedPaymentAccount(store: LedgerStore, organizationId: string, receipt: ExpenseReceiptRecord) {
+  const tail = receipt.suggested?.cardTail?.value;
+  const method = receipt.suggested?.paidWith?.value;
+  if (receipt.expenseId || !tail || (method !== undefined && method !== 'CARD')) return null;
+  const card = await store.paymentAccounts.findByTail(organizationId, 'CARD', tail);
+  return card ? paymentAccountSummaryOf(card) : null;
 }

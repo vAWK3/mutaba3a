@@ -441,6 +441,13 @@ variable "receipt_ai_enabled" {
   default     = true
 }
 
+# MUT-1361 (ADR-536): the AI fallback on bank and card statement rows.
+variable "statement_ai_enabled" {
+  description = "MUT-1361 (ADR-536): one AI read per statement for the rows the rules leave open (clean vendor name, a category from the profile's list, a link the date window misses), on receipt AI's provider and RECEIPT_AI_MODEL: sets STATEMENT_AI=true on the API. Needs receipt_ai_enabled and bank_statements_enabled; false (default) = no env. Turn on only once the portal and the phone show the AI mark (MUT-1829, MUT-1360)."
+  type        = bool
+  default     = false
+}
+
 variable "receipt_ai_provider" {
   description = "MUT-1319 (ADR-464): who runs receipt AI. anthropic (default): Anthropic's own API, in whatever region Anthropic uses, with the key from Secret Manager (mutaba3a-api-anthropic-api-key, created empty whatever receipt_ai_enabled says; add the version before turning receipt AI on). vertex: Claude on Vertex AI in the eu multi-region (MUT-1014), with roles/aiplatform.user for the API's service account."
   type        = string
@@ -765,6 +772,24 @@ variable "cheques" {
   default     = false
 }
 
+variable "supplier_credits" {
+  description = "MUT-1800 (epic MUT-1402, ADR-529): sets SUPPLIER_CREDITS=true: supplier credits set against bills and expenses (/v1/supplier-credits*, credits on bill and expense detail, `supplier_credits` in /v1/me features). Needs the mut1800 migration. false (default) = the routes answer 404. Turn on after QA with the portal ticket (MUT-1809)."
+  type        = bool
+  default     = false
+}
+
+variable "write_off" {
+  description = "MUT-1662 (epic MUT-1401, ADR-537): sets WRITE_OFF: Won't be paid (/v1/receivables/{id}/write-off, undo-write-off, /v1/receivables/written-off, the Books check's R14, `write_off` in /v1/me features). Needs the mut1662 migration. true (default) = on; false = the routes answer 404 and the portal and phone hide every write-off surface."
+  type        = bool
+  default     = true
+}
+
+variable "payment_lines" {
+  description = "MUT-1481 (epic MUT-1401, ADR-534): sets PAYMENT_LINES=true: a receipt or invoice-receipt paid in several lines (payments[] on the issue request, a cheque bundle's receipt with CHEQUES, `payment_lines` in /v1/me features). Needs the mut1481 migrations (payment lines table + backfill). false (default) = one line only (422 PAYMENT_LINES_OFF). Turn on after QA with the portal and phone tickets (MUT-1415, MUT-1480)."
+  type        = bool
+  default     = false
+}
+
 variable "document_look_v2" {
   description = "MUT-1614 (epic MUT-1611): sets DOCUMENT_LOOK_V2=true: issued-document PDFs print in the second look (direction B, colour band: the document's accent, the signature area with signature and stamp images, the footer band). Read at render time, so every copy, already-issued documents included, re-prints in the look that is on. false (default) = the first look (black or blue ink). Turn on after QA of MUT-1614/1615/1616."
   type        = bool
@@ -933,6 +958,12 @@ variable "solo_trial_offer_since" {
   default     = ""
 }
 
+variable "agent_access_for_all" {
+  description = "MUT-1158 (Basel, 2026-12-03): sets AGENT_ACCESS_FOR_ALL=true, so everyone can connect their own AI over MCP with no operator grant, each person with an off switch in Settings (off disconnects their agents). false (default) = only people the operator granted `agent_access` can. Holders of the grant stay connected either way."
+  type        = bool
+  default     = false
+}
+
 variable "invoicing_for_all" {
   description = "MUT-736 (ADR-282): sets INVOICING_FOR_ALL=true, so every business profile issues invoices with no operator grant and /v1/me names `invoicing` for everyone (shipped phone builds open issuing with no update). false (default) = the operator's per-person `invoicing` grant decides (the kill switch). Starter's Tax Authority rule does not depend on it."
   type        = bool
@@ -1026,4 +1057,16 @@ variable "israel_backup_quarter_bucket" {
   description = "MUT-1211: the S3 bucket for the first-week-of-quarter exports, Object Lock compliance 7 years (the israel-backup stack's quarter_bucket output)."
   type        = string
   default     = ""
+}
+
+variable "welcome_mail_enabled" {
+  description = "MUT-469 (ADR-527): sets WELCOME_MAIL=true: one welcome mail per account replaces \"your password is set\" and \"your account is ready\", with the store badges from config/store-links.json. false (default) = those two mails go as before. Turned on after the client checks (docs/operations/before-release.md, MUT-469); needs mailer = \"resend\"."
+  type        = bool
+  default     = false
+}
+
+variable "store_links_file" {
+  description = "The store listings config, relative to this module (MUT-469). Tests point it at a fixture."
+  type        = string
+  default     = "../../../config/store-links.json"
 }

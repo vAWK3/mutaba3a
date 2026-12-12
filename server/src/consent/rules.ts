@@ -8,8 +8,9 @@
  * - A no under the current version: final.
  * - A no from Settings or You (`source: settings`): final under any version; it was a deliberate "off".
  * - A no from the prompt, or a legacy device answer, under an older version listed in `history`: asked once more
- *   when the entry says `declinedOlderVersion: once`. The answer to that ask is stored under the current version, so
- *   it is never asked a third time.
+ *   when the entry says `declinedOlderVersion: once`. The answer to that ask is stored under the current version.
+ * - MUT-778 (Basel, 2026-12-12): a no from the prompt under the current version is asked again once it is
+ *   `declinedPromptAfterDays` old (90 for usage counts), when the entry says so; each new no starts the wait again.
  * - Anything else (a version the entry doesn't know): don't ask.
  */
 export type ConsentChoice = 'yes' | 'no';
@@ -18,19 +19,30 @@ export type ConsentSource = 'prompt' | 'settings' | 'legacy';
 export interface ConsentRuleEntry {
   readonly version: number;
   readonly history: readonly number[];
-  readonly reask: { readonly accepted: 'never'; readonly declinedOlderVersion: 'once' | 'never' };
+  readonly reask: { readonly accepted: 'never'; readonly declinedOlderVersion: 'once' | 'never'; readonly declinedPromptAfterDays?: number };
 }
 
 export interface ConsentRuleAnswer {
   readonly version: number;
   readonly choice: ConsentChoice;
   readonly source: ConsentSource;
+  /** When it was given (a Date, or an ISO string in the shared case table); without it no time-based re-ask applies. */
+  readonly answeredAt?: Date | string;
 }
 
-export function shouldAsk(entry: ConsentRuleEntry, answer: ConsentRuleAnswer | null): boolean {
+const DAY_MS = 86_400_000;
+
+export function shouldAsk(entry: ConsentRuleEntry, answer: ConsentRuleAnswer | null, now: Date = new Date()): boolean {
   if (answer === null) return true;
   if (answer.choice === 'yes') return false;
-  if (answer.version === entry.version) return false;
   if (answer.source === 'settings') return false;
+  if (answer.version === entry.version) return declinedLongEnoughAgo(entry, answer, now);
   return entry.reask.declinedOlderVersion === 'once' && entry.history.includes(answer.version);
+}
+
+function declinedLongEnoughAgo(entry: ConsentRuleEntry, answer: ConsentRuleAnswer, now: Date): boolean {
+  const days = entry.reask.declinedPromptAfterDays;
+  if (days === undefined || answer.source !== 'prompt' || answer.answeredAt === undefined) return false;
+  const at = new Date(answer.answeredAt).getTime();
+  return Number.isFinite(at) && now.getTime() - at >= days * DAY_MS;
 }

@@ -1,20 +1,51 @@
-import { Link } from '@tanstack/react-router';
+import { Link, useRouterState } from '@tanstack/react-router';
 import { useT } from '../../../lib/i18n/core';
+import { trackAccountantMessage } from '../../analytics/accountantMessageAnalytics';
+import { useConversationsOn } from '../../conversations/useConversations';
+import { useAccountantMessagesOn } from '../../data/accountantMessageQueries';
 import { useMe } from '../../session/me';
+import { isAccountantRole } from './clientBooksRules';
+import { unreadBadge } from './messages/messageRules';
+import { useUnreadConversations } from './messages/useUnreadConversations';
 
 /**
- * MUT-562 (layout C): the desk's own pill, "Client books" (lit) | "My books". My books goes Home, which opens the
- * person's own profile (an accountant's `/` is the desk, so it links the profile itself).
+ * MUT-562 (layout C): the desk's own pill, "Client books" | "My books". My books goes Home, which opens the person's own
+ * profile (an accountant's `/` is the desk, so it links the profile itself). MUT-1818 (MUT-1817 option B): Messages sits
+ * between them with the unread conversations, only where the Messages tab was (an accountant, ACCOUNTANT_MESSAGES on).
+ * Messages is `/client-books?view=messages`; Client books is lit on every other desk page.
  */
 export function DeskPill() {
   const t = useT();
-  const { profiles } = useMe();
-  const own = profiles[0];
+  const me = useMe();
+  const own = me.profiles[0];
+  const messagesOn = useAccountantMessagesOn(isAccountantRole(me)).data != null;
+  const conversationsOn = useConversationsOn();
+  const unread = useUnreadConversations(messagesOn);
+  const badge = unreadBadge(unread);
+  const location = useRouterState({ select: (state) => state.location });
+  const onMessages = messagesOn && location.pathname === '/client-books' && (location.search as { view?: string }).view === 'messages';
+  const title = t('hosted.msg.title');
   return (
     <nav className="hp-pill hp-glass" aria-label={t('hosted.clientBooks.deskNav')}>
-      <Link to="/client-books" className="hp-tab-on" aria-current="page" activeOptions={{ exact: false }}>
+      {/* The router marks an address active only on its own bare form here (exact, with search), so the lit entry's aria-current is set by the page's view, not the router's: it cannot be overridden once the router says active */}
+      <Link to="/client-books" className={onMessages ? undefined : 'hp-tab-on'} aria-current={onMessages ? undefined : 'page'} activeOptions={{ exact: true, includeSearch: true }}>
         {t('hosted.clientBooks.title')}
       </Link>
+      {messagesOn && (
+        <Link
+          to="/client-books"
+          search={{ view: 'messages', tab: conversationsOn ? 'conversations' : 'templates' }}
+          className={onMessages ? 'hp-tab-on' : undefined}
+          aria-current={onMessages ? 'page' : undefined}
+          activeOptions={{ exact: true, includeSearch: true }}
+          aria-label={badge ? `${title}, ${badge} ${t('hosted.msg.client.unread')}` : undefined}
+          data-testid="desk-pill-messages"
+          onClick={() => trackAccountantMessage('accountant_messages_pill_tapped', { unread: unread > 0 })}
+        >
+          {title}
+          {badge && <span className="hp-count-badge">{badge}</span>}
+        </Link>
+      )}
       {own && (
         <Link to="/p/$profileId" params={{ profileId: own.id }}>
           {t('hosted.clientBooks.myBooks')}

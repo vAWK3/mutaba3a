@@ -79,11 +79,20 @@ describe('MUT-1472: an expense names the card or bank account that paid', () => 
     expect(items.find((e) => e.id === byDefault.id).paymentAccount.tail).toBe('4417');
   });
 
+  it('MUT-1827: a cheque names the bank account it is drawn on; with none named it takes no default', async () => {
+    const { add, expense } = await setup();
+    const bank = await add({ kind: 'BANK', tail: '0042', isDefault: true });
+    const drawn = await read(await expense({ paidWith: 'CHEQUE', paymentAccountId: bank.id }));
+    expect(drawn).toMatchObject({ paidWith: 'CHEQUE', paymentAccountId: bank.id, paymentAccount: { kind: 'BANK', tail: '0042' } });
+    const unnamed = await read(await expense({ paidWith: 'CHEQUE' }));
+    expect(unnamed.paymentAccountId).toBeNull();
+  });
+
   it('the account’s kind must fit the method: 422 ACCOUNT_KIND_MISMATCH; an archived one 422 ACCOUNT_ARCHIVED; another profile’s 422 PAYMENT_ACCOUNT_NOT_FOUND', async () => {
     const { add, expense, h, on, owner } = await setup();
     const card = await add({ kind: 'CARD', tail: '4417' });
     const bank = await add({ kind: 'BANK', tail: '0042' });
-    for (const body of [{ paidWith: 'BANK', paymentAccountId: card.id }, { paidWith: 'CARD', paymentAccountId: bank.id }, { paidWith: 'CASH', paymentAccountId: card.id }, { paidWith: 'CHEQUE', paymentAccountId: bank.id }, { paymentAccountId: card.id }]) {
+    for (const body of [{ paidWith: 'BANK', paymentAccountId: card.id }, { paidWith: 'CARD', paymentAccountId: bank.id }, { paidWith: 'CASH', paymentAccountId: card.id }, { paidWith: 'CHEQUE', paymentAccountId: card.id }, { paymentAccountId: card.id }]) {
       const res = await expense(body);
       expect(res.status, JSON.stringify(body)).toBe(422);
       expect((await read(res)).error.details.reason).toBe('ACCOUNT_KIND_MISMATCH');

@@ -67,9 +67,29 @@ describe('POST /jobs/v1/billing/trial-mail (Cloud Scheduler)', () => {
     const res = await h.post(JOB, { 'x-job-token': JOB_TOKEN });
     expect(res.status).toBe(200);
     const body = await read(res);
-    expect(body).toEqual({ dryRun: false, checked: 1, due: 1, sent: 1, duplicate: 0, notSent: 0, skipped: { paying: 0, covered: 0, otherProfiles: 0, suppressed: 0, gateOff: 0 }, incomplete: false });
+    expect(body).toEqual({ dryRun: false, checked: 1, due: 1, sent: 1, duplicate: 0, notSent: 0, skipped: { paying: 0, covered: 0, otherProfiles: 0, suppressed: 0, gateOff: 0 }, incomplete: false, cardTrial: null });
     expect(JSON.stringify(body)).not.toContain(person.email);
     expect(h.outbox.list({ to: person.email }).map((m) => m.template)).toEqual(['trial-ended']);
+  });
+
+  it('MUT-1356: the same run sends a card trial its reminder first, counts it apart, and names no address', async () => {
+    const checkout = new FakeCheckoutGateway();
+    const h = harness({ checkout });
+    // NOW is 2026-11-21 12:00 Jerusalem: a trial ending 2026-11-28 09:00 Jerusalem has its last day 7 days off.
+    const trialEnd = new Date('2026-11-28T07:00:00Z');
+    const { user } = await h.store.users.create({ email: 'card@studio.example', displayName: 'Rana Saleh', passwordHash: 'x', locale: 'en', personal: { name: 'Personal', slug: 'personal-card', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at: NOW });
+    await h.store.billing.saveAccount({ stripeCustomerId: 'cus_card', userId: user.id, country: 'IL', currency: 'ILS', at: NOW, linkAudit: [] });
+    await h.store.billing.saveSubscription({ stripeCustomerId: 'cus_card', stripeSubscriptionId: 'sub_card', tier: 'SOLO', organizationId: null, status: 'trialing', currentPeriodEnd: trialEnd, cancelAtPeriodEnd: false, priceLookupKey: 'solo_list_monthly_ils', founderUntil: null, offerId: null, stripeUpdatedAt: NOW, at: NOW, audit: { profileIds: [], source: 'webhook', eventId: null, requestId: null } });
+    checkout.cardTrials.set('sub_card', { status: 'trialing', cancelAtPeriodEnd: false, trialEnd, card4: '4242', unitAmount: 2900, currency: 'ILS', interval: 'month', lookupKey: 'solo_list_monthly_ils' });
+    const body = await read(await h.post(JOB, { 'x-job-token': JOB_TOKEN }));
+    expect(body.cardTrial).toEqual({ checked: 1, due: 1, sent: 1, duplicate: 0, notSent: 0, skipped: { gone: 0, notTrialing: 0, cancelling: 0, noCard: 0, notDue: 0, suppressed: 0 }, incomplete: false });
+    expect(JSON.stringify(body)).not.toContain(user.email);
+    const [mail] = h.outbox.list({ to: user.email });
+    expect(mail!.template).toBe('card-trial-7-days');
+    expect(mail!.text).toContain('http://localhost/?billing=true');
+    const again = await read(await h.post(ADMIN, { 'x-admin-token': ADMIN_TOKEN }, { dryRun: false }));
+    expect(again.summary.cardTrial).toMatchObject({ sent: 0, duplicate: 1 });
+    expect(again.cardTrialRows).toEqual([{ userId: user.id, email: user.email, locale: 'en', stripeSubscriptionId: 'sub_card', stage: '7-days', action: 'send', skip: null, outcome: 'duplicate' }]);
   });
 
   it('MUT-525: the launch offer, read once per run from Stripe, adds its line; a coupon Stripe can’t read adds none (R7, R9b)', async () => {

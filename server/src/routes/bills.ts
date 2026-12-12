@@ -1,4 +1,5 @@
-import { chequeFromBody, chequeOf } from '../cheques/service.js';
+import { randomUUID } from 'node:crypto';
+import { chequeFromBody, chequeOf, type ChequeBody } from '../cheques/service.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
@@ -7,13 +8,13 @@ import { payablesSummary } from '../bills/aging.js';
 import { allocationRefusal, assertBusinessProfile, prepareBillCreate, prepareBillPatch } from '../bills/compose.js';
 import { makeBillRefusal, makeBillRefused, prepareBillFromExpense } from '../bills/from-expense.js';
 import { decodeBillCursor, decodeBillPaymentCursor, encodeBillCursor, encodeBillPaymentCursor } from '../bills/cursor.js';
-import { compareIsoDates } from '../dates.js';
+import { compareIsoDates, type IsoDate } from '../dates.js';
 import { ApiError } from '../errors.js';
 import { accountSummaries, resolvePaymentAccount } from '../payment-accounts/compose.js';
 import { idempotent, paymentRequestKey } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
-import type { Currency } from '../money.js';
-import type { AuditEventInput, BillPaymentView, BillRecord, JsonObject, LedgerStore, Organization } from '../repositories/ports.js';
+import { formatMoney, type Currency } from '../money.js';
+import type { AuditEventInput, BillPaymentView, BillRecord, JsonObject, LedgerStore, NewCheque, Organization, PaymentMethod } from '../repositories/ports.js';
 import {
   BillDetailSchema,
   BillIdParamSchema,
@@ -36,7 +37,8 @@ import {
   ReverseBillPaymentRequestSchema,
   UpdateBillRequestSchema,
 } from '../schemas.js';
-import { serializeBill, serializeBillPayment, serializeBillPaymentOnBill, serializeExpenseReceipt, serializePayables } from '../serializers.js';
+
+import { serializeSupplierCreditLine, serializeBill, serializeBillPayment, serializeBillPaymentOnBill, serializeExpenseReceipt, serializePayables } from '../serializers.js';
 import { PERSON } from './security.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
 
@@ -84,9 +86,58 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     return { ...serializeBillPayment(view, await accountSummaries(store, organizationId)), cheque: await chequeOfBillPayment(organizationId, view), receiptAsk: { expenseIds: missing.filter((id): id is string => id !== null) } };
   }
 
+  /**
+   * MUT-1623 G2: the payments one request wrote with `cheques`, as one answer: the first at the top level, every one in
+   * `payments` (each with its cheque), one receipt ask across them. A replay finds the others through the cheques' bundle.
+   */
+  async function recordedAll(organizationId: string, views: BillPaymentView[]) {
+    const each = await Promise.all(views.map((v) => recorded(organizationId, v)));
+    const first = each[0]!;
+    return { ...first, receiptAsk: { expenseIds: each.flatMap((r) => r.receiptAsk.expenseIds) }, payments: each.map((r) => { const { receiptAsk, ...payment } = r; void receiptAsk; return payment; }) };
+  }
+
+  /** The payments written with this one by the same `cheques` request (its cheque's bundle), in the order written; null when it was alone. */
+  async function siblingsOf(organizationId: string, view: BillPaymentView): Promise<BillPaymentView[] | null> {
+    if (view.payment.method !== 'CHEQUE') return null;
+    const own = (await store.cheques.forBillPayments(organizationId, [view.payment.id])).get(view.payment.id);
+    if (!own?.bundleId) return null;
+    const bundle = (await store.cheques.list(organizationId, { bundleId: own.bundleId }, { limit: 200, cursor: null })).items;
+    const views = await Promise.all(bundle.flatMap((ch) => (ch.billPaymentId ? [store.bills.getPayment(organizationId, ch.billPaymentId)] : [])));
+    return views.filter((v): v is BillPaymentView => v !== null).sort((a, b) => a.payment.createdAt.getTime() - b.payment.createdAt.getTime() || (a.payment.number < b.payment.number ? -1 : 1));
+  }
+
+  /** MUT-1623 G2: each cheque of `cheques` checked, its errors naming it (cheques[i].…), all sharing one bundle. */
+  async function chequeParts(c: Context<AppEnv>, organizationId: string, body: { method: PaymentMethod; amount: string; cheque?: unknown; cheques?: ReadonlyArray<ChequeBody & { amount: string }> | undefined }, currency: Currency, amountMinor: bigint, paidOn: IsoDate, today: IsoDate) {
+    if (!body.cheques) return undefined;
+    if (body.cheque !== undefined) throw validationError('CHEQUE_OR_CHEQUES', 'Send cheque or cheques, not both', { field: 'cheques' });
+    const bundleId = randomUUID();
+    const parts: Array<{ amountMinor: bigint; cheque: NewCheque }> = [];
+    for (const [i, item] of body.cheques.entries()) {
+      const { amount, ...fields } = item;
+      const part = parseAmount(amount, currency, `cheques[${i}].amount`);
+      if (part <= 0n) throw validationError('AMOUNT_INVALID', 'amount must be positive', { field: `cheques[${i}].amount` });
+      try {
+        parts.push({ amountMinor: part, cheque: (await chequeFromBody(c, store, organizationId, body.method, fields, paidOn, today, bundleId))! });
+      } catch (err) {
+        const details = err instanceof ApiError ? (err.details as Record<string, unknown> | undefined) : undefined;
+        if (err instanceof ApiError && typeof details?.field === 'string') throw new ApiError(err.code, err.message, { ...details, field: details.field.replace(/^cheque\b/, `cheques[${i}]`) });
+        throw err;
+      }
+    }
+    const sum = parts.reduce((total, p) => total + p.amountMinor, 0n);
+    if (sum !== amountMinor) throw validationError('CHEQUES_SUM_MISMATCH', 'The cheques add up to another amount', { field: 'cheques', cheques: formatMoney({ minor: sum, currency }), amount: body.amount });
+    return parts;
+  }
+
   /** MUT-1443: the cheque a bill payment was paid with (read only for that method), or null. */
   async function chequeOfBillPayment(organizationId: string, view: BillPaymentView) {
     return view.payment.method === 'CHEQUE' ? chequeOf(await store.cheques.forBillPayments(organizationId, [view.payment.id]), view.payment.id) : null;
+  }
+
+  /** MUT-1800 (ADR-529): the live credits on a bill, and what is left on its vendor's open credits. */
+  async function billCredits(organizationId: string, bill: BillRecord) {
+    const [on, left] = await Promise.all([store.supplierCredits.ofBill(organizationId, bill.id), store.supplierCredits.leftForVendor(organizationId, bill.vendorId)]);
+    return { credits: on.map(serializeSupplierCreditLine), creditLeft: left.map((l) => ({ currency: l.currency as Currency, amount: formatMoney({ minor: l.amountMinor, currency: l.currency as Currency }) })) };
   }
 
   async function billView(bill: BillRecord, today: string) {
@@ -212,7 +263,7 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const { organization, today } = businessAuth(c);
       const bill = await mustGetBill(organization.id, c.req.valid('param').billId);
       const [receipts, allocations] = await Promise.all([store.bills.receipts(organization.id, bill.id), store.bills.allocationsOfBill(organization.id, bill.id)]);
-      return c.json({ ...serializeBill(bill, today, receipts.map((r) => r.id)), payments: allocations.map(serializeBillPaymentOnBill), receipts: receipts.map(serializeExpenseReceipt) }, 200);
+      return c.json({ ...serializeBill(bill, today, receipts.map((r) => r.id)), payments: allocations.map(serializeBillPaymentOnBill), receipts: receipts.map(serializeExpenseReceipt), ...(c.get('supplierCredits') ? await billCredits(organization.id, bill) : {}) }, 200);
     },
   );
 
@@ -249,7 +300,7 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/bills/{billId}',
       tags: ['Bills'],
       summary: 'Delete a bill (soft)',
-      description: `Only while nothing is paid on it (409 CONFLICT BILL_HAS_PAYMENTS: reverse its payments first). Its receipt goes back to To review. 204 again for a bill already deleted. ${BILLS_DESCRIPTION}`,
+      description: `Only while nothing is paid on it (409 CONFLICT BILL_HAS_PAYMENTS: reverse its payments first) and no supplier credit is applied to it (409 CONFLICT BILL_HAS_CREDITS, MUT-1800: undo the credit first). Its receipt goes back to To review. 204 again for a bill already deleted. ${BILLS_DESCRIPTION}`,
       security: PERSON,
       middleware: [requireScope('bills:write')] as const,
       request: { params: BillIdParamSchema },
@@ -261,6 +312,7 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const result = await store.bills.softDelete(organization.id, id, now, [auditRow(organization, user.id, requestId, 'bill.deleted', 'bill', id)]);
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such bill');
       if (result.kind === 'has_payments') throw new ApiError('CONFLICT', 'Something is paid on this bill; reverse its payments first', { reason: 'BILL_HAS_PAYMENTS' });
+      if (result.kind === 'has_credits') throw new ApiError('CONFLICT', 'A supplier credit is applied to this bill; remove the credit first', { reason: 'BILL_HAS_CREDITS' });
       return c.body(null, 204);
     },
   );
@@ -311,7 +363,10 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       // MUT-709's rule: an earlier attempt that recorded and then failed (a 5xx releases the key) is answered as it was.
       const clientRequestKey = paymentRequestKey(c);
       const earlier = clientRequestKey ? await store.bills.findPaymentByClientRequestKey(organization.id, clientRequestKey) : null;
-      if (earlier) return c.json(await recorded(organization.id, earlier), 201);
+      if (earlier) {
+        const all = body.cheques ? await siblingsOf(organization.id, earlier) : null;
+        return c.json(all ? await recordedAll(organization.id, all) : await recorded(organization.id, earlier), 201);
+      }
       if ((body.allocations === undefined) === (body.vendorId === undefined)) throw validationError('ALLOCATIONS_OR_VENDOR', 'Send allocations or vendorId, one of the two', { field: 'allocations' });
       const paidOn = assertIsoDate(body.paidOn, 'paidOn');
       // Paid money has moved: not after today, not more than ten years back (MUT-227).
@@ -324,14 +379,15 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       // MUT-1472: the card or bank account it was paid from; absent takes the kind's default.
       const paymentAccountId = (await resolvePaymentAccount(store, organization.id, 'billPayment', body.method, body.paymentAccountId, { defaultWhenAbsent: true })) ?? null;
       // MUT-1443: the cheque it was paid with, saved with the payment in one write.
-      const cheque = await chequeFromBody(c, store, organization.id, body.method, body.cheque, paidOn, today);
+      const parts = await chequeParts(c, organization.id, body, currency, amountMinor, paidOn, today);
+      const cheque = parts ? undefined : await chequeFromBody(c, store, organization.id, body.method, body.cheque, paidOn, today);
       const result = await store.bills.recordPayment(
-        { organizationId: organization.id, currency, amountMinor, paidOn, method: body.method, reference: body.reference?.trim() || null, notes: body.notes?.trim() || null, allocations, vendorId: body.vendorId ?? null, createdByUserId: user.id, requestId, clientRequestKey, paymentAccountId, ...(cheque ? { cheque } : {}) },
+        { organizationId: organization.id, currency, amountMinor, paidOn, method: body.method, reference: body.reference?.trim() || null, notes: body.notes?.trim() || null, allocations, vendorId: body.vendorId ?? null, createdByUserId: user.id, requestId, clientRequestKey, paymentAccountId, ...(cheque ? { cheque } : {}), ...(parts ? { parts } : {}) },
         now,
         (view) => [auditRow(organization, user.id, requestId, 'bill_payment.recorded', 'bill_payment', view.payment.id, { number: view.payment.number, currency: view.payment.currency, billIds: view.allocations.map((a) => a.billId) })],
       );
       if (result.kind === 'refused') throw allocationRefusal(result.error, currency);
-      return c.json(await recorded(organization.id, result.view), 201);
+      return c.json(parts ? await recordedAll(organization.id, result.views) : await recorded(organization.id, result.view), 201);
     },
   );
 

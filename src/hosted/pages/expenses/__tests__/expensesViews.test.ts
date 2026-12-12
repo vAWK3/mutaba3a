@@ -25,6 +25,19 @@ describe('expenseViewChips', () => {
   });
 });
 
+describe('To clear (MUT-1424)', () => {
+  it('has no chip while CHEQUES is off or nothing is to clear', () => {
+    expect(expenseViewChips({ ...base, toClear: null }).map((c) => c.value)).not.toContain('clear');
+    expect(expenseViewChips({ ...base, toClear: 0 }).map((c) => c.value)).not.toContain('clear');
+  });
+  it('comes last with its count, and stays while it is the open view at 0', () => {
+    expect(expenseViewChips({ ...base, needs: 2, toClear: 3 }).at(-1)).toEqual({ value: 'clear', count: 3 });
+    expect(expenseViewChips({ ...base, toClear: 0 }, 'clear').at(-1)).toEqual({ value: 'clear' });
+    expect(expenseViewShown('clear', { ...base, toClear: 0 })).toBe('clear');
+    expect(expenseViewShown('clear', { ...base, toClear: null })).toBe('receipts');
+  });
+});
+
 describe('expenseViewShown', () => {
   it('opens To review while receipts wait, else Receipts', () => {
     expect(expenseViewShown(undefined, { ...base, toReview: 3 })).toBe('review');

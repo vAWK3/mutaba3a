@@ -15,6 +15,8 @@ import { CloudTasksDispatcher } from './receipts/reading/cloud-tasks.js';
 import { InlineDispatcher } from './receipts/reading/dispatcher.js';
 import { createRenderSandbox } from './receipts/thumbnails/sandbox.js';
 import { claudeMessagesClientFrom, receiptAiModelFrom } from './receipts/ai/provider.js';
+import { ClaudeStatementAiModel, FakeStatementAiModel, type StatementAiModel } from './bank-statements/ai-model.js';
+import { posthogStatementAiEvents } from './bank-statements/ai-step.js';
 import { ClaudeSupportDraftModel } from './support/ai/draft.js';
 import { STATEMENT_READ_JOB_PATH } from './routes/bank-statements.js';
 import { INCOME_INVOICE_READ_JOB_PATH } from './routes/income-invoices.js';
@@ -32,7 +34,7 @@ import { shutdownAndFlush } from './observability/reporter.js';
 import { apiRelease, createSentryReporter, serverPackageVersion } from './observability/sentry-node.js';
 import { parseTelemetryFlag, POSTHOG_ENABLED_FLAG, SENTRY_ENABLED_FLAG, serverPostHogEnabled, serverSentryEnabled } from './observability/telemetry-gate.js';
 import { posthogReceiptAiEvents } from './receipts/ai/posthog-events.js';
-import { posthogTrialEvents } from './billing/trial-events.js';
+import { posthogCardTrialMailEvents, posthogTrialEvents } from './billing/trial-events.js';
 import { SlidingWindowRateLimiter } from './rate-limit.js';
 import { PrismaLedgerStore } from './repositories/prisma.js';
 import { GcsAttachmentStorage } from './attachments/storage.js';
@@ -52,6 +54,7 @@ import { STRIPE_WEBHOOK_POLICY } from './routes/stripe-billing.js';
 import { BILLING_SESSION_POLICY } from './routes/billing.js';
 import { EMAIL_WEBHOOK_POLICY } from './routes/email-webhook.js';
 import { defaultOAuthLimiters } from './routes/oauth.js';
+import { createMailHealth } from './email/mail-health.js';
 import { createMailer } from './email/mailer.js';
 import type { MailTransport } from './email/ports.js';
 import { createResendTransport } from './email/transports/resend.js';
@@ -132,6 +135,7 @@ const mailer = createMailer({
   now: () => new Date(),
   fromAddress: config.MAIL_FROM_ADDRESS ?? 'no-reply@example.invalid',
   replyTo: config.MAIL_REPLY_TO ?? null,
+  ...(config.MAIL_SENDER_NAME_AR ? { senderNameAr: config.MAIL_SENDER_NAME_AR } : {}),
   limits: { daily: config.MAIL_DAILY_CAP, securityReserve: config.MAIL_SECURITY_RESERVE, perRecipient: config.MAIL_RECIPIENT_DAILY_CAP },
   // MUT-468: the mail art is served by the portal; the Privacy link goes to the website.
   ...(config.PORTAL_ORIGIN ? { artOrigin: config.PORTAL_ORIGIN } : {}),
@@ -165,6 +169,8 @@ const selfService = {
   ...deviceSignupLimiters(),
   // MUT-368 (D1): GET /v1/self-service offers a door only where a link can really be mailed.
   mailsLinks: config.MAILER !== 'noop' && Boolean(config.TURNSTILE_SECRET),
+  // MUT-889: the sign-in page stops offering recovery while the mailer is capped or the provider refuses our account.
+  mailHealth: createMailHealth({ store, logger, now: () => new Date(), dailyCap: config.MAIL_DAILY_CAP }),
   turnstile: config.TURNSTILE_SECRET ? createTurnstileVerifier({ secret: config.TURNSTILE_SECRET, logger }) : UNCONFIGURED_TURNSTILE,
   floors: { signupMs: config.SIGNUP_RESPONSE_FLOOR_MS, recoveryMs: config.RECOVERY_RESPONSE_FLOOR_MS, screenMs: DOMAIN_CHECK_BUDGET_MS },
   // MUT-367 (ADR-159 §7a): DNS and RDAP in production (config refuses the fixture there), cached per domain.
@@ -292,6 +298,9 @@ const invoiceInbox =
     : null;
 // MUT-1009 / MUT-1319 (ADR-464): Claude on Anthropic's own API (the default) or on Vertex AI, or QA's fake.
 const receiptAiModel = receiptAiModelFrom(config);
+// MUT-1361 (ADR-536): the statement AI step on the receipts' primary model and client; QA's fake under RECEIPT_AI_FAKE.
+const statementAiModel: StatementAiModel | null =
+  config.STATEMENT_AI && config.RECEIPT_AI ? (config.RECEIPT_AI_FAKE ? new FakeStatementAiModel() : new ClaudeStatementAiModel(claudeMessagesClientFrom(config), config.RECEIPT_AI_MODEL)) : null;
 const readInvokers = [config.READ_INVOKER_SA, config.SWEEP_INVOKER_SA].filter((email): email is string => Boolean(email));
 const receiptReadVerifier = readAudience && readInvokers.length > 0 ? googleOidcVerifier({ audience: readAudience, allowedEmails: readInvokers }) : null;
 
@@ -309,8 +318,13 @@ const posthogEnabled = serverPostHogEnabled({ runtimeEnv: config.NODE_ENV, flag:
 const app = createApp({
   store,
   logger,
+  ...(statementAiModel
+    ? { statementAi: { model: statementAiModel, ...(posthogEnabled && posthogKey ? { events: posthogStatementAiEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}) } }
+    : {}),
   ...(posthogEnabled && posthogKey ? { receiptAiEvents: posthogReceiptAiEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   ...(posthogEnabled && posthogKey ? { trialEvents: posthogTrialEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
+  // MUT-1356: card_trial_mail_sent, behind the same telemetry gate.
+  ...(posthogEnabled && posthogKey ? { cardTrialMailEvents: posthogCardTrialMailEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   rateLimiter,
   routeMeter,
   // MUT-710 (ADR-274 D4): its own key on production and staging (config refuses to start without it); elsewhere
@@ -384,6 +398,8 @@ const app = createApp({
   productNews: { enabled: config.PRODUCT_NEWS_MAIL, hebrew: config.PRODUCT_NEWS_HEBREW },
   // MUT-1240 (ADR-470): the support desk's person-facing routes, dark unless SUPPORT_DESK_ENABLED.
   supportDesk: config.SUPPORT_DESK_ENABLED,
+  // MUT-469: the welcome mail, and the store listings its badges link to.
+  welcomeMail: { enabled: config.WELCOME_MAIL, stores: { ios: config.STORE_LINK_IOS ?? null, android: config.STORE_LINK_ANDROID ?? null } },
   // MUT-1511: the desk's intake caps.
   supportLimits: {
     threadsPerPersonPerHour: config.SUPPORT_THREADS_PER_PERSON_PER_HOUR,
@@ -408,6 +424,13 @@ const app = createApp({
   businessDetails: config.BUSINESS_DETAILS,
   // MUT-1443 (ADR-493): cheques, dark unless CHEQUES.
   cheques: config.CHEQUES,
+  chequeDirectionThresholds: { issued: config.CHEQUE_DIRECTION_ISSUED, received: config.CHEQUE_DIRECTION_RECEIVED },
+  // MUT-1800 (ADR-529): supplier credits, dark unless SUPPLIER_CREDITS.
+  supplierCredits: config.SUPPLIER_CREDITS,
+  // MUT-1662 (ADR-537): Won't be paid, on unless WRITE_OFF=false.
+  writeOff: config.WRITE_OFF,
+  // MUT-1481 (ADR-534): payment lines, dark unless PAYMENT_LINES.
+  paymentLines: config.PAYMENT_LINES,
   // MUT-1244 (ADR-471): AI drafts for staff, dark unless SUPPORT_AI_DRAFTS_ENABLED.
   ...(config.SUPPORT_AI_DRAFTS_ENABLED ? { supportDraftModel: new ClaudeSupportDraftModel(claudeMessagesClientFrom(config), config.SUPPORT_AI_MODEL) } : {}),
   // MUT-1073: receipts@mtb3a.cloud's intake; the task rides the read queue, on its own job route.
@@ -436,6 +459,7 @@ const app = createApp({
   // MUT-1151 (ADR-420): the burst thresholds that open a credential-stuffing incident.
   attackThresholds: { ipFailures: config.ATTACK_IP_FAILURES, siteFailures: config.ATTACK_SITE_FAILURES },
   invoicingForAll: config.INVOICING_FOR_ALL,
+  agentAccessForAll: config.AGENT_ACCESS_FOR_ALL,
   malafatFirmIssuing: config.MALAFAT_FIRM_ISSUING,
   invoicingJurisdictions: config.INVOICING_JURISDICTIONS,
   soloTrialOfferSince: config.SOLO_TRIAL_OFFER_SINCE ?? null,

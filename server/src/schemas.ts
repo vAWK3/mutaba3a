@@ -25,7 +25,7 @@ import { CONTINGENCY_OUTCOMES, MAX_COMMISSION_RATE_BASIS_POINTS, MIN_COMMISSION_
 import { DAYS_IN_FUTURE_LIMIT, DAYS_IN_PAST_LIMIT } from './agreements/compose.js';
 import { GROUP_NAME_MAX, MAX_GROUP_SPAN_DAYS } from './expenses/groups.js';
 import { MAX_INSTALLMENTS } from './agreements/schedule.js';
-import { isValidTimezone, PAYMENT_TERMS } from './dates.js';
+import { isIsoDate, isValidTimezone, PAYMENT_TERMS } from './dates.js';
 import { USD_PEGS } from './fx-rates.js';
 import { IMPORT_MAX_ROWS } from './import/plan.js';
 import { SUPPORTED_CURRENCIES } from './money.js';
@@ -1067,6 +1067,39 @@ export const StripeReconcileSummarySchema = z
 
 // ---- MUT-419: the trial reminders' run ------------------------------------------
 
+/** MUT-1356: what the card trial's reminder pass of the same run did. Counts only. */
+export const CardTrialMailSummarySchema = z
+  .object({
+    checked: z.number().int().openapi({ description: 'Card-trial subscriptions due a reminder today by the mirror' }),
+    due: z.number().int().openapi({ description: 'Mailed, or in a dry run would be' }),
+    sent: z.number().int(),
+    duplicate: z.number().int().openapi({ description: 'Already mailed for this stage' }),
+    notSent: z.number().int().openapi({ description: 'Due but not sent: mail off, capped, provider or Stripe failure, refused or suppressed' }),
+    skipped: z.object({
+      gone: z.number().int().openapi({ description: 'Stripe no longer has the subscription' }),
+      notTrialing: z.number().int(),
+      cancelling: z.number().int(),
+      noCard: z.number().int().openapi({ description: 'No card on file: the trial ends without a charge' }),
+      notDue: z.number().int().openapi({ description: "Stripe's trial end puts no reminder on today" }),
+      suppressed: z.number().int(),
+    }),
+    incomplete: z.boolean().openapi({ description: 'Its budget share ran out; the next run continues' }),
+  })
+  .openapi('CardTrialMailSummary');
+
+export const CardTrialMailRowSchema = z
+  .object({
+    userId: z.string().uuid(),
+    email: z.string(),
+    locale: z.enum(['en', 'ar', 'he']),
+    stripeSubscriptionId: z.string(),
+    stage: z.enum(['7-days', '3-days', 'last-day']),
+    action: z.enum(['send', 'skip']),
+    skip: z.enum(['gone', 'not-trialing', 'cancelling', 'no-card', 'not-due', 'suppressed']).nullable(),
+    outcome: z.enum(['sent', 'duplicate', 'suppressed', 'refused', 'capped', 'disabled', 'failed']).nullable().openapi({ description: "The mailer's answer; null on a skip or a dry run" }),
+  })
+  .openapi('CardTrialMailRow');
+
 export const TrialMailSummarySchema = z
   .object({
     dryRun: z.boolean(),
@@ -1083,6 +1116,7 @@ export const TrialMailSummarySchema = z
       gateOff: z.number().int(),
     }),
     incomplete: z.boolean().openapi({ description: 'The time budget ran out; the next run continues' }),
+    cardTrial: CardTrialMailSummarySchema.nullable().openapi({ description: 'MUT-1356: the card trial reminders of this run; null when Stripe Checkout is not configured' }),
   })
   .openapi('TrialMailSummary');
 
@@ -1114,7 +1148,7 @@ export const AccountantTrialMailSummarySchema = z
   })
   .openapi('AccountantTrialMailSummary');
 
-export const TrialMailRunSchema = z.object({ summary: TrialMailSummarySchema, rows: z.array(TrialMailRowSchema) }).openapi('TrialMailRun');
+export const TrialMailRunSchema = z.object({ summary: TrialMailSummarySchema, rows: z.array(TrialMailRowSchema), cardTrialRows: z.array(CardTrialMailRowSchema) }).openapi('TrialMailRun');
 
 export const TrialMailRequestSchema = z.object({ dryRun: z.boolean() }).strict().openapi('TrialMailRequest');
 
@@ -1312,6 +1346,7 @@ export const MonthlySummaryMailSummarySchema = z
       nothingCovered: z.number().int().openapi({ description: 'No profile their plan covers today, or only Malafat-covered ones by default' }),
       monthNotOver: z.number().int().openapi({ description: 'A profile whose own today is still in the month (west of UTC); the next run mails' }),
       nothingToShow: z.number().int().openapi({ description: 'No profile had an entry dated in the month with something to show' }),
+      alreadySent: z.number().int().openapi({ description: 'Already mailed this month (sent, or possibly sent); not read again' }),
     }),
     incomplete: z.boolean().openapi({ description: 'The time or send budget ran out, or the mail cap was met; the next run continues' }),
   })
@@ -1324,7 +1359,7 @@ export const MonthlySummaryMailRowSchema = z
     locale: z.enum(['en', 'ar', 'he']),
     profiles: z.number().int().openapi({ description: 'Panels in the mail' }),
     action: z.enum(['send', 'skip']),
-    skip: z.enum(['opted-out', 'suppressed', 'nothing-covered', 'month-not-over', 'nothing-to-show']).nullable(),
+    skip: z.enum(['opted-out', 'suppressed', 'nothing-covered', 'month-not-over', 'nothing-to-show', 'already-sent']).nullable(),
     outcome: z.enum(['sent', 'duplicate', 'suppressed', 'refused', 'capped', 'disabled', 'failed']).nullable().openapi({ description: "The mailer's answer, or failed; null on a skip or a dry run" }),
   })
   .openapi('MonthlySummaryMailRow');
@@ -1906,6 +1941,7 @@ export const AccountantClientWithStatsSchema = AccountantClientSchema.extend({
   invoicesSince: z.number().int().nonnegative().nullable().openapi({ description: 'MUT-762: documents in the client’s invoices since the end of `lastFiled` (from the start when none): live receivables by posting date, any origin (issued here, recorded, installment, retainer), plus received payments that settle none. Null for an ended or locked row.' }),
   receiptsSince: z.number().int().nonnegative().nullable().openapi({ description: 'MUT-762: live expenses with a ready receipt dated after the end of `lastFiled` (from the start when none). Null for an ended or locked row.' }),
   receiptsCantClaim: z.number().int().nonnegative().nullable().openapi({ description: 'MUT-762: of `receiptsSince`, the ones that need an allocation number and have none (the expense flag `allocationNumberMissing`, ADR-246); 0 on a profile without firm features. Null for an ended or locked row.' }),
+  writtenOffInvoiced: z.number().int().nonnegative().nullable().openapi({ description: 'MUT-1662: owed items the client wrote off after the end of `lastFiled` (from the start when none) while an issued tax invoice stands for them: flagged for you, the write-off touches no document. Null for an ended or locked row. Since 1.415.0-mut1662.' }),
   overdueBills: z.number().int().nonnegative().nullable().openapi({ description: 'MUT-1197: the client’s live OPEN bills past their due date, as of the client’s own today (0 on a profile without bills). Null for an ended or locked row. Additive since 1.294.0-mut1197.' }),
   withoutReceipt: z.array(WithoutBucketCurrencySchema).nullable().openapi({ description: 'MUT-1651 (D10): expenses the owner marked No receipt, per currency (never summed across currencies) with the category shares; no rows (ADR-258). Empty when none; null for an ended or locked row. Additive since 1.361.0-mut1651.' }),
   needsReceiptCount: z.number().int().nonnegative().nullable().openapi({ description: 'MUT-1651 (D10): how many expenses the owner’s Needs receipt lists. Null for an ended or locked row. Additive since 1.361.0-mut1651.' }),
@@ -2227,6 +2263,12 @@ export const MeSchema = z
      * since 1.250.0-mut1112.
      */
     consents: z.array(ConsentStateSchema).optional(),
+    /**
+     * MUT-1158: the person's own Claude switch: `on` = they may connect an agent now (AGENT_ACCESS_FOR_ALL or the operator's
+     * grant, and not switched off in Settings). `features` names `agent_access` exactly when it is on. Absent under a
+     * delegated token. Additive since 1.416.0-mut1158.
+     */
+    agentAccess: z.object({ on: z.boolean() }).optional(),
   })
   .openapi('Me');
 
@@ -4502,6 +4544,8 @@ export type MadeIn = z.infer<typeof MadeInSchema>;
 export const ReceivableSchema = z
   .object({
     id: uuid,
+    /** MUT-1777 (ADR-512 d5): "Added by ‹office›": present when an accountant's office recorded or amended it. Additive since 1.395.0-mut1777. */
+    createdBy: OfficeWriterSchema.optional(),
     customerId: uuid,
     /** Null for an "Owed" capture with no matter (MUT-65); always set for INSTALLMENT/RETAINER_CHARGE. */
     projectId: uuid.nullable(),
@@ -4517,6 +4561,11 @@ export const ReceivableSchema = z
     /** Σ credits (M4). outstanding = gross − paid − credited. */
     credited: AmountSchema,
     outstanding: AmountSchema,
+    writtenOff: z
+      .object({ amount: AmountSchema, date: IsoDateSchema.nullable(), reason: z.string().nullable() })
+      .nullable()
+      .openapi({ description: 'MUT-1662: the unpaid rest the person wrote off (outstanding = gross − paid − credited − written off), its date and reason; null when none. A written-off item reads status PAID with this set. Since 1.413.0-mut1662.' }),
+    taxInvoiceNumber: z.number().int().nullable().optional().openapi({ description: 'MUT-1662: the number of the tax invoice issued for it, on GET /v1/receivables/{id} only (null when none); absent in lists. Since 1.415.0-mut1662.' }),
     vatTreatment: VatTreatmentSchema,
     vatRateBasisPoints: z.number().int(),
     /** MUT-660: marked "not for invoice" (due no document; outside Invoice income). */
@@ -4530,6 +4579,7 @@ export const ReceivableSchema = z
     /** MUT-373: who captured an Owed entry; only they may re-date it (PATCH /v1/income/{id}). Null for other origins. */
     capturedByUserId: uuid.nullable().openapi({ description: 'Who captured this Owed entry (ADJUSTMENT origin), so a client can offer re-dating only to them. Null for installments, retainer charges, and once that person\'s account is gone.' }),
     number: z.string().openapi({ description: 'CHG-YYYY-NNNN: gap-free per organization and year of postingDate, assigned when it posts, never reused. Since 1.83.0-mut478.', example: 'CHG-2026-0042' }),
+    bouncedChequeId: uuid.nullable().openapi({ description: 'MUT-1825 (ADR-493): the bounced cheque this Owed was raised for (its `postingDate` is the day it bounced); null on every other receivable. The client tags the row “Cheque bounced”. Since 1.409.0-mut1825.' }),
     version: z.number().int(),
   })
   .openapi('Receivable');
@@ -4698,8 +4748,8 @@ export const ReconcileResponseSchema = z
 // sends only CASH or BANK is unchanged; a reader must accept a value it does not know. A cheque's own details (number,
 // bank, branch, maturity) arrive with MUT-1443; until then an issued receipt refuses a CHEQUE payment line.
 export const PaymentMethodSchema = z
-  .enum(['CASH', 'BANK', 'CARD', 'CHEQUE'])
-  .openapi('PaymentMethod', { description: 'How money moved. CARD and CHEQUE since 1.330.0-mut1448; readers accept values they do not know.' });
+  .enum(['CASH', 'BANK', 'CARD', 'CHEQUE', 'OTHER'])
+  .openapi('PaymentMethod', { description: 'How money moved. CARD and CHEQUE since 1.330.0-mut1448; OTHER (e.g. Bit; an issued document\'s payment line names it in `reference`) since 1.408.0-mut1481; readers accept values they do not know.' });
 
 /**
  * MUT-1468: an expense's payment answer, the same values as PaymentMethod. Inline, not the registered component: a
@@ -4792,8 +4842,10 @@ export const StatementLineSchema = z
       paymentId: uuid,
       receiptNumber: z.string().nullable(),
       reason: z.string().nullable(),
-      /** MUT-443: set when the reversal was a correction (POST /v1/payments/{id}/correct); null for a plain reverse. */
-      reasonCode: CreditReasonCodeSchema.nullable(),
+      /** MUT-443: set when the reversal was a correction (POST /v1/payments/{id}/correct); null for a plain reverse. MUT-1825: CHEQUE_BOUNCED when a cheque bounced (the statement’s “Cheque bounced” line). */
+      reasonCode: z.union([CreditReasonCodeSchema, z.literal('CHEQUE_BOUNCED')]).nullable(),
+      /** MUT-1830 (since 1.411.0-mut1830): the bounced cheque (CHEQUE_BOUNCED only): its number and bank, never the account; null otherwise. `bankName` is the bank as typed, for one outside the Israeli list. */
+      cheque: z.object({ number: z.string(), bankCode: z.string(), bankName: z.string().nullable() }).nullable(),
     }),
     z.object({
       ...StatementLineBase,
@@ -4978,7 +5030,7 @@ export const UpdatePaymentAccountRequestSchema = z
 /** MUT-1472 (Basel, 2026-12-08, "As last time"): how this vendor was paid last. */
 export const VendorLastPaymentSchema = z
   .object({
-    paidWith: z.enum(['CASH', 'BANK', 'CARD', 'CHEQUE']).nullable(),
+    paidWith: z.enum(PaymentMethodSchema.options).nullable(),
     paymentAccountId: uuid.nullable().openapi({ description: 'Null when the last answer named no account, or the account is archived now.' }),
     paymentAccount: PaymentAccountSummarySchema.nullable(),
   })
@@ -4996,6 +5048,7 @@ export const ChequeInputSchema = z
   .object({
     number: z.string().min(1).max(20).openapi({ description: 'The cheque number: 1 to 10 digits (spaces and dashes dropped); else 422 CHEQUE_NUMBER_INVALID.', example: '000123' }),
     bankCode: z.string().min(1).max(5).openapi({ description: 'The bank code as the cheque prints it, 1 to 3 digits (e.g. 12); else 422 BANK_CODE_INVALID.', example: '12' }),
+    bankName: z.string().max(60).nullable().optional().openapi({ description: 'The bank’s name as typed, for a bank outside the Israeli list (a Palestinian bank); at most 60 characters (422 NAME_TOO_LONG). Since 1.409.0-mut1825.' }),
     branch: z.string().min(1).max(8).openapi({ description: 'The branch, 1 to 5 digits; else 422 BRANCH_INVALID.', example: '600' }),
     account: z.string().min(1).max(30).openapi({ description: 'The whole account number, 1 to 15 digits; else 422 ACCOUNT_INVALID. Printed on the receipt and in the uniform file (1309); never logged.', example: '123456' }),
     maturityOn: IsoDateSchema.openapi({ description: 'The date written on the cheque: not more than six months before the payment’s date nor three years after it (422 MATURITY_INVALID). After the payment’s date it is post-dated.' }),
@@ -5010,8 +5063,8 @@ export const ChequeInputSchema = z
 export const ChequeDirectionSchema = z.enum(['RECEIVED', 'ISSUED']).openapi('ChequeDirection');
 export const ChequeStateSchema = z.enum(['IN_HAND', 'DEPOSITED', 'CLEARED', 'BOUNCED', 'ISSUED', 'RETURNED']).openapi('ChequeState');
 
-export const ChequeSchema = z
-  .object({
+/** Unregistered, so `.nullable()` of it is an inline nullable object: `.nullable()` on the registered `Cheque` marked the whole component nullable in the generated types (MUT-1825). */
+const ChequeObject = z.object({
     id: uuid,
     direction: ChequeDirectionSchema,
     paymentId: uuid.nullable().openapi({ description: 'RECEIVED: the income payment.' }),
@@ -5019,6 +5072,7 @@ export const ChequeSchema = z
     expenseId: uuid.nullable().openapi({ description: 'ISSUED: the expense it paid directly.' }),
     number: z.string(),
     bankCode: z.string(),
+    bankName: z.string().nullable().openapi({ description: 'The bank’s name as typed, for a bank outside the Israeli list; null otherwise. Since 1.409.0-mut1825.' }),
     branch: z.string(),
     account: z.string(),
     amount: AmountSchema.openapi({ description: 'Its payment’s amount, always.' }),
@@ -5035,11 +5089,42 @@ export const ChequeSchema = z
     readId: uuid.nullable(),
     version: z.number().int().positive().openapi({ description: 'Send it back in If-Match on every write.' }),
     createdAt: z.string().datetime(),
+  });
+
+export const ChequeSchema = ChequeObject.openapi('Cheque', { description: `MUT-1443 (ADR-493): one cheque on its payment. ${CHEQUES_SINCE}` });
+
+/** MUT-1478: the fields of one cheque photo, every one nullable (an empty one is for the person to type). */
+const ChequeReadFieldsShape = {
+  number: z.string().nullable(),
+  bankCode: z.string().nullable(),
+  branch: z.string().nullable(),
+  account: z.string().nullable().openapi({ description: 'The whole account number. Never logged.' }),
+  amount: AmountSchema.nullable(),
+  currency: CurrencySchema.nullable(),
+  date: IsoDateSchema.nullable().openapi({ description: 'The date written on the cheque; a post-dated one is in the future. Send it as `maturityOn`.' }),
+  payeeName: z.string().nullable(),
+  drawerName: z.string().nullable(),
+};
+
+export const ChequeReadResponseSchema = z
+  .object({
+    readId: uuid.openapi({ description: 'Send it as `readId` in the cheque, for accuracy counts.' }),
+    imageFileId: uuid.openapi({ description: 'The photo, kept as an attachment of this profile: send it as `imageFileId` in the cheque.' }),
+    fields: z.object(ChequeReadFieldsShape),
+    confidence: z.object(Object.fromEntries(Object.keys(ChequeReadFieldsShape).map((k) => [k, z.number().min(0).max(1).optional()]))).openapi({ description: 'Per field read, 0 to 1. A field under 0.6 is left null.' }),
+    aiRead: z.boolean().openapi({ description: 'The AI fallback filled a field OCR missed.' }),
+    notCheque: z.boolean().openapi({ description: 'MUT-1827: true when none of the cheque’s printed line (number, bank, branch, account) was read, by OCR or the AI: the photo is not a cheque (a receipt). The client offers it as the receipt and makes no cheque line. Since 1.410.0-mut1827.' }),
+    direction: z.enum(['RECEIVED', 'ISSUED', 'UNSORTED']).openapi({ description: 'Which way the cheque goes (C10): ISSUED when its drawer is this profile’s own bank account or name; RECEIVED when it is nobody’s of the profile; UNSORTED when unsure.' }),
+    directionConfidence: z.number().min(0).max(1).openapi({ description: 'How sure the cheque is this profile’s own.' }),
+    paymentAccountId: uuid.nullable().openapi({ description: 'ISSUED by account: the matched payment account.' }),
+    match: z.object({ customerId: uuid.nullable(), receivableId: uuid.nullable() }).openapi({ description: 'Suggestions to prefill, never saved: the customer (the MICR account seen on past cheques, else the drawer’s name) and their oldest open Owed in the cheque’s currency.' }),
   })
-  .openapi('Cheque', { description: `MUT-1443 (ADR-493): one cheque on its payment. ${CHEQUES_SINCE}` });
+  .openapi('ChequeReadResponse', {
+    description: `MUT-1478: what a cheque photo says, for the person to confirm. Nothing but the photo is saved. Since 1.399.0-mut1478, while CHEQUES is on.`,
+  });
 
 const chequeInput = ChequeInputSchema.optional().openapi({ description: `MUT-1443: method CHEQUE only: its details, saved with the payment in one write. ${CHEQUES_SINCE}` });
-const chequeOutput = ChequeSchema.nullable().optional().openapi({ description: `MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. ${CHEQUES_SINCE}` });
+const chequeOutput = ChequeObject.nullable().optional().openapi({ description: `MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. ${CHEQUES_SINCE}` });
 
 export const CreatePaymentRequestSchema = z
   .object({
@@ -5072,6 +5157,8 @@ export const AllocationSchema = z
 export const PaymentSchema = z
   .object({
     id: uuid,
+    /** MUT-1777 (ADR-512 d5): "Added by ‹office›": present when an accountant's office recorded or amended it. Additive since 1.395.0-mut1777. */
+    createdBy: OfficeWriterSchema.optional(),
     number: z.string(),
     /** Null for "Received" captured with no client (MUT-65). */
     customerId: uuid.nullable(),
@@ -5220,6 +5307,51 @@ export const CreditSchema = z
 
 export const CreditResponseSchema = z.object({ receivable: ReceivableSchema, credit: CreditSchema }).openapi('CreditResponse');
 export const CreditsResponseSchema = z.object({ receivable: ReceivableSchema, credits: z.array(CreditSchema) }).openapi('CreditsResponse');
+
+// ---- MUT-1662: won't be paid ----
+
+export const WriteOffRequestSchema = z
+  .object({
+    date: IsoDateSchema.optional().openapi({ description: 'The day it is written off; defaults to today, never after it.' }),
+    reason: z.string().trim().min(1).max(500).optional(),
+  })
+  .openapi('WriteOffRequest');
+
+export const WriteOffResponseSchema = z
+  .object({
+    receivable: ReceivableSchema,
+    taxInvoice: z.object({ number: z.number().int() }).nullable().openapi({ description: 'The tax invoice already issued for it, when there is one: the write-off is recorded only, no credit note.' }),
+  })
+  .openapi('WriteOffResponse');
+
+export const UndoWriteOffResponseSchema = z.object({ receivable: ReceivableSchema, reopened: AmountSchema }).openapi('UndoWriteOffResponse');
+
+export const WrittenOffQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  cursor: z.string().max(512).optional(),
+});
+
+export const WrittenOffItemSchema = z
+  .object({
+    id: uuid,
+    number: z.string(),
+    customerId: uuid,
+    amount: AmountSchema.openapi({ description: 'The written-off amount.' }),
+    currency: CurrencySchema,
+    date: IsoDateSchema.nullable().openapi({ description: 'The day it was written off.' }),
+    reason: z.string().nullable(),
+    taxInvoiceNumber: z.number().int().nullable().openapi({ description: 'The tax invoice issued for it, when there is one.' }),
+    version: z.number().int(),
+  })
+  .openapi('WrittenOffItem');
+
+export const WrittenOffBucketSchema = z
+  .object({
+    currencies: z.array(WithoutBucketCurrencySchema).openapi({ description: 'Per currency, most rows first; never summed across currencies. Identical on every page.' }),
+    items: z.array(WrittenOffItemSchema).openapi({ description: 'Newest write-off first, then id. A page of them.' }),
+    nextCursor: z.string().nullable(),
+  })
+  .openapi('WrittenOffBucket');
 
 // ---- MUT-65: personal profile income capture (session-only) ----------------
 
@@ -5812,7 +5944,11 @@ export const ReceiptSuggestionSchema = z
     time: suggestedField(OccurredTimeSchema).optional(),
     /** MUT-1059: the receipt's or invoice's own number as printed (not the allocation or registration number). Since 1.247.0-mut1059. */
     documentNumber: suggestedField(z.string().min(1).max(40)).optional(),
-    documentKind: suggestedField(z.enum(['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP'])).optional().openapi({ description: 'MUT-1421: what kind of document the reader says it is, from its title. Never OTHER: an unsure reading says nothing.' }),
+    referencedNumber: suggestedField(z.string().min(1).max(40)).optional().openapi({ description: 'MUT-1799: on a credit note, the number of the invoice it corrects, as printed. Used only to suggest a match.' }),
+    documentKind: suggestedField(z.enum(['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'CREDIT_NOTE'])).optional().openapi({ description: 'MUT-1421: what kind of document the reader says it is, from its title. Never OTHER: an unsure reading says nothing.' }),
+    paidWith: suggestedField(PaidWithSchema).optional().openapi({ description: 'MUT-1792: how the document says it was paid (CARD, CASH, BANK, CHEQUE), from its payments table or a card slip row. Since 1.406.0-mut1792.' }),
+    cardTail: suggestedField(z.string().regex(/^\d{4}$/)).optional().openapi({ description: "MUT-1792: the card's last four digits as the payments table prints them. Never a longer number. Since 1.406.0-mut1792." }),
+    paymentDate: suggestedField(IsoDateSchema).optional().openapi({ description: 'MUT-1792: the charge date from the payments table. Not the document date; a client shows it and does not file it. Since 1.406.0-mut1792.' }),
   })
   .openapi('ReceiptSuggestion');
 
@@ -5827,7 +5963,7 @@ export const ReceiptReadingSchema = z.enum(['pending', 'done', 'failed']).openap
 export const ReceiptCaptureSchema = z.enum(['scanned', 'photo']).openapi('ReceiptCapture');
 
 /** MUT-1421: the kinds a scan can be (OTHER is a person's "none of these"; the reader never sets it). */
-export const ReceiptDocumentKindSchema = z.enum(['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'OTHER']).openapi('ReceiptDocumentKind');
+export const ReceiptDocumentKindSchema = z.enum(['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'CREDIT_NOTE', 'OTHER']).openapi('ReceiptDocumentKind', { description: "MUT-1421. CREDIT_NOTE (MUT-1799, since 1.398.0-mut1799): a supplier's credit note: never an expense (approving it answers 409 RECEIPT_IS_CREDIT_NOTE), never proof of payment; its amount stays positive and the kind carries the sign." });
 
 export const SetReceiptDocumentKindRequestSchema = z.object({ documentKind: ReceiptDocumentKindSchema }).strict().openapi('SetReceiptDocumentKindRequest');
 
@@ -5861,7 +5997,10 @@ export const ExpenseReceiptSchema = z
   })
   .openapi('ExpenseReceipt');
 
-export const ExpenseDetailSchema = ExpenseSchema.extend({ receipts: z.array(ExpenseReceiptSchema) }).openapi('ExpenseDetail');
+export const ExpenseDetailSchema = ExpenseSchema.extend({
+  receipts: z.array(ExpenseReceiptSchema),
+  credits: z.array(z.object({ id: uuid, creditId: uuid, reference: z.string().nullable(), issueDate: IsoDateSchema, amount: AmountSchema, receiptId: uuid.nullable() })).optional().openapi({ description: 'MUT-1800: the live supplier credits set against it, oldest first; absent while SUPPLIER_CREDITS is off. Since 1.401.0-mut1800.' }),
+}).openapi('ExpenseDetail');
 export const FirstReceiptSchema = z
   .object({ id: uuid, kind: ReceiptDocumentKindSchema.nullable() })
   .openapi('ExpenseFirstReceipt', { description: 'MUT-1664: the READY receipt a list row shows: proof of payment (RECEIPT, TAX_INVOICE_RECEIPT, CARD_SLIP) first, then any other, a BILL last. `kind` is null when not read. Since 1.371.0-mut1664.' });
@@ -5874,6 +6013,14 @@ export const ExpensePageSchema = z.object({ items: z.array(ExpenseRowSchema), ne
 export const ListVendorsQuerySchema = z.object({
   q: z.string().max(200).optional().openapi({ description: 'What was typed so far. Empty or absent: the most recently used vendors.' }),
   limit: z.coerce.number().int().min(1).max(25).default(10).openapi({ description: '1–25.' }),
+  /** MUT-1029 (ADR-525 §9): the entry's context. Any of the three ranks for it; none keeps the plain recent list. Since 1.396.0-mut1029. */
+  on: IsoDateSchema.refine(isIsoDate, 'a real calendar date').optional().openapi({ description: 'MUT-1029: the entry’s date (YYYY-MM-DD); absent with another context field = today in the profile’s timezone. The hour counts only when this is today, from the profile’s clock. Since 1.396.0-mut1029.' }),
+  amountMinor: z
+    .string()
+    .regex(/^[1-9][0-9]{0,14}$/, 'a positive whole number of minor units')
+    .optional()
+    .openapi({ description: 'MUT-1029: the amount typed so far, in minor units of `currency` (or of the vendor’s last currency without one). Since 1.396.0-mut1029.' }),
+  currency: CurrencySchema.optional().openapi({ description: 'MUT-1029: the entry’s currency: the amount’s, and the one `usualAmount` is in. Since 1.396.0-mut1029.' }),
 });
 
 /** MUT-303: a VAT a vendor remembers (treatment and rate; 0 for the non-standard treatments). */
@@ -5894,6 +6041,11 @@ export const ReceiptVendorDefaultsSchema = z
   })
   .openapi('ReceiptVendorDefaults');
 
+/** MUT-1029: a vendor's usual amount: the canonical decimal and the same in minor units, always with its currency. */
+export const VendorUsualAmountSchema = z
+  .object({ amount: AmountSchema, amountMinor: z.string().regex(/^[0-9]+$/).openapi({ description: 'The amount in minor units of `currency`, as an integer string.' }), currency: CurrencySchema })
+  .openapi('VendorUsualAmount');
+
 export const VendorSuggestionSchema = z
   .object({
     id: uuid,
@@ -5912,20 +6064,30 @@ export const VendorSuggestionSchema = z
     lastCurrency: CurrencySchema.nullable(),
     /** MUT-303: the VAT of this vendor's last expense that carried VAT. A client prefills it on a firm profile, into an untouched VAT row only. Since 1.96.0-mut303. */
     lastVat: VendorVatSchema.nullable(),
+    /** MUT-1029 (ADR-525 §6): the category used in at least 2 of this vendor's last 3 expenses, else `lastCategoryId`; null when that category is archived. A client fills it only into an empty, untouched category. Since 1.396.0-mut1029. */
+    suggestedCategoryId: uuid.nullable(),
+    /** MUT-1029 (ADR-525 §6): the vendor's usual amount, when at least 3 of its last 5 expenses in the currency lie within ±5% of their median; else null. Always with its currency (ADR-004). Since 1.396.0-mut1029. */
+    usualAmount: VendorUsualAmountSchema.nullable(),
   })
   .openapi('VendorSuggestion');
 
-export const VendorSuggestionListSchema = z.object({ items: z.array(VendorSuggestionSchema) }).openapi('VendorSuggestionList');
+export const VendorSuggestionListSchema = z
+  .object({
+    items: z.array(VendorSuggestionSchema),
+    /** MUT-1029: `context` when the list was ranked for the entry (8+ vendor expenses in the last year), `recent` for the plain most-recently-used order. Clients show both alike. Since 1.396.0-mut1029. */
+    ranking: z.enum(['context', 'recent']),
+  })
+  .openapi('VendorSuggestionList');
 
 /** MUT-303: one receipt as GET /v1/receipts/{id} returns it: the receipt and its vendor's defaults (D6). */
 // ---- MUT-1060 (epic MUT-1055, ADR-432): the books check ----
 
-export const BooksCheckRuleSchema = z.enum(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12', 'R13']).openapi('BooksCheckRule', {
-  description: 'R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R8 the same file or purchase in two of the person’s own profiles (since 1.375.0-mut1364) · R9 business type missing (since 1.340.0-mut1409) · R10 expense with no answer to How was it paid? · R11 bill past its due date · R12 paid bill with no קבלה · R13 cheque with no image (dark until the cheque model) (R10-R13 since 1.354.0-mut1422)',
+export const BooksCheckRuleSchema = z.enum(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12', 'R13', 'R14']).openapi('BooksCheckRule', {
+  description: 'R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R8 the same file or purchase in two of the person’s own profiles (since 1.375.0-mut1364) · R9 business type missing (since 1.340.0-mut1409) · R10 expense with no answer to How was it paid? · R11 bill past its due date · R12 paid bill with no קבלה · R13 cheque with no image (dark until the cheque model) (R10-R13 since 1.354.0-mut1422) · R14 owed item written off while a tax invoice stands for it (since 1.415.0-mut1662)',
 });
 export const BooksCheckActionSchema = z
-  .enum(['DELETE_COPY', 'FILE_TOGETHER', 'REVIEW', 'ADD_RECEIPT', 'FILE_ONTO', 'DELETE_EXTRA', 'SET_FIELD', 'OPEN_EXPENSE', 'OPEN_BUSINESS_DETAILS', 'ANSWER_PAID_WITH', 'PAY_BILL', 'ADD_BILL_RECEIPT', 'ADD_CHEQUE_IMAGE', 'KEEP_ONE_OF_PAIR'])
-  .openapi('BooksCheckAction', { description: 'KEEP_ONE_OF_PAIR (R8, since 1.375.0-mut1364): apply with `keepIn` here or other; the copy on the other side is deleted.' });
+  .enum(['DELETE_COPY', 'FILE_TOGETHER', 'REVIEW', 'ADD_RECEIPT', 'FILE_ONTO', 'DELETE_EXTRA', 'SET_FIELD', 'OPEN_EXPENSE', 'OPEN_BUSINESS_DETAILS', 'ANSWER_PAID_WITH', 'PAY_BILL', 'ADD_BILL_RECEIPT', 'ADD_CHEQUE_IMAGE', 'KEEP_ONE_OF_PAIR', 'OPEN_WRITTEN_OFF'])
+  .openapi('BooksCheckAction', { description: 'KEEP_ONE_OF_PAIR (R8, since 1.375.0-mut1364): apply with `keepIn` here or other; the copy on the other side is deleted. OPEN_WRITTEN_OFF (R14, since 1.415.0-mut1662): nothing to apply; the client opens the written-off item (`receivableId`).' });
 export const BooksCheckCandidateSchema = z
   .object({ expenseId: z.string().uuid(), score: z.number(), amountMatch: z.enum(['exact', 'conversion', 'notes', 'slip', 'fx']) })
   .openapi('BooksCheckCandidate', { description: 'An expense a receipt may belong to, best first. `slip` and `fx` matches are never EXACT. With no vendor to compare, an `exact` match is EXACT only on the same or an adjacent day (since 1.313.0-mut1143).' });
@@ -5992,6 +6154,7 @@ const receiptChecks = {
 export const ReceiptDetailSchema = ExpenseReceiptSchema.extend({
   ...receiptChecks,
   vendorDefaults: ReceiptVendorDefaultsSchema.nullable(),
+  suggestedPaymentAccount: PaymentAccountSummarySchema.nullable().openapi({ description: "MUT-1792: the profile's live saved card whose last four digits the receipt's payments table printed (`suggested.cardTail`), for a To-review receipt not read as paid another way; null otherwise. A client preselects it only in an untouched How-was-it-paid answer. Since 1.406.0-mut1792." }),
   allocationNumberExpected: z.boolean().openapi({
     description: 'MUT-557: on a profile with firm features, what was read is an ILS invoice with VAT at or above the allocation threshold and no allocation number was read: a client marks the field as needed. Since 1.106.0-mut557.',
   }),
@@ -6017,7 +6180,7 @@ export const CreateExpenseRequestSchema = z
     allocationNumber: z.string().max(40).nullable().optional().openapi({ description: 'MUT-557: the invoice\'s allocation number; spaces and dashes are dropped, then it must be nine digits (422 ALLOCATION_NUMBER_INVALID). Absent or null records none. Since 1.106.0-mut557.' }),
     occurredTime: OccurredTimeSchema.nullable().optional().openapi({ description: 'MUT-1059: the time printed on the receipt, HH:MM. Absent records none; approving a receipt that read a time on the same date fills it when absent. Since 1.247.0-mut1059.' }),
     paidWith: PaidWithSchema.nullable().optional().openapi({ description: 'MUT-1468: how it was paid. Absent or null records no answer. Since 1.331.0-mut1468.' }),
-    paymentAccountId: paymentAccountIdInput.openapi({ description: "MUT-1472: the card (paidWith CARD) or bank account (paidWith BANK) that paid. Absent takes the kind's default; null names none. CASH, CHEQUE and no answer take none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472." }),
+    paymentAccountId: paymentAccountIdInput.openapi({ description: "MUT-1472: the card (paidWith CARD) or bank account (paidWith BANK) that paid. Absent takes the kind's default; null names none. CASH and no answer take none; a CHEQUE takes no default but may name the BANK account it is drawn on (since 1.410.0-mut1827). 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472." }),
     cheque: chequeInput,
   })
   .strict()
@@ -6462,6 +6625,10 @@ export const ActivitySummarySchema = z
         samples: z.array(z.number().int()).openapi({ description: 'Each counted entry’s days, ascending; no ids or amounts. Lets a caller combine profiles into one median' }),
       })
       .openapi({ description: 'Days from an Owed entry’s date to its last payment read in the window, over entries paid in full (settled, not closed by a credit). The median, with n; null (or no row) below 3 entries' }),
+    writtenOff: z
+      .array(z.object({ currency: CurrencySchema, amount: AmountSchema, count: z.number().int() }))
+      .optional()
+      .openapi({ description: 'MUT-1662: owed income written off on a day in from–to, per currency (never summed across currencies); not received money and not an expense. Absent when none. Since 1.413.0-mut1662.' }),
     invoiceSplit: z.array(InvoiceSplitRowSchema).optional().openapi({ description: 'MUT-660: invoicing profiles only. The period’s received money split into Invoice income and Not for invoice, per currency; all = their sum = received' }),
   })
   .openapi('ActivitySummary');
@@ -6671,7 +6838,7 @@ export const InboxEntryPageSchema = z.object({ items: z.array(InboxEntrySchema),
 // ---- MUT-1489 (epic MUT-1402): To review, one read model over every intake source -----------------------------------
 
 export const ReviewDirectionSchema = z.enum(['IN', 'OUT', 'UNKNOWN']).openapi('ReviewDirection');
-export const ReviewKindSchema = z.enum(['RECEIPT', 'BILL', 'TAX_INVOICE', 'INVOICE_COPY', 'CHEQUE', 'STATEMENT', 'BATCH', 'ENTRY', 'UNKNOWN']).openapi('ReviewKind');
+export const ReviewKindSchema = z.enum(['RECEIPT', 'BILL', 'TAX_INVOICE', 'CREDIT_NOTE', 'INVOICE_COPY', 'CHEQUE', 'STATEMENT', 'BATCH', 'ENTRY', 'UNKNOWN']).openapi('ReviewKind');
 
 export const ListReviewQuerySchema = z.object({
   ...pageQuery,
@@ -6698,6 +6865,7 @@ export const ReviewItemSchema = z
     arrivedAt: z.string().datetime(),
     opens: z.object({ kind: z.enum(['RECEIPT', 'INVOICE_COPY', 'STATEMENT', 'INBOX_ENTRY']), id: uuid }).openapi({ description: 'The existing review the client opens for the row.' }),
     documentKind: ReceiptDocumentKindSchema.nullable().openapi({ description: 'MUT-1421: what the reader or the person said a receipt is (null = not read: no kind chip). Correct it with PATCH /v1/receipts/{id}.' }),
+    creditLeft: z.object({ amountMinor: z.string(), currency: z.string() }).nullable().optional().openapi({ description: 'MUT-1826: a credit note applied in part stays here with what is left on its credit (minor units of `currency`); absent for every other row. Since 1.407.0-mut1826.' }),
     version: z.number().int().positive().openapi({ description: 'The record\'s version, the If-Match of route and confirm.' }),
   })
   .openapi('ReviewItem');
@@ -7086,6 +7254,15 @@ export const OAuthAuthorizationRequestSchema = z
   .openapi('OAuthAuthorizationRequest');
 
 export const OAuthDecisionRequestSchema = z.object({ decision: z.enum(['approve', 'deny']) }).openapi('OAuthDecisionRequest');
+
+export const AgentAccessRequestSchema = z.object({ on: z.boolean() }).openapi('AgentAccessRequest');
+
+export const AgentAccessSchema = z
+  .object({
+    on: z.boolean().openapi({ description: 'Whether the person’s own switch allows connecting an agent now' }),
+    agentGrantsRevoked: z.number().int().min(0).openapi({ description: 'Connected agents disconnected by turning it off (0 when turning on or when it was already off)' }),
+  })
+  .openapi('AgentAccess');
 
 export const OAuthDecisionSchema = z
   .object({ redirectTo: z.string().url().openapi({ description: 'Send the browser here: the client’s redirect with a code, or with error=access_denied' }) })
@@ -7599,6 +7776,26 @@ export const LetterheadPreviewRequestSchema = z
   })
   .openapi('LetterheadPreviewRequest');
 
+/** MUT-1443: the cheque an issued payment line prints. */
+const IssueChequeSchema = z
+  .object({ number: ChequeInputSchema.shape.number, bankCode: ChequeInputSchema.shape.bankCode, branch: ChequeInputSchema.shape.branch, account: ChequeInputSchema.shape.account, maturityOn: IsoDateSchema })
+  .strict();
+
+/** MUT-1481 (ADR-534): one line of how a receipt or invoice-receipt was paid. */
+const IssuePaymentLineRequestSchema = z
+  .object({
+    method: PaymentMethodSchema,
+    amount: AmountSchema.openapi({ description: 'Positive, in the document\'s currency' }),
+    receivedOn: IsoDateSchema,
+    reference: z.string().trim().max(100).nullable().optional().openapi({ description: 'Required for OTHER (e.g. "Bit")' }),
+    cheque: IssueChequeSchema.optional().openapi({ description: 'Required for CHEQUE; checked as on recording; 422 FEATURE_OFF while CHEQUES is off' }),
+    cardLast4: z.string().regex(/^\d{4}$/, 'the last 4 digits').nullable().optional().openapi({ description: 'CARD only: the last 4 digits; never the full number' }),
+    cardIssuer: z.string().trim().max(20).nullable().optional().openapi({ description: 'CARD only: the card company, e.g. "Isracard"' }),
+    tendered: AmountSchema.nullable().optional().openapi({ description: 'CASH only: what was handed over; the change (tendered − amount) is printed and returned, never counted as money in' }),
+  })
+  .strict()
+  .openapi('IssuePaymentLine');
+
 export const IssueDocumentRequestSchema = z
   .object({
     docType: IssuedDocTypeSchema,
@@ -7625,24 +7822,37 @@ export const IssueDocumentRequestSchema = z
         method: PaymentMethodSchema,
         reference: z.string().max(100).nullable().optional(),
         receivedOn: IsoDateSchema,
-        cheque: z
-          .object({ number: ChequeInputSchema.shape.number, bankCode: ChequeInputSchema.shape.bankCode, branch: ChequeInputSchema.shape.branch, account: ChequeInputSchema.shape.account, maturityOn: IsoDateSchema })
-          .strict()
-          .optional()
-          .openapi({ description: 'MUT-1443: the cheque the receipt prints (and the uniform file writes, 1307–1311); checked as on recording. Only with method CHEQUE (422 CHEQUE_METHOD_MISMATCH); 422 FEATURE_OFF while CHEQUES is off. Since 1.353.0-mut1443.' }),
+        cheque: IssueChequeSchema.optional().openapi({ description: 'MUT-1443: the cheque the receipt prints (and the uniform file writes, 1307–1311); checked as on recording. Only with method CHEQUE (422 CHEQUE_METHOD_MISMATCH); 422 FEATURE_OFF while CHEQUES is off. Since 1.353.0-mut1443.' }),
       })
       .optional()
-      .openapi({ description: 'An invoice-receipt or a receipt: how the money came in. MUT-1448: CHEQUE is 422 VALIDATION_FAILED reason CHEQUE_DETAILS_REQUIRED without `cheque` (MUT-1443); issuing from a Received paid by cheque takes the cheque recorded with it.' }),
+      .openapi({ description: 'An invoice-receipt or a receipt: how the money came in, as one line for the whole amount. MUT-1448: CHEQUE is 422 VALIDATION_FAILED reason CHEQUE_DETAILS_REQUIRED without `cheque` (MUT-1443); issuing from a Received paid by cheque takes the cheque recorded with it. MUT-1481: send `payments` instead for several lines (not both: 422 PAYMENT_OR_PAYMENTS).' }),
+    payments: z
+      .array(IssuePaymentLineRequestSchema)
+      .min(1)
+      .max(24)
+      .optional()
+      .openapi({
+        description:
+          'MUT-1481 (ADR-534): an invoice-receipt or a receipt paid in several ways: 1–24 lines, each its own Received with its own method. Not with `payment` (422 PAYMENT_OR_PAYMENTS) nor with a `fromEntry` (the entry says how it was paid). The amounts add up to the document\'s gross (422 PAYMENT_LINES_TOTAL, `details.gross`); VAT stays on the document. More than one line is 422 PAYMENT_LINES_OFF while PAYMENT_LINES is off. Per line (`field` payments[i].…): CHEQUE needs its `cheque` (422 CHEQUE_DETAILS_REQUIRED), OTHER its `reference` (422 REFERENCE_REQUIRED), only CARD takes `cardLast4`/`cardIssuer` and only CASH `tendered` (422 FIELD_NOT_ALLOWED_FOR_METHOD), `tendered` is at least the amount (422 TENDERED_BELOW_AMOUNT). Since 1.408.0-mut1481.',
+      }),
     discount: AmountSchema.optional().openapi({ description: 'A discount on the whole document, in the document\'s terms (VAT included or not)' }),
     pricesIncludeVat: z.boolean().optional().openapi({ description: 'V1-a: whether the prices typed include VAT; default from the business details' }),
     fromEntry: z
-      .object({
-        kind: z.enum(['owed', 'received']),
-        id: uuid,
-        shareOf: uuid.optional().openapi({ description: 'MUT-85 (ADR-372): a Received that paid several Owed entries: the Owed whose share this document is for (its amount is that share). Received only. Since 1.234.0-mut85.' }),
-      })
+      .union([
+        z.object({
+          kind: z.enum(['owed', 'received']),
+          id: uuid,
+          shareOf: uuid.optional().openapi({ description: 'MUT-85 (ADR-372): a Received that paid several Owed entries: the Owed whose share this document is for (its amount is that share). Received only. Since 1.234.0-mut85.' }),
+        }),
+        z
+          .object({ kind: z.literal('bundle'), bundleId: uuid })
+          .openapi({
+            description:
+              'MUT-1481 (C3): a receipt for a bundle of cheques (POST /v1/cheque-bundles): it takes over every Received of the bundle (no new Received; their allocations stay) and prints one payment line per cheque, from the cheque rows. Receipt only, with no `payment`, `payments` or `appliesToDocumentId`; the gross is the bundle\'s total (422 ENTRY_MISMATCH). 404 when the bundle is unknown or a cheque of it already has a document. Needs PAYMENT_LINES and CHEQUES (422 FEATURE_OFF). Since 1.408.0-mut1481.',
+          }),
+      ])
       .optional()
-      .openapi({ description: 'I1-a: the recorded Owed (tax invoice) or Received (invoice-receipt or receipt) this document is for. The document takes it over; no new Owed or Received is posted. Same customer, currency and amount (422 ENTRY_MISMATCH).' }),
+      .openapi({ description: 'I1-a: the recorded Owed (tax invoice) or Received (invoice-receipt or receipt) this document is for. The document takes it over; no new Owed or Received is posted. Same customer, currency and amount (422 ENTRY_MISMATCH). MUT-1481: or a bundle of cheques (`kind: bundle`).' }),
     notes: z.string().max(1000).nullable().optional(),
     transfer: z
       .object({
@@ -7686,6 +7896,33 @@ export const IssueDocumentRequestSchema = z
   .openapi('IssueDocumentRequest');
 
 const IssuedLineSchema = z.object({ index: z.number().int(), description: z.string(), kind: z.string(), quantity: z.string(), unitPrice: AmountSchema, discount: AmountSchema, net: AmountSchema, pricesIncludeVat: z.boolean(), vatRateBasisPoints: z.number().int(), vat: AmountSchema });
+
+/** MUT-1481 (ADR-534): one line of how a document was paid, as issued. */
+const IssuedPaymentLineSchema = z
+  .object({
+    index: z.number().int(),
+    method: PaymentMethodSchema,
+    amount: AmountSchema,
+    receivedOn: IsoDateSchema,
+    reference: z.string().nullable(),
+    cheque: z.object({ number: z.string(), bankCode: z.string(), branch: z.string(), account: z.string(), maturityOn: IsoDateSchema }).nullable(),
+    cardLast4: z.string().nullable(),
+    cardIssuer: z.string().nullable(),
+    tendered: AmountSchema.nullable().openapi({ description: 'CASH: what was handed over; null otherwise' }),
+    change: AmountSchema.nullable().openapi({ description: 'CASH with `tendered`: the change given (tendered − amount), never money in; null otherwise' }),
+    paymentId: uuid.nullable().openapi({ description: 'The Received this line is' }),
+    chequeId: uuid.nullable(),
+  })
+  .openapi('IssuedPaymentLine');
+
+/** MUT-1481 (L5): a warning that never blocks the issue. */
+export const IssueWarningSchema = z
+  .object({
+    code: z.enum(['CASH_OVER_LIMIT']).openapi({ description: 'CASH_OVER_LIMIT: the cash lines pass the jurisdiction\'s cash limit for the payer (a walk-in counts as a private person)' }),
+    limit: AmountSchema,
+    currency: z.string(),
+  })
+  .openapi('IssueWarning');
 
 const IssuedTotalsSchema = z.object({ subtotal: AmountSchema, discount: AmountSchema, net: AmountSchema, vatRateBasisPoints: z.number().int(), vat: AmountSchema, gross: AmountSchema, pricesIncludeVat: z.boolean(), lines: z.array(IssuedLineSchema) });
 /** MUT-662: a payment request's status, derived from what refers to it. */
@@ -7731,6 +7968,7 @@ export const CreditNoteFactsSchema = z
 export const IssuedDocumentPreviewSchema = IssuedTotalsSchema.extend({
   allocation: IssueAllocationSchema.nullable().openapi({ description: 'MUT-711: null when the document needs no allocation number. Since 1.133.0-mut711.' }),
   creditNote: CreditNoteFactsSchema.nullable().openapi({ description: 'MUT-643: a credit note\'s facts against its original; null for other types. Since 1.137.0-mut643.' }),
+  warnings: z.array(IssueWarningSchema).openapi({ description: 'MUT-1481 (L5): what the issue would warn about (it still goes through); empty when nothing. Since 1.408.0-mut1481.' }),
 }).openapi('IssuedDocumentPreview');
 
 export const IssuedDocumentBaseSchema = IssuedTotalsSchema.extend({
@@ -7755,7 +7993,9 @@ export const IssuedDocumentBaseSchema = IssuedTotalsSchema.extend({
       receivedOn: IsoDateSchema,
       cheque: z.object({ number: z.string(), bankCode: z.string(), branch: z.string(), account: z.string(), maturityOn: IsoDateSchema }).optional().openapi({ description: 'MUT-1443: the cheque the document prints (a CHEQUE line). Since 1.353.0-mut1443.' }),
     })
-    .nullable(),
+    .nullable()
+    .openapi({ deprecated: true, description: 'Deprecated since 1.408.0-mut1481: the first of `paymentLines`, kept for older readers.' }),
+  paymentLines: z.array(IssuedPaymentLineSchema).openapi({ description: 'MUT-1481 (ADR-534): how an invoice-receipt or receipt was paid, one line per Received, adding up to the gross; empty on other types. Documents issued before read back one line. Since 1.408.0-mut1481.' }),
   allocationNumber: z.string().nullable(),
   allocationSource: z.enum(['API', 'MANUAL']).nullable().openapi({ description: 'MUT-711: where the allocation number came from: requested by MTB3A (API) or entered by the business (MANUAL). Null when there is none. Since 1.133.0-mut711.' }),
   receivableId: uuid.nullable(),
@@ -7792,6 +8032,7 @@ export const IssuedDocumentSchema = IssuedDocumentBaseSchema.extend({
   dueDate: IsoDateSchema.nullable().openapi({ description: 'MUT-1605: the Owed’s due date; null when it has none. Since 1.340.0-mut1605.' }),
   overdue: z.boolean().openapi({ description: 'MUT-1605: unpaid or partly paid and past its due date (the profile’s today). Since 1.340.0-mut1605.' }),
   delivery: IssuedDeliverySchema,
+  warnings: z.array(IssueWarningSchema).optional().openapi({ description: 'MUT-1481 (L5): on the issue response only: what the issue warns about (it went through). Absent on reads. Since 1.408.0-mut1481.' }),
 }).openapi('IssuedDocument');
 /** MUT-664: the list item is the document itself (name kept for generated clients). */
 export const IssuedDocumentListItemSchema = IssuedDocumentSchema.extend({}).openapi('IssuedDocumentListItem');
@@ -8626,7 +8867,8 @@ export const BillSchema = z
     status: BillStatusSchema,
     paymentState: BillPaymentStateSchema,
     paid: AmountSchema.openapi({ description: 'What POSTED bill payments paid on it' }),
-    outstanding: AmountSchema,
+    credited: AmountSchema.openapi({ description: 'MUT-1800: what live supplier credits took off it (0 when none). Since 1.401.0-mut1800.' }),
+    outstanding: AmountSchema.openapi({ description: 'amount − paid − credited (MUT-1800); SETTLED at zero' }),
     overdue: z.boolean().openapi({ description: 'Outstanding and due before the profile\'s today' }),
     daysOverdue: z.number().int().nonnegative(),
     title: z.string().nullable(),
@@ -8657,9 +8899,138 @@ export const BillPaymentOnBillSchema = z
   })
   .openapi('BillPaymentOnBill');
 
+// ---- MUT-1800 (epic MUT-1402, ADR-529): supplier credits ---------------------------------------------------------------
+
+export const SupplierCreditStatusSchema = z.enum(['OPEN', 'APPLIED']).openapi('SupplierCreditStatus');
+export const SupplierCreditRefusalSchema = z.enum(['AMOUNT_OVER_LEFT', 'CURRENCY_MISMATCH', 'ALREADY_APPLIED', 'TARGET_NOT_LIVE', 'VENDOR_MISMATCH']).openapi('SupplierCreditRefusal');
+
+/** One live credit on a bill or an expense, as its detail lists it. */
+export const SupplierCreditLineSchema = z
+  .object({
+    id: uuid.openapi({ description: 'The application' }),
+    creditId: uuid,
+    reference: z.string().nullable().openapi({ description: 'The credit note\'s own number' }),
+    issueDate: IsoDateSchema.openapi({ description: 'The credit note\'s date' }),
+    amount: AmountSchema.openapi({ description: 'What this credit took off it, in its currency' }),
+    receiptId: uuid.nullable().openapi({ description: 'The credit note\'s document' }),
+  })
+  .openapi('SupplierCreditLine');
+
+export const CreditLeftSchema = z.object({ currency: CurrencySchema, amount: AmountSchema }).openapi('CreditLeft');
+
+export const SupplierCreditApplicationSchema = z
+  .object({
+    id: uuid,
+    target: z.object({ kind: z.enum(['bill', 'expense']), id: uuid }),
+    amount: AmountSchema,
+    appliedOn: IsoDateSchema.openapi({ description: 'The credit note\'s date: the day an expense\'s spend is lowered (MUT-1810)' }),
+    createdAt: z.string().datetime(),
+    reversedAt: z.string().datetime().nullable().openapi({ description: 'Undone; the row stays (null = live)' }),
+  })
+  .openapi('SupplierCreditApplication');
+
+export const SupplierCreditSchema = z
+  .object({
+    id: uuid,
+    vendorId: uuid,
+    vendor: z.string(),
+    currency: CurrencySchema,
+    amount: AmountSchema.openapi({ description: 'Positive; the kind carries the sign (ADR-004)' }),
+    applied: AmountSchema,
+    left: AmountSchema,
+    issueDate: IsoDateSchema,
+    reference: z.string().nullable(),
+    referencedNumber: z.string().nullable().openapi({ description: 'The invoice number the credit note names; used only to suggest a match' }),
+    status: SupplierCreditStatusSchema,
+    receiptId: uuid.nullable(),
+    applications: z.array(SupplierCreditApplicationSchema).openapi({ description: 'Oldest first, live and undone' }),
+    version: z.number().int(),
+    createdAt: z.string().datetime(),
+    updatedAt: z.string().datetime(),
+  })
+  .openapi('SupplierCredit');
+
+export const SupplierCreditPageSchema = z.object({ items: z.array(SupplierCreditSchema), nextCursor: z.string().nullable() }).openapi('SupplierCreditPage');
+
+export const SupplierCreditSuggestionSchema = z
+  .object({
+    target: z.object({ kind: z.enum(['bill', 'expense']), id: uuid }),
+    matchedBy: z.enum(['filed', 'reference', 'vendor_amount']).openapi({ description: 'filed: the expense the credit note is already on; reference: its number is the one the credit note names; vendor_amount: same vendor, left ≥ the credit, within 180 days before it' }),
+    left: AmountSchema.openapi({ description: 'What the bill or expense can still take' }),
+    vendor: z.string().nullable(),
+    reference: z.string().nullable().openapi({ description: 'The bill\'s number; null for an expense' }),
+    date: IsoDateSchema.openapi({ description: 'The bill\'s issue date or the expense\'s date' }),
+    amount: AmountSchema.openapi({ description: 'The bill\'s or the expense\'s total' }),
+    title: z.string().nullable(),
+  })
+  .openapi('SupplierCreditSuggestion');
+
+export const SupplierCreditSuggestionsSchema = z
+  .object({
+    read: z.object({
+      vendor: z.string().nullable(),
+      vendorId: uuid.nullable(),
+      currency: CurrencySchema.nullable(),
+      amount: AmountSchema.nullable(),
+      issueDate: IsoDateSchema.nullable(),
+      reference: z.string().nullable(),
+      referencedNumber: z.string().nullable(),
+    }).openapi({ description: 'What the suggestions were made for: the credit\'s own fields, or the credit note\'s reading overlaid with what the query sent' }),
+    creditId: uuid.nullable().openapi({ description: 'The credit this receipt already made, if any. Then `read` is that credit\'s own facts with `amount` what is left of it (MUT-1826), and the next application goes to POST /v1/supplier-credits/{creditId}/applications.' }),
+    creditVersion: z.number().int().positive().nullable().openapi({ description: 'MUT-1826: that credit\'s version, the If-Match of its next application; null without a credit. Since 1.407.0-mut1826.' }),
+    suggestions: z.array(SupplierCreditSuggestionSchema).openapi({ description: 'Best first, at most 5; never applied without the person' }),
+  })
+  .openapi('SupplierCreditSuggestions');
+
+export const SupplierCreditSuggestQuerySchema = z.object({
+  receiptId: uuid.optional().openapi({ description: 'A CREDIT_NOTE receipt (To review, or filed on an expense)' }),
+  creditId: uuid.optional().openapi({ description: 'Or a credit already made (kept open on the supplier)' }),
+  vendor: z.string().max(200).optional().openapi({ description: 'Overrides what was read' }),
+  currency: CurrencySchema.optional(),
+  amount: AmountSchema.optional(),
+  issueDate: IsoDateSchema.optional(),
+  referencedNumber: z.string().max(40).optional(),
+});
+
+const SupplierCreditTargetBodySchema = {
+  billId: uuid.optional().openapi({ description: 'The bill to set it against; send billId or expenseId, one of the two' }),
+  expenseId: uuid.optional(),
+  amount: AmountSchema.openapi({ description: 'Greater than zero; at most what the credit and the target have left' }),
+};
+
+export const CreateSupplierCreditRequestSchema = z
+  .object({
+    receiptId: uuid.openapi({ description: 'The CREDIT_NOTE receipt it is made from (READY). A To-review one is filed by the credit and leaves To review' }),
+    vendor: billText(200).openapi({ description: 'The supplier as typed; saved as a vendor of the profile. Blank: 422 VENDOR_REQUIRED' }),
+    vendorDetails: VendorDetailsSchema.optional(),
+    currency: CurrencySchema,
+    amount: AmountSchema.openapi({ description: 'The credit\'s total, positive (a printed −1,170.00 is sent as 1170.00)' }),
+    issueDate: IsoDateSchema,
+    reference: billText(120).nullable().optional(),
+    referencedNumber: billText(40).nullable().optional(),
+    vat: z.object({ net: AmountSchema, vat: AmountSchema }).nullable().optional().openapi({ description: 'As read; kept for MUT-1811, not reported' }),
+    apply: z.object(SupplierCreditTargetBodySchema).nullable().optional().openapi({ description: 'A first application in the same write; absent or null keeps it open on the supplier' }),
+  })
+  .openapi('CreateSupplierCreditRequest');
+
+export const ApplySupplierCreditRequestSchema = z.object(SupplierCreditTargetBodySchema).openapi('ApplySupplierCreditRequest');
+
+export const ListSupplierCreditsQuerySchema = z.object({
+  vendorId: uuid.optional(),
+  status: SupplierCreditStatusSchema.optional(),
+  currency: CurrencySchema.optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  cursor: z.string().max(200).optional(),
+});
+
+export const SupplierCreditIdParamSchema = z.object({ creditId: uuid });
+export const SupplierCreditApplicationParamSchema = z.object({ creditId: uuid, applicationId: uuid });
+
 export const BillDetailSchema = BillSchema.extend({
   payments: z.array(BillPaymentOnBillSchema).openapi({ description: 'Newest paid first, POSTED and REVERSED' }),
   receipts: z.array(ExpenseReceiptSchema),
+  credits: z.array(SupplierCreditLineSchema).optional().openapi({ description: 'MUT-1800: the live supplier credits on it, oldest first; absent while SUPPLIER_CREDITS is off. Since 1.401.0-mut1800.' }),
+  creditLeft: z.array(CreditLeftSchema).optional().openapi({ description: 'MUT-1800: what is left on the vendor\'s open credits, per currency; absent while SUPPLIER_CREDITS is off. Since 1.401.0-mut1800.' }),
 }).openapi('BillDetail');
 
 const billBody = {
@@ -8766,8 +9137,12 @@ export const RecordedBillPaymentSchema = BillPaymentSchema.extend({
     })
     .openapi({
       description:
-        'MUT-1448: paying a bill asks for its receipt (קבלה). The client offers Add the receipt (scan, upload, later) for these expenses: attach with the receipts path (target {kind:"expense"}); later leaves them on Needs receipt. The bill\'s own document never counts. Since 1.330.0-mut1448.',
+        'MUT-1448: paying a bill asks for its receipt (קבלה). The client offers Add the receipt (scan, upload, later) for these expenses: attach with the receipts path (target {kind:"expense"}); later leaves them on Needs receipt. The bill\'s own document never counts. Since 1.330.0-mut1448. With `cheques`, one ask for the expenses of every payment written.',
     }),
+  payments: z
+    .array(BillPaymentSchema)
+    .optional()
+    .openapi({ description: 'MUT-1623 G2: with `cheques`, every bill payment written, one per cheque in the order sent (each with its cheque); the top-level fields are the first. Absent otherwise. Since 1.397.0-mut1623.' }),
 }).openapi('RecordedBillPayment');
 
 export const BillPaymentPageSchema = z.object({ items: z.array(BillPaymentSchema), nextCursor: z.string().nullable() }).openapi('BillPaymentPage');
@@ -8787,8 +9162,16 @@ export const CreateBillPaymentRequestSchema = z
       .optional()
       .openapi({ description: 'Where the money goes; must add up to amount. Send this or vendorId (422 ALLOCATIONS_OR_VENDOR)' }),
     vendorId: uuid.optional().openapi({ description: 'Pay this vendor\'s open bills in the currency, oldest due first' }),
-    paymentAccountId: paymentAccountIdInput.openapi({ description: "MUT-1472: the card (CARD) or bank account (BANK) it was paid from. Absent takes the kind's default; null names none; CASH and CHEQUE take none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472." }),
+    paymentAccountId: paymentAccountIdInput.openapi({ description: "MUT-1472: the card (CARD) or bank account (BANK) it was paid from. Absent takes the kind's default; null names none; CASH takes none; a CHEQUE takes no default but may name the BANK account it is drawn on (since 1.410.0-mut1827). 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472." }),
     cheque: chequeInput,
+    cheques: z
+      .array(ChequeInputSchema.extend({ amount: AmountSchema.openapi({ description: 'What this cheque pays; greater than zero.' }) }))
+      .min(1)
+      .max(12)
+      .optional()
+      .openapi({
+        description: `MUT-1623 G2: several cheques for these bills (method CHEQUE; not with \`cheque\`, 422 CHEQUE_OR_CHEQUES). One bill payment per cheque, all in one transaction under the one Idempotency-Key; the allocation is planned for \`amount\` and cut in the order sent. Their amounts add up to \`amount\` (422 CHEQUES_SUM_MISMATCH). Errors on one cheque name it (cheques[i].…). Since 1.397.0-mut1623; ${CHEQUES_SINCE}`,
+      }),
   })
   .strict()
   .openapi('CreateBillPaymentRequest');
@@ -9525,6 +9908,7 @@ export const PushPlanResponseSchema = z
     sentThisWeek: z.number().int(),
     serverSentThisWeek: z.number().int().openapi({ description: 'Of sentThisWeek, the pushes the server sent (MUT-1247).' }),
     serverPushesPlanned: z.array(z.object({ at: z.string().datetime(), momentId: z.string() })).openapi({ description: 'Pushes the server will send in the next `days` (MUT-1247): accountant message deliveries held for their notBefore; empty when none, or when MOMENTS_ACCOUNTANT_SPENDS is off.' }),
+    serverPushesSent: z.array(z.object({ at: z.string().datetime(), momentId: z.string() })).openapi({ description: 'MUT-617: the pushes the server sent this person in the last 48 hours, newest first (moment id and when; never a count, a name or text). The phone drops its own reminder for the same thing (push.receipts_ready replaces receipts_read, push.period_ready replaces period) so nobody gets both. Additive since MUT-617.' }),
     validUntil: z.string().datetime(),
   })
   .openapi('PushPlanResponse');
@@ -9873,9 +10257,86 @@ export const ListChequesQuerySchema = z.object({
   toClear: z.enum(['true', 'false']).optional().openapi({ description: 'true: only RECEIVED in hand or deposited and ISSUED not yet cleared or returned.' }),
   maturityBefore: IsoDateSchema.optional().openapi({ description: 'Dated on or before this day.' }),
   customerId: uuid.optional().openapi({ description: 'The RECEIVED cheques of this client.' }),
+  bankCode: z.string().min(1).max(5).optional().openapi({ description: 'MUT-1623 G7: with branch and number, the same cheque recorded before (the duplicate warning). Never blocks a save. Since 1.397.0-mut1623.' }),
+  branch: z.string().min(1).max(10).optional().openapi({ description: 'MUT-1623 G7: see bankCode.' }),
+  number: z.string().min(1).max(20).optional().openapi({ description: 'MUT-1623 G7: see bankCode. The account is compared by the client from the rows (it never goes in a URL).' }),
 });
 
-export const ChequePageSchema = z.object({ items: z.array(ChequeSchema), nextCursor: z.string().nullable() }).openapi('ChequePage');
+/** MUT-1623 G3: a list row: the cheque, its other side and what it opens. */
+export const ChequeRowSchema = ChequeSchema.extend({
+  counterparty: z
+    .object({ kind: z.enum(['VENDOR', 'CUSTOMER']), id: uuid.nullable().openapi({ description: 'Null for an expense whose vendor is only typed.' }), name: z.string() })
+    .nullable()
+    .openapi({ description: 'Who is on the other side: the vendor of a cheque you paid with, the client of one received; null when none is named. Since 1.397.0-mut1623.' }),
+  opens: z
+    .object({ kind: z.enum(['BILL', 'EXPENSE', 'PAYMENT']), id: uuid })
+    .nullable()
+    .openapi({ description: 'What a tap opens: a bill payment’s first bill, the expense it paid, or the income payment. Since 1.397.0-mut1623.' }),
+}).openapi('ChequeRow');
+
+export const ChequePageSchema = z.object({ items: z.array(ChequeRowSchema), nextCursor: z.string().nullable() }).openapi('ChequePage');
+
+// ---- MUT-1483 (epic MUT-1401): cheques that arrived by email, To confirm ---------------------------------------------
+
+const CHEQUE_INTAKE_SINCE = '1.402.0-mut1483, while CHEQUES is on.';
+
+export const ChequeIntakeClassSchema = z.enum(['CHEQUE_RECEIVED', 'CHEQUE_ISSUED', 'UNSORTED']).openapi('ChequeIntakeClass');
+
+export const ChequeIntakeIdParamSchema = z.object({ intakeId: uuid.openapi({ param: { name: 'intakeId', in: 'path' } }) });
+
+export const ListChequeIntakesQuerySchema = z.object({
+  direction: z.enum(['RECEIVED', 'ISSUED', 'UNSORTED']).optional().openapi({ description: 'Only this one: RECEIVED (To confirm), ISSUED (the Out side, MUT-1424) or UNSORTED (the person sorts it). Absent: RECEIVED and UNSORTED, the In side’s To confirm.' }),
+});
+
+export const ChequeIntakeSchema = z
+  .object({
+    id: uuid,
+    classifiedAs: ChequeIntakeClassSchema,
+    source: z.literal('email'),
+    fields: z.object(ChequeReadFieldsShape),
+    confidence: z.object(Object.fromEntries(Object.keys(ChequeReadFieldsShape).map((k) => [k, z.number().min(0).max(1).optional()]))).openapi({ description: 'Per field read, 0 to 1.' }),
+    directionConfidence: z.number().min(0).max(1).openapi({ description: 'How sure the cheque is this profile’s own.' }),
+    paymentAccountId: uuid.nullable(),
+    match: z.object({ customerId: uuid.nullable(), receivableId: uuid.nullable() }).openapi({ description: 'The customer and their oldest open Owed it suggests; the person confirms or changes them.' }),
+    imageFileId: uuid.nullable().openapi({ description: 'The cheque’s document, kept as an attachment: it becomes the cheque’s `imageFileId` on confirm.' }),
+    readId: uuid,
+    receivedOn: IsoDateSchema.openapi({ description: 'The day the email arrived.' }),
+    version: z.number().int().positive().openapi({ description: 'Send it back in If-Match on confirm and dismiss.' }),
+    createdAt: z.string().datetime(),
+  })
+  .openapi('ChequeIntake', { description: `A cheque that arrived by email and waits for the person. Nothing is recorded until confirm. Since ${CHEQUE_INTAKE_SINCE}` });
+
+export const ChequeIntakePageSchema = z.object({ items: z.array(ChequeIntakeSchema) }).openapi('ChequeIntakePage', { description: 'Newest first, at most 100.' });
+
+export const ConfirmChequeIntakeRequestSchema = z
+  .object({
+    direction: z.enum(['RECEIVED', 'ISSUED']).optional().openapi({ description: 'Only for an UNSORTED one: RECEIVED records it now; ISSUED files it on the Out side (nothing is recorded). Absent on an UNSORTED one: 422 CHEQUE_DIRECTION_REQUIRED.' }),
+    customerId: uuid.optional().openapi({ description: 'Whose cheque it is. Required (here or from the suggestion) to record a received cheque: 422 CUSTOMER_REQUIRED.' }),
+    receivableId: uuid.nullable().optional().openapi({ description: 'The Owed it pays, up to what is left of it; null = none. Absent: the suggestion.' }),
+    amount: AmountSchema.optional().openapi({ description: 'Absent: the amount read.' }),
+    currency: CurrencySchema.optional(),
+    receivedOn: BoundedMoneyDateSchema.optional().openapi({ description: 'The day it was handed over. Absent: today.' }),
+    number: ChequeInputSchema.shape.number.optional(),
+    bankCode: ChequeInputSchema.shape.bankCode.optional(),
+    bankName: ChequeInputSchema.shape.bankName,
+    branch: ChequeInputSchema.shape.branch.optional(),
+    account: ChequeInputSchema.shape.account.optional(),
+    maturityOn: IsoDateSchema.optional().openapi({ description: 'The date on the cheque. Absent: the date read.' }),
+    drawerName: z.string().max(80).nullable().optional(),
+    payeeName: z.string().max(80).nullable().optional(),
+  })
+  .strict()
+  .openapi('ConfirmChequeIntakeRequest', { description: `The edits the person made; every field absent is taken from the read. Since ${CHEQUE_INTAKE_SINCE}` });
+
+export const ChequeIntakeOutcomeSchema = z
+  .object({
+    id: uuid,
+    classifiedAs: ChequeIntakeClassSchema,
+    status: z.enum(['CONFIRMED', 'DISMISSED', 'PENDING']).openapi({ description: 'PENDING after an UNSORTED one was filed on the Out side.' }),
+    paymentId: uuid.nullable(),
+    cheque: ChequeObject.nullable(),
+  })
+  .openapi('ChequeIntakeOutcome', { description: `What a confirm or dismiss did: the payment and cheque it recorded (one each, once), or nothing. Since ${CHEQUE_INTAKE_SINCE}` });
 
 export const AttachChequeRequestSchema = ChequeInputSchema.extend({
   paymentId: uuid.optional().openapi({ description: 'A POSTED income payment of this profile whose method is CHEQUE.' }),
@@ -9889,12 +10350,14 @@ export const UpdateChequeRequestSchema = z
   .object({
     number: ChequeInputSchema.shape.number.optional(),
     bankCode: ChequeInputSchema.shape.bankCode.optional(),
+    bankName: ChequeInputSchema.shape.bankName,
     branch: ChequeInputSchema.shape.branch.optional(),
     account: ChequeInputSchema.shape.account.optional(),
     maturityOn: IsoDateSchema.optional(),
     drawerName: z.string().max(80).nullable().optional(),
     payeeName: z.string().max(80).nullable().optional(),
-    imageFileId: uuid.nullable().optional(),
+    imageFileId: uuid.nullable().optional().openapi({ description: 'The photo: in any state (MUT-1623 G5, since 1.397.0-mut1623).' }),
+    readId: uuid.nullable().optional().openapi({ description: 'The reading that filled it: in any state, like the photo. Since 1.397.0-mut1623.' }),
   })
   .strict()
   .refine((body) => Object.keys(body).length > 0, { message: 'Send at least one field' })

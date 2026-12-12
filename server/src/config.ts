@@ -352,6 +352,8 @@ const envSchema = z.object({
    * queue, so it needs SERVER_OCR. Ships dark: only "true" turns it on.
    */
   BANK_STATEMENTS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1158 (Basel, 2026-12-03): connecting your own AI is on for everyone; each person has an off switch. Off = the operator's `agent_access` grant decides. */
+  AGENT_ACCESS_FOR_ALL: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-507 (epic MUT-1294, ADR-448): the invoice inbox, invoices a business issued in its own POS or ERP read into
    * To-review items. Reads on the receipts' OCR service and queue, so it needs SERVER_OCR. Ships dark: only "true" turns it on.
@@ -375,6 +377,12 @@ const envSchema = z.object({
    * may go is the API's own gate (opt-in, plan, cap; MUT-1013), never this switch alone.
    */
   RECEIPT_AI: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1361 (ADR-536): the AI step on statement rows (clean vendor, vendor, category, a wider link), one AI read per
+   * statement under the receipts' opt-in, plan and cap. Needs RECEIPT_AI and BANK_STATEMENTS. Off until the portal
+   * (MUT-1829) and the phone (MUT-1360) mark AI values.
+   */
+  STATEMENT_AI: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-1319 (ADR-464): who runs the model. `anthropic` (the default): Anthropic's own API, in whatever region Anthropic
    * uses, with RECEIPT_AI_ANTHROPIC_API_KEY. `vertex`: Claude on Vertex AI in the EU (MUT-1014), with VERTEX_PROJECT.
@@ -431,6 +439,14 @@ const envSchema = z.object({
    * features. Off (the default), those routes answer 404; the operator console's desk stays on so staff can test.
    */
   SUPPORT_DESK_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-469 (ADR-527): the welcome mail, one per account, in place of "your password is set" and "your account is
+   * ready". Off (the default), those mails go as before.
+   */
+  WELCOME_MAIL: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-469: the App Store and Google Play listings the welcome's badges link to (Terraform reads config/store-links.json). Absent = that badge is left out. */
+  STORE_LINK_IOS: z.string().url().startsWith('https://').max(300).optional(),
+  STORE_LINK_ANDROID: z.string().url().startsWith('https://').max(300).optional(),
   /** MUT-1589 (epic MUT-1584): `document_actions` in /v1/me features, so the portal and the phone show the issued document's new page (status line, bottom bar). Off: today's page. */
   DOCUMENT_ACTIONS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-1435 (epic MUT-1400): `document_send` in /v1/me features, and POST /v1/issued-documents/{id}/send answers instead of 404. Off: no send. */
@@ -482,6 +498,30 @@ const envSchema = z.object({
    * routes answer 404 before authentication and the `cheque` field is refused (422 FEATURE_OFF).
    */
   CHEQUES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1483 (AC 2): the direction thresholds of a cheque that arrives by email (cheques/read/direction.ts). A match score
+   * at or above ISSUED is the profile's own cheque (Out); under RECEIVED it is somebody else's (In); between, unsorted.
+   * Data, not code: the bench run on the accountant's samples sets the defaults (ADR-526).
+   */
+  CHEQUE_DIRECTION_ISSUED: z.coerce.number().min(0).max(1).default(0.8),
+  CHEQUE_DIRECTION_RECEIVED: z.coerce.number().min(0).max(1).default(0.4),
+  /**
+   * MUT-1800 (epic MUT-1402, ADR-529): supplier credits (`/v1/supplier-credits*`, `credits`/`creditLeft` on a bill's and
+   * an expense's detail, `supplier_credits` in /v1/me features). Off (the default): the routes answer 404 before
+   * authentication and the detail fields are absent. A bill's `credited` and net `outstanding` read the same either way.
+   */
+  SUPPLIER_CREDITS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1662 (epic MUT-1401, ADR-537): Won't be paid (`/v1/receivables/{id}/write-off`, `undo-write-off`, `written-off`, the
+   * Books check's R14, `write_off` in /v1/me features). On (the default); `false` makes the routes answer 404 before
+   * authentication and removes the feature from /v1/me, so the portal and the phone hide every write-off surface.
+   */
+  WRITE_OFF: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  /**
+   * MUT-1481 (epic MUT-1401, ADR-534): a receipt or invoice-receipt paid in several lines (`payments[]`, a cheque bundle's
+   * receipt), `payment_lines` in /v1/me features. Off (the default): one line only (422 PAYMENT_LINES_OFF beyond it).
+   */
+  PAYMENT_LINES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-1244 (ADR-471): AI drafts of support replies for staff (POST /v1/operator/support/threads/{id}/draft). Off (the
    * default) = 404. On, it calls Claude through the receipt reader's provider settings (RECEIPT_AI_PROVIDER with
@@ -770,6 +810,8 @@ const envSchema = z.object({
   RECOVERY_RESPONSE_FLOOR_MS: z.coerce.number().int().min(0).max(10_000).default(SELF_SERVICE_POLICY.recoveryFloorMs),
   /** no-reply@<apex>, written by Terraform from config/hosts.json. One plain address; the display name is the product's. */
   MAIL_FROM_ADDRESS: z.string().email().max(254).optional(),
+  /** MUT-893: the Arabic From display name; absent = «متابعة». `MTB3A` brings back the Latin name. */
+  MAIL_SENDER_NAME_AR: z.string().trim().min(1).max(60).refine((v) => !/\p{Cc}/u.test(v), 'must not contain control characters').optional(),
   /** Where replies go (D6). */
   MAIL_REPLY_TO: z.string().email().max(254).optional(),
   /** Mutaba3a's sending key, restricted to its domain (Secret Manager). */
@@ -1007,6 +1049,7 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   const callsModel = config.RECEIPT_AI && !config.RECEIPT_AI_FAKE;
   const onVertex = config.RECEIPT_AI_PROVIDER === 'vertex';
   if (config.RECEIPT_AI && !config.SERVER_OCR) refuse('RECEIPT_AI', 'AI reading runs inside the receipt reads: turn SERVER_OCR on');
+  if (config.STATEMENT_AI && !(config.RECEIPT_AI && config.BANK_STATEMENTS)) refuse('STATEMENT_AI', 'the statement AI step needs RECEIPT_AI (its opt-in, plan and cap) and BANK_STATEMENTS');
   if (callsModel && !onVertex && !config.RECEIPT_AI_ANTHROPIC_API_KEY) refuse('RECEIPT_AI_ANTHROPIC_API_KEY', 'RECEIPT_AI_PROVIDER=anthropic needs the Anthropic API key (Secret Manager); or set RECEIPT_AI=false');
   if (callsModel && onVertex && !config.VERTEX_PROJECT) refuse('VERTEX_PROJECT', 'RECEIPT_AI needs the Vertex AI project to call');
   if (config.RECEIPT_AI_FAKE && deployedEnv) refuse('RECEIPT_AI_FAKE', `the fake model is for the dev server and local QA only, never ${config.NODE_ENV}`);

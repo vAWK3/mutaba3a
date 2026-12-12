@@ -478,12 +478,21 @@ const BILLING_HANDLERS: Record<Extract<Command, `billing-${string}`>, (ctx: Hand
   'billing-trial-mail': async ({ client, flag, out }) => {
     const dryRun = flag('dry-run');
     type Row = { email: string; stage: string; action: 'send' | 'skip'; skip: string | null; outcome: string | null };
-    type Summary = { due: number; sent: number; duplicate: number; notSent: number; incomplete: boolean; skipped: { paying: number; covered: number; otherProfiles: number; suppressed: number; gateOff: number } };
-    const { summary: s, rows } = await client.call<{ summary: Summary; rows: Row[] }>('POST', '/admin/v1/billing/trial-mail', { dryRun });
+    type CardSummary = { due: number; sent: number; duplicate: number; notSent: number; incomplete: boolean; skipped: Record<string, number> };
+    type Summary = { due: number; sent: number; duplicate: number; notSent: number; incomplete: boolean; skipped: { paying: number; covered: number; otherProfiles: number; suppressed: number; gateOff: number }; cardTrial: CardSummary | null };
+    type CardRow = { email: string; stripeSubscriptionId: string; stage: string; action: 'send' | 'skip'; skip: string | null; outcome: string | null };
+    const { summary: s, rows, cardTrialRows } = await client.call<{ summary: Summary; rows: Row[]; cardTrialRows: CardRow[] }>('POST', '/admin/v1/billing/trial-mail', { dryRun });
+    // MUT-1356: the card trial's reminders, sent first in the same run.
+    for (const r of cardTrialRows) out(`${r.action === 'skip' ? `skip (${r.skip})` : dryRun ? 'would send' : r.outcome}  card-trial ${r.stage}  ${r.stripeSubscriptionId}  ${r.email}`);
+    if (s.cardTrial) {
+      const c = s.cardTrial;
+      const cardSkipped = `skipped ${Object.entries(c.skipped).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k}`).join(', ') || 'none'}`;
+      out(dryRun ? `Card trials: ${c.due} would be mailed; ${cardSkipped}.` : `Card trials: sent ${c.sent}, already sent ${c.duplicate}, not sent ${c.notSent}; ${cardSkipped}.`);
+    }
     for (const r of rows) out(`${r.action === 'skip' ? `skip (${r.skip})` : dryRun ? 'would send' : r.outcome}  ${r.stage}  ${r.email}`);
     const k = s.skipped;
     const skipped = `skipped ${k.paying} paying, ${k.covered} covered, ${k.otherProfiles} with other profiles, ${k.suppressed} suppressed, ${k.gateOff} gate off.`;
-    if (s.incomplete) out('Stopped at its time budget; run it again to continue.');
+    if (s.incomplete || s.cardTrial?.incomplete) out('Stopped at its time budget; run it again to continue.');
     out(dryRun ? `Dry run: ${s.due} would be mailed; ${skipped}` : `Sent ${s.sent}, already sent ${s.duplicate}, not sent ${s.notSent}; ${skipped}`);
   },
   // MUT-1104: today's pilot-end mails, or (--dry-run) who they would mail and why the others are skipped.

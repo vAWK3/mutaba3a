@@ -2,6 +2,7 @@ import { isValidIsraeliRegistration, type Reading } from './fields.js';
 import { ALLOCATION, CUSTOMER_NUMBER, hasKeyword, REGISTRATION } from './keywords.js';
 import { foldForMatch } from './normalize.js';
 import { confOf } from './rows.js';
+import { withoutReference } from './referenced-number.js';
 import type { Row } from './types.js';
 
 /**
@@ -21,7 +22,8 @@ const INVOICE_WORDS = ['חשבונית', 'الفاتورة', 'فاتورة ضر�
 /** The words a title says (strong ones only: `inv` or `doc` appear inside other words). */
 const TITLE_RECEIPT = ['קבלה', 'ايصال', 'receipt'];
 const TITLE_INVOICE = ['חשבונית', 'فاتورة', 'invoice'];
-const BASE = `(?:${words('חשבונית מס/קבלה', 'חשבונית מס קבלה', 'חשבונית מס')}(?:\\s*/?\\s*${words('קבלה')})?|${words(...INVOICE_WORDS, ...RECEIPT_WORDS)})`;
+const CREDIT_TITLES = words('חשבונית מס זיכוי', 'חשבונית מס/זיכוי', 'חשבונית זיכוי', 'תעודת זיכוי', 'הודעת זיכוי', 'إشعار دائن', 'اشعار دائن', 'tax credit note', 'credit note', 'credit memo');
+const BASE = `(?:${CREDIT_TITLES}|${words('חשבונית מס/קבלה', 'חשבונית מס קבלה', 'חשבונית מס')}(?:\\s*/?\\s*${words('קבלה')})?|${words(...INVOICE_WORDS, ...RECEIPT_WORDS)})`;
 /** `no.`, `מס'`, `מספר`, `رقم`, `#`: the word that says a number follows. */
 const NUMBER_WORD = `(?:${words("מס'", 'מספר', 'מס', 'رقم', 'number', 'num', 'no', 'nr', 'n°')}|#)`;
 const GAP = String.raw`[\s:#.|\-–—/'"]*`;
@@ -70,21 +72,49 @@ function usable(token: string, bare: boolean): string | null {
   return value.toUpperCase();
 }
 
+const OTHER_LABELS = [ALLOCATION, REGISTRATION];
+const NUMBER_AFTER = new RegExp(String.raw`^[\s:#.|\-–—]*${TOKEN}`, 'u');
+const NUMBER_BEFORE = new RegExp(String.raw`${TOKEN}[\s:#.|\-–—]*$`, 'u');
+
+/**
+ * MUT-1792: a row that also prints another number's label (a registration, an allocation or a customer number) keeps
+ * its document number: each such label goes with the number beside it (after it; before it only when none follows, the
+ * right-to-left order), and the rest of the row is read as usual. A row with only such a label is blank. Customer-number rows are not here (skipped whole).
+ */
+function withoutOtherLabels(folded: string): string {
+  let out = folded;
+  for (const set of OTHER_LABELS) {
+    for (const pattern of set) {
+      for (const m of [...out.matchAll(new RegExp(pattern.source, 'gu'))].reverse()) {
+        const end = m.index + m[0].length;
+        const after = NUMBER_AFTER.exec(out.slice(end));
+        const before = after ? null : NUMBER_BEFORE.exec(out.slice(0, m.index));
+        const from = before ? m.index - before[0].length : m.index;
+        out = `${out.slice(0, from)} ${out.slice(end + (after ? after[0].length : 0))}`;
+      }
+    }
+  }
+  return out.replace(/\s+/g, ' ').trim();
+}
+
 function candidatesIn(rows: readonly Row[]): Candidate[] {
   const out: Candidate[] = [];
   rows.forEach((row, index) => {
-    if ([ALLOCATION, REGISTRATION, CUSTOMER_NUMBER].some((set) => hasKeyword(row.folded, set))) return;
+    // A customer-number row stays out whole: its columns come jumbled («מספר לקוח: תאריך חשבונית: 141263»), and the number is the customer's.
+    if (hasKeyword(row.folded, CUSTOMER_NUMBER)) return;
+    // MUT-1799: «בגין חשבונית 4471» names the invoice a credit note corrects, never the document's own number.
+    const folded = withoutReference(withoutOtherLabels(row.folded));
     let matched = false;
-    for (const m of row.folded.matchAll(BASE_FORM)) {
+    for (const m of folded.matchAll(BASE_FORM)) {
       matched = true;
       const bare = !m.groups!.pre && !m.groups!.post && !/[#'"]/.test(m.groups!.gap ?? '');
       const value = usable(m.groups!.num!, bare);
       if (value) out.push({ value, kind: kindOf(m.groups!.base!), rule: bare ? RULE_BARE : RULE_NUMBERED, conf: confOf(row, (part) => part.folded.includes(m.groups!.num!)) });
     }
     if (matched) return;
-    const label = LABEL_ONLY.exec(row.folded);
+    const label = LABEL_ONLY.exec(folded);
     if (!label || (!label.groups!.pre && !label.groups!.post)) return;
-    const before = TRAILING_TOKEN.exec(row.folded.slice(0, label.index));
+    const before = TRAILING_TOKEN.exec(folded.slice(0, label.index));
     const below = rows[index + 1];
     const under = below ? LONE_TOKEN.exec(below.folded) : null;
     const token = before?.[1] ?? under?.[1];

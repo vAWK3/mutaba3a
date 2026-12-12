@@ -6,6 +6,8 @@ import { currencyExponent, type Currency } from '../../money.js';
 import type { CustomerRecord, IssuerDetailsRecord } from '../../repositories/ports.js';
 import type { StatementLine, StatementPage, StatementView } from '../build.js';
 import { NO_TAGS, type StatementLineTags } from '../tags.js';
+import { israeliBankByCode } from '../../banking/israeli-banks.js';
+import type { StatementChequeRef } from '../cheque-refs.js';
 import { CURRENCY_SIGNS, STATEMENT_LABELS, type StatementLabels } from './labels.js';
 
 /**
@@ -68,6 +70,8 @@ export interface StatementPdfInput {
   view: StatementView;
   page: StatementPage;
   tags?: ReadonlyMap<string, StatementLineTags> | undefined;
+  /** MUT-1830: the cheque of each bounced-cheque reversal line, by line id. */
+  cheques?: ReadonlyMap<string, StatementChequeRef> | undefined;
   customer: CustomerRecord;
   organizationName: string;
   issuer: IssuerDetailsRecord | null;
@@ -118,7 +122,7 @@ export function printedAt(at: Date, timezone: string): string {
   return `${parts.day}/${parts.month}/${parts.year} ${parts.hour}:${parts.minute}`;
 }
 
-function movementOf(line: StatementLine, l: StatementLabels, language: DocumentLanguage, layout: StatementLayout): string {
+function movementOf(line: StatementLine, l: StatementLabels, language: DocumentLanguage, layout: StatementLayout, cheque: StatementChequeRef | null): string {
   switch (line.kind) {
     case 'CHARGE': {
       const title = line.receivable?.title?.trim();
@@ -138,8 +142,12 @@ function movementOf(line: StatementLine, l: StatementLabels, language: DocumentL
       // The accountant's copy carries the bank or cheque reference; the client's stays short.
       return layout === 'ACCOUNTANT' && p.reference?.trim() ? `${l.payment} · ${method} ${p.reference.trim()}` : `${l.payment} · ${method}`;
     }
-    case 'PAYMENT_REVERSAL':
-      return l.reversal;
+    case 'PAYMENT_REVERSAL': {
+      if (line.payment?.reversalReasonCode !== 'CHEQUE_BOUNCED') return l.reversal;
+      if (!cheque) return l.chequeBounced;
+      const bank = cheque.bankName?.trim() || israeliBankByCode(cheque.bankCode)?.names[language] || cheque.bankCode;
+      return `${l.chequeBounced} ${cheque.number} · ${bank}`;
+    }
     case 'REFUND':
       return l.refund;
   }
@@ -153,7 +161,7 @@ function pdfLine(line: StatementLine, tags: StatementLineTags, input: StatementP
   return {
     date: shortDate(line.date),
     entryNo: line.number ?? '',
-    movement: movementOf(line, l, language, layout),
+    movement: movementOf(line, l, language, layout, input.cheques?.get(line.id) ?? null),
     document: doc ? `${DOC_TYPE_TITLES[language][doc.docType]} ${doc.number}` : '—',
     docType: doc ? DOC_TYPE_TITLES[language][doc.docType] : '—',
     docNo: doc ? doc.number : '—',

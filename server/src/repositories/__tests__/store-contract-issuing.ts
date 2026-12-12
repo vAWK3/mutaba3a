@@ -160,6 +160,66 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       expect(doc.paymentDetails).toEqual({ method: 'BANK', reference: 'TRX-1', receivedOn: '2026-11-22' });
     });
 
+    it('MUT-1481: an invoice-receipt in three lines posts one Received per line, all paying its Owed; the lines read back as written', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const cheque = { number: '777', bankCode: '12', branch: '600', account: '987654', maturityOn: '2026-12-20' };
+      const base = { reference: null, cheque: null, cardLast4: null, cardIssuer: null, tenderedMinor: null, receivedOn: '2026-11-22' };
+      const paymentLines = [
+        { ...base, method: 'CASH' as const, amountMinor: shekels(180), tenderedMinor: shekels(200) },
+        { ...base, method: 'CARD' as const, amountMinor: shekels(500), cardLast4: '1234', cardIssuer: 'Isracard' },
+        { ...base, method: 'CHEQUE' as const, amountMinor: shekels(500), cheque },
+      ];
+      const input = w.issue({ docType: 'TAX_INVOICE_RECEIPT', payment: { method: 'CASH', reference: null, receivedOn: '2026-11-22' }, paymentLines });
+      const doc = await w.issued(store, input);
+      expect(doc.paymentLines.map((l) => [l.index, l.method, l.amountMinor, l.tenderedMinor, l.cardLast4])).toEqual([[0, 'CASH', shekels(180), shekels(200), null], [1, 'CARD', shekels(500), null, '1234'], [2, 'CHEQUE', shekels(500), null, null]]);
+      expect(doc.paymentLines[2]!.cheque).toEqual(cheque);
+      expect(doc.paymentLines[2]!.chequeId).toBeTruthy();
+      expect(doc.paymentId).toBe(doc.paymentLines[0]!.paymentId);
+      const owed = await store.receivables.getById(w.a.id, doc.receivableId!);
+      expect(owed).toMatchObject({ grossMinor: shekels(1_180), paidMinor: shekels(1_180), status: 'SETTLED' });
+      for (const l of doc.paymentLines) {
+        // Change is never money in: each Received is its line's amount.
+        expect(await store.payments.getById(w.a.id, l.paymentId!)).toMatchObject({ origin: 'ISSUED_DOCUMENT', method: l.method, amountMinor: l.amountMinor, allocatedMinor: l.amountMinor });
+        expect(await store.issuing.moneyDocumentOn(w.a.id, l.paymentId!)).toMatchObject({ id: doc.id });
+      }
+      expect(await store.issuing.getById(w.a.id, doc.id)).toEqual(doc);
+      const again = await store.issuing.issue(input, at(5));
+      expect(again).toMatchObject({ kind: 'issued', created: false });
+      if (again.kind === 'issued') expect(again.document).toEqual(doc);
+      expect((await store.payments.list(w.a.id, {}, { limit: 50, cursor: null })).items).toHaveLength(3);
+      expect((await store.issuing.inRange(w.a.id, '2026-11-01', '2026-11-30'))[0]!.paymentLines).toHaveLength(3);
+    });
+
+    it('MUT-1481: a single-payment document reads back one line for its gross', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const doc = await w.issued(store, w.issue({ docType: 'RECEIPT' }));
+      expect(doc.paymentLines).toEqual([{ index: 0, method: 'BANK', amountMinor: shekels(1_000), receivedOn: '2026-11-22', reference: 'TRX-1', cheque: null, cardLast4: null, cardIssuer: null, tenderedMinor: null, paymentId: doc.paymentId, chequeId: null }]);
+      expect((await store.issuing.getById(w.a.id, doc.id))!.paymentLines).toEqual(doc.paymentLines);
+    });
+
+    it('R14 rows (MUT-1662): a written-off tax invoice reaches the books check with its number, only when asked, never another profile\'s', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const invoice = await w.issued(store, w.issue());
+      const bounds = { expensesFrom: '2026-01-01', conversionsFrom: '2025-12-29', receiptsCreatedSince: new Date('2026-01-01T00:00:00Z') } as const;
+      expect((await store.booksCheck.snapshot(w.a.id, { ...bounds, withWrittenOff: true })).writtenOff).toEqual([]);
+      const written = await store.receivables.writeOff(w.a.id, invoice.receivableId!, { date: '2026-11-25', reason: null }, at(5));
+      expect(written.kind).toBe('done');
+      const rows = (await store.booksCheck.snapshot(w.a.id, { ...bounds, withWrittenOff: true })).writtenOff;
+      expect(rows).toEqual([expect.objectContaining({ id: invoice.receivableId, writtenOffOn: '2026-11-25', taxInvoiceNumber: invoice.number, currency: 'ILS' })]);
+      expect(rows[0]!.writtenOffMinor).toBeGreaterThan(0n);
+      expect((await store.booksCheck.snapshot(w.a.id, bounds)).writtenOff).toEqual([]);
+      expect((await store.booksCheck.snapshot(w.a.id, { ...bounds, expensesFrom: '2026-12-01', withWrittenOff: true })).writtenOff).toEqual([]);
+      // The accountant's desk counts it after the last filed period's end, and stops once that period reaches the write-off.
+      const desk = await store.entries.clientDeskCounts([{ organizationId: w.a.id, after: null, firm: false }]);
+      expect(desk.get(w.a.id)!.writtenOffInvoiced).toBe(1);
+      expect((await store.entries.clientDeskCounts([{ organizationId: w.a.id, after: '2026-11-30', firm: false }])).get(w.a.id)!.writtenOffInvoiced).toBe(0);
+      await store.receivables.undoWriteOff(w.a.id, invoice.receivableId!, { amountMinor: null }, at(6));
+      expect((await store.booksCheck.snapshot(w.a.id, { ...bounds, withWrittenOff: true })).writtenOff).toEqual([]);
+    });
+
     it('a receipt pays an open tax invoice, up to what it still owes', async () => {
       const store = await makeStore();
       const w = await world(store);
@@ -330,7 +390,8 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       const send = { producedByUserId: w.user.id, requestKey: 'send-1', contactKind: 'EMAIL' as const, recipient: 'dana@example.com', consent: null };
       expect(await store.issuing.recordSend(w.a.id, doc.id, send, at(10))).toEqual({ kind: 'consent_required' });
       expect(await store.issuing.recordSend(w.b.id, doc.id, send, at(10))).toBeNull();
-      expect(await store.issuing.copiesOf(w.a.id, [doc.id])).toEqual(new Map([[doc.id, []]]));
+      // A document with no copy has no entry (MUT-1641: Postgres reads the copies table only).
+      expect(await store.issuing.copiesOf(w.a.id, [doc.id])).toEqual(new Map());
       const inline = await store.issuing.recordSend(w.a.id, doc.id, { ...send, consent: { ...statement, requestKey: 'consent-1' } }, at(11));
       expect(inline).toMatchObject({ kind: 'recorded', copyIndex: 0 });
       // The same key replays: no second copy, no second consent.

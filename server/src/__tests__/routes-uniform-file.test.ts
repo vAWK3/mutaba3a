@@ -97,7 +97,7 @@ describe('GET /v1/issuing/uniform-file (MUT-569)', () => {
     const file = await entries(await download(h, w.on, 'from=2026-01-01&to=2026-11-06'));
     expect(codes(file.bkmv)).toEqual(['A100', 'Z900']);
     expect(codes(file.ini)).toEqual(['A000']);
-    expect(file.report).toContain('لا مستندات في هذه التواريخ');
+    expect(file.report).toContain('لا توجد مستندات في هذه التواريخ');
   });
 
   it('refuses a reversed range, a range past today and a malformed date', async () => {

@@ -28,7 +28,13 @@ export type UsageChoice = 'on' | 'off';
 export type UsagePrompt = 'first_run' | 'settings';
 /** MUT-1491 (contract 2.65.0, epic MUT-1402): To review. Counts and closed lists only; never an amount, a name or file text. */
 export type ReviewEvent = 'review_opened' | 'review_item_opened' | 'review_item_confirmed' | 'review_item_rerouted' | 'review_item_dismissed' | 'review_undo' | 'review_also_in_opened';
-export type PortalEvent = ReviewEvent | 'receipt_kind_corrected' | 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | 'coverage_ending_viewed' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | 'accountant_plan_subscribed' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | RhythmEvent | MemberEvent | ReceiptEmailEvent | InvoiceCopiesEvent | CoOwnerEvent | PayrollEvent | 'expense_decided' | 'month_closed' | 'month_reopened' | AccountantMessageEvent | AccountantThreadEvent | 'vat_summary_opened' | StatementEvent | 'save_moment_closed' | MomentEvent | BooksCheckEvent | 'receipt_preview_opened' | ReceiptsLibraryEvent | AccountantTrialEvent | 'income_view_opened' | 'expense_view_opened' | 'expense_paid_answered' | 'bill_term_days_changed' | 'payment_account_added' | 'payment_account_picked' | 'bill_receipt_asked' | 'bill_receipt_added' | 'bill_receipt_later' | EmptyGuideEvent | SupportEvent | TaxIdentityEvent | ClientSearchEvent | 'issued_document_action' | ClientIdentityEvent | ClientManagerEvent | 'document_sent' | BusinessDetailsEvent | HelpEvent | 'settings_opened' | 'setting_info_opened' | 'customer_saved' | 'send_after_issue_opened' | 'send_after_issue_closed' | 'language_changed' | ClientDocumentsEvent | AllocationStepEvent | PilotReadEvent | DocumentFirstEvent | DocumentsListEvent | 'profile_settings_opened' | 'more_item_opened' | LetterheadEvent | MalafatIssuingEvent;
+export type PortalEvent = ReviewEvent | SupplierCreditEvent | 'receipt_kind_corrected' | 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | 'coverage_ending_viewed' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | 'accountant_plan_subscribed' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | RhythmEvent | MemberEvent | ReceiptEmailEvent | InvoiceCopiesEvent | CoOwnerEvent | PayrollEvent | 'expense_decided' | 'month_closed' | 'month_reopened' | AccountantMessageEvent | AccountantThreadEvent | 'vat_summary_opened' | StatementEvent | 'save_moment_closed' | MomentEvent | BooksCheckEvent | 'receipt_preview_opened' | ReceiptsLibraryEvent | AccountantTrialEvent | 'income_view_opened' | 'expense_view_opened' | 'suggestion_shown' | 'suggestion_accepted' | 'expense_paid_answered' | 'bill_term_days_changed' | 'payment_account_added' | 'payment_account_picked' | 'bill_receipt_asked' | 'bill_receipt_added' | 'bill_receipt_later' | EmptyGuideEvent | SupportEvent | TaxIdentityEvent | ClientSearchEvent | 'issued_document_action' | ClientIdentityEvent | ClientManagerEvent | 'document_sent' | BusinessDetailsEvent | HelpEvent | 'settings_opened' | 'setting_info_opened' | 'customer_saved' | 'send_after_issue_opened' | 'send_after_issue_closed' | 'language_changed' | ClientDocumentsEvent | AllocationStepEvent | PilotReadEvent | DocumentFirstEvent | DocumentsListEvent | 'profile_settings_opened' | 'more_item_opened' | LetterheadEvent | MalafatIssuingEvent | 'welcome_mail_step_opened' | ChequeEvent;
+
+/** MUT-1415 (the entries MUT-1443, MUT-1478 and MUT-1623 added to the contract, epic MUT-1401): cheques. Closed lists and counts only; never a number, bank, branch, account, name or amount. */
+export type ChequeEvent = 'cheque_recorded' | 'cheque_read' | 'cheque_state_changed' | 'cheques_to_clear_opened' | 'cheque_own_recorded' | 'cheque_details_added';
+
+/** MUT-1809 (contract 2.125.0, epic MUT-1402): applying a supplier credit note. Closed lists, counts and booleans only; never an amount, a supplier or a number. */
+export type SupplierCreditEvent = 'supplier_credit_suggested' | 'supplier_credit_applied' | 'credit_note_kept' | 'supplier_credit_unapplied' | 'supplier_credit_refused';
 
 /**
  * MUT-727 (contract 2.113.0, epic MUT-713): invoicing on a Malafat firm. `malafat_fix_opened` (which item and where the link
@@ -47,7 +53,7 @@ export function trackLetterhead(event: LetterheadEvent, properties: Record<strin
 }
 
 /** MUT-1652 (contract 2.87.0, epic MUT-1650): the document-first pages. A bucketed count, where, or which bucket; never an amount, a vendor or a month. */
-export type DocumentFirstEvent = 'needs_receipt_month_waived' | 'needs_receipt_unwaived' | 'no_receipt_bucket_opened';
+export type DocumentFirstEvent = 'needs_receipt_month_waived' | 'needs_receipt_unwaived' | 'no_receipt_bucket_opened' | 'receivable_written_off' | 'receivable_write_off_undone';
 /** MUT-1451 (epic MUT-1400): the client book's documents gallery. Closed lists only; never a name, an amount or an id. */
 export type ClientDocumentsEvent = 'client_documents_opened' | 'client_document_previewed' | 'client_documents_filtered';
 /** MUT-1062 (contract 2.39.0, epic MUT-1055): the books check on the portal. Never an amount, a vendor, a document number or a hash. */
@@ -92,6 +98,11 @@ export type ClientManagerEvent = 'client_manager_set' | 'client_manager_reassign
 export type ClientIdentityEvent = 'client_drawer_opened' | 'client_details_opened' | 'client_number_set' | 'tax_identity_edited' | 'value_copied';
 export function trackClientSearch(matchedField: string, place: 'desk' | 'who'): void {
   void trackPortal('client_search_used', { matched_field: matchedField, place });
+}
+/** MUT-1806 (contract 2.120.0): a step link of the welcome mail was opened. The step only: no id, no profile. */
+export type WelcomeStep = 'client' | 'income' | 'owed';
+export function trackWelcomeStepOpened(step: WelcomeStep): void {
+  void trackPortal('welcome_mail_step_opened', { step });
 }
 export type BooksCheckEvent =
   | 'books_check_run'
@@ -167,7 +178,7 @@ export type PromptEvent = 'prompt_shown' | 'prompt_answered';
 /** MUT-582 (contract 2.19.0): the Partner area opened, and the link taken (`method`). The consented instance, like every signed-in event. */
 export type PartnerEvent = 'partner_page_viewed' | 'partner_link_copied';
 /** MUT-982/983/984 (epic MUT-977, contract 2.26.0): accountant messages. Counts and closed lists only: never a text, a client or a name. */
-export type AccountantMessageEvent = 'acct_msg_send_started' | 'acct_msg_step_viewed' | 'acct_msg_sent' | 'acct_msg_scheduled_cancelled' | 'acct_msg_template_saved' | 'acct_msg_test_sent' | 'client_acct_msg_opened' | 'client_acct_msg_muted';
+export type AccountantMessageEvent = 'acct_msg_send_started' | 'acct_msg_step_viewed' | 'acct_msg_sent' | 'acct_msg_scheduled_cancelled' | 'acct_msg_template_saved' | 'acct_msg_test_sent' | 'client_acct_msg_opened' | 'client_acct_msg_muted' | 'accountant_messages_pill_tapped';
 /** MUT-1077 (contract 2.25.0): receipts by email: the drawer opened (`from`), the address copied, an address added (`verified`), the first-run card seen and dismissed. */
 export type ReceiptEmailEvent = 'receipt_email_sheet_opened' | 'receipt_email_address_copied' | 'receipt_email_sender_added' | 'receipt_email_onboarding_seen' | 'receipt_email_onboarding_dismissed';
 /** MUT-1297 (contract 2.42.0): the invoice copies address copied (`place`: row | drawer) and turned on or off (`on`). Never the address. */
@@ -583,11 +594,17 @@ async function applyChoice(owner: string, choice: UsageChoice, current: UsageSta
 }
 
 /**
- * Sign-out on this tab or another: nothing is sent for the signed-out page. A kept "on" stays on this browser (the
- * next sign-in, any account, counts again without asking); otherwise the ID and the choice are forgotten (rule 6).
+ * Sign-out on this tab or another: nothing is sent for the signed-out page, and the random ID goes (MUT-778, as the
+ * privacy policy says). A kept "on" stays on this browser, so the next sign-in counts again under a fresh ID without
+ * asking (another account with its own answer on the server follows that answer); an "off" is forgotten too (rule 6).
  */
 export function endPortalUsage(): void {
-  if (readRecord()?.choice !== 'on') clearEverything();
+  if (readRecord()?.choice === 'on') {
+    silenceSdk();
+    forgetPosthogStorage();
+  } else {
+    clearEverything();
+  }
   openedCounted = false;
   usePortalUsage.setState({ choice: null, owner: null, ask: false });
 }

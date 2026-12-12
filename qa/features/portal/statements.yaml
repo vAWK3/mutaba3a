@@ -103,3 +103,27 @@ features:
       - The thumbnail opens a drawer with Open statement, Open file and Delete
       - The grid shows a card per statement and stays chosen on this device
       - Delete asks in the row, removes the statement and its file, and leaves the entries it made
+  - id: ai-suggestions
+    title: A statement row shows the vendor the AI read, with a Check mark on each value the AI chose until the person changes it (MUT-1829)
+    tier: secondary
+    tickets: [MUT-1829]
+    steps:
+      - Open a statement the AI read (opted in)
+      - Look at the row for PAYPAL *ADOBE and at the linked row
+      - Change the category on the PAYPAL *ADOBE row
+    expect:
+      - The clean vendor Adobe shows under the bank text with a Check mark, the category and the linked entry each carry a Check mark
+      - Changing the category takes its Check off and leaves the vendor's
+      - Without AI the review has no vendor line and no Check marks
+  - id: receipt-link
+    title: A statement row links to a To-review receipt, shown as "Receipt · date"; Confirm sends the receipt link (MUT-1831)
+    tier: secondary
+    tickets: [MUT-1831]
+    steps:
+      - Open a statement whose PAPER SHOP row matches an expense and a To-review receipt
+      - Open the Entry list on the PAPER SHOP row and pick the receipt
+      - Confirm the statement
+    expect:
+      - The Entry list shows the receipt as "Receipt · 1 Nov 2026" beside the expense
+      - Picking it saves the row with a receipt link
+      - Confirm goes through and the summary counts the row as linked

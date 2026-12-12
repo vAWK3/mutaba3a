@@ -55,6 +55,7 @@ export function serializeCheque(record: ChequeRecord) {
     expenseId: record.expenseId,
     number: record.number,
     bankCode: record.bankCode,
+    bankName: record.bankName ?? null,
     branch: record.branch,
     account: record.account,
     amount: formatMoney({ minor: record.amountMinor, currency: record.currency as Currency }),

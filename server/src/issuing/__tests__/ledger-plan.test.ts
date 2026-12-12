@@ -74,21 +74,21 @@ describe('MUT-662: payment request ledger rows', () => {
     expect(fromEntryMode(owed(), 'PAYMENT_REQUEST')).toBe('link');
     expect(fromEntryMode(owed({ origin: 'INSTALLMENT' }), 'PAYMENT_REQUEST')).toBe('link');
     expect(fromEntryMode(owed({ documented: true }), 'PAYMENT_REQUEST')).toBeNull();
-    expect(ledgerPlan(issue({ fromEntry: { kind: 'receivable', id: 'r1' } }), 7)).toEqual({ receivable: null, payment: null, credit: null });
+    expect(ledgerPlan(issue({ fromEntry: { kind: 'receivable', id: 'r1' } }), 7)).toEqual({ receivable: null, payments: [], credit: null });
     expect(postsNewOwed(issue({ fromEntry: { kind: 'receivable', id: 'r1' } }))).toBe(false);
   });
 
   it('with no entry: an ordinary Owed (ADJUSTMENT) that cancelling the request leaves', () => {
     const plan = ledgerPlan(issue(), 7);
     expect(plan.receivable).toMatchObject({ origin: 'ADJUSTMENT', grossMinor: 401_200n, title: 'דרישת תשלום 7' });
-    expect(plan.payment).toBeNull();
+    expect(plan.payments).toEqual([]);
     expect(postsNewOwed(issue())).toBe(true);
   });
 
   it("an invoice-receipt that settles a request posts only a Received paying the request's Owed", () => {
     const plan = ledgerPlan(issue({ docType: 'TAX_INVOICE_RECEIPT', appliesToDocumentId: 'pr7', payment: { method: 'BANK', reference: null, receivedOn: '2026-11-22' } }), 1050);
     expect(plan.receivable).toBeNull();
-    expect(plan.payment).toMatchObject({ allocate: 'applies', amountMinor: 401_200n });
+    expect(plan.payments).toEqual([expect.objectContaining({ allocate: 'applies', amountMinor: 401_200n })]);
     expect(postsNewOwed(issue({ docType: 'TAX_INVOICE_RECEIPT', appliesToDocumentId: 'pr7' }))).toBe(false);
     expect(postsNewOwed(issue({ docType: 'TAX_INVOICE_RECEIPT' }))).toBe(true);
   });

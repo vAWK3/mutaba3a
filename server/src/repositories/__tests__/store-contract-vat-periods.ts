@@ -325,8 +325,8 @@ export function describeLedgerStoreVatPeriodContract(name: string, makeStore: ()
           { organizationId: a.organizationId, after: '2026-10-31', firm: true },
           { organizationId: empty.organizationId, after: null, firm: false },
         ]);
-        expect(result.get(a.organizationId)).toEqual({ invoices: 0, receipts: 0, cantClaim: 0 });
-        expect(result.get(empty.organizationId)).toEqual({ invoices: 0, receipts: 0, cantClaim: 0 });
+        expect(result.get(a.organizationId)).toEqual({ invoices: 0, receipts: 0, cantClaim: 0, writtenOffInvoiced: 0 });
+        expect(result.get(empty.organizationId)).toEqual({ invoices: 0, receipts: 0, cantClaim: 0, writtenOffInvoiced: 0 });
         expect((await store.entries.clientDeskCounts([])).size).toBe(0);
       });
 

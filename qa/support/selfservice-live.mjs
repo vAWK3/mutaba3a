@@ -24,7 +24,7 @@
  * and portal-live; 8090 to a developer's own sidecar.
  */
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assertPortFree } from './port-check.mjs';
@@ -44,6 +44,15 @@ const OCR_READY_TIMEOUT_MS = 300_000;
 /** MUT-441: how long an in-process read waits (QA_READ_DELAY_MS), long enough to see "Reading…" on the review page. */
 const READ_DELAY_MS = 8_000;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+/** MUT-469: the available store listings, as Terraform hands them to the API. */
+function storeLinkEnv() {
+  const links = JSON.parse(readFileSync(path.join(ROOT, 'config', 'store-links.json'), 'utf8'));
+  return {
+    ...(links.ios?.available && links.ios.url ? { STORE_LINK_IOS: links.ios.url } : {}),
+    ...(links.android?.available && links.android.url ? { STORE_LINK_ANDROID: links.android.url } : {}),
+  };
+}
 const ORIGIN = `http://localhost:${API_PORT}`;
 const PG_CONTAINER = 'mutaba3a-test-pg';
 const DB_NAME = `mutaba3a_qa_selfservice_${process.pid}`;
@@ -168,6 +177,9 @@ async function main() {
       MAILER: 'memory',
       // MUT-1104/MUT-1108 (ADR-388): the pilot's end (grace, stages, the mail series, Operator › Pilot ending). A revoke still ends a pilot at once, so the pilot flows' end scenario is unchanged.
       PILOT_END: 'true',
+      // MUT-469: the welcome mail, with the store listings of config/store-links.json for its badges.
+      WELCOME_MAIL: 'true',
+      ...storeLinkEnv(),
       // MUT-1233: the monthly product-news mail and the job token its job route needs (qa/support/selfService.ts QA_JOB_TOKEN).
       PRODUCT_NEWS_MAIL: 'true',
       // MUT-1374 (ADR-476): the support desk's person routes, mail and sweep (the job token above).
@@ -176,6 +188,8 @@ async function main() {
       SELF_SIGNUP_ENABLED: 'true',
       // MUT-1578 (ADR-488): the business's details on, so the business step is followed by the transfer question (flows press Later).
       BUSINESS_DETAILS: 'true',
+      // MUT-1481: several payment lines on a receipt (issuing-api.spec.ts split-cash-card).
+      PAYMENT_LINES: 'true',
       EMAIL_DOMAIN_CHECKER: 'fixture',
       SIGNUP_RESPONSE_FLOOR_MS: '100',
       // MUT-460: the operator digest, whose link opens the portal's signups page (operator.spec.ts).
@@ -186,6 +200,8 @@ async function main() {
       WEBAUTHN_ORIGINS: ORIGIN,
       // MUT-434: OAuth for MCP agents (connect.spec.ts), with PORTAL_ORIGIN above as the issuer.
       OAUTH_DERIVE_KEY: 'qa-portal-selfservice-oauth-derive-key-0123456789',
+      // MUT-1158: connecting your own AI is on for everyone; each person's own switch is the only gate (connect.spec.ts).
+      AGENT_ACCESS_FOR_ALL: 'true',
       // MUT-436: receipt uploads from an agent (mcp.spec.ts) PUT to the API's own /dev/attachments (MUT-396's local
       // driver, never in production); the folder goes with the env.
       ATTACHMENTS_DRIVER: 'local',

@@ -108,6 +108,7 @@ test('An operator’s limit decrease is announced with its date and leaves today
  * Firm's cap (it read Business's before), and the person's own plan stays theirs: Malafat names no plan.
  */
 test('A Malafat firm is capped at Firm’s limits, and the seat’s own plan is untouched', { tag: '@portal-selfservice.usage.malafat-firm-caps' }, async ({ page, step }) => {
+  await chooseLanguage(page, 'en');
   const seat = await malafatSeat('PARTNER', 'rula');
   await malafatAs(page, seat);
   await step('Sign in with Malafat as a partner of the office and create the account', async () => {

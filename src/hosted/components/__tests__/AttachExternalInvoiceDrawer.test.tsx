@@ -44,7 +44,7 @@ describe('AttachExternalInvoiceDrawer (MUT-647)', () => {
     const { user, onClose } = renderDrawer();
     await user.upload(screen.getByTestId('external-file'), pdf());
     expect(await screen.findByLabelText('Invoice number')).toHaveValue('3381');
-    expect(screen.getByLabelText('Invoice date')).toHaveValue('2026-11-15');
+    expect(screen.getByLabelText('Invoice date')).toHaveValue('15/11/2026');
     expect(screen.getByTestId('external-amount-note')).toHaveTextContent('The total matches this entry.');
 
     await user.clear(screen.getByLabelText('Total on the invoice'));

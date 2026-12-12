@@ -66,4 +66,14 @@ describe('the two mails', () => {
       });
     }
   }
+
+  it('paid-trial-welcome has its own subject and headline, apart from the welcome (MUT-1821)', () => {
+    const subjects = { ar: 'عنوان إيصالاتك', en: 'Your receipts address', he: 'כתובת הקבלות שלכם' } as const;
+    for (const locale of ['ar', 'en', 'he'] as const) {
+      const receipts = renderMail('paid-trial-welcome', locale, { address: 'receipts@mtb3a.cloud' }, frame);
+      expect(receipts.subject).toBe(subjects[locale]);
+      expect(receipts.html).toContain(`>${subjects[locale]}<`);
+      expect(receipts.subject).not.toMatch(/welcome|أهلًا|ברוכים/i);
+    }
+  });
 });

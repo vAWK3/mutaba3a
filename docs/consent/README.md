@@ -25,14 +25,16 @@ illustration, a title, a ✓ list of what is included, a ✗ list of what never 
 | `surfaces` | where it is asked: `ios`, `android`, `portal` (a `device` ask never on `portal`) |
 | `illustration`, `motif` | optional asset keys of the Claude Design illustration and the ✗-list motif (none: a text-only ask, MUT-1253) |
 | `strings` | string ids, never text: `title`, `taken` (3–4) and `notTaken` (3–4) together, and/or `points` (1–4 plain sentences, no ✓/✗, for an agreement such as `receipt_ai`, MUT-1253), `accept`, `decline`. Each client maps an id to its own key: Flutter `consent` + PascalCase (`usage.taken1` → `consentUsageTaken1`), portal `hosted.consent.` + id (`hosted.consent.usage.taken1`). Every id needs ar, en and he in each client (their parity tests) |
-| `reask` | `accepted: never` (a yes is never asked again); `declinedOlderVersion: once` or `never` |
+| `reask` | `accepted: never` (a yes is never asked again); `declinedOlderVersion: once` or `never`; optional `declinedPromptAfterDays` (whole days from 1, MUT-778) |
 
 ## The re-ask rules
 
 - No answer: ask.
 - A yes, under any version: never ask again.
-- A no under the current version: final.
 - A no from Settings or You (`source: settings`): final under any version. It was a deliberate "off".
+- A no from the ask (`source: prompt`) under the current version: final, unless the entry has `declinedPromptAfterDays`
+  and the answer is that old (MUT-778: 90 for `usage_analytics`). Each new no starts the wait again.
+- Any other no under the current version: final.
 - A no from the ask (`source: prompt`), or a version-1 answer a device kept from before the engine (`source: legacy`),
   under a version in `history`: asked **once** more when `declinedOlderVersion: once`. The answer to that ask is stored
   under the current version, so it is never asked a third time.

@@ -73,7 +73,9 @@ if (!url) {
       await raw.$executeRaw`INSERT INTO "issued_document_copies" ("documentId","copyIndex","organizationId","producedByUserId","channel","recipient")
         SELECT d."id", 0, d."organizationId", d."organizationId", CASE WHEN d."number" % 3 = 0 THEN 'SEND' ELSE 'DOWNLOAD' END, CASE WHEN d."number" % 3 = 0 THEN 'a@b.co' END
         FROM "issued_documents" d WHERE d."organizationId" = ${org.id}::uuid`;
-      for (const table of ['issued_documents', 'issued_document_copies', 'issued_document_deliveries']) await raw.$executeRawUnsafe(`ANALYZE "${table}"`);
+      // The whole database, not three tables: the view also reads receivables and payments, and on a database nobody has analyzed yet
+      // (a fresh one) their default estimates push the planner off the index.
+      await raw.$executeRawUnsafe('ANALYZE');
 
       // The plan from EXPLAIN (per-node timing would inflate a nested loop many times); the time from the query itself,
       // warmed once, the fastest of three (a shared, busy machine).
@@ -95,7 +97,16 @@ if (!url) {
         expect(q.plan).not.toMatch(/"Node Type":"Seq Scan"[^{}]*"Relation Name":"issued_document_copies"/);
         expect(q.ms).toBeLessThan(300);
       }
-      expect(page.plan).toContain('issued_documents_organizationId_issuedAt_id_idx');
+      // Whether the planner picks the paging index on 5,000 rows is its cost call (a sort of 5,000 rows is as fast), and it moves
+      // with the database's statistics. What the test owns is that the index can serve the page: with sorts and sequential scans
+      // off, the cheapest plan left must be that index.
+      const forced = await raw.$transaction(async (tx) => {
+        await tx.$executeRawUnsafe('SET LOCAL enable_seqscan = off');
+        await tx.$executeRawUnsafe('SET LOCAL enable_sort = off');
+        const [explained] = await tx.$queryRawUnsafe<Array<{ 'QUERY PLAN': Array<{ Plan: unknown }> }>>(`EXPLAIN (FORMAT JSON) SELECT s."documentId" FROM "issued_document_states" s WHERE s."organizationId" = '${org.id}' AND s."settlement" IN ('OPEN','PARTLY_PAID') AND s."deliveryState" = 'NOT_SENT' ORDER BY s."issuedAt" DESC, s."documentId" DESC LIMIT 51`);
+        return JSON.stringify(explained!['QUERY PLAN'][0]!.Plan);
+      });
+      expect(forced).toContain('issued_documents_organizationId_issuedAt_id_idx');
     });
   });
 }

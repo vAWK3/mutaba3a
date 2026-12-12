@@ -9,6 +9,7 @@ import { trackBooksCheck } from '../../analytics/portalAnalytics';
 import { Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
 import { ErrorIcon } from '../../../components/icons/generated';
+import { useWriteOffOn } from '../../data/writeOffQueries';
 import { countBucket, daysBucket, groupsOf, kindCountsOf, pageStateOf, rowOf, ruleEvent, summaryOf, type Kind, type Row } from '../../data/booksCheckRules';
 import {
   isBooksCheckOff,
@@ -115,7 +116,9 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
   const addFor = useRef<Row | null>(null);
 
   const state = pageStateOf(data);
-  const findings = useMemo(() => data.findings ?? [], [data.findings]);
+  // MUT-1662: R14 is a write-off surface: it hides with WRITE_OFF.
+  const writeOffOn = useWriteOffOn();
+  const findings = useMemo(() => (data.findings ?? []).filter((f) => f.rule !== 'R14' || writeOffOn), [data.findings, writeOffOn]);
   const [expanded, setExpanded] = useState<ReadonlySet<Kind>>(new Set());
   const allGroups = useMemo(() => groupsOf(findings, data.subjects, expanded), [findings, data.subjects, expanded]);
   // R8 pairs are cards in their own section (layout A, no detail pane); every other group is the list beside the pane.
@@ -282,6 +285,7 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
     if (action.type === 'review') void navigate({ to: `/p/${profileId}/expenses/receipts/${action.receiptId}` } as never);
     else if (action.type === 'expense') void navigate({ to: `/p/${profileId}/expenses`, search: { expense: action.expenseId } } as never);
     else if (action.type === 'bill') void navigate({ to: `/p/${profileId}/expenses`, search: { view: 'bills', bill: action.billId, ...(action.pane ? { billPane: action.pane } : {}) } } as never);
+    else if (action.type === 'writtenOff') void navigate({ to: `/p/${profileId}/owed`, search: { writtenOff: true } } as never);
     else if (action.type === 'businessDetails') void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, businessDetails: profileId }) } as never);
     else if (action.type === 'addReceipt') {
       addFor.current = row;

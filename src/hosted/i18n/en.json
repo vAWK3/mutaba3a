@@ -27,6 +27,27 @@
     "loadingSlow": "Still loading…"
   },
   "hosted": {
+    "officeBook": {
+      "recordIncome": "Record income",
+      "band": "{client} · client book",
+      "previous": "Previous client: {client}",
+      "next": "Next client: {client}",
+      "position": "{a} of {b}",
+      "readOnly": "Read-only",
+      "readOnlyOff": "The owner turned off adding and editing",
+      "writer": {
+        "added": "Added by {office}",
+        "edited": "Edited by {office}",
+        "addedOn": "Added by {office} · {date} {time}",
+        "editedOn": "Edited by {office} · {date} {time}",
+        "addedPlain": "Added by the accountant",
+        "editedPlain": "Edited by the accountant"
+      },
+      "sharing": {
+        "canWrite": "Can add and edit"
+      },
+      "saveFailed": "Couldn't save. Check your connection and try again."
+    },
     "coverageEnding": {
       "label": "Plan ending",
       "closing": "The plan covering this profile ends on {date}: the person who created it closed their account",
@@ -66,6 +87,28 @@
       "askSubject": {
         "owners": "Add an owner: "
       }
+    },
+    "writeOff": {
+      "action": "Won't be paid",
+      "rest": "To write off",
+      "paidOf": "Paid {paid} of {total}",
+      "date": "Date",
+      "reason": "Reason (optional)",
+      "taxInvoiceIssued": "Tax invoice {number} issued",
+      "confirm": "Write off {amount}",
+      "done": "Written off · {amount}",
+      "undo": "Undo",
+      "failed": "That didn't save. Check your connection and try again.",
+      "row": "Written off",
+      "count": {
+        "one": "{count} items",
+        "other": "{count} items"
+      },
+      "undoItem": "Undo write-off",
+      "items": "Items",
+      "writtenOn": "Written off {date}",
+      "customer": "Customer",
+      "chip": "Written off"
     },
     "documentFirst": {
       "withoutReceipt": "Without receipt",
@@ -445,7 +488,8 @@
         "PARTIALLY_PAID": "Partly received",
         "PAID": "Settled",
         "VOID": "Void",
-        "CANCELLED": "Cancelled"
+        "CANCELLED": "Cancelled",
+        "WRITTEN_OFF": "Written off"
       },
       "customer": {
         "SETTLED": "Settled",
@@ -512,6 +556,7 @@
     },
     "client": {
       "back": "All clients",
+      "clientBook": "Client book",
       "notFound": {
         "title": "This client isn't on this profile"
       },
@@ -626,6 +671,150 @@
         "title": "Nothing is owed on this profile right now"
       }
     },
+    "cheques": {
+      "toConfirm": {
+        "title": "To confirm",
+        "byEmail": "By email · {date}",
+        "confirm": "Confirm",
+        "dismiss": "Dismiss",
+        "incomeOrExpense": "Income or expense?",
+        "income": "Income",
+        "expense": "Expense",
+        "drawerTitle": "Confirm the cheque",
+        "handedOn": "Handed over",
+        "client": "Client",
+        "confirmed": "Cheque {number} recorded",
+        "dismissed": "Dismissed",
+        "filedOut": "Sent to Expenses",
+        "resolved": "Already handled · reload"
+      },
+      "cheque": "Cheque",
+      "drop": "Drop the cheque photos here",
+      "upload": "Upload",
+      "input": "Cheque photos",
+      "forward": "Or forward to {address}",
+      "typeIt": "Type it",
+      "addCheque": "Add a cheque",
+      "reading": {
+        "one": "Reading {count} cheque",
+        "other": "Reading {count} cheques"
+      },
+      "readFailed": "Couldn't read it · type the fields",
+      "own": "Your own cheque · {account}",
+      "recordAsPayment": "Record as a payment",
+      "whatPays": "What does it pay?",
+      "whatPaysBill": "Bill {date} · {amount} left",
+      "whatPaysExpense": "An expense",
+      "itsReceived": "It's received",
+      "newCustomer": "New customer: {name}",
+      "next": "+ Next cheque",
+      "remove": "Remove cheque {number}",
+      "removeShort": "Remove",
+      "details": "Details",
+      "checkThis": "Check this",
+      "issueOne": {
+        "one": "Issue a receipt",
+        "other": "Issue one receipt · {count} cheques"
+      },
+      "otherBank": "Other bank",
+      "bounced": "Cheque bounced",
+      "fromBounce": "Cheque bounced · {date}",
+      "pays": "Pays",
+      "oldestOpen": "Oldest open",
+      "fromPhoto": "From the photo",
+      "fromCheques": "From the cheques",
+      "photoAlt": "The cheque",
+      "duplicate": "Already recorded · {date}",
+      "open": "Open",
+      "undo": "Undo",
+      "fields": {
+        "number": "Cheque no.",
+        "bankCode": "Bank",
+        "branch": "Branch",
+        "account": "Account",
+        "maturityOn": "Due date",
+        "amount": "Amount",
+        "drawerName": "Drawer",
+        "bankName": "Bank name",
+        "payeeName": "Payee"
+      },
+      "errors": {
+        "number": "The cheque number is 1 to 10 digits",
+        "bankCode": "The bank is 1 to 3 digits",
+        "branch": "The branch is 1 to 5 digits",
+        "account": "The account is 1 to 15 digits",
+        "maturity": "The due date is not valid",
+        "name": "The name is too long",
+        "image": "The cheque photo was not found",
+        "method": "Cheque details go with the Cheque method",
+        "required": "The cheque details are required",
+        "none": "Add the cheque",
+        "fileType": "A cheque photo is a JPEG or a PNG",
+        "fileTooLarge": "A cheque photo is at most 10 MB",
+        "periodClosed": "That month is closed",
+        "sumMismatch": "The cheques add up to another amount",
+        "exists": "This payment already has a cheque",
+        "changed": "The cheque changed · reload",
+        "owedPaid": "It has been paid since",
+        "network": "The server could not be reached",
+        "failed": "Couldn't save it"
+      },
+      "toClear": "To clear",
+      "toClearCount": "To clear · {count}",
+      "from": "From {account}",
+      "newAccount": "New account · {account}",
+      "amountDiffers": "The cheque says {amount}",
+      "useAmount": "Use {amount}",
+      "payeeDiffers": "The cheque says: {name}",
+      "notCheque": "This looks like a receipt",
+      "useAsReceipt": "Use it as the receipt",
+      "dueOn": "due {date}",
+      "postDated": "Post-dated",
+      "returnedTag": "Cheque returned · {date}",
+      "addDetails": "Add cheque details",
+      "saveDetails": "Save",
+      "empty": "Nothing to clear.",
+      "group": {
+        "due": "Due · past due",
+        "later": "Later"
+      },
+      "columns": {
+        "client": "Client",
+        "supplier": "Supplier",
+        "state": "State",
+        "actions": "Actions"
+      },
+      "state": {
+        "IN_HAND": "In hand",
+        "DEPOSITED": "Deposited",
+        "CLEARED": "Cleared",
+        "BOUNCED": "Bounced",
+        "ISSUED": "Handed over",
+        "RETURNED": "Returned"
+      },
+      "dueToday": "Due today",
+      "pastDue": "Past due",
+      "action": {
+        "deposit": "Deposited",
+        "clear": "Cleared",
+        "clearAsk": "Cleared?",
+        "bounce": "Bounced",
+        "return": "Returned"
+      },
+      "toast": {
+        "deposit": "Cheque {number} deposited",
+        "clear": "Cheque cleared",
+        "bounce": "Cheque bounced · {amount} owed again",
+        "return": "Cheque returned · Bill open again · {amount}",
+        "returnExpense": "Cheque returned · Now a bill · due {date}"
+      },
+      "saved": {
+        "bundle": {
+          "one": "Cheque recorded",
+          "other": "{count} cheques recorded"
+        }
+      }
+    },
     "payments": {
       "title": "Money in",
       "columns": {
@@ -713,6 +902,9 @@
         "vendorPlaceholder": "Business or vendor name",
         "vendorNew": "New vendor",
         "vendorAlias": "Matched “{name}”",
+        "vendorChips": "Suggestions",
+        "vendorChip": "{name}",
+        "vendorChipAmount": "{name}, {amount}",
         "client": "Client",
         "clientPlaceholder": "Search for a client",
         "matter": "Matter",
@@ -843,7 +1035,8 @@
         "review": "To review",
         "bills": "Bills",
         "receipts": "Receipts",
-        "needs": "Needs receipt"
+        "needs": "Needs receipt",
+        "clear": "To clear"
       },
       "layout": {
         "label": "Layout",
@@ -1459,6 +1652,7 @@
       "possible": "Possible",
       "g": {
         "billproof": "Missing receipt",
+        "writtenoff": "Written off with a tax invoice",
         "billdue": "Bills past due",
         "paywith": "How was it paid?",
         "cheque": "Cheques without a photo",
@@ -1473,6 +1667,7 @@
         "R10": "No answer",
         "R11": "Due {date}",
         "R12": "Paid {date}, no receipt",
+        "R14": "Tax invoice {number}",
         "R1": "Same file",
         "R8r": "Same file",
         "R8e": "Same amount, close dates",
@@ -1494,6 +1689,7 @@
         "R10": "Answer",
         "R11": "Pay",
         "R12": "Add receipt",
+        "R14": "Written off",
         "R1": "Delete copy",
         "R2": "Record as one expense",
         "R3": "Approve",
@@ -1589,6 +1785,7 @@
           "TAX_INVOICE": "Tax invoice",
           "TAX_INVOICE_RECEIPT": "Tax invoice receipt",
           "CARD_SLIP": "Card slip",
+          "CREDIT_NOTE": "Credit note",
           "OTHER": "Other"
         },
       "listLabel": "Receipts",
@@ -1641,6 +1838,7 @@
         "filedTitle": "Filed receipt",
         "fromReceipt": "From the receipt",
         "fromReceiptUnsure": "From the receipt — check it",
+        "dateNotRead": "Date not read",
         "receiptSays": "The receipt says {currency} {amount}. Pick its currency.",
         "receiptSaysCurrency": "The receipt says {currency}. Pick its currency.",
         "pickCurrency": "Pick the currency of this receipt",
@@ -2549,6 +2747,7 @@
         "breakdownTitle": "Exact amounts",
         "rateFooter": "Today's rate · {date}"
       },
+      "writtenOff": "Written off",
       "owed": {
         "label": "Owed to you now",
         "open": "Open Owed to you"
@@ -2728,10 +2927,7 @@
     },
     "connect": {
       "title": "Connect Claude",
-      "rowSub": "Let your own Claude read and add your records",
-      "notEnabled": "Connecting Claude isn’t turned on for your account. Ask MTB3A support.",
       "notAvailable": "Connecting Claude isn’t available yet.",
-      "intro": "Your own Claude can read your records and, when you approve it in the chat, add expenses.",
       "urlLabel": "MCP address",
       "howTitle": "How to connect",
       "howClaudeAi": "Claude.ai: Settings › Connectors › Add custom connector, then paste this address.",
@@ -2752,7 +2948,25 @@
       "revokeLabel": "Disconnect {name}",
       "confirm": "Disconnect {name}? It loses access right away.",
       "revoked": "{name} disconnected",
-      "revokeFailed": "Couldn’t disconnect. Check your connection and try again."
+      "revokeFailed": "Couldn’t disconnect. Check your connection and try again.",
+      "switch": "Allow Claude",
+      "rowOn": "On",
+      "rowOnCount": {
+        "one": "On · {count} connected",
+        "other": "On · {count} connected"
+      },
+      "rowOff": "Off",
+      "offConfirm": {
+        "one": "Turn off? 1 connected app loses access now.",
+        "other": "Turn off? {count} connected apps lose access now."
+      },
+      "offAction": "Turn off",
+      "offDone": "Claude is off",
+      "offFailed": "Couldn’t turn off. Check your connection and try again.",
+      "onFailed": "Couldn’t turn on. Check your connection and try again.",
+      "undo": "Undo",
+      "consentOff": "Connecting Claude is off for your account.",
+      "openAccount": "Open Account"
     },
     "consent": {
       "title": "Connect an app",
@@ -2779,8 +2993,6 @@
         "unknown": "Something went wrong with this request."
       },
       "refused": {
-        "title": "Connecting apps isn’t on for you",
-        "body": "Ask MTB3A support to turn it on.",
         "back": "Back to {name}"
       }
     },
@@ -3786,11 +3998,16 @@
         "gross": "Total",
         "lines": "Items"
       },
+      "customers": {
+        "email": "Email",
+        "phone": "Phone"
+      },
       "views": {
         "label": "Show",
         "entries": "Entries",
         "invoices": "Invoices",
-        "payroll": "Payroll"
+        "payroll": "Payroll",
+        "customers": "Customers"
       },
       "tabs": {
         "clients": "Clients",
@@ -5302,6 +5519,53 @@
         "invoice": "First invoice issued"
       }
     },
+    "fees": {
+      "title": "Fees",
+      "cols": {
+        "inOffice": "In office books",
+        "fee": "Fee",
+        "next": "Next",
+        "owed": "Owed to the office"
+      },
+      "notLinked": "Not linked",
+      "drawer": {
+        "title": "Fees · {client}"
+      },
+      "link": {
+        "heading": "Customer in office books",
+        "link": "Link",
+        "change": "Change",
+        "unlink": "Unlink",
+        "new": "New customer: {client}",
+        "open": "Open in office books"
+      },
+      "cadence": {
+        "MONTHLY": "Monthly",
+        "BIMONTHLY": "Every 2 months",
+        "YEARLY": "Yearly",
+        "NONE": "None"
+      },
+      "amount": "Amount",
+      "starts": "Starts",
+      "billingDay": "Billing day",
+      "oneOff": {
+        "title": "One-off service",
+        "descr": "Description",
+        "add": "Add",
+        "added": "Added"
+      },
+      "saved": "Saved",
+      "errors": {
+        "vatRateMissing": "Set a VAT rate first",
+        "notLinked": "Link a customer first",
+        "startCovered": "Start from {month}",
+        "customerLinked": "That customer is linked to another client",
+        "amount": "Check the amount",
+        "currency": "Currency doesn't match the fee",
+        "customerGone": "Customer not found",
+        "failed": "Something went wrong"
+      }
+    },
     "office": {
       "team": "Team",
       "setup": {
@@ -5448,6 +5712,7 @@
         "other": "{count} overdue bills",
         "zero": "{count} overdue bills"
       },
+      "writtenOffInvoiced": "{count} written off with a tax invoice",
       "contact": {
         "title": "Contact",
         "email": "Email",
@@ -5644,6 +5909,47 @@
       "count": "Receipts asked for",
       "preview": "What the owner receives",
       "askLimit": "You have already asked twice for this period."
+    },
+    "credits": {
+      "applyTo": "Apply to",
+      "billN": "Bill {n}",
+      "expense": "Expense",
+      "ref": "Ref {n}",
+      "paid": "Paid",
+      "left": "Left {amount}",
+      "amount": "Amount",
+      "apply": "Apply {amount}",
+      "applyPlain": "Apply",
+      "keep": "Keep as credit",
+      "noBill": "No open bill from {s}",
+      "otherBill": "Other bill…",
+      "date": "Date",
+      "max": "No more than {amount}",
+      "applied": "Applied to bill {n}",
+      "appliedPlain": "Applied",
+      "kept": "Kept as credit",
+      "undo": "Undo",
+      "undone": "Undone",
+      "section": "Credit",
+      "amountsLabel": "Credit",
+      "line": "Credit note {n}",
+      "linePlain": "Credit note",
+      "remove": "Remove",
+      "creditLeft": "Credit left {amount}",
+      "creditLeftApply": "Apply",
+      "paneTitle": "Apply credit · {vendor}",
+      "paneChoose": "Credit",
+      "noCredit": "No credit left",
+      "recorded": "Credit applied · {amount} left",
+      "errors": {
+        "over": "More than is left",
+        "currency": "Another currency",
+        "alreadyApplied": "Already applied",
+        "billGone": "This bill is gone",
+        "vendor": "Another supplier's",
+        "closed": "That month is closed",
+        "deleteHasCredit": "Remove the credit first"
+      }
     },
     "bills": {
       "tab": "Bills",
@@ -6610,6 +6916,8 @@
       "categoryLabel": "Category",
       "noCategory": "No category",
       "entryLabel": "Entry",
+      "receiptMatch": "Receipt",
+      "aiCheck": "Check",
       "descriptionLabel": "Description",
       "dateLabel": "Date",
       "moneyIn": "In",
@@ -7586,6 +7894,7 @@
           "RECEIPT": "Receipt",
           "BILL": "Bill",
           "TAX_INVOICE": "Tax invoice",
+          "CREDIT_NOTE": "Credit note",
           "INVOICE_COPY": "Invoice copy",
           "CHEQUE": "Cheque",
           "STATEMENT": "Statement",

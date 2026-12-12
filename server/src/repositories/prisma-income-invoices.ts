@@ -332,7 +332,11 @@ export function prismaIncomeInvoices(client: () => PrismaClient): IncomeInvoiceR
           : db().issuedDocument.findMany({ where: { organizationId, receivableId: { in: [...query.receivableIds] }, docType: { notIn: ['CREDIT_NOTE', 'PAYMENT_REQUEST'] } }, select: { receivableId: true }, distinct: ['receivableId'] }),
         query.paymentIds.length === 0
           ? []
-          : db().issuedDocument.findMany({ where: { organizationId, paymentId: { in: [...query.paymentIds] }, docType: { in: ['RECEIPT', 'TAX_INVOICE_RECEIPT'] } }, select: { paymentId: true }, distinct: ['paymentId'] }),
+          : Promise.all([
+              db().issuedDocument.findMany({ where: { organizationId, paymentId: { in: [...query.paymentIds] }, docType: { in: ['RECEIPT', 'TAX_INVOICE_RECEIPT'] } }, select: { paymentId: true }, distinct: ['paymentId'] }),
+              // MUT-1481: a payment on a later line of a receipt or invoice-receipt is documented too.
+              db().issuedDocumentPaymentLine.findMany({ where: { organizationId, paymentId: { in: [...query.paymentIds] } }, select: { paymentId: true } }),
+            ]).then(([docs, lines]) => [...docs, ...lines]),
         query.customerIds.length === 0 ? [] : db().customer.findMany({ where: { organizationId, id: { in: [...query.customerIds] } }, select: { id: true, name: true, taxId: true } }),
       ]);
       return {
@@ -340,7 +344,7 @@ export function prismaIncomeInvoices(client: () => PrismaClient): IncomeInvoiceR
           ? { ...same, entryKind: same.entryKind === 'RECEIVED' ? 'RECEIVED' : 'OWED', docType: (EXTERNAL_INVOICE_DOC_TYPES as readonly string[]).includes(same.docType ?? '') ? (same.docType as ExternalInvoiceDocType) : null }
           : null,
         documentedReceivableIds: invoiced.flatMap((d) => (d.receivableId ? [d.receivableId] : [])),
-        documentedPaymentIds: receipted.flatMap((d) => (d.paymentId ? [d.paymentId] : [])),
+        documentedPaymentIds: [...new Set(receipted.flatMap((d) => (d.paymentId ? [d.paymentId] : [])))],
         customers,
       };
     },

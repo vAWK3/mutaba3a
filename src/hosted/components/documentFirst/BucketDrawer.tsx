@@ -28,17 +28,19 @@ export interface BucketDrawerProps {
   loadingMore: boolean;
   onMore: () => void;
   onClose: () => void;
+  /** MUT-1662: every currency's total big and stacked, no switch (Written off lists all its items). */
+  stacked?: boolean;
   children: ReactNode;
 }
 
-export function BucketDrawer({ title, currencies, shown, onCurrency, countText, categories, listLabel, hasMore, loadingMore, onMore, onClose, children }: BucketDrawerProps) {
+export function BucketDrawer({ title, currencies, shown, onCurrency, countText, categories, listLabel, hasMore, loadingMore, onMore, onClose, stacked = false, children }: BucketDrawerProps) {
   const { t } = useLanguage();
   const reducedMotion = usePrefersReducedMotion();
   const currency = shown.currency as Currency;
   return (
     <Drawer title={title} onClose={onClose} closeLabel={t('common.close')}>
       <div className="hp-bucket-drawer" data-testid="bucket-drawer">
-        {currencies.length > 1 && (
+        {!stacked && currencies.length > 1 && (
           <SegmentedTabs<Currency>
             label={t('hosted.documentFirst.currency')}
             options={currencies.map((c) => ({ value: c.currency as Currency, label: c.currency }))}
@@ -47,8 +49,18 @@ export function BucketDrawer({ title, currencies, shown, onCurrency, countText, 
           />
         )}
         <div className="hp-bucket-head">
-          <DecimalAmount className="hp-bucket-big" value={shown.total} currency={currency} />
-          <span className="hp-bucket-meta">{countText}</span>
+          {stacked ? (
+            <div className="hp-bucket-stack">
+              {currencies.map((c) => (
+                <DecimalAmount key={c.currency} className="hp-bucket-big" value={c.total} currency={c.currency as Currency} />
+              ))}
+            </div>
+          ) : (
+            <>
+              <DecimalAmount className="hp-bucket-big" value={shown.total} currency={currency} />
+              <span className="hp-bucket-meta">{countText}</span>
+            </>
+          )}
         </div>
         {categories && categories.length > 0 && (
           <section aria-label={t('hosted.documentFirst.byCategory')}>
@@ -67,14 +79,21 @@ export function BucketDrawer({ title, currencies, shown, onCurrency, countText, 
 }
 
 /** One row in the drawer: name and meta first, the amount, then its text buttons, always visible (DESIGN.md list rows). */
-export function BucketItem({ name, meta, amount, currency, actions, testId }: { name: string; meta: string; amount: string; currency: Currency; actions: ReactNode; testId: string }) {
+export function BucketItem({ name, meta, amount, currency, actions, testId, initial }: { name: string; meta: string; amount: string; currency: Currency; actions: ReactNode; testId: string; initial?: string }) {
   return (
     <li className="hp-bucket-item" data-testid={testId}>
-      <span className="hp-bucket-main">
-        <bdi dir="auto" className="hp-bucket-name">
-          {name}
-        </bdi>
-        <span className="hp-bucket-meta">{meta}</span>
+      <span className="hp-bucket-item-main">
+        {initial && (
+          <span className="hp-bucket-initial" aria-hidden="true">
+            {initial}
+          </span>
+        )}
+        <span className="hp-bucket-main">
+          <bdi dir="auto" className="hp-bucket-name">
+            {name}
+          </bdi>
+          <span className="hp-bucket-meta">{meta}</span>
+        </span>
       </span>
       <DecimalAmount value={amount} currency={currency} />
       {actions && <span className="hp-bucket-actions">{actions}</span>}

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import pino from 'pino';
 import { createApp } from '../app.js';
 import { MemoryAttachmentStorage } from '../attachments/storage.js';
+import { RUN_STALE_AFTER_MS } from '../books-check/run.js';
 import { ENGINE_VERSION } from '../books-check/types.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
@@ -109,7 +110,7 @@ describe('MUT-1060 a paid plan: the full report', () => {
     expect(await read(await h.app.request('/v1/me', { headers: p.me() }))).toMatchObject({ booksCheck: { access: 'full' } });
 
     const before = await read(await h.app.request('/v1/books-check/latest', { headers: p.as() }));
-    expect(before).toEqual({ access: 'full', window: 'M3', nextPlan: null, run: null, running: false, findings: [], dismissed: [] });
+    expect(before).toEqual({ access: 'full', window: 'M3', nextPlan: null, run: null, running: false, newestRun: null, findings: [], dismissed: [] });
 
     const ran = await run(h, p.as());
     expect(ran.status).toBe(201);
@@ -157,6 +158,53 @@ describe('MUT-1060 a paid plan: the full report', () => {
     expect(res.status).toBe(202);
     expect((await read(res)).run).toMatchObject({ id: going.run.id, status: 'RUNNING' });
     expect(await read(await h.app.request('/v1/books-check/latest', { headers: p.as() }))).toMatchObject({ run: null, running: true });
+  });
+
+  // MUT-1788: the newest run in any status, so a failed or abandoned check is never silent.
+  describe('newestRun (MUT-1788)', () => {
+    const latestOf = async (h: Harness, p: Awaited<ReturnType<typeof personOn>>) => read(await h.app.request('/v1/books-check/latest', { headers: p.as() }));
+    const start = (h: Harness, p: Awaited<ReturnType<typeof personOn>>, trigger: 'BATCH' | 'ON_DEMAND') =>
+      h.store.booksCheck.startRun({ organizationId: p.profileId, trigger, uploadBatchId: null, engineVersion: ENGINE_VERSION, requestedByUserId: null, startedAt: h.clock.now }, new Date(0));
+
+    it('a FAILED newest run is returned with a reason while `run` still holds the last DONE report', async () => {
+      const h = harness();
+      const p = await personOn(h, 'SOLO');
+      await seedMatch(h, p);
+      const { run: done } = await read(await run(h, p.as()));
+      h.clock.now = new Date(h.clock.now.getTime() + 60_000);
+      const failed = await start(h, p, 'ON_DEMAND');
+      h.clock.now = new Date(h.clock.now.getTime() + 5_000);
+      await h.store.booksCheck.failRun(failed.run.id, h.clock.now);
+      expect(await latestOf(h, p)).toMatchObject({
+        running: false,
+        run: { id: done.id, status: 'DONE' },
+        newestRun: { id: failed.run.id, status: 'FAILED', trigger: 'ON_DEMAND', finishedAt: h.clock.now.toISOString(), failure: { reason: 'ERROR' } },
+      });
+    });
+
+    it('RUNNING carries startedAt and the trigger (after a batch upload, or on demand)', async () => {
+      const h = harness();
+      const p = await personOn(h, 'SOLO');
+      const going = await start(h, p, 'BATCH');
+      expect(await latestOf(h, p)).toMatchObject({ running: true, newestRun: { id: going.run.id, status: 'RUNNING', trigger: 'BATCH', startedAt: h.clock.now.toISOString(), finishedAt: null, failure: null } });
+    });
+
+    it('a run abandoned past the stale limit reads FAILED (STALE), not RUNNING', async () => {
+      const h = harness();
+      const p = await personOn(h, 'SOLO');
+      const going = await start(h, p, 'ON_DEMAND');
+      h.clock.now = new Date(h.clock.now.getTime() + RUN_STALE_AFTER_MS - 1_000);
+      expect(await latestOf(h, p)).toMatchObject({ running: true, newestRun: { status: 'RUNNING', failure: null } });
+      h.clock.now = new Date(h.clock.now.getTime() + 2_000);
+      expect(await latestOf(h, p)).toMatchObject({ running: false, newestRun: { id: going.run.id, status: 'FAILED', finishedAt: null, failure: { reason: 'STALE' } } });
+    });
+
+    it('a DONE newest run carries no failure', async () => {
+      const h = harness();
+      const p = await personOn(h, 'SOLO');
+      const { run: done } = await read(await run(h, p.as()));
+      expect(await latestOf(h, p)).toMatchObject({ newestRun: { id: done.id, status: 'DONE', failure: null } });
+    });
   });
 
   it('logs carry ids, rules and counts, never the amount or the vendor', async () => {
@@ -230,7 +278,7 @@ describe('MUT-1061 a batch', () => {
     expect(await read(await h.app.request(url, { headers: p.as() }))).toEqual({ state: 'reading', total: 3, matched: 0, needYou: 0 });
     const { run } = await h.store.booksCheck.startRun({ organizationId: p.profileId, trigger: 'BATCH', uploadBatchId: batchId, engineVersion: ENGINE_VERSION, requestedByUserId: null, startedAt: h.clock.now }, new Date(0));
     const finding = { rule: 'R5' as const, confidence: 'SUGGESTED' as const, subjectKey: `R5:r:${ids[0]}:e:x`, dataFingerprint: 'f'.repeat(64), subjectOn: null, refs: { receiptIds: [ids[0]!], expenseIds: [], candidates: [] }, action: 'FILE_ONTO' as const, actionArgs: {} };
-    await h.store.booksCheck.finishRun(run.id, [finding], { byRule: { R1: 0, R2: 0, R3: 2, R4: 0, R5: 1, R6: 0, R7: 0, R8: 0, R9: 0, R10: 0, R11: 0, R12: 0, R13: 0 }, exact: 0, suggested: 3, fxSkipped: 0 }, h.clock.now);
+    await h.store.booksCheck.finishRun(run.id, [finding], { byRule: { R1: 0, R2: 0, R3: 2, R4: 0, R5: 1, R6: 0, R7: 0, R8: 0, R9: 0, R10: 0, R11: 0, R12: 0, R13: 0, R14: 0 }, exact: 0, suggested: 3, fxSkipped: 0 }, h.clock.now);
     expect(await read(await h.app.request(url, { headers: p.as() }))).toEqual({ state: 'done', total: 3, matched: 1, needYou: 2 });
     expect((await h.app.request('/v1/books-check/batches/0b0e5c2a-1d47-4d8f-9a3e-2f6c1b7d9e10', { headers: p.as() })).status).toBe(404);
   });
@@ -524,7 +572,7 @@ describe('MUT-1219 the report and receipt checks carry what the views draw', () 
 });
 
 describe('MUT-1654 the period picker (ADR-497 D11)', () => {
-  const byRule = { R1: 0, R2: 0, R3: 0, R4: 3, R5: 0, R6: 0, R7: 0, R8: 0, R9: 0, R10: 0, R11: 0, R12: 0, R13: 0 };
+  const byRule = { R1: 0, R2: 0, R3: 0, R4: 3, R5: 0, R6: 0, R7: 0, R8: 0, R9: 0, R10: 0, R11: 0, R12: 0, R13: 0, R14: 0 };
   const r4 = (id: string, on: string | null) => ({ rule: 'R4' as const, confidence: 'SUGGESTED' as const, subjectKey: `R4:e:${id}`, dataFingerprint: 'f'.repeat(64), subjectOn: on, refs: { receiptIds: [], expenseIds: [], candidates: [] }, action: 'ADD_RECEIPT' as const, actionArgs: {} });
 
   /** Clock 2026-12-03: this month starts 2026-12-01, 3 months back 2026-09-01, 12 months back 2025-12-01. */

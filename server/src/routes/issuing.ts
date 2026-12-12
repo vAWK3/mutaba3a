@@ -39,7 +39,9 @@ import { checkDocumentLink, checkDocumentViewLink, documentLinkPath, documentVie
 import type { Mailer } from '../email/ports.js';
 import type { RateLimiter } from '../rate-limit.js';
 import { assertIssuablePaymentMethod } from '../issuing/payment-method.js';
-import { issuedChequeOf } from '../cheques/service.js';
+import { assertChequesOn, issuedChequeOf } from '../cheques/service.js';
+import { cashLimitWarning, lineInputsOf, mirrorOf, paymentLineRows, type CashLimitWarning } from '../issuing/payment-lines.js';
+import { bundleLines, checkedPaymentLines } from './issuing-payment-lines.js';
 import { formatMoney, type Currency } from '../money.js';
 import { creditCap } from '../issuing/credit-split.js';
 import { registerDocumentsDueRoutes } from './documents-due.js';
@@ -49,7 +51,7 @@ import { issuerPackOf } from '../issuing/issuer-pack.js';
 import { ISSUING_CORE_VERSION } from '../issuing/version.js';
 import { decodeSortedCursor, encodeSortedCursor } from '../pagination.js';
 import { canIssueOn, isMalafatFirm, notOwner, ownsProfile, profileOwnerOf, profileTypeOf } from '../personal-profile.js';
-import type { AllocationOutcome, CreditPaidPart, CustomerRecord, IssueDocumentInput, IssuedDocumentFilter, IssuedDocumentRecord, IssuerDetailsInput, IssuerDetailsRecord, IssuingSetupRecord, JsonObject, LedgerStore, MembershipRole, Organization, BrandPackRecord } from '../repositories/ports.js';
+import type { AllocationOutcome, CreditPaidPart, CustomerRecord, IssueDocumentInput, IssuedDocumentFilter, IssuedDocumentRecord, IssuedPaymentLineInput, PaymentRecord, IssuerDetailsInput, IssuerDetailsRecord, IssuingSetupRecord, JsonObject, LedgerStore, MembershipRole, Organization, BrandPackRecord } from '../repositories/ports.js';
 import {
   CancelPaymentRequestSchema,
   ErrorEnvelopeSchema,
@@ -332,6 +334,16 @@ const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'appli
 const json = <T>(description: string, schema: T) => ({ description, content: { 'application/json': { schema } } });
 
 type IssueRequest = z.infer<typeof IssueDocumentRequestSchema>;
+/** MUT-1481: a recorded entry (`fromEntry` owed/received); a bundle rides apart as `fromBundle`. */
+type EntryRef = Exclude<NonNullable<IssueRequest['fromEntry']>, { kind: 'bundle' }>;
+type IssueBody = Omit<IssueRequest, 'fromEntry'> & { fromEntry?: EntryRef | undefined; fromBundle: { bundleId: string } | null };
+
+/** MUT-1481 (C3): `fromEntry: {kind: 'bundle'}` becomes `fromBundle`, so every entry path keeps reading `fromEntry.id`. */
+function splitBundle(body: IssueRequest): IssueBody {
+  const { fromEntry, ...rest } = body;
+  if (fromEntry?.kind === 'bundle') return { ...rest, fromBundle: { bundleId: fromEntry.bundleId } };
+  return { ...rest, ...(fromEntry ? { fromEntry } : {}), fromBundle: null };
+}
 
 /**
  * MUT-568 (ADR-260): issuing invoices, invoice-receipts, receipts and credit notes. Session only, on a business profile
@@ -491,7 +503,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
   const taxPlanOf = (organization: Organization, now: Date) => taxAuthorityPlanOf(store, organization, now);
 
   /** One issue, from a request (POST /v1/issued-documents, and each item of MUT-660's Issue all). Throws the route's errors. */
-  async function issueOne(c: Context<AppEnv>, organization: Organization, body: IssueRequest, requestKey: string): Promise<{ document: IssuedDocumentRecord; created: boolean }> {
+  async function issueOne(c: Context<AppEnv>, organization: Organization, request: IssueRequest, requestKey: string): Promise<{ document: IssuedDocumentRecord; created: boolean; warnings: CashLimitWarning[] }> {
+      const body = splitBundle(request);
       const { user } = sessionAuth(c);
       const now = c.get('now')();
       // MUT-646 (S1-a): nothing is issued until the business details and the numbering answer are in.
@@ -526,15 +539,9 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       // I1-a: a document for a captured Received prints how that money came in.
       const fromPayment = body.fromEntry?.kind === 'received' ? await store.payments.getById(organization.id, body.fromEntry.id) : null;
       if (body.fromEntry?.kind === 'received' && !fromPayment) throw new ApiError('NOT_FOUND', 'No such entry', { field: 'fromEntry' });
-      const line = fromPayment
-        ? { method: fromPayment.method, reference: fromPayment.reference, receivedOn: fromPayment.receivedOn }
-        : body.payment
-          ? { method: body.payment.method, reference: body.payment.reference ?? null, receivedOn: pastMoneyDate(body.payment.receivedOn, todayFor(organization, now), 'payment.receivedOn') }
-          : null;
-      // MUT-1443 (ADR-493): a cheque line prints its cheque; from a Received, the one recorded with it.
-      const cheque = await issuedChequeOf(c, store, organization.id, line, { fromPaymentId: fromPayment?.id ?? null, typed: body.payment?.cheque });
-      assertIssuablePaymentMethod(line?.method, cheque);
-      const payment = line ? { ...line, ...(cheque ? { cheque } : {}) } : null;
+      const { payment, paymentLines } = await paymentOf(c, organization, body, fromPayment, composed.grossMinor, todayFor(organization, now));
+      // MUT-1481 (L5): warn, never block, above the pack's cash limit for the payer (a walk-in is a private person).
+      const cashWarning = cashLimitWarning(packFor(issuer.country).cashLimits, paymentLines ?? [], customer?.kind ?? null, body.currency);
       const matter = await matterOf(organization, body, customer?.id ?? null, fromPayment?.projectId ?? null);
       const input: IssueDocumentInput = {
         organizationId: organization.id,
@@ -554,6 +561,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         originalId: body.originalId ?? null,
         paidPart: paidPartOf(body, documentDate, todayFor(organization, now)),
         payment,
+        ...(paymentLines ? { paymentLines } : {}),
+        ...(body.fromBundle ? { fromBundle: body.fromBundle } : {}),
         appliesToDocumentId: body.appliesToDocumentId ?? null,
         fromEntry: body.fromEntry ? { kind: body.fromEntry.kind === 'owed' ? 'receivable' : 'payment', id: body.fromEntry.id, ...(body.fromEntry.shareOf ? { shareOf: body.fromEntry.shareOf } : {}) } : null,
         allocationNumber: null,
@@ -635,8 +644,37 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           if (result.created) await audit(c, 'issued_document.issued', 'issued_document', result.document.id, { docType: result.document.docType, number: result.document.number, ...versionStamp(pack) });
           // MUT-725: the server's own record of an issue on a Malafat firm (Malafat sends no app events).
           if (result.created && isMalafatFirm(organization)) events.issued({ doc_type: result.document.docType.toLowerCase() as Lowercase<IssuedDocType>, surface: surfaceOf(sessionAuth(c)), managed_by: 'malafat' });
-          return result;
+          return { ...result, warnings: cashWarning ? [cashWarning] : [] };
       }
+  }
+
+  /**
+   * How the money came in, as the store takes it: `payment` (the `paymentDetails` mirror, line 0) and, MUT-1481, every
+   * line when there is more than the one `payment` says (`payments[]`, a bundle). From a captured Received: that
+   * payment's method, and (MUT-1443) the cheque recorded with it.
+   */
+  async function paymentOf(c: Context<AppEnv>, organization: Organization, body: IssueBody, fromPayment: PaymentRecord | null, grossMinor: bigint, today: string): Promise<{ payment: IssueDocumentInput['payment']; paymentLines: IssuedPaymentLineInput[] | null }> {
+    if (body.fromBundle) {
+      assertChequesOn(c);
+      if (!c.get('paymentLines')) throw validationError('FEATURE_OFF', 'Paying in several lines is not available yet', { field: 'fromEntry' });
+      const lines = await bundleLines(store, organization.id, body.fromBundle.bundleId);
+      return { payment: mirrorOf(lines[0]), paymentLines: lines };
+    }
+    if (body.payments) {
+      const lines = checkedPaymentLines(c, body.payments, { currency: body.currency as Currency, grossMinor, today, linesOn: c.get('paymentLines') });
+      return { payment: mirrorOf(lines[0]), paymentLines: lines };
+    }
+    const line = fromPayment
+      ? { method: fromPayment.method, reference: fromPayment.reference, receivedOn: fromPayment.receivedOn }
+      : body.payment
+        ? { method: body.payment.method, reference: body.payment.reference ?? null, receivedOn: pastMoneyDate(body.payment.receivedOn, today, 'payment.receivedOn') }
+        : null;
+    // MUT-1443 (ADR-493): a cheque line prints its cheque; from a Received, the one recorded with it.
+    const cheque = await issuedChequeOf(c, store, organization.id, line, { fromPaymentId: fromPayment?.id ?? null, typed: body.payment?.cheque });
+    assertIssuablePaymentMethod(line?.method, cheque);
+    // MUT-1481: OTHER names itself (e.g. Bit).
+    if (line?.method === 'OTHER' && !line.reference?.trim()) throw validationError('REFERENCE_REQUIRED', 'Say how it was paid (e.g. Bit)', { field: 'payment.reference' });
+    return { payment: line ? { ...line, ...(cheque ? { cheque } : {}) } : null, paymentLines: null };
   }
 
   /**
@@ -667,7 +705,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
    * document: that document's. Free-standing: the request's `projectId`, a project of this profile whose client is the
    * document's (422 PROJECT_CUSTOMER_MISMATCH); on a Malafat firm it is required (422 MATTER_REQUIRED).
    */
-  async function matterOf(organization: Organization, body: IssueRequest, customerId: string | null, fromPaymentProject: string | null): Promise<{ id: string; name: string } | null> {
+  async function matterOf(organization: Organization, body: IssueBody, customerId: string | null, fromPaymentProject: string | null): Promise<{ id: string; name: string } | null> {
     const named = async (id: string | null) => {
       const project = id ? await store.projects.getById(organization.id, id) : null;
       return project ? { id: project.id, name: project.name } : null;
@@ -716,7 +754,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
 
   /** The request's shape rules per type, then the pure compose (both the preview and the issue run this). */
   /** A credit note's tax invoice: it credits at that invoice's rate and can't be dated before it (review fix 1). */
-  async function creditedInvoice(organizationId: string, body: IssueRequest): Promise<IssuedDocumentRecord | null> {
+  async function creditedInvoice(organizationId: string, body: IssueBody): Promise<IssuedDocumentRecord | null> {
     if (body.docType !== 'CREDIT_NOTE' || !body.originalId) return null;
     const original = await store.issuing.getById(organizationId, body.originalId);
     // MUT-643: an invoice-receipt may be credited too.
@@ -728,7 +766,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
    * MUT-643 (D5): the paid-part choice, checked: only on a credit note; a refund's date follows the money-date rules
    * and is not before the credit note's own date.
    */
-  function paidPartOf(body: IssueRequest, documentDate: string, today: string): CreditPaidPart | null {
+  function paidPartOf(body: IssueBody, documentDate: string, today: string): CreditPaidPart | null {
     if (!body.paidPart) return null;
     if (body.docType !== 'CREDIT_NOTE') throw new ApiError('VALIDATION_FAILED', 'Only a credit note says what happens to a paid part', { field: 'paidPart', reason: 'PAID_PART_NOT_ALLOWED' });
     if (body.paidPart.mode === 'KEEP') return { mode: 'KEEP' };
@@ -752,7 +790,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     return { outstandingMinor, paidMinor, maximumMinor };
   }
 
-  function composeFrom(body: IssueRequest, issuer: IssuerDetailsRecord, today: string, original: IssuedDocumentRecord | null) {
+  function composeFrom(body: IssueBody, issuer: IssuerDetailsRecord, today: string, original: IssuedDocumentRecord | null) {
     const documentDate = pastMoneyDate(body.documentDate, today, 'documentDate');
     if (original && documentDate < original.documentDate) {
       throw new ApiError('VALIDATION_FAILED', `A credit note can't be dated before its tax invoice (${original.documentDate})`, { field: 'documentDate', reason: 'DATE_BEFORE_ORIGINAL', originalDate: original.documentDate });
@@ -766,7 +804,13 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     needs((body.docType === 'CREDIT_NOTE') === !!body.originalId, 'originalId', 'a credit note, and only a credit note, names the tax invoice it credits');
     // MUT-662: an invoice-receipt may settle a payment request (the store refuses any other original for it).
     needs(body.docType === 'RECEIPT' || body.docType === 'TAX_INVOICE_RECEIPT' || !body.appliesToDocumentId, 'appliesToDocumentId', 'only a receipt or an invoice-receipt pays an earlier document');
-    needs(takesPayment === (!!body.payment || body.fromEntry?.kind === 'received'), 'payment', 'an invoice-receipt or a receipt, and only those, says how the money came in');
+    // MUT-1481: `payment` or `payments[]`, never both; a recorded entry or a bundle says how it was paid itself.
+    if (body.payment && body.payments) throw validationError('PAYMENT_OR_PAYMENTS', 'Send payment or payments, not both', { field: 'payments' });
+    const saysHowPaid = !!body.payment || !!body.payments || body.fromEntry?.kind === 'received' || !!body.fromBundle;
+    needs(takesPayment === saysHowPaid, 'payment', 'an invoice-receipt or a receipt, and only those, says how the money came in');
+    needs(!body.payments || !body.fromEntry, 'payments', 'a document for a recorded entry is paid the way the entry was');
+    needs(!body.fromBundle || body.docType === 'RECEIPT', 'fromEntry', 'a bundle of cheques takes a receipt');
+    needs(!body.fromBundle || (!body.payment && !body.payments && !body.appliesToDocumentId), 'fromEntry', 'a bundle says how it was paid and what it pays');
     const asksForOwed = body.docType === 'TAX_INVOICE' || body.docType === 'PAYMENT_REQUEST';
     needs(asksForOwed || !body.dueDate, 'dueDate', 'only a tax invoice or a payment request has a due date');
     needs(!body.fromEntry || (body.fromEntry.kind === 'owed') === asksForOwed, 'fromEntry', 'a tax invoice or a payment request is issued for an Owed entry; an invoice-receipt or a receipt for a Received one');
@@ -808,7 +852,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
   }
 
   /** MUT-711: the review step's allocation panel, or null when the document needs no number. */
-  async function allocationPreview(pack: JurisdictionPack, organization: Organization, body: IssueRequest, documentDate: string, composed: ComposedDocument, customer: CustomerRecord | null, now: Date) {
+  async function allocationPreview(pack: JurisdictionPack, organization: Organization, body: IssueBody, documentDate: string, composed: ComposedDocument, customer: CustomerRecord | null, now: Date) {
     const clearance = pack.clearance;
     if (!clearance || !customer?.taxId || !clearance.needsAllocation({ docType: body.docType, currency: body.currency, documentDate, composed, customerTaxId: customer.taxId })) return null;
     const organizationId = organization.id;
@@ -1318,7 +1362,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const organization = await issuingProfile(c, 'read');
       const issuer = await mustIssuer(organization.id);
       assertLive(c.get('invoicingJurisdictions'), issuer.country);
-      const body = c.req.valid('json');
+      const body = splitBundle(c.req.valid('json'));
       const now = c.get('now')();
       // MUT-1607: a transfer that would be refused at issue is refused here too.
       await resolveTransfer(store, { organization, docType: body.docType, language: body.language, transfer: body.transfer, businessDetails: c.get('businessDetails') });
@@ -1326,11 +1370,16 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const { documentDate, composed } = composeFrom(body, issuer, todayFor(organization, now), original);
       const customer = body.customerId ? await store.customers.getById(organization.id, body.customerId) : null;
       const allocation = await allocationPreview(packFor(issuer.country), organization, body, documentDate, composed, customer, now);
+      // MUT-1481 (L5): the same lines and cash warning the issue would give (nothing is written).
+      const fromPayment = body.fromEntry?.kind === 'received' ? await store.payments.getById(organization.id, body.fromEntry.id) : null;
+      const { paymentLines } = await paymentOf(c, organization, body, fromPayment, composed.grossMinor, todayFor(organization, now));
+      const cashWarning = cashLimitWarning(packFor(issuer.country).cashLimits, paymentLines ?? [], customer?.kind ?? null, body.currency);
+      const warnings = cashWarning ? [{ code: cashWarning.code, limit: formatMoney({ minor: cashWarning.limitMinor, currency: cashWarning.currency as Currency }), currency: cashWarning.currency }] : [];
       const facts = await creditNoteFacts(organization.id, original, composed.grossMinor);
       const base = packFor(issuer.country).currency.base as Currency;
       const shown = (minor: bigint) => formatMoney({ minor, currency: base });
       const creditNote = facts ? { outstanding: shown(facts.outstandingMinor), paid: shown(facts.paidMinor), maximum: shown(facts.maximumMinor) } : null;
-      return c.json({ ...serializeComposedTotals({ ...composed, currency: base }), allocation, creditNote }, 200);
+      return c.json({ ...serializeComposedTotals({ ...composed, currency: base }), allocation, creditNote, warnings }, 200);
     },
   );
 
@@ -1349,8 +1398,10 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     }),
     async (c) => {
       const organization = await issuingProfile(c, 'issue');
-      const { document } = await issueOne(c, organization, c.req.valid('json'), c.req.valid('header')['idempotency-key']);
-      return c.json((await withState(c, organization, [document]))[0]!, 201);
+      const { document, warnings } = await issueOne(c, organization, c.req.valid('json'), c.req.valid('header')['idempotency-key']);
+      const [read] = await withState(c, organization, [document]);
+      // MUT-1481 (L5): what the issue warns about; it went through.
+      return c.json({ ...read!, ...(warnings.length ? { warnings: warnings.map((w) => ({ code: w.code, limit: formatMoney({ minor: w.limitMinor, currency: w.currency as Currency }), currency: w.currency })) } : {}) }, 201);
     },
   );
 
@@ -1631,14 +1682,14 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       async (c) => {
         const organization = await issuingProfile(c, 'read');
         const issuer = await mustIssuer(organization.id);
-        const body = c.req.valid('json');
-        const previewCheque = body.payment ? await issuedChequeOf(c, store, organization.id, { method: body.payment.method, receivedOn: body.payment.receivedOn }, { fromPaymentId: null, typed: body.payment.cheque }) : undefined;
-        assertIssuablePaymentMethod(body.payment?.method, previewCheque);
+        const body = splitBundle(c.req.valid('json'));
         const transfer = await resolveTransfer(store, { organization, docType: body.docType, language: body.language, transfer: body.transfer, businessDetails: c.get('businessDetails') });
         const original = await creditedInvoice(organization.id, body);
         const { documentDate, composed } = composeFrom(body, issuer, todayFor(organization, c.get('now')()), original);
         const customer = body.customerId ? await store.customers.getById(organization.id, body.customerId) : null;
         const next = (await store.issuing.counters(organization.id)).find((k) => k.docType === body.docType)?.next ?? 1;
+        // MUT-1481: the draft prints the same payment lines the issue would (a captured Received is not previewed here).
+        const { payment, paymentLines } = await paymentOf(c, organization, body, null, composed.grossMinor, todayFor(organization, c.get('now')()));
         const draft: IssuedDocumentRecord = {
           id: '00000000-0000-0000-0000-000000000000',
           organizationId: organization.id,
@@ -1662,7 +1713,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           ink: issuer.ink,
           notes: body.notes ?? null,
           originalId: body.originalId ?? body.appliesToDocumentId ?? null,
-          paymentDetails: body.payment ? { method: body.payment.method, reference: body.payment.reference ?? null, receivedOn: body.payment.receivedOn, ...(previewCheque ? { cheque: previewCheque } : {}) } : null,
+          paymentDetails: payment,
+          paymentLines: paymentLineRows(paymentLines ?? (payment ? lineInputsOf({ payment, composed }) : []), []),
           allocationNumber: null,
           allocationSource: null,
           receivableId: null,

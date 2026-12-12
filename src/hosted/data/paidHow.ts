@@ -12,6 +12,11 @@ export type PaidAnswer = (typeof PAID_ANSWERS)[number];
 /** The value the form holds: a paid answer, or '' for no answer (Later). */
 export type PaidFormValue = PaidAnswer | '';
 
+/** MUT-1481: a method the form doesn't offer (OTHER, from the API) shows as no answer, and an edit leaves it as it is. */
+export function asPaidAnswer(value: string | null | undefined): PaidFormValue {
+  return (PAID_ANSWERS as readonly string[]).includes(value ?? '') ? (value as PaidAnswer) : '';
+}
+
 export function paidHowAsked(profile: Pick<HostedProfile, 'type'>): boolean {
   return profile.type !== 'PERSONAL';
 }
@@ -23,7 +28,7 @@ export function unpaidOffered(profile: Pick<HostedProfile, 'type' | 'access'>, l
 
 /** What `paidWith` becomes on an edit: left out when unchanged, null when cleared. */
 export function updatePaidWith(existing: Pick<Expense, 'paidWith'>, value: PaidFormValue): { paidWith?: PaidAnswer | null } {
-  const before = existing.paidWith ?? '';
+  const before = asPaidAnswer(existing.paidWith);
   if (value === before) return {};
   return { paidWith: value === '' ? null : value };
 }

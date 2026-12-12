@@ -49,6 +49,8 @@ locals {
   # By name, so monitoring.tf's alert on its failed attempts never plans the job itself.
   stripe_reconcile_job = "mutaba3a-stripe-reconcile${local.suffix}"
   account_purge_job    = "mutaba3a-account-purge${local.suffix}"
+  # MUT-865: by name too, for the alert on its failed attempts and its incomplete runs.
+  trial_mail_job = "mutaba3a-trial-mail${local.suffix}"
   # MUT-735 (ADR-281 §12): the daily usage retention (events 13 months, counters 25, route statistics 90 days).
   usage_prune_job = "mutaba3a-usage-prune${local.suffix}"
   # MUT-767 (ADR-300): the daily sweep of accounts an accountant created that nobody claimed.
@@ -859,6 +861,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1361: the AI fallback on statement rows (receipt_ai.tf); nothing until statement_ai_enabled.
+        dynamic "env" {
+          for_each = local.statement_ai_api_env
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1319: Anthropic's key, from Secret Manager, only while receipt AI is on with the anthropic provider. The secret
         # must hold a version by then, or the new revision fails to start (before-release.md).
         dynamic "env" {
@@ -1191,9 +1201,46 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1800 (ADR-529): supplier credits; off = their routes answer 404.
+        dynamic "env" {
+          for_each = var.supplier_credits ? { SUPPLIER_CREDITS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1662 (ADR-537): Won't be paid; on by default, WRITE_OFF=false turns its routes 404 and drops it from /v1/me.
+        env {
+          name  = "WRITE_OFF"
+          value = var.write_off ? "true" : "false"
+        }
+        # MUT-1481 (ADR-534): several payment lines on one receipt; off = one line only (422 PAYMENT_LINES_OFF).
+        dynamic "env" {
+          for_each = var.payment_lines ? { PAYMENT_LINES = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1614 (epic MUT-1611): issued-document PDFs in the second look; off = the first look.
         dynamic "env" {
           for_each = var.document_look_v2 ? { DOCUMENT_LOOK_V2 = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-469 (ADR-527): the welcome mail; off = "your password is set" and "your account is ready" go as before.
+        dynamic "env" {
+          for_each = var.welcome_mail_enabled ? { WELCOME_MAIL = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-469: the store listings the welcome's badges link to, from config/store-links.json (an unavailable one is left out).
+        dynamic "env" {
+          for_each = local.store_link_env
           content {
             name  = env.key
             value = env.value
@@ -1271,6 +1318,14 @@ resource "google_cloud_run_v2_service" "api" {
         # MUT-740 (ADR-287 D4): the countries whose invoicing rules are live; unset = Israel only (the server's default).
         dynamic "env" {
           for_each = upper(replace(var.invoicing_jurisdictions, " ", "")) == "IL" ? {} : { INVOICING_JURISDICTIONS = upper(replace(var.invoicing_jurisdictions, " ", "")) }
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1158: connecting your own AI for everyone, each person with their own off switch; off = the operator's `agent_access` grant decides.
+        dynamic "env" {
+          for_each = var.agent_access_for_all ? { AGENT_ACCESS_FOR_ALL = "true" } : {}
           content {
             name  = env.key
             value = env.value
@@ -1625,7 +1680,7 @@ resource "google_cloud_scheduler_job" "trial_mail" {
   count = local.trial_mail_enabled ? 1 : 0
 
   project          = var.project_id
-  name             = "mutaba3a-trial-mail${local.suffix}"
+  name             = local.trial_mail_job
   region           = var.region
   description      = "Daily trial reminders (MUT-419)."
   schedule         = "0 10 * * *"

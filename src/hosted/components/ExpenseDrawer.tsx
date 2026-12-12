@@ -10,6 +10,8 @@ import { useToast } from './Toast';
 import { ErrorIcon } from '../../components/icons/generated';
 import { useSavedFlashStore } from '../../lib/savedFlashStore';
 import { ReceiptUploader } from './ReceiptUploader';
+import { CreditLineRow } from './credits/CreditLineRow';
+import { billsWritable } from '../data/billRules';
 import { QueuedReceipts } from './ReceiptPickButton';
 import { Drawer, ReadOnlyFields } from './Drawer';
 import { InPlaceConfirm, useConfirmStep } from './InPlaceConfirm';
@@ -22,17 +24,28 @@ import { ApiError, apiErrorReason, type CreateExpenseRequest, type Currency, typ
 import { HOSTED_CURRENCIES } from '../format/currencies';
 import { BrandLoader } from '../../components/brand/BrandLoader';
 import { trackPortal } from '../analytics/portalAnalytics';
+import { payeeSourceOf } from '../analytics/vendorSuggestions';
 import { InGroupsLine } from './groups/InGroupsLine';
 import { createExpenseBody, updateExpenseAllocationNumber, updateExpenseMoney, updateExpenseVat, useHostedExpenseForm, vatValuesOf, type HostedExpenseFormValues } from './expenseForm/useHostedExpenseForm';
 import { HostedExpenseFields } from './expenseForm/HostedExpenseFields';
+import { checkExpenseCheque } from './cheques/chequeForm';
+import { trackChequesSaved } from './cheques/chequeAnalytics';
+import { useAttachExpenseCheque, useChequesOn } from '../data/chequeQueries';
+import { clearHandOver, peekHandOver } from './cheques/chequeHandOver';
+import { ChequeDetailsAdder } from './cheques/ChequeDetailsAdder';
+import { useChequeAccount } from './cheques/useChequeAccount';
 import { PostedByBillNote } from './bills/PostedByBillNote';
 import { ClosedMonthNotice } from './ClosedMonthNotice';
+import { OfficeReopenNotice } from './OfficeReopenNotice';
+import { OfficeWroteMark } from './OfficeWroteMark';
+import { officeWriterText, officeWroteWhen } from './officeWriterText';
+import { writerOf } from '../pages/client-books/clientBookWriteRules';
 import { closedMonthOf } from '../data/closeRules';
 import { useMeOrNull, useOptionalProfile } from '../session/me';
 import { billingGateOf } from '../data/trialPrompt';
 import { useIsLocalMode } from '../session/mode';
 import { useMakeBill } from '../data/billQueries';
-import { effectiveDueOn, paidAnswerEvent, paidHowAsked, unpaidOffered, updatePaidWith, makeBillRefusalKey } from '../data/paidHow';
+import { asPaidAnswer, effectiveDueOn, paidAnswerEvent, paidHowAsked, unpaidOffered, updatePaidWith, makeBillRefusalKey } from '../data/paidHow';
 import { termDaysOf } from '../data/billRules';
 import { updatePaymentAccountId } from '../data/paymentAccountRules';
 import { WaysToLog } from './WaysToLog';
@@ -89,6 +102,8 @@ export interface ExpenseDrawerProps {
   submitter?: boolean;
   /** MUT-307: the firm requires approval, so a submitter's approved row opens to be read only (§4.2 own). */
   approvalOn?: boolean;
+  /** MUT-1728: an accountant's office writing in a client's book: a closed month offers «Reopen {month}» (decision #8). */
+  officeReopen?: boolean;
 }
 
 /** A new expense's currency (MUT-319): the profile's, when the drawer offers it, else USD (as the income drawer's). */
@@ -96,7 +111,7 @@ function newExpenseCurrency(profileCurrency: Currency | undefined): Currency {
   return profileCurrency && (HOSTED_CURRENCIES as readonly string[]).includes(profileCurrency) ? profileCurrency : 'USD';
 }
 
-export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, onDeleted, canAddClient = false, readOnly = false, onCreated, firm = false, startTyping = false, defaultCurrency, onMove, submitter = false, approvalOn = false }: ExpenseDrawerProps) {
+export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, onDeleted, canAddClient = false, readOnly = false, onCreated, firm = false, startTyping = false, defaultCurrency, onMove, submitter = false, approvalOn = false, officeReopen = false }: ExpenseDrawerProps) {
   // After-save feedback (R1 via HP1, MUT-91): always from the drawer, the one
   // place that knows a save happened (ADR-057 §4). Delete marks nothing.
   const markSaved = (id: string, confirmed = false) => useSavedFlashStore.getState().markSaved({ kind: 'expense', ids: [id], profileId, ...(confirmed ? { confirmed } : {}) });
@@ -116,8 +131,22 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
   const me = useMeOrNull();
 
   // MUT-319: a new expense opens in the profile's currency; an edit refills from the expense, its own currency kept.
-  const expenseForm = useHostedExpenseForm({ profileId, timezone, initialValues: mode === 'create' ? { currency: newExpenseCurrency(defaultCurrency) } : undefined });
-  const { form, categoriesLoading, errorLabels, picks, unpaid } = expenseForm;
+  // MUT-1827: the own-cheque card's Record as a payment, An expense, arrives with the cheque read: amount, payee and Cheque filled.
+  const [handed] = useState(() => (mode === 'create' ? peekHandOver('expense') : null));
+  useEffect(() => {
+    if (handed) clearHandOver();
+  }, [handed]);
+  const expenseForm = useHostedExpenseForm({
+    profileId,
+    timezone,
+    initialValues: mode === 'create' ? { currency: handed?.currency ?? newExpenseCurrency(defaultCurrency), ...(handed ? { amount: handed.draft.amount, vendor: handed.draft.drawerName, paidWith: 'CHEQUE' as const } : {}) } : undefined,
+    ...(handed ? { initialCheque: [handed.draft] } : {}),
+  });
+  const attachCheque = useAttachExpenseCheque(profileId);
+  const chequeProfile = useOptionalProfile();
+  const chequeAccountOf = useChequeAccount(chequeProfile ?? { id: profileId, role: null, owned: false });
+  const { form, categoriesLoading, errorLabels, picks, unpaid, vendorOrigin } = expenseForm;
+  const chequesOn = useChequesOn();
   const { handleSubmit, reset, setError } = form;
   // Read while rendering, so react-hook-form tracks it (its formState is a proxy that only updates what was read).
   const { isDirty } = form.formState;
@@ -229,12 +258,20 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
         if (asked && body.paidWith !== undefined) void trackPortal('expense_paid_answered', { answer: paidAnswerEvent(values.paidWith ?? ''), source: 'manual' });
         markSaved(existingExpense.id);
       } else {
-        const body: CreateExpenseRequest = createExpenseBody(values, { firm });
+        let body: CreateExpenseRequest = createExpenseBody(values, { firm });
+        // MUT-1424: an expense paid by cheque carries the cheque (its amount is the expense's), checked before anything is sent.
+        if (chequesOn && !unpaid.on && values.paidWith === 'CHEQUE') {
+          const checked = checkExpenseCheque(expenseForm.cheque.drafts, values.currency, values.amount, values.occurredAt);
+          expenseForm.cheque.setErrors(checked.errors);
+          expenseForm.cheque.setBlockError(checked.block);
+          if (!checked.cheque) return;
+          body = { ...body, cheque: checked.cheque, ...(await chequeAccountOf(expenseForm.cheque.drafts[0]).then((id) => (id ? { paymentAccountId: id } : {}))) };
+        }
         if (unpaid.on) {
           // MUT-1420: Not paid yet is a bill, not spend: no save confirmation to hold; the expense is made a bill at once.
           const created = await createMutation.mutateAsync({ body: { ...body, paidWith: undefined }, idempotencyKey: attempt.keyFor(body) });
           attempt.succeeded();
-          void trackPortal('expense_recorded', { currency: values.currency });
+          void trackPortal('expense_recorded', { currency: values.currency, payee_source: payeeSourceOf(values.vendor ?? '', vendorOrigin.current) });
           if (!(await toBill(created, values))) markSaved(created.id, true);
           close();
           return;
@@ -254,8 +291,9 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
         const created = held.value;
         attempt.succeeded();
         // Opt-in usage counts (MUT-155): a new expense only, its currency and nothing else
-        void trackPortal('expense_recorded', { currency: values.currency });
+        void trackPortal('expense_recorded', { currency: values.currency, payee_source: payeeSourceOf(values.vendor ?? '', vendorOrigin.current) });
         if (asked) void trackPortal('expense_paid_answered', { answer: paidAnswerEvent(values.paidWith ?? ''), source: 'manual' });
+        if (body.cheque) trackChequesSaved(expenseForm.cheque.drafts, 'expense', values.occurredAt, 'expense');
         if (queued.length > 0 && onCreated) {
           // MUT-491 (R3): the edit drawer opens on the new expense at once (no load), and its uploader sends the files.
           queryClient.setQueryData<ExpenseDetail>(expenseKey(profileId, created.id), { ...created, receipts: [] });
@@ -318,10 +356,11 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
   const locked = readOnly || postedBy !== null || approvedLock;
   // MUT-1328: Move needs the receipts library (hosted, switched on); signed out there is no To review to go back to.
   const receiptsLibrary = useReceiptsAvailability(profileId).availability;
+  const officeWriter = existingExpense ? writerOf(existingExpense, officeReopen ? null : me?.user.id) : null;
   const isLoading = categoriesLoading || (mode === 'edit' && expenseLoading);
   // MUT-1419: a new expense starts on the ways to log when something beside typing applies (the phone's QR on a wide screen, the person's receipts address).
   const ways = useWaysToLog();
-  const [typing, setTyping] = useState(startTyping);
+  const [typing, setTyping] = useState(startTyping || handed !== null);
   const { scan, email } = waysBeyondTyping(ways);
   const showWays = mode === 'create' && !typing && !readOnly && !submitter && (scan || email) && queued.length === 0 && !isDirty;
 
@@ -362,7 +401,8 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
           />
         ) : (
         <>
-          {closedMonth && <ClosedMonthNotice month={closedMonth} profile={profile ?? { id: profileId, role: null }} className="drawer-footer-banner" />}
+          {closedMonth && officeReopen && <OfficeReopenNotice profileId={profileId} month={closedMonth} onReopened={() => setClosedMonth(null)} className="drawer-footer-banner" />}
+          {closedMonth && !officeReopen && <ClosedMonthNotice month={closedMonth} profile={profile ?? { id: profileId, role: null }} className="drawer-footer-banner" />}
           <SaveFailedBanner failure={saveFailure.failure} />
           {conflict && (
             <div className="hp-banner hp-banner-error drawer-footer-banner" role="alert">
@@ -402,6 +442,13 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
           <CaptureSourceBadge source={existingExpense.captureSource} />
         </p>
       )}
+      {/* MUT-1728: «Added by ‹office› · 9 December 14:32» for a row the accountant's office wrote or amended */}
+      {mode === 'edit' && existingExpense && officeWriter && (
+        <p className="expense-drawer-source hp-office-wrote-line" data-testid="office-wrote-line">
+          <OfficeWroteMark writer={officeWriter} />{' '}
+          {officeWriterText(t, officeWriter, officeWroteWhen(officeWriter.kind === 'edited' ? existingExpense.updatedAt : existingExpense.createdAt, language))}
+        </p>
+      )}
       {/* MUT-307 (DR7, ux §3.2): the row's state; a rejection says why */}
       {approval === 'REJECTED' && existingExpense && (
         <div className="hp-banner hp-banner-error" role="status" data-testid="expense-rejected-banner">
@@ -419,7 +466,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
       {postedBy && existingExpense && <PostedByBillNote profileId={profileId} billId={postedBy.billId} vendor={existingExpense.vendor ?? existingExpense.title ?? ''} />}
       <form id="hosted-expense-form" onSubmit={picks.guard(handleSubmit(onSubmit))} noValidate>
         <ReadOnlyFields readOnly={locked}>
-          <HostedExpenseFields expenseForm={expenseForm} profileId={profileId} timezone={timezone} canAddClient={canAddClient} readOnly={locked} firm={firm} prefillDefaults={mode === 'create'} paidHow={asked && postedBy === null ? { unpaidOffered: canUnpaid } : undefined} />
+          <HostedExpenseFields expenseForm={expenseForm} profileId={profileId} timezone={timezone} canAddClient={canAddClient} readOnly={locked} firm={firm} prefillDefaults={mode === 'create'} vendorSuggestions={mode === 'create'} paidHow={asked && postedBy === null ? { unpaidOffered: canUnpaid, ...(mode === 'create' && chequesOn ? { cheque: true } : {}) } : undefined} />
         </ReadOnlyFields>
       </form>
       {mode === 'create' && onCreated && !readOnly && <QueuedReceipts files={queued} onChange={setQueued} />}
@@ -437,6 +484,39 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
       )}
       {/* MUT-268 (11A): the groups this expense is in, and Add to group… */}
       {mode === 'edit' && existingExpense && <InGroupsLine profileId={profileId} expense={existingExpense} readOnly={readOnly} />}
+      {/* MUT-1827: "Add cheque details" on an expense answered CHEQUE with no cheque on it (a bill's payment carries its own). */}
+      {mode === 'edit' && existingExpense && chequesOn && !locked && !readOnly && existingExpense.paidWith === 'CHEQUE' && existingExpense.cheque === null && (
+        <div className="form-group">
+          <ChequeDetailsAdder
+            profileId={profileId}
+            currency={existingExpense.currency}
+            on="expense"
+            handedOn={existingExpense.occurredOn}
+            reader={!local}
+            busy={attachCheque.isPending}
+            save={(cheque) => attachCheque.mutateAsync({ expenseId: existingExpense.id, cheque, version: existingExpense.version })}
+          />
+        </div>
+      )}
+      {/* MUT-1809: the supplier credits set against it (the server names them only while supplier credits are on). */}
+      {mode === 'edit' && existingExpense?.credits && existingExpense.credits.length > 0 && (
+        <section className="hp-bill-section">
+          <h3 id={`expense-credits-${existingExpense.id}`}>{t('hosted.credits.section')}</h3>
+          <ul className="hp-bill-payments" aria-labelledby={`expense-credits-${existingExpense.id}`}>
+            {existingExpense.credits.map((line) => (
+              <CreditLineRow
+                key={line.id}
+                profileId={profileId}
+                line={line}
+                currency={existingExpense.currency}
+                target="expense"
+                canWrite={profile !== null && billsWritable(profile, !readOnly)}
+                onRemoved={() => void queryClient.invalidateQueries({ queryKey: expenseKey(profileId, existingExpense.id) })}
+              />
+            ))}
+          </ul>
+        </section>
+      )}
     </Drawer>
   );
 }
@@ -461,7 +541,7 @@ function valuesOf(expense: Expense): HostedExpenseFormValues {
     notes: expense.notes ?? '',
     ...vatValuesOf(expense),
     allocationNumber: expense.allocationNumber ?? '',
-    paidWith: expense.paidWith ?? '',
+    paidWith: asPaidAnswer(expense.paidWith),
     paymentAccountId: expense.paymentAccountId ?? '',
   };
 }

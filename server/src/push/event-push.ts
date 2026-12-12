@@ -1,0 +1,162 @@
+import { mailWanted } from '../email/unsubscribe.js';
+import type { Logger } from '../logger.js';
+import { budgetLeft, LEDGER_LOOKBACK_DAYS, type BudgetEvent } from '../moments/budget.js';
+import { momentEntry } from '../moments/catalog.js';
+import { usableProfile } from '../moments/learn.js';
+import { learnedOf } from '../moments/learned.js';
+import type { MomentsServerSettings } from '../moments/settings.js';
+import type { MomentSwitchCache } from '../moments/switches.js';
+import { DEFAULT_CHECKIN_TIMEZONE, resolveDailyCheckin } from '../reminders/daily-checkin.js';
+import { localClock } from '../reminders/local-time.js';
+import { resolveReminderPrefs, type ReminderPrefs } from '../reminders/prefs.js';
+import { isQuietMinutes } from '../reminders/quiet-hours.js';
+import type { LedgerStore, MomentEventRecord } from '../repositories/ports.js';
+import type { PushKind } from './ports.js';
+import type { PushService } from './service.js';
+
+/**
+ * MUT-617 (ADR-531): the server events the phone cannot know offline, sent as pushes under the same rules as the phone's own
+ * reminders and the moments budget. One door, `EventPush.send`, in front of `PushService.notifyUser`:
+ *
+ *   push off, or the moment's operator switch off ──────────────────────────► skipped
+ *   person gone / not ACTIVE ───────────────────────────────────────────────► skipped
+ *   the person's own switch: receipts → Reminders › Receipts; the accountant's notices → the accountant-notices mail
+ *     category (the one switch the person has for that series) ───────────────► skipped
+ *   quiet hours (21:00–08:30 in the person's zone) ─────────────────────────► skipped
+ *   a nudge (receipts_ready only): a day off, or outside a fixed best time ──► skipped
+ *   the push budget's per-day cap spent (local and server pushes alike) ────► skipped
+ *   else: every live phone (`notifyUser`), one `sent` ledger row per event ──► sent / no_device / failed
+ *
+ * A held push would need a queue; there is none (no migration). A skipped event is not sent later: the phone's local
+ * reminder, which the person still has, carries it. The phone drops its own reminder for the same thing only when this
+ * push really went out (`data.replaces`, and `recentPushes` on GET /v1/me/reminders). Never throws; counts only in the logs.
+ */
+export type EventPushKind = Extract<PushKind, 'receipts_ready' | 'accountant_accepted' | 'receipts_asked' | 'period_ready'>;
+
+export type EventPushSkip = 'off' | 'moment_off' | 'no_person' | 'switch_off' | 'quiet_hours' | 'day_off' | 'outside_slot' | 'budget' | 'no_device';
+export type EventPushResult = { status: 'sent' } | { status: 'failed' } | { status: 'skipped'; reason: EventPushSkip };
+
+interface EventSpec {
+  momentId: string;
+  /** The phone's local reminder kind (`ReminderKind.wire`) this push replaces; null = the phone has no local reminder for it. */
+  replaces: string | null;
+  /** A system nudge (follows the person's days off and best time) rather than a person's action they are waiting on. */
+  nudge: boolean;
+}
+
+export const EVENT_PUSH: Readonly<Record<EventPushKind, EventSpec>> = {
+  receipts_ready: { momentId: 'push.receipts_ready', replaces: 'receipts_read', nudge: true },
+  accountant_accepted: { momentId: 'push.accountant_accepted', replaces: null, nudge: false },
+  receipts_asked: { momentId: 'push.receipts_asked', replaces: null, nudge: false },
+  period_ready: { momentId: 'push.period_ready', replaces: 'period', nudge: false },
+};
+
+export interface EventPushInput {
+  /** What makes this event unique for the person (a receipt id, a grant id, an ask number): a re-run lands once. */
+  eventKey: string;
+  /** Ids the tap needs (strings only). Never a name, an amount or text. */
+  data?: Readonly<Record<string, string>>;
+}
+
+export interface EventPush {
+  send(userId: string, kind: EventPushKind, input: EventPushInput, now: Date): Promise<EventPushResult>;
+}
+
+export interface EventPushDeps {
+  store: LedgerStore;
+  push: PushService;
+  settings: MomentsServerSettings;
+  switches: MomentSwitchCache;
+  logger: Pick<Logger, 'info' | 'warn'>;
+}
+
+/** The phone's three slots (MUT-606), minutes since local midnight; `days` null = any day. */
+const SLOTS = {
+  morning: { start: 9 * 60, end: 10 * 60, days: ['sun', 'mon', 'tue', 'wed', 'thu'] },
+  afternoon: { start: 15 * 60, end: 17 * 60, days: ['fri', 'sat'] },
+  evening: { start: 19 * 60, end: 20 * 60, days: null },
+} as const;
+
+/** Whether `minutes` on `weekday` is inside the best time the person fixed; always true for `learn` without a learned hour. */
+export function insideBestTime(prefs: Pick<ReminderPrefs, 'bestTime'>, learnedHour: number | null, weekday: string, minutes: number): boolean {
+  if (prefs.bestTime === 'learn') return learnedHour === null || (minutes >= learnedHour * 60 && minutes < (learnedHour + 1) * 60);
+  const slot = SLOTS[prefs.bestTime];
+  if (slot.days && !(slot.days as readonly string[]).includes(weekday)) return false;
+  return minutes >= slot.start && minutes < slot.end;
+}
+
+const toBudgetEvent = (r: MomentEventRecord): BudgetEvent => ({ momentId: r.momentId, class: r.class, kind: r.kind, channel: r.channel, interrupting: r.interrupting, at: r.at, meta: r.meta, answer: r.answer });
+
+export function createEventPush(deps: EventPushDeps): EventPush {
+  const { store, push, settings, switches, logger } = deps;
+
+  async function decide(userId: string, kind: EventPushKind, now: Date): Promise<EventPushSkip | null> {
+    const spec = EVENT_PUSH[kind];
+    if (!push.enabled) return 'off';
+    if ((await switches.off(store, now)).has(spec.momentId)) return 'moment_off';
+    const [user, storedPrefs] = await Promise.all([store.users.getById(userId), store.reminders.prefsOf(userId)]);
+    if (!user || user.status !== 'ACTIVE') return 'no_person';
+    const prefs = resolveReminderPrefs(storedPrefs);
+    if (kind === 'receipts_ready' ? !prefs.kinds.receipts : !mailWanted(user.mailPrefs, 'accountantNotices')) return 'switch_off';
+    const clock = localClock(resolveDailyCheckin(storedPrefs, DEFAULT_CHECKIN_TIMEZONE).timezone, now);
+    if (isQuietMinutes(clock.minutes)) return 'quiet_hours';
+    const learned = await learnedOf(store, settings, userId, now);
+    if (spec.nudge) {
+      if (prefs.daysOff.includes(clock.weekday)) return 'day_off';
+      const profile = settings.learning === true ? await store.momentProfiles.of(userId) : null;
+      const hour = profile ? (usableProfile(profile.profile, true, now)?.pushHour ?? null) : null;
+      if (!insideBestTime(prefs, hour, clock.weekday, clock.minutes)) return 'outside_slot';
+    }
+    const rows = await store.moments.eventsOf(userId, new Date(now.getTime() - LEDGER_LOOKBACK_DAYS * 86_400_000));
+    const budget = budgetLeft(rows.map(toBudgetEvent), settings.budget, now, learned.multiplier);
+    return budget.push.day >= budget.push.perDay ? 'budget' : null;
+  }
+
+  return {
+    async send(userId, kind, input, now) {
+      try {
+        const reason = await decide(userId, kind, now);
+        if (reason) {
+          logger.info({ event: 'event_push_skipped', kind, reason }, 'event push skipped');
+          return { status: 'skipped', reason };
+        }
+        const spec = EVENT_PUSH[kind];
+        if (!momentEntry(spec.momentId)) return { status: 'skipped', reason: 'moment_off' };
+        const data: Record<string, string> = { ...(input.data ?? {}), ...(spec.replaces ? { replaces: spec.replaces } : {}) };
+        const summary = await push.notifyUser(userId, { kind, vars: {}, data, momentId: spec.momentId, eventKey: input.eventKey }, now);
+        if (summary.sent > 0) {
+          logger.info({ event: 'event_push_sent', kind }, 'event push sent');
+          return { status: 'sent' };
+        }
+        if (summary.failed > 0) return { status: 'failed' };
+        return { status: 'skipped', reason: 'no_device' };
+      } catch (err) {
+        logger.warn({ err, event: 'event_push_failed', kind }, 'event push failed');
+        return { status: 'failed' };
+      }
+    },
+  };
+}
+
+/** Push is dark (or a test passes none): nothing is sent. */
+export const NO_EVENT_PUSH: EventPush = { send: async () => ({ status: 'skipped', reason: 'off' }) };
+
+/** Every owner of the profile (the creator and each co-owner) hears the event on their phone, once each. Never throws. */
+export async function pushOwnersOf(deps: { store: Pick<LedgerStore, 'memberships'>; eventPush: EventPush }, organizationId: string, kind: EventPushKind, input: EventPushInput, now: Date): Promise<void> {
+  try {
+    const owners = await deps.store.memberships.listOwnersOf([organizationId]);
+    for (const owner of owners) await deps.eventPush.send(owner.userId, kind, { ...input, eventKey: `${input.eventKey}:${owner.userId}` }, now);
+  } catch {
+    // A push is a nudge: the mail and the in-app card carry the event.
+  }
+}
+
+/** Every accountant with an ACTIVE grant on the profile hears the event on their phone, once each. Never throws. */
+export async function pushAccountantsOf(deps: { store: Pick<LedgerStore, 'accountantGrants'>; eventPush: EventPush }, organizationId: string, kind: EventPushKind, input: EventPushInput, now: Date): Promise<void> {
+  try {
+    const grants = (await deps.store.accountantGrants.listByOrganization(organizationId)).filter((g) => g.status === 'ACTIVE' && g.accountantUserId !== null);
+    for (const grant of grants) await deps.eventPush.send(grant.accountantUserId!, kind, { ...input, eventKey: `${input.eventKey}:${grant.accountantUserId}` }, now);
+  } catch {
+    // A push is a nudge: the mail and the in-app card carry the event.
+  }
+}

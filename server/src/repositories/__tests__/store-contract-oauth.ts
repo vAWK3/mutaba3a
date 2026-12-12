@@ -126,6 +126,21 @@ export function describeLedgerStoreOAuthContract(name: string, makeStore: () => 
       expect(await store.oauth.listLiveGrants(user.id, at(9))).toEqual([]);
     });
 
+    it('features.setAgentAccess (MUT-1158): off sets the deny flag and takes the grants in one step; repeating changes nothing; on clears it and restores no grant', async () => {
+      const store = await makeStore();
+      const { user, personal } = await grantFixture(store);
+      const input = (on: boolean, minute: number) => ({ userId: user.id, on, at: at(minute), audit: [audit(personal.id, user.id, on ? 'user.agent_access_on' : 'user.agent_access_off')], agentGrants: { audit: [audit(personal.id, user.id, 'user.agent_disconnected')] } });
+      expect(await store.features.setAgentAccess(input(false, 8))).toEqual({ changed: true, agentGrantsRevoked: 1 });
+      expect(await store.features.activeFor(user.id)).toContain('agent_access_off');
+      expect(await store.oauth.listLiveGrants(user.id, at(9))).toEqual([]);
+      expect(await store.features.setAgentAccess(input(false, 10))).toEqual({ changed: false, agentGrantsRevoked: 0 });
+      expect(await store.features.setAgentAccess(input(true, 11))).toEqual({ changed: true, agentGrantsRevoked: 0 });
+      expect(await store.features.activeFor(user.id)).not.toContain('agent_access_off');
+      expect(await store.features.setAgentAccess(input(true, 12))).toEqual({ changed: false, agentGrantsRevoked: 0 });
+      expect(await store.oauth.listLiveGrants(user.id, at(13))).toEqual([]);
+      expect(await store.features.setAgentAccess(input(false, 14))).toMatchObject({ changed: true });
+    });
+
     const TERMS = { version: '2026-10-19', locale: 'en' as const, textSha256: 'f'.repeat(64), surface: 'portal' as const, clientRelease: null };
 
     it('a locking setup link takes the grants in the same step, audited (review finding 1)', async () => {

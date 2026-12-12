@@ -454,6 +454,38 @@ function readVat(parts: Parts, total: MoneyReading | null, exponent: number | nu
   return confirmed ? { minor: read.minor, rule: RULE_VAT_CONFIRMED, conf: read.conf, row: read.row } : null;
 }
 
+/**
+ * MUT-1792 (AC3): the words that say an invoice is exempt from VAT (`לא חייב מע"מ`, `פטור ממע"מ`, `סעיף 17` beside VAT,
+ * "VAT exempt", `معفى من ضريبة القيمة المضافة`). An exempt dealer's number (`עוסק פטור`) is no such note.
+ */
+const EXEMPT_NOTE = [
+  /לא\s+חייב(?:ת|ים)?\s+ב?מע"מ/u,
+  /פטור(?:ה|ים)?\s+(?:מ|מן\s+)?מע"מ/u,
+  /(?<![\d.])סעיף\s*17(?![\d.])/u,
+  /(?:vat|tax)[\s-]*(?:exempt|free)|exempt(?:ed)?\s+from\s+(?:vat|tax)/u,
+  /معف[ىيا]ة?\s+من\s+(?:ضريبة\s+القيمة\s+المضافة|الضريبة)/u,
+];
+/** A printed zero amount (`0.00`), never inside a larger number or a percentage. */
+const ZERO_AMOUNT = /(?<![\d.,%])0+[.,]0{1,3}(?![\d%])/;
+const RULE_VAT_EXEMPT = 0.9;
+
+/** An exemption note's row: `סעיף 17` counts only on a row that also names VAT (it numbers other laws' sections too). */
+const isExemptNote = (row: Row) => EXEMPT_NOTE.some((pattern, i) => pattern.test(row.folded) && (i !== 2 || hasKeyword(row.folded, VAT)));
+
+/** A VAT row that prints a zero amount and no other: «מע"מ 0.00». */
+const isZeroVatRow = (row: Row, exponent: number | null) =>
+  isVatRow(row) && !hasKeyword(row.folded, SUBTOTAL) && !hasKeyword(row.folded, TOTAL) && ZERO_AMOUNT.test(row.text) && moneyIn(row.text, exponent, false).length === 0;
+
+/**
+ * MUT-1792 (AC3): an explicit "no VAT" (0 minor units), read from an exemption note or a zero VAT line, when no VAT
+ * amount is printed (a VAT row with an amount is never overruled by a note on another row). Its rule is the note's.
+ */
+function readExemptVat(parts: Parts, rows: readonly Row[], exponent: number | null): MoneyReading | null {
+  if (parts.vat) return null;
+  const row = rows.find((r) => isExemptNote(r) || isZeroVatRow(r, exponent));
+  return row ? { minor: 0n, rule: RULE_VAT_EXEMPT, conf: row.conf, row } : null;
+}
+
 /** The printed rate, when the VAT filled is that rate of the subtotal or of the total (a misread rate stays out). */
 function readRate(parts: Parts, vat: MoneyReading | null, total: MoneyReading | null): MoneyFields['vatRate'] {
   const rate = parts.rateBasisPoints;
@@ -489,6 +521,7 @@ export function readMoney(rows: readonly Row[], exponent: number | null, knownRa
     return larger.length > 0 && !larger.some((a) => discounts.has(a.minor - reading.minor));
   };
   const total = decided && decided.rule === RULE_TWO_AMOUNTS_AGREE && belowLargest(decided) ? null : decided;
-  const vat = readVat(parts, total, exponent);
-  return { total, vat, vatRate: readRate(parts, vat, total) };
+  const read = readVat(parts, total, exponent);
+  const vat = read ?? readExemptVat(parts, rows, exponent);
+  return { total, vat, vatRate: read ? readRate(parts, read, total) : null };
 }

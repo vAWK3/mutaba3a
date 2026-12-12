@@ -1,6 +1,6 @@
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, office } from '../../support/portal';
-import { FakeApi, conversion, todayInJerusalem } from '../../support/portalApi';
+import { FakeApi, conversion, todayInJerusalem, dmy } from '../../support/portalApi';
 
 /**
  * Currency conversions in the portal (MUT-161; edit and delete since MUT-194):
@@ -42,7 +42,7 @@ test('Log a conversion: the drawer shows the implied rate, refuses one currency 
   await step('Choose Log exchange: 1000 USD to 3700 ILS shows the rate', async () => {
     await page.getByRole('button', { name: 'Log exchange' }).first().click();
     await expect(page).toHaveURL(/newConversion=true/);
-    await expect(drawer.getByRole('textbox', { name: /^Date\b/ })).toHaveValue(todayInJerusalem());
+    await expect(drawer.getByRole('textbox', { name: /^Date\b/ })).toHaveValue(dmy(todayInJerusalem()));
     await drawer.getByLabel('From amount').fill('1000');
     await drawer.getByLabel('To amount').fill('3700');
     await expect(drawer.getByText('Implied rate: 1 USD = 3.7000 ILS')).toBeVisible();

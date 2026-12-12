@@ -1,0 +1,369 @@
+app: portal
+area: cheques
+title: Cheques received, photo first, to clear, deposited, cleared, bounced
+tier: secondary
+# MUT-1415 (epic MUT-1401, ADR-493) and MUT-1424 (epic MUT-1402, cheques I pay with). Needs CHEQUES on (the `cheques` feature).
+paths:
+  - src/hosted/components/cheques/ChequeBlock.tsx
+  - src/hosted/components/cheques/ChequeLine.tsx
+  - src/hosted/components/cheques/ChequeDropZone.tsx
+  - src/hosted/components/cheques/chequeForm.ts
+  - src/hosted/components/cheques/chequeAnalytics.ts
+  - src/hosted/components/cheques/ToClearList.tsx
+  - src/hosted/components/cheques/toClear.ts
+  - src/hosted/components/cheques/cheques.css
+  - src/hosted/data/chequeQueries.ts
+  - src/hosted/pages/expenses/ToClearPage.tsx
+features:
+  - id: type-it
+    title: Record income paid by cheque with Type it saves the cheque's details with the payment in one write
+    tier: secondary
+    tickets: [MUT-1415]
+    paths:
+      - src/hosted/components/IncomeCaptureDrawer.tsx
+      - src/hosted/components/incomeForm.ts
+    steps:
+      - Open Payments and choose + Add income, open More details and choose Cheque
+      - Choose Type it, then type the cheque number, bank, branch, account, due date and amount
+      - Save income and confirm
+    expect:
+      - The drop zone shows first, with Type it as a quiet link beneath it
+      - The amount is the cheque's, marked From the cheques
+      - POST /v1/income carries method CHEQUE and the cheque's number, bank, branch, account and due date, with an Idempotency-Key
+  - id: upload-bundle
+    title: Three cheque photos are read in place, one Check this is fixed, and Save records them as one bundle of one client
+    tier: secondary
+    tickets: [MUT-1415]
+    paths:
+      - src/hosted/components/IncomeCaptureDrawer.tsx
+      - src/hosted/components/RecordPaymentDrawer.tsx
+    steps:
+      - Open Add income, pick the client, choose Cheque under More details
+      - Upload three cheque photos at once
+      - Fix the one field marked Check this
+      - Save income and confirm
+    expect:
+      - The drop zone turns into Reading 3 cheques, then three lines with their fields From the photo and only one field open
+      - The amount is the sum of the three cheques
+      - POST /v1/cheque-bundles carries the client and three cheques, each with its own amount, and "3 cheques recorded" is announced
+  - id: to-clear
+    title: Received › To clear lists the cheques by due date, past due first, Deposited then Cleared? only after the due date
+    tier: secondary
+    tickets: [MUT-1415]
+    paths:
+      - src/hosted/pages/views/PaymentsList.tsx
+      - src/hosted/data/filters.ts
+    steps:
+      - Open Received and choose To clear
+      - Press Deposited on the cheque in hand
+      - Look at the deposited cheque that is past its due date
+    expect:
+      - The groups read Due · past due, then Later, each by due date, with the sum under the list
+      - Deposited posts to the cheque with its version in If-Match and says so, with no confirm
+      - The past-due deposited cheque offers Cleared?, the one due later offers only Bounced
+  - id: bounce-undo
+    title: Bounced says the amount is owed again and Undo takes it back the same day
+    tier: secondary
+    tickets: [MUT-1415]
+    paths:
+      - src/hosted/components/cheques/ToClearList.tsx
+    steps:
+      - Open Received › To clear and press Bounced on a cheque
+      - Press Undo in the toast
+    expect:
+      - POST /v1/cheques/{id}/bounce goes with the cheque's version and the toast reads "Cheque bounced · … owed again"
+      - Undo posts undo-bounce with the new version and the cheque is back in To clear
+  - id: email-to-confirm
+    title: An emailed cheque waits To confirm at the top of To clear; Confirm opens it prefilled and records it as Received
+    tier: secondary
+    tickets: [MUT-1415, MUT-1483]
+    paths:
+      - src/hosted/components/cheques/ToConfirmGroup.tsx
+      - src/hosted/components/cheques/ConfirmChequeDrawer.tsx
+    steps:
+      - Open Received and choose To clear
+      - Press Confirm on the emailed cheque
+      - Fix the one field marked Check this and Confirm
+    expect:
+      - The To confirm group sits above the rest with the client guess, By email and the due date
+      - The review opens with the client and the day it arrived filled, and only one field open
+      - POST /v1/cheques/to-confirm/{id}/confirm carries the version and the edits, and the cheque joins To clear
+  - id: pay-bill-by-cheque
+    title: Paying a bill by cheque reads the photo in place, fixes the one Check this and saves the cheque with the payment; the bill is Paid and its payment row shows the cheque
+    tier: secondary
+    tickets: [MUT-1424]
+    paths:
+      - src/hosted/components/bills/BillPayPane.tsx
+      - src/hosted/components/bills/BillPaymentRow.tsx
+      - src/hosted/components/bills/BillDrawer.tsx
+    steps:
+      - Open a bill and choose Record payment
+      - Choose Cheque and upload the cheque photo
+      - Fix the field marked Check this
+      - Press Record payment
+      - Open the bill
+    expect:
+      - The drop zone shows first with Type it as a quiet link; the photo is read in place and the payee is the bill's supplier
+      - POST /v1/bill-payments carries method CHEQUE and cheques[] with the cheque's number, bank, branch, account, due date, payee and photo
+      - The bill reads Paid and its payment row shows "Cheque 004811", the due date and To clear
+  - id: pay-bill-three-cheques
+    title: + Next cheque adds two more cheques with the number one up, the due date a month on and what is left; one request saves all three
+    tier: secondary
+    tickets: [MUT-1424]
+    paths:
+      - src/hosted/components/bills/BillPayPane.tsx
+    steps:
+      - Open a bill and choose Record payment, then Cheque and Type it
+      - Type the first cheque for part of the bill
+      - Press + Next cheque twice
+      - Press Record payment
+    expect:
+      - Each new cheque starts with the number one more, the due date a month later, the same account and payee, and what is left of the bill
+      - The payment amount reads the sum of the cheques and cannot be typed over
+      - One POST /v1/bill-payments carries three cheques and the bill reads Paid with three payment rows
+  - id: expense-by-cheque
+    title: An expense paid by cheque saves its one cheque with it and joins To clear
+    tier: secondary
+    tickets: [MUT-1424]
+    paths:
+      - src/hosted/components/expenseForm/HostedExpenseFields.tsx
+      - src/hosted/components/expenseForm/useHostedExpenseForm.ts
+      - src/hosted/components/ExpenseDrawer.tsx
+      - src/hosted/pages/views/ReceiptReview.tsx
+    steps:
+      - Open Log expense on a business profile, type an amount and a category
+      - Choose Cheque under How was it paid? and Type it
+      - Type the cheque and Save
+      - Open Expenses › To clear
+    expect:
+      - The cheque block grows under the answer and folds away, keeping its draft, when another answer is chosen
+      - POST /v1/expenses carries paidWith CHEQUE and a cheque with the payee
+      - The cheque is listed under To clear
+  - id: out-to-clear
+    title: Expenses › To clear lists the cheques paid with by due date; Cleared takes one off, and the chip is hidden at 0
+    tier: secondary
+    tickets: [MUT-1424]
+    paths:
+      - src/hosted/pages/expenses/ToClearPage.tsx
+      - src/hosted/pages/expenses/expensesViews.ts
+      - src/hosted/pages/expenses/ExpensesNav.tsx
+      - src/hosted/pages/expenses/useExpenseViewFacts.ts
+      - src/hosted/components/cheques/ToClearList.tsx
+    steps:
+      - Open Expenses with three cheques to clear
+      - Choose To clear
+      - Press Cleared? on the cheque past its due date
+    expect:
+      - The To clear chip reads the count; groups read Due · past due then Later, by due date, with the sum under the list
+      - The cheque past due offers Cleared? and Returned; one due later offers Cleared and Returned
+      - Cleared posts with the cheque's version, says "Cheque cleared" and the row leaves
+  - id: issued-returned
+    title: Returned reopens the bill with Cheque returned on its payment, and Undo puts it back as Paid
+    tier: secondary
+    tickets: [MUT-1424]
+    paths:
+      - src/hosted/components/cheques/ToClearList.tsx
+      - src/hosted/components/bills/BillPaymentRow.tsx
+    steps:
+      - Pay a bill by cheque, then open Expenses › To clear
+      - Press Returned
+      - Open the bill
+      - Press Undo in the toast
+    expect:
+      - The toast reads "Cheque returned · Bill open again" with the amount, with Undo and Open
+      - The bill is open again and its payment reads Reversed with "Cheque returned" and the day
+      - Undo posts undo-return and the bill is Paid again
+  - id: not-a-cheque
+    title: A receipt dropped in the cheque zone is offered as the receipt, never filed as a cheque
+    tier: secondary
+    tickets: [MUT-1424]
+    paths:
+      - src/hosted/components/cheques/ChequeBlock.tsx
+      - src/hosted/components/cheques/chequeForm.ts
+    steps:
+      - Open a bill's Record payment, choose Cheque
+      - Drop a photo with no cheque line on it
+      - Press Use it as the receipt
+    expect:
+      - No cheque line is made; "This looks like a receipt" offers Use it as the receipt
+      - The photo's name shows on the Receipt slot
+  - id: accountant-to-clear-read-only
+    title: An accountant reads Expenses › To clear and its rows carry no Cleared or Returned
+    tier: secondary
+    tickets: [MUT-1424]
+    manual: true
+    paths:
+      - src/hosted/pages/expenses/ToClearPage.tsx
+    steps:
+      - Open a client's books as an accountant and choose Expenses › To clear
+    expect:
+      - The rows show with their due dates and the sum, and no row has a Cleared or Returned action
+  - id: own-cheque-record-as-payment
+    title: The own-cheque card's Record as a payment asks What does it pay?, and a bill opens its Record payment on Cheque with the cheque already read
+    tier: secondary
+    tickets: [MUT-1827]
+    paths:
+      - src/hosted/components/cheques/WhatPaysSheet.tsx
+      - src/hosted/components/cheques/useRecordAsPayment.tsx
+      - src/hosted/components/cheques/chequeHandOver.ts
+      - src/hosted/components/cheques/ChequeBlock.tsx
+      - src/hosted/components/IncomeCaptureDrawer.tsx
+      - src/hosted/components/RecordPaymentDrawer.tsx
+    steps:
+      - Open Add income and choose Cheque
+      - Upload the business's own cheque
+      - Press Record as a payment
+      - Choose the payee's open bill
+      - Press Record payment
+    expect:
+      - The card says "Your own cheque" with Record as a payment beside It's received
+      - What does it pay? lists the payee's open bills, oldest first, and An expense
+      - Record payment opens on Cheque with the cheque line read, not asking for the photo again
+      - POST /v1/bill-payments carries method CHEQUE and the cheque with its payee
+  - id: new-account
+    title: A cheque drawn on a bank account the profile does not hold adds that account when the payment is recorded, and the payment names it
+    tier: secondary
+    tickets: [MUT-1827]
+    paths:
+      - src/hosted/components/cheques/useChequeAccount.ts
+      - src/hosted/components/bills/BillPayPane.tsx
+      - src/hosted/components/ExpenseDrawer.tsx
+      - server/src/payment-accounts/rules.ts
+    steps:
+      - Open a bill and choose Record payment
+      - Choose Cheque and upload a photo of a cheque on an unknown bank account
+      - Press Record payment
+    expect:
+      - The From line says "New account" with the bank and last four digits
+      - POST /v1/payment-accounts carries a BANK account with the last four digits and the bank, never the number
+      - POST /v1/bill-payments names that account as paymentAccountId
+  - id: payment-photo
+    title: The bill's payment row shows the cheque photo as a thumbnail
+    tier: secondary
+    tickets: [MUT-1827]
+    paths:
+      - src/hosted/components/cheques/ChequeThumb.tsx
+      - src/hosted/components/bills/BillPaymentRow.tsx
+      - src/hosted/data/chequeQueries.ts
+    steps:
+      - Pay a bill by cheque with a photo
+      - Open the bill
+    expect:
+      - The payment row shows "Cheque 004811" with the photo beside it, opening full size in a new tab
+  - id: details-on-expense
+    title: Add cheque details on an older expense paid by cheque saves the cheque against the expense
+    tier: secondary
+    tickets: [MUT-1827]
+    paths:
+      - src/hosted/components/cheques/ChequeDetailsAdder.tsx
+      - src/hosted/components/ExpenseDrawer.tsx
+      - src/hosted/data/chequeQueries.ts
+    steps:
+      - Open an expense answered Cheque that has no cheque
+      - Press Add cheque details
+      - Type the cheque and press Save
+    expect:
+      - Add cheque details is offered only while the expense has no cheque
+      - POST /v1/cheques carries the expense and its cheque, If-Match the expense's version
+      - Add cheque details is gone after saving
+  - id: bundle-receipt
+    title: Cheques saved as a bundle offer one receipt for all of them
+    tier: secondary
+    tickets: [MUT-1825, MUT-1481]
+    paths:
+      - src/hosted/components/IssueDocumentDrawer.tsx
+      - src/hosted/components/IncomeCaptureDrawer.tsx
+    steps:
+      - Open Add income, pick the client, choose Cheque and upload three photos
+      - Save income and confirm
+      - Press Issue one receipt · 3 cheques in the toast and issue it
+    expect:
+      - The toast offers Issue one receipt · 3 cheques
+      - POST /v1/issued-documents is a RECEIPT with fromEntry kind bundle and no payment line of its own
+  - id: owed-bundle-receipt
+    title: Owed › Record payment with several cheques offers one receipt for all of them
+    tier: secondary
+    tickets: [MUT-1830, MUT-1825, MUT-1481]
+    paths:
+      - src/hosted/components/RecordPaymentDrawer.tsx
+      - src/hosted/components/cheques/bundleReceipt.ts
+    steps:
+      - Open Owed, press Record payment on a client's row, choose Cheque and upload two photos
+      - Press Record payment
+      - Press Issue one receipt · 2 cheques in the toast and issue it
+    expect:
+      - The toast offers Issue one receipt · 2 cheques
+      - POST /v1/issued-documents is a RECEIPT with fromEntry kind bundle
+  - id: statement-bounce-line
+    title: The client statement's bounce line names the cheque and its bank
+    tier: secondary
+    tickets: [MUT-1830, MUT-1825]
+    paths:
+      - src/hosted/components/ledger/LedgerCard.tsx
+      - server/src/statements/cheque-refs.ts
+      - server/src/statements/pdf/model.ts
+    steps:
+      - Open a client whose cheque bounced
+    expect:
+      - The statement shows the line "Cheque bounced 004811 · Bank Leumi"
+  - id: undo-deposit-clear
+    title: Deposited and Cleared each have an Undo in their toast
+    tier: secondary
+    tickets: [MUT-1825]
+    paths:
+      - src/hosted/components/cheques/ToClearList.tsx
+      - src/hosted/components/cheques/toClear.ts
+    steps:
+      - Open Received › To clear and press Deposited, then Undo in the toast
+      - Press Deposited again, then Cleared?, then Undo
+    expect:
+      - Undo posts undo-deposit with the new version and the cheque is back in hand
+      - Undo posts undo-clear with the new version and the cheque is back where it was cleared from
+  - id: other-bank
+    title: A bank outside the Israeli list takes a typed name that goes with the cheque
+    tier: secondary
+    tickets: [MUT-1825]
+    paths:
+      - src/hosted/components/cheques/ChequeLine.tsx
+      - src/hosted/components/cheques/chequeForm.ts
+    steps:
+      - Open Add income, choose Cheque and Type it
+      - Type a bank code that is not on the list and a bank name, then fill the rest and save
+    expect:
+      - A Bank name field opens beside the code
+      - POST /v1/income carries the cheque's bankCode and bankName
+  - id: pays-owed
+    title: The Owed a photo's reading suggests is shown under the cheque and paid by it
+    tier: secondary
+    tickets: [MUT-1825]
+    paths:
+      - src/hosted/components/cheques/ChequePays.tsx
+      - src/hosted/components/IncomeCaptureDrawer.tsx
+    steps:
+      - Open Add income, choose Cheque and upload a photo whose client has an open Owed
+      - Save income and confirm
+    expect:
+      - A Pays line names the Owed with Remove beside it
+      - POST /v1/cheque-bundles carries the client and receivableIds with that Owed
+  - id: review-photo
+    title: An emailed cheque's picture sits beside its fields in the To confirm review
+    tier: secondary
+    tickets: [MUT-1825]
+    paths:
+      - src/hosted/components/cheques/ConfirmChequeDrawer.tsx
+      - src/hosted/data/chequeQueries.ts
+    steps:
+      - Open Received › To clear and press Confirm on the emailed cheque
+    expect:
+      - The review shows the cheque's picture beside its fields
+  - id: owed-bounced
+    title: An Owed raised for a bounced cheque is tagged Cheque bounced with its date
+    tier: secondary
+    tickets: [MUT-1825]
+    paths:
+      - src/hosted/pages/views/ReceivablesList.tsx
+      - src/hosted/components/ledger/LedgerCard.tsx
+    steps:
+      - Open Owed
+    expect:
+      - Only the Owed raised for the bounced cheque carries the tag "Cheque bounced · date"

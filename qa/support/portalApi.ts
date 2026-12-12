@@ -2,6 +2,7 @@ import { storeZip } from './storeZip';
 import fs from 'node:fs';
 import { BooksCheckStub, type BooksCheckSeed } from './booksCheckStub';
 import { IdentityStub, type StubIdentity } from './identityStub';
+import { ChequesStub, type ChequesSeed } from './chequesStub';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { shouldAsk, type ConsentRuleEntry } from '../../server/src/consent/rules';
@@ -36,6 +37,9 @@ export const uid = (kind: number, n: number) => `${kind.toString(16)}${String(n)
 /** Today's calendar date in the stub profiles' zone, as the portal computes it (format/dates.ts todayInZone). */
 export const todayInJerusalem = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+
+/** The date a date field shows and edits (MUT-1807): dd/MM/yyyy in every language; its value on the wire stays YYYY-MM-DD. */
+export const dmy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 
 /** A calendar date `days` after `iso` (negative goes back). */
 export const daysAfter = (iso: string, days: number) => {
@@ -110,7 +114,7 @@ type SettleBatchBody = { customerId: string; currency: string; allocations: { re
 
 export function receivable(
   n: number,
-  r: { customerId: string; projectId?: string | null; gross: string; paid?: string; currency?: Currency; status?: string; origin?: string; dueDate?: string; postingDate?: string; title?: string | null; capturedBy?: string },
+  r: { customerId: string; projectId?: string | null; gross: string; paid?: string; currency?: Currency; status?: string; origin?: string; dueDate?: string; postingDate?: string; title?: string | null; capturedBy?: string; bouncedChequeId?: string },
 ) {
   const paid = r.paid ?? '0.00';
   return {
@@ -136,6 +140,10 @@ export function receivable(
     title: r.title ?? null,
     // MUT-373: only who captured an Owed entry may re-date it; the signed-in QA user, unless a spec says a partner did.
     capturedByUserId: (r.origin ?? 'ADJUSTMENT') === 'ADJUSTMENT' ? (r.capturedBy ?? QA_USER_ID) : null,
+    // MUT-1825: the bounced cheque an Owed was raised for.
+    bouncedChequeId: r.bouncedChequeId ?? null,
+    // MUT-1662: the unpaid rest the person will not collect.
+    writtenOff: null as { amount: string; date: string | null; reason: string | null } | null,
     version: 1,
   };
 }
@@ -167,6 +175,8 @@ export function payment(
     number?: string;
     /** MUT-224: captured by the signed-in user (what the server says for their own Received or settle). */
     mine?: boolean;
+    /** MUT-1830: a REVERSED payment whose cheque bounced; the statement then carries its CHEQUE_BOUNCED reversal line. */
+    bouncedCheque?: { number: string; bankCode: string; bankName?: string | null };
   },
 ) {
   const allocations = p.allocations ?? [];
@@ -191,6 +201,7 @@ export function payment(
     status: p.status ?? 'POSTED',
     reversedAt: p.status === 'REVERSED' ? STAMP : null,
     reversalReason: null as string | null,
+    bouncedCheque: p.bouncedCheque ?? null,
     replacesPaymentId: null,
     replacedByPaymentId: null,
     allocations,
@@ -201,12 +212,12 @@ export function payment(
 }
 export type StubPayment = ReturnType<typeof payment>;
 
-export function attachment(n: number, a: { filename: string; kind?: 'INVOICE' | 'RECEIPT' | 'OTHER'; customerId?: string | null; invoiceNumber?: string | null; ready?: boolean; sizeBytes?: number; scanStatus?: 'PENDING' | 'CLEAN' | 'INFECTED' | 'FAILED' }) {
+export function attachment(n: number, a: { filename: string; kind?: 'INVOICE' | 'RECEIPT' | 'OTHER'; customerId?: string | null; invoiceNumber?: string | null; ready?: boolean; mimeType?: string; sizeBytes?: number; scanStatus?: 'PENDING' | 'CLEAN' | 'INFECTED' | 'FAILED' }) {
   return {
     id: uid(0xe, n),
     kind: a.kind ?? 'INVOICE',
     filename: a.filename,
-    mimeType: 'application/pdf',
+    mimeType: a.mimeType ?? 'application/pdf',
     sizeBytes: a.sizeBytes ?? 48_000,
     status: a.ready === false ? 'PENDING_UPLOAD' : 'READY',
     customerId: a.customerId ?? null,
@@ -530,6 +541,10 @@ export interface FakeApiSeed {
   paymentAccounts?: StubPaymentAccount[];
   /** MUT-1578 (BUSINESS_DETAILS on, ADR-488): `/v1/me` names `business_details`; payment accounts carry the transfer fields and the print mark. */
   businessDetails?: boolean;
+  /** MUT-1415 (CHEQUES on): `/v1/me` names `cheques`; the cheque routes answer (qa/support/chequesStub.ts) with these rows and readings. */
+  cheques?: ChequesSeed;
+  /** MUT-1662: WRITE_OFF is off (`/v1/me` features leaves out `write_off`). Default on, as the server. */
+  writeOffOff?: boolean;
   /** MUT-1615: the second document look is on (`/v1/me` features names `document_look`; the letterhead preview PDF and the signature and stamp images answer). */
   documentLook?: boolean;
   /** MUT-995: the account's payroll feature, so an owned business profile has its Employees section (no employee routes). */
@@ -613,7 +628,7 @@ export interface FakeApiSeed {
   /** MUT-1409 (CLIENT_IDENTITY on): each profile's tax identity as seeded (qa/support/identityStub.ts); {} = on, nothing answered yet. */
   identity?: Record<string, Partial<StubIdentity>>;
   /** MUT-260: vendors already saved on the profile (as earlier expenses would have), with their last category. */
-  vendors?: { name: string; categoryId?: string; currency?: string; vat?: VendorVatStub }[];
+  vendors?: { name: string; categoryId?: string; currency?: string; vat?: VendorVatStub; usual?: { amount: string; currency: string } }[];
   /**
    * MUT-561: each owned profile's accountants (MUT-559), which turns accountant access on (/v1/me carries `clients`).
    * Absent: the server has ACCOUNTANT_ACCESS off, so /v1/me has no `clients` and every …/accountants call answers 404.
@@ -1096,7 +1111,7 @@ export class FakeApi {
   private readonly expenses;
   private readonly expenseMoveChanges;
   /** MUT-254 (A18): vendors as the server saves them, matched on a minimal exact key (case and spacing only). */
-  private readonly vendors: { id: string; name: string; keys: Set<string>; lastCategoryId: string | null; lastCurrency: string | null; lastVat: VendorVatStub | null; lastUsed: number }[] = [];
+  private readonly vendors: { id: string; name: string; keys: Set<string>; lastCategoryId: string | null; lastCurrency: string | null; lastVat: VendorVatStub | null; lastUsed: number; usual?: { amount: string; currency: string } }[] = [];
   private readonly conversions;
   /** MUT-665: live statement links as the server keeps them: one live link per client and currency; the token is the id's. */
   readonly statementLinks: StubStatementLink[] = [];
@@ -1134,6 +1149,8 @@ export class FakeApi {
   readonly booksCheck: BooksCheckStub | null;
   /** MUT-1409: the tax identity routes (CLIENT_IDENTITY on); absent = off, /v1/me names no `client_identity` and the routes answer 404. */
   readonly identity: IdentityStub | null;
+  /** MUT-1415: the cheque routes, present while the seed turns CHEQUES on. */
+  readonly chequesFake: ChequesStub | null;
   /** MUT-260: the receipts library; null = off (404). */
   readonly libraryReceipts: StubLibraryReceipt[] | null;
   /** MUT-561: accountants per profile; null = accountant access off on this server. */
@@ -1200,6 +1217,7 @@ export class FakeApi {
   /** MUT-1472: the profile's payment accounts. */
   private readonly accounts: Required<StubPaymentAccount>[];
   private readonly businessDetails: boolean;
+  private readonly writeOffOff: boolean;
   private readonly documentLook: boolean;
   private readonly payroll: boolean;
   private readonly dueSuggestion: { days: number | null; source: string };
@@ -1208,7 +1226,25 @@ export class FakeApi {
   constructor(seed: FakeApiSeed) {
     this.booksCheck = seed.booksCheck ? new BooksCheckStub(seed.booksCheck) : null;
     this.identity = seed.identity ? new IdentityStub(seed.identity) : null;
+    this.chequesFake = seed.cheques
+      ? new ChequesStub(seed.cheques, {
+          today: seed.today ?? todayInJerusalem(),
+          clientName: (customerId) => (customerId ? (this.customers.find((c) => c.id === customerId)?.name ?? null) : null),
+          addPayment: (p) => {
+            const made = payment(this.serial++, { customerId: p.customerId, amount: p.amount, currency: p.currency as Currency, receivedOn: p.receivedOn, mine: true });
+            this.payments.unshift(made);
+            return made.id;
+          },
+          reverseBillPayment: (id) => this.billsFake.reversePayment(id, 'Cheque returned'),
+          restoreBillPayment: (id) => this.billsFake.restorePayment(id),
+          makeBillOfExpense: (id) => {
+            const found = this.expenses.find((x) => x.id === id);
+            if (found) this.billsFake.makeBill(found, seed.today ?? todayInJerusalem());
+          },
+        })
+      : null;
     this.businessDetails = seed.businessDetails === true;
+    this.writeOffOff = seed.writeOffOff === true;
     this.documentLook = seed.documentLook === true;
     this.payroll = seed.payroll === true;
     this.dueSuggestion = seed.dueSuggestion ?? { days: null, source: 'NONE' };
@@ -1278,6 +1314,8 @@ export class FakeApi {
     this.accounts = (seed.paymentAccounts ?? []).map((a) => ({ bankCode: null, isDefault: false, archived: false, onDocuments: false, bankName: null, branchCode: null, accountNumber: null, holderName: null, iban: null, ...a }));
     this.billsFake = new FakeBills(seed.bills ?? [], {
       today: this.today,
+      chequeIssued: (cheque, paid) => this.chequesFake?.recordIssued(cheque, paid),
+      chequeOf: (billPaymentId) => this.chequesFake?.chequeOfBillPayment(billPaymentId) ?? null,
       postExpense: (x) => {
         const made = { ...expense(this.serial++, { amount: x.amount, currency: x.currency as Currency, occurredOn: x.occurredOn, vendor: x.vendor, title: x.title, categoryId: x.categoryId }), id: this.nextId(0x9), postedBy: { billId: x.billId, billPaymentId: x.billPaymentId } } as StubExpense;
         this.expenses.unshift(made);
@@ -1333,7 +1371,11 @@ export class FakeApi {
     this.due = { items: [...(seed.documentsDue ?? [])], marked: [] };
     this.invoiceSplit = seed.invoiceSplit ?? null;
     this.shareLinks = seed.shareLinks ? new Map(Object.entries(seed.shareLinks).map(([id, links]) => [id, [...links]])) : null;
-    for (const v of seed.vendors ?? []) this.linkVendor(v.name, v.categoryId ?? null, { currency: v.currency, vat: v.vat ?? null });
+    for (const v of seed.vendors ?? []) {
+      this.linkVendor(v.name, v.categoryId ?? null, { currency: v.currency, vat: v.vat ?? null });
+      // MUT-1031: a vendor's usual amount, as GET /v1/vendors reports it when stable.
+      if (v.usual) this.vendors.find((x) => x.name === v.name.trim())!.usual = v.usual;
+    }
   }
 
   /** MUT-175: GET /v1/summaries/activity for the named profile (defaults: this month, by day). */
@@ -1513,7 +1555,7 @@ export class FakeApi {
     return {
       ...body,
       // MUT-577: seeding accountants also gives this person the operator's accountant_access feature
-      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.documentFeatures?.send ? ['document_send'] : []), ...(this.documentFeatures?.actions ? ['document_actions'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.businessDetails ? ['business_details'] : []), ...(this.documentLook ? ['document_look'] : []), ...(this.payroll ? ['payroll'] : [])] },
+      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.documentFeatures?.send ? ['document_send'] : []), ...(this.documentFeatures?.actions ? ['document_actions'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.businessDetails ? ['business_details'] : []), ...(this.chequesFake ? ['cheques'] : []), ...(this.documentLook ? ['document_look'] : []), ...(this.payroll ? ['payroll'] : []), ...(this.writeOffOff ? [] : ['write_off'])] },
       // MUT-1464: present only while the desk is on
       ...(this.support ? { supportUnread: this.support.threads.some((t) => t.unread) } : {}),
       // MUT-559: present only while the server has accountant access on (the portal's gate, MUT-561 D8)
@@ -2238,11 +2280,17 @@ export class FakeApi {
       );
     }
     if (resource === 'payments' && id) return this.paymentAnswer(e, id, sub);
+    // MUT-1415: cheques (qa/support/chequesStub.ts).
+    if (this.chequesFake && (resource === 'cheques' || resource === 'cheque-bundles')) {
+      const answered = this.chequesFake.answer(method, path, query, e.body, e.headers['if-match']);
+      if (answered) return answered;
+    }
     if (resource === 'income' && method === 'POST') return this.income(e.body ?? {});
     if (resource === 'income' && method === 'PATCH' && id) return this.redateIncome(e, id);
     if (resource === 'attachments' && method === 'GET') {
       if (!id) return page(this.attachments.filter((a) => (!q('kind') || a.kind === q('kind')) && (!q('customerId') || a.customerId === q('customerId'))));
       const found = this.attachments.find((a) => a.id === id);
+      if (!found && id && sub === 'download' && this.chequesFake?.hasImage(id)) return json({ url: `${STORAGE}/cheque.jpg`, expiresAt: '2026-10-15T12:15:00Z', filename: 'cheque.jpg', mimeType: 'image/jpeg' });
       if (found && sub === 'download') return json({ url: `${STORAGE}/${encodeURIComponent(found.filename)}`, expiresAt: '2026-10-15T12:15:00Z', filename: found.filename, mimeType: found.mimeType });
       return notFound();
     }
@@ -2385,6 +2433,10 @@ export class FakeApi {
     return [
       ...this.receivables.filter((r) => r.customerId === customerId && r.currency === currency).map((r) => ({ id: r.id, date: r.postingDate as string, projectId: r.projectId as string | null, debit: toMinor(r.gross), credit: 0, line: { kind: 'CHARGE' as const, receivableId: r.id, number: (r as { number?: string }).number ?? null, outstanding: r.outstanding, origin: { type: 'ADJUSTMENT', title: r.title ?? null } } })),
       ...this.payments.filter((p) => p.customerId === customerId && p.currency === currency && p.status === 'POSTED').map((p) => ({ id: p.id, date: p.receivedOn as string, projectId: null as string | null, debit: 0, credit: toMinor(p.amount), line: { kind: 'PAYMENT' as const, paymentId: p.id, number: p.number, method: p.method, reference: (p as { reference?: string | null }).reference ?? null } })),
+      ...this.payments.filter((p) => p.customerId === customerId && p.currency === currency && p.status === 'REVERSED' && p.bouncedCheque).flatMap((p) => [
+        { id: p.id, date: p.receivedOn as string, projectId: null as string | null, debit: 0, credit: toMinor(p.amount), line: { kind: 'PAYMENT' as const, paymentId: p.id, number: p.number, method: p.method, reference: null as string | null } },
+        { id: `${p.id}:reversal`, date: p.receivedOn as string, projectId: null as string | null, debit: toMinor(p.amount), credit: 0, line: { kind: 'PAYMENT_REVERSAL' as const, paymentId: p.id, number: p.number, receiptNumber: null, reason: 'Cheque bounced', reasonCode: 'CHEQUE_BOUNCED', cheque: { bankName: null, ...p.bouncedCheque! } } },
+      ]),
       ...this.issuedLines(customerId),
     ].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : LINE_RANK[a.line.kind as string]! - LINE_RANK[b.line.kind as string]!));
   }
@@ -3367,11 +3419,15 @@ export class FakeApi {
     }
     // MUT-85 / MUT-1025: one payment for several Owed entries of one client.
     if (e.method === 'POST' && id === 'settle' && !sub) return this.settleBatch(e.body as SettleBatchBody);
+    // MUT-1662: the Written off bucket, as the server totals it per currency.
+    if (e.method === 'GET' && id === 'written-off' && !sub) return this.writtenOffBucket();
     const found = this.receivables.find((r) => r.id === id);
     if (!found) return notFound();
     if (e.method === 'GET' && !sub) return json(found);
     if (e.method === 'GET' && sub === 'credits') return json({ receivable: found, credits: this.credits.get(found.id) ?? [] });
     if (e.method === 'POST' && sub === 'credits') return this.credit(found, e.body as { amount: string; reason: string });
+    if (e.method === 'POST' && sub === 'write-off') return this.writeOff(found, e.body as { date?: string; reason?: string });
+    if (e.method === 'POST' && sub === 'undo-write-off') return this.undoWriteOff(found);
     if (e.method === 'POST' && (sub === 'settle' || sub === 'settle-and-issue')) {
       const body = e.body as { amount: string; paidAt: string; method: 'CASH' | 'BANK'; issue?: boolean };
       const paid = toMinor(found.paid) + toMinor(body.amount);
@@ -3443,6 +3499,7 @@ export class FakeApi {
     }
     const made = payment(n, { customerId: b.customerId ?? null, amount: b.amount, currency: b.currency, receivedOn: b.occurredOn, method: b.method, mine: true });
     this.payments.unshift(made);
+    if ((body as { cheque?: Json }).cheque) this.chequesFake?.record((body as { cheque: Json }).cheque, { id: made.id, amount: b.amount, currency: b.currency, customerId: b.customerId ?? null });
     return json({ id: made.id, kind: 'received', amount: b.amount, currency: b.currency, occurredOn: b.occurredOn, customerId: b.customerId ?? null, projectId: null, title: null, notes: b.notes ?? null, dueDate: null, status: 'unallocated' }, 201);
   }
 
@@ -3506,6 +3563,40 @@ export class FakeApi {
   }
 
   /** MUT-453: a credit up to what is left; crediting everything left closes the entry (Cancel). */
+  /** MUT-1662: what the server does: the unpaid rest leaves Owed (status PAID, outstanding 0) and is kept as `writtenOff`. */
+  private writeOff(found: StubReceivable, body: { date?: string; reason?: string }) {
+    if (toMinor(found.outstanding) === 0) return json({ error: { code: 'CONFLICT', message: 'Nothing is outstanding', details: { reason: 'NOTHING_OUTSTANDING' } } }, 409);
+    found.writtenOff = { amount: found.outstanding, date: body.date ?? todayInJerusalem(), reason: body.reason ?? null };
+    found.outstanding = '0.00';
+    found.status = 'PAID';
+    found.version += 1;
+    return json({ receivable: found, taxInvoice: null }, 200);
+  }
+
+  private undoWriteOff(found: StubReceivable) {
+    if (!found.writtenOff) return json({ error: { code: 'CONFLICT', message: 'Nothing is written off', details: { reason: 'NOT_WRITTEN_OFF' } } }, 409);
+    const reopened = found.writtenOff.amount;
+    found.outstanding = reopened;
+    found.writtenOff = null;
+    found.status = 'DUE';
+    found.version += 1;
+    return json({ receivable: found, reopened }, 200);
+  }
+
+  private writtenOffBucket() {
+    const rows = this.receivables.filter((r) => r.writtenOff);
+    const byCurrency = new Map<string, { minor: number; count: number }>();
+    for (const r of rows) {
+      const t = byCurrency.get(r.currency) ?? { minor: 0, count: 0 };
+      byCurrency.set(r.currency, { minor: t.minor + toMinor(r.writtenOff!.amount), count: t.count + 1 });
+    }
+    return json({
+      currencies: [...byCurrency].map(([currency, t]) => ({ currency, totalMinor: String(t.minor), total: toDecimal(t.minor), count: t.count, categories: [] })),
+      items: rows.map((r) => ({ id: r.id, number: `CHG-${r.id.slice(-4)}`, customerId: r.customerId, amount: r.writtenOff!.amount, currency: r.currency, date: r.writtenOff!.date, reason: r.writtenOff!.reason, taxInvoiceNumber: null, version: r.version })),
+      nextCursor: null,
+    });
+  }
+
   private credit(found: StubReceivable, body: { amount: string; reason: string }) {
     if (toMinor(found.outstanding) === 0) return json({ error: { code: 'VALIDATION_FAILED', message: 'Nothing is outstanding', details: { reason: 'RECEIVABLE_NOT_OPEN' } } }, 422);
     if (toMinor(body.amount) > toMinor(found.outstanding)) {
@@ -3575,14 +3666,21 @@ export class FakeApi {
     return { vendorId: vendor.id, currency: vendor.lastCurrency, vat: firm ? vendor.lastVat : null, categoryId: vendor.lastCategoryId };
   }
 
-  /** GET /v1/vendors: names containing the query (no fuzzy matching here), else the most recently used. */
+  /**
+   * GET /v1/vendors: names containing the query (no fuzzy matching here), else the most recently used. MUT-1031: with `on`,
+   * `amountMinor` or `currency` the answer says `ranking: context` (the order stays the recent one here) and each vendor
+   * carries its suggested category and usual amount; `limit` is honoured.
+   */
   private vendorAnswer(e: Logged) {
     const q = (e.query.get('q') ?? '').trim().toLowerCase();
+    const limit = Number(e.query.get('limit') ?? '50');
+    const ranked = ['on', 'amountMinor', 'currency'].some((k) => e.query.has(k));
     const items = this.vendors
       .filter((v) => !q || v.name.toLowerCase().includes(q))
       .sort((a, b) => b.lastUsed - a.lastUsed)
-      .map((v) => ({ id: v.id, name: v.name, matchedName: v.name, exact: v.keys.has(q.replace(/\s+/g, ' ')), registrationNo: null, phone: null, email: null, lastCategoryId: v.lastCategoryId, lastCurrency: v.lastCurrency, lastVat: v.lastVat }));
-    return json({ items });
+      .slice(0, limit)
+      .map((v) => ({ id: v.id, name: v.name, matchedName: v.name, exact: v.keys.has(q.replace(/\s+/g, ' ')), registrationNo: null, phone: null, email: null, lastCategoryId: v.lastCategoryId, lastCurrency: v.lastCurrency, lastVat: v.lastVat, suggestedCategoryId: v.lastCategoryId, usualAmount: v.usual ? { amount: v.usual.amount, amountMinor: v.usual.amount.replace('.', ''), currency: v.usual.currency } : null }));
+    return json({ items, ranking: ranked ? 'context' : 'recent' });
   }
 
   private paymentAccountAnswer(e: Logged, id?: string) {
@@ -3685,6 +3783,8 @@ export class FakeApi {
         stampAllocationNumber(made);
         made.vendorId = this.linkVendor(made.vendor, made.categoryId, { currency: made.currency, vat: vatIn });
         this.expenses.unshift(made);
+        // MUT-1424: an expense paid by cheque carries its cheque (the cheque's amount is the expense's).
+        if (b.cheque) this.chequesFake?.recordIssued(b.cheque as Json, { amount: made.amount, currency: made.currency, vendor: made.vendor ?? null, expenseId: made.id });
         return json(listed(made), 201);
       }
       return undefined;
@@ -3702,7 +3802,7 @@ export class FakeApi {
       return this.expenseMoveAnswer(found, e.headers['x-mutaba3a-profile'], b.profileId, b.expectedVersion);
     }
     if (!sub) {
-      if (e.method === 'GET') return json(found);
+      if (e.method === 'GET') return json((found as { paidWith?: string }).paidWith === 'CHEQUE' ? { ...found, cheque: this.chequesFake?.chequeOfExpense(found.id) ?? null } : found);
       if (e.method === 'PATCH') {
         if (e.headers['if-match'] !== String(found.version)) return conflict('VERSION_MISMATCH');
         // MUT-302 (D4): vat absent keeps the treatment and rate (re-split on a new amount); null clears; an object sets it.

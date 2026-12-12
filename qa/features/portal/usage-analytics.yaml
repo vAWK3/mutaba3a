@@ -30,8 +30,8 @@ features:
       - Home shows the "Share usage counts?" drawer with four included and four never-included items and two buttons of the same weight, "Share" and "Don't share"
       - Not a single request goes to PostHog
   - id: decline-final
-    title: Declining sends nothing and is not asked again, and an answer from the phone is not asked either
-    tickets: [MUT-1115]
+    title: Declining sends nothing and is not asked again for 90 days (MUT-778), and an answer from the phone is not asked either
+    tickets: [MUT-1115, MUT-778]
     paths:
       - src/hosted/analytics/portalAnalytics.ts
       - src/hosted/consent/**
@@ -95,14 +95,15 @@ features:
       - One analytics_opted_out is sent and the switch reads off
       - Nothing more is sent after the reload, the drawer does not come back, and no PostHog key is left in storage
   - id: sign-out-resets
-    title: Signing out sends nothing and keeps an accepted choice and the random ID for the next sign-in (ADR-301)
+    title: Signing out sends nothing, drops the random ID and keeps an accepted choice for the next sign-in (MUT-778)
+    tickets: [MUT-778]
     paths:
       - src/hosted/session/endSession.ts
     steps:
       - With sharing on, sign out from You › Account
       - Sign in again
     expect:
-      - Nothing is sent at sign-out, and the accepted choice and ID stay on the browser
+      - Nothing is sent at sign-out, no PostHog key is left in storage, and the accepted choice stays on the browser
       - After signing in again the drawer does not ask, and the portal is counted as opened
   - id: other-tab-silenced
     title: Turning sharing off in one tab silences another open tab (MUT-155 review F1)

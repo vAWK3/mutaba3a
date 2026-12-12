@@ -4,6 +4,7 @@ import { NotForInvoiceAction } from '../../components/NotForInvoiceAction';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Button } from '../../../components/ui/Button';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
+import { Badge } from '../../../components/ui/Badge';
 import { useLanguage } from '../../../lib/i18n/core';
 import type { Currency, Customer, HostedProfile, Project, Receivable } from '../../api/client';
 import { ClientFilter, CurrencyFilter, DateFilter, FilterBar, MatterFilter } from '../../components/FilterControls';
@@ -22,6 +23,8 @@ import { issuesElsewhere, issuingEligible, useIssuer, useIssuingSetup } from '..
 import { useCustomerDirectory, useProjectDirectory, useReceivables } from '../../data/queries';
 import { DecimalAmount, formatDecimal } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
+import { OfficeWroteMark } from '../../components/OfficeWroteMark';
+import { writerOf, type OfficeWriterOf } from '../client-books/clientBookWriteRules';
 import { useMe, useProfile, useWriteGate } from '../../session/me';
 import { nextStepForOwed } from './incomeViews';
 import { NoMatch, ShowMore, StatusBadge } from './shared';
@@ -37,6 +40,8 @@ import type { Language } from '../../../lib/i18n/types';
 
 interface ReceivableRow {
   id: string;
+  /** MUT-1777: the accountant's office wrote or amended it. */
+  writer: OfficeWriterOf | null;
   client: string;
   matter: string;
   /** MUT-224: the entry's own date (postingDate), so a re-dated entry visibly moves. */
@@ -55,6 +60,8 @@ interface ReceivableRow {
   issuable: boolean;
   customerId: string;
   title: string | null;
+  /** MUT-1825: the day this Owed was raised for a bounced cheque (its tag "Cheque bounced · date"); null on every other. */
+  bouncedOn: string | null;
   /** MUT-660: marked not for invoice, and the version a mark sends (If-Match). */
   notForInvoice: boolean;
   version: number;
@@ -67,6 +74,7 @@ const grossOf = (r: ReceivableRow) => r.gross;
 function shape(items: Receivable[], customers: Map<string, Customer>, projects: Map<string, Project>, language: Language, profile: HostedProfile, userId: string, writable: boolean): ReceivableRow[] {
   return items.map((r) => ({
     id: r.id,
+    writer: writerOf({ createdBy: r.createdBy, createdByUserId: r.capturedByUserId }, userId),
     client: customers.get(r.customerId)?.name ?? '—',
     matter: (r.projectId ? projects.get(r.projectId)?.name : undefined) ?? '—',
     date: formatDay(r.postingDate, language),
@@ -76,7 +84,7 @@ function shape(items: Receivable[], customers: Map<string, Customer>, projects: 
     paid: r.paid,
     outstanding: r.outstanding,
     // MUT-453: credited in full with nothing paid reads Cancelled, not Paid.
-    status: isCancelledOwed(r) ? 'CANCELLED' : r.status,
+    status: r.writtenOff ? 'WRITTEN_OFF' : isCancelledOwed(r) ? 'CANCELLED' : r.status,
     settleable: isSettleable(r),
     // MUT-453: opens to change its date, to correct it, or to show its payments and credits.
     redatable: canOpenOwed(profile, r, userId, writable),
@@ -85,6 +93,7 @@ function shape(items: Receivable[], customers: Map<string, Customer>, projects: 
     issuable: r.origin === 'ADJUSTMENT' && r.currency === 'ILS' && r.paid === '0.00' && r.credited === '0.00',
     customerId: r.customerId,
     title: r.title,
+    bouncedOn: r.bouncedChequeId ? formatDay(r.postingDate, language) : null,
     notForInvoice: r.notForInvoice,
     version: r.version,
     madeIn: r.madeIn,
@@ -212,6 +221,20 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
           <>
             {r.matter}
             <MadeInCaption madeIn={r.madeIn} />
+            {r.bouncedOn && (
+              <>
+                {' '}
+                <Badge variant="overdue" size="sm" data-testid="owed-bounced">
+                  {t('hosted.cheques.fromBounce', { date: r.bouncedOn })}
+                </Badge>
+              </>
+            )}
+            {r.writer && (
+              <>
+                {' '}
+                <OfficeWroteMark writer={r.writer} />
+              </>
+            )}
           </>
         ),
       },
