@@ -1,6 +1,8 @@
 # MUT-1027 UX: suggestions that learn (vendor, category, amount)
 
-ux-architect (epic-ops), 2026-12-12. Read with `research.md` and ADR-525. Wireframes: `wireframes.html` (this folder): three alternatives, phone, iPad and portal, ar/en, light/dark, personal/business, every state below.
+ux-architect (epic-ops), 2026-12-12. Read with `research.md` and ADR-525.
+
+**Basel's pick (2026-12-12, ~08:04): "for the wireframe A on web and B on mobile".** Portal drawer = A (chips); phone Details sheet, Recent edit sheet and iPad = B (ghost). Section 9 refines the hybrid and **supersedes sections 3-5 and 7 wherever they differ**; sections 1-2, 6 and 8 still hold. The wireframe opens on the chosen design ("View: Chosen"); "What Basel saw" keeps the original A/B/C switch. Wireframes: `wireframes.html` (this folder): three alternatives, phone, iPad and portal, ar/en, light/dark, personal/business, every state below.
 
 Basel's v1 calls are fixed and not reopened here: logging only; Capture keypad unchanged; suggestions only in the Details sheet ("Anything to add?"), the phone expense edit sheet and the portal Add expense drawer; one tap to accept; nothing saved automatically; a field the person set is never changed; per-profile; every plan; no LLM; minimal copy, no explainer hints; icons only from our set.
 
@@ -146,3 +148,116 @@ Existing strings reused unchanged: `vendor`, `category`, `vendorNone`, `vendorSe
 - Existing "from this vendor" lines (`recordFill`/`VendorFilled` hints on the portal) stay exactly as today; this epic adds no source note (Basel 2026-12-06: source notes go behind an icon, and none is needed here).
 - `vendor_source` classification needs the picker to report whether the query was empty at pick time.
 - Placeholders: none. No illustration, icon or motion asset is needed; the moments pass may still decide on haptics (A: selection click on accept, a light tick on undo).
+
+## 9. Refinement (after Basel's pick)
+
+### 9.1 The chosen design
+
+| Surface | Pattern | At rest, Vendor empty | One tap | Undo |
+|---|---|---|---|---|
+| Phone Details sheet (offer), iPad form sheet | **B ghost** | the top-ranked vendor as a dashed ghost in the Vendor row, where «لا شيء» sits today | tap the ghost: vendor + empty, untouched category, currency, VAT (Business) | tap the Vendor row: the picker opens with «بلا مورّد» first, then the other ranked vendors (the accepted one left out). «بلا مورّد» clears the vendor **and exactly what the accept filled**; picking another vendor replaces those fills |
+| Phone Recent edit sheet | **B ghost** | ghost in the Vendor field, only when the saved expense has no vendor | vendor + category if empty; never amount, currency, VAT | same as above |
+| Phone, vendor set + category empty | **B ghost** | the vendor's category as a ghost in the Category row | fills the category | Category row › picker, as today |
+| Portal Record expense drawer | **A chips** | up to 3 chips under the empty Vendor input; usual amount (stable only) on a chip while Amount is empty | vendor + empty, untouched category, currency, VAT (Business), amount | click the lit chip: everything that click filled goes back |
+| Portal, vendor set + category empty | **A chip** | one chip under Category with the vendor's category | fills the category | change the select, as today |
+
+Rest of the row (phone) and the input (portal) behave as today, except their list with nothing typed is ranked.
+
+### 9.2 Telling the ghost from a set value (phone)
+
+| | Set value | Ghost |
+|---|---|---|
+| Look | plain text, `ink2`, no outline (today's value style) | pill with a 1.5 pt **dashed** `primary` outline, `primaryHover` (accent-text) ink, no fill; press: `lavender` fill |
+| Words | the vendor's name | the vendor's name only (no "Suggested", no "?") |
+| VoiceOver | row: "المورّد، Aroma" / "Vendor, Aroma" | row: "المورّد، لا شيء" / "Vendor, None" (the truth: nothing is set); then the ghost as its own button: "استخدم «Aroma»" / "Use “Aroma”" (the existing `vendorUseTyped` wording, so no new phrasing to review) |
+| Saves? | yes | no: a ghost never saves. Save with a ghost still showing records no vendor (`vendor_source: none`) |
+| Hit area | the whole row opens the picker | 44 pt tall, the pill plus 8 pt each side; the rest of the row still opens the picker |
+
+### 9.3 /apple-design pass
+
+| # | Surface | Finding | Principle | Resolution |
+|---|---|---|---|---|
+| F1 | phone | A ghost that looks like a value breaks prediction: people may think the vendor is set and skip it | Familiarity (look the same = behave the same); Craft | §9.2: dashed outline + accent ink only on ghosts, VoiceOver says "None" then "Use «…»". A set value never gets an outline |
+| F2 | phone | B's only undo was picker › No vendor, which today clears the vendor but leaves the category and VAT the accept filled | Agency (forgiveness: easy undo, no confirm) | «بلا مورّد» now also clears exactly the accept's fills; the picker opened from an accepted row lists the other ranked vendors right under «بلا مورّد», so a wrong top-1 is fixed in two taps |
+| F3 | phone | The ghost sits 8 pt from the rest of the row, which opens a different thing (the picker): mis-taps | Gesture design (hit padding, hysteresis) | ghost hit area 44 pt tall, +8 pt each side; highlight on touch-down; commit on touch-up; dragging off the pill cancels |
+| F4 | both | Feedback must be on press, not release | Response | ghost: lavender fill on press-down; portal chip: `scale(.97)` on `:active`, 100 ms |
+| F5 | phone | A ghost appearing after the person started reading the sheet is a jump | Response; Simplicity | 800 ms cutoff measured from the sheet's open; the request starts with the sheet's spring. A late answer is dropped; the row stays «لا شيء». Because the ghost replaces the value in place, B never changes the sheet's height |
+| F6 | portal | Chips inserted late push Category, Client and Notes down while the person is typing | Craft (no layout jump); Interruptibility | the same 800 ms rule now applies to portal chips: a late answer fills only the typeahead list, never the inline chips |
+| F7 | portal | Re-ranking chips under the pointer when the amount changes | Interruptibility; Familiarity | while a chip is hovered, focused or pressed, keep the order; re-rank on the next idle frame after leaving the group. Re-rank only while Vendor is empty |
+| F8 | both | Haptic and visual on the same frame; feedback only where it counts | Multimodal (causality, harmony, utility) | phone: one selection-click haptic on accepting a ghost, same frame as the value settling; none on undo or on the ghost appearing. Portal: none. Anything more is the moments pass's call |
+| F9 | both | Fields filled by a tap need a visible "what changed" without words | Feedback (completion); Simplicity | a one-shot lavender fade on each filled row (≈1 s); reduced motion: none, the values themselves are the feedback. No text, no toast (Basel 2026-12-06 source-note rule). Final motion is the moments pass's |
+| F10 | portal | Three chips are three Tab stops before Category | Flexibility (keyboard workflows) | the chip group is one Tab stop (`role="group"`, roving tabindex, ←/→ walk in reading direction, so RTL arrows follow the visual order), Enter/Space accepts; `aria-pressed` on the lit chip |
+| F11 | phone | Largest Dynamic Type: a pill beside the label truncates to nothing | Flexibility (full range of abilities); Typography | the row turns two-line: label, then the ghost on its own line; name cut at 14 characters with an ellipsis; still one 44 pt tap |
+| F12 | both | Mixed-script vendor names (Aroma, مقهى رُكب) inside an RTL row | Craft; Arabic first | each name in a bidi isolate; the ghost sits on the value side (left in RTL); amounts in Plex Mono with LRI/PDI isolates |
+| F13 | iPad | The form sheet is 560 pt; more room could tempt a chip row | Familiarity (same thing, same place) | iPad = the phone's B exactly; no extra chips |
+| F14 | both | Long names | Craft | phone ghost 14 characters + ellipsis (ShortcutChip rule); portal chip 180 px + ellipsis, full name in its `title` and accessible name |
+
+Reduced transparency/contrast: no translucent surfaces are added. Dark mode: ghost outline `primary` dark (#BCA9F7) on `surface` dark passes 3:1 for a non-text boundary; ink `primaryHover` dark (#C8B7FF) passes AA as text.
+
+### 9.4 What changed from what Basel saw (to show him once, together)
+
+1. **Phone undo is stronger.** «بلا مورّد» in the picker now clears the vendor and also the category, currency or VAT that the ghost tap filled (today it clears only the vendor). Fields the person set are never touched.
+2. **Phone picker after an accept** lists the other ranked vendors right under «بلا مورّد», leaving out the one already accepted, so swapping a wrong top pick is two taps.
+3. **Ghost hit area** grows to 44 pt tall and 8 pt each side (same look, bigger target).
+4. **VoiceOver for the ghost**: the row reads "Vendor, None" and the ghost is a separate button, "Use “Aroma”" («استخدم «Aroma»»), reusing an existing string.
+5. **Portal chips also follow the 800 ms rule**: if the ranking is late, no chips appear (the typeahead list still ranks). Before, only a failure hid them.
+6. **Portal chips don't reorder under the pointer**; they re-rank only once the pointer and focus leave them.
+7. **Portal chip names cut at 180 px** with the full name on hover.
+8. **Saving with a ghost still showing records no vendor** (stated explicitly; it was implicit).
+
+Nothing in the visible copy changed; no new visible strings.
+
+### 9.5 State inventory (hybrid), ready for acceptance criteria
+
+**MUT-1030 (phone: Details sheet, Recent edit sheet, iPad form sheet), pattern B:**
+1. Ranked: Vendor empty, profile with 8+ vendor-linked expenses, ranking answers within 800 ms → the Vendor row shows the top vendor as a dashed ghost; nothing else in the sheet changes and its height is unchanged.
+2. Cold start: under 8 vendor-linked expenses → the ghost is the most recent vendor; same look, no label.
+3. Accept: tap the ghost → vendor set; category, currency and VAT (Business only) fill only where empty and not set by the person; a category picked on Capture's chip is kept; one selection haptic; `suggestion_accepted {place, rank: 1, field: vendor}`.
+4. Picker: tapping the row outside the ghost opens the vendor picker with nothing typed, ranked: «بلا مورّد» first, then vendors in rank order (the accepted vendor left out after an accept). Picking one with nothing typed counts as a suggestion with its rank.
+5. Undo: «بلا مورّد» clears the vendor and exactly the fields the accept filled.
+6. Vendor set, category empty (typed vendor, or an edit with a vendor and no category) → the vendor's category as a ghost in the Category row; tap fills it; `field: category`. An archived category offers nothing.
+7. Edit sheet: ghost only when the saved expense has no vendor; accept fills vendor and empty category only; never amount, currency or VAT.
+8. Slow/failed (> 800 ms from the sheet opening) or offline → no ghost, now or later; the picker shows today's (cached) recent list.
+9. Not shown: income, Unsorted target, vendor already set.
+10. Large text → the ghost moves under the label on its own line, 14-character ellipsis, still a 44 pt target. RTL: ghost on the value side, names bidi-isolated.
+11. VoiceOver: row "Vendor, None"; ghost button "Use “{name}”" / «استخدم «{name}»».
+12. Saving with a ghost still showing records no vendor (`vendor_source: none`).
+13. Events: `suggestion_shown {place: details_sheet|expense_form, count: 1, mode}` when the ghost appears; if no ghost appeared, `count: N` when the picker opens with nothing typed; at most once per sheet opening.
+
+**MUT-1031 (portal: Record expense drawer, signed in and signed out), pattern A:**
+1. Ranked: Vendor empty, answer within 800 ms of the drawer opening → up to 3 chips under the Vendor input, in rank order; a chip shows the vendor's usual amount (mono, currency first) only while Amount is empty and the amount is stable.
+2. Cold start: the three most recent vendors, same look.
+3. Accept: click a chip → vendor set; category, currency, VAT (Business) and amount fill only where empty and untouched; the chip lights (`aria-pressed`); `suggestion_accepted {place: expense_drawer, rank, field: vendor}`.
+4. Undo: click the lit chip → the vendor and exactly what that click filled go back to empty.
+5. Typeahead: focusing the input opens the ranked list (name, category line, usual amount); typing switches to fuzzy search over all vendors; chips hide while the list is open or once a vendor is typed.
+6. Vendor set, category empty → one chip under Category with the vendor's category; `field: category`.
+7. Slow/failed → no chips, now or later; the list is today's.
+8. Chips never reorder while hovered, focused or pressed.
+9. Keyboard: the chip group is one Tab stop; arrows walk it in reading direction; Enter/Space accepts.
+10. Long names cut at 180 px with the full name as title and accessible name. ar/en/he, RTL in ar and he.
+11. Events: `suggestion_shown {place: expense_drawer, count: chips shown (1-3), mode}` when chips appear; if none appeared, `count: N` when the list opens with nothing typed; at most once per drawer opening.
+
+### 9.6 Copy deck (hybrid)
+
+No new visible strings. Accessibility labels only:
+
+| Use | Key | ar | en | he |
+|---|---|---|---|---|
+| phone ghost (vendor or category) | existing `vendorUseTyped` | استخدم «{name}» | Use “{name}” | — (phone is ar/en) |
+| phone row with a ghost | existing row semantics | المورّد، لا شيء | Vendor, None | — |
+| portal chip | `hosted.expenses.drawer.vendorChip` | {name} | {name} | {name} |
+| portal chip with amount | `hosted.expenses.drawer.vendorChipAmount` | {name}، {amount} | {name}, {amount} | {name}, {amount} |
+| portal chip group | existing `hosted.expenses.drawer.vendor` | المورّد | Vendor | ספק |
+| portal lit chip | `aria-pressed="true"` (no string) | — | — | — |
+
+The phone needs no new ARB key. Arabic still goes through `arabic-copy-pass` (only the reused label).
+
+### 9.7 Analytics (hybrid)
+
+- `suggestion_shown`: once per form opening per place. Phone: `count: 1` when the ghost appears (the person sees one candidate). If no ghost appeared and the person opens the picker with nothing typed, `count` = rows shown. Portal: `count` = chips shown (1-3), or list rows if no chips appeared. `mode: ranked|recent`.
+- `suggestion_accepted`: one per tap; `rank` = position in the ranked list (ghost = 1; a picker row keeps its original rank even when the accepted vendor is left out of the list); `field: vendor|category` (`amount` reserved, never sent in v1).
+- `expense_recorded.vendor_source`: `suggestion` = ghost, chip, or a list row picked with nothing typed; `picked` = list row after typing; `typed` = typed text used as is; `none` = no vendor (including a ghost left untapped).
+
+## 10. Moments pass (2026-12-12)
+
+No Claude Design assets: an everyday, minimal-tier moment (MUT-350) with no first run, no visible wait and no store surface. The fill feedback reuses the existing `motion-autofill` moment (MUT-775: `AutofillUnderline` on the phone, `.hp-autofill-scope[data-autofill]` on the portal) instead of the lavender fade in §9; lavender stays the ghost's press fill and the lit chip. Phone: one `HapticFeedback.selectionClick()` on the ghost accept, on the commit frame; nothing on appear or undo. Portal: no haptics; chip fade and press use `--duration-fade`, `--duration-press`, `--press-scale`, `--ease-spring`. Exact specs are in the MUT-1030 and MUT-1031 comments.
