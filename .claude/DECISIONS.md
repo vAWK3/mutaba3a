@@ -9902,3 +9902,38 @@ The portal reads `canWrite` on the client rows and, when it is published, shows 
 
 ### ADR-512 addendum (MUT-1777, 2026-12-12): income and customers in a client's book
 The book reuses the income drawers through a synthetic `HostedProfile` (`clientBookProfile`, access from `canWrite`) rather than a parallel set of forms. Receivables and payments now carry the office `createdBy` (API 1.395.0-mut1777) so the owner's lists show the mark. OPEN: the ticket's «closed month refuses income, Reopen» conflicts with ADR-099 D11 (income is never locked); not built, Basel decides (Epic Inbox `mut-1777-1212073446`: A keep D11, B lock income in closed months).
+
+## ADR-525: Vendor suggestions rank a profile's own vendors by recency-weighted frequency, weekday, hour and amount closeness; a pick fills only empty fields (MUT-1027, MUT-1028, MUT-1029), 2026-12-12
+
+**Status:** Accepted (MUT-1028, 2026-12-12). The replay on the synthetic set (`.claude/designs/mut-1027/replay.md`) kept every constant in §3-§4: tau 45, w_wd = w_h = w_a = 1, cold start 8, window 365 days (best grid row beat the defaults by 0.4 points top-3, under the 2-point rule); D top-3 82.8% against A's 55.8%. Rules added by the build: a row's age is clamped at 0 (a back-dated or future entry never gives a row more than weight 1; rows dated after the entry date still count); a vendor whose rows all fall outside the window is not a candidate in the context ranking (the recent list still has it); `usualAmount` ignores zero amounts; the grid never changes the cold-start threshold. Number picked above other open plan branches (ADR-518..520 are taken there); renumber at merge if taken. Extends ADR-183 §5 and ADR-239; Basel's product calls are in memory "Suggestion engine MUT-1027" (2026-12-02). Plan: `.claude/designs/mut-1027/`.
+
+**Context.** With nothing typed, `GET /v1/vendors` returns the most recently used vendors (ADR-183 §5), so a vendor logged every weekday at 8 sits under yesterday evening's one-off and people search for it again. Basel (2026-12-02): per-profile learning only, our own algorithm, no LLM, every plan, suggest with one tap, never change a field the person set.
+
+**Decision.**
+1. **Where it runs.** One pure ranker, `server/src/vendors/ranking.ts` (`rankVendors(history, context, now, options)`), used by both stores (`repositories/prisma.ts` and `repositories/memory.ts`), so signed-out local mode ranks exactly like the API. No new table and no stored counters in v1: history is read per request.
+2. **History.** The profile's live expenses (`deletedAt` null) linked to a vendor, with `occurredOn` in the last **365 days**, capped at the **2,000** most recently created (index `[organizationId, createdAt desc, id desc]` exists). Each row gives `vendorId, occurredOn, occurredTime, createdAt, amountMinor, currency, categoryId`. The hour of a row is `occurredTime` when present, else the hour of `createdAt` in the profile's timezone when that local date equals `occurredOn`; otherwise the row has no hour.
+3. **Score** for each vendor v in history (all logarithms natural):
+   - `base(v) = Σ exp(−ageDays / τ)` over v's rows, `ageDays` from `occurredOn` to the entry date, **τ = 45**.
+   - Weekday lift: `Lwd = ((n_v,wd + 1) / (n_v + 7)) / ((N_wd + 1) / (N + 7))` for the entry date's weekday (profile timezone), where n counts v's rows and N all rows.
+   - Hour lift, **only when the entry date is today** in the profile's timezone: 8 buckets of 3 hours, the current bucket b, `Lh = ((n_v,b + 1) / (n_v,h + 8)) / ((N_b + 1) / (N_h + 8))` over rows that have an hour.
+   - Amount term, only when the request carries an amount and currency and v has at least 2 rows in that currency: `A = max(0.2, exp(−|ln(amount / median_v)| / 0.35))`, median over v's rows in that currency; v with no rows in that currency gets `A = 0.5`; otherwise `A = 1`.
+   - Lifts are clamped to [0.25, 4]. `score(v) = ln base(v) + w_wd·ln Lwd + w_h·ln Lh + w_a·ln A`, defaults **w_wd = w_h = w_a = 1**.
+   - Order: score desc, then `lastUsedAt` desc, then id.
+4. **Cold start.** A profile with fewer than **8** vendor-linked rows in the window gets today's list unchanged (most recently used). The response says which (`ranking: "context" | "recent"`); clients must not show it differently.
+5. **Typed text.** Matching is unchanged (exact, then name score, ADR-183 §5); when context is sent, the context score replaces `lastUsedAt` as the tiebreak. Fuzzy matching reads every name of the profile (MUT-869, §8), not only the recent 50.
+6. **What a suggested vendor carries.** `suggestedCategoryId`: the category used in at least 2 of the vendor's last 3 rows, else `lastCategoryId` (YNAB's 2-of-3, so one correction does not hijack it), and null when that category is archived. `lastCurrency` and `lastVat` as today (VAT null off firms, ADR-239). `usualAmount` `{amountMinor, currency}`: among the vendor's last 5 rows in the requested currency (else its `lastCurrency`), when at least 3 lie within ±5% of their median, the median of those rows; otherwise null.
+7. **Filling stays ADR-239's rule.** A pick fills only fields nobody set and nothing read; currency only while no amount is typed; VAT only on a firm; never in an edit drawer except the vendor itself and an empty category (phone edit sheet today). `usualAmount` fills only an empty amount, only on create. Nothing saves without the person.
+8. **MUT-869 without an extension.** Fuzzy scoring loads the profile's name keys (`id, vendorId, nameKey`, up to 5,000, most recently used vendors first) and scores them in JS as today; no `pg_trgm`, no migration, identical in the memory store. A profile over 5,000 names keeps prefix/contains for the rest (debt ticket if one appears).
+9. **API (additive, contract minor bump).** `GET /v1/vendors` gains optional `on` (YYYY-MM-DD), `amountMinor` (integer string) and `currency`; each item gains `suggestedCategoryId` and `usualAmount`; the list gains `ranking`. Old clients are unaffected. Hour is derived on the server from the profile's clock; clients never send an hour.
+10. **Telemetry.** New events `suggestion_shown {place, count, mode}` and `suggestion_accepted {place, rank, field}`, and `expense_recorded.vendor_source` (`suggestion | picked | typed | none`), in `docs/analytics/events.json` before any client sends them. Never a vendor name, an amount or a category name (ADR-236 release-only).
+
+**Consequences.**
+- One extra indexed read (≤ 2,000 narrow rows) per empty-vendor focus; p95 ≤ 150 ms on a 5,000-expense profile is a test in MUT-1029. If it misses, a per-vendor stats table maintained by `vendors.touch` is the fallback (Jira tech-debt ticket, not built now).
+- Typo vendors remain until a vendors page with merge exists (MUT-867, outside this epic); frequency weighting keeps one-offs low.
+- Replay harness `server/scripts/vendor-ranking-replay.ts` (MUT-1028) reports aggregate top-1/top-3 only; real-profile runs are an operator step, never exporting names.
+
+**Alternatives considered.**
+- An LLM or third-party ranker. Rejected: Basel 2026-12-02 (AI stays receipt-only, MUT-1006).
+- `pg_trgm` for MUT-869. Rejected for v1: an extension and migration on Cloud SQL for profiles that have hundreds of vendors; JS scoring over all name keys is fast enough and identical in local mode.
+- Stored per-vendor counters (weekday/hour histograms) on `vendors`. Deferred: needs backfill, local snapshot migration and lock-order work; read-time ranking first.
+- Client sends its hour. Rejected: the profile's timezone is the truth for books (ADR on `occurredOn`), and clients' clocks differ.

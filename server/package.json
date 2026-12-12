@@ -96,6 +96,7 @@
     "reconcile": "tsx src/scripts/reconcile.ts",
     "backfill:personal-categories": "tsx src/scripts/backfill-personal-expense-categories.ts",
     "backfill:vendors": "tsx src/scripts/backfill-vendors.ts",
+    "vendors:ranking-replay": "tsx src/scripts/vendor-ranking-replay.ts",
     "qa:payroll-seed": "tsx src/scripts/qa-payroll-seed.ts",
     "receipts:reread": "tsx src/scripts/receipts-reread.ts",
     "books-check:bench": "tsx src/scripts/books-check-bench.ts",
