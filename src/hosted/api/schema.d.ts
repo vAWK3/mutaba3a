@@ -22235,7 +22235,7 @@ export interface paths {
         put?: never;
         /**
          * Deposit, clear, bounce or return a cheque, or undo a bounce or return the same day
-         * @description RECEIVED: deposit (IN_HAND → DEPOSITED), clear (→ CLEARED), bounce (→ BOUNCED: the payment is reversed with reversalReasonCode CHEQUE_BOUNCED, the Owed entries it paid reopen, and what it had not paid becomes a new Owed of its client, `owedId`; the issued receipt stays), undo-bounce (the same day: the payment and its allocations back, that Owed removed; 409 OWED_ALREADY_PAID once anything paid it). ISSUED: clear (→ CLEARED), return (→ RETURNED: a bill payment is reversed and its bills reopen; a direct expense becomes a bill due on `?dueDate=`, default the return day, ADR-481), undo-return (a bill payment’s, the same day). Deposit and clear move no money. 409 CHEQUE_STATE when the state does not allow the action; 409 VERSION_MISMATCH on a stale If-Match; 409 PAYMENT_NOT_POSTED or PAYMENT_HAS_REFUND when the payment moved otherwise. Since 1.353.0-mut1443; 404 while CHEQUES is off.
+         * @description RECEIVED: deposit (IN_HAND → DEPOSITED), clear (→ CLEARED), bounce (→ BOUNCED: the payment is reversed with reversalReasonCode CHEQUE_BOUNCED, the Owed entries it paid reopen, and what it had not paid becomes a new Owed of its client, `owedId`; the issued receipt stays), undo-bounce (the same day: the payment and its allocations back, that Owed removed; 409 OWED_ALREADY_PAID once anything paid it). ISSUED: clear (→ CLEARED), return (→ RETURNED: a bill payment is reversed and its bills reopen; a direct expense becomes a bill due on `?dueDate=`, default the return day, ADR-481), undo-return (a bill payment’s, the same day). Deposit and clear move no money, and undo-deposit (DEPOSITED → IN_HAND) and undo-clear (CLEARED → where it was) move none back: any day (undo-clear since 1.409.0-mut1825). 409 CHEQUE_STATE when the state does not allow the action; 409 VERSION_MISMATCH on a stale If-Match; 409 PAYMENT_NOT_POSTED or PAYMENT_HAS_REFUND when the payment moved otherwise. Since 1.353.0-mut1443; 404 while CHEQUES is off.
          */
         post: {
             parameters: {
@@ -22249,7 +22249,7 @@ export interface paths {
                 };
                 path: {
                     chequeId: string;
-                    action: "deposit" | "clear" | "bounce" | "undo-bounce" | "return" | "undo-return";
+                    action: "deposit" | "undo-deposit" | "clear" | "undo-clear" | "bounce" | "undo-bounce" | "return" | "undo-return";
                 };
                 cookie?: never;
             };
@@ -60372,6 +60372,11 @@ export interface components {
              * @example CHG-2026-0042
              */
             number: string;
+            /**
+             * Format: uuid
+             * @description MUT-1825 (ADR-493): the bounced cheque this Owed was raised for (its `postingDate` is the day it bounced); null on every other receivable. The client tags the row “Cheque bounced”. Since 1.409.0-mut1825.
+             */
+            bouncedChequeId: string | null;
             version: number;
         };
         OfficeWriter: {
@@ -60812,6 +60817,8 @@ export interface components {
                 expenseId: string | null;
                 number: string;
                 bankCode: string;
+                /** @description The bank’s name as typed, for a bank outside the Israeli list; null otherwise. Since 1.409.0-mut1825. */
+                bankName: string | null;
                 branch: string;
                 account: string;
                 /** @description Its payment’s amount, always. */
@@ -60937,6 +60944,8 @@ export interface components {
                 expenseId: string | null;
                 number: string;
                 bankCode: string;
+                /** @description The bank’s name as typed, for a bank outside the Israeli list; null otherwise. Since 1.409.0-mut1825. */
+                bankName: string | null;
                 branch: string;
                 account: string;
                 /** @description Its payment’s amount, always. */
@@ -61666,7 +61675,7 @@ export interface components {
             paymentId: string;
             receiptNumber: string | null;
             reason: string | null;
-            reasonCode: components["schemas"]["CreditReasonCode"];
+            reasonCode: components["schemas"]["CreditReasonCode"] | "CHEQUE_BOUNCED" | unknown;
         } | {
             id: string;
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
@@ -61927,6 +61936,8 @@ export interface components {
                 expenseId: string | null;
                 number: string;
                 bankCode: string;
+                /** @description The bank’s name as typed, for a bank outside the Israeli list; null otherwise. Since 1.409.0-mut1825. */
+                bankName: string | null;
                 branch: string;
                 account: string;
                 /** @description Its payment’s amount, always. */
@@ -62004,6 +62015,8 @@ export interface components {
              * @example 12
              */
             bankCode: string;
+            /** @description The bank’s name as typed, for a bank outside the Israeli list (a Palestinian bank); at most 60 characters (422 NAME_TOO_LONG). Since 1.409.0-mut1825. */
+            bankName?: string | null;
             /**
              * @description The branch, 1 to 5 digits; else 422 BRANCH_INVALID.
              * @example 600
@@ -63377,57 +63390,57 @@ export interface components {
             status: "CONFIRMED" | "DISMISSED" | "PENDING";
             /** Format: uuid */
             paymentId: string | null;
-            cheque: components["schemas"]["Cheque"];
+            cheque: {
+                /** Format: uuid */
+                id: string;
+                direction: components["schemas"]["ChequeDirection"];
+                /**
+                 * Format: uuid
+                 * @description RECEIVED: the income payment.
+                 */
+                paymentId: string | null;
+                /**
+                 * Format: uuid
+                 * @description ISSUED: the bill payment it paid.
+                 */
+                billPaymentId: string | null;
+                /**
+                 * Format: uuid
+                 * @description ISSUED: the expense it paid directly.
+                 */
+                expenseId: string | null;
+                number: string;
+                bankCode: string;
+                /** @description The bank’s name as typed, for a bank outside the Israeli list; null otherwise. Since 1.409.0-mut1825. */
+                bankName: string | null;
+                branch: string;
+                account: string;
+                /** @description Its payment’s amount, always. */
+                amount: string;
+                currency: components["schemas"]["Currency"];
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                maturityOn: string;
+                /** @description Dated after the day of its payment. */
+                postDated: boolean;
+                drawerName: string | null;
+                payeeName: string | null;
+                state: components["schemas"]["ChequeState"];
+                /** @description The day of the last state change (a bounce or return may be undone that day only). */
+                stateOn: string;
+                /** @description RECEIVED in hand or deposited; ISSUED not yet cleared or returned. */
+                toClear: boolean;
+                /** Format: uuid */
+                bundleId: string | null;
+                /** Format: uuid */
+                imageFileId: string | null;
+                /** Format: uuid */
+                readId: string | null;
+                /** @description Send it back in If-Match on every write. */
+                version: number;
+                /** Format: date-time */
+                createdAt: string;
+            } | null;
         };
-        /** @description MUT-1443 (ADR-493): one cheque on its payment. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF). */
-        Cheque: {
-            /** Format: uuid */
-            id: string;
-            direction: components["schemas"]["ChequeDirection"];
-            /**
-             * Format: uuid
-             * @description RECEIVED: the income payment.
-             */
-            paymentId: string | null;
-            /**
-             * Format: uuid
-             * @description ISSUED: the bill payment it paid.
-             */
-            billPaymentId: string | null;
-            /**
-             * Format: uuid
-             * @description ISSUED: the expense it paid directly.
-             */
-            expenseId: string | null;
-            number: string;
-            bankCode: string;
-            branch: string;
-            account: string;
-            /** @description Its payment’s amount, always. */
-            amount: string;
-            currency: components["schemas"]["Currency"];
-            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
-            maturityOn: string;
-            /** @description Dated after the day of its payment. */
-            postDated: boolean;
-            drawerName: string | null;
-            payeeName: string | null;
-            state: components["schemas"]["ChequeState"];
-            /** @description The day of the last state change (a bounce or return may be undone that day only). */
-            stateOn: string;
-            /** @description RECEIVED in hand or deposited; ISSUED not yet cleared or returned. */
-            toClear: boolean;
-            /** Format: uuid */
-            bundleId: string | null;
-            /** Format: uuid */
-            imageFileId: string | null;
-            /** Format: uuid */
-            readId: string | null;
-            /** @description Send it back in If-Match on every write. */
-            version: number;
-            /** Format: date-time */
-            createdAt: string;
-        } | null;
         /** @description The edits the person made; every field absent is taken from the read. Since 1.402.0-mut1483, while CHEQUES is on. */
         ConfirmChequeIntakeRequest: {
             /**
@@ -63460,6 +63473,8 @@ export interface components {
              * @example 12
              */
             bankCode?: string;
+            /** @description The bank’s name as typed, for a bank outside the Israeli list (a Palestinian bank); at most 60 characters (422 NAME_TOO_LONG). Since 1.409.0-mut1825. */
+            bankName?: string | null;
             /**
              * @description The branch, 1 to 5 digits; else 422 BRANCH_INVALID.
              * @example 600
@@ -63500,6 +63515,57 @@ export interface components {
                 id: string;
             } | null;
         };
+        /** @description MUT-1443 (ADR-493): one cheque on its payment. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF). */
+        Cheque: {
+            /** Format: uuid */
+            id: string;
+            direction: components["schemas"]["ChequeDirection"];
+            /**
+             * Format: uuid
+             * @description RECEIVED: the income payment.
+             */
+            paymentId: string | null;
+            /**
+             * Format: uuid
+             * @description ISSUED: the bill payment it paid.
+             */
+            billPaymentId: string | null;
+            /**
+             * Format: uuid
+             * @description ISSUED: the expense it paid directly.
+             */
+            expenseId: string | null;
+            number: string;
+            bankCode: string;
+            /** @description The bank’s name as typed, for a bank outside the Israeli list; null otherwise. Since 1.409.0-mut1825. */
+            bankName: string | null;
+            branch: string;
+            account: string;
+            /** @description Its payment’s amount, always. */
+            amount: string;
+            currency: components["schemas"]["Currency"];
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            maturityOn: string;
+            /** @description Dated after the day of its payment. */
+            postDated: boolean;
+            drawerName: string | null;
+            payeeName: string | null;
+            state: components["schemas"]["ChequeState"];
+            /** @description The day of the last state change (a bounce or return may be undone that day only). */
+            stateOn: string;
+            /** @description RECEIVED in hand or deposited; ISSUED not yet cleared or returned. */
+            toClear: boolean;
+            /** Format: uuid */
+            bundleId: string | null;
+            /** Format: uuid */
+            imageFileId: string | null;
+            /** Format: uuid */
+            readId: string | null;
+            /** @description Send it back in If-Match on every write. */
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
         /** @description Exactly one of paymentId, billPaymentId or expenseId (422 CHEQUE_OWNER_REQUIRED). */
         AttachChequeRequest: {
             /**
@@ -63512,6 +63578,8 @@ export interface components {
              * @example 12
              */
             bankCode: string;
+            /** @description The bank’s name as typed, for a bank outside the Israeli list (a Palestinian bank); at most 60 characters (422 NAME_TOO_LONG). Since 1.409.0-mut1825. */
+            bankName?: string | null;
             /**
              * @description The branch, 1 to 5 digits; else 422 BRANCH_INVALID.
              * @example 600
@@ -63565,6 +63633,8 @@ export interface components {
              * @example 12
              */
             bankCode?: string;
+            /** @description The bank’s name as typed, for a bank outside the Israeli list (a Palestinian bank); at most 60 characters (422 NAME_TOO_LONG). Since 1.409.0-mut1825. */
+            bankName?: string | null;
             /**
              * @description The branch, 1 to 5 digits; else 422 BRANCH_INVALID.
              * @example 600
@@ -63636,6 +63706,8 @@ export interface components {
                  * @example 12
                  */
                 bankCode: string;
+                /** @description The bank’s name as typed, for a bank outside the Israeli list (a Palestinian bank); at most 60 characters (422 NAME_TOO_LONG). Since 1.409.0-mut1825. */
+                bankName?: string | null;
                 /**
                  * @description The branch, 1 to 5 digits; else 422 BRANCH_INVALID.
                  * @example 600
@@ -67268,6 +67340,8 @@ export interface components {
                 expenseId: string | null;
                 number: string;
                 bankCode: string;
+                /** @description The bank’s name as typed, for a bank outside the Israeli list; null otherwise. Since 1.409.0-mut1825. */
+                bankName: string | null;
                 branch: string;
                 account: string;
                 /** @description Its payment’s amount, always. */
@@ -70980,6 +71054,8 @@ export interface components {
                 expenseId: string | null;
                 number: string;
                 bankCode: string;
+                /** @description The bank’s name as typed, for a bank outside the Israeli list; null otherwise. Since 1.409.0-mut1825. */
+                bankName: string | null;
                 branch: string;
                 account: string;
                 /** @description Its payment’s amount, always. */

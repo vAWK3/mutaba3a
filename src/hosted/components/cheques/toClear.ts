@@ -59,5 +59,6 @@ export const dueStanding = (row: Pick<ChequeRow, 'maturityOn'>, today: string): 
 /** The last four digits of the account: the whole number is customer data and never shown on a list. */
 export const accountTail = (account: string): string => account.replace(/\D/g, '').slice(-4);
 
-/** The action's undo, where the server has one (a bounce or a return, the same day). */
-export const undoOf = (action: RowAction['action']): ChequeAction | null => (action === 'bounce' ? 'undo-bounce' : action === 'return' ? 'undo-return' : null);
+/** The action's undo (MUT-1825: every action has one; a bounce or a return only the same day, the server says). */
+export const undoOf = (action: RowAction['action']): ChequeAction =>
+  action === 'bounce' ? 'undo-bounce' : action === 'return' ? 'undo-return' : action === 'deposit' ? 'undo-deposit' : 'undo-clear';

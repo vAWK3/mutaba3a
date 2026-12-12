@@ -17,6 +17,7 @@ export interface StubCheque {
   paymentId: string | null;
   number: string;
   bankCode: string;
+  bankName?: string | null;
   branch: string;
   account: string;
   amount: string;
@@ -52,6 +53,8 @@ export interface StubIntake {
   customerId: string | null;
   receivedOn: string;
   version?: number;
+  /** MUT-1825: the emailed picture (an attachment the portal asks a link for). */
+  imageFileId?: string;
 }
 
 export interface ChequesSeed {
@@ -81,8 +84,8 @@ const invalidOwner = () => json({ error: { code: 'VALIDATION_FAILED', message: '
 const conflict = (reason: string) => json({ error: { code: 'CONFLICT', message: reason, details: { reason } } }, 409);
 
 const NEXT: Record<string, Partial<Record<string, { from: StubChequeState[]; to: StubChequeState | 'previous' }>>> = {
-  RECEIVED: { deposit: { from: ['IN_HAND'], to: 'DEPOSITED' }, clear: { from: ['IN_HAND', 'DEPOSITED'], to: 'CLEARED' }, bounce: { from: ['IN_HAND', 'DEPOSITED'], to: 'BOUNCED' }, 'undo-bounce': { from: ['BOUNCED'], to: 'previous' } },
-  ISSUED: { clear: { from: ['ISSUED'], to: 'CLEARED' }, return: { from: ['ISSUED'], to: 'RETURNED' }, 'undo-return': { from: ['RETURNED'], to: 'previous' } },
+  RECEIVED: { deposit: { from: ['IN_HAND'], to: 'DEPOSITED' }, 'undo-deposit': { from: ['DEPOSITED'], to: 'IN_HAND' }, 'undo-clear': { from: ['CLEARED'], to: 'previous' }, clear: { from: ['IN_HAND', 'DEPOSITED'], to: 'CLEARED' }, bounce: { from: ['IN_HAND', 'DEPOSITED'], to: 'BOUNCED' }, 'undo-bounce': { from: ['BOUNCED'], to: 'previous' } },
+  ISSUED: { 'undo-clear': { from: ['CLEARED'], to: 'previous' }, clear: { from: ['ISSUED'], to: 'CLEARED' }, return: { from: ['ISSUED'], to: 'RETURNED' }, 'undo-return': { from: ['RETURNED'], to: 'previous' } },
 };
 
 export class ChequesStub {
@@ -125,6 +128,7 @@ export class ChequesStub {
       paymentId,
       number: String(c.number),
       bankCode: String(c.bankCode),
+      bankName: (c.bankName as string | undefined) ?? null,
       branch: String(c.branch),
       account: String(c.account),
       amount,
@@ -146,6 +150,7 @@ export class ChequesStub {
       expenseId: r.expenseId ?? null,
       number: r.number,
       bankCode: r.bankCode,
+      bankName: r.bankName ?? null,
       branch: r.branch,
       account: r.account,
       amount: r.amount,
@@ -194,7 +199,7 @@ export class ChequesStub {
       return json({
         items: this.intakes.map((i) => ({
           id: i.id, classifiedAs: i.classifiedAs, source: 'email', fields: i.fields, confidence: i.confidence, directionConfidence: 0.05, paymentAccountId: null,
-          match: { customerId: i.customerId, receivableId: null }, imageFileId: this.id(), readId: this.id(), receivedOn: i.receivedOn, version: i.version ?? 1, createdAt: `${i.receivedOn}T08:00:00.000Z`,
+          match: { customerId: i.customerId, receivableId: null }, imageFileId: i.imageFileId ?? this.id(), readId: this.id(), receivedOn: i.receivedOn, version: i.version ?? 1, createdAt: `${i.receivedOn}T08:00:00.000Z`,
         })),
       });
     }
@@ -248,7 +253,7 @@ export class ChequesStub {
     if (!rule || !rule.from.includes(row.state)) return conflict('CHEQUE_STATE');
     const before = row.state;
     row.state = rule.to === 'previous' ? (row.previous ?? (row.direction === 'RECEIVED' ? 'DEPOSITED' : 'ISSUED')) : rule.to;
-    if (action === 'bounce' || action === 'return') row.previous = before;
+    if (action === 'bounce' || action === 'return' || action === 'clear') row.previous = before;
     row.version += 1;
     if (row.direction === 'ISSUED' && action === 'return') {
       if (row.billPaymentId) this.host.reverseBillPayment?.(row.billPaymentId);

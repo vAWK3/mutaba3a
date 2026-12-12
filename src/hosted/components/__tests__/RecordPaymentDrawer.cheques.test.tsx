@@ -129,6 +129,7 @@ describe('Record payment by cheque (MUT-1415)', () => {
     expect(posts[0]!.url.pathname).toBe('/v1/cheque-bundles');
     expect(posts[0]!.body).toMatchObject({ customerId: C1, currency: 'ILS', receivableIds: [R] });
     expect((posts[0]!.body as { cheques: unknown[] }).cheques).toHaveLength(2);
+    expect(await screen.findByText('2 cheques recorded')).toBeInTheDocument();
   });
 
   it('a cheque with a wrong field is refused at the field and nothing is sent', async () => {

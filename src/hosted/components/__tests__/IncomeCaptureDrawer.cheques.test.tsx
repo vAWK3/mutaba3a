@@ -137,7 +137,7 @@ describe('Record income by cheque (MUT-1415)', () => {
     expect(posts).toHaveLength(1);
     expect(posts[0]!.url.pathname).toBe('/v1/income');
     expect(posts[0]!.body).toMatchObject({ kind: 'received', amount: '1200.00', method: 'CHEQUE', cheque: { number: '4812', bankCode: '12', branch: '600', account: '123456', maturityOn: '2026-11-20' } });
-    expect(trackPortal).toHaveBeenCalledWith('cheque_recorded', { direction: 'received', source: 'manual', count: 1, post_dated: true, place: 'income' });
+    expect(trackPortal).toHaveBeenCalledWith('cheque_recorded', { direction: 'received', source: 'manual', count: 1, post_dated: true, place: 'income', other_bank: false, pays_owed: false });
     const sent = JSON.stringify(trackPortal.mock.calls);
     expect(sent).not.toContain('4812');
     expect(sent).not.toContain('123456');
@@ -184,7 +184,9 @@ describe('Record income by cheque (MUT-1415)', () => {
     expect(body.customerId).toBe(C1);
     expect(body.cheques.map((c) => [c.number, c.amount])).toEqual([['100', '500.00'], ['101', '250.50']]);
     expect(body.cheques[1]!.maturityOn).toBe('2026-12-20');
-    expect(trackPortal).toHaveBeenCalledWith('cheque_recorded', expect.objectContaining({ count: 2, place: 'bundle', source: 'manual' }));
+    expect(trackPortal).toHaveBeenCalledWith('cheque_recorded', expect.objectContaining({ count: 2, place: 'bundle', source: 'manual', other_bank: false, pays_owed: false }));
+    // The toast is a plural key: it reads "2 cheques recorded", never empty (MUT-1825).
+    expect(await screen.findByText('2 cheques recorded')).toBeInTheDocument();
   });
 
   it('a bundle needs a client, and says so before anything is sent', async () => {

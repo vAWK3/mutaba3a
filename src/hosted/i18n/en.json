@@ -686,6 +686,15 @@
       "removeShort": "Remove",
       "details": "Details",
       "checkThis": "Check this",
+      "issueOne": {
+        "one": "Issue a receipt",
+        "other": "Issue one receipt · {count} cheques"
+      },
+      "otherBank": "Other bank",
+      "bounced": "Cheque bounced",
+      "fromBounce": "Cheque bounced · {date}",
+      "pays": "Pays",
+      "oldestOpen": "Oldest open",
       "fromPhoto": "From the photo",
       "fromCheques": "From the cheques",
       "photoAlt": "The cheque",
@@ -700,6 +709,7 @@
         "maturityOn": "Due date",
         "amount": "Amount",
         "drawerName": "Drawer",
+        "bankName": "Bank name",
         "payeeName": "Payee"
       },
       "errors": {
@@ -708,6 +718,7 @@
         "branch": "The branch is 1 to 5 digits",
         "account": "The account is 1 to 15 digits",
         "maturity": "The due date is not valid",
+        "name": "The name is too long",
         "image": "The cheque photo was not found",
         "method": "Cheque details go with the Cheque method",
         "required": "The cheque details are required",

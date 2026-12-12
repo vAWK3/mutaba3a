@@ -13,7 +13,7 @@ import { amountError, parseIncomeAmount } from '../incomeForm';
  * so a refusal is caught at the field before Save; the server still has the last word.
  */
 
-export const CHEQUE_FIELDS = ['number', 'bankCode', 'branch', 'account', 'maturityOn', 'amount', 'drawerName'] as const;
+export const CHEQUE_FIELDS = ['number', 'bankCode', 'bankName', 'branch', 'account', 'maturityOn', 'amount', 'drawerName'] as const;
 export type ChequeField = (typeof CHEQUE_FIELDS)[number];
 /** The fields a cheque cannot be saved without; the rest (the drawer's name) is optional. */
 export const REQUIRED_CHEQUE_FIELDS = ['number', 'bankCode', 'branch', 'account', 'maturityOn', 'amount'] as const satisfies readonly ChequeField[];
@@ -41,6 +41,8 @@ export interface ChequeDraft {
   key: string;
   number: string;
   bankCode: string;
+  /** MUT-1825: the bank's name as typed, for a bank outside the Israeli list ("Other bank"). */
+  bankName: string;
   branch: string;
   account: string;
   maturityOn: string;
@@ -68,10 +70,10 @@ export interface ChequeDraft {
 }
 
 export function emptyDraft(key: string): ChequeDraft {
-  return { key, number: '', bankCode: '', branch: '', account: '', maturityOn: '', amount: '', drawerName: '', imageFileId: null, readId: null, source: 'manual', read: [], unsure: [], edited: [], photoUrl: null, own: false, ownAccount: null, failed: false, paymentAccountId: null };
+  return { key, number: '', bankCode: '', bankName: '', branch: '', account: '', maturityOn: '', amount: '', drawerName: '', imageFileId: null, readId: null, source: 'manual', read: [], unsure: [], edited: [], photoUrl: null, own: false, ownAccount: null, failed: false, paymentAccountId: null };
 }
 
-const READ_FIELDS: Record<Exclude<ChequeField, 'maturityOn'>, keyof ChequeRead['fields']> = {
+const READ_FIELDS: Record<Exclude<ChequeField, 'maturityOn' | 'bankName'>, keyof ChequeRead['fields']> = {
   number: 'number',
   bankCode: 'bankCode',
   branch: 'branch',
@@ -92,13 +94,14 @@ export function draftFromRead(read: ChequeReading, key: string, photoUrl: string
   const values: Record<ChequeField, string | null> = {
     number: fields.number,
     bankCode: fields.bankCode,
+    bankName: null,
     branch: fields.branch,
     account: fields.account,
     maturityOn: fields.date,
     amount: fields.amount,
     drawerName: name,
   };
-  const confidenceOf = (field: ChequeField): number | undefined => (field === 'maturityOn' ? read.confidence.date : field === 'drawerName' && side === 'ISSUED' ? read.confidence.payeeName : read.confidence[READ_FIELDS[field]]);
+  const confidenceOf = (field: ChequeField): number | undefined => (field === 'maturityOn' ? read.confidence.date : field === 'bankName' ? undefined : field === 'drawerName' && side === 'ISSUED' ? read.confidence.payeeName : read.confidence[READ_FIELDS[field]]);
   for (const field of CHEQUE_FIELDS) {
     const value = values[field];
     if (value !== null && value !== '') {
@@ -143,7 +146,7 @@ export function nextMonth(iso: string): string {
 
 /** "+ Next cheque": same bank, branch, account and drawer; the number one more; due one month later; the amount left to the person. */
 export function nextDraft(previous: ChequeDraft, key: string, amount: string = previous.amount): ChequeDraft {
-  return { ...emptyDraft(key), bankCode: previous.bankCode, branch: previous.branch, account: previous.account, drawerName: previous.drawerName, paymentAccountId: previous.paymentAccountId, number: nextNumber(previous.number), maturityOn: nextMonth(previous.maturityOn), amount };
+  return { ...emptyDraft(key), bankCode: previous.bankCode, bankName: previous.bankName, branch: previous.branch, account: previous.account, drawerName: previous.drawerName, paymentAccountId: previous.paymentAccountId, number: nextNumber(previous.number), maturityOn: nextMonth(previous.maturityOn), amount };
 }
 
 const plainDigits = (value: string) => value.replace(/[\s-]/g, '');
@@ -183,6 +186,7 @@ export function toChequeInput(draft: ChequeDraft): ChequeInput {
   return {
     number: plainDigits(draft.number),
     bankCode: plainDigits(draft.bankCode),
+    ...(draft.bankName.trim() ? { bankName: draft.bankName.trim() } : {}),
     branch: plainDigits(draft.branch),
     account: plainDigits(draft.account),
     maturityOn: draft.maturityOn,
@@ -225,6 +229,12 @@ export const anyPostDated = (drafts: readonly ChequeDraft[], handedOn: string): 
 export const fieldsRead = (drafts: readonly ChequeDraft[]): number => drafts.reduce((n, d) => n + d.read.length, 0);
 export const fieldsEdited = (drafts: readonly ChequeDraft[]): number => drafts.reduce((n, d) => n + d.edited.length, 0);
 
+/** MUT-1825: a bank code typed in full (two digits or more) that is not on the Israeli list takes a typed name ("Other bank"). */
+export const isUnlistedBank = (code: string): boolean => /^\d{2,3}$/.test(plainDigits(code)) && bankNameOfCode(code, 'en') === null;
+
+/** Whether any cheque carries a typed bank name (a count for analytics, never the name). */
+export const anyOtherBank = (drafts: readonly ChequeDraft[]): boolean => drafts.some((d) => d.bankName.trim() !== '');
+
 /** The bank's name beside its code when it is on the Israeli list (ADR-488: other codes are accepted as typed). */
 export function bankNameOfCode(code: string, language: Language): string | null {
   const plain = plainDigits(code);
@@ -243,6 +253,7 @@ export function isSameCheque(draft: ChequeDraft, recorded: { bankCode: string; b
 /** The i18n key of a server refusal's reason that belongs to a cheque, or null for any other. */
 const SERVER_REASONS: Record<string, string> = {
   CHEQUE_NUMBER_INVALID: 'hosted.cheques.errors.number',
+  NAME_TOO_LONG: 'hosted.cheques.errors.name',
   BANK_CODE_INVALID: 'hosted.cheques.errors.bankCode',
   BRANCH_INVALID: 'hosted.cheques.errors.branch',
   ACCOUNT_INVALID: 'hosted.cheques.errors.account',

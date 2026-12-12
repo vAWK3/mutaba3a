@@ -55,10 +55,10 @@ describe('small helpers', () => {
     expect(accountTail('1655521')).toBe('5521');
     expect(accountTail('12')).toBe('12');
   });
-  it('only a bounce and a return have an undo', () => {
+  it('every action has its undo', () => {
     expect(undoOf('bounce')).toBe('undo-bounce');
     expect(undoOf('return')).toBe('undo-return');
-    expect(undoOf('clear')).toBeNull();
-    expect(undoOf('deposit')).toBeNull();
+    expect(undoOf('clear')).toBe('undo-clear');
+    expect(undoOf('deposit')).toBe('undo-deposit');
   });
 });

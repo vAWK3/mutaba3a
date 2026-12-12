@@ -192,6 +192,8 @@ function rowAction(open: (() => void) | null, label: string) {
 
 function movement(t: (key: string, vars?: Record<string, string>) => string, line: StatementLine): string {
   const number = line.number ? ` ${line.number}` : '';
+  // MUT-1825: a payment reversed because its cheque bounced is its own line: "Cheque bounced", not "Payment reversed".
+  if (line.kind === 'PAYMENT_REVERSAL' && line.reasonCode === 'CHEQUE_BOUNCED') return `${t('hosted.cheques.bounced')}${number}`;
   return `${t(`hosted.ledger.kinds.${line.kind}`)}${number}`;
 }
 

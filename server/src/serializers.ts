@@ -425,6 +425,7 @@ export function serializeReceivable(r: ReceivableRecord, today: IsoDate) {
     title: r.title,
     capturedByUserId: r.origin === 'ADJUSTMENT' ? r.createdByUserId : null,
     number: r.number,
+    bouncedChequeId: r.bouncedChequeId ?? null,
     version: r.version,
   };
 }

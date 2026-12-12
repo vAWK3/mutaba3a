@@ -5412,6 +5412,8 @@ model Cheque {
   expense         Expense?        @relation(fields: [expenseId], references: [id], onDelete: Restrict)
   number          String          @db.VarChar(12)
   bankCode        String          @db.VarChar(3)
+  /// MUT-1825: the bank's name as typed, for a bank outside the Israeli list (a Palestinian bank). Null otherwise.
+  bankName        String?         @db.VarChar(60)
   branch          String          @db.VarChar(5)
   account         String          @db.VarChar(20)
   amountMinor     BigInt

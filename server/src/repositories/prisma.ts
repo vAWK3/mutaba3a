@@ -5881,7 +5881,9 @@ export class PrismaLedgerStore implements LedgerStore {
       return count === 1 ? { kind: 'updated', record } : { kind: 'stale', record };
     },
     setState: async (organizationId, id, expectedVersion, from, to, stateOn, at) => {
-      const { count } = await this.prisma.cheque.updateMany({ where: { id, organizationId, version: expectedVersion, state: { in: [...from] } }, data: { state: to, previousState: null, stateOn, version: { increment: 1 }, updatedAt: at } });
+      // A clear remembers where it came from, for its undo; the version pin keeps the state read here the state it leaves.
+      const before = to === 'CLEARED' ? await this.prisma.cheque.findFirst({ where: { id, organizationId }, select: { state: true } }) : null;
+      const { count } = await this.prisma.cheque.updateMany({ where: { id, organizationId, version: expectedVersion, state: { in: [...from] } }, data: { state: to, previousState: before?.state ?? null, stateOn, version: { increment: 1 }, updatedAt: at } });
       const record = await this.prisma.cheque.findFirst({ where: { id, organizationId } });
       if (!record) return { kind: 'not_found' };
       return count === 1 ? { kind: 'updated', record } : { kind: 'stale', record };

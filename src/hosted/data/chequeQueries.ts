@@ -90,6 +90,20 @@ export function useResolveIntake(profileId: string) {
   return { confirm, dismiss };
 }
 
+/**
+ * MUT-1825: the picture of an emailed cheque (its attachment), for the To confirm review. A signed link, fetched once per
+ * open; null while it loads, when there is none, or when the file is not an image (a PDF is not previewed here).
+ */
+export function useIntakePhoto(profileId: string, imageFileId: string | null): string | null {
+  const file = useQuery({
+    queryKey: chequesKey(profileId, 'photo', imageFileId),
+    queryFn: () => api.attachmentDownload(profileId, imageFileId!),
+    enabled: imageFileId !== null,
+    staleTime: 5 * 60_000,
+  });
+  return file.data && file.data.mimeType.startsWith('image/') ? file.data.url : null;
+}
+
 /** MUT-1424: a bill's payments with the cheque each was paid with (the bill's own read carries none); only while CHEQUES is on. */
 export function useBillPaymentCheques(profileId: string, billId: string, enabled: boolean) {
   return useQuery({
