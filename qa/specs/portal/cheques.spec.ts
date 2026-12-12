@@ -2,7 +2,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, customer, office } from '../../support/portal';
-import { FakeApi, attachment, daysAfter, receivable, todayInJerusalem } from '../../support/portalApi';
+import { FakeApi, attachment, category, daysAfter, receivable, todayInJerusalem } from '../../support/portalApi';
+import { stubBill } from '../../support/billsApi';
 import type { StubCheque, StubChequeRead } from '../../support/chequesStub';
 
 /**
@@ -322,5 +323,229 @@ test('an Owed raised for a bounced cheque carries the tag Cheque bounced with it
   await step('Only the Owed raised for the bounced cheque is tagged', async () => {
     await expect(page.getByTestId('owed-bounced')).toHaveCount(1);
     await expect(page.getByTestId('owed-bounced')).toContainText('Cheque bounced');
+
+// ---- MUT-1424 (epic MUT-1402): cheques I pay with ----
+
+const FIRM = { ...office(OFFICE_A, 'Nour Studio'), firm: true, role: 'OWNER' as const };
+const BILL = stubBill(1, TODAY);
+const supplies = category(1, 'Office supplies');
+const issuedRead = (n: number, over: Partial<StubChequeRead['fields']> = {}, branchConfidence = 0.98): StubChequeRead => ({
+  fields: { number: `00481${n}`, bankCode: '10', branch: '912', account: '165521', amount: '1170.00', currency: 'ILS', date: daysAfter(TODAY, 30 * n), payeeName: 'Al-Quds Office Supplies', drawerName: null, ...over },
+  confidence: { number: 0.99, bankCode: 0.98, branch: branchConfidence, account: 0.96, amount: 0.95, date: 0.93, payeeName: 0.95 },
+  direction: 'ISSUED',
+});
+const issuedRow = (over: Partial<StubCheque> & Pick<StubCheque, 'id' | 'number' | 'maturityOn'>): StubCheque => ({
+  direction: 'ISSUED', state: 'ISSUED', paymentId: null, bankCode: '10', branch: '912', account: '165521', amount: '500.00', currency: 'ILS', drawerName: null, payeeName: 'Al-Quds Office Supplies', version: 1, clientName: 'Al-Quds Office Supplies', ...over,
+});
+const dialogOf = (page: import('@playwright/test').Page, name: string | RegExp) => page.getByRole('dialog', { name });
+
+async function openPay(page: import('@playwright/test').Page, api: FakeApi) {
+  await api.open(page, `/p/${OFFICE_A}/expenses/bills?bill=${BILL.id}`);
+  await dialogOf(page, 'Al-Quds Office Supplies').getByRole('button', { name: 'Record payment' }).click();
+  const pane = dialogOf(page, 'Record payment · Al-Quds Office Supplies');
+  await pane.getByRole('radio', { name: 'Cheque' }).click();
+  return pane;
+}
+
+test('a bill paid by cheque: the photo is read in place, the one Check this is fixed, and the cheque is saved with the payment', { tag: '@portal.cheques.pay-bill-by-cheque' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [FIRM], bills: [BILL], cheques: { reads: [issuedRead(1, {}, 0.7)] } });
+  let pane: Awaited<ReturnType<typeof openPay>>;
+
+  await step('Open the bill, Record payment, choose Cheque', async () => {
+    pane = await openPay(page, api);
+    await expect(pane.getByTestId('cheque-drop')).toBeVisible();
+    await expect(pane.getByTestId('cheque-type-it')).toBeVisible();
+  });
+
+  await step('Upload the cheque photo', async () => {
+    await pane.getByTestId('cheque-input').setInputFiles(photos[0]!);
+    await expect(pane.getByTestId('cheque-line-0')).toBeVisible();
+    await expect(pane.getByText('Check this')).toHaveCount(1);
+  });
+
+  await step('Fix the field marked Check this', async () => {
+    await pane.getByTestId('cheque-line-0').getByLabel(/^Branch/).fill('600');
+    await expect(pane.getByText('Check this')).toHaveCount(0);
+  });
+
+  await step('Press Record payment', async () => {
+    await pane.getByRole('button', { name: 'Record payment' }).click();
+    const post = api.last('POST', '/v1/bill-payments');
+    expect(post?.body).toMatchObject({ method: 'CHEQUE', amount: '1170.00', cheques: [{ number: '004811', branch: '600', payeeName: 'Al-Quds Office Supplies', amount: '1170.00' }] });
+  });
+
+  await step('Open the bill', async () => {
+    const drawer = dialogOf(page, 'Al-Quds Office Supplies');
+    await expect(drawer.locator('.hp-bill-pill-in').getByText('Paid', { exact: true })).toBeVisible();
+    await expect(drawer.getByTestId('bill-payment-cheque')).toContainText('Cheque 004811');
+    await expect(drawer.getByTestId('bill-payment-cheque')).toContainText('To clear');
+  });
+});
+
+test('three cheques for one bill: + Next cheque carries the account, the number one up, a month on, and what is left; one request saves all', { tag: '@portal.cheques.pay-bill-three-cheques' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [FIRM], bills: [BILL], cheques: {} });
+  let pane: Awaited<ReturnType<typeof openPay>>;
+
+  await step('Open Record payment, choose Cheque and Type it', async () => {
+    pane = await openPay(page, api);
+    await pane.getByTestId('cheque-type-it').click();
+  });
+
+  await step('Type the first cheque for ₪400', async () => {
+    const line = pane.getByTestId('cheque-line-0');
+    await line.getByLabel(/Cheque no\./).fill('4812');
+    await line.getByLabel(/^Bank/).fill('10');
+    await line.getByLabel(/^Branch/).fill('912');
+    await line.getByLabel(/^Account/).fill('165521');
+    await line.getByLabel(/^Due date/).fill(daysAfter(TODAY, 30));
+    await line.getByLabel(/^Amount/).fill('400');
+  });
+
+  await step('Press + Next cheque twice', async () => {
+    await pane.getByTestId('cheque-next').click();
+    await expect(pane.getByTestId('cheque-line-1').getByLabel(/Cheque no\./)).toHaveValue('004813');
+    await expect(pane.getByTestId('cheque-line-1').getByLabel(/^Amount/)).toHaveValue('770.00');
+    await pane.getByTestId('cheque-line-1').getByLabel(/^Amount/).fill('385');
+    await pane.getByTestId('cheque-next').click();
+    await expect(pane.getByTestId('cheque-line-2').getByLabel(/^Amount/)).toHaveValue('385.00');
+    await expect(pane.getByLabel(/^Amount \*/)).toBeDisabled();
+    await expect(pane.getByLabel(/^Amount \*/)).toHaveValue('1170.00');
+  });
+
+  await step('Press Record payment', async () => {
+    await pane.getByRole('button', { name: 'Record payment' }).click();
+    expect(api.calls('POST', '/v1/bill-payments')).toHaveLength(1);
+    const body = api.last('POST', '/v1/bill-payments')?.body as { cheques: Array<{ amount: string }> };
+    expect(body.cheques.map((c) => c.amount)).toEqual(['400.00', '385.00', '385.00']);
+    const drawer = dialogOf(page, 'Al-Quds Office Supplies');
+    await expect(drawer.locator('.hp-bill-pill-in').getByText('Paid', { exact: true })).toBeVisible();
+    await expect(drawer.locator('.hp-bill-payment')).toHaveCount(3);
+  });
+});
+
+test('an expense paid by cheque: Type it under the answer, saved with its cheque, listed under To clear', { tag: '@portal.cheques.expense-by-cheque' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [FIRM], categories: [supplies], cheques: {} });
+
+  await step('Open Log expense, type an amount and a category', async () => {
+    await api.open(page, `/p/${OFFICE_A}/expenses?newExpense=true`);
+    const drawer = dialogOf(page, 'Record expense');
+    await drawer.getByPlaceholder('0.00').fill('480');
+    await drawer.getByLabel('Category').selectOption({ label: 'Office supplies' });
+    await drawer.getByLabel(/^Vendor(?!['’])/).fill('Al-Quds Office Supplies');
+  });
+
+  await step('Choose Cheque and Type it; another answer folds the block away and Cheque brings the draft back', async () => {
+    const drawer = dialogOf(page, 'Record expense');
+    const answers = drawer.getByRole('group', { name: 'How was it paid?' });
+    await answers.getByRole('button', { name: 'Cheque' }).click();
+    await drawer.getByTestId('cheque-type-it').click();
+    const line = drawer.getByTestId('cheque-line-0');
+    await line.getByLabel(/Cheque no\./).fill('4820');
+    await line.getByLabel(/^Bank/).fill('10');
+    await line.getByLabel(/^Branch/).fill('912');
+    await line.getByLabel(/^Account/).fill('165521');
+    await line.getByLabel(/^Due date/).fill(daysAfter(TODAY, 20));
+    await answers.getByRole('button', { name: 'Cash' }).click();
+    await expect(drawer.getByTestId('expense-cheque-block')).toHaveCount(0);
+    await answers.getByRole('button', { name: 'Cheque' }).click();
+    await expect(drawer.getByTestId('cheque-line-0').getByLabel(/Cheque no\./)).toHaveValue('4820');
+  });
+
+  await step('Save', async () => {
+    await dialogOf(page, 'Record expense').getByRole('button', { name: 'Save' }).click();
+    await page.getByTestId('save-moment-confirm').click();
+    await expect.poll(() => api.calls('POST', '/v1/expenses').length).toBe(1);
+    expect(api.last('POST', '/v1/expenses')?.body).toMatchObject({ paidWith: 'CHEQUE', amount: '480.00', cheque: { number: '4820', payeeName: 'Al-Quds Office Supplies' } });
+  });
+
+  await step('Open Expenses › To clear', async () => {
+    await page.goto(`/p/${OFFICE_A}/expenses?view=clear`);
+    await expect(page.getByTestId('to-clear')).toContainText('Al-Quds Office Supplies');
+  });
+});
+
+test('Expenses › To clear: by due date, past due first; Cleared? takes the cheque off; the chip hides at 0', { tag: '@portal.cheques.out-to-clear' }, async ({ page, step }) => {
+  const ids = [1, 2, 3].map((n) => `c0000000-0000-4000-8000-00000000000${n}`);
+  const api = new FakeApi({
+    profiles: [FIRM],
+    cheques: {
+      rows: [
+        issuedRow({ id: ids[0]!, number: '004811', maturityOn: daysAfter(TODAY, -2) }),
+        issuedRow({ id: ids[1]!, number: '004812', maturityOn: daysAfter(TODAY, 15) }),
+        issuedRow({ id: ids[2]!, number: '004813', maturityOn: daysAfter(TODAY, 45) }),
+      ],
+    },
+  });
+
+  await step('Open Expenses and choose To clear', async () => {
+    await api.open(page, `/p/${OFFICE_A}/expenses`);
+    await page.getByRole('tab', { name: /To clear/ }).click();
+    await expect(page.getByRole('table', { name: 'Due · past due' })).toBeVisible();
+    await expect(page.getByRole('table', { name: 'Later' })).toBeVisible();
+    await expect(page.getByTestId('to-clear-sum')).toBeVisible();
+  });
+
+  await step('The cheque past due asks Cleared?; one due later offers Cleared', async () => {
+    await expect(page.getByTestId(`cheque-clearAsk-${ids[0]}`)).toHaveText('Cleared?');
+    await expect(page.getByTestId(`cheque-clear-${ids[1]}`)).toHaveText('Cleared');
+  });
+
+  await step('Press Cleared? on all three; the chip goes and the list says Nothing to clear', async () => {
+    await page.getByTestId(`cheque-clearAsk-${ids[0]}`).click();
+    await expect(page.getByTestId('toast-live')).toContainText('Cheque cleared');
+    expect(api.last('POST', new RegExp(`/v1/cheques/${ids[0]}/clear$`))?.headers['if-match']).toBe('1');
+    await page.getByTestId(`cheque-clear-${ids[1]}`).click();
+    await page.getByTestId(`cheque-clear-${ids[2]}`).click();
+    await expect(page.getByText('Nothing to clear.')).toBeVisible();
+  });
+});
+
+test('Returned reopens the bill and marks its payment; Undo puts it back as Paid', { tag: '@portal.cheques.issued-returned' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [FIRM], bills: [BILL], cheques: { reads: [issuedRead(1)] } });
+
+  await step('Pay the bill by cheque', async () => {
+    const pane = await openPay(page, api);
+    await pane.getByTestId('cheque-input').setInputFiles(photos[0]!);
+    await expect(pane.getByTestId('cheque-line-0')).toBeVisible();
+    await pane.getByRole('button', { name: 'Record payment' }).click();
+    await expect(dialogOf(page, 'Al-Quds Office Supplies').locator('.hp-bill-pill-in').getByText('Paid', { exact: true })).toBeVisible();
+  });
+
+  await step('Open Expenses › To clear and press Returned', async () => {
+    await page.goto(`/p/${OFFICE_A}/expenses?view=clear`);
+    await page.getByTestId(/cheque-return-/).click();
+    await expect(page.getByTestId('toast-live')).toContainText('Cheque returned · Bill open again');
+  });
+
+  await step('Open the bill: it owes the money again and the payment says Cheque returned', async () => {
+    await page.goto(`/p/${OFFICE_A}/expenses/bills?bill=${BILL.id}`);
+    const drawer = dialogOf(page, 'Al-Quds Office Supplies');
+    await expect(drawer.getByRole('button', { name: 'Record payment' })).toBeVisible();
+    await expect(drawer.getByTestId('bill-payment-cheque')).toContainText('Cheque returned');
+  });
+
+  await step('Press Undo', async () => {
+    await page.goto(`/p/${OFFICE_A}/expenses?view=clear`);
+    await page.getByTestId(/cheque-return-/).click();
+    await page.getByTestId('toast-live').getByRole('button', { name: 'Undo' }).click();
+    expect(api.calls('POST', /\/undo-return$/)).toHaveLength(1);
+  });
+});
+
+test('a receipt dropped in the cheque zone is offered as the receipt and never filed as a cheque', { tag: '@portal.cheques.not-a-cheque' }, async ({ page, step }) => {
+  const noLine: StubChequeRead = { ...issuedRead(1), fields: { ...issuedRead(1).fields, number: null, bankCode: null, branch: null, account: null } };
+  const api = new FakeApi({ profiles: [FIRM], bills: [BILL], cheques: { reads: [noLine] } });
+  let pane: Awaited<ReturnType<typeof openPay>>;
+
+  await step('Open Record payment, choose Cheque and drop a photo with no cheque line', async () => {
+    pane = await openPay(page, api);
+    await pane.getByTestId('cheque-input').setInputFiles(photos[0]!);
+    await expect(pane.getByTestId('cheque-not-a-cheque')).toContainText('This looks like a receipt');
+    await expect(pane.getByTestId('cheque-line-0')).toHaveCount(0);
+  });
+
+  await step('Press Use it as the receipt', async () => {
+    await pane.getByRole('button', { name: 'Use it as the receipt' }).click();
+    await expect(pane.getByText('cheque-1.jpg')).toBeVisible();
   });
 });

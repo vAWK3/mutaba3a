@@ -1,13 +1,15 @@
 import { useState, type ReactNode } from 'react';
+import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { DateInput } from '../../../components/ui/DateInput';
 import { useLanguage } from '../../../lib/i18n/core';
 import { isolate, isolateAmount } from '../../../lib/utils';
-import type { Currency } from '../../api/client';
+import type { ChequeDirection, Currency } from '../../api/client';
 import { useSameCheques } from '../../data/chequeQueries';
+import { usePaymentAccounts } from '../../data/paymentAccountQueries';
 import { formatDecimal } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
-import { bankNameOfCode, isSameCheque, isUnlistedBank, withField, type ChequeDraft, type ChequeErrors, type ChequeField } from './chequeForm';
+import { amountDiffers, bankNameOfCode, isSameCheque, isUnlistedBank, payeeDiffers, withField, type ChequeDraft, type ChequeErrors, type ChequeField } from './chequeForm';
 import './cheques.css';
 
 export interface ChequeLineProps {
@@ -22,6 +24,19 @@ export interface ChequeLineProps {
   onRemove?: () => void;
   /** Opens the same cheque recorded before (the duplicate warning's Open). */
   onOpenDuplicate?: (chequeId: string, opens: { kind: 'BILL' | 'EXPENSE' | 'PAYMENT'; id: string } | null) => void;
+  /** MUT-1424: a cheque the business pays with names its payee (not a drawer), says which account it is drawn on, and is checked against what is being paid. */
+  direction?: ChequeDirection;
+  compare?: ChequeCompare;
+}
+
+/** What a cheque the business pays with is held against: the amount being paid and the supplier. A difference warns and never blocks. */
+export interface ChequeCompare {
+  paying: string | null;
+  supplier: string | null;
+  /** The day it is handed over (the payment's date): a cheque dated after it is tagged Post-dated. */
+  handedOn?: string;
+  /** "Use ₪x": the payment takes the cheque's amount. */
+  onUseAmount: (amount: string) => void;
 }
 
 /**
@@ -29,7 +44,7 @@ export interface ChequeLineProps {
  * under Details; only the fields the reader was unsure of open, marked Check this, and a typed cheque opens them all.
  * Each field a reading filled says "From the photo". A cheque already recorded warns, and never blocks. Shared with MUT-1424.
  */
-export function ChequeLine({ draft, index, profileId, currency, errors = {}, onChange, onRemove, onOpenDuplicate }: ChequeLineProps) {
+export function ChequeLine({ draft, index, profileId, currency, errors = {}, onChange, onRemove, onOpenDuplicate, direction = 'RECEIVED', compare }: ChequeLineProps) {
   const { t, language } = useLanguage();
   const [detailsToggled, setDetailsToggled] = useState<boolean | null>(null);
   // The fields that opened as unsure stay open while the person fixes them (editing one drops its Check this, not the field).
@@ -53,7 +68,14 @@ export function ChequeLine({ draft, index, profileId, currency, errors = {}, onC
 
   const set = (field: ChequeField) => (value: string) => onChange(withField(draft, field, value));
   const id = (field: ChequeField) => `hp-cheque-${draft.key}-${field}`;
-  const label = (field: ChequeField) => t(`hosted.cheques.fields.${field}`);
+  const issued = direction === 'ISSUED';
+  const label = (field: ChequeField) => t(field === 'drawerName' && issued ? 'hosted.cheques.fields.payeeName' : `hosted.cheques.fields.${field}`);
+  const accounts = usePaymentAccounts(profileId, issued && draft.account.trim() !== '').data;
+  const tail = draft.account.replace(/\D/g, '').slice(-4);
+  const ownAccount = issued && tail.length > 0 ? accounts?.find((a) => a.id === draft.paymentAccountId || (a.kind === 'BANK' && a.tail === tail && (!a.bankCode || a.bankCode.replace(/^0+/, '') === draft.bankCode.trim().replace(/^0+/, '')))) : undefined;
+  const fromLine = issued && tail.length > 0 ? `${bank ?? draft.bankCode} •••• ${tail}` : null;
+  const amountSays = issued && compare?.paying ? amountDiffers(draft, compare.paying, currency) : null;
+  const payeeSays = issued && compare?.supplier ? payeeDiffers(draft, compare.supplier) : null;
 
   const field = (name: ChequeField, control: (props: { id: string; invalid: boolean }) => ReactNode) => {
     if (!isShown(name)) return null;
@@ -90,6 +112,13 @@ export function ChequeLine({ draft, index, profileId, currency, errors = {}, onC
           <strong>
             {t('hosted.cheques.cheque')} {draft.number ? <bdi dir="ltr">{draft.number}</bdi> : '—'}
           </strong>
+          {compare?.handedOn && draft.maturityOn > compare.handedOn && (
+            <span>
+              <Badge variant="info" size="sm">
+                {t('hosted.cheques.postDated')}
+              </Badge>
+            </span>
+          )}
           <span className="hp-cheque-detail">{[draft.maturityOn ? formatDay(draft.maturityOn, language) : null, amountShown].filter(Boolean).join(' · ')}</span>
         </div>
         {onRemove && (
@@ -112,6 +141,24 @@ export function ChequeLine({ draft, index, profileId, currency, errors = {}, onC
               {t('hosted.cheques.open')}
             </Button>
           )}
+        </p>
+      )}
+      {fromLine && accounts && (
+        <p className="hp-cheque-detail" data-testid="cheque-from">
+          {t(ownAccount ? 'hosted.cheques.from' : 'hosted.cheques.newAccount', { account: isolate(fromLine) })}
+        </p>
+      )}
+      {amountSays && (
+        <p className="hp-cheque-notice" role="status" data-testid="cheque-amount-differs">
+          <span>{t('hosted.cheques.amountDiffers', { amount: isolateAmount(formatDecimal(amountSays, currency, language)) })}</span>
+          <Button type="button" variant="secondary" size="sm" onClick={() => compare?.onUseAmount(amountSays)}>
+            {t('hosted.cheques.useAmount', { amount: isolateAmount(formatDecimal(amountSays, currency, language)) })}
+          </Button>
+        </p>
+      )}
+      {payeeSays && (
+        <p className="hp-cheque-notice" role="status" data-testid="cheque-payee-differs">
+          {t('hosted.cheques.payeeDiffers', { name: isolate(payeeSays) })}
         </p>
       )}
       <div className="hp-cheque-fields">

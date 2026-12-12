@@ -27,6 +27,11 @@ export interface StubCheque {
   state: StubChequeState;
   version: number;
   clientName: string | null;
+  /** MUT-1424: a cheque paid with names the bill payment or the expense it paid, and who it is made out to. */
+  billPaymentId?: string | null;
+  billId?: string | null;
+  expenseId?: string | null;
+  payeeName?: string | null;
   /** The state a bounce or return came from, for the same-day undo. */
   previous?: StubChequeState;
 }
@@ -65,12 +70,17 @@ export interface ChequesHost {
   /** Adds a POSTED CHEQUE payment of the client to Received and returns its id. */
   addPayment: (p: { customerId: string | null; amount: string; currency: string; receivedOn: string }) => string;
   clientName: (customerId: string | null) => string | null;
+  /** MUT-1424: a returned cheque reverses its bill payment (the bill owes it again), restores it on Undo, or makes its expense a bill due today. */
+  reverseBillPayment?: (billPaymentId: string) => void;
+  restoreBillPayment?: (billPaymentId: string) => void;
+  makeBillOfExpense?: (expenseId: string) => void;
 }
 
 function json(body: unknown, status = 200): Answer {
   return { status, contentType: 'application/json', body: JSON.stringify(body) };
 }
 const notFound = () => json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, 404);
+const invalidOwner = () => json({ error: { code: 'VALIDATION_FAILED', message: 'owner', details: { reason: 'CHEQUE_OWNER_REQUIRED' } } }, 422);
 const conflict = (reason: string) => json({ error: { code: 'CONFLICT', message: reason, details: { reason } } }, 409);
 
 const NEXT: Record<string, Partial<Record<string, { from: StubChequeState[]; to: StubChequeState | 'previous' }>>> = {
@@ -100,6 +110,17 @@ export class ChequesStub {
     this.rows.push(this.row(cheque, payment.amount, payment.currency, payment.id, this.host.clientName(payment.customerId)));
   }
 
+  /** MUT-1424: a cheque the business pays with, saved with a bill payment (`cheques[]`) or an expense (`cheque`). */
+  recordIssued(cheque: Json, paid: { amount: string; currency: string; vendor: string | null; billPaymentId?: string; billId?: string; expenseId?: string }): void {
+    this.rows.push({ ...this.row(cheque, paid.amount, paid.currency, null, paid.vendor), direction: 'ISSUED', state: 'ISSUED', drawerName: null, payeeName: (cheque.payeeName as string | undefined) ?? paid.vendor, billPaymentId: paid.billPaymentId ?? null, billId: paid.billId ?? null, expenseId: paid.expenseId ?? null });
+  }
+
+  /** The cheque of a bill payment, as the bill payments list carries it. */
+  chequeOfBillPayment(billPaymentId: string): unknown {
+    const row = this.rows.find((r) => r.billPaymentId === billPaymentId);
+    return row ? this.view(row) : null;
+  }
+
   private row(c: Json, amount: string, currency: string, paymentId: string | null, clientName: string | null): StubCheque {
     return {
       id: this.id(),
@@ -125,8 +146,8 @@ export class ChequesStub {
       id: r.id,
       direction: r.direction,
       paymentId: r.paymentId,
-      billPaymentId: null,
-      expenseId: null,
+      billPaymentId: r.billPaymentId ?? null,
+      expenseId: r.expenseId ?? null,
       number: r.number,
       bankCode: r.bankCode,
       bankName: r.bankName ?? null,
@@ -137,7 +158,7 @@ export class ChequesStub {
       maturityOn: r.maturityOn,
       postDated: r.maturityOn > this.host.today,
       drawerName: r.drawerName,
-      payeeName: null,
+      payeeName: r.payeeName ?? null,
       state: r.state,
       stateOn: this.host.today,
       toClear: r.direction === 'RECEIVED' ? r.state === 'IN_HAND' || r.state === 'DEPOSITED' : r.state === 'ISSUED',
@@ -150,7 +171,7 @@ export class ChequesStub {
   }
 
   private listRow(r: StubCheque) {
-    return { ...this.view(r), counterparty: r.clientName ? { kind: r.direction === 'RECEIVED' ? 'CUSTOMER' : 'VENDOR', id: null, name: r.clientName } : null, opens: r.paymentId ? { kind: 'PAYMENT', id: r.paymentId } : null };
+    return { ...this.view(r), counterparty: r.clientName ? { kind: r.direction === 'RECEIVED' ? 'CUSTOMER' : 'VENDOR', id: null, name: r.clientName } : null, opens: r.paymentId ? { kind: 'PAYMENT', id: r.paymentId } : r.billId ? { kind: 'BILL', id: r.billId } : r.expenseId ? { kind: 'EXPENSE', id: r.expenseId } : null };
   }
 
   answer(method: string, path: string, query: URLSearchParams, body: Json | null, ifMatch: string | undefined): Answer | undefined {
@@ -167,6 +188,7 @@ export class ChequesStub {
         .sort((a, b) => (a.maturityOn === b.maturityOn ? (a.id < b.id ? -1 : 1) : a.maturityOn < b.maturityOn ? -1 : 1));
       return json({ items: rows.map((r) => this.listRow(r)), nextCursor: null });
     }
+    if (method === 'POST' && !seg[2]) return this.attach(body ?? {});
     if (method === 'POST' && seg[2] && seg[3]) return this.change(seg[2], seg[3], ifMatch);
     return notFound();
   }
@@ -213,6 +235,16 @@ export class ChequesStub {
     });
   }
 
+  /** MUT-1623 G6: cheque details on a CHEQUE bill payment saved without them. */
+  private attach(body: Json): Answer {
+    const billPaymentId = body.billPaymentId as string | undefined;
+    if (!billPaymentId) return invalidOwner();
+    if (this.rows.some((r) => r.billPaymentId === billPaymentId)) return conflict('CHEQUE_EXISTS');
+    const row: StubCheque = { ...this.row(body, '0.00', 'ILS', null, null), direction: 'ISSUED', state: 'ISSUED', billPaymentId, payeeName: (body.payeeName as string | undefined) ?? null, drawerName: null };
+    this.rows.push(row);
+    return json(this.view(row), 201);
+  }
+
   private change(id: string, action: string, ifMatch: string | undefined): Answer {
     const row = this.rows.find((r) => r.id === id);
     if (!row) return notFound();
@@ -223,7 +255,12 @@ export class ChequesStub {
     row.state = rule.to === 'previous' ? (row.previous ?? (row.direction === 'RECEIVED' ? 'DEPOSITED' : 'ISSUED')) : rule.to;
     if (action === 'bounce' || action === 'return' || action === 'clear') row.previous = before;
     row.version += 1;
-    return json({ cheque: this.view(row), paymentStatus: row.state === 'BOUNCED' || row.state === 'RETURNED' ? 'REVERSED' : 'POSTED', reopenedReceivableIds: [], owedId: action === 'bounce' ? this.id() : null, billId: null });
+    if (row.direction === 'ISSUED' && action === 'return') {
+      if (row.billPaymentId) this.host.reverseBillPayment?.(row.billPaymentId);
+      else if (row.expenseId) this.host.makeBillOfExpense?.(row.expenseId);
+    }
+    if (row.direction === 'ISSUED' && action === 'undo-return' && row.billPaymentId) this.host.restoreBillPayment?.(row.billPaymentId);
+    return json({ cheque: this.view(row), paymentStatus: row.state === 'BOUNCED' || row.state === 'RETURNED' ? 'REVERSED' : 'POSTED', reopenedReceivableIds: [], owedId: action === 'bounce' ? this.id() : null, billId: row.billId ?? null });
   }
 
   private bundle(body: Json): Answer {

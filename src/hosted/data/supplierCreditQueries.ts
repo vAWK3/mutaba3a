@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, type ApplySupplierCreditRequest, type CreateSupplierCreditRequest, type Currency } from '../api/client';
+import type { CreditOverrides } from './supplierCreditRules';
 import { profileKey, useMeOrNull } from '../session/me';
 import { useIsLocalMode } from '../session/mode';
 
@@ -24,11 +25,22 @@ export function useSupplierCreditsOn(): boolean {
 export const creditsKey = (profileId: string, ...rest: unknown[]) => profileKey(profileId, 'supplier-credits', ...rest);
 
 /** Where a credit note probably belongs (never applied by itself). */
-export function useCreditSuggestions(profileId: string, receiptId: string | undefined, enabled: boolean) {
+export function useCreditSuggestions(profileId: string, receiptId: string | undefined, enabled: boolean, overrides?: CreditOverrides | null) {
   return useQuery({
-    queryKey: creditsKey(profileId, 'suggest', receiptId ?? ''),
-    queryFn: () => api.supplierCreditSuggest(profileId, { receiptId: receiptId ?? '' }),
+    queryKey: creditsKey(profileId, 'suggest', receiptId ?? '', overrides ?? null),
+    queryFn: () => api.supplierCreditSuggest(profileId, { receiptId: receiptId ?? '', ...(overrides ?? {}) }),
     enabled: enabled && Boolean(receiptId),
+    staleTime: STALE_MS,
+  });
+}
+
+/** MUT-1826: the profile's open bills in one currency (the "Other bill…" picker narrows them to the supplier). */
+export function useOpenBills(profileId: string, currency: Currency | null, enabled: boolean) {
+  return useQuery({
+    queryKey: creditsKey(profileId, 'open-bills', currency ?? ''),
+    queryFn: () => api.bills(profileId, { status: 'OPEN', currency: currency ?? 'ILS', limit: 100 }),
+    select: (page) => page.items,
+    enabled: enabled && currency !== null,
     staleTime: STALE_MS,
   });
 }
@@ -64,6 +76,15 @@ export function useApplySupplierCredit(profileId: string) {
   return useMutation({
     mutationFn: ({ creditId, body, version, idempotencyKey }: { creditId: string; body: ApplySupplierCreditRequest; version: number; idempotencyKey: string }) =>
       api.applySupplierCredit(profileId, creditId, body, version, idempotencyKey),
+    onSettled: () => invalidateCredits(queryClient, profileId),
+  });
+}
+
+/** Keep as credit on a credit applied in part: its credit note leaves To review (MUT-1826). */
+export function useKeepSupplierCredit(profileId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ creditId }: { creditId: string }) => api.keepSupplierCredit(profileId, creditId),
     onSettled: () => invalidateCredits(queryClient, profileId),
   });
 }

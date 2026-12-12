@@ -267,8 +267,12 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.124.0': '092c44fcf378995e71508b5324274109bbfc59dbea671734f077349408f578cc',
   // MUT-1809 (epic MUT-1402): supplier_credit_suggested, supplier_credit_applied, credit_note_kept, supplier_credit_unapplied, supplier_credit_refused (portal).
   '2.125.0': 'f24f9a029b1b25517eb50592b86e070e8fea30b8bc08b4496b870821b86da9e2',
+  // MUT-1819 (epic MUT-1403): the phone bar gains Messages for everyone and Clients for an accountant: nav_bar_opened.destination gains clients and messages, page_profile_switched.page gains messages, more_item_opened.item gains customers and income.
+  '2.126.0': 'e85dd5476626e75057be12af482e2378be178d9dd647532d3912a43bcbc0301b',
+  // MUT-1826 (epic MUT-1402): credit_note_kept gains partial (the note already had part applied).
+  '2.127.0': '40e0c235c74890cfdd2789d6abd9f6c3948928963ad2e3ee2568d2dcb8bbb3bf',
   // MUT-1825 (epic MUT-1401): cheque_recorded gains other_bank and pays_owed, cheque_state_changed gains undo (portal; the phone follows).
-  '2.126.0': 'dc1a943a2cdcabecdb5ea1acc1db3c87e36188442882c507fdcca825572bcd89',
+  '2.128.0': 'b057056ef18ffc8596df1dfcebaba6484ff4465baaa4e240f4daf29288504e56',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

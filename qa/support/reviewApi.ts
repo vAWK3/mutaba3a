@@ -35,6 +35,8 @@ const BILL = CREDIT_BILL;
 const CREDIT = uuid(8);
 const APPLICATION = uuid(9);
 const CREDIT_RECEIPT = uuid(6);
+/** MUT-1826: a second open bill of the same supplier, for "Other bill…" (the `otherBill` option). */
+export const OTHER_BILL = uuid(5);
 
 export interface Logged { method: string; path: string; body: Record<string, unknown> | null }
 
@@ -43,8 +45,9 @@ export class ReviewApi {
   items: Item[] = [receipt(1, PARTIES[0]), receipt(2, PARTIES[1]), receipt(3, PARTIES[2]), receipt(4, PARTIES[3], { direction: 'UNKNOWN', missing: ['DIRECTION'], source: 'EMAIL' })];
   /** MUT-1648: `claude` adds an expense Claude logged (MCP capture): an unsorted entry that files from the drawer. */
   /** MUT-1809: `credits` turns on supplier credits (the server switch, bills on the profile) and adds the credit note with a bill it names. */
-  private credit: { exists: boolean; applied: boolean; appliedMinor: number; liveApplication: boolean } = { exists: false, applied: false, appliedMinor: 0, liveApplication: false };
-  constructor(private readonly options: { off?: boolean; claude?: boolean; alsoIn?: boolean; creditNote?: boolean; credits?: boolean } = {}) {
+  private credit: { exists: boolean; applied: boolean; appliedMinor: number; liveApplication: boolean} = { exists: false, applied: false, appliedMinor: 0, liveApplication: false };
+  /** MUT-1826: `askSupplier` makes the scan's read lack the supplier (the drawer asks for it first); `otherBill` adds a second open bill of the supplier. */
+  constructor(private readonly options: { off?: boolean; claude?: boolean; alsoIn?: boolean; creditNote?: boolean; credits?: boolean; askSupplier?: boolean; otherBill?: boolean } = {}) {
     if (options.credits) options = { ...options, creditNote: true };
     // MUT-1799: a supplier's credit note the reader recognised: its row opens, never confirms.
     if (options.creditNote) this.items.push(receipt(6, CREDIT_PARTY, { kind: 'CREDIT_NOTE', documentKind: 'CREDIT_NOTE', read: { party: CREDIT_PARTY, amountMinor: '23400', currency: 'ILS', date: '2026-12-03' } }));
@@ -97,7 +100,7 @@ export class ReviewApi {
     return {
       id: CREDIT, vendorId: uuid(3), vendor: CREDIT_PARTY, currency: 'ILS', amount: '234.00', applied: decimal(appliedMinor), left: decimal(23400 - appliedMinor), issueDate: '2026-12-03', reference: 'CN-1043', referencedNumber: 'INV-4471',
       status: appliedMinor >= 23400 ? 'APPLIED' : 'OPEN', receiptId: CREDIT_RECEIPT, version: 2, createdAt: STAMP, updatedAt: STAMP,
-      applications: made ? [{ id: APPLICATION, target: { kind: 'bill', id: BILL }, amount: decimal(23400), appliedOn: '2026-12-03', createdAt: STAMP, reversedAt: liveApplication ? null : STAMP }] : [],
+      applications: made ? [{ id: APPLICATION, target: { kind: 'bill', id: BILL }, amount: decimal(this.credit.appliedMinor || 23400), appliedOn: '2026-12-03', createdAt: STAMP, reversedAt: liveApplication ? null : STAMP }] : [],
     };
   }
 
@@ -110,20 +113,35 @@ export class ReviewApi {
     };
   }
 
+  private otherBillBody() {
+    return { ...this.billBody(), id: OTHER_BILL, amount: '500.00', outstanding: '500.00', credited: '0.00', reference: 'INV-5000', dueDate: '2027-01-15' };
+  }
+
   /** MUT-1809: the supplier-credit and bill routes, only while `credits` is on. */
   private answerCredits(method: string, url: URL, body: Record<string, unknown> | null) {
     const path = url.pathname;
     if (method === 'GET' && path === '/v1/supplier-credits/suggest') {
+      const vendor = this.options.askSupplier ? url.searchParams.get('vendor') : CREDIT_PARTY;
+      const inPart = this.credit.exists && this.credit.appliedMinor > 0 && this.credit.appliedMinor < 23400;
+      const bill = { target: { kind: 'bill', id: BILL }, matchedBy: 'reference', left: '1170.00', vendor: CREDIT_PARTY, reference: 'INV-4471', date: '2026-11-20', amount: '1170.00', title: null };
       return json({
-        read: { vendor: CREDIT_PARTY, vendorId: null, currency: 'ILS', amount: '234.00', issueDate: '2026-12-03', reference: 'CN-1043', referencedNumber: 'INV-4471' },
-        creditId: null,
-        suggestions: [{ target: { kind: 'bill', id: BILL }, matchedBy: 'reference', left: '1170.00', vendor: CREDIT_PARTY, reference: 'INV-4471', date: '2026-11-20', amount: '1170.00', title: null }],
+        read: { vendor, vendorId: null, currency: 'ILS', amount: ((23400 - this.credit.appliedMinor) / 100).toFixed(2), issueDate: '2026-12-03', reference: 'CN-1043', referencedNumber: 'INV-4471' },
+        creditId: inPart ? CREDIT : null,
+        creditVersion: inPart ? 3 : null,
+        // Once part is applied the credit's own bill has less to give; the note names it no more.
+        suggestions: vendor ? (inPart ? [] : [bill]) : [],
       });
     }
     if (method === 'POST' && path === '/v1/supplier-credits') {
-      this.credit = { exists: true, applied: Boolean(body?.apply), appliedMinor: body?.apply ? 23400 : 0, liveApplication: Boolean(body?.apply) };
-      this.items = this.items.filter((i) => (i.opens as { id: string }).id !== CREDIT_RECEIPT);
+      const part = body?.apply ? Math.round(Number((body.apply as { amount: string }).amount) * 100) : 0;
+      this.credit = { exists: true, applied: Boolean(body?.apply), appliedMinor: part, liveApplication: Boolean(body?.apply) };
+      // Applied in part, the credit note stays in To review with what is left on it (MUT-1826).
+      this.items = part > 0 && part < 23400 ? this.items.map((i) => ((i.opens as { id: string }).id === CREDIT_RECEIPT ? { ...i, creditLeft: { amountMinor: String(23400 - part), currency: 'ILS' } } : i)) : this.items.filter((i) => (i.opens as { id: string }).id !== CREDIT_RECEIPT);
       return json(this.creditBody(), 201);
+    }
+    if (method === 'POST' && path === `/v1/supplier-credits/${CREDIT}/keep`) {
+      this.items = this.items.filter((i) => (i.opens as { id: string }).id !== CREDIT_RECEIPT);
+      return json(this.creditBody());
     }
     if (method === 'POST' && path === `/v1/supplier-credits/${CREDIT}/applications/${APPLICATION}/reverse`) {
       this.credit = { ...this.credit, appliedMinor: 0, liveApplication: false };
@@ -131,10 +149,13 @@ export class ReviewApi {
     }
     if (method === 'GET' && path === '/v1/supplier-credits') return json({ items: this.credit.exists && this.credit.appliedMinor < 23400 ? [this.creditBody()] : [], nextCursor: null });
     if (method === 'POST' && path === `/v1/supplier-credits/${CREDIT}/applications`) {
-      this.credit = { exists: true, applied: true, appliedMinor: 23400, liveApplication: true };
+      const more = Math.round(Number((body as { amount: string }).amount) * 100);
+      const total = this.credit.appliedMinor + more;
+      this.credit = { exists: true, applied: true, appliedMinor: total, liveApplication: true };
+      if (total >= 23400) this.items = this.items.filter((i) => (i.opens as { id: string }).id !== CREDIT_RECEIPT);
       return json(this.creditBody(), 201);
     }
-    if (method === 'GET' && path === '/v1/bills') return json({ items: [this.billBody()], nextCursor: null });
+    if (method === 'GET' && path === '/v1/bills') return json({ items: [this.billBody(), ...(this.options.otherBill ? [this.otherBillBody()] : [])], nextCursor: null });
     if (method === 'GET' && path === `/v1/bills/${BILL}`) {
       const left = this.credit.exists && this.credit.appliedMinor < 23400 ? [{ currency: 'ILS', amount: ((23400 - this.credit.appliedMinor) / 100).toFixed(2) }] : [];
       const line = { id: APPLICATION, creditId: CREDIT, reference: 'CN-1043', issueDate: '2026-12-03', amount: '234.00', receiptId: CREDIT_RECEIPT };

@@ -1,6 +1,6 @@
 import { ISRAELI_BANKS } from '../../../../server/src/banking/israeli-banks';
 import type { Language } from '../../../lib/i18n/types';
-import type { ChequeBundleRequest, ChequeInput, ChequeRead, Currency } from '../../api/client';
+import type { ChequeBundleRequest, ChequeDirection, ChequeInput, ChequeRead, Currency } from '../../api/client';
 import { minorToDecimal } from '../../format/currencies';
 import { amountError, parseIncomeAmount } from '../incomeForm';
 
@@ -65,10 +65,12 @@ export interface ChequeDraft {
   ownAccount: string | null;
   /** The photo could not be read (CHEQUE_UNREADABLE, a timeout, the plan's scan limit): the fields are typed. */
   failed: boolean;
+  /** MUT-1424: a cheque the business pays with: the reader's payment account when it matched one of the profile's. */
+  paymentAccountId: string | null;
 }
 
 export function emptyDraft(key: string): ChequeDraft {
-  return { key, number: '', bankCode: '', bankName: '', branch: '', account: '', maturityOn: '', amount: '', drawerName: '', imageFileId: null, readId: null, source: 'manual', read: [], unsure: [], edited: [], photoUrl: null, own: false, ownAccount: null, failed: false };
+  return { key, number: '', bankCode: '', bankName: '', branch: '', account: '', maturityOn: '', amount: '', drawerName: '', imageFileId: null, readId: null, source: 'manual', read: [], unsure: [], edited: [], photoUrl: null, own: false, ownAccount: null, failed: false, paymentAccountId: null };
 }
 
 const READ_FIELDS: Record<Exclude<ChequeField, 'maturityOn' | 'bankName'>, keyof ChequeRead['fields']> = {
@@ -81,12 +83,14 @@ const READ_FIELDS: Record<Exclude<ChequeField, 'maturityOn' | 'bankName'>, keyof
 };
 
 /** What a reading and an emailed cheque share: the fields read, how sure each is, the photo and the reading that made them. */
-export type ChequeReading = Pick<ChequeRead, 'fields' | 'confidence'> & { readId: string; imageFileId: string | null; direction?: ChequeRead['direction'] };
+export type ChequeReading = Pick<ChequeRead, 'fields' | 'confidence'> & { readId: string; imageFileId: string | null; direction?: ChequeRead['direction']; paymentAccountId?: string | null };
 
 /** One reading as a draft: what it read, marked as read; what it missed or doubted, open with Check this. */
-export function draftFromRead(read: ChequeReading, key: string, photoUrl: string | null): ChequeDraft {
+export function draftFromRead(read: ChequeReading, key: string, photoUrl: string | null, side: ChequeDirection = 'RECEIVED'): ChequeDraft {
   const draft = emptyDraft(key);
   const fields = read.fields;
+  // A cheque the business pays with names its payee where a received one names its drawer: one field holds either (MUT-1424).
+  const name = side === 'ISSUED' ? fields.payeeName : fields.drawerName;
   const values: Record<ChequeField, string | null> = {
     number: fields.number,
     bankCode: fields.bankCode,
@@ -95,9 +99,9 @@ export function draftFromRead(read: ChequeReading, key: string, photoUrl: string
     account: fields.account,
     maturityOn: fields.date,
     amount: fields.amount,
-    drawerName: fields.drawerName,
+    drawerName: name,
   };
-  const confidenceOf = (field: ChequeField): number | undefined => (field === 'maturityOn' ? read.confidence.date : field === 'bankName' ? undefined : read.confidence[READ_FIELDS[field]]);
+  const confidenceOf = (field: ChequeField): number | undefined => (field === 'maturityOn' ? read.confidence.date : field === 'bankName' ? undefined : field === 'drawerName' && side === 'ISSUED' ? read.confidence.payeeName : read.confidence[READ_FIELDS[field]]);
   for (const field of CHEQUE_FIELDS) {
     const value = values[field];
     if (value !== null && value !== '') {
@@ -109,7 +113,7 @@ export function draftFromRead(read: ChequeReading, key: string, photoUrl: string
       draft.unsure.push(field);
     }
   }
-  return { ...draft, source: 'scan', imageFileId: read.imageFileId, readId: read.readId, photoUrl, own: read.direction === 'ISSUED', ownAccount: read.direction === 'ISSUED' && fields.account ? lastDigits(fields.account) : null };
+  return { ...draft, source: 'scan', imageFileId: read.imageFileId, readId: read.readId, photoUrl, own: read.direction === 'ISSUED', ownAccount: read.direction === 'ISSUED' && fields.account ? lastDigits(fields.account) : null, paymentAccountId: read.paymentAccountId ?? null };
 }
 
 const lastDigits = (account: string): string => account.replace(/\D/g, '').slice(-4);
@@ -141,8 +145,8 @@ export function nextMonth(iso: string): string {
 }
 
 /** "+ Next cheque": same bank, branch, account and drawer; the number one more; due one month later; the amount left to the person. */
-export function nextDraft(previous: ChequeDraft, key: string): ChequeDraft {
-  return { ...emptyDraft(key), bankCode: previous.bankCode, bankName: previous.bankName, branch: previous.branch, account: previous.account, drawerName: previous.drawerName, number: nextNumber(previous.number), maturityOn: nextMonth(previous.maturityOn), amount: previous.amount };
+export function nextDraft(previous: ChequeDraft, key: string, amount: string = previous.amount): ChequeDraft {
+  return { ...emptyDraft(key), bankCode: previous.bankCode, bankName: previous.bankName, branch: previous.branch, account: previous.account, drawerName: previous.drawerName, paymentAccountId: previous.paymentAccountId, number: nextNumber(previous.number), maturityOn: nextMonth(previous.maturityOn), amount };
 }
 
 const plainDigits = (value: string) => value.replace(/[\s-]/g, '');
@@ -257,5 +261,76 @@ const SERVER_REASONS: Record<string, string> = {
   CHEQUE_IMAGE_NOT_FOUND: 'hosted.cheques.errors.image',
   CHEQUE_METHOD_MISMATCH: 'hosted.cheques.errors.method',
   CHEQUE_DETAILS_REQUIRED: 'hosted.cheques.errors.required',
+  CHEQUES_SUM_MISMATCH: 'hosted.cheques.errors.sumMismatch',
+  CHEQUE_EXISTS: 'hosted.cheques.errors.exists',
 };
 export const chequeReasonKey = (reason: string | undefined): string | null => (reason ? SERVER_REASONS[reason] ?? null : null);
+
+/** A cheque the business pays with, as the server takes it: the person it is made out to is `payeeName`, never `drawerName`. */
+export function toIssuedInput(draft: ChequeDraft): ChequeInput {
+  const input = toChequeInput(draft);
+  delete input.drawerName;
+  const name = draft.drawerName.trim();
+  return { ...input, ...(name ? { payeeName: name } : {}) };
+}
+
+/** `cheques[]` of a bill payment: each cheque with its own amount (the server cuts the allocation in this order). */
+export function toBillCheques(drafts: readonly ChequeDraft[], currency: Currency): (ChequeInput & { amount: string })[] {
+  return drafts.map((draft) => {
+    const parsed = parseIncomeAmount(draft.amount, currency);
+    if (parsed.kind !== 'ok') throw new Error('toBillCheques needs validated amounts');
+    return { ...toIssuedInput(draft), amount: parsed.canonical };
+  });
+}
+
+/** Whether two names are the same payee once case, spacing and punctuation are set aside (a supplier trades under other names; a clear mismatch only warns). */
+export function samePayee(a: string, b: string): boolean {
+  const fold = (v: string) => v.toLowerCase().replace(/[\s.,'"״׳\-_()]+/g, '');
+  const x = fold(a);
+  const y = fold(b);
+  return x === '' || y === '' || x === y || x.includes(y) || y.includes(x);
+}
+
+/** The payee the cheque names when it differs from the bill's supplier; null when it matches or none was read. */
+export function payeeDiffers(draft: Pick<ChequeDraft, 'drawerName' | 'read'>, supplier: string): string | null {
+  const name = draft.drawerName.trim();
+  return draft.read.includes('drawerName') && name !== '' && !samePayee(name, supplier) ? name : null;
+}
+
+/** The amount the cheque says when it is not the amount being paid; null when they agree or either is not an amount. */
+export function amountDiffers(draft: Pick<ChequeDraft, 'amount' | 'read'>, paying: string, currency: Currency): string | null {
+  if (!draft.read.includes('amount')) return null;
+  const said = parseIncomeAmount(draft.amount, currency);
+  const pay = parseIncomeAmount(paying, currency);
+  return said.kind === 'ok' && pay.kind === 'ok' && said.minor !== pay.minor ? said.canonical : null;
+}
+
+/** A cheque photo with none of the cheque's printed line (number, bank, branch, account) is no cheque: the reader found only text. */
+export function readsAsNoCheque(read: Pick<ChequeRead, 'fields'>): boolean {
+  const f = read.fields;
+  return !f.number && !f.bankCode && !f.branch && !f.account;
+}
+
+/** What is left to pay after the cheques so far (a bill's outstanding less their amounts), as a canonical decimal; null when nothing is left or an amount is not one. */
+export function amountLeft(outstanding: string, drafts: readonly ChequeDraft[], currency: Currency): string | null {
+  const left = parseIncomeAmount(outstanding, currency);
+  if (left.kind !== 'ok') return null;
+  let minor = left.minor;
+  for (const draft of drafts) {
+    const parsed = parseIncomeAmount(draft.amount, currency);
+    if (parsed.kind === 'ok') minor -= parsed.minor;
+  }
+  return minor > 0 ? minorToDecimal(minor, currency) : null;
+}
+
+/** An expense paid by one cheque (C1: one per expense): its refusals before the save, or the cheque to send. The cheque's amount is the expense's, so a different one is a refusal here, never a silent change. */
+export function checkExpenseCheque(drafts: readonly ChequeDraft[], currency: Currency, amount: string, handedOn: string): { errors: Record<string, ChequeErrors>; block: string | null; cheque: ChequeInput | null } {
+  const [draft] = drafts;
+  if (!draft) return { errors: {}, block: 'hosted.cheques.errors.none', cheque: null };
+  const errors = draftErrors(draft, currency, handedOn);
+  if (hasErrors(errors)) return { errors: { [draft.key]: errors }, block: null, cheque: null };
+  const said = parseIncomeAmount(draft.amount, currency);
+  const paid = parseIncomeAmount(amount, currency);
+  if (said.kind === 'ok' && paid.kind === 'ok' && said.minor !== paid.minor) return { errors: {}, block: 'hosted.cheques.errors.sumMismatch', cheque: null };
+  return { errors: {}, block: null, cheque: toIssuedInput(draft) };
+}

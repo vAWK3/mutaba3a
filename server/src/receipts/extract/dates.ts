@@ -182,6 +182,12 @@ export function readDate(rows: readonly Row[], window: DateWindow | null = null)
 
 const strip = (c: Candidate | null): DateReading | null => (c ? { iso: c.iso, rule: c.rule, conf: c.conf } : null);
 
+/** MUT-1792: the date one row prints (a payments table's charge date), never an excluded one; null when it prints none or two. */
+export function readRowDate(row: Row, window: DateWindow | null = null): DateReading | null {
+  const c = candidateOn(row, window);
+  return c && !c.excluded ? strip(c) : null;
+}
+
 /** MUT-1059: the rows that print `iso` as a date (a validity, due date or billing period never counts), for the time read beside it. */
 export function dateRowIndexes(rows: readonly Row[], iso: string): number[] {
   return rows.flatMap((row, index) => (candidateOn(row, null)?.iso === iso ? [index] : []));

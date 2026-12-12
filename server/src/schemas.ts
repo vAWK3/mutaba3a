@@ -5885,6 +5885,9 @@ export const ReceiptSuggestionSchema = z
     documentNumber: suggestedField(z.string().min(1).max(40)).optional(),
     referencedNumber: suggestedField(z.string().min(1).max(40)).optional().openapi({ description: 'MUT-1799: on a credit note, the number of the invoice it corrects, as printed. Used only to suggest a match.' }),
     documentKind: suggestedField(z.enum(['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'CREDIT_NOTE'])).optional().openapi({ description: 'MUT-1421: what kind of document the reader says it is, from its title. Never OTHER: an unsure reading says nothing.' }),
+    paidWith: suggestedField(PaidWithSchema).optional().openapi({ description: 'MUT-1792: how the document says it was paid (CARD, CASH, BANK, CHEQUE), from its payments table or a card slip row. Since 1.406.0-mut1792.' }),
+    cardTail: suggestedField(z.string().regex(/^\d{4}$/)).optional().openapi({ description: "MUT-1792: the card's last four digits as the payments table prints them. Never a longer number. Since 1.406.0-mut1792." }),
+    paymentDate: suggestedField(IsoDateSchema).optional().openapi({ description: 'MUT-1792: the charge date from the payments table. Not the document date; a client shows it and does not file it. Since 1.406.0-mut1792.' }),
   })
   .openapi('ReceiptSuggestion');
 
@@ -6090,6 +6093,7 @@ const receiptChecks = {
 export const ReceiptDetailSchema = ExpenseReceiptSchema.extend({
   ...receiptChecks,
   vendorDefaults: ReceiptVendorDefaultsSchema.nullable(),
+  suggestedPaymentAccount: PaymentAccountSummarySchema.nullable().openapi({ description: "MUT-1792: the profile's live saved card whose last four digits the receipt's payments table printed (`suggested.cardTail`), for a To-review receipt not read as paid another way; null otherwise. A client preselects it only in an untouched How-was-it-paid answer. Since 1.406.0-mut1792." }),
   allocationNumberExpected: z.boolean().openapi({
     description: 'MUT-557: on a profile with firm features, what was read is an ILS invoice with VAT at or above the allocation threshold and no allocation number was read: a client marks the field as needed. Since 1.106.0-mut557.',
   }),
@@ -6796,6 +6800,7 @@ export const ReviewItemSchema = z
     arrivedAt: z.string().datetime(),
     opens: z.object({ kind: z.enum(['RECEIPT', 'INVOICE_COPY', 'STATEMENT', 'INBOX_ENTRY']), id: uuid }).openapi({ description: 'The existing review the client opens for the row.' }),
     documentKind: ReceiptDocumentKindSchema.nullable().openapi({ description: 'MUT-1421: what the reader or the person said a receipt is (null = not read: no kind chip). Correct it with PATCH /v1/receipts/{id}.' }),
+    creditLeft: z.object({ amountMinor: z.string(), currency: z.string() }).nullable().optional().openapi({ description: 'MUT-1826: a credit note applied in part stays here with what is left on its credit (minor units of `currency`); absent for every other row. Since 1.407.0-mut1826.' }),
     version: z.number().int().positive().openapi({ description: 'The record\'s version, the If-Match of route and confirm.' }),
   })
   .openapi('ReviewItem');
@@ -8833,7 +8838,8 @@ export const SupplierCreditSuggestionsSchema = z
       reference: z.string().nullable(),
       referencedNumber: z.string().nullable(),
     }).openapi({ description: 'What the suggestions were made for: the credit\'s own fields, or the credit note\'s reading overlaid with what the query sent' }),
-    creditId: uuid.nullable().openapi({ description: 'The credit this receipt already made, if any' }),
+    creditId: uuid.nullable().openapi({ description: 'The credit this receipt already made, if any. Then `read` is that credit\'s own facts with `amount` what is left of it (MUT-1826), and the next application goes to POST /v1/supplier-credits/{creditId}/applications.' }),
+    creditVersion: z.number().int().positive().nullable().openapi({ description: 'MUT-1826: that credit\'s version, the If-Match of its next application; null without a credit. Since 1.407.0-mut1826.' }),
     suggestions: z.array(SupplierCreditSuggestionSchema).openapi({ description: 'Best first, at most 5; never applied without the person' }),
   })
   .openapi('SupplierCreditSuggestions');

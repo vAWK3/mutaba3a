@@ -67,6 +67,57 @@ export function describeLedgerStoreSupplierCreditContract(name: string, makeStor
       expect((await store.supplierCredits.ofBill(p.organizationId, b.id)).map((x) => [x.application.amountMinor, x.receiptId])).toEqual([[11700n, receiptId]]);
     });
 
+    it('MUT-1826: a credit note applied in part waits in To review with what is left; applying the rest files it; keeping files it too', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      const small = await bill(store, p, { grossMinor: 5000n, reference: null });
+      const rest = await bill(store, p, { grossMinor: 20000n, reference: null });
+      const receiptId = await creditNote(store, p);
+      const made = await store.supplierCredits.create(creditInput(p, receiptId, { apply: { target: { kind: 'bill', id: small.id }, amountMinor: 5000n } }), at(2), noAudit);
+      if (made.kind !== 'created') throw new Error(made.kind);
+      expect(made.view.credit).toMatchObject({ appliedMinor: 5000n, status: 'OPEN' });
+      // Still To review, carrying its credit; the bill the first part went to is settled.
+      expect(await store.expenseReceipts.getById(p.organizationId, receiptId)).toMatchObject({ filingStatus: 'TO_REVIEW', expenseId: null, supplierCreditId: made.view.credit.id });
+      expect((await store.expenseReceipts.list(p.organizationId, { filingStatus: 'TO_REVIEW' }, { limit: 10, cursor: null })).items.map((r) => r.id)).toContain(receiptId);
+      expect(await store.bills.getById(p.organizationId, small.id)).toMatchObject({ creditedMinor: 5000n, status: 'SETTLED' });
+      // The second part goes through the credit's own application; the last of it files the note.
+      const second = await store.supplierCredits.apply(p.organizationId, made.view.credit.id, made.view.credit.version, { kind: 'bill', id: rest.id }, 6700n, p.userId, at(3), noAudit);
+      if (second.kind !== 'applied') throw new Error(second.kind);
+      expect(second.view.credit).toMatchObject({ appliedMinor: 11700n, status: 'APPLIED' });
+      expect(await store.expenseReceipts.getById(p.organizationId, receiptId)).toMatchObject({ filingStatus: 'FILED', supplierCreditId: made.view.credit.id });
+      // The bill's outstanding stays the one computation: gross less paid less credited.
+      expect(await store.bills.getById(p.organizationId, rest.id)).toMatchObject({ creditedMinor: 6700n, paidMinor: 0n, status: 'OPEN' });
+
+      // Keep on a credit applied in part: the receipt leaves To review, the rest stays on the supplier; a second keep changes nothing.
+      const other = await creditNote(store, p);
+      const partial = await store.supplierCredits.create(creditInput(p, other, { apply: { target: { kind: 'bill', id: rest.id }, amountMinor: 1000n } }), at(4), noAudit);
+      if (partial.kind !== 'created') throw new Error(partial.kind);
+      expect(await store.expenseReceipts.getById(p.organizationId, other)).toMatchObject({ filingStatus: 'TO_REVIEW' });
+      const kept = await store.supplierCredits.keep(p.organizationId, partial.view.credit.id, at(5), noAudit);
+      expect(kept?.credit).toMatchObject({ appliedMinor: 1000n, status: 'OPEN' });
+      expect(await store.expenseReceipts.getById(p.organizationId, other)).toMatchObject({ filingStatus: 'FILED', supplierCreditId: partial.view.credit.id });
+      expect((await store.supplierCredits.keep(p.organizationId, partial.view.credit.id, at(6), noAudit))?.credit.version).toBe(kept?.credit.version);
+      expect(await store.supplierCredits.keep(p.organizationId, '00000000-0000-4000-8000-000000000000', at(6), noAudit)).toBeNull();
+      expect(await store.supplierCredits.leftForVendor(p.organizationId, p.vendor.id)).toEqual([{ currency: 'ILS', amountMinor: 10700n }]);
+    });
+
+    it('MUT-1826: kept with nothing applied files at once, and a credit note already on an expense stays filed through a partial apply', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      const keptId = await creditNote(store, p);
+      const kept = await store.supplierCredits.create(creditInput(p, keptId), at(2), noAudit);
+      if (kept.kind !== 'created') throw new Error(kept.kind);
+      expect(await store.expenseReceipts.getById(p.organizationId, keptId)).toMatchObject({ filingStatus: 'FILED' });
+      const b = await bill(store, p);
+      const onExpense = await creditNote(store, p);
+      const e = await expense(store, p);
+      expect((await store.expenseReceipts.refile({ organizationId: p.organizationId, receiptId: onExpense, expenseId: e.id, maxReceipts: 10 })).kind).toBe('refiled');
+      const part = await store.supplierCredits.create(creditInput(p, onExpense, { apply: { target: { kind: 'bill', id: b.id }, amountMinor: 100n } }), at(3), noAudit);
+      if (part.kind !== 'created') throw new Error(part.kind);
+      expect(part.view.credit.status).toBe('OPEN');
+      expect(await store.expenseReceipts.getById(p.organizationId, onExpense)).toMatchObject({ filingStatus: 'FILED', expenseId: e.id, supplierCreditId: part.view.credit.id });
+    });
+
     it('a receipt makes at most one credit; only a READY credit note makes one', async () => {
       const store = await makeStore();
       const p = await profile(store);

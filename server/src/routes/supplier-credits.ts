@@ -38,6 +38,7 @@ export const SUPPLIER_CREDIT_ENDPOINTS: ReadonlySet<string> = new Set([
   'POST /v1/supplier-credits',
   'GET /v1/supplier-credits/:creditId',
   'POST /v1/supplier-credits/:creditId/applications',
+  'POST /v1/supplier-credits/:creditId/keep',
   'POST /v1/supplier-credits/:creditId/applications/:applicationId/reverse',
 ]);
 
@@ -136,9 +137,11 @@ export function supplierCreditRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       let base: { vendor: string | null; vendorId: string | null; currency: Currency | null; amountMinor: bigint | null; issueDate: string | null; reference: string | null; referencedNumber: string | null };
       let filedExpenseId: string | null = null;
       let creditId: string | null = null;
+      let creditVersion: number | null = null;
       if (q.creditId) {
         const { credit } = await mustGet(organization.id, q.creditId);
         creditId = credit.id;
+        creditVersion = credit.version;
         base = { vendor: credit.vendor, vendorId: credit.vendorId, currency: credit.currency as Currency, amountMinor: credit.amountMinor - credit.appliedMinor, issueDate: credit.issueDate, reference: credit.reference, referencedNumber: credit.referencedNumber };
       } else {
         const receipt = await store.expenseReceipts.getById(organization.id, q.receiptId!);
@@ -147,7 +150,12 @@ export function supplierCreditRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         const made = await store.supplierCredits.findByReceipt(organization.id, receipt.id);
         creditId = made?.credit.id ?? null;
         filedExpenseId = receipt.expenseId;
-        base = { ...readFields(receipt), vendorId: null };
+        // MUT-1826: a credit note applied in part keeps its credit's own facts and what is left of it; the first read no longer applies.
+        if (made) {
+          const { credit } = made;
+          creditVersion = credit.version;
+          base = { vendor: credit.vendor, vendorId: credit.vendorId, currency: credit.currency as Currency, amountMinor: credit.amountMinor - credit.appliedMinor, issueDate: credit.issueDate, reference: credit.reference, referencedNumber: credit.referencedNumber };
+        } else base = { ...readFields(receipt), vendorId: null };
       }
       const currency = q.currency ?? base.currency;
       const read = {
@@ -160,7 +168,7 @@ export function supplierCreditRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         referencedNumber: q.referencedNumber ?? base.referencedNumber,
       };
       const wire = { vendor: read.vendor, vendorId: read.vendorId, currency: read.currency, amount: read.amountMinor !== null && read.currency ? formatMoney({ minor: read.amountMinor, currency: read.currency }) : null, issueDate: read.issueDate, reference: read.reference, referencedNumber: read.referencedNumber };
-      if (!read.currency) return c.json({ read: wire, creditId, suggestions: [] }, 200);
+      if (!read.currency) return c.json({ read: wire, creditId, creditVersion, suggestions: [] }, 200);
       const issueDate = read.issueDate ?? today;
       const place: CreditToPlace = { vendorId: read.vendorId, vendor: read.vendor, currency: read.currency, amountMinor: read.amountMinor ?? 0n, issueDate, referencedNumber: read.referencedNumber };
       const candidates = await store.supplierCredits.candidates(organization.id, { currency: read.currency, vendorId: read.vendorId, vendor: read.vendor, from: windowStart(issueDate), to: issueDate });
@@ -176,7 +184,7 @@ export function supplierCreditRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
           ? { target: { kind: 'bill' as const, id: s.target.bill.id }, matchedBy: s.matchedBy, left: money(s.leftMinor), vendor: s.target.bill.vendor, reference: s.target.bill.reference, date: s.target.bill.issueDate, amount: money(s.target.bill.grossMinor), title: s.target.bill.title }
           : { target: { kind: 'expense' as const, id: s.target.expense.id }, matchedBy: s.matchedBy, left: money(s.leftMinor), vendor: s.target.expense.vendor, reference: null, date: s.target.expense.occurredOn, amount: money(s.target.expense.amountMinor), title: s.target.expense.title },
       );
-      return c.json({ read: wire, creditId, suggestions }, 200);
+      return c.json({ read: wire, creditId, creditVersion, suggestions }, 200);
     },
   );
 
@@ -212,7 +220,7 @@ export function supplierCreditRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/supplier-credits',
       tags: ['Bills'],
       summary: 'Make a supplier credit from a credit note, applied now or kept open on the supplier',
-      description: `One write: the credit (positive, in its own currency, ADR-004), its CREDIT_NOTE receipt filed by it (a To-review one leaves To review; one already on an expense stays there too), and \`apply\` when sent. A receipt makes at most one credit (409 RECEIPT_HAS_CREDIT, details.creditId); 409 RECEIPT_NOT_CREDIT_NOTE, RECEIPT_NOT_READY; 404 for no such receipt. 422 VENDOR_REQUIRED, AMOUNT_INVALID, TARGET_REQUIRED, DATE_INVALID. Audited supplier_credit.created (and supplier_credit.applied). A retry with the same Idempotency-Key answers the same credit. ${REFUSALS} ${SINCE}`,
+      description: `One write: the credit (positive, in its own currency, ADR-004), its CREDIT_NOTE receipt filed by it (a To-review one leaves To review, unless \`apply\` takes only part of the credit: then it waits there with what is left, until the rest is applied or kept, MUT-1826; one already on an expense stays there too), and \`apply\` when sent. A receipt makes at most one credit (409 RECEIPT_HAS_CREDIT, details.creditId); 409 RECEIPT_NOT_CREDIT_NOTE, RECEIPT_NOT_READY; 404 for no such receipt. 422 VENDOR_REQUIRED, AMOUNT_INVALID, TARGET_REQUIRED, DATE_INVALID. Audited supplier_credit.created (and supplier_credit.applied). A retry with the same Idempotency-Key answers the same credit. ${REFUSALS} ${SINCE}`,
       security: PERSON,
       middleware: [requireScope('bills:write'), idempotent(store, 'supplier-credits.create')] as const,
       request: { headers: IdempotencyHeaderSchema, body: jsonBody(CreateSupplierCreditRequestSchema) },
@@ -286,6 +294,27 @@ export function supplierCreditRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (result.kind === 'stale') throw versionMismatch(result.version);
       if (result.kind === 'refused') throw refusal(result.reason, result.leftMinor, currency);
       return c.json(serializeSupplierCredit(result.view), 201);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/supplier-credits/{creditId}/keep',
+      tags: ['Bills'],
+      summary: 'Keep what is left of a credit on its supplier: its credit note leaves To review',
+      description: `For a credit note applied in part, which waits in To review showing what is left: files it, leaving the rest as credit on the supplier. A credit note already filed answers 200 with nothing changed. Audited supplier_credit.kept. ${SINCE}`,
+      security: PERSON,
+      middleware: [requireScope('bills:write')] as const,
+      request: { params: SupplierCreditIdParamSchema },
+      responses: { 200: ok('Kept: the credit', SupplierCreditSchema), ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { organization, user, now, requestId } = businessAuth(c);
+      const { creditId } = c.req.valid('param');
+      const view = await store.supplierCredits.keep(organization.id, creditId, now, (v) => [auditRow(organization, user.id, requestId, 'supplier_credit.kept', v.credit.id, { currency: v.credit.currency, receiptId: v.receiptId })]);
+      if (!view) throw new ApiError('NOT_FOUND', 'No such supplier credit');
+      return c.json(serializeSupplierCredit(view), 200);
     },
   );
 

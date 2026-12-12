@@ -1224,6 +1224,12 @@ export class FakeApi {
             this.payments.unshift(made);
             return made.id;
           },
+          reverseBillPayment: (id) => this.billsFake.reversePayment(id, 'Cheque returned'),
+          restoreBillPayment: (id) => this.billsFake.restorePayment(id),
+          makeBillOfExpense: (id) => {
+            const found = this.expenses.find((x) => x.id === id);
+            if (found) this.billsFake.makeBill(found, seed.today ?? todayInJerusalem());
+          },
         })
       : null;
     this.businessDetails = seed.businessDetails === true;
@@ -1296,6 +1302,8 @@ export class FakeApi {
     this.accounts = (seed.paymentAccounts ?? []).map((a) => ({ bankCode: null, isDefault: false, archived: false, onDocuments: false, bankName: null, branchCode: null, accountNumber: null, holderName: null, iban: null, ...a }));
     this.billsFake = new FakeBills(seed.bills ?? [], {
       today: this.today,
+      chequeIssued: (cheque, paid) => this.chequesFake?.recordIssued(cheque, paid),
+      chequeOf: (billPaymentId) => this.chequesFake?.chequeOfBillPayment(billPaymentId) ?? null,
       postExpense: (x) => {
         const made = { ...expense(this.serial++, { amount: x.amount, currency: x.currency as Currency, occurredOn: x.occurredOn, vendor: x.vendor, title: x.title, categoryId: x.categoryId }), id: this.nextId(0x9), postedBy: { billId: x.billId, billPaymentId: x.billPaymentId } } as StubExpense;
         this.expenses.unshift(made);
@@ -3720,6 +3728,8 @@ export class FakeApi {
         stampAllocationNumber(made);
         made.vendorId = this.linkVendor(made.vendor, made.categoryId, { currency: made.currency, vat: vatIn });
         this.expenses.unshift(made);
+        // MUT-1424: an expense paid by cheque carries its cheque (the cheque's amount is the expense's).
+        if (b.cheque) this.chequesFake?.recordIssued(b.cheque as Json, { amount: made.amount, currency: made.currency, vendor: made.vendor ?? null, expenseId: made.id });
         return json(listed(made), 201);
       }
       return undefined;

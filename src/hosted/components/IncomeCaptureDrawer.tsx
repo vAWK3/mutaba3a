@@ -230,7 +230,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
         });
         if (held.outcome === 'undone') return;
         attempt.succeeded();
-        trackChequesSaved(drafts, 'bundle', values.occurredOn, !!paysId);
+        trackChequesSaved(drafts, 'bundle', values.occurredOn, undefined, undefined, !!paysId);
         showToast(t('hosted.cheques.saved.bundle', { count: drafts.length }), { tone: 'info', icon: <SaveFeedbackIcon preset={saveFeedbackPreset(profile)} /> });
         onClose();
         return;

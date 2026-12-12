@@ -1,12 +1,13 @@
 import { Fragment, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
+import { useTp } from '../../../lib/i18n/plural';
 import { isolate } from '../../../lib/utils';
 import type { ChequeDirection, Currency } from '../../api/client';
 import { useReadCheque } from '../../data/chequeQueries';
 import { ChequeDropZone } from './ChequeDropZone';
-import { ChequeLine } from './ChequeLine';
-import { MAX_CHEQUES, draftFromRead, emptyDraft, nextDraft, type ChequeDraft, type ChequeErrors } from './chequeForm';
+import { ChequeLine, type ChequeCompare } from './ChequeLine';
+import { MAX_CHEQUES, draftFromRead, emptyDraft, nextDraft, readsAsNoCheque, type ChequeDraft, type ChequeErrors } from './chequeForm';
 import './cheques.css';
 
 export interface ChequeMatch {
@@ -45,6 +46,12 @@ export interface ChequeBlockProps {
   onOpenDuplicate?: (chequeId: string, opens: { kind: 'BILL' | 'EXPENSE' | 'PAYMENT'; id: string } | null) => void;
   /** MUT-1424: a payment holds one cheque per line only when it can take more (a bill's partial payments). */
   max?: number;
+  /** MUT-1424: what the cheques are held against (the amount paid, the supplier); issued only. */
+  compare?: ChequeCompare;
+  /** MUT-1424: the amount a "+ Next cheque" starts with (what is left to pay); absent, the last cheque's. */
+  nextAmount?: (drafts: ChequeDraft[]) => string;
+  /** MUT-1424: a photo with no cheque line on it (a receipt): the host offers it as the receipt and no cheque line is made. Issued only. */
+  onNotCheque?: (file: File) => void;
 }
 
 let sequence = 0;
@@ -58,8 +65,9 @@ const newKey = () => `c${++sequence}`;
  * branch, account and drawer, number +1, due +1 month. Signed out there is no reader: typed lines only.
  * The host owns the drafts (`onChange` takes a state updater, so a reading that lands late never overwrites a later edit).
  */
-export function ChequeBlock({ profileId, direction, currency, drafts, onChange, errors = {}, blockError, reader, forwardTo, disabled = false, onMatch, customerKnown = false, onNewCustomer, onRecordAsPayment, onOpenDuplicate, max = MAX_CHEQUES }: ChequeBlockProps) {
+export function ChequeBlock({ profileId, direction, currency, drafts, onChange, errors = {}, blockError, reader, forwardTo, disabled = false, onMatch, customerKnown = false, onNewCustomer, onRecordAsPayment, onOpenDuplicate, max = MAX_CHEQUES, compare, nextAmount, onNotCheque }: ChequeBlockProps) {
   const { t } = useLanguage();
+  const tp = useTp();
   const read = useReadCheque(profileId);
   const [reading, setReading] = useState(0);
   const [suggested, setSuggested] = useState<string | null>(null);
@@ -83,7 +91,13 @@ export function ChequeBlock({ profileId, direction, currency, drafts, onChange, 
       const photoUrl = URL.createObjectURL(file);
       try {
         const result = await read.mutateAsync(file);
-        const draft = draftFromRead(result, newKey(), photoUrl);
+        if (direction === 'ISSUED' && onNotCheque && readsAsNoCheque(result)) {
+          URL.revokeObjectURL(photoUrl);
+          onNotCheque(file);
+          setReading((n) => n - 1);
+          continue;
+        }
+        const draft = draftFromRead(result, newKey(), photoUrl, direction);
         onChange((current) => [...current, draft]);
         if (result.match.customerId || result.fields.drawerName || result.match.receivableId) onMatch?.({ customerId: result.match.customerId, drawerName: result.fields.drawerName, receivableId: result.match.receivableId });
         if (!result.match.customerId && result.fields.drawerName) setSuggested((name) => name ?? result.fields.drawerName);
@@ -96,7 +110,7 @@ export function ChequeBlock({ profileId, direction, currency, drafts, onChange, 
   };
 
   const typeIt = () => onChange((current) => (current.length > 0 ? current : [emptyDraft(newKey())]));
-  const addNext = () => onChange((current) => (current.length === 0 ? [emptyDraft(newKey())] : [...current, nextDraft(current[current.length - 1]!, newKey())]));
+  const addNext = () => onChange((current) => (current.length === 0 ? [emptyDraft(newKey())] : [...current, nextDraft(current[current.length - 1]!, newKey(), nextAmount?.(current))]));
   const update = (key: string) => (next: ChequeDraft) => onChange((current) => current.map((d) => (d.key === key ? next : d)));
   const remove = (key: string) => (): void => {
     const gone = drafts.find((d) => d.key === key);
@@ -114,7 +128,7 @@ export function ChequeBlock({ profileId, direction, currency, drafts, onChange, 
       {drafts.length === 0 && reading === 0 && !reader && <TypedStart onStart={typeIt} />}
       {reading > 0 && drafts.length > 0 && (
         <p className="hp-cheque-drop-line" role="status">
-          {t('hosted.cheques.reading', { count: reading })}
+          {tp('hosted.cheques.reading', reading)}
         </p>
       )}
       {drafts.length > 0 && (
@@ -134,7 +148,7 @@ export function ChequeBlock({ profileId, direction, currency, drafts, onChange, 
                   </Button>
                 </li>
               )}
-              <ChequeLine draft={draft} index={index} profileId={profileId} currency={currency} errors={errors[draft.key]} onChange={update(draft.key)} onRemove={remove(draft.key)} {...(onOpenDuplicate ? { onOpenDuplicate } : {})} />
+              <ChequeLine draft={draft} index={index} profileId={profileId} currency={currency} direction={direction} errors={errors[draft.key]} onChange={update(draft.key)} onRemove={remove(draft.key)} {...(onOpenDuplicate ? { onOpenDuplicate } : {})} {...(compare ? { compare } : {})} />
             </Fragment>
           ))}
         </ul>

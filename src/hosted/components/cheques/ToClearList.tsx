@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ClosedMonthNotice } from '../ClosedMonthNotice';
+import { closedMonthOf } from '../../data/closeRules';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
@@ -50,6 +52,7 @@ export function ToClearList({ profileId, direction, today, writable, from, onOpe
   const confirmOn = direction === 'RECEIVED' && !!profile && writable;
   const waiting = (useToConfirm(profileId, confirmOn).data ?? []).filter((i) => i.classifiedAs !== 'CHEQUE_ISSUED').length > 0;
   const [busy, setBusy] = useState<string | null>(null);
+  const [closedMonth, setClosedMonth] = useState<string | null>(null);
   const opened = useRef(false);
 
   useEffect(() => {
@@ -76,13 +79,16 @@ export function ToClearList({ profileId, direction, today, writable, from, onOpe
   const run = async (row: ChequeRow, action: RowAction['action']) => {
     if (busy) return;
     setBusy(row.id);
+    setClosedMonth(null);
     try {
       const result = await change.mutateAsync({ chequeId: row.id, action, version: row.version });
       void trackPortal('cheque_state_changed', { direction: side, to: result.cheque.state.toLowerCase() });
       const amount = isolateAmount(formatDecimal(row.amount, row.currency, language));
       const undo = undoOf(action);
       const open = (action === 'bounce' || action === 'return') && onOpenAfter ? { secondaryAction: { label: t('hosted.cheques.open'), onAction: onOpenAfter } } : {};
-      showToast(t(`hosted.cheques.toast.${action}`, { amount, number: isolate(row.number) }), {
+      // A returned cheque of a direct expense makes a bill due today (ADR-481); of a bill payment, reopens the bill.
+      const toastKey = action === 'return' && row.opens?.kind === 'EXPENSE' ? 'returnExpense' : action;
+      showToast(t(`hosted.cheques.toast.${toastKey}`, { amount, number: isolate(row.number), date: formatDay(today, language) }), {
         tone: 'info',
         ...(undo
           ? {
@@ -101,7 +107,9 @@ export function ToClearList({ profileId, direction, today, writable, from, onOpe
         ...open,
       });
     } catch (error) {
-      showToast(t(failure(error)), { tone: 'error' });
+      const closed = closedMonthOf(error);
+      if (closed && profile) setClosedMonth(closed);
+      else showToast(t(failure(error)), { tone: 'error' });
       void list.refetch();
     } finally {
       setBusy(null);
@@ -168,6 +176,7 @@ export function ToClearList({ profileId, direction, today, writable, from, onOpe
 
   return (
     <div className="hp-cheque-groups">
+      {closedMonth && profile && <ClosedMonthNotice month={closedMonth} profile={profile} />}
       {confirmOn && <ToConfirmGroup profile={profile} writable={writable} />}
       <QueryView queries={[list]} data={list.data} isEmpty={(rows) => rows.length === 0} empty={waiting ? null : <Empty title={t('hosted.cheques.empty')} />}>
         {() => (

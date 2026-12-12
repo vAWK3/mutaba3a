@@ -57,6 +57,7 @@ export function ReviewDrawer({ profileId, item, items, busy, onWalk, onClose, on
   const target = reviewPathOf(profileId, item);
   const party = item.read.party ?? t('hosted.review.unnamed');
   const amount = item.read.amountMinor && item.read.currency ? formatDecimal(minorStringToDecimal(item.read.amountMinor, item.read.currency as Currency), item.read.currency as Currency, language) : null;
+  const creditLeft = item.creditLeft ? formatDecimal(minorStringToDecimal(item.creditLeft.amountMinor, item.creditLeft.currency as Currency), item.creditLeft.currency as Currency, language) : null;
   const sub = [t(`hosted.review.source.${item.source}`), item.read.date ? formatDay(item.read.date, language) : null].filter(Boolean).join(' · ');
 
   // MUT-1809 (pick A): a supplier's credit note applies here, for those who write bills, while the server has supplier credits on.
@@ -84,7 +85,7 @@ export function ReviewDrawer({ profileId, item, items, busy, onWalk, onClose, on
   const footer = creditMode ? (
     <div className="hp-review-drawer-foot">
       {credit.chosen && (
-        <Button variant="secondary" onClick={() => void credit.keep()} disabled={creditBusy}>
+        <Button variant="secondary" onClick={() => void credit.keep()} disabled={creditBusy || credit.read === null}>
           {t('hosted.credits.keep')}
         </Button>
       )}
@@ -93,7 +94,7 @@ export function ReviewDrawer({ profileId, item, items, busy, onWalk, onClose, on
           {credit.read && creditAmount ? t('hosted.credits.apply', { amount: formatDecimal(creditAmount, credit.read.currency, language) }) : t('hosted.credits.applyPlain')}
         </Button>
       ) : (
-        <Button onClick={() => void credit.keep()} disabled={creditBusy}>
+        <Button onClick={() => void credit.keep()} disabled={creditBusy || credit.read === null}>
           {t('hosted.credits.keep')}
         </Button>
       )}
@@ -167,6 +168,7 @@ export function ReviewDrawer({ profileId, item, items, busy, onWalk, onClose, on
               </p>
             )}
             {chip && chip !== 'ALSO_IN' && <span className={`hp-review-chip hp-review-chip-${chip}`}>{chipLabel(t, item, chip)}</span>}
+            {creditLeft && <span className="hp-review-chip">{t('hosted.credits.creditLeft', { amount: creditLeft })}</span>}
             {/* Key on the item so a re-route cross-fades the strip while the original stays still. */}
             <fieldset key={`${item.kind}:${item.direction}:${item.profileId}`} className="hp-review-route" disabled={busy}>
               <legend>{t('hosted.review.question')}</legend>

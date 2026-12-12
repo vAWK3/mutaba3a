@@ -72,12 +72,38 @@ function usable(token: string, bare: boolean): string | null {
   return value.toUpperCase();
 }
 
+const OTHER_LABELS = [ALLOCATION, REGISTRATION];
+const NUMBER_AFTER = new RegExp(String.raw`^[\s:#.|\-–—]*${TOKEN}`, 'u');
+const NUMBER_BEFORE = new RegExp(String.raw`${TOKEN}[\s:#.|\-–—]*$`, 'u');
+
+/**
+ * MUT-1792: a row that also prints another number's label (a registration, an allocation or a customer number) keeps
+ * its document number: each such label goes with the number beside it (after it; before it only when none follows, the
+ * right-to-left order), and the rest of the row is read as usual. A row with only such a label is blank. Customer-number rows are not here (skipped whole).
+ */
+function withoutOtherLabels(folded: string): string {
+  let out = folded;
+  for (const set of OTHER_LABELS) {
+    for (const pattern of set) {
+      for (const m of [...out.matchAll(new RegExp(pattern.source, 'gu'))].reverse()) {
+        const end = m.index + m[0].length;
+        const after = NUMBER_AFTER.exec(out.slice(end));
+        const before = after ? null : NUMBER_BEFORE.exec(out.slice(0, m.index));
+        const from = before ? m.index - before[0].length : m.index;
+        out = `${out.slice(0, from)} ${out.slice(end + (after ? after[0].length : 0))}`;
+      }
+    }
+  }
+  return out.replace(/\s+/g, ' ').trim();
+}
+
 function candidatesIn(rows: readonly Row[]): Candidate[] {
   const out: Candidate[] = [];
   rows.forEach((row, index) => {
-    if ([ALLOCATION, REGISTRATION, CUSTOMER_NUMBER].some((set) => hasKeyword(row.folded, set))) return;
+    // A customer-number row stays out whole: its columns come jumbled («מספר לקוח: תאריך חשבונית: 141263»), and the number is the customer's.
+    if (hasKeyword(row.folded, CUSTOMER_NUMBER)) return;
     // MUT-1799: «בגין חשבונית 4471» names the invoice a credit note corrects, never the document's own number.
-    const folded = withoutReference(row.folded);
+    const folded = withoutReference(withoutOtherLabels(row.folded));
     let matched = false;
     for (const m of folded.matchAll(BASE_FORM)) {
       matched = true;

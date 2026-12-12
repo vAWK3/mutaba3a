@@ -377,7 +377,7 @@ import { billPaymentNumber, ledgerYear, receivableNumber } from '../payments/num
 import { planBillPayment, splitPlan } from '../bills/allocate.js';
 import { postingFor } from '../bills/posting.js';
 import { billOutstanding, billStatusFor, changesPaidMoney } from '../bills/state.js';
-import { creditLeft, creditStatusFor, validateApplication, type ApplicationTarget } from '../supplier-credits/state.js';
+import { creditLeft, creditStatusFor, leavesReview, validateApplication, type ApplicationTarget } from '../supplier-credits/state.js';
 import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierCreditRecord, SupplierCreditRepository, SupplierCreditStatus, SupplierCreditTarget, SupplierCreditView } from './ports.js';
 import { COPY_REPLAY_MS } from '../issuing/copies.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledgerPlan, postsNewOwed, shareEntryState, type EntryState, type LedgerPlan } from '../issuing/ledger-plan.js';
@@ -5507,7 +5507,8 @@ export class PrismaLedgerStore implements LedgerStore {
             }),
           );
           // The credit note is the credit's document: a To-review one is filed by it; one already on an expense keeps it.
-          await tx.expenseReceipt.update({ where: { id: input.receiptId }, data: { supplierCreditId: credit.id, filingStatus: 'FILED', version: { increment: 1 } } });
+          // MUT-1826: applied in part, it stays in To review (a filed one stays filed) until the rest is applied or kept.
+          await tx.expenseReceipt.update({ where: { id: input.receiptId }, data: { supplierCreditId: credit.id, ...(leavesReview(credit.amountMinor, input.apply?.amountMinor ?? null) ? { filingStatus: 'FILED' as const } : {}), version: { increment: 1 } } });
           if (input.apply) await writeCreditApplicationTx(tx, credit, input.apply.target, input.apply.amountMinor, input.createdByUserId, at);
           const view = (await supplierCreditViewTx(tx, organizationId, credit.id))!;
           const events = audit(view);
@@ -5544,10 +5545,24 @@ export class PrismaLedgerStore implements LedgerStore {
           // A credit on an expense lowers spend on the credit's date (MUT-1810): that month must be open. A bill's never does.
           if (target.kind === 'expense') await assertOpenUnderOrgLock(tx, organizationId, [credit.issueDate]);
           const application = await writeCreditApplicationTx(tx, credit, target, amountMinor, userId, at);
+          // MUT-1826: the last of it applied files the credit note that was waiting in To review.
+          if (credit.appliedMinor + amountMinor >= credit.amountMinor) await fileCreditReceiptTx(tx, credit.id);
           const view = (await supplierCreditViewTx(tx, organizationId, credit.id))!;
           const events = audit(view, application);
           if (events.length > 0) await tx.auditEvent.createMany({ data: auditRows(events, at) });
           return { kind: 'applied' as const, view, application };
+        }),
+      ),
+    keep: (organizationId, creditId, at, audit) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx) => {
+          await lockOrganization(tx, organizationId);
+          if (!(await tx.supplierCredit.findFirst({ where: { id: creditId, organizationId }, select: { id: true } }))) return null;
+          await fileCreditReceiptTx(tx, creditId);
+          const view = (await supplierCreditViewTx(tx, organizationId, creditId))!;
+          const events = audit(view);
+          if (events.length > 0) await tx.auditEvent.createMany({ data: auditRows(events, at) });
+          return view;
         }),
       ),
     reverseApplication: (organizationId, creditId, applicationId, userId, at, audit) =>
@@ -8725,6 +8740,11 @@ async function supplierCreditTargetTx(tx: Tx, organizationId: string, target: Su
   const row = await tx.expense.findFirst({ where: { id: target.id, organizationId } });
   const sum = row ? await tx.supplierCreditApplication.aggregate({ where: { organizationId, expenseId: target.id, reversedAt: null }, _sum: { amountMinor: true } }) : null;
   return { kind: 'expense', expense: row as ExpenseRecord | null, creditedMinor: sum?._sum.amountMinor ?? 0n };
+}
+
+/** MUT-1826: a credit's receipt still in To review is filed by it (the filing CHECK allows FILED with only the credit). */
+async function fileCreditReceiptTx(tx: Tx, creditId: string): Promise<void> {
+  await tx.expenseReceipt.updateMany({ where: { supplierCreditId: creditId, filingStatus: 'TO_REVIEW' }, data: { filingStatus: 'FILED', version: { increment: 1 } } });
 }
 
 /** Writes one application and moves the sums and statuses with it, in the caller's transaction (checked first). */
