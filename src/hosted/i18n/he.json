@@ -692,6 +692,11 @@
       "removeShort": "הסרה",
       "details": "פרטים",
       "checkThis": "לבדוק",
+      "issueOne": {
+        "one": "הפקת קבלה",
+        "two": "הפקת קבלה אחת · שני צ'קים",
+        "other": "הפקת קבלה אחת · {count} צ'קים"
+      },
       "otherBank": "בנק אחר",
       "bounced": "צ'ק חוזר",
       "fromBounce": "צ'ק חוזר · {date}",

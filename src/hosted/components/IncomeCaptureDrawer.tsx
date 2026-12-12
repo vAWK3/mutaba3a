@@ -233,7 +233,23 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
         if (held.outcome === 'undone') return;
         attempt.succeeded();
         trackChequesSaved(drafts, 'bundle', values.occurredOn, undefined, undefined, !!paysId);
-        showToast(tp('hosted.cheques.saved.bundle', drafts.length), { tone: 'info', icon: <SaveFeedbackIcon preset={saveFeedbackPreset(profile)} /> });
+        // MUT-1825: one receipt for the n cheques (MUT-1481's `fromEntry {kind: 'bundle'}`), offered with the toast like any document.
+        const preference = customers.data?.get(values.customerId)?.documentsPreference ?? issueAfterSave.defaultPreference;
+        const receipt: IssueStart | null =
+          offerIssue && values.currency === 'ILS' && chequeSum && preference !== 'NO_DOCUMENT'
+            ? {
+                docType: 'RECEIPT',
+                customerId: values.customerId,
+                lines: [{ description: t('hosted.issue.offer.line'), kind: 'SERVICE', quantity: '1', unitPrice: chequeSum, discount: '', pricesIncludeVat: true }],
+                pricesIncludeVat: true,
+                fromEntry: { kind: 'bundle', bundleId: held.value.bundleId },
+              }
+            : null;
+        showToast(tp('hosted.cheques.saved.bundle', drafts.length), {
+          tone: 'info',
+          icon: <SaveFeedbackIcon preset={saveFeedbackPreset(profile)} />,
+          ...(receipt ? { action: { label: tp('hosted.cheques.issueOne', drafts.length), onAction: () => onOfferIssue?.(receipt) } } : {}),
+        });
         onClose();
         return;
       }

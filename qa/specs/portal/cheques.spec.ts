@@ -308,6 +308,40 @@ test('an emailed cheque shows its picture beside its fields in the review', { ta
   });
 });
 
+test('three cheques saved as a bundle offer one receipt for all of them, issued against the bundle', { tag: '@portal.cheques.bundle-receipt' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 2, clientPreference: 'TAX_INVOICE_FIRST', invoicing: 'ready', cheques: { reads: [read(1), read(2), read(3)] } });
+  let drawer: Awaited<ReturnType<typeof openCheque>>;
+
+  await step('Open Add income, pick the client, choose Cheque and upload three photos', async () => {
+    await api.open(page, `/p/${OFFICE_A}/payments`);
+    await page.locator('[data-income-add]').click();
+    drawer = page.getByRole('dialog', { name: 'New income' });
+    await drawer.getByLabel('Client (optional)').fill('Client 1');
+    await drawer.getByRole('listbox').getByRole('option', { name: 'Client 1', exact: true }).click();
+    await drawer.getByRole('button', { name: /More details/ }).click();
+    await drawer.getByRole('radio', { name: 'Cheque' }).click();
+    await drawer.getByTestId('cheque-input').setInputFiles(photos);
+    await expect(drawer.getByTestId('cheque-line-2')).toBeVisible();
+  });
+
+  await step('Save income and confirm', async () => {
+    await drawer.getByRole('button', { name: 'Save income' }).click();
+    await page.getByTestId('save-moment-confirm').click();
+    await expect(drawer).toHaveCount(0);
+  });
+
+  await step('Issue one receipt · 3 cheques from the toast', async () => {
+    await page.getByTestId('toast-live').getByRole('button', { name: 'Issue one receipt · 3 cheques' }).click();
+    await expect(page.getByRole('dialog', { name: 'Issue a document' })).toBeVisible();
+    await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
+  });
+
+  const body = api.last('POST', /^\/v1\/issued-documents$/)?.body as { docType: string; fromEntry: { kind: string; bundleId: string }; payment?: unknown };
+  expect(body).toMatchObject({ docType: 'RECEIPT', fromEntry: { kind: 'bundle' } });
+  expect(body.payment).toBeUndefined();
+  expect(api.calls('POST', /^\/v1\/cheque-bundles$/)).toHaveLength(1);
+});
+
 test('an Owed raised for a bounced cheque carries the tag Cheque bounced with its date', { tag: '@portal.cheques.owed-bounced' }, async ({ page, step }) => {
   const api = new FakeApi({
     profiles: [office(OFFICE_A, 'Nour Studio')],

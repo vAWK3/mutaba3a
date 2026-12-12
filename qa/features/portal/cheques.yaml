@@ -198,6 +198,20 @@ features:
       - Open a client's books as an accountant and choose Expenses › To clear
     expect:
       - The rows show with their due dates and the sum, and no row has a Cleared or Returned action
+  - id: bundle-receipt
+    title: Cheques saved as a bundle offer one receipt for all of them
+    tier: secondary
+    tickets: [MUT-1825, MUT-1481]
+    paths:
+      - src/hosted/components/IssueDocumentDrawer.tsx
+      - src/hosted/components/IncomeCaptureDrawer.tsx
+    steps:
+      - Open Add income, pick the client, choose Cheque and upload three photos
+      - Save income and confirm
+      - Press Issue one receipt · 3 cheques in the toast and issue it
+    expect:
+      - The toast offers Issue one receipt · 3 cheques
+      - POST /v1/issued-documents is a RECEIPT with fromEntry kind bundle and no payment line of its own
   - id: undo-deposit-clear
     title: Deposited and Cleared each have an Undo in their toast
     tier: secondary

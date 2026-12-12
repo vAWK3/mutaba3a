@@ -229,8 +229,8 @@ export const anyPostDated = (drafts: readonly ChequeDraft[], handedOn: string): 
 export const fieldsRead = (drafts: readonly ChequeDraft[]): number => drafts.reduce((n, d) => n + d.read.length, 0);
 export const fieldsEdited = (drafts: readonly ChequeDraft[]): number => drafts.reduce((n, d) => n + d.edited.length, 0);
 
-/** MUT-1825: a bank code typed in full that is not on the Israeli list takes a typed name ("Other bank"). */
-export const isUnlistedBank = (code: string): boolean => /^\d{1,3}$/.test(plainDigits(code)) && bankNameOfCode(code, 'en') === null;
+/** MUT-1825: a bank code typed in full (two digits or more) that is not on the Israeli list takes a typed name ("Other bank"). */
+export const isUnlistedBank = (code: string): boolean => /^\d{2,3}$/.test(plainDigits(code)) && bankNameOfCode(code, 'en') === null;
 
 /** Whether any cheque carries a typed bank name (a count for analytics, never the name). */
 export const anyOtherBank = (drafts: readonly ChequeDraft[]): boolean => drafts.some((d) => d.bankName.trim() !== '');

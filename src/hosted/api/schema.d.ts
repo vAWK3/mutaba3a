@@ -22235,7 +22235,7 @@ export interface paths {
         put?: never;
         /**
          * Deposit, clear, bounce or return a cheque, or undo a bounce or return the same day
-         * @description RECEIVED: deposit (IN_HAND → DEPOSITED), clear (→ CLEARED), bounce (→ BOUNCED: the payment is reversed with reversalReasonCode CHEQUE_BOUNCED, the Owed entries it paid reopen, and what it had not paid becomes a new Owed of its client, `owedId`; the issued receipt stays), undo-bounce (the same day: the payment and its allocations back, that Owed removed; 409 OWED_ALREADY_PAID once anything paid it). ISSUED: clear (→ CLEARED), return (→ RETURNED: a bill payment is reversed and its bills reopen; a direct expense becomes a bill due on `?dueDate=`, default the return day, ADR-481), undo-return (a bill payment’s, the same day). Deposit and clear move no money, and undo-deposit (DEPOSITED → IN_HAND) and undo-clear (CLEARED → where it was) move none back: any day (undo-clear since 1.408.0-mut1825). 409 CHEQUE_STATE when the state does not allow the action; 409 VERSION_MISMATCH on a stale If-Match; 409 PAYMENT_NOT_POSTED or PAYMENT_HAS_REFUND when the payment moved otherwise. Since 1.353.0-mut1443; 404 while CHEQUES is off.
+         * @description RECEIVED: deposit (IN_HAND → DEPOSITED), clear (→ CLEARED), bounce (→ BOUNCED: the payment is reversed with reversalReasonCode CHEQUE_BOUNCED, the Owed entries it paid reopen, and what it had not paid becomes a new Owed of its client, `owedId`; the issued receipt stays), undo-bounce (the same day: the payment and its allocations back, that Owed removed; 409 OWED_ALREADY_PAID once anything paid it). ISSUED: clear (→ CLEARED), return (→ RETURNED: a bill payment is reversed and its bills reopen; a direct expense becomes a bill due on `?dueDate=`, default the return day, ADR-481), undo-return (a bill payment’s, the same day). Deposit and clear move no money, and undo-deposit (DEPOSITED → IN_HAND) and undo-clear (CLEARED → where it was) move none back: any day (undo-clear since 1.409.0-mut1825). 409 CHEQUE_STATE when the state does not allow the action; 409 VERSION_MISMATCH on a stale If-Match; 409 PAYMENT_NOT_POSTED or PAYMENT_HAS_REFUND when the payment moved otherwise. Since 1.353.0-mut1443; 404 while CHEQUES is off.
          */
         post: {
             parameters: {
@@ -60374,7 +60374,7 @@ export interface components {
             number: string;
             /**
              * Format: uuid
-             * @description MUT-1825 (ADR-493): the bounced cheque this Owed was raised for (its `postingDate` is the day it bounced); null on every other receivable. The client tags the row “Cheque bounced”. Since 1.408.0-mut1825.
+             * @description MUT-1825 (ADR-493): the bounced cheque this Owed was raised for (its `postingDate` is the day it bounced); null on every other receivable. The client tags the row “Cheque bounced”. Since 1.409.0-mut1825.
              */
             bouncedChequeId: string | null;
             version: number;
@@ -60817,7 +60817,7 @@ export interface components {
                 expenseId: string | null;
                 number: string;
                 bankCode: string;
-                /** @description The bank’s name as typed, for a bank outside the Israeli list; null otherwise. Since 1.408.0-mut1825. */
+                /** @description The bank’s name as typed, for a bank outside the Israeli list; null otherwise. Since 1.409.0-mut1825. */
                 bankName: string | null;
                 branch: string;
                 account: string;
@@ -60944,7 +60944,7 @@ export interface components {
                 expenseId: string | null;
                 number: string;
                 bankCode: string;
-                /** @description The bank’s name as typed, for a bank outside the Israeli list; null otherwise. Since 1.408.0-mut1825. */
+                /** @description The bank’s name as typed, for a bank outside the Israeli list; null otherwise. Since 1.409.0-mut1825. */
                 bankName: string | null;
                 branch: string;
                 account: string;
@@ -61936,7 +61936,7 @@ export interface components {
                 expenseId: string | null;
                 number: string;
                 bankCode: string;
-                /** @description The bank’s name as typed, for a bank outside the Israeli list; null otherwise. Since 1.408.0-mut1825. */
+                /** @description The bank’s name as typed, for a bank outside the Israeli list; null otherwise. Since 1.409.0-mut1825. */
                 bankName: string | null;
                 branch: string;
                 account: string;
@@ -62015,7 +62015,7 @@ export interface components {
              * @example 12
              */
             bankCode: string;
-            /** @description The bank’s name as typed, for a bank outside the Israeli list (a Palestinian bank); at most 60 characters (422 NAME_TOO_LONG). Since 1.408.0-mut1825. */
+            /** @description The bank’s name as typed, for a bank outside the Israeli list (a Palestinian bank); at most 60 characters (422 NAME_TOO_LONG). Since 1.409.0-mut1825. */
             bankName?: string | null;
             /**
              * @description The branch, 1 to 5 digits; else 422 BRANCH_INVALID.
@@ -63411,7 +63411,7 @@ export interface components {
                 expenseId: string | null;
                 number: string;
                 bankCode: string;
-                /** @description The bank’s name as typed, for a bank outside the Israeli list; null otherwise. Since 1.408.0-mut1825. */
+                /** @description The bank’s name as typed, for a bank outside the Israeli list; null otherwise. Since 1.409.0-mut1825. */
                 bankName: string | null;
                 branch: string;
                 account: string;
@@ -63473,7 +63473,7 @@ export interface components {
              * @example 12
              */
             bankCode?: string;
-            /** @description The bank’s name as typed, for a bank outside the Israeli list (a Palestinian bank); at most 60 characters (422 NAME_TOO_LONG). Since 1.408.0-mut1825. */
+            /** @description The bank’s name as typed, for a bank outside the Israeli list (a Palestinian bank); at most 60 characters (422 NAME_TOO_LONG). Since 1.409.0-mut1825. */
             bankName?: string | null;
             /**
              * @description The branch, 1 to 5 digits; else 422 BRANCH_INVALID.
@@ -63537,7 +63537,7 @@ export interface components {
             expenseId: string | null;
             number: string;
             bankCode: string;
-            /** @description The bank’s name as typed, for a bank outside the Israeli list; null otherwise. Since 1.408.0-mut1825. */
+            /** @description The bank’s name as typed, for a bank outside the Israeli list; null otherwise. Since 1.409.0-mut1825. */
             bankName: string | null;
             branch: string;
             account: string;
@@ -63578,7 +63578,7 @@ export interface components {
              * @example 12
              */
             bankCode: string;
-            /** @description The bank’s name as typed, for a bank outside the Israeli list (a Palestinian bank); at most 60 characters (422 NAME_TOO_LONG). Since 1.408.0-mut1825. */
+            /** @description The bank’s name as typed, for a bank outside the Israeli list (a Palestinian bank); at most 60 characters (422 NAME_TOO_LONG). Since 1.409.0-mut1825. */
             bankName?: string | null;
             /**
              * @description The branch, 1 to 5 digits; else 422 BRANCH_INVALID.
@@ -63633,7 +63633,7 @@ export interface components {
              * @example 12
              */
             bankCode?: string;
-            /** @description The bank’s name as typed, for a bank outside the Israeli list (a Palestinian bank); at most 60 characters (422 NAME_TOO_LONG). Since 1.408.0-mut1825. */
+            /** @description The bank’s name as typed, for a bank outside the Israeli list (a Palestinian bank); at most 60 characters (422 NAME_TOO_LONG). Since 1.409.0-mut1825. */
             bankName?: string | null;
             /**
              * @description The branch, 1 to 5 digits; else 422 BRANCH_INVALID.
@@ -63706,7 +63706,7 @@ export interface components {
                  * @example 12
                  */
                 bankCode: string;
-                /** @description The bank’s name as typed, for a bank outside the Israeli list (a Palestinian bank); at most 60 characters (422 NAME_TOO_LONG). Since 1.408.0-mut1825. */
+                /** @description The bank’s name as typed, for a bank outside the Israeli list (a Palestinian bank); at most 60 characters (422 NAME_TOO_LONG). Since 1.409.0-mut1825. */
                 bankName?: string | null;
                 /**
                  * @description The branch, 1 to 5 digits; else 422 BRANCH_INVALID.
@@ -67340,7 +67340,7 @@ export interface components {
                 expenseId: string | null;
                 number: string;
                 bankCode: string;
-                /** @description The bank’s name as typed, for a bank outside the Israeli list; null otherwise. Since 1.408.0-mut1825. */
+                /** @description The bank’s name as typed, for a bank outside the Israeli list; null otherwise. Since 1.409.0-mut1825. */
                 bankName: string | null;
                 branch: string;
                 account: string;
@@ -71054,7 +71054,7 @@ export interface components {
                 expenseId: string | null;
                 number: string;
                 bankCode: string;
-                /** @description The bank’s name as typed, for a bank outside the Israeli list; null otherwise. Since 1.408.0-mut1825. */
+                /** @description The bank’s name as typed, for a bank outside the Israeli list; null otherwise. Since 1.409.0-mut1825. */
                 bankName: string | null;
                 branch: string;
                 account: string;
