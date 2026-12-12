@@ -100,6 +100,7 @@
     "qa:payroll-seed": "tsx src/scripts/qa-payroll-seed.ts",
     "receipts:reread": "tsx src/scripts/receipts-reread.ts",
     "books-check:bench": "tsx src/scripts/books-check-bench.ts",
+    "cheques:bench": "tsx src/scripts/cheque-bench.ts",
     "receipts:hash-backfill": "tsx src/scripts/receipts-hash-backfill.ts",
     "post-roll": "tsx src/scripts/post-roll.ts",
     "pre-roll": "tsx src/scripts/pre-roll.ts",

@@ -1,3 +1,10 @@
+## 2026-12-12 — Server: read a cheque from a photo (MUT-1478, epic MUT-1401, ADR-526)
+- Why: MUT-1415, MUT-1424 and the phone cheque tickets need the fields of a cheque photo to confirm. API 1.399.0-mut1478 (after MUT-1799's 1.398.0). No contract change, no migration. Flag `CHEQUES`.
+- `POST /v1/cheques/read` (raw JPEG or PNG, at most 10 MB): the CMC-7 line first (number, bank, branch, account), then amount, date and names from the OCR lines; the AI fallback reads the photo when a required field is still empty. Answers each field with its confidence, the direction (RECEIVED, ISSUED, UNSORTED), the customer / Owed to prefill and `imageFileId`. Nothing is saved but the photo. Metered as a scan of the month (409 PLAN_LIMIT); 422 CHEQUE_UNREADABLE, 413, 504 CHEQUE_READ_UNAVAILABLE; signed out 404.
+- Never logs a field, the account number or the OCR text.
+- Files: `server/src/cheques/read/**`, `routes/cheque-read.ts`, `receipts/ai/*` (cheque schema), `usage/kinds.ts`, `scripts/cheque-bench.ts`, `server/ocr/bench/cheques/README.md`.
+- Tests: `routes-cheque-read.test.ts`, `cheques/read/__tests__/{cmc7-extract,direction,bench}.test.ts`. AC 5 (accuracy on the accountant's real samples) stays open until the samples arrive; the bench is ready.
+
 ## 2026-12-12 — Official App Store and Google Play badges for the welcome mail (MUT-1805, epic MUT-466)
 - Why: MUT-469's welcome shows the store badges; they must be the stores' own artwork, not the kit's redraw.
 - `src/hosted/public/mail/v2/badge-{app-store,google-play}-{en,ar,he}-2x.png` (8-bit RGBA, non-interlaced, 6 to 16 KB). App Store from Apple's badge tool (en-us, he-il; the SVG rendered 2x as PNG, nothing else changed); Apple serves no Arabic badge, so the Arabic file is the English badge. Google Play from Google's badge page (en, ar, iw), scaled to 119 px high with its own clear space kept. Sources and download date (2026-12-12) are in the comment on `STORE_BADGES` (`email/templates/look.ts`), which also holds each badge's alt text (the text printed on it; the stores' localized embed strings could not be fetched) and draw size; the files are in `ART_FILES`.
