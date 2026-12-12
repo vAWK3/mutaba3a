@@ -1,3 +1,4 @@
+import { agentAccessOf } from '../features.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
 import { taxAuthorityPlanOf } from '../issuing/tax-authority-plan.js';
 import { defaultPack, packFor } from '../jurisdictions/index.js';
@@ -18,6 +19,8 @@ export interface GetStartedInput {
   now: Date;
   /** The server's INVOICING_FOR_ALL (ADR-282): `invoicingOn` takes it. */
   invoicingForAll: boolean;
+  /** MUT-1158: the server's AGENT_ACCESS_FOR_ALL. Absent = off. */
+  agentAccessForAll?: boolean;
   /** The Tax Authority connection's environment; null = this server has none configured. */
   taxEnvironment: string | null;
 }
@@ -42,7 +45,7 @@ export async function getStartedFactsOf(input: GetStartedInput): Promise<GetStar
   if (asAccountant.length > 0) return { ...NOTHING, accountantWithGrant: true };
 
   const [features, owned, firsts, user] = await Promise.all([store.features.activeFor(userId), ownedProfilesOf(store, userId), store.usage.firstEventsOf([userSubjectKey(userId)], ['SCAN']), store.users.getById(userId)]);
-  const agentAccess = features.includes('agent_access');
+  const agentAccess = agentAccessOf(features, input.agentAccessForAll ?? false);
   const accountantAccess = features.includes('accountant_access');
 
   // MUT-788: the business steps read the person's own business profiles only.

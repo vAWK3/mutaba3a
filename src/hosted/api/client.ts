@@ -1054,6 +1054,8 @@ export const api = {
   listOauthGrants: (signal?: AbortSignal) => request<Schemas['OAuthGrantList']>('GET', '/v1/oauth/grants', { signal }),
   /** MUT-434: the agent loses access on its next call. */
   revokeOauthGrant: (grantId: string) => request<void>('DELETE', `/v1/oauth/grants/${encodeURIComponent(grantId)}`),
+  /** MUT-1158: the person's own Claude switch. Off disconnects every agent they hold; on needs a fresh connect. */
+  setAgentAccess: (on: boolean) => request<Schemas['AgentAccess']>('PUT', '/v1/me/agent-access', { body: { on } }),
   /** MUT-115: a single-use sign-in challenge (public). */
   passkeyChallenge: (signal?: AbortSignal) => request<Schemas['PasskeySignInChallenge']>('POST', '/v1/passkey-challenges', { signal }),
   signInWithPasskey: (body: Schemas['PasskeySignInRequest']) => request<OkJson<'/v1/sessions/passkey', 'post'>>('POST', PASSKEY_SIGN_IN_PATH, { body }),

@@ -5043,6 +5043,13 @@ export interface FeaturesRepository {
    * transaction, and `agentGrants.audit` is written only when there was one.
    */
   revoke(input: { userId: string; feature: string; at: Date; audit: AuditEventInput[]; agentGrants?: { audit: AuditEventInput[] } }): Promise<{ revoked: boolean; agentGrantsRevoked: number }>;
+  /**
+   * MUT-1158: the person's own Claude switch, one transaction. Off: sets the `agent_access_off` deny flag and revokes every
+   * live agent grant the person holds (`switch_off`; Malafat's confidential client is left alone), `agentGrants.audit`
+   * written only when there was one, `audit` only when the flag changed. On: clears the flag; no grant comes back.
+   * Same answer when repeated.
+   */
+  setAgentAccess(input: { userId: string; on: boolean; at: Date; audit: AuditEventInput[]; agentGrants: { audit: AuditEventInput[] } }): Promise<{ changed: boolean; agentGrantsRevoked: number }>;
   /** Everyone holding the feature now, oldest grant first (then by user id). */
   holders(feature: string): Promise<FeatureHolderRecord[]>;
 }
@@ -5520,6 +5527,8 @@ export interface OAuthAuthorizationRequestRecord {
 export type OAuthGrantRevokedReason =
   | 'user'
   | 'feature_revoked'
+  // MUT-1158: the person turned their own Claude switch off (Settings).
+  | 'switch_off'
   | 'disabled'
   | 'operator'
   | 'password_changed'

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.415.0-mut1662
+  version: 1.416.0-mut1158
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -485,6 +485,13 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ConsentState"
+        agentAccess:
+          type: object
+          properties:
+            on:
+              type: boolean
+          required:
+            - on
       required:
         - user
         - profiles
@@ -34932,6 +34939,26 @@ components:
         - connectedAt
         - lastUsedAt
         - expiresAt
+    AgentAccess:
+      type: object
+      properties:
+        on:
+          type: boolean
+          description: Whether the person’s own switch allows connecting an agent now
+        agentGrantsRevoked:
+          type: integer
+          minimum: 0
+          description: Connected agents disconnected by turning it off (0 when turning on or when it was already off)
+      required:
+        - on
+        - agentGrantsRevoked
+    AgentAccessRequest:
+      type: object
+      properties:
+        on:
+          type: boolean
+      required:
+        - on
     ConnectedAppList:
       type: object
       properties:
@@ -72364,6 +72391,40 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "503":
           description: OAUTH_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/agent-access:
+    put:
+      tags:
+        - Agents
+      summary: Turn your own Claude access on or off (MUT-1158)
+      description: "The person’s own switch, on by default. Off disconnects every agent they hold in the same step (each loses access on its next call) and refuses new consents; on needs a fresh connect, nothing is restored. Same answer when repeated. A session only: an API key or an agent cannot flip it."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentAccessRequest"
+      responses:
+        "200":
+          description: The switch now, and how many agents it disconnected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentAccess"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED, CROSS_SITE_REQUEST or ACCOUNT_CLOSING
           content:
             application/json:
               schema:

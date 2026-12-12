@@ -6518,3 +6518,9 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - Server: flag off → 404 and no `write_off` feature; lump sum and apply reopen by what each allocation pays; a refused lump sum or past-dated settle restores the write-off; R14 rule, engine counts and dismissal; `taxInvoiceNumber` on the receivable detail; store contracts for the lump sum / apply sequence, the R14 snapshot rows and the desk count (memory and Postgres).
 - Portal: owed item drawer footer (both actions, no Won't be paid with the flag off, Save replaces the actions after a date change); Write off screen (To write off, Paid X of Y, tax invoice badge, Write off {amount}, "Written off ·" toast); Written off drawer; R14 row.
 - Phone: owed item footer, Write off screen, Written off row and sheet, R14 group, flag off hides all.
+
+## Connect your own AI: on for everyone (MUT-1158, 2026-12-12)
+- Server: `routes-agent-access.test.ts` (new account connects with no grant; without the server switch the grant decides; grant holders stay; off disconnects the live agent, refuses the consent and is audited; idempotent; on then a fresh connect, the old token stays dead; one person's off leaves another's; session only; bad body 422); store contract `features.setAgentAccess` (memory and Postgres); `user-features.test.ts` names the new flag.
+- Portal: `ConnectClaudeDrawer.test.tsx` (row for everyone with Off/On/On · n, switch off with the in-place confirm, cancel, at-once off with Undo, failure banner, on again), `ConsentPage.test.tsx` (off refusal and Open Account), i18n parity.
+- QA (written, not run): `portal-selfservice.connect.switch-off`, `.switch-on`, `.refused`, `.row-hidden`.
+

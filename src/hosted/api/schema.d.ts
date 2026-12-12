@@ -52711,6 +52711,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/agent-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Turn your own Claude access on or off (MUT-1158)
+         * @description The person’s own switch, on by default. Off disconnects every agent they hold in the same step (each loses access on its next call) and refuses new consents; on needs a fresh connect, nothing is restored. Same answer when repeated. A session only: an API key or an agent cannot flip it.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AgentAccessRequest"];
+                };
+            };
+            responses: {
+                /** @description The switch now, and how many agents it disconnected */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AgentAccess"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED, CROSS_SITE_REQUEST or ACCOUNT_CLOSING */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/connected-apps": {
         parameters: {
             query?: never;
@@ -57642,6 +57703,9 @@ export interface components {
             } | null;
             securityAlerts?: components["schemas"]["SecurityAlert"][];
             consents?: components["schemas"]["ConsentState"][];
+            agentAccess?: {
+                on: boolean;
+            };
         };
         /** @enum {string} */
         UserLocale: "en" | "ar" | "he";
@@ -71195,6 +71259,15 @@ export interface components {
             lastUsedAt: string | null;
             /** Format: date-time */
             expiresAt: string;
+        };
+        AgentAccess: {
+            /** @description Whether the person’s own switch allows connecting an agent now */
+            on: boolean;
+            /** @description Connected agents disconnected by turning it off (0 when turning on or when it was already off) */
+            agentGrantsRevoked: number;
+        };
+        AgentAccessRequest: {
+            on: boolean;
         };
         ConnectedAppList: {
             items: components["schemas"]["ConnectedApp"][];

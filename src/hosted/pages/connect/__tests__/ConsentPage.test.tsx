@@ -63,14 +63,20 @@ describe('consent page (MUT-434)', () => {
     expect(note).toHaveTextContent('evil.example');
   });
 
-  it('without agent_access refuses plainly, and Back to Claude denies (AC2)', async () => {
+  it('with Claude off for the account refuses plainly, and Back to Claude denies (AC2)', async () => {
     const assign = vi.spyOn(consentNavigation, 'assign').mockImplementation(() => undefined);
     const { user, api } = portal(`/connect/approve?request=${REQUEST_ID}`, { [`GET ${PATH}`]: () => ok(request({ agentAccess: false })) });
-    expect(await screen.findByRole('heading', { name: 'Connecting apps isn’t on for you' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Connecting Claude is off for your account.' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Allow' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Back to Claude' }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith(DENY_REDIRECT));
     expect(calls(api.calls, 'POST', `${PATH}/decision`).map((c) => c.body)).toEqual([{ decision: 'deny' }]);
+  });
+
+  it('Open Account goes to Connect Claude in Settings (MUT-1158)', async () => {
+    const { user, router } = portal(`/connect/approve?request=${REQUEST_ID}`, { [`GET ${PATH}`]: () => ok(request({ agentAccess: false })) });
+    await user.click(await screen.findByRole('button', { name: 'Open Account' }));
+    await waitFor(() => expect(locationOf(router)).toMatch(/^\/(p\/[^/]+\/)?settings\/security\?connectClaude=true$/));
   });
 
   it('an answered or expired request says to start again', async () => {

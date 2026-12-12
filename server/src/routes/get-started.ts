@@ -31,8 +31,8 @@ export function getStartedRoutes(options: GetStartedRouteOptions): OpenAPIHono<A
   const app = new OpenAPIHono<AppEnv>();
   const { store } = options;
 
-  async function view(userId: string, now: Date, invoicingForAll: boolean) {
-    const [facts, user] = await Promise.all([getStartedFactsOf({ store, userId, now, invoicingForAll, taxEnvironment: options.taxEnvironment }), store.users.getById(userId)]);
+  async function view(userId: string, now: Date, invoicingForAll: boolean, agentAccessForAll: boolean) {
+    const [facts, user] = await Promise.all([getStartedFactsOf({ store, userId, now, invoicingForAll, agentAccessForAll, taxEnvironment: options.taxEnvironment }), store.users.getById(userId)]);
     return { steps: getStartedSteps(facts), dismissed: !!user?.getStartedDismissedAt };
   }
 
@@ -52,7 +52,7 @@ export function getStartedRoutes(options: GetStartedRouteOptions): OpenAPIHono<A
         403: errorResponse('PRINCIPAL_NOT_ACCEPTED'),
       },
     }),
-    async (c) => c.json(await view(c.get('identity').user.id, c.get('now')(), c.get('invoicingForAll')), 200),
+    async (c) => c.json(await view(c.get('identity').user.id, c.get('now')(), c.get('invoicingForAll'), c.get('agentAccessForAll')), 200),
   );
 
   app.openapi(
@@ -73,7 +73,7 @@ export function getStartedRoutes(options: GetStartedRouteOptions): OpenAPIHono<A
       const { user } = c.get('identity');
       const now = c.get('now')();
       await store.users.setGetStartedDismissedAt(user.id, now, now);
-      return c.json(await view(user.id, now, c.get('invoicingForAll')), 200);
+      return c.json(await view(user.id, now, c.get('invoicingForAll'), c.get('agentAccessForAll')), 200);
     },
   );
 

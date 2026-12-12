@@ -1323,6 +1323,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1158: connecting your own AI for everyone, each person with their own off switch; off = the operator's `agent_access` grant decides.
+        dynamic "env" {
+          for_each = var.agent_access_for_all ? { AGENT_ACCESS_FOR_ALL = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-736 (ADR-282): invoicing for every business profile; off = the operator grant decides (the kill switch).
         dynamic "env" {
           for_each = var.invoicing_for_all ? { INVOICING_FOR_ALL = "true" } : {}

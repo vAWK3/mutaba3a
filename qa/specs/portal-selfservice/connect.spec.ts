@@ -1,7 +1,7 @@
 import { test, expect } from '../../support/qa';
 import { chooseLanguage, liveState } from '../../support/selfService';
 import { openYou, youRow } from '../../support/you';
-import { catchCallback, connect, exchange, mcpInitialize, person, registerAgent } from '../../support/agent';
+import { catchCallback, connect, exchange, mcpInitialize, person, registerAgent, switchClaude } from '../../support/agent';
 
 /**
  * MUT-434: an MCP agent signs in with OAuth 2.1, against the live dev API (support/selfservice-live.mjs, with
@@ -43,14 +43,16 @@ test('An agent signs in through the consent page and initializes /mcp', { tag: '
   });
 });
 
-test('Without agent access, the consent page refuses and sends the person back to the agent', { tag: '@portal-selfservice.connect.refused' }, async ({ page, step }) => {
-  await person(page, { agentAccess: false });
+test('With Claude switched off, the consent page refuses and sends the person back to the agent', { tag: '@portal-selfservice.connect.refused' }, async ({ page, step }) => {
+  await person(page, { agentAccess: true });
+  await switchClaude(page, false);
   const agent = await registerAgent();
   const landed = await catchCallback(page);
   await step('Open the agent’s sign-in link', async () => {
     await page.goto(agent.authorizeUrl);
-    await expect(page.getByRole('heading', { name: 'Connecting apps isn’t on for you' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Connecting Claude is off for your account.' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Allow' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Open Account' })).toBeVisible();
   });
   await step('Press Back to the agent; it receives access_denied', async () => {
     await page.getByRole('button', { name: 'Back to Claude Code' }).click();
@@ -85,11 +87,64 @@ test('Disconnecting from You › Account ends the agent’s access on its next c
   });
 });
 
-test('Connect Claude is offered only to a person with agent access', { tag: '@portal-selfservice.connect.row-hidden' }, async ({ page, step }) => {
+test('A new account has Connect Claude on, with no operator step', { tag: '@portal-selfservice.connect.row-hidden' }, async ({ page, step }) => {
   await person(page, { agentAccess: false });
-  await step('Open You › Account: there is no Connect Claude row', async () => {
+  await step('Open You › Account: the Connect Claude row says On', async () => {
     await openYou(page, 'account');
-    await expect(youRow(page, 'Passkeys')).toBeVisible();
-    await expect(youRow(page, 'Connect Claude')).toHaveCount(0);
+    await expect(youRow(page, 'Connect Claude')).toContainText('On');
+  });
+  await step('Open it: the switch is on and the MCP address is there', async () => {
+    await youRow(page, 'Connect Claude').click();
+    const dialog = page.getByRole('dialog', { name: 'Connect Claude' });
+    await expect(dialog.getByRole('switch', { name: 'Allow Claude' })).toHaveAttribute('aria-checked', 'true');
+    await expect(dialog.getByLabel('MCP address')).toHaveValue(`${liveState().origin}/mcp`);
+  });
+});
+
+test('Switching Claude off in Settings disconnects the agent on its next call and refuses a new connect', { tag: '@portal-selfservice.connect.switch-off' }, async ({ page, step }) => {
+  await person(page, { agentAccess: true });
+  let accessToken = '';
+  await step('Connect an agent', async () => {
+    accessToken = await connect(page);
+    expect((await mcpInitialize(accessToken)).status).toBe(200);
+  });
+  await step('Open You › Account › Connect Claude and turn Allow Claude off; the confirm names the app', async () => {
+    await page.goto('/');
+    await openYou(page, 'account');
+    await youRow(page, 'Connect Claude').click();
+    const dialog = page.getByRole('dialog', { name: 'Connect Claude' });
+    await dialog.getByRole('switch', { name: 'Allow Claude' }).click();
+    await expect(dialog.getByRole('group')).toContainText('Turn off? 1 connected app loses access now.');
+    await dialog.getByRole('group').getByRole('button', { name: 'Turn off' }).click();
+    await expect(dialog.getByRole('switch', { name: 'Allow Claude' })).toHaveAttribute('aria-checked', 'false');
+    await expect(dialog.getByLabel('MCP address')).toHaveCount(0);
+  });
+  await step('The agent’s next call is refused', async () => {
+    expect((await mcpInitialize(accessToken)).status).toBeGreaterThanOrEqual(401);
+  });
+  await step('A new connect is refused on the consent page', async () => {
+    const agent = await registerAgent();
+    await page.goto(agent.authorizeUrl);
+    await expect(page.getByRole('heading', { name: 'Connecting Claude is off for your account.' })).toBeVisible();
+  });
+});
+
+test('Switching Claude back on allows a fresh connect', { tag: '@portal-selfservice.connect.switch-on' }, async ({ page, step }) => {
+  await person(page, { agentAccess: true });
+  await switchClaude(page, false);
+  await step('Open You › Account › Connect Claude: Off, with only the switch', async () => {
+    await page.goto('/');
+    await openYou(page, 'account');
+    await expect(youRow(page, 'Connect Claude')).toContainText('Off');
+    await youRow(page, 'Connect Claude').click();
+    const dialog = page.getByRole('dialog', { name: 'Connect Claude' });
+    await expect(dialog.getByLabel('MCP address')).toHaveCount(0);
+    await dialog.getByRole('switch', { name: 'Allow Claude' }).click();
+    await expect(dialog.getByLabel('MCP address')).toHaveValue(`${liveState().origin}/mcp`);
+    await expect(dialog.getByText('No apps connected yet.')).toBeVisible();
+  });
+  await step('The agent connects again and /mcp answers', async () => {
+    const accessToken = await connect(page);
+    expect((await mcpInitialize(accessToken)).status).toBe(200);
   });
 });

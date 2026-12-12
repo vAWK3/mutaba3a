@@ -42,6 +42,8 @@ export interface EligibilityInput {
   discoveryPossible: boolean;
   periodReviewedOnPhone: boolean;
   invoicingForAll: boolean;
+  /** MUT-1158: AGENT_ACCESS_FOR_ALL, for the Get started facts. Absent = off. */
+  agentAccessForAll?: boolean;
   taxEnvironment: string | null;
   /** MUT-1209: co-owner invites are on on this server (OWNER_INVITES): the co-owner tip needs them. Absent = off. */
   ownerInvites?: boolean;
@@ -130,7 +132,7 @@ async function featurePromptsFor(input: EligibilityInput): Promise<FeaturePrompt
   if (!anyDue) return [];
   const [counts, started, me, ladder] = await Promise.all([
     featureCountsOf(store, userId, now),
-    getStartedFactsOf({ store, userId, now, invoicingForAll: input.invoicingForAll, taxEnvironment: input.taxEnvironment }),
+    getStartedFactsOf({ store, userId, now, invoicingForAll: input.invoicingForAll, ...(input.agentAccessForAll !== undefined ? { agentAccessForAll: input.agentAccessForAll } : {}), taxEnvironment: input.taxEnvironment }),
     store.users.getById(userId),
     ladderOf(store, userId, now, { rungs: input.ladder ?? ladderFromCatalog(input.catalog ?? MOMENTS_CATALOG), periodReviewedOnPhone: input.periodReviewedOnPhone }),
   ]);
