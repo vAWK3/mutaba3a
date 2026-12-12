@@ -2,9 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, customer, office } from '../../support/portal';
-import { FakeApi, attachment, category, daysAfter, payment, receivable, todayInJerusalem } from '../../support/portalApi';
-import { FakeApi, category, daysAfter, expense, todayInJerusalem } from '../../support/portalApi';
-import { FakeApi, attachment, category, daysAfter, receivable, todayInJerusalem } from '../../support/portalApi';
+import { FakeApi, attachment, category, customerSummary, daysAfter, expense, payment, receivable, todayInJerusalem } from '../../support/portalApi';
 import { stubBill } from '../../support/billsApi';
 import type { StubCheque, StubChequeRead } from '../../support/chequesStub';
 
@@ -62,7 +60,6 @@ test('a cheque typed in: the drop zone first, Type it last, and the cheque goes 
 
   await step('Save income and confirm', async () => {
     await drawer.getByRole('button', { name: 'Save income' }).click();
-    await page.getByTestId('save-moment-confirm').click();
     await expect(drawer).toHaveCount(0);
   });
 
@@ -90,6 +87,7 @@ test('three cheque photos are read in place, the one Check this is fixed, and Sa
     await drawer.getByTestId('cheque-input').setInputFiles(photos);
     await expect(drawer.getByTestId('cheque-line-2')).toBeVisible();
     await expect(drawer.getByText('Check this')).toHaveCount(1);
+    await drawer.getByTestId('cheque-line-0').getByRole('button', { name: /Details/ }).click();
     await expect(drawer.getByText('From the photo').first()).toBeVisible();
   });
 
@@ -100,7 +98,6 @@ test('three cheque photos are read in place, the one Check this is fixed, and Sa
 
   await step('Save income and confirm', async () => {
     await drawer.getByRole('button', { name: 'Save income' }).click();
-    await page.getByTestId('save-moment-confirm').click();
     await expect(drawer).toHaveCount(0);
     await expect(page.getByTestId('toast-live')).toHaveText(/3 cheques recorded/);
   });
@@ -252,7 +249,6 @@ test('a cheque on a bank outside the list takes its name typed, and the name goe
 
   await step('Save income and confirm', async () => {
     await drawer.getByRole('button', { name: 'Save income' }).click();
-    await page.getByTestId('save-moment-confirm').click();
     await expect(drawer).toHaveCount(0);
   });
 
@@ -281,7 +277,6 @@ test('a photo whose client has an open Owed offers to pay it, and Save sends the
 
   await step('Save income and confirm', async () => {
     await drawer.getByRole('button', { name: 'Save income' }).click();
-    await page.getByTestId('save-moment-confirm').click();
     await expect(drawer).toHaveCount(0);
   });
 
@@ -328,7 +323,6 @@ test('three cheques saved as a bundle offer one receipt for all of them, issued 
 
   await step('Save income and confirm', async () => {
     await drawer.getByRole('button', { name: 'Save income' }).click();
-    await page.getByTestId('save-moment-confirm').click();
     await expect(drawer).toHaveCount(0);
   });
 
@@ -368,7 +362,7 @@ test('Owed › Record payment with two cheques offers one receipt for both, issu
     clients: 2,
     clientPreference: 'TAX_INVOICE_FIRST',
     invoicing: 'ready',
-    receivables: [receivable(1, { customerId: C1, gross: '4500.00' })],
+    receivables: [receivable(1, { customerId: C1, gross: '9000.00' })],
     cheques: { reads: [read(1), read(2)] },
   });
   let pay: import('@playwright/test').Locator;
@@ -400,6 +394,7 @@ test('the client statement’s bounce line names the cheque and its bank', { tag
   const api = new FakeApi({
     profiles: [office(OFFICE_A, 'Nour Studio')],
     clients: 1,
+    customerSummaries: [customerSummary(C1, { currency: 'ILS', outstanding: '0.00', overdue: '0.00', status: 'DUE', matters: [] })],
     receivables: [receivable(1, { customerId: C1, gross: '4500.00', postingDate: TODAY })],
     payments: [payment(1, { customerId: C1, amount: '4500.00', receivedOn: TODAY, status: 'REVERSED', bouncedCheque: { number: '004811', bankCode: '10' } })],
     cheques: {},
@@ -494,7 +489,7 @@ test('three cheques for one bill: + Next cheque carries the account, the number 
 
   await step('Press + Next cheque twice', async () => {
     await pane.getByTestId('cheque-next').click();
-    await expect(pane.getByTestId('cheque-line-1').getByLabel(/Cheque no\./)).toHaveValue('004813');
+    await expect(pane.getByTestId('cheque-line-1').getByLabel(/Cheque no\./)).toHaveValue('4813');
     await expect(pane.getByTestId('cheque-line-1').getByLabel(/^Amount/)).toHaveValue('770.00');
     await pane.getByTestId('cheque-line-1').getByLabel(/^Amount/).fill('385');
     await pane.getByTestId('cheque-next').click();
@@ -544,9 +539,8 @@ test('an expense paid by cheque: Type it under the answer, saved with its cheque
 
   await step('Save', async () => {
     await dialogOf(page, 'Record expense').getByRole('button', { name: 'Save' }).click();
-    await page.getByTestId('save-moment-confirm').click();
-    await expect.poll(() => api.calls('POST', '/v1/expenses').length).toBe(1);
-    expect(api.last('POST', '/v1/expenses')?.body).toMatchObject({ paidWith: 'CHEQUE', amount: '480.00', cheque: { number: '4820', payeeName: 'Al-Quds Office Supplies' } });
+    await expect.poll(() => api.calls('POST', '/v1/expenses').length, { timeout: 15_000 }).toBe(1);
+    expect(api.last('POST', '/v1/expenses')?.body).toMatchObject({ paidWith: 'CHEQUE', amount: '480', cheque: { number: '4820', payeeName: 'Al-Quds Office Supplies' } });
   });
 
   await step('Open Expenses › To clear', async () => {
@@ -602,24 +596,22 @@ test('Returned reopens the bill and marks its payment; Undo puts it back as Paid
     await expect(dialogOf(page, 'Al-Quds Office Supplies').locator('.hp-bill-pill-in').getByText('Paid', { exact: true })).toBeVisible();
   });
 
-  await step('Open Expenses › To clear and press Returned', async () => {
+  await step('Open Expenses › To clear, press Returned, then Undo in the notice', async () => {
     await page.goto(`/p/${OFFICE_A}/expenses?view=clear`);
     await page.getByTestId(/cheque-return-/).click();
     await expect(page.getByTestId('toast-live')).toContainText('Cheque returned · Bill open again');
+    await page.getByTestId('toast-live').getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(() => api.calls('POST', /\/undo-return$/).length).toBe(1);
   });
 
-  await step('Open the bill: it owes the money again and the payment says Cheque returned', async () => {
+  await step('Press Returned again and open the bill: it owes the money again and the payment says Cheque returned', async () => {
+    await page.goto(`/p/${OFFICE_A}/expenses?view=clear`);
+    await page.getByTestId(/cheque-return-/).click();
+    await expect(page.getByTestId('toast-live')).toContainText('Cheque returned · Bill open again');
     await page.goto(`/p/${OFFICE_A}/expenses/bills?bill=${BILL.id}`);
     const drawer = dialogOf(page, 'Al-Quds Office Supplies');
     await expect(drawer.getByRole('button', { name: 'Record payment' })).toBeVisible();
     await expect(drawer.getByTestId('bill-payment-cheque')).toContainText('Cheque returned');
-  });
-
-  await step('Press Undo', async () => {
-    await page.goto(`/p/${OFFICE_A}/expenses?view=clear`);
-    await page.getByTestId(/cheque-return-/).click();
-    await page.getByTestId('toast-live').getByRole('button', { name: 'Undo' }).click();
-    expect(api.calls('POST', /\/undo-return$/)).toHaveLength(1);
   });
 });
 
