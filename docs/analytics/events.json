@@ -1,5 +1,5 @@
 {
-  "version": "2.121.0",
+  "version": "2.122.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1724,7 +1724,7 @@
       "description": "MUT-1443 (ADR-493): one or more cheques saved with their money (one event per save; a bundle is one). Never a number, bank, branch, account, name or amount.",
       "properties": {
         "direction": { "type": "enum", "values": ["received", "issued"], "description": "A cheque handed to the business, or one it paid with." },
-        "source": { "type": "enum", "values": ["scan", "manual", "email"], "description": "Read from a photo (MUT-1478), typed, or confirmed from a cheque that arrived by email (MUT-1483, contract 2.121.0)." },
+        "source": { "type": "enum", "values": ["scan", "manual", "email"], "description": "Read from a photo (MUT-1478), typed, or confirmed from a cheque that arrived by email (MUT-1483, contract 2.122.0)." },
         "count": { "type": "integer", "description": "How many cheques this save recorded: 1, or a bundle's size." },
         "post_dated": { "type": "boolean", "description": "Whether any of them is dated after the day it was handed over." },
         "place": { "type": "enum", "values": ["income", "owed", "bundle", "bill_payment", "expense", "issue", "cheques"], "description": "Where it was recorded (the shared `surface` says which app)." },
@@ -2037,7 +2037,7 @@
   },
   "serverEvents": {
     "cheque_filed": {
-      "description": "MUT-1483 (epic MUT-1401, contract 2.121.0): a document that arrived by email was read as a cheque and filed by its direction, once per cheque, while CHEQUES is on. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile; never a number, a bank, an account, a name or an amount.",
+      "description": "MUT-1483 (epic MUT-1401, contract 2.122.0): a document that arrived by email was read as a cheque and filed by its direction, once per cheque, while CHEQUES is on. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile; never a number, a bank, an account, a name or an amount.",
       "properties": {
         "direction": { "type": "enum", "values": ["received", "issued", "unsorted"], "description": "Where it was filed: received (To confirm), issued (the Out side) or unsorted (the person chooses In or Out)." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
@@ -2151,6 +2151,14 @@
       "description": "MUT-1727 (contract 2.113.0): one period of a client's fee was posted as owed income on the office's books, seen when the office reads the fee or its billing (a charge another read posted first is not counted). Sent only from a production API (ADR-236). Never an amount, a name or an id.",
       "properties": {
         "cadence": { "type": "enum", "values": ["monthly", "bimonthly", "yearly"], "description": "How often the fee is charged." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "card_trial_mail_sent": {
+      "description": "MUT-1356 (epic MUT-466, ADR-528, contract 2.121.0): the API mailed a card trial's reminder or the mail after its first charge, once per subscription and stage. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile, no surface or app_version; never an address, an amount or an id.",
+      "properties": {
+        "stage": { "type": "enum", "values": ["seven_days", "three_days", "last_day", "charged"], "description": "Which mail: 7 or 3 days before the trial's last day, on the last day, or after the first charge." },
+        "locale": { "type": "enum", "values": ["ar", "en", "he"], "description": "The mail's language (the person's, Arabic by default)." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },

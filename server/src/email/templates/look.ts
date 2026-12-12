@@ -194,6 +194,11 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'plan-change-scheduled': { mood: 'trial', header: 'plan-change-scheduled', chip: 'calendar' },
   // MUT-1410: the accountant changed the business details; the existing art only (no new picture).
   'tax-identity-changed': { mood: 'hello', header: 'spot-email', chip: 'edit' },
+  // MUT-1356: a card trial's reminders (the calendar, then the clock on its last day) and its first charge; existing art only.
+  'card-trial-7-days': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
+  'card-trial-3-days': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
+  'card-trial-last-day': { mood: 'trial', header: 'spot-schedule', chip: 'schedule' },
+  'card-trial-charged': { mood: 'hello', header: 'milestone-firm', chip: 'success' },
 };
 
 export function isCustomerTemplate(template: MailTemplateId): template is CustomerTemplateId {

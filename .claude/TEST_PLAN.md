@@ -6419,8 +6419,16 @@ Unit: `document-kind.test.ts` (he/ar/en titles; card refund, voucher, debit note
 ## Welcome mail (MUT-469, 2026-12-12)
 Unit: `welcome-template.test.ts` (subjects, preview lines, one button, numbered steps, official badges, a store without a link, mirrored art, alt text, nothing about a trial or a price), `templates.test.ts` (every template, welcome included), `look.test.ts` (the badge and chip files ship). Integration: `routes-signup-review.test.ts` W1-W6 (sign-up welcome, off = nothing, desk Reply-To, approval, resend stays `account-ready`, once per account, a failing send log), `routes-password-notice.test.ts` (first password with the flag on and off). Infra: `welcome_mail.tftest.hcl`. QA: `portal-selfservice.mail.welcome` (written, not run), `welcome-approved` manual.
 
-## Cheques by email (MUT-1483, ADR-528, 2026-12-12)
+## Card trial mails (MUT-1356, 2026-12-12)
+Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and across the March clock change; the whole trial day by day sends exactly 7-days, 3-days, last-day; a missed day catches up once; Arabic default; yearly; Stripe skips: cancelling, not trialing, no card, gone; mirror-cancelled and unlinked are not candidates; dry run; MUT-865 rejected send final; one Stripe failure; budget; charged: first cycle invoice after the trial, replay answers from the send log without Stripe, later renewal / create / $0 / no subscription / no trial send nothing, no invoice link, unlinked payer). Templates: `templates.test.ts` (subjects, ADR-528 allow-list), `templates-he.test.ts`, `mailer.test.ts`. Routes: `routes-trial-mail.test.ts` (card pass counts, no address in the job answer, operator `cardTrialRows`). Sync: `sync.test.ts` (`onInvoicePaid` after the mirror; its failure never fails the event). Store: `store-contract-billing.ts` (`cardTrialCandidates`). Contract: `analytics-taxonomy.test.ts` 2.121.0. QA: `portal-live.billing.card-trial-mails` (spec written, not yet recorded).
+
+## Supplier credits (MUT-1800, 2026-12-12)
+- Unit: `supplier-credits/__tests__/state.test.ts` (outstanding net of credits, settle, aging, allocation pays the net, caps and refusals), `suggest.test.ts` (filed, reference by digits, vendor + amount window, five max), `vat-effect.test.ts` (NONE pinned; VAT summary adds nothing).
+- Store contract (memory + Postgres): `store-contract-supplier-credits.ts`: create + apply in one write files the credit note; one credit per receipt; keep open then apply later; refusals write nothing; undo keeps the row and reopens a settled bill; payment after a credit; expense caps, closed month, `expenseCreditsBetween`; two concurrent applications never overshoot; keyset list.
+- Routes: `routes-supplier-credits.test.ts` (switch off 404 / on in /v1/me, suggest, apply, keep open, undo, BILL_HAS_CREDITS, expense credits, idempotent create, NOT_A_BUSINESS).
+- QA: server only; the recorded flows (`credit-note-apply`, `credit-note-keep-open`) come with MUT-1809.
+
+## Cheques by email (MUT-1483, ADR-530, 2026-12-12)
 - `server/src/cheques/__tests__/intake.test.ts`: received, issued (own bank account), unsorted, thresholds as config, one intake per document, not a cheque, CHEQUES off, an upload, no account number in a log or audit row.
 - `server/src/__tests__/routes-cheque-intake.test.ts`: list (In side, ISSUED filter, flag off), confirm (one payment and cheque, the Owed paid, the document as photo, edits, once only, a race, stale version, no customer, a missing field, unsorted In/Out, issued refused, another profile, no account in a log), dismiss.
 - `store-contract-cheques.ts` (memory and Postgres): one intake per document, newest first, resolved once. `src/hosted/local/__tests__/cheques.test.ts`: signed out, an empty list.
-

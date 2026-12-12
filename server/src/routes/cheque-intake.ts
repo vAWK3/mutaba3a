@@ -39,7 +39,7 @@ export const CHEQUE_INTAKE_ENDPOINTS: ReadonlySet<string> = new Set(['GET /v1/ch
 
 const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
 const json = <T>(description: string, schema: T) => ({ description, content: { 'application/json': { schema } } });
-const SINCE = 'Since 1.400.0-mut1483; 404 while CHEQUES is off.';
+const SINCE = 'Since 1.402.0-mut1483; 404 while CHEQUES is off.';
 const LIST_LIMIT = 100;
 const IN_SIDE: readonly ChequeIntakeClass[] = ['CHEQUE_RECEIVED', 'UNSORTED'];
 const CLASS_OF_DIRECTION = { RECEIVED: 'CHEQUE_RECEIVED', ISSUED: 'CHEQUE_ISSUED', UNSORTED: 'UNSORTED' } as const;

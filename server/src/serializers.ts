@@ -75,6 +75,8 @@ import type {
   VatRateRecord,
   VendorRecord,
   BillAllocationRecord,
+  SupplierCreditOnTarget,
+  SupplierCreditView,
   BillPaymentRecord,
   BillPaymentView,
   BillRecord,
@@ -1122,6 +1124,7 @@ export function serializeBill(b: BillRecord, today: IsoDate, receiptIds: readonl
     status: b.status,
     paymentState: billPaymentState(b),
     paid: money(b.paidMinor),
+    credited: money(b.creditedMinor ?? 0n),
     outstanding: money(billOutstanding(b)),
     overdue: days > 0,
     daysOverdue: days,
@@ -1204,4 +1207,49 @@ export function serializePayables(asOf: IsoDate, blocks: readonly PayablesCurren
 function incomeRulesFor(writerOfRecord: ProfileWriter, role: ReturnType<typeof firmRoleOf>, moneyRole: MembershipRecord['role'] | null) {
   const rules = incomeCaptureRulesFor(writerOfRecord, moneyRole);
   return sessionAccessFor('capture', writerOfRecord, role, moneyRole) === 'read-write' ? rules : { ...rules, received: false, owed: false };
+}
+
+// ---- MUT-1800 (ADR-529): supplier credits --------------------------------------------------------------------------
+
+/** A credit with its applications, as the supplier-credit routes answer it. */
+export function serializeSupplierCredit(view: SupplierCreditView) {
+  const { credit } = view;
+  const money = (minor: bigint) => formatMoney({ minor, currency: credit.currency as Currency });
+  return {
+    id: credit.id,
+    vendorId: credit.vendorId,
+    vendor: credit.vendor,
+    currency: credit.currency as Currency,
+    amount: money(credit.amountMinor),
+    applied: money(credit.appliedMinor),
+    left: money(credit.amountMinor - credit.appliedMinor),
+    issueDate: credit.issueDate,
+    reference: credit.reference,
+    referencedNumber: credit.referencedNumber,
+    status: credit.status,
+    receiptId: view.receiptId,
+    applications: view.applications.map((a) => ({
+      id: a.id,
+      target: a.billId ? { kind: 'bill' as const, id: a.billId } : { kind: 'expense' as const, id: a.expenseId! },
+      amount: money(a.amountMinor),
+      appliedOn: a.appliedOn,
+      createdAt: a.createdAt.toISOString(),
+      reversedAt: a.reversedAt?.toISOString() ?? null,
+    })),
+    version: credit.version,
+    createdAt: credit.createdAt.toISOString(),
+    updatedAt: credit.updatedAt.toISOString(),
+  };
+}
+
+/** A live credit on a bill or an expense, as its detail lists it. */
+export function serializeSupplierCreditLine(entry: SupplierCreditOnTarget) {
+  return {
+    id: entry.application.id,
+    creditId: entry.credit.id,
+    reference: entry.credit.reference,
+    issueDate: entry.credit.issueDate,
+    amount: formatMoney({ minor: entry.application.amountMinor, currency: entry.credit.currency as Currency }),
+    receiptId: entry.receiptId,
+  };
 }

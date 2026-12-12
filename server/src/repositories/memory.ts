@@ -26,6 +26,8 @@ import { MemoryConsents } from './memory-consents.js';
 import { MemoryStepUp } from './memory-step-up.js';
 import { brandPackChanges } from '../issuing/malafat-brand.js';
 import type { BrandPackRecord, BrandPackRepository } from './ports.js';
+import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierCreditRecord, SupplierCreditRepository, SupplierCreditTarget, SupplierCreditView } from './ports.js';
+import { creditLeft, creditStatusFor, sameVendorName, validateApplication, type ApplicationTarget } from '../supplier-credits/state.js';
 import { MemoryTaxIdentities } from './memory-tax-identities.js';
 import { MemoryClientRecords } from './memory-client-records.js';
 import { FINAL_REJECTION_PREFIX, keyDigestOf } from '../email/key-digest.js';
@@ -381,7 +383,7 @@ import { assertAllocationNumberColumn } from '../jurisdictions/il/allocation-num
 import { billPaymentCounterKey, billPaymentNumber, ledgerYear, paymentNumber, receivableCounterKey, receivableNumber } from '../payments/numbering.js';
 import { planBillPayment, splitPlan } from '../bills/allocate.js';
 import { postingFor } from '../bills/posting.js';
-import { changesPaidMoney } from '../bills/state.js';
+import { billOutstanding, billStatusFor, changesPaidMoney } from '../bills/state.js';
 import { COPY_REPLAY_MS } from '../issuing/copies.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledgerPlan, shareEntryState, type EntryState } from '../issuing/ledger-plan.js';
 import { planRelease, splitCredit } from '../issuing/credit-split.js';
@@ -5780,7 +5782,7 @@ export class MemoryLedgerStore implements LedgerStore {
         if (receipt.filingStatus === 'FILED' || receipt.expenseId !== null || (receipt.billId ?? null) !== null) return { kind: 'receipt_already_filed' };
         if (receipt.status !== 'READY') return { kind: 'receipt_not_ready' };
       }
-      const bill: BillRecord = { id: randomUUID(), ...fields, status: 'OPEN', paidMinor: 0n, version: 1, createdAt: at, updatedAt: at, deletedAt: null };
+      const bill: BillRecord = { id: randomUUID(), ...fields, status: 'OPEN', paidMinor: 0n, creditedMinor: 0n, version: 1, createdAt: at, updatedAt: at, deletedAt: null };
       assertBillColumns(bill);
       this.billMap.set(bill.id, bill);
       if (receipt) Object.assign(receipt, { billId: bill.id, filingStatus: 'FILED', version: receipt.version + 1 });
@@ -5800,7 +5802,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (!this.vendorMap.has(input.bill.vendorId)) throw new ForeignKeyViolation('bills_vendorId_fkey');
       if (input.bill.categoryId !== null && !this.expCats.has(input.bill.categoryId)) throw new ForeignKeyViolation('bills_categoryId_fkey');
       const { allocationNumber, ...fields } = input.bill;
-      const bill: BillRecord = { id: randomUUID(), ...fields, ...(allocationNumber ? { allocationNumber } : {}), status: 'OPEN', paidMinor: 0n, version: 1, createdAt: at, updatedAt: at, deletedAt: null };
+      const bill: BillRecord = { id: randomUUID(), ...fields, ...(allocationNumber ? { allocationNumber } : {}), status: 'OPEN', paidMinor: 0n, creditedMinor: 0n, version: 1, createdAt: at, updatedAt: at, deletedAt: null };
       assertBillColumns(bill);
       if (allocationNumber) assertAllocationNumberColumn(allocationNumber);
       this.billMap.set(bill.id, bill);
@@ -5847,6 +5849,8 @@ export class MemoryLedgerStore implements LedgerStore {
       if (b.deletedAt) return { kind: 'deleted', bill: { ...b }, changed: false };
       this.assertOpenMonths(organizationId, [b.issueDate]);
       if (b.paidMinor > 0n) return { kind: 'has_payments' };
+      // MUT-1800: a live credit on it is undone first, like a payment.
+      if (b.creditedMinor > 0n) return { kind: 'has_credits' };
       Object.assign(b, { deletedAt: at, version: b.version + 1, updatedAt: at });
       // D8: deleting the record frees its receipt, back under To review.
       for (const r of this.expReceipts.values()) if (r.organizationId === organizationId && r.billId === id && !r.deletedAt) Object.assign(r, { billId: null, filingStatus: 'TO_REVIEW', version: r.version + 1 });
@@ -5926,7 +5930,7 @@ export class MemoryLedgerStore implements LedgerStore {
           const allocation: BillAllocationRecord = { id: randomUUID(), organizationId, billPaymentId: payment.id, billId: bill.id, amountMinor: planned.amountMinor, vatMinor: posting.vatMinor, expenseId: expense.id, createdAt: new Date(at.getTime() + i) };
           this.billAllocMap.set(allocation.id, allocation);
           const paid = bill.paidMinor + planned.amountMinor;
-          Object.assign(bill, { paidMinor: paid, status: paid === bill.grossMinor ? 'SETTLED' : 'OPEN', version: bill.version + 1, updatedAt: at });
+          Object.assign(bill, { paidMinor: paid, status: billStatusFor({ ...bill, paidMinor: paid }), version: bill.version + 1, updatedAt: at });
           assertBillColumns(bill);
         }
         views.push(this.billPaymentView(payment));
@@ -5974,6 +5978,194 @@ export class MemoryLedgerStore implements LedgerStore {
       return { kind: 'reversed', view };
     },
   };
+
+  // ---- MUT-1800 (ADR-529): supplier credits. Outside the snapshot, like bills (a device never has a business's books). ----
+
+  private readonly supplierCreditMap = new Map<string, SupplierCreditRecord>();
+  private readonly supplierCreditAppMap = new Map<string, SupplierCreditApplicationRecord>();
+
+  private supplierCreditView(credit: SupplierCreditRecord): SupplierCreditView {
+    const applications = [...this.supplierCreditAppMap.values()]
+      .filter((a) => a.creditId === credit.id)
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1))
+      .map((a) => ({ ...a }));
+    const receipt = [...this.expReceipts.values()].find((r) => r.supplierCreditId === credit.id);
+    return { credit: { ...credit }, applications, receiptId: receipt?.id ?? null };
+  }
+
+  /** Σ live applications on an expense. */
+  private expenseCredited(expenseId: string): bigint {
+    let sum = 0n;
+    for (const a of this.supplierCreditAppMap.values()) if (a.expenseId === expenseId && !a.reversedAt) sum += a.amountMinor;
+    return sum;
+  }
+
+  private creditTarget(organizationId: string, target: SupplierCreditTarget): ApplicationTarget {
+    if (target.kind === 'bill') {
+      const bill = this.billMap.get(target.id);
+      return { kind: 'bill', bill: bill && bill.organizationId === organizationId ? { ...bill } : null };
+    }
+    const expense = this.exps.get(target.id);
+    return { kind: 'expense', expense: expense && expense.organizationId === organizationId ? { ...expense } : null, creditedMinor: this.expenseCredited(target.id) };
+  }
+
+  /** Writes one application and moves the sums and statuses with it. Checked first (validateApplication). */
+  private writeCreditApplication(credit: SupplierCreditRecord, target: SupplierCreditTarget, amountMinor: bigint, userId: string, at: Date): SupplierCreditApplicationRecord {
+    const application: SupplierCreditApplicationRecord = {
+      id: randomUUID(),
+      organizationId: credit.organizationId,
+      creditId: credit.id,
+      billId: target.kind === 'bill' ? target.id : null,
+      expenseId: target.kind === 'expense' ? target.id : null,
+      amountMinor,
+      appliedOn: credit.issueDate,
+      createdByUserId: userId,
+      createdAt: at,
+      reversedAt: null,
+      reversedByUserId: null,
+    };
+    this.supplierCreditAppMap.set(application.id, application);
+    const applied = credit.appliedMinor + amountMinor;
+    Object.assign(credit, { appliedMinor: applied, status: creditStatusFor({ amountMinor: credit.amountMinor, appliedMinor: applied }), version: credit.version + 1, updatedAt: at });
+    if (target.kind === 'bill') {
+      const bill = this.billMap.get(target.id)!;
+      const credited = bill.creditedMinor + amountMinor;
+      Object.assign(bill, { creditedMinor: credited, status: billStatusFor({ ...bill, creditedMinor: credited }), version: bill.version + 1, updatedAt: at });
+      assertBillColumns(bill);
+    }
+    return application;
+  }
+
+  readonly supplierCredits: SupplierCreditRepository = {
+    create: async (input, at, audit) => {
+      const { organizationId } = input;
+      if (!this.vendorMap.has(input.vendorId)) throw new ForeignKeyViolation('supplier_credits_vendorId_fkey');
+      const receipt = this.expReceipts.get(input.receiptId);
+      if (!receipt || receipt.organizationId !== organizationId || receipt.deletedAt) return { kind: 'receipt_not_found' };
+      if (receipt.supplierCreditId) return { kind: 'receipt_has_credit', creditId: receipt.supplierCreditId };
+      if (receipt.documentKind !== 'CREDIT_NOTE') return { kind: 'receipt_not_credit_note' };
+      if (receipt.status !== 'READY') return { kind: 'receipt_not_ready' };
+      const credit: SupplierCreditRecord = {
+        id: randomUUID(),
+        organizationId,
+        vendorId: input.vendorId,
+        vendor: input.vendor,
+        currency: input.currency,
+        amountMinor: input.amountMinor,
+        appliedMinor: 0n,
+        issueDate: input.issueDate,
+        reference: input.reference,
+        referencedNumber: input.referencedNumber,
+        netMinor: input.netMinor,
+        vatMinor: input.vatMinor,
+        status: 'OPEN',
+        createdByUserId: input.createdByUserId,
+        version: 1,
+        createdAt: at,
+        updatedAt: at,
+      };
+      if (credit.amountMinor <= 0n) throw new Error('violates check constraint "supplier_credits_amount_positive"');
+      if (input.apply) {
+        const check = validateApplication(credit, this.creditTarget(organizationId, input.apply.target), input.apply.amountMinor);
+        if (!check.ok) return { kind: 'refused', reason: check.reason, ...(check.leftMinor !== undefined ? { leftMinor: check.leftMinor } : {}) };
+        if (input.apply.target.kind === 'expense') this.assertOpenMonths(organizationId, [credit.issueDate]);
+      }
+      this.supplierCreditMap.set(credit.id, credit);
+      // The credit note is the credit's document: a To-review one is filed by it; one already on an expense keeps it.
+      Object.assign(receipt, { supplierCreditId: credit.id, filingStatus: 'FILED', version: receipt.version + 1 });
+      if (input.apply) this.writeCreditApplication(credit, input.apply.target, input.apply.amountMinor, input.createdByUserId, at);
+      const view = this.supplierCreditView(credit);
+      await this.appendAudit(audit(view));
+      return { kind: 'created', view };
+    },
+    getById: async (organizationId, id) => {
+      const c = this.supplierCreditMap.get(id);
+      return c && c.organizationId === organizationId ? this.supplierCreditView(c) : null;
+    },
+    findByReceipt: async (organizationId, receiptId) => {
+      const r = this.expReceipts.get(receiptId);
+      const c = r && r.organizationId === organizationId && r.supplierCreditId ? this.supplierCreditMap.get(r.supplierCreditId) : undefined;
+      return c ? this.supplierCreditView(c) : null;
+    },
+    list: async (organizationId, filter, page) => {
+      const newestFirst = (a: { issueDate: string; id: string }, b: { issueDate: string; id: string }) => (a.issueDate !== b.issueDate ? (a.issueDate < b.issueDate ? 1 : -1) : a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
+      const rows = [...this.supplierCreditMap.values()]
+        .filter((c) => c.organizationId === organizationId && (!filter.vendorId || c.vendorId === filter.vendorId) && (!filter.status || c.status === filter.status) && (!filter.currency || c.currency === filter.currency))
+        .filter((c) => !page.cursor || newestFirst(c, page.cursor) > 0)
+        .sort(newestFirst)
+        .slice(0, page.limit + 1);
+      const items = rows.slice(0, page.limit).map((c) => this.supplierCreditView(c));
+      const last = items[items.length - 1];
+      return { items, nextCursor: rows.length > page.limit && last ? { issueDate: last.credit.issueDate, id: last.credit.id } : null };
+    },
+    apply: async (organizationId, creditId, expectedVersion, target, amountMinor, userId, at, audit) => {
+      const credit = this.supplierCreditMap.get(creditId);
+      if (!credit || credit.organizationId !== organizationId) return { kind: 'not_found' };
+      if (expectedVersion !== null && credit.version !== expectedVersion) return { kind: 'stale', version: credit.version };
+      const check = validateApplication(credit, this.creditTarget(organizationId, target), amountMinor);
+      if (!check.ok) return { kind: 'refused', reason: check.reason, ...(check.leftMinor !== undefined ? { leftMinor: check.leftMinor } : {}) };
+      // A credit on an expense lowers spend on the credit's date (MUT-1810): that month must be open. A bill's never does.
+      if (target.kind === 'expense') this.assertOpenMonths(organizationId, [credit.issueDate]);
+      const application = this.writeCreditApplication(credit, target, amountMinor, userId, at);
+      const view = this.supplierCreditView(credit);
+      await this.appendAudit(audit(view, { ...application }));
+      return { kind: 'applied', view, application: { ...application } };
+    },
+    reverseApplication: async (organizationId, creditId, applicationId, userId, at, audit) => {
+      const credit = this.supplierCreditMap.get(creditId);
+      const a = this.supplierCreditAppMap.get(applicationId);
+      if (!credit || credit.organizationId !== organizationId || !a || a.creditId !== creditId) return { kind: 'not_found' };
+      if (a.reversedAt) return { kind: 'already_reversed', view: this.supplierCreditView(credit), application: { ...a } };
+      if (a.expenseId) this.assertOpenMonths(organizationId, [a.appliedOn]);
+      Object.assign(a, { reversedAt: at, reversedByUserId: userId });
+      const applied = credit.appliedMinor - a.amountMinor;
+      Object.assign(credit, { appliedMinor: applied, status: creditStatusFor({ amountMinor: credit.amountMinor, appliedMinor: applied }), version: credit.version + 1, updatedAt: at });
+      if (a.billId) {
+        const bill = this.billMap.get(a.billId)!;
+        const credited = bill.creditedMinor - a.amountMinor;
+        Object.assign(bill, { creditedMinor: credited, status: billStatusFor({ ...bill, creditedMinor: credited }), version: bill.version + 1, updatedAt: at });
+        assertBillColumns(bill);
+      }
+      const view = this.supplierCreditView(credit);
+      await this.appendAudit(audit(view, { ...a }));
+      return { kind: 'reversed', view, application: { ...a } };
+    },
+    ofBill: async (organizationId, billId) => this.creditsOn(organizationId, (a) => a.billId === billId),
+    ofExpense: async (organizationId, expenseId) => this.creditsOn(organizationId, (a) => a.expenseId === expenseId),
+    leftForVendor: async (organizationId, vendorId) => {
+      const left = new Map<string, bigint>();
+      for (const c of this.supplierCreditMap.values()) if (c.organizationId === organizationId && c.vendorId === vendorId && c.status === 'OPEN') left.set(c.currency, (left.get(c.currency) ?? 0n) + creditLeft(c));
+      return [...left].sort(([a], [b]) => (a < b ? -1 : 1)).map(([currency, amountMinor]) => ({ currency, amountMinor }));
+    },
+    candidates: async (organizationId, query) => {
+      const bills = [...this.billMap.values()].filter((b) => b.organizationId === organizationId && !b.deletedAt && b.status === 'OPEN' && b.currency === query.currency).sort(compareBillOrder).map((b) => ({ ...b }));
+      const expenses = [...this.exps.values()]
+        .filter((e) => e.organizationId === organizationId && !e.deletedAt && e.currency === query.currency && (e.approval ?? 'APPROVED') === 'APPROVED' && e.occurredOn >= query.from && e.occurredOn <= query.to)
+        .filter((e) => (query.vendorId && e.vendorId === query.vendorId) || (query.vendor !== null && sameVendorName(e.vendor, query.vendor)))
+        .map((e) => ({
+          expense: { ...e },
+          creditedMinor: this.expenseCredited(e.id),
+          documentNumbers: [...this.expReceipts.values()].filter((r) => r.expenseId === e.id && !r.deletedAt).flatMap((r) => (r.suggested?.documentNumber?.value ? [r.suggested.documentNumber.value] : [])),
+        }));
+      return { bills, expenses };
+    },
+    expenseCreditsBetween: async (organizationId, from, to) =>
+      [...this.supplierCreditAppMap.values()]
+        .filter((a) => a.organizationId === organizationId && a.expenseId && !a.reversedAt && a.appliedOn >= from && a.appliedOn <= to)
+        .flatMap((a) => {
+          const e = this.exps.get(a.expenseId!);
+          const c = this.supplierCreditMap.get(a.creditId)!;
+          return e && !e.deletedAt ? [{ applicationId: a.id, expenseId: e.id, currency: c.currency, amountMinor: a.amountMinor, appliedOn: a.appliedOn, categoryId: e.categoryId, vendorId: e.vendorId, vendor: e.vendor, customerId: e.customerId, projectId: e.projectId }] : [];
+        })
+        .sort((x, y) => (x.appliedOn !== y.appliedOn ? (x.appliedOn < y.appliedOn ? -1 : 1) : x.applicationId < y.applicationId ? -1 : 1)),
+  };
+
+  private creditsOn(organizationId: string, on: (a: SupplierCreditApplicationRecord) => boolean): SupplierCreditOnTarget[] {
+    return [...this.supplierCreditAppMap.values()]
+      .filter((a) => a.organizationId === organizationId && !a.reversedAt && on(a))
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1))
+      .map((a) => ({ application: { ...a }, credit: { ...this.supplierCreditMap.get(a.creditId)! }, receiptId: [...this.expReceipts.values()].find((r) => r.supplierCreditId === a.creditId)?.id ?? null }));
+  }
 
   /** MUT-312 (close/period.ts): throws PeriodClosed when a date falls in the organization's closed months. */
   private assertOpenMonths(organizationId: string, dates: ReadonlyArray<string | null | undefined>): void {
@@ -6654,13 +6846,13 @@ export class MemoryLedgerStore implements LedgerStore {
       const allocations = [...this.billAllocMap.values()].filter((a) => a.billPaymentId === p.id);
       for (const a of allocations) {
         const bill = this.billMap.get(a.billId);
-        if (!bill || bill.deletedAt || bill.grossMinor - bill.paidMinor < a.amountMinor) throw new InsufficientCapacity(a.billId);
+        if (!bill || bill.deletedAt || billOutstanding(bill) < a.amountMinor) throw new InsufficientCapacity(a.billId);
       }
       this.assertOpenMonths(organizationId, [p.paidOn]);
       for (const a of allocations) {
         const bill = this.billMap.get(a.billId)!;
         const paid = bill.paidMinor + a.amountMinor;
-        Object.assign(bill, { paidMinor: paid, status: paid === bill.grossMinor ? 'SETTLED' : 'OPEN', version: bill.version + 1, updatedAt: at });
+        Object.assign(bill, { paidMinor: paid, status: billStatusFor({ ...bill, paidMinor: paid }), version: bill.version + 1, updatedAt: at });
         const expense = a.expenseId ? this.exps.get(a.expenseId) : undefined;
         if (expense && expense.deletedAt) Object.assign(expense, { deletedAt: null, version: expense.version + 1, updatedAt: at });
       }
@@ -8726,6 +8918,17 @@ export class MemoryLedgerStore implements LedgerStore {
             : [];
         })
         .sort((a, b) => a.currentPeriodEnd.getTime() - b.currentPeriodEnd.getTime() || a.stripeSubscriptionId.localeCompare(b.stripeSubscriptionId)),
+    cardTrialCandidates: async ({ endsAfter, endsUpTo }) =>
+      [...this.billingSubs.values()]
+        .flatMap((sub) => {
+          const payer = this.billingAccounts.get(sub.billingAccountId)?.userId ?? null;
+          const person = payer ? this.people.get(payer) : undefined;
+          const due = sub.status === 'trialing' && !sub.cancelAtPeriodEnd && sub.currentPeriodEnd > endsAfter && sub.currentPeriodEnd <= endsUpTo;
+          return due && person && person.status === 'ACTIVE' && !person.closure
+            ? [{ stripeSubscriptionId: sub.stripeSubscriptionId, tier: sub.tier, currentPeriodEnd: sub.currentPeriodEnd, userId: payer!, email: person.email, locale: person.locale }]
+            : [];
+        })
+        .sort((a, b) => a.currentPeriodEnd.getTime() - b.currentPeriodEnd.getTime() || a.stripeSubscriptionId.localeCompare(b.stripeSubscriptionId)),
     comebackCandidates: async ({ endedAfter, endedUpTo }) =>
       [...this.billingSubs.values()]
         .filter((sub) => sub.status === 'canceled' && sub.endedAt !== null && sub.endedAt > endedAfter && sub.endedAt <= endedUpTo)
@@ -9661,8 +9864,8 @@ function matchesBill(b: BillRecord, filter: BillFilter): boolean {
 /** The Postgres CHECKs of the MUT-308 migration, for the memory store; throws with the constraint's name. */
 function assertBillColumns(b: BillRecord): void {
   if (b.grossMinor <= 0n) throw new Error('violates check constraint "bills_gross_positive"');
-  if (b.paidMinor < 0n || b.paidMinor > b.grossMinor) throw new Error('violates check constraint "bills_paid_within_gross"');
-  if ((b.status === 'SETTLED') !== (b.paidMinor === b.grossMinor)) throw new Error('violates check constraint "bills_settled_when_paid"');
+  if (b.paidMinor < 0n || b.creditedMinor < 0n || b.paidMinor + b.creditedMinor > b.grossMinor) throw new Error('violates check constraint "bills_paid_within_gross"');
+  if ((b.status === 'SETTLED') !== (b.paidMinor + b.creditedMinor === b.grossMinor)) throw new Error('violates check constraint "bills_settled_when_paid"');
   if (b.dueDate < b.issueDate) throw new Error('violates check constraint "bills_due_after_issue"');
   assertExpenseVatColumns({ vatTreatment: b.vatTreatment, vatRateBasisPoints: b.vatRateBasisPoints, netMinor: b.netMinor, vatMinor: b.vatMinor, amountMinor: b.grossMinor });
 }

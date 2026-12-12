@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.400.0-mut1483
+  version: 1.402.0-mut1483
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -14234,6 +14234,40 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/ExpenseReceipt"
+            credits:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  creditId:
+                    type: string
+                    format: uuid
+                  reference:
+                    type: string
+                    nullable: true
+                  issueDate:
+                    type: string
+                    pattern: ^\d{4}-\d{2}-\d{2}$
+                    description: Calendar date in the organization timezone, YYYY-MM-DD
+                  amount:
+                    type: string
+                    pattern: ^-?\d+(\.\d+)?$
+                    description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+                  receiptId:
+                    type: string
+                    nullable: true
+                    format: uuid
+                required:
+                  - id
+                  - creditId
+                  - reference
+                  - issueDate
+                  - amount
+                  - receiptId
+              description: "MUT-1800: the live supplier credits set against it, oldest first; absent while SUPPLIER_CREDITS is off. Since 1.401.0-mut1800."
           required:
             - receipts
     ExpenseReceipt:
@@ -15778,7 +15812,7 @@ components:
         - receivedOn
         - version
         - createdAt
-      description: A cheque that arrived by email and waits for the person. Nothing is recorded until confirm. Since 1.400.0-mut1483, while CHEQUES is on.
+      description: A cheque that arrived by email and waits for the person. Nothing is recorded until confirm. Since 1.402.0-mut1483, while CHEQUES is on.
     ChequeIntakeClass:
       type: string
       enum:
@@ -15812,7 +15846,7 @@ components:
         - status
         - paymentId
         - cheque
-      description: "What a confirm or dismiss did: the payment and cheque it recorded (one each, once), or nothing. Since 1.400.0-mut1483, while CHEQUES is on."
+      description: "What a confirm or dismiss did: the payment and cheque it recorded (one each, once), or nothing. Since 1.402.0-mut1483, while CHEQUES is on."
     Cheque:
       type: object
       nullable: true
@@ -15983,7 +16017,7 @@ components:
           nullable: true
           maxLength: 80
       additionalProperties: false
-      description: The edits the person made; every field absent is taken from the read. Since 1.400.0-mut1483, while CHEQUES is on.
+      description: The edits the person made; every field absent is taken from the read. Since 1.402.0-mut1483, while CHEQUES is on.
     ChequePage:
       type: object
       properties:
@@ -24454,10 +24488,14 @@ components:
           type: string
           pattern: ^-?\d+(\.\d+)?$
           description: What POSTED bill payments paid on it
+        credited:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: "MUT-1800: what live supplier credits took off it (0 when none). Since 1.401.0-mut1800."
         outstanding:
           type: string
           pattern: ^-?\d+(\.\d+)?$
-          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+          description: amount − paid − credited (MUT-1800); SETTLED at zero
         overdue:
           type: boolean
           description: Outstanding and due before the profile's today
@@ -24512,6 +24550,7 @@ components:
         - status
         - paymentState
         - paid
+        - credited
         - outstanding
         - overdue
         - daysOverdue
@@ -24644,6 +24683,16 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/ExpenseReceipt"
+            credits:
+              type: array
+              items:
+                $ref: "#/components/schemas/SupplierCreditLine"
+              description: "MUT-1800: the live supplier credits on it, oldest first; absent while SUPPLIER_CREDITS is off. Since 1.401.0-mut1800."
+            creditLeft:
+              type: array
+              items:
+                $ref: "#/components/schemas/CreditLeft"
+              description: "MUT-1800: what is left on the vendor's open credits, per currency; absent while SUPPLIER_CREDITS is off. Since 1.401.0-mut1800."
           required:
             - payments
             - receipts
@@ -24685,6 +24734,52 @@ components:
         - amount
         - vat
         - postedExpenseId
+    SupplierCreditLine:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The application
+        creditId:
+          type: string
+          format: uuid
+        reference:
+          type: string
+          nullable: true
+          description: The credit note's own number
+        issueDate:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: The credit note's date
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: What this credit took off it, in its currency
+        receiptId:
+          type: string
+          nullable: true
+          format: uuid
+          description: The credit note's document
+      required:
+        - id
+        - creditId
+        - reference
+        - issueDate
+        - amount
+        - receiptId
+    CreditLeft:
+      type: object
+      properties:
+        currency:
+          $ref: "#/components/schemas/Currency"
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+      required:
+        - currency
+        - amount
     UpdateBillRequest:
       type: object
       properties:
@@ -25163,6 +25258,337 @@ components:
       required:
         - asOf
         - currencies
+    SupplierCreditSuggestions:
+      type: object
+      properties:
+        read:
+          type: object
+          properties:
+            vendor:
+              type: string
+              nullable: true
+            vendorId:
+              type: string
+              nullable: true
+              format: uuid
+            currency:
+              allOf:
+                - $ref: "#/components/schemas/Currency"
+                - nullable: true
+            amount:
+              type: string
+              nullable: true
+              pattern: ^-?\d+(\.\d+)?$
+              description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+            issueDate:
+              type: string
+              nullable: true
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+            reference:
+              type: string
+              nullable: true
+            referencedNumber:
+              type: string
+              nullable: true
+          required:
+            - vendor
+            - vendorId
+            - currency
+            - amount
+            - issueDate
+            - reference
+            - referencedNumber
+          description: "What the suggestions were made for: the credit's own fields, or the credit note's reading overlaid with what the query sent"
+        creditId:
+          type: string
+          nullable: true
+          format: uuid
+          description: The credit this receipt already made, if any
+        suggestions:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierCreditSuggestion"
+          description: Best first, at most 5; never applied without the person
+      required:
+        - read
+        - creditId
+        - suggestions
+    SupplierCreditSuggestion:
+      type: object
+      properties:
+        target:
+          type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - bill
+                - expense
+            id:
+              type: string
+              format: uuid
+          required:
+            - kind
+            - id
+        matchedBy:
+          type: string
+          enum:
+            - filed
+            - reference
+            - vendor_amount
+          description: "filed: the expense the credit note is already on; reference: its number is the one the credit note names; vendor_amount: same vendor, left ≥ the credit, within 180 days before it"
+        left:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: What the bill or expense can still take
+        vendor:
+          type: string
+          nullable: true
+        reference:
+          type: string
+          nullable: true
+          description: The bill's number; null for an expense
+        date:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: The bill's issue date or the expense's date
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: The bill's or the expense's total
+        title:
+          type: string
+          nullable: true
+      required:
+        - target
+        - matchedBy
+        - left
+        - vendor
+        - reference
+        - date
+        - amount
+        - title
+    SupplierCreditPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierCredit"
+        nextCursor:
+          type: string
+          nullable: true
+      required:
+        - items
+        - nextCursor
+    SupplierCredit:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        vendorId:
+          type: string
+          format: uuid
+        vendor:
+          type: string
+        currency:
+          $ref: "#/components/schemas/Currency"
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Positive; the kind carries the sign (ADR-004)
+        applied:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        left:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        issueDate:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        reference:
+          type: string
+          nullable: true
+        referencedNumber:
+          type: string
+          nullable: true
+          description: The invoice number the credit note names; used only to suggest a match
+        status:
+          $ref: "#/components/schemas/SupplierCreditStatus"
+        receiptId:
+          type: string
+          nullable: true
+          format: uuid
+        applications:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierCreditApplication"
+          description: Oldest first, live and undone
+        version:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - vendorId
+        - vendor
+        - currency
+        - amount
+        - applied
+        - left
+        - issueDate
+        - reference
+        - referencedNumber
+        - status
+        - receiptId
+        - applications
+        - version
+        - createdAt
+        - updatedAt
+    SupplierCreditStatus:
+      type: string
+      enum:
+        - OPEN
+        - APPLIED
+    SupplierCreditApplication:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        target:
+          type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - bill
+                - expense
+            id:
+              type: string
+              format: uuid
+          required:
+            - kind
+            - id
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        appliedOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: "The credit note's date: the day an expense's spend is lowered (MUT-1810)"
+        createdAt:
+          type: string
+          format: date-time
+        reversedAt:
+          type: string
+          nullable: true
+          format: date-time
+          description: Undone; the row stays (null = live)
+      required:
+        - id
+        - target
+        - amount
+        - appliedOn
+        - createdAt
+        - reversedAt
+    CreateSupplierCreditRequest:
+      type: object
+      properties:
+        receiptId:
+          type: string
+          format: uuid
+          description: The CREDIT_NOTE receipt it is made from (READY). A To-review one is filed by the credit and leaves To review
+        vendor:
+          type: string
+          maxLength: 200
+          description: "The supplier as typed; saved as a vendor of the profile. Blank: 422 VENDOR_REQUIRED"
+        vendorDetails:
+          $ref: "#/components/schemas/VendorDetails"
+        currency:
+          $ref: "#/components/schemas/Currency"
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: The credit's total, positive (a printed −1,170.00 is sent as 1170.00)
+        issueDate:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        reference:
+          type: string
+          nullable: true
+          maxLength: 120
+        referencedNumber:
+          type: string
+          nullable: true
+          maxLength: 40
+        vat:
+          type: object
+          nullable: true
+          properties:
+            net:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+            vat:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+          required:
+            - net
+            - vat
+          description: As read; kept for MUT-1811, not reported
+        apply:
+          type: object
+          nullable: true
+          properties:
+            billId:
+              type: string
+              format: uuid
+              description: The bill to set it against; send billId or expenseId, one of the two
+            expenseId:
+              type: string
+              format: uuid
+            amount:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Greater than zero; at most what the credit and the target have left
+          required:
+            - amount
+          description: A first application in the same write; absent or null keeps it open on the supplier
+      required:
+        - receiptId
+        - vendor
+        - currency
+        - amount
+        - issueDate
+    ApplySupplierCreditRequest:
+      type: object
+      properties:
+        billId:
+          type: string
+          format: uuid
+          description: The bill to set it against; send billId or expenseId, one of the two
+        expenseId:
+          type: string
+          format: uuid
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Greater than zero; at most what the credit and the target have left
+      required:
+        - amount
     VatSummary:
       type: object
       properties:
@@ -30425,6 +30851,8 @@ components:
         incomplete:
           type: boolean
           description: The time budget ran out; the next run continues
+        cardTrial:
+          $ref: "#/components/schemas/CardTrialMailSummary"
       required:
         - dryRun
         - checked
@@ -30434,6 +30862,62 @@ components:
         - notSent
         - skipped
         - incomplete
+        - cardTrial
+    CardTrialMailSummary:
+      type: object
+      nullable: true
+      properties:
+        checked:
+          type: integer
+          description: Card-trial subscriptions due a reminder today by the mirror
+        due:
+          type: integer
+          description: Mailed, or in a dry run would be
+        sent:
+          type: integer
+        duplicate:
+          type: integer
+          description: Already mailed for this stage
+        notSent:
+          type: integer
+          description: "Due but not sent: mail off, capped, provider or Stripe failure, refused or suppressed"
+        skipped:
+          type: object
+          properties:
+            gone:
+              type: integer
+              description: Stripe no longer has the subscription
+            notTrialing:
+              type: integer
+            cancelling:
+              type: integer
+            noCard:
+              type: integer
+              description: "No card on file: the trial ends without a charge"
+            notDue:
+              type: integer
+              description: Stripe's trial end puts no reminder on today
+            suppressed:
+              type: integer
+          required:
+            - gone
+            - notTrialing
+            - cancelling
+            - noCard
+            - notDue
+            - suppressed
+        incomplete:
+          type: boolean
+          description: Its budget share ran out; the next run continues
+      required:
+        - checked
+        - due
+        - sent
+        - duplicate
+        - notSent
+        - skipped
+        - incomplete
+      description: "MUT-1356: the card trial reminders of this run; null when Stripe Checkout is not configured"
     TrialMailRun:
       type: object
       properties:
@@ -30443,9 +30927,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TrialMailRow"
+        cardTrialRows:
+          type: array
+          items:
+            $ref: "#/components/schemas/CardTrialMailRow"
       required:
         - summary
         - rows
+        - cardTrialRows
     TrialMailRow:
       type: object
       properties:
@@ -30504,6 +30993,66 @@ components:
         - locale
         - stage
         - daysLeft
+        - action
+        - skip
+        - outcome
+    CardTrialMailRow:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        email:
+          type: string
+        locale:
+          type: string
+          enum:
+            - en
+            - ar
+            - he
+        stripeSubscriptionId:
+          type: string
+        stage:
+          type: string
+          enum:
+            - 7-days
+            - 3-days
+            - last-day
+        action:
+          type: string
+          enum:
+            - send
+            - skip
+        skip:
+          type: string
+          nullable: true
+          enum:
+            - gone
+            - not-trialing
+            - cancelling
+            - no-card
+            - not-due
+            - suppressed
+            - null
+        outcome:
+          type: string
+          nullable: true
+          enum:
+            - sent
+            - duplicate
+            - suppressed
+            - refused
+            - capped
+            - disabled
+            - failed
+            - null
+          description: The mailer's answer; null on a skip or a dry run
+      required:
+        - userId
+        - email
+        - locale
+        - stripeSubscriptionId
+        - stage
         - action
         - skip
         - outcome
@@ -50450,7 +50999,7 @@ paths:
       tags:
         - Cheques
       summary: Cheques that arrived by email and wait for the person
-      description: The read fields, the direction the server gave (RECEIVED, ISSUED, or UNSORTED when unsure) and the customer and Owed it suggests. Newest first, at most 100. ISSUED ones are kept for the Out side (MUT-1424); until the triage inbox ships (MUT-1444) an UNSORTED one shows in In › To confirm with an In or Out choice. Since 1.400.0-mut1483; 404 while CHEQUES is off.
+      description: The read fields, the direction the server gave (RECEIVED, ISSUED, or UNSORTED when unsure) and the customer and Owed it suggests. Newest first, at most 100. ISSUED ones are kept for the Out side (MUT-1424); until the triage inbox ships (MUT-1444) an UNSORTED one shows in In › To confirm with an In or Out choice. Since 1.402.0-mut1483; 404 while CHEQUES is off.
       security:
         - session: []
         - deviceSession: []
@@ -50502,7 +51051,7 @@ paths:
       tags:
         - Cheques
       summary: "Confirm an emailed cheque: record its payment and cheque"
-      description: "Records one CHEQUE payment (the client's, paying the Owed named up to what is left of it) and its cheque in one write, with the edited fields over the read ones; the document becomes the cheque's photo. Once only: a repeat answers 409 CHEQUE_INTAKE_RESOLVED. An UNSORTED one needs `direction`: ISSUED files it on the Out side and records nothing; an ISSUED one is not confirmable here (422 CHEQUE_ISSUED_NOT_HERE, MUT-1424). 422 CUSTOMER_REQUIRED without a client; the cheque's field errors as on recording. If-Match. Since 1.400.0-mut1483; 404 while CHEQUES is off."
+      description: "Records one CHEQUE payment (the client's, paying the Owed named up to what is left of it) and its cheque in one write, with the edited fields over the read ones; the document becomes the cheque's photo. Once only: a repeat answers 409 CHEQUE_INTAKE_RESOLVED. An UNSORTED one needs `direction`: ISSUED files it on the Out side and records nothing; an ISSUED one is not confirmable here (422 CHEQUE_ISSUED_NOT_HERE, MUT-1424). 422 CUSTOMER_REQUIRED without a client; the cheque's field errors as on recording. If-Match. Since 1.402.0-mut1483; 404 while CHEQUES is off."
       security:
         - session: []
         - deviceSession: []
@@ -50574,7 +51123,7 @@ paths:
       tags:
         - Cheques
       summary: Dismiss an emailed cheque
-      description: Drops it from the list; nothing is recorded. If-Match. Since 1.400.0-mut1483; 404 while CHEQUES is off.
+      description: Drops it from the list; nothing is recorded. If-Match. Since 1.402.0-mut1483; 404 while CHEQUES is off.
       security:
         - session: []
         - deviceSession: []
@@ -60695,7 +61244,7 @@ paths:
       tags:
         - Bills
       summary: Delete a bill (soft)
-      description: "Only while nothing is paid on it (409 CONFLICT BILL_HAS_PAYMENTS: reverse its payments first). Its receipt goes back to To review. 204 again for a bill already deleted. Business profiles only (every firm and Business profile since 1.330.0-mut1448): 409 CONFLICT, details.reason NOT_A_BUSINESS, on a Personal profile. Session only."
+      description: "Only while nothing is paid on it (409 CONFLICT BILL_HAS_PAYMENTS: reverse its payments first) and no supplier credit is applied to it (409 CONFLICT BILL_HAS_CREDITS, MUT-1800: undo the credit first). Its receipt goes back to To review. 204 again for a bill already deleted. Business profiles only (every firm and Business profile since 1.330.0-mut1448): 409 CONFLICT, details.reason NOT_A_BUSINESS, on a Personal profile. Session only."
       security:
         - session: []
         - deviceSession: []
@@ -61053,6 +61602,459 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "403":
           description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/supplier-credits/suggest:
+    get:
+      tags:
+        - Bills
+      summary: Where a supplier credit probably belongs (never applied by itself)
+      description: "For a CREDIT_NOTE receipt (`receiptId`) or a credit kept open (`creditId`), one of the two: up to five bills or expenses, best first: the expense the credit note is already filed on; then the bill or expense whose number is the one the credit note names (digits only, same vendor when known); then the vendor's open bills, then its expenses, in the same currency, dated in the 180 days up to the credit, that still have at least the credit left, nearest amount first. The query's vendor, currency, amount, issueDate and referencedNumber override what was read (the person corrected it). 422 SOURCE_REQUIRED without exactly one of receiptId and creditId; 409 RECEIPT_NOT_CREDIT_NOTE. Since 1.401.0-mut1800; 404 while SUPPLIER_CREDITS is off."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: A CREDIT_NOTE receipt (To review, or filed on an expense)
+          required: false
+          description: A CREDIT_NOTE receipt (To review, or filed on an expense)
+          name: receiptId
+          in: query
+        - schema:
+            type: string
+            format: uuid
+            description: Or a credit already made (kept open on the supplier)
+          required: false
+          description: Or a credit already made (kept open on the supplier)
+          name: creditId
+          in: query
+        - schema:
+            type: string
+            maxLength: 200
+            description: Overrides what was read
+          required: false
+          description: Overrides what was read
+          name: vendor
+          in: query
+        - schema:
+            $ref: "#/components/schemas/Currency"
+          required: false
+          name: currency
+          in: query
+        - schema:
+            type: string
+            pattern: ^-?\d+(\.\d+)?$
+            description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+          required: false
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+          name: amount
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Calendar date in the organization timezone, YYYY-MM-DD
+          required: false
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+          name: issueDate
+          in: query
+        - schema:
+            type: string
+            maxLength: 40
+          required: false
+          name: referencedNumber
+          in: query
+      responses:
+        "200":
+          description: The suggestions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierCreditSuggestions"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/supplier-credits:
+    get:
+      tags:
+        - Bills
+      summary: Supplier credits, newest first
+      description: "Filter by vendorId, status (OPEN: something left to apply) and currency. Since 1.401.0-mut1800; 404 while SUPPLIER_CREDITS is off."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: vendorId
+          in: query
+        - schema:
+            $ref: "#/components/schemas/SupplierCreditStatus"
+          required: false
+          name: status
+          in: query
+        - schema:
+            $ref: "#/components/schemas/Currency"
+          required: false
+          name: currency
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+          required: false
+          name: limit
+          in: query
+        - schema:
+            type: string
+            maxLength: 200
+          required: false
+          name: cursor
+          in: query
+      responses:
+        "200":
+          description: A page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierCreditPage"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - Bills
+      summary: Make a supplier credit from a credit note, applied now or kept open on the supplier
+      description: "One write: the credit (positive, in its own currency, ADR-004), its CREDIT_NOTE receipt filed by it (a To-review one leaves To review; one already on an expense stays there too), and `apply` when sent. A receipt makes at most one credit (409 RECEIPT_HAS_CREDIT, details.creditId); 409 RECEIPT_NOT_CREDIT_NOTE, RECEIPT_NOT_READY; 404 for no such receipt. 422 VENDOR_REQUIRED, AMOUNT_INVALID, TARGET_REQUIRED, DATE_INVALID. Audited supplier_credit.created (and supplier_credit.applied). A retry with the same Idempotency-Key answers the same credit. Refusals are 409 CONFLICT with details.reason: AMOUNT_OVER_LEFT (details.left: the most that fits, the credit's left or the target's, whichever is smaller), CURRENCY_MISMATCH (no conversion), ALREADY_APPLIED (nothing left on the credit), TARGET_NOT_LIVE (deleted, or an expense not counted), VENDOR_MISMATCH (another supplier's), PERIOD_CLOSED (an expense's credit dated in a closed month lowers that month's spend; a bill's is allowed in any month). Since 1.401.0-mut1800; 404 while SUPPLIER_CREDITS is off."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSupplierCreditRequest"
+      responses:
+        "201":
+          description: Made
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierCredit"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/supplier-credits/{creditId}:
+    get:
+      tags:
+        - Bills
+      summary: A supplier credit with its applications
+      description: Since 1.401.0-mut1800; 404 while SUPPLIER_CREDITS is off.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: creditId
+          in: path
+      responses:
+        "200":
+          description: The credit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierCredit"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/supplier-credits/{creditId}/applications:
+    post:
+      tags:
+        - Bills
+      summary: "Set (part of) a supplier credit against a bill or an expense (If-Match: the credit's version)"
+      description: "The bill's outstanding (or the expense's amount less credits already on it) goes down by the amount; a bill whose paid and credited reach its total is SETTLED. 409 VERSION_MISMATCH on a stale If-Match. Audited supplier_credit.applied. Refusals are 409 CONFLICT with details.reason: AMOUNT_OVER_LEFT (details.left: the most that fits, the credit's left or the target's, whichever is smaller), CURRENCY_MISMATCH (no conversion), ALREADY_APPLIED (nothing left on the credit), TARGET_NOT_LIVE (deleted, or an expense not counted), VENDOR_MISMATCH (another supplier's), PERIOD_CLOSED (an expense's credit dated in a closed month lowers that month's spend; a bill's is allowed in any month). Since 1.401.0-mut1800; 404 while SUPPLIER_CREDITS is off."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: creditId
+          in: path
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplySupplierCreditRequest"
+      responses:
+        "201":
+          description: "Applied: the credit"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierCredit"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/supplier-credits/{creditId}/applications/{applicationId}/reverse:
+    post:
+      tags:
+        - Bills
+      summary: "Undo an application: the bill or expense owes it again, the credit has it back"
+      description: The application row is kept with reversedAt (never deleted, MUT-566); a SETTLED bill reopens. Undoing it again answers 200 with nothing changed. 409 PERIOD_CLOSED for an expense's credit dated in a closed month. Audited supplier_credit.application_reversed. Since 1.401.0-mut1800; 404 while SUPPLIER_CREDITS is off.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: creditId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: applicationId
+          in: path
+      responses:
+        "200":
+          description: "Undone: the credit"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierCredit"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
           content:
             application/json:
               schema:
@@ -67112,7 +68114,7 @@ paths:
       tags:
         - Billing
       summary: Daily trial reminders (Cloud Scheduler)
-      description: "Mails each person in days 11–30 of an unpaid trial the reminder for the stage they are in: the trial ends within 3 days, it has ended (read-only), the account locks within 3 days. Each stage once per person; a second run the same day sends nothing new. Answers counts only. Always 200 once it ran; `incomplete` means its time budget ran out and the next run continues."
+      description: "Mails each person in days 11–30 of an unpaid trial the reminder for the stage they are in: the trial ends within 3 days, it has ended (read-only), the account locks within 3 days. Each stage once per person; a second run the same day sends nothing new. Answers counts only. Always 200 once it ran; `incomplete` means its time budget ran out and the next run continues. MUT-1356: first, each card trial 7 and 3 days before its last day, and on it, gets its reminder (`cardTrial`), once per subscription and stage."
       security:
         - jobToken: []
       responses:
