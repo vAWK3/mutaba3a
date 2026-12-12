@@ -102,3 +102,9 @@ export function channelCounts(recipients: readonly MessageRecipient[]): { app: n
 export function sendableIds(recipients: readonly MessageRecipient[]): string[] {
   return recipients.filter((r) => r.excluded === null).map((r) => r.profileId);
 }
+
+/** MUT-1818: the count on the desk's Messages entry: nothing at 0, the number up to 99, then 99+. */
+export function unreadBadge(count: number): string | null {
+  if (count <= 0) return null;
+  return count > 99 ? '99+' : String(count);
+}

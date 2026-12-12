@@ -13,7 +13,7 @@ import { decimalToMinorString } from '../../format/minor';
 import { modeOfRanking, trackSuggestionAccepted, trackSuggestionShown, type SuggestionMode } from '../../analytics/vendorSuggestions';
 import { VendorSuggestionChips } from './VendorSuggestionChips';
 import type { Currency, VendorSuggestion } from '../../api/client';
-import { effectiveDueOn, type PaidFormValue } from '../../data/paidHow';
+import { asPaidAnswer, effectiveDueOn, type PaidFormValue } from '../../data/paidHow';
 import { termDaysOf } from '../../data/billRules';
 import { useOptionalProfile } from '../../session/me';
 import { ExpenseAllocationNumberRow } from './ExpenseAllocationNumberRow';
@@ -203,7 +203,7 @@ export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddCl
 
   // MUT-1420 (D8): the vendor's last answer is pre-selected, only from that evidence and only into an untouched row; saved
   // with the person's own Save.
-  const lastAnswer = lastPayment?.paidWith ?? null;
+  const lastAnswer = asPaidAnswer(lastPayment?.paidWith) || null;
   useEffect(() => {
     if (!paidHow || !lastAnswer || getFieldState('paidWith').isDirty || getValues('paidWith')) return;
     setValue('paidWith', lastAnswer);

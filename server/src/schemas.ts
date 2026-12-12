@@ -4567,7 +4567,7 @@ export const ReceivableSchema = z
     /** MUT-373: who captured an Owed entry; only they may re-date it (PATCH /v1/income/{id}). Null for other origins. */
     capturedByUserId: uuid.nullable().openapi({ description: 'Who captured this Owed entry (ADJUSTMENT origin), so a client can offer re-dating only to them. Null for installments, retainer charges, and once that person\'s account is gone.' }),
     number: z.string().openapi({ description: 'CHG-YYYY-NNNN: gap-free per organization and year of postingDate, assigned when it posts, never reused. Since 1.83.0-mut478.', example: 'CHG-2026-0042' }),
-    bouncedChequeId: uuid.nullable().openapi({ description: 'MUT-1825 (ADR-493): the bounced cheque this Owed was raised for (its `postingDate` is the day it bounced); null on every other receivable. The client tags the row “Cheque bounced”. Since 1.408.0-mut1825.' }),
+    bouncedChequeId: uuid.nullable().openapi({ description: 'MUT-1825 (ADR-493): the bounced cheque this Owed was raised for (its `postingDate` is the day it bounced); null on every other receivable. The client tags the row “Cheque bounced”. Since 1.409.0-mut1825.' }),
     version: z.number().int(),
   })
   .openapi('Receivable');
@@ -4736,8 +4736,8 @@ export const ReconcileResponseSchema = z
 // sends only CASH or BANK is unchanged; a reader must accept a value it does not know. A cheque's own details (number,
 // bank, branch, maturity) arrive with MUT-1443; until then an issued receipt refuses a CHEQUE payment line.
 export const PaymentMethodSchema = z
-  .enum(['CASH', 'BANK', 'CARD', 'CHEQUE'])
-  .openapi('PaymentMethod', { description: 'How money moved. CARD and CHEQUE since 1.330.0-mut1448; readers accept values they do not know.' });
+  .enum(['CASH', 'BANK', 'CARD', 'CHEQUE', 'OTHER'])
+  .openapi('PaymentMethod', { description: 'How money moved. CARD and CHEQUE since 1.330.0-mut1448; OTHER (e.g. Bit; an issued document\'s payment line names it in `reference`) since 1.408.0-mut1481; readers accept values they do not know.' });
 
 /**
  * MUT-1468: an expense's payment answer, the same values as PaymentMethod. Inline, not the registered component: a
@@ -5016,7 +5016,7 @@ export const UpdatePaymentAccountRequestSchema = z
 /** MUT-1472 (Basel, 2026-12-08, "As last time"): how this vendor was paid last. */
 export const VendorLastPaymentSchema = z
   .object({
-    paidWith: z.enum(['CASH', 'BANK', 'CARD', 'CHEQUE']).nullable(),
+    paidWith: z.enum(PaymentMethodSchema.options).nullable(),
     paymentAccountId: uuid.nullable().openapi({ description: 'Null when the last answer named no account, or the account is archived now.' }),
     paymentAccount: PaymentAccountSummarySchema.nullable(),
   })
@@ -5034,7 +5034,7 @@ export const ChequeInputSchema = z
   .object({
     number: z.string().min(1).max(20).openapi({ description: 'The cheque number: 1 to 10 digits (spaces and dashes dropped); else 422 CHEQUE_NUMBER_INVALID.', example: '000123' }),
     bankCode: z.string().min(1).max(5).openapi({ description: 'The bank code as the cheque prints it, 1 to 3 digits (e.g. 12); else 422 BANK_CODE_INVALID.', example: '12' }),
-    bankName: z.string().max(60).nullable().optional().openapi({ description: 'The bank’s name as typed, for a bank outside the Israeli list (a Palestinian bank); at most 60 characters (422 NAME_TOO_LONG). Since 1.408.0-mut1825.' }),
+    bankName: z.string().max(60).nullable().optional().openapi({ description: 'The bank’s name as typed, for a bank outside the Israeli list (a Palestinian bank); at most 60 characters (422 NAME_TOO_LONG). Since 1.409.0-mut1825.' }),
     branch: z.string().min(1).max(8).openapi({ description: 'The branch, 1 to 5 digits; else 422 BRANCH_INVALID.', example: '600' }),
     account: z.string().min(1).max(30).openapi({ description: 'The whole account number, 1 to 15 digits; else 422 ACCOUNT_INVALID. Printed on the receipt and in the uniform file (1309); never logged.', example: '123456' }),
     maturityOn: IsoDateSchema.openapi({ description: 'The date written on the cheque: not more than six months before the payment’s date nor three years after it (422 MATURITY_INVALID). After the payment’s date it is post-dated.' }),
@@ -5058,7 +5058,7 @@ const ChequeObject = z.object({
     expenseId: uuid.nullable().openapi({ description: 'ISSUED: the expense it paid directly.' }),
     number: z.string(),
     bankCode: z.string(),
-    bankName: z.string().nullable().openapi({ description: 'The bank’s name as typed, for a bank outside the Israeli list; null otherwise. Since 1.408.0-mut1825.' }),
+    bankName: z.string().nullable().openapi({ description: 'The bank’s name as typed, for a bank outside the Israeli list; null otherwise. Since 1.409.0-mut1825.' }),
     branch: z.string(),
     account: z.string(),
     amount: AmountSchema.openapi({ description: 'Its payment’s amount, always.' }),
@@ -7703,6 +7703,26 @@ export const LetterheadPreviewRequestSchema = z
   })
   .openapi('LetterheadPreviewRequest');
 
+/** MUT-1443: the cheque an issued payment line prints. */
+const IssueChequeSchema = z
+  .object({ number: ChequeInputSchema.shape.number, bankCode: ChequeInputSchema.shape.bankCode, branch: ChequeInputSchema.shape.branch, account: ChequeInputSchema.shape.account, maturityOn: IsoDateSchema })
+  .strict();
+
+/** MUT-1481 (ADR-534): one line of how a receipt or invoice-receipt was paid. */
+const IssuePaymentLineRequestSchema = z
+  .object({
+    method: PaymentMethodSchema,
+    amount: AmountSchema.openapi({ description: 'Positive, in the document\'s currency' }),
+    receivedOn: IsoDateSchema,
+    reference: z.string().trim().max(100).nullable().optional().openapi({ description: 'Required for OTHER (e.g. "Bit")' }),
+    cheque: IssueChequeSchema.optional().openapi({ description: 'Required for CHEQUE; checked as on recording; 422 FEATURE_OFF while CHEQUES is off' }),
+    cardLast4: z.string().regex(/^\d{4}$/, 'the last 4 digits').nullable().optional().openapi({ description: 'CARD only: the last 4 digits; never the full number' }),
+    cardIssuer: z.string().trim().max(20).nullable().optional().openapi({ description: 'CARD only: the card company, e.g. "Isracard"' }),
+    tendered: AmountSchema.nullable().optional().openapi({ description: 'CASH only: what was handed over; the change (tendered − amount) is printed and returned, never counted as money in' }),
+  })
+  .strict()
+  .openapi('IssuePaymentLine');
+
 export const IssueDocumentRequestSchema = z
   .object({
     docType: IssuedDocTypeSchema,
@@ -7729,24 +7749,37 @@ export const IssueDocumentRequestSchema = z
         method: PaymentMethodSchema,
         reference: z.string().max(100).nullable().optional(),
         receivedOn: IsoDateSchema,
-        cheque: z
-          .object({ number: ChequeInputSchema.shape.number, bankCode: ChequeInputSchema.shape.bankCode, branch: ChequeInputSchema.shape.branch, account: ChequeInputSchema.shape.account, maturityOn: IsoDateSchema })
-          .strict()
-          .optional()
-          .openapi({ description: 'MUT-1443: the cheque the receipt prints (and the uniform file writes, 1307–1311); checked as on recording. Only with method CHEQUE (422 CHEQUE_METHOD_MISMATCH); 422 FEATURE_OFF while CHEQUES is off. Since 1.353.0-mut1443.' }),
+        cheque: IssueChequeSchema.optional().openapi({ description: 'MUT-1443: the cheque the receipt prints (and the uniform file writes, 1307–1311); checked as on recording. Only with method CHEQUE (422 CHEQUE_METHOD_MISMATCH); 422 FEATURE_OFF while CHEQUES is off. Since 1.353.0-mut1443.' }),
       })
       .optional()
-      .openapi({ description: 'An invoice-receipt or a receipt: how the money came in. MUT-1448: CHEQUE is 422 VALIDATION_FAILED reason CHEQUE_DETAILS_REQUIRED without `cheque` (MUT-1443); issuing from a Received paid by cheque takes the cheque recorded with it.' }),
+      .openapi({ description: 'An invoice-receipt or a receipt: how the money came in, as one line for the whole amount. MUT-1448: CHEQUE is 422 VALIDATION_FAILED reason CHEQUE_DETAILS_REQUIRED without `cheque` (MUT-1443); issuing from a Received paid by cheque takes the cheque recorded with it. MUT-1481: send `payments` instead for several lines (not both: 422 PAYMENT_OR_PAYMENTS).' }),
+    payments: z
+      .array(IssuePaymentLineRequestSchema)
+      .min(1)
+      .max(24)
+      .optional()
+      .openapi({
+        description:
+          'MUT-1481 (ADR-534): an invoice-receipt or a receipt paid in several ways: 1–24 lines, each its own Received with its own method. Not with `payment` (422 PAYMENT_OR_PAYMENTS) nor with a `fromEntry` (the entry says how it was paid). The amounts add up to the document\'s gross (422 PAYMENT_LINES_TOTAL, `details.gross`); VAT stays on the document. More than one line is 422 PAYMENT_LINES_OFF while PAYMENT_LINES is off. Per line (`field` payments[i].…): CHEQUE needs its `cheque` (422 CHEQUE_DETAILS_REQUIRED), OTHER its `reference` (422 REFERENCE_REQUIRED), only CARD takes `cardLast4`/`cardIssuer` and only CASH `tendered` (422 FIELD_NOT_ALLOWED_FOR_METHOD), `tendered` is at least the amount (422 TENDERED_BELOW_AMOUNT). Since 1.408.0-mut1481.',
+      }),
     discount: AmountSchema.optional().openapi({ description: 'A discount on the whole document, in the document\'s terms (VAT included or not)' }),
     pricesIncludeVat: z.boolean().optional().openapi({ description: 'V1-a: whether the prices typed include VAT; default from the business details' }),
     fromEntry: z
-      .object({
-        kind: z.enum(['owed', 'received']),
-        id: uuid,
-        shareOf: uuid.optional().openapi({ description: 'MUT-85 (ADR-372): a Received that paid several Owed entries: the Owed whose share this document is for (its amount is that share). Received only. Since 1.234.0-mut85.' }),
-      })
+      .union([
+        z.object({
+          kind: z.enum(['owed', 'received']),
+          id: uuid,
+          shareOf: uuid.optional().openapi({ description: 'MUT-85 (ADR-372): a Received that paid several Owed entries: the Owed whose share this document is for (its amount is that share). Received only. Since 1.234.0-mut85.' }),
+        }),
+        z
+          .object({ kind: z.literal('bundle'), bundleId: uuid })
+          .openapi({
+            description:
+              'MUT-1481 (C3): a receipt for a bundle of cheques (POST /v1/cheque-bundles): it takes over every Received of the bundle (no new Received; their allocations stay) and prints one payment line per cheque, from the cheque rows. Receipt only, with no `payment`, `payments` or `appliesToDocumentId`; the gross is the bundle\'s total (422 ENTRY_MISMATCH). 404 when the bundle is unknown or a cheque of it already has a document. Needs PAYMENT_LINES and CHEQUES (422 FEATURE_OFF). Since 1.408.0-mut1481.',
+          }),
+      ])
       .optional()
-      .openapi({ description: 'I1-a: the recorded Owed (tax invoice) or Received (invoice-receipt or receipt) this document is for. The document takes it over; no new Owed or Received is posted. Same customer, currency and amount (422 ENTRY_MISMATCH).' }),
+      .openapi({ description: 'I1-a: the recorded Owed (tax invoice) or Received (invoice-receipt or receipt) this document is for. The document takes it over; no new Owed or Received is posted. Same customer, currency and amount (422 ENTRY_MISMATCH). MUT-1481: or a bundle of cheques (`kind: bundle`).' }),
     notes: z.string().max(1000).nullable().optional(),
     transfer: z
       .object({
@@ -7790,6 +7823,33 @@ export const IssueDocumentRequestSchema = z
   .openapi('IssueDocumentRequest');
 
 const IssuedLineSchema = z.object({ index: z.number().int(), description: z.string(), kind: z.string(), quantity: z.string(), unitPrice: AmountSchema, discount: AmountSchema, net: AmountSchema, pricesIncludeVat: z.boolean(), vatRateBasisPoints: z.number().int(), vat: AmountSchema });
+
+/** MUT-1481 (ADR-534): one line of how a document was paid, as issued. */
+const IssuedPaymentLineSchema = z
+  .object({
+    index: z.number().int(),
+    method: PaymentMethodSchema,
+    amount: AmountSchema,
+    receivedOn: IsoDateSchema,
+    reference: z.string().nullable(),
+    cheque: z.object({ number: z.string(), bankCode: z.string(), branch: z.string(), account: z.string(), maturityOn: IsoDateSchema }).nullable(),
+    cardLast4: z.string().nullable(),
+    cardIssuer: z.string().nullable(),
+    tendered: AmountSchema.nullable().openapi({ description: 'CASH: what was handed over; null otherwise' }),
+    change: AmountSchema.nullable().openapi({ description: 'CASH with `tendered`: the change given (tendered − amount), never money in; null otherwise' }),
+    paymentId: uuid.nullable().openapi({ description: 'The Received this line is' }),
+    chequeId: uuid.nullable(),
+  })
+  .openapi('IssuedPaymentLine');
+
+/** MUT-1481 (L5): a warning that never blocks the issue. */
+export const IssueWarningSchema = z
+  .object({
+    code: z.enum(['CASH_OVER_LIMIT']).openapi({ description: 'CASH_OVER_LIMIT: the cash lines pass the jurisdiction\'s cash limit for the payer (a walk-in counts as a private person)' }),
+    limit: AmountSchema,
+    currency: z.string(),
+  })
+  .openapi('IssueWarning');
 
 const IssuedTotalsSchema = z.object({ subtotal: AmountSchema, discount: AmountSchema, net: AmountSchema, vatRateBasisPoints: z.number().int(), vat: AmountSchema, gross: AmountSchema, pricesIncludeVat: z.boolean(), lines: z.array(IssuedLineSchema) });
 /** MUT-662: a payment request's status, derived from what refers to it. */
@@ -7835,6 +7895,7 @@ export const CreditNoteFactsSchema = z
 export const IssuedDocumentPreviewSchema = IssuedTotalsSchema.extend({
   allocation: IssueAllocationSchema.nullable().openapi({ description: 'MUT-711: null when the document needs no allocation number. Since 1.133.0-mut711.' }),
   creditNote: CreditNoteFactsSchema.nullable().openapi({ description: 'MUT-643: a credit note\'s facts against its original; null for other types. Since 1.137.0-mut643.' }),
+  warnings: z.array(IssueWarningSchema).openapi({ description: 'MUT-1481 (L5): what the issue would warn about (it still goes through); empty when nothing. Since 1.408.0-mut1481.' }),
 }).openapi('IssuedDocumentPreview');
 
 export const IssuedDocumentBaseSchema = IssuedTotalsSchema.extend({
@@ -7859,7 +7920,9 @@ export const IssuedDocumentBaseSchema = IssuedTotalsSchema.extend({
       receivedOn: IsoDateSchema,
       cheque: z.object({ number: z.string(), bankCode: z.string(), branch: z.string(), account: z.string(), maturityOn: IsoDateSchema }).optional().openapi({ description: 'MUT-1443: the cheque the document prints (a CHEQUE line). Since 1.353.0-mut1443.' }),
     })
-    .nullable(),
+    .nullable()
+    .openapi({ deprecated: true, description: 'Deprecated since 1.408.0-mut1481: the first of `paymentLines`, kept for older readers.' }),
+  paymentLines: z.array(IssuedPaymentLineSchema).openapi({ description: 'MUT-1481 (ADR-534): how an invoice-receipt or receipt was paid, one line per Received, adding up to the gross; empty on other types. Documents issued before read back one line. Since 1.408.0-mut1481.' }),
   allocationNumber: z.string().nullable(),
   allocationSource: z.enum(['API', 'MANUAL']).nullable().openapi({ description: 'MUT-711: where the allocation number came from: requested by MTB3A (API) or entered by the business (MANUAL). Null when there is none. Since 1.133.0-mut711.' }),
   receivableId: uuid.nullable(),
@@ -7896,6 +7959,7 @@ export const IssuedDocumentSchema = IssuedDocumentBaseSchema.extend({
   dueDate: IsoDateSchema.nullable().openapi({ description: 'MUT-1605: the Owed’s due date; null when it has none. Since 1.340.0-mut1605.' }),
   overdue: z.boolean().openapi({ description: 'MUT-1605: unpaid or partly paid and past its due date (the profile’s today). Since 1.340.0-mut1605.' }),
   delivery: IssuedDeliverySchema,
+  warnings: z.array(IssueWarningSchema).optional().openapi({ description: 'MUT-1481 (L5): on the issue response only: what the issue warns about (it went through). Absent on reads. Since 1.408.0-mut1481.' }),
 }).openapi('IssuedDocument');
 /** MUT-664: the list item is the document itself (name kept for generated clients). */
 export const IssuedDocumentListItemSchema = IssuedDocumentSchema.extend({}).openapi('IssuedDocumentListItem');

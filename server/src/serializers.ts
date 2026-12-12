@@ -11,6 +11,7 @@ import { profileOwnersOf } from './co-owners.js';
 import { ownerCapOf, ownerInvitesOf } from './co-owner-invites.js';
 import { canCoOwn, isBusinessProfile, ownsProfile, profileOwnerOf, profileTypeOf } from './personal-profile.js';
 import type { IsoDate } from './dates.js';
+import { changeMinorOf } from './issuing/payment-lines.js';
 import { formatMoney, SUPPORTED_CURRENCIES, type Currency } from './money.js';
 import { windowEnd } from './expenses/groups.js';
 import { itemStatus, type ItemStatus } from './agreements/status.js';
@@ -35,6 +36,7 @@ import type {
   OwnerInviteRecord,
   IssuedDocumentLineRecord,
   IssuedDocumentRecord,
+  IssuedPaymentLine,
   IssuerDetailsRecord,
   BillingAccountRecord,
   EntitlementGrantRecord,
@@ -1056,6 +1058,25 @@ export function serializeDocumentEvent(e: DocumentEvent, currency: string, hideR
   };
 }
 
+/** MUT-1481 (ADR-534): one payment line; `change` only on a cash line with what was tendered. */
+export function serializeIssuedPaymentLine(l: IssuedPaymentLine, currency: Currency) {
+  const money = (minor: bigint) => formatMoney({ minor, currency });
+  return {
+    index: l.index,
+    method: l.method,
+    amount: money(l.amountMinor),
+    receivedOn: l.receivedOn,
+    reference: l.reference,
+    cheque: l.cheque ? { ...l.cheque } : null,
+    cardLast4: l.cardLast4,
+    cardIssuer: l.cardIssuer,
+    tendered: l.tenderedMinor === null ? null : money(l.tenderedMinor),
+    change: l.method === 'CASH' && l.tenderedMinor !== null ? money(changeMinorOf(l)) : null,
+    paymentId: l.paymentId,
+    chequeId: l.chequeId,
+  };
+}
+
 /** MUT-662: a payment request's facts ride along when the caller read them (`paymentRequestFacts`). */
 export function serializeIssuedDocument(d: IssuedDocumentRecord, facts: PaymentRequestFacts | null = null) {
   return {
@@ -1075,6 +1096,7 @@ export function serializeIssuedDocument(d: IssuedDocumentRecord, facts: PaymentR
     notes: d.notes,
     originalId: d.originalId,
     paymentDetails: d.paymentDetails ? { method: d.paymentDetails.method, reference: d.paymentDetails.reference, receivedOn: d.paymentDetails.receivedOn, ...(d.paymentDetails.cheque ? { cheque: { ...d.paymentDetails.cheque } } : {}) } : null,
+    paymentLines: d.paymentLines.map((l) => serializeIssuedPaymentLine(l, d.currency as Currency)),
     allocationNumber: d.allocationNumber,
     allocationSource: d.allocationSource,
     receivableId: d.receivableId,

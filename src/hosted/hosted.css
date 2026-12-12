@@ -428,6 +428,8 @@ html:has(.hp-chrome) { scroll-padding-block: var(--hp-chrome-top) var(--hp-chrom
 }
 .hp-pill a:hover { color: var(--text); }
 .hp-pill a.hp-tab-on { background: var(--surface); color: var(--text); font-weight: var(--weight-semibold); box-shadow: var(--shadow-1); }
+/* MUT-1818: a count on the desk pill's Messages entry and on the Messages subtabs (unread conversations, scheduled sends) */
+.hp-count-badge { display: inline-grid; place-items: center; min-inline-size: 1.25rem; block-size: 1.25rem; padding-inline: var(--space-1-5); margin-inline-start: var(--space-2); border-radius: var(--radius-pill); background: var(--accent); color: var(--on-accent); font-size: var(--text-micro); font-weight: var(--weight-medium); line-height: 1; font-variant-numeric: tabular-nums; }
 /* MUT-657 (E-2): home is a word on a desktop and its icon on a phone, where five items and the island share 375px */
 .hp-tab-icon { display: none; }
 .hp-island {

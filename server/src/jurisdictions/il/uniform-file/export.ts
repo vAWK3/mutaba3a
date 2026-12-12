@@ -6,6 +6,7 @@ import { customerAccount, customerKeyOf, RETAINED, WALK_IN_NAME, type BookAccoun
 import { encodeLine, FieldOverflowError, isoDate } from './format.js';
 import { buildJournal, type Journal, type JournalEntry, type JournalRefund, type UniformFileExpense } from './journal.js';
 import { renderRecord, type FieldValue, type RecordCode } from './layout.js';
+import { linesOfDocument } from '../../../issuing/payment-lines.js';
 
 /**
  * MUT-569 (ADR-272): issued documents → the uniform file (מבנה אחיד 1.31): INI.TXT and BKMVDATA.TXT. Pure: the route
@@ -43,13 +44,23 @@ const MILLI = 1_000n;
 const SKU_WIDTH = 20;
 const TRANSACTION_SERVICE = 1;
 const TRANSACTION_SALE = 2;
-/** D120 1306: 1 cash, 2 cheque, 3 credit card, 4 bank transfer. */
-const PAYMENT_CODES = { CASH: 1, BANK: 4, CHEQUE: 2, CARD: 3 } as const satisfies Record<PaymentMethod, number>;
+/** D120 1306: 1 cash, 2 cheque, 3 credit card, 4 bank transfer, 9 other (MUT-1481). */
+const PAYMENT_CODES = { CASH: 1, BANK: 4, CHEQUE: 2, CARD: 3, OTHER: 9 } as const satisfies Record<PaymentMethod, number>;
+/** D120 1313, the clearing company (spec 1.31): 1 Isracard, 2 Cal, 3 Diners, 4 American Express, 6 Leumi Card (Max). */
+const CARD_COMPANY_CODES: ReadonlyArray<[RegExp, number]> = [
+  [/isracard|ישראכרט|إسراكارد/i, 1],
+  [/\bcal\b|כאל|كال/i, 2],
+  [/diners|דיינרס|داينرز/i, 3],
+  [/amex|american express|אמריקן|أمريكان/i, 4],
+  [/leumi|\bmax\b|לאומי|מקס|ماكس/i, 6],
+];
+/** D120 1315: 1 a regular card transaction (instalments and credit are not taken yet). */
+const CARD_REGULAR = 1;
 
 export type UniformFileDocument = Pick<
   IssuedDocumentRecord,
   | 'id' | 'docType' | 'number' | 'documentDate' | 'issuedAt' | 'subtotalMinor' | 'discountMinor' | 'netMinor'
-  | 'vatRateBasisPoints' | 'vatMinor' | 'grossMinor' | 'customerId' | 'customer' | 'originalId' | 'paymentDetails' | 'lines'
+  | 'vatRateBasisPoints' | 'vatMinor' | 'grossMinor' | 'customerId' | 'customer' | 'originalId' | 'paymentDetails' | 'lines' | 'paymentLines' | 'paymentId'
 > & {
   /** MUT-1156: a credit note's refund, whose money went back. */
   refundId?: string | null;
@@ -362,7 +373,9 @@ function writeDocument(out: Writer, doc: UniformFileDocument, input: UniformFile
   const number = String(doc.number);
   const issued = israelTime(doc.issuedAt);
   const date = isoDate(doc.documentDate);
-  const payment = doc.paymentDetails;
+  // MUT-1481: line 0 is the payment the header dates (paymentDetails mirrors it).
+  const paymentLines = linesOfDocument(doc);
+  const payment = paymentLines[0] ?? null;
   out.add(
     'C100',
     {
@@ -391,18 +404,28 @@ function writeDocument(out: Writer, doc: UniformFileDocument, input: UniformFile
       );
     }
   }
-  if (payment) {
+  // MUT-1481 (L6): one D120 per payment line, numbered from 1 (1305), each for its own amount (1312). Change on cash is
+  // never money in: only the line's amount is written. BKMVDATA's C100 totals are the document's, unchanged.
+  for (const line of paymentLines) {
     out.add(
       'D120',
       {
-        1300: 'D120', 1302: vat, 1303: type, 1304: number, 1305: 1, 1306: PAYMENT_CODES[payment.method],
+        1300: 'D120', 1302: vat, 1303: type, 1304: number, 1305: line.index + 1, 1306: PAYMENT_CODES[line.method],
         // MUT-1443 (ADR-493): a cheque's bank, branch, account and number, and its own date (1311) instead of the payment's.
-        ...(payment.cheque ? { 1307: payment.cheque.bankCode, 1308: payment.cheque.branch, 1309: payment.cheque.account, 1310: payment.cheque.number } : {}),
-        1311: isoDate(payment.cheque?.maturityOn ?? payment.receivedOn), 1312: doc.grossMinor, 1322: date,
+        ...(line.cheque ? { 1307: line.cheque.bankCode, 1308: line.cheque.branch, 1309: line.cheque.account, 1310: line.cheque.number } : {}),
+        1311: isoDate(line.cheque?.maturityOn ?? line.receivedOn), 1312: line.amountMinor,
+        // MUT-1481 (MUT-1273): a card's clearing company (when its issuer is one the spec codes), its name, a regular deal.
+        ...(line.method === 'CARD' ? { 1313: cardCompanyCode(line.cardIssuer), 1314: line.cardIssuer ?? undefined, 1315: CARD_REGULAR } : {}),
+        1322: date,
       },
       1301,
     );
   }
+}
+
+function cardCompanyCode(issuer: string | null): number | undefined {
+  if (!issuer) return undefined;
+  return CARD_COMPANY_CODES.find(([pattern]) => pattern.test(issuer))?.[1];
 }
 
 const byCodeThenNumber = (a: UniformFileDocument, b: UniformFileDocument) =>

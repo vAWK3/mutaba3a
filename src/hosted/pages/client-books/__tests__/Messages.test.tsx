@@ -73,16 +73,16 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('the Messages tab', () => {
+describe('the Messages page (MUT-1818: its own entry in the desk pill)', () => {
   it('is not offered while the server answers 404 (the switch is off)', async () => {
     portal('/client-books', { 'GET /v1/clients/message-settings': () => fail(404, 'NOT_FOUND') });
     await screen.findByRole('table', { name: 'Client books' });
-    expect(screen.queryByTestId('messages-tab-button')).toBeNull();
+    expect(screen.queryByTestId('desk-pill-messages')).toBeNull();
   });
 
   it('opens Templates with the empty state and the way to a ready-made one', async () => {
     const { user } = portal('/client-books');
-    await user.click(await screen.findByTestId('messages-tab-button'));
+    await user.click(await screen.findByTestId('desk-pill-messages'));
     expect(await screen.findByText('No messages yet')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Copy a ready-made message' }));
     expect(await screen.findByText('Send me the receipts')).toBeInTheDocument();
@@ -100,7 +100,7 @@ describe('the Messages tab', () => {
       },
       'POST /v1/clients/messages/preview': () => ok({ locale: 'en', text: 'Hi Rana, send receipts.', missing: ['vatPeriod'] }),
     });
-    await user.click(await screen.findByTestId('messages-tab-button'));
+    await user.click(await screen.findByTestId('desk-pill-messages'));
     await user.click(await screen.findByTestId('msg-part-ready'));
     await user.click(await screen.findByRole('button', { name: 'Copy' }));
     const body = (await screen.findByLabelText('Text')) as HTMLTextAreaElement;
@@ -136,7 +136,7 @@ describe('the Messages tab', () => {
       },
     });
     trackPortal.mockClear();
-    await user.click(await screen.findByTestId('messages-tab-button'));
+    await user.click(await screen.findByTestId('desk-pill-messages'));
     await user.click(await screen.findByText('Receipts'));
     const button = await screen.findByTestId('msg-test-send');
     expect(button).toBeDisabled();
@@ -153,7 +153,7 @@ describe('the Messages tab', () => {
       'GET /v1/clients/message-templates': () => ok({ items: [template()] }),
       [`PATCH /v1/clients/message-templates/${TEMPLATE_ID}`]: () => fail(409, 'CONFLICT'),
     });
-    await user.click(await screen.findByTestId('messages-tab-button'));
+    await user.click(await screen.findByTestId('desk-pill-messages'));
     await user.click(await screen.findByText('Receipts'));
     await user.click(await screen.findByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Changed in another window')).toBeInTheDocument();

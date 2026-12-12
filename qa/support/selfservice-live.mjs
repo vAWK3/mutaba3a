@@ -188,6 +188,8 @@ async function main() {
       SELF_SIGNUP_ENABLED: 'true',
       // MUT-1578 (ADR-488): the business's details on, so the business step is followed by the transfer question (flows press Later).
       BUSINESS_DETAILS: 'true',
+      // MUT-1481: several payment lines on a receipt (issuing-api.spec.ts split-cash-card).
+      PAYMENT_LINES: 'true',
       EMAIL_DOMAIN_CHECKER: 'fixture',
       SIGNUP_RESPONSE_FLOOR_MS: '100',
       // MUT-460: the operator digest, whose link opens the portal's signups page (operator.spec.ts).

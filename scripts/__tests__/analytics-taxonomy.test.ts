@@ -271,8 +271,12 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.126.0': 'e85dd5476626e75057be12af482e2378be178d9dd647532d3912a43bcbc0301b',
   // MUT-1826 (epic MUT-1402): credit_note_kept gains partial (the note already had part applied).
   '2.127.0': '40e0c235c74890cfdd2789d6abd9f6c3948928963ad2e3ee2568d2dcb8bbb3bf',
+  // MUT-1818 (epic MUT-1403): accountant_messages_pill_tapped (portal; unread).
+  '2.128.0': '5796329408e835927a65d8378ef3a35d0bd45899d982fe1b49486b8e76d7b68a',
+  // MUT-1481 (epic MUT-1401): document_issued gains payment_lines, paid_cash/bank/card/cheque/other, cash_change, cash_limit_warned.
+  '2.129.0': '2f773979a91b8ad46b1155aa333ca6c911d150cf39dfa3dd92d5521e56044660',
   // MUT-1825 (epic MUT-1401): cheque_recorded gains other_bank and pays_owed, cheque_state_changed gains undo (portal; the phone follows).
-  '2.128.0': 'b057056ef18ffc8596df1dfcebaba6484ff4465baaa4e240f4daf29288504e56',
+  '2.130.0': '8936828a0ee88d5b768df7e25fce31601a93c215d727f67e5b79a059ff5d25d7',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -628,6 +632,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       document_issue_refused: ['portal', 'ios', 'android'],
       receipt_filed: ['portal', 'ios', 'android'],
       uniform_file_downloaded: ['portal'],
+      accountant_messages_pill_tapped: ['portal'],
       accountant_plan_offer_shown: ['portal', 'ios', 'android'],
       // MUT-1368 merge: events whose branches did not list their emitters.
       accountant_plan_subscribed: ['portal'],
@@ -853,7 +858,19 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
   const DOC_TYPES = ['tax_invoice', 'tax_invoice_receipt', 'receipt', 'credit_note', 'payment_request'];
 
   it('document_issued, document_issue_refused, receipt_filed and uniform_file_downloaded carry closed lists only', () => {
-    expect(shape('document_issued')).toEqual({ doc_type: DOC_TYPES, allocation: ['api', 'manual', 'none'] });
+    expect(shape('document_issued')).toEqual({
+      doc_type: DOC_TYPES,
+      allocation: ['api', 'manual', 'none'],
+      // MUT-1481 (2.129.0): how a receipt or invoice-receipt was paid.
+      payment_lines: ['one', 'two_to_three', 'four_plus'],
+      paid_cash: 'boolean',
+      paid_bank: 'boolean',
+      paid_card: 'boolean',
+      paid_cheque: 'boolean',
+      paid_other: 'boolean',
+      cash_change: 'boolean',
+      cash_limit_warned: 'boolean',
+    });
     expect(shape('document_issue_refused').doc_type).toEqual(DOC_TYPES);
     expect(shape('document_issue_refused').code).toContain('allocation_number_required');
     expect((shape('document_issue_refused').code as string[]).at(-1)).toBe('other');
