@@ -6397,3 +6397,11 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 
 ## MUT-869 — typed vendor search over every vendor (2026-12-12)
 - Contract (memory and Prisma): near-miss of a 180-day-old vendor among 100, prefix/contains above fuzzy, Arabic near-miss, injected name cap. Prisma: 3,000-vendor p95 timing. The portal QA feature `portal.expenses.vendor-typeahead` runs against a fake API, so it cannot see this change; no spec step added.
+
+## MUT-1029 — vendor suggestions ranked for the entry (2026-12-12)
+- `server/src/__tests__/routes-vendors-ranking.test.ts`: Monday-08:00 vs Sunday-evening (Asia/Jerusalem), profile clock in America/New_York, cold start, amount closeness, recent fill, typed tiebreak, 2-of-3 category, archived category, lastVat off business, 3-of-5 ±5% usual amount, bad params 422, no-params shape, no vendor text in logs.
+- `store-contract-vendors.ts` (memory + Prisma): `history` filter/order/cap/vendorIds, `listByIds` scoping, ranked list equals the pure ranker on the synthetic fixture.
+- `store-prisma-vendors.test.ts`: ranked list p95 over 5,000 expenses / 120 vendors (asserted < 300 ms; measured 27.8 ms).
+- `src/hosted/local/__tests__/vendors-ranking.local.test.ts`: same ranking signed out through `createLocalApp`.
+- `scripts/__tests__/analytics-taxonomy.test.ts`: contract 2.115.0 pinned, new events' emitters.
+

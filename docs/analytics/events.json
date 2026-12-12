@@ -1,5 +1,5 @@
 {
-  "version": "2.114.0",
+  "version": "2.115.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -104,7 +104,26 @@
         "currency": { "type": "currency", "description": "The expense's currency code. Never the amount." },
         "source": { "type": "enum", "values": ["email", "upload"], "description": "MUT-1080 (2.40.0): only when the expense was filed by approving a receipt in review: email = the receipt came by a forwarded email, upload = a photo or file. The portal sends it today; the phone follows in the Flutter copy." },
         "edited": { "type": "boolean", "description": "MUT-1080: only with source. True when the person changed a field the receipt had read before approving; filling a field it had not read is not an edit." },
-        "hours_to_approval": { "type": "integer", "description": "MUT-1080: only with source = email. Whole hours from the email's arrival to the approval; never a date." }
+        "hours_to_approval": { "type": "integer", "description": "MUT-1080: only with source = email. Whole hours from the email's arrival to the approval; never a date." },
+        "payee_source": { "type": "enum", "values": ["suggestion", "picked", "typed", "none"], "description": "MUT-1029 (2.115.0, ADR-525): where the expense's vendor came from (named payee_source because `vendor` is a banned property token; the plan's vendor_source): suggestion = a suggested vendor was accepted (chip or ghost), picked = chosen from the typeahead list or picker, typed = typed text saved as the vendor, none = no vendor. Never the vendor's name." }
+      }
+    },
+    "suggestion_shown": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1029 (2.115.0, epic MUT-1027, ADR-525): vendor suggestions were shown for an empty Vendor field (portal chips, phone ghost), once per form open. Never a vendor name, an amount or a category name.",
+      "properties": {
+        "place": { "type": "enum", "values": ["details_sheet", "expense_form", "expense_drawer"], "description": "Where: the phone's Details sheet after Capture, the phone's edit sheet (or iPad form), or the portal's Record expense drawer." },
+        "count": { "type": "integer", "description": "How many suggestions were shown (the phone's ghost is 1)." },
+        "mode": { "type": "enum", "values": ["ranked", "recent"], "description": "ranked = the list was ranked for the entry (GET /v1/vendors `ranking: context`), recent = the plain most-recently-used list." }
+      }
+    },
+    "suggestion_accepted": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1029 (2.115.0, epic MUT-1027): a vendor suggestion was accepted with one tap. Never a vendor name, an amount or a category name.",
+      "properties": {
+        "place": { "type": "enum", "values": ["details_sheet", "expense_form", "expense_drawer"], "description": "Where, as in suggestion_shown." },
+        "rank": { "type": "integer", "description": "The accepted suggestion's position, 1 for the first." },
+        "field": { "type": "enum", "values": ["vendor", "category", "amount"], "description": "What was accepted: the vendor (with whatever it filled), or a category or amount suggested on its own." }
       }
     },
     "payment_recorded": {

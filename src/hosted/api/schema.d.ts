@@ -21041,7 +21041,7 @@ export interface paths {
         };
         /**
          * Vendor suggestions for what was typed (the typeahead)
-         * @description Names (a vendor’s own or an alias) that start with the query rank first, then names that contain it, then near-misses (similar spelling, at least 60%); one row per vendor, best name first. Matching ignores case, spacing, punctuation, Arabic letter forms and diacritics, and a trailing legal suffix (Ltd, Inc, בע״מ, ش.م.م …). Empty q: the most recently used. Suggestions only: saving an expense matches its vendor exactly.
+         * @description Names (a vendor’s own or an alias) that start with the query rank first, then names that contain it, then near-misses (similar spelling, at least 60%); one row per vendor, best name first. Matching ignores case, spacing, punctuation, Arabic letter forms and diacritics, and a trailing legal suffix (Ltd, Inc, בע״מ, ش.م.م …). Empty q: the most recently used; with any of `on`, `amountMinor`, `currency` (MUT-1029) ranked for the entry’s date, hour (today only), weekday and amount once the profile has 8+ vendor expenses in the last year (`ranking: context`). Typed q with context: matching first, the context score breaks ties. Each vendor carries its suggested category and usual amount. Suggestions only: saving an expense matches its vendor exactly.
          */
         get: {
             parameters: {
@@ -21050,6 +21050,12 @@ export interface paths {
                     q?: string;
                     /** @description 1–25. */
                     limit?: number;
+                    /** @description MUT-1029: the entry’s date (YYYY-MM-DD); absent with another context field = today in the profile’s timezone. The hour counts only when this is today, from the profile’s clock. Since 1.396.0-mut1029. */
+                    on?: string;
+                    /** @description MUT-1029: the amount typed so far, in minor units of `currency` (or of the vendor’s last currency without one). Since 1.396.0-mut1029. */
+                    amountMinor?: string;
+                    /** @description MUT-1029: the entry’s currency: the amount’s, and the one `usualAmount` is in. Since 1.396.0-mut1029. */
+                    currency?: components["schemas"]["Currency"] & unknown;
                 };
                 header?: never;
                 path?: never;
@@ -62016,6 +62022,8 @@ export interface components {
         };
         VendorSuggestionList: {
             items: components["schemas"]["VendorSuggestion"][];
+            /** @enum {string} */
+            ranking: "context" | "recent";
         };
         VendorSuggestion: {
             /** Format: uuid */
@@ -62030,10 +62038,20 @@ export interface components {
             lastCategoryId: string | null;
             lastCurrency: components["schemas"]["Currency"] & unknown;
             lastVat: components["schemas"]["VendorVat"];
+            /** Format: uuid */
+            suggestedCategoryId: string | null;
+            usualAmount: components["schemas"]["VendorUsualAmount"];
         };
         VendorVat: {
             treatment: components["schemas"]["VatTreatment"];
             rateBasisPoints: number;
+        } | null;
+        VendorUsualAmount: {
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            amount: string;
+            /** @description The amount in minor units of `currency`, as an integer string. */
+            amountMinor: string;
+            currency: components["schemas"]["Currency"];
         } | null;
         PaymentAccountList: {
             items: components["schemas"]["PaymentAccount"][];

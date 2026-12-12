@@ -25,7 +25,7 @@ import { CONTINGENCY_OUTCOMES, MAX_COMMISSION_RATE_BASIS_POINTS, MIN_COMMISSION_
 import { DAYS_IN_FUTURE_LIMIT, DAYS_IN_PAST_LIMIT } from './agreements/compose.js';
 import { GROUP_NAME_MAX, MAX_GROUP_SPAN_DAYS } from './expenses/groups.js';
 import { MAX_INSTALLMENTS } from './agreements/schedule.js';
-import { isValidTimezone, PAYMENT_TERMS } from './dates.js';
+import { isIsoDate, isValidTimezone, PAYMENT_TERMS } from './dates.js';
 import { USD_PEGS } from './fx-rates.js';
 import { IMPORT_MAX_ROWS } from './import/plan.js';
 import { SUPPORTED_CURRENCIES } from './money.js';
@@ -5878,6 +5878,14 @@ export const ExpensePageSchema = z.object({ items: z.array(ExpenseRowSchema), ne
 export const ListVendorsQuerySchema = z.object({
   q: z.string().max(200).optional().openapi({ description: 'What was typed so far. Empty or absent: the most recently used vendors.' }),
   limit: z.coerce.number().int().min(1).max(25).default(10).openapi({ description: '1–25.' }),
+  /** MUT-1029 (ADR-525 §9): the entry's context. Any of the three ranks for it; none keeps the plain recent list. Since 1.396.0-mut1029. */
+  on: IsoDateSchema.refine(isIsoDate, 'a real calendar date').optional().openapi({ description: 'MUT-1029: the entry’s date (YYYY-MM-DD); absent with another context field = today in the profile’s timezone. The hour counts only when this is today, from the profile’s clock. Since 1.396.0-mut1029.' }),
+  amountMinor: z
+    .string()
+    .regex(/^[1-9][0-9]{0,14}$/, 'a positive whole number of minor units')
+    .optional()
+    .openapi({ description: 'MUT-1029: the amount typed so far, in minor units of `currency` (or of the vendor’s last currency without one). Since 1.396.0-mut1029.' }),
+  currency: CurrencySchema.optional().openapi({ description: 'MUT-1029: the entry’s currency: the amount’s, and the one `usualAmount` is in. Since 1.396.0-mut1029.' }),
 });
 
 /** MUT-303: a VAT a vendor remembers (treatment and rate; 0 for the non-standard treatments). */
@@ -5898,6 +5906,11 @@ export const ReceiptVendorDefaultsSchema = z
   })
   .openapi('ReceiptVendorDefaults');
 
+/** MUT-1029: a vendor's usual amount: the canonical decimal and the same in minor units, always with its currency. */
+export const VendorUsualAmountSchema = z
+  .object({ amount: AmountSchema, amountMinor: z.string().regex(/^[0-9]+$/).openapi({ description: 'The amount in minor units of `currency`, as an integer string.' }), currency: CurrencySchema })
+  .openapi('VendorUsualAmount');
+
 export const VendorSuggestionSchema = z
   .object({
     id: uuid,
@@ -5916,10 +5929,20 @@ export const VendorSuggestionSchema = z
     lastCurrency: CurrencySchema.nullable(),
     /** MUT-303: the VAT of this vendor's last expense that carried VAT. A client prefills it on a firm profile, into an untouched VAT row only. Since 1.96.0-mut303. */
     lastVat: VendorVatSchema.nullable(),
+    /** MUT-1029 (ADR-525 §6): the category used in at least 2 of this vendor's last 3 expenses, else `lastCategoryId`; null when that category is archived. A client fills it only into an empty, untouched category. Since 1.396.0-mut1029. */
+    suggestedCategoryId: uuid.nullable(),
+    /** MUT-1029 (ADR-525 §6): the vendor's usual amount, when at least 3 of its last 5 expenses in the currency lie within ±5% of their median; else null. Always with its currency (ADR-004). Since 1.396.0-mut1029. */
+    usualAmount: VendorUsualAmountSchema.nullable(),
   })
   .openapi('VendorSuggestion');
 
-export const VendorSuggestionListSchema = z.object({ items: z.array(VendorSuggestionSchema) }).openapi('VendorSuggestionList');
+export const VendorSuggestionListSchema = z
+  .object({
+    items: z.array(VendorSuggestionSchema),
+    /** MUT-1029: `context` when the list was ranked for the entry (8+ vendor expenses in the last year), `recent` for the plain most-recently-used order. Clients show both alike. Since 1.396.0-mut1029. */
+    ranking: z.enum(['context', 'recent']),
+  })
+  .openapi('VendorSuggestionList');
 
 /** MUT-303: one receipt as GET /v1/receipts/{id} returns it: the receipt and its vendor's defaults (D6). */
 // ---- MUT-1060 (epic MUT-1055, ADR-432): the books check ----

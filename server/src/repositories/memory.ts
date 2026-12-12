@@ -6702,6 +6702,20 @@ export class MemoryLedgerStore implements LedgerStore {
         limit,
       );
     },
+    // MUT-1029: the Prisma store's history read, same filter and order.
+    history: async (organizationId, { since, cap, vendorIds }) => {
+      const only = vendorIds ? new Set(vendorIds) : null;
+      return [...this.exps.values()]
+        .filter((e) => e.organizationId === organizationId && e.deletedAt === null && e.vendorId !== null && e.occurredOn >= since && (!only || only.has(e.vendorId)))
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
+        .slice(0, cap)
+        .map((e) => ({ vendorId: e.vendorId!, occurredOn: e.occurredOn, occurredTime: e.occurredTime ?? null, createdAt: e.createdAt, amountMinor: e.amountMinor, currency: e.currency, categoryId: e.categoryId }));
+    },
+    listByIds: async (organizationId, ids) =>
+      ids.flatMap((id) => {
+        const v = this.vendorMap.get(id);
+        return v && v.organizationId === organizationId ? [{ ...v }] : [];
+      }),
     findByRegistration: async (organizationId, registrationNo) => {
       const regKey = registrationKey(registrationNo);
       const v = regKey ? [...this.vendorMap.values()].find((x) => x.organizationId === organizationId && registrationKey(x.registrationNo) === regKey) : undefined;

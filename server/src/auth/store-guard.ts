@@ -554,6 +554,9 @@ export const STORE_ACCESS: StoreAccess = {
     touch: { write: 'expenses' },
     getById: { read: 'expenses' },
     search: { read: 'expenses' },
+    // MUT-1029: the ranking's history and the ranked vendors.
+    history: { read: 'expenses' },
+    listByIds: { read: 'expenses' },
     // MUT-441: the read job fills a receipt's vendor by registration no. (it runs unguarded; a session may read it too).
     findByRegistration: { read: 'expenses' }, findByName: { read: 'expenses' },
     // MUT-589 TD-308: a failed move takes back the vendor it just made.
