@@ -110,6 +110,8 @@ export type AppEnv = {
     twoFactorIssuingGate: boolean;
     /** MUT-736 (ADR-282): whether every business profile issues (app-shell.ts, from INVOICING_FOR_ALL); off = the operator grant decides. */
     invoicingForAll: boolean;
+    /** MUT-1158 (app-shell.ts, from AGENT_ACCESS_FOR_ALL): connecting an agent is on for everyone unless the person switched it off. */
+    agentAccessForAll: boolean;
     /** MUT-725 (ADR-513): issuing on Malafat firms (app-shell.ts, from MALAFAT_FIRM_ISSUING); off = 404 there, as before. */
     malafatFirmIssuing: boolean;
     /** MUT-1738 (ADR-513 d3): set once a delegated call's Malafat step-up assertion passed (its `amr`, for the audit rows). */

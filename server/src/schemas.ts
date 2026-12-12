@@ -2263,6 +2263,12 @@ export const MeSchema = z
      * since 1.250.0-mut1112.
      */
     consents: z.array(ConsentStateSchema).optional(),
+    /**
+     * MUT-1158: the person's own Claude switch: `on` = they may connect an agent now (AGENT_ACCESS_FOR_ALL or the operator's
+     * grant, and not switched off in Settings). `features` names `agent_access` exactly when it is on. Absent under a
+     * delegated token. Additive since 1.416.0-mut1158.
+     */
+    agentAccess: z.object({ on: z.boolean() }).optional(),
   })
   .openapi('Me');
 
@@ -7258,6 +7264,15 @@ export const OAuthAuthorizationRequestSchema = z
   .openapi('OAuthAuthorizationRequest');
 
 export const OAuthDecisionRequestSchema = z.object({ decision: z.enum(['approve', 'deny']) }).openapi('OAuthDecisionRequest');
+
+export const AgentAccessRequestSchema = z.object({ on: z.boolean() }).openapi('AgentAccessRequest');
+
+export const AgentAccessSchema = z
+  .object({
+    on: z.boolean().openapi({ description: 'Whether the person’s own switch allows connecting an agent now' }),
+    agentGrantsRevoked: z.number().int().min(0).openapi({ description: 'Connected agents disconnected by turning it off (0 when turning on or when it was already off)' }),
+  })
+  .openapi('AgentAccess');
 
 export const OAuthDecisionSchema = z
   .object({ redirectTo: z.string().url().openapi({ description: 'Send the browser here: the client’s redirect with a code, or with error=access_denied' }) })

@@ -2927,10 +2927,7 @@
     },
     "connect": {
       "title": "Connect Claude",
-      "rowSub": "Let your own Claude read and add your records",
-      "notEnabled": "Connecting Claude isn’t turned on for your account. Ask MTB3A support.",
       "notAvailable": "Connecting Claude isn’t available yet.",
-      "intro": "Your own Claude can read your records and, when you approve it in the chat, add expenses.",
       "urlLabel": "MCP address",
       "howTitle": "How to connect",
       "howClaudeAi": "Claude.ai: Settings › Connectors › Add custom connector, then paste this address.",
@@ -2951,7 +2948,25 @@
       "revokeLabel": "Disconnect {name}",
       "confirm": "Disconnect {name}? It loses access right away.",
       "revoked": "{name} disconnected",
-      "revokeFailed": "Couldn’t disconnect. Check your connection and try again."
+      "revokeFailed": "Couldn’t disconnect. Check your connection and try again.",
+      "switch": "Allow Claude",
+      "rowOn": "On",
+      "rowOnCount": {
+        "one": "On · {count} connected",
+        "other": "On · {count} connected"
+      },
+      "rowOff": "Off",
+      "offConfirm": {
+        "one": "Turn off? 1 connected app loses access now.",
+        "other": "Turn off? {count} connected apps lose access now."
+      },
+      "offAction": "Turn off",
+      "offDone": "Claude is off",
+      "offFailed": "Couldn’t turn off. Check your connection and try again.",
+      "onFailed": "Couldn’t turn on. Check your connection and try again.",
+      "undo": "Undo",
+      "consentOff": "Connecting Claude is off for your account.",
+      "openAccount": "Open Account"
     },
     "consent": {
       "title": "Connect an app",
@@ -2978,8 +2993,6 @@
         "unknown": "Something went wrong with this request."
       },
       "refused": {
-        "title": "Connecting apps isn’t on for you",
-        "body": "Ask MTB3A support to turn it on.",
         "back": "Back to {name}"
       }
     },

@@ -1,3 +1,4 @@
+import { agentAccessOf } from '../features.js';
 import { coverageEndingOf } from '../billing/coverage-ending.js';
 import { unreadFromThreads } from '../accountant-messages/received-from-threads.js';
 import { isBusinessProfile, taxIdentityStateOf } from '../tax-identity/service.js';
@@ -73,7 +74,7 @@ export function meRoutes(store: LedgerStore, terms: CurrentTerms | null, billing
     }),
     async (c) => {
       const { user, via } = c.get('identity');
-      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'), c.get('documentSms'), c.get('cheques'), c.get('documentLook'), c.get('accountantThreads'), c.get('accountantOffice'), c.get('accountantWrite'), c.get('supplierCredits'), c.get('paymentLines'), c.get('writeOff'), c.get('taxDetailsRequired'));
+      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'), c.get('documentSms'), c.get('cheques'), c.get('documentLook'), c.get('accountantThreads'), c.get('accountantOffice'), c.get('accountantWrite'), c.get('supplierCredits'), c.get('paymentLines'), c.get('writeOff'), c.get('agentAccessForAll'), c.get('taxDetailsRequired'));
       return c.json(via ? delegatedMe(me, via) : me, 200);
     },
   );
@@ -227,6 +228,8 @@ export async function buildMe(
   paymentLinesOn = false,
   /** MUT-1662 (WRITE_OFF, ADR-537): `write_off` in features. */
   writeOffOn = true,
+  /** MUT-1158 (AGENT_ACCESS_FOR_ALL): `agentAccess.on` is the person's own switch; off = the operator's grant decides. */
+  agentAccessForAll = false,
   /** MUT-1853 (TAX_DETAILS_REQUIRED, ADR-541): `tax_details_required` in features: the clients ask for the business customer's number and the profile's tax details before issuing. */
   taxDetailsRequiredOn = false,
 ) {
@@ -321,6 +324,13 @@ export async function buildMe(
   // MUT-1339: the operator's deny wins over the switch for everyone; never named to clients.
   const inboxDenied = features.includes('invoice_inbox_off');
   if (inboxDenied) features.splice(features.indexOf('invoice_inbox_off'), 1);
+  // MUT-1158: the person's own Claude switch. `agent_access` in features now means "may connect now" (grant or for-all, and
+  // not switched off), so older clients that read it keep working; the deny flag is never named.
+  const agentOn = agentAccessOf(features, agentAccessForAll);
+  const agentView = agentAccessView(agentOn);
+  const agentFlags = new Set(['agent_access', 'agent_access_off']);
+  const featuresOut = [...features.filter((f) => !agentFlags.has(f)), ...(agentOn ? ['agent_access'] : [])].sort();
+  features.splice(0, features.length, ...featuresOut);
   // MUT-1352 (ADR-469): the operator's 90-day trial lift is the accountant's to use, never named to the client.
   if (features.includes('trial_cap_90')) features.splice(features.indexOf('trial_cap_90'), 1);
   const inboxOpen = !inboxDenied && (invoiceInbox === 'all' || (invoiceInbox === 'granted' && inboxGranted));
@@ -410,6 +420,8 @@ export async function buildMe(
     ...(receiptAi ? { receiptAi } : {}),
     // MUT-1060 (D10): from the same billing read: full when any of the person's profiles is covered by a paid plan.
     ...(booksCheckOn ? { booksCheck: { access: booksCheckMeAccess(billingRead ? [...billingRead.entitlements.values()] : []) } } : {}),
+    // MUT-1158: the person's own Claude switch; never in a delegated Me.
+    ...(agentView ? { agentAccess: agentView } : {}),
     // MUT-1464 (ADR-479): present (true or false) only while the desk is on; never in a delegated Me.
     ...(supportUnread !== null ? { supportUnread } : {}),
     // Optional in the shape so a delegated Me (delegatedMe) leaves it out; never empty while the catalog has a person-scope ask.
@@ -428,6 +440,11 @@ export async function buildMe(
     // delegated Me (Malafat's token sees the tenant's profile alone).
     ...(invitations ? { invitations } : {}),
   };
+}
+
+/** MUT-1158: `agentAccess` in Me; typed nullable so a delegated Me (delegatedMe) can leave it out. */
+function agentAccessView(on: boolean): { on: boolean } | null {
+  return { on };
 }
 
 /** MUT-834: pending, unexpired HANDOVER invites naming `userId`, oldest first, with the asking main owner's name. */

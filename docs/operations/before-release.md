@@ -88,6 +88,14 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 - [x] 2026-11-28: Firebase › Cloud Messaging › MTB3A iOS: the Sandbox `.p8` as the Development APNs auth key, the Prod `.p8` as the Production one.
 - [ ] Later: move Malafat's Firebase to the Barmajiyat APNs keys, send a test push, then revoke the three Malafat keys.
 
+### After the release (run on Basel's word)
+
+- [ ] **MUT-1852 (epic MUT-466, analytics 2.137.0): the one-time mail to every earlier account.** After the release that turns `welcome_mail_enabled` on. No migration, no flag, nothing in the release. The wording (ar, en) is approved by Basel, 2026-12-12 (`EARLIER_MAIL_APPROVED = true` in `server/src/email/templates/copy.ts`); Hebrew stays a draft until MUT-689. From `mini-crm/server/`, in a shell with `source ../scripts/prod-env.sh` and `DATABASE_URL` through `npm run db:proxy`, plus `SESSION_TOKEN_PEPPER`, `RESEND_API_KEY`, `MAIL_FROM_ADDRESS`, `MAIL_DAILY_CAP`, `PORTAL_ORIGIN`, `WEBSITE_ORIGIN` (and `STORE_LINK_IOS`, `STORE_LINK_ANDROID` for the badges):
+  1. `npm run mail:earlier-accounts` is the dry run: the count per audience (never signed in: a fresh setup link; signed in: the welcome and one feature) and per language, and who is left out (closing, waiting on an accountant's code, opted out, already welcomed). Nothing is sent or issued.
+  2. `npm run mail:earlier-accounts -- --apply --limit 5`, then check the five in Gmail and Apple Mail (the setup link opens /setup; the guide opens).
+  3. `npm run mail:earlier-accounts -- --apply`. Re-running is safe: nobody is mailed or given a link twice. At the day's `MAIL_DAILY_CAP` it stops and says how many are left; run it again the next day.
+  Delete this item and record the date on MUT-1852 when it has run.
+
 ### Then: release, and one switch stage per release
 
 - [x] 2026-11-29 (api-v0.23.0 + web-v0.6.0, then the switch stages): `make release server` and `make release web`, with every switch off.
@@ -1063,4 +1071,4 @@ Payroll ships dark. Nothing here is done by the build; the release is Basel's co
 
 - **MUT-1825 (API 1.409.0-mut1825, analytics 2.130.0, epic MUT-1401, ADR-535): cheques received follow-ups.** Apply migration `20261212180000_mut1825_cheque_bank_name` first (additive: one nullable column `cheques.bankName`; merging it restarts the shared dev API). Behind `CHEQUES`. Deploy the API before the portal.
 - **MUT-1662 (API 1.415.0-mut1662, ADR-537, epic MUT-1401, analytics 2.135.0): Won't be paid.** Apply migration `20261212200000_mut1662_receivable_write_off` first (additive: four columns on `receivables`, `writtenOffMinor` defaults 0; merging it restarts the shared dev API). Flag `WRITE_OFF`, default **on**, set by Terraform `write_off` (true in `production.tfvars`); `write_off = false` makes the routes answer 404 and hides it in the portal and phone. API before web: the portal calls `POST /v1/receivables/{id}/write-off`, `…/undo-write-off` and `GET /v1/receivables/written-off`; the Books check R14 (engine version 5, re-emits findings once) and the desk's `writtenOffInvoiced` come with the API. Phone: the iPhone and Android releases that follow.
-
+- **MUT-1158 (API 1.416.0-mut1158, analytics 2.136.0, epic MUT-432, ADR-539): connecting your own AI is on for everyone.** No migration. Set `agent_access_for_all = true` in `production.tfvars` (Terraform sets `AGENT_ACCESS_FOR_ALL=true` on the API; off by default, so merging changes nobody's access) and apply with the API release; people who hold the `agent_access` grant stay connected either way, and `npm run feature:grant --feature agent_access` is no longer needed. Server before web: the portal reads `/v1/me`'s `agentAccess` and calls `PUT /v1/me/agent-access` (an older API leaves the row showing the old `agent_access` feature). The pen test scope (MUT-710) includes `/oauth` and `/mcp`. Arabic strings of `hosted.connect.*` are drafts until Basel or a native reviewer approves them.

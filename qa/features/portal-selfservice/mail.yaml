@@ -96,3 +96,18 @@ features:
       - Step 1 lands on the first profile's Clients page with the add-client drawer open, and the address no longer carries from=welcome
       - Step 3 lands on the first profile's Owed page
 
+  - id: earlier-accounts-mail
+    title: The one-time script mails every earlier account once, split by whether they ever signed in
+    tier: secondary
+    tickets: [MUT-1852]
+    manual: true
+    paths:
+      - server/src/scripts/earlier-accounts-mail.ts
+    steps:
+      - Run the script's dry run on a database with a never-signed-in account, a signed-in one, an opted-out one and a closing one
+      - Run it with --apply against the memory transport or a QA inbox, then run it again
+      - Open the setup mail's link
+    expect:
+      - The dry run lists the count per audience and language and sends nothing
+      - The never-signed-in account gets the setup mail with a fresh link that opens /setup; the signed-in one gets the welcome and one feature
+      - The opted-out and closing accounts get nothing, and the second run sends and issues nothing

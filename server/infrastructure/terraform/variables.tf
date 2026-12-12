@@ -964,6 +964,12 @@ variable "solo_trial_offer_since" {
   default     = ""
 }
 
+variable "agent_access_for_all" {
+  description = "MUT-1158 (Basel, 2026-12-03): sets AGENT_ACCESS_FOR_ALL=true, so everyone can connect their own AI over MCP with no operator grant, each person with an off switch in Settings (off disconnects their agents). false (default) = only people the operator granted `agent_access` can. Holders of the grant stay connected either way."
+  type        = bool
+  default     = false
+}
+
 variable "invoicing_for_all" {
   description = "MUT-736 (ADR-282): sets INVOICING_FOR_ALL=true, so every business profile issues invoices with no operator grant and /v1/me names `invoicing` for everyone (shipped phone builds open issuing with no update). false (default) = the operator's per-person `invoicing` grant decides (the kill switch). Starter's Tax Authority rule does not depend on it."
   type        = bool
