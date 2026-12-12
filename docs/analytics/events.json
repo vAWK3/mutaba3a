@@ -1,5 +1,5 @@
 {
-  "version": "2.128.0",
+  "version": "2.129.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -531,7 +531,7 @@
     },
     "nav_bar_opened": {
       "emitters": ["ios", "android"],
-      "description": "MUT-1441: the person tapped Income, Expenses or Customers on the phone's Capture bar. The keypad slot is Capture itself and counts nothing. MUT-1819 (contract 2.126.0): Messages joins every bar and an accountant's bar has Clients; Customers moved into More (`more_item_opened`), so older apps still send `customers` and newer ones never do.",
+      "description": "MUT-1441: the person tapped Income, Expenses or Customers on the phone's Capture bar. The keypad slot is Capture itself and counts nothing. MUT-1819 (contract 2.128.0): Messages joins every bar and an accountant's bar has Clients; Customers moved into More (`more_item_opened`), so older apps still send `customers` and newer ones never do.",
       "properties": {
         "destination": { "type": "enum", "values": ["income", "expenses", "customers", "clients", "messages"], "description": "Which bar item was tapped. `clients` (MUT-1819) is Client books on an accountant's bar; `messages` is the Messages item every bar has." },
         "profile_kind": { "type": "enum", "values": ["personal", "business", "firm", "signed_out"], "description": "MUT-1537 (contract 2.60.0): the kind of Capture's recording profile when the bar item was tapped; signed_out when nobody is signed in. Additive: `destination` keeps its values." }
@@ -541,7 +541,7 @@
       "emitters": ["ios", "android"],
       "description": "MUT-1537 (epic MUT-1530, contract 2.60.0): the person changed the profile of a browsing page with its profile chip. Never sent when the page starts on Capture's profile by itself. Never a profile name or id.",
       "properties": {
-        "page": { "type": "enum", "values": ["income", "expenses", "customers", "entries", "messages"], "description": "The page whose profile changed: Income, Expenses, Customers, the entries sheet or Messages (MUT-1819, contract 2.126.0)." },
+        "page": { "type": "enum", "values": ["income", "expenses", "customers", "entries", "messages"], "description": "The page whose profile changed: Income, Expenses, Customers, the entries sheet or Messages (MUT-1819, contract 2.128.0)." },
         "profile_kind": { "type": "enum", "values": ["personal", "business", "firm", "signed_out"], "description": "The kind of the profile the page changed to." }
       }
     },
@@ -736,7 +736,15 @@
       "description": "MUT-1695 (contract 2.99.0, epic MUT-1101): a document was issued and the server accepted it. Once per document. Never the number, the client, an amount or a date.",
       "properties": {
         "doc_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt", "receipt", "credit_note", "payment_request"], "description": "The document's type." },
-        "allocation": { "type": "enum", "values": ["api", "manual", "none"], "description": "Where its allocation number came from: api = MTB3A requested it, manual = the business entered it, none = the document took none." }
+        "allocation": { "type": "enum", "values": ["api", "manual", "none"], "description": "Where its allocation number came from: api = MTB3A requested it, manual = the business entered it, none = the document took none." },
+        "payment_lines": { "type": "enum", "values": ["one", "two_to_three", "four_plus"], "description": "MUT-1481 (contract 2.129.0): an invoice-receipt or receipt: how many payment lines it was paid in, as a bucket (1, 2–3, 4 or more). Absent on other types." },
+        "paid_cash": { "type": "boolean", "description": "MUT-1481 (contract 2.129.0): an invoice-receipt or receipt: a line was paid in cash. Absent on other types. (The plan's `methods` list, as one boolean per method: the contract has no list type.)" },
+        "paid_bank": { "type": "boolean", "description": "MUT-1481 (contract 2.129.0): a line was a bank transfer. Absent on other types." },
+        "paid_card": { "type": "boolean", "description": "MUT-1481 (contract 2.129.0): a line was paid by card. Absent on other types." },
+        "paid_cheque": { "type": "boolean", "description": "MUT-1481 (contract 2.129.0): a line was a cheque. Absent on other types." },
+        "paid_other": { "type": "boolean", "description": "MUT-1481 (contract 2.129.0): a line was another way (e.g. Bit). Absent on other types." },
+        "cash_change": { "type": "boolean", "description": "MUT-1481 (contract 2.129.0): a cash line carried what was tendered and change was given. Absent on other types." },
+        "cash_limit_warned": { "type": "boolean", "description": "MUT-1481 (contract 2.129.0): the issue answered the CASH_OVER_LIMIT warning (it went through). Absent on other types." }
       }
     },
     "document_issue_refused": {
@@ -1588,7 +1596,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1657 (epic MUT-1404, contract 2.90.0; used by MUT-1660/MUT-1661): a row of the ✦ More menu or sheet was opened. Once per tap. Never a name or an id.",
       "properties": {
-        "item": { "type": "enum", "values": ["client_books", "reports", "exchange", "groups", "customers", "income"], "description": "Which row. `customers` and `income` (MUT-1819, contract 2.126.0) are the rows the bar gave up: Customers on a business or firm bar, Income on an accountant's." }
+        "item": { "type": "enum", "values": ["client_books", "reports", "exchange", "groups", "customers", "income"], "description": "Which row. `customers` and `income` (MUT-1819, contract 2.128.0) are the rows the bar gave up: Customers on a business or firm bar, Income on an accountant's." }
       }
     },
     "setting_info_opened": {

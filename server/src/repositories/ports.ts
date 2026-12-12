@@ -1881,7 +1881,8 @@ export interface ReceivableRepository {
 // ---- Milestone 4: payments, allocations, credits ----------------------------
 
 /** MUT-1448 (ADR-480): CARD and CHEQUE are additive; CASH and BANK unchanged. */
-export type PaymentMethod = 'CASH' | 'BANK' | 'CARD' | 'CHEQUE';
+/** MUT-1481 (ADR-534): OTHER (e.g. Bit) names itself in the reference. */
+export type PaymentMethod = 'CASH' | 'BANK' | 'CARD' | 'CHEQUE' | 'OTHER';
 export type PaymentStatus = 'POSTED' | 'REVERSED';
 /** MUT-61: who put a payment on the ledger. */
 export type PaymentOrigin = 'INTEGRATION' | 'CAPTURE' | 'ISSUED_DOCUMENT';
@@ -7856,6 +7857,31 @@ export interface IssuedCheque {
   maturityOn: IsoDate;
 }
 
+/**
+ * MUT-1481 (ADR-534): one line of how a receipt (400) or invoice-receipt (320) was paid. The lines add up to the
+ * document's gross; each is one Payment (`paymentId`). Change on cash (`tenderedMinor` − `amountMinor`) is printed and
+ * returned, never money in. Documents issued before read back one line built from `paymentDetails`.
+ */
+export interface IssuedPaymentLine {
+  index: number;
+  method: PaymentMethod;
+  amountMinor: bigint;
+  receivedOn: IsoDate;
+  reference: string | null;
+  cheque: IssuedCheque | null;
+  /** MUT-1273: a card's last 4 digits, never the full number, and its issuer. */
+  cardLast4: string | null;
+  cardIssuer: string | null;
+  /** CASH only: what was handed over (≥ amountMinor). */
+  tenderedMinor: bigint | null;
+  /** The Payment the line created or took over; null on a line written before it was known. */
+  paymentId: string | null;
+  chequeId: string | null;
+}
+
+/** What the route hands the store per line; a bundle's lines name the Payment (and cheque) they take over. */
+export type IssuedPaymentLineInput = Omit<IssuedPaymentLine, 'index' | 'paymentId' | 'chequeId'> & { paymentId?: string | null; chequeId?: string | null };
+
 /** MUT-1184: one row of the digital-document consent log. Never updated or deleted. */
 export interface DigitalConsentRecord {
   id: string;
@@ -7922,7 +7948,10 @@ export interface IssuedDocumentRecord {
   notes: string | null;
   /** A credit note's tax invoice, or the tax invoice a receipt pays. */
   originalId: string | null;
+  /** 320/400: line 0 of `paymentLines`, kept for older readers (MUT-1481: deprecated). */
   paymentDetails: IssuedPaymentDetails | null;
+  /** MUT-1481 (ADR-534): how a 320/400 was paid, one line per Payment; empty on other types. */
+  paymentLines: IssuedPaymentLine[];
   allocationNumber: string | null;
   /** MUT-711 (ADR-273): requested by MTB3A or entered by the business; null with no number. */
   allocationSource: AllocationSource | null;
@@ -8011,8 +8040,18 @@ export interface IssueDocumentInput {
    * credit stays within what is owed.
    */
   paidPart?: CreditPaidPart | null;
-  /** 320 and 400: how the money came in. */
+  /** 320 and 400: how the money came in (MUT-1481: line 0's details, the `paymentDetails` mirror). */
   payment: IssuedPaymentDetails | null;
+  /**
+   * MUT-1481 (ADR-534): 320 and 400: every line, adding up to the gross; one Payment each. Absent: one line for the
+   * gross from `payment` (what every caller before MUT-1481 sends).
+   */
+  paymentLines?: IssuedPaymentLineInput[];
+  /**
+   * MUT-1481 (C3): a receipt for a bundle of cheques takes over every Payment of the bundle (no new Received): one line
+   * per cheque, each naming its Payment. The route checks the bundle; the store re-checks each Payment under its lock.
+   */
+  fromBundle?: { bundleId: string } | null;
   /** 400: the open tax invoice or payment request this receipt pays; 320: the payment request it settles (MUT-662). */
   appliesToDocumentId: string | null;
   /**

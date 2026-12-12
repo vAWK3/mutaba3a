@@ -2,6 +2,7 @@ import type { IsoDate } from '../dates.js';
 import type { CreditInput, IssueDocumentInput, IssueResult, NewCheque, PaymentMethod, ReceivableRecord } from '../repositories/ports.js';
 import { creditCap } from './credit-split.js';
 import { splitsByEntry } from './documents-due.js';
+import { lineInputsOf } from './payment-lines.js';
 import type { VatTreatment } from '../vat.js';
 
 /**
@@ -11,6 +12,7 @@ import type { VatTreatment } from '../vat.js';
  *  - 305 tax invoice: an Owed
  *  - 320 invoice-receipt: an Owed and a Received that pays it in full
  *  - 400 receipt: a Received, paying an open 305 when `appliesToDocumentId` names one
+ *  - MUT-1481 (ADR-534): a 320 or 400 posts one Received per payment line, each with its own method and amount
  *  - 330 credit note: a credit on its original's Owed. MUT-643: on an Owed the original owns it may reach past what is
  *    still owed into what was paid (the paid part, `creditNoteRefusal`); the stores release it (credit-split.ts)
  *  - 300 payment request (MUT-662): nothing from an Owed (it is linked, never takes it over); an ordinary Owed when
@@ -47,7 +49,8 @@ export interface PlannedPayment {
 
 export interface LedgerPlan {
   receivable: PlannedReceivable | null;
-  payment: PlannedPayment | null;
+  /** MUT-1481: one per payment line, in line order (empty on 305, 330 and 300). */
+  payments: PlannedPayment[];
   /** Lands on the original's Owed. */
   credit: Omit<CreditInput, 'requestId'> | null;
 }
@@ -74,34 +77,35 @@ export function ledgerPlan(input: IssueDocumentInput, number: number): LedgerPla
     postingDate: input.documentDate,
     origin: input.docType === 'PAYMENT_REQUEST' ? 'ADJUSTMENT' : 'ISSUED_DOCUMENT',
   });
-  const received = (allocate: PlannedPayment['allocate']): PlannedPayment => {
-    if (!input.payment) throw new Error('a 320 or 400 carries its payment details');
-    return {
+  const received = (allocate: PlannedPayment['allocate']): PlannedPayment[] => {
+    const lines = lineInputsOf(input);
+    if (lines.length === 0) throw new Error('a 320 or 400 carries its payment details');
+    return lines.map((line) => ({
       customerId: input.customerId,
       currency: input.currency,
-      amountMinor: composed.grossMinor,
-      receivedOn: input.payment.receivedOn,
-      method: input.payment.method,
-      reference: input.payment.reference,
+      amountMinor: line.amountMinor,
+      receivedOn: line.receivedOn,
+      method: line.method,
+      reference: line.reference,
       allocate,
-      ...(input.payment.cheque ? { cheque: { ...input.payment.cheque, drawerName: null, payeeName: null, imageFileId: null, readId: null, handedOn: input.payment.receivedOn, recordedOn: input.documentDate, bundleId: null } } : {}),
-    };
+      ...(line.cheque ? { cheque: { ...line.cheque, drawerName: null, payeeName: null, imageFileId: null, readId: null, handedOn: line.receivedOn, recordedOn: input.documentDate, bundleId: null } } : {}),
+    }));
   };
   switch (input.docType) {
     case 'TAX_INVOICE':
-      return { receivable: owed(requireCustomer(input)), payment: null, credit: null };
+      return { receivable: owed(requireCustomer(input)), payments: [], credit: null };
     case 'TAX_INVOICE_RECEIPT':
       // MUT-662: applying a payment request, it pays the request's Owed and posts no Owed of its own.
-      if (input.appliesToDocumentId) return { receivable: null, payment: received('applies'), credit: null };
-      return { receivable: owed(requireCustomer(input)), payment: received('own'), credit: null };
+      if (input.appliesToDocumentId) return { receivable: null, payments: received('applies'), credit: null };
+      return { receivable: owed(requireCustomer(input)), payments: received('own'), credit: null };
     case 'PAYMENT_REQUEST':
-      return { receivable: input.fromEntry ? null : owed(requireCustomer(input)), payment: null, credit: null };
+      return { receivable: input.fromEntry ? null : owed(requireCustomer(input)), payments: [], credit: null };
     case 'RECEIPT':
-      return { receivable: null, payment: received(input.appliesToDocumentId ? 'applies' : null), credit: null };
+      return { receivable: null, payments: received(input.appliesToDocumentId ? 'applies' : null), credit: null };
     case 'CREDIT_NOTE':
       return {
         receivable: null,
-        payment: null,
+        payments: [],
         // R-7: the published reason codes stay as they are; the note's number is in the reason.
         credit: { amountMinor: composed.grossMinor, netMinor: composed.netMinor, vatMinor: composed.vatMinor, reason: title, reasonCode: 'OTHER', effectiveDate: input.documentDate },
       };

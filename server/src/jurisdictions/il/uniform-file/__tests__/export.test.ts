@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { composeDocument, type ComposeLineInput } from '../../../../issuing/compose.js';
 import type { IssuedDocType } from '../../../../issuing/types.js';
+import type { IssuedPaymentLine } from '../../../../repositories/ports.js';
 import { buildUniformFile, DocumentTooLargeError, type UniformFileDocument, type UniformFileInput } from '../export.js';
 import { IL_PACK } from '../../index.js';
 
@@ -36,6 +37,8 @@ function doc(docType: IssuedDocType, number: number, over: Partial<Omit<UniformF
     customer: over.customer ?? { name: 'שירותי ענן בע"מ', taxId: '514713288', address: 'הרצל 5' },
     originalId: over.originalId ?? null,
     paymentDetails: over.paymentDetails ?? (docType === 'TAX_INVOICE_RECEIPT' || docType === 'RECEIPT' ? { method: 'BANK', reference: null, receivedOn: '2026-03-10' } : null),
+    paymentLines: over.paymentLines ?? [],
+    paymentId: null,
     lines: composed.lines.map((l) => ({
       index: l.index,
       description: l.description,
@@ -314,3 +317,47 @@ describe('buildUniformFile', () => {
 function line(description: string, quantityMilli = 1_000n, price = 100, vatExempt = false): ComposeLineInput {
   return { description, kind: 'SERVICE', quantityMilli, unitPriceMinor: shekels(price), discountMinor: 0n, vatExempt };
 }
+
+describe('MUT-1481 (L6): one D120 per payment line', () => {
+  const pl = (index: number, over: Partial<IssuedPaymentLine>): IssuedPaymentLine => ({ index, method: 'CASH', amountMinor: 0n, receivedOn: '2026-03-10', reference: null, cheque: null, cardLast4: null, cardIssuer: null, tenderedMinor: null, paymentId: null, chequeId: null, ...over });
+
+  it('a 6-cheque receipt: six D120, numbered 1–6, code 2, each its own cheque and amount; C100 is the document, unchanged', () => {
+    const cheques = Array.from({ length: 6 }, (_, i) => pl(i, { method: 'CHEQUE', amountMinor: shekels(100), cheque: { number: String(1001 + i), bankCode: '12', branch: '600', account: '987654', maturityOn: `2026-0${4 + (i % 3)}-15` } }));
+    const receipt = doc('RECEIPT', 9, { lines: [line('Payment', 1_000n, 600)], paymentDetails: { method: 'CHEQUE', reference: null, receivedOn: '2026-03-10', cheque: cheques[0]!.cheque! }, paymentLines: cheques });
+    const out = docRecords(buildUniformFile(input([receipt])).bkmv);
+    const d120 = out.filter((l) => code(l) === 'D120');
+    expect(d120).toHaveLength(6);
+    expect(d120.map((l) => field(l, 46, 4))).toEqual(['0001', '0002', '0003', '0004', '0005', '0006']);
+    expect(d120.every((l) => field(l, 50, 1) === '2')).toBe(true);
+    expect(d120.map((l) => field(l, 86, 10))).toEqual(['0000001001', '0000001002', '0000001003', '0000001004', '0000001005', '0000001006']);
+    expect(d120.map((l) => signed(field(l, 104, 15)))).toEqual(Array(6).fill(10_000n));
+    expect(field(d120[1]!, 96, 8)).toBe('20260515');
+    // The header is the document's own total: the lines add up to it.
+    const c100 = out.find((l) => code(l) === 'C100')!;
+    expect(signed(field(c100, 348, 15))).toBe(60_000n);
+  });
+
+  it('a split cash + card invoice-receipt: codes 1 and 3, the card company (1313), its name (1314) and a regular deal (1315); change never written', () => {
+    const issued = doc('TAX_INVOICE_RECEIPT', 10, { lines: [line('Work', 1_000n, 1000)] });
+    const gross = issued.grossMinor;
+    const split = { ...issued, paymentLines: [pl(0, { method: 'CASH', amountMinor: shekels(700), tenderedMinor: shekels(750) }), pl(1, { method: 'CARD', amountMinor: gross - shekels(700), cardLast4: '1234', cardIssuer: 'Isracard' })] };
+    const out = docRecords(buildUniformFile(input([split])).bkmv);
+    const d120 = out.filter((l) => code(l) === 'D120');
+    expect(d120.map((l) => field(l, 50, 1))).toEqual(['1', '3']);
+    expect(signed(field(d120[0]!, 104, 15))).toBe(70_000n);
+    expect(signed(field(d120[1]!, 104, 15))).toBe(gross - 70_000n);
+    expect(field(d120[1]!, 119, 1)).toBe('1');
+    expect(Buffer.from(field(d120[1]!, 120, 20), 'latin1').toString('latin1').trim()).toBe('Isracard');
+    expect(field(d120[1]!, 140, 1)).toBe('1');
+    expect(field(d120[0]!, 119, 1)).toBe('0');
+    // C100's total is the document's (VAT on the document, the lines only split how it was paid).
+    expect(signed(field(out.find((l) => code(l) === 'C100')!, 348, 15))).toBe(gross);
+  });
+
+  it('OTHER is code 9', () => {
+    const issued = doc('RECEIPT', 11, { lines: [line('Payment', 1_000n, 50)] });
+    const other = { ...issued, paymentLines: [pl(0, { method: 'OTHER', amountMinor: issued.grossMinor, reference: 'Bit' })] };
+    const d120 = docRecords(buildUniformFile(input([other])).bkmv).filter((l) => code(l) === 'D120');
+    expect(field(d120[0]!, 50, 1)).toBe('9');
+  });
+});
