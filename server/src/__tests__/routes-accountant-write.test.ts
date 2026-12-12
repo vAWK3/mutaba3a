@@ -193,3 +193,45 @@ describe('ACCOUNTANT_WRITE off (MUT-1725 AC7)', () => {
     expect(clients.items[0].canWrite).toBeUndefined();
   });
 });
+
+describe('the write switch on a lapsed profile (Basel, 2026-12-12)', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  /** A profile whose owner's trial started `daysAgo` days back (30-day trial, locked from day 46), the grant made while it ran. */
+  async function lapsedClient(daysAgo: number, canWrite: boolean) {
+    const h = accountantHarness({ accountantWrite: true, accountantOffice: true, billingGate: true });
+    const owner = await person(h, { displayName: 'Samer Haddad' });
+    const profileId = owner.personalId;
+    await h.store.billing.setTrialStart(owner.userId, new Date(h.now().getTime() - 3 * DAY));
+    await shared(h, owner, profileId);
+    const grant = await grantOf(h, owner, profileId);
+    if (!canWrite) expect((await h.app.request(`/v1/profiles/${profileId}/accountants/${grant.id}/write`, json({ canWrite: false }, owner.auth, 'PUT'))).status).toBe(200);
+    await h.store.billing.setTrialStart(owner.userId, new Date(h.now().getTime() - daysAgo * DAY));
+    const put = (canWriteNow: boolean) => h.app.request(`/v1/profiles/${profileId}/accountants/${grant.id}/write`, json({ canWrite: canWriteNow }, owner.auth, 'PUT'));
+    return { put };
+  }
+
+  it('switching off is allowed on a locked profile and on a read-only one', async () => {
+    for (const daysAgo of [35, 50]) {
+      const { put } = await lapsedClient(daysAgo, true);
+      const res = await put(false);
+      expect(res.status, `day ${daysAgo}`).toBe(200);
+      expect((await read(res)).canWrite).toBe(false);
+    }
+  });
+
+  it('switching on is refused on a locked profile and on a read-only one, with the lapse gate’s 402', async () => {
+    for (const daysAgo of [35, 50]) {
+      const { put } = await lapsedClient(daysAgo, false);
+      const res = await put(true);
+      expect(res.status, `day ${daysAgo}`).toBe(402);
+      expect((await read(res)).error.code).toBe('SUBSCRIPTION_LAPSED');
+    }
+  });
+
+  it('switching on is allowed on an active profile', async () => {
+    const { put } = await lapsedClient(5, false);
+    const res = await put(true);
+    expect(res.status).toBe(200);
+    expect((await read(res)).canWrite).toBe(true);
+  });
+});
