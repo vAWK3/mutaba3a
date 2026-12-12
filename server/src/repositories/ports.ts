@@ -5873,11 +5873,12 @@ export interface VendorRepository {
   touch(organizationId: string, vendorId: string, change: { categoryId: string | null } & VendorLearning, at: Date): Promise<void>;
   getById(organizationId: string, id: string): Promise<VendorRecord | null>;
   /**
-   * The typeahead: names whose key starts with or contains the query's key (SQL prefilter), plus the profile's most
-   * recently used vendors, scored in JS (vendors/keys.ts scoreVendorName); best name per vendor, highest first.
-   * An empty query is the most recently used. Never another profile's vendors.
+   * The typeahead: names whose key starts with or contains the query's key (SQL prefilter), plus every name of the
+   * profile (up to `nameScanCap`, default VENDOR_NAME_SCAN_CAP, most recently used vendors first), scored in JS
+   * (vendors/keys.ts scoreVendorName); best name per vendor, highest first. MUT-869: a near-miss of any vendor counts,
+   * not only the recent 50. An empty query is the most recently used. Never another profile's vendors.
    */
-  search(organizationId: string, query: string, limit: number): Promise<VendorSuggestion[]>;
+  search(organizationId: string, query: string, limit: number, options?: { nameScanCap?: number }): Promise<VendorSuggestion[]>;
   /** MUT-441: the profile's vendor with this registration number (compared by `registrationKey`), or null. One indexed lookup. */
   findByRegistration(organizationId: string, registrationNo: string): Promise<VendorRecord | null>;
   /** MUT-303 (review): the profile's vendor one of whose names is exactly this name (by `nameKey`), or null. One indexed lookup. */

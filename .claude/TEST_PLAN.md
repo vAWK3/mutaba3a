@@ -6394,3 +6394,6 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `clientBookProfile.test.ts` (4), `ClientBookIncome.test.tsx` (6: record income on the client's profile, payment drawer with the office line, profile header on PATCH, no new analytics event, Customers add/edit with If-Match, read-only without canWrite), `OfficeMarks.test.tsx` (4: Owed, Owed Edited by, Payments, Customers + page line).
 - Server `routes-accountant-write.test.ts` (+2): office `createdBy` on receivables/payments, none on the owner's own.
 - Release-QA (stubbed API, both passed once): `portal.client-books.office-income`, `office-customers`.
+
+## MUT-869 — typed vendor search over every vendor (2026-12-12)
+- Contract (memory and Prisma): near-miss of a 180-day-old vendor among 100, prefix/contains above fuzzy, Arabic near-miss, injected name cap. Prisma: 3,000-vendor p95 timing. The portal QA feature `portal.expenses.vendor-typeahead` runs against a fake API, so it cannot see this change; no spec step added.
