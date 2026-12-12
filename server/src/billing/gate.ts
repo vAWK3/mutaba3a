@@ -195,6 +195,8 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
   'POST /v1/oauth/requests/:requestId/decision': 'open',
   'GET /v1/oauth/grants': 'open',
   'DELETE /v1/oauth/grants/:grantId': 'open',
+  // MUT-1158: the person's own switch for connecting an AI writes no record; a lapsed person can always turn it off.
+  'PUT /v1/me/agent-access': 'open',
   // MUT-593: seeing and revoking Malafat's access writes no record; a lapsed person can always revoke it.
   'GET /v1/me/connected-apps': 'open',
   'DELETE /v1/me/connected-apps/:grantId': 'open',
