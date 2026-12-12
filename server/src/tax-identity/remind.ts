@@ -20,8 +20,8 @@ export interface TaxDetailsReminderDeps {
 
 /**
  * MUT-1853 (epic MUT-1401, ADR-541, Q4): a bookkeeper asked the profile's owners (the creator and every co-owner) to
- * complete its tax details. Each ACTIVE owner who keeps accountant notices on gets one push (no name on the lock screen;
- * `profileId` opens Business details) and one mail naming the bookkeeper, the profile and the missing fields, never a
+ * complete its tax details. Each ACTIVE owner who keeps accountant notices on gets one push naming the profile (Basel,
+ * 2026-12-12; `profileId` opens Business details) and one mail naming the bookkeeper, the profile and the missing fields, never a
  * value. The route has already claimed the day's reminder, so this runs at most once a day per profile; the mail is keyed
  * on the claim's time, so a retry of the same claim never doubles it. Never throws and never changes the route's answer.
  */
@@ -39,7 +39,7 @@ export async function remindOwnersOfTaxDetails(
     for (const entry of owners) {
       const owner = await deps.store.users.getById(entry.userId);
       if (!owner || owner.status !== 'ACTIVE' || !mailWanted(owner.mailPrefs, 'accountantNotices')) continue;
-      const push = await deps.push.notifyUser(owner.id, { kind: 'tax_details_reminder', vars: {}, data: { profileId: organization.id }, eventKey: `${organization.id}:${input.at.toISOString()}` }, input.at);
+      const push = await deps.push.notifyUser(owner.id, { kind: 'tax_details_reminder', vars: {}, names: { profile: organization.name }, data: { profileId: organization.id, profileName: organization.name }, eventKey: `${organization.id}:${input.at.toISOString()}` }, input.at);
       if (push.sent > 0) pushed += 1;
       const result = await deps.mailer.send({
         to: owner.email,

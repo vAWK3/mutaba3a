@@ -29,6 +29,11 @@ export interface PushRequest {
   kind: PushKind;
   /** Numbers the copy uses; never a name or an address. */
   vars: Readonly<Record<string, number>>;
+  /**
+   * MUT-1853 (Basel, 2026-12-12, with the reversal of ADR-352 for MUT-1814/1815): the names a kind's copy may print, for
+   * the kinds Basel allowed only (today `tax_details_reminder`: the profile's name). Never an address or an amount.
+   */
+  names?: Readonly<Record<string, string>>;
   /** Handed to the app on a tap. Strings only (FCM data). `kind` is added by the service. */
   data: Readonly<Record<string, string>>;
   /**
