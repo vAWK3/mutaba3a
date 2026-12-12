@@ -1,3 +1,4 @@
+import type { RankRow } from '../vendors/ranking.js';
 import type { OfficeEntryRepository } from '../office-writes/entries.js';
 import type { SupportRepository } from '../support/records.js';
 import type { BooksCheckWindow } from '../books-check/window.js';
@@ -5879,6 +5880,14 @@ export interface VendorRepository {
    * not only the recent 50. An empty query is the most recently used. Never another profile's vendors.
    */
   search(organizationId: string, query: string, limit: number, options?: { nameScanCap?: number }): Promise<VendorSuggestion[]>;
+  /**
+   * MUT-1029 (ADR-525 §2): the profile's live (not deleted) vendor-linked expenses dated on or after `since`, newest
+   * created first, at most `cap` rows: what the vendor ranking reads. `vendorIds` narrows it to those vendors (the
+   * suggested category and usual amount of a plain list). Narrow rows, never a vendor name.
+   */
+  history(organizationId: string, query: { since: IsoDate; cap: number; vendorIds?: readonly string[] }): Promise<RankRow[]>;
+  /** MUT-1029: the profile's vendors with these ids; ids of another profile or unknown are skipped. Order not defined. */
+  listByIds(organizationId: string, ids: readonly string[]): Promise<VendorRecord[]>;
   /** MUT-441: the profile's vendor with this registration number (compared by `registrationKey`), or null. One indexed lookup. */
   findByRegistration(organizationId: string, registrationNo: string): Promise<VendorRecord | null>;
   /** MUT-303 (review): the profile's vendor one of whose names is exactly this name (by `nameKey`), or null. One indexed lookup. */

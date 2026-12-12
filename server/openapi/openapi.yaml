@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.395.0-mut1777
+  version: 1.396.0-mut1029
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -15237,8 +15237,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/VendorSuggestion"
+        ranking:
+          type: string
+          enum:
+            - context
+            - recent
       required:
         - items
+        - ranking
     VendorSuggestion:
       type: object
       properties:
@@ -15270,6 +15276,12 @@ components:
             - nullable: true
         lastVat:
           $ref: "#/components/schemas/VendorVat"
+        suggestedCategoryId:
+          type: string
+          nullable: true
+          format: uuid
+        usualAmount:
+          $ref: "#/components/schemas/VendorUsualAmount"
       required:
         - id
         - name
@@ -15281,6 +15293,8 @@ components:
         - lastCategoryId
         - lastCurrency
         - lastVat
+        - suggestedCategoryId
+        - usualAmount
     VendorVat:
       type: object
       nullable: true
@@ -15294,6 +15308,24 @@ components:
       required:
         - treatment
         - rateBasisPoints
+    VendorUsualAmount:
+      type: object
+      nullable: true
+      properties:
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        amountMinor:
+          type: string
+          pattern: ^[0-9]+$
+          description: The amount in minor units of `currency`, as an integer string.
+        currency:
+          $ref: "#/components/schemas/Currency"
+      required:
+        - amount
+        - amountMinor
+        - currency
     PaymentAccountList:
       type: object
       properties:
@@ -49465,7 +49497,7 @@ paths:
       tags:
         - Expenses
       summary: Vendor suggestions for what was typed (the typeahead)
-      description: "Names (a vendor’s own or an alias) that start with the query rank first, then names that contain it, then near-misses (similar spelling, at least 60%); one row per vendor, best name first. Matching ignores case, spacing, punctuation, Arabic letter forms and diacritics, and a trailing legal suffix (Ltd, Inc, בע״מ, ش.م.م …). Empty q: the most recently used. Suggestions only: saving an expense matches its vendor exactly."
+      description: "Names (a vendor’s own or an alias) that start with the query rank first, then names that contain it, then near-misses (similar spelling, at least 60%); one row per vendor, best name first. Matching ignores case, spacing, punctuation, Arabic letter forms and diacritics, and a trailing legal suffix (Ltd, Inc, בע״מ, ش.م.م …). Empty q: the most recently used; with any of `on`, `amountMinor`, `currency` (MUT-1029) ranked for the entry’s date, hour (today only), weekday and amount once the profile has 8+ vendor expenses in the last year (`ranking: context`). Typed q with context: matching first, the context score breaks ties. Each vendor carries its suggested category and usual amount. Suggestions only: saving an expense matches its vendor exactly."
       security:
         - session: []
         - deviceSession: []
@@ -49488,6 +49520,30 @@ paths:
           required: false
           description: 1–25.
           name: limit
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: "MUT-1029: the entry’s date (YYYY-MM-DD); absent with another context field = today in the profile’s timezone. The hour counts only when this is today, from the profile’s clock. Since 1.396.0-mut1029."
+          required: false
+          description: "MUT-1029: the entry’s date (YYYY-MM-DD); absent with another context field = today in the profile’s timezone. The hour counts only when this is today, from the profile’s clock. Since 1.396.0-mut1029."
+          name: on
+          in: query
+        - schema:
+            type: string
+            pattern: ^[1-9][0-9]{0,14}$
+            description: "MUT-1029: the amount typed so far, in minor units of `currency` (or of the vendor’s last currency without one). Since 1.396.0-mut1029."
+          required: false
+          description: "MUT-1029: the amount typed so far, in minor units of `currency` (or of the vendor’s last currency without one). Since 1.396.0-mut1029."
+          name: amountMinor
+          in: query
+        - schema:
+            allOf:
+              - $ref: "#/components/schemas/Currency"
+              - description: "MUT-1029: the entry’s currency: the amount’s, and the one `usualAmount` is in. Since 1.396.0-mut1029."
+          required: false
+          description: "MUT-1029: the entry’s currency: the amount’s, and the one `usualAmount` is in. Since 1.396.0-mut1029."
+          name: currency
           in: query
       responses:
         "200":

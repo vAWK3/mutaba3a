@@ -208,14 +208,25 @@ function recentOrder(vendors: readonly RankVendor[]): RankVendor[] {
   return [...vendors].sort((a, b) => b.lastUsedAt.getTime() - a.lastUsedAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
-function carry(vendor: RankVendor, rows: readonly RankRow[], context: RankContext, options: RankOptions, score: number): RankedVendor {
+/**
+ * MUT-1029: what a suggested vendor carries (ADR-525 §6), from its own in-window rows in any order: the suggested
+ * category and the usual amount in `currency` (else the vendor's last currency).
+ */
+export function vendorExtras(
+  vendor: Pick<RankVendor, 'lastCategoryId' | 'lastCurrency'>,
+  rows: readonly RankRow[],
+  currency: string | undefined,
+  liveCategoryIds: ReadonlySet<string>,
+): Pick<RankedVendor, 'suggestedCategoryId' | 'usualAmount'> {
   const rowsDesc = newestFirst(rows);
   return {
-    vendorId: vendor.id,
-    score,
-    suggestedCategoryId: suggestedCategory(rowsDesc, vendor.lastCategoryId, options.liveCategoryIds),
-    usualAmount: usualAmount(rowsDesc, context.currency ?? vendor.lastCurrency),
+    suggestedCategoryId: suggestedCategory(rowsDesc, vendor.lastCategoryId, liveCategoryIds),
+    usualAmount: usualAmount(rowsDesc, currency ?? vendor.lastCurrency),
   };
+}
+
+function carry(vendor: RankVendor, rows: readonly RankRow[], context: RankContext, options: RankOptions, score: number): RankedVendor {
+  return { vendorId: vendor.id, score, ...vendorExtras(vendor, rows, context.currency, options.liveCategoryIds) };
 }
 
 /**

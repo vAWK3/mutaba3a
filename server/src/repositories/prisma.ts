@@ -5891,6 +5891,22 @@ export class PrismaLedgerStore implements LedgerStore {
       const vendors = new Map(rows.map((v) => [v.id, toVendor(v)]));
       return bestVendorSuggestions([...names.values()], (id) => vendors.get(id), queryKey, limit);
     },
+    // MUT-1029 (ADR-525 §2): one read on [organizationId, createdAt desc, id desc], narrow columns only.
+    history: async (organizationId, { since, cap, vendorIds }) => {
+      if (vendorIds && vendorIds.length === 0) return [];
+      const rows = await this.prisma.expense.findMany({
+        where: { organizationId, deletedAt: null, occurredOn: { gte: since }, vendorId: vendorIds ? { in: [...vendorIds] } : { not: null } },
+        select: { vendorId: true, occurredOn: true, occurredTime: true, createdAt: true, amountMinor: true, currency: true, categoryId: true },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: cap,
+      });
+      return rows.map((r) => ({ vendorId: r.vendorId!, occurredOn: r.occurredOn, occurredTime: r.occurredTime, createdAt: r.createdAt, amountMinor: r.amountMinor, currency: r.currency, categoryId: r.categoryId }));
+    },
+    listByIds: async (organizationId, ids) => {
+      if (ids.length === 0) return [];
+      const rows = await this.prisma.vendor.findMany({ where: { organizationId, id: { in: [...ids] } } });
+      return rows.map(toVendor);
+    },
     findByRegistration: async (organizationId, registrationNo) => {
       const regKey = registrationKey(registrationNo);
       if (!regKey) return null;

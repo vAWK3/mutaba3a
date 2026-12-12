@@ -1,3 +1,4 @@
+import type { RankedVendorSuggestion } from './vendors/suggest.js';
 import { billTermDaysOf } from './bills/term-days.js';
 import { approvalRequired } from './expenses/approval.js';
 import { maskApiKey } from './auth/api-key.js';
@@ -73,7 +74,6 @@ import type {
   UserRecord,
   VatRateRecord,
   VendorRecord,
-  VendorSuggestion,
   BillAllocationRecord,
   BillPaymentRecord,
   BillPaymentView,
@@ -656,8 +656,22 @@ export function serializeExpenseGroupOverride(m: ExpenseGroupOverrideRecord) {
 
 /** MUT-254: a typeahead hit; the registration key is an index column and never leaves the server. */
 /** MUT-303 (R10): `withVat` false off firm profiles, which never see VAT. */
-export function serializeVendorSuggestion(s: VendorSuggestion, withVat = true) {
-  return { id: s.vendor.id, name: s.vendor.canonicalName, matchedName: s.matchedName, exact: s.exact, registrationNo: s.vendor.registrationNo, phone: s.vendor.phone, email: s.vendor.email, lastCategoryId: s.vendor.lastCategoryId, ...vendorDefaults(s.vendor, withVat) };
+/** MUT-1029: plus the suggested category and the usual amount (null in a currency the API no longer offers). */
+export function serializeVendorSuggestion(s: RankedVendorSuggestion, withVat = true) {
+  const usual = s.usualAmount && (SUPPORTED_CURRENCIES as readonly string[]).includes(s.usualAmount.currency) ? s.usualAmount : null;
+  return {
+    id: s.vendor.id,
+    name: s.vendor.canonicalName,
+    matchedName: s.matchedName,
+    exact: s.exact,
+    registrationNo: s.vendor.registrationNo,
+    phone: s.vendor.phone,
+    email: s.vendor.email,
+    lastCategoryId: s.vendor.lastCategoryId,
+    ...vendorDefaults(s.vendor, withVat),
+    suggestedCategoryId: s.suggestedCategoryId,
+    usualAmount: usual ? { amount: amt(usual.amountMinor, usual.currency), amountMinor: usual.amountMinor.toString(), currency: usual.currency as Currency } : null,
+  };
 }
 
 /** MUT-303: a vendor's currency and VAT as a client may prefill them; a currency the API no longer offers reads null. */
