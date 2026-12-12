@@ -699,7 +699,8 @@
         "account": "Account",
         "maturityOn": "Due date",
         "amount": "Amount",
-        "drawerName": "Drawer"
+        "drawerName": "Drawer",
+        "payeeName": "Payee"
       },
       "errors": {
         "number": "The cheque number is 1 to 10 digits",
@@ -714,6 +715,8 @@
         "fileType": "A cheque photo is a JPEG or a PNG",
         "fileTooLarge": "A cheque photo is at most 10 MB",
         "periodClosed": "That month is closed",
+        "sumMismatch": "The cheques add up to another amount",
+        "exists": "This payment already has a cheque",
         "changed": "The cheque changed · reload",
         "owedPaid": "It has been paid since",
         "network": "The server could not be reached",
@@ -721,6 +724,18 @@
       },
       "toClear": "To clear",
       "toClearCount": "To clear · {count}",
+      "from": "From {account}",
+      "newAccount": "New account · {account}",
+      "amountDiffers": "The cheque says {amount}",
+      "useAmount": "Use {amount}",
+      "payeeDiffers": "The cheque says: {name}",
+      "notCheque": "This looks like a receipt",
+      "useAsReceipt": "Use it as the receipt",
+      "dueOn": "due {date}",
+      "postDated": "Post-dated",
+      "returnedTag": "Cheque returned · {date}",
+      "addDetails": "Add cheque details",
+      "saveDetails": "Save",
       "empty": "Nothing to clear.",
       "group": {
         "due": "Due · past due",
@@ -753,7 +768,8 @@
         "deposit": "Cheque {number} deposited",
         "clear": "Cheque cleared",
         "bounce": "Cheque bounced · {amount} owed again",
-        "return": "Cheque returned · bill open again"
+        "return": "Cheque returned · Bill open again · {amount}",
+        "returnExpense": "Cheque returned · Now a bill · due {date}"
       },
       "saved": {
         "bundle": {
@@ -982,7 +998,8 @@
         "review": "To review",
         "bills": "Bills",
         "receipts": "Receipts",
-        "needs": "Needs receipt"
+        "needs": "Needs receipt",
+        "clear": "To clear"
       },
       "layout": {
         "label": "Layout",

@@ -21,6 +21,7 @@ import { ClosedMonthNotice } from '../ClosedMonthNotice';
 import { BillAmounts } from './BillAmounts';
 import { BillEditPane } from './BillEditPane';
 import { BillPaymentRow } from './BillPaymentRow';
+import { useBillPaymentCheques, useChequesOn } from '../../data/chequeQueries';
 import { BillPayPane } from './BillPayPane';
 import { BillCreditPane } from './BillCreditPane';
 import { CreditLineRow } from '../credits/CreditLineRow';
@@ -169,6 +170,10 @@ function BillDetails({ profile, bill, canWrite, readOnly, open, recorded, byCred
   const [banner, setBanner] = useState<string | null>(null);
   const [closedMonth, setClosedMonth] = useState<string | null>(null);
   const today = todayInZone(profile.timezone);
+  // MUT-1424: the cheque each CHEQUE payment was paid with (the bill's own read carries none).
+  const chequesOn = useChequesOn();
+  const withCheques = useBillPaymentCheques(profile.id, bill.id, chequesOn && bill.payments.some((p) => p.method === 'CHEQUE'));
+  const chequeOf = (billPaymentId: string) => (withCheques.data ? { ready: true as const, cheque: withCheques.data.get(billPaymentId)?.cheque ?? null, version: withCheques.data.get(billPaymentId)?.version ?? 0 } : { ready: false as const });
   const unpaid = !/[1-9]/.test(bill.paid);
   const amount = formatDecimal(bill.amount, bill.currency, language);
   const justPaid = recorded !== null;
@@ -311,7 +316,7 @@ function BillDetails({ profile, bill, canWrite, readOnly, open, recorded, byCred
           <h3 id={`bill-payments-${bill.id}`}>{t('hosted.bills.detail.payments')}</h3>
           <ul className="hp-bill-payments" aria-labelledby={`bill-payments-${bill.id}`}>
             {bill.payments.map((payment) => (
-              <BillPaymentRow key={payment.billPaymentId} profile={profile} payment={payment} currency={bill.currency} canWrite={canWrite} onReversed={onReread} onReread={onReread} />
+              <BillPaymentRow key={payment.billPaymentId} profile={profile} payment={payment} currency={bill.currency} canWrite={canWrite} onReversed={onReread} onReread={onReread} {...(chequesOn ? { cheques: chequeOf(payment.billPaymentId) } : {})} />
             ))}
           </ul>
         </section>

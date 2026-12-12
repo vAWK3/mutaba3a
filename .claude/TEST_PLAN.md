@@ -6449,6 +6449,12 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - QA: `portal.reports.credit-note-lowers-spend` (spec, not yet recorded).
 
 - Release-QA: the four flows need a real phone and APNs/FCM: `manual: true`.
+
+## MUT-1424 — Portal: cheques I pay with (2026-12-12)
+- Unit: `components/cheques/__tests__/issuedCheque.test.ts` (payee side of a reading, `toIssuedInput`, `toBillCheques`, next cheque, `amountLeft`, amount and payee differences, `readsAsNoCheque`, `checkExpenseCheque`), `pages/expenses/__tests__/expensesViews.test.ts` (To clear chip: hidden at 0, kept while open).
+- Component: `bills/__tests__/BillPayCheques.test.tsx` (block under Cheque, `cheques[]` in one request with the amount the sum, Use amount, payee note, receipt offer, no cheque refused, draft kept on method switch), `cheques/__tests__/ToClearIssued.test.tsx` (Cleared / Cleared? / Returned, bill-open-again and now-a-bill toasts, closed-month notice).
+- QA (spec written, not recorded): `portal.cheques.{pay-bill-by-cheque,pay-bill-three-cheques,expense-by-cheque,out-to-clear,issued-returned,not-a-cheque}`; `accountant-to-clear-read-only` is manual (the read-only list is the `writable` prop, unit-covered in ToClearList.test).
+
 ## Portal: apply a supplier credit note (MUT-1809, 2026-12-12)
 - `src/hosted/data/__tests__/supplierCreditRules.test.ts`: three suggestions, only a reference match chosen, cap = min(credit, target), amount errors, the read a credit needs, the write body, digits-only number match, refusal mapping, age buckets.
 - `src/hosted/pages/__tests__/ReviewCreditNote.test.tsx`: drawer lists three and chooses the named bill; Apply in one write, toast, Undo, walk on; nothing chosen without a number match; cap at the field; server refusal at the field and in the banner; Keep as credit; no suggestion; expense with Paid tag; unreadable read falls back to Open; off with the switch off, for a bills reader, without bills.

@@ -53,6 +53,9 @@ export interface BillsHost {
   fileReceipt: (receiptId: string, billId: string) => 'ok' | 'filed' | 'missing';
   freeReceipts: (billId: string) => void;
   receiptsOf: (billId: string) => unknown[];
+  /** MUT-1424: a cheque paid with, saved with a payment of the bill; and the cheque a payment was paid with. */
+  chequeIssued?: (cheque: Json, paid: { amount: string; currency: string; vendor: string; billPaymentId: string; billId: string }) => void;
+  chequeOf?: (billPaymentId: string) => unknown;
 }
 
 const exponent = (currency: string) => (currency === 'JOD' ? 3 : 2);
@@ -94,6 +97,7 @@ export class FakeBills {
   private readonly bills: StubBill[];
   private readonly payments: StubBillPayment[] = [];
   private serial = 0;
+  private lastQuery: URLSearchParams | null = null;
 
   constructor(seed: StubBill[], private readonly host: BillsHost) {
     this.bills = seed.map((b) => ({ ...b, paidMinor: b.paidMinor ?? 0 }));
@@ -104,7 +108,10 @@ export class FakeBills {
     const [, resource, id, sub] = path.split('/').filter(Boolean);
     if (resource === 'summaries' && id === 'payables' && method === 'GET') return json(this.payables());
     if (resource === 'bills') return this.billAnswer(method, id, query, body as Json | null, ifMatch);
-    if (resource === 'bill-payments') return this.paymentAnswer(method, id, sub, body as Json | null);
+    if (resource === 'bill-payments') {
+      this.lastQuery = query;
+      return this.paymentAnswer(method, id, sub, body as Json | null);
+    }
     return undefined;
   }
 
@@ -245,22 +252,49 @@ export class FakeBills {
 
   private paymentAnswer(method: string, id: string | undefined, sub: string | undefined, body: Json | null): Answer {
     if (!id && method === 'POST') return this.pay(body ?? {});
+    if (!id && method === 'GET') {
+      const billId = this.lastQuery?.get('billId');
+      const items = this.payments.filter((p) => !billId || p.allocations.some((a) => a.billId === billId)).reverse().map((p) => ({ ...p, paymentAccountId: null, version: 1, cheque: this.host.chequeOf?.(p.id) ?? null }));
+      return json({ items, nextCursor: null });
+    }
     const found = this.payments.find((p) => p.id === id);
     if (!found) return notFound();
     if (method === 'GET' && !sub) return json(found);
     if (method === 'POST' && sub === 'reverse') {
       if (found.status === 'REVERSED') return conflict('ALREADY_REVERSED');
-      found.status = 'REVERSED';
-      found.reversedAt = new Date().toISOString();
-      found.reversalReason = String(body?.reason ?? '');
-      for (const a of found.allocations) {
-        const bill = this.bills.find((b) => b.id === a.billId);
-        if (bill) bill.paidMinor = (bill.paidMinor ?? 0) - minorOf(a.amount, found.currency);
-        this.host.removeExpense(a.postedExpenseId);
-      }
+      this.reversePayment(found.id, String(body?.reason ?? ''));
       return json(found);
     }
     return notFound();
+  }
+
+  /** MUT-1424: a returned cheque reverses its bill payment: the bill owes it again and its expenses go. */
+  reversePayment(id: string, reason: string): void {
+    const found = this.payments.find((p) => p.id === id);
+    if (!found || found.status === 'REVERSED') return;
+    found.status = 'REVERSED';
+    found.reversedAt = new Date().toISOString();
+    found.reversalReason = reason;
+    for (const a of found.allocations) {
+      const bill = this.bills.find((b) => b.id === a.billId);
+      if (bill) bill.paidMinor = (bill.paidMinor ?? 0) - minorOf(a.amount, found.currency);
+      this.host.removeExpense(a.postedExpenseId);
+    }
+  }
+
+  /** MUT-1424: Undo of a return, the same day: the payment is posted again with its expenses. */
+  restorePayment(id: string): void {
+    const found = this.payments.find((p) => p.id === id);
+    if (!found || found.status !== 'REVERSED') return;
+    found.status = 'POSTED';
+    found.reversedAt = null;
+    found.reversalReason = null;
+    for (const a of found.allocations) {
+      const bill = this.bills.find((b) => b.id === a.billId);
+      if (!bill) continue;
+      bill.paidMinor = (bill.paidMinor ?? 0) + minorOf(a.amount, found.currency);
+      a.postedExpenseId = this.host.postExpense({ amount: a.amount, currency: found.currency, occurredOn: found.paidOn, vendor: bill.vendor, title: bill.title, categoryId: bill.categoryId, vat: a.vat, billId: bill.id, billPaymentId: found.id });
+    }
   }
 
   private pay(b: Json): Answer {
@@ -275,32 +309,43 @@ export class FakeBills {
       if (left <= 0) return invalid('BILL_NOT_OPEN', { billId: bill.id });
       if (minorOf(a.amount, currency) > left) return invalid('ALLOCATION_EXCEEDS_OUTSTANDING', { billId: bill.id, outstanding: decimalOf(left, currency) });
     }
-    const n = this.payments.length + 1;
-    const payment: StubBillPayment = {
-      id: `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
-      number: `BILLPAY-${String(b.paidOn).slice(0, 4)}-${String(n).padStart(4, '0')}`,
-      vendorId: this.bills.find((x) => x.id === allocations[0]!.billId)!.vendorId,
-      currency,
-      amount: String(b.amount),
-      paidOn: String(b.paidOn),
-      method: (['CASH', 'CARD', 'CHEQUE'] as const).find((m) => m === b.method) ?? 'BANK',
-      reference: (b.reference as string | undefined) ?? null,
-      notes: null,
-      status: 'POSTED',
-      reversedAt: null,
-      reversalReason: null,
-      allocations: [],
-    };
-    for (const a of allocations) {
-      const bill = this.bills.find((x) => x.id === a.billId)!;
-      const share = this.vatShare(bill, minorOf(a.amount, currency));
-      bill.paidMinor = (bill.paidMinor ?? 0) + minorOf(a.amount, currency);
-      const expenseId = this.host.postExpense({ amount: a.amount, currency, occurredOn: payment.paidOn, vendor: bill.vendor, title: bill.title, categoryId: bill.categoryId, vat: share, billId: bill.id, billPaymentId: payment.id });
-      payment.allocations.push({ id: `${payment.id}-${a.billId}`, billId: a.billId, amount: a.amount, vat: share, postedExpenseId: expenseId });
+    // MUT-1424 (MUT-1623 G2): `cheques[]` makes one payment per cheque, each with its own amount, in the order sent.
+    const cheques = (b.cheques as Array<Json & { amount: string }> | undefined) ?? null;
+    const parts = cheques ? cheques.map((c) => ({ amount: String(c.amount), cheque: c as Json })) : [{ amount: String(b.amount), cheque: null as Json | null }];
+    if (cheques && cheques.reduce((s, c) => s + minorOf(String(c.amount), currency), 0) !== minorOf(String(b.amount), currency)) return invalid('CHEQUES_SUM_MISMATCH');
+    const made: StubBillPayment[] = [];
+    for (const part of parts) {
+      const n = this.payments.length + 1;
+      const payment: StubBillPayment = {
+        id: `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+        number: `BILLPAY-${String(b.paidOn).slice(0, 4)}-${String(n).padStart(4, '0')}`,
+        vendorId: this.bills.find((x) => x.id === allocations[0]!.billId)!.vendorId,
+        currency,
+        amount: part.amount,
+        paidOn: String(b.paidOn),
+        method: (['CASH', 'CARD', 'CHEQUE'] as const).find((m) => m === b.method) ?? 'BANK',
+        reference: (b.reference as string | undefined) ?? null,
+        notes: null,
+        status: 'POSTED',
+        reversedAt: null,
+        reversalReason: null,
+        allocations: [],
+      };
+      // One bill per payment from the portal; with more, the first takes what it can and the rest go on.
+      const shares = cheques ? [{ billId: allocations[0]!.billId, amount: part.amount }] : allocations;
+      for (const a of shares) {
+        const bill = this.bills.find((x) => x.id === a.billId)!;
+        const share = this.vatShare(bill, minorOf(a.amount, currency));
+        bill.paidMinor = (bill.paidMinor ?? 0) + minorOf(a.amount, currency);
+        const expenseId = this.host.postExpense({ amount: a.amount, currency, occurredOn: payment.paidOn, vendor: bill.vendor, title: bill.title, categoryId: bill.categoryId, vat: share, billId: bill.id, billPaymentId: payment.id });
+        payment.allocations.push({ id: `${payment.id}-${a.billId}`, billId: a.billId, amount: a.amount, vat: share, postedExpenseId: expenseId });
+      }
+      this.payments.push(payment);
+      made.push(payment);
+      if (part.cheque) this.host.chequeIssued?.(part.cheque, { amount: part.amount, currency, vendor: this.bills.find((x) => x.id === allocations[0]!.billId)!.vendor, billPaymentId: payment.id, billId: allocations[0]!.billId });
     }
-    this.payments.push(payment);
-    // MUT-1448: the posted expenses that still need their receipt.
-    return json({ ...payment, receiptAsk: { expenseIds: payment.allocations.map((a) => a.postedExpenseId) } }, 201);
+    // MUT-1448: the posted expenses that still need their receipt (one ask across every cheque's payment).
+    return json({ ...made[0]!, payments: made, receiptAsk: { expenseIds: made.flatMap((p) => p.allocations.map((a) => a.postedExpenseId)) } }, 201);
   }
 
   /** D9, cumulative: round½↑(vat × paidAfter / gross) − vatPostedBefore; the settling part takes the rest. */

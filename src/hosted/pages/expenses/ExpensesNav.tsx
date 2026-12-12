@@ -37,7 +37,7 @@ export function ExpensesNav({ active, layout }: { active: ExpenseView | null; la
     ...(statements.availability === 'on' ? [{ to: `/p/${profile.id}/expenses/statements`, label: t('hosted.statements.tab') }] : []),
     ...(showApproval ? [{ to: `/p/${profile.id}/expenses/approve`, label: pending ? t('hosted.approval.tabCount', { count: pending }) : t('hosted.approval.tab') }] : []),
   ];
-  const chips = expenseViewChips(facts).map((chip) => ({ value: chip.value, label: t(`hosted.expenses.views.${chip.value}`), count: chip.count }));
+  const chips = expenseViewChips(facts, active).map((chip) => ({ value: chip.value, label: t(`hosted.expenses.views.${chip.value}`), count: chip.count }));
   return (
     <>
       <SegmentedTabs<ExpenseView | ''>
