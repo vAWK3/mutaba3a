@@ -51,7 +51,7 @@ import {
 } from '../schemas.js';
 import { expectsAllocationNumber } from '../receipts/extract/merge.js';
 import { expenseContextOf, serializeExpense, serializeExpenseReceipt, serializeReceiptLibraryItem } from '../serializers.js';
-import { receiptVendorDefaults, withLiveSuggestedCategory } from '../vendors/receipt-defaults.js';
+import { receiptVendorDefaults, suggestedPaymentAccount, withLiveSuggestedCategory } from '../vendors/receipt-defaults.js';
 import { booksCheckAccess, BOOKS_CHECK_NEXT_PLAN } from '../books-check/access.js';
 import { pairForApprove } from '../books-check/approve-pair.js';
 import { firmRoleOf, roleNotPermitted } from '../auth/firm-roles.js';
@@ -155,7 +155,7 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
     // MUT-557 (D4): the review marks the allocation number as needed, on a firm profile only (as its form shows it).
     const allocationNumberExpected = expenseContextOf(organization).firm && receipt.suggested !== null && !receipt.suggested.allocationNumber && expectsAllocationNumber(receipt.suggested);
     const checks = await checksFor(c, [receipt.id]);
-    return { ...serializeExpenseReceipt(receipt), suggested: await withLiveSuggestedCategory(store, organization.id, receipt.suggested), vendorDefaults: await receiptVendorDefaults(store, organization, receipt), allocationNumberExpected, ...(checks ? { checks: checks(receipt.id) } : {}) };
+    return { ...serializeExpenseReceipt(receipt), suggested: await withLiveSuggestedCategory(store, organization.id, receipt.suggested), vendorDefaults: await receiptVendorDefaults(store, organization, receipt), suggestedPaymentAccount: await suggestedPaymentAccount(store, organization.id, receipt), allocationNumberExpected, ...(checks ? { checks: checks(receipt.id) } : {}) };
   }
 
   /** MUT-1327/1328 (ADR-461): the receipt's expense may change (bill payment, a submitter's approved row, closed month). */

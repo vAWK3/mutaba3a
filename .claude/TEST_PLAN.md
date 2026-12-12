@@ -6449,12 +6449,28 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - QA: `portal.reports.credit-note-lowers-spend` (spec, not yet recorded).
 
 - Release-QA: the four flows need a real phone and APNs/FCM: `manual: true`.
+
+## MUT-1424 — Portal: cheques I pay with (2026-12-12)
+- Unit: `components/cheques/__tests__/issuedCheque.test.ts` (payee side of a reading, `toIssuedInput`, `toBillCheques`, next cheque, `amountLeft`, amount and payee differences, `readsAsNoCheque`, `checkExpenseCheque`), `pages/expenses/__tests__/expensesViews.test.ts` (To clear chip: hidden at 0, kept while open).
+- Component: `bills/__tests__/BillPayCheques.test.tsx` (block under Cheque, `cheques[]` in one request with the amount the sum, Use amount, payee note, receipt offer, no cheque refused, draft kept on method switch), `cheques/__tests__/ToClearIssued.test.tsx` (Cleared / Cleared? / Returned, bill-open-again and now-a-bill toasts, closed-month notice).
+- QA (spec written, not recorded): `portal.cheques.{pay-bill-by-cheque,pay-bill-three-cheques,expense-by-cheque,out-to-clear,issued-returned,not-a-cheque}`; `accountant-to-clear-read-only` is manual (the read-only list is the `writable` prop, unit-covered in ToClearList.test).
+
 ## Portal: apply a supplier credit note (MUT-1809, 2026-12-12)
 - `src/hosted/data/__tests__/supplierCreditRules.test.ts`: three suggestions, only a reference match chosen, cap = min(credit, target), amount errors, the read a credit needs, the write body, digits-only number match, refusal mapping, age buckets.
 - `src/hosted/pages/__tests__/ReviewCreditNote.test.tsx`: drawer lists three and chooses the named bill; Apply in one write, toast, Undo, walk on; nothing chosen without a number match; cap at the field; server refusal at the field and in the banner; Keep as credit; no suggestion; expense with Paid tag; unreadable read falls back to Open; off with the switch off, for a bills reader, without bills.
 - `src/hosted/pages/__tests__/BillCredit.test.tsx`: Credit left line only when it applies, Apply credit pane (reference chosen, If-Match, cap), credit lines with Remove, reader sees lines only.
 - QA (not yet recorded): `portal.expenses.credit-note-apply`, `portal.expenses.credit-note-keep-open`.
 
+## Credit note apply follow-ups (MUT-1826, 2026-12-12)
+- Store contract (memory and Postgres): a credit note applied in part stays in To review carrying its credit; applying the rest files it; `keep` files it (twice changes nothing, unknown credit is null); kept with nothing applied files at once; a note already on an expense stays filed through a partial apply.
+- `routes-supplier-credits.test.ts`: the To review row carries `creditLeft`; suggest speaks for the credit (`creditVersion`, `read.amount` = left); the second application, the keep route and its audit.
+- `ReviewCreditNote.test.tsx`: ask supplier first; ask amount, currency, day; Other bill… picks and applies (`picked`); partial apply stays and the rest goes through the credit (If-Match); Keep on a partial credit; Credit left on the row and the drawer.
+- `supplierCreditRules.test.ts`: `missingOf`, `overridesOf`, `openBillsOf`.
+- QA (not yet recorded): `portal.expenses.credit-note-partial-apply`, `portal.expenses.credit-note-ask-supplier`.
+
+## Receipt reader, Cellopark tax invoices (MUT-1792, 2026-12-12)
+- `server/src/receipts/extract/__tests__/`: `mut1792-docno`, `mut1792-exempt-vat`, `mut1792-vendor-beside-addressee`, `mut1792-payment`, `cellopark-graded` (four hand-built invoices in `__fixtures__/cellopark.ts`, every truth field must read right). `routes-receipt-payment-account` (the saved card by tail). Portal: `Receipts.test.tsx` «a date the reader did not read».
+- Accuracy before a change: `server/ocr/bench/run.py --rescore <earlier out> --server <baseline server dir>`, then again with `--compare <that out>`; the real folder's `reads.json` is rewritten by the run, back it up first.
 ## Accountant desk: Messages in the pill (MUT-1818, 2026-12-12)
 - `src/hosted/pages/client-books/__tests__/DeskPill.test.tsx`: pill order and the unread count with its name, no badge at 0, absent when the switch is off (404) or the person is not an accountant, no count and no inbox read while ACCOUNTANT_THREADS is off, lit entry follows the view, the tap opens Conversations (or Templates) and counts `accountant_messages_pill_tapped`; the page title, Send, subtab counts; no Messages tab or dot on Client books; `?view=messages` with the switch off falls back to Clients.
 - `conversations/__tests__/ConversationDeepLink.test.tsx`: `/client-books?talk=` lands on Messages with the conversation; stays over Client books while Messages is off.

@@ -1,5 +1,5 @@
-import { type Buyer, EMAIL, isTableHeader, PHONE_NUMBER, REGISTRATION_NUMBER, startsBody } from './buyer.js';
-import { ALLOCATION, COMPANY, CUSTOMER_NUMBER, DATE_LABEL, DETAIL_SECTION, hasKeyword, NOT_TOTAL, NOT_VENDOR, PHONE, REGISTRATION, STREET, TOTAL, VENDOR_PHONE_LABEL } from './keywords.js';
+import { type Buyer, EMAIL, isCustomerLabel, isTableHeader, PHONE_NUMBER, REGISTRATION_NUMBER, startsBody } from './buyer.js';
+import { ALLOCATION, COMPANY, CUSTOMER, CUSTOMER_NUMBER, DATE_LABEL, DETAIL_SECTION, hasKeyword, NOT_TOTAL, NOT_VENDOR, PHONE, REGISTRATION, STREET, TOTAL, VENDOR_PHONE_LABEL } from './keywords.js';
 import { countMatches, foldForMatch, hasEmbeddedLatin } from './normalize.js';
 import type { Row } from './types.js';
 
@@ -194,6 +194,45 @@ function looksLikeName(row: Row): boolean {
   return ![NOT_VENDOR, REGISTRATION, PHONE, DATE_LABEL, TOTAL, NOT_TOTAL].some((set) => hasKeyword(row.folded, set));
 }
 
+const RULE_VENDOR_BESIDE_ADDRESSEE = 0.8;
+const trimName = (text: string) => text.replace(/^[\s*=\-_#.:|]+|[\s*=\-_#:|]+$/g, '').trim();
+
+/** What a part holds besides the addressee marker and its punctuation: nothing for a bare «לכבוד:». */
+const withoutMarker = (folded: string) => CUSTOMER.reduce((text, pattern) => text.replace(new RegExp(pattern.source, 'gu'), ' '), folded).replace(/[\s:.\-/]+/g, '');
+
+/** Where the first addressee marker starts in `text`, or -1. */
+function markerStart(text: string): number {
+  const starts = CUSTOMER.map((pattern) => text.search(new RegExp(pattern.source, 'iu'))).filter((i) => i >= 0);
+  return starts.length > 0 ? Math.min(...starts) : -1;
+}
+
+/**
+ * MUT-1792: a line that holds the addressee marker (`לכבוד: <customer>`) and also the vendor's name: the part that is not
+ * the addressee. On placed boxes: any box but the one with the marker and, when that box is the bare marker, the box
+ * under it (the addressee's); on one text line: the words before the marker. Only one with a company form (בע"מ, Ltd) counts.
+ * Never a date, a number, an address or a name with Latin junk; null when the line holds only the addressee.
+ */
+function nameBesideAddressee(row: Row): { value: string } | null {
+  if (!isCustomerLabel(row)) return null;
+  const marker = row.parts.findIndex((part) => isCustomerLabel(part));
+  const texts: string[] = [];
+  if (row.parts.length > 1 && marker >= 0) {
+    const skip = new Set([marker, ...(withoutMarker(row.parts[marker]!.folded) === '' ? [marker + 1] : [])]);
+    row.parts.forEach((part, i) => {
+      if (!skip.has(i)) texts.push(part.text);
+    });
+    const own = row.parts[marker]!.text;
+    texts.push(own.slice(0, Math.max(markerStart(own), 0)));
+  } else {
+    texts.push(row.text.slice(0, Math.max(markerStart(row.text), 0)));
+  }
+  const names = texts.map(trimName).filter((text) => text.length > 0 && text.length <= VENDOR_MAX_LENGTH && !hasEmbeddedLatin(text));
+  const found = names.map((value) => ({ value, row: { text: value, folded: foldForMatch(value), conf: row.conf, parts: [] } as Row })).filter(({ row: r }) => looksLikeName(r) && !looksLikeAddress(r, false));
+  // Only a name with a company form (בע"מ, Ltd): a line beside the marker also holds titles and footers («מקור הופק ע"י …»).
+  const pick = found.find(({ row: r }) => hasKeyword(r.folded, COMPANY));
+  return pick ? { value: pick.value } : null;
+}
+
 /**
  * The first of the top rows that reads as a name (not a title, a number, a date or a contact line); surer with a
  * company form. Never a bill-to row (MUT-514). MUT-631: never from the body (a money row or an item table's header
@@ -201,6 +240,9 @@ function looksLikeName(row: Row): boolean {
  */
 export function readVendor(rows: readonly Row[], buyer: Buyer): Reading<string> | null {
   for (const [i, row] of rows.slice(0, VENDOR_ROWS).entries()) {
+    // MUT-1792: the vendor's name on the addressee marker's own line.
+    const beside = buyer.rows.has(row) ? nameBesideAddressee(row) : null;
+    if (beside) return { value: beside.value, rule: RULE_VENDOR_BESIDE_ADDRESSEE, conf: row.conf };
     // MUT-504: a top row longer than a name is two columns OCR joined; the rows under it are its address, not a name.
     if (row.text.length > VENDOR_MAX_LENGTH || startsBody(row)) return null;
     // MUT-514 (OV-8): a bill-to block or an address before any name: the name was not read, and a row under it would

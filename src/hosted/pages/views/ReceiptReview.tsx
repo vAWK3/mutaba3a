@@ -9,7 +9,7 @@ import { useSavedFlashStore } from '../../../lib/savedFlashStore';
 import { trackBooksCheck, trackPortal } from '../../analytics/portalAnalytics';
 import { EmailSourceMark } from '../../components/EmailSourceMark';
 import { approvalFacts } from '../../lib/approvalFacts';
-import { ApiError, apiErrorReason, type ExpenseReceipt, type HostedProfile, type ReceiptDetail } from '../../api/client';
+import { ApiError, apiErrorReason, type ChequeInput, type ExpenseReceipt, type HostedProfile, type ReceiptDetail } from '../../api/client';
 import { ReadOnlyFields } from '../../components/Drawer';
 import { Empty } from '../../components/QueryView';
 import { ReceiptAiOffer } from '../../components/ReceiptAiOffer';
@@ -42,6 +42,9 @@ import { ReceiptBillForm } from '../../components/bills/ReceiptBillForm';
 import { billsVisible, billsWritable } from '../../data/billRules';
 import { paidAnswerEvent, paidHowAsked } from '../../data/paidHow';
 import { PaidHowRow } from '../../components/expenseForm/PaidHowRow';
+import { checkExpenseCheque } from '../../components/cheques/chequeForm';
+import { trackChequesSaved } from '../../components/cheques/chequeAnalytics';
+import { useChequesOn } from '../../data/chequeQueries';
 import { useIsLocalMode } from '../../session/mode';
 import { SaveFailedBanner } from '../../support/SaveFailedBanner';
 import { useSaveFailure } from '../../support/saveFailure';
@@ -234,6 +237,7 @@ function ReviewForm({ profile, receipt, pair = null, onUnpaid }: { profile: Host
   const [vendorFilled, setVendorFilled] = useState<VendorFilled>(mountFill);
   const expenseForm = useHostedExpenseForm({ profileId: profile.id, timezone: profile.timezone, initialValues: { ...prefill.values, ...mountFill } });
   const { form, categoriesLoading, errorLabels, picks } = expenseForm;
+  const chequesOn = useChequesOn();
   // Before the late suggestion, so a value the receipt reads in the same answer still wins over the vendor's.
   useLateVendorDefaults(form, receipt.vendorDefaults, readFields, profile.business, vendorFilled, setVendorFilled);
   const late = useLateSuggestion(form, receipt.suggested, profile.business, vendorFilled, prefill.values);
@@ -275,6 +279,11 @@ function ReviewForm({ profile, receipt, pair = null, onUnpaid }: { profile: Host
   }, [prefill, late, current, categoryFilled, t]);
 
 
+  // MUT-1792 (AC5): a read that found no date leaves the form's day at today; say so, until the person sets it.
+  const { dirtyFields, touchedFields } = useFormState({ control: form.control, name: 'occurredAt' });
+  const dateUnread = receipt.reading === 'done' && !receipt.suggested?.date && !dirtyFields.occurredAt && !touchedFields.occurredAt;
+  const unreadHints = dateUnread ? { date: t('hosted.receipts.review.dateNotRead') } : undefined;
+
   const reviewPath = (id: string) => `/p/${profile.id}/expenses/receipts/${id}`;
 
   const goNext = (next: string | null) => void navigate({ to: next ? reviewPath(next) : `/p/${profile.id}/expenses/receipts` });
@@ -290,7 +299,16 @@ function ReviewForm({ profile, receipt, pair = null, onUnpaid }: { profile: Host
       return;
     }
     // A1: no `suggested` (approve would replace the stored one, and the portal reads nothing); A13: no captureSource.
-    const body = { ...createExpenseBody(values, { firm: profile.business }), ...(pair && pair.fileWith.length > 0 ? { fileWith: pair.fileWith } : {}) };
+    // MUT-1424: paid by cheque, the expense carries the cheque; the scanned document stays its receipt, the cheque photo is the proof.
+    let cheque: ChequeInput | null = null;
+    if (chequesOn && values.paidWith === 'CHEQUE') {
+      const checked = checkExpenseCheque(expenseForm.cheque.drafts, values.currency, values.amount, values.occurredAt);
+      expenseForm.cheque.setErrors(checked.errors);
+      expenseForm.cheque.setBlockError(checked.block);
+      if (!checked.cheque) return;
+      cheque = checked.cheque;
+    }
+    const body = { ...createExpenseBody(values, { firm: profile.business }), ...(cheque ? { cheque } : {}), ...(pair && pair.fileWith.length > 0 ? { fileWith: pair.fileWith } : {}) };
     // A13: the next receipt from the list as it stands, before approving invalidates it.
     const next = nextReceiptId(queue.data, receipt.id);
     try {
@@ -300,6 +318,7 @@ function ReviewForm({ profile, receipt, pair = null, onUnpaid }: { profile: Host
       // plus how the receipt came, whether the person changed what it read and, for an email, the hours it waited.
       void trackPortal('expense_recorded', { currency: values.currency, ...approvalFacts(receipt, { ...prefill.values, ...late?.values }, values) });
       if (paidHowAsked(profile)) void trackPortal('expense_paid_answered', { answer: paidAnswerEvent(values.paidWith ?? ''), source: 'scan' });
+      if (cheque) trackChequesSaved(expenseForm.cheque.drafts, 'expense', values.occurredAt, 'expense');
       useSavedFlashStore.getState().markSaved({ kind: 'expense', ids: [result.expense.id], profileId: profile.id });
       // MUT-1142 (Basel's rule): no toast, banner or sentence for a first emailed approval; the email icon on the receipt carries the words.
       if (pair) {
@@ -377,13 +396,14 @@ function ReviewForm({ profile, receipt, pair = null, onUnpaid }: { profile: Host
             readOnly={!writable}
             idPrefix="hosted-receipt"
             hints={hints}
+            unreadHints={unreadHints}
             firm={profile.business}
             allocationNumberNeeded={receipt.allocationNumberExpected === true}
             prefillDefaults
             readFields={readFields}
             vendorFilled={vendorFilled}
             onVendorFill={(fills) => setVendorFilled((prev) => ({ ...prev, ...fills }))}
-            paidHow={paidHowAsked(profile) ? { surface: 'review' as const, unpaidOffered: onUnpaid !== undefined, ...(onUnpaid ? { onUnpaid } : {}) } : undefined}
+            paidHow={paidHowAsked(profile) ? { surface: 'review' as const, unpaidOffered: onUnpaid !== undefined, ...(chequesOn ? { cheque: true } : {}), ...(onUnpaid ? { onUnpaid } : {}) } : undefined}
           />
           </div>
         </ReadOnlyFields>

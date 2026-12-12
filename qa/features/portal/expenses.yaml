@@ -636,3 +636,41 @@ features:
       - The bill says Credit left with the amount
       - The Apply credit pane chooses the credit that names the bill
       - The bill's Left is lower by the credit and a Credit note line lists it
+  # MUT-1826 (MUT-1809 follow-up, epic MUT-1402): the three parts the first build left out.
+  - id: credit-note-partial-apply
+    title: A credit note applied in part stays in To review with what is left, and the rest goes to another bill of the supplier (MUT-1826)
+    tier: secondary
+    tickets: [MUT-1826]
+    paths:
+      - src/hosted/pages/review/ReviewDrawer.tsx
+      - src/hosted/pages/review/ReviewRow.tsx
+      - src/hosted/pages/review/CreditNotePanel.tsx
+      - src/hosted/pages/review/useCreditNoteReview.ts
+      - src/hosted/data/supplierCreditRules.ts
+      - src/hosted/data/supplierCreditQueries.ts
+      - server/src/supplier-credits/state.ts
+      - server/src/routes/supplier-credits.ts
+      - server/src/review/sources/receipts.ts
+    steps:
+      - Open the credit note in To review
+      - Lower the amount and press Apply
+      - Pick Other bill… and choose another bill of the supplier
+      - Press Apply on what is left
+    expect:
+      - The first Apply leaves the credit note in To review, and the drawer says Credit left with the amount
+      - The next Apply goes through the same credit, not a new one
+      - Once all of it is applied the credit note has left To review
+  - id: credit-note-ask-supplier
+    title: A credit note whose read lacks the supplier asks for it before listing bills (MUT-1826)
+    tier: secondary
+    tickets: [MUT-1826]
+    paths:
+      - src/hosted/pages/review/CreditNotePanel.tsx
+      - src/hosted/pages/review/useCreditNoteReview.ts
+      - src/hosted/data/supplierCreditRules.ts
+    steps:
+      - Open a credit note whose read has no supplier
+      - Type the supplier
+    expect:
+      - The drawer asks for the supplier and offers no bill or Keep as credit yet
+      - Once the supplier is typed its bills are listed and Keep as credit is enabled

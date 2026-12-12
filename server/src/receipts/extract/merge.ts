@@ -8,7 +8,7 @@ export const SUGGESTION_FIELDS = ['date', 'totalMinor', 'currency', 'vatMinor', 
  * on Israeli tax invoices above the threshold, so it is not one every receipt must have. MUT-1059: nor are the printed
  * time and the document number (many receipts print neither), so they never make a read "incomplete".
  */
-export const READ_FIELDS = [...SUGGESTION_FIELDS, 'allocationNumber', 'unsupportedCurrency', 'categoryId', 'time', 'documentNumber', 'documentKind', 'referencedNumber'] as const;
+export const READ_FIELDS = [...SUGGESTION_FIELDS, 'allocationNumber', 'unsupportedCurrency', 'categoryId', 'time', 'documentNumber', 'documentKind', 'referencedNumber', 'paidWith', 'cardTail', 'paymentDate'] as const;
 export type SuggestionField = (typeof READ_FIELDS)[number];
 
 /**

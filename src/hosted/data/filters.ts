@@ -173,7 +173,7 @@ export const parseExpensesPage = (raw: Raw): ExpensesPageSearch => ({ ...parseEx
  * receipts wait, else Receipts. Receipts is the expenses list, `?layout=grid` its receipts gallery (MUT-1331). Each view
  * keeps the search of the list it was: the gallery's, the bills', the expenses' with their drawers.
  */
-export const EXPENSE_VIEWS = ['review', 'bills', 'receipts', 'needs'] as const;
+export const EXPENSE_VIEWS = ['review', 'bills', 'receipts', 'needs', 'clear'] as const;
 export type ExpenseView = (typeof EXPENSE_VIEWS)[number];
 export const EXPENSE_LAYOUTS = ['grid'] as const;
 

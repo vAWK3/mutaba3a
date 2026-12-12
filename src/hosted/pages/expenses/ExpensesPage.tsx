@@ -3,6 +3,7 @@ import { NeedsReceiptPage } from '../statements/NeedsReceiptPage';
 import { BillsPage } from '../views/BillsList';
 import { ExpensesList } from '../views/ExpensesList';
 import { ReceiptsGallery } from '../views/ReceiptsGallery';
+import { ToClearPage } from './ToClearPage';
 import { useExpenseViewFacts } from './useExpenseViewFacts';
 import { expenseViewShown } from './expensesViews';
 import { useExpenseViewOpened } from '../../analytics/expenseViewOpened';
@@ -35,6 +36,7 @@ export function ExpensesPage({ search, setSearch }: ExpensesPageProps) {
     return <ReceiptsGallery active={view} search={rest as ReceiptsPageSearch} setSearch={keep} />;
   }
   if (view === 'bills') return <BillsPage search={rest as BillsPageSearch} setSearch={keep} />;
+  if (view === 'clear') return <ToClearPage />;
   if (view === 'needs') return <NeedsReceiptPage search={rest as NeedsPageSearch} setSearch={keep} />;
   return <ExpensesList filters={rest as ExpensesPageSearch} setFilters={keep} />;
 }

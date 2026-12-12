@@ -27,7 +27,7 @@ import { MemoryStepUp } from './memory-step-up.js';
 import { brandPackChanges } from '../issuing/malafat-brand.js';
 import type { BrandPackRecord, BrandPackRepository } from './ports.js';
 import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierCreditRecord, SupplierCreditRepository, SupplierCreditTarget, SupplierCreditView } from './ports.js';
-import { creditLeft, creditStatusFor, sameVendorName, validateApplication, type ApplicationTarget } from '../supplier-credits/state.js';
+import { creditLeft, creditStatusFor, leavesReview, sameVendorName, validateApplication, type ApplicationTarget } from '../supplier-credits/state.js';
 import { MemoryTaxIdentities } from './memory-tax-identities.js';
 import { MemoryClientRecords } from './memory-client-records.js';
 import { FINAL_REJECTION_PREFIX, keyDigestOf } from '../email/key-digest.js';
@@ -5984,6 +5984,12 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly supplierCreditMap = new Map<string, SupplierCreditRecord>();
   private readonly supplierCreditAppMap = new Map<string, SupplierCreditApplicationRecord>();
 
+  /** MUT-1826: a credit's receipt still in To review is filed by it (the filing CHECK allows FILED with only the credit). */
+  private fileCreditReceipt(creditId: string): void {
+    const receipt = [...this.expReceipts.values()].find((r) => r.supplierCreditId === creditId);
+    if (receipt && receipt.filingStatus !== 'FILED') Object.assign(receipt, { filingStatus: 'FILED', version: receipt.version + 1 });
+  }
+
   private supplierCreditView(credit: SupplierCreditRecord): SupplierCreditView {
     const applications = [...this.supplierCreditAppMap.values()]
       .filter((a) => a.creditId === credit.id)
@@ -6072,7 +6078,8 @@ export class MemoryLedgerStore implements LedgerStore {
       }
       this.supplierCreditMap.set(credit.id, credit);
       // The credit note is the credit's document: a To-review one is filed by it; one already on an expense keeps it.
-      Object.assign(receipt, { supplierCreditId: credit.id, filingStatus: 'FILED', version: receipt.version + 1 });
+      // MUT-1826: applied in part, it stays in To review (a filed one stays filed) until the rest is applied or kept.
+      Object.assign(receipt, { supplierCreditId: credit.id, ...(leavesReview(credit.amountMinor, input.apply?.amountMinor ?? null) ? { filingStatus: 'FILED' } : {}), version: receipt.version + 1 });
       if (input.apply) this.writeCreditApplication(credit, input.apply.target, input.apply.amountMinor, input.createdByUserId, at);
       const view = this.supplierCreditView(credit);
       await this.appendAudit(audit(view));
@@ -6107,9 +6114,19 @@ export class MemoryLedgerStore implements LedgerStore {
       // A credit on an expense lowers spend on the credit's date (MUT-1810): that month must be open. A bill's never does.
       if (target.kind === 'expense') this.assertOpenMonths(organizationId, [credit.issueDate]);
       const application = this.writeCreditApplication(credit, target, amountMinor, userId, at);
+      // MUT-1826: the last of it applied files the credit note that was waiting in To review.
+      if (credit.status === 'APPLIED') this.fileCreditReceipt(credit.id);
       const view = this.supplierCreditView(credit);
       await this.appendAudit(audit(view, { ...application }));
       return { kind: 'applied', view, application: { ...application } };
+    },
+    keep: async (organizationId, creditId, _at, audit) => {
+      const credit = this.supplierCreditMap.get(creditId);
+      if (!credit || credit.organizationId !== organizationId) return null;
+      this.fileCreditReceipt(credit.id);
+      const view = this.supplierCreditView(credit);
+      await this.appendAudit(audit(view));
+      return view;
     },
     reverseApplication: async (organizationId, creditId, applicationId, userId, at, audit) => {
       const credit = this.supplierCreditMap.get(creditId);

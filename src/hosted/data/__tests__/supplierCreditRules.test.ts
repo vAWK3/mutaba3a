@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError, type SupplierCreditSuggestion } from '../../api/client';
-import { ageBucket, applyAmountError, applyCap, createCreditBody, creditMatchOf, creditReadOf, creditRefusal, namesBill, preselectedKey, suggestionKey, visibleSuggestions } from '../supplierCreditRules';
+import { ageBucket, applyAmountError, applyCap, createCreditBody, creditMatchOf, creditReadOf, creditRefusal, missingOf, namesBill, openBillsOf, overridesOf, preselectedKey, suggestionKey, visibleSuggestions } from '../supplierCreditRules';
+import { bill } from '../../pages/__tests__/billFixtures';
 
 /** MUT-1809: the pure rules behind applying a supplier credit note. */
 
@@ -113,5 +114,44 @@ describe('ageBucket', () => {
     expect(ageBucket('2026-12-10T08:00:00Z', now)).toBe('this_week');
     expect(ageBucket('2026-12-01T00:00:00Z', now)).toBe('this_month');
     expect(ageBucket('2026-10-01T00:00:00Z', now)).toBe('older');
+  });
+});
+
+/** MUT-1826: what the drawer asks first, and the supplier's other bills. */
+describe('asking for what the read lacks', () => {
+  const whole = { vendor: 'Bezeq', vendorId: null, currency: 'ILS' as const, amount: '234.00', issueDate: '2026-12-01', reference: null, referencedNumber: null };
+
+  it('names the missing parts, in the order the drawer asks them', () => {
+    expect(missingOf(whole)).toEqual([]);
+    expect(missingOf({ ...whole, vendor: ' ', currency: null, amount: null, issueDate: null })).toEqual(['vendor', 'amount', 'currency', 'issueDate']);
+    expect(missingOf({ ...whole, amount: '0.00' })).toEqual(['amount']);
+    expect(missingOf({ ...whole, currency: null })).toEqual(['currency']);
+  });
+
+  it('turns the answers into overrides only once every asked part is usable', () => {
+    const read = { ...whole, vendor: null, currency: null };
+    const asked = missingOf(read);
+    expect(asked).toEqual(['vendor', 'currency']);
+    expect(overridesOf(asked, { vendor: 'Bezeq' }, read)).toBeNull();
+    expect(overridesOf(asked, { vendor: ' Bezeq ', currency: 'USD' }, read)).toEqual({ vendor: 'Bezeq', currency: 'USD' });
+    expect(overridesOf([], {}, read)).toBeNull();
+    const amount = { ...whole, amount: null, currency: null };
+    expect(overridesOf(missingOf(amount), { amount: '12,5', currency: 'ILS' }, amount)).toBeNull();
+    expect(overridesOf(missingOf(amount), { amount: '12.5', currency: 'ILS' }, amount)).toEqual({ currency: 'ILS', amount: '12.50' });
+    const day = { ...whole, issueDate: null };
+    expect(overridesOf(['issueDate'], { issueDate: '2026-13' }, day)).toBeNull();
+    expect(overridesOf(['issueDate'], { issueDate: '2026-12-02' }, day)).toEqual({ issueDate: '2026-12-02' });
+  });
+});
+
+describe('the supplier’s other open bills', () => {
+  const mine = bill({ id: 'b1', vendorId: 'v1', vendor: 'Bezeq' });
+  it('keeps this supplier’s open bills in the credit’s currency that are not already suggested', () => {
+    const all = [mine, bill({ id: 'b2', vendorId: 'v1', vendor: 'Bezeq' }), bill({ id: 'b3', vendorId: 'v2', vendor: 'Partner' }), bill({ id: 'b4', vendorId: 'v1', vendor: 'Bezeq', currency: 'USD' }), bill({ id: 'b5', vendorId: 'v1', vendor: 'Bezeq', status: 'SETTLED', outstanding: '0.00' })];
+    expect(openBillsOf(all, { vendorId: 'v1', vendor: 'Bezeq' }, 'ILS', ['b2']).map((b) => b.id)).toEqual(['b1']);
+  });
+
+  it('matches by name when the supplier was just typed (no vendor id yet)', () => {
+    expect(openBillsOf([mine, bill({ id: 'b3', vendorId: 'v2', vendor: 'Partner' })], { vendorId: null, vendor: ' bezeq ' }, 'ILS', []).map((b) => b.id)).toEqual(['b1']);
   });
 });

@@ -988,3 +988,36 @@ describe('AI reading in the review (MUT-1011)', () => {
   });
 });
 
+
+describe('a date the reader did not read (MUT-1792 AC5)', () => {
+  const noDate = { readerVersion: 'server-ocr-1', totalMinor: { value: '12000', source: 'pdf-text' as const, confidence: 0.9 }, currency: { value: 'ILS', source: 'pdf-text' as const, confidence: 0.9 }, vendorName: { value: 'Cellopark', source: 'pdf-text' as const, confidence: 0.9 } };
+  const unread = () => document.querySelector('[data-hint-for="date"][data-unread="true"]');
+
+  it('says the date is unread, and does not mark the date as filled from the receipt', async () => {
+    portal(`${BASE}/${R1}`, { receipts: [receipt(R1, { reading: 'done', suggested: noDate })] });
+    await screen.findByLabelText(/Amount/);
+    expect(unread()).toHaveTextContent('Date not read');
+    expect(screen.getByLabelText(/^Date/)).not.toHaveAttribute('data-suggested');
+  });
+
+  it('a date that was read says nothing of the kind', async () => {
+    portal(`${BASE}/${R1}`, { receipts: [receipt(R1, { reading: 'done', suggested })] });
+    await screen.findByLabelText(/Amount/);
+    expect(unread()).toBeNull();
+    expect(document.querySelector('[data-hint-for="date"]')).toHaveTextContent('From the receipt');
+  });
+
+  it('nothing while the server is still reading, nor for a receipt that was never read (local mode)', async () => {
+    portal(`${BASE}/${R1}`, { receipts: [receipt(R1, { reading: 'pending', suggested: noDate })] });
+    await screen.findByLabelText(/Amount/);
+    expect(unread()).toBeNull();
+  });
+
+  it('goes once the person sets the date', async () => {
+    portal(`${BASE}/${R1}`, { receipts: [receipt(R1, { reading: 'done', suggested: noDate })] });
+    const date = await screen.findByLabelText(/^Date/);
+    expect(unread()).not.toBeNull();
+    fireEvent.change(date, { target: { value: '2026-01-25' } });
+    await waitFor(() => expect(unread()).toBeNull());
+  });
+});

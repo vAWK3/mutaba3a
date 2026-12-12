@@ -3,7 +3,7 @@ import { test, expect, type Step } from '../../support/qa';
 import { OFFICE_A, OFFICE_B, customer, office, type StubProfile } from '../../support/portal';
 import { switchLanguage } from '../../support/you';
 import { stubBill } from '../../support/billsApi';
-import { CREDIT_BILL, CREDIT_PARTY, PROFILE as REVIEW_PROFILE, REVIEW, ReviewApi } from '../../support/reviewApi';
+import { CREDIT_BILL, CREDIT_PARTY, OTHER_BILL, PROFILE as REVIEW_PROFILE, REVIEW, ReviewApi } from '../../support/reviewApi';
 import { FakeApi, STORAGE, apiError, category, ceilingOf, daysAfter, expense, libraryReceipt, project, todayInJerusalem } from '../../support/portalApi';
 
 /**
@@ -1254,5 +1254,49 @@ test('A credit note kept on the supplier is applied later from the supplier\'s b
     const drawer = page.getByRole('dialog', { name: CREDIT_PARTY });
     await expect(drawer.getByRole('group', { name: 'Amounts' })).toContainText('₪936.00');
     await expect(drawer.getByText('Credit note CN-1043')).toBeVisible();
+  });
+});
+
+/** MUT-1826 (MUT-1809 follow-up, pick A): part applied stays in To review, "Other bill…", and the supplier asked first. */
+test('A credit note applied in part stays in To review with what is left; the rest goes to another bill', { tag: '@portal.expenses.credit-note-partial-apply' }, async ({ page, step }) => {
+  const api = new ReviewApi({ credits: true, otherBill: true });
+  await step('Open the credit note and apply part of it to the bill it names', async () => {
+    await api.open(page, REVIEW);
+    await page.getByRole('button', { name: new RegExp(CREDIT_PARTY) }).click();
+    await expect(creditDrawer(page).getByRole('radio', { name: /Bill INV-4471/ })).toBeChecked();
+    await creditDrawer(page).getByLabel('Amount').fill('100');
+    await creditDrawer(page).getByRole('button', { name: 'Apply ₪100.00' }).click();
+    await expect.poll(() => api.calls('POST', /\/v1\/supplier-credits$/).length).toBe(1);
+    await expect(page.getByText('Applied to bill INV-4471')).toBeVisible();
+  });
+  await step('The credit note stays, saying what is left', async () => {
+    await expect(creditDrawer(page)).toBeVisible();
+    await expect(creditDrawer(page).getByText('Credit left ₪134.00')).toBeVisible();
+  });
+  await step('Pick another bill of the supplier and apply the rest through the same credit', async () => {
+    await creditDrawer(page).getByRole('combobox', { name: 'Other bill…' }).selectOption(`bill:${OTHER_BILL}`);
+    await expect(creditDrawer(page).getByRole('radio', { name: /Bill INV-5000/ })).toBeChecked();
+    await creditDrawer(page).getByRole('button', { name: 'Apply ₪134.00' }).click();
+    await expect.poll(() => api.calls('POST', /\/applications$/).length).toBe(1);
+    expect(api.calls('POST', /\/applications$/)[0]?.body).toMatchObject({ billId: OTHER_BILL, amount: '134.00' });
+  });
+  await step('The credit note has left To review', async () => {
+    await expect(page.getByRole('button', { name: new RegExp(CREDIT_PARTY) })).toHaveCount(0);
+  });
+});
+
+test('A credit note whose read lacks the supplier asks for it first', { tag: '@portal.expenses.credit-note-ask-supplier' }, async ({ page, step }) => {
+  const api = new ReviewApi({ credits: true, askSupplier: true });
+  await step('Open the credit note: it asks for the supplier and offers no bill yet', async () => {
+    await api.open(page, REVIEW);
+    await page.getByRole('button', { name: new RegExp(CREDIT_PARTY) }).click();
+    await expect(page.getByLabel('Vendor')).toBeVisible();
+    await expect(page.getByRole('radiogroup')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Keep as credit' })).toBeDisabled();
+  });
+  await step('Type the supplier: its bills are listed', async () => {
+    await page.getByLabel('Vendor').fill(CREDIT_PARTY);
+    await expect(page.getByRole('radio', { name: /Bill INV-4471/ })).toBeChecked();
+    await expect(page.getByRole('button', { name: 'Keep as credit' })).toBeEnabled();
   });
 });

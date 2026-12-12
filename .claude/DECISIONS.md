@@ -10018,6 +10018,7 @@ The book reuses the income drawers through a synthetic `HostedProfile` (`clientB
 6. **Suggestions, never auto.** `supplier-credits/suggest.ts`: the expense it is filed on; then the bill or expense whose number (digits) is the one the note names; then the vendor's open bills, then its expenses, dated in the 180 days up to the credit with left ≥ the credit, nearest amount first; at most five.
 7. **VAT seam.** `supplier-credits/vat-effect.ts` returns NONE; the VAT summary calls it and adds nothing until MUT-1811 (D2, pending the accountant). Net and VAT as read are stored on the credit.
 8. **Switch.** `SUPPLIER_CREDITS` (env, off by default): `/v1/supplier-credits*` answer 404 before authentication, detail fields `credits`/`creditLeft` are absent, `/v1/me` names `supplier_credits` when on. Session only, business profiles only, the bills domain and roles (store guard `bills`; an expense's credits read under `expenses`). Hosted only, like bills: not in signed-out local mode and not in the records file.
+9. **Applied in part stays in To review (MUT-1826, Basel's pick A, ux.md F3.5).** A credit note leaves To review when it is kept (nothing applied) or all of it is applied; one applied in part keeps `filingStatus` TO_REVIEW with `supplierCreditId` set (the CHECK of item 5 already allows it) and its row shows what is left (`creditLeft`). The next application goes through its credit (`POST …/applications`, If-Match); the application that takes the last of it files the receipt; `POST …/keep` files it with the rest left on the supplier. Suggest for such a receipt speaks for the credit.
 
 ## ADR-530: A cheque that arrives by email is filed by direction as a `ChequeIntake`, never as an expense receipt; nothing is recorded before the person confirms (MUT-1483), 2026-12-12
 
@@ -10041,3 +10042,24 @@ The book reuses the income drawers through a synthetic `HostedProfile` (`clientB
 7. **Catalog 1.10.0:** `push.receipts_ready` (service), `push.accountant_accepted`, `push.receipts_asked`, `push.period_ready` (accountant); the phone's copy is re-synced.
 
 **Consequences:** API 1.404.0-mut617 (additive: one response field). No migration, no new env or scheduler job. The four events are on whenever `FCM_PROJECT_ID` is set, like every push. The device-token line in the privacy policy is a Basel approval item (design brief).
+
+## ADR-532: Messages is in every phone bar; an accountant's bar has Clients; Customers and Income move into More (MUT-1819, epic MUT-1403; overrides ADR-487 point 5 and the 2026-12-11 "Client books lives in More" decision of MUT-1660), 2026-12-12
+Number: renumber at merge if another branch took 532. Wireframe https://claude.ai/artifact/JQcu5vEdELCqoBMDxp7b2E (MUT-1817), approved by Basel 2026-12-12 (Jira MUT-1819 comments 17504 to 17506, MUT-1817 comment 17503). Brief `.claude/designs/mut-1819-messages-bar.md` in the Flutter repo.
+
+**Context:** a client or an accountant who wants to start a chat had to find it in More (the accountant's inbox was not on the phone at all). Either side may start one, so the entry belongs in the bar for everyone.
+
+**Decision (phone only; no API change):**
+1. **Messages is the fourth slot of every bar**, with an unread badge. The keypad stays dead centre; the side with fewer items hands its spare share to the item next to the keypad's far edge (`barWeightsFor`).
+   - Business and firm: Income · Expenses · keypad · Messages · More.
+   - Personal: Income · Expenses · keypad · Messages · More; Income still hidden when the profile takes no Received.
+   - Firm submitter: Expenses · keypad · Messages · More.
+   - Accountant (has client books): Clients · Expenses · keypad · Messages · More. A person who is both gets this bar.
+2. **Overrides.** ADR-487 point 5 ("Business and firm: Income · Expenses · keypad · Customers · More") is replaced by point 1 above: Customers leaves the bar and is a row of More on a business or firm profile (not a submitter's). The 2026-12-11 decision (MUT-1660, `you-area/ux.md`: Client books is the first row of More for people with client books) is replaced: Client books is the accountant bar's first item and leaves More; Income, which the accountant bar drops, is a row of More wherever the regular bar would have shown it. **Why:** Basel, 2026-12-12: Messages is always reachable, and an accountant's daily places are Clients, Expenses and Messages. **Date:** 2026-12-12.
+3. **The page.** An accountant sees the inbox of all clients (filters All, Unread, Waiting for client, from `lastFrom`; a segmented control Conversations · Scheduled · Sent, the last two read-only from `GET /v1/clients/messages?state=`; sending and Templates stay on the web). Everyone else sees "From your accountant" for the page's own profile (the ADR-487 chip, `page_profile_switched.page = messages`): one row per accountant with an "Access ended" chip, the accountants they can still start a chat with, and the existing empty line with none. Where `accountant_threads` is off the page shows the MUT-985 one-way list instead.
+4. **The badge.** An accountant: unread conversations in the inbox. Everyone else: the sum of `/v1/me.accountantUnread` across all profiles (as Expenses counts To review across profiles, ADR-487 point 4); each profile's own count stays on its chip row.
+5. **A push tap opens the thread inside Messages**: Back from it lands on the Messages page, not on Capture.
+6. **Events (contract 2.126.0):** `nav_bar_opened.destination` gains `clients`, `messages` (`customers` stays for older apps); `more_item_opened.item` gains `customers`, `income`; `page_profile_switched.page` gains `messages`.
+
+**Alternatives rejected:** Messages only for people with an accountant (Basel: either side may start a chat); keeping Customers in the bar and dropping Income (Income is the first thing a business checks).
+
+**Consequences:** the phone's QA flows that tap the Customers bar item or Client books in More move to More and the new keys within MUT-1819. The portal's desk pill (MUT-1818) is its own ticket.

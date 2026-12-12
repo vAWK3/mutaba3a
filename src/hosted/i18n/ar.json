@@ -723,7 +723,8 @@
         "account": "الحساب",
         "maturityOn": "تاريخ الاستحقاق",
         "amount": "المبلغ",
-        "drawerName": "الساحب"
+        "drawerName": "الساحب",
+        "payeeName": "المستفيد"
       },
       "errors": {
         "number": "رقم الشيك من 1 إلى 10 أرقام",
@@ -738,6 +739,8 @@
         "fileType": "صورة الشيك بصيغة JPEG أو PNG",
         "fileTooLarge": "صورة الشيك لا تزيد على 10 ميغابايت",
         "periodClosed": "هذا الشهر مغلق",
+        "sumMismatch": "مجموع الشيكات لا يساوي المبلغ",
+        "exists": "هذه الدفعة عليها شيك",
         "changed": "تغيّر الشيك · أعد التحميل",
         "owedPaid": "سُدّد هذا المبلغ منذ ذلك الحين",
         "network": "تعذّر الوصول إلى الخادم",
@@ -745,6 +748,18 @@
       },
       "toClear": "بانتظار الصرف",
       "toClearCount": "بانتظار الصرف · {count}",
+      "from": "من {account}",
+      "newAccount": "حساب جديد · {account}",
+      "amountDiffers": "الشيك مكتوب بـ {amount}",
+      "useAmount": "اعتمد {amount}",
+      "payeeDiffers": "المستفيد على الشيك: {name}",
+      "notCheque": "يبدو إيصالاً",
+      "useAsReceipt": "استعمله كإيصال",
+      "dueOn": "يُصرف {date}",
+      "postDated": "مؤجَّل",
+      "returnedTag": "شيك راجع · {date}",
+      "addDetails": "أضف تفاصيل الشيك",
+      "saveDetails": "حفظ",
       "empty": "لا شيكات بانتظار الصرف.",
       "group": {
         "due": "مستحقة · متأخرة",
@@ -777,7 +792,8 @@
         "deposit": "أُودع الشيك {number}",
         "clear": "صُرف الشيك",
         "bounce": "رجع الشيك · {amount} مستحق من جديد",
-        "return": "رجع الشيك · الفاتورة مفتوحة من جديد"
+        "return": "رجع الشيك · الفاتورة مفتوحة من جديد · {amount}",
+        "returnExpense": "رجع الشيك · صار فاتورة · تستحق {date}"
       },
       "saved": {
         "bundle": {
@@ -1014,7 +1030,8 @@
         "review": "للمراجعة",
         "bills": "فواتير",
         "receipts": "إيصالات",
-        "needs": "ينقصها إيصال"
+        "needs": "ينقصها إيصال",
+        "clear": "بانتظار الصرف"
       },
       "layout": {
         "label": "العرض",
@@ -1861,6 +1878,7 @@
         "filedTitle": "إيصال مُدرج",
         "fromReceipt": "من الإيصال",
         "fromReceiptUnsure": "من الإيصال — تحقّق منه",
+        "dateNotRead": "لم يُقرأ التاريخ",
         "receiptSays": "يقول الإيصال {currency} {amount}. اختر عملته.",
         "receiptSaysCurrency": "يقول الإيصال {currency}. اختر عملته.",
         "pickCurrency": "اختر عملة هذا الإيصال",
@@ -6229,6 +6247,8 @@
       "applyPlain": "خصم",
       "keep": "يبقى رصيدًا لصالحك",
       "noBill": "لا فاتورة مفتوحة من {s}",
+      "otherBill": "فاتورة أخرى…",
+      "date": "التاريخ",
       "max": "لا أكثر من {amount}",
       "applied": "خُصم من الفاتورة {n}",
       "appliedPlain": "تم الخصم",

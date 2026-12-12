@@ -40,6 +40,7 @@ async function setup(supplierCredits = true) {
     receiptUploadLimiter: new SlidingWindowRateLimiter(1_000),
     receiptsLibrary: true,
     supplierCredits,
+    reviewInbox: true,
     sessions: { pepper: 'session-pepper-with-at-least-32-chars!!', idleMinutes: 60 * 24 * 400, absoluteHours: 24 * 400, secureCookie: true, trustedProxyHops: 1 },
   });
   const email = `credits${++seq}@studio.ps`;
@@ -122,6 +123,40 @@ describe('MUT-1800: suggest, make and apply', () => {
     expect(await store.expenseReceipts.getById(business, receiptId)).toMatchObject({ filingStatus: 'FILED', supplierCreditId: credit.id });
     const audit = (await store.audit.list(business, {}, { limit: 50, cursor: null })).items.filter((e) => e.entityType === 'supplier_credit').map((e) => e.action).sort();
     expect(audit).toEqual(['supplier_credit.applied', 'supplier_credit.created']);
+  });
+
+  it('MUT-1826: applied in part, the credit note stays in To review showing what is left; the rest applies through its credit, or Keep files it', async () => {
+    const { store, business, get, as, app, addBill, creditNote, make, apply, bill } = await setup();
+    const small = await addBill({ amount: '50.00', reference: null });
+    const rest = await addBill({ amount: '200.00', reference: null });
+    const receiptId = await creditNote();
+    const credit = await read(await make(receiptId, { apply: { billId: small.id, amount: '50.00' } }));
+    expect(credit).toMatchObject({ applied: '50.00', left: '67.00', status: 'OPEN' });
+    expect(await store.expenseReceipts.getById(business, receiptId)).toMatchObject({ filingStatus: 'TO_REVIEW', supplierCreditId: credit.id });
+    const row = (await read(await get('/v1/review'))).items.find((i: Loose) => i.opens.id === receiptId);
+    expect(row).toMatchObject({ kind: 'CREDIT_NOTE', creditLeft: { amountMinor: '6700', currency: 'ILS' } });
+    // The suggestions now speak for the credit: what is left, and the version its next application needs.
+    const suggest = await read(await get(`/v1/supplier-credits/suggest?receiptId=${receiptId}`));
+    expect(suggest).toMatchObject({ creditId: credit.id, creditVersion: credit.version, read: { amount: '67.00', vendor: 'Ramallah Print House' } });
+    expect(suggest.suggestions.map((x: Loose) => x.target.id)).toContain(rest.id);
+    // The second part goes through the credit; the last of it files the note and the row leaves To review.
+    const second = await apply(credit, { billId: rest.id, amount: '67.00' });
+    expect(second.status).toBe(201);
+    expect(await read(second)).toMatchObject({ left: '0.00', status: 'APPLIED' });
+    expect((await read(await get('/v1/review'))).items.some((i: Loose) => i.opens.id === receiptId)).toBe(false);
+    expect(await bill(rest.id)).toMatchObject({ credited: '67.00', outstanding: '133.00' });
+
+    // Keep on another credit applied in part files it (twice is harmless; an unknown credit is 404).
+    const other = await creditNote();
+    const partial = await read(await make(other, { apply: { billId: rest.id, amount: '10.00' } }));
+    const kept = await app.request(`/v1/supplier-credits/${partial.id}/keep`, { method: 'POST', headers: as });
+    expect(kept.status).toBe(200);
+    expect(await read(kept)).toMatchObject({ left: '107.00', status: 'OPEN' });
+    expect(await store.expenseReceipts.getById(business, other)).toMatchObject({ filingStatus: 'FILED' });
+    expect((await app.request(`/v1/supplier-credits/${partial.id}/keep`, { method: 'POST', headers: as })).status).toBe(200);
+    expect((await app.request('/v1/supplier-credits/00000000-0000-4000-8000-000000000000/keep', { method: 'POST', headers: as })).status).toBe(404);
+    const audit = (await store.audit.list(business, {}, { limit: 80, cursor: null })).items.filter((e) => e.action === 'supplier_credit.kept');
+    expect(audit.length).toBe(2);
   });
 
   it('kept open on the supplier, then applied to a later bill (If-Match); over the left, another currency, a stale version are refused', async () => {

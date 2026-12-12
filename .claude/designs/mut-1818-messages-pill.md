@@ -17,7 +17,7 @@ The accountant's conversations are a tab inside Client books, marked by a dot on
 | A6 | `?view=messages…` URLs keep working (same address) | existing specs/tests that use them pass unchanged |
 | A7 | Shown only where the Messages tab is shown today: accountant role and `ACCOUNTANT_MESSAGES` on | pill test (flag off, non-accountant) |
 | A8 | Arabic, English, Hebrew, RTL; no new strings | all labels reuse `hosted.msg.*`, `hosted.clientBooks.*` |
-| A9 | Analytics ships with the ticket | `accountant_messages_pill_tapped` in events.json (contract 2.126.0) |
+| A9 | Analytics ships with the ticket | `accountant_messages_pill_tapped` in events.json (contract 2.128.0) |
 | A10 | Release-QA scenario with a passing spec | `qa/features/portal/accountant-messages.yaml` + spec |
 
 Scope out (as the ticket): the client side of messages, the thread, the send flow.
@@ -54,7 +54,7 @@ Cost: no new request (the inbox and the scheduled list were already fetched on t
 
 ## 5. Analytics
 
-`accountant_messages_pill_tapped` (portal): the accountant tapped Messages in the desk's pill. `unread` (boolean): there was an unread conversation. Never a count, a name or a client. Contract 2.125.0 → 2.126.0. The phone session (MUT-1819) adds its own emitter or event on rebase.
+`accountant_messages_pill_tapped` (portal): the accountant tapped Messages in the desk's pill. `unread` (boolean): there was an unread conversation. Never a count, a name or a client. Contract 2.127.0 → 2.128.0 (2.126.0 is MUT-1819's, 2.127.0 MUT-1826's). The phone session (MUT-1819) adds its own emitter or event on rebase.
 
 ## 6. QA scenarios (release-QA, `portal`)
 
