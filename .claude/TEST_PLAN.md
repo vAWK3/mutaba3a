@@ -6368,6 +6368,10 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - Updated: route-security (new owner route, delegated by its path's profile), store-guard (`officeEntries` classified; `note` operator-only), client-rows (`canWrite`), analytics-taxonomy (2.109.0 + 2.111.0 pins, funnel events).
 - Not covered: Prisma `office_entries` contract test against Postgres (CI test:db), createdBy on payments/receivables detail.
 
+## MUT-1730 — Bill clients in the portal (2026-12-12)
+- Unit: `feesRules.test.ts` (form, bodies, refusals, customer matching, months). Integration: `Fees.test.tsx` (table per-currency owed, unlinked chip, tab hidden on 404, fee PUT body, VAT-rate and covered-start banners, Save disabled while unlinked, link/unlink, one-off charge, desk owed column, Client book › on the customer page).
+- QA: `portal.client-books.customer-link`, `portal.client-books.client-fees` (spec in `qa/specs/portal/client-books.spec.ts`).
+
 ## MUT-1727 — client fees and charges on the office's books (2026-12-11)
 - `server/src/__tests__/routes-client-fees.test.ts` (8): flags off → 404; a monthly fee posts each due month once to the linked customer, the same fee again and reads change nothing (events counted); every two months and yearly across the year boundary; a new amount refused for a covered month (START_MONTH_COVERED {from}) and owed from the next with earlier months unchanged; null stops the fee and posted months stay; 422 CLIENT_NOT_LINKED and 404 for a client the person does not open; a one-off charge is owed and billing lists fee, next billing and owed; no office → 404.
 - `server/src/retainers/__tests__/schedule.test.ts`: interval 2 across a year boundary, yearly on its billing day, cancellation with an interval, only 1/2/12 valid.

@@ -91,6 +91,12 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
         <>
           <PageHeader help="customer" title={client.name} back={{ to: `/p/${profile.id}/clients`, label: t('hosted.client.back') }}>
             <span className="hp-page-header-actions">
+              {/* MUT-1730 (design §17.2): the office's customer opens the client's book. */}
+              {client.clientBook && (
+                <Link to="/client-books/$profileId" params={{ profileId: client.clientBook.profileId }} className="btn btn-secondary btn-sm" data-testid="client-book-link">
+                  {t('hosted.client.clientBook')} ›
+                </Link>
+              )}
               {recordPayment}
               {addButton(true)}
             </span>

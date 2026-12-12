@@ -106,6 +106,9 @@ export interface StubClient {
   idNumber?: string;
   /** MUT-799: a firm client's payables as GET /v1/summaries/payables answers; absent = 409 (not a firm). */
   payables?: { currency: string; outstanding: string; overdue: string }[];
+  /** MUT-1730 (ACCOUNTANT_OFFICE on): the office customer this client is billed as and what it owes the office, as the desk row carries them. */
+  customerId?: string | null;
+  officeOwed?: { currency: string; balance: string }[] | null;
 }
 
 export const RANA: StubClient = { profileId: STUDIO, name: 'Studio', ownerName: 'Rana Haddad', status: 'active', entriesThisMonth: 23, lastActivityAt: ago(0), ownerEmail: 'rana@studio.example', invoicesSince: 4, receiptsSince: 23 };
@@ -306,6 +309,7 @@ export class ClientBooksApi {
       invoicesSince: ended ? null : (c.invoicesSince ?? 0),
       receiptsSince: ended ? null : (c.receiptsSince ?? 0),
       receiptsCantClaim: ended ? null : (c.receiptsCantClaim ?? 0),
+      ...(c.customerId === undefined ? {} : { customerId: c.customerId, officeOwed: c.officeOwed ?? null }),
       ...(c.identity === undefined ? {} : { clientNumber: c.clientNumber ?? null, identity: c.identity === null ? null : { changedByClient: [], ...c.identity } }),
     };
   }

@@ -512,6 +512,7 @@
     },
     "client": {
       "back": "All clients",
+      "clientBook": "Client book",
       "notFound": {
         "title": "This client isn't on this profile"
       },
@@ -5300,6 +5301,53 @@
       "milestone": {
         "scan": "First scan saved",
         "invoice": "First invoice issued"
+      }
+    },
+    "fees": {
+      "title": "Fees",
+      "cols": {
+        "inOffice": "In office books",
+        "fee": "Fee",
+        "next": "Next",
+        "owed": "Owed to the office"
+      },
+      "notLinked": "Not linked",
+      "drawer": {
+        "title": "Fees · {client}"
+      },
+      "link": {
+        "heading": "Customer in office books",
+        "link": "Link",
+        "change": "Change",
+        "unlink": "Unlink",
+        "new": "New customer: {client}",
+        "open": "Open in office books"
+      },
+      "cadence": {
+        "MONTHLY": "Monthly",
+        "BIMONTHLY": "Every 2 months",
+        "YEARLY": "Yearly",
+        "NONE": "None"
+      },
+      "amount": "Amount",
+      "starts": "Starts",
+      "billingDay": "Billing day",
+      "oneOff": {
+        "title": "One-off service",
+        "descr": "Description",
+        "add": "Add",
+        "added": "Added"
+      },
+      "saved": "Saved",
+      "errors": {
+        "vatRateMissing": "Set a VAT rate first",
+        "notLinked": "Link a customer first",
+        "startCovered": "Start from {month}",
+        "customerLinked": "That customer is linked to another client",
+        "amount": "Check the amount",
+        "currency": "Currency doesn't match the fee",
+        "customerGone": "Customer not found",
+        "failed": "Something went wrong"
       }
     },
     "office": {

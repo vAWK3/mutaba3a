@@ -3634,3 +3634,16 @@ div.hp-msg-row-main { cursor: default; }
 .hp-mf-fix { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 44px; }
 .hp-mf-fix-icon { flex: none; }
 @media (max-width: 480px) { .hp-mf-row { grid-template-columns: minmax(0, 1fr); gap: 0; padding-block: var(--space-1); } }
+
+/* MUT-1730: Bill clients. The Fees drawer's sections and the table's «not linked» chip (the one problem state shown). */
+.hp-fee-section { display: grid; gap: var(--space-2); padding-block: var(--space-3); border-block-end: 1px solid var(--border); }
+.hp-fee-heading { margin: 0; font-size: var(--text-label); color: var(--text-secondary); font-weight: 600; }
+.hp-fee-unlinked .hp-fee-heading { color: var(--error); }
+.hp-fee-linked { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin: 0; }
+.hp-fee-actions { display: inline-flex; gap: var(--space-2); }
+.hp-fee-picker { display: grid; gap: var(--space-2); }
+.hp-fee-choices { list-style: none; margin: 0; padding: 0; display: grid; max-block-size: 16rem; overflow-y: auto; }
+.hp-fee-choice { inline-size: 100%; min-block-size: 44px; text-align: start; background: none; border: 0; border-block-end: 1px solid var(--border); padding-inline: var(--space-2); color: inherit; font: inherit; cursor: pointer; }
+.hp-fee-choice:disabled { opacity: 0.5; cursor: default; }
+.hp-fee-unlinked-chip { color: var(--error); font-weight: 600; }
+.hp-fee-owed-line { display: block; }

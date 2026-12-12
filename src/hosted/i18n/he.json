@@ -517,6 +517,7 @@
     },
     "client": {
       "back": "כל הלקוחות",
+      "clientBook": "ספרי הלקוח",
       "notFound": {
         "title": "הלקוח הזה לא נמצא בפרופיל הזה"
       },
@@ -5432,6 +5433,53 @@
       "milestone": {
         "scan": "הסריקה הראשונה נשמרה",
         "invoice": "החשבונית הראשונה הופקה"
+      }
+    },
+    "fees": {
+      "title": "שכר טרחה",
+      "cols": {
+        "inOffice": "בספרי המשרד",
+        "fee": "שכר טרחה",
+        "next": "החיוב הבא",
+        "owed": "חוב למשרד"
+      },
+      "notLinked": "לא מקושר",
+      "drawer": {
+        "title": "שכר טרחה · {client}"
+      },
+      "link": {
+        "heading": "כרטיס בספרי המשרד",
+        "link": "קישור",
+        "change": "החלפה",
+        "unlink": "ביטול הקישור",
+        "new": "כרטיס חדש: {client}",
+        "open": "פתיחה בספרי המשרד"
+      },
+      "cadence": {
+        "MONTHLY": "חודשי",
+        "BIMONTHLY": "דו-חודשי",
+        "YEARLY": "שנתי",
+        "NONE": "ללא"
+      },
+      "amount": "סכום",
+      "starts": "החל מ-",
+      "billingDay": "יום החיוב",
+      "oneOff": {
+        "title": "שירות חד-פעמי",
+        "descr": "תיאור",
+        "add": "הוספה",
+        "added": "נוסף"
+      },
+      "saved": "נשמר",
+      "errors": {
+        "vatRateMissing": "יש להגדיר שיעור מע״מ תחילה",
+        "notLinked": "יש לקשר כרטיס תחילה",
+        "startCovered": "התחלה מ-{month}",
+        "customerLinked": "הכרטיס מקושר ללקוח אחר",
+        "amount": "יש לבדוק את הסכום",
+        "currency": "המטבע אינו תואם לשכר הטרחה",
+        "customerGone": "הכרטיס לא נמצא",
+        "failed": "אירעה שגיאה"
       }
     },
     "office": {

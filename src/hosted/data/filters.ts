@@ -646,7 +646,9 @@ export interface DeskSearch {
   /** MUT-762: a client's contact drawer (the client's profile id): email, phone, the accountant's phone note. */
   contact?: string;
   /** MUT-583: the Partner tab (partners only; anyone else sees Clients). */
-  view?: 'partner' | 'messages';
+  view?: 'partner' | 'messages' | 'fees';
+  /** MUT-1730: a client's fee drawer on the Fees tab (the client's profile id). */
+  fee?: string;
   /** MUT-982 (epic MUT-977): the Messages tab's part. */
   tab?: 'conversations' | 'scheduled' | 'sent' | 'templates';
   /** MUT-982: a template's editor: a template id, or `new`. */
@@ -659,7 +661,7 @@ export interface DeskSearch {
 }
 const MESSAGE_TABS = ['conversations', 'scheduled', 'sent', 'templates'] as const;
 export const parseDeskSearch = (raw: Raw): DeskSearch => {
-  const view = raw.view === 'partner' ? ('partner' as const) : raw.view === 'messages' ? ('messages' as const) : undefined;
+  const view = raw.view === 'partner' ? ('partner' as const) : raw.view === 'messages' ? ('messages' as const) : raw.view === 'fees' ? ('fees' as const) : undefined;
   const tab = MESSAGE_TABS.find((key) => key === raw.tab);
   return compact({
     newCustomer: flag(raw.newCustomer),
@@ -668,6 +670,7 @@ export const parseDeskSearch = (raw: Raw): DeskSearch => {
     vat: id(raw.vat),
     contact: id(raw.contact),
     client: id(raw.client),
+    fee: view === 'fees' ? id(raw.fee) : undefined,
     ranges: flag(raw.ranges),
     view,
     tab: view === 'messages' ? tab ?? 'templates' : undefined,
