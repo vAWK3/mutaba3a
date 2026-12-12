@@ -90,6 +90,9 @@ export const TEMPLATE_IDS = [
   'accountant-trial-ended',
   // MUT-1212 (ADR-433): the one notice before the me-west1 move (date and window). Sent by an operator command only.
   'move-notice',
+  // MUT-1852: the one-time mail to every earlier account, sent by an operator command only (never signed in / signed in).
+  'earlier-setup',
+  'earlier-welcome',
   // MUT-1233 (epic MUT-1222): the monthly product-news email, approved per month by an operator; an advertisement (s.30A).
   'product-news',
   // MUT-1410 (epic MUT-1400, ADR-474 d5): the accountant changed the owner's business details (field names only).
@@ -178,6 +181,9 @@ export const RECIPIENT_CAP_EXEMPT: ReadonlySet<MailTemplateId> = new Set<MailTem
   'pilot-end-grace-over',
   // MUT-1212: the operator's move notice, once per person (its idempotency key), never capped away by signup requests.
   'move-notice',
+  // MUT-1852: the operator's one-time mail to earlier accounts, once per person (its idempotency key).
+  'earlier-setup',
+  'earlier-welcome',
   // MUT-1356: only the daily trial-mail run and the first paid invoice's webhook send these, once per subscription and
   // stage (`card-trial:<subscription>:<stage>`); the terms promise them, so a stranger's signup requests can't cap them away.
   'card-trial-7-days',
@@ -329,6 +335,10 @@ export interface TemplateVars {
   'card-trial-charged': CardTrialChargedVars;
   /** MUT-1212 (ADR-433): the move's day (Asia/Jerusalem) and its window, "HH:MM" Israel time. */
   'move-notice': { day: CalendarDay; from: string; to: string };
+  /** MUT-1852: a fresh setup link for an account that never signed in; `validDays` is the link's life. */
+  'earlier-setup': { link: string; validDays: number };
+  /** MUT-1852: the welcome and one feature for an account that signed in; `featureLink` opens its guide, `receipts` (null: not for this person's plan or switch) is the receipts address with the button that opens a new mail to it and the guide's link, `offLink` is the Product news mail-off page. */
+  'earlier-welcome': { featureLink: string; receipts: { address: string; guideLink: string } | null; stores: { ios: string | null; android: string | null }; offLink: string };
   /** MUT-366: a SIGNUP link to /setup. */
   'finish-signup': { link: string; validHours: number };
   /** MUT-366: a signup request for an address that already has an account. */

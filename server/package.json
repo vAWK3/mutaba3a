@@ -46,6 +46,7 @@
     "attachments:rescan": "tsx src/scripts/users.ts attachments-rescan",
     "mail:preview": "./scripts/mail-preview.sh",
     "move:notice": "tsx src/scripts/move-notice.ts",
+    "mail:earlier-accounts": "tsx src/scripts/earlier-accounts-mail.ts",
     "signing:check": "tsx src/scripts/signing-check.ts",
     "email:check": "domain=\"${MAIL_DOMAIN:-$(npm --prefix .. run --silent hosts -- get mailDomain --env \"${MUTABA3A_ENVIRONMENT:-production}\")}\" && MAIL_DOMAIN=\"$domain\" tsx src/scripts/email-check.ts",
     "email-domains:update": "tsx src/scripts/email-domains-update.ts",

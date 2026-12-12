@@ -185,6 +185,9 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'support-call-booked': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   'support-call-reminder': { mood: 'trial', header: 'spot-schedule', chip: 'schedule' },
   // MUT-1212: a window on a day; the existing calendar art only.
+  // MUT-1852: the welcome's look (the doorway and the success chip) for the one-time mail to earlier accounts.
+  'earlier-setup': { mood: 'hello', header: 'onboarding', chip: 'success' },
+  'earlier-welcome': { mood: 'hello', header: 'onboarding', chip: 'success' },
   'move-notice': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-535: a month's summary, so the calendar.
   'monthly-summary': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },

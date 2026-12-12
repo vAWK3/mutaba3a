@@ -3408,6 +3408,25 @@ export class MemoryLedgerStore implements LedgerStore {
       if (agentGrantsRevoked > 0) this.pushEvents(agentGrants?.audit ?? [], at);
       return { revoked, agentGrantsRevoked };
     },
+    setAgentAccess: async ({ userId, on, at, audit, agentGrants }) => {
+      if (!this.people.has(userId)) throw new ForeignKeyViolation('user_feature_grants.userId');
+      const key = `${userId}:agent_access_off`;
+      const existing = this.featureGrants.get(key);
+      const held = existing !== undefined && existing.revokedAt === null;
+      let changed = false;
+      if (on && existing && held) {
+        existing.revokedAt = at;
+        changed = true;
+      } else if (!on && !held) {
+        this.featureGrants.set(key, { userId, feature: 'agent_access_off', grantedBy: 'self', grantedAt: at, revokedAt: null });
+        changed = true;
+      }
+      if (changed) this.pushEvents(audit, at);
+      // The agents go in the same step, even when the flag was already on.
+      const agentGrantsRevoked = on ? 0 : this.revokeOAuthGrantsWhere((g) => g.userId === userId && this.isAgentGrant(g), 'switch_off', at);
+      if (agentGrantsRevoked > 0) this.pushEvents(agentGrants.audit, at);
+      return { changed, agentGrantsRevoked };
+    },
     // Rows whose person is gone stay listed (email ''), so a purge that forgot them shows here (C1).
     holders: async (feature) =>
       [...this.featureGrants.values()]

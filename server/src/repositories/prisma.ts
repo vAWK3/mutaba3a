@@ -2998,6 +2998,25 @@ export class PrismaLedgerStore implements LedgerStore {
           return { revoked: count > 0, agentGrantsRevoked };
         }),
       ),
+    setAgentAccess: (input) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx) => {
+          const { userId, at } = input;
+          const feature = 'agent_access_off';
+          let changed: boolean;
+          if (input.on) {
+            changed = (await tx.userFeatureGrant.updateMany({ where: { userId, feature, revokedAt: null }, data: { revokedAt: at } })).count > 0;
+          } else {
+            const created = await tx.userFeatureGrant.createMany({ data: [{ userId, feature, grantedBy: 'self', grantedAt: at }], skipDuplicates: true });
+            const reopened = created.count > 0 ? { count: 0 } : await tx.userFeatureGrant.updateMany({ where: { userId, feature, revokedAt: { not: null } }, data: { revokedAt: null, grantedAt: at, grantedBy: 'self' } });
+            changed = created.count + reopened.count > 0;
+          }
+          if (changed && input.audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(input.audit, at) });
+          // The agents go in the same transaction, even when the flag was already on (agents only, not Malafat's confidential client).
+          const agentGrantsRevoked = input.on ? 0 : await revokeOAuthGrantsWhereInTx(tx, { userId, client: { kind: { not: 'CONFIDENTIAL' } } }, 'switch_off', at, input.agentGrants.audit);
+          return { changed, agentGrantsRevoked };
+        }),
+      ),
     holders: async (feature) => {
       if (!isFeature(feature)) return [];
       const rows = await this.prisma.userFeatureGrant.findMany({

@@ -1,7 +1,7 @@
 import type { Context, MiddlewareHandler } from 'hono';
 import { closingRefusal, isAccountGone } from '../accounts/closure.js';
 import { ApiError } from '../errors.js';
-import { hasFeature } from '../features.js';
+import { hasAgentAccess } from '../features.js';
 import { agentAuditFor } from '../oauth/audit.js';
 import type { OAuthService } from '../oauth/service.js';
 import type { RateLimiter } from '../rate-limit.js';
@@ -23,6 +23,8 @@ export interface AgentAuthOptions {
   rateLimiter: RateLimiter;
   /** MUT-435 (review D4): per person, across all their connections, so connecting again doesn't multiply the budget. */
   personRateLimiter: RateLimiter;
+  /** MUT-1158 (AGENT_ACCESS_FOR_ALL): no operator grant needed; the person's own switch (`agent_access_off`) still stops it. */
+  agentAccessForAll?: boolean;
 }
 
 function bearerOf(c: Context): string | null {
@@ -75,7 +77,7 @@ export function authenticateAgent(options: AgentAuthOptions): MiddlewareHandler<
       throw challenge('invalid_token');
     }
     if (user.closure) throw closingRefusal(user.closure);
-    if (!(await hasFeature(options.store, user.id, 'agent_access'))) {
+    if (!(await hasAgentAccess(options.store, user.id, options.agentAccessForAll ?? false))) {
       throw new ApiError('FEATURE_NOT_ENABLED', 'Connecting an agent is not turned on for this account', { feature: 'agent_access' });
     }
 

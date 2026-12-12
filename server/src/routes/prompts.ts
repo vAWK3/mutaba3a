@@ -106,7 +106,7 @@ export function promptRoutes(options: { store: LedgerStore; taxEnvironment?: str
       // MUT-1229: under the moments engine the feature ladder picks (first unlocked, not yet used); off, catalog order.
       const [counts, started, me, ladder] = await Promise.all([
         featureCountsOf(store, user.id, now),
-        getStartedFactsOf({ store, userId: user.id, now, invoicingForAll: c.get('invoicingForAll'), taxEnvironment: options.taxEnvironment ?? null }),
+        getStartedFactsOf({ store, userId: user.id, now, invoicingForAll: c.get('invoicingForAll'), agentAccessForAll: c.get('agentAccessForAll'), taxEnvironment: options.taxEnvironment ?? null }),
         store.users.getById(user.id),
         moments.engine ? ladderOf(store, user.id, now, { rungs: settingsLadder(moments), periodReviewedOnPhone }) : undefined,
       ]);

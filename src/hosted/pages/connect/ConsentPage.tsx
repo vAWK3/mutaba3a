@@ -6,6 +6,7 @@ import { useT } from '../../../lib/i18n/core';
 import { api, ApiError, type Schemas } from '../../api/client';
 import { ErrorIcon } from '../../../components/icons/generated';
 import { useIsLocalMode } from '../../session/mode';
+import { settingsPath } from '../../shell/youRoutes';
 import { AuthLayout } from '../auth/AuthLayout';
 import { CheckingSession } from '../auth/BootScreens';
 import { consentNavigation, type ConsentSearch } from './consentSearch';
@@ -136,14 +137,17 @@ function TrustLine({ client }: { client: Schemas['OAuthAuthorizationRequest']['c
 
 function Refused({ data, busy, onBack }: { data: Schemas['OAuthAuthorizationRequest']; busy: boolean; onBack: () => void }) {
   const t = useT();
+  const navigate = useNavigate();
   return (
     <AuthLayout>
       <section className="card hp-signin-card hp-consent" aria-labelledby="consent-refused-title">
-        <h1 id="consent-refused-title">{t('hosted.consent.refused.title')}</h1>
-        <p>{t('hosted.consent.refused.body')}</p>
+        <h1 id="consent-refused-title">{t('hosted.connect.consentOff')}</h1>
         <div className="hp-consent-actions">
-          <Button type="button" disabled={busy} aria-busy={busy} onClick={onBack}>
+          <Button type="button" variant="secondary" disabled={busy} aria-busy={busy} onClick={onBack}>
             {t('hosted.consent.refused.back', { name: data.client.name })}
+          </Button>
+          <Button type="button" onClick={() => void navigate({ to: settingsPath(null, 'security'), search: { connectClaude: true } })}>
+            {t('hosted.connect.openAccount')}
           </Button>
         </div>
       </section>
