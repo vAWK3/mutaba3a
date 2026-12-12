@@ -259,6 +259,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.120.0': 'a68759d7c553e04a8dcfb2786406cb9fa76dcc23906feecc06cd07d34eca0d83',
   // MUT-1356 (epic MUT-466, ADR-528): `serverEvents` documents card_trial_mail_sent (stage, locale).
   '2.121.0': '9fb955d4ef99e1219e5590860caeeab2bb953e9e198ba081f2b2bd5a22d35269',
+  // MUT-1789 (epic MUT-1055): books_check_run gains the phone's outcome (done, failed, offline, timeout).
+  '2.122.0': 'f1793010ea30c45b780f95d605a9fa5e4b86d30c5c47fda0e5def3588bd993c5',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

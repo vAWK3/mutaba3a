@@ -7,7 +7,7 @@ import { RULES, type Rule } from '../books-check/types.js';
 import { booksCheckWindowOf, DEFAULT_BOOKS_CHECK_WINDOW, filterByWindow, type BooksCheckWindow } from '../books-check/window.js';
 import { countsOf } from '../books-check/engine.js';
 import { todayIn } from '../dates.js';
-import { startRun, type BooksCheckRunDeps } from '../books-check/run.js';
+import { newestRunView, startRun, type BooksCheckRunDeps } from '../books-check/run.js';
 import { isIsoMonth } from '../dates.js';
 import { ApiError } from '../errors.js';
 import type { FxHistoryDeps } from '../fx-history.js';
@@ -77,6 +77,17 @@ const BooksCheckRunSchema = z
   })
   .openapi('BooksCheckRun');
 
+const NewestRunSchema = z
+  .object({
+    id: z.string().uuid(),
+    status: z.enum(['RUNNING', 'DONE', 'FAILED']).openapi({ description: 'A RUNNING run older than 5 minutes died with its process and reads FAILED (reason STALE).' }),
+    trigger: z.enum(['BATCH', 'ON_DEMAND', 'MONTH_CLOSE']),
+    startedAt: z.string().datetime(),
+    finishedAt: z.string().datetime().nullable(),
+    failure: z.object({ reason: z.enum(['STALE', 'ERROR']) }).nullable().openapi({ description: 'Only on a FAILED run: STALE = abandoned past the stale limit, ERROR = the check threw.' }),
+  })
+  .openapi('BooksCheckNewestRun');
+
 const BooksCheckFindingSchema = z
   .object({
     id: z.string().uuid(),
@@ -113,6 +124,7 @@ const LatestSchema = z
     nextPlan: NextPlanSchema,
     run: BooksCheckRunSchema.nullable().openapi({ description: 'The latest finished run; null before the first.' }),
     running: z.boolean().openapi({ description: 'A run is going now.' }),
+    newestRun: NewestRunSchema.nullable().optional().openapi({ description: 'MUT-1788: the newest run in any status, so a FAILED one is visible while `run` still holds the last DONE report. Null before the first run. Absent from servers before 1.401.0-mut1788.' }),
     findings: z.array(BooksCheckFindingSchema).optional().openapi({ description: 'Open findings, by rule; only with full access.' }),
     dismissed: z.array(BooksCheckFindingSchema).optional().openapi({ description: 'MUT-1062: the findings the person dismissed whose dismissal still holds (the data is unchanged), for the Dismissed list and Restore; only with full access, their records are in `subjects` too. Since 1.312.0-mut1062.' }),
     subjects: BooksCheckSubjectsSchema.optional().openapi({ description: 'MUT-1219: every receipt and expense the open findings name (candidates too), once each; with full access once a run is done. Since 1.310.0-mut1219.' }),
@@ -291,6 +303,7 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
       const window: BooksCheckWindow = c.req.valid('query').window ?? booksCheckWindowOf(c.get('identity').user.booksCheckWindow) ?? DEFAULT_BOOKS_CHECK_WINDOW;
       const today = todayIn(organization.timezone, c.get('now')());
       const [stored, newest] = await Promise.all([store.booksCheck.latest(organization.id), store.booksCheck.newestRun(organization.id)]);
+      const newestView = newest ? newestRunView(newest, c.get('now')()) : null;
       // MUT-1654 (D11): the run keeps the widest window; every view filters it by the finding's own day.
       const latest = stored ? { ...stored, findings: filterByWindow(stored.findings, today, window) } : null;
       const allDismissed = access === 'full' ? await store.booksCheck.dismissedFindings(organization.id) : [];
@@ -304,7 +317,8 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
           window,
           nextPlan: access === 'full' ? null : BOOKS_CHECK_NEXT_PLAN,
           run: latest ? serializeRun(withWindowCounts(latest, window)) : null,
-          running: newest?.status === 'RUNNING',
+          running: newestView?.status === 'RUNNING',
+          newestRun: newestView ? { id: newestView.run.id, status: newestView.status, trigger: newestView.run.trigger, startedAt: newestView.run.startedAt.toISOString(), finishedAt: newestView.run.finishedAt?.toISOString() ?? null, failure: newestView.failure } : null,
           ...(access === 'full' ? { findings: (latest?.findings ?? []).map((f) => serializeFinding(f, pairs)), dismissed: dismissed.map((f) => serializeFinding(f, pairs)) } : {}),
           ...(subjects ? { subjects } : {}),
         },
