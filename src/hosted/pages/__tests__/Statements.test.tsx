@@ -476,12 +476,12 @@ describe('AI marks on a statement review (MUT-1829, ADR-536)', () => {
     expect(within(screen.getByTestId('statement-vendor')).getByText('Check')).toBeTruthy();
   });
 
-  it('a description the person wrote takes the vendor’s mark off', async () => {
+  it('a description the person wrote replaces the AI’s vendor line (Confirm writes theirs)', async () => {
     const read1 = withAi();
     read1.reading!.transactions[0].choice = { choice: 'EXPENSE', categoryId: CAT, customerId: null, link: null, description: 'Adobe CC yearly', occurredOn: null, sign: null, targetProfileId: null, updatedAt: '2026-12-03T00:00:00Z' };
     portal(`${BASE}/statements/${READ}`, { read: read1 });
-    const vendor = await screen.findByTestId('statement-vendor');
-    expect(within(vendor).queryByText('Check')).toBeNull();
+    await screen.findByRole('region', { name: 'To add' });
+    expect(screen.queryByTestId('statement-vendor')).toBeNull();
   });
 
   it('without ai and vendor the review has no marks and no vendor line', async () => {

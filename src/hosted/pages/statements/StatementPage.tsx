@@ -615,15 +615,14 @@ function AiCheck() {
   );
 }
 
-/** The AI's clean vendor name under the bank text, marked until the person writes their own description (Confirm then writes theirs). */
+/** The AI's clean vendor name under the bank text, marked; gone once the person writes their own description (Confirm then writes theirs). */
 function VendorLine({ row }: { row: ReviewRow }) {
   const vendor = row.suggestion.vendor;
-  if (!vendor) return null;
-  const marked = isAiValue(row, 'vendor');
+  if (!vendor || !isAiValue(row, 'vendor')) return null;
   return (
     <span className="hp-stmt-sub hp-stmt-vendor" data-testid="statement-vendor">
       <bdi dir="auto">{vendor}</bdi>
-      {marked && <AiCheck />}
+      <AiCheck />
     </span>
   );
 }
