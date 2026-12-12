@@ -51,7 +51,7 @@ When I issue an invoice, I want to be stopped only by what I can fix now, and fi
 - **D4 · Issue rule (profile).** `setupMissing` adds `TAX_IDENTITY` for a business profile whose tax identity lacks
   any field in the pack's `taxIdentity.requiredForIssuing`: business type; legal name; the number by type
   (COMPANY, NONPROFIT, PARTNERSHIP → company number; LICENSED, EXEMPT → ID number or VAT file number). The income-tax
-  track is not required (*pending Basel Q3*). The refusal stays `409 ISSUING_SETUP_INCOMPLETE` with `missing`
+  track is not required (Basel, Q3, decided). The refusal stays `409 ISSUING_SETUP_INCOMPLETE` with `missing`
   including `TAX_IDENTITY` and a new `taxIdentityFields: ('businessType'|'legalName'|'companyNumber'|'idNumber')[]`.
   `GET /v1/issuing/setup` reports the same so screens show it before Issue. Malafat-managed firms: `missingItems`
   adds `{ item: 'taxIdentity', source: 'invoicing', required: true }` (the tax identity lives in MTB3A, not Malafat).
@@ -126,3 +126,22 @@ Portal `qa/features/portal/customers.yaml` and `issuing.yaml`; phone `qa/feature
 - Old phone builds: a new `missing` value they ignore → generic message; mitigated by D1 flip timing.
 - Credit note to a customer whose number was removed later: still requires it (D3) — acceptable; the fix is one field.
 - Local (signed-out) mode runs the same routes: tests in `src/hosted/local/__tests__` with the flag on and off.
+
+## Basel's answers (2026-12-12, inbox mut-1853-1212193851)
+
+- **Q1: A**, "with same UX as issuing a document to a new customer": the missing number on an existing business
+  customer is filled with the issue flow's own inline add-customer fields, reused (refined in `ux.md`).
+- **Q2:** tax invoice, invoice-receipt and credit note require it. Receipts and payment requests print a saved number
+  and never ask.
+- **Q3: not required** (Basel, 2026-12-12, decided). Issuing never blocks on the income-tax track; it stays asked in
+  the one-time prompt and in Business details as today, and out of the pack's `requiredForIssuing`.
+- **Q4: yes.** D10: `POST /v1/profiles/{id}/tax-identity/remind` (bookkeeper only; push kind `tax_details_reminder` +
+  mail `tax-details-reminder` to owners and co-owners; once per profile per 24 h via
+  `profile_tax_identities.ownerRemindedAt`; `GET /v1/issuing/setup` returns it).
+- **Q5: yes.** D11: `customers.taxIdCountry` (nullable ISO-2, null = IL). The Israeli check digit and the business
+  requirement apply only to IL; a foreign number is optional, free-form (1–32), never sent to the Tax Authority, and
+  printed after its country code.
+- **Q6:** existing business customers are caught only when invoiced (no next-save block).
+- **Q7:** «رقم المشتغل أو رقم الشركة» everywhere, phone included.
+
+MUT-1853 grows to L (one migration: `customers.taxIdCountry`, `profile_tax_identities.ownerRemindedAt`).

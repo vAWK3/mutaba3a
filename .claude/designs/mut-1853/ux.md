@@ -1,226 +1,242 @@
 # MUT-1853 · Tax details required, both ways (UX)
 
-Epic MUT-1401 · ux-architect · 2026-12-12 · status: **three alternatives, waiting for Basel's pick**
-Wireframes: `wireframes.html` in this folder (toggles: A/B/C, ar/en, light/dark, Owner/Bookkeeper, Online/Offline/Conflict; four clickable flows; desktop portal and phone side by side).
+Epic MUT-1401 · ux-architect · status: **A picked by Basel 2026-12-12, refined** (this file and `wireframes.html`).
+Wireframes: `wireframes.html`, A only. Toggles: ar / en / he, auto / light / dark, Owner / Bookkeeper, Online / Offline / Conflict. Seven clickable flows, the desktop portal (page + drawer) beside the phone at 390×844. B and C are kept as a collapsed "History" note at the bottom.
 
-Arabic in this file is a **draft** for `arabic-copy-pass`; English needs a `/slopmonster` pass.
+Arabic here is a **draft** for `arabic-copy-pass`; English needs a `/slopmonster` pass.
 
 ---
 
-## 1. What changes, in one paragraph
+## 1. The rules (as decided)
 
-Two rules that the server enforces on every surface:
-1. **A business client needs its tax number** (ח.פ / ע.מ, 9 digits, check digit). A new business client can't be saved without it, and no tax invoice, invoice-receipt or credit note is issued to a business client without it. Person clients are not affected. Receipts and payment requests are never blocked (planner default, pending Basel).
-2. **A business profile needs its own tax details before it issues anything**: business type, the registration number that type uses, the legal name, plus what issuing already asks for (address, city, phone or email). Personal profiles are not affected. Income-tax track is not required.
+1. **A business client needs its number to receive a tax document.** Tax invoice, invoice-receipt and credit note to a business client whose country is Israel (`taxIdCountry` = IL, the default) need «رقم المشتغل أو رقم الشركة» (9 digits, check digit). Receipts and payment requests never ask. If a number is saved, they show it beside the client and print it. Person clients are unaffected.
+2. **A business client abroad** (`taxIdCountry` ≠ IL) needs its country. Its own tax number is optional and free-form. The Israeli check-digit rule doesn't apply.
+3. **A new business client can't be saved without its number** (or a country when abroad). The same applies when a person client is switched to Business. **Existing business clients are caught only when invoiced.** Editing one's phone saves as before (Basel, Q6).
+4. **A business profile issues nothing without its tax details**: business type, the registration number for that type, legal name, plus what issuing already needs (address, city, phone or email). The source of truth is `PUT /v1/profiles/{id}/tax-identity`. Personal profiles are unaffected.
+5. **The income-tax track is not required to issue. Never block on it.** It is still asked in the one-time prompt and in Business details, as today.
+6. **Who fixes what.** Owners and co-owners fix both. Bookkeepers fix client numbers but not the profile's tax identity; they get «تذكير المالك» (push + mail). Accountant offices with a write grant edit clients under the same rule and never issue.
 
-The three alternatives differ in **where** the gap shows, **when** existing records are caught, and **what a person who can't fix it sees**.
+## 2. What A looks like now
 
-## 2. Information architecture
+**The missing number is filled the way a new client is added while issuing** (Basel: "same UX as issuing a document to a new customer"). Both cases share one inline client panel, under the client field of the issue drawer (portal) and inside the Client fold card of the issue screen (phone):
 
-| Object | ar | en | he | Where it lives |
+- Person | Business, then «رقم المشتغل أو رقم الشركة» first, «مصلحة خارج البلاد» under it, then the name. The registry fills the name from a valid number.
+- One button, «حفظ ومتابعة» («Save and continue», the phone's existing label). It saves the client, then the panel folds back into the client field showing the name and the number.
+- **New client:** typing a name that isn't in the list offers «إضافة زبون «…»» (portal) / «إضافة زبون جديد» (phone). The panel opens with the typed name.
+- **Existing business client with no number, on a tax document:** picking it opens the same panel, titled with the client's name and filled with what it has. Focus goes to the number. Nothing marks such clients in the list beforehand.
+- **Switching the document to a receipt or payment request** while the panel is open for a missing number closes it. Nothing is asked.
+
+**Profile details missing:** a card at the top of the issue drawer body (the banner slot), and as the first fold card on the phone, holding only the missing fields: type chips, the number for that type, legal name, and address/city/contact if missing. Issue saves them through `PUT …/tax-identity`, then issues. Bookkeepers see the card read-only: «ناقص: …», «يُكملها مالك الملف: {names}», «تذكير المالك».
+
+**Issue all (portal To issue page only; the phone has no batch):** a client group missing the number carries «ينقصه الرقم». Its Issue all in-place confirm holds the number field, and the issue button issues the group after saving the number.
+
+## 3. Changed from what Basel saw
+
+Items marked **→ Basel** alter his pick and go back to him. The rest follow his answers.
+
+1. **→ Basel. The portal's new-client-while-issuing path changes.** Today the portal's «إضافة زبون «…»» in the issue picker creates the client **by name only, at once** (`ClientPicker` → `useCreateCustomer`), with no details. Only the phone has an inline add form (`CustomerCard._addForm`: name, optional number, Save and continue). To make "same UX as a new customer" true on both, the portal gets the inline panel too, so a new client added while issuing now shows kind, number and name before it is created. Recommendation: yes. It's what he described, and the phone already works this way.
+2. The number is saved by «حفظ ومتابعة» in the panel, **before** Issue, not by Issue as first drawn. This follows from (1): it's the new-client behaviour.
+3. The phone's inline add form gains **Person | Business** (today it has none), so the business rule can apply there.
+4. Business abroad is drawn: country, plus an optional tax number. Earlier it was only a dashed proposal.
+5. Receipts and payment requests show a saved number and never ask.
+6. Remind the owner: the sent state shows the time and holds for the day (once a day per profile); the button returns the next day.
+7. Issue all is portal-only and the fix sits in the group's in-place confirm. The first draw had a results list with fields.
+8. Existing clients: no next-save block anywhere (Q6). The Clients list and the client's Details card only enforce the rule for a new business or a switch to Business.
+9. Phone and portal label: «رقم المشتغل أو رقم الشركة» everywhere (Q7). The phone's «الرقم الضريبي» and «… (اختياري)» go.
+
+## 4. Information architecture
+
+| Object | ar | en | he | Where |
 |---|---|---|---|---|
-| Client (a business's customer) | زبون | Client | לקוח | Clients (pill / bottom bar), Add client drawer / sheet, the client's page Details card |
-| Client kind | شخص / مصلحة | Person / Business | אדם / עסק | the segmented control at the top of the client form |
-| Client tax number | رقم المشتغل أو رقم الشركة | VAT file or company number | מספר עוסק או ח.פ. | the client form; in A also inline in the issue drawer |
-| Business details (the profile's tax identity) | تفاصيل المصلحة | Business details | פרטי העסק | profile chip › the profile's settings page › Business details (`/p/$id/profiles/$id/business`); phone: profile › Business details screen. Model 2: it belongs to the profile, never under You |
-| Business type | نوع المصلحة | Business type | סוג העסק | Business details; the existing one-time prompt (phone) / Home card (portal) |
-| Registration number (by type) | رقم الهوية (مرخّص، معفى) · رقم الشركة (ח.פ.) · رقم المشتغل أو رقم الشركة (شراكة، جمعية) | ID number (ת.ז.) · Company number (ח.פ.) · VAT file or company number | מספר זהות · ח.פ. · מספר עוסק או ח.פ. | Business details. Reuses existing strings; no new label for partnership or nonprofit |
-| Legal name | الاسم القانوني | Legal name | שם משפטי | Business details |
-| Issue drawer / screen | إصدار مستند | Issue a document | הפקת מסמך | Income › Documents, a client's page, To issue, Owed rows |
+| Client | زبون | Client | לקוח | Clients; the issue drawer/screen client field |
+| Client panel (inline) | — (title = «زبون جديد» or the client's name) | New client / {name} | לקוח חדש / {name} | under the client field (portal), the Client fold card (phone) |
+| Client number (IL) | رقم المشتغل أو رقم الشركة | VAT file or company number | מספר עוסק או ח.פ. | panel, Add client drawer, Details card, phone edit sheet |
+| Business abroad | مصلحة خارج البلاد · الدولة | Business abroad · Country | עסק בחו״ל · מדינה | the panel and client forms (`taxIdCountry`) |
+| Business details | تفاصيل المصلحة | Business details | פרטי העסק | profile chip › settings › Business details (`/p/$id/profiles/$id/business`); phone Business details screen; the issue card |
+| Reminder | تذكير المالك | Remind the owner | תזכורת לבעלים | the bookkeeper's card; push and mail to owners |
 
-Entry points where the rule can bite: Add client (drawer, sheet), the client's Details card / edit sheet, the issue drawer / screen (from Income, a client, an Owed row, To issue), **Issue all** for due documents (batch), signed-out (local) portal, and the accountant desk (offices with a write grant edit a client's customers).
+## 5. Flows (as drawn)
 
-## 3. Journey
+1. **New business client while issuing.** Income › Issue › type a name › «إضافة زبون «…»» › panel (Business, number focused) › Save and continue with no number → «أدخل الرقم.» › wrong check digit → existing invalid line › valid → registry line › Save and continue → folded (name · number) › Issue → issued. The last step shows the same rule in the Add client drawer and the phone sheet.
+2. **Existing business client, no number.** Pick «مطبعة الجليل» › the panel opens titled with its name, number focused › error › valid › Save and continue › Issue › issued.
+3. **Business abroad.** Panel › «مصلحة خارج البلاد» › Country «ألمانيا» + optional «DE811234567» › Save and continue › folded (name · Germany) › Issue.
+4. **Receipt.** A receipt to Carmel shows 515234565 beside the name. A receipt to Galilee (no number) asks nothing › issued.
+5. **Business details missing.** Owner: card › Issue → flagged «مطلوب للفوترة» › filled › Issue saves and issues. Bookkeeper: read-only card › Remind › «أُرسل التذكير · 09:41» › the owner's push (lock screen) and mail › Business details with the missing fields flagged › Save.
+6. **Issue all.** To issue › the Galilee group «ينقصه الرقم» › Issue all › confirm with the number field › valid › «إصدار اثنين» › issued. Phone: the To issue item opens the issue screen with the panel.
+7. **Offline.** The panel keeps what was typed; Save and continue and Issue are disabled under «غير متصل»; back online the registry confirms and it carries on.
 
-- **First time (owner, new profile).** Business type may be "Later" at setup. Nothing asks again until the moment it matters: the first tax invoice (A), the first Issue press (B), or the first time the profile opens after release (C).
-- **Hundredth time.** Once filled, nothing shows anywhere: no badge, no "complete" mark (status only when wrong).
-- **Existing data after release.** Basel's own books: about every business client he has entered without a number, and his profile's legal name, are gaps on day one. A meets them one by one at invoicing; B at the next save and the next Issue; C all at once, up front.
-- **Across devices.** Portal and phone share the rule and the wording; the phone issues from a full-screen issue screen and edits clients in a sheet.
+Other people:
+- **Co-owner:** as owner.
+- **Accountant office with a write grant:** editing a client's customer follows rule 3. It never issues, so the panels never reach it.
+- **Individual accountant (MUT-1410):** edits the client's tax identity in Full details, where the same fields are flagged «مطلوب للفوترة».
+- **Malafat-managed firm:** clients are added in Malafat (the picker can't create them), but an existing firm client with no number still gets the fix-mode panel; adding a number is an edit, not a creation (planner to confirm Malafat allows it). Address and contact come from Malafat: the card lists those as today's Malafat rows with their fix link, while type, number and legal name are MTB3A fields.
+- **Signed-out portal:** same rules; no registry, so only the check digit validates.
+- **Second device:** if the number is added elsewhere, the panel closes on refetch. Two different values: 409 → «تغيّر في مكان آخر.» with the latest loaded (existing). For Business details, the If-Match clash shows the existing changed-elsewhere line.
+- **Old phone builds:** the server refuses a tax document to a business client without a number with the new reason `CUSTOMER_TAX_ID_REQUIRED`, which old builds show as their generic issue failure. Profile gaps stay under `ISSUING_SETUP_INCOMPLETE`, which old builds already route to the setup. No minimum-build bump.
+- **Exempt dealer chosen in the card while drafting a tax invoice:** the type switches to Receipt (existing `EXEMPT_DEALER_TAX_INVOICE` rule); nothing more is needed.
 
-## 4. The three alternatives
+## 6. /apple-design pass on A (each finding names its principle)
 
-### A · Fix it where you are (inline) — **recommended**
-Thesis: what is missing appears inside the thing you're doing, next to what it belongs to, and is saved by the action you already meant to take.
-- **New business client:** the number field is required. Save stays pressable; pressing it without a number puts «أدخل الرقم.» on the field and moves focus there (validation on the field, not a disabled button that never says why). The number field moves above the name on Business, because a valid number fills the name from the registry (shared decision D2).
-- **Existing business client without a number:** untouched until invoiced. Editing its phone saves. When it is picked in the issue drawer for a tax invoice, invoice-receipt or credit note, the number field appears right under the client. Issue saves the number to the client, then issues (one server call or two in order; planner's call). Switching the document to Receipt hides the field.
-- **Profile missing details (owner, co-owner):** a compact card at the top of the issue drawer body (the banner slot, DESIGN.md), only the missing fields: business-type chips, the number that type uses, legal name, and address/city/contact only if missing. Issue saves them to Business details, then issues. The card never shows again.
-- **Bookkeeper (and anyone without edit on tax details):** the card is read-only: «ناقص: …», «يُكملها مالك الملف: نور حداد», one button «تذكير المالك» (push + mail to owners, no names on the lock screen). Issue is disabled; Preview the PDF still works; the draft is kept.
-- **Issue all:** items that are refused for a missing client number stay in the result list with their own number field and an Issue button; the rest go out.
-- **Phone:** the same inside the issue screen (fields under the client; the card above the document type).
-- Best at: fewest steps, nothing to navigate, the draft never at risk, asks when the number is in hand (the person is about to send the invoice). Costs: profile fields inside the issue drawer (a small form duplicated from Business details), and old records are not surfaced ahead. Learns from: Stripe Invoicing (missing customer fields in the draft), Apple Pay (fix the address inside the sheet).
-
-### B · One stop before issuing (go-to list)
-Thesis: Issue checks first; a short list names each missing item and opens the screen that fixes it, then returns to the kept draft.
-- **New client:** as A.
-- **Existing business client:** a small «بلا رقم» chip on its Clients row (status only for the problem state); **any** save of it requires the number.
-- **Issue with gaps:** the drawer swaps its body to the «قبل الإصدار» pane (panes-in-a-drawer pattern, like `CorrectionPane`). Each row opens its fix: a client row opens that client's form in the same drawer (back arrow to the list); Business details opens the profile's settings page, Business details section, with the missing fields flagged «مطلوب للفوترة» and a «العودة إلى المستند» link that reopens the drawer with the draft. "Taken straight to the screen that fixes it" is literal here.
-- **Bookkeeper:** the Business details row is not a link; it shows what's missing, who fills it and «تذكير المالك».
-- **Phone:** a bottom sheet with the list; client rows open the client sheet; Business details pushes the Business details screen with Back to the document as its primary button.
-- Best at: one place for every fix; reuses today's screens; fits Issue all. Costs: an extra step and a round trip; the draft must survive navigation (portal: URL key + kept draft; phone: route stack); a chip on the Clients list.
-
-### C · Ahead of time (proactive)
-Thesis: ask before it's needed so issuing never surprises.
-- **Profile:** a one-time prompt on opening a business profile that lacks details (extends today's business-type prompt / Home card) with Save and Later. Until filled, «إصدار مستند» is disabled with one line «يُتاح الإصدار بعد إكمال: تفاصيل المصلحة» and a link. Bookkeepers get no prompt; the same line names the owner, with Remind.
-- **Clients:** a «بلا رقم (n)» filter on Clients; each filtered row has «إضافة الرقم» (a drawer / sheet with only the number). In the issue picker such clients are dimmed with «إضافة الرقم» inline. Plus B's rule at next save.
-- Best at: no surprise at issue time; cleans old data in one sitting. Costs: asks for what may never be needed (a business client never invoiced), nags, marks rows; a disabled Issue button is a dead end for a bookkeeper.
-
-## 5. Recommendation: A
-
-- **Human-usable principle 2, "Nothing to set up: ask only what can't be known, at the moment it matters."** The number matters only when a tax document is issued; A asks exactly then, beside the client it belongs to. Also **4, "Survives interruptions"**: the draft never leaves the drawer.
-- **/apple-design: Simplicity (not minimalism) + Grouping & mapping, "validate inline, not on submit".** The control sits next to what it affects; no round trip (B breaks wayfinding with a page change mid-task), no up-front nagging (C spends attention on things that may never be needed, against Purpose and Calm).
-- What A gives up: existing gaps don't surface ahead of time. If Basel wants that, take **one** element of C: the Clients filter «بلا رقم (n)» (no prompt, no dimmed picker). Offered as Q2b.
-
-Judged against /apple-design:
-| Principle | A | B | C |
-|---|---|---|---|
-| Purpose (spend attention only where it pays) | asks at the moment of need | asks at Issue, then sends you away | asks up front, also for unused records |
-| Agency / forgiveness | nothing blocks other work; Receipt still issues | same | Issue disabled until done (owner can still choose Later, then is stuck) |
-| Feedback: validate inline | on the field, in place | in a list, then on the field elsewhere | before the task |
-| Wayfinding (where am I, how do I get back) | never leaves the drawer | page change + Back to the document | prompt + disabled button + link |
-| Spatial consistency | card and field appear where they belong | pane swap in the drawer, settings page out and back | sheet from Home, unrelated to the task |
-| Simplicity | one place, one action (Issue) | two places, three actions | three surfaces |
-
-## 6. Flows by person (all alternatives unless noted)
-
-| Who | Client number | Profile details |
-|---|---|---|
-| **Owner** | fills it (form; A inline; B via list; C via filter/picker) | fills them (A card; B settings page; C prompt or settings page) |
-| **Co-owner** | same as owner | same as owner (co-owners are partners) |
-| **Bookkeeper** | assumed able to edit clients (planner to confirm against the role table), so fills it like an owner | can't edit tax details: sees what's missing, who fills it, Remind the owner; Issue disabled, draft kept, Preview the PDF works |
-| **Accountant office with a write grant** | editing a client's customer: the same required field (new, or next save in B/C). Offices never issue, so the issue-time paths never reach them | never edits the profile's tax identity: nothing to show (no desk chip; see Q7) |
-| **Individual accountant (MUT-1410)** | as office | can edit the client's tax identity from the desk's Full details; the same required fields are flagged there «مطلوب للفوترة». No new surface |
-| **Malafat-managed firm** | rule applies to the firm's clients (picker can't create clients there; existing clients only) | address/city/contact come from Malafat: those items keep today's Malafat missing list with its fix link; type, number and legal name are MTB3A's and use the alternative's own surface. A shows both in one card: MTB3A fields inline, Malafat items as rows with «فتح في Malafat» (existing link) |
-| **Signed-out portal (local)** | same rule (the server's routes run in the browser), registry lookup unavailable: the check digit alone validates (existing "registry did not answer" line is not shown offline-local; planner) | same rule, owner is always the person |
-| **Offline (phone, portal losing the network)** | the check digit validates locally, so the field error shows offline; Save/Issue are disabled with «غير متصل» (existing) | A's card fields stay editable; Issue disabled with «غير متصل»; nothing is lost |
-| **Second device at the same time** | the client gets a number elsewhere while the drawer is open: on Issue the server has it; A's inline field disappears after the refetch. Two different numbers: 409 → «تغيّر في مكان آخر.» on the field, latest value loaded (existing pattern) | details filled on another device: card/list item disappears on refetch (drawer re-reads setup on focus and on refusal). Version clash on Business details: «تغيّر في مكان آخر.» (existing) |
-| **Old phone build** | server refuses a business client save without a number: old build shows its generic «لم تُحفظ» line; issuing returns the new refusal reason, which old builds show as the generic issue failure | profile gaps come back as today's `ISSUING_SETUP_INCOMPLETE` (old builds already send the person to the setup); recommend no minimum-build bump, accept the generic line on old builds for client numbers for one release (Q8) |
-
-Exempt dealer (עוסק פטור) issues receipts and payment requests only, so the client-number rule never reaches them. If an owner picks «مشتغل معفى» in A's card while drafting a tax invoice, the document type switches to Receipt and the existing `EXEMPT_DEALER_TAX_INVOICE` line explains nothing more is needed.
+1. **Familiarity (consistency): things that look the same behave the same.** One panel, one button label («حفظ ومتابعة»), one place, for both a new client and a missing number, on the portal and the phone. This is Basel's note. It also removes the portal/phone difference that exists today.
+2. **Spatial consistency: anchored origin, same path in and out.** The panel grows from the client field it belongs to and folds back into it, showing what was saved (name · number). The profile card sits in the banner slot and collapses after a successful Issue; it never moves elsewhere. The panel opens with the drawer's spring (`--ease-spring`, critically damped); under reduced motion, opacity only.
+3. **Feedback: validate inline, not on submit.** The check digit is tested as the 9th digit lands. Errors sit on the field and take focus. Save and continue stays pressable (a disabled button doesn't say why). The phone's `_canSave` disabling changes to match.
+4. **Simplicity: show the common path first.** Number first (the registry fills the name). Only the missing fields appear. Abroad is one small link below the field, not a third kind.
+5. **Purpose: ask only when it pays off.** No marks on the Clients list, no next-save block, no prompt on opening. Asked only at the tax document.
+6. **Agency and forgiveness.** Cancel on the panel keeps the draft. Switching to a receipt removes the requirement. A bookkeeper keeps Preview the PDF and the kept draft; the card gives one action, not a dead end.
+7. **Wayfinding: never trap the user.** The card names who fills the details. The owner's push and mail open Business details directly.
+8. **Responsibility: privacy.** The push carries the profile name only (no person's name on the lock screen). The owner's ID number is masked once saved (existing Show). Reminders are capped at once a day per profile.
+9. **Response: on press, not on release.** Save and continue and Issue press (`press`) and show busy without losing their label (`keepLabelWhileLoading`). The registry line appears as the lookup returns, never blocking typing.
+10. **Flexibility and accessibility.** Number fields are LTR inside RTL with a numeric keyboard. Errors are `role="alert"`. Targets are at least 44 px. Card chips wrap at large text sizes. VoiceOver order runs panel title → kind → number → abroad → name → buttons.
+11. **Multimodal feedback (for the moments-designer).** A light error haptic on the same frame as the field error on the phone. The firm refusal's heavy haptic stays as it is. No sound.
 
 ## 7. State inventory
 
-**Client form (drawer / sheet / Details card)**
-- Person: unchanged (number optional, label «رقم الهوية أو رقم المشتغل»).
-- Business, empty number, untouched: label + hint «تسعة أرقام.»; no error.
-- Business, Save pressed with empty number: «أدخل الرقم.» on the field, focus moves there. (A: only for a new client or a switch to Business; B/C: also for any save of an existing one.)
-- Business, wrong check digit: existing «هذا الرقم غير صحيح. يُرجى التحقق من الأرقام.»
-- Business, looking up / found / not in registry / registry down / inactive: existing lines.
-- Business abroad (Q3 proposal): link «مصلحة خارج البلاد» under the field; chosen → country field instead of the number.
-- Offline: Save disabled, «غير متصل». Conflict (409): existing changed-elsewhere line.
+**Inline client panel** (portal issue drawer, phone Client fold card)
+- New, Person: name, optional ID or VAT number (existing rules).
+- New / fix, Business IL: number empty and focused · «أدخل الرقم.» on Save and continue · invalid check digit · looking up · found (registry line, name filled when empty) · not in registry / registry down (existing lines; the number is still accepted if the check digit passes).
+- Business abroad: Country (required, a list) · tax number (optional) · «مصلحة في البلاد» returns to the IL number.
+- Saving (busy) · saved → folds to name · number (or name · country) · conflict (409 line, latest loaded) · offline (fields editable, button disabled, «غير متصل»).
+- Fix mode only on tax documents. Receipt or payment request: closed, never shown.
 
-**Issue drawer / screen**
-- No gaps: unchanged.
-- A, client without number + tax document: number field under the client; empty on Issue → field error; valid → registry line; Receipt / payment request → field hidden.
-- A, profile gaps, owner: card with only the missing fields; Issue → errors in place «مطلوب للفوترة»; filled → Issue saves then issues.
-- A, profile gaps, bookkeeper: read-only card, Remind the owner → «أُرسل التذكير»; Issue disabled.
-- A, Malafat firm: the card adds today's Malafat rows.
-- B: Issue → «قبل الإصدار» pane (1–n rows); a row → fix pane / page; back → list (fixed rows gone) → draft when the list is empty.
-- C: picker rows dimmed with «إضافة الرقم»; Issue disabled on the page with the blocked line.
-- Offline, conflict, plan limit, allocation number, 2FA: unchanged; the banner slot keeps one banner at a time (offline wins over the card's attention border).
+**Client field when folded**
+- Number saved: «{name} · {number}» on every document type.
+- Abroad: «{name} · {country}».
+- No number, receipt or payment request: name only.
 
-**Business details (settings section / phone screen)**
-- Complete: unchanged, no mark.
-- Missing required: the section row in the settings list carries `[D1 icon: missing]` (B, C, and A after a bookkeeper's reminder); missing fields flagged «مطلوب للفوترة» (existing string).
-- B: «العودة إلى المستند» link when opened from the list.
-- Bookkeeper: read-only (existing).
+**Profile card** (issue drawer top / phone first fold card)
+- Owner or co-owner: only the missing fields · after Issue with gaps: «مطلوب للفوترة» on each · filled → Issue saves (`PUT tax-identity`), then issues · Malafat firm: plus the Malafat rows · offline: fields editable, Issue disabled.
+- Bookkeeper: read-only «ناقص: …» · «يُكملها مالك الملف: {names}» · «تذكير المالك» · sent «أُرسل التذكير · HH:mm» (24 h) for the rest of the day, for every bookkeeper of that profile · sending failed: the existing generic line, and the button stays.
+- Complete: not shown.
 
-**Clients list**
-- A: unchanged.
-- B: «بلا رقم» chip on business rows without a number.
-- C: «الكل · بلا رقم (n)» filter; filtered empty state: the filter disappears when n = 0.
+**Business details** (settings section / phone screen): missing fields flagged «مطلوب للفوترة»; the section row shows `[D1 icon: missing]` while anything is missing; complete shows no mark.
 
-**Issue all (batch)**
-- Issued rows: «صدرت». A refused row: «ينقصه الرقم» chip + its own number field + Issue (A); B: the row links to the client; C: the row has «إضافة الرقم».
+**Add client drawer, Details card, phone edit sheet**: Business new or a switch to Business needs the number (or a country). Existing business clients save without it. Abroad as in the panel.
 
-**Push / mail (Remind the owner)**
-- To owners and co-owners: «{profile}: أكمِل تفاصيل المصلحة للإصدار». Opens Business details. No person's name on the lock screen.
+**To issue (portal)**: a group without a number shows the «ينقصه الرقم» chip, and its Issue all confirm carries the number field. The other groups are unchanged. Result toast: the existing `issuedN` line.
 
-## 8. Copy deck (new strings only; existing keys reused are listed after)
+**Push / mail to owners**: «{profile}: أكمِل تفاصيل المصلحة للإصدار» → Business details. The mail has one button, «فتح تفاصيل المصلحة».
 
-Arabic is a draft for `arabic-copy-pass`. Keys are portal (`src/hosted/i18n`); the phone ARB key follows in brackets.
+## 8. Copy deck
 
-| # | Key | ar | en | he | Alt |
-|---|---|---|---|---|---|
-| 1 | `hosted.client.business.taxIdRequired` (`customerTaxIdRequired`) | أدخل الرقم. | Enter the number. | הזינו את המספר. | all |
-| 2 | `hosted.issue.refusals.CUSTOMER_TAX_ID_REQUIRED` (`issueRefusalCustomerTaxId`) | أدخل رقم الزبون. | Enter the client’s number. | הזינו את מספר הלקוח. | all (server reason; fallback where no field is on screen) |
-| 3 | `hosted.issue.batch.needsNumber` (`issueBatchNeedsNumber`) | ينقصه الرقم | Needs the number | חסר מספר | all (Issue all) |
-| 4 | `hosted.taxIdentity.missing` (`taxIdentityMissing`) | ناقص: {items} | Missing: {items} | חסר: {items} | all (bookkeeper) |
-| 5 | `hosted.taxIdentity.ownerFills` (`taxIdentityOwnerFills`) | يُكملها مالك الملف: {names} | An owner fills these: {names} | הבעלים ממלאים: {names} | all (bookkeeper) |
-| 6 | `hosted.taxIdentity.remind` (`taxIdentityRemind`) | تذكير المالك | Remind the owner | תזכורת לבעלים | all |
-| 7 | `hosted.taxIdentity.reminded` (`taxIdentityReminded`) | أُرسل التذكير | Reminder sent | התזכורת נשלחה | all |
-| 8 | push/mail `notifications.taxDetailsReminder` | {profile}: أكمِل تفاصيل المصلحة للإصدار | {profile}: complete the business details to issue | {profile}: השלימו את פרטי העסק כדי להפיק | all |
-| 9 | `hosted.issue.before.title` (`issueBeforeTitle`) | قبل الإصدار | Before you issue | לפני ההפקה | B |
-| 10 | `hosted.issue.backToDocument` (`issueBackToDocument`) | العودة إلى المستند | Back to the document | חזרה למסמך | B |
-| 11 | `hosted.clients.noTaxId` (`customersNoTaxId`) | بلا رقم | No number | ללא מספר | B, C (C appends « ({count})») |
-| 12 | `hosted.clients.addTaxId` (`customersAddTaxId`) | إضافة الرقم | Add number | הוספת מספר | C |
-| 13 | `hosted.taxIdentity.completePrompt` (`taxIdentityCompletePrompt`) | أكمِل تفاصيل المصلحة | Complete your business details | השלימו את פרטי העסק | C |
-| 14 | `hosted.client.business.abroad` (`customerBusinessAbroad`) | مصلحة خارج البلاد | Business abroad | עסק בחו״ל | proposal (Q3) |
-| 15 | `hosted.client.business.country` (`customerCountry`) | الدولة | Country | מדינה | proposal (Q3) |
+### New keys (13)
 
-Count: **15 new keys** in total; **A needs 8** (1–8), plus 2 if Q3 is accepted. B needs 1–11; C needs 1–8, 11–13.
-Changed: phone `issueCustomerTaxId` «رقم الشركة أو المشتغل (اختياري)» loses «(اختياري)» for business clients on tax documents, and the phone's client-form label `customerTaxId` «الرقم الضريبي» should become the portal's «رقم المشتغل أو رقم الشركة» (same thing, two names today; flag for arabic-copy-pass).
+| # | Portal key (phone ARB key) | ar (draft) | en | he |
+|---|---|---|---|---|
+| 1 | `hosted.client.business.taxIdRequired` (`customerTaxIdRequired`) | أدخل الرقم. | Enter the number. | הזינו את המספר. |
+| 2 | `hosted.issue.refusals.CUSTOMER_TAX_ID_REQUIRED` (`issueRefusalCustomerTaxId`) | أدخل رقم الزبون. | Enter the client’s number. | הזינו את מספר הלקוח. |
+| 3 | `hosted.issue.customerSave` (portal only; the phone has `issueCustomerSave`) | حفظ ومتابعة | Save and continue | שמירה והמשך |
+| 4 | `hosted.documentsDue.needsNumber` (portal only) | ينقصه الرقم | Needs the number | חסר מספר |
+| 5 | `hosted.client.business.abroad` (`customerBusinessAbroad`) | مصلحة خارج البلاد | Business abroad | עסק בחו״ל |
+| 6 | `hosted.client.business.inIsrael` (`customerBusinessInIsrael`) | مصلحة في البلاد | Business in Israel | עסק בישראל |
+| 7 | `hosted.client.business.country` (`customerCountry`) | الدولة | Country | מדינה |
+| 8 | `hosted.client.business.foreignTaxId` (`customerForeignTaxId`) | الرقم الضريبي (اختياري) | Tax number (optional) | מספר מס (לא חובה) |
+| 9 | `hosted.taxIdentity.missing` (`taxIdentityMissing`) | ناقص: {items} | Missing: {items} | חסר: {items} |
+| 10 | `hosted.taxIdentity.ownerFills` (`taxIdentityOwnerFills`) | يُكملها مالك الملف: {names} | An owner fills these: {names} | הבעלים ממלאים: {names} |
+| 11 | `hosted.taxIdentity.remind` (`taxIdentityRemind`) | تذكير المالك | Remind the owner | תזכורת לבעלים |
+| 12 | `hosted.taxIdentity.remindedAt` (`taxIdentityRemindedAt`) | أُرسل التذكير · {time} | Reminder sent · {time} | התזכורת נשלחה · {time} |
+| 13 | server `notifications.taxDetailsReminder.{title,cta}` (push + mail) | title: {profile}: أكمِل تفاصيل المصلحة للإصدار · cta: فتح تفاصيل المصلحة | {profile}: complete the business details to issue · Open business details | {profile}: השלימו את פרטי העסק כדי להפיק · פתיחת פרטי העסק |
 
-Reused, no change: `hosted.client.business.taxId`, `.taxIdHint`, `.invalid`, `.foundCompany`, `.registryDown`, `.changedElsewhere`; `hosted.taxIdentity.title`, `.type`, `.types.*`, `.legalName`, `.idNumber`, `.companyNumber`, `.vatOrCompany`, `.errors.ISSUER_FIELD_REQUIRED` («مطلوب للفوترة»), `.offline`, `.changedElsewhere`, `.saved`, `.later`; `hosted.invoicing.blocked`, `hosted.invoicing.steps.details`; `hosted.invoicing.details.address/city/phone`; `common.save/cancel`.
+Notes for arabic-copy-pass:
+- «البلاد» is the colloquial word for the country people live in; check that «خارج البلاد / في البلاد» reads naturally to the audience.
+- #8 keeps «الرقم الضريبي» only for a foreign number. The Israeli one is always «رقم المشتغل أو رقم الشركة».
+- Countries come from `Intl.DisplayNames` (ar/en/he), not new strings.
 
-No explainer sentences anywhere: no "why we need this", no "this is saved to the client", no "required by the Tax Authority".
+### Changed keys (phone, Q7)
 
-## 9. Analytics (add to `docs/analytics/events.json` first; never a number, a name or an address)
+| ARB key | today ar | new ar | new en | new he |
+|---|---|---|---|---|
+| `issueCustomerTaxId` | رقم الشركة أو المشتغل (اختياري) | رقم المشتغل أو رقم الشركة | VAT file or company number | מספר עוסק או ח.פ. |
+| `customerTaxId` | الرقم الضريبي | رقم المشتغل أو رقم الشركة | VAT file or company number | מספר עוסק או ח.פ. |
+| `customerTaxIdInvalid` | تحقق من الرقم الضريبي | هذا الرقم غير صحيح. يُرجى التحقق من الأرقام. (= portal) | This number is not valid. Check the digits. | המספר אינו תקין. בדקו את הספרות. |
 
-| Event | When | Properties |
+Person clients on the phone keep the optional ID-or-VAT label, the same as the portal's `idOrVat`.
+
+### Reused, no change
+
+`hosted.client.business.taxId/.taxHint/.invalid/.foundCompany/.registryDown/.changedElsewhere/.person/.business/.businessName`, `hosted.clients.add` («إضافة زبون»), phone `issueCustomerAdd/issueCustomerSave/customerKindPerson/customerKindBusiness`, `hosted.taxIdentity.title/.type/.types.*/.legalName/.idNumber/.companyNumber/.vatOrCompany/.errors.ISSUER_FIELD_REQUIRED/.offline/.changedElsewhere/.saved`, `hosted.documentsDue.issueAll/.issueAllConfirm/.issueN/.issuedN`, `common.save/cancel`.
+
+### Dropped since the first draft
+
+`issue.before.title`, `issue.backToDocument`, `clients.noTaxId`, `clients.addTaxId`, `taxIdentity.completePrompt` (B/C only), `issue.batch.needsNumber` (renamed to #4), `taxIdentity.reminded` (became #12 with the time).
+
+## 9. Analytics (into `docs/analytics/events.json` first; never a number, name, address or country value)
+
+| Event | Change | Properties |
 |---|---|---|
-| `customer_saved` (existing) | add `tax_id_added: boolean` | kind, created, **tax_id_added**, **where**: `form` \| `issue_inline` (A) \| `before_issue` (B) \| `picker` \| `list` (C) |
-| `customer_tax_id_required_shown` | the field error or inline field is shown | surface: `customer_form` \| `issue` \| `batch` \| `picker` \| `list`, reason: `new` \| `next_save` \| `issuing` |
-| `document_issue_refused` (existing) | new code values `customer_tax_id_required`, `profile_tax_details_required` (new minor) | doc_type, code |
-| `tax_details_required_shown` | the card / list item / prompt / blocked line is shown | surface: `issue_card` \| `before_issue` \| `prompt` \| `issue_disabled`, role: `owner` \| `co_owner` \| `bookkeeper`, missing_count |
-| `tax_identity_answered` (existing) | add `at: issue` (A) and `at: before_issue` (B) | business_type, at |
-| `tax_details_owner_reminded` | bookkeeper presses Remind | missing_count |
-| `customers_no_tax_id_filter_used` (C only) | the filter is turned on | count bucket |
+| `customer_saved` (existing) | new properties | kind, created, **tax_id_added** (bool), **abroad** (bool), **where**: `issue_panel` \| `add_client` \| `details` \| `edit_sheet` \| `issue_all` |
+| `customer_tax_id_required_shown` (new) | the panel opens in fix mode, or the field error shows | surface: `issue_panel` \| `add_client` \| `details` \| `edit_sheet` \| `issue_all`, reason: `new` \| `kind_switch` \| `tax_document` |
+| `document_issue_refused` (existing) | new code values (minor) | + `customer_tax_id_required`, `profile_tax_details_required` |
+| `tax_details_required_shown` (new) | the profile card shows | role: `owner` \| `co_owner` \| `bookkeeper`, missing_count, malafat (bool) |
+| `tax_identity_answered` (existing) | new `at` value | `at: issue` |
+| `tax_details_owner_reminded` (new) | Remind pressed and accepted | missing_count |
+| `tax_details_reminder_opened` (new) | the owner opens the push or the mail link | via: `push` \| `mail` |
 
-Emitters: portal, ios, android.
+Emitters: portal, ios, android (except `issue_all`, portal only).
 
-## 10. Decisions (shared by all alternatives)
+## 10. Decisions
 
 | # | Decision | Principle |
 |---|---|---|
-| D1 | Save stays pressable; a missing or wrong number shows on the field and takes focus. (The phone's `_canSave` disabling changes to match.) | Apple Feedback: validate inline; human-usable 8 (a disabled button says nothing) |
-| D2 | On Business, the number field comes before the name: a valid number fills the name from the registry. | human-usable 2 (infer, don't ask) |
-| D3 | The rule covers tax invoice, invoice-receipt, credit note. Receipts and payment requests are never blocked. Income-tax track is not required. | Purpose: block only what the law needs (pending Basel, planner default) |
-| D4 | Only the missing fields are asked, never the whole Business details form, in A and C's prompt. | Simplicity; human-usable 3 |
-| D5 | Nothing marks a complete record; the missing mark is a small icon or chip, never a column. | Basel: status only when wrong; Calm |
-| D6 | Whoever can't fix it sees who can and one action (Remind), never a dead end. | Wayfinding: never trap the user |
-| D7 | The draft survives any block (A: never leaves; B: kept across the trip; C: n/a). | human-usable 4 |
-| D8 | Server enforces; clients mirror. New refusal reason for the client number; profile gaps stay under `ISSUING_SETUP_INCOMPLETE` so old builds keep working. | Responsibility; old builds |
-| D9 | Lock-screen reminder carries the profile name only, no person's name (ADR-352 still holds for this case). | Responsibility (privacy) |
+| D1 | One inline client panel for a new client and a missing number, on portal and phone. | Familiarity; Basel's note |
+| D2 | Number before name; the registry fills the name. | Human-usable 2 (infer, don't ask) |
+| D3 | Save and continue stays pressable; errors on the field. | Feedback: validate inline |
+| D4 | Only tax documents ask; receipts show a saved number. | Purpose; Basel Q2 |
+| D5 | Existing clients are asked only at a tax document. | Purpose; Basel Q6 |
+| D6 | Abroad = country (required) + optional free-form number; the IL rule only for IL. | Simplicity; Basel Q5 |
+| D7 | The profile card holds only missing fields and writes `PUT /v1/profiles/{id}/tax-identity`. | Simplicity; technical answer |
+| D8 | Bookkeeper: read-only card, Remind once a day per profile, push + mail with the profile name only. | Wayfinding; Responsibility; Basel Q4 |
+| D9 | Income-tax track never blocks issuing; it stays in the prompt and Business details. | Basel's decision |
+| D10 | Server enforces; new refusal reason for the client number; profile gaps stay `ISSUING_SETUP_INCOMPLETE`. | Responsibility; old builds |
 
-## 11. Open product questions (each with a recommendation)
+## 11. Per ticket: files and widgets
 
-1. **Which alternative?** Recommend **A**.
-2. **Existing business clients without a number:** caught only when invoiced (A) or at their next save of any field (B/C)? Recommend **only when invoiced**: blocking a phone-number edit punishes the wrong moment. 2b: add C's «بلا رقم (n)» filter to A? Recommend **not now**; add it if PostHog shows many refusals.
-3. **Business clients abroad** (no Israeli number; export invoices at 0% VAT): allow «مصلحة خارج البلاد» with a country instead? Recommend **yes**, otherwise people will mark them Person to get past the rule (drawn dashed in flow 1).
-4. **Remind the owner** for bookkeepers (push + mail): recommend **yes**; without it a bookkeeper hits a wall with nothing to do.
-5. **Number before name** on the business form: recommend **yes** (D2).
-6. **Credit notes to a client issued before the rule** (original tax invoice had no number): require the number on the credit note too? Recommend **yes**, same rule, the inline field asks once.
-7. **Accountant offices:** show the client's missing Business details on the desk? Recommend **no** (they can't fix it, and the client sees it at issuing).
-8. **Old phone builds:** accept a generic error for one release, or raise the minimum build? Recommend **accept** (no payers yet; testers update).
-9. **Issue all** with gaps in A: fix inline in the results (drawn) vs skip and list. Recommend **inline**.
+**MUT-1855 · portal, client number**
+- `src/hosted/components/IssueDocumentDrawer.tsx`: mount the inline panel under `ClientPicker`. Open it in fix mode when the picked client is a Business with `taxIdCountry` IL (or unset), has no `taxId`, and the doc type is TAX_INVOICE / TAX_INVOICE_RECEIPT / CREDIT_NOTE. Close it on a switch to RECEIPT / PAYMENT_REQUEST. Show the folded "name · number/country" and the saved number on receipts. Disable Issue while the panel is open. Map `CUSTOMER_TAX_ID_REQUIRED` in `refusalMessage`.
+- `src/hosted/components/ClientPicker.tsx`: «إضافة زبون «…»» stops creating at once (`useCreateCustomer`) and hands the name back through `onCreateDeferred`, which opens the panel. Check `InvoiceReviewDrawer` (MUT-509), which already uses `onCreateDeferred`.
+- `src/hosted/components/CustomerForm.tsx`: a `place="inline"` variant (kind, number, abroad/country, name; title; Save and continue), number before name for Business, the required rule for new / kind-switch (prop `requireTaxId`), abroad + country, the `taxIdRequired` error.
+- `src/hosted/components/customerFormValues.ts`: `taxIdCountry`, foreign number.
+- `src/hosted/components/AddClientDrawer.tsx`, `src/hosted/components/ClientBusinessDetails.tsx` (Details card: kind switch, abroad display).
+- `src/hosted/data/customerQueries.ts`: create/update with `taxIdCountry`; update from the panel.
+- `src/hosted/pages/views/DocumentsDuePage.tsx`: the group chip and the number field inside Issue all's `InPlaceConfirm`.
+- `src/hosted/hosted.css` (`.hp-issue-customer-panel`), `src/hosted/i18n/{ar,en,he}.json`, `docs/analytics/events.json`, `qa/features/portal/*.yaml`, `qa/specs/portal/*.spec.ts`.
 
-## 12. What each alternative costs to build (rough)
+**MUT-1856 · portal, profile tax details**
+- `src/hosted/components/IssueDocumentDrawer.tsx`: for a DETAILS gap (not Malafat), replace the `closed` body with the card at the top of the form. Issue writes tax identity first. Bookkeeper read-only variant with Remind; Issue disabled; Preview stays.
+- A new `MissingTaxDetailsCard.tsx` built from `TaxIdentityForm.tsx` (an `only: fields[]` prop) and `BusinessTypeChoice.tsx`. No second form.
+- `src/hosted/components/MalafatMissing.tsx`: its rows inside the card for managed firms.
+- `src/hosted/pages/profile/profileSections.ts` + the Business details section: the missing mark and the flagged fields.
+- Data: the tax-identity PUT hook (If-Match), a remind mutation, the setup query's missing-field list.
+- i18n, events.json, QA.
 
-- **A:** server: client-number rule on save (create / kind switch) and on issue; profile-details rule folded into the issuing setup check; accept client number + profile fields with the issue request (or two calls in order). Portal: inline field in `IssueDocumentDrawer`, `MissingDetailsCard` (a slice of the Business details form, read-only variant), Remind endpoint + push/mail, batch row field. Phone: the same in `issue_document_screen.dart`. **M** on each of server, portal, phone.
-- **B:** server as A (without the combined write) plus "missing items" in the setup/preview response. Portal: before-issue pane, client pane inside the drawer, kept draft across navigation (URL key + local draft), Back to the document on the settings page, Clients chip. Phone: sheet + route return + draft keep. **M–L** (the draft round trip is the risky part).
-- **C:** server as B plus a "clients without number" count/filter. Portal: Home prompt (extend the MUT-1409 card), disabled Issue + line everywhere Issue appears (Income, client page, Owed rows, To issue), picker dimmed rows with inline add, Clients filter. Phone: prompt sheet, disabled actions in several places, filter. **L** (many entry points to disable).
+**MUT-1857 · phone, client number**
+- `lib/presentation/screens/invoicing/issue_cards.dart` `CustomerCard`: `_addForm` gains Person | Business, number first, abroad + country, and a required number on tax documents. A fix mode opens the same form for a picked business client without a number (update, not create). The folded summary shows name · number/country.
+- `lib/presentation/screens/invoicing/issue_document_screen.dart`: pass the doc type to `CustomerCard`, map `CUSTOMER_TAX_ID_REQUIRED` in `issueFailureOf`, offline state.
+- `lib/presentation/screens/customer/customer_edit_sheet.dart`: `_canSave` → pressable with field errors; required rule for new / kind switch; abroad.
+- `lib/presentation/screens/customer/customer_details_tab.dart`: country display.
+- The customers repository + model (`taxIdCountry`), `completeTaxNumber` users.
+- `lib/presentation/l10n/app_{ar,en,he}.arb`: new and changed keys (Q7).
+- `lib/domain/services/analytics/analytics_contract.dart`, `product_analytics.dart`.
 
-## 13. Rule checks on the brief
+**MUT-1858 · phone, profile tax details**
+- `issue_document_screen.dart`: the tax-details fold card first (owner editable, bookkeeper read-only + Remind); Issue disabled for a bookkeeper; the setup re-read on refusal (exists).
+- `lib/presentation/screens/settings/tax_identity_section.dart`: an "only missing fields" mode reused by the fold card; flagged fields on `business_details_screen.dart`.
+- `lib/data/repositories/tax_identity_repository.dart` (PUT), the remind call (profiles or tax-identity repository).
+- Push routing to Business details (the notification router / `lib/presentation/moments/moment_host.dart` if that's where taps route; planner to confirm).
+- ARB, analytics.
 
-- Brief A says "Save disabled until valid". That hides the reason (Basel's minimal-copy + status-when-wrong rules point the other way); drawn with Save pressable and the error on the field (D1).
-- Brief A puts the profile card in "the issue drawer's footer area". DESIGN.md puts any notice at the top of the drawer body (the banner slot); the footer stays for actions. Drawn at the top of the body.
-- Brief C's "Issue action disabled" on every entry point and a one-time prompt on opening the profile lean against "Calm" and "no self-declaration forms" (it asks before there is a need). Kept as drawn because it's the alternative, flagged here.
-- English UI uses "Client" for «زبون» (that is what `en.json` says today); the brief says customer. No change proposed.
-- The phone and the portal name the client's number differently today («الرقم الضريبي» vs «رقم المشتغل أو رقم الشركة»); one name should win before this ships (copy deck note).
-- Today there are two places with business-type and address data: `hosted.invoicing.details.*` (issuer details, with its own dealer type) and `hosted.taxIdentity.*` (Business details). A's card must write to one source; the planner should confirm which (technical).
+Server work (rules, `taxIdCountry`, the new refusal, the remind endpoint with its once-a-day cap, push + mail) sits outside these four tickets; the planner places it.
 
-## 14. Art and motion placeholders (for the moments-designer, after the pick)
+## 12. Still undrawn
 
-- `[D1 icon: missing]` the mark on A's card heading, B's settings row, C's blocked line. From our own icon set; none drawn here.
-- `[icon: offline]`, `[icon: alert]` existing.
-- Moments to consider: the inline field appearing under the client (A), the card collapsing after a successful Issue (A), the pane swap (B). No new illustrations.
+- The full reminder mail body (only the subject line and button are drawn).
+- A Malafat-managed firm's card with Malafat rows.
+- The accountant's Full details with flagged fields.
+- The signed-out portal (no registry).
+- The phone customer details tab showing a country.
+- The credit note path: same panel as a tax invoice, not drawn separately.
+
+## 13. Art and motion placeholders (for the moments-designer)
+
+- `[D1 icon: missing]` on the card heading and the Business details section row, from our own set.
+- `[app icon]` in the push mock.
+- Moments: the panel opening from and folding into the client field; the card collapsing after Issue; the phone's error haptic.
