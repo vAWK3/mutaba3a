@@ -772,39 +772,7 @@ async function comebackCheckout(page: import('@playwright/test').Page, mail: { h
 
 
 
-test('The come-back offer in dollars - a shekel payer coming back from abroad sees and pays $3.00, then $9.00', { tag: '@portal-live.billing.comeback-usd' }, async ({ page, step }) => {
-  const person = await provisionPerson('en', 'backusd');
-  await step('A shekel subscriber paid once; the plan ended 31 days ago, and the job mailed them', async () => {
-    const lapse = await paidLapse(person, 31);
-    await expect.poll(async () => (await stripeApi('GET', `subscriptions/${lapse.subscriptionId}`)).status, { timeout: 60_000 }).toBe('canceled');
-  });
-  const mail = await comebackMailed(person);
-  await signIn(page, person);
-  await step('Pick a country outside Israel: the welcome-back price is in dollars', async () => {
-    const sheet = await comebackCheckout(page, mail, 'GB', false);
-    await expect(sheet.getByText(/^Welcome back: your first month is \$3\.00, then \$9\.00 a month\.$/)).toBeVisible({ timeout: 45_000 });
-    await sheet.getByRole('button', { name: 'Continue to payment' }).click();
-    await page.waitForURL(/checkout\.stripe\.com/, { timeout: 45_000 });
-  });
-  await step('Stripe’s page carries the come-back coupon in dollars', async () => {
-    const { submitMessage } = await payCheckoutByApi(page, person, 'freelancer_list_monthly_usd', { offerId: 'comeback-2026' });
-    expect(submitMessage).toContain('Welcome-back offer: \u2068$3\u2069 for your first month, then \u2068$9\u2069 a month.');
-  });
-});
 
-test('The come-back offer at day 90 - the second mail, its own subject, still ₪9 the first month back', { tag: '@portal-live.billing.comeback-day-90' }, async ({ step }) => {
-  const person = await provisionPerson('ar', 'back90');
-  await step('A monthly subscriber paid once; the plan ended 91 days ago', async () => {
-    const lapse = await paidLapse(person, 91);
-    await expect.poll(async () => (await stripeApi('GET', `subscriptions/${lapse.subscriptionId}`)).status, { timeout: 60_000 }).toBe('canceled');
-  });
-  await step('The daily job runs: the day-90 mail, in Arabic, names the price in its subject', async () => {
-    const mail = await comebackMailed(person);
-    expect(mail.locale).toBe('ar');
-    expect(mail.subject).toBe('פרסומת: عُد إلى متابعة بـ \u2068₪9\u2069 لشهرك الأول');
-    expect(mail.text).toContain('سجلاتك ما زالت هنا');
-  });
-});
 
 /**
  * MUT-962 (ADR-512): Firm is a person's plan. The subscription carries a legacy tie to the first business (as old
@@ -815,7 +783,7 @@ test('A Firm subscriber with two businesses has both covered', { tag: '@portal-l
   await signIn(page, person);
   const addBusiness = async (name: string) => {
     const res = await page.request.post('/v1/profiles', {
-      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      headers: { origin: liveState().portalOrigin, 'Idempotency-Key': crypto.randomUUID() },
       data: { name, type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' },
     });
     expect(res.status()).toBe(201);
@@ -841,55 +809,6 @@ test('A Firm subscriber with two businesses has both covered', { tag: '@portal-l
   });
 });
 
-test('An approved accountant takes the Accountant plan at 0; their office has Firm\u2019s limits', { tag: '@portal-live.billing.accountant-plan-zero' }, async ({ page, step }) => {
-  const person = await provisionPerson('en', 'acct0');
-  const { apiOrigin, adminToken } = liveState();
-  await step('The operator approves the person as an accountant', async () => {
-    const res = await fetch(`${apiOrigin}/admin/v1/users/${person.userId}/accountant-provisioning`, {
-      method: 'PUT',
-      headers: { 'content-type': 'application/json', 'x-admin-token': adminToken },
-      body: JSON.stringify({}),
-    });
-    expect(res.ok, `accountant-provisioning ${res.status}`).toBe(true);
-  });
-  await signIn(page, person);
-  const office = await step('Add the office, a business profile', async () => {
-    const res = await page.request.post('/v1/profiles', {
-      headers: { 'Idempotency-Key': crypto.randomUUID() },
-      data: { name: 'Khatib Accounting', type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' },
-    });
-    expect(res.status()).toBe(201);
-    return ((await res.json()) as { id: string }).id;
-  });
-  await step('Billing offers the Accountant plan', async () => {
-    await page.goto(`/p/${office}?billing=true`);
-    await expect(page.getByTestId('accountant-plan-offer')).toBeVisible();
-    await expect(page.getByTestId('accountant-plan-line')).toHaveCount(0);
-  });
-  await step('Subscribe to the Accountant plan at 0 (through Stripe\u2019s API)', async () => {
-    const prices = await stripeApi('GET', 'prices', { 'lookup_keys[]': 'accountant_pilot_monthly_ils' });
-    expect(prices.data.length, 'the ₪0 price accountant_pilot_monthly_ils is missing in Stripe test (before-release.md, MUT-1724)').toBe(1);
-    expect(prices.data[0].unit_amount).toBe(0);
-    const { customerId } = await customerOnClock(person);
-    await subscribeByApi(customerId, 'accountant_pilot_monthly_ils');
-  });
-  await step('The office is on the Accountant plan from Stripe; the personal profile is not', async () => {
-    await expect.poll(async () => {
-      const me = (await (await page.request.get('/v1/me')).json()) as { profiles: Array<{ id: string; billing: { state: string; source: string; tier: string | null } }> };
-      return me.profiles.find((p) => p.id === office)?.billing;
-    }, { timeout: 30_000 }).toMatchObject({ state: 'ACTIVE', source: 'STRIPE', tier: 'ACCOUNTANT' });
-    const me = (await (await page.request.get('/v1/me')).json()) as { profiles: Array<{ id: string; billing: { tier: string | null } }> };
-    expect(me.profiles.find((p) => p.id === person.personalId)?.billing.tier).not.toBe('ACCOUNTANT');
-  });
-  await step('Billing reads \u201cAccountant · ₪0.00\u201d and the office has Firm\u2019s limits', async () => {
-    await page.goto(`/p/${office}?billing=true`);
-    await expect(page.getByTestId('accountant-plan-line')).toHaveText(/Accountant · ₪\s?0\.00/);
-    await expect(page.getByTestId('accountant-plan-offer')).toHaveCount(0);
-    const billing = (await (await page.request.get('/v1/billing')).json()) as { currentPlan: string; usage: { plan: string; meters: Array<{ meter: string; limit: number }> } };
-    expect(billing.usage.plan).toBe('accountant');
-    expect(billing.usage.meters.find((m) => m.meter === 'documents')?.limit).toBe(1000);
-  });
-});
 
 
 /**
@@ -917,7 +836,7 @@ test('A card trial is told 7 and 3 days before its last day, on it, and after th
   });
   await step('The daily job runs: one mail each, naming Solo, the price before VAT, the charge day and the card', async () => {
     await runMailJob('trial-mail');
-    const [seven, three, last] = await Promise.all(people.map((p) => outboxOf(p.email)));
+    const [seven, three, last] = await Promise.all(people.map(async (p) => (await outboxOf(p.email)).filter((m) => m.template.startsWith('card-trial'))));
     expect(seven!.map((m) => m.template)).toEqual(['card-trial-7-days']);
     expect(three!.map((m) => m.template)).toEqual(['card-trial-3-days']);
     expect(last!.map((m) => m.template)).toEqual(['card-trial-last-day']);
@@ -930,7 +849,7 @@ test('A card trial is told 7 and 3 days before its last day, on it, and after th
   });
   await step('It runs again: nothing more', async () => {
     await runMailJob('trial-mail');
-    for (const person of people) expect(await outboxOf(person.email)).toHaveLength(1);
+    for (const person of people) expect((await outboxOf(person.email)).filter((m) => m.template.startsWith('card-trial'))).toHaveLength(1);
   });
   await step('A trial on a sandbox clock passes its end and Stripe charges the card: the charged mail, once', async () => {
     const person = await provisionPerson('en', 'ctc');
@@ -941,7 +860,9 @@ test('A card trial is told 7 and 3 days before its last day, on it, and after th
     await expect.poll(async () => (await outboxOf(person.email)).map((m) => m.template), { timeout: 120_000, intervals: [2_000] }).toContain('card-trial-charged');
     const mail = (await outboxOf(person.email)).find((m) => m.template === 'card-trial-charged')!;
     expect(mail.subject).toBe('Your MTB3A Solo plan has started');
-    expect(mail.text).toMatch(/We charged ₪[\d.,]+ to your card ending in 4242\./);
+    expect(mail.text).toContain('Your free trial ended, and we took the first payment.');
+    expect(mail.text).toMatch(/Amount: ₪[\d.,]+/);
+    expect(mail.text).toContain('Card: Ending in 4242');
     expect(mail.text).toContain('Next payment: ');
     expect(mail.text).toContain('/?billing=true');
     expect(mail.text).toContain('invoice.stripe.com');

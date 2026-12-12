@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
-import { address, liveSession, liveState, mailTo, requestSignupLink, setupLinkIn, skipSetupPasskey } from '../../support/selfService';
+import { reachHome, address, liveSession, liveState, mailTo, requestSignupLink, setupLinkIn, skipSetupPasskey } from '../../support/selfService';
 import { stubTurnstile } from '../../support/turnstile';
 
 /**
@@ -67,7 +67,7 @@ test('A person chooses a business, fills the business screen with a full address
     await fillBusiness(page, 'en', '12345');
   });
   await step('Home opens on the business; the Get started card leads with "Add a client" and "Record an expense"', async () => {
-    await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}$/);
+    await reachHome(page);
     await expect(page.getByRole('heading', { level: 2, name: c.getStarted })).toBeVisible();
     await expect(page.getByRole('button', { name: c.addClient })).toBeVisible();
     await expect(page.getByRole('button', { name: c.addExpense })).toBeVisible();
@@ -97,7 +97,7 @@ test('On the business screen a person turns on «I issue my invoices in another 
     await page.getByRole('button', { name: c.next }).click();
   });
   await step('Home opens on the new business with no To issue group, and /v1/me says the switch is on', async () => {
-    await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}$/);
+    await reachHome(page);
     await expect(page.getByRole('heading', { level: 2, name: c.getStarted })).toBeVisible();
     await expect(page.getByRole('region', { name: 'To issue' })).toHaveCount(0);
     const id = /\/p\/([0-9a-f-]{36})$/.exec(page.url())![1];
@@ -161,7 +161,7 @@ test('Yes on the transfer question saves the printed account with the new busine
     await page.getByLabel(c.account).fill('284417');
     await expect(page.getByLabel(c.holder)).toHaveValue('QA business');
     await page.getByRole('button', { name: c.next }).click();
-    await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}$/);
+    await reachHome(page);
   });
   await step('The server holds the answer and one printed account (Business details shows it with Prints on invoices)', async () => {
     const business = await createdBusiness(page);
@@ -178,7 +178,7 @@ test('No on the transfer question continues at once and saves the answer', { tag
   await step('Answer No and press Continue: Home opens', async () => {
     await page.getByRole('radio', { name: c.no }).check();
     await page.getByRole('button', { name: c.next }).click();
-    await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}$/);
+    await reachHome(page);
   });
   await step('The answer is false and no account was saved', async () => {
     const business = await createdBusiness(page);
@@ -194,7 +194,7 @@ test('Later on the transfer question opens Home with nothing saved', { tag: '@po
   });
   await step('Press Later: Home opens', async () => {
     await page.getByRole('button', { name: c.later }).click();
-    await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}$/);
+    await reachHome(page);
   });
   await step('The answer is unanswered and no account was saved', async () => {
     const business = await createdBusiness(page);
@@ -209,7 +209,7 @@ test('A business that issues elsewhere is not asked the transfer question', { ta
     await toTransferStep(page, address('mut1578-skip'), true);
   });
   await step('Home opens with no transfer question', async () => {
-    await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}$/);
+    await reachHome(page);
     await expect(page.getByText(c.question)).toHaveCount(0);
   });
 });
@@ -303,7 +303,7 @@ test('The business screen asks for the name, address, city and country, and the 
     await page.getByRole('button', { name: c.next }).click();
     // MUT-1578: the transfer question follows Your business; Later puts it off
     await page.getByRole('button', { name: c.later }).click();
-    await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}$/);
+    await reachHome(page);
     expect(created).toHaveLength(1);
   });
 });
@@ -316,6 +316,7 @@ test('The Get started card ticks "Add a client" once the business has a client, 
     await page.goto('/setup');
     await signUp(page, email, 'ar', 'business');
     await fillBusiness(page, 'ar');
+    await reachHome(page);
     await expect(page.getByRole('heading', { level: 2, name: c.getStarted })).toBeVisible();
     home = page.url();
   });
@@ -347,6 +348,7 @@ test('Hiding the Get started card on one device hides it on every device of the 
     await page.goto('/setup');
     await signUp(page, email, 'en', 'business');
     await fillBusiness(page, 'en');
+    await reachHome(page);
     await expect(page.getByRole('heading', { level: 2, name: c.getStarted })).toBeVisible();
     const state = await stepsOf(page);
     expect(state.dismissed).toBe(false);

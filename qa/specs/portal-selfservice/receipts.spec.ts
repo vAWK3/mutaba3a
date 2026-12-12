@@ -283,7 +283,7 @@ test('With AI reading on, a receipt OCR read no vendor or date from comes back w
   });
   await step('The vendor and the date (the upload day) each say "From the receipt — check it"', async () => {
     const receipt = await receiptOf(page, me.profileId, receiptId);
-    await expect(page.getByRole('textbox', { name: /^Date\b/ })).toHaveValue(receipt.receivedOn);
+    await expect(page.getByRole('textbox', { name: /^Date\b/ })).toHaveValue(receipt.receivedOn.split('-').reverse().join('/'));
     for (const field of ['vendor', 'date']) await expect(page.locator(`[data-hint-for="${field}"]`)).toHaveText('From the receipt — check it');
   });
   await step('Under You › App, one of this month\'s AI reads is used', async () => {

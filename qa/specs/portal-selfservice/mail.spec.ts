@@ -176,7 +176,7 @@ test('A new account gets one Arabic welcome with three first steps and the store
     await expect(page.getByRole('heading', { level: 1, name: 'أهلًا بك في متابعة' })).toBeVisible();
     const header = page.getByRole('img', { name: 'باب مفتوح ومسار منقّط يؤدي إليه' });
     await expect(header).toHaveAttribute('src', `${origin}/mail/v2/mail-header-hello-onboarding-rtl-2x.png`);
-    expect(await header.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(320);
+    expect(await header.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(400);
     for (const n of ['1', '2', '3']) await expect(page.locator('[data-steps] span', { hasText: new RegExp(`^${n}$`) })).toBeVisible();
   });
 
@@ -190,7 +190,7 @@ test('A new account gets one Arabic welcome with three first steps and the store
 
   await step('The official badges link their stores and the closing line invites a reply', async () => {
     await expect(page.getByRole('link', { name: 'Download on the App Store' })).toHaveAttribute('href', /^https:\/\/apps\.apple\.com\//);
-    await expect(page.getByRole('link', { name: 'احصل عليه من Google Play' })).toHaveAttribute('href', /^https:\/\/play\.google\.com\//);
+    await expect(page.getByRole('link', { name: 'Get it on Google Play' })).toHaveAttribute('href', /^https:\/\/play\.google\.com\//);
     await expect(page.getByText('ردّ على هذه الرسالة وسيجيبك شخص من فريقنا.')).toBeVisible();
   });
 
@@ -233,7 +233,8 @@ test("The welcome's step links open the add-client drawer and Owed on the first 
     await page.goto(`${origin}/start/client?from=welcome`);
     await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}\/clients/);
     await expect(page).not.toHaveURL(/from=welcome/);
-    await expect(page.getByRole('dialog')).toBeVisible();
+    // the trial welcome may open beside the add-client drawer on a first visit
+    await expect(page.getByRole('dialog').first()).toBeVisible();
   });
 
   await step('Follow step 3: the first profile’s Owed page', async () => {

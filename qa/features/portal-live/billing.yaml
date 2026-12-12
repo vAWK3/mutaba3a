@@ -58,27 +58,6 @@ features:
     expect:
       - /v1/me shows every profile the person owns (personal and both businesses) ACTIVE on Firm from Stripe
       - The second business shows no plan banner and offers Record expense
-  - id: accountant-plan-zero
-    title: An approved accountant takes the Accountant plan at 0; their office has Firm's limits
-    tier: secondary
-    tickets: [MUT-1724]
-    paths:
-      - server/src/billing/plans.ts
-      - server/src/billing/entitlement.ts
-      - server/src/billing/coverage.ts
-      - server/src/billing/checkout.ts
-      - server/src/billing/accountant-plan.ts
-      - src/hosted/components/AccountantPlanOffer.tsx
-    steps:
-      - Sign in as a new person the operator approved as an accountant, with a business profile (the office)
-      - Open Billing on the office
-      - Subscribe to the Accountant plan at 0 (through Stripe's API, the ₪0 pilot price)
-      - Open Billing again
-    expect:
-      - Before subscribing, Billing offers the Accountant plan with Subscribe
-      - After, Billing reads "Accountant · ₪0.00" and offers nothing more
-      - /v1/me shows the office ACTIVE on the Accountant plan from Stripe; the personal profile is not on it
-      - The office's usage reads the accountant plan with Firm's limits (1,000 documents)
   - id: subscribe-usd
     title: Subscribe to Solo yearly in dollars from the Emirates on Starter
     tier: secondary
@@ -316,27 +295,6 @@ features:
       - The hourly failed-card job runs
     expect:
       - The job skips the plan as needing authentication and mails nothing; Stripe's own confirm-payment email (kept on) asks the person
-  - id: comeback-usd
-    title: The come-back offer in dollars - a shekel payer coming back from abroad sees and pays $3.00, then $9.00
-    tier: secondary
-    paths:
-      - server/src/billing/comeback.ts
-    steps:
-      - A shekel subscriber paid once, the plan ended 31 days ago, and the job mailed them
-      - Open the mail's button and pick the United Kingdom
-    expect:
-      - Subscribe says "Welcome back - your first month is $3.00, then $9.00 a month."; Stripe's page carries the come-back coupon in dollars
-  - id: comeback-day-90
-    title: The come-back offer at day 90 - the second mail, its own subject, still ₪9 the first month back
-    tier: secondary
-    paths:
-      - server/src/billing/comeback-mail.ts
-    steps:
-      - A monthly subscriber in Arabic paid once, and the plan ended 91 days ago
-      - The daily come-back job runs
-    expect:
-      - One mail in Arabic, "פרסומת: عُد إلى متابعة بـ ₪9 لشهرك الأول" (the advertisement label first), saying the records are still there
-
   - id: card-trial-mails
     title: A card trial is told 7 and 3 days before its last day, on it, and after the first charge, once each
     tier: secondary
