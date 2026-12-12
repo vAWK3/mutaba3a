@@ -271,6 +271,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.126.0': 'e85dd5476626e75057be12af482e2378be178d9dd647532d3912a43bcbc0301b',
   // MUT-1826 (epic MUT-1402): credit_note_kept gains partial (the note already had part applied).
   '2.127.0': '40e0c235c74890cfdd2789d6abd9f6c3948928963ad2e3ee2568d2dcb8bbb3bf',
+  // MUT-1818 (epic MUT-1403): accountant_messages_pill_tapped (portal; unread).
+  '2.128.0': '5796329408e835927a65d8378ef3a35d0bd45899d982fe1b49486b8e76d7b68a',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -626,6 +628,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       document_issue_refused: ['portal', 'ios', 'android'],
       receipt_filed: ['portal', 'ios', 'android'],
       uniform_file_downloaded: ['portal'],
+      accountant_messages_pill_tapped: ['portal'],
       accountant_plan_offer_shown: ['portal', 'ios', 'android'],
       // MUT-1368 merge: events whose branches did not list their emitters.
       accountant_plan_subscribed: ['portal'],
