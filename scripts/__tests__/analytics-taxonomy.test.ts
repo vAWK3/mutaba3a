@@ -550,6 +550,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-1443 (contract 2.76.0): cheques received and paid with.
       cheque_recorded: ['portal', 'ios', 'android'],
       cheque_read: ['portal', 'ios', 'android'],
+      cheque_own_recorded: ['portal', 'ios', 'android'],
+      cheque_details_added: ['portal', 'ios', 'android'],
       cheque_state_changed: ['portal', 'ios', 'android'],
       cheques_to_clear_opened: ['portal', 'ios', 'android'],
       bill_receipt_added: ['portal', 'ios', 'android'],
