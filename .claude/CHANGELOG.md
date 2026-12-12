@@ -257,7 +257,7 @@
 - Why: «لا زبائن على هذا الملف بعد» sounds wrong in Arabic. Empty states now say «لا يوجد / لا توجد» (gender agreed: masculine and human → يوجد, feminine and non-human plurals → توجد), «بلا X» for a missing attribute chip, or speak to the person («لم تضف عملاء بعد» on the accountant's desk). «لا شيء …» and verb forms («لا يمكن…», «لا يشمل…») are idiomatic and stay.
 - `src/hosted/i18n/ar.json`: 100 strings (clients, payments, documents, expenses, receipts, bills, invoices, ledger, messages, client books, reports, operator console, count labels). The reminder title stays impersonal («لا توجد مصروفات منذ {since}»): «لم تسجّل» is on the reminder tone ban list.
 - `server/src/jurisdictions/il/uniform-file/report.ts`: «لا توجد مستندات في هذه التواريخ.» Tests updated (`routes-uniform-file`, `UniformFileExport`). Phone twin: `mutaba3a-flutter` `fix/ar-empty-states`.
-- Arabic is a draft until Basel or a native reviewer approves (`docs/i18n/arabic-copy.md`).
+- Approved by Basel 2026-12-12; record in `docs/i18n/arabic-empty-states-2026-12-12.md`.
 
 ## 2026-12-12 — Vendor ranking function and replay harness (MUT-1028, epic MUT-1027, ADR-525 accepted)
 - Why: the one pure ranker both stores will call (MUT-1029), proven on a synthetic replay before any client changes.
