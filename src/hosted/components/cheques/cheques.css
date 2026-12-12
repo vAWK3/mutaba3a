@@ -1,0 +1,54 @@
+/* MUT-1415 (epic MUT-1401): the cheque block and the To clear list. Tokens only; logical properties for RTL. */
+.hp-cheque-block { display: flex; flex-direction: column; gap: var(--space-3); }
+
+.hp-cheque-drop { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); padding: var(--space-5) var(--space-4); border: 1px dashed var(--border-strong); border-radius: var(--radius-md); background: var(--surface); text-align: center; }
+.hp-cheque-drop[data-over] { border-color: var(--accent); background: var(--accent-subtle); }
+.hp-cheque-drop[data-busy] { border-style: solid; }
+.hp-cheque-drop-line { margin: 0; color: var(--muted); font-size: var(--text-label); }
+.hp-cheque-link { min-block-size: 44px; padding: 0 var(--space-2); border: 0; background: none; color: var(--muted); font: inherit; font-size: var(--text-label); text-decoration: underline; cursor: pointer; }
+.hp-cheque-link:hover { color: var(--text); }
+.hp-cheque-link:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+.hp-cheque-lines { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.hp-cheque-line { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.hp-cheque-head { display: flex; align-items: center; gap: var(--space-3); }
+.hp-cheque-head-main { display: flex; flex: 1; flex-direction: column; min-inline-size: 0; }
+.hp-cheque-thumb { inline-size: 56px; block-size: 32px; flex: none; border-radius: var(--radius-sm); object-fit: cover; background: var(--surface-2); }
+.hp-cheque-photo { display: none; inline-size: 100%; max-block-size: 260px; border-radius: var(--radius-sm); object-fit: contain; background: var(--surface-2); }
+.hp-cheque-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-2) var(--space-3); }
+.hp-cheque-field { display: flex; flex-direction: column; gap: var(--space-0-5); min-inline-size: 0; }
+.hp-cheque-field > label { display: flex; flex-wrap: wrap; gap: var(--space-1); align-items: baseline; font-size: var(--text-label); font-weight: var(--weight-medium); }
+.hp-cheque-mark { color: var(--muted); font-size: var(--text-label); font-weight: var(--weight-normal); }
+.hp-cheque-check { padding-inline: var(--space-1); border-radius: var(--radius-sm); background: var(--warning-subtle); color: var(--warning); font-size: var(--text-label); font-weight: var(--weight-medium); }
+.hp-cheque-field[data-unsure] .input { background: var(--warning-subtle); border-color: var(--warning-muted); }
+.hp-cheque-bank { color: var(--muted); font-size: var(--text-label); }
+.hp-cheque-notice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--warning-subtle); border: 1px solid var(--warning-muted); font-size: var(--text-label); }
+.hp-cheque-notice-info { background: var(--accent-subtle); border-color: transparent; }
+.hp-cheque-notice > :first-child { margin-inline-end: auto; }
+.hp-cheque-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.hp-cheque-chip { min-block-size: 44px; padding: 0 var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--accent-subtle); color: var(--on-accent-subtle); font: inherit; font-size: var(--text-label); cursor: pointer; }
+.hp-cheque-chip:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+/* The reading drawer (wide): the photo beside its fields; on a phone the photo stacks above. */
+.drawer.hp-drawer-wide .hp-cheque-line[data-photo] { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 1.4fr); gap: var(--space-3); }
+.drawer.hp-drawer-wide .hp-cheque-line[data-photo] .hp-cheque-photo { display: block; grid-row: 1 / span 3; }
+.drawer.hp-drawer-wide .hp-cheque-line[data-photo] .hp-cheque-thumb { display: none; }
+@media (max-width: 760px) {
+  .drawer.hp-drawer-wide .hp-cheque-line[data-photo] { display: flex; }
+  .drawer.hp-drawer-wide .hp-cheque-line[data-photo] .hp-cheque-photo { max-block-size: 180px; }
+}
+
+/* To clear */
+.hp-cheque-groups { display: flex; flex-direction: column; gap: var(--space-4); }
+.hp-cheque-group-title { margin: 0 0 var(--space-1); color: var(--muted); font-size: var(--text-label); font-weight: var(--weight-medium); }
+.hp-cheque-sum { margin: 0; color: var(--muted); font-size: var(--text-label); }
+.hp-cheque-row-actions { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); justify-content: flex-end; }
+.hp-cheque-detail { color: var(--muted); font-size: var(--text-label); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .hp-cheque-line[data-fresh] .hp-cheque-field { animation: hp-cheque-fade 150ms var(--ease-spring) both; }
+  .hp-cheque-line[data-fresh] .hp-cheque-field:nth-child(2) { animation-delay: 30ms; }
+  .hp-cheque-line[data-fresh] .hp-cheque-field:nth-child(3) { animation-delay: 60ms; }
+  .hp-cheque-line[data-fresh] .hp-cheque-field:nth-child(4) { animation-delay: 90ms; }
+}
+@keyframes hp-cheque-fade { from { opacity: 0; } to { opacity: 1; } }

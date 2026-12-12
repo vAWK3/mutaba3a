@@ -1,0 +1,197 @@
+/**
+ * MUT-1415 (MUT-1443, MUT-1478, MUT-1623's routes): cheques in the in-memory portal API, answering the way the server does:
+ * `GET /v1/cheques` (by due date, toClear, same-cheque lookup), `POST /v1/cheques/read` (each call answers the next
+ * seeded reading), `POST /v1/cheques/{id}/{action}` (deposit, clear, bounce, undo-bounce, return, undo-return, If-Match on
+ * the version) and `POST /v1/cheque-bundles`. A cheque saved with an income (`cheque` on POST /v1/income) joins the
+ * list. Money is decimal strings; nothing is computed beyond the sums a list needs.
+ */
+
+type Json = Record<string, unknown>;
+type Answer = { status: number; contentType?: string; body: string };
+
+export type StubChequeState = 'IN_HAND' | 'DEPOSITED' | 'CLEARED' | 'BOUNCED' | 'ISSUED' | 'RETURNED';
+
+export interface StubCheque {
+  id: string;
+  direction: 'RECEIVED' | 'ISSUED';
+  paymentId: string | null;
+  number: string;
+  bankCode: string;
+  branch: string;
+  account: string;
+  amount: string;
+  currency: string;
+  maturityOn: string;
+  drawerName: string | null;
+  state: StubChequeState;
+  version: number;
+  clientName: string | null;
+  /** The state a bounce or return came from, for the same-day undo. */
+  previous?: StubChequeState;
+}
+
+/** What a cheque photo reads as (the fields of `ChequeReadResponse`). */
+export interface StubChequeRead {
+  fields: { number: string | null; bankCode: string | null; branch: string | null; account: string | null; amount: string | null; currency: string | null; date: string | null; payeeName: string | null; drawerName: string | null };
+  confidence: Record<string, number>;
+  direction?: 'RECEIVED' | 'ISSUED' | 'UNSORTED';
+  match?: { customerId: string | null; receivableId: string | null };
+}
+
+export interface ChequesSeed {
+  rows?: StubCheque[];
+  /** Answered in order, one per photo; the last one repeats. */
+  reads?: StubChequeRead[];
+}
+
+export interface ChequesHost {
+  today: string;
+  /** Adds a POSTED CHEQUE payment of the client to Received and returns its id. */
+  addPayment: (p: { customerId: string | null; amount: string; currency: string; receivedOn: string }) => string;
+  clientName: (customerId: string | null) => string | null;
+}
+
+function json(body: unknown, status = 200): Answer {
+  return { status, contentType: 'application/json', body: JSON.stringify(body) };
+}
+const notFound = () => json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, 404);
+const conflict = (reason: string) => json({ error: { code: 'CONFLICT', message: reason, details: { reason } } }, 409);
+
+const NEXT: Record<string, Partial<Record<string, { from: StubChequeState[]; to: StubChequeState | 'previous' }>>> = {
+  RECEIVED: { deposit: { from: ['IN_HAND'], to: 'DEPOSITED' }, clear: { from: ['IN_HAND', 'DEPOSITED'], to: 'CLEARED' }, bounce: { from: ['IN_HAND', 'DEPOSITED'], to: 'BOUNCED' }, 'undo-bounce': { from: ['BOUNCED'], to: 'previous' } },
+  ISSUED: { clear: { from: ['ISSUED'], to: 'CLEARED' }, return: { from: ['ISSUED'], to: 'RETURNED' }, 'undo-return': { from: ['RETURNED'], to: 'previous' } },
+};
+
+export class ChequesStub {
+  readonly rows: StubCheque[];
+  private readonly reads: StubChequeRead[];
+  private readCount = 0;
+  private serial = 0;
+
+  constructor(seed: ChequesSeed, private readonly host: ChequesHost) {
+    this.rows = [...(seed.rows ?? [])];
+    this.reads = seed.reads ?? [];
+  }
+
+  private id(): string {
+    return `ccc00000-0000-4000-8000-${String(++this.serial).padStart(12, '0')}`;
+  }
+
+  /** A cheque saved with an income or a settle. */
+  record(cheque: Json, payment: { id: string; amount: string; currency: string; customerId: string | null }): void {
+    this.rows.push(this.row(cheque, payment.amount, payment.currency, payment.id, this.host.clientName(payment.customerId)));
+  }
+
+  private row(c: Json, amount: string, currency: string, paymentId: string | null, clientName: string | null): StubCheque {
+    return {
+      id: this.id(),
+      direction: 'RECEIVED',
+      paymentId,
+      number: String(c.number),
+      bankCode: String(c.bankCode),
+      branch: String(c.branch),
+      account: String(c.account),
+      amount,
+      currency,
+      maturityOn: String(c.maturityOn),
+      drawerName: (c.drawerName as string | null | undefined) ?? null,
+      state: 'IN_HAND',
+      version: 1,
+      clientName,
+    };
+  }
+
+  private view(r: StubCheque) {
+    return {
+      id: r.id,
+      direction: r.direction,
+      paymentId: r.paymentId,
+      billPaymentId: null,
+      expenseId: null,
+      number: r.number,
+      bankCode: r.bankCode,
+      branch: r.branch,
+      account: r.account,
+      amount: r.amount,
+      currency: r.currency,
+      maturityOn: r.maturityOn,
+      postDated: r.maturityOn > this.host.today,
+      drawerName: r.drawerName,
+      payeeName: null,
+      state: r.state,
+      stateOn: this.host.today,
+      toClear: r.direction === 'RECEIVED' ? r.state === 'IN_HAND' || r.state === 'DEPOSITED' : r.state === 'ISSUED',
+      bundleId: null,
+      imageFileId: null,
+      readId: null,
+      version: r.version,
+      createdAt: `${this.host.today}T10:00:00.000Z`,
+    };
+  }
+
+  private listRow(r: StubCheque) {
+    return { ...this.view(r), counterparty: r.clientName ? { kind: r.direction === 'RECEIVED' ? 'CUSTOMER' : 'VENDOR', id: null, name: r.clientName } : null, opens: r.paymentId ? { kind: 'PAYMENT', id: r.paymentId } : null };
+  }
+
+  answer(method: string, path: string, query: URLSearchParams, body: Json | null, ifMatch: string | undefined): Answer | undefined {
+    const seg = path.split('/').filter(Boolean); // v1, cheques, id?, action?
+    if (seg[1] === 'cheque-bundles' && method === 'POST') return this.bundle(body ?? {});
+    if (seg[1] !== 'cheques') return undefined;
+    if (seg[2] === 'read' && method === 'POST') return this.readOne();
+    if (method === 'GET' && !seg[2]) {
+      const direction = query.get('direction');
+      const same = query.get('number') ? { bankCode: query.get('bankCode'), branch: query.get('branch'), number: query.get('number') } : null;
+      const rows = this.rows
+        .filter((r) => (!direction || r.direction === direction) && (query.get('toClear') !== 'true' || this.view(r).toClear) && (!same || (r.bankCode === same.bankCode && r.branch === same.branch && r.number === same.number)))
+        .sort((a, b) => (a.maturityOn === b.maturityOn ? (a.id < b.id ? -1 : 1) : a.maturityOn < b.maturityOn ? -1 : 1));
+      return json({ items: rows.map((r) => this.listRow(r)), nextCursor: null });
+    }
+    if (method === 'POST' && seg[2] && seg[3]) return this.change(seg[2], seg[3], ifMatch);
+    return notFound();
+  }
+
+  private readOne(): Answer {
+    const read = this.reads[Math.min(this.readCount, this.reads.length - 1)];
+    this.readCount += 1;
+    if (!read) return json({ error: { code: 'VALIDATION_FAILED', message: 'unreadable', details: { reason: 'CHEQUE_UNREADABLE' } } }, 422);
+    return json({
+      readId: this.id(),
+      imageFileId: this.id(),
+      fields: read.fields,
+      confidence: read.confidence,
+      aiRead: false,
+      direction: read.direction ?? 'RECEIVED',
+      directionConfidence: 0.05,
+      paymentAccountId: null,
+      match: read.match ?? { customerId: null, receivableId: null },
+    });
+  }
+
+  private change(id: string, action: string, ifMatch: string | undefined): Answer {
+    const row = this.rows.find((r) => r.id === id);
+    if (!row) return notFound();
+    if (ifMatch !== String(row.version)) return conflict('VERSION_MISMATCH');
+    const rule = NEXT[row.direction]?.[action];
+    if (!rule || !rule.from.includes(row.state)) return conflict('CHEQUE_STATE');
+    const before = row.state;
+    row.state = rule.to === 'previous' ? (row.previous ?? (row.direction === 'RECEIVED' ? 'DEPOSITED' : 'ISSUED')) : rule.to;
+    if (action === 'bounce' || action === 'return') row.previous = before;
+    row.version += 1;
+    return json({ cheque: this.view(row), paymentStatus: row.state === 'BOUNCED' || row.state === 'RETURNED' ? 'REVERSED' : 'POSTED', reopenedReceivableIds: [], owedId: action === 'bounce' ? this.id() : null, billId: null });
+  }
+
+  private bundle(body: Json): Answer {
+    const customerId = (body.customerId as string | undefined) ?? null;
+    const currency = String(body.currency);
+    const receivedOn = String(body.receivedOn ?? this.host.today);
+    const cheques = (body.cheques as Json[]) ?? [];
+    const bundleId = this.id();
+    const made = cheques.map((c) => {
+      const paymentId = this.host.addPayment({ customerId, amount: String(c.amount), currency, receivedOn });
+      const row = this.row(c, String(c.amount), currency, paymentId, this.host.clientName(customerId));
+      this.rows.push(row);
+      return row;
+    });
+    return json({ bundleId, payments: made.map((r) => ({ id: r.paymentId })), cheques: made.map((r) => this.view(r)) }, 201);
+  }
+}

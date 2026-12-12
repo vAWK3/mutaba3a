@@ -1,0 +1,73 @@
+app: portal
+area: cheques
+title: Cheques received, photo first, to clear, deposited, cleared, bounced
+tier: secondary
+# MUT-1415 (epic MUT-1401, ADR-493). Needs CHEQUES on (the `cheques` feature). Issued cheques are MUT-1424 (shared components).
+paths:
+  - src/hosted/components/cheques/ChequeBlock.tsx
+  - src/hosted/components/cheques/ChequeLine.tsx
+  - src/hosted/components/cheques/ChequeDropZone.tsx
+  - src/hosted/components/cheques/chequeForm.ts
+  - src/hosted/components/cheques/chequeAnalytics.ts
+  - src/hosted/components/cheques/ToClearList.tsx
+  - src/hosted/components/cheques/toClear.ts
+  - src/hosted/data/chequeQueries.ts
+features:
+  - id: type-it
+    title: Record income paid by cheque with Type it saves the cheque's details with the payment in one write
+    tier: secondary
+    tickets: [MUT-1415]
+    paths:
+      - src/hosted/components/IncomeCaptureDrawer.tsx
+      - src/hosted/components/incomeForm.ts
+    steps:
+      - Open Payments and choose + Add income, open More details and choose Cheque
+      - Choose Type it, then type the cheque number, bank, branch, account, due date and amount
+      - Save income and confirm
+    expect:
+      - The drop zone shows first, with Type it as a quiet link beneath it
+      - The amount is the cheque's, marked From the cheques
+      - POST /v1/income carries method CHEQUE and the cheque's number, bank, branch, account and due date, with an Idempotency-Key
+  - id: upload-bundle
+    title: Three cheque photos are read in place, one Check this is fixed, and Save records them as one bundle of one client
+    tier: secondary
+    tickets: [MUT-1415]
+    paths:
+      - src/hosted/components/IncomeCaptureDrawer.tsx
+      - src/hosted/components/RecordPaymentDrawer.tsx
+    steps:
+      - Open Add income, pick the client, choose Cheque under More details
+      - Upload three cheque photos at once
+      - Fix the one field marked Check this
+      - Save income and confirm
+    expect:
+      - The drop zone turns into Reading 3 cheques, then three lines with their fields From the photo and only one field open
+      - The amount is the sum of the three cheques
+      - POST /v1/cheque-bundles carries the client and three cheques, each with its own amount, and "3 cheques recorded" is announced
+  - id: to-clear
+    title: Received › To clear lists the cheques by due date, past due first, Deposited then Cleared? only after the due date
+    tier: secondary
+    tickets: [MUT-1415]
+    paths:
+      - src/hosted/pages/views/PaymentsList.tsx
+      - src/hosted/data/filters.ts
+    steps:
+      - Open Received and choose To clear
+      - Press Deposited on the cheque in hand
+      - Look at the deposited cheque that is past its due date
+    expect:
+      - The groups read Due · past due, then Later, each by due date, with the sum under the list
+      - Deposited posts to the cheque with its version in If-Match and says so, with no confirm
+      - The past-due deposited cheque offers Cleared?, the one due later offers only Bounced
+  - id: bounce-undo
+    title: Bounced says the amount is owed again and Undo takes it back the same day
+    tier: secondary
+    tickets: [MUT-1415]
+    paths:
+      - src/hosted/components/cheques/ToClearList.tsx
+    steps:
+      - Open Received › To clear and press Bounced on a cheque
+      - Press Undo in the toast
+    expect:
+      - POST /v1/cheques/{id}/bounce goes with the cheque's version and the toast reads "Cheque bounced · … owed again"
+      - Undo posts undo-bounce with the new version and the cheque is back in To clear

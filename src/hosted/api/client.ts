@@ -23,6 +23,16 @@ export type ConsentState = Schemas['ConsentState'];
 export type ReceiptEmail = Schemas['ReceiptEmail'];
 export type ReceiptEmailSender = Schemas['ReceiptEmailSender'];
 export type ReceiptEmailArrival = Schemas['ReceiptEmailArrival'];
+/** MUT-1415 (epic MUT-1401, ADR-493): cheques received and paid with. */
+export type Cheque = Schemas['Cheque'];
+export type ChequeRow = Schemas['ChequeRow'];
+export type ChequeRead = Schemas['ChequeReadResponse'];
+export type ChequeInput = Schemas['ChequeInput'];
+export type ChequeBundleRequest = Schemas['ChequeBundleRequest'];
+export type ChequeBundleResponse = Schemas['ChequeBundleResponse'];
+export type ChequeChange = Schemas['ChequeChangeResponse'];
+export type ChequeDirection = Schemas['ChequeDirection'];
+export type ChequeAction = 'deposit' | 'clear' | 'bounce' | 'undo-bounce' | 'return' | 'undo-return';
 /** MUT-980/981 (epic MUT-977): accountant messages. */
 export type MessageTemplate = Schemas['MessageTemplate'];
 export type MessageStarter = Schemas['MessageStarter'];
@@ -1375,6 +1385,16 @@ export const api = {
     request<Get<'/v1/payments'>>('GET', '/v1/payments', { profileId, query }),
   payment: (profileId: string, paymentId: string) =>
     request<Get<'/v1/payments/{paymentId}'>>('GET', `/v1/payments/${encodeURIComponent(paymentId)}`, { profileId }),
+  /** MUT-1415: cheques by maturity date; `toClear` keeps those still to clear; 404 while CHEQUES is off. */
+  cheques: (profileId: string, query: Query<'/v1/cheques'> = {}, signal?: AbortSignal) => request<Get<'/v1/cheques'>>('GET', '/v1/cheques', { profileId, query, signal }),
+  /** MUT-1478: the raw photo in, the fields it read out (nothing saved but the photo). Signed out: 404, the person types. */
+  readCheque: (profileId: string, file: Blob) => request<ChequeRead>('POST', '/v1/cheques/read', { profileId, file }),
+  /** MUT-1443: deposit, clear, bounce, return or their undo; If-Match is the cheque's version. */
+  changeCheque: (profileId: string, chequeId: string, action: ChequeAction, version: number, dueDate?: string) =>
+    request<ChequeChange>('POST', `/v1/cheques/${encodeURIComponent(chequeId)}/${action}`, { profileId, ifMatchVersion: String(version), ...(dueDate ? { query: { dueDate } } : {}) }),
+  /** MUT-1443: several cheques from one client, one payment each, one write, under one Idempotency-Key. */
+  createChequeBundle: (profileId: string, body: ChequeBundleRequest, idempotencyKey: string, keepalive = false) =>
+    request<ChequeBundleResponse>('POST', '/v1/cheque-bundles', { profileId, body, idempotencyKey, keepalive }),
   attachments: (profileId: string, query: Query<'/v1/attachments'> = {}) =>
     request<Get<'/v1/attachments'>>('GET', '/v1/attachments', { profileId, query }),
   attachmentDownload: (profileId: string, attachmentId: string) =>
