@@ -23653,7 +23653,20 @@ components:
           type: string
           format: uuid
         link:
-          $ref: "#/components/schemas/StatementEntryLink"
+          type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - expense
+                - receipt
+              description: "expense: an expense already there. receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt; Confirm approves it as the row’s expense and Undo puts it back To review."
+            id:
+              type: string
+              format: uuid
+          required:
+            - kind
+            - id
         statementMonth:
           type: string
           description: "For `dup`: YYYY-MM of the statement the row was taken from."
@@ -23672,21 +23685,6 @@ components:
       required:
         - choice
         - reason
-    StatementEntryLink:
-      type: object
-      properties:
-        kind:
-          type: string
-          enum:
-            - expense
-            - receipt
-          description: "expense: an expense already there. receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt; Confirm approves it as the row’s expense and Undo puts it back To review."
-        id:
-          type: string
-          format: uuid
-      required:
-        - kind
-        - id
     StatementRowMatch:
       type: object
       properties:
@@ -23756,9 +23754,21 @@ components:
           nullable: true
           format: uuid
         link:
-          allOf:
-            - $ref: "#/components/schemas/StatementEntryLink"
-            - nullable: true
+          type: object
+          nullable: true
+          properties:
+            kind:
+              type: string
+              enum:
+                - expense
+                - receipt
+              description: "expense: an expense already there. receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt; Confirm approves it as the row’s expense and Undo puts it back To review."
+            id:
+              type: string
+              format: uuid
+          required:
+            - kind
+            - id
         description:
           type: string
           nullable: true
@@ -24043,7 +24053,20 @@ components:
                 type: string
                 format: uuid
               linkTo:
-                $ref: "#/components/schemas/StatementEntryLink"
+                type: object
+                properties:
+                  kind:
+                    type: string
+                    enum:
+                      - expense
+                      - receipt
+                    description: "expense: an expense already there. receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt; Confirm approves it as the row’s expense and Undo puts it back To review."
+                  id:
+                    type: string
+                    format: uuid
+                required:
+                  - kind
+                  - id
               description:
                 type: string
                 minLength: 1

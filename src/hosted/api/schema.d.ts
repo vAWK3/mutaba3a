@@ -66825,22 +66825,21 @@ export interface components {
             categoryId?: string;
             /** Format: uuid */
             customerId?: string;
-            link?: components["schemas"]["StatementEntryLink"];
+            link?: {
+                /**
+                 * @description expense: an expense already there. receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt; Confirm approves it as the row’s expense and Undo puts it back To review.
+                 * @enum {string}
+                 */
+                kind: "expense" | "receipt";
+                /** Format: uuid */
+                id: string;
+            };
             /** @description For `dup`: YYYY-MM of the statement the row was taken from. */
             statementMonth?: string;
             /** @description MUT-1361 (ADR-536): the vendor’s clean name, read by AI from the bank text; Confirm writes it as the expense’s vendor unless the person wrote their own text. Since 1.412.0-mut1361. */
             vendor?: string;
             /** @description MUT-1361 (ADR-536): the fields of this suggestion AI chose (show them marked for checking). Absent: none. Since 1.412.0-mut1361. */
             ai?: ("vendor" | "category" | "link")[];
-        };
-        StatementEntryLink: {
-            /**
-             * @description expense: an expense already there. receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt; Confirm approves it as the row’s expense and Undo puts it back To review.
-             * @enum {string}
-             */
-            kind: "expense" | "receipt";
-            /** Format: uuid */
-            id: string;
         };
         StatementRowMatch: {
             /**
@@ -66870,7 +66869,15 @@ export interface components {
             categoryId: string | null;
             /** Format: uuid */
             customerId: string | null;
-            link: components["schemas"]["StatementEntryLink"] & unknown;
+            link: {
+                /**
+                 * @description expense: an expense already there. receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt; Confirm approves it as the row’s expense and Undo puts it back To review.
+                 * @enum {string}
+                 */
+                kind: "expense" | "receipt";
+                /** Format: uuid */
+                id: string;
+            } | null;
             description: string | null;
             /** Format: date */
             occurredOn: string | null;
@@ -67000,7 +67007,15 @@ export interface components {
                 categoryId?: string;
                 /** Format: uuid */
                 customerId?: string;
-                linkTo?: components["schemas"]["StatementEntryLink"];
+                linkTo?: {
+                    /**
+                     * @description expense: an expense already there. receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt; Confirm approves it as the row’s expense and Undo puts it back To review.
+                     * @enum {string}
+                     */
+                    kind: "expense" | "receipt";
+                    /** Format: uuid */
+                    id: string;
+                };
                 description?: string;
                 /** Format: date */
                 occurredOn?: string;

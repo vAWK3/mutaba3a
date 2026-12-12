@@ -112,8 +112,7 @@ const EntryLinkSchema = z
   .object({
     kind: z.enum(['expense', 'receipt']).openapi({ description: 'expense: an expense already there. receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt; Confirm approves it as the row’s expense and Undo puts it back To review.' }),
     id: z.string().uuid(),
-  })
-  .openapi('StatementEntryLink');
+  });
 
 const SuggestionSchema = z
   .object({
