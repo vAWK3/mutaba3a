@@ -10177,3 +10177,27 @@ Renumber at merge if another branch took 538.
 - If passkey-first becomes a hard requirement, revisit an identity provider with native passkeys; Firebase stays because Malafat and push already use it.
 
 **Why:** identity is the company's, not a product's; one account per person; passkeys cannot move RP ID, so the transition keeps both. **Reversible:** partly (the RP ID choice is not; the provider is behind token verification). **Cost:** Identity Platform per-user pricing above its free tier, one small Cloud Run service.
+
+## ADR-542: The firm's identity lives once on the platform business (the MTB3A profile): trading and legal name per language, logo and brand pack, address, tax ID, languages. It is edited in MTB3A only, read by every app, with no per-app overrides (twin of Malafat ADR-290; DRAFT), 2026-12-13
+
+**Status:** Proposed (Basel's rulings in chat, 2026-12-13: one identity for every app; editor in MTB3A only; no overrides). Needs Basel's approval of the field list. Renumber at merge if taken.
+
+**Context.** ADR-541 makes the person's account one (Barmajiyat Identity). The business is still set up per app: Malafat holds a `BrandPack` and pushes it here for printing (Malafat ADR-287), this server holds the legal and tax facts, and Mthool and Sondok will each need the same facts. Mthool's ADR 0001 already says "one business: each app's tenant maps to the platform business id" and puts the people directory on the platform. The firm's identity belongs beside it.
+
+**Decision.**
+1. **One record on the profile** (the platform business): trading name and legal name per language (ar, en, he), logo, address, phone, email, website, tax ID and company number, enabled and default languages, default currency, and the brand pack (colour, typography, page layout, disclaimer, stamp, signature, social links).
+2. **MTB3A's portal is the only editor, and this server the only writer.** Partner apps read it through a new `firm:read` scope on their service credential (`GET /v1/partner/firm?profileId=`); `firm:write` is dropped from partner scopes. No app overrides any field.
+3. **Reads carry a `version`** (the newer change time) and an `ETag`; apps cache with a short TTL and revalidate; this server wins on conflict. A change also emits `firm.updated` on the event channel Mthool ADR 0001 defines, so a connected app can refresh early.
+4. **Documents snapshot the record at issue time** (unchanged), so a later edit never rewrites an issued document.
+5. **Seed once.** A firm that already has a Malafat `BrandPack` (Sader first) is copied into the profile by a one-time import, reviewed by the owner before it becomes the record; after that Malafat's copy is overwritten by reads.
+6. **Scope per language:** the record holds per-language name and address; an app prints in the person's or document's language and falls back to the default language.
+
+**Overrides.** Malafat ADR-287 (the brand-pack push, `PUT` of the pack, its `firm:write` use) and the 2026-12-11 ruling that branding is edited in Malafat only. Nothing else in ADR-514 to ADR-517 or ADR-541 changes.
+
+**Consequences.**
+- New: the firm record and its migration, the portal editor, `GET /v1/partner/firm`, the `firm:read` scope, the `firm.updated` event, the import endpoint for the seed.
+- Personal-data rules of ADR-393/ADR-396 apply to the tax ID and any new field.
+- QA scenarios: the owner edits the logo in the portal and a connected app shows it within the TTL; a partner without `firm:read` is refused; an issued document keeps its snapshot after an edit; an app reading with MTB3A down serves its cache.
+- Open: Sondok and Mthool tenants created before they connect to a profile (a Mthool-only business already has its business held here, per Mthool ADR 0001); whether the editor needs the two-step proof of ADR-513 d3 (suggest yes, as for issuing setup).
+
+**Why:** the same firm set up twice drifts, and printing needs one answer. **Reversible:** yes, the apps cache and can keep their own copy again. **Cost:** none new; it replaces a push and its retry job.
