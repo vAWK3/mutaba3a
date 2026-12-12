@@ -2,7 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, customer, office } from '../../support/portal';
-import { FakeApi, attachment, category, daysAfter, receivable, todayInJerusalem } from '../../support/portalApi';
+import { FakeApi, attachment, category, daysAfter, payment, receivable, todayInJerusalem } from '../../support/portalApi';
 import { stubBill } from '../../support/billsApi';
 import type { StubCheque, StubChequeRead } from '../../support/chequesStub';
 
@@ -357,6 +357,59 @@ test('an Owed raised for a bounced cheque carries the tag Cheque bounced with it
   await step('Only the Owed raised for the bounced cheque is tagged', async () => {
     await expect(page.getByTestId('owed-bounced')).toHaveCount(1);
     await expect(page.getByTestId('owed-bounced')).toContainText('Cheque bounced');
+  });
+});
+
+test('Owed › Record payment with two cheques offers one receipt for both, issued against the bundle', { tag: '@portal.cheques.owed-bundle-receipt' }, async ({ page, step }) => {
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    clients: 2,
+    clientPreference: 'TAX_INVOICE_FIRST',
+    invoicing: 'ready',
+    receivables: [receivable(1, { customerId: C1, gross: '4500.00' })],
+    cheques: { reads: [read(1), read(2)] },
+  });
+  let pay: import('@playwright/test').Locator;
+
+  await step('Open Owed, press Record payment, choose Cheque and upload two photos', async () => {
+    await api.open(page, `/p/${OFFICE_A}/owed`);
+    await page.getByRole('button', { name: /^Record payment for/ }).first().click();
+    pay = page.getByRole('dialog', { name: /Record payment/ });
+    await pay.getByRole('radio', { name: 'Cheque' }).click();
+    await pay.getByTestId('cheque-input').setInputFiles(photos.slice(0, 2));
+    await expect(pay.getByTestId('cheque-line-1')).toBeVisible();
+  });
+
+  await step('Press Record payment', async () => {
+    await pay.getByRole('button', { name: 'Record payment' }).click();
+    await expect(pay).toHaveCount(0);
+  });
+
+  await step('Issue one receipt · 2 cheques from the toast', async () => {
+    await page.getByTestId('toast-live').getByRole('button', { name: 'Issue one receipt · 2 cheques' }).click();
+    await expect(page.getByRole('dialog', { name: 'Issue a document' })).toBeVisible();
+    await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
+  });
+
+  expect(api.last('POST', /^\/v1\/issued-documents$/)?.body).toMatchObject({ docType: 'RECEIPT', fromEntry: { kind: 'bundle' } });
+});
+
+test('the client statement’s bounce line names the cheque and its bank', { tag: '@portal.cheques.statement-bounce-line' }, async ({ page, step }) => {
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    clients: 1,
+    receivables: [receivable(1, { customerId: C1, gross: '4500.00', postingDate: TODAY })],
+    payments: [payment(1, { customerId: C1, amount: '4500.00', receivedOn: TODAY, status: 'REVERSED', bouncedCheque: { number: '004811', bankCode: '10' } })],
+    cheques: {},
+  });
+
+  await step('Open a client whose cheque bounced', async () => {
+    await api.open(page, `/p/${OFFICE_A}/clients/${C1}`);
+    await expect(page.getByTestId('ledger-card')).toBeVisible();
+  });
+
+  await step('The statement shows the bounce line with the cheque number and bank', async () => {
+    await expect(page.getByTestId('ledger-line').filter({ hasText: 'Cheque bounced' })).toContainText(/004811.* · Bank Leumi/);
   });
 });
 

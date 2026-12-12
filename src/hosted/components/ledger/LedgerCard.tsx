@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
+import type { Language } from '../../../lib/i18n/types';
 import { useSavedFlashRows } from '../../../lib/useSavedFlash';
 import type { Currency, StatementLine } from '../../api/client';
 import { LEDGER_PERIODS, type LedgerPeriod } from '../../data/filters';
@@ -12,6 +13,8 @@ import { formatDay } from '../../format/dates';
 import { formatBalance, formatMonth } from '../../format/ledger';
 import { QueryView, Skeleton } from '../QueryView';
 import { Scene } from '../Scene';
+import { bankNameOfCode } from '../cheques/chequeForm';
+import { isolate } from '../../../lib/utils';
 
 /**
  * MUT-664: the client's ledger card (כרטסת), layout A. Newest first (D14), 50 lines a page with "Show earlier"; one
@@ -130,7 +133,7 @@ export function LedgerCard({ profileId, customerId, currencies, currency, period
                       )}
                       <tr className={line.kind === 'PAYMENT' && flashed(line.paymentId) ? 'hp-ledger-row row-flash' : 'hp-ledger-row'} data-testid="ledger-line">
                         <td>{formatDay(line.date, language)}</td>
-                        <td>{rowAction(openLine(line), movement(t, line))}</td>
+                        <td>{rowAction(openLine(line), movement(t, line, language))}</td>
                         <td>
                           <span className="hp-ledger-tags">
                             {line.documents.map((d) =>
@@ -190,10 +193,16 @@ function rowAction(open: (() => void) | null, label: string) {
   );
 }
 
-function movement(t: (key: string, vars?: Record<string, string>) => string, line: StatementLine): string {
+function movement(t: (key: string, vars?: Record<string, string>) => string, line: StatementLine, language: Language): string {
   const number = line.number ? ` ${line.number}` : '';
   // MUT-1825: a payment reversed because its cheque bounced is its own line: "Cheque bounced", not "Payment reversed".
-  if (line.kind === 'PAYMENT_REVERSAL' && line.reasonCode === 'CHEQUE_BOUNCED') return `${t('hosted.cheques.bounced')}${number}`;
+  if (line.kind === 'PAYMENT_REVERSAL' && line.reasonCode === 'CHEQUE_BOUNCED') {
+    // MUT-1830: the line names the cheque: its number and bank ("Cheque bounced 004811 · Bank Leumi").
+    const { cheque } = line;
+    if (!cheque) return `${t('hosted.cheques.bounced')}${number}`;
+    const bank = cheque.bankName ?? bankNameOfCode(cheque.bankCode, language) ?? cheque.bankCode;
+    return `${t('hosted.cheques.bounced')} ${isolate(cheque.number)} · ${bank}`;
+  }
   return `${t(`hosted.ledger.kinds.${line.kind}`)}${number}`;
 }
 

@@ -4832,6 +4832,8 @@ export const StatementLineSchema = z
       reason: z.string().nullable(),
       /** MUT-443: set when the reversal was a correction (POST /v1/payments/{id}/correct); null for a plain reverse. MUT-1825: CHEQUE_BOUNCED when a cheque bounced (the statement’s “Cheque bounced” line). */
       reasonCode: z.union([CreditReasonCodeSchema, z.literal('CHEQUE_BOUNCED')]).nullable(),
+      /** MUT-1830 (since 1.410.0): the bounced cheque (CHEQUE_BOUNCED only): its number and bank, never the account; null otherwise. `bankName` is the bank as typed, for one outside the Israeli list. */
+      cheque: z.object({ number: z.string(), bankCode: z.string(), bankName: z.string().nullable() }).nullable(),
     }),
     z.object({
       ...StatementLineBase,

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.409.0-mut1825
+  version: 1.411.0-mut1830
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -11620,6 +11620,21 @@ components:
                   enum:
                     - CHEQUE_BOUNCED
                 - nullable: true
+            cheque:
+              type: object
+              nullable: true
+              properties:
+                number:
+                  type: string
+                bankCode:
+                  type: string
+                bankName:
+                  type: string
+                  nullable: true
+              required:
+                - number
+                - bankCode
+                - bankName
           required:
             - id
             - date
@@ -11635,6 +11650,7 @@ components:
             - receiptNumber
             - reason
             - reasonCode
+            - cheque
         - type: object
           properties:
             id:
