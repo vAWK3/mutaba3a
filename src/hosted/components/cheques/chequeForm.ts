@@ -124,13 +124,13 @@ export function nextNumber(number: string): string {
 
 /** The same day of the next month, or its last day when that month is shorter. Not a date: unchanged. */
 export function nextMonth(iso: string): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-  if (!m) return iso;
-  const year = parseInt(m[1]!, 10);
-  const month = parseInt(m[2]!, 10);
-  const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-  const day = Math.min(parseInt(m[3]!, 10), last);
-  const date = new Date(Date.UTC(year, month, day));
+  const date = new Date(`${iso}T00:00:00Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || Number.isNaN(date.getTime())) return iso;
+  const day = date.getUTCDate();
+  date.setUTCDate(1);
+  date.setUTCMonth(date.getUTCMonth() + 1);
+  const last = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+  date.setUTCDate(Math.min(day, last));
   return date.toISOString().slice(0, 10);
 }
 
@@ -143,10 +143,8 @@ const plainDigits = (value: string) => value.replace(/[\s-]/g, '');
 const digitsOnly = (value: string, max: number) => new RegExp(`^\\d{1,${max}}$`).test(plainDigits(value));
 const DAY_MS = 86_400_000;
 const isoDay = (iso: string): number | null => {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-  if (!m) return null;
-  const time = Date.UTC(parseInt(m[1]!, 10), parseInt(m[2]!, 10) - 1, parseInt(m[3]!, 10));
-  return new Date(time).toISOString().slice(0, 10) === iso ? time : null;
+  const time = Date.parse(`${iso}T00:00:00Z`);
+  return /^\d{4}-\d{2}-\d{2}$/.test(iso) && !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === iso ? time : null;
 };
 
 export type ChequeErrors = Partial<Record<ChequeField, string>>;

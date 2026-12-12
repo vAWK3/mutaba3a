@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, customer, office } from '../../support/portal';
 import { FakeApi, daysAfter, todayInJerusalem } from '../../support/portalApi';
@@ -12,7 +13,7 @@ import type { StubCheque, StubChequeRead } from '../../support/chequesStub';
 
 const C1 = customer(0).id;
 const TODAY = todayInJerusalem();
-const FIXTURES = path.join(__dirname, '../../fixtures/cheques');
+const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../fixtures/cheques');
 const photos = [1, 2, 3].map((n) => path.join(FIXTURES, `cheque-${n}.jpg`));
 
 const read = (n: number, over: Partial<StubChequeRead['fields']> = {}, branchConfidence = 0.98): StubChequeRead => ({

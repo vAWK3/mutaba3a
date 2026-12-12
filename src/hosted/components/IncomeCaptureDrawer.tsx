@@ -526,7 +526,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
                   drafts={drafts}
                   onChange={setDrafts}
                   errors={lineErrors}
-                  blockError={chequeBlockError}
+                  blockError={chequeBlockError ?? (formState.submitCount > 0 && drafts.length === 0 ? 'hosted.cheques.errors.none' : null)}
                   reader={!local}
                   forwardTo={receiptEmail.data?.enabled ? receiptEmail.data.address : null}
                   customerKnown={!!customerId}

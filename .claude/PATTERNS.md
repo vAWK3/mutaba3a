@@ -3156,3 +3156,7 @@ The server's Prisma client is wrapped by `withReadRetry` (`repositories/prisma-r
 
 ## Hand-off to Malafat and re-read on return (MUT-727)
 Anything on a Malafat firm that only Malafat can change links to the server's `fixUrl` (https only, new tab, `returnTo` = the profile's Invoicing page) and never edits. MTB3A re-reads on the tab's `focus`/`visibilitychange` (no polling, no toast); rows that changed tint once. A role that cannot fix gets the item and who completes it, no link.
+
+## A controlled block fed by async reads takes a state updater (MUT-1415)
+`ChequeBlock` reads each photo through the server and appends a line when the answer lands. Its `onChange` is `Dispatch<SetStateAction<…>>`, not a value callback: the update is applied to the host's latest drafts, so a reading that returns after the person edited another line never writes back a stale list. The host derives everything from the drafts (the amount is `chequesTotal(drafts)`, the line errors are `draftErrors` per draft once a Save was refused) and keeps no copy.
+

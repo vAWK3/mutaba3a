@@ -11,6 +11,7 @@ paths:
   - src/hosted/components/cheques/chequeAnalytics.ts
   - src/hosted/components/cheques/ToClearList.tsx
   - src/hosted/components/cheques/toClear.ts
+  - src/hosted/components/cheques/cheques.css
   - src/hosted/data/chequeQueries.ts
 features:
   - id: type-it

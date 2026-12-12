@@ -308,7 +308,7 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
           drafts={drafts}
           onChange={setDrafts}
           errors={lineErrors}
-          blockError={chequeBlockError}
+          blockError={chequeBlockError ?? (submitted && drafts.length === 0 ? 'hosted.cheques.errors.none' : null)}
           reader={!local}
           forwardTo={receiptEmail.data?.enabled ? receiptEmail.data.address : null}
           customerKnown
