@@ -223,7 +223,7 @@ export async function buildMe(
   accountantWriteOn = false,
   /** MUT-1800 (SUPPLIER_CREDITS, ADR-529): `supplier_credits` in features. */
   supplierCreditsOn = false,
-  /** MUT-1481 (PAYMENT_LINES, ADR-532): `payment_lines` in features. */
+  /** MUT-1481 (PAYMENT_LINES, ADR-534): `payment_lines` in features. */
   paymentLinesOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
@@ -343,7 +343,7 @@ export async function buildMe(
   if (chequesOn && !features.includes('cheques')) features.push('cheques');
   // MUT-1800 (ADR-529): supplier credits, for everyone at once; the portal shows its apply UI only with it.
   if (supplierCreditsOn && !features.includes('supplier_credits')) features.push('supplier_credits');
-  // MUT-1481 (ADR-532): several payment lines on a receipt, for everyone at once.
+  // MUT-1481 (ADR-534): several payment lines on a receipt, for everyone at once.
   if (paymentLinesOn && !features.includes('payment_lines')) features.push('payment_lines');
   // MUT-1615 (ADR-503): the document look picker, for everyone at once.
   if (documentLookOn && !features.includes('document_look')) features.push('document_look');

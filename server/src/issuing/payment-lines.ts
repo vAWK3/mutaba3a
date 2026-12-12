@@ -2,7 +2,7 @@ import type { CustomerKind, IssueDocumentInput, IssuedDocumentRecord, IssuedPaym
 import type { CashLimits } from '../jurisdictions/pack.js';
 
 /**
- * MUT-1481 (ADR-532): how a receipt (400) or invoice-receipt (320) was paid, as lines. One module both stores, the
+ * MUT-1481 (ADR-534): how a receipt (400) or invoice-receipt (320) was paid, as lines. One module both stores, the
  * route, the uniform file and the PDF read, so a line means the same everywhere:
  *  - the lines add up to the document's gross, all in its currency; VAT stays on the document;
  *  - each line is one Payment with the line's method;

@@ -10,7 +10,7 @@ import type { IssuedCheque, IssuedPaymentLineInput, LedgerStore, PaymentMethod }
 import { formatMoney, type Currency } from '../money.js';
 
 /**
- * MUT-1481 (ADR-532): the payment lines of an issue request, checked at the route edge so the issuing core takes one
+ * MUT-1481 (ADR-534): the payment lines of an issue request, checked at the route edge so the issuing core takes one
  * shape (L2). `payments[]` lines are checked one by one (`field` payments[i].…); a bundle's lines are read from its
  * cheque rows (C3). The single `payment` and a captured Received keep their own path in issuing.ts.
  */

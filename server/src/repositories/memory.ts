@@ -3001,7 +3001,7 @@ export class MemoryLedgerStore implements LedgerStore {
       // MUT-662: a payment request's Owed is an ordinary one (ADJUSTMENT, no origin id): cancelling the request leaves it.
       receivableId = this.newReceivable({ ...rest, title, organizationId, projectId: input.projectId ?? null, agreementId: null, originId: rest.origin === 'ISSUED_DOCUMENT' ? id : null, postedAt: at, createdByUserId: input.createdByUserId }).id;
     }
-    let lineLinks: Array<{ paymentId: string | null; chequeId: string | null }> = [];
+    const lineLinks: Array<{ paymentId: string | null; chequeId: string | null }> = [];
     if (plan.payments.length > 0 && fromPayment) {
       // I1-a: the captured Received becomes the document's and pays its Owed (320) or the invoice it names (400).
       const planned = plan.payments[0]!;

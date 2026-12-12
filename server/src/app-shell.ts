@@ -56,7 +56,7 @@ export interface ApiShellDependencies {
   cheques?: boolean;
   /** MUT-1800 (SUPPLIER_CREDITS, ADR-529): supplier credits; off, the routes answer 404 and the detail fields are absent. Absent = off. */
   supplierCredits?: boolean;
-  /** MUT-1481 (PAYMENT_LINES, ADR-532): several payment lines on one issued document; off, more than one is 422 PAYMENT_LINES_OFF. Absent = off. */
+  /** MUT-1481 (PAYMENT_LINES, ADR-534): several payment lines on one issued document; off, more than one is 422 PAYMENT_LINES_OFF. Absent = off. */
   paymentLines?: boolean;
   /** MUT-1615 (DOCUMENT_LOOK_V2): whether /v1/me names `document_look` in features and the letterhead preview answers. Absent = off. */
   documentLook?: boolean;

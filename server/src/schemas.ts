@@ -7704,7 +7704,7 @@ const IssueChequeSchema = z
   .object({ number: ChequeInputSchema.shape.number, bankCode: ChequeInputSchema.shape.bankCode, branch: ChequeInputSchema.shape.branch, account: ChequeInputSchema.shape.account, maturityOn: IsoDateSchema })
   .strict();
 
-/** MUT-1481 (ADR-532): one line of how a receipt or invoice-receipt was paid. */
+/** MUT-1481 (ADR-534): one line of how a receipt or invoice-receipt was paid. */
 const IssuePaymentLineRequestSchema = z
   .object({
     method: PaymentMethodSchema,
@@ -7756,7 +7756,7 @@ export const IssueDocumentRequestSchema = z
       .optional()
       .openapi({
         description:
-          'MUT-1481 (ADR-532): an invoice-receipt or a receipt paid in several ways: 1–24 lines, each its own Received with its own method. Not with `payment` (422 PAYMENT_OR_PAYMENTS) nor with a `fromEntry` (the entry says how it was paid). The amounts add up to the document\'s gross (422 PAYMENT_LINES_TOTAL, `details.gross`); VAT stays on the document. More than one line is 422 PAYMENT_LINES_OFF while PAYMENT_LINES is off. Per line (`field` payments[i].…): CHEQUE needs its `cheque` (422 CHEQUE_DETAILS_REQUIRED), OTHER its `reference` (422 REFERENCE_REQUIRED), only CARD takes `cardLast4`/`cardIssuer` and only CASH `tendered` (422 FIELD_NOT_ALLOWED_FOR_METHOD), `tendered` is at least the amount (422 TENDERED_BELOW_AMOUNT). Since 1.408.0-mut1481.',
+          'MUT-1481 (ADR-534): an invoice-receipt or a receipt paid in several ways: 1–24 lines, each its own Received with its own method. Not with `payment` (422 PAYMENT_OR_PAYMENTS) nor with a `fromEntry` (the entry says how it was paid). The amounts add up to the document\'s gross (422 PAYMENT_LINES_TOTAL, `details.gross`); VAT stays on the document. More than one line is 422 PAYMENT_LINES_OFF while PAYMENT_LINES is off. Per line (`field` payments[i].…): CHEQUE needs its `cheque` (422 CHEQUE_DETAILS_REQUIRED), OTHER its `reference` (422 REFERENCE_REQUIRED), only CARD takes `cardLast4`/`cardIssuer` and only CASH `tendered` (422 FIELD_NOT_ALLOWED_FOR_METHOD), `tendered` is at least the amount (422 TENDERED_BELOW_AMOUNT). Since 1.408.0-mut1481.',
       }),
     discount: AmountSchema.optional().openapi({ description: 'A discount on the whole document, in the document\'s terms (VAT included or not)' }),
     pricesIncludeVat: z.boolean().optional().openapi({ description: 'V1-a: whether the prices typed include VAT; default from the business details' }),
@@ -7820,7 +7820,7 @@ export const IssueDocumentRequestSchema = z
 
 const IssuedLineSchema = z.object({ index: z.number().int(), description: z.string(), kind: z.string(), quantity: z.string(), unitPrice: AmountSchema, discount: AmountSchema, net: AmountSchema, pricesIncludeVat: z.boolean(), vatRateBasisPoints: z.number().int(), vat: AmountSchema });
 
-/** MUT-1481 (ADR-532): one line of how a document was paid, as issued. */
+/** MUT-1481 (ADR-534): one line of how a document was paid, as issued. */
 const IssuedPaymentLineSchema = z
   .object({
     index: z.number().int(),
@@ -7918,7 +7918,7 @@ export const IssuedDocumentBaseSchema = IssuedTotalsSchema.extend({
     })
     .nullable()
     .openapi({ deprecated: true, description: 'Deprecated since 1.408.0-mut1481: the first of `paymentLines`, kept for older readers.' }),
-  paymentLines: z.array(IssuedPaymentLineSchema).openapi({ description: 'MUT-1481 (ADR-532): how an invoice-receipt or receipt was paid, one line per Received, adding up to the gross; empty on other types. Documents issued before read back one line. Since 1.408.0-mut1481.' }),
+  paymentLines: z.array(IssuedPaymentLineSchema).openapi({ description: 'MUT-1481 (ADR-534): how an invoice-receipt or receipt was paid, one line per Received, adding up to the gross; empty on other types. Documents issued before read back one line. Since 1.408.0-mut1481.' }),
   allocationNumber: z.string().nullable(),
   allocationSource: z.enum(['API', 'MANUAL']).nullable().openapi({ description: 'MUT-711: where the allocation number came from: requested by MTB3A (API) or entered by the business (MANUAL). Null when there is none. Since 1.133.0-mut711.' }),
   receivableId: uuid.nullable(),

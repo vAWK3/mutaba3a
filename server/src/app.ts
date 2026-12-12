@@ -615,7 +615,7 @@ export interface AppDependencies {
    * `/v1/supplier-credits*` answer 404 before authentication, /v1/me never names `supplier_credits`.
    */
   supplierCredits?: boolean;
-  /** MUT-1481 (PAYMENT_LINES, ADR-532): several payment lines on one issued document. Absent = off: one line only, /v1/me never names `payment_lines`. */
+  /** MUT-1481 (PAYMENT_LINES, ADR-534): several payment lines on one issued document. Absent = off: one line only, /v1/me never names `payment_lines`. */
   paymentLines?: boolean;
   /** MUT-1511: the desk's intake caps (SUPPORT_* in config.ts). Absent = limits.ts's defaults. */
   supportLimits?: Partial<SupportLimits>;

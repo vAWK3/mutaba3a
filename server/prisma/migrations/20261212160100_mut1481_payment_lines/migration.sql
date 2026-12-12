@@ -1,4 +1,4 @@
--- MUT-1481 (ADR-532): how a receipt (400) or invoice-receipt (320) was paid, one row per line, each its own Payment.
+-- MUT-1481 (ADR-534): how a receipt (400) or invoice-receipt (320) was paid, one row per line, each its own Payment.
 -- A new INSERT-only table (the issuing trigger, as issued_document_lines), kept 7 years with its document (MUT-644).
 --
 -- Backfill (live data): every document with `paymentDetails` gets exactly one line, index 0, for its gross, from its own

@@ -1201,7 +1201,7 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
-        # MUT-1481 (ADR-532): several payment lines on one receipt; off = one line only (422 PAYMENT_LINES_OFF).
+        # MUT-1481 (ADR-534): several payment lines on one receipt; off = one line only (422 PAYMENT_LINES_OFF).
         dynamic "env" {
           for_each = var.payment_lines ? { PAYMENT_LINES = "true" } : {}
           content {

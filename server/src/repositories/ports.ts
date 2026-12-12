@@ -1881,7 +1881,7 @@ export interface ReceivableRepository {
 // ---- Milestone 4: payments, allocations, credits ----------------------------
 
 /** MUT-1448 (ADR-480): CARD and CHEQUE are additive; CASH and BANK unchanged. */
-/** MUT-1481 (ADR-532): OTHER (e.g. Bit) names itself in the reference. */
+/** MUT-1481 (ADR-534): OTHER (e.g. Bit) names itself in the reference. */
 export type PaymentMethod = 'CASH' | 'BANK' | 'CARD' | 'CHEQUE' | 'OTHER';
 export type PaymentStatus = 'POSTED' | 'REVERSED';
 /** MUT-61: who put a payment on the ledger. */
@@ -7858,7 +7858,7 @@ export interface IssuedCheque {
 }
 
 /**
- * MUT-1481 (ADR-532): one line of how a receipt (400) or invoice-receipt (320) was paid. The lines add up to the
+ * MUT-1481 (ADR-534): one line of how a receipt (400) or invoice-receipt (320) was paid. The lines add up to the
  * document's gross; each is one Payment (`paymentId`). Change on cash (`tenderedMinor` − `amountMinor`) is printed and
  * returned, never money in. Documents issued before read back one line built from `paymentDetails`.
  */
@@ -7950,7 +7950,7 @@ export interface IssuedDocumentRecord {
   originalId: string | null;
   /** 320/400: line 0 of `paymentLines`, kept for older readers (MUT-1481: deprecated). */
   paymentDetails: IssuedPaymentDetails | null;
-  /** MUT-1481 (ADR-532): how a 320/400 was paid, one line per Payment; empty on other types. */
+  /** MUT-1481 (ADR-534): how a 320/400 was paid, one line per Payment; empty on other types. */
   paymentLines: IssuedPaymentLine[];
   allocationNumber: string | null;
   /** MUT-711 (ADR-273): requested by MTB3A or entered by the business; null with no number. */
@@ -8043,7 +8043,7 @@ export interface IssueDocumentInput {
   /** 320 and 400: how the money came in (MUT-1481: line 0's details, the `paymentDetails` mirror). */
   payment: IssuedPaymentDetails | null;
   /**
-   * MUT-1481 (ADR-532): 320 and 400: every line, adding up to the gross; one Payment each. Absent: one line for the
+   * MUT-1481 (ADR-534): 320 and 400: every line, adding up to the gross; one Payment each. Absent: one line for the
    * gross from `payment` (what every caller before MUT-1481 sends).
    */
   paymentLines?: IssuedPaymentLineInput[];

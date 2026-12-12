@@ -3,7 +3,7 @@ import type { IssuedPaymentLine } from '../../repositories/ports.js';
 import { IL_PACK } from '../../jurisdictions/il/index.js';
 import { cashLimitWarning, changeMinorOf, legacyPaymentLines, lineInputsOf, linesOfDocument, mirrorOf, paymentIdsOf, paymentLineRows, paymentLinesBucket } from '../payment-lines.js';
 
-/** MUT-1481 (ADR-532): what a payment line means, the same for both stores, the route, the uniform file and the PDF. */
+/** MUT-1481 (ADR-534): what a payment line means, the same for both stores, the route, the uniform file and the PDF. */
 const composed = { grossMinor: 11_800n } as never;
 const line = (over: Partial<IssuedPaymentLine> = {}) => ({ method: 'CASH' as const, amountMinor: 11_800n, receivedOn: '2026-12-12', reference: null, cheque: null, cardLast4: null, cardIssuer: null, tenderedMinor: null, ...over });
 

@@ -34,7 +34,7 @@ export interface CreateLocalAppOptions {
   businessDetails?: boolean;
   /** MUT-1443 (ADR-493): cheques signed out (no reader; typed details only). Absent = off, as the server's CHEQUES. */
   cheques?: boolean;
-  /** MUT-1481 (ADR-532): several payment lines on one receipt signed out. Absent = off, as the server's PAYMENT_LINES. */
+  /** MUT-1481 (ADR-534): several payment lines on one receipt signed out. Absent = off, as the server's PAYMENT_LINES. */
   paymentLines?: boolean;
 }
 

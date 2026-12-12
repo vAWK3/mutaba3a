@@ -1057,7 +1057,7 @@ export function serializeDocumentEvent(e: DocumentEvent, currency: string, hideR
   };
 }
 
-/** MUT-1481 (ADR-532): one payment line; `change` only on a cash line with what was tendered. */
+/** MUT-1481 (ADR-534): one payment line; `change` only on a cash line with what was tendered. */
 export function serializeIssuedPaymentLine(l: IssuedPaymentLine, currency: Currency) {
   const money = (minor: bigint) => formatMoney({ minor, currency });
   return {

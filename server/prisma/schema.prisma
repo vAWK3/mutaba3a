@@ -157,7 +157,7 @@ enum PaymentMethod {
   CARD
   /// MUT-1448 (ADR-480): a cheque; its details (number, bank, branch, maturity) arrive with MUT-1443.
   CHEQUE
-  /// MUT-1481 (ADR-532): any other way (e.g. Bit); an issued document's payment line names it in `reference`. D120 1306 = 9.
+  /// MUT-1481 (ADR-534): any other way (e.g. Bit); an issued document's payment line names it in `reference`. D120 1306 = 9.
   OTHER
 }
 
@@ -3723,7 +3723,7 @@ model IssuedDocumentLine {
   @@map("issued_document_lines")
 }
 
-/// MUT-1481 (ADR-532): how a receipt (400) or invoice-receipt (320) was paid, one row per line, each its own Payment
+/// MUT-1481 (ADR-534): how a receipt (400) or invoice-receipt (320) was paid, one row per line, each its own Payment
 /// (`paymentId`). The lines add up to the document's gross; VAT stays on the document. INSERT-only (the issuing trigger,
 /// as issued_document_lines), kept 7 years with its document (MUT-644). No foreign keys, like the document itself. The
 /// cheque columns are the cheque as printed (the cheques row may change later; the document never does). Change on cash

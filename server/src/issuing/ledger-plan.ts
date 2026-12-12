@@ -12,7 +12,7 @@ import type { VatTreatment } from '../vat.js';
  *  - 305 tax invoice: an Owed
  *  - 320 invoice-receipt: an Owed and a Received that pays it in full
  *  - 400 receipt: a Received, paying an open 305 when `appliesToDocumentId` names one
- *  - MUT-1481 (ADR-532): a 320 or 400 posts one Received per payment line, each with its own method and amount
+ *  - MUT-1481 (ADR-534): a 320 or 400 posts one Received per payment line, each with its own method and amount
  *  - 330 credit note: a credit on its original's Owed. MUT-643: on an Owed the original owns it may reach past what is
  *    still owed into what was paid (the paid part, `creditNoteRefusal`); the stores release it (credit-split.ts)
  *  - 300 payment request (MUT-662): nothing from an Owed (it is linked, never takes it over); an ordinary Owed when

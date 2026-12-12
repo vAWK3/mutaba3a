@@ -8,7 +8,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import { insertCustomerRow, insertFirmRow } from './fixtures/raw-rows.js';
 
 /**
- * MUT-1481 (ADR-532): the payment-lines migration on live data. Issued documents are INSERT-only and their money is
+ * MUT-1481 (ADR-534): the payment-lines migration on live data. Issued documents are INSERT-only and their money is
  * final, so the backfill may only add rows to the new table: every existing document, payment and cheque row stays
  * exactly as it was (a fingerprint of every column), every document with `paymentDetails` gets exactly one line for its
  * gross, and running the backfill again writes nothing (idempotent). Runs on a scratch database built from the
@@ -108,7 +108,7 @@ if (!url) {
       const { dbUrl, db, chequeId, paymentId } = await scratchBefore();
       const before = { docs: await fingerprint(db, 'issued_documents'), payments: await fingerprint(db, 'payments'), cheques: await fingerprint(db, 'cheques') };
       // The release note's dry-run count, before the migration.
-      const [{ n: expected }] = await db.$queryRawUnsafe<Array<{ n: number }>>(`SELECT count(*)::int AS n FROM issued_documents WHERE jsonb_typeof("paymentDetails") = 'object'`);
+      const expected = (await db.$queryRawUnsafe<Array<{ n: number }>>(`SELECT count(*)::int AS n FROM issued_documents WHERE jsonb_typeof("paymentDetails") = 'object'`))[0]!.n;
       expect(expected).toBe(3);
 
       execute(dbUrl, `BEGIN;\n${sqlOf(OTHER)}\n;\nCOMMIT;\nBEGIN;\n${sqlOf(LINES)}\n;\nCOMMIT;`);

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ADMIN, issuingHarness, idem, json, person, read } from './helpers/accountants.js';
 
 /**
- * MUT-1481 (ADR-532): a receipt or invoice-receipt paid in several lines. `payments[]` XOR `payment`; the lines add up to
+ * MUT-1481 (ADR-534): a receipt or invoice-receipt paid in several lines. `payments[]` XOR `payment`; the lines add up to
  * the gross and VAT stays on the document; each line is one Received with its own method; cash may carry what was
  * tendered (change is printed and returned, never money in); a cash-limit warning never blocks; a bundle of cheques
  * takes one receipt that posts no new Received; PAYMENT_LINES off refuses more than one line.

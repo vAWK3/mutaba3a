@@ -504,7 +504,7 @@ const envSchema = z.object({
    */
   SUPPLIER_CREDITS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
-   * MUT-1481 (epic MUT-1401, ADR-532): a receipt or invoice-receipt paid in several lines (`payments[]`, a cheque bundle's
+   * MUT-1481 (epic MUT-1401, ADR-534): a receipt or invoice-receipt paid in several lines (`payments[]`, a cheque bundle's
    * receipt), `payment_lines` in /v1/me features. Off (the default): one line only (422 PAYMENT_LINES_OFF beyond it).
    */
   PAYMENT_LINES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),

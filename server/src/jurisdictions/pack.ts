@@ -89,7 +89,7 @@ export interface JurisdictionPack {
    */
   readonly clearance?: { readonly kind: string } & Pick<typeof TaxAuthorityService, 'needsAllocation' | 'allocationInvoiceId' | 'approvalRequest' | 'allocator' | 'manualAllocator' | 'DEFAULT_MANUAL_ALLOCATION_URL' | 'statusOf'>;
   /**
-   * MUT-1481 (L5, ADR-532): the most cash one document should take, per payer kind, in `currency`. A warning only, never a
+   * MUT-1481 (L5, ADR-534): the most cash one document should take, per payer kind, in `currency`. A warning only, never a
    * refusal. Absent where the country has no such law (no warning).
    */
   readonly cashLimits?: CashLimits;
