@@ -860,7 +860,9 @@ test('A card trial is told 7 and 3 days before its last day, on it, and after th
     await expect.poll(async () => (await outboxOf(person.email)).map((m) => m.template), { timeout: 120_000, intervals: [2_000] }).toContain('card-trial-charged');
     const mail = (await outboxOf(person.email)).find((m) => m.template === 'card-trial-charged')!;
     expect(mail.subject).toBe('Your MTB3A Solo plan has started');
-    expect(mail.text).toMatch(/We charged ₪[\d.,]+ to your card ending in 4242\./);
+    expect(mail.text).toContain('Your free trial ended, and we took the first payment.');
+    expect(mail.text).toMatch(/Amount: ₪[\d.,]+/);
+    expect(mail.text).toContain('Card: Ending in 4242');
     expect(mail.text).toContain('Next payment: ');
     expect(mail.text).toContain('/?billing=true');
     expect(mail.text).toContain('invoice.stripe.com');
