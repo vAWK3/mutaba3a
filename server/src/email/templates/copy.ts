@@ -2171,24 +2171,24 @@ const invoiceCopiesHeld: Copy<'invoice-copies-held'> = {
   }),
 };
 
-/** MUT-1144 (copy deck §9.6): the welcome of a paid trial and the confirmation of an upgrade; the address is read left to right in any language. */
+/** MUT-1144 (copy deck §9.6), MUT-1821 (own subject and headline, so a card-trial sign-up's two mails are not both "Welcome"; Hebrew a draft until MUT-689): the receipts-address mail of a paid trial and the confirmation of an upgrade; the address is read left to right in any language. */
 const paidTrialWelcome: Copy<'paid-trial-welcome'> = {
   ar: ({ address }) => ({
-    subject: 'أهلًا بك في متابعة',
+    subject: 'عنوان إيصالاتك',
     preheader: `أعِد توجيه الإيصالات إلى ${address}`,
-    headline: 'أهلًا بك في متابعة',
+    headline: 'عنوان إيصالاتك',
     intro: [['أعِد توجيه الإيصالات إلى ', { ltr: address }]],
   }),
   en: ({ address }) => ({
-    subject: 'Welcome to MTB3A',
+    subject: 'Your receipts address',
     preheader: `Forward receipts to ${address}`,
-    headline: 'Welcome to MTB3A',
+    headline: 'Your receipts address',
     intro: [['Forward receipts to ', { ltr: address }]],
   }),
   he: ({ address }) => ({
-    subject: 'ברוכים הבאים ל-MTB3A',
+    subject: 'כתובת הקבלות שלכם',
     preheader: `אפשר להעביר קבלות אל ${address}`,
-    headline: 'ברוכים הבאים ל-MTB3A',
+    headline: 'כתובת הקבלות שלכם',
     intro: [['אפשר להעביר קבלות אל ', { ltr: address }]],
   }),
 };
