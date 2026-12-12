@@ -6454,3 +6454,9 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - `src/hosted/pages/__tests__/ReviewCreditNote.test.tsx`: drawer lists three and chooses the named bill; Apply in one write, toast, Undo, walk on; nothing chosen without a number match; cap at the field; server refusal at the field and in the banner; Keep as credit; no suggestion; expense with Paid tag; unreadable read falls back to Open; off with the switch off, for a bills reader, without bills.
 - `src/hosted/pages/__tests__/BillCredit.test.tsx`: Credit left line only when it applies, Apply credit pane (reference chosen, If-Match, cap), credit lines with Remove, reader sees lines only.
 - QA (not yet recorded): `portal.expenses.credit-note-apply`, `portal.expenses.credit-note-keep-open`.
+
+## Accountant desk: Messages in the pill (MUT-1818, 2026-12-12)
+- `src/hosted/pages/client-books/__tests__/DeskPill.test.tsx`: pill order and the unread count with its name, no badge at 0, absent when the switch is off (404) or the person is not an accountant, no count and no inbox read while ACCOUNTANT_THREADS is off, lit entry follows the view, the tap opens Conversations (or Templates) and counts `accountant_messages_pill_tapped`; the page title, Send, subtab counts; no Messages tab or dot on Client books; `?view=messages` with the switch off falls back to Clients.
+- `conversations/__tests__/ConversationDeepLink.test.tsx`: `/client-books?talk=` lands on Messages with the conversation; stays over Client books while Messages is off.
+- `messages/__tests__/messageRules.test.ts`: `unreadBadge`. `Messages.test.tsx`: reached through the pill.
+- QA: `portal.accountant-messages.messages-pill` (recorded, passing); skipped as unaffected: `client-messages` (client side untouched).

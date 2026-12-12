@@ -3,7 +3,7 @@ area: accountant-threads
 title: Accountant conversations, client and accountant (MUT-1712; MUT-1427 S2, epic MUT-1403)
 tier: secondary
 # Alternative A: the profile chip is the client's door («من محاسبك»), the conversation opens in the ?thread= drawer;
-# the accountant has Conversations, the first subtab of Client books › Messages, and a row in the client's drawer.
+# the accountant has Conversations, the first subtab of the pill's Messages, and a row in the client's drawer.
 # In-memory API: qa/support/conversationsStub.ts mounted with `conversations`, `messages`, `businessProfile` and
 # `features: ['accountant_threads']`. The server's own rules (flag off = 404, desk never lists these threads) are server tests.
 paths:
@@ -24,7 +24,7 @@ features:
     steps:
       - The client opens the profile chip and presses From your accountant (one conversation opens straight)
       - The client types a reply and presses Reply
-      - The accountant opens Client books › Messages › Conversations
+      - The accountant opens the pill's Messages › Conversations
       - The accountant presses the row
     expect:
       - The client's reply is in the thread at once
@@ -36,7 +36,7 @@ features:
     steps:
       - The client opens the profile chip and presses From your accountant (no conversation yet)
       - The empty conversation opens with the composer; the client types a message and presses Reply
-      - The accountant opens Client books › Messages › Conversations
+      - The accountant opens the pill's Messages › Conversations
     expect:
       - The client's message is in the thread at once
       - The accountant's row has an unread dot

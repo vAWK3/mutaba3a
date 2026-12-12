@@ -267,6 +267,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.124.0': '092c44fcf378995e71508b5324274109bbfc59dbea671734f077349408f578cc',
   // MUT-1809 (epic MUT-1402): supplier_credit_suggested, supplier_credit_applied, credit_note_kept, supplier_credit_unapplied, supplier_credit_refused (portal).
   '2.125.0': 'f24f9a029b1b25517eb50592b86e070e8fea30b8bc08b4496b870821b86da9e2',
+  // MUT-1818 (epic MUT-1403): accountant_messages_pill_tapped (portal; unread).
+  '2.126.0': 'd26e8912e47e23ae91b8776bfa396609104d4eea6843ca1e3aa51715393097aa',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -622,6 +624,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       document_issue_refused: ['portal', 'ios', 'android'],
       receipt_filed: ['portal', 'ios', 'android'],
       uniform_file_downloaded: ['portal'],
+      accountant_messages_pill_tapped: ['portal'],
       accountant_plan_offer_shown: ['portal', 'ios', 'android'],
       // MUT-1368 merge: events whose branches did not list their emitters.
       accountant_plan_subscribed: ['portal'],
