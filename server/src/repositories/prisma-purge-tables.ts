@@ -8,6 +8,8 @@
 export const PURGE_PROFILE_TABLES = [
   // MUT-1443: a cheque names its payment, bill payment or expense (RESTRICT), so it goes before all of them.
   'cheques',
+  // MUT-1483: cheques read from email and waiting to be confirmed; the read fields name the drawer and payee. Plain ids, no foreign keys to the rows above.
+  'cheque_intakes',
   // MUT-1800: an application names its credit, bill and expense (RESTRICT), so it goes before all of them.
   'supplier_credit_applications',
   'agreement_supplements',
@@ -126,6 +128,9 @@ export const PURGE_PROFILE_TABLES = [
   'invoice_copy_addresses',
   // MUT-1240: support threads asked from inside the deleted profile (their messages cascade; also ON DELETE CASCADE).
   'support_threads',
+  // MUT-1725 (ADR-512 d5): who wrote or amended each row in the deleted client book (also ON DELETE CASCADE). Rows the
+  // deleted profile's own office wrote in other books keep no office (SET NULL).
+  'office_entries',
 ] as const;
 
 /** Tables with an "organizationId" column the profile delete deliberately leaves to the database or keeps. */
@@ -208,6 +213,8 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'accountant_message_sends.accountantUserId': 'delete',
   'accountant_messages.recipientUserId': 'delete',
   'accountant_messages.accountantUserId': 'anonymize',
+  // MUT-1711: a message's deliveries to the person go with them (also ON DELETE CASCADE).
+  'accountant_message_deliveries.recipientUserId': 'delete',
   'accountant_message_mutes.recipientUserId': 'delete',
   'accountant_message_mutes.accountantUserId': 'delete',
   // MUT-1072: the person's receipts-by-email senders (also ON DELETE CASCADE).
@@ -226,6 +233,11 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'support_threads.ownerId': 'anonymize',
   'support_messages.authorUserId': 'anonymize',
   'support_thread_views.operatorUserId': 'delete',
+  // MUT-1711 / MUT-1245: an operator's or member's thread read marks go with them; a call they offered, and the counterparty of an
+  // accountant thread, stay on the surviving thread without their id (SET NULL).
+  'support_thread_reads.userId': 'delete',
+  'support_calls.offeredByUserId': 'anonymize',
+  'support_threads.counterpartyUserId': 'anonymize',
   // MUT-1224 (ADR-441): the person's moments ledger (also ON DELETE CASCADE).
   'moment_events.userId': 'delete',
   // MUT-1002: the daily check-in send log.
@@ -265,6 +277,13 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   // MUT-559: the person's grants as an accountant go with them; invites they sent as an owner lose their name.
   'accountant_grants.accountantUserId': 'delete',
   'accountant_client_records.accountantUserId': 'delete',
+  // MUT-1549: the staff member who manages a client for the office stays off the record when they go (SET NULL).
+  'accountant_client_records.managerUserId': 'anonymize',
+  // MUT-1549: an office member's client scope goes with them (also ON DELETE CASCADE).
+  'office_member_scopes.userId': 'delete',
+  // MUT-1725: the person who recorded or amended an office-written row in a book that survives is forgotten (SET NULL).
+  'office_entries.createdByUserId': 'anonymize',
+  'office_entries.updatedByUserId': 'anonymize',
   'accountant_numbering_ranges.accountantUserId': 'delete',
   'accountant_grants.invitedByUserId': 'anonymize',
   // MUT-306: firm invitations the person sent or decided stay with the firm, without their name.
