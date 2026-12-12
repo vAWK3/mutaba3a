@@ -10063,3 +10063,13 @@ Number: renumber at merge if another branch took 532. Wireframe https://claude.a
 **Alternatives rejected:** Messages only for people with an accountant (Basel: either side may start a chat); keeping Customers in the bar and dropping Income (Income is the first thing a business checks).
 
 **Consequences:** the phone's QA flows that tap the Customers bar item or Client books in More move to More and the new keys within MUT-1819. The portal's desk pill (MUT-1818) is its own ticket.
+
+## ADR-533: Deposit and clear undo any day; a cheque names a typed bank; an Owed raised by a bounce says so (MUT-1825, epic MUT-1401; builds on ADR-493), 2026-12-12
+Renumber at merge if another branch took 533.
+1. **`undo-deposit` and `undo-clear`** join `undo-bounce` and `undo-return` on `POST /v1/cheques/{id}/{action}`. They move the state only (cash basis: no money moved), so, unlike a bounce or a return, they have no same-day limit. A clear records the state it came from in `previousState` (the undo of a bounce or a return already used it), so its undo returns there (a received cheque cleared straight from in hand goes back to in hand).
+2. **`bankName`** (varchar 60, nullable, on `cheques`): a bank outside the Israeli list (a Palestinian bank) keeps the code the cheque prints and the name as typed. The uniform file still takes the code only (ADR-488).
+3. **`Receivable.bouncedChequeId`** is exposed (it was stored since ADR-493 C4) so a client can tag the Owed raised for a bounce. The statement's reversal line already carried `reasonCode CHEQUE_BOUNCED`; the schema now says so.
+4. **Generated types:** `.nullable()` on a schema registered with `.openapi('Name')` marks the whole component nullable in the OpenAPI document; where a null is meant, use `z.union([Schema, z.null()])`.
+5. **Local mode:** snapshot format 40 (`bankName` null on every cheque a device holds).
+**Consequences:** API 1.408.0-mut1825; migration `20261212180000_mut1825_cheque_bank_name` (additive); analytics 2.128.0.
+

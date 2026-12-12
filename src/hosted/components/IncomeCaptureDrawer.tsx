@@ -25,6 +25,7 @@ import { useCreateChequeBundle } from '../data/chequeQueries';
 import { useCreateCustomer } from '../data/customerQueries';
 import { useReceiptEmail } from '../data/receiptEmailQueries';
 import { useIsLocalMode } from '../session/mode';
+import { useTp } from '../../lib/i18n/plural';
 import { ChequeBlock } from './cheques/ChequeBlock';
 import { ChequePays } from './cheques/ChequePays';
 import { trackChequesSaved } from './cheques/chequeAnalytics';
@@ -97,6 +98,7 @@ function defaultCurrency(profile: HostedProfile): Currency {
 
 export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, onClose, onSaved, onOfferIssue, onSetUpInvoicing, writable = true }: IncomeCaptureDrawerProps) {
   const { t, language } = useLanguage();
+  const tp = useTp();
   const showToast = useToast();
   const attempt = useAttemptKey();
   const holdCreate = useHeldCreate();
@@ -231,7 +233,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
         if (held.outcome === 'undone') return;
         attempt.succeeded();
         trackChequesSaved(drafts, 'bundle', values.occurredOn, undefined, undefined, !!paysId);
-        showToast(t('hosted.cheques.saved.bundle', { count: drafts.length }), { tone: 'info', icon: <SaveFeedbackIcon preset={saveFeedbackPreset(profile)} /> });
+        showToast(tp('hosted.cheques.saved.bundle', drafts.length), { tone: 'info', icon: <SaveFeedbackIcon preset={saveFeedbackPreset(profile)} /> });
         onClose();
         return;
       }
