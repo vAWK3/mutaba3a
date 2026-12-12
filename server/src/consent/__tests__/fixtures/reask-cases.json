@@ -1,7 +1,9 @@
 {
-  "version": 1,
+  "version": 2,
+  "now": "2026-12-12T09:00:00.000Z",
   "entries": {
-    "usage_v2": { "version": 2, "history": [1], "reask": { "accepted": "never", "declinedOlderVersion": "once" } },
+    "usage_v2": { "version": 2, "history": [1], "reask": { "accepted": "never", "declinedOlderVersion": "once", "declinedPromptAfterDays": 90 } },
+    "usage_v2_no_days": { "version": 2, "history": [1], "reask": { "accepted": "never", "declinedOlderVersion": "once" } },
     "device_v1": { "version": 1, "history": [], "reask": { "accepted": "never", "declinedOlderVersion": "never" } },
     "never_v2": { "version": 2, "history": [1], "reask": { "accepted": "never", "declinedOlderVersion": "never" } }
   },
@@ -20,6 +22,11 @@
     { "name": "no under a version outside history: don't ask", "entry": "usage_v2", "answer": { "version": 0, "choice": "no", "source": "prompt" }, "ask": false },
     { "name": "device ask, no answer: ask", "entry": "device_v1", "answer": null, "ask": true },
     { "name": "device ask, no at v1: final", "entry": "device_v1", "answer": { "version": 1, "choice": "no", "source": "prompt" }, "ask": false },
-    { "name": "declinedOlderVersion never: an older prompt no is final", "entry": "never_v2", "answer": { "version": 1, "choice": "no", "source": "prompt" }, "ask": false }
+    { "name": "declinedOlderVersion never: an older prompt no is final", "entry": "never_v2", "answer": { "version": 1, "choice": "no", "source": "prompt" }, "ask": false },
+    { "name": "no at v2 from the prompt 89 days ago: not yet", "entry": "usage_v2", "answer": { "version": 2, "choice": "no", "source": "prompt", "answeredAt": "2026-09-14T09:00:00.000Z" }, "ask": false },
+    { "name": "no at v2 from the prompt 90 days ago: asked again", "entry": "usage_v2", "answer": { "version": 2, "choice": "no", "source": "prompt", "answeredAt": "2026-09-13T09:00:00.000Z" }, "ask": true },
+    { "name": "Settings off at v2 a year ago: final", "entry": "usage_v2", "answer": { "version": 2, "choice": "no", "source": "settings", "answeredAt": "2025-12-12T09:00:00.000Z" }, "ask": false },
+    { "name": "yes at v2 a year ago: never again", "entry": "usage_v2", "answer": { "version": 2, "choice": "yes", "source": "prompt", "answeredAt": "2025-12-12T09:00:00.000Z" }, "ask": false },
+    { "name": "an entry without declinedPromptAfterDays: an old prompt no at the current version is final", "entry": "usage_v2_no_days", "answer": { "version": 2, "choice": "no", "source": "prompt", "answeredAt": "2025-12-12T09:00:00.000Z" }, "ask": false }
   ]
 }

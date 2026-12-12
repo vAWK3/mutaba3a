@@ -1,5 +1,5 @@
 {
-  "version": "1.3.0",
+  "version": "1.4.0",
   "consents": [
     {
       "id": "usage_analytics",
@@ -16,7 +16,7 @@
         "accept": "usage.accept",
         "decline": "usage.decline"
       },
-      "reask": { "accepted": "never", "declinedOlderVersion": "once" }
+      "reask": { "accepted": "never", "declinedOlderVersion": "once", "declinedPromptAfterDays": 90 }
     },
     {
       "id": "notifications_desk",

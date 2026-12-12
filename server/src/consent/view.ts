@@ -14,14 +14,14 @@ export interface ConsentState {
 }
 
 /** Each person-scope consent of the catalog, in catalog order, with the person's answer and `ask`. */
-export function consentStatesOf(answers: readonly ConsentAnswerRecord[], catalog: ConsentCatalog = CONSENT_CATALOG): ConsentState[] {
+export function consentStatesOf(answers: readonly ConsentAnswerRecord[], catalog: ConsentCatalog = CONSENT_CATALOG, now: Date = new Date()): ConsentState[] {
   return personConsents(catalog).map((entry) => {
     const answer = answers.find((a) => a.consentId === entry.id) ?? null;
     return {
       id: entry.id,
       version: entry.version,
       answer: answer ? { version: answer.version, choice: answer.choice, answeredAt: answer.answeredAt.toISOString() } : null,
-      ask: shouldAsk(entry, answer),
+      ask: shouldAsk(entry, answer, now),
     };
   });
 }

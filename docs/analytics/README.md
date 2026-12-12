@@ -62,8 +62,9 @@ Errors and crashes go to Sentry (epic MUT-146), never to PostHog.
    - Opting out and switching account reset it completely, so `$device_id` rotates
      too: posthog-js `reset(true)`, and on the phone deleting the install ID. Opting in again starts a
      fresh ID that can't be linked to the old one.
-   - Signing out: the phone forgets the ID; the portal keeps a yes and its ID on that browser (ADR-301
-     rule 1) and drops both the moment another person signs in without a yes of their own (rule 6).
+   - Signing out forgets the ID on both (MUT-778, as the privacy policy says). The portal keeps the yes
+     on that browser, so the next sign-in counts again under a fresh ID without asking; another person
+     with an answer of their own on the server follows that answer (rule 6).
    - The only other stored values are the opt-in choice, the "already asked" flag and the
      phone's "first open already sent" flag. All three are cleared on an account switch, and on the
      phone at sign-out. They are a cache (MUT-1110): the answer itself lives on the server, with the account
@@ -96,10 +97,11 @@ Errors and crashes go to Sentry (epic MUT-146), never to PostHog.
    back to the foreground (the phone at most every 10 minutes, the portal when `/v1/me` is stale), so an
    off from Settings elsewhere stops it there too (MUT-778). Each person answers for themselves: a
    second account on the same device is asked unless it has its own answer.
-   - A yes is never asked again. A no to the current version is final. A no from Settings or the account
-     menu (`source: settings`) is final under any version. A no from the ask itself (`prompt`), or one a
-     device kept from before the engine (`legacy`), is asked once more when the question's version
-     changes (`shouldAsk`, `server/src/consent/rules.ts`).
+   - A yes is never asked again. A no from Settings or the account menu (`source: settings`) is final
+     under any version. A no from the ask itself (`prompt`) is asked again 90 days after it was given
+     (MUT-778, `reask.declinedPromptAfterDays`); each new no starts the wait again. A no from the ask, or
+     one a device kept from before the engine (`legacy`), is also asked once more when the question's
+     version changes (`shouldAsk`, `server/src/consent/rules.ts`).
    - Answers to the ask itself are also counted anonymously per version and surface
      (`consent_counts`: no person, no time; the operator view hides counts under 5). Nothing is sent to
      PostHog before a yes, and the answer on the server is never an event or a PostHog property.
