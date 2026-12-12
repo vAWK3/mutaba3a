@@ -27,7 +27,7 @@ someone act as a customer. For example:
 
 | Source | What it catches |
 |---|---|
-| `security_incidents` (`npm run security:incidents -- --url "$URL" --open`) | Opened automatically (ADR-420): credential stuffing per IP or site-wide, lockouts, second-step lockouts, operator two-step resets, refused Tax Authority refreshes |
+| `security_incidents` (`npm run security:incidents -- --url "$URL" --open`) | Opened automatically (ADR-420): credential stuffing per IP or site-wide, forged Tax Authority callbacks per IP (`tax_authority_callback_forged`), lockouts, second-step lockouts, operator two-step resets, refused Tax Authority refreshes |
 | Cloud Monitoring policies "Sign-in attack suspected" and "Tax Authority refused a token refresh" (`monitoring.tf`) | The same, mailed to the operator at once |
 | Customers' own alerts (mail and in-app, MUT-1151) | A customer replying "this wasn't me" |
 | Sentry (`mutaba3a-web`, `mutaba3a-flutter`) and the uptime policies | Errors and outages that may hide an attack |
