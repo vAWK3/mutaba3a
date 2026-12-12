@@ -18,17 +18,23 @@ What they must not do: look up a rate, compute VAT in shekels, or know section 3
 
 ### Objects and names
 
-| Object | en | ar (DRAFT) | he | Where it lives |
-|---|---|---|---|---|
-| Document currency | Currency | العملة | מטבע | the document; taken from the income entry |
-| Shekel equivalent | In shekels | بالشيكل | בשקלים | under the document's totals (drawer, phone, PDF) |
-| Representative rate | Bank of Israel rate | السعر التمثيلي | שער יציג | one line in the shekel group: rate (4 decimals) · its date |
-| Zero-rated export | VAT 0% · export | ضريبة 0% · تصدير خدمات | מע״מ 0% · ייצוא שירותים | the document's VAT treatment |
-| Standard VAT | VAT 18% | ضريبة القيمة المضافة 18% | מע״מ 18% | the default; the switch-back for a service used in Israel |
-| Client's country | Country | البلد | מדינה | the client (customer) record; null = Israel |
+Terms follow the housekeeper's glossary (Confluence 40468573, 2026-12-12). Hebrew is a draft until MUT-689.
 
-Arabic uses «زبون» for the business's customer throughout (memory: زبون vs عميل). "Rate" is «السعر التمثيلي», the word Arabic
-news in Israel use for the Bank of Israel figure (common, not formal).
+| Object | en | ar (DRAFT) | he (DRAFT) | Where it lives |
+|---|---|---|---|---|
+| Document currency | Currency | العملة | מטבע | the document; taken from the income entry. Never "foreign" on screen |
+| Shekel equivalent | Shekel equivalent | المقابل بالشيكل | שווי בשקלים | under the document's totals (drawer, phone, PDF) |
+| Rate and its date | Rate {rate} · {date} | سعر الصرف الرسمي {rate} · {date} (concept: السعر وتاريخه) | שער יציג {rate} · {date} (concept: שער ותאריכו) | one line in the shekel group, rate to 4 decimals |
+| Rate source | Bank of Israel | بنك إسرائيل | בנק ישראל | **on the document (PDF) only**, not on screen |
+| Export of services (tax name) | 0% VAT · export of services | ضريبة 0٪ · تصدير خدمات | מע״מ בשיעור אפס · יצוא שירותים | the document's VAT treatment. Never «معفى»/«פטור» (Exempt dealer is a business type) |
+| A client abroad (how people say it) | Abroad | في الخارج («زبون في الخارج») | בחו״ל («לקוח בחו״ל») | the country question's second option |
+| Standard VAT | VAT 18% | ضريبة القيمة المضافة 18% | מע״מ 18% | the default; the switch back for a service used in Israel |
+| Customer's country | Country | بلد الزبون | מדינת הלקוח | the client record; null = Israel |
+
+Collisions to avoid: never label the shekel equivalent "conversion" or "exchange" (صرف العملات is the shipped Currency
+exchange feature); "Billed" (المفوتر) is the income row's gross, so the document's own total is labelled with its currency
+("Total (USD)" / «المجموع (USD)») and the shekel figures sit under the "Shekel equivalent" heading, so each says which is which.
+Arabic uses «زبون» for the business's customer throughout.
 
 ### Where it lives
 
@@ -69,7 +75,7 @@ news in Israel use for the Bank of Israel figure (common, not formal).
 2. Drawer/screen opens prefilled: client, type (the client's preference, MUT-660), one line for the amount, currency USD
    (locked: the document must keep the entry's amount, `ENTRY_MISMATCH`), date today.
 3. Client's country is Germany → VAT treatment proposed: **0% · export** (T6). Totals in USD; the shekel group: net, VAT,
-   total in ₪, "Bank of Israel rate 3.6420 · 11 كانون الأول 2026".
+   total in ₪, "Rate 3.6420 · 11 كانون الأول 2026".
 4. Preview the PDF (portal: live beside the form; phone: Preview the document).
 5. **Issue the tax invoice** → issued; the item leaves To issue; `document_issued {currency_kind: foreign, vat_treatment:
    zero_rated_export}`.
@@ -80,15 +86,15 @@ news in Israel use for the Bank of Israel figure (common, not formal).
 |---|---|---|---|
 | E1 | **No rate for today yet** (before ~15:30, a Saturday, a holiday) | The rate line simply carries the earlier date: "3.6420 · 11 كانون الأول 2026". No note, no warning. | T3: rate published on or before the document date. The date is the information; an explainer would be noise (minimal copy). |
 | E2 | **Date changed** (backdated document) | The shekel group recalculates with the rate on or before the new date; the line shows the new rate and date. | iCount/Morning: rate follows the document date. |
-| E3 | **Bank of Israel unreachable and no stored rate** (T3 → `FX_RATE_UNAVAILABLE`) | The shekel group shows "—" and one error line in the banner slot: "No Bank of Israel rate right now. Try again later." with **Try again**. Issue is disabled. The draft stays (phone: Keep draft). Nothing is numbered. | Plan decision: refused, not editable (research "avoid: editable rate with no trail"). Loud only for a real problem. |
-| E4 | **Client has no country** (null = Israel) and the document is foreign-currency | One inline question in the client area: "Where is Northwind Labs based?" [Israel] [Another country ▾]. Answer saves to the client and sets the VAT treatment. Asked once per client, never again. With a shekel document, no question (null = Israel, nothing changes). | Ask only what can't be known, at the moment it matters (principle 2). A USD document is the moment the country starts to matter. |
+| E3 | **Bank of Israel unreachable and no stored rate** (T3 → `FX_RATE_UNAVAILABLE`) | The shekel group shows "—" and one error line in the banner slot: "No official rate right now. Try again later." with **Try again**. Issue is disabled. The draft stays (phone: Keep draft). Nothing is numbered. | Plan decision: refused, not editable (research "avoid: editable rate with no trail"). Loud only for a real problem. |
+| E4 | **Client has no country** (null = Israel) and the document is foreign-currency | One inline question in the client area: "Where is Northwind Labs based?" [Israel] [Abroad ▾]. Answer saves to the client and sets the VAT treatment. Asked once per client, never again. With a shekel document, no question (null = Israel, nothing changes). | Ask only what can't be known, at the moment it matters (principle 2). A USD document is the moment the country starts to matter. |
 | E5 | **Client abroad, service used in Israel** | Switch the treatment on that document to **VAT 18%**; the shekel VAT appears. The client keeps its country; the next document proposes 0% again. Undo = switch back. | T6: default proposed, person can switch. Case law (research §1) narrows export; the person knows, not us. No "are you sure". |
 | E6 | **Credit note** for a foreign-currency invoice | Currency and rate are the original's, locked: "Rate of tax invoice 1042 · 3.6105 · 26 تشرين الثاني 2026". VAT treatment is the original's. | T3 / research steal #4 (and the iCount forum complaint): the shekel reversal equals what was reported. |
-| E7 | **Gulf currency income** (AED, SAR, QAR, BHD, OMR) | Stays in To issue with Attach and Not for invoice, and its own reason: "No Bank of Israel rate for AED. Attach an invoice issued elsewhere, or mark it not for invoice." The drawer's currency list never offers them. | D-2 pending Basel; reason `CURRENCY_NO_OFFICIAL_RATE` (T11). |
+| E7 | **Gulf currency income** (AED, SAR, QAR, BHD, OMR) | Stays in To issue with Attach and Not for invoice, and its own reason: "No official rate for AED. Attach an invoice issued elsewhere, or mark it not for invoice." The drawer's currency list never offers them. | D-2 pending Basel; reason `CURRENCY_NO_OFFICIAL_RATE` (T11). |
 | E8 | **Israeli client billed in USD** (Tamar Hi-Tech) | VAT 18%, no export option (country is Israel). Shekel VAT is the VAT due. Above the allocation threshold in ₪ (5,000), the existing allocation panel appears, showing shekel figures. | T6 (export only for a foreign client), T8. |
 | E9 | **Receipt** (not VAT-bearing) | No VAT treatment control; the shekel group shows only the total in ₪ and the rate line (rate on the receipt's own date). | T6. |
 | E10 | **Exempt dealer** | No VAT treatment control at all; shekel group shows the total in ₪ and the rate. | T6. |
-| E11 | **Client abroad billed in ₪** | VAT 0% · export proposed; no shekel group (already shekels). | T6: zero-rated export works in ILS. |
+| E11 | **Client abroad billed in ₪** | 0% VAT · export of services proposed; no shekel group (already shekels). | T6: zero-rated export works in ILS. |
 | E12 | **Offline (phone)** | The existing offline card; the draft keeps itself; totals and the shekel group show "—" until back. | Survives interruptions (principle 4). |
 | E13 | **Changing the client** in the drawer | Treatment re-proposed from the new client's country; currency stays (from the entry) or follows the new client's last document (no entry). | Inference, nothing to set up. |
 | E14 | **Gate off** | Exactly today's screens; foreign entries keep their current reason. | T12. |
@@ -122,7 +128,7 @@ news in Israel use for the Bank of Israel figure (common, not formal).
 | State | Shows |
 |---|---|
 | Card not reached / answered | Existing FoldCard behaviour; Customer folds to "Northwind Labs · Germany" |
-| Foreign, ready | B: "In shekels" card after Totals; A: two-column Totals; C: "Currency and VAT" line folded under Customer |
+| Foreign, ready | B: "Shekel equivalent" card after Totals; A: two-column Totals; C: "Currency and VAT" line folded under Customer |
 | No country (E4) | Customer card asks the country before folding |
 | No rate (E3) | `_FailureCard`-style card: title + Try again; Issue disabled; Keep draft |
 | Offline (E12) | Existing offline card |
@@ -147,47 +153,49 @@ Totals in the document currency; then the shekel block: net, VAT, total in ₪ a
 
 ## 6. Copy deck
 
-No explainer lines. Arabic DRAFT (needs `arabic-copy-pass` and Basel's approval). Hebrew follows the existing portal
-voice (plural imperative). Placeholders keep their names.
+No explainer lines. Arabic DRAFT (needs `arabic-copy-pass` and Basel's approval). Hebrew DRAFT until MUT-689 (follows the
+existing portal voice, plural imperative). Placeholders keep their names. Arabic percent sign ٪ in new strings.
 
 ### Portal `hosted.issue.fx.*` and phone `issueFx*`
-| Key | en | ar (DRAFT) | he |
+| Key | en | ar (DRAFT) | he (DRAFT) |
 |---|---|---|---|
 | currency | Currency | العملة | מטבע |
-| inShekels | In shekels | بالشيكل | בשקלים |
-| rate | Bank of Israel rate {rate} · {date} | السعر التمثيلي {rate} · {date} | שער יציג {rate} · {date} |
-| rateOfOriginal | Rate of tax invoice {number} · {rate} · {date} | سعر الفاتورة الضريبية {number} · {rate} · {date} | השער של חשבונית מס {number} · {rate} · {date} |
-| vatExport | VAT 0% · export | ضريبة 0% · تصدير خدمات | מע״מ 0% · ייצוא שירותים |
-| vatStandard | VAT {rate}% | ضريبة القيمة المضافة {rate}% | מע״מ {rate}% |
+| shekelEquivalent | Shekel equivalent | المقابل بالشيكل | שווי בשקלים |
+| grossIn (document total, labelled with its currency) | Total ({currency}) | المجموع ({currency}) | סה״כ ({currency}) |
+| rate | Rate {rate} · {date} | سعر الصرف الرسمي {rate} · {date} | שער יציג {rate} · {date} |
+| rateOfOriginal | Rate of tax invoice {number} · {rate} · {date} | سعر صرف الفاتورة الضريبية {number} · {rate} · {date} | השער של חשבונית מס {number} · {rate} · {date} |
+| vatExport | 0% VAT · export of services | ضريبة 0٪ · تصدير خدمات | מע״מ בשיעור אפס · יצוא שירותים |
+| vatStandard | VAT {rate}% (existing) | ضريبة القيمة المضافة {rate}% | מע״מ {rate}% |
 | treatment (control's name) | VAT | الضريبة | מע״מ |
-| noRate | No Bank of Israel rate right now. Try again later. | لا يتوفر السعر التمثيلي الآن. حاول لاحقاً. | אין כרגע שער יציג. נסו שוב מאוחר יותר. |
+| noRate | No official rate right now. Try again later. | لا يتوفر سعر الصرف الرسمي الآن. حاول لاحقاً. | אין כרגע שער יציג. נסו שוב מאוחר יותר. |
 | tryAgain | Try again (existing) | إعادة المحاولة | לנסות שוב |
 | whereBased | Where is {client} based? | في أي بلد {client}؟ | באיזו מדינה {client}? |
 | israel | Israel | إسرائيل | ישראל |
-| anotherCountry | Another country | بلد آخر | מדינה אחרת |
+| abroad | Abroad | في الخارج | בחו״ל |
 | terms (C only) | Currency and VAT | العملة والضريبة | מטבע ומע״מ |
 | change (C only) | Change | تغيير | שינוי |
 | refusal FX_RATE_UNAVAILABLE | = noRate | = noRate | = noRate |
-| refusal ZERO_RATED_NEEDS_FOREIGN_CUSTOMER | VAT 0% is for a client abroad. | ضريبة 0% لزبون خارج البلاد فقط. | מע״מ 0% רק ללקוח בחו״ל. |
+| refusal ZERO_RATED_NEEDS_FOREIGN_CUSTOMER | 0% VAT is for a client abroad. | ضريبة 0٪ لزبون في الخارج فقط. | מע״מ בשיעור אפס רק ללקוח בחו״ל. |
 
 ### Client form `hosted.client.business.*` and phone `issueCustomer*`
-| Key | en | ar (DRAFT) | he |
+| Key | en | ar (DRAFT) | he (DRAFT) |
 |---|---|---|---|
-| country | Country | البلد | מדינה |
+| country | Country | بلد الزبون | מדינת הלקוח |
 | countrySearch | Search countries | ابحث عن بلد | חיפוש מדינה |
 | taxIdForeign | Tax number (optional) | الرقم الضريبي (اختياري) | מספר מס (אופציונלי) |
 
 ### To issue `hosted.documentsDue.reasons.*` and phone `toIssueReason*`
-| Key | en | ar (DRAFT) | he |
+| Key | en | ar (DRAFT) | he (DRAFT) |
 |---|---|---|---|
-| CURRENCY_NO_OFFICIAL_RATE | No Bank of Israel rate for {currency}. Attach an invoice issued elsewhere, or mark it not for invoice. | لا يوجد سعر تمثيلي لـ{currency}. أرفق فاتورة صادرة من جهة أخرى، أو علّمها خارج الفوترة. | אין שער יציג ל־{currency}. צרפו חשבונית שהופקה במקום אחר, או סמנו "לא לחשבונית". |
+| CURRENCY_NO_OFFICIAL_RATE | No official rate for {currency}. Attach an invoice issued elsewhere, or mark it not for invoice. | لا يوجد سعر صرف رسمي لـ{currency}. أرفق فاتورة صادرة من جهة أخرى، أو علّمها خارج الفوترة. | אין שער יציג ל־{currency}. צרפו חשבונית שהופקה במקום אחר, או סמנו "לא לחשבונית". |
 
-### PDF `labels.ts` (T10; legal wording pending the accountant, Q-A1/Q-A3)
-| Key | en | ar (DRAFT) | he |
+### PDF `labels.ts` (T10; legal wording pending the accountant, Q-A1/Q-A3). The source is named here only.
+| Key | en | ar (DRAFT) | he (DRAFT) |
 |---|---|---|---|
-| inShekels | In shekels | بالشيكل | בשקלים |
-| rate | Bank of Israel representative rate: {rate} ({date}) | السعر التمثيلي لبنك إسرائيل: {rate} ({date}) | שער יציג של בנק ישראל: {rate} ({date}) |
-| exportLegend | VAT at 0% under section 30(a)(5) of the VAT Law · export of services | ضريبة القيمة المضافة 0% وفق البند 30(أ)(5) من قانون ضريبة القيمة المضافة · تصدير خدمات | מע״מ בשיעור 0% לפי סעיף 30(א)(5) לחוק מע״מ · ייצוא שירותים |
+| shekelEquivalent | Shekel equivalent | المقابل بالشيكل | שווי בשקלים |
+| grossIn | Total ({currency}) | المجموع ({currency}) | סה״כ ({currency}) |
+| rate | Official rate (Bank of Israel): {rate} ({date}) | سعر الصرف الرسمي (بنك إسرائيل): {rate} ({date}) | שער יציג (בנק ישראל): {rate} ({date}) |
+| exportLegend | VAT at 0% under section 30(a)(5) of the VAT Law · export of services | ضريبة القيمة المضافة 0٪ وفق البند 30(أ)(5) من قانون ضريبة القيمة المضافة · تصدير خدمات | מע״מ בשיעור אפס לפי סעיף 30(א)(5) לחוק מע״מ · יצוא שירותים |
 | vatDue | VAT {rate}% (₪) | ضريبة القيمة المضافة {rate}% (₪) | מע״מ {rate}% (₪) |
 
 Dates: Levantine months on screen (`getLocale`), `dd.mm.yyyy` on the PDF as today. No times shown anywhere (the 15:30
@@ -207,6 +215,7 @@ publication time is behaviour, not copy).
 | U8 | Gulf currencies keep their To issue reason; never offered in the currency list. | 8 Only what's needed | Avoid #6 |
 | U9 | The portal drawer becomes wide with a live PDF pane on the end side (proposal: extends `size="wide"`'s use beyond review, DESIGN.md to note it). | 1 See what the client will get; desktop uses the width | Invoice4u: preview before issuing |
 | U10 | No icon is new: the error banner uses `AlertIcon`; the export chip (B) has no icon. Placeholders mark where Claude Design may add one. | Icons only from our set | — |
+| U11 | Glossary terms (Confluence 40468573): "Currency" never "foreign"; the shekel figures are a "Shekel equivalent", never "conversion"/"exchange" (the Currency exchange feature owns those); the rate source (Bank of Israel) is named on the document only; the document total carries its currency in its label so it is never confused with the shekel figure or the income row's "Billed". | 8 Says only what's needed; labels people use | Housekeeper glossary 2026-12-12 |
 
 ## 8. The three alternatives (wireframes)
 
@@ -214,19 +223,19 @@ publication time is behaviour, not copy).
   segmented control in the totals; totals read in two columns (USD | ₪) with the rate under them. Best at: everything visible
   and editable in one glance, familiar to Morning/iCount users. Costs: a currency field on every shekel document, a
   two-column totals table that crowds 375 px, more to read. Learns from: iCount, Morning document settings.
-- **B · From the income, one "In shekels" group.** No currency control; the amount shows its currency. A foreign document
-  gets one extra group under the totals, "In shekels" (net, VAT, total, rate line). Export shows as one chip under the
-  client name ("Germany · VAT 0%"); tapping it offers VAT 18%. Best at: shekel documents untouched, foreign documents add
+- **B · From the income, one "Shekel equivalent" group.** No currency control; the amount shows its currency. A foreign document
+  gets one extra group under the totals, "Shekel equivalent" (net, VAT, total, rate line). Export shows as one chip under the
+  client name ("Germany · 0% VAT · export of services"); tapping it offers VAT 18%. Best at: shekel documents untouched, foreign documents add
   one grouped block, fewest controls. Costs: the switch to 18% is behind a chip; currency changes only from Documents
   entry (a small currency menu on the amount). Learns from: Morning customer defaults + progressive disclosure.
 - **C · The client decides.** Choosing a client is the moment: a one-question pane for an unknown country, then a single
-  folded line "Currency and VAT: USD · VAT 0% · export" with Change, which swaps the body to a pane (currency, VAT). The
+  folded line "Currency and VAT: USD · 0% VAT · export of services" with Change, which swaps the body to a pane (currency, VAT). The
   form below is a plain form; shekel figures sit as one row in the totals. Best at: zero controls in the main form,
   strongest "nothing to set up". Costs: the treatment is hidden behind Change, a pane for a rare edit, the person must
   trust a summary line. Learns from: Morning's customer-level defaults pushed to the limit.
 
 **Recommendation: B** — the currency is already a fact of the income, so shekel documents stay exactly as they are and
-everything foreign lives in one grouped "In shekels" block that appears only when needed (calm, no clutter, fewest
+everything foreign lives in one grouped "Shekel equivalent" block that appears only when needed (calm, no clutter, fewest
 decisions).
 
 ## 9. Open product questions (for Basel, via the planner)
