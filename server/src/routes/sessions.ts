@@ -47,8 +47,7 @@ import {
 import { resolveTrialPrompt } from '../billing/trial-prompt.js';
 import { staleTerms, termsAcceptanceOf, termsAcceptedAudit } from '../terms-acceptance.js';
 import { resolveMalafatSuggestions } from '../malafat-suggestions.js';
-import { buildMe, passkeysClockOf } from './me.js';
-import { ownedProfileCap } from './profiles.js';
+import { buildMeFor } from './me.js';
 import { signInLinkOf } from './account-setup.js';
 import type { Mailer } from '../email/ports.js';
 import { sendPasswordNotice } from '../email/password-notice.js';
@@ -147,7 +146,7 @@ export function sessionRoutes(options: SessionRouteOptions): OpenAPIHono<AppEnv>
         sessionLifetime('cookie', settings),
       );
       setCookie(c, cookieName, token, { ...cookieOptions, maxAge: settings.absoluteHours * 3600 });
-      return c.json(await buildMe(store, user, terms, c.get('now')(), c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox')), 201);
+      return c.json(await buildMeFor(c, store, user, terms, c.get('now')()), 201);
     },
   );
 
@@ -190,7 +189,7 @@ export function sessionRoutes(options: SessionRouteOptions): OpenAPIHono<AppEnv>
         sessionLifetime('cookie', settings),
       );
       setCookie(c, cookieName, token, { ...cookieOptions, maxAge: settings.absoluteHours * 3600 });
-      return c.json(await buildMe(store, user, terms, c.get('now')(), c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox')), 201);
+      return c.json(await buildMeFor(c, store, user, terms, c.get('now')()), 201);
     },
   );
 
@@ -225,7 +224,7 @@ export function sessionRoutes(options: SessionRouteOptions): OpenAPIHono<AppEnv>
       const { email, code } = c.req.valid('json');
       const { user, token } = await signInWithCode(c, signInDeps, { email, code }, 'cookie', sessionLifetime('cookie', settings));
       setCookie(c, cookieName, token, { ...cookieOptions, maxAge: settings.absoluteHours * 3600 });
-      return c.json(await buildMe(store, user, terms, c.get('now')(), c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox')), 201);
+      return c.json(await buildMeFor(c, store, user, terms, c.get('now')()), 201);
     },
   );
 
@@ -254,7 +253,7 @@ export function sessionRoutes(options: SessionRouteOptions): OpenAPIHono<AppEnv>
       await signInLimit(c);
       const { user, token } = await finishTwoFactor(c, signInDeps, c.req.valid('json'), 'cookie', sessionLifetime('cookie', settings));
       setCookie(c, cookieName, token, { ...cookieOptions, maxAge: settings.absoluteHours * 3600 });
-      return c.json(await buildMe(store, user, terms, c.get('now')(), c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox')), 201);
+      return c.json(await buildMeFor(c, store, user, terms, c.get('now')()), 201);
     },
   );
 
