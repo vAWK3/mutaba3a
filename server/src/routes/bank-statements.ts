@@ -79,7 +79,7 @@ const ConfirmCountsSchema = z
     addedExpense: z.number().int(),
     addedIncome: z.number().int(),
     linked: z.number().int().openapi({ description: 'Rows linked to an entry: an expense already there, or a To-review receipt approved as the row’s expense (MUT-1831).' }),
-    linkedReceipts: z.number().int().optional().openapi({ description: 'MUT-1831: of `linked`, the rows whose To-review receipt was approved as their expense. Absent: none. Since 1.413.0-mut1831.' }),
+    linkedReceipts: z.number().int().optional().openapi({ description: 'MUT-1831: of `linked`, the rows whose To-review receipt was approved as their expense. Absent: none. Since 1.414.0-mut1831.' }),
     skipped: z.number().int().openapi({ description: 'Every row skipped, duplicates included.' }),
     duplicates: z.number().int().openapi({ description: 'Rows skipped because an earlier statement already took them.' }),
     profiles: z
@@ -110,7 +110,7 @@ const MoneySchema = z.object({ amountMinor: z.string().regex(/^\d+$/), currency:
 const CHOICES = ['EXPENSE', 'INCOME', 'LINK', 'SKIP'] as const;
 const EntryLinkSchema = z
   .object({
-    kind: z.enum(['expense', 'receipt']).openapi({ description: 'expense: an expense already there. receipt (MUT-1831, since 1.413.0-mut1831): a To-review receipt; Confirm approves it as the row’s expense and Undo puts it back To review.' }),
+    kind: z.enum(['expense', 'receipt']).openapi({ description: 'expense: an expense already there. receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt; Confirm approves it as the row’s expense and Undo puts it back To review.' }),
     id: z.string().uuid(),
   })
   .openapi('StatementEntryLink');
@@ -132,7 +132,7 @@ const SuggestionSchema = z
 
 const RowMatchSchema = z
   .object({
-    kind: z.enum(['expense', 'receipt']).openapi({ description: 'receipt (MUT-1831, since 1.413.0-mut1831): a To-review receipt, its date and vendor as read.' }),
+    kind: z.enum(['expense', 'receipt']).openapi({ description: 'receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt, its date and vendor as read.' }),
     id: z.string().uuid(),
     score: z.number(),
     daysApart: z.number().int(),

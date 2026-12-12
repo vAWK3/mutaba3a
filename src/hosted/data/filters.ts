@@ -391,6 +391,8 @@ export interface IncomeDrawerSearch {
   applyPayment?: string;
   income?: string;
   payment?: string;
+  /** MUT-1662: `?writeOff=<receivableId>` opens Won't be paid for that owed entry. */
+  writeOff?: string;
 }
 export const parseIncomeDrawer = (raw: Raw): IncomeDrawerSearch =>
   compact({
@@ -400,6 +402,7 @@ export const parseIncomeDrawer = (raw: Raw): IncomeDrawerSearch =>
     applyPayment: id(raw.applyPayment),
     income: id(raw.income),
     payment: id(raw.payment),
+    writeOff: id(raw.writeOff),
   });
 
 export type ReceivablesPageSearch = ReceivableFilters & IncomeDrawerSearch;
@@ -458,18 +461,20 @@ export type IncomePageSearch = IncomeDrawerSearch & { view?: Exclude<IncomeView,
   Omit<PaymentFilters, 'status'> & { status?: ReceivableStatusFilter | PaymentStatusFilter } & {
     /** MUT-1652 (MUT-1650 D9): `?withoutDocument=1` opens the Without document drawer over Documents. */
     withoutDocument?: true;
+    /** MUT-1662: `?writtenOff=1` opens the Written off drawer over Owed. */
+    writtenOff?: true;
   } & DocumentsListSearch;
 export const parseIncomeView = (raw: Raw): IncomeView => oneOf(raw.view, INCOME_VIEWS) ?? DEFAULT_INCOME_VIEW;
 export function parseIncomePage(raw: Raw): IncomePageSearch {
   const view = parseIncomeView(raw);
-  const own = view === 'owed' ? parseReceivables(raw) : view === 'received' ? parsePayments(raw) : view === 'documents' ? { ...parseDocumentsList(raw), withoutDocument: raw.withoutDocument === '1' || raw.withoutDocument === true ? (true as const) : undefined } : {};
+  const own = view === 'owed' ? { ...parseReceivables(raw), writtenOff: raw.writtenOff === '1' || raw.writtenOff === true ? (true as const) : undefined } : view === 'received' ? parsePayments(raw) : view === 'documents' ? { ...parseDocumentsList(raw), withoutDocument: raw.withoutDocument === '1' || raw.withoutDocument === true ? (true as const) : undefined } : {};
   return compact({ view: view === DEFAULT_INCOME_VIEW ? undefined : view, ...own, ...parseIncomeDrawer(raw) }) as IncomePageSearch;
 }
 
 /** Splits a page's search into the list's filters and the drawer state, so the list never sees the latter. */
 export function splitIncomeDrawer<T extends IncomeDrawerSearch>(search: T): { filters: Omit<T, keyof IncomeDrawerSearch>; drawer: IncomeDrawerSearch } {
-  const { newIncome, settle, settleClient, applyPayment, income, payment, ...filters } = search;
-  return { filters, drawer: compact({ newIncome, settle, settleClient, applyPayment, income, payment }) };
+  const { newIncome, settle, settleClient, applyPayment, income, payment, writeOff, ...filters } = search;
+  return { filters, drawer: compact({ newIncome, settle, settleClient, applyPayment, income, payment, writeOff }) };
 }
 
 export const DOCUMENT_KINDS = ['INVOICE', 'RECEIPT', 'OTHER'] as const;

@@ -83,11 +83,19 @@ if (!url) {
     'consent_answers', 'consent_counts',
     // MUT-1151: a person's security alerts and devices go with them (PURGE_USER_COLUMNS); failure windows name an IP
     // digest only; incidents stay with no person (PURGE_UNKEYED_USER_COLUMNS).
-    'security_alerts', 'sign_in_devices', 'auth_failure_windows', 'security_incidents']);
+    'security_alerts', 'sign_in_devices', 'auth_failure_windows', 'security_incidents',
+    // MUT-1549: an office member's client scope names the office and the person; it goes with either (PURGE_USER_COLUMNS, ON DELETE CASCADE).
+    'office_member_scopes',
+    // MUT-1245 / MUT-1711: a call and a read mark belong to their thread (which cascades with the person's and the profile's);
+    // the person's own read marks go with them (PURGE_USER_COLUMNS), an offered call keeps no offerer.
+    'support_calls', 'support_thread_reads',
+    // MUT-1738: a Malafat integration's step-up keys go with it (ON DELETE CASCADE, and 'integrations' is purged with the profile);
+    // the used-token ids (no foreign key) are deleted by their integration in the purge, and name no person.
+    'integration_step_up_keys', 'step_up_jtis']);
 
   describe('Prisma account purge catalog (MUT-333)', () => {
     it('knows every table with an organizationId column', async () => {
-      const rows = await db.$queryRaw<Array<{ table_name: string }>>`SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'organizationId'`;
+      const rows = await db.$queryRaw<Array<{ table_name: string }>>`SELECT c.table_name FROM information_schema.columns c JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name WHERE c.table_schema = 'public' AND t.table_type = 'BASE TABLE' AND c.column_name = 'organizationId'`;
       const known = new Set<string>([...PURGE_PROFILE_TABLES, ...Object.keys(PURGE_PROFILE_TABLES_EXEMPT)]);
       expect(rows.map((r) => r.table_name).filter((t) => !known.has(t))).toEqual([]);
       // ...and no listed table has gone (a stale name would make the purge's DELETE fail).
@@ -143,6 +151,15 @@ if (!url) {
       await store.audit.append({ organizationId: firm.id, actorType: 'ADMIN', actorId: null, action: 'user.created', entityType: 'user', entityId: user.id, metadata: { email: user.email, displayName }, requestId: null });
       await store.audit.append({ organizationId: firm.id, actorType: 'SYSTEM', actorId: null, action: 'billing.account_linked', entityType: 'billing_account', entityId: randomUUID(), metadata: { userId: user.id }, requestId: null });
       await store.billing.saveAccount({ stripeCustomerId: `cus_${unique}`, userId: user.id, country: 'IL', currency: 'ILS', at: T0, linkAudit: [] });
+      // MUT-1483 / MUT-1725 / MUT-1549: a cheque read for the personal profile (deleted with it, drawer and payee included), rows the
+      // office wrote or amended in both profiles (the firm survives, so its row keeps no person), and the person's office client scope.
+      await db.$executeRaw`INSERT INTO "cheque_intakes" ("id", "organizationId", "classifiedAs", "fields", "directionScore", "readId", "receivedOn", "createdAt", "updatedAt")
+        VALUES (${randomUUID()}::uuid, ${personalOrganization.id}::uuid, 'UNSORTED', ${JSON.stringify({ drawerName: { value: displayName, confidence: 0.9 } })}::jsonb, 0.5, ${randomUUID()}::uuid, '2026-10-20', ${T0}, ${T0})`;
+      for (const organizationId of [personalOrganization.id, firm.id]) {
+        await db.$executeRaw`INSERT INTO "office_entries" ("id", "organizationId", "entityType", "entityId", "createdByUserId", "updatedByUserId", "recordedAt")
+          VALUES (${randomUUID()}::uuid, ${organizationId}::uuid, 'expense', ${randomUUID()}::uuid, ${user.id}::uuid, ${user.id}::uuid, ${T0})`;
+      }
+      await db.$executeRaw`INSERT INTO "office_member_scopes" ("officeOrganizationId", "userId", "allClients", "updatedAt") VALUES (${firm.id}::uuid, ${user.id}::uuid, true, ${T0})`;
       await store.accountSetup.issueSignup({ email: user.email, locale: 'ar', domainClass: 'BUSINESS', domainReasons: [], tokenDigest: randomUUID().replace(/-/g, '').padEnd(64, '1'), at: T0, expiresAt: DUE });
       const claim = await store.idempotency.claim({ organizationId: firm.id, key: `key-${unique}`, operation: 'POST /v1/expenses', fingerprint: 'f'.repeat(64), at: T0 });
       expect(claim).toBeTruthy();

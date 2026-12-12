@@ -63,7 +63,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('ChequeBlock', () => {
   it('opens on the drop zone with Type it as a quiet last link, and the receipts address in between', async () => {
-    mount({ forwardTo: 'rana-1a2b@receipts.mtb3a.com' });
+    mount({ forwardTo: 'rana-1a2b@receipts.example.test' });
     expect(screen.getByText('Drop the cheque photos here')).toBeInTheDocument();
     expect(screen.getByText(/Or forward to/)).toBeInTheDocument();
     expect(screen.getByTestId('cheque-type-it').tagName).toBe('BUTTON');

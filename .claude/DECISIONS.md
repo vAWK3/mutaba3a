@@ -10105,3 +10105,15 @@ Renumber at merge if another branch took 536.
 **Alternatives rejected:** an AI call per row (cost, and 80 calls for one statement); an AI link inside the 3-day window (the rules already link those); linking to a To-review receipt (Confirm has no receipt link kind; a follow-up); the AI creating vendors or categories (the person's lists stay theirs).
 
 **Consequences:** API 1.412.0-mut1361 (`StatementSuggestion.vendor`, `.ai`); migration `20261212160000_mut1361_statement_ai_suggestions` (additive); analytics 2.132.0 (`statement_ai_read`); Terraform `statement_ai_enabled` (default false). Stays off until the portal and the phone show the mark.
+
+## ADR-537: Won't be paid writes off the unpaid rest of an owed item: it settles the row, keeps what was written off on it, and counts as no money received (MUT-1662, epic MUT-1401; builds on ADR-004, ADR-457), 2026-12-12
+Renumber at merge if another branch took 537.
+1. **Where it lives.** Four columns on `receivables` (`writtenOffMinor`, `writtenOffOn`, `writtenOffAt`, `writeOffReason`); outstanding = gross − paid − credited − written off. A write-off takes all the unpaid rest at that moment and the row goes SETTLED, so every query that reads Owed, overdue, reminders and documents-due through the OPEN status drops it with no change. Not a credit: a credit note reduces what was billed (and the VAT), a write-off leaves the bill as it was.
+2. **Reports.** Its own Written off line per currency for the period by its date, never summed across currencies; not received money, not an expense. The general ledger epic (MUT-1277) posts it as bad-debt expense.
+3. **Tax invoice.** An issued tax invoice is not touched and no credit note is made; the response and the Written off drawer name the invoice so the accountant can handle the VAT bad-debt relief.
+4. **Undo.** From the item (all of it), or by a payment on it (only what it pays). Invariant: an OPEN row holds no write-off once a payment has settled it; the single settle reopens first and writes the same amount off again if the payment fails.
+5. **Status.** A written-off item reads `PAID` with `writtenOff` set (no new status value, so no client breaks); clients show the Written off chip from `writtenOff`.
+
+**Alternatives rejected:** a new row status (every client's enum); crediting the amount (it would cut billed income and VAT); a separate table (every Owed reader would join it).
+
+**Consequences:** API 1.413.0-mut1662, migration `20261212200000_mut1662_receivable_write_off` (additive), analytics 2.133.0. Not built: the Books check rule, the accountant-desk flag, the phone.

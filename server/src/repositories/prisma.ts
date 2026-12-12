@@ -4674,7 +4674,7 @@ export class PrismaLedgerStore implements LedgerStore {
     },
     listEligible: async (organizationId, customerId, currency) => {
       const rows = await this.prisma.receivable.findMany({ where: { organizationId, customerId, currency, status: 'OPEN', deletedAt: null }, orderBy: [{ dueDate: 'asc' }, { postingDate: 'asc' }, { id: 'asc' }] });
-      return rows.filter((r) => r.grossMinor - r.paidMinor - r.creditedMinor > 0n);
+      return rows.filter((r) => r.grossMinor - r.paidMinor - r.creditedMinor - r.writtenOffMinor > 0n);
     },
     credit: async (organizationId, receivableId, input: CreditInput, at, options) => {
       // MUT-568 (review fix 2): a document's Owed is corrected only by a credit note, never credited here.
@@ -4696,6 +4696,35 @@ export class PrismaLedgerStore implements LedgerStore {
       });
       return rows.map(({ receivable, ...credit }) => ({ credit, receivable }));
     },
+    // MUT-1662: the row lock, then one write; the status follows the sums (`settleReceivable`).
+    writeOff: async (organizationId, receivableId, input, at, options) => {
+      const exists = await this.prisma.receivable.findFirst({ where: { id: receivableId, organizationId, deletedAt: null }, select: { id: true } });
+      if (!exists) return { kind: 'not_found' as const };
+      return this.prisma.$transaction(async (tx) => {
+        const locked = await lockReceivable(tx, receivableId);
+        const held = await tx.receivable.findUniqueOrThrow({ where: { id: receivableId }, select: { writtenOffMinor: true } });
+        const rest = locked.grossMinor - locked.paidMinor - locked.creditedMinor - held.writtenOffMinor;
+        if (locked.status !== 'OPEN' || rest <= 0n) return { kind: 'nothing_outstanding' as const };
+        const receivable = await settleReceivable(tx, receivableId, { writtenOffMinor: { increment: rest }, writtenOffOn: input.date, writtenOffAt: at, writeOffReason: input.reason });
+        if (options?.auditFor) await writeAudit(tx, options.auditFor({ receivable, writtenOffMinor: rest }), at);
+        return { kind: 'done' as const, receivable, writtenOffMinor: rest };
+      });
+    },
+    undoWriteOff: async (organizationId, receivableId, input, at, options) => {
+      const exists = await this.prisma.receivable.findFirst({ where: { id: receivableId, organizationId, deletedAt: null }, select: { id: true } });
+      if (!exists) return { kind: 'not_found' as const };
+      return this.prisma.$transaction(async (tx) => {
+        await lockReceivable(tx, receivableId);
+        const held = (await tx.receivable.findUniqueOrThrow({ where: { id: receivableId }, select: { writtenOffMinor: true } })).writtenOffMinor;
+        if (held <= 0n) return { kind: 'not_written_off' as const };
+        const reopened = input.amountMinor === null || input.amountMinor > held ? held : input.amountMinor;
+        const left = held - reopened;
+        const receivable = await settleReceivable(tx, receivableId, { writtenOffMinor: left, ...(left === 0n ? { writtenOffOn: null, writtenOffAt: null, writeOffReason: null } : {}) });
+        if (options?.auditFor) await writeAudit(tx, options.auditFor({ receivable, reopenedMinor: reopened }), at);
+        return { kind: 'done' as const, receivable, reopenedMinor: reopened };
+      });
+    },
+    listWrittenOff: (organizationId) => this.prisma.receivable.findMany({ where: { organizationId, deletedAt: null, writtenOffMinor: { gt: 0n } }, orderBy: [{ writtenOffOn: 'desc' }, { id: 'desc' }] }),
     listCredits: (organizationId, receivableId) => this.prisma.receivableCredit.findMany({ where: { organizationId, receivableId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] }),
     // MUT-478: six queries, each filtered through its parent's (organizationId, customerId) index; never one per row. One
     // REPEATABLE READ snapshot, so a payment and the charge it pays, committed together between two reads, never land on
@@ -7474,6 +7503,8 @@ export class PrismaLedgerStore implements LedgerStore {
         await tx.auditEvent.deleteMany({ where: { action: 'user.terms_accepted', actorId: userId } });
         const deleted = decision.deleteProfileIds;
         if (deleted.length > 0) {
+          // MUT-1738: the used step-up token ids of the profiles' integrations have no foreign key, so they go by their integration, before it.
+          await tx.$executeRaw`DELETE FROM "step_up_jtis" WHERE "integrationId" IN (SELECT id FROM "integrations" WHERE "organizationId" = ANY(${deleted}::uuid[]))`;
           for (const table of PURGE_PROFILE_TABLES) await tx.$executeRawUnsafe(`DELETE FROM "${table}" WHERE "organizationId" = ANY($1::uuid[])`, deleted);
           await tx.organization.deleteMany({ where: { id: { in: deleted } } });
           await tx.storagePurge.createMany({ data: deleted.map((organizationId) => ({ organizationId, queuedAt: at })), skipDuplicates: true });
@@ -8911,7 +8942,7 @@ async function lockReceivablesInIdOrder(tx: Tx, receivableIds: readonly string[]
 async function settleReceivable(tx: Tx, receivableId: string, data: Prisma.ReceivableUpdateInput): Promise<ReceivableRecord> {
   await tx.receivable.update({ where: { id: receivableId }, data });
   const r = await tx.receivable.findUniqueOrThrow({ where: { id: receivableId } });
-  const status = r.grossMinor - r.paidMinor - r.creditedMinor > 0n ? 'OPEN' : 'SETTLED';
+  const status = r.grossMinor - r.paidMinor - r.creditedMinor - r.writtenOffMinor > 0n ? 'OPEN' : 'SETTLED';
   return tx.receivable.update({ where: { id: receivableId }, data: { status, version: { increment: 1 } } });
 }
 

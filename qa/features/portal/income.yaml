@@ -188,6 +188,24 @@ features:
       - 700 reads "Exceeds what's left" and Record payment is disabled; 200 reads "₪300.00 still owed"
       - The race shows "That's more than what's left now (₪150.00)" and keeps 200
       - POST …/settle gets {200.00, today, BANK}; "Payment recorded · ₪200.00 from Client 1" is announced and the entry is Partly received with 300.00 left
+  - id: write-off
+    title: Won't be paid on an open Owed entry writes off the unpaid rest; the entry leaves Owed, a Written off row lists it, and Undo brings it back (MUT-1662)
+    tier: secondary
+    tickets: [MUT-1662]
+    paths:
+      - src/hosted/components/WriteOffDrawer.tsx
+      - src/hosted/components/documentFirst/WrittenOff.tsx
+      - src/hosted/data/writeOffQueries.ts
+      - src/hosted/analytics/writeOff.ts
+    steps:
+      - Open the Owed list and choose Record payment on an entry of 500, then Won't be paid
+      - Type the reason "Client closed" and confirm
+      - Open the Written off row at the end of the list and choose Undo write-off
+    expect:
+      - The Won't be paid screen shows the unpaid rest 500.00, today's date and an optional reason
+      - POST …/write-off gets {today, "Client closed"} with an Idempotency-Key; the toast says "Won't be paid" with Undo and the entry leaves the Owed list
+      - The Written off row shows 500.00 (ILS) and 1 item; its drawer lists the entry with the reason and Undo write-off
+      - Undo write-off posts …/undo-write-off and the entry is back in Owed with 500.00 outstanding
   - id: from-client
     title: Add income from a client's page starts as Owed with that client filled in
     tier: secondary

@@ -89,6 +89,26 @@
         "owners": "הוספת בעלים: "
       }
     },
+    "writeOff": {
+      "action": "לא ישולם",
+      "rest": "יתרה",
+      "date": "תאריך",
+      "reason": "סיבה (לא חובה)",
+      "taxInvoice": "הופקה חשבונית מס",
+      "taxInvoiceNo": "חשבונית מס {number}",
+      "done": "לא ישולם: {amount}",
+      "undo": "ביטול",
+      "failed": "לא נשמר. בדקו את החיבור ונסו שוב.",
+      "row": "נמחקו",
+      "count": {
+        "one": "פריט אחד",
+        "two": "{count} פריטים",
+        "other": "{count} פריטים"
+      },
+      "undoItem": "ביטול המחיקה",
+      "items": "פריטים",
+      "chip": "נמחק"
+    },
     "documentFirst": {
       "withoutReceipt": "ללא קבלה",
       "withoutDocument": "ללא מסמך",
@@ -471,7 +491,8 @@
         "PARTIALLY_PAID": "התקבל חלקית",
         "PAID": "מסולק",
         "VOID": "בוטל",
-        "CANCELLED": "בוטל"
+        "CANCELLED": "בוטל",
+        "WRITTEN_OFF": "נמחק"
       },
       "customer": {
         "SETTLED": "מסולק",
@@ -2797,6 +2818,7 @@
         "breakdownTitle": "סכומים מדויקים",
         "rateFooter": "שער היום · {date}"
       },
+      "writtenOff": "נמחק",
       "owed": {
         "label": "חוב פתוח כעת",
         "open": "פתיחת חוב פתוח"

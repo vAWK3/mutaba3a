@@ -53,7 +53,7 @@ export function trackLetterhead(event: LetterheadEvent, properties: Record<strin
 }
 
 /** MUT-1652 (contract 2.87.0, epic MUT-1650): the document-first pages. A bucketed count, where, or which bucket; never an amount, a vendor or a month. */
-export type DocumentFirstEvent = 'needs_receipt_month_waived' | 'needs_receipt_unwaived' | 'no_receipt_bucket_opened';
+export type DocumentFirstEvent = 'needs_receipt_month_waived' | 'needs_receipt_unwaived' | 'no_receipt_bucket_opened' | 'receivable_written_off' | 'receivable_write_off_undone';
 /** MUT-1451 (epic MUT-1400): the client book's documents gallery. Closed lists only; never a name, an amount or an id. */
 export type ClientDocumentsEvent = 'client_documents_opened' | 'client_document_previewed' | 'client_documents_filtered';
 /** MUT-1062 (contract 2.39.0, epic MUT-1055): the books check on the portal. Never an amount, a vendor, a document number or a hash. */

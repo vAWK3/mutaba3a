@@ -205,3 +205,17 @@ export function medianOf(values: readonly number[]): DaysToPaid | null {
 export function historyEnd(to: IsoDate): IsoDate {
   return endOfMonth(to);
 }
+
+/**
+ * MUT-1662: the owed income written off on a day within `from`–`to`, per currency (ADR-004: never summed across
+ * currencies). It is neither received money nor an expense, so it joins no figure above; the Reports line shows it beside Received.
+ */
+export function writtenOffIn(receivables: ReadonlyArray<Pick<ReceivableRecord, 'currency' | 'writtenOffMinor' | 'writtenOffOn'>>, from: IsoDate, to: IsoDate): Array<{ currency: Currency; amount: string; count: number }> {
+  const totals = new Map<string, { minor: bigint; count: number }>();
+  for (const r of receivables) {
+    if (!r.writtenOffMinor || r.writtenOffMinor <= 0n || !r.writtenOffOn || compareIsoDates(r.writtenOffOn, from) < 0 || compareIsoDates(r.writtenOffOn, to) > 0) continue;
+    const t = totals.get(r.currency) ?? { minor: 0n, count: 0 };
+    totals.set(r.currency, { minor: t.minor + r.writtenOffMinor, count: t.count + 1 });
+  }
+  return [...totals].sort(([a], [b]) => (a < b ? -1 : 1)).map(([currency, t]) => ({ currency: currency as Currency, amount: formatMoney({ minor: t.minor, currency: currency as Currency }), count: t.count }));
+}

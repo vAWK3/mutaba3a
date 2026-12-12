@@ -1555,6 +1555,12 @@ model Receivable {
   number             String
   /// MUT-1443 (ADR-493): the bounced cheque this Owed was raised for (a Received with nothing to reopen). No FK, like customerId.
   bouncedChequeId    String?             @db.Uuid
+  /// MUT-1662: the unpaid rest the person will not collect. Outstanding = gross − paid − credited − written off; 0 = none.
+  writtenOffMinor    BigInt              @default(0)
+  /// MUT-1662: the day the write-off is dated (default the day it was made); null with no write-off.
+  writtenOffOn       String?             @db.VarChar(10)
+  writtenOffAt       DateTime?
+  writeOffReason     String?
   version            Int                 @default(1)
   createdAt          DateTime            @default(now())
   allocations        PaymentAllocation[]
@@ -3681,6 +3687,10 @@ model IssuedDocument {
   @@index([organizationId, paymentId])
   /// MUT-725: a matter's documents (Malafat lists them, MUT-1739).
   @@index([organizationId, projectId, issuedAt])
+  /// MUT-1641: cursor paging newest first within a profile (the migration's own index, named so migrate diff finds no drift).
+  @@index([organizationId, issuedAt(sort: Desc), id(sort: Desc)], map: "issued_documents_organizationId_issuedAt_id_idx")
+  /// MUT-1635: the documents list's date sort, newest first.
+  @@index([organizationId, documentDate(sort: Desc), issuedAt(sort: Desc), id(sort: Desc)], map: "issued_documents_organizationId_documentDate_issuedAt_id_idx")
   @@map("issued_documents")
 }
 
@@ -3782,6 +3792,8 @@ model IssuedDocumentCopy {
   @@id([documentId, copyIndex])
   @@unique([documentId, requestKey])
   @@index([organizationId])
+  /// MUT-1641: the delivery lookups (latest send, send count, latest share) per document; Postgres cut the name at 63 characters.
+  @@index([organizationId, documentId, channel, producedAt], map: "issued_document_copies_organizationId_documentId_channel_produc")
   @@map("issued_document_copies")
 }
 
@@ -3827,7 +3839,7 @@ model DigitalDocumentConsent {
   requestKey       String   @db.VarChar(128)
 
   @@unique([organizationId, requestKey])
-  @@index([organizationId, contactKind, contact, recordedAt])
+  @@index([organizationId, contactKind, contact, recordedAt], map: "digital_document_consents_organizationId_contactKind_contact_re")
   @@index([organizationId, customerId])
   @@map("digital_document_consents")
 }

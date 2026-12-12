@@ -4554,6 +4554,10 @@ export const ReceivableSchema = z
     /** Σ credits (M4). outstanding = gross − paid − credited. */
     credited: AmountSchema,
     outstanding: AmountSchema,
+    writtenOff: z
+      .object({ amount: AmountSchema, date: IsoDateSchema.nullable(), reason: z.string().nullable() })
+      .nullable()
+      .openapi({ description: 'MUT-1662: the unpaid rest the person wrote off (outstanding = gross − paid − credited − written off), its date and reason; null when none. A written-off item reads status PAID with this set. Since 1.413.0-mut1662.' }),
     vatTreatment: VatTreatmentSchema,
     vatRateBasisPoints: z.number().int(),
     /** MUT-660: marked "not for invoice" (due no document; outside Invoice income). */
@@ -5295,6 +5299,51 @@ export const CreditSchema = z
 
 export const CreditResponseSchema = z.object({ receivable: ReceivableSchema, credit: CreditSchema }).openapi('CreditResponse');
 export const CreditsResponseSchema = z.object({ receivable: ReceivableSchema, credits: z.array(CreditSchema) }).openapi('CreditsResponse');
+
+// ---- MUT-1662: won't be paid ----
+
+export const WriteOffRequestSchema = z
+  .object({
+    date: IsoDateSchema.optional().openapi({ description: 'The day it is written off; defaults to today, never after it.' }),
+    reason: z.string().trim().min(1).max(500).optional(),
+  })
+  .openapi('WriteOffRequest');
+
+export const WriteOffResponseSchema = z
+  .object({
+    receivable: ReceivableSchema,
+    taxInvoice: z.object({ number: z.number().int() }).nullable().openapi({ description: 'The tax invoice already issued for it, when there is one: the write-off is recorded only, no credit note.' }),
+  })
+  .openapi('WriteOffResponse');
+
+export const UndoWriteOffResponseSchema = z.object({ receivable: ReceivableSchema, reopened: AmountSchema }).openapi('UndoWriteOffResponse');
+
+export const WrittenOffQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  cursor: z.string().max(512).optional(),
+});
+
+export const WrittenOffItemSchema = z
+  .object({
+    id: uuid,
+    number: z.string(),
+    customerId: uuid,
+    amount: AmountSchema.openapi({ description: 'The written-off amount.' }),
+    currency: CurrencySchema,
+    date: IsoDateSchema.nullable().openapi({ description: 'The day it was written off.' }),
+    reason: z.string().nullable(),
+    taxInvoiceNumber: z.number().int().nullable().openapi({ description: 'The tax invoice issued for it, when there is one.' }),
+    version: z.number().int(),
+  })
+  .openapi('WrittenOffItem');
+
+export const WrittenOffBucketSchema = z
+  .object({
+    currencies: z.array(WithoutBucketCurrencySchema).openapi({ description: 'Per currency, most rows first; never summed across currencies. Identical on every page.' }),
+    items: z.array(WrittenOffItemSchema).openapi({ description: 'Newest write-off first, then id. A page of them.' }),
+    nextCursor: z.string().nullable(),
+  })
+  .openapi('WrittenOffBucket');
 
 // ---- MUT-65: personal profile income capture (session-only) ----------------
 
@@ -6568,6 +6617,10 @@ export const ActivitySummarySchema = z
         samples: z.array(z.number().int()).openapi({ description: 'Each counted entry’s days, ascending; no ids or amounts. Lets a caller combine profiles into one median' }),
       })
       .openapi({ description: 'Days from an Owed entry’s date to its last payment read in the window, over entries paid in full (settled, not closed by a credit). The median, with n; null (or no row) below 3 entries' }),
+    writtenOff: z
+      .array(z.object({ currency: CurrencySchema, amount: AmountSchema, count: z.number().int() }))
+      .optional()
+      .openapi({ description: 'MUT-1662: owed income written off on a day in from–to, per currency (never summed across currencies); not received money and not an expense. Absent when none. Since 1.413.0-mut1662.' }),
     invoiceSplit: z.array(InvoiceSplitRowSchema).optional().openapi({ description: 'MUT-660: invoicing profiles only. The period’s received money split into Invoice income and Not for invoice, per currency; all = their sum = received' }),
   })
   .openapi('ActivitySummary');

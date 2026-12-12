@@ -84,7 +84,7 @@ function shape(items: Receivable[], customers: Map<string, Customer>, projects: 
     paid: r.paid,
     outstanding: r.outstanding,
     // MUT-453: credited in full with nothing paid reads Cancelled, not Paid.
-    status: isCancelledOwed(r) ? 'CANCELLED' : r.status,
+    status: r.writtenOff ? 'WRITTEN_OFF' : isCancelledOwed(r) ? 'CANCELLED' : r.status,
     settleable: isSettleable(r),
     // MUT-453: opens to change its date, to correct it, or to show its payments and credits.
     redatable: canOpenOwed(profile, r, userId, writable),

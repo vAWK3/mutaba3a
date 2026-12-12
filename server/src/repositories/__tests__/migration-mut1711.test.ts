@@ -73,7 +73,8 @@ if (!url) {
 
       const dirs = migrationDirs();
       expect(dirs.indexOf(BACKFILL)).toBe(dirs.indexOf(EXPAND) + 1);
-      execute(dbUrl, dirs.slice(0, dirs.indexOf(EXPAND)).map(sqlOf).join('\n;\n'));
+      // One transaction per file, as `migrate deploy` runs them (a file that adds an enum value and a later one that uses it cannot share one).
+      execute(dbUrl, dirs.slice(0, dirs.indexOf(EXPAND)).map((dir) => `BEGIN;\n${sqlOf(dir)}\n;\nCOMMIT;`).join('\n'));
 
       // A profile with two co-owners, an accountant, a second accountant who is then deleted, and a stranger profile.
       const shop = await insertFirmRow(db, 'Shop');
@@ -179,7 +180,7 @@ if (!url) {
       await expect(db.$executeRawUnsafe(`INSERT INTO support_threads (id, kind, locale, category, priority, status, channel, "lastMessageAt", "createdAt", "updatedAt") VALUES (gen_random_uuid(), 'accountant', 'ar', 'other', 'P3', 'open', 'web', now(), now(), now())`)).rejects.toThrow(/support_threads_profile_kind_check/);
       await expect(db.$executeRawUnsafe(`INSERT INTO support_threads (id, kind, "organizationId", locale, category, priority, status, channel, "replyBy", "lastMessageAt", "createdAt", "updatedAt") VALUES (gen_random_uuid(), 'accountant', '${other.id}', 'ar', 'other', 'P3', 'open', 'web', now(), now(), now(), now())`)).rejects.toThrow(/support_threads_reply_by_kind_check/);
       await expect(db.$executeRawUnsafe(`INSERT INTO support_threads (id, "userId", locale, category, priority, status, channel, "lastMessageAt", "createdAt", "updatedAt") VALUES (gen_random_uuid(), '${owner.userId}', 'ar', 'other', 'P3', 'open', 'web', now(), now(), now())`)).rejects.toThrow(/support_threads_reply_by_kind_check/);
-      await expect(db.$executeRawUnsafe(`INSERT INTO support_threads (id, kind, "organizationId", "counterpartyUserId", locale, category, priority, status, channel, "lastMessageAt", "createdAt", "updatedAt") VALUES (gen_random_uuid(), 'accountant', '${shop.id}', '${accountant.userId}', 'ar', 'other', 'P3', 'open', 'web', now(), now(), now())`)).rejects.toThrow(/support_threads_one_accountant_pair/);
+      await expect(db.$executeRawUnsafe(`INSERT INTO support_threads (id, kind, "organizationId", "counterpartyUserId", locale, category, priority, status, channel, "lastMessageAt", "createdAt", "updatedAt") VALUES (gen_random_uuid(), 'accountant', '${shop.id}', '${accountant.userId}', 'ar', 'other', 'P3', 'open', 'web', now(), now(), now())`)).rejects.toThrow(/23505[\s\S]*organizationId[\s\S]*counterpartyUserId/); // Prisma's raw errors carry the unique violation's code and key, not the index name (support_threads_one_accountant_pair)
 
       // The rest of the history ends at the schema.
       execute(dbUrl, dirs.slice(dirs.indexOf(BACKFILL) + 1).map((dir) => `BEGIN;\n${sqlOf(dir)}\n;\nCOMMIT;`).join('\n'));

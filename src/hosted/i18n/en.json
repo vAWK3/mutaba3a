@@ -88,6 +88,25 @@
         "owners": "Add an owner: "
       }
     },
+    "writeOff": {
+      "action": "Won't be paid",
+      "rest": "Unpaid",
+      "date": "Date",
+      "reason": "Reason (optional)",
+      "taxInvoice": "Tax invoice issued",
+      "taxInvoiceNo": "Tax invoice {number}",
+      "done": "Won't be paid: {amount}",
+      "undo": "Undo",
+      "failed": "That didn't save. Check your connection and try again.",
+      "row": "Written off",
+      "count": {
+        "one": "{count} item",
+        "other": "{count} items"
+      },
+      "undoItem": "Undo write-off",
+      "items": "Items",
+      "chip": "Written off"
+    },
     "documentFirst": {
       "withoutReceipt": "Without receipt",
       "withoutDocument": "Without document",
@@ -466,7 +485,8 @@
         "PARTIALLY_PAID": "Partly received",
         "PAID": "Settled",
         "VOID": "Void",
-        "CANCELLED": "Cancelled"
+        "CANCELLED": "Cancelled",
+        "WRITTEN_OFF": "Written off"
       },
       "customer": {
         "SETTLED": "Settled",
@@ -2721,6 +2741,7 @@
         "breakdownTitle": "Exact amounts",
         "rateFooter": "Today's rate · {date}"
       },
+      "writtenOff": "Written off",
       "owed": {
         "label": "Owed to you now",
         "open": "Open Owed to you"
