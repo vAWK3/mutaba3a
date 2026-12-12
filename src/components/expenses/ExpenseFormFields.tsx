@@ -101,15 +101,28 @@ export interface ExpenseFormFieldsProps<T extends ExpenseFormFieldsShape> {
    * fields its suggestion filled ("From the receipt"). Local leaves it unset, and nothing changes there.
    */
   hints?: Partial<Record<ExpenseFormHintField, ReactNode>>;
+  /**
+   * MUT-1792: a line under a field the reader found nothing for (the date it left at today). Unlike `hints` it does not
+   * mark the control as filled from the receipt. Local leaves it unset.
+   */
+  unreadHints?: Partial<Record<ExpenseFormHintField, ReactNode>>;
   /** MUT-1031: a node under the category select (the vendor's category as one chip). Local leaves it unset. */
   categoryAddon?: ReactNode;
 }
 
-function FieldHint({ field, hints }: { field: ExpenseFormHintField; hints?: Partial<Record<ExpenseFormHintField, ReactNode>> }) {
+function FieldHint({ field, hints, unreadHints }: { field: ExpenseFormHintField; hints?: Partial<Record<ExpenseFormHintField, ReactNode>>; unreadHints?: Partial<Record<ExpenseFormHintField, ReactNode>> }) {
   const hint = hints?.[field];
-  return hint ? (
-    <p className="form-hint" data-hint-for={field}>
-      {hint}
+  if (hint) {
+    return (
+      <p className="form-hint" data-hint-for={field}>
+        {hint}
+      </p>
+    );
+  }
+  const unread = unreadHints?.[field];
+  return unread ? (
+    <p className="form-hint" data-hint-for={field} data-unread="true">
+      {unread}
     </p>
   ) : null;
 }
@@ -133,6 +146,7 @@ export function ExpenseFormFields<T extends ExpenseFormFieldsShape>({
   showNotes = true,
   titleRequired = false,
   hints,
+  unreadHints,
   categoryAddon,
 }: ExpenseFormFieldsProps<T>) {
   const currentCurrency = useWatch({ control, name: 'currency' as never }) as unknown as string;
@@ -223,7 +237,7 @@ export function ExpenseFormFields<T extends ExpenseFormFieldsShape>({
           {errors.occurredAt && (
             <p className="form-error">{errors.occurredAt.type === 'manual' ? String(errors.occurredAt.message ?? '') : labels.requiredError}</p>
           )}
-          <FieldHint field="date" hints={hints} />
+          <FieldHint field="date" hints={hints} unreadHints={unreadHints} />
         </div>
       ) : (
         dateSlotOverride

@@ -794,6 +794,8 @@ button.hp-profile-row[aria-disabled="true"] .hp-profile-row-name { color: var(--
 .hp-receipt-filed-facts dt { color: var(--muted); }
 .hp-receipt-filed-facts dd { margin: 0; }
 .form-hint[data-hint-for] { margin-block-start: var(--space-1); }
+/* MUT-1792: the reader found no date (attention, not an error). */
+.form-hint[data-unread] { color: var(--warning); }
 /* MUT-302: the expense VAT row: the rate with its % sign, and net and VAT read-only (as the filed receipt's facts). */
 .hp-expense-vat-rate { display: flex; align-items: center; gap: var(--space-2); }
 .hp-expense-vat-rate .input { max-width: 8rem; }

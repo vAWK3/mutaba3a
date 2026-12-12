@@ -1667,6 +1667,7 @@
         "filedTitle": "Filed receipt",
         "fromReceipt": "From the receipt",
         "fromReceiptUnsure": "From the receipt — check it",
+        "dateNotRead": "Date not read",
         "receiptSays": "The receipt says {currency} {amount}. Pick its currency.",
         "receiptSaysCurrency": "The receipt says {currency}. Pick its currency.",
         "pickCurrency": "Pick the currency of this receipt",

@@ -6682,6 +6682,12 @@ export interface ReceiptSuggestion {
   documentKind?: SuggestedField<Exclude<ReceiptDocumentKind, 'OTHER'>> | undefined;
   /** MUT-1799: on a credit note, the number of the invoice it corrects as printed («בגין חשבונית מס' 12345»); used only to suggest a match. */
   referencedNumber?: SuggestedField<string> | undefined;
+  /** MUT-1792: how the document says it was paid, from its payments table or a card slip's row (a `PaymentMethod`); the profile's saved card is matched at serve time, never stored here. */
+  paidWith?: SuggestedField<PaymentMethod> | undefined;
+  /** MUT-1792: the card's last four digits as the payments table masks them (never a longer number). */
+  cardTail?: SuggestedField<string> | undefined;
+  /** MUT-1792: the charge date from the payments table, `YYYY-MM-DD`; read and shown, not stored apart from the document's date (product decision pending, MUT-1335). */
+  paymentDate?: SuggestedField<string> | undefined;
 }
 
 /** MUT-255: what approval wrote into the expense, kept on the receipt for the edit-rate figure. Money as minor units in a decimal string. */

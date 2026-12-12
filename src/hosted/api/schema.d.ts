@@ -61910,6 +61910,29 @@ export interface components {
                 source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint" | "rules";
                 confidence: number;
             };
+            /** @description MUT-1792: how the document says it was paid (CARD, CASH, BANK, CHEQUE), from its payments table or a card slip row. Since 1.402.0-mut1792. */
+            paidWith?: {
+                /** @enum {string} */
+                value: "CASH" | "BANK" | "CARD" | "CHEQUE";
+                /** @enum {string} */
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint" | "rules";
+                confidence: number;
+            };
+            /** @description MUT-1792: the card's last four digits as the payments table prints them. Never a longer number. Since 1.402.0-mut1792. */
+            cardTail?: {
+                value: string;
+                /** @enum {string} */
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint" | "rules";
+                confidence: number;
+            };
+            /** @description MUT-1792: the charge date from the payments table. Not the document date; a client shows it and does not file it. Since 1.402.0-mut1792. */
+            paymentDate?: {
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                value: string;
+                /** @enum {string} */
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint" | "rules";
+                confidence: number;
+            };
         } | null;
         /** @description What approval wrote into the expense, in minor units like the suggestion */
         ApprovedReceiptFields: {
@@ -66279,6 +66302,7 @@ export interface components {
             /** @description MUT-1060: the latest books check's open findings on this receipt; absent while BOOKS_CHECK is off or for a firm submitter. Additive since 1.286.0-mut1060. */
             checks?: components["schemas"]["ReceiptCheck"][];
             vendorDefaults: components["schemas"]["ReceiptVendorDefaults"];
+            suggestedPaymentAccount: components["schemas"]["PaymentAccountSummary"] & unknown;
             /** @description MUT-557: on a profile with firm features, what was read is an ILS invoice with VAT at or above the allocation threshold and no allocation number was read: a client marks the field as needed. Since 1.106.0-mut557. */
             allocationNumberExpected: boolean;
         };
