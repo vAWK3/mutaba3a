@@ -25,8 +25,10 @@ import { useCreateChequeBundle } from '../data/chequeQueries';
 import { useCreateCustomer } from '../data/customerQueries';
 import { useReceiptEmail } from '../data/receiptEmailQueries';
 import { useIsLocalMode } from '../session/mode';
+import { useTp } from '../../lib/i18n/plural';
 import { ChequeBlock } from './cheques/ChequeBlock';
 import { useRecordAsPayment } from './cheques/useRecordAsPayment';
+import { ChequePays } from './cheques/ChequePays';
 import { trackChequesSaved } from './cheques/chequeAnalytics';
 import { chequeReasonKey, chequesTotal, draftErrors, emptyDraft, hasErrors, toBundleRequest, toChequeInput, type ChequeDraft } from './cheques/chequeForm';
 import { apiErrorReason, ApiError } from '../api/client';
@@ -97,6 +99,7 @@ function defaultCurrency(profile: HostedProfile): Currency {
 
 export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, onClose, onSaved, onOfferIssue, onSetUpInvoicing, writable = true }: IncomeCaptureDrawerProps) {
   const { t, language } = useLanguage();
+  const tp = useTp();
   const showToast = useToast();
   const attempt = useAttemptKey();
   const holdCreate = useHeldCreate();
@@ -150,6 +153,9 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
 
   const recordAsPayment = useRecordAsPayment(profile, currency, writable);
   const chequeMode = kind === 'received' && method === 'CHEQUE' && methods.includes('CHEQUE');
+  // MUT-1825: the Owed a reading suggested; it holds only while the client it belongs to is still the chosen one.
+  const [pays, setPays] = useState<{ id: string; customerId: string } | null>(null);
+  const paysId = chequeMode && pays && pays.customerId === customerId ? pays.id : null;
   const chequeSum = chequeMode ? chequesTotal(drafts, currency) : null;
   // The amount is the sum of the cheques while there are any; the form keeps it in step so Save judges the same figure.
   useEffect(() => {
@@ -208,15 +214,15 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
     }
     saving.current = true;
     saveFailure.clear();
-    const single = chequeMode && drafts.length === 1;
+    const single = chequeMode && drafts.length === 1 && !paysId;
     const body = {
       ...toCreateIncomeRequest(values),
       ...(single ? { cheque: toChequeInput(drafts[0]!) } : {}),
       ...(values.kind === 'received' && methodTakesAccount(values.method) && accountId ? { paymentAccountId: accountId } : {}),
     };
     try {
-      if (chequeMode && drafts.length > 1) {
-        const request = toBundleRequest(drafts, values.currency, values.customerId, values.occurredOn);
+      if (chequeMode && (drafts.length > 1 || paysId)) {
+        const request = toBundleRequest(drafts, values.currency, values.customerId, values.occurredOn, paysId ? [paysId] : []);
         const idempotencyKey = attempt.keyFor(request);
         const held = await holdCreate({
           kind: 'income',
@@ -228,8 +234,24 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
         });
         if (held.outcome === 'undone') return;
         attempt.succeeded();
-        trackChequesSaved(drafts, 'bundle', values.occurredOn);
-        showToast(t('hosted.cheques.saved.bundle', { count: drafts.length }), { tone: 'info', icon: <SaveFeedbackIcon preset={saveFeedbackPreset(profile)} /> });
+        trackChequesSaved(drafts, 'bundle', values.occurredOn, undefined, undefined, !!paysId);
+        // MUT-1825: one receipt for the n cheques (MUT-1481's `fromEntry {kind: 'bundle'}`), offered with the toast like any document.
+        const preference = customers.data?.get(values.customerId)?.documentsPreference ?? issueAfterSave.defaultPreference;
+        const receipt: IssueStart | null =
+          offerIssue && values.currency === 'ILS' && chequeSum && preference !== 'NO_DOCUMENT'
+            ? {
+                docType: 'RECEIPT',
+                customerId: values.customerId,
+                lines: [{ description: t('hosted.issue.offer.line'), kind: 'SERVICE', quantity: '1', unitPrice: chequeSum, discount: '', pricesIncludeVat: true }],
+                pricesIncludeVat: true,
+                fromEntry: { kind: 'bundle', bundleId: held.value.bundleId },
+              }
+            : null;
+        showToast(tp('hosted.cheques.saved.bundle', drafts.length), {
+          tone: 'info',
+          icon: <SaveFeedbackIcon preset={saveFeedbackPreset(profile)} />,
+          ...(receipt ? { action: { label: tp('hosted.cheques.issueOne', drafts.length), onAction: () => onOfferIssue?.(receipt) } } : {}),
+        });
         onClose();
         return;
       }
@@ -535,7 +557,12 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
                   customerKnown={!!customerId}
                   {...recordAsPayment.props}
                   onMatch={(match) => {
-                    if (match.customerId && !form.getValues('customerId')) form.setValue('customerId', match.customerId);
+                    const chosen = form.getValues('customerId');
+                    if (match.customerId && !chosen) form.setValue('customerId', match.customerId);
+                    if (match.receivableId && match.customerId && (!chosen || chosen === match.customerId)) {
+                      const { customerId: forClient, receivableId: owedId } = match;
+                      setPays((current) => current ?? { id: owedId, customerId: forClient });
+                    }
                   }}
                   {...(canAddClient(profile, writable)
                     ? {
@@ -547,6 +574,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
                     : {})}
                 />
               )}
+              {paysId && <ChequePays profileId={profile.id} receivableId={paysId} onRemove={() => setPays(null)} />}
               {kind === 'received' && methodTakesAccount(method) && (
                 <PaymentAccountLine profileId={profile.id} kind="BANK" value={accountId} onChange={setAccountId} canManage={mayManageAccounts(profile)} surface="income" into />
               )}

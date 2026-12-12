@@ -266,3 +266,78 @@ features:
       - Add cheque details is offered only while the expense has no cheque
       - POST /v1/cheques carries the expense and its cheque, If-Match the expense's version
       - Add cheque details is gone after saving
+  - id: bundle-receipt
+    title: Cheques saved as a bundle offer one receipt for all of them
+    tier: secondary
+    tickets: [MUT-1825, MUT-1481]
+    paths:
+      - src/hosted/components/IssueDocumentDrawer.tsx
+      - src/hosted/components/IncomeCaptureDrawer.tsx
+    steps:
+      - Open Add income, pick the client, choose Cheque and upload three photos
+      - Save income and confirm
+      - Press Issue one receipt · 3 cheques in the toast and issue it
+    expect:
+      - The toast offers Issue one receipt · 3 cheques
+      - POST /v1/issued-documents is a RECEIPT with fromEntry kind bundle and no payment line of its own
+  - id: undo-deposit-clear
+    title: Deposited and Cleared each have an Undo in their toast
+    tier: secondary
+    tickets: [MUT-1825]
+    paths:
+      - src/hosted/components/cheques/ToClearList.tsx
+      - src/hosted/components/cheques/toClear.ts
+    steps:
+      - Open Received › To clear and press Deposited, then Undo in the toast
+      - Press Deposited again, then Cleared?, then Undo
+    expect:
+      - Undo posts undo-deposit with the new version and the cheque is back in hand
+      - Undo posts undo-clear with the new version and the cheque is back where it was cleared from
+  - id: other-bank
+    title: A bank outside the Israeli list takes a typed name that goes with the cheque
+    tier: secondary
+    tickets: [MUT-1825]
+    paths:
+      - src/hosted/components/cheques/ChequeLine.tsx
+      - src/hosted/components/cheques/chequeForm.ts
+    steps:
+      - Open Add income, choose Cheque and Type it
+      - Type a bank code that is not on the list and a bank name, then fill the rest and save
+    expect:
+      - A Bank name field opens beside the code
+      - POST /v1/income carries the cheque's bankCode and bankName
+  - id: pays-owed
+    title: The Owed a photo's reading suggests is shown under the cheque and paid by it
+    tier: secondary
+    tickets: [MUT-1825]
+    paths:
+      - src/hosted/components/cheques/ChequePays.tsx
+      - src/hosted/components/IncomeCaptureDrawer.tsx
+    steps:
+      - Open Add income, choose Cheque and upload a photo whose client has an open Owed
+      - Save income and confirm
+    expect:
+      - A Pays line names the Owed with Remove beside it
+      - POST /v1/cheque-bundles carries the client and receivableIds with that Owed
+  - id: review-photo
+    title: An emailed cheque's picture sits beside its fields in the To confirm review
+    tier: secondary
+    tickets: [MUT-1825]
+    paths:
+      - src/hosted/components/cheques/ConfirmChequeDrawer.tsx
+      - src/hosted/data/chequeQueries.ts
+    steps:
+      - Open Received › To clear and press Confirm on the emailed cheque
+    expect:
+      - The review shows the cheque's picture beside its fields
+  - id: owed-bounced
+    title: An Owed raised for a bounced cheque is tagged Cheque bounced with its date
+    tier: secondary
+    tickets: [MUT-1825]
+    paths:
+      - src/hosted/pages/views/ReceivablesList.tsx
+      - src/hosted/components/ledger/LedgerCard.tsx
+    steps:
+      - Open Owed
+    expect:
+      - Only the Owed raised for the bounced cheque carries the tag "Cheque bounced · date"

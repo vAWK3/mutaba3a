@@ -441,8 +441,9 @@ import { pickOffice } from '../accountants/office.js';
  * 37 (MUT-960, ADR-512): `orgs` lost `firmEnabledAt`, `firmRequestedAt` and `firmRequestedByUserId` (the firm flag and
  *    its request are retired), so a build that still reads them refuses a newer file instead of misreading it.
  * 38 (MUT-1727, ADR-512): `agrs` gained `intervalMonths` (1 on every agreement a device holds) and `officeClientId` (null).
+ * 39 (MUT-1825): `cheques` gained `bankName` (null on every cheque a device holds).
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 39;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 40;
 
 /**
  * The business-data half of a `MemoryLedgerStore`'s fields (MUT-286) — every
@@ -6706,7 +6707,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if ((paymentId && c.paymentId === paymentId) || (billPaymentId && c.billPaymentId === billPaymentId) || (expenseId && c.expenseId === expenseId)) throw new UniqueViolation('cheques_owner_key');
     }
     const record: ChequeRecord = {
-      id: randomUUID(), organizationId: base.organizationId, direction: base.direction, paymentId, billPaymentId, expenseId, ...details,
+      id: randomUUID(), organizationId: base.organizationId, direction: base.direction, paymentId, billPaymentId, expenseId, ...details, bankName: details.bankName ?? null,
       amountMinor: base.amountMinor, currency: base.currency, state: initialState(base.direction), previousState: null, stateOn: recordedOn, bundleId,
       createdByUserId: base.createdByUserId, version: 1, createdAt: at, updatedAt: at,
     };
@@ -6838,7 +6839,8 @@ export class MemoryLedgerStore implements LedgerStore {
       const c = this.ownCheque(organizationId, id);
       if (!c) return { kind: 'not_found' };
       if (c.version !== expectedVersion || !from.includes(c.state)) return { kind: 'stale', record: { ...c } };
-      Object.assign(c, { state: to, previousState: null, stateOn, version: c.version + 1, updatedAt: at });
+      // A clear remembers where it came from, for its undo.
+      Object.assign(c, { previousState: to === 'CLEARED' ? c.state : null, state: to, stateOn, version: c.version + 1, updatedAt: at });
       return { kind: 'updated', record: { ...c } };
     },
     bounce: async (organizationId, id, expectedVersion, stateOn, at, owed) => {

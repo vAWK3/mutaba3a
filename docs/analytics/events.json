@@ -1,5 +1,5 @@
 {
-  "version": "2.130.0",
+  "version": "2.131.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1809,7 +1809,9 @@
         "post_dated": { "type": "boolean", "description": "Whether any of them is dated after the day it was handed over." },
         "place": { "type": "enum", "values": ["income", "owed", "bundle", "bill_payment", "expense", "issue", "cheques"], "description": "Where it was recorded (the shared `surface` says which app)." },
         "on": { "type": "enum", "values": ["bill_payment", "expense"], "description": "MUT-1623: an issued cheque's money: a bill payment (one or several cheques for bills) or an expense paid directly. Absent on a received cheque." },
-        "read_differed": { "type": "boolean", "description": "MUT-1623: the amount read from the photo differed from what was left to pay and the person kept or changed it. Never the amounts." }
+        "read_differed": { "type": "boolean", "description": "MUT-1623: the amount read from the photo differed from what was left to pay and the person kept or changed it. Never the amounts." },
+        "other_bank": { "type": "boolean", "description": "MUT-1825 (contract 2.130.0): any cheque of the save carries a typed bank name (a bank outside the Israeli list). Never the name." },
+        "pays_owed": { "type": "boolean", "description": "MUT-1825 (contract 2.130.0): the save applied the Owed the photo's reading suggested." }
       }
     },
     "cheque_read": {
@@ -1842,7 +1844,8 @@
       "description": "MUT-1443: a cheque was deposited, cleared, bounced or returned, or a bounce or return undone.",
       "properties": {
         "direction": { "type": "enum", "values": ["received", "issued"], "description": "A cheque handed to the business, or one it paid with." },
-        "to": { "type": "enum", "values": ["deposited", "cleared", "bounced", "returned", "in_hand", "issued"], "description": "The state it moved to (in_hand or issued after an undo)." }
+        "to": { "type": "enum", "values": ["deposited", "cleared", "bounced", "returned", "in_hand", "issued"], "description": "The state it moved to (in_hand or issued after an undo)." },
+        "undo": { "type": "boolean", "description": "MUT-1825 (contract 2.130.0): the change was an undo of an earlier one (deposit, clear, bounce or return); sent on every undo." }
       }
     },
     "cheques_to_clear_opened": {

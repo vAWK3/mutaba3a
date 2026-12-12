@@ -45,6 +45,7 @@ beforeEach(() => {
     const url = String(input);
     if ((init.method ?? 'GET') === 'GET') return Promise.resolve(json({ items: ROWS, nextCursor: null }));
     if (url.endsWith('/bounce')) return Promise.resolve(json({ cheque: cheque({ id: 'c1', state: 'BOUNCED', version: 3, toClear: false }), paymentStatus: 'REVERSED', reopenedReceivableIds: ['r1'], owedId: null, billId: null }));
+    if (url.endsWith('/undo-deposit')) return Promise.resolve(json({ cheque: cheque({ id: 'c2', state: 'IN_HAND', version: 3 }), paymentStatus: 'POSTED', reopenedReceivableIds: [], owedId: null, billId: null }));
     if (url.endsWith('/undo-bounce')) return Promise.resolve(json({ cheque: cheque({ id: 'c1', state: 'DEPOSITED', version: 4 }), paymentStatus: 'POSTED', reopenedReceivableIds: [], owedId: null, billId: null }));
     return Promise.resolve(json({ cheque: cheque({ id: 'c2', state: 'DEPOSITED', version: 2 }), paymentStatus: 'POSTED', reopenedReceivableIds: [], owedId: null, billId: null }));
   });
@@ -86,13 +87,16 @@ describe('ToClearList', () => {
     expect(posts()[1]!.headers['If-Match']).toBe('3');
   });
 
-  it('Deposited has no Undo (the server has none) and no confirm step', async () => {
+  it('Deposited acts at once with no confirm step, and Undo sends undo-deposit (MUT-1825)', async () => {
     const user = userEvent.setup();
     mount();
     await user.click(await screen.findByTestId('cheque-deposit-c2'));
     await waitFor(() => expect(screen.getByText(/Cheque .*004812.* deposited/)).toBeInTheDocument());
-    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect(posts()).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(posts().length).toBe(2));
+    expect(posts()[1]!.url).toContain('/v1/cheques/c2/undo-deposit');
+    expect(posts()[1]!.headers['If-Match']).toBe('2');
   });
 
   it('read only (an accountant): the rows show and no action does', async () => {

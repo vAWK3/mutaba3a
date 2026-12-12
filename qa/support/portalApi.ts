@@ -111,7 +111,7 @@ type SettleBatchBody = { customerId: string; currency: string; allocations: { re
 
 export function receivable(
   n: number,
-  r: { customerId: string; projectId?: string | null; gross: string; paid?: string; currency?: Currency; status?: string; origin?: string; dueDate?: string; postingDate?: string; title?: string | null; capturedBy?: string },
+  r: { customerId: string; projectId?: string | null; gross: string; paid?: string; currency?: Currency; status?: string; origin?: string; dueDate?: string; postingDate?: string; title?: string | null; capturedBy?: string; bouncedChequeId?: string },
 ) {
   const paid = r.paid ?? '0.00';
   return {
@@ -137,6 +137,8 @@ export function receivable(
     title: r.title ?? null,
     // MUT-373: only who captured an Owed entry may re-date it; the signed-in QA user, unless a spec says a partner did.
     capturedByUserId: (r.origin ?? 'ADJUSTMENT') === 'ADJUSTMENT' ? (r.capturedBy ?? QA_USER_ID) : null,
+    // MUT-1825: the bounced cheque an Owed was raised for.
+    bouncedChequeId: r.bouncedChequeId ?? null,
     version: 1,
   };
 }
@@ -202,12 +204,12 @@ export function payment(
 }
 export type StubPayment = ReturnType<typeof payment>;
 
-export function attachment(n: number, a: { filename: string; kind?: 'INVOICE' | 'RECEIPT' | 'OTHER'; customerId?: string | null; invoiceNumber?: string | null; ready?: boolean; sizeBytes?: number; scanStatus?: 'PENDING' | 'CLEAN' | 'INFECTED' | 'FAILED' }) {
+export function attachment(n: number, a: { filename: string; kind?: 'INVOICE' | 'RECEIPT' | 'OTHER'; customerId?: string | null; invoiceNumber?: string | null; ready?: boolean; mimeType?: string; sizeBytes?: number; scanStatus?: 'PENDING' | 'CLEAN' | 'INFECTED' | 'FAILED' }) {
   return {
     id: uid(0xe, n),
     kind: a.kind ?? 'INVOICE',
     filename: a.filename,
-    mimeType: 'application/pdf',
+    mimeType: a.mimeType ?? 'application/pdf',
     sizeBytes: a.sizeBytes ?? 48_000,
     status: a.ready === false ? 'PENDING_UPLOAD' : 'READY',
     customerId: a.customerId ?? null,

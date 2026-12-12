@@ -147,6 +147,19 @@ export function describeLedgerStoreChequeContract(name: string, makeStore: () =>
       expect(await store.cheques.setState(p.organizationId, c.id, 1, ['DEPOSITED'], 'CLEARED', '2026-12-08', at(3))).toMatchObject({ kind: 'stale' });
     });
 
+    it('MUT-1825: a clear remembers the state it came from; the typed bank name is stored and patched', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      const { payment: paid } = await store.payments.create(payment(p, { cheque: cheque({ bankCode: '93', bankName: 'Bank of Palestine' }) }), at(1));
+      const c = (await store.cheques.forPayments(p.organizationId, [paid.id])).get(paid.id)!;
+      expect(c.bankName).toBe('Bank of Palestine');
+      const cleared = await store.cheques.setState(p.organizationId, c.id, 1, ['IN_HAND'], 'CLEARED', '2026-12-08', at(2));
+      expect(cleared).toMatchObject({ kind: 'updated', record: { state: 'CLEARED', previousState: 'IN_HAND' } });
+      const back = await store.cheques.setState(p.organizationId, c.id, 2, ['CLEARED'], 'IN_HAND', '2026-12-09', at(3));
+      expect(back).toMatchObject({ kind: 'updated', record: { state: 'IN_HAND', previousState: null } });
+      expect(await store.cheques.update(p.organizationId, c.id, 3, { bankName: null }, at(4))).toMatchObject({ kind: 'updated', record: { bankName: null } });
+    });
+
     it('bounce reverses the payment, reopens what it paid and raises an Owed for the rest; undo restores all', async () => {
       const store = await makeStore();
       const p = await profile(store);

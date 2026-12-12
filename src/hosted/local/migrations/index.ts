@@ -1,5 +1,5 @@
 import { CURRENT_STORE_SNAPSHOT_VERSION, type LocalSnapshotMaps } from '../../../../server/src/repositories/memory.js';
-import type { AgreementRecord, CreditRecord, CustomerRecord, ExpenseReceiptRecord, ExpenseRecord, FeeProposalRecord, IntegrationRecord, MembershipRecord, Organization, PaymentAccountRecord, PaymentAccountTransferFields, PaymentRecord, ProjectRecord, ReceivableRecord, SupplementRecord, UserRecord, VendorRecord } from '../../../../server/src/repositories/ports.js';
+import type { AgreementRecord, ChequeRecord, CreditRecord, CustomerRecord, ExpenseReceiptRecord, ExpenseRecord, FeeProposalRecord, IntegrationRecord, MembershipRecord, Organization, PaymentAccountRecord, PaymentAccountTransferFields, PaymentRecord, ProjectRecord, ReceivableRecord, SupplementRecord, UserRecord, VendorRecord } from '../../../../server/src/repositories/ports.js';
 import { backfillReceivableNumbers } from '../../../../server/src/payments/numbering.js';
 
 /**
@@ -424,6 +424,12 @@ export function addAgreementInterval(snapshot: StoredSnapshot): StoredSnapshot {
   return { ...snapshot, maps: { ...snapshot.maps, agrs: new Map([...agrs].map(([id, a]) => [id, { ...a, intervalMonths: 1, officeClientId: null }])) } };
 }
 
+/** MUT-1825, 39 → 40: a cheque gains `bankName` (a bank outside the Israeli list, typed); null on every cheque a device holds. */
+export function addChequeBankName(snapshot: StoredSnapshot): StoredSnapshot {
+  const cheques = (snapshot.maps.cheques ?? new Map()) as Map<string, Omit<ChequeRecord, 'bankName'>>;
+  return { ...snapshot, maps: { ...snapshot.maps, cheques: new Map([...cheques].map(([id, c]) => [id, { ...c, bankName: null }])) } };
+}
+
 /** MUT-642, 20 → 21: a customer gains a VAT/company number and an address, both unknown on a device: null. */
 function addCustomerTaxId(snapshot: StoredSnapshot): StoredSnapshot {
   const custs = snapshot.maps.custs as Map<string, Omit<CustomerRecord, 'taxId' | 'address'>>;
@@ -497,6 +503,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { from: 36, to: 37, migrate: dropFirmFields },
   { from: 37, to: 38, migrate: addReturnHosts },
   { from: 38, to: 39, migrate: addAgreementInterval },
+  { from: 39, to: 40, migrate: addChequeBankName },
 ];
 
 /**

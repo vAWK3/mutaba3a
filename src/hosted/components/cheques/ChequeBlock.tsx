@@ -15,6 +15,8 @@ export interface ChequeMatch {
   customerId: string | null;
   /** The drawer's name as read, for "New customer: {name}". */
   drawerName: string | null;
+  /** MUT-1825: the client's oldest open Owed the reader suggests the cheque pays; null when none. */
+  receivableId: string | null;
 }
 
 export interface ChequeBlockProps {
@@ -97,7 +99,7 @@ export function ChequeBlock({ profileId, direction, currency, drafts, onChange, 
         }
         const draft = draftFromRead(result, newKey(), photoUrl, direction);
         onChange((current) => [...current, draft]);
-        if (result.match.customerId || result.fields.drawerName) onMatch?.({ customerId: result.match.customerId, drawerName: result.fields.drawerName });
+        if (result.match.customerId || result.fields.drawerName || result.match.receivableId) onMatch?.({ customerId: result.match.customerId, drawerName: result.fields.drawerName, receivableId: result.match.receivableId });
         if (!result.match.customerId && result.fields.drawerName) setSuggested((name) => name ?? result.fields.drawerName);
       } catch {
         // The photo stays as a typed line with its picture; the person types what the reader could not.

@@ -4567,6 +4567,7 @@ export const ReceivableSchema = z
     /** MUT-373: who captured an Owed entry; only they may re-date it (PATCH /v1/income/{id}). Null for other origins. */
     capturedByUserId: uuid.nullable().openapi({ description: 'Who captured this Owed entry (ADJUSTMENT origin), so a client can offer re-dating only to them. Null for installments, retainer charges, and once that person\'s account is gone.' }),
     number: z.string().openapi({ description: 'CHG-YYYY-NNNN: gap-free per organization and year of postingDate, assigned when it posts, never reused. Since 1.83.0-mut478.', example: 'CHG-2026-0042' }),
+    bouncedChequeId: uuid.nullable().openapi({ description: 'MUT-1825 (ADR-493): the bounced cheque this Owed was raised for (its `postingDate` is the day it bounced); null on every other receivable. The client tags the row “Cheque bounced”. Since 1.409.0-mut1825.' }),
     version: z.number().int(),
   })
   .openapi('Receivable');
@@ -4829,8 +4830,8 @@ export const StatementLineSchema = z
       paymentId: uuid,
       receiptNumber: z.string().nullable(),
       reason: z.string().nullable(),
-      /** MUT-443: set when the reversal was a correction (POST /v1/payments/{id}/correct); null for a plain reverse. */
-      reasonCode: CreditReasonCodeSchema.nullable(),
+      /** MUT-443: set when the reversal was a correction (POST /v1/payments/{id}/correct); null for a plain reverse. MUT-1825: CHEQUE_BOUNCED when a cheque bounced (the statement’s “Cheque bounced” line). */
+      reasonCode: z.union([CreditReasonCodeSchema, z.literal('CHEQUE_BOUNCED')]).nullable(),
     }),
     z.object({
       ...StatementLineBase,
@@ -5033,6 +5034,7 @@ export const ChequeInputSchema = z
   .object({
     number: z.string().min(1).max(20).openapi({ description: 'The cheque number: 1 to 10 digits (spaces and dashes dropped); else 422 CHEQUE_NUMBER_INVALID.', example: '000123' }),
     bankCode: z.string().min(1).max(5).openapi({ description: 'The bank code as the cheque prints it, 1 to 3 digits (e.g. 12); else 422 BANK_CODE_INVALID.', example: '12' }),
+    bankName: z.string().max(60).nullable().optional().openapi({ description: 'The bank’s name as typed, for a bank outside the Israeli list (a Palestinian bank); at most 60 characters (422 NAME_TOO_LONG). Since 1.409.0-mut1825.' }),
     branch: z.string().min(1).max(8).openapi({ description: 'The branch, 1 to 5 digits; else 422 BRANCH_INVALID.', example: '600' }),
     account: z.string().min(1).max(30).openapi({ description: 'The whole account number, 1 to 15 digits; else 422 ACCOUNT_INVALID. Printed on the receipt and in the uniform file (1309); never logged.', example: '123456' }),
     maturityOn: IsoDateSchema.openapi({ description: 'The date written on the cheque: not more than six months before the payment’s date nor three years after it (422 MATURITY_INVALID). After the payment’s date it is post-dated.' }),
@@ -5047,8 +5049,8 @@ export const ChequeInputSchema = z
 export const ChequeDirectionSchema = z.enum(['RECEIVED', 'ISSUED']).openapi('ChequeDirection');
 export const ChequeStateSchema = z.enum(['IN_HAND', 'DEPOSITED', 'CLEARED', 'BOUNCED', 'ISSUED', 'RETURNED']).openapi('ChequeState');
 
-export const ChequeSchema = z
-  .object({
+/** Unregistered, so `.nullable()` of it is an inline nullable object: `.nullable()` on the registered `Cheque` marked the whole component nullable in the generated types (MUT-1825). */
+const ChequeObject = z.object({
     id: uuid,
     direction: ChequeDirectionSchema,
     paymentId: uuid.nullable().openapi({ description: 'RECEIVED: the income payment.' }),
@@ -5056,6 +5058,7 @@ export const ChequeSchema = z
     expenseId: uuid.nullable().openapi({ description: 'ISSUED: the expense it paid directly.' }),
     number: z.string(),
     bankCode: z.string(),
+    bankName: z.string().nullable().openapi({ description: 'The bank’s name as typed, for a bank outside the Israeli list; null otherwise. Since 1.409.0-mut1825.' }),
     branch: z.string(),
     account: z.string(),
     amount: AmountSchema.openapi({ description: 'Its payment’s amount, always.' }),
@@ -5072,8 +5075,9 @@ export const ChequeSchema = z
     readId: uuid.nullable(),
     version: z.number().int().positive().openapi({ description: 'Send it back in If-Match on every write.' }),
     createdAt: z.string().datetime(),
-  })
-  .openapi('Cheque', { description: `MUT-1443 (ADR-493): one cheque on its payment. ${CHEQUES_SINCE}` });
+  });
+
+export const ChequeSchema = ChequeObject.openapi('Cheque', { description: `MUT-1443 (ADR-493): one cheque on its payment. ${CHEQUES_SINCE}` });
 
 /** MUT-1478: the fields of one cheque photo, every one nullable (an empty one is for the person to type). */
 const ChequeReadFieldsShape = {
@@ -5095,7 +5099,7 @@ export const ChequeReadResponseSchema = z
     fields: z.object(ChequeReadFieldsShape),
     confidence: z.object(Object.fromEntries(Object.keys(ChequeReadFieldsShape).map((k) => [k, z.number().min(0).max(1).optional()]))).openapi({ description: 'Per field read, 0 to 1. A field under 0.6 is left null.' }),
     aiRead: z.boolean().openapi({ description: 'The AI fallback filled a field OCR missed.' }),
-    notCheque: z.boolean().openapi({ description: 'MUT-1827: true when none of the cheque’s printed line (number, bank, branch, account) was read, by OCR or the AI: the photo is not a cheque (a receipt). The client offers it as the receipt and makes no cheque line. Since 1.409.0-mut1827.' }),
+    notCheque: z.boolean().openapi({ description: 'MUT-1827: true when none of the cheque’s printed line (number, bank, branch, account) was read, by OCR or the AI: the photo is not a cheque (a receipt). The client offers it as the receipt and makes no cheque line. Since 1.410.0-mut1827.' }),
     direction: z.enum(['RECEIVED', 'ISSUED', 'UNSORTED']).openapi({ description: 'Which way the cheque goes (C10): ISSUED when its drawer is this profile’s own bank account or name; RECEIVED when it is nobody’s of the profile; UNSORTED when unsure.' }),
     directionConfidence: z.number().min(0).max(1).openapi({ description: 'How sure the cheque is this profile’s own.' }),
     paymentAccountId: uuid.nullable().openapi({ description: 'ISSUED by account: the matched payment account.' }),
@@ -5106,7 +5110,7 @@ export const ChequeReadResponseSchema = z
   });
 
 const chequeInput = ChequeInputSchema.optional().openapi({ description: `MUT-1443: method CHEQUE only: its details, saved with the payment in one write. ${CHEQUES_SINCE}` });
-const chequeOutput = ChequeSchema.nullable().optional().openapi({ description: `MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. ${CHEQUES_SINCE}` });
+const chequeOutput = ChequeObject.nullable().optional().openapi({ description: `MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. ${CHEQUES_SINCE}` });
 
 export const CreatePaymentRequestSchema = z
   .object({
@@ -6117,7 +6121,7 @@ export const CreateExpenseRequestSchema = z
     allocationNumber: z.string().max(40).nullable().optional().openapi({ description: 'MUT-557: the invoice\'s allocation number; spaces and dashes are dropped, then it must be nine digits (422 ALLOCATION_NUMBER_INVALID). Absent or null records none. Since 1.106.0-mut557.' }),
     occurredTime: OccurredTimeSchema.nullable().optional().openapi({ description: 'MUT-1059: the time printed on the receipt, HH:MM. Absent records none; approving a receipt that read a time on the same date fills it when absent. Since 1.247.0-mut1059.' }),
     paidWith: PaidWithSchema.nullable().optional().openapi({ description: 'MUT-1468: how it was paid. Absent or null records no answer. Since 1.331.0-mut1468.' }),
-    paymentAccountId: paymentAccountIdInput.openapi({ description: "MUT-1472: the card (paidWith CARD) or bank account (paidWith BANK) that paid. Absent takes the kind's default; null names none. CASH and no answer take none; a CHEQUE takes no default but may name the BANK account it is drawn on (since 1.409.0-mut1827). 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472." }),
+    paymentAccountId: paymentAccountIdInput.openapi({ description: "MUT-1472: the card (paidWith CARD) or bank account (paidWith BANK) that paid. Absent takes the kind's default; null names none. CASH and no answer take none; a CHEQUE takes no default but may name the BANK account it is drawn on (since 1.410.0-mut1827). 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472." }),
     cheque: chequeInput,
   })
   .strict()
@@ -9086,7 +9090,7 @@ export const CreateBillPaymentRequestSchema = z
       .optional()
       .openapi({ description: 'Where the money goes; must add up to amount. Send this or vendorId (422 ALLOCATIONS_OR_VENDOR)' }),
     vendorId: uuid.optional().openapi({ description: 'Pay this vendor\'s open bills in the currency, oldest due first' }),
-    paymentAccountId: paymentAccountIdInput.openapi({ description: "MUT-1472: the card (CARD) or bank account (BANK) it was paid from. Absent takes the kind's default; null names none; CASH takes none; a CHEQUE takes no default but may name the BANK account it is drawn on (since 1.409.0-mut1827). 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472." }),
+    paymentAccountId: paymentAccountIdInput.openapi({ description: "MUT-1472: the card (CARD) or bank account (BANK) it was paid from. Absent takes the kind's default; null names none; CASH takes none; a CHEQUE takes no default but may name the BANK account it is drawn on (since 1.410.0-mut1827). 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472." }),
     cheque: chequeInput,
     cheques: z
       .array(ChequeInputSchema.extend({ amount: AmountSchema.openapi({ description: 'What this cheque pays; greater than zero.' }) }))
@@ -10242,6 +10246,7 @@ export const ConfirmChequeIntakeRequestSchema = z
     receivedOn: BoundedMoneyDateSchema.optional().openapi({ description: 'The day it was handed over. Absent: today.' }),
     number: ChequeInputSchema.shape.number.optional(),
     bankCode: ChequeInputSchema.shape.bankCode.optional(),
+    bankName: ChequeInputSchema.shape.bankName,
     branch: ChequeInputSchema.shape.branch.optional(),
     account: ChequeInputSchema.shape.account.optional(),
     maturityOn: IsoDateSchema.optional().openapi({ description: 'The date on the cheque. Absent: the date read.' }),
@@ -10257,7 +10262,7 @@ export const ChequeIntakeOutcomeSchema = z
     classifiedAs: ChequeIntakeClassSchema,
     status: z.enum(['CONFIRMED', 'DISMISSED', 'PENDING']).openapi({ description: 'PENDING after an UNSORTED one was filed on the Out side.' }),
     paymentId: uuid.nullable(),
-    cheque: ChequeSchema.nullable(),
+    cheque: ChequeObject.nullable(),
   })
   .openapi('ChequeIntakeOutcome', { description: `What a confirm or dismiss did: the payment and cheque it recorded (one each, once), or nothing. Since ${CHEQUE_INTAKE_SINCE}` });
 
@@ -10273,6 +10278,7 @@ export const UpdateChequeRequestSchema = z
   .object({
     number: ChequeInputSchema.shape.number.optional(),
     bankCode: ChequeInputSchema.shape.bankCode.optional(),
+    bankName: ChequeInputSchema.shape.bankName,
     branch: ChequeInputSchema.shape.branch.optional(),
     account: ChequeInputSchema.shape.account.optional(),
     maturityOn: IsoDateSchema.optional(),

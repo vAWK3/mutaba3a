@@ -1058,5 +1058,6 @@ Payroll ships dark. Nothing here is done by the build; the release is Basel's co
 
 - **MUT-1818 (web, analytics contract 2.128.0, epic MUT-1403): Messages is its own entry in the accountant desk's pill.** No server step, no flag. The entry shows where the Messages tab did (accountant role, `ACCOUNTANT_MESSAGES` on). The phone's counterpart is MUT-1819.
 
-- **MUT-1827 (API 1.409.0-mut1827, web, analytics 2.130.0, epic MUT-1402): cheques I pay with, the rest.** No migration. A cheque-paid bill payment or expense may now name a BANK `paymentAccountId` (older API images refuse it with ACCOUNT_KIND_MISMATCH, so ship the API before the web). `POST /v1/cheques/read` gains `notCheque` (additive; older web guessed it). Behind `CHEQUES`.
+- **MUT-1827 (API 1.410.0-mut1827, web, analytics 2.131.0, epic MUT-1402): cheques I pay with, the rest.** No migration. A cheque-paid bill payment or expense may now name a BANK `paymentAccountId` (older API images refuse it with ACCOUNT_KIND_MISMATCH, so ship the API before the web). `POST /v1/cheques/read` gains `notCheque` (additive; older web guessed it). Behind `CHEQUES`.
 
+- **MUT-1825 (API 1.409.0-mut1825, analytics 2.130.0, epic MUT-1401, ADR-535): cheques received follow-ups.** Apply migration `20261212180000_mut1825_cheque_bank_name` first (additive: one nullable column `cheques.bankName`; merging it restarts the shared dev API). Behind `CHEQUES`. Deploy the API before the portal.

@@ -145,7 +145,7 @@ const PAYMENT_ACCOUNT = cols<PaymentAccountRecord>()({
 });
 // MUT-1443 (ADR-493): a cheque on its payment, whole (the receipt and the uniform file print its account).
 const CHEQUE = cols<ChequeRecord>()({
-  id: true, organizationId: true, direction: true, paymentId: true, billPaymentId: true, expenseId: true, number: true, bankCode: true, branch: true, account: true,
+  id: true, organizationId: true, direction: true, paymentId: true, billPaymentId: true, expenseId: true, number: true, bankCode: true, bankName: true, branch: true, account: true,
   amountMinor: true, currency: true, maturityOn: true, handedOn: true, drawerName: true, payeeName: true, state: true, previousState: true, stateOn: true, bundleId: true,
   imageFileId: true, readId: true, createdByUserId: true, version: true, createdAt: true, updatedAt: true,
 });

@@ -695,6 +695,16 @@
       "removeShort": "הסרה",
       "details": "פרטים",
       "checkThis": "לבדוק",
+      "issueOne": {
+        "one": "הפקת קבלה",
+        "two": "הפקת קבלה אחת · שני צ'קים",
+        "other": "הפקת קבלה אחת · {count} צ'קים"
+      },
+      "otherBank": "בנק אחר",
+      "bounced": "צ'ק חוזר",
+      "fromBounce": "צ'ק חוזר · {date}",
+      "pays": "משלם את",
+      "oldestOpen": "הישן ביותר",
       "fromPhoto": "מהתמונה",
       "fromCheques": "מהצ'קים",
       "photoAlt": "תמונת הצ'ק",
@@ -709,6 +719,7 @@
         "maturityOn": "תאריך פירעון",
         "amount": "סכום",
         "drawerName": "מושך",
+        "bankName": "שם הבנק",
         "payeeName": "מוטב"
       },
       "errors": {
@@ -717,6 +728,7 @@
         "branch": "הסניף הוא 1 עד 5 ספרות",
         "account": "החשבון הוא 1 עד 15 ספרות",
         "maturity": "תאריך הפירעון לא תקין",
+        "name": "השם ארוך מדי",
         "image": "תמונת הצ'ק לא נמצאה",
         "method": "פרטי צ'ק שייכים לאמצעי התשלום צ'ק",
         "required": "פרטי הצ'ק נדרשים",

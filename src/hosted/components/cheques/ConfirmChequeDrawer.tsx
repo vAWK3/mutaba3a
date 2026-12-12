@@ -5,7 +5,7 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { isolate } from '../../../lib/utils';
 import { ApiError, apiErrorReason, type ChequeIntake, type ConfirmChequeIntakeRequest, type HostedProfile } from '../../api/client';
 import { canAddClient } from '../../data/incomeAffordances';
-import { useResolveIntake } from '../../data/chequeQueries';
+import { useIntakePhoto, useResolveIntake } from '../../data/chequeQueries';
 import { useCreateCustomer } from '../../data/customerQueries';
 import { formatDay, todayInZone } from '../../format/dates';
 import { ClientPicker } from '../ClientPicker';
@@ -41,6 +41,8 @@ export function ConfirmChequeDrawer({ profile, intake, writable, onClose }: Conf
   const [draft, setDraft] = useState<ChequeDraft>(() => draftFromRead({ fields: intake.fields, confidence: intake.confidence, readId: intake.readId, imageFileId: intake.imageFileId }, 'intake', null));
   const [customerId, setCustomerId] = useState(intake.match.customerId ?? '');
   const [receivedOn, setReceivedOn] = useState(intake.receivedOn);
+  // MUT-1825: the emailed cheque's own picture, beside its fields (an image; a PDF has no preview here).
+  const photoUrl = useIntakePhoto(profile.id, intake.imageFileId);
   const [tried, setTried] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -62,6 +64,7 @@ export function ConfirmChequeDrawer({ profile, intake, writable, onClose }: Conf
       currency,
       number: cheque.number,
       bankCode: cheque.bankCode,
+      ...(cheque.bankName ? { bankName: cheque.bankName } : {}),
       branch: cheque.branch,
       account: cheque.account,
       maturityOn: cheque.maturityOn,
@@ -139,7 +142,7 @@ export function ConfirmChequeDrawer({ profile, intake, writable, onClose }: Conf
           {dateError && <p className="form-error">{t(receivedOn ? 'hosted.income.errors.dateFuture' : 'hosted.income.errors.dateRequired')}</p>}
         </div>
         <ul className="hp-cheque-lines">
-          <ChequeLine draft={draft} index={0} profileId={profile.id} currency={currency} errors={errors} onChange={setDraft} />
+          <ChequeLine draft={photoUrl ? { ...draft, photoUrl } : draft} index={0} profileId={profile.id} currency={currency} errors={errors} onChange={setDraft} />
         </ul>
         {serverError && (
           <p className="form-error" role="alert">

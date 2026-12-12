@@ -24,20 +24,19 @@ export type ReceiptEmail = Schemas['ReceiptEmail'];
 export type ReceiptEmailSender = Schemas['ReceiptEmailSender'];
 export type ReceiptEmailArrival = Schemas['ReceiptEmailArrival'];
 /** MUT-1415 (epic MUT-1401, ADR-493): cheques received and paid with. */
-/** MUT-1483's regenerated types mark the `Cheque` component nullable (its outcome says `cheque: … | null`); a cheque we read is never null. */
-export type Cheque = NonNullable<Schemas['Cheque']>;
+export type Cheque = Schemas['Cheque'];
 export type ChequeRow = Schemas['ChequeRow'];
 export type ChequeRead = Schemas['ChequeReadResponse'];
 export type ChequeInput = Schemas['ChequeInput'];
 export type ChequeBundleRequest = Schemas['ChequeBundleRequest'];
 export type ChequeBundleResponse = Schemas['ChequeBundleResponse'];
-export type ChequeChange = Omit<Schemas['ChequeChangeResponse'], 'cheque'> & { cheque: Cheque };
+export type ChequeChange = Schemas['ChequeChangeResponse'];
 export type ChequeDirection = Schemas['ChequeDirection'];
 /** MUT-1483: a cheque that arrived by email and waits To confirm, what the person edits on confirm, and what confirming did. */
 export type ChequeIntake = Schemas['ChequeIntake'];
 export type ConfirmChequeIntakeRequest = Schemas['ConfirmChequeIntakeRequest'];
 export type ChequeIntakeOutcome = Schemas['ChequeIntakeOutcome'];
-export type ChequeAction = 'deposit' | 'clear' | 'bounce' | 'undo-bounce' | 'return' | 'undo-return';
+export type ChequeAction = 'deposit' | 'undo-deposit' | 'clear' | 'undo-clear' | 'bounce' | 'undo-bounce' | 'return' | 'undo-return';
 /** MUT-980/981 (epic MUT-977): accountant messages. */
 export type MessageTemplate = Schemas['MessageTemplate'];
 export type MessageStarter = Schemas['MessageStarter'];

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ChequeRead } from '../../../api/client';
-import { anyPostDated, bankNameOfCode, chequeReasonKey, chequesTotal, draftErrors, draftFromRead, emptyDraft, fieldsEdited, fieldsRead, hasErrors, isSameCheque, nextDraft, nextMonth, nextNumber, toBundleRequest, toChequeInput, withField } from '../chequeForm';
+import { anyOtherBank, anyPostDated, bankNameOfCode, isUnlistedBank, chequeReasonKey, chequesTotal, draftErrors, draftFromRead, emptyDraft, fieldsEdited, fieldsRead, hasErrors, isSameCheque, nextDraft, nextMonth, nextNumber, toBundleRequest, toChequeInput, withField } from '../chequeForm';
 
 /** MUT-1415 (AC2, AC4, AC8): the cheque block's pure rules. */
 
@@ -129,5 +129,24 @@ describe('helpers', () => {
     expect(chequeReasonKey('MATURITY_INVALID')).toBe('hosted.cheques.errors.maturity');
     expect(chequeReasonKey('AMOUNT_INVALID')).toBeNull();
     expect(chequeReasonKey(undefined)).toBeNull();
+  });
+});
+
+describe('MUT-1825: Other bank', () => {
+  it('a code outside the Israeli list takes a typed name; a listed one does not', () => {
+    expect(isUnlistedBank('93')).toBe(true);
+    expect(isUnlistedBank('12')).toBe(false);
+    expect(isUnlistedBank('')).toBe(false);
+    expect(isUnlistedBank('abc')).toBe(false);
+  });
+
+  it('the name goes with the cheque only when typed, and is copied to the next cheque', () => {
+    const draft = { ...emptyDraft('k'), number: '1', bankCode: '93', branch: '1', account: '1', maturityOn: '2026-12-20', amount: '5' };
+    expect(toChequeInput(draft)).not.toHaveProperty('bankName');
+    const named = { ...draft, bankName: '  Bank of Palestine ' };
+    expect(toChequeInput(named)).toMatchObject({ bankName: 'Bank of Palestine' });
+    expect(nextDraft(named, 'k2').bankName).toBe('  Bank of Palestine ');
+    expect(anyOtherBank([draft])).toBe(false);
+    expect(anyOtherBank([draft, named])).toBe(true);
   });
 });

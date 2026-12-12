@@ -25,6 +25,7 @@ import { useReceiptEmail } from '../data/receiptEmailQueries';
 import { useIsLocalMode } from '../session/mode';
 import { ApiError, apiErrorReason } from '../api/client';
 import { useRecordAsPayment } from './cheques/useRecordAsPayment';
+import { useTp } from '../../lib/i18n/plural';
 import { ChequeBlock } from './cheques/ChequeBlock';
 import { trackChequesSaved } from './cheques/chequeAnalytics';
 import { chequeReasonKey, chequesTotal, draftErrors, emptyDraft, hasErrors, toBundleRequest, toChequeInput, type ChequeDraft } from './cheques/chequeForm';
@@ -135,6 +136,7 @@ interface SettleFormProps {
 /** One mount per receivable; a re-read updates its outstanding in place and keeps the typed amount and errors. */
 function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, onBundled, onPhotos, onShowIssued, reread }: SettleFormProps) {
   const { t, language } = useLanguage();
+  const tp = useTp();
   const showToast = useToast();
   const attempt = useAttemptKey();
   const settleOnly = useSettleReceivable(profile.id);
@@ -228,7 +230,7 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
         await bundle.mutateAsync({ body: request, idempotencyKey: attempt.keyFor(request) });
         attempt.succeeded();
         trackChequesSaved(drafts, 'owed', paidAt);
-        showToast(t('hosted.cheques.saved.bundle', { count: drafts.length }), { tone: 'info' });
+        showToast(tp('hosted.cheques.saved.bundle', drafts.length), { tone: 'info' });
         onBundled();
         return;
       }
