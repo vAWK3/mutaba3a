@@ -255,6 +255,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.118.0': '3da6ed7775e4e446e79d0d38cd5ea94aed0f6d9a95b3c59083aa73f197543f9d',
   // MUT-469 (epic MUT-466): welcome_mail_sent (server).
   '2.119.0': '32aa4bc62b3a285ff9c4c7931c7d9dbccc3a5abfe51b82c0f899b7814e90a9f4',
+  // MUT-1806 (epic MUT-466): welcome_mail_step_opened (portal).
+  '2.120.0': 'a68759d7c553e04a8dcfb2786406cb9fa76dcc23906feecc06cd07d34eca0d83',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -521,6 +523,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       suggestion_shown: ['portal', 'ios', 'android'],
       suggestion_accepted: ['portal', 'ios', 'android'],
       client_search_used: ['portal', 'ios', 'android'],
+      welcome_mail_step_opened: ['portal'],
       tax_identity_answered: ['portal', 'ios', 'android'],
       tax_identity_later: ['portal', 'ios', 'android'],
       bill_receipt_asked: ['portal', 'ios', 'android'],
