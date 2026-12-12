@@ -29,6 +29,7 @@ import {
   SettleReceivableRequestSchema,
   SettleReceivableResponseSchema,
 } from '../schemas.js';
+import { officeWriterField, officeWritersOf } from '../office-writes/writers.js';
 import { outstandingMinor, serializeAllocation, serializeCredit, serializePayment, serializeReceivable } from '../serializers.js';
 import { conflictResponse, encodeNextCursor, errorResponses, IdempotencyHeaderSchema, notFoundResponse, toPageRequest, validationResponse } from './shared.js';
 
@@ -360,7 +361,9 @@ export function receivableRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         },
         toPageRequest(q),
       );
-      return c.json({ items: page.items.map((r) => serializeReceivable(r, today)), nextCursor: encodeNextCursor(page.nextCursor) }, 200);
+      // MUT-1777: "Added by ‹office›" on the Owed an accountant's office recorded or amended.
+      const writers = await officeWritersOf(store, organization.id, 'receivable', page.items.map((r) => r.id));
+      return c.json({ items: page.items.map((r) => ({ ...serializeReceivable(r, today), ...officeWriterField(writers, r.id) })), nextCursor: encodeNextCursor(page.nextCursor) }, 200);
     },
   );
 
@@ -380,7 +383,8 @@ export function receivableRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const today = todayFor(organization, c.get('now')());
       const receivable = await store.receivables.getById(organization.id, c.req.valid('param').receivableId);
       if (!receivable) throw new ApiError('NOT_FOUND', 'No such receivable');
-      return c.json(serializeReceivable(receivable, today), 200);
+      const writers = await officeWritersOf(store, organization.id, 'receivable', [receivable.id]);
+      return c.json({ ...serializeReceivable(receivable, today), ...officeWriterField(writers, receivable.id) }, 200);
     },
   );
 

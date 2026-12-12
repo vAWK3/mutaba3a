@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.394.0-mut1368
+  version: 1.395.0-mut1777
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -8217,6 +8217,8 @@ components:
         id:
           type: string
           format: uuid
+        createdBy:
+          $ref: "#/components/schemas/OfficeWriter"
         customerId:
           type: string
           format: uuid
@@ -8326,6 +8328,19 @@ components:
         - capturedByUserId
         - number
         - version
+    OfficeWriter:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - office
+        name:
+          type: string
+          nullable: true
+      required:
+        - kind
+        - name
     MadeIn:
       type: string
       enum:
@@ -9547,19 +9562,6 @@ components:
         - BOUNCED
         - ISSUED
         - RETURNED
-    OfficeWriter:
-      type: object
-      properties:
-        kind:
-          type: string
-          enum:
-            - office
-        name:
-          type: string
-          nullable: true
-      required:
-        - kind
-        - name
     FileAsExpenseRequest:
       type: object
       properties:
@@ -11979,6 +11981,8 @@ components:
         id:
           type: string
           format: uuid
+        createdBy:
+          $ref: "#/components/schemas/OfficeWriter"
         number:
           type: string
         customerId:

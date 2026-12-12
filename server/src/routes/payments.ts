@@ -41,6 +41,7 @@ import {
   LinkPaymentClientRequestSchema,
   UpdatePaymentRequestSchema,
 } from '../schemas.js';
+import { officeWriterField, officeWritersOf } from '../office-writes/writers.js';
 import { outstandingMinor, receivableStatus, serializeAllocation, serializePayment, type CapturedBy } from '../serializers.js';
 import { PAYMENT_REDATED } from './audit.js';
 import { conflictResponse, encodeNextCursor, errorResponses, IdempotencyHeaderSchema, notFoundResponse, toPageRequest, validationResponse, versionMismatch } from './shared.js';
@@ -351,7 +352,9 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       );
       const people = await capturersOf(page.items);
       const items = [];
-      for (const p of page.items) items.push(await paymentView(organization.id, p, today, people));
+      // MUT-1777: "Added by ‹office›" on the payments an accountant's office recorded or amended.
+      const writers = await officeWritersOf(store, organization.id, 'payment', page.items.map((p) => p.id));
+      for (const p of page.items) items.push({ ...(await paymentView(organization.id, p, today, people)), ...officeWriterField(writers, p.id) });
       return c.json({ items, nextCursor: encodeNextCursor(page.nextCursor) }, 200);
     },
   );
@@ -370,7 +373,9 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     async (c) => {
       const { organization } = c.get('auth');
       const today = todayFor(organization, c.get('now')());
-      return c.json(await viewOf(organization.id, await mustGetPayment(organization.id, c.req.valid('param').paymentId), today), 200);
+      const payment = await mustGetPayment(organization.id, c.req.valid('param').paymentId);
+      const writers = await officeWritersOf(store, organization.id, 'payment', [payment.id]);
+      return c.json({ ...(await viewOf(organization.id, payment, today)), ...officeWriterField(writers, payment.id) }, 200);
     },
   );
 

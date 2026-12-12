@@ -262,6 +262,44 @@ features:
       - src/hosted/pages/sharing/AccountantsColumn.tsx
       - src/hosted/pages/views/ExpensesList.tsx
       - src/components/icons/generated/OfficeWroteIcon.tsx
+  - id: office-income
+    title: The office records income in a client book and changes the date of a received row (MUT-1777, scenario 4b)
+    tier: secondary
+    tickets: [MUT-1777]
+    # The client's side (the mark and line on its Owed, Payments, Customers lists and drawers) is proven by the component
+    # tests OfficeMarks and ClientBookIncome; a closed month on income waits for Basel's call on ADR-099 D11 (Epic Inbox).
+    steps:
+      - With ACCOUNTANT_WRITE on, as the office, open a client book and press Record income
+      - Enter an amount and save
+      - Open the new row and change its date
+    expect:
+      - The income is posted on the client's profile and its row carries the office mark
+      - The drawer says who added it, and the new date saves
+    paths:
+      - src/hosted/pages/client-books/clientBookProfile.ts
+      - src/hosted/components/IncomeDrawerHost.tsx
+      - src/hosted/components/IncomeCaptureDrawer.tsx
+      - src/hosted/components/RedateDrawer.tsx
+      - src/hosted/components/OfficeWriterLine.tsx
+      - src/hosted/pages/views/ReceivablesList.tsx
+      - src/hosted/pages/views/PaymentsList.tsx
+  - id: office-customers
+    title: The office adds and edits a customer in a client book (MUT-1777, scenario 4c)
+    tier: secondary
+    tickets: [MUT-1777]
+    steps:
+      - As the office, open a client book and choose Customers
+      - Add a customer by name
+      - Open another customer and change its name
+    expect:
+      - The customer is created on the client's profile and its row carries the office mark
+      - The changed name saves at the version read
+    paths:
+      - src/hosted/pages/client-books/ClientBookCustomers.tsx
+      - src/hosted/pages/client-books/EditCustomerDrawer.tsx
+      - src/hosted/components/AddClientDrawer.tsx
+      - src/hosted/pages/views/ClientsPage.tsx
+      - src/hosted/pages/views/ClientDetailPage.tsx
   - id: office-write-limits
     title: Inside a client book there is no issue, Sharing or settings, and a closed month refuses until reopened (MUT-1728, scenario 5)
     tier: secondary

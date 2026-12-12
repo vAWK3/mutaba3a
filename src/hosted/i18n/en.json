@@ -28,6 +28,7 @@
   },
   "hosted": {
     "officeBook": {
+      "recordIncome": "Record income",
       "band": "{client} · client book",
       "previous": "Previous client: {client}",
       "next": "Next client: {client}",
@@ -3807,11 +3808,16 @@
         "gross": "Total",
         "lines": "Items"
       },
+      "customers": {
+        "email": "Email",
+        "phone": "Phone"
+      },
       "views": {
         "label": "Show",
         "entries": "Entries",
         "invoices": "Invoices",
-        "payroll": "Payroll"
+        "payroll": "Payroll",
+        "customers": "Customers"
       },
       "tabs": {
         "clients": "Clients",

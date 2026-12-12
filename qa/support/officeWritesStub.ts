@@ -1,4 +1,5 @@
 import { RENT, STUDIO } from './clientBooksApi';
+import { QA_USER_ID } from './portal';
 
 /**
  * MUT-1728: the routes an office uses to record and amend in a client's book, mounted on ClientBooksApi through its
@@ -22,7 +23,31 @@ interface Row {
   version: number;
 }
 
+interface Received {
+  id: string;
+  title: string;
+  amount: string;
+  receivedOn: string;
+  office: boolean;
+  version: number;
+}
+
+interface CustomerRow {
+  id: string;
+  name: string;
+  version: number;
+  office: boolean;
+}
+
 export class OfficeWritesStub {
+  /** MUT-1777: the income the office records here (received payments) and the customers it adds or edits. */
+  readonly received: Received[] = [];
+  readonly customers: CustomerRow[] = [{ id: 'c0000002-0000-4000-8000-000000000000', name: 'Nasser Trading', version: 1, office: false }];
+  readonly incomeCreated: Array<Record<string, unknown>> = [];
+  readonly paymentPatched: Array<Record<string, unknown>> = [];
+  readonly customerCreated: Array<Record<string, unknown>> = [];
+  readonly customerPatched: Array<Record<string, unknown>> = [];
+
   readonly rows: Row[] = [{ id: RENT, title: 'Office rent', amount: '350.00', occurredOn: day(3), office: false, version: 1 }];
   /** The month the client's books are closed through; null = open. */
   closed: string | null = null;
@@ -37,9 +62,56 @@ export class OfficeWritesStub {
     };
   }
 
+  private payment(row: Received) {
+    const now = new Date().toISOString();
+    return {
+      id: row.id, number: 'PAY-0001', customerId: null, currency: 'ILS', amount: row.amount, allocated: '0.00', unallocated: row.amount, receivedOn: row.receivedOn, method: 'BANK', reference: null, receiptNumber: null, notes: null,
+      status: 'POSTED', reversedAt: null, reversalReason: null, reversalReasonCode: null, replacesPaymentId: null, replacedByPaymentId: null, allocations: [], origin: 'capture', projectId: null,
+      capturedBy: { userId: QA_USER_ID, displayName: 'Nour Haddad' }, captureSource: null, madeIn: null, notForInvoice: false, version: row.version, createdAt: now, updatedAt: now, ...(row.office ? { createdBy: OFFICE } : {}),
+    };
+  }
+
+  private customer(row: CustomerRow) {
+    const now = new Date().toISOString();
+    return { id: row.id, name: row.name, email: null, phone: null, notes: null, vatTreatment: 'STANDARD_RATED', status: 'ACTIVE', archivedAt: null, externalReference: null, kind: 'PERSON', version: row.version, createdAt: now, updatedAt: now, ...(row.office ? { createdBy: OFFICE } : {}) };
+  }
+
   readonly extend = (method: string, path: string, _url: URL, body: Record<string, unknown> | null) => {
+    if (method === 'GET' && path === '/v1/customers') return reply(200, { items: this.customers.map((c) => this.customer(c)), nextCursor: null });
+    if (method === 'POST' && path === '/v1/customers') {
+      this.customerCreated.push(body ?? {});
+      const row: CustomerRow = { id: `c0000003-0000-4000-8000-00000000000${this.customers.length}`, name: String(body?.name ?? ''), version: 1, office: true };
+      this.customers.push(row);
+      return reply(201, this.customer(row));
+    }
+    const oneCustomer = /^\/v1\/customers\/([0-9a-f-]{36})$/.exec(path);
+    const customerRow = oneCustomer ? this.customers.find((c) => c.id === oneCustomer[1]) : undefined;
+    if (customerRow && method === 'GET') return reply(200, this.customer(customerRow));
+    if (customerRow && method === 'PATCH') {
+      this.customerPatched.push(body ?? {});
+      customerRow.name = String(body?.name ?? customerRow.name);
+      customerRow.office = true;
+      customerRow.version += 1;
+      return reply(200, this.customer(customerRow));
+    }
+    if (method === 'POST' && path === '/v1/income') {
+      this.incomeCreated.push(body ?? {});
+      const row: Received = { id: `d0000000-0000-4000-8000-00000000000${this.received.length}`, title: String(body?.title ?? 'Income'), amount: String(body?.amount ?? '0'), receivedOn: String(body?.occurredOn ?? day(5)), office: true, version: 1 };
+      this.received.unshift(row);
+      return reply(201, { id: row.id, kind: 'received', customerId: null, projectId: null, amount: row.amount, currency: 'ILS', occurredOn: row.receivedOn, title: row.title, version: 1 });
+    }
+    const onePayment = /^\/v1\/payments\/([0-9a-f-]{36})$/.exec(path);
+    const paymentRow = onePayment ? this.received.find((r) => r.id === onePayment[1]) : undefined;
+    if (paymentRow && method === 'GET') return reply(200, this.payment(paymentRow));
+    if (paymentRow && method === 'PATCH') {
+      this.paymentPatched.push(body ?? {});
+      paymentRow.receivedOn = String(body?.receivedOn ?? paymentRow.receivedOn);
+      paymentRow.version += 1;
+      return reply(200, this.payment(paymentRow));
+    }
     if (method === 'GET' && path === '/v1/profile-entries') {
-      const items = this.rows.map((row) => ({ kind: 'expense', profileId: STUDIO, createdAt: new Date().toISOString(), createdByUserId: row.office ? 'staff-1' : null, ...(row.office ? { createdBy: OFFICE } : {}), expense: { ...this.detail(row), receipts: undefined } }));
+      const receivedItems = this.received.map((row) => ({ kind: 'received', profileId: STUDIO, createdAt: new Date().toISOString(), createdByUserId: 'staff-1', createdBy: OFFICE, origin: 'capture', settlesOwedId: null, settlesOwedIds: [], replacesPaymentId: null, income: { id: row.id, occurredOn: row.receivedOn, amount: row.amount, currency: 'ILS', title: row.title, customerId: null } }));
+      const items = [...receivedItems, ...this.rows.map((row) => ({ kind: 'expense', profileId: STUDIO, createdAt: new Date().toISOString(), createdByUserId: row.office ? 'staff-1' : null, ...(row.office ? { createdBy: OFFICE } : {}), expense: { ...this.detail(row), receipts: undefined } }))];
       return reply(200, { items, nextCursor: null });
     }
     if (method === 'GET' && path === '/v1/vendors') return reply(200, { items: [] });

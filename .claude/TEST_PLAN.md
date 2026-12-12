@@ -6389,3 +6389,8 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `ClientBookWrite.test.tsx` (7): the band, ‹ › and Back; no issue/Sharing/settings in the book; Record posts on the client's profile and the list is read again; a row opens in edit with the mark and Delete; a closed month offers Reopen with a reason; writing off shows the chip and no Record; flag off keeps today's header.
 - `OfficeWroteMark.test.tsx` (3), `AccountantWriteSwitch.test.tsx` (3: switch, undo on refusal, hidden without the level).
 - Release-QA (stubbed API, specs written, run state in the Jira hand-off): `portal.client-books.office-writes`, `office-write-limits`, `office-write-off`.
+
+## MUT-1777 — income and customers in a client's book (2026-12-12)
+- `clientBookProfile.test.ts` (4), `ClientBookIncome.test.tsx` (6: record income on the client's profile, payment drawer with the office line, profile header on PATCH, no new analytics event, Customers add/edit with If-Match, read-only without canWrite), `OfficeMarks.test.tsx` (4: Owed, Owed Edited by, Payments, Customers + page line).
+- Server `routes-accountant-write.test.ts` (+2): office `createdBy` on receivables/payments, none on the owner's own.
+- Release-QA (stubbed API, both passed once): `portal.client-books.office-income`, `office-customers`.

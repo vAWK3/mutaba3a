@@ -4502,6 +4502,8 @@ export type MadeIn = z.infer<typeof MadeInSchema>;
 export const ReceivableSchema = z
   .object({
     id: uuid,
+    /** MUT-1777 (ADR-512 d5): "Added by ‹office›": present when an accountant's office recorded or amended it. Additive since 1.395.0-mut1777. */
+    createdBy: OfficeWriterSchema.optional(),
     customerId: uuid,
     /** Null for an "Owed" capture with no matter (MUT-65); always set for INSTALLMENT/RETAINER_CHARGE. */
     projectId: uuid.nullable(),
@@ -5072,6 +5074,8 @@ export const AllocationSchema = z
 export const PaymentSchema = z
   .object({
     id: uuid,
+    /** MUT-1777 (ADR-512 d5): "Added by ‹office›": present when an accountant's office recorded or amended it. Additive since 1.395.0-mut1777. */
+    createdBy: OfficeWriterSchema.optional(),
     number: z.string(),
     /** Null for "Received" captured with no client (MUT-65). */
     customerId: uuid.nullable(),

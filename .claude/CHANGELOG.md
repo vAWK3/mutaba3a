@@ -3,6 +3,17 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-12 — Portal: income and customers writable in a client's book, office mark on the owner's lists (MUT-1777)
+- Why: epic MUT-1368 (ADR-512), extends MUT-1728. Wireframe A (`mut-1368/wireframes.html`, `ux.md`).
+- Client book (`ClientBookPage`): «Record income» opens the normal income drawers (`IncomeDrawerHost`, `officeView`) on the client's profile through a synthetic `HostedProfile` (`clientBookProfile.ts`, access follows `canWrite`); a received row opens the payment drawer (redate, reverse) with the «Added by / Edited by» line (`OfficeWriterLine`); a Customers view (`?view=customers`, `ClientBookCustomers`, `EditCustomerDrawer`, `AddClientDrawer.onCreated`) adds and edits the client's customers (If-Match). Saved rows use the existing `row-flash`. No new analytics event.
+- Owner side: `OfficeWroteMark` on Owed, Payments and Customers rows, `OfficeWriterLine` on the customer page; `writerOf` tells Added from Edited by.
+- Server: `createdBy` (office writer) added on receivables and payments, list and GET (API 1.395.0-mut1777, additive).
+- Not built: refusing income in a closed month with Reopen. It contradicts ADR-099 D11 (income, payments, receivables, conversions are never locked); decision queued for Basel (Epic Inbox `mut-1777-1212073446`).
+- Fixed: `qa/specs/portal/client-books.spec.ts` had a syntax break from the 1728/1730 merge.
+- i18n `hosted.officeBook.recordIncome`, `hosted.clientBooks.views.customers`, `hosted.clientBooks.customers.*` (ar draft for Basel, en, he).
+- QA: `office-income`, `office-customers` in `qa/features/portal/client-books.yaml`, specs in `qa/specs/portal/client-books.spec.ts`, stub `qa/support/officeWritesStub.ts` extended.
+- Tests: `clientBookProfile.test.ts`, `ClientBookIncome.test.tsx`, `OfficeMarks.test.tsx`, server `routes-accountant-write.test.ts` (+2).
+
 ## 2026-12-12 — Portal: Bill clients, the office's Fees tab (MUT-1730)
 - Why: epic MUT-1368 (ADR-512, design §17.6; Basel picked wireframe A 2026-12-11). The office bills each client from one place, with the client book and the office customer linked both ways.
 - Desk: a Fees tab (`?view=fees`) while `GET /v1/clients/billing` answers (404 = CLIENT_FEES off or no office: no tab). Row: No., Client, customer in office books (only «Not linked» in rose), Fee · cadence, Next, Owed to the office per currency (never summed, no totals strip). A row opens the fee drawer (`?view=fees&fee=<profileId>`). The Clients table gains an «Owed to the office» column only while the rows carry `officeOwed`.

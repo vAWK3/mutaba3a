@@ -548,6 +548,10 @@ test('The office sets a client’s fee, is told to set a VAT rate first, and add
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.getByRole('table', { name: 'الأتعاب' })).toBeVisible();
     await expectNoHorizontalOverflow(page, 'Fees, Arabic, 375');
+  });
+});
+
+/**
  * MUT-1728 (ADR-512 d5; scenarios 4–6): working in a client's book. The acting-for band, the normal expense drawer on the
  * client's profile, a closed month refused with Reopen, and the owner's writing switched off. The client's side (the
  * "Added by" mark, the Sharing switch) is proven by the component tests; these follow the office.
@@ -636,5 +640,67 @@ test('When the owner turns writing off, the office still reads and its record bu
   await step('Look for a way to add', async () => {
     await expect(page.getByTestId('client-book-record')).toHaveCount(0);
     await expect(page.getByTestId('client-book-toolbar')).toBeVisible();
+  });
+});
+
+test('The office records income in a client book and changes the date of a received row', { tag: '@portal.client-books.office-income' }, async ({ page, step }) => {
+  const writes = new OfficeWritesStub();
+  const api = new ClientBooksApi({ clients: [WRITING_STUDIO], extend: writes.extend });
+
+  await step('Open the client book and record income', async () => {
+    await api.open(page, `/client-books/${STUDIO}`);
+    await page.getByTestId('client-book-record-income').click();
+    const drawer = page.getByRole('dialog');
+    await drawer.getByLabel(/^Amount/).fill('300');
+    await drawer.getByRole('button', { name: 'Save income' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(api.calls('POST', '/v1/income').at(-1)!.headers['x-mutaba3a-profile']).toBe(STUDIO);
+    expect(writes.incomeCreated.at(-1)).toMatchObject({ kind: 'received', amount: '300.00' });
+  });
+
+  await step('See the new row with the office mark and open it', async () => {
+    const row = page.getByRole('table', { name: 'Entries' }).getByRole('row').filter({ hasText: '₪300.00' });
+    await expect(row.getByRole('img', { name: 'Added by Dar Accounting' })).toBeVisible();
+    await row.getByRole('button').first().click();
+    await expect(page.getByRole('dialog').getByTestId('office-wrote-line')).toContainText('Added by Dar Accounting');
+  });
+
+  await step('Change the date and save', async () => {
+    const drawer = page.getByRole('dialog');
+    await drawer.getByLabel(/^(Date|Received on)$/).fill(`${new Date().toISOString().slice(0, 7)}-02`);
+    await drawer.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(writes.paymentPatched).toHaveLength(1);
+  });
+});
+
+test('The office adds and edits a customer in a client book', { tag: '@portal.client-books.office-customers' }, async ({ page, step }) => {
+  const writes = new OfficeWritesStub();
+  const api = new ClientBooksApi({ clients: [WRITING_STUDIO], extend: writes.extend });
+
+  await step('Open the Customers part', async () => {
+    await api.open(page, `/client-books/${STUDIO}`);
+    await page.getByRole('radio', { name: 'Customers' }).click();
+    await expect(page.getByRole('table', { name: 'Customers' }).getByText('Nasser Trading')).toBeVisible();
+  });
+
+  await step('Add a customer', async () => {
+    await page.getByTestId('client-book-add-customer').click();
+    const drawer = page.getByRole('dialog');
+    await drawer.getByLabel(/^Name/).fill('Salma Bakery');
+    await drawer.getByRole('button', { name: 'Add' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    const row = page.getByRole('table', { name: 'Customers' }).getByRole('row').filter({ hasText: 'Salma Bakery' });
+    await expect(row.getByRole('img', { name: 'Added by Dar Accounting' })).toBeVisible();
+    expect(api.calls('POST', '/v1/customers').at(-1)!.headers['x-mutaba3a-profile']).toBe(STUDIO);
+  });
+
+  await step('Edit a customer', async () => {
+    await page.getByRole('table', { name: 'Customers' }).getByRole('button', { name: /Nasser Trading/ }).click();
+    const drawer = page.getByRole('dialog');
+    await drawer.getByLabel(/^Name/).fill('Nasser & Sons');
+    await drawer.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(writes.customerPatched.at(-1)).toMatchObject({ name: 'Nasser & Sons' });
   });
 });

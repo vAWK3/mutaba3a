@@ -30,6 +30,8 @@ export interface EntryRow {
   currency: Currency;
   /** The expense id (desk) or the entry key (link page) the receipt pane opens with. */
   receiptRef: string | null;
+  /** MUT-1777: a received row's payment id, which the office's income drawer opens with; null on every other row. */
+  incomeId?: string | null;
   /** MUT-1728: the accountant's office wrote or amended this row (its mark); absent on a share link's rows. */
   writer?: OfficeWriterOf | null;
 }
@@ -54,7 +56,7 @@ export function deskRow(entry: DeskEntry, categories: ReadonlyMap<string, string
     };
   }
   const { income } = entry;
-  return { key: `r:${income.id}`, kind: 'income', date: income.occurredOn, what: income.title ?? null, category: null, receiptCount: null, amount: income.amount, currency: income.currency, receiptRef: null, writer: writerOf(entry, null) };
+  return { key: `r:${income.id}`, kind: 'income', date: income.occurredOn, what: income.title ?? null, category: null, receiptCount: null, amount: income.amount, currency: income.currency, receiptRef: null, incomeId: entry.kind === 'received' ? income.id : null, writer: writerOf(entry, null) };
 }
 
 /** A share link's row: names already, an opaque key instead of an id. */

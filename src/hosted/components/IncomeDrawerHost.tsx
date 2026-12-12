@@ -68,13 +68,17 @@ export interface IncomeDrawerHostProps {
   onSeePayments?: (customerId: string) => void;
   /** MUT-1025: the currencies the client owes in, for Record payment for several entries (client detail only). */
   settleCurrencies?: readonly Currency[];
+  /** MUT-1777: the office working in a client's book: its writer lines say "Added" whoever made the row. */
+  officeView?: boolean;
+  /** MUT-1777: a new income saved (its id), for the saved-row flash in a client's book. */
+  onIncomeSaved?: (id: string) => void;
 }
 
 /**
  * One drawer at a time, first match wins when a link carries several: settle, then Add income, then the re-date
  * drawers (eng review: precedence). A drawer the gate doesn't offer here renders nothing.
  */
-export function IncomeDrawerHost({ profile, drawer, onClose, defaultCustomerId, onOpen, onSeePayments, settleCurrencies = [] }: IncomeDrawerHostProps) {
+export function IncomeDrawerHost({ profile, drawer, onClose, defaultCustomerId, onOpen, onSeePayments, settleCurrencies = [], officeView = false, onIncomeSaved }: IncomeDrawerHostProps) {
   // MUT-361: a read-only profile opens none of these (a link included); the page offers none either.
   const writable = useWritableFor(profile);
   const { kinds, canSettle } = incomeAffordancesFor(profile, writable);
@@ -123,7 +127,10 @@ export function IncomeDrawerHost({ profile, drawer, onClose, defaultCustomerId, 
   }
   if (drawer.newIncome && kinds.length > 0) {
     return (
-      <IncomeCaptureDrawer profile={profile} initialKind={drawer.newIncome} defaultCustomerId={defaultCustomerId} onClose={onClose} onSaved={focusAfterAdd} onOfferIssue={onOfferIssue} onSetUpInvoicing={(step) => void navigate({ to: `/p/${profile.id}/you/invoicing`, search: { step } } as never)} writable={writable} />
+      <IncomeCaptureDrawer profile={profile} initialKind={drawer.newIncome} defaultCustomerId={defaultCustomerId} onClose={onClose} onSaved={(saved) => {
+          focusAfterAdd();
+          onIncomeSaved?.(saved.id);
+        }} onOfferIssue={onOfferIssue} onSetUpInvoicing={(step) => void navigate({ to: `/p/${profile.id}/you/invoicing`, search: { step } } as never)} writable={writable} />
     );
   }
   const redateTarget = drawer.income && redate.owed ? { kind: 'owed' as const, id: drawer.income } : drawer.payment && redate.payments ? { kind: 'payment' as const, id: drawer.payment } : null;
@@ -136,6 +143,7 @@ export function IncomeDrawerHost({ profile, drawer, onClose, defaultCustomerId, 
         profile={profile}
         id={redateTarget.id}
         userId={userId}
+        officeView={officeView}
         onClose={onClose}
         onOpenPayment={(paymentId) => onOpen({ payment: paymentId })}
         onSeePayments={seePayments}

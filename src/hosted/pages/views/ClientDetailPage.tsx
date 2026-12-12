@@ -17,6 +17,7 @@ import { useCustomer, useCustomerSummary, useProjectDirectory } from '../../data
 import { DecimalAmount, isZeroDecimal } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
 import { useProfile, useWriteGate } from '../../session/me';
+import { OfficeWriterLine } from '../../components/OfficeWriterLine';
 import { DocumentsList } from './DocumentsList';
 import { LedgerCard } from '../../components/ledger/LedgerCard';
 import { StatementDrawer } from '../../components/ledger/StatementDrawer';
@@ -101,6 +102,7 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
               {addButton(true)}
             </span>
           </PageHeader>
+          <OfficeWriterLine createdBy={client.createdBy} at={client.updatedAt} />
           {client.kind === 'BUSINESS' && client.contactName && (
             <p className="hp-muted" dir="auto" data-testid="client-contact-line">
               {t('hosted.client.business.contact', { name: client.contactName })}

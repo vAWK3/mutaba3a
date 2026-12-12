@@ -22,6 +22,14 @@ import { useEmployees } from '../../data/payrollQueries';
 import { useMe } from '../../session/me';
 import { useBooksCheckAccess } from '../../data/booksCheckQueries';
 import { ExpenseDrawer } from '../../components/ExpenseDrawer';
+import { AddClientDrawer } from '../../components/AddClientDrawer';
+import { IncomeDrawerHost } from '../../components/IncomeDrawerHost';
+import type { IncomeDrawerSearch } from '../../data/filters';
+import { clientBookProfile } from './clientBookProfile';
+import { ClientBookCustomers } from './ClientBookCustomers';
+import { EditCustomerDrawer } from './EditCustomerDrawer';
+import { useSavedFlashStore, FLASH_MS } from '../../../lib/savedFlashStore';
+import type { Customer } from '../../api/client';
 import { useSavedFlashRows } from '../../../lib/useSavedFlash';
 import { ClientBookBand } from './ClientBookBand';
 import { canWriteClient, readClientBookOrder, stepOf } from './clientBookWriteRules';
@@ -133,6 +141,19 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
     setDrawer(null);
     refresh();
   };
+  // MUT-1777: income and customers on the client's own profile, through the drawers the owner's pages use.
+  const clientProfile = useMemo(() => clientBookProfile(client), [client]);
+  const [incomeDrawer, setIncomeDrawer] = useState<IncomeDrawerSearch | null>(null);
+  const closeIncome = () => {
+    setIncomeDrawer(null);
+    refresh();
+  };
+  const [customerDrawer, setCustomerDrawer] = useState<{ mode: 'create' } | { mode: 'edit'; customer: Customer } | null>(null);
+  const [flashedCustomer, setFlashedCustomer] = useState<string | null>(null);
+  const flashCustomer = (id: string) => {
+    setFlashedCustomer(id);
+    window.setTimeout(() => setFlashedCustomer((current) => (current === id ? null : current)), FLASH_MS);
+  };
   const entries = useClientEntries(profileId, period, search.kind);
   const totals = useClientTotals(profileId, period);
   const categories = useClientCategories(profileId);
@@ -146,6 +167,7 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
   const payrollDoor = useMemo(() => ({ kind: 'client' as const, profileId }), [profileId]);
   const hasPayroll = useEmployees(payrollDoor, payrollOn).isSuccess;
   const showPayroll = hasPayroll && search.view === 'payroll';
+  const showCustomers = writes && search.view === 'customers';
   const booksCheckOn = useBooksCheckAccess() !== null;
 
   const goneError = [entries.error, totals.error].some(isClientGone);
@@ -175,7 +197,9 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
   const openRow = (row: EntryRow) => row.receiptRef && update({ entry: row.receiptRef });
   // MUT-1728: with writing on, a row opens the normal expense drawer (edit, Delete at its start); income rows open nothing here.
   const openExpense = (row: EntryRow) => row.kind === 'expense' && row.receiptRef && setDrawer({ mode: 'edit', id: row.receiptRef });
-  const flashIds = useMemo(() => rows.flatMap((entry) => (entry.kind === 'expense' ? [entry.expense.id] : [])), [rows]);
+  // MUT-1777: a received row opens its payment in the income drawers.
+  const openWritable = (row: EntryRow) => (row.kind === 'expense' ? openExpense(row) : row.incomeId ? setIncomeDrawer({ payment: row.incomeId }) : undefined);
+  const flashIds = useMemo(() => rows.flatMap((entry) => (entry.kind === 'expense' ? [entry.expense.id] : [entry.income.id])), [rows]);
   const flashed = useSavedFlashRows('hosted-client-book', flashIds, { isLoading: entries.isPending, isFetching: entries.isFetching });
 
   return (
@@ -247,23 +271,35 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
         <section className="hp-client-book-main">
           {office && (
             <div className="hp-book-toolbar" data-testid="client-book-toolbar">
-              {writes && (
-                <Button size="sm" onClick={() => setDrawer({ mode: 'create' })} data-testid="client-book-record">
-                  {t('hosted.expenses.record')}
+              {writes && !showCustomers && (
+                <>
+                  <Button size="sm" onClick={() => setDrawer({ mode: 'create' })} data-testid="client-book-record">
+                    {t('hosted.expenses.record')}
+                  </Button>
+                  <Button size="sm" onClick={() => setIncomeDrawer({ newIncome: 'received' })} data-testid="client-book-record-income">
+                    {t('hosted.officeBook.recordIncome')}
+                  </Button>
+                </>
+              )}
+              {showCustomers && (
+                <Button size="sm" onClick={() => setCustomerDrawer({ mode: 'create' })} data-testid="client-book-add-customer">
+                  {t('hosted.clients.add')}
                 </Button>
               )}
             </div>
           )}
-          {(hasInvoices || hasPayroll) && (
-            <SegmentedControl<'entries' | 'invoices' | 'payroll'>
+          {(hasInvoices || hasPayroll || writes) && (
+            <SegmentedControl<'entries' | 'invoices' | 'payroll' | 'customers'>
               ariaLabel={t('hosted.clientBooks.views.label')}
-              value={showPayroll ? 'payroll' : showInvoices ? 'invoices' : 'entries'}
+              value={showCustomers ? 'customers' : showPayroll ? 'payroll' : showInvoices ? 'invoices' : 'entries'}
               onChange={(view) => update({ view: view === 'entries' ? undefined : view, entry: undefined, invoice: undefined, employee: undefined })}
-              options={(['entries', ...(hasInvoices ? (['invoices'] as const) : []), ...(hasPayroll ? (['payroll'] as const) : [])] as const).map((value) => ({ value, label: t(`hosted.clientBooks.views.${value}`) }))}
+              options={(['entries', ...(hasInvoices ? (['invoices'] as const) : []), ...(hasPayroll ? (['payroll'] as const) : []), ...(writes ? (['customers'] as const) : [])] as const).map((value) => ({ value, label: t(`hosted.clientBooks.views.${value}`) }))}
             />
           )}
-          {!showPayroll && !showInvoices && !gallery && <LayoutControl gallery={false} onChange={setLayout} />}
-          {showPayroll ? (
+          {!showPayroll && !showInvoices && !showCustomers && !gallery && <LayoutControl gallery={false} onChange={setLayout} />}
+          {showCustomers ? (
+            <ClientBookCustomers profileId={profileId} onOpen={(customer) => setCustomerDrawer({ mode: 'edit', customer })} flashedId={flashedCustomer} />
+          ) : showPayroll ? (
             <ClientPayroll
               profileId={profileId}
               ownerName={client.ownerName}
@@ -299,9 +335,9 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
               <EntriesTable
                 rows={tableRows}
                 label={t('hosted.clientBooks.table.label')}
-                onOpenReceipt={writes ? openExpense : openRow}
-                canOpenRow={writes ? (row) => row.kind === 'expense' : undefined}
-                flashed={(row) => row.kind === 'expense' && row.receiptRef !== null && flashed(row.receiptRef)}
+                onOpenReceipt={writes ? openWritable : openRow}
+                canOpenRow={writes ? (row) => row.kind === 'expense' || row.incomeId != null : undefined}
+                flashed={(row) => (row.kind === 'expense' ? row.receiptRef !== null && flashed(row.receiptRef) : row.incomeId != null && flashed(row.incomeId))}
                 openKey={search.entry ? `e:${search.entry}` : null}
               />
               {hasNextPage && (
@@ -332,6 +368,25 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
           officeReopen
         />
       )}
+      {incomeDrawer && writes && (
+        <IncomeDrawerHost
+          profile={clientProfile}
+          drawer={incomeDrawer}
+          onClose={closeIncome}
+          onOpen={setIncomeDrawer}
+          onSeePayments={closeIncome}
+          officeView
+          onIncomeSaved={(id) => useSavedFlashStore.getState().markSaved({ kind: 'income', ids: [id], profileId, confirmed: true })}
+        />
+      )}
+      {customerDrawer?.mode === 'create' && writes && (
+        <AddClientDrawer
+          profileId={profileId}
+          onClose={() => setCustomerDrawer(null)}
+          onCreated={flashCustomer}
+        />
+      )}
+      {customerDrawer?.mode === 'edit' && writes && <EditCustomerDrawer profileId={profileId} customer={customerDrawer.customer} onClose={() => setCustomerDrawer(null)} onSaved={flashCustomer} />}
       {search.entry && !writes && <ClientReceiptPane profileId={profileId} expenseId={search.entry} onClose={() => update({ entry: undefined })} onGone={onGone} />}
     </div>
   );
