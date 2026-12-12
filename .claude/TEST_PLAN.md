@@ -6427,3 +6427,8 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - Store contract (memory + Postgres): `store-contract-supplier-credits.ts`: create + apply in one write files the credit note; one credit per receipt; keep open then apply later; refusals write nothing; undo keeps the row and reopens a settled bill; payment after a credit; expense caps, closed month, `expenseCreditsBetween`; two concurrent applications never overshoot; keyset list.
 - Routes: `routes-supplier-credits.test.ts` (switch off 404 / on in /v1/me, suggest, apply, keep open, undo, BILL_HAS_CREDITS, expense credits, idempotent create, NOT_A_BUSINESS).
 - QA: server only; the recorded flows (`credit-note-apply`, `credit-note-keep-open`) come with MUT-1809.
+
+## Spend nets supplier credits (MUT-1810, 2026-12-12)
+- Unit: `summaries/__tests__/spend-credits.test.ts` (negative rows on the credit's date, counts untouched, client/project narrowing, activity month netting, multi-currency), `period-pack/__tests__/report-supplier-credits.test.ts` (gross net, count and VAT unchanged).
+- Routes: `routes-supplier-credits.test.ts` MUT-1810 block (activity history and expense summary per month, undo restores, bill credit changes nothing, PERIOD_CLOSED on a closed month for an expense, allowed for a bill).
+- QA: `portal.reports.credit-note-lowers-spend` (spec, not yet recorded).

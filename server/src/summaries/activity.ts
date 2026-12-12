@@ -2,6 +2,7 @@ import { addDays, addMonths, compareIsoDates, daysBetween, endOfMonth, monthOf, 
 import { breakdown, sum, summarizeExpenses, type ExpenseBucket } from '../expenses/summary.js';
 import { formatMoney, type Currency } from '../money.js';
 import type { AllocationRecord, ExpenseRecord, PaymentRecord, ReceivableRecord, RefundRecord } from '../repositories/ports.js';
+import type { SpendCreditRow } from './spend-credits.js';
 
 /**
  * The activity summary behind portal Reports (MUT-175, plan §4.2 and D1): what
@@ -23,7 +24,9 @@ export const MAX_BUCKETS = 13 * 31;
 
 export interface ActivityInput {
   payments: ReadonlyArray<Pick<PaymentRecord, 'id' | 'currency' | 'amountMinor' | 'receivedOn' | 'customerId' | 'status'>>;
-  expenses: ReadonlyArray<Pick<ExpenseRecord, 'currency' | 'amountMinor' | 'occurredOn' | 'categoryId' | 'customerId'>>;
+  expenses: ReadonlyArray<Pick<ExpenseRecord, 'currency' | 'amountMinor' | 'occurredOn' | 'categoryId' | 'customerId'> & { credit?: boolean }>;
+  /** MUT-1810: supplier credits applied to expenses, as negative spend rows on the credit note's date (spend-credits.ts). */
+  expenseCredits?: ReadonlyArray<SpendCreditRow>;
   allocations: ReadonlyArray<Pick<AllocationRecord, 'paymentId' | 'receivableId'>>;
   receivables: ReadonlyArray<Pick<ReceivableRecord, 'id' | 'customerId' | 'postingDate' | 'status' | 'grossMinor' | 'paidMinor'>>;
   /** MUT-643: money credit notes gave back, counted as received going out on refundedOn. */
@@ -78,11 +81,13 @@ export function summarizeActivity(input: ActivityInput): ActivitySummary {
   const payments = [...input.payments.filter((p) => p.status === 'POSTED'), ...refunds];
   const within = (date: IsoDate) => compareIsoDates(date, input.from) >= 0 && compareIsoDates(date, input.to) <= 0;
   const periodPayments = payments.filter((p) => within(p.receivedOn));
-  const periodExpenses = input.expenses.filter((e) => within(e.occurredOn));
+  // MUT-1810: spend nets credits on their own date; `dataSince` below reads the expenses alone.
+  const spend: Exp[] = [...input.expenses, ...(input.expenseCredits ?? [])];
+  const periodExpenses = spend.filter((e) => within(e.occurredOn));
   const currencies = currenciesOf(periodPayments, periodExpenses);
   const keyOf = input.bucket === 'day' ? (date: IsoDate) => date : (date: IsoDate) => `${monthOf(date)}-01`;
   const byBucket = groupBy(periodPayments, periodExpenses, (p) => keyOf(p.receivedOn), (e) => keyOf(e.occurredOn));
-  const byMonth = groupBy(payments, input.expenses, (p) => monthOf(p.receivedOn), (e) => monthOf(e.occurredOn));
+  const byMonth = groupBy(payments, spend, (p) => monthOf(p.receivedOn), (e) => monthOf(e.occurredOn));
   return {
     dataSince: earliest([...payments.map((p) => p.receivedOn), ...input.expenses.map((e) => e.occurredOn)]),
     buckets: bucketStarts(input.from, input.to, input.bucket).map((start) => {

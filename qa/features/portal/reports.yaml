@@ -168,3 +168,15 @@ features:
       - Open Reports on Nour Studio
     expect:
       - The income card shows Invoice income, Not for invoice and All income in shekels, and All income is their sum
+  - id: credit-note-lowers-spend
+    title: A supplier credit applied to a paid expense lowers spend in the credit note's month, under the expense's category; the expense's month stays as it was
+    tier: secondary
+    tickets: [MUT-1810]
+    paths:
+      - server/src/summaries/spend-credits.ts
+    steps:
+      - Spend ₪1,000 on Food last month, then apply a ₪200 supplier credit to it dated this month
+      - Open Reports on this month, then step to the previous month
+    expect:
+      - This month Spent shows −₪200 and Where it went lists Food at −₪200
+      - Last month Spent still shows ₪1,000

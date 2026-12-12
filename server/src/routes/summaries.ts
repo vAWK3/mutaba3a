@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
+import { spendCreditsBetween, withSpendCredits } from '../summaries/spend-credits.js';
 import { invoiceSplitOf, serializeInvoiceSplit } from '../income/invoice-split.js';
 import { lazyPostingOf, requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { crossRates, type CachedFxRates, type FxRate } from '../fx-rates.js';
@@ -251,7 +252,7 @@ export function summaryRoutes(store: LedgerStore, fxRates: CachedFxRates | null 
       tags: ['Summaries'],
       summary: 'Received and spent per day or month over a range, per currency, with a 12-month history and days to get paid (portal Reports)',
       description:
-        'MUT-175. Received = POSTED payments by receivedOn; spent = expenses by occurredOn. One block per currency — never summed across currencies. The read window runs from `from` (or the first of the 12 calendar months ending with `to`’s month, if earlier) through the last day of `to`’s month, so `history` holds whole months and `dataSince` comes from the same rows; the period figures and buckets cover `from`–`to` only. `daysToPaid` is over Owed entries paid in full, measured to their last payment read in the window; null below 3.',
+        'MUT-175. Received = POSTED payments by receivedOn; spent = expenses by occurredOn. One block per currency — never summed across currencies. The read window runs from `from` (or the first of the 12 calendar months ending with `to`’s month, if earlier) through the last day of `to`’s month, so `history` holds whole months and `dataSince` comes from the same rows; the period figures and buckets cover `from`–`to` only. `daysToPaid` is over Owed entries paid in full, measured to their last payment read in the window; null below 3. MUT-1810 (since 1.402.0-mut1810): a supplier credit applied to an expense comes off spent on the credit note\'s date, under the expense\'s category; a month or category can read negative.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('summaries:read'), requireScope('expenses:read')] as const,
       request: { query: ActivitySummaryQuerySchema },
@@ -263,10 +264,10 @@ export function summaryRoutes(store: LedgerStore, fxRates: CachedFxRates | null 
       const today = todayFor(organization, c.get('now')());
       const { from, to } = reportRange(q, today);
       const bucket = q.bucket;
-      const { payments, expenses, refunds, earlierData } = await readActivityWindow(store, organization.id, from, to);
+      const { payments, expenses, refunds, expenseCredits, earlierData } = await readActivityWindow(store, organization.id, from, to);
       const allocations = await store.payments.listAllocationsFor(organization.id, payments.map((p) => p.id));
       const receivables = await store.receivables.getByIds(organization.id, [...new Set(allocations.map((a) => a.receivableId))]);
-      const summary = summarizeActivity({ payments, expenses, allocations, receivables, refunds, from, to, bucket });
+      const summary = summarizeActivity({ payments, expenses, expenseCredits, allocations, receivables, refunds, from, to, bucket });
       // MUT-660: invoicing profiles only; every other profile's answer is unchanged.
       const split = await invoiceSplitOf(store, organization, payments, refunds, { from, to }, c.get('invoicingForAll'), c.get('malafatFirmIssuing'));
       return c.json({ from, to, bucket, asOf: today, earlierData, ...summary, ...(split ? { invoiceSplit: serializeInvoiceSplit(split) } : {}) }, 200);
@@ -376,7 +377,7 @@ export function summaryRoutes(store: LedgerStore, fxRates: CachedFxRates | null 
 }
 
 /** MUT-1456: a project's approved expenses, every page (the expenses list keeps its own cursor). */
-async function projectExpenses(store: LedgerStore, organizationId: string, projectId: string): Promise<ExpenseRecord[]> {
+async function projectExpenses(store: LedgerStore, organizationId: string, projectId: string): Promise<Array<Pick<ExpenseRecord, 'currency' | 'amountMinor'>>> {
   const rows: ExpenseRecord[] = [];
   let cursor: ExpenseCursor | null = null;
   do {
@@ -384,7 +385,8 @@ async function projectExpenses(store: LedgerStore, organizationId: string, proje
     rows.push(...page.items);
     cursor = page.nextCursor;
   } while (cursor);
-  return rows;
+  // MUT-1810: supplier credits on the project's expenses come off its spend (the figures only sum amounts by currency).
+  return withSpendCredits(rows, await spendCreditsBetween(store, organizationId, null, '9999-12-31'), { projectId });
 }
 
 /** A duration for a log line: milliseconds to the tenth. */

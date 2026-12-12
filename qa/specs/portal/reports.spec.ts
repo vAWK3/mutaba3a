@@ -459,3 +459,27 @@ test('On an invoicing profile Reports splits income into Invoice income and Not 
     await expect(card.getByRole('definition')).toHaveText(['₪1,000.00', '₪250.00', '₪1,250.00']);
   });
 });
+
+test('A supplier credit on a paid expense lowers spend in the credit note\'s month; the expense\'s month is unchanged', { tag: '@portal.reports.credit-note-lowers-spend' }, async ({ page, step }) => {
+  // MUT-1810: the API nets the credit into spend on the credit note's date (server/src/summaries/spend-credits.ts), so the
+  // activity answer carries it as −200 in Food this month. The fake answers the same way from a negative row there; the
+  // apply itself is MUT-1809's flow (credit-note-apply), and undo is proven by routes-supplier-credits.test.ts.
+  const api = world({ reports: { [OFFICE_A]: { payments: [payment(1, { customerId: client.id, amount: '1500.00', receivedOn: on(-1, 2) })], expenses: [expense(1, { amount: '1000.00', categoryId: food.id, occurredOn: on(-1, 10) }), expense(2, { amount: '-200.00', categoryId: food.id, occurredOn: on(0, 1) })] } } });
+  const whereItWent = page.locator('.hp-report-lists .hp-report-section').first();
+
+  await step('Spend ₪1,000 on Food last month, then apply a ₪200 supplier credit to it dated this month', async () => {
+    await openReports(page, api);
+  });
+
+  await step('This month Spent shows −₪200 and Where it went lists Food at −₪200', async () => {
+    await expect(hero(page).locator('.hp-report-pair .sr-only').first()).toHaveText(/[-−]\s*₪\s*200|₪\s*[-−]\s*200/);
+    await expect(whereItWent).toContainText('Food');
+    await expect(whereItWent).toContainText(/200/);
+  });
+
+  await step('Step to the previous month: Spent still shows ₪1,000', async () => {
+    await page.getByRole('button', { name: 'Previous month' }).click();
+    await expect(page).toHaveURL(new RegExp(`at=${month(-1)}-01`));
+    await expect(hero(page).locator('.hp-report-pair .sr-only').first()).toHaveText('₪1,000');
+  });
+});

@@ -1,3 +1,11 @@
+## 2026-12-12 — Spend nets supplier credits applied to paid expenses (MUT-1810, epic MUT-1402)
+- Why: Basel's decision (Q1 = A): a credit note applied to a paid expense lowers spend by the credit on the credit note's date; earlier months stay as they were. API 1.402.0-mut1810 (descriptions only; spent can read negative). ADR-529 §4.
+- `summaries/spend-credits.ts`: the one source (`supplierCredits.expenseCreditsBetween`: live applications on live, APPROVED expenses) turned into negative spend rows on `appliedOn` under the expense's category, client, project and vendor. `summarizeExpenses` counts them in totals, never in counts (`countOf`).
+- Wired into every spend reader: `/v1/summaries/activity` and the Glance (`readActivityWindow`, `summarizeActivity` `expenseCredits`), `/v1/summaries/expenses` (narrowed by client/project too), the share link's summary, project figures, and the period pack (a negative C-n row on the Expenses sheet, note «Supplier credit note», Summary gross net of it; count and VAT unchanged, VAT is MUT-1811). Bill credits change nothing. Closed months: MUT-1800's PERIOD_CLOSED on expense apply/undo.
+- Not wired: legacy expense-group totals (`store.expenses.totalsByCurrency`) and the records file (no credits locally).
+- Copy: `SUPPLIER_CREDIT_NOTE` ar «إشعار دائن من المورّد», he «חשבונית זיכוי מספק» are drafts (docs/i18n/arabic-copy.md).
+- Tests: `summaries/__tests__/spend-credits.test.ts`, `period-pack/__tests__/report-supplier-credits.test.ts`, `routes-supplier-credits.test.ts` (MUT-1810 block: activity and expense summary by month, undo, bill credit, closed month). QA: `portal.reports.credit-note-lowers-spend` (spec written, not recorded).
+
 ## 2026-12-12 — Supplier credits set against bills and expenses (MUT-1800, epic MUT-1402)
 - Why: a supplier's credit note lowers what is owed, but nothing linked it to the bill it corrects. API 1.401.0-mut1800, ADR-529. Dark behind `SUPPLIER_CREDITS` (off).
 - Migration `20261212130000_mut1800_supplier_credits`: `supplier_credits`, `supplier_credit_applications` (exactly one target, append-only), `bills.creditedMinor` (default 0), `expense_receipts.supplierCreditId` (unique). Bills CHECKs now use paid + credited; the receipt filing CHECK accepts a credit's document.

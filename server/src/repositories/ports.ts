@@ -9105,7 +9105,7 @@ export interface SupplierCreditRepository {
   /** What is left on the vendor's OPEN credits, per currency (sorted by code); empty when none. */
   leftForVendor(organizationId: string, vendorId: string): Promise<Array<{ currency: string; amountMinor: bigint }>>;
   candidates(organizationId: string, query: { currency: string; vendorId: string | null; vendor: string | null; from: IsoDate; to: IsoDate }): Promise<SupplierCreditCandidates>;
-  /** MUT-1810: live applications on live expenses whose `appliedOn` falls in [from, to], oldest first. */
+  /** MUT-1810: live applications on live, counted (APPROVED) expenses whose `appliedOn` falls in [from, to], oldest first. */
   expenseCreditsBetween(organizationId: string, from: IsoDate, to: IsoDate): Promise<ExpenseCreditInRange[]>;
 }
 

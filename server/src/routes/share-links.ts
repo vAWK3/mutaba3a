@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
+import { spendCreditsBetween, withSpendCredits } from '../summaries/spend-credits.js';
 import type { Context } from 'hono';
 import { isDownloadable } from '../attachments/rules.js';
 import { invoiceSplitOf, serializeInvoiceSplit } from '../income/invoice-split.js';
@@ -514,7 +515,9 @@ export function shareLinkRoutes(options: ShareLinkRouteOptions): OpenAPIHono<App
       const refunds = await store.refunds.list(organization.id, { ...(range.from ? { from: range.from } : {}), to: range.to });
       // MUT-660: the accountant's link shows the books split too (invoicing profiles only).
       const split = await invoiceSplitOf(store, organization, received, refunds, range, c.get('invoicingForAll'), c.get('malafatFirmIssuing'));
-      return c.json({ from: range.from, to: range.to, expenses: visitorExpenseSummary(summarizeExpenses(expenses), ctx), received: receivedByCurrency(received, refunds), ...(split ? { invoiceSplit: serializeInvoiceSplit(split) } : {}) }, 200);
+      // MUT-1810: supplier credits applied to expenses come off spend on the credit note's date.
+      const credits = await spendCreditsBetween(store, organization.id, range.from, range.to);
+      return c.json({ from: range.from, to: range.to, expenses: visitorExpenseSummary(summarizeExpenses(withSpendCredits(expenses, credits)), ctx), received: receivedByCurrency(received, refunds), ...(split ? { invoiceSplit: serializeInvoiceSplit(split) } : {}) }, 200);
     },
   );
 
