@@ -88,6 +88,14 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 - [x] 2026-11-28: Firebase › Cloud Messaging › MTB3A iOS: the Sandbox `.p8` as the Development APNs auth key, the Prod `.p8` as the Production one.
 - [ ] Later: move Malafat's Firebase to the Barmajiyat APNs keys, send a test push, then revoke the three Malafat keys.
 
+### After the release (run on Basel's word)
+
+- [ ] **MUT-1852 (epic MUT-466, analytics 2.136.0): the one-time mail to every earlier account.** After the release that turns `welcome_mail_enabled` on. No migration, no flag, nothing in the release. Approve the wording on the Review Desk first, then set `EARLIER_MAIL_APPROVED = true` in `server/src/email/templates/copy.ts` (until then `--apply` refuses). From `mini-crm/server/`, in a shell with `source ../scripts/prod-env.sh` and `DATABASE_URL` through `npm run db:proxy`, plus `SESSION_TOKEN_PEPPER`, `RESEND_API_KEY`, `MAIL_FROM_ADDRESS`, `MAIL_DAILY_CAP`, `PORTAL_ORIGIN`, `WEBSITE_ORIGIN` (and `STORE_LINK_IOS`, `STORE_LINK_ANDROID` for the badges):
+  1. `npm run mail:earlier-accounts` is the dry run: the count per audience (never signed in: a fresh setup link; signed in: the welcome and one feature) and per language, and who is left out (closing, waiting on an accountant's code, opted out, already welcomed). Nothing is sent or issued.
+  2. `npm run mail:earlier-accounts -- --apply --limit 5`, then check the five in Gmail and Apple Mail (the setup link opens /setup; the guide opens).
+  3. `npm run mail:earlier-accounts -- --apply`. Re-running is safe: nobody is mailed or given a link twice. At the day's `MAIL_DAILY_CAP` it stops and says how many are left; run it again the next day.
+  Delete this item and record the date on MUT-1852 when it has run.
+
 ### Then: release, and one switch stage per release
 
 - [x] 2026-11-29 (api-v0.23.0 + web-v0.6.0, then the switch stages): `make release server` and `make release web`, with every switch off.
