@@ -6797,7 +6797,7 @@ export const ReviewItemSchema = z
     arrivedAt: z.string().datetime(),
     opens: z.object({ kind: z.enum(['RECEIPT', 'INVOICE_COPY', 'STATEMENT', 'INBOX_ENTRY']), id: uuid }).openapi({ description: 'The existing review the client opens for the row.' }),
     documentKind: ReceiptDocumentKindSchema.nullable().openapi({ description: 'MUT-1421: what the reader or the person said a receipt is (null = not read: no kind chip). Correct it with PATCH /v1/receipts/{id}.' }),
-    creditLeft: z.object({ amountMinor: z.string(), currency: z.string() }).nullable().optional().openapi({ description: 'MUT-1826: a credit note applied in part stays here with what is left on its credit (minor units of `currency`); absent for every other row. Since 1.406.0-mut1826.' }),
+    creditLeft: z.object({ amountMinor: z.string(), currency: z.string() }).nullable().optional().openapi({ description: 'MUT-1826: a credit note applied in part stays here with what is left on its credit (minor units of `currency`); absent for every other row. Since 1.407.0-mut1826.' }),
     version: z.number().int().positive().openapi({ description: 'The record\'s version, the If-Match of route and confirm.' }),
   })
   .openapi('ReviewItem');
@@ -8836,7 +8836,7 @@ export const SupplierCreditSuggestionsSchema = z
       referencedNumber: z.string().nullable(),
     }).openapi({ description: 'What the suggestions were made for: the credit\'s own fields, or the credit note\'s reading overlaid with what the query sent' }),
     creditId: uuid.nullable().openapi({ description: 'The credit this receipt already made, if any. Then `read` is that credit\'s own facts with `amount` what is left of it (MUT-1826), and the next application goes to POST /v1/supplier-credits/{creditId}/applications.' }),
-    creditVersion: z.number().int().positive().nullable().openapi({ description: 'MUT-1826: that credit\'s version, the If-Match of its next application; null without a credit. Since 1.406.0-mut1826.' }),
+    creditVersion: z.number().int().positive().nullable().openapi({ description: 'MUT-1826: that credit\'s version, the If-Match of its next application; null without a credit. Since 1.407.0-mut1826.' }),
     suggestions: z.array(SupplierCreditSuggestionSchema).openapi({ description: 'Best first, at most 5; never applied without the person' }),
   })
   .openapi('SupplierCreditSuggestions');

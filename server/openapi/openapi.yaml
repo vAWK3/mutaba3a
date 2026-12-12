@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.406.0-mut1792
+  version: 1.407.0-mut1826
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -20267,7 +20267,7 @@ components:
           required:
             - amountMinor
             - currency
-          description: "MUT-1826: a credit note applied in part stays here with what is left on its credit (minor units of `currency`); absent for every other row. Since 1.406.0-mut1826."
+          description: "MUT-1826: a credit note applied in part stays here with what is left on its credit (minor units of `currency`); absent for every other row. Since 1.407.0-mut1826."
         version:
           type: integer
           minimum: 0
@@ -25464,7 +25464,7 @@ components:
           nullable: true
           minimum: 0
           exclusiveMinimum: true
-          description: "MUT-1826: that credit's version, the If-Match of its next application; null without a credit. Since 1.406.0-mut1826."
+          description: "MUT-1826: that credit's version, the If-Match of its next application; null without a credit. Since 1.407.0-mut1826."
         suggestions:
           type: array
           items:

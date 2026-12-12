@@ -65264,7 +65264,7 @@ export interface components {
                 id: string;
             };
             documentKind: components["schemas"]["ReceiptDocumentKind"] & unknown;
-            /** @description MUT-1826: a credit note applied in part stays here with what is left on its credit (minor units of `currency`); absent for every other row. Since 1.406.0-mut1826. */
+            /** @description MUT-1826: a credit note applied in part stays here with what is left on its credit (minor units of `currency`); absent for every other row. Since 1.407.0-mut1826. */
             creditLeft?: {
                 amountMinor: string;
                 currency: string;
@@ -67302,7 +67302,7 @@ export interface components {
              * @description The credit this receipt already made, if any. Then `read` is that credit's own facts with `amount` what is left of it (MUT-1826), and the next application goes to POST /v1/supplier-credits/{creditId}/applications.
              */
             creditId: string | null;
-            /** @description MUT-1826: that credit's version, the If-Match of its next application; null without a credit. Since 1.406.0-mut1826. */
+            /** @description MUT-1826: that credit's version, the If-Match of its next application; null without a credit. Since 1.407.0-mut1826. */
             creditVersion: number | null;
             /** @description Best first, at most 5; never applied without the person */
             suggestions: components["schemas"]["SupplierCreditSuggestion"][];
