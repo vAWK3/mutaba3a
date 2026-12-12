@@ -115,3 +115,15 @@ features:
       - The clean vendor Adobe shows under the bank text with a Check mark, the category and the linked entry each carry a Check mark
       - Changing the category takes its Check off and leaves the vendor's
       - Without AI the review has no vendor line and no Check marks
+  - id: receipt-link
+    title: A statement row links to a To-review receipt, shown as "Receipt · date"; Confirm sends the receipt link (MUT-1831)
+    tier: secondary
+    tickets: [MUT-1831]
+    steps:
+      - Open a statement whose PAPER SHOP row matches an expense and a To-review receipt
+      - Open the Entry list on the PAPER SHOP row and pick the receipt
+      - Confirm the statement
+    expect:
+      - The Entry list shows the receipt as "Receipt · 1 Nov 2026" beside the expense
+      - Picking it saves the row with a receipt link
+      - Confirm goes through and the summary counts the row as linked

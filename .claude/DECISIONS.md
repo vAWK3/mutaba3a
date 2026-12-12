@@ -10117,3 +10117,15 @@ Renumber at merge if another branch took 537.
 **Alternatives rejected:** a new row status (every client's enum); crediting the amount (it would cut billed income and VAT); a separate table (every Owed reader would join it).
 
 **Consequences:** API 1.413.0-mut1662, migration `20261212200000_mut1662_receivable_write_off` (additive), analytics 2.133.0. Not built: the Books check rule, the accountant-desk flag, the phone.
+
+## ADR-538: A statement row may link to a To-review receipt: Confirm approves it as the row's expense, Undo puts it back (MUT-1831, epic MUT-1369; builds on ADR-504, ADR-536), 2026-12-12
+Renumber at merge if another branch took 538.
+1. **Link kinds.** A row's link is an expense already there or a To-review receipt (`link.kind` `expense | receipt` on the suggestion, the match, the choice and `linkTo`).
+2. **Rules.** The same-purchase matcher (same currency and amount, within 3 days) also reads the profile's To-review receipts as read (total, currency, date; never a credit note). An expense wins over a receipt; a receipt is suggested for one row only.
+3. **AI.** Receipts join ADR-536's wider candidates; a pick applies only from that row's own candidates and only while no other row has the receipt.
+4. **Confirm.** The receipt becomes the row's expense in Confirm's transaction: its date, vendor and live AI category, the bank's amount and currency, the statement's account; the receipt is filed on it, approved, with `statementConfirmId`. A receipt no longer To review refuses the whole Confirm (`LINK_TARGET_NOT_FOUND`). It counts as `linked` (and `linkedReceipts`), and as an expense for the closed-month check.
+5. **Undo.** Allowed while that receipt is live and still on the expense and no other receipt was added; the receipt goes back To review, unapproved (its `approved` cleared: no person approved it).
+
+**Alternatives rejected:** approving the receipt with the person's To-review defaults first and then linking (two writes, two transactions, and Undo could not tell); taking the bank's date (the receipt's is the purchase date); a separate `receipt` entry kind in the store (the expense insert, the closed-month check and the audit row are the expense's).
+
+**Consequences:** API 1.414.0-mut1831; migration `20261212210000_mut1831_receipt_statement_confirm` (additive); analytics 2.134.0 (`statement_confirmed.linked_receipts`); portal and phone show "Receipt · date".
