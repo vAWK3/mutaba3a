@@ -275,6 +275,11 @@ function ReviewForm({ profile, receipt, pair = null, onUnpaid }: { profile: Host
   }, [prefill, late, current, categoryFilled, t]);
 
 
+  // MUT-1792 (AC5): a read that found no date leaves the form's day at today; say so, until the person sets it.
+  const { dirtyFields, touchedFields } = useFormState({ control: form.control, name: 'occurredAt' });
+  const dateUnread = receipt.reading === 'done' && !receipt.suggested?.date && !dirtyFields.occurredAt && !touchedFields.occurredAt;
+  const unreadHints = dateUnread ? { date: t('hosted.receipts.review.dateNotRead') } : undefined;
+
   const reviewPath = (id: string) => `/p/${profile.id}/expenses/receipts/${id}`;
 
   const goNext = (next: string | null) => void navigate({ to: next ? reviewPath(next) : `/p/${profile.id}/expenses/receipts` });
@@ -377,6 +382,7 @@ function ReviewForm({ profile, receipt, pair = null, onUnpaid }: { profile: Host
             readOnly={!writable}
             idPrefix="hosted-receipt"
             hints={hints}
+            unreadHints={unreadHints}
             firm={profile.business}
             allocationNumberNeeded={receipt.allocationNumberExpected === true}
             prefillDefaults

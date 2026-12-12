@@ -1861,6 +1861,7 @@
         "filedTitle": "إيصال مُدرج",
         "fromReceipt": "من الإيصال",
         "fromReceiptUnsure": "من الإيصال — تحقّق منه",
+        "dateNotRead": "لم يُقرأ التاريخ",
         "receiptSays": "يقول الإيصال {currency} {amount}. اختر عملته.",
         "receiptSaysCurrency": "يقول الإيصال {currency}. اختر عملته.",
         "pickCurrency": "اختر عملة هذا الإيصال",
