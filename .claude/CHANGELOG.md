@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-12 — Typed vendor search sees every vendor (MUT-869, epic MUT-1027, ADR-525 §8)
+- Why: a near-miss spelling of a vendor not among the 50 most recently used was never suggested (TD-225).
+- `vendors.search` (Prisma and memory) scores up to `VENDOR_NAME_SCAN_CAP` = 5,000 of the profile's names, most recently used vendor first, plus the prefix/contains reads; only vendors that score are loaded. No `pg_trgm`, no migration. `RECENT_VENDORS_SCORED` removed; `VENDOR_PREFILTER_ROWS` moved to `vendors/keys.ts`. The port takes an optional `{ nameScanCap }` for tests.
+- Tests: `store-contract-vendors.ts` (100-vendor near-miss, ordering with many vendors, Arabic near-miss, injected cap), `store-prisma-vendors.test.ts` (3,000 vendors, p95 logged and asserted under 200 ms). ADR-183 amended.
+
 ## 2026-12-12 — Portal: income and customers writable in a client's book, office mark on the owner's lists (MUT-1777)
 - Why: epic MUT-1368 (ADR-512), extends MUT-1728. Wireframe A (`mut-1368/wireframes.html`, `ux.md`).
 - Client book (`ClientBookPage`): «Record income» opens the normal income drawers (`IncomeDrawerHost`, `officeView`) on the client's profile through a synthetic `HostedProfile` (`clientBookProfile.ts`, access follows `canWrite`); a received row opens the payment drawer (redate, reverse) with the «Added by / Edited by» line (`OfficeWriterLine`); a Customers view (`?view=customers`, `ClientBookCustomers`, `EditCustomerDrawer`, `AddClientDrawer.onCreated`) adds and edits the client's customers (If-Match). Saved rows use the existing `row-flash`. No new analytics event.

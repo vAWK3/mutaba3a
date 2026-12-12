@@ -5041,7 +5041,7 @@ pass and a red team) found that billing could fail open. Accepted fixes:
 
 **Consequences:**
 - Typos and one-off spellings become vendors and linger in suggestions until a vendor page with merge and delete exists (TD-224).
-- The typeahead reads at most 250 name rows per keystroke; profiles with huge vendor lists get prefix/contains hits but fuzzy only among the recent 50 (TD-225).
+- The typeahead reads at most 250 name rows per keystroke; profiles with huge vendor lists get prefix/contains hits but fuzzy only among the recent 50 (TD-225). Amended by MUT-869 / ADR-525 §8 (2026-12-12): fuzzy now scores up to 5,000 of the profile's names (most recently used first), not the recent 50; TD-225 resolved.
 - API 1.62.0-mut254 (additive: `Expense.vendorId`, `vendorDetails`, `GET /v1/vendors`).
 
 ---

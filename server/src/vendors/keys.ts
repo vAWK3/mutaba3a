@@ -74,3 +74,12 @@ export function scoreVendorName(queryKey: string, nameKey: string): number {
   const similarity = 1 - levenshtein(queryKey, nameKey) / Math.max([...queryKey].length, [...nameKey].length);
   return similarity >= FUZZY_SUGGESTION_FLOOR ? Math.min(similarity, 0.79) : 0;
 }
+
+/** MUT-254: rows each typeahead prefilter reads (prefix, contains); scored in JS. */
+export const VENDOR_PREFILTER_ROWS = 200;
+
+/**
+ * MUT-869 (ADR-525 §8): how many of a profile's names (most recently used vendors first) a typed search scores for
+ * near-misses, in both stores. A profile over the cap keeps prefix and contains hits for the rest.
+ */
+export const VENDOR_NAME_SCAN_CAP = 5000;

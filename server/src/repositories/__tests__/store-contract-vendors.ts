@@ -172,15 +172,48 @@ export function describeLedgerStoreVendorsContract(name: string, makeStore: () =
       expect((await store.vendors.search(w.a.id, 'super', 1)).length).toBe(1);
     });
 
-    it('a near-miss is scored only among the 50 most recently used; a contains match always counts', async () => {
+    it('a near-miss of a vendor last used long ago is suggested among 100 vendors (MUT-869)', async () => {
       const store = await makeStore();
       const w = await world(store);
       const old = (await store.vendors.resolve({ organizationId: w.a.id, name: 'Carrefour' }, at(1)))!;
-      for (let i = 0; i < 50; i += 1) await store.vendors.resolve({ organizationId: w.a.id, name: `Shop ${i}` }, at(10 + i));
-      expect((await store.vendors.search(w.a.id, 'carefour', 10)).map((h) => h.vendor.id)).not.toContain(old.id);
+      for (let i = 0; i < 99; i += 1) await store.vendors.resolve({ organizationId: w.a.id, name: `Shop ${i}` }, at(10 + i));
+      expect((await store.vendors.search(w.a.id, 'carefour', 10)).map((h) => h.vendor.id)).toEqual([old.id]);
       expect((await store.vendors.search(w.a.id, 'arref', 10)).map((h) => h.vendor.id)).toEqual([old.id]);
+    });
+
+    it('prefix and contains still outrank a fuzzy hit, exact first, with many vendors around', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const fuzzy = (await store.vendors.resolve({ organizationId: w.a.id, name: 'Supar' }, at(1)))!;
+      const contains = (await store.vendors.resolve({ organizationId: w.a.id, name: 'Mega Super Mart' }, at(2)))!;
+      const prefix = (await store.vendors.resolve({ organizationId: w.a.id, name: 'Super Deal' }, at(3)))!;
+      const exact = (await store.vendors.resolve({ organizationId: w.a.id, name: 'Super' }, at(4)))!;
+      for (let i = 0; i < 60; i += 1) await store.vendors.resolve({ organizationId: w.a.id, name: `Other ${i}` }, at(10 + i));
+      const hits = await store.vendors.search(w.a.id, 'super', 10);
+      expect(hits.map((h) => h.vendor.id)).toEqual([exact.id, prefix.id, contains.id, fuzzy.id]);
+    });
+
+    it('an Arabic near-miss (ة/ه, ى/ي, tashkeel) of an old vendor still matches', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const old = (await store.vendors.resolve({ organizationId: w.a.id, name: 'صيدلية الشفاء' }, at(1)))!;
+      for (let i = 0; i < 60; i += 1) await store.vendors.resolve({ organizationId: w.a.id, name: `متجر ${i}` }, at(10 + i));
+      for (const typed of ['صيدليه الشفاء', 'صيدلِيّة الشفاء', 'صيدلية الشفى']) {
+        expect((await store.vendors.search(w.a.id, typed, 10)).map((h) => h.vendor.id)).toContain(old.id);
+      }
+    });
+
+    it('past the name cap a profile keeps prefix and contains hits, not fuzzy ones', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const old = (await store.vendors.resolve({ organizationId: w.a.id, name: 'Carrefour' }, at(1)))!;
+      for (let i = 0; i < 19; i += 1) await store.vendors.resolve({ organizationId: w.a.id, name: `Shop ${i}` }, at(10 + i));
+      const cap = { nameScanCap: 10 };
+      expect((await store.vendors.search(w.a.id, 'carefour', 10, cap)).map((h) => h.vendor.id)).not.toContain(old.id);
+      expect((await store.vendors.search(w.a.id, 'arref', 10, cap)).map((h) => h.vendor.id)).toEqual([old.id]);
+      expect((await store.vendors.search(w.a.id, 'carefour', 10)).map((h) => h.vendor.id)).toEqual([old.id]);
       await store.vendors.touch(w.a.id, old.id, { categoryId: null }, at(100));
-      expect((await store.vendors.search(w.a.id, 'carefour', 10)).map((h) => h.vendor.id)).toContain(old.id);
+      expect((await store.vendors.search(w.a.id, 'carefour', 10, cap)).map((h) => h.vendor.id)).toContain(old.id);
     });
 
     it('an empty query lists the most recently used vendors first', async () => {

@@ -361,7 +361,7 @@ import { isGroupMember } from '../expenses/groups.js';
 import { CAPTURE_UNDO_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, STATEMENT_CAPTURE_SOURCE, READY_RECEIPT, pickFirstReceipts, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, holdsPrintedOnlyDetails, transferFieldsOf, definedTransferFields, VAT_ASKS_PER_PERIOD, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
 import type { ApproveIncomeInvoicesInput, ApproveIncomeInvoicesResult, ExternalEntryKind, InboxApprovalItem, InboxApprovalMade, InboxApprovalRefusal, InboxPaymentFields, IncomeInvoiceApprovalRepository, IncomeInvoiceOutcome } from './ports.js';
 import { isFeature } from '../features.js';
-import { isAutomaticOtherCategory, registrationKey, scoreVendorName, vendorNameKey } from '../vendors/keys.js';
+import { isAutomaticOtherCategory, registrationKey, scoreVendorName, vendorNameKey, VENDOR_NAME_SCAN_CAP } from '../vendors/keys.js';
 import { todayIn, type IsoDate } from '../dates.js';
 import { createdAtCursorOf, isBeforeCursor, isBeforeMoneyDateCursor, mergeByMoneyDate, mergeNewestFirst, moneyDateCursorOf, moneyDateKeyOf, moneyDateOf } from '../entries/merge.js';
 import { allocationStateOf } from '../payments/allocation-state.js';
@@ -6676,7 +6676,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const v = this.vendorMap.get(id);
       return v && v.organizationId === organizationId ? { ...v } : null;
     },
-    search: async (organizationId, query, limit) => {
+    search: async (organizationId, query, limit, options) => {
       const queryKey = vendorNameKey(query);
       const own = [...this.vendorMap.values()].filter((v) => v.organizationId === organizationId);
       if (!queryKey) {
@@ -6685,16 +6685,18 @@ export class MemoryLedgerStore implements LedgerStore {
           .slice(0, limit)
           .map((v): VendorSuggestion => ({ vendor: { ...v }, matchedName: v.canonicalName, score: 1, exact: false }));
       }
-      // The Prisma store's one path (A16): names containing the query, plus every name of the 50 most recently used
-      // vendors, so a near-miss is suggested in exactly the same cases here and in Postgres.
-      const recent = new Set(
-        own
-          .sort((a, b) => b.lastUsedAt.getTime() - a.lastUsedAt.getTime() || a.id.localeCompare(b.id))
-          .slice(0, RECENT_VENDORS_SCORED)
-          .map((v) => v.id),
+      // The Prisma store's one path: names containing the query, plus the first `cap` names of the profile, most
+      // recently used vendor first (MUT-869), so a near-miss is suggested in exactly the same cases here and in Postgres.
+      const lastUsed = new Map(own.map((v) => [v.id, v.lastUsedAt.getTime()]));
+      const scanned = new Set(
+        [...this.vendorNames.values()]
+          .filter((n) => n.organizationId === organizationId)
+          .sort((a, b) => (lastUsed.get(b.vendorId) ?? 0) - (lastUsed.get(a.vendorId) ?? 0) || a.vendorId.localeCompare(b.vendorId) || a.id.localeCompare(b.id))
+          .slice(0, options?.nameScanCap ?? VENDOR_NAME_SCAN_CAP)
+          .map((n) => n.id),
       );
       return bestVendorSuggestions(
-        [...this.vendorNames.values()].filter((n) => n.organizationId === organizationId && (n.nameKey.includes(queryKey) || recent.has(n.vendorId))),
+        [...this.vendorNames.values()].filter((n) => n.organizationId === organizationId && (n.nameKey.includes(queryKey) || scanned.has(n.id))),
         (id) => this.vendorMap.get(id),
         queryKey,
         limit,
@@ -9226,9 +9228,6 @@ function pageOfMap<T>(map: Map<string, T>, matches: (key: string, row: T) => boo
  * MUT-254: the typeahead's ranking, shared by both stores. Scores each candidate name against the query key
  * (vendors/keys.ts scoreVendorName), keeps the best name per vendor, and orders by score, then most recently used.
  */
-/** How many of the most recently used vendors a typeahead also scores for near-misses (both stores, A16). */
-export const RECENT_VENDORS_SCORED = 50;
-
 export function bestVendorSuggestions(names: readonly VendorNameRecord[], vendorOf: (id: string) => VendorRecord | undefined, queryKey: string, limit: number): VendorSuggestion[] {
   const best = new Map<string, VendorSuggestion>();
   for (const n of names) {

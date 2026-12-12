@@ -49,8 +49,8 @@ import { parseScopes } from '../auth/scopes.js';
 import { categoryNameKey } from '../expenses/names.js';
 import { withoutReceiptSummariesOf } from '../expenses/without-receipt.js';
 import { presetKeyForName, presetNameKeys } from '../expenses/presets.js';
-import { isAutomaticOtherCategory, registrationKey, vendorNameKey } from '../vendors/keys.js';
-import { bestVendorSuggestions, RECENT_VENDORS_SCORED } from './memory.js';
+import { isAutomaticOtherCategory, registrationKey, scoreVendorName, vendorNameKey, VENDOR_NAME_SCAN_CAP, VENDOR_PREFILTER_ROWS } from '../vendors/keys.js';
+import { bestVendorSuggestions } from './memory.js';
 import { SENTRY_RULES } from '../observability/sentry-rules.js';
 import { ForeignKeyViolation, InsufficientCapacity, LockConflict, StateConflict, UniqueViolation } from './memory.js';
 import { resolveClaim } from './idempotency-claim.js';
@@ -5868,31 +5868,28 @@ export class PrismaLedgerStore implements LedgerStore {
       const row = await this.prisma.vendor.findFirst({ where: { id, organizationId } });
       return row ? toVendor(row) : null;
     },
-    search: async (organizationId, query, limit) => {
+    search: async (organizationId, query, limit, options) => {
       const queryKey = vendorNameKey(query);
       if (!queryKey) {
         const recent = await this.prisma.vendor.findMany({ where: { organizationId }, orderBy: [{ lastUsedAt: 'desc' }, { id: 'asc' }], take: limit });
         return recent.map((v) => ({ vendor: toVendor(v), matchedName: v.canonicalName, score: 1, exact: false }));
       }
-      // One path (A16): names whose key contains the query (a prefix is a contains), plus every name of the 50 most
-      // recently used vendors, so near-misses still get a fuzzy score. Scored in JS by the same ranking as memory.
-      // Prefixes are read on their own, so a prefix (score 1) is never crowded out of the contains page by others.
-      const [prefixed, matching, recent] = await Promise.all([
-        this.prisma.vendorName.findMany({ where: { organizationId, nameKey: { startsWith: queryKey } }, include: { vendor: true }, orderBy: [{ nameKey: 'asc' }, { id: 'asc' }], take: VENDOR_PREFILTER_ROWS }),
-        this.prisma.vendorName.findMany({ where: { organizationId, nameKey: { contains: queryKey } }, include: { vendor: true }, orderBy: [{ nameKey: 'asc' }, { id: 'asc' }], take: VENDOR_PREFILTER_ROWS }),
-        this.prisma.vendor.findMany({ where: { organizationId }, orderBy: [{ lastUsedAt: 'desc' }, { id: 'asc' }], take: RECENT_VENDORS_SCORED, include: { names: true } }),
+      // One path (A16, MUT-869): names whose key contains the query (a prefix is a contains), plus the profile's names
+      // (up to the scan cap, most recently used vendor first) so near-misses of any vendor get a fuzzy score. Scored in
+      // JS by the same ranking as memory; only the vendors that score are then loaded. Prefixes are read on their own,
+      // so a prefix (score 1) is never crowded out of the contains page by others.
+      const nameSelect = { id: true, organizationId: true, vendorId: true, name: true, nameKey: true, createdAt: true } as const;
+      const [prefixed, matching, scanned] = await Promise.all([
+        this.prisma.vendorName.findMany({ where: { organizationId, nameKey: { startsWith: queryKey } }, select: nameSelect, orderBy: [{ nameKey: 'asc' }, { id: 'asc' }], take: VENDOR_PREFILTER_ROWS }),
+        this.prisma.vendorName.findMany({ where: { organizationId, nameKey: { contains: queryKey } }, select: nameSelect, orderBy: [{ nameKey: 'asc' }, { id: 'asc' }], take: VENDOR_PREFILTER_ROWS }),
+        this.prisma.vendorName.findMany({ where: { organizationId }, select: nameSelect, orderBy: [{ vendor: { lastUsedAt: 'desc' } }, { vendorId: 'asc' }, { id: 'asc' }], take: options?.nameScanCap ?? VENDOR_NAME_SCAN_CAP }),
       ]);
-      const vendors = new Map<string, VendorRecord>();
-      const names: VendorNameRecord[] = [];
-      for (const n of [...prefixed, ...matching]) {
-        vendors.set(n.vendorId, toVendor(n.vendor));
-        names.push(toVendorName(n));
-      }
-      for (const v of recent) {
-        vendors.set(v.id, toVendor(v));
-        for (const n of v.names) names.push(toVendorName(n));
-      }
-      return bestVendorSuggestions(names, (id) => vendors.get(id), queryKey, limit);
+      const names = new Map<string, VendorNameRecord>();
+      for (const n of [...prefixed, ...matching, ...scanned]) if (!names.has(n.id) && scoreVendorName(queryKey, n.nameKey) > 0) names.set(n.id, toVendorName(n));
+      if (names.size === 0) return [];
+      const rows = await this.prisma.vendor.findMany({ where: { organizationId, id: { in: [...new Set([...names.values()].map((n) => n.vendorId))] } } });
+      const vendors = new Map(rows.map((v) => [v.id, toVendor(v)]));
+      return bestVendorSuggestions([...names.values()], (id) => vendors.get(id), queryKey, limit);
     },
     findByRegistration: async (organizationId, registrationNo) => {
       const regKey = registrationKey(registrationNo);
@@ -8189,9 +8186,6 @@ export function toExpenseReceipt(row: Prisma.ExpenseReceiptGetPayload<object>): 
 function toExpenseReceiptOrNull(row: Prisma.ExpenseReceiptGetPayload<object> | null): ExpenseReceiptRecord | null {
   return row ? toExpenseReceipt(row) : null;
 }
-
-/** MUT-254: rows each typeahead prefilter reads (prefix, contains); scored in JS (TD-225). */
-const VENDOR_PREFILTER_ROWS = 200;
 
 /** MUT-254: the stored `registrationKey` is an index column, not part of the record. */
 function toVendor(row: Prisma.VendorGetPayload<object>): VendorRecord {
