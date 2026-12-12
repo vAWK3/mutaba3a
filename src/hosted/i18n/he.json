@@ -740,7 +740,7 @@
         "vendorPlaceholder": "שם העסק או הספק",
         "vendorNew": "ספק חדש",
         "vendorAlias": "תואם ל-“{name}”",
-        "vendorChips": "הצעות ספק",
+        "vendorChips": "הצעות",
         "vendorChip": "{name}",
         "vendorChipAmount": "{name}, {amount}",
         "client": "לקוח",

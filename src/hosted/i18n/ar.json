@@ -755,7 +755,7 @@
         "vendorPlaceholder": "اسم الجهة أو المورّد",
         "vendorNew": "مورّد جديد",
         "vendorAlias": "يطابق «{name}»",
-        "vendorChips": "اقتراحات المورّد",
+        "vendorChips": "اقتراحات",
         "vendorChip": "{name}",
         "vendorChipAmount": "{name}، {amount}",
         "client": "الزبون",

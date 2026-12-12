@@ -630,7 +630,7 @@ test('The Record expense drawer offers vendor chips with usual amounts: a click 
     ],
   });
   const drawer = page.getByRole('dialog', { name: 'Record expense' });
-  const chips = drawer.getByRole('group', { name: 'Vendor suggestions' });
+  const chips = drawer.getByRole('group', { name: 'Suggestions' });
   const aroma = chips.getByRole('button', { name: /^Aroma/ });
 
   await step('Open Record expense with three saved vendors', async () => {

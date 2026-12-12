@@ -80,7 +80,7 @@ describe('ExpenseDrawer vendor chips (MUT-1031)', () => {
     renderDrawer();
     const first = await chip(/^Aroma/);
     expect(first).toHaveAccessibleName(/Aroma, .*18\.00/);
-    expect(screen.getAllByRole('group', { name: 'Vendor suggestions' })).toHaveLength(1);
+    expect(screen.getAllByRole('group', { name: 'Suggestions' })).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: /^(Aroma|Pango|Bezeq)/ }).map((b) => b.textContent?.slice(0, 5))).toEqual(['Aroma', 'Pango', 'Bezeq']);
     const chipsCall = vendorCalls.find((u) => u.searchParams.get('limit') === '3');
     expect(chipsCall?.searchParams.get('on')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
@@ -133,7 +133,7 @@ describe('ExpenseDrawer vendor chips (MUT-1031)', () => {
     const { onClose } = renderDrawer();
     await chip(/^Aroma/);
     await user.type(vendorInput(), 'Kiosk');
-    expect(screen.queryByRole('group', { name: 'Vendor suggestions' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Suggestions' })).not.toBeInTheDocument();
     await user.type(amount(), '5');
     await user.selectOptions(categorySelect(), 'cat-2');
     await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -146,7 +146,7 @@ describe('ExpenseDrawer vendor chips (MUT-1031)', () => {
     renderDrawer();
     await screen.findByLabelText('Vendor');
     await new Promise((resolve) => setTimeout(resolve, 1300));
-    expect(screen.queryByRole('group', { name: 'Vendor suggestions' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Suggestions' })).not.toBeInTheDocument();
     expect(trackPortal).not.toHaveBeenCalledWith('suggestion_shown', expect.anything());
   });
 
@@ -155,7 +155,7 @@ describe('ExpenseDrawer vendor chips (MUT-1031)', () => {
     renderDrawer();
     await screen.findByLabelText('Vendor');
     await new Promise((resolve) => setTimeout(resolve, 200));
-    expect(screen.queryByRole('group', { name: 'Vendor suggestions' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Suggestions' })).not.toBeInTheDocument();
   });
 
   it('offers the vendor category as one chip under Category when a known vendor is typed without one', async () => {

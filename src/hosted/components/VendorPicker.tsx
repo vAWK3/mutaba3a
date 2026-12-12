@@ -48,7 +48,7 @@ export function VendorPicker({ profileId, value, onChange, onPick, context, cate
   const current = data?.q === value.trim();
 
   const categoryLine = (s: VendorSuggestion) => {
-    const name = context && s.suggestedCategoryId ? categories?.find((c) => c.id === s.suggestedCategoryId)?.name : undefined;
+    const name = context && !value.trim() && s.suggestedCategoryId ? categories?.find((c) => c.id === s.suggestedCategoryId)?.name : undefined;
     return name ? { secondary: name } : {};
   };
 
