@@ -228,3 +228,22 @@ test('The statements archive: a table with no Status column, a mark only when so
     expect(api.calls('DELETE', new RegExp(`/reads/${ARCHIVED_ID}$`))).toHaveLength(1);
   });
 });
+
+test('A statement the AI read shows its vendor, and a Check mark on each value it chose, until the person changes it', { tag: '@portal.statements.ai-suggestions' }, async ({ page, step }) => {
+  const api = new StatementsApi({ ai: true });
+  const toAdd = () => page.getByRole('region', { name: 'To add' });
+
+  await step('Open the statement: the vendor shows under the bank text with Check, and so do the category and the linked entry', async () => {
+    await api.open(page, `${SPENT}/statements/${READ_ID}`);
+    await expect(page.getByTestId('statement-vendor')).toContainText('Adobe');
+    await expect(page.getByTestId('statement-vendor').getByText('Check')).toBeVisible();
+    await expect(toAdd().getByText('Check')).toHaveCount(2);
+    await expect(page.getByRole('region', { name: 'Already in your books' }).getByText('Check')).toHaveCount(1);
+  });
+
+  await step('Change the category: its Check goes, the vendor keeps its Check', async () => {
+    await toAdd().getByRole('combobox', { name: 'Category' }).selectOption({ label: 'Travel' });
+    await expect(toAdd().getByText('Check')).toHaveCount(1);
+    await expect(page.getByTestId('statement-vendor').getByText('Check')).toBeVisible();
+  });
+});

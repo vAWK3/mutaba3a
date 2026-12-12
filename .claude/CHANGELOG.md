@@ -1,3 +1,11 @@
+## 2026-12-12 — Portal: the statement AI's vendor, category and link, marked (MUT-1829, epic MUT-1369, ADR-536)
+- Why: ADR-536 says an AI value is never shown unmarked; the server (MUT-1361) now sends `suggestion.vendor` and `suggestion.ai`.
+- Review row: the clean vendor sits under the bank text (`data-testid="statement-vendor"`); each AI-chosen value (vendor, category, linked entry) carries one small `Check` badge (`hosted.statements.aiCheck`, ar/en/he). `isAiValue` (`data/statementReview.ts`) drops a field's mark once the person changes it: another category or entry, another kind of row, or their own description (vendor). Fields go alone: changing the category keeps the vendor's mark. Without `ai`/`vendor` the review is unchanged.
+- Deviation: receipts mark AI fields with a hint line ("From the receipt — check it"), not a badge, so the badge is new (the wireframe's "Check"); it reuses `Badge`.
+- Not done (listed for the parent): a portal `ai_rows` count on `statement_confirmed` (`docs/analytics/events.json` is the parent's).
+- Files: `src/hosted/pages/statements/{StatementPage.tsx,statements.css}`, `src/hosted/data/statementReview.ts`, `src/hosted/i18n/{en,ar,he}.json`, `qa/features/portal/statements.yaml`, `qa/specs/portal/statements.spec.ts`, `qa/support/statementsApi.ts`.
+- Tests: `pages/__tests__/Statements.test.tsx` (4 new). QA spec `@portal.statements.ai-suggestions` written, not run.
+
 ## 2026-12-12 — API: an AI fallback on statement rows, dark (MUT-1361, epic MUT-1369, ADR-536)
 - Why: bank text such as "PAYPAL *ADOBE 4029357733" doesn't match vendor memory, and the 3-day rule misses a purchase charged abroad or posted late, so people sort those rows by hand.
 - Read job: after the rows are read, one Haiku call per statement for the rows the rules left open (at most 80), behind `STATEMENT_AI` and the receipts' gate (opt-in, paid plan, cap). It may give a clean vendor name and pick a vendor, a category and a wider link from the upload profile's own lists (refs, never ids). The answer is kept on the read (`aiSuggestions`) and applied under the rules each time the review is built; one `AI_READ` (detail `STATEMENT`) is counted on success only.

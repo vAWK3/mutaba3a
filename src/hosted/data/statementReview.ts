@@ -105,6 +105,19 @@ export function effectiveClient(row: ReviewRow): string | null {
   return row.choice?.customerId ?? (row.suggestion.choice === 'INCOME' ? row.suggestion.customerId ?? null : null);
 }
 
+/**
+ * MUT-1829 (ADR-536): is the value the row shows for `field` still the one the AI chose? False once the person changed it:
+ * their choice names another category or entry, another kind of row, or (vendor) their own description. Each field goes alone.
+ */
+export function isAiValue(row: ReviewRow, field: 'vendor' | 'category' | 'link'): boolean {
+  const s = row.suggestion;
+  if (!s.ai?.includes(field)) return false;
+  if (field === 'vendor') return !row.choice?.description || row.choice.description === row.description;
+  if (effectiveChoice(row) !== s.choice) return false;
+  if (field === 'category') return effectiveCategory(row) === (s.categoryId ?? null);
+  return effectiveLink(row) === (s.link?.id ?? null);
+}
+
 /** An undecided row without a stored choice still waits for the person. */
 export function waitsForDecision(row: ReviewRow): boolean {
   return row.undecided && !row.choice?.choice;

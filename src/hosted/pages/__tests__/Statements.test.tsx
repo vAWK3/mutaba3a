@@ -432,3 +432,62 @@ describe('a profile per row (MUT-1359)', () => {
     expect(lines.map((l) => l.textContent)).toEqual(['Studio A · 0 expenses · 0 income · 1 linked · 2 skipped', 'Studio B · 1 expenses · 0 income · 0 linked · 0 skipped']);
   });
 });
+
+describe('AI marks on a statement review (MUT-1829, ADR-536)', () => {
+  const CAT2 = 'c0000000-0000-4000-8000-00000000000b';
+  const withAi = (over: Partial<StatementRead> = {}) => {
+    const base = read();
+    const tx = base.reading!.transactions;
+    tx[0] = { ...tx[0], description: 'PAYPAL *ADOBE 4029357733', suggestion: suggestion({ vendor: 'Adobe', ai: ['vendor', 'category'] }) } as never;
+    tx[1] = { ...tx[1], suggestion: { choice: 'LINK', reason: 'match', link: { kind: 'expense', id: E1 }, ai: ['link'] } } as never;
+    return { ...base, ...over } as StatementRead;
+  };
+  const categories = () => ({ items: [CAT, CAT2].map((id, i) => ({ id, name: i ? 'Software' : 'Groceries', color: null, archived: false, version: 1, createdAt: '', updatedAt: '' })) });
+
+  it('shows the clean vendor under the bank text, with a Check mark on the AI vendor, category and linked entry', async () => {
+    portal(`${BASE}/statements/${READ}`, { read: withAi() });
+    const vendor = await screen.findByTestId('statement-vendor');
+    expect(vendor.textContent).toContain('Adobe');
+    expect(within(vendor).getByText('Check')).toBeTruthy();
+    const add = screen.getByRole('region', { name: 'To add' });
+    expect(within(add).getAllByText('Check')).toHaveLength(2);
+    const inBooks = screen.getByRole('region', { name: 'Already in your books' });
+    expect(within(inBooks).getAllByText('Check')).toHaveLength(1);
+  });
+
+  it('changing the category takes its mark off and keeps the vendor’s', async () => {
+    const { user, setRead } = portal(`${BASE}/statements/${READ}`, {
+      read: withAi(),
+      routes: {
+        'GET /v1/expense-categories': () => ok(categories()),
+        [`PUT /v1/bank-statements/reads/${READ}/choices`]: () => {
+          const next = withAi({ version: 4 });
+          next.reading!.transactions[0].choice = { choice: 'EXPENSE', categoryId: CAT2, customerId: null, link: null, description: null, occurredOn: null, sign: null, targetProfileId: null, updatedAt: '2026-12-03T00:00:00Z' };
+          setRead(next);
+          return ok(next);
+        },
+      },
+    });
+    const add = await screen.findByRole('region', { name: 'To add' });
+    expect(within(add).getAllByText('Check')).toHaveLength(2);
+    await waitFor(() => expect(within(add).getByRole('option', { name: 'Software' })).toBeTruthy());
+    await user.selectOptions(within(add).getByRole('combobox', { name: 'Category' }), CAT2);
+    await waitFor(() => expect(within(add).getAllByText('Check')).toHaveLength(1));
+    expect(within(screen.getByTestId('statement-vendor')).getByText('Check')).toBeTruthy();
+  });
+
+  it('a description the person wrote takes the vendor’s mark off', async () => {
+    const read1 = withAi();
+    read1.reading!.transactions[0].choice = { choice: 'EXPENSE', categoryId: CAT, customerId: null, link: null, description: 'Adobe CC yearly', occurredOn: null, sign: null, targetProfileId: null, updatedAt: '2026-12-03T00:00:00Z' };
+    portal(`${BASE}/statements/${READ}`, { read: read1 });
+    const vendor = await screen.findByTestId('statement-vendor');
+    expect(within(vendor).queryByText('Check')).toBeNull();
+  });
+
+  it('without ai and vendor the review has no marks and no vendor line', async () => {
+    portal(`${BASE}/statements/${READ}`);
+    await screen.findByRole('region', { name: 'To add' });
+    expect(screen.queryByText('Check')).toBeNull();
+    expect(screen.queryByTestId('statement-vendor')).toBeNull();
+  });
+});

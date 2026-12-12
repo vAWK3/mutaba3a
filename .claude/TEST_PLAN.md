@@ -6275,6 +6275,10 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `components/__tests__/PilotEnd.test.tsx` "the paid moment": playful, restrained for a firm, RTL art, none for a normal Checkout.
 - Release-QA: `portal.pilot.starter-moment`, `portal.pilot.pilot-kept` (passed once on a dev server).
 
+## MUT-1829 — AI marks on the statement review (2026-12-12, ADR-536)
+- `Statements.test.tsx` › "AI marks": vendor line + Check beside AI vendor, category and linked entry; changing the category removes its mark and keeps the vendor's; a written description removes the vendor's mark; no `ai`/`vendor` = no marks, no vendor line.
+- QA: `portal.statements.ai-suggestions` (written, not recorded).
+
 ## MUT-1361 — statement AI fallback (2026-12-12, ADR-536)
 - `server/src/bank-statements/__tests__/ai.test.ts`: which rows go (open money out only, earliest first, capped), the wider link candidates (late posting, purchase abroad), the prompt (refs not ids, text cleaned), the answer kept field by field (confidence floor, unknown refs, wrong shape), the answer applied (vendor's category, the profile's category, a link, archived or deleted dropped, rules win, another profile gets the name only).
 - `server/src/bank-statements/__tests__/ai-model.test.ts`: one forced-tool call on Haiku; null on a refusal or no tool; a failure is `AiReadError` without the request's text.

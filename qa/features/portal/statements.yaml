@@ -103,3 +103,15 @@ features:
       - The thumbnail opens a drawer with Open statement, Open file and Delete
       - The grid shows a card per statement and stays chosen on this device
       - Delete asks in the row, removes the statement and its file, and leaves the entries it made
+  - id: ai-suggestions
+    title: A statement row shows the vendor the AI read, with a Check mark on each value the AI chose until the person changes it (MUT-1829)
+    tier: secondary
+    tickets: [MUT-1829]
+    steps:
+      - Open a statement the AI read (opted in)
+      - Look at the row for PAYPAL *ADOBE and at the linked row
+      - Change the category on the PAYPAL *ADOBE row
+    expect:
+      - The clean vendor Adobe shows under the bank text with a Check mark, the category and the linked entry each carry a Check mark
+      - Changing the category takes its Check off and leaves the vendor's
+      - Without AI the review has no vendor line and no Check marks
