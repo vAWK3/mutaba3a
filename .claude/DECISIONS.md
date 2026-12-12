@@ -9846,7 +9846,7 @@ MUT-721's "only Firm profiles bind to Malafat" is overridden: Malafat binds to a
 2. **Scopes.** Scope sets are per partner app and apply alike to API keys, delegated OAuth and device credentials (MUT-1752). New families: `hr:read`, `hr:write`; `ledger:post` is planned here and built with MUT-1290.
 3. **Device credentials** (MUT-1176) are generalized to any partner app's devices (a Sondok till, later an HR kiosk) and move to High priority.
 4. **One entitlement catalog** in MTB3A (MUT-1751): per-profile entitlements every app reads by key (`hr.work_hours` first). Partner apps may cache; MTB3A wins on conflict; an unknown key grants nothing.
-5. **Sign in with MTB3A** is the default in every app (MUT-1753). MTB3A becomes the identity provider; Malafat's provider role (MAL-1539) is retired once Malafat signs in with MTB3A (MAL-1691).
+5. **(Overridden by ADR-541: Barmajiyat Identity is the provider, MTB3A a relying party.)** **Sign in with MTB3A** is the default in every app (MUT-1753). MTB3A becomes the identity provider; Malafat's provider role (MAL-1539) is retired once Malafat signs in with MTB3A (MAL-1691).
 6. **Billing.** MTB3A bills every app; Malafat is an add-on sold through MTB3A (MUT-1748, MAL-1690).
 7. **Lanes.** Lane A, the ledger (MUT-1277), and lane B, the platform (items 1–5), run in parallel; the partner posting API (MUT-1290) follows once both are in.
 
@@ -10154,3 +10154,26 @@ Renumber at merge if another branch took 538.
 - **The welcome one is promotional** (it features a feature): advertisement label, sender line, Product news unsubscribe and List-Unsubscribe, like the monthly news. The setup one is a service mail.
 - **Gate:** `EARLIER_MAIL_APPROVED`; `--apply` refuses while false. Basel approved the wording and the receipts block 2026-12-12, so it is true (Hebrew a draft until MUT-689).
 
+
+## ADR-541: Barmajiyat Identity is the one sign-in for every app; MTB3A is a relying party and the core, not the identity provider; passkeys run in their own service under two RP IDs, then one (overrides ADR-514 d5), 2026-12-12
+
+**Status:** Accepted (Basel, 2026-12-12: Identity separate from MTB3A; passkey plan "both, then retire"). Design brief: `.claude/designs/barmajiyat-identity.md` (draft, build not started). Renumber at merge if ADR-541 is taken.
+
+**Context.** ADR-514 d5 made MTB3A the identity provider and retired Malafat's provider role. Basel rules that identity belongs to Barmajiyat, not to one product: every app, MTB3A included, signs in with the same account, and MTB3A stays the core that holds ledger, entitlements and billing for the add-ons (Malafat, Sondok, Mthool, HR). Firebase Auth has no documented passkey or WebAuthn sign-in or MFA (checked 2026-12-12: no docs page, no release-note entry through JS SDK 13.4.0, the 2019 feature request still open; a 2024 private-preview mention is unconfirmed), and a WebAuthn credential is bound to its RP ID for life (ADR-190).
+
+**Decision.**
+1. **Identity** is Firebase Auth on Google Cloud Identity Platform in the dedicated project `barmajiyat-identity` (number 331837787372; created by hand 2026-12-12, Terraform import is MUT-1875). `mtb3a-barmajiyat` keeps push only (ADR-350). Identity holds uid, verified email, phone, password, Google and Apple, TOTP; no entitlements, profiles or roles.
+2. **Every app is a relying party.** Each backend verifies the Identity ID token (issuer `https://securetoken.google.com/barmajiyat-identity`, audience `barmajiyat-identity`) and keeps a local user keyed by `barmajiyat_uid`. Link existing users by **verified** email only; no self-registration (ADR-037 d1 holds, enforced by a blocking `beforeCreate` function).
+3. **MTB3A as core** is unchanged from ADR-514 d1 to d4, d6, d7: partner backends call MTB3A with the person's Identity token plus a service credential; MTB3A answers entitlement keys. Device credentials (d3) stay separate from Identity.
+4. **Passkeys** run in a passkey service in the Identity project: WebAuthn as in ADR-190 d2 to d6 (attestation none, discoverable, user verification, ES256 and RS256, single-use 5-minute challenges), and on a valid assertion it mints a Firebase custom token (claim `auth_method: passkey`, signed through IAM signBlob, no key file). Existing credentials are copied unchanged (id, COSE key, sign count).
+5. **RP IDs: both, then retire.** Legacy credentials keep verifying under `mtb3a.com` (RP ID stored per credential, related origins listed at `mtb3a.com/.well-known/webauthn`); new passkeys are created under `brmajiyat.com`; a person who signs in with a legacy passkey is offered a new one. When no active credential has `rpId = mtb3a.com`, the legacy RP ID, the related-origin list and the apex `webcredentials` entry are removed.
+
+**Overrides.** ADR-514 d5 (MTB3A as the identity provider); MUT-1753 and MAL-1691 are re-scoped to "sign in with Barmajiyat Identity"; MAL-1539 (Malafat as provider) still retires. ADR-190 d1 (RP ID = the apex `mtb3a.com`) is amended by d5 above; its other decisions move with the ceremony into the passkey service. ADR-037's rejection of Firebase Auth (MUT-63) rested on MTB3A running a second account system; it no longer applies once MTB3A stops owning accounts.
+
+**Consequences.**
+- Sign-in, step-up, operator gate and store guard move from MTB3A sessions to Identity tokens (rollout in the brief: accept both, migrate, then remove MTB3A's own password and passkey routes).
+- Open: data residency (Firebase Auth user data is not region-selectable; ADR-024 must be re-read, and this ADR amended if it required EU-only identity data), related-origin and Credential Manager support on the supported browsers and Android versions, MTB3A password hash (argon2 needs lazy migration), mail templates, cross-domain single sign-on.
+- Identity Platform upgrade (blocking functions, MFA, custom domain) is not enabled yet; it changes billing and needs Basel's go.
+- If passkey-first becomes a hard requirement, revisit an identity provider with native passkeys; Firebase stays because Malafat and push already use it.
+
+**Why:** identity is the company's, not a product's; one account per person; passkeys cannot move RP ID, so the transition keeps both. **Reversible:** partly (the RP ID choice is not; the provider is behind token verification). **Cost:** Identity Platform per-user pricing above its free tier, one small Cloud Run service.
