@@ -277,8 +277,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.129.0': '2f773979a91b8ad46b1155aa333ca6c911d150cf39dfa3dd92d5521e56044660',
   // MUT-1825 (epic MUT-1401): cheque_recorded gains other_bank and pays_owed, cheque_state_changed gains undo (portal; the phone follows).
   '2.130.0': '8936828a0ee88d5b768df7e25fce31601a93c215d727f67e5b79a059ff5d25d7',
-  // MUT-1361 (epic MUT-1369, ADR-536): `serverEvents` documents statement_ai_read (outcome, rows_sent, filled_count).
-  '2.131.0': 'b9166a06781bca02e178f82f7c73a4112b62bea47ffd627855d3606b47d345a5',
+  // MUT-1361 (epic MUT-1369, ADR-536): `serverEvents` documents statement_ai_read (outcome, rows_sent, filled_count); statement_rows_moved gains ios and android (MUT-1360).
+  '2.131.0': 'b125d1fcbf25013cecff6a88247a3de899a31ab32df1a302b40a672b4e6cd147',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -702,7 +702,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-1135 (epic MUT-790): a statement's Confirm, its Undo, and No receipt (MUT-793/794/795 send them).
       statement_confirmed: ['portal', 'ios', 'android'],
       // MUT-1358 (epic MUT-1369): rows sent to another profile in a statement's review.
-      statement_rows_moved: ['portal'],
+      statement_rows_moved: ['portal', 'ios', 'android'],
       // MUT-1496 (epic MUT-1493): the statements archive, portal only until the phone follows (MUT-1497).
       statement_view_changed: ['portal'],
       statement_file_opened: ['portal'],

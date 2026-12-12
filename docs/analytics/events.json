@@ -1217,7 +1217,7 @@
         "linked": { "type": "integer", "description": "Rows matched to an expense already there." },
         "skipped": { "type": "integer", "description": "Rows skipped, duplicates included." },
         "duplicates": { "type": "integer", "description": "Rows skipped because an earlier statement already took them." },
-        "profiles": { "type": "integer", "description": "MUT-1358: how many profiles the rows went to, when any went to a profile other than the one the statement was uploaded in. Absent otherwise (portal only until the phone follows, MUT-1360)." }
+        "profiles": { "type": "integer", "description": "MUT-1358: how many profiles the rows went to, when any went to a profile other than the one the statement was uploaded in. Absent otherwise." }
       }
     },
     "statement_confirm_undone": {
@@ -1225,7 +1225,7 @@
       "description": "MUT-1135: the person undid a statement's Confirm (it went through: nothing it made had been touched)."
     },
     "statement_rows_moved": {
-      "emitters": ["portal"],
+      "emitters": ["portal", "ios", "android"],
       "description": "MUT-1358 (epic MUT-1369): the person sent statement rows to another of their profiles in the review (one row, a selection, or the suggested profile). Counts only; never a profile name, a vendor or an amount.",
       "properties": {
         "rows": { "type": "integer", "description": "Rows moved by this action." },
@@ -2135,7 +2135,7 @@
       }
     },
     "statement_ai_read": {
-      "description": "MUT-1361 (epic MUT-1369, ADR-536, contract 2.131.0): one per statement read whose AI step ran or was skipped by its gate, sent only from a production API (ADR-236; anywhere else it is a log line, as receipt_ai_read). No person profile, no surface, locale or app_version. `reason` is a code from the API's own list (not_opted_in, cap, no_rows, timeout, invalid and so on), `model` the model id; never statement text, a vendor, an amount or an id.",
+      "description": "MUT-1361 (epic MUT-1369, ADR-536, contract 2.131.0; the same version adds ios and android to statement_rows_moved for MUT-1360): one per statement read whose AI step ran or was skipped by its gate, sent only from a production API (ADR-236; anywhere else it is a log line, as receipt_ai_read). No person profile, no surface, locale or app_version. `reason` is a code from the API's own list (not_opted_in, cap, no_rows, timeout, invalid and so on), `model` the model id; never statement text, a vendor, an amount or an id.",
       "properties": {
         "outcome": { "type": "enum", "values": ["done", "skipped", "failed"], "description": "How the step ended. done is one AI read counted." },
         "rows_sent": { "type": "integer", "description": "How many rows went to the model (0 when skipped)." },
