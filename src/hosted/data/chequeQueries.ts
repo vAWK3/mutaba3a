@@ -111,3 +111,27 @@ export function useAttachBillPaymentCheque(profileId: string) {
     },
   });
 }
+
+/** MUT-1827: "Add cheque details" on an older CHEQUE expense (paid directly): records the cheque on it (the cheque lists and the expense refetch). */
+export function useAttachExpenseCheque(profileId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ expenseId, cheque, version }: { expenseId: string; cheque: ChequeInput; version: number }): Promise<Cheque> => api.attachChequeToExpense(profileId, cheque, expenseId, version),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: chequesKey(profileId) });
+      void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'expense') });
+      void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'expenses') });
+    },
+  });
+}
+
+/** MUT-1827: a cheque's photo as a short-lived link, for the thumbnail on its payment's row; none while the cheque has no photo. */
+export function useChequePhoto(profileId: string, imageFileId: string | null | undefined) {
+  return useQuery({
+    queryKey: chequesKey(profileId, 'photo', imageFileId),
+    queryFn: () => api.attachmentDownload(profileId, imageFileId!),
+    enabled: !!imageFileId,
+    staleTime: 4 * 60_000,
+    retry: false,
+  });
+}

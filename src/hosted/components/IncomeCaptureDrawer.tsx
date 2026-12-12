@@ -26,6 +26,7 @@ import { useCreateCustomer } from '../data/customerQueries';
 import { useReceiptEmail } from '../data/receiptEmailQueries';
 import { useIsLocalMode } from '../session/mode';
 import { ChequeBlock } from './cheques/ChequeBlock';
+import { useRecordAsPayment } from './cheques/useRecordAsPayment';
 import { trackChequesSaved } from './cheques/chequeAnalytics';
 import { chequeReasonKey, chequesTotal, draftErrors, emptyDraft, hasErrors, toBundleRequest, toChequeInput, type ChequeDraft } from './cheques/chequeForm';
 import { apiErrorReason, ApiError } from '../api/client';
@@ -147,6 +148,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
     name: ['kind', 'currency', 'occurredOn', 'customerId', 'dueDate', 'method', 'amount'],
   });
 
+  const recordAsPayment = useRecordAsPayment(profile, currency, writable);
   const chequeMode = kind === 'received' && method === 'CHEQUE' && methods.includes('CHEQUE');
   const chequeSum = chequeMode ? chequesTotal(drafts, currency) : null;
   // The amount is the sum of the cheques while there are any; the form keeps it in step so Save judges the same figure.
@@ -330,6 +332,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
   );
 
   return (
+    <>
     <Drawer
       help="income-drawer"
       size={drafts.some((d) => d.photoUrl) ? 'wide' : undefined}
@@ -530,6 +533,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
                   reader={!local}
                   forwardTo={receiptEmail.data?.enabled ? receiptEmail.data.address : null}
                   customerKnown={!!customerId}
+                  {...recordAsPayment.props}
                   onMatch={(match) => {
                     if (match.customerId && !form.getValues('customerId')) form.setValue('customerId', match.customerId);
                   }}
@@ -565,5 +569,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
           )}
       </form>
     </Drawer>
+    {recordAsPayment.sheet}
+    </>
   );
 }

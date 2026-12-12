@@ -24,6 +24,7 @@ import { useIncomeMethods } from '../data/incomeMethods';
 import { useReceiptEmail } from '../data/receiptEmailQueries';
 import { useIsLocalMode } from '../session/mode';
 import { ApiError, apiErrorReason } from '../api/client';
+import { useRecordAsPayment } from './cheques/useRecordAsPayment';
 import { ChequeBlock } from './cheques/ChequeBlock';
 import { trackChequesSaved } from './cheques/chequeAnalytics';
 import { chequeReasonKey, chequesTotal, draftErrors, emptyDraft, hasErrors, toBundleRequest, toChequeInput, type ChequeDraft } from './cheques/chequeForm';
@@ -167,6 +168,7 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
   const issueNow = offersDocument && (documentRequired || issueChoice);
   const documentLabel = documentRequired || preference === 'TAX_INVOICE_FIRST' ? t('hosted.settle.issue.RECEIPT') : t('hosted.settle.issue.TAX_INVOICE_RECEIPT');
   const settle = issueNow || documentRequired ? settleAndIssue : settleOnly;
+  const recordAsPayment = useRecordAsPayment(profile, currency, true);
   const chequeMode = method === 'CHEQUE' && methods.includes('CHEQUE');
   const bundleMode = chequeMode && drafts.length > 1;
   const chequeSum = chequeMode ? chequesTotal(drafts, currency) : null;
@@ -254,6 +256,7 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
   };
 
   return (
+    <>
     <form id={FORM_ID} onSubmit={onSubmit} noValidate>
       <p className="hp-settle-context">
         {[client ?? '—', matter ?? '—', t('hosted.settle.due', { date: formatDay(receivable.dueDate, language) })].join(' · ')}
@@ -312,9 +315,12 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
           reader={!local}
           forwardTo={receiptEmail.data?.enabled ? receiptEmail.data.address : null}
           customerKnown
+          {...recordAsPayment.props}
         />
       )}
       {methodTakesAccount(method) && <PaymentAccountLine profileId={profile.id} kind="BANK" value={accountId} onChange={setAccountId} canManage={mayManageAccounts(profile)} surface="income" into />}
     </form>
+      {recordAsPayment.sheet}
+    </>
   );
 }

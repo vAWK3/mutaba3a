@@ -7,7 +7,7 @@ import type { ChequeDirection, Currency } from '../../api/client';
 import { useReadCheque } from '../../data/chequeQueries';
 import { ChequeDropZone } from './ChequeDropZone';
 import { ChequeLine, type ChequeCompare } from './ChequeLine';
-import { MAX_CHEQUES, draftFromRead, emptyDraft, nextDraft, readsAsNoCheque, type ChequeDraft, type ChequeErrors } from './chequeForm';
+import { MAX_CHEQUES, draftFromRead, emptyDraft, nextDraft, type ChequeDraft, type ChequeErrors } from './chequeForm';
 import './cheques.css';
 
 export interface ChequeMatch {
@@ -48,7 +48,7 @@ export interface ChequeBlockProps {
   compare?: ChequeCompare;
   /** MUT-1424: the amount a "+ Next cheque" starts with (what is left to pay); absent, the last cheque's. */
   nextAmount?: (drafts: ChequeDraft[]) => string;
-  /** MUT-1424: a photo with no cheque line on it (a receipt): the host offers it as the receipt and no cheque line is made. Issued only. */
+  /** MUT-1424: a photo the reader says is no cheque (`notCheque`, MUT-1827): the host offers it as the receipt and no cheque line is made. Issued only. */
   onNotCheque?: (file: File) => void;
 }
 
@@ -89,7 +89,7 @@ export function ChequeBlock({ profileId, direction, currency, drafts, onChange, 
       const photoUrl = URL.createObjectURL(file);
       try {
         const result = await read.mutateAsync(file);
-        if (direction === 'ISSUED' && onNotCheque && readsAsNoCheque(result)) {
+        if (direction === 'ISSUED' && onNotCheque && result.notCheque) {
           URL.revokeObjectURL(photoUrl);
           onNotCheque(file);
           setReading((n) => n - 1);

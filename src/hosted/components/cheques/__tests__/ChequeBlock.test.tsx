@@ -19,6 +19,7 @@ const READ = {
   fields: { number: '004812', bankCode: '10', branch: '912', account: '165521', amount: '4680.00', currency: 'ILS', date: '2026-12-15', payeeName: null, drawerName: 'Rami Haddad' },
   confidence: { number: 0.99, bankCode: 0.98, branch: 0.7, account: 0.96, amount: 0.95, date: 0.93, drawerName: 0.9 },
   aiRead: false,
+  notCheque: false,
   direction: 'RECEIVED',
   directionConfidence: 0.1,
   paymentAccountId: null,

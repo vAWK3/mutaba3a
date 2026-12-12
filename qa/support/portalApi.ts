@@ -2276,6 +2276,7 @@ export class FakeApi {
     if (resource === 'attachments' && method === 'GET') {
       if (!id) return page(this.attachments.filter((a) => (!q('kind') || a.kind === q('kind')) && (!q('customerId') || a.customerId === q('customerId'))));
       const found = this.attachments.find((a) => a.id === id);
+      if (!found && id && sub === 'download' && this.chequesFake?.hasImage(id)) return json({ url: `${STORAGE}/cheque.jpg`, expiresAt: '2026-10-15T12:15:00Z', filename: 'cheque.jpg', mimeType: 'image/jpeg' });
       if (found && sub === 'download') return json({ url: `${STORAGE}/${encodeURIComponent(found.filename)}`, expiresAt: '2026-10-15T12:15:00Z', filename: found.filename, mimeType: found.mimeType });
       return notFound();
     }
@@ -3745,7 +3746,7 @@ export class FakeApi {
       return this.expenseMoveAnswer(found, e.headers['x-mutaba3a-profile'], b.profileId, b.expectedVersion);
     }
     if (!sub) {
-      if (e.method === 'GET') return json(found);
+      if (e.method === 'GET') return json((found as { paidWith?: string }).paidWith === 'CHEQUE' ? { ...found, cheque: this.chequesFake?.chequeOfExpense(found.id) ?? null } : found);
       if (e.method === 'PATCH') {
         if (e.headers['if-match'] !== String(found.version)) return conflict('VERSION_MISMATCH');
         // MUT-302 (D4): vat absent keeps the treatment and rate (re-split on a new amount); null clears; an object sets it.

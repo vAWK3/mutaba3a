@@ -31,6 +31,8 @@ export interface StubCheque {
   billId?: string | null;
   expenseId?: string | null;
   payeeName?: string | null;
+  /** MUT-1827: the photo kept with it (an attachment of the profile), shown as a thumbnail on its payment's row. */
+  imageFileId?: string | null;
   /** The state a bounce or return came from, for the same-day undo. */
   previous?: StubChequeState;
 }
@@ -40,6 +42,8 @@ export interface StubChequeRead {
   fields: { number: string | null; bankCode: string | null; branch: string | null; account: string | null; amount: string | null; currency: string | null; date: string | null; payeeName: string | null; drawerName: string | null };
   confidence: Record<string, number>;
   direction?: 'RECEIVED' | 'ISSUED' | 'UNSORTED';
+  /** MUT-1827: the server's flag; absent, no printed line read (as the server decides). */
+  notCheque?: boolean;
   match?: { customerId: string | null; receivableId: string | null };
 }
 
@@ -90,6 +94,8 @@ export class ChequesStub {
   private readonly reads: StubChequeRead[];
   readonly intakes: StubIntake[];
   private readCount = 0;
+  /** The photos the reader kept (MUT-1827): their attachments answer a download, so a payment row can show the thumbnail. */
+  private readonly images = new Set<string>();
   private serial = 0;
 
   constructor(seed: ChequesSeed, private readonly host: ChequesHost) {
@@ -112,6 +118,16 @@ export class ChequesStub {
     this.rows.push({ ...this.row(cheque, paid.amount, paid.currency, null, paid.vendor), direction: 'ISSUED', state: 'ISSUED', drawerName: null, payeeName: (cheque.payeeName as string | undefined) ?? paid.vendor, billPaymentId: paid.billPaymentId ?? null, billId: paid.billId ?? null, expenseId: paid.expenseId ?? null });
   }
 
+  hasImage(id: string): boolean {
+    return this.images.has(id);
+  }
+
+  /** MUT-1827: the cheque of a direct expense, as the expense carries it (null while it has none). */
+  chequeOfExpense(expenseId: string): unknown {
+    const row = this.rows.find((r) => r.expenseId === expenseId);
+    return row ? this.view(row) : null;
+  }
+
   /** The cheque of a bill payment, as the bill payments list carries it. */
   chequeOfBillPayment(billPaymentId: string): unknown {
     const row = this.rows.find((r) => r.billPaymentId === billPaymentId);
@@ -131,6 +147,7 @@ export class ChequesStub {
       currency,
       maturityOn: String(c.maturityOn),
       drawerName: (c.drawerName as string | null | undefined) ?? null,
+      imageFileId: (c.imageFileId as string | null | undefined) ?? null,
       state: 'IN_HAND',
       version: 1,
       clientName,
@@ -158,7 +175,7 @@ export class ChequesStub {
       stateOn: this.host.today,
       toClear: r.direction === 'RECEIVED' ? r.state === 'IN_HAND' || r.state === 'DEPOSITED' : r.state === 'ISSUED',
       bundleId: null,
-      imageFileId: null,
+      imageFileId: r.imageFileId ?? null,
       readId: null,
       version: r.version,
       createdAt: `${this.host.today}T10:00:00.000Z`,
@@ -217,12 +234,15 @@ export class ChequesStub {
     const read = this.reads[Math.min(this.readCount, this.reads.length - 1)];
     this.readCount += 1;
     if (!read) return json({ error: { code: 'VALIDATION_FAILED', message: 'unreadable', details: { reason: 'CHEQUE_UNREADABLE' } } }, 422);
+    const imageFileId = this.id();
+    this.images.add(imageFileId);
     return json({
       readId: this.id(),
-      imageFileId: this.id(),
+      imageFileId,
       fields: read.fields,
       confidence: read.confidence,
       aiRead: false,
+      notCheque: read.notCheque ?? !(read.fields.number || read.fields.bankCode || read.fields.branch || read.fields.account),
       direction: read.direction ?? 'RECEIVED',
       directionConfidence: 0.05,
       paymentAccountId: null,
@@ -233,9 +253,10 @@ export class ChequesStub {
   /** MUT-1623 G6: cheque details on a CHEQUE bill payment saved without them. */
   private attach(body: Json): Answer {
     const billPaymentId = body.billPaymentId as string | undefined;
-    if (!billPaymentId) return invalidOwner();
-    if (this.rows.some((r) => r.billPaymentId === billPaymentId)) return conflict('CHEQUE_EXISTS');
-    const row: StubCheque = { ...this.row(body, '0.00', 'ILS', null, null), direction: 'ISSUED', state: 'ISSUED', billPaymentId, payeeName: (body.payeeName as string | undefined) ?? null, drawerName: null };
+    const expenseId = body.expenseId as string | undefined;
+    if (!billPaymentId && !expenseId) return invalidOwner();
+    if (this.rows.some((r) => (billPaymentId && r.billPaymentId === billPaymentId) || (expenseId && r.expenseId === expenseId))) return conflict('CHEQUE_EXISTS');
+    const row: StubCheque = { ...this.row(body, '0.00', 'ILS', null, null), direction: 'ISSUED', state: 'ISSUED', billPaymentId: billPaymentId ?? null, expenseId: expenseId ?? null, payeeName: (body.payeeName as string | undefined) ?? null, drawerName: null };
     this.rows.push(row);
     return json(this.view(row), 201);
   }

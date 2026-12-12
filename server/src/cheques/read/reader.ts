@@ -63,6 +63,8 @@ export interface ChequeReadResult {
   imageFileId: string;
   fields: ChequeFields;
   aiRead: boolean;
+  /** MUT-1827: nothing of the cheque's printed line (number, bank, branch, account) was read: the photo is not a cheque (a receipt). */
+  notCheque: boolean;
   direction: ReadDirection;
   directionConfidence: number;
   paymentAccountId: string | null;
@@ -142,6 +144,11 @@ export async function ownIdentity(store: LedgerStore, organization: Organization
   };
 }
 
+/** MUT-1827: a photo with none of the cheque's printed line read, by OCR or the AI fallback, is not a cheque. */
+export function readsAsNotCheque(fields: ChequeFields): boolean {
+  return !fields.number && !fields.bankCode && !fields.branch && !fields.account;
+}
+
 export async function readChequePhoto(deps: ChequeReadDeps, input: ChequeReadInput): Promise<ChequeReadResult> {
   if (input.bytes.length === 0 || input.bytes.length > MAX_ATTACHMENT_BYTES) throw new ApiError('PAYLOAD_TOO_LARGE', 'The photo is too large');
   const { store, now } = deps;
@@ -173,7 +180,7 @@ export async function readChequePhoto(deps: ChequeReadDeps, input: ChequeReadInp
   const verdict = classifyDirection(fields, own, deps.thresholds ?? DIRECTION_THRESHOLDS);
   // A cheque of the profile's own is paid out, not owed in: no customer to suggest for it.
   const match = verdict.direction === 'ISSUED' ? NO_MATCH : await suggestMatch(store, input.organization.id, fields);
-  return { readId, imageFileId, fields, aiRead, direction: verdict.direction, directionConfidence: Math.round(verdict.score * 100) / 100, paymentAccountId: verdict.paymentAccountId, match };
+  return { readId, imageFileId, fields, aiRead, notCheque: readsAsNotCheque(fields), direction: verdict.direction, directionConfidence: Math.round(verdict.score * 100) / 100, paymentAccountId: verdict.paymentAccountId, match };
 }
 
 /** The wire's `fields` and `confidence`: strings or null, per field. */

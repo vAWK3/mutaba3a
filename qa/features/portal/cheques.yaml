@@ -198,3 +198,71 @@ features:
       - Open a client's books as an accountant and choose Expenses › To clear
     expect:
       - The rows show with their due dates and the sum, and no row has a Cleared or Returned action
+  - id: own-cheque-record-as-payment
+    title: The own-cheque card's Record as a payment asks What does it pay?, and a bill opens its Record payment on Cheque with the cheque already read
+    tier: secondary
+    tickets: [MUT-1827]
+    paths:
+      - src/hosted/components/cheques/WhatPaysSheet.tsx
+      - src/hosted/components/cheques/useRecordAsPayment.tsx
+      - src/hosted/components/cheques/chequeHandOver.ts
+      - src/hosted/components/cheques/ChequeBlock.tsx
+      - src/hosted/components/IncomeCaptureDrawer.tsx
+      - src/hosted/components/RecordPaymentDrawer.tsx
+    steps:
+      - Open Add income and choose Cheque
+      - Upload the business's own cheque
+      - Press Record as a payment
+      - Choose the payee's open bill
+      - Press Record payment
+    expect:
+      - The card says "Your own cheque" with Record as a payment beside It's received
+      - What does it pay? lists the payee's open bills, oldest first, and An expense
+      - Record payment opens on Cheque with the cheque line read, not asking for the photo again
+      - POST /v1/bill-payments carries method CHEQUE and the cheque with its payee
+  - id: new-account
+    title: A cheque drawn on a bank account the profile does not hold adds that account when the payment is recorded, and the payment names it
+    tier: secondary
+    tickets: [MUT-1827]
+    paths:
+      - src/hosted/components/cheques/useChequeAccount.ts
+      - src/hosted/components/bills/BillPayPane.tsx
+      - src/hosted/components/ExpenseDrawer.tsx
+      - server/src/payment-accounts/rules.ts
+    steps:
+      - Open a bill and choose Record payment
+      - Choose Cheque and upload a photo of a cheque on an unknown bank account
+      - Press Record payment
+    expect:
+      - The From line says "New account" with the bank and last four digits
+      - POST /v1/payment-accounts carries a BANK account with the last four digits and the bank, never the number
+      - POST /v1/bill-payments names that account as paymentAccountId
+  - id: payment-photo
+    title: The bill's payment row shows the cheque photo as a thumbnail
+    tier: secondary
+    tickets: [MUT-1827]
+    paths:
+      - src/hosted/components/cheques/ChequeThumb.tsx
+      - src/hosted/components/bills/BillPaymentRow.tsx
+      - src/hosted/data/chequeQueries.ts
+    steps:
+      - Pay a bill by cheque with a photo
+      - Open the bill
+    expect:
+      - The payment row shows "Cheque 004811" with the photo beside it, opening full size in a new tab
+  - id: details-on-expense
+    title: Add cheque details on an older expense paid by cheque saves the cheque against the expense
+    tier: secondary
+    tickets: [MUT-1827]
+    paths:
+      - src/hosted/components/cheques/ChequeDetailsAdder.tsx
+      - src/hosted/components/ExpenseDrawer.tsx
+      - src/hosted/data/chequeQueries.ts
+    steps:
+      - Open an expense answered Cheque that has no cheque
+      - Press Add cheque details
+      - Type the cheque and press Save
+    expect:
+      - Add cheque details is offered only while the expense has no cheque
+      - POST /v1/cheques carries the expense and its cheque, If-Match the expense's version
+      - Add cheque details is gone after saving

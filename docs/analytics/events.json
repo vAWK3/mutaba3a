@@ -412,7 +412,7 @@
       "description": "MUT-1473 (epic MUT-1402, contract 2.54.0): a card or bank account was added by its last 4 digits. Never the digits or the name.",
       "properties": {
         "kind": { "type": "enum", "values": ["card", "bank"], "description": "The kind added." },
-        "source": { "type": "enum", "values": ["inline", "statement"], "description": "inline = from the account line in a form; statement = from a statement's suggestion." }
+        "source": { "type": "enum", "values": ["inline", "statement", "cheque"], "description": "inline = from the account line in a form; statement = from a statement's suggestion; cheque = the bank account a cheque the business paid with is drawn on, added on save (MUT-1827)." }
       }
     },
     "payment_account_picked": {
@@ -1812,6 +1812,21 @@
         "fields_edited": { "type": "integer", "description": "How many of those the person changed before saving." },
         "not_a_cheque": { "type": "boolean", "description": "MUT-1623: the photo was not a cheque and was offered back as the receipt." },
         "direction": { "type": "enum", "values": ["received", "issued"], "description": "MUT-1623: which way the reading sorted it (issued: the business's own cheque)." }
+      }
+    },
+    "cheque_own_recorded": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1827: the business's own cheque, found on a received-cheque read, was recorded as a payment instead (the card's Record as a payment, then What does it pay?). Which target the person chose; never a value.",
+      "properties": {
+        "target": { "type": "enum", "values": ["bill", "expense"], "description": "An open bill of the payee, or An expense." }
+      }
+    },
+    "cheque_details_added": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1827: Add cheque details saved a cheque on an older CHEQUE payment or expense. Never a value.",
+      "properties": {
+        "on": { "type": "enum", "values": ["bill_payment", "expense"], "description": "Which money the cheque was added to." },
+        "source": { "type": "enum", "values": ["scan", "manual"], "description": "Read from a photo or typed." }
       }
     },
     "cheque_state_changed": {

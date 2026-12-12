@@ -30,7 +30,10 @@ import { createExpenseBody, updateExpenseAllocationNumber, updateExpenseMoney, u
 import { HostedExpenseFields } from './expenseForm/HostedExpenseFields';
 import { checkExpenseCheque } from './cheques/chequeForm';
 import { trackChequesSaved } from './cheques/chequeAnalytics';
-import { useChequesOn } from '../data/chequeQueries';
+import { useAttachExpenseCheque, useChequesOn } from '../data/chequeQueries';
+import { clearHandOver, peekHandOver } from './cheques/chequeHandOver';
+import { ChequeDetailsAdder } from './cheques/ChequeDetailsAdder';
+import { useChequeAccount } from './cheques/useChequeAccount';
 import { PostedByBillNote } from './bills/PostedByBillNote';
 import { ClosedMonthNotice } from './ClosedMonthNotice';
 import { OfficeReopenNotice } from './OfficeReopenNotice';
@@ -128,7 +131,20 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
   const me = useMeOrNull();
 
   // MUT-319: a new expense opens in the profile's currency; an edit refills from the expense, its own currency kept.
-  const expenseForm = useHostedExpenseForm({ profileId, timezone, initialValues: mode === 'create' ? { currency: newExpenseCurrency(defaultCurrency) } : undefined });
+  // MUT-1827: the own-cheque card's Record as a payment, An expense, arrives with the cheque read: amount, payee and Cheque filled.
+  const [handed] = useState(() => (mode === 'create' ? peekHandOver('expense') : null));
+  useEffect(() => {
+    if (handed) clearHandOver();
+  }, [handed]);
+  const expenseForm = useHostedExpenseForm({
+    profileId,
+    timezone,
+    initialValues: mode === 'create' ? { currency: handed?.currency ?? newExpenseCurrency(defaultCurrency), ...(handed ? { amount: handed.draft.amount, vendor: handed.draft.drawerName, paidWith: 'CHEQUE' as const } : {}) } : undefined,
+    ...(handed ? { initialCheque: [handed.draft] } : {}),
+  });
+  const attachCheque = useAttachExpenseCheque(profileId);
+  const chequeProfile = useOptionalProfile();
+  const chequeAccountOf = useChequeAccount(chequeProfile ?? { id: profileId, role: null, owned: false });
   const { form, categoriesLoading, errorLabels, picks, unpaid, vendorOrigin } = expenseForm;
   const chequesOn = useChequesOn();
   const { handleSubmit, reset, setError } = form;
@@ -249,7 +265,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
           expenseForm.cheque.setErrors(checked.errors);
           expenseForm.cheque.setBlockError(checked.block);
           if (!checked.cheque) return;
-          body = { ...body, cheque: checked.cheque };
+          body = { ...body, cheque: checked.cheque, ...(await chequeAccountOf(expenseForm.cheque.drafts[0]).then((id) => (id ? { paymentAccountId: id } : {}))) };
         }
         if (unpaid.on) {
           // MUT-1420: Not paid yet is a bill, not spend: no save confirmation to hold; the expense is made a bill at once.
@@ -344,7 +360,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
   const isLoading = categoriesLoading || (mode === 'edit' && expenseLoading);
   // MUT-1419: a new expense starts on the ways to log when something beside typing applies (the phone's QR on a wide screen, the person's receipts address).
   const ways = useWaysToLog();
-  const [typing, setTyping] = useState(startTyping);
+  const [typing, setTyping] = useState(startTyping || handed !== null);
   const { scan, email } = waysBeyondTyping(ways);
   const showWays = mode === 'create' && !typing && !readOnly && !submitter && (scan || email) && queued.length === 0 && !isDirty;
 
@@ -468,6 +484,20 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
       )}
       {/* MUT-268 (11A): the groups this expense is in, and Add to group… */}
       {mode === 'edit' && existingExpense && <InGroupsLine profileId={profileId} expense={existingExpense} readOnly={readOnly} />}
+      {/* MUT-1827: "Add cheque details" on an expense answered CHEQUE with no cheque on it (a bill's payment carries its own). */}
+      {mode === 'edit' && existingExpense && chequesOn && !locked && !readOnly && existingExpense.paidWith === 'CHEQUE' && existingExpense.cheque === null && (
+        <div className="form-group">
+          <ChequeDetailsAdder
+            profileId={profileId}
+            currency={existingExpense.currency}
+            on="expense"
+            handedOn={existingExpense.occurredOn}
+            reader={!local}
+            busy={attachCheque.isPending}
+            save={(cheque) => attachCheque.mutateAsync({ expenseId: existingExpense.id, cheque, version: existingExpense.version })}
+          />
+        </div>
+      )}
       {/* MUT-1809: the supplier credits set against it (the server names them only while supplier credits are on). */}
       {mode === 'edit' && existingExpense?.credits && existingExpense.credits.length > 0 && (
         <section className="hp-bill-section">
