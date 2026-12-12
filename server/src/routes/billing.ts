@@ -7,12 +7,9 @@ import type { AppEnv } from '../auth/middleware.js';
 import { setupLinkOrigin } from '../auth/account-setup.js';
 import {
   accountantCatalogFrom,
-  accountantCheckoutRefusalOf,
   ALL_ACCOUNTANT_LOOKUP_KEYS,
   checkoutRefusalOf,
-  planAccountantCheckout,
   type AccountantCatalog,
-  type AccountantPersonBilling,
   currentSubscription,
   EVERY_COUNTRY,
   isReturnPath,
@@ -985,50 +982,6 @@ async function accountantCatalogOrNothing(checkout: CheckoutGateway, logger: Pic
 
 function intervalOf(lookupKey: string | null): 'month' | 'year' | null {
   return lookupKey?.includes('_yearly_') ? 'year' : lookupKey?.includes('_monthly_') ? 'month' : null;
-}
-
-/**
- * MUT-565 (ADR-251, P7): a Checkout for the Accountant plan. The same customer as the Freelancer plan (one per person,
- * two subscriptions), the same "ask Stripe first" re-check (filtered to this plan) and the same expiry of open
- * Checkouts; monthly only, no trial carried over, no offers. Audited `billing.checkout_started` with `plan: accountant`.
- */
-async function accountantCheckout(
-  c: Context<AppEnv>,
-  store: LedgerStore,
-  checkout: CheckoutGateway,
-  user: UserRecord,
-  body: { interval: BillingInterval; country: string; buyer: 'person' | 'business' },
-  returnUrl: string,
-  now: Date,
-  options: BillingRouteOptions,
-): Promise<string> {
-  const [summary, facts] = await Promise.all([store.billing.summaryOf(user.id), store.billing.factsFor({ ownerUserIds: [user.id], organizationIds: [] })]);
-  const person: AccountantPersonBilling = { subscriptions: accountantPlanSubscriptions(summary.subscriptions), grants: facts.grants.filter((g) => g.userId === user.id) };
-  const refusal = accountantCheckoutRefusalOf({ ...body, now }, person, options.countries);
-  if (refusal === 'VALIDATION_FAILED' && body.interval !== 'month') throw new ApiError('VALIDATION_FAILED', 'The Accountant plan is monthly', { field: 'interval' });
-  if (refusal) throw refusalError(refusal);
-  const catalog = await viaStripe(() => accountantCatalogOf(checkout), user, null, options.logger);
-  const input = { userId: user.id, ...body, returnUrl, now, trialEndsAt: null };
-  const plan = planAccountantCheckout(input, person, options.countries, catalog);
-  if (!plan.ok) throw refusalError(plan.code);
-  const linked = summary.account?.stripeCustomerId ?? null;
-  const { url } = await viaStripe(
-    async () => {
-      const customer = linked ?? (await checkout.findOrCreateCustomer(personOf(user)));
-      const inStripe = accountantPlanSubscriptions(await checkout.subscriptionsOf(customer));
-      const stillRefused = accountantCheckoutRefusalOf({ ...body, now }, { ...person, subscriptions: [...person.subscriptions, ...inStripe] }, options.countries);
-      if (stillRefused) throw refusalError(stillRefused);
-      // Review: only this plan's open Checkouts; a Freelancer one in another tab stays payable.
-      await checkout.expireOpenCheckouts(customer, 'accountant');
-      return checkout.createCheckoutSession({ ...plan.params, customer });
-    },
-    user,
-    linked,
-    options.logger,
-  );
-  const profiles = await ownedProfilesOf(store, user.id);
-  await auditOn(store, profiles, user, 'billing.checkout_started', { plan: 'accountant', interval: body.interval, currency: plan.currency, buyer: body.buyer, country: body.country, offer: null }, c.get('requestId'), options.logger);
-  return url;
 }
 
 /**
