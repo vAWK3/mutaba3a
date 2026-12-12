@@ -1,5 +1,5 @@
 import { test, expect } from '../../support/qa';
-import { CLAUDE_PARTY, PARTIES, PROFILE, REVIEW, ReviewApi } from '../../support/reviewApi';
+import { CLAUDE_PARTY, CREDIT_PARTY, PARTIES, PROFILE, REVIEW, ReviewApi } from '../../support/reviewApi';
 
 /** To review (MUT-1491, MUT-1630, epic MUT-1402): the wide drawer and its walk, the route strip, the Home dot, the Invoices redirect. */
 
@@ -102,5 +102,28 @@ test('A receipt already in another profile says Also in Personal; Open, then Kee
     await page.getByRole('dialog').getByRole('button', { name: 'Keep here' }).click();
     await expect.poll(() => api.calls('POST', /\/review\/confirm$/).length).toBe(1);
     await expect(page.getByRole('button', { name: `Receipt ${PARTIES[1]}` })).toHaveCount(0);
+  });
+});
+
+test('A supplier credit note shows its chip, opens instead of confirming, and the chip corrects it', { tag: '@portal.review.credit-note-kind' }, async ({ page, step }) => {
+  // MUT-1799: never a purchase. Receipt makes it confirmable again; Credit note takes Confirm away.
+  const api = new ReviewApi({ creditNote: true });
+  const row = () => page.getByRole('listitem').filter({ hasText: CREDIT_PARTY });
+  await step('Open To review: the credit note row says Credit note and offers Open, not Confirm', async () => {
+    await api.open(page);
+    await expect(row()).toBeVisible();
+    await expect(row().getByRole('combobox', { name: 'Kind' })).toHaveValue('CREDIT_NOTE');
+    await expect(row().getByRole('link', { name: 'Open' })).toBeVisible();
+    await expect(row().getByRole('button', { name: 'Confirm' })).toHaveCount(0);
+  });
+  await step('Pick Receipt in the chip: Confirm is offered', async () => {
+    await row().getByRole('combobox', { name: 'Kind' }).selectOption('RECEIPT');
+    await expect.poll(() => api.calls('PATCH', /\/receipts\//).length).toBe(1);
+    await expect(row().getByRole('button', { name: 'Confirm' })).toBeVisible();
+  });
+  await step('Pick Credit note again: Confirm is gone', async () => {
+    await row().getByRole('combobox', { name: 'Kind' }).selectOption('CREDIT_NOTE');
+    await expect(row().getByRole('button', { name: 'Confirm' })).toHaveCount(0);
+    await expect(row().getByRole('link', { name: 'Open' })).toBeVisible();
   });
 });

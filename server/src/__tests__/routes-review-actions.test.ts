@@ -245,3 +245,49 @@ describe('document kind (MUT-1421)', () => {
     expect(await t.h.store.expenseReceipts.getById(profileId, id)).toMatchObject({ documentKind: 'BILL', documentKindSource: 'READER' });
   });
 });
+
+describe('credit note (MUT-1799)', () => {
+  const noteOn = async (t: T, profileId: string, userId: string) => {
+    const id = await receiptOn(t, profileId, userId);
+    Object.assign((t.h.store as unknown as { expReceipts: Map<string, object> }).expReceipts.get(id)!, { documentKind: 'CREDIT_NOTE', documentKindSource: 'READER' });
+    return id;
+  };
+
+  it('is its own row kind, filterable, and the chip menu sets it and clears it', async () => {
+    const { t, owner, profileId } = await setup();
+    const note = await noteOn(t, profileId, owner.userId);
+    const other = await receiptOn(t, profileId, owner.userId);
+    const page = await read(await t.h.app.request('/v1/review', { headers: owner.on(profileId) }));
+    expect(page.items.find((i: { id: string }) => i.id === `receipt:${note}`)).toMatchObject({ kind: 'CREDIT_NOTE', documentKind: 'CREDIT_NOTE' });
+    const only = await read(await t.h.app.request('/v1/review?kind=CREDIT_NOTE', { headers: owner.on(profileId) }));
+    expect(only.items.map((i: { id: string }) => i.id)).toEqual([`receipt:${note}`]);
+    const set = await route(t, owner, profileId, `receipt:${other}`, 1, { kind: 'CREDIT_NOTE' });
+    expect(set.status, await set.clone().text()).toBe(200);
+    expect(await t.h.store.expenseReceipts.getById(profileId, other)).toMatchObject({ documentKind: 'CREDIT_NOTE', documentKindSource: 'PERSON' });
+    const back = await route(t, owner, profileId, `receipt:${other}`, 2, { kind: 'RECEIPT' });
+    expect((await read(back)).kind).toBe('RECEIPT');
+    const inv = await invoiceOn(t, profileId, owner.userId, 'TAX_INVOICE');
+    expect((await route(t, owner, profileId, `invoice:${inv}`, 1, { kind: 'CREDIT_NOTE' })).status).toBe(409);
+  });
+
+  it('bulk confirm refuses it (opens only) and no expense is made; as a Receipt again it confirms', async () => {
+    const { t, owner, profileId } = await setup();
+    const id = await noteOn(t, profileId, owner.userId);
+    const out = await read(await confirm(t, owner, profileId, [{ id: `receipt:${id}`, version: 1 }]));
+    expect(out.results[0]).toMatchObject({ status: 'refused', reason: 'REVIEW_ITEM_OPENS_ONLY', details: { why: 'CREDIT_NOTE' } });
+    expect(await t.h.store.expenseReceipts.getById(profileId, id)).toMatchObject({ filingStatus: 'TO_REVIEW' });
+    const fixed = await route(t, owner, profileId, `receipt:${id}`, 1, { kind: 'RECEIPT' });
+    expect(fixed.status).toBe(200);
+    const again = await read(await confirm(t, owner, profileId, [{ id: `receipt:${id}`, version: 2 }]));
+    expect(again.results[0]).toMatchObject({ status: 'confirmed' });
+  });
+
+  it('POST /v1/receipts/{id}/approve refuses it 409 RECEIPT_IS_CREDIT_NOTE, with no expense recorded', async () => {
+    const { t, owner, profileId } = await setup();
+    const id = await noteOn(t, profileId, owner.userId);
+    const res = await t.h.app.request(`/v1/receipts/${id}/approve`, { method: 'POST', headers: { ...owner.on(profileId), 'content-type': 'application/json', 'idempotency-key': randomUUID() }, body: JSON.stringify({ occurredOn: '2026-11-05', amount: '234.00', currency: 'ILS', vendor: 'Alpha Print' }) });
+    expect(res.status, await res.clone().text()).toBe(409);
+    expect(await read(res)).toMatchObject({ error: { details: { reason: 'RECEIPT_IS_CREDIT_NOTE' } } });
+    expect(await t.h.store.expenseReceipts.getById(profileId, id)).toMatchObject({ filingStatus: 'TO_REVIEW' });
+  });
+});

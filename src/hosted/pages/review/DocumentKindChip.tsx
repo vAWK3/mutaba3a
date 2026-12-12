@@ -1,8 +1,8 @@
 import { useLanguage } from '../../../lib/i18n/core';
 import type { ReceiptDocumentKind } from '../../api/client';
 
-/** MUT-1421: the five kinds a person can pick, and «none of these». Order is the menu's. */
-const DOCUMENT_KINDS: readonly ReceiptDocumentKind[] = ['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'OTHER'];
+/** MUT-1421: the kinds a person can pick, and «none of these». Order is the menu's. */
+const DOCUMENT_KINDS: readonly ReceiptDocumentKind[] = ['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'CREDIT_NOTE', 'OTHER'];
 
 /**
  * MUT-1421: what the reader (or the person) says a scan is, as a chip that is one tap from a correction: a bill (חשבון עסקה)

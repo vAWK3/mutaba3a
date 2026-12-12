@@ -11,6 +11,14 @@ describe('To review rows', () => {
     expect(actionOf(reviewItem({ missing: ['AMOUNT'] }))).toBe('open');
   });
 
+  it('a credit note opens and never confirms, alone or in bulk (MUT-1799)', () => {
+    const note = reviewItem({ kind: 'CREDIT_NOTE', documentKind: 'CREDIT_NOTE' });
+    expect(actionOf(note)).toBe('open');
+    expect(isConfirmable(note)).toBe(false);
+    // the person's pick of Receipt makes it confirmable again
+    expect(actionOf(reviewItem({ kind: 'RECEIPT', documentKind: 'RECEIPT' }))).toBe('confirm');
+  });
+
   it('the first missing code is the one chip; reading and failed come before a gap', () => {
     expect(chipOf(reviewItem({ missing: ['AMOUNT', 'PARTY'] }))).toBe('AMOUNT');
     expect(chipOf(reviewItem({ readState: 'READING' }))).toBe('reading');

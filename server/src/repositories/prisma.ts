@@ -425,7 +425,7 @@ const NEEDS_RECEIPT_MONTH = Prisma.sql`COALESCE(c."statementMonth", substr(e."oc
 const BUSINESS_PROFILE = Prisma.sql`EXISTS (SELECT 1 FROM "organizations" o WHERE o."id" = e."organizationId" AND o."personalOwnerUserId" IS NULL AND (o."profileType" IS NULL OR o."profileType" <> 'PERSONAL'))`;
 
 /** No READY, live receipt that proves the payment (a bill's own document, kind BILL, never does), for the expense alias `e`. */
-const NO_PROOF_RECEIPT = Prisma.sql`NOT EXISTS (SELECT 1 FROM "expense_receipts" r WHERE r."expenseId" = e."id" AND r."status" = 'READY' AND r."deletedAt" IS NULL AND r."documentKind" IS DISTINCT FROM 'BILL')`;
+const NO_PROOF_RECEIPT = Prisma.sql`NOT EXISTS (SELECT 1 FROM "expense_receipts" r WHERE r."expenseId" = e."id" AND r."status" = 'READY' AND r."deletedAt" IS NULL AND (r."documentKind" IS NULL OR r."documentKind" NOT IN ('BILL', 'CREDIT_NOTE')))`;
 
 /**
  * MUT-1651 (ADR-497): the ONE rule body of Needs receipt. Business profile, live, not rejected, not marked "No receipt",

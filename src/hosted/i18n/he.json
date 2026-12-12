@@ -1656,6 +1656,7 @@
           "TAX_INVOICE": "חשבונית מס",
           "TAX_INVOICE_RECEIPT": "חשבונית מס קבלה",
           "CARD_SLIP": "שובר אשראי",
+          "CREDIT_NOTE": "חשבונית זיכוי",
           "OTHER": "אחר"
         },
       "listLabel": "קבלות",
@@ -7804,6 +7805,7 @@
           "RECEIPT": "קבלה",
           "BILL": "חשבון ספק",
           "TAX_INVOICE": "חשבונית מס",
+          "CREDIT_NOTE": "חשבונית זיכוי",
           "INVOICE_COPY": "העתק חשבונית",
           "CHEQUE": "צ׳ק",
           "STATEMENT": "דף חשבון",
