@@ -140,7 +140,7 @@ describe('Spent › Statements (MUT-793)', () => {
     });
     await screen.findByRole('region', { name: 'To decide' });
     const dates = screen.getAllByLabelText('Date') as HTMLInputElement[];
-    const field = dates.find((input) => input.value === '2026-11-03')!;
+    const field = dates.find((input) => input.value === '03/11/2026')!;
     await user.click(field);
     await user.clear(field);
     await user.type(field, '10/11/2026');

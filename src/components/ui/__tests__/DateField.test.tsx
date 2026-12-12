@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useState, type ReactNode } from 'react';
-import { render, screen, fireEvent, within, act } from '@testing-library/react';
+import { render, screen, fireEvent, within, act, createEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { I18nProvider } from '../../../lib/i18n/core';
 import type { Language } from '../../../lib/i18n/types';
@@ -37,9 +37,9 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('DateField: the field', () => {
-  it('holds the ISO value, shows the day in the person\'s language and says it to a screen reader', () => {
+  it('shows and edits the day as dd/MM/yyyy and says it to a screen reader', () => {
     render(<Controlled />, { wrapper: inLanguage('ar') });
-    expect(field().value).toBe('2026-11-24');
+    expect(field().value).toBe('24/11/2026');
     expect(strip(screen.getByTestId('date-input-face').textContent)).toBe('24/11/2026');
     expect(screen.getByTestId('date-input-face')).toHaveAttribute('aria-hidden', 'true');
     expect(field().getAttribute('aria-describedby')).toBeTruthy();
@@ -61,9 +61,19 @@ describe('DateField: the field', () => {
     fireEvent.change(field(), { target: { value: 'soon' } });
     expect(field().value).toBe('soon');
     fireEvent.blur(field());
-    expect(field().value).toBe('2026-11-24');
+    expect(field().value).toBe('24/11/2026');
     fireEvent.change(field(), { target: { value: '' } });
     expect(out()).toBe('');
+  });
+
+  it('never shows YYYY-MM-DD: dd/MM/yyyy in every language, while editing too', () => {
+    for (const language of ['en', 'he', 'ar'] as Language[]) {
+      const { unmount } = render(<Controlled />, { wrapper: inLanguage(language) });
+      expect(strip(screen.getByTestId('date-input-face').textContent)).toBe('24/11/2026');
+      act(() => field().focus());
+      expect(field().value).toBe('24/11/2026');
+      unmount();
+    }
   });
 
   it('does not block a typed day outside min/max: the form\'s own range error must still fire', () => {
@@ -107,6 +117,31 @@ describe('DateField: the calendar', () => {
     };
     expect(first('ar')).toMatch(/السبت/);
     expect(first('en')).toBe('Sunday');
+  });
+
+  it('keeps the panel open through a press that does not focus the day (Safari, iOS)', () => {
+    render(<Controlled />, { wrapper: inLanguage('en') });
+    act(() => field().focus());
+    fireEvent.click(field());
+    const day = within(panel()).getByRole('button', { name: /November 10, 2026/ });
+    const press = createEvent.mouseDown(day);
+    fireEvent(day, press);
+    expect(press.defaultPrevented).toBe(true); // focus stays in the field, so nothing blurs and closes the panel
+    expect(document.activeElement).toBe(field());
+    fireEvent.click(day);
+    expect(out()).toBe('2026-11-10');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('turns the month without closing the panel', () => {
+    render(<Controlled />, { wrapper: inLanguage('en') });
+    fireEvent.click(field());
+    const next = within(panel()).getByRole('button', { name: 'common.dateField.nextMonth' });
+    const press = createEvent.mouseDown(next);
+    fireEvent(next, press);
+    expect(press.defaultPrevented).toBe(true);
+    fireEvent.click(next);
+    expect(strip(within(panel()).getByRole('grid').getAttribute('aria-label'))).toContain('December');
   });
 
   it('picks a day with a click and closes', async () => {
@@ -188,10 +223,12 @@ describe('DateField: month mode', () => {
     expect(out()).toBe('2027-02');
   });
 
-  it('reads a typed month/year', () => {
+  it('reads a typed month/year and edits it as MM/yyyy', () => {
     render(<Controlled initial="" mode="month" />, { wrapper: inLanguage('en') });
     fireEvent.change(field(), { target: { value: '03/2026' } });
     expect(out()).toBe('2026-03');
+    fireEvent.blur(field());
+    expect(field().value).toBe('03/2026');
   });
 });
 
