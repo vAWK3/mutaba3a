@@ -156,7 +156,9 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
   const dealer = str(issuer['dealerType']) as keyof PdfLabels['issuerId'] | null;
   const customer = doc.customer;
   const customerName = str(customer['name']);
-  const customerTax = str(customer['taxId']);
+  // MUT-1853 (Q5): a business abroad's number is printed after its country code ("DE 123456789").
+  const customerTaxId = str(customer['taxId']);
+  const customerTax = customerTaxId && str(customer['taxIdCountry']) ? `${str(customer['taxIdCountry'])} ${customerTaxId}` : customerTaxId;
   const meta: LabelValue[] = [{ label: l.date, value: formatDate(doc.documentDate) }];
   // MUT-1607: a document fact, printed with or without BUSINESS_DETAILS.
   if (doc.dueDate && (doc.docType === 'TAX_INVOICE' || doc.docType === 'PAYMENT_REQUEST')) meta.push({ label: l.due, value: formatDate(doc.dueDate) });

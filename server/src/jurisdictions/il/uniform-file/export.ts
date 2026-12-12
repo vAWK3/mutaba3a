@@ -185,6 +185,8 @@ export function israelTime(at: Date): IsraelTime {
 
 const text = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value : null);
 const nineDigits = (value: unknown): string | null => (typeof value === 'string' && /^\d{9}$/.test(value) ? value : null);
+/** MUT-1853 (Q5): the customer's Israeli number only; a business abroad's (`taxIdCountry` on the snapshot) is never reported. */
+const homeTaxId = (customer: Record<string, unknown>): string | null => (customer['taxIdCountry'] ? null : nineDigits(customer['taxId']));
 
 const customerKey = (doc: UniformFileDocument): string => customerKeyOf(doc.customerId);
 
@@ -256,7 +258,7 @@ function buildAccounts(documents: readonly UniformFileDocument[]): Map<string, C
   return new Map(
     [...latest].map(([key, doc]) => [
       key,
-      { name: text(doc.customer.name) ?? WALK_IN_NAME, address: text(doc.customer.address), taxId: nineDigits(doc.customer.taxId) },
+      { name: text(doc.customer.name) ?? WALK_IN_NAME, address: text(doc.customer.address), taxId: homeTaxId(doc.customer) },
     ]),
   );
 }
@@ -380,7 +382,7 @@ function writeDocument(out: Writer, doc: UniformFileDocument, input: UniformFile
     'C100',
     {
       1200: 'C100', 1202: vat, 1203: type, 1204: number, 1205: issued.date, 1206: issued.time,
-      1207: text(doc.customer.name) ?? WALK_IN_NAME, 1208: text(doc.customer.address), 1215: nineDigits(doc.customer.taxId),
+      1207: text(doc.customer.name) ?? WALK_IN_NAME, 1208: text(doc.customer.address), 1215: homeTaxId(doc.customer),
       1216: payment ? isoDate(payment.receivedOn) : null,
       1219: doc.subtotalMinor, 1220: -doc.discountMinor, 1221: doc.netMinor, 1222: doc.vatMinor, 1223: doc.grossMinor, 1224: 0n,
       1225: customerKey(doc), 1230: date,

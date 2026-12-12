@@ -442,8 +442,9 @@ import { pickOffice } from '../accountants/office.js';
  *    its request are retired), so a build that still reads them refuses a newer file instead of misreading it.
  * 38 (MUT-1727, ADR-512): `agrs` gained `intervalMonths` (1 on every agreement a device holds) and `officeClientId` (null).
  * 39 (MUT-1825): `cheques` gained `bankName` (null on every cheque a device holds).
+ * 40 (MUT-1853, ADR-541): `custs` gained `taxIdCountry` (null on every customer a device holds: all at home).
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 40;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 41;
 
 /**
  * The business-data half of a `MemoryLedgerStore`'s fields (MUT-286) — every

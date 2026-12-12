@@ -771,7 +771,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
    * TAX_DETAILS_REQUIRED is on (`on` false: nothing is read and nothing is added to any answer). A personal profile has none.
    */
   async function taxIdentityOf(c: Context<AppEnv>, organization: Organization, issuer: IssuerDetailsRecord | null): Promise<{ on: boolean; gaps: TaxIdentityField[]; ownerRemindedAt: Date | null }> {
-    if (!c.get('taxDetailsRequired') || !isBusinessProfile(organization)) return { on: false, gaps: [], ownerRemindedAt: null };
+    if (!c.get('taxDetailsRequired') || !c.get('clientIdentity') || !isBusinessProfile(organization)) return { on: false, gaps: [], ownerRemindedAt: null };
     const facts = await store.taxIdentities.issuingFactsOf(organization.id);
     const pack = issuer ? packFor(issuer.country) : defaultPack();
     return { on: true, gaps: taxIdentityGaps(facts, pack.taxIdentity.requiredForIssuing), ownerRemindedAt: facts?.ownerRemindedAt ?? null };
