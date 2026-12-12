@@ -220,6 +220,11 @@ export type WithoutBucketCurrency = Schemas['WithoutBucketCurrency'];
 export type WithoutReceiptBucket = Schemas['WithoutReceiptBucket'];
 export type WithoutDocumentBucket = Schemas['WithoutDocumentBucket'];
 export type WithoutDocumentItem = Schemas['WithoutDocumentItem'];
+/** MUT-1662: won't be paid. */
+export type WriteOffResponse = Schemas['WriteOffResponse'];
+export type UndoWriteOffResponse = Schemas['UndoWriteOffResponse'];
+export type WrittenOffBucket = Schemas['WrittenOffBucket'];
+export type WrittenOffItem = Schemas['WrittenOffItem'];
 export type DueKind = Schemas['DueKind'];
 export type DueReason = Schemas['DueReason'];
 export type DueEntryRef = Schemas['DueEntryRef'];
@@ -1690,6 +1695,13 @@ export const api = {
   // MUT-453: correcting money a person recorded. Both carry the attempt's Idempotency-Key.
   reversePayment: (profileId: string, paymentId: string, body: ReversePaymentRequest, idempotencyKey: string) =>
     request<Payment>('POST', `/v1/payments/${encodeURIComponent(paymentId)}/reverse`, { profileId, body, idempotencyKey }),
+  /** MUT-1662: the unpaid rest of an Owed will not be paid; the date and reason are optional. */
+  writeOffReceivable: (profileId: string, receivableId: string, body: Schemas['WriteOffRequest'], idempotencyKey: string) =>
+    request<WriteOffResponse>('POST', `/v1/receivables/${encodeURIComponent(receivableId)}/write-off`, { profileId, body, idempotencyKey }),
+  undoWriteOff: (profileId: string, receivableId: string, idempotencyKey: string) =>
+    request<UndoWriteOffResponse>('POST', `/v1/receivables/${encodeURIComponent(receivableId)}/undo-write-off`, { profileId, body: {}, idempotencyKey }),
+  writtenOff: (profileId: string, query: { limit?: number; cursor?: string } = {}, signal?: AbortSignal) =>
+    request<WrittenOffBucket>('GET', '/v1/receivables/written-off', { profileId, query, signal }),
   creditReceivable: (profileId: string, receivableId: string, body: CreditRequest, idempotencyKey: string) =>
     request<CreditResponse>('POST', `/v1/receivables/${encodeURIComponent(receivableId)}/credits`, { profileId, body, idempotencyKey }),
   receivableCredits: (profileId: string, receivableId: string) =>

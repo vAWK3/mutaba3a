@@ -1461,7 +1461,32 @@ export interface ReceivableRecord {
   createdAt: Date;
   /** MUT-1443 (ADR-493): the bounced cheque this Owed was raised for; absent or null on every other receivable. */
   bouncedChequeId?: string | null;
+  /** MUT-1662: the unpaid rest written off (outstanding = gross − paid − credited − written off); absent reads 0. */
+  writtenOffMinor?: bigint;
+  /** MUT-1662: the day the write-off is dated; null or absent with none. */
+  writtenOffOn?: IsoDate | null;
+  writtenOffAt?: Date | null;
+  writeOffReason?: string | null;
 }
+
+/** MUT-1662: what a write-off takes (the unpaid rest at the moment of the write, so none of it is a figure the caller read). */
+export interface WriteOffInput {
+  date: IsoDate;
+  reason: string | null;
+}
+
+/** MUT-1662: `amountMinor` null reopens all that is written off; a payment reopens only what it pays. */
+export interface UndoWriteOffInput {
+  amountMinor: bigint | null;
+}
+
+export type WriteOffResult =
+  | { kind: 'done'; receivable: ReceivableRecord; writtenOffMinor: bigint }
+  /** Nothing is outstanding to write off, or the entry is not a live Owed of a person. */
+  | { kind: 'nothing_outstanding' }
+  | { kind: 'not_found' };
+
+export type UndoWriteOffResult = { kind: 'done'; receivable: ReceivableRecord; reopenedMinor: bigint } | { kind: 'not_written_off' } | { kind: 'not_found' };
 
 export interface PostingInput {
   postingDate: IsoDate;
@@ -1836,6 +1861,18 @@ export interface ReceivableRepository {
    */
   credit(organizationId: string, receivableId: string, input: CreditInput, at: Date, options?: { auditFor?: (result: { receivable: ReceivableRecord; credit: CreditRecord }) => AuditEventInput[] }): Promise<{ receivable: ReceivableRecord; credit: CreditRecord } | null>;
   listCredits(organizationId: string, receivableId: string): Promise<CreditRecord[]>;
+  /**
+   * MUT-1662: writes off the unpaid rest of a live Owed (outstanding becomes 0, status SETTLED), one conditional write
+   * under the row lock. An Owed with nothing outstanding answers `nothing_outstanding`. `auditFor`'s rows commit with it.
+   */
+  writeOff(organizationId: string, receivableId: string, input: WriteOffInput, at: Date, options?: { auditFor?: (result: { receivable: ReceivableRecord; writtenOffMinor: bigint }) => AuditEventInput[] }): Promise<WriteOffResult>;
+  /**
+   * MUT-1662: brings written-off money back to owed: all of it, or `amountMinor` of it (the part a payment pays). Clears
+   * the write-off when none is left. The status follows the sums.
+   */
+  undoWriteOff(organizationId: string, receivableId: string, input: UndoWriteOffInput, at: Date, options?: { auditFor?: (result: { receivable: ReceivableRecord; reopenedMinor: bigint }) => AuditEventInput[] }): Promise<UndoWriteOffResult>;
+  /** MUT-1662: every live receivable with something written off, newest write-off first (the Written off view and the Reports line). */
+  listWrittenOff(organizationId: string): Promise<ReceivableRecord[]>;
   /**
    * MUT-1199: the credits whose `effectiveDate` falls in [from, to] on this profile's live receivables, with the VAT
    * (`vatMinor` above zero) they take off, oldest first by (effectiveDate, id). One query; the VAT summary nets them

@@ -364,6 +364,46 @@ test('Record payment on an open Owed entry: the drawer says what the amount leav
   });
 });
 
+test('Won\'t be paid writes off the unpaid rest of an Owed entry; it leaves Owed, the Written off row lists it, and Undo brings it back', { tag: '@portal.income.write-off' }, async ({ page, step }) => {
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    clients: 2,
+    receivables: [receivable(1, { customerId: C1, gross: '500.00', dueDate: '2026-10-30' })],
+  });
+  const table = page.getByRole('table', { name: 'Owed' });
+  const settle = page.getByRole('dialog', { name: /Record payment · .*500\.00.* left/ });
+  const writeOff = page.getByRole('dialog', { name: 'Won\'t be paid' });
+
+  await step('Open Record payment on the 500 entry and choose Won\'t be paid', async () => {
+    await api.open(page, `/p/${OFFICE_A}/receivables`);
+    await table.getByRole('button', { name: /^Record payment for Client 1/ }).click();
+    await settle.getByTestId('write-off-open').click();
+    await expect(writeOff).toBeVisible();
+    await expect(writeOff.getByTestId('write-off-rest')).toContainText('500.00');
+  });
+
+  await step('Give a reason and confirm', async () => {
+    await writeOff.getByLabel('Reason (optional)').fill('Client closed');
+    await writeOff.getByRole('button', { name: 'Won\'t be paid' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    const post = api.last('POST', /\/write-off$/);
+    expect(post?.body).toEqual({ date: todayInJerusalem(), reason: 'Client closed' });
+    expect(post?.headers['idempotency-key']).toMatch(/^[0-9a-f-]{36}$/);
+    await expect(page.getByTestId('toast-live')).toContainText('Won\'t be paid');
+    await expect(table.getByRole('row', { name: /Client 1/ })).toHaveCount(0);
+  });
+
+  await step('The Written off row lists it; Undo write-off brings it back', async () => {
+    await page.getByTestId('bucket-row-written-off').click();
+    const item = page.getByTestId('bucket-drawer').locator('li').first();
+    await expect(item).toContainText('Client closed');
+    await item.getByTestId('written-off-undo').click();
+    expect(api.calls('POST', /\/undo-write-off$/)).toHaveLength(1);
+    await page.keyboard.press('Escape');
+    await expect(table.getByRole('row', { name: /Client 1/ })).toContainText('500.00');
+  });
+});
+
 test('Add income from a client’s page starts as Owed with that client filled in', { tag: '@portal.income.from-client' }, async ({ page, step }) => {
   const api = new FakeApi({
     profiles: [office(OFFICE_A, 'Nour Studio')],

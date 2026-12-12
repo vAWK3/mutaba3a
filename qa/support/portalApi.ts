@@ -139,6 +139,8 @@ export function receivable(
     capturedByUserId: (r.origin ?? 'ADJUSTMENT') === 'ADJUSTMENT' ? (r.capturedBy ?? QA_USER_ID) : null,
     // MUT-1825: the bounced cheque an Owed was raised for.
     bouncedChequeId: r.bouncedChequeId ?? null,
+    // MUT-1662: the unpaid rest the person will not collect.
+    writtenOff: null as { amount: string; date: string | null; reason: string | null } | null,
     version: 1,
   };
 }
@@ -3410,11 +3412,15 @@ export class FakeApi {
     }
     // MUT-85 / MUT-1025: one payment for several Owed entries of one client.
     if (e.method === 'POST' && id === 'settle' && !sub) return this.settleBatch(e.body as SettleBatchBody);
+    // MUT-1662: the Written off bucket, as the server totals it per currency.
+    if (e.method === 'GET' && id === 'written-off' && !sub) return this.writtenOffBucket();
     const found = this.receivables.find((r) => r.id === id);
     if (!found) return notFound();
     if (e.method === 'GET' && !sub) return json(found);
     if (e.method === 'GET' && sub === 'credits') return json({ receivable: found, credits: this.credits.get(found.id) ?? [] });
     if (e.method === 'POST' && sub === 'credits') return this.credit(found, e.body as { amount: string; reason: string });
+    if (e.method === 'POST' && sub === 'write-off') return this.writeOff(found, e.body as { date?: string; reason?: string });
+    if (e.method === 'POST' && sub === 'undo-write-off') return this.undoWriteOff(found);
     if (e.method === 'POST' && (sub === 'settle' || sub === 'settle-and-issue')) {
       const body = e.body as { amount: string; paidAt: string; method: 'CASH' | 'BANK'; issue?: boolean };
       const paid = toMinor(found.paid) + toMinor(body.amount);
@@ -3550,6 +3556,40 @@ export class FakeApi {
   }
 
   /** MUT-453: a credit up to what is left; crediting everything left closes the entry (Cancel). */
+  /** MUT-1662: what the server does: the unpaid rest leaves Owed (status PAID, outstanding 0) and is kept as `writtenOff`. */
+  private writeOff(found: StubReceivable, body: { date?: string; reason?: string }) {
+    if (toMinor(found.outstanding) === 0) return json({ error: { code: 'CONFLICT', message: 'Nothing is outstanding', details: { reason: 'NOTHING_OUTSTANDING' } } }, 409);
+    found.writtenOff = { amount: found.outstanding, date: body.date ?? todayInJerusalem(), reason: body.reason ?? null };
+    found.outstanding = '0.00';
+    found.status = 'PAID';
+    found.version += 1;
+    return json({ receivable: found, taxInvoice: null }, 200);
+  }
+
+  private undoWriteOff(found: StubReceivable) {
+    if (!found.writtenOff) return json({ error: { code: 'CONFLICT', message: 'Nothing is written off', details: { reason: 'NOT_WRITTEN_OFF' } } }, 409);
+    const reopened = found.writtenOff.amount;
+    found.outstanding = reopened;
+    found.writtenOff = null;
+    found.status = 'DUE';
+    found.version += 1;
+    return json({ receivable: found, reopened }, 200);
+  }
+
+  private writtenOffBucket() {
+    const rows = this.receivables.filter((r) => r.writtenOff);
+    const byCurrency = new Map<string, { minor: number; count: number }>();
+    for (const r of rows) {
+      const t = byCurrency.get(r.currency) ?? { minor: 0, count: 0 };
+      byCurrency.set(r.currency, { minor: t.minor + toMinor(r.writtenOff!.amount), count: t.count + 1 });
+    }
+    return json({
+      currencies: [...byCurrency].map(([currency, t]) => ({ currency, totalMinor: String(t.minor), total: toDecimal(t.minor), count: t.count, categories: [] })),
+      items: rows.map((r) => ({ id: r.id, number: `CHG-${r.id.slice(-4)}`, customerId: r.customerId, amount: r.writtenOff!.amount, currency: r.currency, date: r.writtenOff!.date, reason: r.writtenOff!.reason, taxInvoiceNumber: null, version: r.version })),
+      nextCursor: null,
+    });
+  }
+
   private credit(found: StubReceivable, body: { amount: string; reason: string }) {
     if (toMinor(found.outstanding) === 0) return json({ error: { code: 'VALIDATION_FAILED', message: 'Nothing is outstanding', details: { reason: 'RECEIVABLE_NOT_OPEN' } } }, 422);
     if (toMinor(body.amount) > toMinor(found.outstanding)) {

@@ -257,6 +257,9 @@ const ISSUING_OPERATIONS = [
   'POST /v1/documents-due/not-for-invoice',
   // MUT-661: a payment and its document in one step.
   'POST /v1/receivables/{receivableId}/settle-and-issue',
+  // MUT-1662: won't be paid and its undo (a person's session or a Malafat firm by role).
+  'POST /v1/receivables/{receivableId}/write-off',
+  'POST /v1/receivables/{receivableId}/undo-write-off',
   // MUT-85 (ADR-372): the lump sum, beside settle-and-issue (it issues each entry's document in the same step).
   'POST /v1/receivables/settle',
   // MUT-1015 (ADR-373): apply a Received to Owed entries, and issue each entry's document.
@@ -762,6 +765,7 @@ const SESSION_OPERATIONS = [
   'GET /v1/projects',
   'GET /v1/projects/{projectId}',
   'GET /v1/receivables',
+  'GET /v1/receivables/written-off',
   'GET /v1/receivables/{receivableId}',
   'GET /v1/receivables/{receivableId}/credits',
   'GET /v1/retainers/{agreementId}/charges',

@@ -281,6 +281,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.131.0': '212c243668fbf06bdda4c549951137b4680f0b6dce3b19e9ac240c54e453a048',
   // MUT-1361 (epic MUT-1369, ADR-536): `serverEvents` documents statement_ai_read (outcome, rows_sent, filled_count); statement_rows_moved gains ios and android (MUT-1360).
   '2.132.0': 'bf5b2add6774958f6fbde7022109b0604e7675cf5b152c0467e80137ac7a36bc',
+  // MUT-1662 (epic MUT-1401): receivable_written_off (has_tax_invoice, partial) and receivable_write_off_undone (source).
+  '2.133.0': '4b04a8fa6c0ccf4c6e6e54aa35d01e00ae15a7b2bc0fb2e857106574125ff62f',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -693,6 +695,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       receipts_filtered: ['portal'],
       receipts_selected_downloaded: ['portal'],
       receipts_zip_refused: ['portal'],
+      receivable_write_off_undone: ['portal', 'ios', 'android'],
+      receivable_written_off: ['portal', 'ios', 'android'],
       reminder_opened: ['ios', 'android'],
       reminder_settings_changed: ['portal', 'ios', 'android'],
       reporting_rhythm_set: ['portal', 'ios', 'android'],

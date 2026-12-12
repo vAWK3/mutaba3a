@@ -110,6 +110,8 @@ const ALLOWED_GETS = [
   // MUT-1143: the original email behind a receipt from email.
   'GET /v1/receipts/{receiptId}/original-email',
   'GET /v1/receivables',
+  // MUT-1662: the Written off bucket reads like the Owed list.
+  'GET /v1/receivables/written-off',
   'GET /v1/receivables/{receivableId}',
   'GET /v1/receivables/{receivableId}/credits',
   'GET /v1/summaries/activity',

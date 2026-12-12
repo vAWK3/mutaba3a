@@ -426,6 +426,10 @@ export const STORE_ACCESS: StoreAccess = {
     periodSources: 'read',
     countOutstandingByProject: 'read',
     credit: { write: 'payments' },
+    // MUT-1662: won't be paid is the person's own money write, as a credit is.
+    writeOff: { write: 'payments' },
+    undoWriteOff: { write: 'payments' },
+    listWrittenOff: 'read',
     listCredits: 'read',
     creditsIn: 'read',
     // MUT-65: "Owed", a bare receivable written outside an Agreement.

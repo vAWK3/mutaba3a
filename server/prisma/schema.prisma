@@ -1555,6 +1555,12 @@ model Receivable {
   number             String
   /// MUT-1443 (ADR-493): the bounced cheque this Owed was raised for (a Received with nothing to reopen). No FK, like customerId.
   bouncedChequeId    String?             @db.Uuid
+  /// MUT-1662: the unpaid rest the person will not collect. Outstanding = gross − paid − credited − written off; 0 = none.
+  writtenOffMinor    BigInt              @default(0)
+  /// MUT-1662: the day the write-off is dated (default the day it was made); null with no write-off.
+  writtenOffOn       String?             @db.VarChar(10)
+  writtenOffAt       DateTime?
+  writeOffReason     String?
   version            Int                 @default(1)
   createdAt          DateTime            @default(now())
   allocations        PaymentAllocation[]

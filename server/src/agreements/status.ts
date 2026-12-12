@@ -15,13 +15,15 @@ export interface ItemStatusInput {
   paidMinor: bigint;
   /** Credits (M4) count towards settlement but are not payments: a credited, unpaid item is DUE, not PARTIALLY_PAID. */
   creditedMinor?: bigint;
+  /** MUT-1662: written off counts towards settlement as a credit does; the record's own `writtenOff` says it was not paid. */
+  writtenOffMinor?: bigint;
   today: IsoDate;
 }
 
 export function itemStatus(i: ItemStatusInput): ItemStatus {
   if (i.voided) return 'VOID';
   if (!i.posted) return 'PENDING';
-  if (i.paidMinor + (i.creditedMinor ?? 0n) >= i.grossMinor) return 'PAID';
+  if (i.paidMinor + (i.creditedMinor ?? 0n) + (i.writtenOffMinor ?? 0n) >= i.grossMinor) return 'PAID';
   if (compareIsoDates(i.dueDate, i.today) < 0) return 'OVERDUE';
   if (i.paidMinor > 0n) return 'PARTIALLY_PAID';
   return 'DUE';
