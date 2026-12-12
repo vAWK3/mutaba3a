@@ -646,3 +646,16 @@ export async function supportThreadOf(cookie: string, threadId: string): Promise
   expect(res.status, `thread ${await res.clone().text()}`).toBe(200);
   return (await res.json()) as { status: string; messages: { from: string; body: string }[] };
 }
+
+/**
+ * MUT-1721 (ADR-512): a new signup starts a 30-day trial even with STARTER_PLAN on, so Home first opens on the
+ * "Your free trial" step (`?billing=true&step=welcome`). Closing it skips the step; a person who was already welcomed,
+ * or whose first sign-in did not run through /setup, arrives on plain Home and nothing is closed.
+ */
+export async function reachHome(page: Page, timeout = 15_000): Promise<void> {
+  await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}(\?billing=true&step=welcome)?$/, { timeout });
+  if (page.url().includes('step=welcome')) {
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}$/);
+  }
+}

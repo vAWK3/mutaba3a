@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { attachScreenshot, expectNoHorizontalOverflow } from '../../support/brand';
 import { plansBody } from '../../support/signupDoor';
-import { address, chooseLanguage, expireSignupLinks, mailTo, operatorAccount, outbox, setupLinkIn, signInThroughForm, skipSetupPasskey } from '../../support/selfService';
+import { reachHome, address, chooseLanguage, expireSignupLinks, mailTo, operatorAccount, outbox, setupLinkIn, signInThroughForm, skipSetupPasskey } from '../../support/selfService';
 import { openYou, youRow } from '../../support/you';
 import { stubTurnstile } from '../../support/turnstile';
 
@@ -88,9 +88,9 @@ async function expectHomeAfterSetup(page: Page, language: Language) {
   await expectHome(page, language);
 }
 
-/** TD-371 (STARTER_PLAN on): a new account starts on Starter, so Home comes with no trial step (ADR-284). */
+/** MUT-1721 (ADR-512): a new account starts a 30-day trial even with STARTER_PLAN on; reachHome closes the trial step. */
 async function expectHome(page: Page, language: Language) {
-  await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}$/);
+  await reachHome(page);
   await expect(page.getByRole('heading', { level: 1, name: COPY[language].home })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
