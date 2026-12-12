@@ -19,6 +19,14 @@ Last updated: 2026-12-13.
 - The approvals cover form structure and rules, not the correctness of tax calculations (epic MUT-1884, out of scope).
 - A changed version of the software may need a notice or re-registration: the accountant's answer 1 on MUT-567 decides; record it in the row when it arrives.
 
+## Open questions for the Tax Authority or the pilot accountant
+
+Checklist with Hebrew draft inquiries: the artifact "Tax Authority questions for the pilot accountant" (https://claude.ai/artifact/3XXLpWnww57onFSyvQurTE). Answers are recorded here with the date and who answered.
+
+| # | Application | Question | Why it matters | Asked | Answer | Answered by / date |
+|---|---|---|---|---|---|---|
+| Q1 | 2 (Form 101) | May Narabnd's certificate sign the Form 101 PDF for the employer, or must the employer's own approved electronic signature be used (rule ב.2.ח; relaxations in ב.3.ה)? | Decides the signing design (MUT-1887 brief §10, options A/B/C) and must be answered before the system spec document is written | not yet (draft Hebrew inquiry ready, needs the signatory's name) | — | — |
+
 ## Dates
 
 | Date | What |
