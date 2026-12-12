@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-12 — Vendor ranking function and replay harness (MUT-1028, epic MUT-1027, ADR-525 accepted)
+- Why: the one pure ranker both stores will call (MUT-1029), proven on a synthetic replay before any client changes.
+- `server/src/vendors/ranking.ts` (`rankVendors`, `suggestedCategory`, `usualAmount`), `vendors/__fixtures__/synthetic-history.ts`, `scripts/vendor-ranking-replay.ts` (`npm run vendors:ranking-replay`), `hourIn`/`localDateHourIn` in `dates.ts`. Results in `.claude/designs/mut-1027/replay.md`: D top-3 82.8% vs recent-only 55.8%; constants unchanged.
+- Tests: `ranking.test.ts` (25), `vendor-ranking-replay.test.ts` (2).
+
 ## 2026-12-12 — Portal: income and customers writable in a client's book, office mark on the owner's lists (MUT-1777)
 - Why: epic MUT-1368 (ADR-512), extends MUT-1728. Wireframe A (`mut-1368/wireframes.html`, `ux.md`).
 - Client book (`ClientBookPage`): «Record income» opens the normal income drawers (`IncomeDrawerHost`, `officeView`) on the client's profile through a synthetic `HostedProfile` (`clientBookProfile.ts`, access follows `canWrite`); a received row opens the payment drawer (redate, reverse) with the «Added by / Edited by» line (`OfficeWriterLine`); a Customers view (`?view=customers`, `ClientBookCustomers`, `EditCustomerDrawer`, `AddClientDrawer.onCreated`) adds and edits the client's customers (If-Match). Saved rows use the existing `row-flash`. No new analytics event.

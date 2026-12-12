@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="ar" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUT-1027 Vendor Suggestions</title>
+<style>
+:root{
+  --canvas:#FCF6ED;--surface:#FFFCF7;--line:#E6E2ED;--field:#F4F2FB;--ink:#392F4B;--ink2:#564E68;
+  --primary:#795DBA;--primaryHover:#5E439E;--onPrimary:#FDF8F0;--lav:#E0D7FF;--lavInk:#4D387E;
+  --butter:#F6E8B3;--butterInk:#67450A;--placeholder:#8a84a0;--ctl:#b9b3c6;--scrim:rgba(34,27,45,.38);
+  --accentText:#5E439E;--note:#fff7d6;--noteInk:#5b4a12;
+}
+:root[data-theme="dark"]{
+  --canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--field:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;
+  --primary:#BCA9F7;--primaryHover:#C8B7FF;--onPrimary:#2B1F3F;--lav:#453A64;--lavInk:#DBCEFF;
+  --butter:#57451E;--butterInk:#F0DE99;--placeholder:#8e879d;--ctl:#6c6480;--scrim:rgba(0,0,0,.5);
+  --accentText:#C8B7FF;--note:#3a3320;--noteInk:#f0de99;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--ink);font-family:"Thmanyah Sans",system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;font-size:15px;line-height:1.45}
+.num{font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit}
+/* ---------- page chrome (wireframe controls, not product UI) ---------- */
+.bar{position:sticky;top:0;z-index:50;background:var(--surface);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.bar h1{font-size:16px;margin:0 0 0 8px;font-weight:700}
+.seg{display:inline-flex;border:1px solid var(--ctl);border-radius:999px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:6px 12px;cursor:pointer;font-size:13px}
+.seg button[aria-pressed="true"]{background:var(--lav);color:var(--lavInk);font-weight:700}
+.grp{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink2)}
+.states{display:flex;flex-wrap:wrap;gap:6px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--canvas)}
+.states button{border:1px solid var(--ctl);background:var(--surface);border-radius:999px;padding:5px 12px;cursor:pointer;font-size:13px}
+.states button[aria-pressed="true"]{background:var(--lav);color:var(--lavInk);border-color:transparent;font-weight:700}
+.wrap{padding:16px;max-width:1400px;margin:0 auto}
+.thesis{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:16px}
+.thesis h2{margin:0 0 4px;font-size:17px}
+.thesis p{margin:2px 0;font-size:14px;color:var(--ink2)}
+.thesis b{color:var(--ink)}
+.rec{display:inline-block;background:var(--butter);color:var(--butterInk);border-radius:999px;padding:1px 10px;font-size:12px;font-weight:700;margin-inline-start:8px}
+.section-h{font-size:13px;font-weight:700;color:var(--ink2);margin:22px 0 8px;text-transform:none}
+.row-frames{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.framecol{display:flex;flex-direction:column;gap:8px}
+.cap{font-size:12px;color:var(--ink2)}
+.notes{background:var(--note);color:var(--noteInk);border-radius:10px;padding:8px 12px;font-size:12.5px;max-width:393px}
+.notes ul{margin:0;padding-inline-start:18px}
+.log{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-top:20px;font-size:12px;max-height:220px;overflow:auto}
+.log div{font-family:ui-monospace,Menlo,monospace;direction:ltr;text-align:left;padding:2px 0;border-bottom:1px dashed var(--line)}
+/* ---------- phone ---------- */
+.phone{width:393px;height:852px;border-radius:48px;border:10px solid #1b1622;background:var(--canvas);position:relative;overflow:hidden;flex:none}
+.phone .status{height:50px;display:flex;align-items:center;justify-content:space-between;padding:0 30px;font-size:14px;font-weight:600;direction:ltr}
+.capture-stub{padding:16px;opacity:.55}
+.capture-stub .amt{text-align:center;font-size:44px;margin:30px 0 8px}
+.capture-stub .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:40px}
+.capture-stub .keys span{height:58px;border-radius:14px;background:var(--field)}
+.scrim{position:absolute;inset:0;background:var(--scrim)}
+.sheet{position:absolute;inset-inline:0;bottom:0;background:var(--surface);border-radius:24px 24px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.18);display:flex;flex-direction:column;overflow:hidden}
+.grab{width:36px;height:5px;border-radius:3px;background:var(--line);margin:8px auto 6px}
+.ssave{margin:4px 16px 10px;height:52px;border-radius:18px;background:var(--primaryHover);color:var(--onPrimary);border:0;font-weight:700;font-size:16px;cursor:pointer}
+.stitle{text-align:center;font-family:"Thmanyah Serif Display",Georgia,serif;font-weight:700;font-size:19px;margin:2px 0 8px}
+.shead{text-align:center;padding:0 16px 12px}
+.kpill{display:inline-block;background:var(--lav);color:var(--lavInk);border-radius:18px;padding:3px 12px;font-size:14px;font-weight:600}
+.samt{font-size:34px;margin-top:6px}
+.sbody{overflow:auto;flex:1}
+.div{height:1px;background:var(--line)}
+.prow{display:flex;align-items:center;min-height:52px;padding:6px 16px;gap:10px;cursor:pointer;border-bottom:1px solid var(--line)}
+.prow .lbl{flex:1;font-size:16px}
+.prow .val{color:var(--ink2);font-size:16px;max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chev{width:8px;height:8px;border-top:2px solid var(--ink2);border-right:2px solid var(--ink2);transform:rotate(45deg);flex:none;opacity:.7}
+.phone[dir="rtl"] .chev,.pad[dir="rtl"] .chev,.desk[dir="rtl"] .chev{transform:rotate(-135deg)}
+.prow.quiet .lbl{color:var(--accentText);font-weight:500}
+.note-field{margin:10px 16px;border:1px solid var(--ctl);border-radius:14px;padding:12px;color:var(--placeholder);font-size:15px}
+/* A chips (ShortcutChip precedent: tonal 36pt in 44pt hit area, fixed 48pt row) */
+.chiprow{height:48px;display:flex;align-items:center;gap:8px;padding:0 16px;border-bottom:1px solid var(--line);overflow:hidden;animation:fadein .2s ease-out}
+.chip{height:36px;border-radius:18px;padding:0 16px;background:var(--field);border:1px solid var(--line);font-size:16px;white-space:nowrap;cursor:pointer;display:inline-flex;align-items:center;gap:8px;position:relative}
+.chip::after{content:"";position:absolute;inset:-4px 0}
+.chip.on{background:var(--lav);color:var(--lavInk);border-color:transparent;font-weight:600}
+.chip .amt{font-size:13px;color:var(--ink2)}
+.chip.on .amt{color:var(--lavInk)}
+/* B ghost pill */
+.ghost{position:relative;height:32px;border-radius:16px;padding:0 12px;border:1.5px dashed var(--primary);color:var(--accentText);background:transparent;font-size:15px;display:inline-flex;align-items:center;gap:8px;cursor:pointer;max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.flash{animation:flash 1.1s ease-out}
+.ghost::after{content:"";position:absolute;inset:-6px -8px}
+.ghost:active{background:var(--lav)}
+.chip:active,.pchip:active{transform:scale(.97)}
+.pchip bdi{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block}
+@keyframes flash{0%{background:var(--lav)}100%{background:transparent}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.flash,.chiprow{animation:none}}
+/* large text */
+.lt .prow .lbl,.lt .prow .val,.lt .chip,.lt .ghost,.lt .mf,.lt .note-field{font-size:21px}
+.lt .prow{min-height:64px}
+.lt .chiprow{height:56px}
+.lt .chip{height:44px;border-radius:22px}
+.lt .bstack{flex-wrap:wrap}
+.lt .bstack .lbl{flex-basis:100%}
+.lt .bstack .chev{margin-inline-start:auto}
+.lt .mf .bstack{flex-wrap:nowrap}
+/* picker overlay inside phone */
+.picker{position:absolute;inset-inline:0;bottom:0;top:110px;background:var(--surface);border-radius:24px 24px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.25);display:flex;flex-direction:column;z-index:5}
+.psearch{margin:6px 16px 8px;height:44px;border-radius:14px;background:var(--field);display:flex;align-items:center;padding:0 14px;color:var(--placeholder)}
+.plist{overflow:auto;flex:1}
+.pitem{padding:10px 16px;border-bottom:1px solid var(--line);cursor:pointer;min-height:56px}
+.pitem .n{font-size:16px}
+.pitem .s{font-size:13px;color:var(--ink2)}
+.pitem.none .n{color:var(--ink2)}
+/* phone edit sheet fields */
+.mf{border:1px solid var(--ctl);border-radius:12px;padding:8px 12px 8px;margin:10px 16px 0;position:relative;font-size:16px;min-height:52px}
+.mf small{display:block;font-size:12px;color:var(--ink2)}
+.mfrow{display:flex;gap:0}
+.mfrow .mf{flex:1}
+.mfrow .mf + .mf{margin-inline-start:0}
+.etop{display:flex;align-items:center;justify-content:space-between;padding:6px 16px 6px}
+.etop b{font-size:17px}
+.etop .x{width:32px;height:32px;border-radius:16px;background:var(--field);display:inline-block}
+.esave{margin:16px;height:50px;border-radius:16px;background:var(--primaryHover);color:var(--onPrimary);border:0;width:calc(100% - 32px);font-weight:700;font-size:16px;cursor:pointer}
+/* iPad */
+.padwrap{width:451px;height:649px;overflow:hidden;flex:none}
+.pad{width:820px;height:1180px;transform:scale(.55);transform-origin:top left;border-radius:36px;border:12px solid #1b1622;background:var(--canvas);position:relative;overflow:hidden}
+.padsheet{position:absolute;top:90px;left:50%;transform:translateX(-50%);width:560px;bottom:90px;background:var(--surface);border-radius:24px;box-shadow:0 10px 40px rgba(0,0,0,.25);display:flex;flex-direction:column;overflow:hidden}
+/* desktop portal */
+.deskscroll{overflow:auto;border-radius:14px;border:1px solid var(--line);max-width:100%}
+.desk{width:1280px;height:800px;background:var(--canvas);position:relative;overflow:hidden;flex:none}
+.desk.fit{transform-origin:top left}
+.dpage{padding:84px 48px 0}
+.dpill{position:absolute;top:16px;left:50%;transform:translateX(-50%);display:flex;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px}
+.dpill span{padding:8px 16px;border-radius:999px;font-size:14px;color:var(--ink2)}
+.dpill span.on{background:var(--lav);color:var(--lavInk)}
+.dpage h2{font-family:"Thmanyah Serif Display",Georgia,serif;font-size:20px;margin:0 0 14px}
+.dtable{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;width:720px}
+.dtable div{display:flex;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line);font-size:14px}
+.drawer{position:absolute;top:0;bottom:0;inset-inline-end:0;width:480px;background:var(--surface);box-shadow:0 0 40px rgba(0,0,0,.2);display:flex;flex-direction:column}
+.dhead{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--line)}
+.dhead b{font-size:16px}
+.dclose{width:28px;height:28px;border-radius:8px;border:1px dashed var(--ctl);font-size:9px;color:var(--ink2);display:flex;align-items:center;justify-content:center}
+.dbody{flex:1;overflow:auto;padding:16px 20px}
+.fg{margin-bottom:14px;position:relative}
+.fl{display:block;font-size:13px;color:var(--ink2);margin-bottom:4px}
+.inp{height:40px;border:1px solid var(--ctl);border-radius:12px;background:var(--field);display:flex;align-items:center;padding:0 12px;font-size:15px;gap:8px;cursor:text}
+.inp.ph{color:var(--placeholder)}
+.inp.sel{justify-content:space-between;cursor:pointer}
+.inp.focus{outline:2px solid var(--primary);outline-offset:-1px}
+.trip{display:grid;grid-template-columns:1.2fr .8fr 1fr;gap:10px}
+.pchips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;animation:fadein .2s ease-out}
+.pchip{height:32px;border-radius:999px;padding:0 12px;background:var(--surface);border:1px solid var(--ctl);font-size:14px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.pchip .amt{font-size:12.5px;color:var(--ink2)}
+.pchip.on{background:var(--lav);color:var(--lavInk);border-color:transparent;font-weight:600}
+.pchip.on .amt{color:var(--lavInk)}
+.dd{position:absolute;inset-inline:0;top:64px;background:var(--surface);border:1px solid var(--ctl);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.18);z-index:4;overflow:hidden}
+.ddi{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;cursor:pointer;gap:12px;border-bottom:1px solid var(--line)}
+.ddi:hover,.ddi.hl{background:var(--field)}
+.ddi .s{font-size:12.5px;color:var(--ink2)}
+.ddi .amt{font-size:13px;color:var(--ink2)}
+.dfoot{border-top:1px solid var(--line);background:var(--canvas);padding:12px 20px;display:flex;gap:8px;justify-content:flex-end}
+.btn{height:40px;border-radius:12px;padding:0 18px;border:1px solid var(--ctl);background:var(--surface);cursor:pointer}
+.btn.p{background:var(--primaryHover);color:var(--onPrimary);border-color:transparent;font-weight:700}
+.ghostin{height:28px;border-radius:14px;padding:0 10px;border:1.5px dashed var(--primary);color:var(--accentText);display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:14px;background:transparent}
+.kbd{font-size:11px;border:1px solid var(--ctl);border-radius:4px;padding:0 4px;color:var(--ink2)}
+bdi{unicode-bidi:isolate}
+@media (max-width:700px){.bar h1{width:100%}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+(function(){
+'use strict';
+var S={view:'chosen',alt:'A',lang:'ar',theme:'light',kind:'personal',st:'ranked',fit:false,picker:null,dd:null,catdd:null};
+var LOG=[];var shownSig={};var P={};
+
+var T={
+ ar:{title:'تودّ إضافة شيء؟',expense:'مصروف',save:'حفظ',saveExp:'احفظ مصروف {a}',profile:'الملف الشخصي',category:'التصنيف',vendor:'المورّد',vat:'ضريبة القيمة المضافة',none:'لا شيء',date:'التاريخ',today:'اليوم',notes:'ملاحظات',noteHint:'ملاحظة',addClient:'+ إضافة زبون',pin:'ثبّت كاختصار',vsearch:'اكتب اسم المورّد',vnone:'بلا مورّد',editTitle:'تعديل المصروف',amount:'المبلغ',currency:'العملة',yday:'الجمعة 11 كانون الأول 2026',personal:'شخصي',firm:'استوديو رنا',
+   dNew:'تسجيل مصروف',dAmount:'المبلغ',dCurrency:'العملة',dDate:'التاريخ',dTitle:'العنوان',dTitlePh:'ما كان الغرض منه؟',dVendor:'المورّد',dVendorPh:'اسم الجهة أو المورّد',dCat:'الفئة',dCatPh:'اختر فئة',dClient:'الزبون',dClientPh:'ابحث عن زبون',dNotes:'ملاحظات',dNotesPh:'ملاحظات اختيارية',dCancel:'إلغاء',dSave:'حفظ',dVat:'ضريبة القيمة المضافة',dPage:'المصروفات',navHome:'الرئيسية',navIn:'الدخل',navEx:'المصروفات',navCu:'الزبائن',csearch:'اختر تصنيفاً',vatIncl:'18% · شاملة',vatNone:'بلا ضريبة',useV:'استخدم «{n}»'},
+ en:{title:'Anything to add?',expense:'Expense',save:'Save',saveExp:'Save {a} expense',profile:'Profile',category:'Category',vendor:'Vendor',vat:'VAT',none:'None',date:'Date',today:'Today',notes:'Notes',noteHint:'A note',addClient:'+ Add customer',pin:'Pin as shortcut',vsearch:"Type the vendor's name",vnone:'No vendor',editTitle:'Edit expense',amount:'Amount',currency:'Currency',yday:'Fri 11 December 2026',personal:'Personal',firm:'Rana Studio',
+   dNew:'Record expense',dAmount:'Amount',dCurrency:'Currency',dDate:'Date',dTitle:'Title',dTitlePh:'What was it for?',dVendor:'Vendor',dVendorPh:'Business or vendor name',dCat:'Category',dCatPh:'Choose a category',dClient:'Client',dClientPh:'Search for a client',dNotes:'Notes',dNotesPh:'Optional notes',dCancel:'Cancel',dSave:'Save',dVat:'VAT',dPage:'Expenses',navHome:'Home',navIn:'Income',navEx:'Expenses',navCu:'Customers',csearch:'Choose a category',vatIncl:'18% · included',vatNone:'No VAT',useV:'Use “{n}”'}
+};
+var CAT={coffee:{ar:'قهوة وأكل',en:'Coffee & food'},parking:{ar:'مواقف',en:'Parking'},fuel:{ar:'وقود',en:'Fuel'},groceries:{ar:'بقالة',en:'Groceries'},internet:{ar:'إنترنت وهاتف',en:'Internet & phone'},software:{ar:'برمجيات',en:'Software'},meetings:{ar:'ضيافة زبائن',en:'Client hospitality'}};
+var V={
+ aroma:{n:'Aroma',cat:'coffee',cur:'ILS',usual:18,vat:'incl'},
+ rukab:{n:'مقهى رُكب',cat:'coffee',cur:'ILS',usual:null,vat:'incl'},
+ pango:{n:'Pango',cat:'parking',cur:'ILS',usual:null,vat:'incl'},
+ paz:{n:'محطة باز',cat:'fuel',cur:'ILS',usual:null,vat:'incl'},
+ rami:{n:'رامي ليفي',cat:'groceries',cur:'ILS',usual:null,vat:'incl'},
+ bakery:{n:'مخبز أبو سليم وأولاده',cat:'groceries',cur:'ILS',usual:null,vat:'incl'},
+ bezeq:{n:'Bezeq',cat:'internet',cur:'ILS',usual:119.9,vat:'incl'},
+ figma:{n:'Figma',cat:'software',cur:'USD',usual:15,vat:'none'},
+ hot:{n:'HOT Mobile',cat:'internet',cur:'ILS',usual:49.9,vat:'incl'}
+};
+var LISTS={
+ details:{ranked:['aroma','rukab','pango','paz','rami','bakery','bezeq'],recent:['bakery','paz','rami','aroma','pango','rukab','bezeq']},
+ form:{ranked:['rami','bakery','paz','aroma','pango','rukab'],recent:['bakery','paz','rami','aroma','pango','rukab']},
+ drawer:{ranked:['bezeq','figma','aroma','hot','pango','paz'],recent:['paz','aroma','figma','bezeq','pango','hot']}
+};
+var PLACE_EV={details:'details_sheet',form:'expense_form',drawer:'expense_drawer'};
+var STATES=[['ranked','Ranked'],['cold','Cold start (recent)'],['accepted','One tap accepted'],['catEmpty','Vendor set, category empty'],['slow','Slow / failed (>800 ms)'],['offline','Offline'],['large','Large text']];
+
+function t(k){return T[S.lang][k];}
+function altPhone(){return S.view==='chosen'?'B':S.alt;}
+function altWeb(){return S.view==='chosen'?'A':S.alt;}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function money(v,cur){return '⁦'+(cur==='USD'?'$':'₪')+v.toFixed(2)+'⁩';}
+function cut(n,max){return n.length>max?n.slice(0,max-1)+'…':n;}
+function catName(k){return k?CAT[k][S.lang]:null;}
+function log(name,props){LOG.unshift(name+' '+JSON.stringify(props));if(LOG.length>40)LOG.pop();}
+function mode(){return S.st==='cold'?'recent':'ranked';}
+function list(place){return LISTS[place][mode()];}
+function blank(place){
+  if(place==='details')return {vendor:null,cat:null,catBy:null,vat:null,vatBy:null,src:'none',acc:null,filled:[],flash:[]};
+  if(place==='form')return {vendor:null,cat:null,catBy:null,src:'none',acc:null,filled:[],flash:[]};
+  return {vendor:null,cat:null,catBy:null,amount:null,cur:'ILS',vat:null,src:'none',acc:null,filled:[],flash:[]};
+}
+function resetAll(){
+  P={details:blank('details'),form:blank('form'),drawer:blank('drawer')};
+  shownSig={};S.picker=null;S.dd=null;S.catdd=null;
+  if(S.st==='accepted'){
+    P.details.cat='meetings';P.details.catBy='you';
+    accept('details',0,true);accept('form',0,true);accept('drawer',0,true);
+  }
+  if(S.st==='catEmpty'){
+    ['details','form','drawer'].forEach(function(p){P[p].vendor='pango';P[p].src='typed';});
+  }
+}
+function offersOn(){return S.st!=='slow'&&S.st!=='offline';}
+function accept(place,idx,silent){
+  var p=P[place],key=list(place)[idx],v=V[key];
+  p.vendor=key;p.src='suggestion';p.acc=idx;p.filled=[];p.flash=['vendor'];
+  if(!p.cat){p.cat=v.cat;p.catBy='fill';p.filled.push('cat');p.flash.push('cat');}
+  if(place==='drawer'){
+    if(p.amount==null&&v.usual!=null){p.amount=v.usual;p.filled.push('amount');p.flash.push('amount');}
+    if(p.cur!==v.cur){p.cur=v.cur;p.filled.push('cur');p.flash.push('cur');}
+  }
+  if(place!=='form'&&S.kind==='firm'&&!p.vat){p.vat=v.vat;p.filled.push('vat');p.flash.push('vat');}
+  if(!silent)log('suggestion_accepted',{place:PLACE_EV[place],rank:idx+1,field:'vendor'});
+}
+function undo(place){
+  var p=P[place];
+  p.filled.forEach(function(f){if(f==='cat'){p.cat=null;p.catBy=null;}if(f==='amount')p.amount=null;if(f==='cur')p.cur='ILS';if(f==='vat')p.vat=null;});
+  p.vendor=null;p.src='none';p.acc=null;p.filled=[];p.flash=[];
+}
+function acceptCat(place){
+  var p=P[place];p.cat=V[p.vendor].cat;p.catBy='fill';p.flash=['cat'];
+  log('suggestion_accepted',{place:PLACE_EV[place],rank:1,field:'category'});
+}
+function shown(place,count){
+  var sig=[place,S.st,S.view,S.alt,S.kind].join('|');
+  if(shownSig[place]===sig)return;shownSig[place]=sig;
+  log('suggestion_shown',{place:PLACE_EV[place],count:count,mode:mode()});
+}
+function fl(p,f){return p.flash.indexOf(f)>=0?' flash':'';}
+function vatText(v){return v==='none'?t('vatNone'):t('vatIncl');}
+
+/* ---------- phone Details sheet ---------- */
+function chipCount(){return S.st==='large'?1:3;}
+function vendorSlotA(place){
+  var p=P[place];
+  if(!offersOn())return '';
+  if(p.vendor&&p.src!=='suggestion')return '';
+  var L=list(place).slice(0,chipCount());
+  if(!p.vendor)shown(place,L.length);
+  return '<div class="chiprow">'+L.map(function(k,i){
+    var on=p.vendor===k&&p.acc===i;
+    return '<button class="chip'+(on?' on':'')+'" data-act="'+(on?'undo':'acc')+'" data-place="'+place+'" data-i="'+i+'"><bdi>'+esc(cut(V[k].n,14))+'</bdi></button>';
+  }).join('')+'</div>';
+}
+function catSlotA(place){
+  var p=P[place];
+  if(!offersOn()||!p.vendor||p.cat||p.src==='suggestion')return '';
+  return '<div class="chiprow"><button class="chip" data-act="acccat" data-place="'+place+'">'+esc(catName(V[p.vendor].cat))+'</button></div>';
+}
+function vendorValue(place){
+  var p=P[place];
+  if(p.vendor)return '<span class="val'+fl(p,'vendor')+'"><bdi>'+esc(V[p.vendor].n)+'</bdi></span>';
+  if(altPhone()==='B'&&offersOn()){
+    var k=list(place)[0];shown(place,1);
+    return '<button class="ghost" aria-label="'+esc(t('useV').replace('{n}',V[k].n))+'" data-act="acc" data-place="'+place+'" data-i="0"><bdi>'+esc(cut(V[k].n,14))+'</bdi></button>';
+  }
+  return '<span class="val">'+t(place==='form'?'vnone':'none')+'</span>';
+}
+function catValue(place){
+  var p=P[place];
+  if(p.cat)return '<span class="val'+fl(p,'cat')+'">'+esc(catName(p.cat))+'</span>';
+  if(altPhone()==='B'&&offersOn()&&p.vendor&&p.src!=='suggestion')
+    return '<button class="ghost" aria-label="'+esc(t('useV').replace('{n}',catName(V[p.vendor].cat)))+'" data-act="acccat" data-place="'+place+'">'+esc(catName(V[p.vendor].cat))+'</button>';
+  return '<span class="val">'+t('none')+'</span>';
+}
+function prow(label,valueHtml,act,place){
+  return '<div class="prow'+(altPhone()==='B'?' bstack':'')+'" data-act="'+act+'" data-place="'+place+'"><span class="lbl">'+label+'</span>'+valueHtml+'<i class="chev"></i></div>';
+}
+function detailsContent(){
+  var p=P.details,firm=S.kind==='firm',a=money(18,'ILS');
+  var h='<div class="grab"></div><button class="ssave" data-act="save" data-place="details">'+t('saveExp').replace('{a}',a)+'</button>'+
+    '<div class="stitle">'+t('title')+'</div>'+
+    '<div class="shead"><span class="kpill">'+t('expense')+'</span><div class="samt num">'+a+'</div></div><div class="div"></div><div class="sbody">';
+  h+=prow(t('profile'),'<span class="val">'+t(firm?'firm':'personal')+'</span>','noop','details');
+  h+=prow(t('category'),catValue('details'),altPhone()==='C'?'opencat':'noop','details');
+  if(altPhone()==='A')h+=catSlotA('details');
+  h+=prow(t('vendor'),vendorValue('details'),'openpicker','details');
+  if(altPhone()==='A')h+=vendorSlotA('details');
+  if(firm){
+    h+=prow(t('vat'),'<span class="val'+fl(p,'vat')+'">'+(p.vat?vatText(p.vat):t('none'))+'</span>','noop','details');
+    h+='<div class="prow quiet"><span class="lbl">'+t('addClient')+'</span></div>';
+  }
+  h+=prow(t('date'),'<span class="val">'+t('today')+'</span>','noop','details');
+  h+='<div class="note-field">'+t('notes')+'</div>';
+  h+=prow(t('pin'),'','noop','details');
+  h+='</div>';
+  return h;
+}
+function pickerHtml(){
+  if(!S.picker)return '';
+  var place=S.picker.place,p=P[place];
+  if(S.picker.kind==='cat'){
+    var first=V[p.vendor].cat,keys=[first].concat(Object.keys(CAT).filter(function(k){return k!==first;}));
+    return '<div class="scrim" data-act="closepicker" style="z-index:4"></div><div class="picker"><div class="grab"></div><div class="psearch">'+t('csearch')+'</div><div class="plist">'+
+      keys.map(function(k,i){return '<div class="pitem" data-act="pickcat" data-place="'+place+'" data-k="'+k+'" data-i="'+i+'"><div class="n">'+esc(CAT[k][S.lang])+'</div></div>';}).join('')+'</div></div>';
+  }
+  var L=S.st==='offline'?LISTS[place].recent:list(place);
+  if(offersOn()&&!p.vendor)shown(place,L.length);
+  return '<div class="scrim" data-act="closepicker" style="z-index:4"></div><div class="picker"><div class="grab"></div><div class="psearch">'+t('vsearch')+'</div><div class="plist">'+
+    '<div class="pitem none" data-act="picknone" data-place="'+place+'"><div class="n">'+t('vnone')+'</div></div>'+
+    L.map(function(k,i){return {k:k,i:i};}).filter(function(o){return !(p.src==='suggestion'&&o.k===p.vendor);}).map(function(o){var k=o.k,i=o.i;return '<div class="pitem" data-act="pick" data-place="'+place+'" data-i="'+i+'"><div class="n"><bdi>'+esc(V[k].n)+'</bdi></div><div class="s">'+esc(catName(V[k].cat))+'</div></div>';}).join('')+'</div></div>';
+}
+function phoneFrame(inner,cls){
+  return '<div class="phone'+(S.st==='large'?' lt':'')+(cls?' '+cls:'')+'" dir="'+(S.lang==='ar'?'rtl':'ltr')+'"><div class="status"><span class="num">08:12</span><span>●●●</span></div>'+inner+'</div>';
+}
+function phoneDetails(){
+  var stub='<div class="capture-stub"><div class="amt num">'+money(18,'ILS')+'</div><div class="keys">'+'<span></span>'.repeat(12)+'</div></div>';
+  var inPicker=S.picker&&S.picker.place==='details';
+  return phoneFrame(stub+'<div class="scrim"></div><div class="sheet" style="top:96px">'+detailsContent()+'</div>'+(inPicker?pickerHtml():''));
+}
+/* ---------- phone edit sheet (Recent) ---------- */
+function phoneForm(){
+  var p=P.form;
+  var stub='<div class="capture-stub"><div style="height:60px"></div>'+'<div style="height:56px;border-radius:12px;background:var(--field);margin:10px 0"></div>'.repeat(5)+'</div>';
+  var vendorBox='<div class="mf" data-act="openpicker" data-place="form" style="cursor:pointer"><small>'+t('vendor')+'</small><div class="bstack" style="display:flex;justify-content:space-between;align-items:center;gap:8px">'+vendorValue('form')+'<i class="chev"></i></div></div>';
+  var catBox='<div class="mf" data-act="'+(altPhone()==='C'?'opencat':'noop')+'" data-place="form" style="cursor:pointer"><small>'+t('category')+'</small><div class="bstack" style="display:flex;justify-content:space-between;align-items:center;gap:8px">'+catValue('form')+'<i class="chev"></i></div></div>';
+  var h='<div class="grab"></div><div class="etop"><b>'+t('editTitle')+'</b><span class="x" title="close.svg (existing)"></span></div><div class="sbody">'+
+    '<div class="mfrow"><div class="mf"><small>'+t('amount')+'</small><span class="num">42.50</span></div><div class="mf"><small>'+t('currency')+'</small>ILS</div></div>'+
+    '<div class="mf"><small>'+t('date')+'</small>'+t('yday')+'</div>'+
+    '<div class="mf" style="color:var(--placeholder)">'+t('notes')+'</div>'+
+    vendorBox+(altPhone()==='A'?'<div style="margin-top:6px">'+vendorSlotA('form').replace('class="chiprow"','class="chiprow" style="border:0"')+'</div>':'')+
+    catBox+(altPhone()==='A'?catSlotA('form').replace('class="chiprow"','class="chiprow" style="border:0"'):'')+
+    '<button class="esave" data-act="save" data-place="form">'+t('save')+'</button></div>';
+  var inPicker=S.picker&&S.picker.place==='form';
+  return phoneFrame(stub+'<div class="scrim"></div><div class="sheet" style="top:150px">'+h+'</div>'+(inPicker?pickerHtml():''));
+}
+/* ---------- iPad ---------- */
+function padFrame(){
+  var stub='<div class="capture-stub" style="padding:60px 140px"><div class="amt num">'+money(18,'ILS')+'</div><div class="keys">'+'<span style="height:80px"></span>'.repeat(12)+'</div></div>';
+  return '<div class="padwrap"><div class="pad'+(S.st==='large'?' lt':'')+'" dir="'+(S.lang==='ar'?'rtl':'ltr')+'">'+stub+'<div class="scrim"></div><div class="padsheet">'+detailsContent()+'</div></div></div>';
+}
+/* ---------- desktop portal drawer ---------- */
+function dropdownHtml(){
+  var p=P.drawer,L=S.st==='offline'?[]:(S.st==='slow'?LISTS.drawer.recent:list('drawer'));
+  if(!L.length)return '';
+  if(offersOn())shown('drawer',L.length);
+  return '<div class="dd">'+L.map(function(k,i){var v=V[k];
+    var amt=(v.usual!=null&&true)?'<span class="amt num">'+money(v.usual,v.cur)+'</span>':'';
+    return '<div class="ddi'+(i===0?' hl':'')+'" data-act="ddpick" data-i="'+i+'"><div><div><bdi>'+esc(v.n)+'</bdi></div><div class="s">'+esc(catName(v.cat))+'</div></div>'+amt+'</div>';}).join('')+'</div>';
+}
+function portalVendor(){
+  var p=P.drawer,h='<div class="fg" data-dd="1"><label class="fl">'+t('dVendor')+'</label>';
+  var inner;
+  if(p.vendor)inner='<span class="'+fl(p,'vendor').trim()+'"><bdi>'+esc(V[p.vendor].n)+'</bdi></span>';
+  else if(altWeb()==='B'&&offersOn()&&!S.dd){var k=list('drawer')[0],v=V[k];shown('drawer',1);
+    inner='<button class="ghostin" data-act="acc" data-place="drawer" data-i="0"><bdi>'+esc(v.n)+'</bdi>'+(v.usual!=null&&p.amount==null?'<span class="num">'+money(v.usual,v.cur)+'</span>':'')+'</button>';}
+  else inner='<span style="color:var(--placeholder)">'+t('dVendorPh')+'</span>';
+  h+='<div class="inp'+(S.dd?' focus':'')+'" data-act="toggledd">'+inner+'</div>';
+  if(S.dd)h+=dropdownHtml();
+  if(altWeb()==='A'&&offersOn()&&(!p.vendor||p.src==='suggestion')&&!S.dd){
+    var L=list('drawer').slice(0,3);if(!p.vendor)shown('drawer',L.length);
+    h+='<div class="pchips" role="group" aria-label="'+t('dVendor')+'">'+L.map(function(k,i){var v=V[k],on=p.vendor===k&&p.acc===i;
+      var amt=(v.usual!=null&&(p.amount==null||on))?'<span class="amt num">'+money(v.usual,v.cur)+'</span>':'';
+      return '<button class="pchip'+(on?' on':'')+'" title="'+esc(v.n)+'" aria-pressed="'+on+'" data-act="'+(on?'undo':'acc')+'" data-place="drawer" data-i="'+i+'"><bdi>'+esc(v.n)+'</bdi>'+amt+'</button>';}).join('')+'</div>';
+  }
+  return h+'</div>';
+}
+function portalCat(){
+  var p=P.drawer,h='<div class="fg"><label class="fl">'+t('dCat')+'</label>',inner;
+  var offer=offersOn()&&p.vendor&&!p.cat&&p.src!=='suggestion';
+  if(p.cat)inner='<span class="'+fl(p,'cat').trim()+'">'+esc(catName(p.cat))+'</span>';
+  else if(altWeb()==='B'&&offer)inner='<button class="ghostin" data-act="acccat" data-place="drawer">'+esc(catName(V[p.vendor].cat))+'</button>';
+  else inner='<span style="color:var(--placeholder)">'+t('dCatPh')+'</span>';
+  h+='<div class="inp sel" data-act="'+(altWeb()==='C'&&offer?'togglecatdd':'noop')+'">'+inner+'<i class="chev" style="transform:rotate(135deg)"></i></div>';
+  if(S.catdd){var first=V[p.vendor].cat,keys=[first].concat(Object.keys(CAT).filter(function(k){return k!==first;}));
+    h+='<div class="dd">'+keys.map(function(k){return '<div class="ddi" data-act="ddcat" data-k="'+k+'"><div>'+esc(CAT[k][S.lang])+'</div></div>';}).join('')+'</div>';}
+  if(altWeb()==='A'&&offer)h+='<div class="pchips"><button class="pchip" data-act="acccat" data-place="drawer">'+esc(catName(V[p.vendor].cat))+'</button></div>';
+  return h+'</div>';
+}
+function deskFrame(){
+  var p=P.drawer,firm=S.kind==='firm';
+  var rows=[['Aroma','₪18.00'],['Pango','₪12.40'],['محطة باز','₪250.00'],['Figma','$15.00'],['Bezeq','₪119.90']];
+  var page='<div class="dpill"><span>'+t('navHome')+'</span><span>'+t('navIn')+'</span><span class="on">'+t('navEx')+'</span><span>'+t('navCu')+'</span></div>'+
+    '<div class="dpage"><h2>'+t('dPage')+'</h2><div class="dtable">'+rows.map(function(r){return '<div><bdi>'+esc(r[0])+'</bdi><span class="num">⁦'+r[1]+'⁩</span></div>';}).join('')+'</div></div>';
+  var body='<div class="trip"><div class="fg"><label class="fl">'+t('dAmount')+'</label><div class="inp num'+fl(p,'amount')+'">'+(p.amount!=null?p.amount.toFixed(2):'<span style="color:var(--placeholder)">0.00</span>')+'</div></div>'+
+    '<div class="fg"><label class="fl">'+t('dCurrency')+'</label><div class="inp sel'+fl(p,'cur')+'">'+p.cur+'<i class="chev" style="transform:rotate(135deg)"></i></div></div>'+
+    '<div class="fg"><label class="fl">'+t('dDate')+'</label><div class="inp num">12/12/2026</div></div></div>'+
+    '<div class="fg"><label class="fl">'+t('dTitle')+'</label><div class="inp ph">'+t('dTitlePh')+'</div></div>'+
+    portalVendor()+portalCat()+
+    '<div class="fg"><label class="fl">'+t('dClient')+'</label><div class="inp ph">'+t('dClientPh')+'</div></div>'+
+    '<div class="fg"><label class="fl">'+t('dNotes')+'</label><div class="inp ph" style="height:64px;align-items:flex-start;padding-top:10px">'+t('dNotesPh')+'</div></div>'+
+    (firm?'<div class="fg"><label class="fl">'+t('dVat')+'</label><div class="inp sel'+fl(p,'vat')+'">'+(p.vat?vatText(p.vat):'<span style="color:var(--placeholder)">—</span>')+'<i class="chev" style="transform:rotate(135deg)"></i></div></div>':'');
+  var drawer='<div class="drawer"><div class="dhead"><b>'+t('dNew')+'</b><span class="dclose" title="close.svg (existing)">close</span></div><div class="dbody">'+body+'</div>'+
+    '<div class="dfoot"><button class="btn">'+t('dCancel')+'</button><button class="btn p" data-act="save" data-place="drawer">'+t('dSave')+'</button></div></div>';
+  return '<div class="deskscroll"><div class="desk'+(S.st==='large'?' lt':'')+'" dir="'+(S.lang==='ar'?'rtl':'ltr')+'"'+(S.fit?' style="zoom:.62"':'')+'>'+page+'<div class="scrim" style="opacity:.6"></div>'+drawer+'</div></div>';
+}
+/* ---------- notes per alternative and state (wireframe notes, not UI copy) ---------- */
+var CHOSEN={h:'Chosen (Basel, 2026-12-12): portal A + phone B',th:'Portal Record expense drawer: up to three vendor chips under the empty Vendor input, with the usual amount while Amount is empty; click the lit chip to undo. Phone Details sheet, Recent edit sheet and iPad: the top vendor waits as a dashed ghost in the empty Vendor row; one tap accepts, the rest of the row opens the ranked picker; a category ghost when the vendor is set and the category is empty.',best:'Each surface gets its strength: the desk sees three candidates with amounts (bills, SaaS); the phone keeps the sheet height fixed and the counter moment one tap when the top pick is right.',cost:'Two patterns to build and test. Phone ranks 2-3 are two taps (row, then picker).',from:'A: YNAB mobile chips + Capture ShortcutChipRow. B: inline completion, YNAB 2-of-3 for the category ghost.',rec:false};
+var ALT={
+ A:{h:'A. Chips under the empty Vendor row',th:'Up to three vendors sit as one-tap chips right under the empty Vendor row (the ShortcutChip pattern people already use under the amount). A tap fills the vendor and whatever it brings into empty fields; tapping the lit chip again takes it all back.',best:'Fastest at the counter: one tap from the sheet, top-3 visible, nothing to learn (same chip as Capture). Undo is the same chip.',cost:'A 48pt row appears in the sheet while Vendor is empty; the request must land before the sheet settles or the row is skipped (no late jump). Takes room at large text (drops to one chip).',from:'YNAB mobile (offers the payee’s next categories as chips); Capture’s own ShortcutChipRow.',rec:true},
+ B:{h:'B. The top vendor waits in the Vendor row',th:'The empty Vendor row shows the single most likely vendor as a dashed "ghost" value. One tap on it accepts; tapping the rest of the row opens the ranked picker. Portal: the ghost sits in the input, Tab or a click accepts.',best:'Zero extra height; reads like the form already knows the answer when the top-1 is right (weekday café, monthly bill).',cost:'Only one candidate is one tap; ranks 2-3 cost two taps. A ghost can be mistaken for a set value and skipped. No undo on the row itself (picker › No vendor). Ghost style is a new pattern for the phone.',from:'Inline completion (Smart Compose-style) and QuickBooks’ vendor default; YNAB’s 2-of-3 for the category ghost.',rec:false},
+ C:{h:'C. Only the picker list learns',th:'Nothing new at rest: the sheet and drawer look as today. Opening Vendor (tap on phone, focus on portal) shows the ranked list instead of recent-only, each row with its category, and on the portal its usual amount.',best:'Calmest and cheapest: no new chrome, no layout shift, one component changes. Works for every surface the picker already serves.',cost:'Always two taps on the phone (row, then vendor). The feature is invisible until the picker opens, so the 40% suggestion target leans on habit.',from:'Every app researched (payee list on focus); Toshl’s conditional ranking.',rec:false}
+};
+var STATE_NOTES_CHOSEN={
+ ranked:'Phone (B): today 08:12, \u20AA18.00 typed, so Aroma is the ghost. Tap the ghost: vendor + empty category (+ VAT on Business) fill. Tap the rest of the row: ranked picker. Portal (A): amount empty, so Bezeq / Figma / Aroma chips carry their usual amounts.',
+ cold:'Under 8 vendor-linked expenses: the ghost is the most recent vendor (last night\u2019s bakery) and the portal chips are the three most recent. Same look, no label, events say mode=recent.',
+ accepted:'Phone: Client hospitality was picked on Capture\u2019s chip before; accepting Aroma leaves it alone. Undo on the phone: tap the Vendor row; the picker opens with No vendor first and the other ranked vendors next. No vendor clears the vendor and exactly what the accept filled. Portal: click the lit Bezeq chip to undo vendor, category, amount and VAT together.',
+ catEmpty:'Vendor Pango typed in full. Phone: Parking waits as a ghost in the Category row. Portal: one Parking chip under Category.',
+ slow:'No answer within 800 ms: no ghost on the phone, no chips on the portal, nothing appears later. Pickers and the typeahead list are today\u2019s.',
+ offline:'Offline: no ghost, no chips. The phone picker shows its cached recent list as today.',
+ large:'Largest text: the phone ghost moves under the Vendor label on its own line (still one tap, ellipsis at 14 characters). Portal chips wrap at browser zoom and cut long names at 180 px.'
+};
+var STATE_NOTES={
+ ranked:'Profile has 8+ vendor-linked expenses. Phone: today 08:12, amount ₪18.00 typed, so the weekday-morning cafés near 18 rise. Portal: amount empty, so stable usual amounts show and fill on tap.',
+ cold:'Below 8 vendor-linked expenses: the list is exactly today’s most-recent list (last night’s bakery first). Same look, same label (none), same events with mode=recent.',
+ accepted:'Phone Details: the person had picked Client hospitality on Capture’s chip before; accepting Aroma fills the vendor (and VAT on a firm) but leaves that category alone. Edit sheet: category was empty, so it fills. Portal: Bezeq fills vendor, category, amount 119.90 (amount was empty) and VAT on a firm. Tap the lit chip (A) to undo.',
+ catEmpty:'Vendor Pango was typed in full (or the saved expense has a vendor and no category). Its category is offered: A = one chip under Category, B = ghost in the Category row, C = the category picker opens with Parking first.',
+ slow:'The ranking did not answer within 800 ms (phone) or failed. No chips, no ghost: the sheet is exactly today’s. The picker still lists recent vendors (portal: today’s list).',
+ offline:'No network: no suggestions. The phone picker shows its cached recent list as today. Nothing says "offline" beyond what the app already shows.',
+ large:'Largest Dynamic Type: A drops to one chip (never wraps, like ShortcutChipRow); B’s ghost moves under the label; C is unchanged.'
+};
+/* ---------- render ---------- */
+function seg(name,opts,cur){return '<span class="seg">'+opts.map(function(o){return '<button data-set="'+name+'" data-v="'+o[0]+'" aria-pressed="'+(cur===o[0])+'">'+o[1]+'</button>';}).join('')+'</span>';}
+function render(){
+  document.documentElement.setAttribute('data-theme',S.theme);
+  document.documentElement.setAttribute('lang',S.lang);
+  var a=S.view==='chosen'?CHOSEN:ALT[S.alt];
+  var h='<div class="bar" dir="ltr"><h1>MUT-1027 · vendor suggestions</h1>'+
+    '<span class="grp">View '+seg('view',[['chosen','Chosen: web A + phone B'],['saw','What Basel saw']],S.view)+'</span>'+
+    (S.view==='saw'?'<span class="grp">Alternative '+seg('alt',[['A','A chips'],['B','B ghost'],['C','C list only']],S.alt)+'</span>':'')+
+    '<span class="grp">Language '+seg('lang',[['ar','عربي'],['en','English']],S.lang)+'</span>'+
+    '<span class="grp">Theme '+seg('theme',[['light','Light'],['dark','Dark']],S.theme)+'</span>'+
+    '<span class="grp">Profile '+seg('kind',[['personal','Personal'],['firm','Business (VAT)']],S.kind)+'</span>'+
+    '<span class="grp">Desktop '+seg('fit',[['0','Real size'],['1','Fit']],S.fit?'1':'0')+'</span></div>';
+  h+='<div class="states" dir="ltr">'+STATES.map(function(s){return '<button data-set="st" data-v="'+s[0]+'" aria-pressed="'+(S.st===s[0])+'">'+s[1]+'</button>';}).join('')+'</div>';
+  h+='<div class="wrap" dir="ltr"><div class="thesis"><h2>'+a.h+(a.rec?'<span class="rec">Recommended</span>':'')+'</h2><p><b>Thesis:</b> '+a.th+'</p><p><b>Best at:</b> '+a.best+'</p><p><b>Costs:</b> '+a.cost+'</p><p><b>Learns from:</b> '+a.from+'</p></div>';
+  h+='<div class="notes" style="max-width:none;margin-bottom:8px"><b>State:</b> '+(S.view==='chosen'?STATE_NOTES_CHOSEN:STATE_NOTES)[S.st]+' Click chips, ghosts, rows and list items; Save logs <code>expense_recorded.vendor_source</code>.</div>';
+  h+='<div class="section-h">Phone (iPhone 16, 393 pt): Capture › Save › "Anything to add?" and Recent › edit sheet</div><div class="row-frames">'+
+    '<div class="framecol"><div class="cap">Details sheet (offer)</div>'+phoneDetails()+'</div>'+
+    '<div class="framecol"><div class="cap">Recent › edit sheet (expense_form_sheet): saved yesterday, no vendor. Fills vendor + empty category only; never amount, currency or VAT (ADR-239 R4).</div>'+phoneForm()+'</div>'+
+    '<div class="framecol"><div class="cap">iPad Air 11" (55%): the same Details sheet as a centred form sheet, 560 pt</div>'+padFrame()+'</div></div>';
+  h+='<div class="section-h">Portal (desktop, 1280 px, drawer 480 px): Expenses › Record expense. Click the Vendor field to open the list.</div>'+deskFrame();
+  h+='<div class="log"><b>Analytics emitted</b> (no vendor names or amounts)'+(LOG.length?LOG.map(function(l){return '<div>'+esc(l)+'</div>';}).join(''):'<div>—</div>')+'</div></div>';
+  document.getElementById('app').innerHTML=h;
+  ['details','form','drawer'].forEach(function(k){P[k].flash=[];});
+}
+/* ---------- events ---------- */
+document.addEventListener('click',function(e){
+  var set=e.target.closest('[data-set]');
+  if(set){var n=set.getAttribute('data-set'),v=set.getAttribute('data-v');
+    if(n==='fit')S.fit=v==='1';else S[n]=v;
+    if(n==='st'||n==='alt'||n==='kind'||n==='view')resetAll();
+    render();return;}
+  var el=e.target.closest('[data-act]');
+  var act=el?el.getAttribute('data-act'):null,place=el?el.getAttribute('data-place'):null,i=el?+el.getAttribute('data-i'):0;
+  if(S.dd&&act!=='toggledd'&&act!=='ddpick'){S.dd=null;if(!act){render();return;}}
+  if(S.catdd&&act!=='togglecatdd'&&act!=='ddcat'){S.catdd=null;if(!act){render();return;}}
+  if(!act)return;
+  switch(act){
+    case 'acc':if(P[place].vendor)undo(place);accept(place,i);break;
+    case 'undo':undo(place);break;
+    case 'acccat':acceptCat(place);break;
+    case 'openpicker':S.picker={place:place,kind:'vendor'};break;
+    case 'opencat':if(P[place].vendor&&!P[place].cat&&offersOn())S.picker={place:place,kind:'cat'};break;
+    case 'closepicker':S.picker=null;break;
+    case 'picknone':undo(place);S.picker=null;break;
+    case 'pick':{var L=S.st==='offline'?LISTS[place].recent:list(place);var p=P[place];
+      if(p.vendor)undo(place);
+      if(offersOn()){accept(place,i);}else{p.vendor=L[i];p.src='picked';if(!p.cat){p.cat=V[L[i]].cat;}}
+      S.picker=null;break;}
+    case 'pickcat':{var pk=P[place];pk.cat=el.getAttribute('data-k');pk.catBy='you';pk.flash=['cat'];
+      if(i===0)log('suggestion_accepted',{place:PLACE_EV[place],rank:1,field:'category'});S.picker=null;break;}
+    case 'toggledd':S.dd=!S.dd;break;
+    case 'ddpick':{var pd=P.drawer;if(pd.vendor)undo('drawer');
+      if(offersOn())accept('drawer',i);else{var Lr=LISTS.drawer.recent;pd.vendor=Lr[i];pd.src='picked';}
+      S.dd=null;break;}
+    case 'togglecatdd':S.catdd=!S.catdd;break;
+    case 'ddcat':{var pc=P.drawer,k=el.getAttribute('data-k');pc.cat=k;pc.flash=['cat'];
+      if(k===V[pc.vendor].cat)log('suggestion_accepted',{place:'expense_drawer',rank:1,field:'category'});S.catdd=null;break;}
+    case 'save':log('expense_recorded',{place:PLACE_EV[place],vendor_source:P[place].vendor?P[place].src:'none'});P[place]=blank(place);shownSig[place]=null;break;
+    default:return;
+  }
+  render();
+});
+document.addEventListener('keydown',function(e){
+  if(e.key==='Tab'&&altWeb()==='B'&&!P.drawer.vendor&&offersOn()&&document.activeElement&&document.activeElement.classList&&document.activeElement.classList.contains('ghostin')){e.preventDefault();accept('drawer',0);render();}
+  if(e.key==='Escape'){S.picker=null;S.dd=null;S.catdd=null;render();}
+});
+resetAll();render();
+})();
+</script>
+</body>
+</html>
