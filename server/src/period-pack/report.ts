@@ -1,5 +1,5 @@
 import { formatMoney, type Currency } from '../money.js';
-import { ACTIVITY_LABELS, EXPENSE_COLUMNS, INCOME_COLUMNS, PAYMENT_METHOD_LABELS, REFUND_NOTE, SHEET_NAMES, SOURCE_LABELS, SUMMARY_COLUMNS, SUMMARY_LABELS, VAT_TREATMENT_LABELS, headersOf, type Column, type Lang } from './columns.js';
+import { ACTIVITY_LABELS, EXPENSE_COLUMNS, INCOME_COLUMNS, PAYMENT_METHOD_LABELS, REFUND_NOTE, SHEET_NAMES, SUPPLIER_CREDIT_NOTE, SOURCE_LABELS, SUMMARY_COLUMNS, SUMMARY_LABELS, VAT_TREATMENT_LABELS, headersOf, type Column, type Lang } from './columns.js';
 import type { PeriodRows } from './rows.js';
 import { dateSerial, dateTimeSerial, moneyCell, writeXlsx, type Cell, type Sheet } from './xlsx.js';
 
@@ -54,7 +54,30 @@ function expenseSheet(rows: PeriodRows): Sheet {
     receiptTime: text(e.occurredTime),
     id: e.id,
   }));
-  return tableSheet(SHEET_NAMES.expenses[lang], rows, EXPENSE_COLUMNS, body);
+  // MUT-1810: a supplier credit on an expense comes off spend: a negative row on the credit note's date.
+  const credits = (rows.supplierCredits ?? []).map(({ ref, credit: c, vendor, category, client, project }): Record<string, Cell> => ({
+    ref,
+    date: { serial: dateSerial(c.appliedOn), fmt: 'date' },
+    vendor: text(vendor),
+    description: text(null),
+    category: text(category),
+    client: text(client),
+    project: text(project),
+    currency: c.currency,
+    amount: money(-c.amountMinor, c.currency),
+    net: null,
+    vat: null,
+    vatRate: null,
+    vatTreatment: null,
+    notes: SUPPLIER_CREDIT_NOTE[lang],
+    receipts: { n: '0', fmt: 'int' },
+    receiptFiles: null,
+    loggedBy: text(null),
+    loggedAt: null,
+    receiptTime: text(null),
+    id: c.applicationId,
+  }));
+  return tableSheet(SHEET_NAMES.expenses[lang], rows, EXPENSE_COLUMNS, [...body, ...credits]);
 }
 
 function incomeSheet(rows: PeriodRows): Sheet {
@@ -108,7 +131,7 @@ interface CurrencyTotals {
 }
 
 /** Per currency: expense count, gross, net (gross less recorded VAT), VAT; income count and total. */
-export function totalsByCurrency(rows: Pick<PeriodRows, 'expenses' | 'income' | 'refunds'>): Array<[string, CurrencyTotals]> {
+export function totalsByCurrency(rows: Pick<PeriodRows, 'expenses' | 'income' | 'refunds' | 'supplierCredits'>): Array<[string, CurrencyTotals]> {
   const totals = new Map<string, CurrencyTotals>();
   const of = (currency: string) => totals.get(currency) ?? totals.set(currency, { expenses: 0, gross: 0n, vat: 0n, income: 0, incomeTotal: 0n }).get(currency)!;
   for (const { record: e } of rows.expenses) {
@@ -124,6 +147,8 @@ export function totalsByCurrency(rows: Pick<PeriodRows, 'expenses' | 'income' | 
   }
   // MUT-643: the total is net of refunds; the count stays the money received.
   for (const { record: f } of rows.refunds ?? []) of(f.currency).incomeTotal -= f.amountMinor;
+  // MUT-1810: spend is net of supplier credits on expenses; the count stays the expenses; VAT waits for MUT-1811.
+  for (const { credit: c } of rows.supplierCredits ?? []) of(c.currency).gross -= c.amountMinor;
   return [...totals.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 }
 

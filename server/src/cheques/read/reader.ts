@@ -108,7 +108,33 @@ async function aiFill(deps: ChequeReadDeps, input: ChequeReadInput, stamp: Usage
   }
 }
 
-async function ownIdentity(store: LedgerStore, organization: Organization) {
+/**
+ * The document of a cheque, kept as an attachment of the profile (the cheque's `imageFileId`): the file first, then its
+ * row; a failure removes both. Shared by the photo read and the email intake (MUT-1483).
+ */
+export async function saveChequeFile(
+  deps: Pick<ChequeReadDeps, 'attachments' | 'storage' | 'now'>,
+  file: { organizationId: string; bytes: Uint8Array; mimeType: string; filename: string; requestId: string | null },
+): Promise<string> {
+  const { storage, now } = deps;
+  const created = await deps.attachments.create(
+    { organizationId: file.organizationId, kind: 'OTHER', filename: file.filename, mimeType: file.mimeType, sizeBytes: file.bytes.length, customerId: null, projectId: null, paymentId: null, invoiceNumber: null, invoiceDate: null, uploadedByKeyId: null, requestId: file.requestId },
+    now(),
+  );
+  const key = storageKey(file.organizationId, created.id);
+  try {
+    await storage.write(key, file.bytes, file.mimeType);
+    await deps.attachments.setKey(file.organizationId, created.id, key);
+    await deps.attachments.complete(file.organizationId, created.id, now(), (await storage.head(key))?.generation ?? null);
+  } catch {
+    await storage.remove(key).catch(() => undefined);
+    await deps.attachments.softDelete(file.organizationId, created.id, now()).catch(() => undefined);
+    throw unavailable();
+  }
+  return created.id;
+}
+
+export async function ownIdentity(store: LedgerStore, organization: Organization) {
   const [accounts, issuer] = await Promise.all([store.paymentAccounts.list(organization.id, { includeArchived: false }), store.issuing.getIssuer(organization.id)]);
   return {
     bankAccounts: accounts.filter((a) => a.kind === 'BANK').map((a) => ({ id: a.id, bankCode: a.bankCode, tail: a.tail })),
@@ -118,7 +144,7 @@ async function ownIdentity(store: LedgerStore, organization: Organization) {
 
 export async function readChequePhoto(deps: ChequeReadDeps, input: ChequeReadInput): Promise<ChequeReadResult> {
   if (input.bytes.length === 0 || input.bytes.length > MAX_ATTACHMENT_BYTES) throw new ApiError('PAYLOAD_TOO_LARGE', 'The photo is too large');
-  const { store, storage, now } = deps;
+  const { store, now } = deps;
   const readId = randomUUID();
   const stamp = await input.usage();
 
@@ -131,20 +157,7 @@ export async function readChequePhoto(deps: ChequeReadDeps, input: ChequeReadInp
   let fields = extractCheque({ lines: result.lines });
 
   // The photo, kept as the payment's proof: the file first, then its row.
-  const created = await deps.attachments.create(
-    { organizationId: input.organization.id, kind: 'OTHER', filename: input.mimeType === 'image/png' ? 'cheque.png' : 'cheque.jpg', mimeType: input.mimeType, sizeBytes: input.bytes.length, customerId: null, projectId: null, paymentId: null, invoiceNumber: null, invoiceDate: null, uploadedByKeyId: null, requestId: input.requestId },
-    now(),
-  );
-  const key = storageKey(input.organization.id, created.id);
-  try {
-    await storage.write(key, input.bytes, input.mimeType);
-    await deps.attachments.setKey(input.organization.id, created.id, key);
-    await deps.attachments.complete(input.organization.id, created.id, now(), (await storage.head(key))?.generation ?? null);
-  } catch {
-    await storage.remove(key).catch(() => undefined);
-    await deps.attachments.softDelete(input.organization.id, created.id, now()).catch(() => undefined);
-    throw unavailable();
-  }
+  const imageFileId = await saveChequeFile(deps, { organizationId: input.organization.id, bytes: input.bytes, mimeType: input.mimeType, filename: input.mimeType === 'image/png' ? 'cheque.png' : 'cheque.jpg', requestId: input.requestId });
 
   const missing: ChequeFieldName[] = missingRequired(fields);
   let aiRead = false;
@@ -160,7 +173,7 @@ export async function readChequePhoto(deps: ChequeReadDeps, input: ChequeReadInp
   const verdict = classifyDirection(fields, own, deps.thresholds ?? DIRECTION_THRESHOLDS);
   // A cheque of the profile's own is paid out, not owed in: no customer to suggest for it.
   const match = verdict.direction === 'ISSUED' ? NO_MATCH : await suggestMatch(store, input.organization.id, fields);
-  return { readId, imageFileId: created.id, fields, aiRead, direction: verdict.direction, directionConfidence: Math.round(verdict.score * 100) / 100, paymentAccountId: verdict.paymentAccountId, match };
+  return { readId, imageFileId, fields, aiRead, direction: verdict.direction, directionConfidence: Math.round(verdict.score * 100) / 100, paymentAccountId: verdict.paymentAccountId, match };
 }
 
 /** The wire's `fields` and `confidence`: strings or null, per field. */

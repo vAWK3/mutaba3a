@@ -24,8 +24,8 @@ export interface ProjectEntriesForFigures {
   receivables: readonly ReceivableRecord[];
   /** POSTED payments that name the project or are allocated to it; only their unallocated part counts here. */
   payments: readonly PaymentRecord[];
-  /** Approved expenses on the project. */
-  expenses: readonly ExpenseRecord[];
+  /** Approved expenses on the project, and (MUT-1810) supplier credits on them as negative rows. */
+  expenses: ReadonlyArray<Pick<ExpenseRecord, 'currency' | 'amountMinor'>>;
   /** Owed rows a correction replaced (summaries/compute.ts `superseded`): they carry no figure. */
   superseded?: ReadonlySet<string>;
 }

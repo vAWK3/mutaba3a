@@ -108,11 +108,12 @@ describe('mail art is transparent and clean (MUT-484)', () => {
 });
 
 describe('the official store badges (MUT-1805)', () => {
-  const badges = Object.entries(STORE_BADGES).flatMap(([store, byLocale]) => Object.entries(byLocale).map(([locale, badge]) => ({ store, locale, ...badge })));
+  const badges = Object.entries(STORE_BADGES).map(([store, badge]) => ({ store, ...badge }));
 
-  it('name a badge for each store in Arabic, English and Hebrew', () => {
-    expect(badges).toHaveLength(6);
-    for (const badge of badges) expect(badge.file).toBe(`badge-${badge.store}-${badge.locale}-2x.png`);
+  it('name one English badge for each store, used in every language', () => {
+    expect(badges).toHaveLength(2);
+    for (const badge of badges) expect(badge.file).toBe(`badge-${badge.store}-en-2x.png`);
+    expect(readdirSync(ART_DIR).filter((file) => file.startsWith('badge-app-store') || file.startsWith('badge-google-play')).sort()).toEqual(badges.map((badge) => badge.file).sort());
   });
 
   it.each(badges)('$file is on the list, ships as 8-bit RGBA at twice the size it is drawn at, under 40 KB', ({ file, width, height }) => {

@@ -70,6 +70,18 @@ describe('welcome mail (MUT-469)', () => {
     expect(androidOnly).not.toContain(IOS);
   });
 
+  it('uses the English badges and their alt text in every language', () => {
+    for (const locale of ['ar', 'en', 'he'] as const) {
+      const html = render(locale).html;
+      expect(html).toContain('/badge-app-store-en-2x.png');
+      expect(html).toContain('/badge-google-play-en-2x.png');
+      expect(html).not.toMatch(/badge-(app-store|google-play)-(ar|he)-/);
+      const alts = imgs(html).map((tag) => attr(tag, 'alt'));
+      expect(alts).toContain('Download on the App Store');
+      expect(alts).toContain('Get it on Google Play');
+    }
+  });
+
   it('leaves the whole apps row out when no store has a link', () => {
     const none = render('ar', vars({ stores: { ios: null, android: null } }));
     expect(none.html).not.toContain('data-apps');

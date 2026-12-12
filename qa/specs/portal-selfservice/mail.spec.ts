@@ -163,6 +163,11 @@ test('A new account gets one Arabic welcome with three first steps and the store
     expect(mails.filter((m) => m.template === 'password-changed')).toHaveLength(0);
   });
 
+  await step('The welcome is headed «أهلًا بك في متابعة», not the receipts-address mail\'s «عنوان إيصالاتك»', async () => {
+    expect(welcome.subject).toBe('أهلًا بك في متابعة');
+    expect(welcome.subject).not.toBe('عنوان إيصالاتك');
+  });
+
   await step('Open the welcome: Arabic, right to left, from «متابعة», the mirrored header, three numbered steps', async () => {
     expect(welcome.locale).toBe('ar');
     expect(Buffer.from(welcome.from.match(/=\?UTF-8\?B\?(.+?)\?=/)![1]!, 'base64').toString('utf8')).toBe('متابعة');

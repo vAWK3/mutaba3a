@@ -101,4 +101,12 @@ describe('MUT-1443 signed out (local mode)', () => {
     expect(migrated.formatVersion).toBe(39);
     expect(migrated.maps.cheques).toBeInstanceOf(Map);
   });
+  it('MUT-1483: To confirm answers an empty list signed out (no email there); the item routes find nothing', async () => {
+    const { call } = await signedOut();
+    const list = await call('/v1/cheques/to-confirm');
+    expect(list.status).toBe(200);
+    expect(((await list.json()) as Loose).items).toEqual([]);
+    const missing = await call('/v1/cheques/to-confirm/00000000-0000-4000-8000-000000000001/dismiss', { method: 'POST', headers: { 'If-Match': '1' } });
+    expect(missing.status).toBe(404);
+  });
 });

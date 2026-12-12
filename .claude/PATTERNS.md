@@ -3156,3 +3156,6 @@ The server's Prisma client is wrapped by `withReadRetry` (`repositories/prisma-r
 
 ## Hand-off to Malafat and re-read on return (MUT-727)
 Anything on a Malafat firm that only Malafat can change links to the server's `fixUrl` (https only, new tab, `returnTo` = the profile's Invoicing page) and never edits. MTB3A re-reads on the tab's `focus`/`visibilitychange` (no polling, no toast); rows that changed tint once. A role that cannot fix gets the item and who completes it, no link.
+
+## Server push for an event the phone can't know (MUT-617)
+Add the event to `EVENT_PUSH` (moment id, the local reminder it replaces, nudge or not), a catalog moment (bump the catalog version, pin its sha, re-sync the phone copy), a copy line in `push/messages.ts` (ar/en/he, no name, count or amount), and call `eventPush.send` or `pushOwnersOf` / `pushAccountantsOf` right beside the event's mail. A skipped push is never held; the local reminder carries it. The phone learns what was pushed from `serverPushesSent` on push-plan and `data.replaces`.

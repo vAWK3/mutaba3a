@@ -262,6 +262,7 @@ model Organization {
   paymentAccounts       PaymentAccount[]
   /// MUT-1443 (ADR-493): cheques received and paid with.
   cheques               Cheque[]
+  chequeIntakes         ChequeIntake[]
   vendors               Vendor[]
   vendorNames           VendorName[]
   expenseReceipts       ExpenseReceipt[]
@@ -5403,6 +5404,51 @@ model Cheque {
   @@index([organizationId, direction, state, maturityOn])
   @@index([organizationId, bundleId])
   @@map("cheques")
+}
+
+/// MUT-1483 (epic MUT-1401): where a cheque that arrived by email waits. CHEQUE_RECEIVED: in To confirm, nothing creates
+/// money before the confirm. CHEQUE_ISSUED: kept for the Out side (MUT-1424). UNSORTED: the person picks In or Out.
+enum ChequeIntakeClass {
+  CHEQUE_RECEIVED
+  CHEQUE_ISSUED
+  UNSORTED
+}
+
+enum ChequeIntakeStatus {
+  PENDING
+  CONFIRMED
+  DISMISSED
+}
+
+model ChequeIntake {
+  id               String             @id @default(uuid()) @db.Uuid
+  organizationId   String             @db.Uuid
+  organization     Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// The emailed document it was read from (kept as the intake's own receipt row, soft-deleted once filed here); one intake per document.
+  receiptId        String?            @unique @db.Uuid
+  inboundEmailId   String?            @db.Uuid
+  classifiedAs     ChequeIntakeClass
+  status           ChequeIntakeStatus @default(PENDING)
+  /// The read fields: `{ number, bankCode, branch, account, amountMinor, currency, date, payeeName, drawerName }`, each `{ value, confidence }` or absent.
+  fields           Json
+  /// 0..1: how sure the cheque is the profile's own.
+  directionScore   Float
+  paymentAccountId String?            @db.Uuid
+  customerId       String?            @db.Uuid
+  receivableId     String?            @db.Uuid
+  /// The kept copy of the document (an attachment of the profile), for the cheque's `imageFileId` once confirmed.
+  imageFileId      String?            @db.Uuid
+  readId           String             @db.Uuid
+  receivedOn       String             @db.VarChar(10)
+  chequeId         String?            @db.Uuid
+  resolvedAt       DateTime?
+  version          Int                @default(1)
+  createdAt        DateTime
+  updatedAt        DateTime
+
+  /// To confirm: a profile's waiting items, newest first.
+  @@index([organizationId, status, createdAt])
+  @@map("cheque_intakes")
 }
 
 /// MUT-1800 (epic MUT-1402, ADR-529): a supplier's credit note as money the supplier owes back, set against its bills or

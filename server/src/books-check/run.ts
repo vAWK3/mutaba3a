@@ -10,6 +10,22 @@ import { DEFAULT_BOOKS_CHECK_WINDOW, filterByWindow } from './window.js';
 /** A RUNNING run older than this died with its process: the next start marks it FAILED and runs again. */
 export const RUN_STALE_AFTER_MS = 5 * 60_000;
 
+/**
+ * MUT-1788: the profile's newest run as a client may read it, whatever its status. A RUNNING row past
+ * `RUN_STALE_AFTER_MS` died with its process (the next start would mark it FAILED): it reads as FAILED here too, with
+ * reason STALE, so no client waits on it. Any other FAILED run says ERROR. The stored row is not changed.
+ */
+export type NewestRunFailure = { reason: 'STALE' | 'ERROR' };
+export interface NewestRunView {
+  run: BooksCheckRunRecord;
+  status: BooksCheckRunRecord['status'];
+  failure: NewestRunFailure | null;
+}
+export function newestRunView(run: BooksCheckRunRecord, now: Date): NewestRunView {
+  if (run.status === 'RUNNING' && now.getTime() - run.startedAt.getTime() > RUN_STALE_AFTER_MS) return { run, status: 'FAILED', failure: { reason: 'STALE' } };
+  return { run, status: run.status, failure: run.status === 'FAILED' ? { reason: 'ERROR' } : null };
+}
+
 export interface BooksCheckRunDeps {
   /** MUT-1364: `organizations` finds the person's other profiles for R8 (siblings.ts). */
   store: Pick<LedgerStore, 'booksCheck' | 'expenses' | 'organizations'>;
