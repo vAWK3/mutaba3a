@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-12 — Vendor suggestions ranked for the entry (MUT-1029, epic MUT-1027, ADR-525)
+- Why: with nothing typed the typeahead gave the most recently used vendors, ignoring when the expense happens and how much it is.
+- `GET /v1/vendors` takes optional `on`, `amountMinor`, `currency`; with any of them, empty q ranks by `rankVendors` (MUT-1028) once the profile has 8+ vendor expenses in the year (`ranking: context`), else the recent list (`ranking: recent`); typed q keeps its matching and the context score breaks ties. Each item gains `suggestedCategoryId` and `usualAmount {amount, amountMinor, currency}`. **API 1.396.0-mut1029** (additive; no params = today's list and order).
+- One service `server/src/vendors/suggest.ts` over the port (both stores, local mode alike); ports gain `vendors.history` and `vendors.listByIds` (store guard: read `expenses`); `vendorExtras` exported from `ranking.ts`.
+- Events contract **2.115.0**: `suggestion_shown`, `suggestion_accepted`, `expense_recorded.payee_source` (`vendor` is a banned property token). No emit code here (MUT-1030/1031); the phone copies the file in MUT-1030.
+- Tests: `routes-vendors-ranking.test.ts` (13), contract `store-contract-vendors.ts` (+3, both stores), Prisma timing (p95 27.8 ms over 5,000 expenses), `src/hosted/local/__tests__/vendors-ranking.local.test.ts` (2). QA: `portal.expenses.vendor-typeahead` maps the route and the service.
+
 ## 2026-12-12 — Typed vendor search sees every vendor (MUT-869, epic MUT-1027, ADR-525 §8)
 - Why: a near-miss spelling of a vendor not among the 50 most recently used was never suggested (TD-225).
 - `vendors.search` (Prisma and memory) scores up to `VENDOR_NAME_SCAN_CAP` = 5,000 of the profile's names, most recently used vendor first, plus the prefix/contains reads; only vendors that score are loaded. No `pg_trgm`, no migration. `RECENT_VENDORS_SCORED` removed; `VENDOR_PREFILTER_ROWS` moved to `vendors/keys.ts`. The port takes an optional `{ nameScanCap }` for tests.

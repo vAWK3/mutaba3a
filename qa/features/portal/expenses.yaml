@@ -14,9 +14,11 @@ features:
   - id: vendor-typeahead
     title: The vendor field suggests the profile's saved vendors; a new one is kept as typed, and picking one prefills its last category (MUT-254)
     tier: secondary
-    tickets: [MUT-254]
+    tickets: [MUT-254, MUT-1029]
     paths:
       - src/hosted/components/VendorPicker.tsx
+      - server/src/routes/vendors.ts
+      - server/src/vendors/suggest.ts
     steps:
       - Record an expense at a new vendor, Yellow Cab, under Travel
       - Record another and type "yel" in Vendor

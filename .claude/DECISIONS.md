@@ -9937,3 +9937,11 @@ The book reuses the income drawers through a synthetic `HostedProfile` (`clientB
 - `pg_trgm` for MUT-869. Rejected for v1: an extension and migration on Cloud SQL for profiles that have hundreds of vendors; JS scoring over all name keys is fast enough and identical in local mode.
 - Stored per-vendor counters (weekday/hour histograms) on `vendors`. Deferred: needs backfill, local snapshot migration and lock-order work; read-time ranking first.
 - Client sends its hour. Rejected: the profile's timezone is the truth for books (ADR on `occurredOn`), and clients' clocks differ.
+
+### ADR-525 addendum (MUT-1029, 2026-12-12): how the API carries the ranking
+- **Context is opt-in per request.** The list is ranked only when the request sends at least one of `on`, `amountMinor`, `currency`; without any, it is today's recent list (`ranking: recent`), so old clients see the same order (AC6). With context but no `on`, the entry date is today in the profile's timezone.
+- **The ranking runs above the port**, in `vendors/suggest.ts`, not inside each store's `search` (the plan's `search(…, context)`): one implementation over `vendors.history` / `vendors.listByIds` / `vendors.search`, which both stores already share, so local mode cannot drift. A typed search with context reads up to 50 matches, re-orders them (exact, name score, context score, last use) and cuts the page.
+- **`usualAmount` is `{amount, amountMinor, currency}`**: the canonical decimal every other amount uses plus the integer minor-unit string the ticket names; never a number.
+- **Bad params answer 422 `VALIDATION_FAILED`**, the API's existing validation shape (the ticket said 400).
+- **`expense_recorded.payee_source`**, not `vendor_source`: the events contract bans the token `vendor` in property names; values unchanged (`suggestion | picked | typed | none`).
+
