@@ -66480,7 +66480,7 @@ export interface components {
             /** @description The same for the same row when the same statement is uploaded again (MUT-792 dedupes on it). */
             rowKey: string;
             suggestion: components["schemas"]["StatementSuggestion"];
-            /** @description Entries that look like the same purchase (MUT-437’s matcher), best first, at most 5. */
+            /** @description Entries that look like the same purchase (MUT-437’s matcher): expenses first, then To-review receipts no earlier row was given (MUT-1831), best first, at most 5. */
             matches: components["schemas"]["StatementRowMatch"][];
             choice: components["schemas"]["StatementChoice"];
             /**
@@ -66501,12 +66501,7 @@ export interface components {
             categoryId?: string;
             /** Format: uuid */
             customerId?: string;
-            link?: {
-                /** @enum {string} */
-                kind: "expense";
-                /** Format: uuid */
-                id: string;
-            };
+            link?: components["schemas"]["StatementEntryLink"];
             /** @description For `dup`: YYYY-MM of the statement the row was taken from. */
             statementMonth?: string;
             /** @description MUT-1361 (ADR-536): the vendor’s clean name, read by AI from the bank text; Confirm writes it as the expense’s vendor unless the person wrote their own text. Since 1.412.0-mut1361. */
@@ -66514,9 +66509,21 @@ export interface components {
             /** @description MUT-1361 (ADR-536): the fields of this suggestion AI chose (show them marked for checking). Absent: none. Since 1.412.0-mut1361. */
             ai?: ("vendor" | "category" | "link")[];
         };
+        StatementEntryLink: {
+            /**
+             * @description expense: an expense already there. receipt (MUT-1831, since 1.413.0-mut1831): a To-review receipt; Confirm approves it as the row’s expense and Undo puts it back To review.
+             * @enum {string}
+             */
+            kind: "expense" | "receipt";
+            /** Format: uuid */
+            id: string;
+        };
         StatementRowMatch: {
-            /** @enum {string} */
-            kind: "expense";
+            /**
+             * @description receipt (MUT-1831, since 1.413.0-mut1831): a To-review receipt, its date and vendor as read.
+             * @enum {string}
+             */
+            kind: "expense" | "receipt";
             /** Format: uuid */
             id: string;
             score: number;
@@ -66539,12 +66546,7 @@ export interface components {
             categoryId: string | null;
             /** Format: uuid */
             customerId: string | null;
-            link: {
-                /** @enum {string} */
-                kind: "expense";
-                /** Format: uuid */
-                id: string;
-            } | null;
+            link: components["schemas"]["StatementEntryLink"] & unknown;
             description: string | null;
             /** Format: date */
             occurredOn: string | null;
@@ -66579,7 +66581,7 @@ export interface components {
             currency: "ILS" | "USD" | "EUR" | "JOD";
             rowKey: string;
             suggestion: components["schemas"]["StatementSuggestion"];
-            /** @description Entries that look like the same purchase (MUT-437’s matcher), best first, at most 5. */
+            /** @description Entries that look like the same purchase (MUT-437’s matcher): expenses first, then To-review receipts no earlier row was given (MUT-1831), best first, at most 5. */
             matches: components["schemas"]["StatementRowMatch"][];
             choice: components["schemas"]["StatementChoice"];
             /**
@@ -66674,12 +66676,7 @@ export interface components {
                 categoryId?: string;
                 /** Format: uuid */
                 customerId?: string;
-                linkTo?: {
-                    /** @enum {string} */
-                    kind: "expense";
-                    /** Format: uuid */
-                    id: string;
-                };
+                linkTo?: components["schemas"]["StatementEntryLink"];
                 description?: string;
                 /** Format: date */
                 occurredOn?: string;
@@ -66704,7 +66701,10 @@ export interface components {
         StatementConfirmCounts: {
             addedExpense: number;
             addedIncome: number;
+            /** @description Rows linked to an entry: an expense already there, or a To-review receipt approved as the row’s expense (MUT-1831). */
             linked: number;
+            /** @description MUT-1831: of `linked`, the rows whose To-review receipt was approved as their expense. Absent: none. Since 1.413.0-mut1831. */
+            linkedReceipts?: number;
             /** @description Every row skipped, duplicates included. */
             skipped: number;
             /** @description Rows skipped because an earlier statement already took them. */

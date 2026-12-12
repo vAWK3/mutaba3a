@@ -10352,7 +10352,7 @@ function toStatementChoice(row: Prisma.BankStatementChoiceGetPayload<object>): S
     choice: row.choice as StatementChoiceRecord['choice'],
     categoryId: row.categoryId,
     customerId: row.customerId,
-    link: row.linkKind === 'expense' && row.linkId ? { kind: 'expense', id: row.linkId } : null,
+    link: (row.linkKind === 'expense' || row.linkKind === 'receipt') && row.linkId ? { kind: row.linkKind, id: row.linkId } : null,
     description: row.description,
     occurredOn: row.occurredOn as StatementChoiceRecord['occurredOn'],
     sign: row.sign as StatementChoiceRecord['sign'],
@@ -10465,15 +10465,25 @@ async function confirmStatementTx(tx: Tx, input: ConfirmStatementInput): Promise
   const confirm = await tx.bankStatementConfirm.create({
     data: { id: confirmId, organizationId, readId, statementMonth: input.statementMonth, requestKey: input.requestKey, counts: input.counts as unknown as Prisma.InputJsonValue, confirmedByUserId: userId, confirmedAt: at, paymentAccountId: input.paymentAccountId ?? null },
   });
-  const made: StatementConfirmMade = { confirmId, expenseIds: [], paymentIds: [], linkedExpenseIds: [], profileOf: {} };
+  const made: StatementConfirmMade = { confirmId, expenseIds: [], paymentIds: [], linkedExpenseIds: [], receiptIds: [], profileOf: {} };
   const keys: Array<{ organizationId: string; rowKeySha256: string; entryKind: string; entryId: string | null }> = [];
   for (const entry of input.entries) {
     // MUT-1358: a row goes to its own profile (absent: the upload's); the Confirm itself stays the upload's.
     const target = entry.targetProfileId ?? organizationId;
     if (entry.kind === 'expense') {
+      // MUT-1831: the receipt it approves, locked as an approval locks it (after the period lock); filed by an earlier row
+      // of this Confirm, or by anything else since, it is gone and nothing is written.
+      if (entry.receipt && (await lockToReviewReceipt(tx, target, entry.receipt.id))) throw new StatementLinkGone(entry.receipt.id);
       const expense = await createExpenseRow(tx, { ...entry.expense, organizationId: target, createdByUserId: userId, captureSource: STATEMENT_CAPTURE_SOURCE, statementConfirmId: confirmId }, at);
       made.expenseIds.push(expense.id);
       made.profileOf![expense.id] = target;
+      if (entry.receipt) {
+        await markReceiptFiled(tx, target, entry.receipt.id, {
+          expenseId: expense.id, approved: entry.receipt.approved as unknown as Prisma.InputJsonValue, approvedAt: at, approvedByUserId: userId, statementConfirmId: confirmId,
+        });
+        made.receiptIds!.push(entry.receipt.id);
+        made.profileOf![entry.receipt.id] = target;
+      }
       keys.push({ organizationId: target, rowKeySha256: entry.rowKeySha256, entryKind: 'expense', entryId: expense.id });
     } else if (entry.kind === 'income') {
       const { payment } = await createPaymentTx(
@@ -10521,13 +10531,25 @@ async function undoStatementConfirmTx(tx: Tx, input: UndoStatementConfirmInput):
     SELECT "id", "organizationId"::text AS "organizationId", "deletedAt", "version", "receiptWaived" FROM "expenses" WHERE "statementConfirmId" = ${confirmId}::uuid ORDER BY "id" FOR NO KEY UPDATE`;
   if (expenses.some((e) => e.deletedAt !== null || e.version !== 1 || e.receiptWaived)) throw tooLate();
   const expenseIds = expenses.map((e) => e.id);
-  if (expenseIds.length > 0 && (await tx.expenseReceipt.count({ where: { expenseId: { in: expenseIds }, deletedAt: null } })) > 0) throw tooLate();
+  // MUT-1831: the receipts Confirm approved as expenses, locked after their expenses (the order receipt writes take); each
+  // must still be live and on its expense. Any other receipt on an expense Confirm made is a touch.
+  const approvedHere = await tx.$queryRaw<Array<{ id: string; organizationId: string; expenseId: string | null; filingStatus: string; deletedAt: Date | null }>>`
+    SELECT "id", "organizationId"::text AS "organizationId", "expenseId"::text AS "expenseId", "filingStatus"::text AS "filingStatus", "deletedAt" FROM "expense_receipts" WHERE "statementConfirmId" = ${confirmId}::uuid ORDER BY "id" FOR UPDATE`;
+  if (approvedHere.some((x) => x.deletedAt !== null || x.filingStatus !== 'FILED' || !x.expenseId || !expenseIds.includes(x.expenseId))) throw tooLate();
+  if (expenseIds.length > 0 && (await tx.expenseReceipt.count({ where: { expenseId: { in: expenseIds }, deletedAt: null, OR: [{ statementConfirmId: null }, { statementConfirmId: { not: confirmId } }] } })) > 0) throw tooLate();
   const payments = await tx.$queryRaw<Array<{ id: string; organizationId: string; status: string; origin: string; version: number; allocatedMinor: bigint }>>`
     SELECT "id", "organizationId"::text AS "organizationId", "status"::text AS "status", "origin"::text AS "origin", "version", "allocatedMinor" FROM "payments" WHERE "statementConfirmId" = ${confirmId}::uuid ORDER BY "id" FOR UPDATE`;
   if (payments.some((p) => p.status !== 'POSTED' || p.origin !== 'CAPTURE' || p.version !== 1 || p.allocatedMinor !== 0n)) throw tooLate();
   const paymentIds = payments.map((p) => p.id);
   if (paymentIds.length > 0 && (await tx.externalInvoice.count({ where: { entryKind: 'RECEIVED', entryId: { in: paymentIds }, removedAt: null } })) > 0) throw tooLate();
 
+  // MUT-1831: before their expenses go, so the filing CHECK (FILED exactly when an expense or a bill is set) holds throughout.
+  if (approvedHere.length > 0) {
+    await tx.expenseReceipt.updateMany({
+      where: { statementConfirmId: confirmId },
+      data: { expenseId: null, filingStatus: 'TO_REVIEW', approved: Prisma.DbNull, approvedAt: null, approvedByUserId: null, statementConfirmId: null, version: { increment: 1 } },
+    });
+  }
   if (expenseIds.length > 0) await tx.expense.updateMany({ where: { id: { in: expenseIds } }, data: { deletedAt: at, version: { increment: 1 }, updatedAt: at } });
   // Reversed as an undone capture (MUT-61): gone from the feeds and statements as if never recorded; the number stays used.
   for (const id of paymentIds) if (!(await markReversedTx(tx, id, 1, CAPTURE_UNDO_REASON, null, at))) throw tooLate();
@@ -10541,7 +10563,8 @@ async function undoStatementConfirmTx(tx: Tx, input: UndoStatementConfirmInput):
   for (const e of expenses) profileOf[e.id] = e.organizationId;
   for (const p of payments) profileOf[p.id] = p.organizationId;
   for (const l of linked) profileOf[l.id] = l.organizationId;
-  const made: StatementConfirmMade = { confirmId, expenseIds, paymentIds, linkedExpenseIds: linked.map((l) => l.id), profileOf };
+  for (const x of approvedHere) profileOf[x.id] = x.organizationId;
+  const made: StatementConfirmMade = { confirmId, expenseIds, paymentIds, linkedExpenseIds: linked.map((l) => l.id), receiptIds: approvedHere.map((x) => x.id), profileOf };
   const events = input.audit(made);
   if (events.length > 0) await tx.auditEvent.createMany({ data: auditRows(events, at) });
   return { kind: 'undone', record: toStatementRead(updated), confirm: toStatementConfirm(confirm), made };

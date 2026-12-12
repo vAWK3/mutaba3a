@@ -6920,6 +6920,8 @@ export interface ExpenseReceiptRecord extends ReceiptReadState, ScanState {
   documentKind?: ReceiptDocumentKind | null;
   /** MUT-1421: who set `documentKind`. A PERSON value is never overwritten by a read. */
   documentKindSource?: ReceiptDocumentKindSource | null;
+  /** MUT-1831: the statement Confirm that approved it as a row's expense (its Undo puts it back To review). Never on the wire. */
+  statementConfirmId?: string | null;
 }
 
 /**
@@ -9310,8 +9312,8 @@ export interface StatementChoiceRecord {
   choice: StatementChoice | null;
   categoryId: string | null;
   customerId: string | null;
-  /** The entry a LINK points to. */
-  link: { kind: 'expense'; id: string } | null;
+  /** The entry a LINK points to: an expense, or (MUT-1831) a To-review receipt Confirm approves as the row's expense. */
+  link: { kind: 'expense' | 'receipt'; id: string } | null;
   description: string | null;
   occurredOn: IsoDate | null;
   /** Only for a row the reader could not sign: IN is money in, OUT money out. */
@@ -9347,6 +9349,8 @@ export interface StatementConfirmCounts {
   addedExpense: number;
   addedIncome: number;
   linked: number;
+  /** MUT-1831: of `linked`, rows whose To-review receipt was approved as their expense. Absent: none. */
+  linkedReceipts?: number;
   /** Every row skipped, duplicates included. */
   skipped: number;
   /** Rows skipped because an earlier statement already took them. */
@@ -9383,7 +9387,16 @@ export interface StatementConfirmRecord {
 
 /** MUT-1135: what Confirm writes for one row. The store adds the profile, the person, the capture source and the Confirm's id. */
 export type StatementConfirmEntry = { targetProfileId?: string } & (
-  | { kind: 'expense'; rowKeySha256: string; expense: Omit<CreateExpenseInput, 'organizationId' | 'createdByUserId' | 'captureSource' | 'statementConfirmId'> }
+  | {
+      kind: 'expense';
+      rowKeySha256: string;
+      expense: Omit<CreateExpenseInput, 'organizationId' | 'createdByUserId' | 'captureSource' | 'statementConfirmId'>;
+      /**
+       * MUT-1831: a row linked to a To-review receipt: the expense is that receipt approved (filed on it with `approved`, its
+       * `statementConfirmId` set, so Undo puts it back To review). A receipt no longer To review refuses the Confirm (`link_gone`).
+       */
+      receipt?: { id: string; approved: ApprovedReceiptFields };
+    }
   | { kind: 'income'; rowKeySha256: string; income: Omit<CaptureReceivedInput, 'organizationId' | 'createdByUserId' | 'captureSource' | 'statementConfirmId' | 'clientRequestKey'> }
   | { kind: 'link'; rowKeySha256: string; expenseId: string }
   | { kind: 'skip'; rowKeySha256: string }
@@ -9395,6 +9408,8 @@ export interface StatementConfirmMade {
   expenseIds: string[];
   paymentIds: string[];
   linkedExpenseIds: string[];
+  /** MUT-1831: the To-review receipts approved as expenses (each on one of `expenseIds`). Absent: none. */
+  receiptIds?: string[];
   /** MUT-1358: the profile each entry above is in, by id. Absent: all in the upload's profile. */
   profileOf?: Record<string, string>;
 }
@@ -9425,7 +9440,7 @@ export type ConfirmStatementResult =
   | { kind: 'not_ready'; record: BankStatementReadRecord }
   /** The read moved (a choice was saved meanwhile). */
   | { kind: 'stale'; record: BankStatementReadRecord }
-  /** A LINK's expense is no longer a live expense of the profile. */
+  /** A LINK's expense is no longer a live expense of the profile, or (MUT-1831) its receipt is no longer To review. */
   | { kind: 'link_gone'; expenseId: string }
   | { kind: 'not_found' };
 
@@ -9439,7 +9454,10 @@ export interface UndoStatementConfirmInput {
 
 export type UndoStatementConfirmResult =
   | { kind: 'undone'; record: BankStatementReadRecord; confirm: StatementConfirmRecord; made: StatementConfirmMade }
-  /** An entry the Confirm made was edited, deleted, waived, given a receipt, an invoice or an allocation: nothing changes. */
+  /**
+   * An entry the Confirm made was edited, deleted, waived, given a receipt, an invoice or an allocation: nothing changes.
+   * MUT-1831: the receipt Confirm approved as an expense doesn't count, while it is live and still on that expense.
+   */
   | { kind: 'too_late'; record: BankStatementReadRecord }
   | { kind: 'not_confirmed'; record: BankStatementReadRecord }
   | { kind: 'not_found' };
@@ -9456,8 +9474,8 @@ export interface BankStatementReadRepository {
   confirmOf(organizationId: string, confirmId: string): Promise<StatementConfirmRecord | null>;
   /**
    * MUT-1135: Undo, one transaction under the read's row lock, only while every entry the Confirm made is untouched:
-   * the expenses live at version 1, not waived, with no receipt; the Received POSTED at version 1, unallocated, with no
-   * invoice attached. Then the expenses are deleted, the Received reversed as an undone capture (`capture_undo`: gone from every list, as MUT-61's Undo), the LINK marks and the
+   * the expenses live at version 1, not waived, with no receipt but the one Confirm approved (MUT-1831); the Received POSTED
+   * at version 1, unallocated, with no invoice attached. Then the receipts Confirm approved go back To review (unapproved), the expenses are deleted, the Received reversed as an undone capture (`capture_undo`: gone from every list, as MUT-61's Undo), the LINK marks and the
    * Confirm's own row keys removed, the Confirm marked undone, the read back to REVIEW with its choices; `audit` appended.
    */
   undoConfirm(input: UndoStatementConfirmInput): Promise<UndoStatementConfirmResult>;

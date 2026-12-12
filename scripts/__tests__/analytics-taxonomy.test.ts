@@ -281,6 +281,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.131.0': '212c243668fbf06bdda4c549951137b4680f0b6dce3b19e9ac240c54e453a048',
   // MUT-1361 (epic MUT-1369, ADR-536): `serverEvents` documents statement_ai_read (outcome, rows_sent, filled_count); statement_rows_moved gains ios and android (MUT-1360).
   '2.132.0': 'bf5b2add6774958f6fbde7022109b0604e7675cf5b152c0467e80137ac7a36bc',
+  // MUT-1831 (epic MUT-1369): statement_confirmed gains linked_receipts (rows whose To-review receipt was approved as their expense).
+  '2.133.0': '2e1b2a3ec3315e78385067ddcd1c28d54507d3326c39bbc21de514df7f11cfe6',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

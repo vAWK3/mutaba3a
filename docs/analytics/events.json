@@ -1,5 +1,5 @@
 {
-  "version": "2.132.0",
+  "version": "2.133.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1214,7 +1214,8 @@
       "properties": {
         "added_expense": { "type": "integer", "description": "Rows added as expenses." },
         "added_income": { "type": "integer", "description": "Rows added as income." },
-        "linked": { "type": "integer", "description": "Rows matched to an expense already there." },
+        "linked": { "type": "integer", "description": "Rows matched to an expense already there, or (MUT-1831) to a To-review receipt approved as their expense." },
+        "linked_receipts": { "type": "integer", "description": "MUT-1831: of linked, the rows whose To-review receipt was approved as their expense. Absent when none." },
         "skipped": { "type": "integer", "description": "Rows skipped, duplicates included." },
         "duplicates": { "type": "integer", "description": "Rows skipped because an earlier statement already took them." },
         "profiles": { "type": "integer", "description": "MUT-1358: how many profiles the rows went to, when any went to a profile other than the one the statement was uploaded in. Absent otherwise." }

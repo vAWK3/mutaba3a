@@ -86,9 +86,17 @@ export function effectiveChoice(row: ReviewRow): StatementChoiceKind {
   return row.choice?.choice ?? row.suggestion.choice;
 }
 
-/** The expense a Link row points at: the chosen one, else the suggested one, else the best match. */
+/** The entry a Link row points at: the chosen one, else the suggested one. */
 export function effectiveLink(row: ReviewRow): string | null {
   return (row.choice?.choice ? row.choice.link : row.suggestion.link)?.id ?? null;
+}
+
+/** MUT-1831: the entry a Link row points at with its kind (an expense, or a To-review receipt): as `effectiveLink`, else the best match. */
+export function linkTargetOf(row: ReviewRow, id: string | null = effectiveLink(row)): { kind: 'expense' | 'receipt'; id: string } | null {
+  const match = id ? row.matches.find((m) => m.id === id) : row.matches[0];
+  if (match) return { kind: match.kind, id: match.id };
+  const link = row.choice?.choice ? row.choice.link : row.suggestion.link;
+  return link && (!id || link.id === id) ? { kind: link.kind, id: link.id } : null;
 }
 
 /** MUT-1358: the profile the row goes to: the person's choice, else the profile the statement was uploaded in. */
@@ -178,8 +186,8 @@ export function itemFor(row: ReviewRow, choice: StatementChoiceKind): ChoiceItem
   if (row.undecided && choice === 'EXPENSE') item.sign = 'OUT';
   if (row.undecided && choice === 'INCOME') item.sign = 'IN';
   if (choice === 'LINK') {
-    const link = effectiveLink(row) ?? row.matches[0]?.id;
-    if (link) item.linkTo = { kind: 'expense', id: link };
+    const link = linkTargetOf(row);
+    if (link) item.linkTo = link;
   }
   if (choice === 'EXPENSE') {
     const category = effectiveCategory(row);

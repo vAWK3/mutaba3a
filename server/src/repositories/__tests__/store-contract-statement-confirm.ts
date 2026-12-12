@@ -364,5 +364,76 @@ export function describeLedgerStoreStatementConfirmContract(name: string, makeSt
       // Undo is no longer possible: the read is gone.
       expect((await store.bankStatementReads.undoConfirm({ organizationId: s.a.id, readId: s.read.id, at: at(50), audit: () => [] })).kind).toBe('not_found');
     });
+
+    describe('a row linked to a To-review receipt (MUT-1831)', () => {
+      async function toReview(store: LedgerStore, s: Awaited<ReturnType<typeof setup>>, organizationId = s.a.id) {
+        const r = await store.expenseReceipts.create({ organizationId, expenseId: null, filename: 'bakery.pdf', mimeType: 'application/pdf', sizeBytes: 10, receivedOn: '2026-11-02', uploadedByUserId: s.user.id, requestId: null }, at(4));
+        return (await store.expenseReceipts.complete(organizationId, r.id, at(5)))!;
+      }
+      const approved = { occurredOn: '2026-11-01', amountMinor: '450', currency: 'USD', vendor: 'Sun Bakery', categoryId: null };
+      const receiptEntry = (key: string, receiptId: string): StatementConfirmEntry => ({
+        ...(expenseEntry(key, { occurredOn: '2026-11-01', vendor: 'Sun Bakery' }) as Extract<StatementConfirmEntry, { kind: 'expense' }>),
+        receipt: { id: receiptId, approved },
+      });
+
+      it('AC1: Confirm leaves one expense with the receipt on it, approved, out of To review', async () => {
+        const store = await makeStore();
+        const s = await setup(store);
+        const receipt = await toReview(store, s);
+        const result = await store.bankStatementReads.confirm(input(s, [receiptEntry('a', receipt.id)]));
+        if (result.kind !== 'confirmed') throw new Error(result.kind);
+        expect(result.made.receiptIds).toEqual([receipt.id]);
+        const [expense] = await liveExpenses(store, s.a.id);
+        expect(expense).toMatchObject({ id: result.made.expenseIds[0], amountMinor: 450n, occurredOn: '2026-11-01', vendor: 'Sun Bakery' });
+        const filed = await store.expenseReceipts.getById(s.a.id, receipt.id);
+        expect(filed).toMatchObject({ expenseId: expense!.id, filingStatus: 'FILED', approved, approvedByUserId: s.user.id, statementConfirmId: result.confirm.id });
+        expect((await store.expenseReceipts.countByFilingStatus(s.a.id)).toReview).toBe(0);
+      });
+
+      it('AC2: Undo deletes the expense and puts the receipt back To review, unapproved', async () => {
+        const store = await makeStore();
+        const s = await setup(store);
+        const receipt = await toReview(store, s);
+        const confirmed = await store.bankStatementReads.confirm(input(s, [receiptEntry('a', receipt.id)]));
+        if (confirmed.kind !== 'confirmed') throw new Error(confirmed.kind);
+        const undone = await store.bankStatementReads.undoConfirm({ organizationId: s.a.id, readId: s.read.id, at: at(20), audit: () => [] });
+        if (undone.kind !== 'undone') throw new Error(undone.kind);
+        expect(undone.made.receiptIds).toEqual([receipt.id]);
+        expect(await liveExpenses(store, s.a.id)).toHaveLength(0);
+        expect(await store.expenseReceipts.getById(s.a.id, receipt.id)).toMatchObject({ expenseId: null, filingStatus: 'TO_REVIEW', approved: null, approvedAt: null, approvedByUserId: null, statementConfirmId: null });
+        // Confirm can take it again.
+        const read = (await store.bankStatementReads.get(s.a.id, s.read.id))!;
+        expect((await store.bankStatementReads.confirm(input({ ...s, read }, [receiptEntry('a', receipt.id)]))).kind).toBe('confirmed');
+      });
+
+      it('a receipt filed since (or taken by two rows) refuses the whole Confirm as link_gone, writing nothing', async () => {
+        const store = await makeStore();
+        const s = await setup(store);
+        const receipt = await toReview(store, s);
+        const twice = await store.bankStatementReads.confirm(input(s, [receiptEntry('a', receipt.id), receiptEntry('b', receipt.id)]));
+        expect(twice).toEqual({ kind: 'link_gone', expenseId: receipt.id });
+        expect(await liveExpenses(store, s.a.id)).toHaveLength(0);
+        const other = await store.expenses.create({ organizationId: s.a.id, occurredOn: '2026-11-02', amountMinor: 900n, currency: 'ILS', title: 'Lunch', vendor: null, categoryId: null, customerId: null, projectId: null, notes: null, createdByUserId: s.user.id, vatTreatment: null, vatRateBasisPoints: null, netMinor: null, vatMinor: null, allocationNumber: null }, at(6));
+        expect((await store.expenseReceipts.fileOntoExpense({ organizationId: s.a.id, receiptId: receipt.id, expenseId: other.id, maxReceipts: 10 })).kind).toBe('filed');
+        expect(await store.bankStatementReads.confirm(input(s, [receiptEntry('a', receipt.id)]))).toEqual({ kind: 'link_gone', expenseId: receipt.id });
+        expect((await store.bankStatementReads.get(s.a.id, s.read.id))?.status).not.toBe('CONFIRMED');
+      });
+
+      it('Undo is too late once another receipt is added to that expense, or the approved one is moved off it', async () => {
+        const store = await makeStore();
+        const s = await setup(store);
+        const receipt = await toReview(store, s);
+        const confirmed = await store.bankStatementReads.confirm(input(s, [receiptEntry('a', receipt.id)]));
+        if (confirmed.kind !== 'confirmed') throw new Error(confirmed.kind);
+        const expenseId = confirmed.made.expenseIds[0]!;
+        const second = await toReview(store, s);
+        expect((await store.expenseReceipts.fileOntoExpense({ organizationId: s.a.id, receiptId: second.id, expenseId, maxReceipts: 10 })).kind).toBe('filed');
+        expect((await store.bankStatementReads.undoConfirm({ organizationId: s.a.id, readId: s.read.id, at: at(20), audit: () => [] })).kind).toBe('too_late');
+        expect((await store.expenseReceipts.refile({ organizationId: s.a.id, receiptId: second.id, expenseId: null, maxReceipts: 10 })).kind).toBe('refiled');
+        expect((await store.expenseReceipts.refile({ organizationId: s.a.id, receiptId: receipt.id, expenseId: null, maxReceipts: 10 })).kind).toBe('refiled');
+        expect((await store.bankStatementReads.undoConfirm({ organizationId: s.a.id, readId: s.read.id, at: at(21), audit: () => [] })).kind).toBe('too_late');
+        expect(await store.expenseReceipts.getById(s.a.id, receipt.id)).toMatchObject({ filingStatus: 'TO_REVIEW', expenseId: null });
+      });
+    });
   });
 }

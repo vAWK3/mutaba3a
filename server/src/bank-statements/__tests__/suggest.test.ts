@@ -185,3 +185,35 @@ describe('helpers', () => {
     expect(paymentText(null, null)).toEqual([]);
   });
 });
+
+describe('a To-review receipt is the same purchase (MUT-1831)', () => {
+  const row = tx({ description: 'SUN BAKERY', amountMinor: '-5000', date: '2026-11-10' });
+  const receipt = (over: Partial<SuggestCandidate> & { id: string }): SuggestCandidate => ({ ...expense(over), kind: 'receipt' });
+
+  it('links to a receipt of the same amount within 3 days, and not at 4', () => {
+    const link = (c: SuggestCandidate) => only(reading([row]), context({ candidates: [c] }));
+    expect(link(receipt({ id: 'r1', occurredOn: '2026-11-07' })).suggestion).toEqual({ choice: 'LINK', reason: 'match', link: { kind: 'receipt', id: 'r1' } });
+    expect(link(receipt({ id: 'r1', occurredOn: '2026-11-07' })).matches[0]).toMatchObject({ kind: 'receipt', id: 'r1', occurredOn: '2026-11-07', vendor: 'Sun Bakery' });
+    expect(link(receipt({ id: 'r1', occurredOn: '2026-11-06' })).suggestion.choice).toBe('EXPENSE');
+    expect(link(receipt({ id: 'r1', amountMinor: 5001n })).suggestion.choice).toBe('EXPENSE');
+  });
+
+  it('an expense wins over a receipt, even a closer one; both are listed, expenses first', () => {
+    const result = only(reading([row]), context({ candidates: [receipt({ id: 'r1', occurredOn: '2026-11-10' }), expense({ id: 'e1', occurredOn: '2026-11-08', vendor: 'Other' })] }));
+    expect(result.suggestion.link).toEqual({ kind: 'expense', id: 'e1' });
+    expect(result.matches.map((m) => `${m.kind}:${m.id}`)).toEqual(['expense:e1', 'receipt:r1']);
+  });
+
+  it('a receipt is suggested for one row only: the next row of the same amount gets the next receipt, or none', () => {
+    const second = tx({ description: 'SUN BAKERY', amountMinor: '-5000', date: '2026-11-11' });
+    const one = suggest(reading([row, second]), context({ candidates: [receipt({ id: 'r1' })] })).transactions;
+    expect(one.map((r) => r.suggestion.choice)).toEqual(['LINK', 'EXPENSE']);
+    const two = suggest(reading([row, second]), context({ candidates: [receipt({ id: 'r1' }), receipt({ id: 'r2', occurredOn: '2026-11-11' })] })).transactions;
+    expect(two.map((r) => r.suggestion.link?.id)).toEqual(['r1', 'r2']);
+  });
+
+  it('money in is never a refund of a receipt', () => {
+    const back = tx({ description: 'SUN BAKERY', amountMinor: '5000', date: '2026-11-12' });
+    expect(only(reading([back]), context({ candidates: [receipt({ id: 'r1' })] })).suggestion.choice).toBe('INCOME');
+  });
+});

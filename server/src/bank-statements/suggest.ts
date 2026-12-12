@@ -16,6 +16,7 @@ import type { StatementKind, StatementReading } from './types.js';
  *   3. a transfer between the profile's own accounts                SKIP   own
  *   4. a row whose sign the reader could not read                   SKIP   sign
  *   5. money out, the same purchase as an entry (MUT-437 matcher)   LINK   match
+ *      (an expense first; else, MUT-1831, a To-review receipt no earlier row of the statement took)
  *   6. money in, the same vendor and amount as an entry             EXPENSE refund (negative expense)
  *   7. money in on a Malafat-fed profile                            SKIP   malafat
  *   8. money out                                                    EXPENSE (category from the vendor's last one)
@@ -24,13 +25,19 @@ import type { StatementKind, StatementReading } from './types.js';
 
 export type SuggestedChoice = 'EXPENSE' | 'INCOME' | 'LINK' | 'SKIP';
 export type SuggestionReason = 'dup' | 'cardTotal' | 'own' | 'sign' | 'refund' | 'malafat' | 'match';
+/** MUT-1831: a row links to an expense, or to a To-review receipt (Confirm approves it as the row's expense). */
+export type LinkKind = 'expense' | 'receipt';
+export interface EntryLink {
+  kind: LinkKind;
+  id: string;
+}
 
 export interface RowSuggestion {
   choice: SuggestedChoice;
   reason: SuggestionReason | null;
   categoryId?: string;
   customerId?: string;
-  link?: { kind: 'expense'; id: string };
+  link?: EntryLink;
   /** For `dup`: YYYY-MM of the statement the row was taken from. */
   statementMonth?: string;
   /** MUT-1361: the vendor's clean name, when the AI read one from the bank text (Confirm writes it as the vendor). */
@@ -40,7 +47,7 @@ export interface RowSuggestion {
 }
 
 export interface RowMatch {
-  kind: 'expense';
+  kind: LinkKind;
   id: string;
   score: number;
   daysApart: number;
@@ -50,8 +57,10 @@ export interface RowMatch {
   vendor: string | null;
 }
 
-/** An entry of the profile the statement's rows may already be (expenses today: the MUT-437 matcher is the expenses' one). */
+/** An entry of the profile the statement's rows may already be: an expense, or (MUT-1831) a To-review receipt as read. */
 export interface SuggestCandidate {
+  /** Absent: an expense. */
+  kind?: 'receipt';
   id: string;
   /** Positive, in minor units. */
   amountMinor: bigint;
@@ -155,7 +164,7 @@ export function paymentText(reference: string | null, notes: string | null): str
 
 function matchesOf(rows: Array<{ item: SuggestCandidate; match: MatchResult }>): RowMatch[] {
   return rows.slice(0, MAX_MATCHES).map(({ item, match }) => ({
-    kind: 'expense' as const,
+    kind: item.kind ?? 'expense',
     id: item.id,
     score: Math.round(match.score * 1000) / 1000,
     daysApart: match.daysApart,
@@ -177,7 +186,16 @@ interface RowInput {
   direction: 1 | -1 | null;
 }
 
-function suggestRow(row: RowInput, kind: StatementKind, accountTail: string | null, context: SuggestContext): RowResult {
+const isReceipt = (c: SuggestCandidate) => c.kind === 'receipt';
+
+/** Expenses ranked first, then the receipts no earlier row took: a receipt that is also an expense must not make it twice. */
+function rankedLinks(probe: Parameters<typeof rankMatches>[0], context: SuggestContext, taken: ReadonlySet<string>) {
+  const expenses = rankMatches(probe, context.candidates.filter((c) => !isReceipt(c)));
+  const receipts = rankMatches(probe, context.candidates.filter((c) => isReceipt(c) && !taken.has(c.id)));
+  return [...expenses, ...receipts];
+}
+
+function suggestRow(row: RowInput, kind: StatementKind, accountTail: string | null, context: SuggestContext, taken: Set<string>): RowResult {
   const done = (suggestion: RowSuggestion, matches: RowMatch[] = []): RowResult => ({ rowKey: row.rowKey, suggestion, matches });
   const prior = context.priorKeys.get(rowKeyHash(row.rowKey));
   if (prior) return done({ choice: 'SKIP', reason: 'dup', statementMonth: prior.statementMonth });
@@ -187,16 +205,19 @@ function suggestRow(row: RowInput, kind: StatementKind, accountTail: string | nu
 
   const probe = { amountMinor: row.amountMinor, currency: row.currency, occurredOn: row.date as IsoDate, vendor: row.description };
   if (row.direction === -1) {
-    const ranked = rankMatches(probe, context.candidates);
+    const ranked = rankedLinks(probe, context, taken);
     const best = ranked[0];
-    if (best) return done({ choice: 'LINK', reason: 'match', link: { kind: 'expense', id: best.item.id } }, matchesOf(ranked));
+    if (best) {
+      if (isReceipt(best.item)) taken.add(best.item.id);
+      return done({ choice: 'LINK', reason: 'match', link: { kind: best.item.kind ?? 'expense', id: best.item.id } }, matchesOf(ranked));
+    }
     const categoryId = vendorCategoryOf(row.description, context.vendors);
     return done({ choice: 'EXPENSE', reason: null, ...(categoryId ? { categoryId } : {}) });
   }
 
   // Money in: a refund of an earlier expense of the same vendor and amount (any earlier date in the statement's window).
   const refunded = context.candidates
-    .filter((c) => c.currency === row.currency && c.amountMinor === row.amountMinor && c.occurredOn <= row.date)
+    .filter((c) => !isReceipt(c) && c.currency === row.currency && c.amountMinor === row.amountMinor && c.occurredOn <= row.date)
     .map((item) => ({ item, match: matchScore(probe, item) }))
     .filter((r) => r.match.vendorMatch === 'similar')
     .sort((a, b) => b.match.score - a.match.score);
@@ -210,12 +231,14 @@ function suggestRow(row: RowInput, kind: StatementKind, accountTail: string | nu
 }
 
 export function suggest(reading: StatementReading, context: SuggestContext): StatementSuggestions {
+  // MUT-1831: a receipt becomes one expense, so it is suggested for one row only (the earliest in the reading's order).
+  const taken = new Set<string>();
   const transactions = reading.transactions.map((t) => {
     const signed = BigInt(t.amountMinor);
-    return suggestRow({ rowKey: t.rowKey, date: t.date, description: t.description, amountMinor: signed < 0n ? -signed : signed, currency: t.currency, direction: signed < 0n ? -1 : 1 }, reading.kind, reading.accountTail, context);
+    return suggestRow({ rowKey: t.rowKey, date: t.date, description: t.description, amountMinor: signed < 0n ? -signed : signed, currency: t.currency, direction: signed < 0n ? -1 : 1 }, reading.kind, reading.accountTail, context, taken);
   });
   const undecided = (reading.undecided ?? []).map((u) =>
-    suggestRow({ rowKey: u.rowKey, date: u.date, description: u.description, amountMinor: BigInt(u.amountMinor), currency: u.currency, direction: null }, reading.kind, reading.accountTail, context),
+    suggestRow({ rowKey: u.rowKey, date: u.date, description: u.description, amountMinor: BigInt(u.amountMinor), currency: u.currency, direction: null }, reading.kind, reading.accountTail, context, taken),
   );
   return { transactions, undecided };
 }

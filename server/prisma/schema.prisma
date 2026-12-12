@@ -2220,6 +2220,9 @@ model ExpenseReceipt {
   /// The backfill's partial index WHERE scanStatus = CLEAN AND thumbnailStatus IS NULL is raw SQL in the migration.
   thumbnailStatus    String?             @db.VarChar(12)
   thumbnailAt        DateTime?
+  /// MUT-1831: the statement Confirm that approved this To-review receipt as a row's expense; its Undo puts the receipt
+  /// back To review. Null on every other receipt. No foreign key (Confirm rows are never deleted).
+  statementConfirmId String?             @db.Uuid
 
   @@index([scanStatus, scanQueuedAt])
   /// The receipts of one expense.
@@ -2236,6 +2239,8 @@ model ExpenseReceipt {
   @@index([organizationId, filingStatus, receivedOn, createdAt])
   /// MUT-1335: the library's invoice-date range and sort.
   @@index([organizationId, invoiceOn, createdAt])
+  /// MUT-1831: the receipts one statement Confirm approved (its Undo).
+  @@index([statementConfirmId])
   @@map("expense_receipts")
 }
 

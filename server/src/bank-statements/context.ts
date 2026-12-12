@@ -1,6 +1,8 @@
 import { addDays, type IsoDate } from '../dates.js';
 import { isMalafatFirm } from '../personal-profile.js';
-import type { CustomerRecord, ExpenseCursor, ExpenseRecord, LedgerStore, Organization, PageCursor, PaymentRecord } from '../repositories/ports.js';
+import { isIsoDate } from '../dates.js';
+import { isSupportedCurrency } from '../money.js';
+import type { CustomerRecord, ExpenseCursor, ExpenseReceiptRecord, ExpenseRecord, LedgerStore, Organization, PageCursor, PaymentRecord, ReceiptCursor, ReceiptLibraryItem } from '../repositories/ports.js';
 import { isAutomaticOtherCategory } from '../vendors/keys.js';
 import type { AiProfileContext } from './ai.js';
 import { AI_LINK_MAX_DAYS } from './ai.js';
@@ -19,6 +21,19 @@ export const CANDIDATE_PAGE = 200;
 export const CANDIDATE_MAX = 5_000;
 /** Vendors the pass considers: the most recently used. */
 export const VENDOR_MAX = 300;
+
+/**
+ * MUT-1831: a To-review receipt as a link candidate, from what was read off it: a total, a currency MTB3A takes and a
+ * date. A credit note is never a purchase (MUT-1799); a receipt missing any of the three can't be matched.
+ */
+export function receiptCandidate(r: ExpenseReceiptRecord): SuggestCandidate | null {
+  const read = r.suggested;
+  const total = read?.totalMinor?.value;
+  const currency = read?.currency?.value;
+  const date = read?.date?.value;
+  if (r.documentKind === 'CREDIT_NOTE' || !total || !/^\d+$/.test(total) || BigInt(total) === 0n || !currency || !isSupportedCurrency(currency) || !date || !isIsoDate(date)) return null;
+  return { kind: 'receipt', id: r.id, amountMinor: BigInt(total), currency, occurredOn: date, vendor: read?.vendorName?.value ?? null, categoryId: null };
+}
 
 /** One list read page by page, stopping at `max` items. */
 export async function capped<T, C>(fetchPage: (cursor: C | null) => Promise<{ items: T[]; nextCursor: C | null }>, max: number): Promise<T[]> {
@@ -47,14 +62,17 @@ export async function loadProfileContext(store: LedgerStore, profile: Organizati
   const range = dateRangeOf(reading);
   const hasMoneyIn = reading.transactions.some((t) => !t.amountMinor.startsWith('-'));
   const hashes = [...reading.transactions, ...(reading.undecided ?? [])].map((r) => rowKeyHash(r.rowKey));
-  const [prior, ownTails, accounts, expenses, categories, vendorSuggestions, customers, payments] = await Promise.all([
+  const window = range ? { from: addDays(range.from, -AI_LINK_MAX_DAYS) as IsoDate, to: addDays(range.to, AI_LINK_MAX_DAYS) as IsoDate } : null;
+  const [prior, ownTails, accounts, expenses, receipts, categories, vendorSuggestions, customers, payments] = await Promise.all([
     store.bankStatementReads.priorRowKeys(profile.id, hashes),
     store.bankStatementReads.accountTails(profile.id, readId),
     // MUT-1472: the profile's own cards and accounts are own tails too (a transfer to one is an own transfer).
     store.paymentAccounts.list(profile.id, { includeArchived: false }),
-    range
-      ? capped<ExpenseRecord, ExpenseCursor>(
-          (cursor) => store.expenses.list(profile.id, { from: addDays(range.from, -AI_LINK_MAX_DAYS) as IsoDate, to: addDays(range.to, AI_LINK_MAX_DAYS) as IsoDate }, { limit: CANDIDATE_PAGE, cursor }),
+    window ? capped<ExpenseRecord, ExpenseCursor>((cursor) => store.expenses.list(profile.id, window, { limit: CANDIDATE_PAGE, cursor }), CANDIDATE_MAX) : Promise.resolve([]),
+    // MUT-1831: To-review receipts whose read date falls in the same window.
+    window
+      ? capped<ReceiptLibraryItem, ReceiptCursor>(
+          (cursor) => store.expenseReceipts.list(profile.id, { filingStatus: 'TO_REVIEW', invoiceFrom: window.from, invoiceTo: window.to }, { limit: CANDIDATE_PAGE, cursor }),
           CANDIDATE_MAX,
         )
       : Promise.resolve([]),
@@ -64,7 +82,10 @@ export async function loadProfileContext(store: LedgerStore, profile: Organizati
     hasMoneyIn ? capped<PaymentRecord, PageCursor>((cursor) => store.payments.list(profile.id, { status: 'POSTED' }, { limit: CANDIDATE_PAGE, cursor }), CANDIDATE_MAX) : Promise.resolve([]),
   ]);
   const liveCategories = new Set(categories.map((x) => x.id));
-  const candidates: SuggestCandidate[] = expenses.map((e) => ({ id: e.id, amountMinor: e.amountMinor, currency: e.currency, occurredOn: e.occurredOn, vendor: e.vendor, categoryId: e.categoryId }));
+  const candidates: SuggestCandidate[] = [
+    ...expenses.map((e) => ({ id: e.id, amountMinor: e.amountMinor, currency: e.currency, occurredOn: e.occurredOn, vendor: e.vendor, categoryId: e.categoryId })),
+    ...receipts.flatMap((r) => receiptCandidate(r) ?? []),
+  ];
   const liveCategoryOf = (id: string | null) => (id && liveCategories.has(id) ? id : null);
   return {
     suggest: {

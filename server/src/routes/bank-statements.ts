@@ -12,7 +12,7 @@ import type { RenderInWorker } from '../receipts/thumbnails/sandbox.js';
 import { suggest, type RowResult } from '../bank-statements/suggest.js';
 import { applyAi } from '../bank-statements/ai.js';
 import { loadProfileContext } from '../bank-statements/context.js';
-import { planConfirm, statementMonthOf, type ConfirmPlan } from '../bank-statements/confirm.js';
+import { planConfirm, statementMonthOf, type ConfirmPlan, type LinkedReceipt } from '../bank-statements/confirm.js';
 import { claimKeyFor, IDEMPOTENCY_HEADER, idempotent } from '../idempotency.js';
 import type { Logger } from '../logger.js';
 import type { StatementReading } from '../bank-statements/types.js';
@@ -78,7 +78,8 @@ const ConfirmCountsSchema = z
   .object({
     addedExpense: z.number().int(),
     addedIncome: z.number().int(),
-    linked: z.number().int(),
+    linked: z.number().int().openapi({ description: 'Rows linked to an entry: an expense already there, or a To-review receipt approved as the row’s expense (MUT-1831).' }),
+    linkedReceipts: z.number().int().optional().openapi({ description: 'MUT-1831: of `linked`, the rows whose To-review receipt was approved as their expense. Absent: none. Since 1.413.0-mut1831.' }),
     skipped: z.number().int().openapi({ description: 'Every row skipped, duplicates included.' }),
     duplicates: z.number().int().openapi({ description: 'Rows skipped because an earlier statement already took them.' }),
     profiles: z
@@ -107,7 +108,12 @@ function confirmRequestKey(c: Context<AppEnv>): string | null {
 const MoneySchema = z.object({ amountMinor: z.string().regex(/^\d+$/), currency: z.enum(['ILS', 'USD', 'EUR', 'JOD']) });
 
 const CHOICES = ['EXPENSE', 'INCOME', 'LINK', 'SKIP'] as const;
-const EntryLinkSchema = z.object({ kind: z.literal('expense'), id: z.string().uuid() });
+const EntryLinkSchema = z
+  .object({
+    kind: z.enum(['expense', 'receipt']).openapi({ description: 'expense: an expense already there. receipt (MUT-1831, since 1.413.0-mut1831): a To-review receipt; Confirm approves it as the row’s expense and Undo puts it back To review.' }),
+    id: z.string().uuid(),
+  })
+  .openapi('StatementEntryLink');
 
 const SuggestionSchema = z
   .object({
@@ -126,7 +132,7 @@ const SuggestionSchema = z
 
 const RowMatchSchema = z
   .object({
-    kind: z.literal('expense'),
+    kind: z.enum(['expense', 'receipt']).openapi({ description: 'receipt (MUT-1831, since 1.413.0-mut1831): a To-review receipt, its date and vendor as read.' }),
     id: z.string().uuid(),
     score: z.number(),
     daysApart: z.number().int(),
@@ -154,7 +160,7 @@ const StatementChoiceSchema = z
 /** What MUT-792 adds to every row, decided or not. */
 const RowDecisionSchema = {
   suggestion: SuggestionSchema,
-  matches: z.array(RowMatchSchema).openapi({ description: 'Entries that look like the same purchase (MUT-437’s matcher), best first, at most 5.' }),
+  matches: z.array(RowMatchSchema).openapi({ description: 'Entries that look like the same purchase (MUT-437’s matcher): expenses first, then To-review receipts no earlier row was given (MUT-1831), best first, at most 5.' }),
   choice: StatementChoiceSchema.nullable().openapi({ description: 'What the person chose; it wins over the suggestion. Null: they have not.' }),
   suggestedProfileId: z.string().uuid().nullable().openapi({
     description: 'MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.380.0-mut1358.',
@@ -751,9 +757,15 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
       const customer = await store.customers.getById(organization.id, item.customerId);
       if (!customer || customer.status !== 'ACTIVE') throw invalid('customerId', 'CUSTOMER_NOT_FOUND', 'No such client on this profile');
     }
-    if (item.linkTo !== undefined) {
+    if (item.linkTo?.kind === 'expense') {
       const expense = await store.expenses.getById(organization.id, item.linkTo.id);
       if (!expense) throw invalid('linkTo', 'LINK_TARGET_NOT_FOUND', 'No such expense on this profile');
+    } else if (item.linkTo?.kind === 'receipt') {
+      // MUT-1831: a To-review receipt of the row's profile that can become an expense (never a credit note).
+      const receipt = await store.expenseReceipts.getById(organization.id, item.linkTo.id);
+      if (!receipt || receipt.status !== 'READY' || receipt.filingStatus !== 'TO_REVIEW' || receipt.documentKind === 'CREDIT_NOTE') {
+        throw invalid('linkTo', 'LINK_TARGET_NOT_FOUND', 'No such receipt To review on this profile');
+      }
     }
     return {
       rowKey: item.rowKey,
@@ -844,6 +856,8 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
       return [
         { ...base, action: 'bank_statement.confirmed', entityType: 'bank_statement_read', entityId: readId, metadata: { ...ref, ...counts, linkedExpenseIds: made.linkedExpenseIds } },
         ...made.expenseIds.map((id) => ({ ...inProfile(id), action: 'expense.created', entityType: 'expense', entityId: id, metadata: { ...ref, captureSource: 'statement' } })),
+        // MUT-1831: a To-review receipt approved as a row's expense.
+        ...(made.receiptIds ?? []).map((id) => ({ ...inProfile(id), action: 'expense_receipt.filed', entityType: 'expense_receipt', entityId: id, metadata: { ...ref, mode: 'statement' } })),
         ...made.paymentIds.map((id) => ({ ...inProfile(id), action: 'income.received', entityType: 'payment', entityId: id, metadata: { ...ref, origin: 'CAPTURE', captureSource: 'statement' } })),
       ];
     }
@@ -851,7 +865,32 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
       { ...base, action: 'bank_statement.confirm_undone', entityType: 'bank_statement_read', entityId: readId, metadata: { ...ref, expenses: made.expenseIds.length, incomes: made.paymentIds.length, linked: made.linkedExpenseIds.length } },
       ...made.expenseIds.map((id) => ({ ...inProfile(id), action: 'expense.deleted', entityType: 'expense', entityId: id, metadata: { ...ref, reason: 'statement_undo' } })),
       ...made.paymentIds.map((id) => ({ ...inProfile(id), action: 'payment.reversed', entityType: 'payment', entityId: id, metadata: { ...ref, reason: 'statement_undo', allocationsUndone: 0 } })),
+      ...(made.receiptIds ?? []).map((id) => ({ ...inProfile(id), action: 'expense_receipt.refiled', entityType: 'expense_receipt', entityId: id, metadata: { ...ref, toExpenseId: null, reason: 'statement_undo' } })),
     ];
+  }
+
+  /**
+   * MUT-1831: the To-review receipts rows link to (as chosen, else as suggested), each read in its row's profile: its date
+   * and vendor as read, and its AI category only while it is live there. One that is gone is left out; the store refuses it.
+   */
+  async function linkedReceipts(uploadProfileId: string, reading: StatementReading, results: ReadonlyMap<string, RowResult>, choices: ReadonlyMap<string, StatementChoiceRecord>) {
+    const out = new Map<string, LinkedReceipt>();
+    for (const row of [...reading.transactions, ...(reading.undecided ?? [])]) {
+      const choice = choices.get(row.rowKey);
+      const link = choice?.choice ? (choice.choice === 'LINK' ? choice.link : null) : results.get(row.rowKey)?.suggestion.link;
+      if (link?.kind !== 'receipt' || out.has(link.id)) continue;
+      const profileId = choice?.targetProfileId ?? uploadProfileId;
+      const receipt = await store.expenseReceipts.getById(profileId, link.id);
+      if (!receipt) continue;
+      const read = receipt.suggested;
+      const categoryId = read?.categoryId?.value ? await store.expenseCategories.getById(profileId, read.categoryId.value) : null;
+      out.set(link.id, {
+        occurredOn: read?.date?.value && isIsoDate(read.date.value) ? read.date.value : null,
+        vendor: read?.vendorName?.value ?? null,
+        categoryId: categoryId && categoryId.archivedAt === null ? categoryId.id : null,
+      });
+    }
+    return out;
   }
 
   /** The categories and clients the entries name are still this profile's (they may have gone since the choice). */
@@ -925,6 +964,7 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
         const planned = planConfirm(reading, results, choices, {
           malafat: isMalafatFirm(organization), requestId: c.get('requestId'), account: { kind: accountKind, id: accountId },
           profileId: organization.id, accounts, malafatProfiles: new Set(targets.filter(isMalafatFirm).map((o) => o.id)),
+          receipts: await linkedReceipts(organization.id, reading, results, choices),
         });
         if (planned.kind === 'refused') throw invalid('choices', planned.refusal.reason, 'A row can’t be written as chosen');
         const { plan } = planned;
@@ -938,7 +978,7 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
         if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such statement read');
         if (result.kind === 'already_confirmed') return confirmedAlready(c, result.record, requestKey);
         if (result.kind === 'not_ready') throw new ApiError('CONFLICT', 'The statement is not ready to confirm', { reason: 'STATEMENT_NOT_READY' });
-        if (result.kind === 'link_gone') throw invalid('linkTo', 'LINK_TARGET_NOT_FOUND', 'An expense a row links to is gone');
+        if (result.kind === 'link_gone') throw invalid('linkTo', 'LINK_TARGET_NOT_FOUND', 'An expense or receipt a row links to is gone');
         if (result.kind === 'stale') {
           if (attempt === 0) continue;
           throw versionMismatch(result.record.version);
