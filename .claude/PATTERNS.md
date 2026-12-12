@@ -3165,3 +3165,5 @@ Add the event to `EVENT_PUSH` (moment id, the local reminder it replaces, nudge 
 
 ## Counts on navigation (MUT-1818)
 A count on the pill or a subtab (`.hp-count-badge`) comes from the same cached query the page lists from (`useUnreadConversations`, `useMessageSends('scheduled')`), never its own endpoint, so the number and the list cannot disagree; the badge rule is pure (`unreadBadge`: none at 0, 99+). A Link in `.hp-pill` that must not light with its neighbour uses `activeOptions={{ exact: true, includeSearch: true }}` and its own `aria-current`: TanStack's Link forces `aria-current="page"` whenever it counts the address active.
+
+> **2026-12-13 (MUT-1882), Platform module with an outbox feed:** shared data lives in `server/src/platform/<module>` apart from money code; every change writes a typed event row in the same transaction (ids and type only), and consumers pull `?after=seq`. Two doors to one service: the key door and the app's service-token door, differing only in how the actor is resolved.

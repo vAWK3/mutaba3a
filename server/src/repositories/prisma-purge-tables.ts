@@ -94,7 +94,10 @@ export const PURGE_PROFILE_TABLES = [
   'employee_upload_links',
   // MUT-994: the payslips (before the employees they name; also ON DELETE CASCADE).
   'payslips',
-  'employees',
+  // MUT-1882: payroll's extension and the directory's change feed go before the directory rows they name.
+  'employee_payroll',
+  'people_events',
+  'directory_employees',
   // MUT-1406 (ADR-474): the business profile's tax identity (also ON DELETE CASCADE).
   'profile_tax_identities',
   // MUT-1407: every accountant's number, notes and identity-seen stamp for the deleted profile (also ON DELETE CASCADE).
@@ -334,7 +337,8 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   // MUT-1151: the incident register keeps its rows, without the person they were about.
   'security_incidents.subjectUserId',
   // MUT-992: who added an employee, and who last set a checklist item (owner or accountant); plain ids, no foreign key.
-  'employees.createdByUserId',
+  'directory_employees.createdByUserId',
+  'directory_employees.linkedUserId',
   'employee_checklist_items.statusByUserId',
   // MUT-993: who made an upload link; a plain id.
   'employee_upload_links.createdByUserId',

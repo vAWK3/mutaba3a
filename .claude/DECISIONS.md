@@ -10220,3 +10220,18 @@ Renumber at merge if another branch took 538.
 **Consequences.** Every app signup needs the provisioning route and a profile-picking step for people who already have one (the owner's different-email case: link by operator invitation until the reconcile script exists). The people directory (`server/src/platform/people`, `people:read` / `people:write`, events `employee.created|updated|ended`) is the next build here.
 
 **Why:** one business set up once; one owner for money and entitlements. **Reversible:** costly once apps rely on it. **Cost:** every app's signup depends on this server.
+
+## ADR-544: A partner app connects to a profile by operator, reaches the people directory through its own door, and the directory is split from payroll's paperwork (MUT-1881, MUT-1882; builds on ADR-543, ADR-514, ADR-254, ADR-396; amends ADR-396 d1 and ADR-515 d2), 2026-12-13
+
+**Context.** ADR-543 makes MTB3A the core and puts the people directory here. Mthool has no live users; MTB3A has one real user, so existing employees and payslips must survive. A profile a person owns cannot hold an API key (Sader is such a profile).
+
+**Decision.**
+1. **Mthool is an `IntegrationProvider`** with its own scope set (ADR-514 d2): `integration:read|write`, `people:read|write`, nothing optional. External references stay a Malafat matter in practice.
+2. **Connecting is the operator's act** (`PUT /v1/operator/organizations/{id}/integrations/{provider}`): service connection, then the per-firm delegated-OAuth switch as for Malafat (ADR-254). `OAuthClient.provider` decides which tenant a delegated token resolves; the OAuth parameter keeps its old name `malafat_tenant`.
+3. **Provisioning is `POST /partner/v1/{provider}/profiles`**: idempotent by tenant, creates an owner-less Business profile or returns the connected one. No email matching: picking an existing profile is the operator connecting it first. The owner arrives by the owner invite (MUT-1099).
+4. **Two doors to one directory.** An API key (`people:*`) on an operator-made firm, and the app's service token plus `X-Tenant-Id` for a connected profile (the only way into an owned profile). Sessions and delegated tokens do not reach `/v1/people`; a person edits employees in payroll.
+5. **The directory is its own module** (`server/src/platform/people`): identity only, no pay, hours, supervisor, documents or medical data. `employees` splits into `directory_employees` (ids kept) and `employee_payroll` (position). This amends ADR-396 d1, where position was an employee field: it is payroll's now. The directory has no stored status; ACTIVE or ENDED is derived from the end day in the business's time zone.
+6. **Changes are a pull feed**, not pushed: `GET .../events?after=seq`, ids and type only (`employee.created|updated|ended`), written in the same transaction as the change. Employees that existed before the migration have no `created` event; a consumer reads the list once.
+7. **Gating and limits.** The directory sits behind the payroll flag because it holds the ID-number vault. Key-door creates are not plan-limited: the key door stamps plan `malafat`, never capped. Follow-up ticket if a limit is wanted.
+
+**Why:** one set of people for every app, no second copy of national IDs, nothing lost in the move. **Reversible:** the split is reversible by a migration copying position back; the feed contract is the costly part once Mthool consumes it. **Cost:** one more table pair, one more door to test.

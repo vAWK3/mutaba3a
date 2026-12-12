@@ -19,7 +19,7 @@ import { defaultPack } from '../jurisdictions/index.js';
 import { idempotent } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
 import { UniqueViolation } from '../repositories/memory.js';
-import type { CustomerRecord, IssuedDocumentRecord, LedgerStore, Organization, UpdateCustomerPatch } from '../repositories/ports.js';
+import type { IntegrationProvider, CustomerRecord, IssuedDocumentRecord, LedgerStore, Organization, UpdateCustomerPatch } from '../repositories/ports.js';
 import {
   CreateCustomerRequestSchema,
   CustomerBalancesSchema,
@@ -378,7 +378,7 @@ async function mustGet(store: LedgerStore, organizationId: string, id: string): 
   return customer;
 }
 
-async function findByReference(store: LedgerStore, organizationId: string, reference: { provider: 'MALAFAT'; externalId: string }) {
+async function findByReference(store: LedgerStore, organizationId: string, reference: { provider: IntegrationProvider; externalId: string }) {
   const ref = await store.externalReferences.findByExternalId(organizationId, reference.provider, 'CUSTOMER', reference.externalId);
   if (!ref) return null;
   const customer = await store.customers.getById(organizationId, ref.entityId);

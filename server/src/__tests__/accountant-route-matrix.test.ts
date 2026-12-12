@@ -265,7 +265,8 @@ beforeAll(async () => {
       METHODS.filter((m) => item[m] && (item[m].security ?? []).length > 0).map((m) => ({ key: `${m.toUpperCase()} ${path}`, method: m.toUpperCase(), path, session: isSession(item[m].security) })),
     )
     // Profile-scoped: everything that acts on one profile (a session names it in X-Mutaba3a-Profile, a key implies it).
-    .filter((op) => !SESSION_ORGANIZATION_INDEPENDENT_ROUTES.has(`${op.method} ${hono(op.path)}`) && !op.path.startsWith('/v1/operator/'));
+    // MUT-1882: /v1/people/* is dark (404) without the payroll vault this harness leaves out; see routes-people-directory.test.ts.
+    .filter((op) => !SESSION_ORGANIZATION_INDEPENDENT_ROUTES.has(`${op.method} ${hono(op.path)}`) && !op.path.startsWith('/v1/operator/') && !op.path.startsWith('/v1/people/'));
   operations = all.filter((op) => op.session);
   keyOnly = all.filter((op) => !op.session);
 });

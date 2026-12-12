@@ -122,6 +122,7 @@ When the firm flag is off, this table does not apply (the MUT-39 matrix alone de
 | close | read-write | read-write | none |
 | members | read-write | read | none |
 | integration | none | none | none |
+| people | none | none | none |
 | issuing | as session | as session | none |
 <!-- firm-role-matrix:end -->
 

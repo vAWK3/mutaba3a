@@ -151,7 +151,8 @@ export interface CreateApiKeyInput {
   expiresAt: Date | null;
 }
 
-export type IntegrationProvider = 'MALAFAT';
+/** MUT-1881: the partner apps this core hosts (ADR-514, ADR-543). */
+export type IntegrationProvider = 'MALAFAT' | 'MTHOOL';
 export type IntegrationStatus = 'CONNECTED' | 'DISCONNECTED';
 
 export interface IntegrationRecord {
@@ -176,7 +177,8 @@ export interface ConnectIntegrationInput {
   provider: IntegrationProvider;
   externalTenantId: string;
   displayName: string;
-  connectedByApiKeyId: string;
+  /** Null when the operator connects the profile (MUT-1881). */
+  connectedByApiKeyId: string | null;
   at: Date;
 }
 
@@ -4042,6 +4044,8 @@ export interface LedgerStore {
    * accountant's doors check who may act before any call.
    */
   payroll: PayrollRepository;
+  /** MUT-1882 (ADR-543): the people directory (platform module), reached by a partner app's key with `people:*` scopes. */
+  directory: PeopleRepository;
   /** MUT-1406 (ADR-474): business profiles' tax identities (session only, like payroll; the backfill job beneath the guard). */
   taxIdentities: TaxIdentityRepository;
   /** MUT-1407 (ADR-474): an accountant's client numbers, private notes and numbering ranges (session only; the routes check the grant first). */
@@ -5505,6 +5509,8 @@ export interface OAuthClientRecord {
   /** MUT-593: the resources a confidential client may ask for; empty for a public client (MCP only). */
   allowedResources: string[];
   disabledAt: Date | null;
+  /** MUT-1881: the partner app this confidential client acts for (a public client: MALAFAT, unused). */
+  provider: IntegrationProvider;
 }
 
 export interface OAuthAuthorizationRequestRecord {
@@ -5600,7 +5606,7 @@ export interface OAuthRepository {
   /** CIMD (OV2): creates the row for a fetched document, or refreshes name, redirects and expiry on a re-fetch. */
   upsertCimdClient(input: { id: string; clientName: string; redirectUris: string[]; at: Date; metadataExpiresAt: Date }): Promise<OAuthClientRecord>;
   /** MUT-593 (operator script): a CONFIDENTIAL client. UniqueViolation on an id already taken. */
-  createConfidentialClient(input: { id: string; clientName: string; redirectUris: string[]; jwksUri: string; allowedResources: string[]; at: Date }): Promise<OAuthClientRecord>;
+  createConfidentialClient(input: { id: string; clientName: string; redirectUris: string[]; jwksUri: string; allowedResources: string[]; provider?: IntegrationProvider; at: Date }): Promise<OAuthClientRecord>;
   /** MUT-593: disables a client and ends every live grant of it (`client_disabled`) in one transaction. Null = unknown client. */
   disableClient(input: { clientId: string; at: Date }): Promise<{ client: OAuthClientRecord; grantsRevoked: number } | null>;
   /** MUT-593 (RFC 7523 §3): records an assertion id; false when the client used it before (a replay). */
@@ -10455,6 +10461,8 @@ export interface EmployeeRecord {
   startOn: IsoDate;
   endOn: IsoDate | null;
   jurisdiction: string;
+  /** MUT-1882: the person's MTB3A account when the employee has one; a plain id. */
+  linkedUserId: string | null;
   createdByUserId: string | null;
   createdAt: Date;
   updatedAt: Date;
@@ -10501,6 +10509,8 @@ export interface NewEmployee extends SealedIdNumber {
   endOn: IsoDate | null;
   jurisdiction: string;
   createdByUserId: string;
+  /** MUT-1882: optional; payroll's own door never sets it. */
+  linkedUserId?: string | null;
   /** START (and LEAVING when it is created with an end day). */
   items: NewChecklistItem[];
   at: Date;
@@ -10525,6 +10535,56 @@ export interface PayrollFileRecord extends ScanState {
   createdAt: Date;
   completedAt: Date | null;
   deletedAt: Date | null;
+}
+
+// ---- MUT-1882 (ADR-543, Mthool ADR 0001): the people directory, who works where -----------------------------------
+
+export type PeopleEventType = 'EMPLOYEE_CREATED' | 'EMPLOYEE_UPDATED' | 'EMPLOYEE_ENDED';
+
+/** One employment as the directory holds it: no salary, hours, supervisor, documents, medical data or job title. */
+export type DirectoryEmployeeRecord = Omit<EmployeeRecord, 'position'>;
+
+/** What connected apps follow: ids and a type, never a name or an ID number (ADR-393, ADR-396). `seq` orders the feed. */
+export interface PeopleEventRecord {
+  seq: number;
+  organizationId: string;
+  employeeId: string;
+  type: PeopleEventType;
+  occurredAt: Date;
+}
+
+export interface NewDirectoryEmployee extends SealedIdNumber {
+  organizationId: string;
+  firstName: string;
+  lastName: string;
+  startOn: IsoDate;
+  endOn: IsoDate | null;
+  jurisdiction: string;
+  linkedUserId: string | null;
+  createdByUserId: string | null;
+  at: Date;
+  audit: AuditEventInput[];
+}
+
+export type DirectoryPatch = Partial<SealedIdNumber & { firstName: string; lastName: string; startOn: IsoDate; endOn: IsoDate | null; linkedUserId: string | null }>;
+
+export type DirectoryWriteResult = { kind: 'ok'; employee: DirectoryEmployeeRecord } | { kind: 'not_found' } | { kind: 'duplicate_id' };
+
+/**
+ * The directory beside payroll: the same rows payroll's employees are (the id is the one payslips already carry). A
+ * write here records its event in the same transaction; payroll's own writes record theirs the same way.
+ */
+export interface PeopleRepository {
+  /** A new employment; `duplicate_id` when the profile already has that ID number. Records EMPLOYEE_CREATED (and EMPLOYEE_ENDED when it is created with an end day in the past is the service's call, not the store's). */
+  create(input: NewDirectoryEmployee): Promise<DirectoryWriteResult>;
+  /** Edits, ends (endOn) and reopens (endOn null). Records EMPLOYEE_ENDED when an end day is first set, else EMPLOYEE_UPDATED. */
+  update(input: { organizationId: string; employeeId: string; patch: DirectoryPatch; at: Date; audit: AuditEventInput[] }): Promise<DirectoryWriteResult>;
+  /** A live (not deleted) employment of the profile. */
+  get(organizationId: string, employeeId: string): Promise<DirectoryEmployeeRecord | null>;
+  /** The profile's live employments by id, after `afterId`, `limit` of them. */
+  list(organizationId: string, page: { limit: number; afterId: string | null }): Promise<DirectoryEmployeeRecord[]>;
+  /** The change feed after `afterSeq`, oldest first. */
+  listEvents(organizationId: string, page: { afterSeq: number; limit: number }): Promise<PeopleEventRecord[]>;
 }
 
 export interface PayrollRepository {
