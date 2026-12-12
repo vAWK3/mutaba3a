@@ -483,6 +483,13 @@ const envSchema = z.object({
    */
   CHEQUES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1483 (AC 2): the direction thresholds of a cheque that arrives by email (cheques/read/direction.ts). A match score
+   * at or above ISSUED is the profile's own cheque (Out); under RECEIVED it is somebody else's (In); between, unsorted.
+   * Data, not code: the bench run on the accountant's samples sets the defaults (ADR-526).
+   */
+  CHEQUE_DIRECTION_ISSUED: z.coerce.number().min(0).max(1).default(0.8),
+  CHEQUE_DIRECTION_RECEIVED: z.coerce.number().min(0).max(1).default(0.4),
+  /**
    * MUT-1244 (ADR-471): AI drafts of support replies for staff (POST /v1/operator/support/threads/{id}/draft). Off (the
    * default) = 404. On, it calls Claude through the receipt reader's provider settings (RECEIPT_AI_PROVIDER with
    * RECEIPT_AI_ANTHROPIC_API_KEY, or VERTEX_PROJECT), independent of RECEIPT_AI itself.

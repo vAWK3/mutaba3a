@@ -266,6 +266,8 @@ import type {
   ChequeRecord,
   ChequeRow,
   ChequeRepository,
+  ChequeIntakeRecord,
+  ChequeIntakeRepository,
   NewCheque,
   CreatePaymentAccountInput,
   UpdatePaymentAccountPatch,
@@ -589,6 +591,8 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly paymentAccountMap = new Map<string, PaymentAccountRecord>();
   /** MUT-1443 (ADR-493): cheques, on their payments. */
   private readonly chequeMap = new Map<string, ChequeRecord>();
+  /** MUT-1483: cheques that arrived by email. Not in a snapshot: the signed-out local mode has no email. */
+  private readonly chequeIntakeMap = new Map<string, ChequeIntakeRecord>();
   private readonly expReceipts = new Map<string, ExpenseReceiptRecord>();
   private readonly convs = new Map<string, ConversionRecord>();
   private readonly expGroups = new Map<string, ExpenseGroupRecord>();
@@ -6472,6 +6476,38 @@ export class MemoryLedgerStore implements LedgerStore {
   }
 
   /** MUT-1443 (ADR-493): cheques. No await between a write's checks and its writes (the stand-in for Postgres's transaction). */
+  /** MUT-1483: cheques that arrived by email, waiting to be confirmed. */
+  readonly chequeIntakes: ChequeIntakeRepository = {
+    create: async (input, at) => {
+      if (!this.orgs.has(input.organizationId)) throw new ForeignKeyViolation('cheque_intakes.organizationId');
+      const twin = input.receiptId ? [...this.chequeIntakeMap.values()].find((r) => r.receiptId === input.receiptId) : undefined;
+      if (twin) return { record: { ...twin }, created: false };
+      const record: ChequeIntakeRecord = { id: randomUUID(), ...input, status: 'PENDING', chequeId: null, resolvedAt: null, version: 1, createdAt: at, updatedAt: at };
+      this.chequeIntakeMap.set(record.id, record);
+      return { record: { ...record }, created: true };
+    },
+    getById: async (organizationId, id) => {
+      const r = this.chequeIntakeMap.get(id);
+      return r && r.organizationId === organizationId ? { ...r } : null;
+    },
+    listPending: async (organizationId, filter, limit) =>
+      [...this.chequeIntakeMap.values()]
+        .filter((r) => r.organizationId === organizationId && r.status === 'PENDING' && (!filter.classifiedAs || filter.classifiedAs.includes(r.classifiedAs)))
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1))
+        .slice(0, limit)
+        .map((r) => ({ ...r })),
+    resolve: async (organizationId, id, expectedVersion, change, at) => {
+      const r = this.chequeIntakeMap.get(id);
+      if (!r || r.organizationId !== organizationId) return { kind: 'not_found' };
+      if (r.version !== expectedVersion || r.status !== 'PENDING') return { kind: 'stale', record: { ...r } };
+      if (change.classifiedAs) r.classifiedAs = change.classifiedAs;
+      if (change.chequeId !== undefined) r.chequeId = change.chequeId;
+      if (change.status) Object.assign(r, { status: change.status, resolvedAt: at });
+      Object.assign(r, { version: r.version + 1, updatedAt: at });
+      return { kind: 'updated', record: { ...r } };
+    },
+  };
+
   readonly cheques: ChequeRepository = {
     attach: async (organizationId, owner, cheque, createdByUserId, at, expectedOwnerVersion) => {
       // MUT-1623 G6: If-Match on the money, when the route sends it.
