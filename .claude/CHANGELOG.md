@@ -1,3 +1,9 @@
+## 2026-12-12 — Trial-mail run reads a page of people at once (MUT-861, epic MUT-466)
+- Why: the run read memberships, organizations, Malafat integrations and billing facts per candidate (TD-226); past a few hundred a day it hit its 200 s budget and reported `incomplete`.
+- Store ports: `memberships.listByUsers`, `organizations.getByIds`, `integrations.listByOrganizationsAndProvider` (Prisma, memory, store-guard `read`). `billing/coverage.ts` `memberProfilesForBillingMany`: one read of each, per page.
+- `billing/trial-mail.ts`: candidates in pages of 100 (`TRIAL_MAIL_PAGE_SIZE`), one `entitlementsFor` over the page's union of profiles, suppression check and send with concurrency 4 (`TRIAL_MAIL_SEND_CONCURRENCY`; the mailer still serializes per key). Rows keep the oldest-trial-first order. A failed page read falls back to reading each person alone, so one failure still costs only that person's mail.
+- Tests: `trial-mail.test.ts` gains 1000 candidates at 20 ms per read (profile reads bounded per page, run complete inside the budget); the failing-read test follows the batched read.
+
 ## 2026-12-12 - Contract 2.116.0: the phone sends books_check_window_changed (MUT-1665, epic MUT-1402)
 - Why: the phone's Books check gets the period picker MUT-1654 built on the portal; the event is the same.
 - `docs/analytics/events.json`: `books_check_window_changed` emitters are portal, ios, android. Version 2.116.0 (sha pinned in `scripts/__tests__/analytics-taxonomy.test.ts`, emitters list updated). No server change.

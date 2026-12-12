@@ -4,7 +4,7 @@ import type { MailOffer, Mailer, SendResult } from '../email/ports.js';
 import type { Logger } from '../logger.js';
 import { profileOwnerOf } from '../personal-profile.js';
 import type { LedgerStore, UserLocale } from '../repositories/ports.js';
-import { entitlementsFor, memberProfilesForBilling } from './coverage.js';
+import { entitlementsFor, memberProfilesForBillingMany, type MemberProfile } from './coverage.js';
 import { grantSource, trialTimelineOf, TRIAL_DAYS, TRIAL_LOCK_DAYS, type Entitlement } from './entitlement.js';
 
 /**
@@ -31,6 +31,10 @@ export type TrialMailStage = (typeof TRIAL_MAIL_STAGES)[number];
 export const TRIAL_REMINDER_DAYS = 3;
 /** R1: stop starting sends after this long; the Scheduler's attempt deadline is 280 s (main.tf), like the reconcile's. */
 export const TRIAL_MAIL_TIME_BUDGET_MS = 200_000;
+/** MUT-861: candidates read together (profiles, organizations, integrations, billing facts) per page. */
+export const TRIAL_MAIL_PAGE_SIZE = 100;
+/** MUT-861: how many people's suppression check and send run at once; the mailer still serializes per key. */
+export const TRIAL_MAIL_SEND_CONCURRENCY = 4;
 /**
  * Why someone isn't mailed. `paying`: a Stripe subscription resolves one of their own profiles, whether they pay now
  * or paid and lapsed (a failed payment is MUT-533's own mail, card-failed-mail.ts). `covered`: Malafat or an operator grant.
@@ -110,7 +114,7 @@ export interface TrialMailRunOptions {
   budgetMs?: number;
 }
 
-/** One pass over everyone in a reminder window, oldest trial first, one person at a time (D12). */
+/** One pass over everyone in a reminder window, oldest trial first, a page at a time (MUT-861); rows keep that order. */
 export async function runTrialMail(options: TrialMailRunOptions): Promise<{ summary: TrialMailSummary; rows: TrialMailRow[] }> {
   const { store, now, dryRun } = options;
   const started = performance.now();
@@ -122,28 +126,32 @@ export async function runTrialMail(options: TrialMailRunOptions): Promise<{ summ
     startedUpTo: new Date(now.getTime() - (TRIAL_DAYS - TRIAL_REMINDER_DAYS) * DAY_MS),
   });
 
+  const starter = store.billing.starterPlan === true;
+  const due = candidates.flatMap((candidate) => {
+    const stage = trialMailStageOf(candidate.trialStartedAt, now, { starter });
+    return stage ? [{ candidate, stage }] : [];
+  });
+
   const rows: TrialMailRow[] = [];
   let incomplete = false;
-  for (const candidate of candidates) {
-    if (elapsed() > budget) {
-      incomplete = true;
-      break;
-    }
-    const stage = trialMailStageOf(candidate.trialStartedAt, now, { starter: store.billing.starterPlan === true });
-    if (!stage) continue;
-    const row: TrialMailRow = { userId: candidate.userId, email: candidate.email, locale: candidate.locale, ...stage, action: 'send', skip: null, outcome: null };
-    try {
-      row.skip = await skipReason(options, candidate.userId, candidate.email);
-      if (row.skip) row.action = 'skip';
-      else if (!dryRun) row.outcome = (await send(options, row)).status;
-    } catch (err) {
-      // One person's failure costs only their mail (review): the rest still go, and tomorrow's run retries them.
-      options.logger.error({ err, stage: row.stage }, 'trial mail failed for one person; the next run tries again');
-      row.action = 'send';
-      row.skip = null;
-      row.outcome = 'failed';
-    }
-    rows.push(row);
+  for (let from = 0; from < due.length && !incomplete; from += TRIAL_MAIL_PAGE_SIZE) {
+    const page = due.slice(from, from + TRIAL_MAIL_PAGE_SIZE);
+    const pageFacts = await factsOfPage(options, page.map((d) => d.candidate.userId));
+    const pageRows: (TrialMailRow | null)[] = page.map(() => null);
+    let next = 0;
+    const worker = async () => {
+      while (next < page.length) {
+        const index = next++;
+        if (elapsed() > budget) {
+          incomplete = true;
+          return;
+        }
+        const { candidate, stage } = page[index]!;
+        pageRows[index] = await processOne(options, pageFacts, { userId: candidate.userId, email: candidate.email, locale: candidate.locale, ...stage, action: 'send', skip: null, outcome: null });
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(TRIAL_MAIL_SEND_CONCURRENCY, page.length) }, worker));
+    rows.push(...pageRows.filter((r): r is TrialMailRow => r !== null));
   }
 
   const summary = summarize(rows, dryRun, incomplete);
@@ -151,11 +159,54 @@ export async function runTrialMail(options: TrialMailRunOptions): Promise<{ summ
   return { summary, rows };
 }
 
-async function skipReason(options: TrialMailRunOptions, userId: string, email: string): Promise<TrialMailSkip | null> {
-  const { store, now } = options;
-  const profiles = await memberProfilesForBilling(store, userId);
-  const entitlements = profiles.length > 0 ? await entitlementsFor(store, profiles, now) : new Map<string, Entitlement>();
-  const own = profiles.filter((p) => profileOwnerOf(p.organization) === userId).map((p) => entitlements.get(p.organization.id)!);
+/** What one page of candidates' skip decisions read: their profiles and those profiles' entitlements, each read once. */
+interface PageFacts {
+  profilesOf: Map<string, MemberProfile[]>;
+  entitlements: Map<string, Entitlement>;
+  /** The page's batched read failed; each person of it is then read alone, so one failure costs only that person's mail. */
+  failed: boolean;
+}
+
+async function factsOfPage(options: TrialMailRunOptions, userIds: readonly string[]): Promise<PageFacts> {
+  try {
+    const profilesOf = await memberProfilesForBillingMany(options.store, userIds);
+    const union = new Map<string, MemberProfile>();
+    for (const profiles of profilesOf.values()) for (const p of profiles) union.set(p.organization.id, p);
+    const entitlements = union.size > 0 ? await entitlementsFor(options.store, [...union.values()], options.now) : new Map<string, Entitlement>();
+    return { profilesOf, entitlements, failed: false };
+  } catch (err) {
+    options.logger.warn({ err }, 'trial mail page read failed; reading each person alone');
+    return { profilesOf: new Map(), entitlements: new Map(), failed: true };
+  }
+}
+
+async function processOne(options: TrialMailRunOptions, pageFacts: PageFacts, row: TrialMailRow): Promise<TrialMailRow> {
+  try {
+    const facts = pageFacts.failed ? await aloneFacts(options, row.userId) : pageFacts;
+    row.skip = await skipReason(options, facts, row.userId, row.email);
+    if (row.skip) row.action = 'skip';
+    else if (!options.dryRun) row.outcome = (await send(options, row)).status;
+  } catch (err) {
+    // One person's failure costs only their mail (review): the rest still go, and tomorrow's run retries them.
+    options.logger.error({ err, stage: row.stage }, 'trial mail failed for one person; the next run tries again');
+    row.action = 'send';
+    row.skip = null;
+    row.outcome = 'failed';
+  }
+  return row;
+}
+
+async function aloneFacts(options: TrialMailRunOptions, userId: string): Promise<PageFacts> {
+  const profilesOf = await memberProfilesForBillingMany(options.store, [userId]);
+  const profiles = profilesOf.get(userId) ?? [];
+  const entitlements = profiles.length > 0 ? await entitlementsFor(options.store, profiles, options.now) : new Map<string, Entitlement>();
+  return { profilesOf, entitlements, failed: false };
+}
+
+async function skipReason(options: TrialMailRunOptions, facts: PageFacts, userId: string, email: string): Promise<TrialMailSkip | null> {
+  const { store } = options;
+  const profiles = facts.profilesOf.get(userId) ?? [];
+  const own = profiles.filter((p) => profileOwnerOf(p.organization) === userId).map((p) => facts.entitlements.get(p.organization.id)!);
   if (own.some((e) => e.source === 'STRIPE')) return 'paying';
   // MUT-1102: a pilot in its grace is covered like the grant it came from.
   if (own.some((e) => e.source === 'MALAFAT' || grantSource(e.source))) return 'covered';

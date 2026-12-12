@@ -337,15 +337,47 @@ describe('runTrialMail (MUT-419)', () => {
     expect(h.outbox.list().map((m) => m.to)).toEqual([first.user.email, second.user.email]);
   });
 
+  it('MUT-861: 1000 candidates read in pages, not per person, and the run completes inside its budget', async () => {
+    const h = harness();
+    for (let i = 0; i < 1000; i++) await h.person();
+    h.setClock(jobAt(36));
+    // Every store read costs 20 ms of simulated latency, on the run's own clock.
+    let reads = 0;
+    let profileReads = 0;
+    const LATENCY_MS = 20;
+    const counted = <T extends object>(repo: T, methods: (keyof T)[], profile = true) => {
+      for (const m of methods) {
+        const original = (repo[m] as unknown as (...a: unknown[]) => unknown).bind(repo);
+        (repo as Record<keyof T, unknown>)[m] = (...a: unknown[]) => {
+          reads++;
+          if (profile) profileReads++;
+          return original(...a);
+        };
+      }
+    };
+    counted(h.store.memberships, ['listByUser', 'listByUsers']);
+    counted(h.store.organizations, ['getById', 'getByIds']);
+    counted(h.store.integrations, ['findByOrganizationAndProvider', 'listByOrganizationsAndProvider']);
+    counted(h.store.billing, ['factsFor']);
+    counted(h.store.email, ['isSuppressed'], false);
+    const { summary } = await h.run({ now: jobAt(36), elapsedMs: () => reads * LATENCY_MS });
+    expect(summary).toMatchObject({ checked: 1000, due: 1000, incomplete: false });
+    // Ten pages of 100: a handful of reads each for profiles and billing facts, none per person.
+    expect(profileReads).toBeLessThanOrEqual(10 * 5);
+    expect(reads * LATENCY_MS).toBeLessThan(TRIAL_MAIL_TIME_BUDGET_MS);
+  });
+
   it('one person whose reads fail costs only their own mail: the run goes on and counts it not sent', async () => {
     const h = harness();
     const broken = await h.person({ trialStart: new Date(START.getTime() - HOUR) });
     const fine = await h.person();
     const memberships = h.store.memberships;
-    const listByUser = memberships.listByUser.bind(memberships);
-    memberships.listByUser = async (userId: string) => {
-      if (userId === broken.user.id) throw new Error('connection reset');
-      return listByUser(userId);
+    const listByUsers = memberships.listByUsers.bind(memberships);
+    // The page read fails, so each person is read alone: only the broken one fails, as before the batching.
+    memberships.listByUsers = async (userIds: readonly string[]) => {
+      if (userIds.length === 1 && userIds[0] !== broken.user.id) return listByUsers(userIds);
+      if (userIds.includes(broken.user.id)) throw new Error('connection reset');
+      throw new Error('page read failed');
     };
     h.setClock(jobAt(36));
     const { rows, summary } = await h.run({ now: jobAt(36) });

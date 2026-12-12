@@ -718,6 +718,7 @@ export class MemoryLedgerStore implements LedgerStore {
       return { ...org };
     },
     getById: async (id) => clone(this.orgs.get(id)),
+    getByIds: async (ids) => ids.flatMap((id) => { const o = this.orgs.get(id); return o ? [{ ...o }] : []; }),
     getBySlug: async (slug) => clone([...this.orgs.values()].find((o) => o.slug === slug)),
     list: async () => [...this.orgs.values()].map((o) => ({ ...o })), // insertion order = creation order
     createOwned: async (ownerUserId, input: CreateOwnedOrganizationInput, cap, audit) => {
@@ -4166,6 +4167,7 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     find: async (userId, organizationId) => clone(this.members.get(membershipKey(userId, organizationId))),
     listByUser: async (userId) => [...this.members.values()].filter((m) => m.userId === userId).map((m) => ({ ...m })),
+    listByUsers: async (userIds) => [...this.members.values()].filter((m) => userIds.includes(m.userId)).map((m) => ({ ...m })),
     listByOrganization: async (organizationId) =>
       [...this.members.values()].filter((m) => m.organizationId === organizationId).map((m) => ({ ...m })),
   };
@@ -4177,6 +4179,8 @@ export class MemoryLedgerStore implements LedgerStore {
       clone([...this.ints.values()].find((i) => i.provider === provider && i.externalTenantId === externalTenantId)),
     listByOrganization: async (organizationId) =>
       [...this.ints.values()].filter((i) => i.organizationId === organizationId).map((i) => ({ ...i })),
+    listByOrganizationsAndProvider: async (organizationIds, provider) =>
+      [...this.ints.values()].filter((i) => i.provider === provider && organizationIds.includes(i.organizationId)).map((i) => ({ ...i })),
     connect: async (input: ConnectIntegrationInput) => {
       const existing = [...this.ints.values()].find(
         (i) => i.organizationId === input.organizationId && i.provider === input.provider,
