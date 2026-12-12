@@ -240,6 +240,22 @@ describe('mailer (memory transport)', () => {
     expect((await h.mailer.send(input)).status).toBe('sent');
   });
 
+  it('MUT-865: a rejected send is final for its key (any template); a refused account key is not', async () => {
+    let calls = 0;
+    let fail = new MailTransportError('rejected', 'Resend answered 422', 422);
+    const refusing: MailTransport = { kind: 'resend', deliver: async () => { calls++; throw fail; } };
+    const h = harness({ transport: refusing });
+    const input = signup('a@studio.example');
+    expect(await h.mailer.send(input)).toEqual({ status: 'failed', reason: 'rejected' });
+    expect(await h.mailer.send(input)).toEqual({ status: 'duplicate' });
+    expect(calls).toBe(1);
+    fail = new MailTransportError('rejected', 'Resend answered 403', 403);
+    const other = signup('b@studio.example');
+    await h.mailer.send(other);
+    expect((await h.mailer.send(other)).status).toBe('failed');
+    expect(calls).toBe(3);
+  });
+
   it('logs a Resend rate limit apart from an outage', async () => {
     const limited: MailTransport = { kind: 'resend', deliver: async () => { throw new MailTransportError('rate_limited', 'Resend answered 429', 429); } };
     const h = harness({ transport: limited });

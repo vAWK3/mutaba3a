@@ -3747,14 +3747,14 @@ export interface EmailRepository {
   /** Keeps the first row for an address (a redelivered or later event changes nothing). */
   suppress(input: EmailSuppressionInput): Promise<{ created: boolean }>;
   /**
-   * Claims a send. A SENT key, or a PENDING one newer than `staleBefore`, is a duplicate; a FAILED, UNCERTAIN or
-   * stale PENDING one is claimed again with `createdAt = at`. Then the window's rows other than FAILED are counted,
+   * Claims a send. A SENT key, a FAILED one marked final (error starts `rejected:`, MUT-865), or a PENDING one newer than
+   * `staleBefore`, is a duplicate; any other FAILED, UNCERTAIN or stale PENDING one is claimed again with `createdAt = at`. Then the window's rows other than FAILED are counted,
    * globally and for the recipient. Not atomic on its own: the mailer serializes its claims (one instance, TD-017).
    */
   claimDelivery(input: ClaimDeliveryInput): Promise<ClaimDeliveryResult>;
   /**
    * MUT-866: which of these idempotency keys already have a SENT or UNCERTAIN row (an UNCERTAIN send may have been
-   * accepted, so a job counts it as sent), in one read. Returns the keys, not their digests.
+   * accepted, so a job counts it as sent) or a final rejection (MUT-865), in one read. Returns the keys, not their digests.
    */
   sentKeys(keys: readonly string[]): Promise<Set<string>>;
   /** `uncertain`: a timeout or dropped connection, which the provider may still have accepted; it keeps counting. */

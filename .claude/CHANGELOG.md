@@ -1,3 +1,10 @@
+## 2026-12-12 — Trial-mail job alerts, rejected sends are final (MUT-865, epic MUT-466)
+- Why: the trial-mail job's failures never paged (TD-223); a Resend 4xx for one address was re-claimed daily for up to 13 days; an UNCERTAIN send could repeat the next day.
+- `terraform/monitoring.tf`: `trial_mail` alert policies (Scheduler attempt at ERROR, and `trial mail run incomplete`), only while the job exists; `main.tf` `local.trial_mail_job`. `terraform validate` clean; no apply.
+- Mailer (all templates): a FAILED send whose provider status is a 4xx other than 401, 403 and 429 is stored with error `rejected: ...`; `claimDelivery` answers `duplicate` for it, and `sentKeys` reports it. 401/403 (our key or domain) are stored `refused: ...` and stay retryable, as do 429 and 5xx. Constants in `email/key-digest.ts`.
+- `billing/trial-mail.ts`: each page asks `sentKeys`; keys sent, UNCERTAIN or finally rejected answer `duplicate` with no reads and no claim. An incomplete run logs `trial mail run incomplete` at error. Candidates stay oldest trial first (nearest the end; pinned by a test). Comment on why the trial start is not in the key.
+- Tests: `trial-mail.test.ts` (rejected final, 401/403/429/503 retry, UNCERTAIN, order, error log), `mailer.test.ts`.
+
 ## 2026-12-12 — Monthly summary skips the people already mailed (MUT-866, epic MUT-466)
 - Why: days 2-7 of the run re-read every figure of someone mailed on day 1 and let the mailer answer `duplicate` (TD-314).
 - `email.sentKeys(keys)` on the send-log port (Prisma over the hashed keys, memory, store-guard operator): which keys are SENT or UNCERTAIN, in one read. `email/key-digest.ts` (`keyDigestOf`) is the one place the key is hashed (mailer and store).

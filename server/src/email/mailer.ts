@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { keyDigestOf } from './key-digest.js';
+import { ACCOUNT_REFUSAL_PREFIX, FINAL_REJECTION_PREFIX, keyDigestOf } from './key-digest.js';
 import { normalizeEmail } from '../auth/users.js';
 import type { Logger } from '../logger.js';
 import type { ClaimDeliveryResult, LedgerStore } from '../repositories/ports.js';
@@ -36,6 +36,8 @@ export const MAIL_CAP_REACHED = 'mail cap reached; nothing sent';
 export const MAIL_PROVIDER_FAILED = 'mail provider failed';
 export const MAIL_PROVIDER_RATE_LIMITED = 'mail provider rate-limited';
 export const MAIL_LOG_UNAVAILABLE = 'mail send log unavailable';
+/** Provider statuses that mean our key, account or domain is refused, not this mail. */
+const ACCOUNT_LEVEL_STATUSES: ReadonlySet<number> = new Set([401, 403]);
 const DAY_MS = 24 * 3_600_000;
 /** A PENDING claim older than this was a crashed send; its key may be claimed again. */
 const STALE_CLAIM_MS = 10 * 60_000;
@@ -138,7 +140,10 @@ export function createMailer(options: MailerOptions): Mailer {
         const failure = err instanceof MailTransportError ? err : new MailTransportError('unavailable', err instanceof Error ? err.message : String(err));
         // A timeout or a dropped connection may still have been accepted: it keeps counting toward the caps.
         const uncertain = failure.reason === 'timeout' || failure.reason === 'network';
-        await finish(claim.id, { error: `${failure.reason}: ${failure.message}`, uncertain, at: now() });
+        // MUT-865: a 4xx that is about this mail (a bad address, a refused body) will be refused again tomorrow, so its key
+        // is final. 401/403 are about our account or domain, and 429 and 5xx pass: those keys stay retryable.
+        const final = failure.reason === 'rejected' && !ACCOUNT_LEVEL_STATUSES.has(failure.status ?? 0);
+        await finish(claim.id, { error: `${final ? FINAL_REJECTION_PREFIX : failure.reason === 'rejected' ? ACCOUNT_REFUSAL_PREFIX : `${failure.reason}:`} ${failure.message}`, uncertain, at: now() });
         logger.error({ template, locale, reason: failure.reason, status: failure.status }, failure.reason === 'rate_limited' ? MAIL_PROVIDER_RATE_LIMITED : MAIL_PROVIDER_FAILED);
         return { status: 'failed', reason: failure.reason };
       }

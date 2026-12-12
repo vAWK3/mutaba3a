@@ -28,7 +28,7 @@ import { brandPackChanges } from '../issuing/malafat-brand.js';
 import type { BrandPackRecord, BrandPackRepository } from './ports.js';
 import { MemoryTaxIdentities } from './memory-tax-identities.js';
 import { MemoryClientRecords } from './memory-client-records.js';
-import { keyDigestOf } from '../email/key-digest.js';
+import { FINAL_REJECTION_PREFIX, keyDigestOf } from '../email/key-digest.js';
 import { dealerTypeOf } from '../tax-identity/business-type.js';
 import { MemoryMoments } from './memory-moments.js';
 import { MemoryProductNews } from './memory-product-news.js';
@@ -692,7 +692,7 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-1013: users.receiptAi* (server-only, like the pilot consent: never in the records file). */
   private readonly receiptAiStates = new Map<string, ReceiptAiState>();
   /** MUT-359: the mail send log by key digest, and the suppression list by address; outside the snapshot too. */
-  private readonly emailDeliveries = new Map<string, { id: string; recipientDigest: string; status: 'PENDING' | 'SENT' | 'FAILED' | 'UNCERTAIN'; createdAt: Date }>();
+  private readonly emailDeliveries = new Map<string, { id: string; recipientDigest: string; status: 'PENDING' | 'SENT' | 'FAILED' | 'UNCERTAIN'; createdAt: Date; error?: string }>();
   private readonly emailSuppressions = new Map<string, { reason: string; eventId: string; createdAt: Date }>();
   /** MUT-367: signup reviews by id; outside the snapshot (local mode has no signups). */
   private readonly reviews = new Map<string, SignupReviewRecord>();
@@ -7998,7 +7998,7 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     claimDelivery: async (input) => {
       const existing = this.emailDeliveries.get(input.keyDigest);
-      if (existing && (existing.status === 'SENT' || (existing.status === 'PENDING' && existing.createdAt >= input.staleBefore))) return { status: 'duplicate' };
+      if (existing && (existing.status === 'SENT' || (existing.status === 'FAILED' && existing.error?.startsWith(FINAL_REJECTION_PREFIX)) || (existing.status === 'PENDING' && existing.createdAt >= input.staleBefore))) return { status: 'duplicate' };
       const counted = [...this.emailDeliveries.entries()]
         .filter(([key, row]) => key !== input.keyDigest && row.status !== 'FAILED' && row.createdAt >= input.since && row.createdAt <= input.at)
         .map(([, row]) => row);
@@ -8011,10 +8011,14 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     sentKeys: async (keys) => new Set(keys.filter((key) => {
       const row = this.emailDeliveries.get(keyDigestOf(key));
-      return row?.status === 'SENT' || row?.status === 'UNCERTAIN';
+      return row?.status === 'SENT' || row?.status === 'UNCERTAIN' || (row?.status === 'FAILED' && row.error?.startsWith(FINAL_REJECTION_PREFIX) === true);
     })),
     finishDelivery: async (id, outcome) => {
-      for (const row of this.emailDeliveries.values()) if (row.id === id) row.status = 'providerId' in outcome ? 'SENT' : outcome.uncertain ? 'UNCERTAIN' : 'FAILED';
+      for (const row of this.emailDeliveries.values()) {
+        if (row.id !== id) continue;
+        row.status = 'providerId' in outcome ? 'SENT' : outcome.uncertain ? 'UNCERTAIN' : 'FAILED';
+        if ('error' in outcome) row.error = outcome.error;
+      }
     },
     countDeliveries: async ({ since, until }) => [...this.emailDeliveries.values()].filter((row) => row.status !== 'FAILED' && row.createdAt >= since && row.createdAt <= until).length,
     pruneDeliveries: async (before) => {
