@@ -661,6 +661,8 @@ export interface DeskSearch {
   tpl?: string;
   /** MUT-983: one send's detail (a send id). */
   msg?: string;
+  /** MUT-1818: the accountant's conversation with one client (the client's profile id), the shell's `?talk=` kept through a desk navigation. */
+  talk?: string;
 }
 const MESSAGE_TABS = ['conversations', 'scheduled', 'sent', 'templates'] as const;
 export const parseDeskSearch = (raw: Raw): DeskSearch => {
@@ -680,6 +682,7 @@ export const parseDeskSearch = (raw: Raw): DeskSearch => {
     template: view === 'messages' ? (text(raw.template) === 'new' ? 'new' : id(raw.template)) : undefined,
     send: flag(raw.send),
     msg: view === 'messages' ? id(raw.msg) : undefined,
+    talk: id(raw.talk),
     tpl: /^starter:[a-zA-Z]{1,40}$/.test(text(raw.tpl) ?? '') ? text(raw.tpl) : id(raw.tpl),
   });
 };
