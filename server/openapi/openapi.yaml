@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.406.0-mut1792
+  version: 1.407.0-mut1826
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -20256,6 +20256,18 @@ components:
           allOf:
             - $ref: "#/components/schemas/ReceiptDocumentKind"
             - description: "MUT-1421: what the reader or the person said a receipt is (null = not read: no kind chip). Correct it with PATCH /v1/receipts/{id}."
+        creditLeft:
+          type: object
+          nullable: true
+          properties:
+            amountMinor:
+              type: string
+            currency:
+              type: string
+          required:
+            - amountMinor
+            - currency
+          description: "MUT-1826: a credit note applied in part stays here with what is left on its credit (minor units of `currency`); absent for every other row. Since 1.407.0-mut1826."
         version:
           type: integer
           minimum: 0
@@ -25446,7 +25458,13 @@ components:
           type: string
           nullable: true
           format: uuid
-          description: The credit this receipt already made, if any
+          description: The credit this receipt already made, if any. Then `read` is that credit's own facts with `amount` what is left of it (MUT-1826), and the next application goes to POST /v1/supplier-credits/{creditId}/applications.
+        creditVersion:
+          type: integer
+          nullable: true
+          minimum: 0
+          exclusiveMinimum: true
+          description: "MUT-1826: that credit's version, the If-Match of its next application; null without a credit. Since 1.407.0-mut1826."
         suggestions:
           type: array
           items:
@@ -25455,6 +25473,7 @@ components:
       required:
         - read
         - creditId
+        - creditVersion
         - suggestions
     SupplierCreditSuggestion:
       type: object
@@ -61956,7 +61975,7 @@ paths:
       tags:
         - Bills
       summary: Make a supplier credit from a credit note, applied now or kept open on the supplier
-      description: "One write: the credit (positive, in its own currency, ADR-004), its CREDIT_NOTE receipt filed by it (a To-review one leaves To review; one already on an expense stays there too), and `apply` when sent. A receipt makes at most one credit (409 RECEIPT_HAS_CREDIT, details.creditId); 409 RECEIPT_NOT_CREDIT_NOTE, RECEIPT_NOT_READY; 404 for no such receipt. 422 VENDOR_REQUIRED, AMOUNT_INVALID, TARGET_REQUIRED, DATE_INVALID. Audited supplier_credit.created (and supplier_credit.applied). A retry with the same Idempotency-Key answers the same credit. Refusals are 409 CONFLICT with details.reason: AMOUNT_OVER_LEFT (details.left: the most that fits, the credit's left or the target's, whichever is smaller), CURRENCY_MISMATCH (no conversion), ALREADY_APPLIED (nothing left on the credit), TARGET_NOT_LIVE (deleted, or an expense not counted), VENDOR_MISMATCH (another supplier's), PERIOD_CLOSED (an expense's credit dated in a closed month lowers that month's spend; a bill's is allowed in any month). Since 1.401.0-mut1800; 404 while SUPPLIER_CREDITS is off."
+      description: "One write: the credit (positive, in its own currency, ADR-004), its CREDIT_NOTE receipt filed by it (a To-review one leaves To review, unless `apply` takes only part of the credit: then it waits there with what is left, until the rest is applied or kept, MUT-1826; one already on an expense stays there too), and `apply` when sent. A receipt makes at most one credit (409 RECEIPT_HAS_CREDIT, details.creditId); 409 RECEIPT_NOT_CREDIT_NOTE, RECEIPT_NOT_READY; 404 for no such receipt. 422 VENDOR_REQUIRED, AMOUNT_INVALID, TARGET_REQUIRED, DATE_INVALID. Audited supplier_credit.created (and supplier_credit.applied). A retry with the same Idempotency-Key answers the same credit. Refusals are 409 CONFLICT with details.reason: AMOUNT_OVER_LEFT (details.left: the most that fits, the credit's left or the target's, whichever is smaller), CURRENCY_MISMATCH (no conversion), ALREADY_APPLIED (nothing left on the credit), TARGET_NOT_LIVE (deleted, or an expense not counted), VENDOR_MISMATCH (another supplier's), PERIOD_CLOSED (an expense's credit dated in a closed month lowers that month's spend; a bill's is allowed in any month). Since 1.401.0-mut1800; 404 while SUPPLIER_CREDITS is off."
       security:
         - session: []
         - deviceSession: []
@@ -62119,6 +62138,65 @@ paths:
       responses:
         "201":
           description: "Applied: the credit"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierCredit"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/supplier-credits/{creditId}/keep:
+    post:
+      tags:
+        - Bills
+      summary: "Keep what is left of a credit on its supplier: its credit note leaves To review"
+      description: "For a credit note applied in part, which waits in To review showing what is left: files it, leaving the rest as credit on the supplier. A credit note already filed answers 200 with nothing changed. Audited supplier_credit.kept. Since 1.401.0-mut1800; 404 while SUPPLIER_CREDITS is off."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: creditId
+          in: path
+      responses:
+        "200":
+          description: "Kept: the credit"
           content:
             application/json:
               schema:

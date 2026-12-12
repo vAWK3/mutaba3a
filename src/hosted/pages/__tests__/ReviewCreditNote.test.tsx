@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { ORG_A, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, type Handler } from '../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import { REVIEW_ID, reviewItem } from './reviewFixtures';
-import { firmProfile } from './billFixtures';
+import { bill, firmProfile } from './billFixtures';
 
 const { trackPortal } = vi.hoisted(() => ({ trackPortal: vi.fn(async () => {}) }));
 vi.mock('../../analytics/portalAnalytics', async (original) => ({ ...(await original<typeof import('../../analytics/portalAnalytics')>()), trackPortal }));
@@ -153,7 +153,7 @@ describe('the credit note drawer (pick A)', () => {
     await waitFor(() => expect(api.count('POST /v1/supplier-credits')).toBe(1));
     expect(lastCall(api, 'POST /v1/supplier-credits')!.body).not.toHaveProperty('apply');
     expect(await screen.findByText('Kept as credit')).toBeInTheDocument();
-    expect(trackPortal).toHaveBeenCalledWith('credit_note_kept', { source: 'scan', currency: 'ILS', had_suggestions: true });
+    expect(trackPortal).toHaveBeenCalledWith('credit_note_kept', { source: 'scan', currency: 'ILS', had_suggestions: true, partial: false });
   });
 
   it('with no suggestion says so and offers Keep as credit', async () => {
@@ -173,11 +173,110 @@ describe('the credit note drawer (pick A)', () => {
     expect(lastCall(api, 'POST /v1/supplier-credits')!.body).toMatchObject({ apply: { expenseId: 'e1111111-1111-4111-8111-111111111111', amount: '234.00' } });
   });
 
-  it('falls back to the receipt’s own review when the read lacks a part a credit needs', async () => {
-    portal(open, [], {}, { read: { ...read, vendor: null as unknown as string } });
-    expect(await within(await screen.findByRole('dialog', { name: 'Bezeq' })).findByRole('link', { name: 'Review' })).toBeInTheDocument();
+  it('asks for the supplier first when the read lacks it, then lists and applies as usual', async () => {
+    const { api, user } = portal(open, [], {
+      'GET /v1/supplier-credits/suggest': ({ url }) => {
+        const vendor = url.searchParams.get('vendor');
+        return ok({ read: { ...read, vendor: vendor ?? null }, creditId: null, suggestions: vendor ? [suggestion(1, 'reference')] : [] });
+      },
+      'POST /v1/supplier-credits': () => ok(credit(), 201),
+    });
+    const field = await screen.findByLabelText('Vendor');
     expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Keep as credit' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Keep as credit' })).toBeDisabled();
+    await user.type(field, 'Bezeq');
+    const group = await screen.findByRole('radiogroup', undefined, { timeout: 3000 });
+    expect(within(group).getByRole('radio', { name: /Bill 4471/ })).toBeChecked();
+    expect(lastCall(api, 'GET /v1/supplier-credits/suggest')!.url.searchParams.get('vendor')).toBe('Bezeq');
+    await user.click(screen.getByRole('button', { name: 'Apply ₪234.00' }));
+    await waitFor(() => expect(api.count('POST /v1/supplier-credits')).toBe(1));
+    expect(lastCall(api, 'POST /v1/supplier-credits')!.body).toMatchObject({ vendor: 'Bezeq', currency: 'ILS', amount: '234.00', apply: { billId: BILL[1] } });
+  });
+
+  it('asks for amount, currency and day too when the read lacks them', async () => {
+    const { user } = portal(open, [], {
+      'GET /v1/supplier-credits/suggest': ({ url }) => {
+        const q = url.searchParams;
+        const whole = q.get('currency') && q.get('amount') && q.get('issueDate');
+        return ok({ read: { ...read, currency: q.get('currency'), amount: q.get('amount'), issueDate: q.get('issueDate') }, creditId: null, suggestions: whole ? [suggestion(1, 'reference')] : [] });
+      },
+    });
+    await user.type(await screen.findByLabelText('Amount'), '234');
+    await user.selectOptions(screen.getByLabelText('Currency'), 'ILS');
+    expect(screen.getByLabelText('Date')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Vendor')).not.toBeInTheDocument();
+  });
+
+  it('offers the supplier’s other open bills beside the suggestions, and applies to the one picked', async () => {
+    const other = bill({ id: BILL[3], vendor: 'Bezeq', vendorId: 'v9', reference: '4499', outstanding: '500.00', amount: '500.00' });
+    const elsewhere = bill({ id: BILL[4], vendor: 'Partner', vendorId: 'v8', reference: '1', outstanding: '90.00' });
+    const { api, user } = portal(open, [suggestion(1, 'vendor_amount')], {
+      'GET /v1/bills': () => ok({ items: [other, elsewhere, bill({ id: BILL[1], vendor: 'Bezeq', reference: '4471', outstanding: '936.00' })], nextCursor: null }),
+      'POST /v1/supplier-credits': () => ok(credit(), 201),
+    });
+    const picker = await screen.findByRole('combobox', { name: 'Other bill…' });
+    expect(within(picker).queryByRole('option', { name: /Partner|Bill 1 /i })).not.toBeInTheDocument();
+    expect(within(picker).queryByRole('option', { name: /Bill 4471/ })).not.toBeInTheDocument();
+    await user.selectOptions(picker, within(picker).getByRole('option', { name: /Bill 4499/ }));
+    const group = screen.getByRole('radiogroup');
+    expect(within(group).getByRole('radio', { name: /Bill 4499/ })).toBeChecked();
+    expect(screen.getByLabelText('Amount')).toHaveValue('234.00');
+    await user.click(screen.getByRole('button', { name: 'Apply ₪234.00' }));
+    await waitFor(() => expect(api.count('POST /v1/supplier-credits')).toBe(1));
+    expect(lastCall(api, 'POST /v1/supplier-credits')!.body).toMatchObject({ apply: { billId: BILL[3], amount: '234.00' } });
+    expect(trackPortal).toHaveBeenCalledWith('supplier_credit_applied', expect.objectContaining({ match: 'picked', target: 'bill' }));
+  });
+
+  it('applied in part, it stays here with what is left; the rest goes through its credit, and Keep files it', async () => {
+    let made = false;
+    const { api, router, user } = portal(open, [suggestion(1, 'vendor_amount'), suggestion(2, 'vendor_amount')], {
+      'GET /v1/supplier-credits/suggest': () =>
+        ok(made ? { read: { ...read, amount: '134.00' }, creditId: credit().id, creditVersion: 3, suggestions: [suggestion(2, 'vendor_amount')] } : { read, creditId: null, creditVersion: null, suggestions: [suggestion(1, 'vendor_amount'), suggestion(2, 'vendor_amount')] }),
+      'POST /v1/supplier-credits': () => {
+        made = true;
+        return ok(credit({ applied: '100.00', left: '134.00', status: 'OPEN', version: 3, applications: [{ ...credit().applications[0], amount: '100.00' }] }), 201);
+      },
+      'POST /v1/supplier-credits/c1111111-1111-4111-8111-111111111111/applications': () => ok(credit({ applied: '234.00', left: '0.00', version: 4 }), 201),
+      'POST /v1/supplier-credits/c1111111-1111-4111-8111-111111111111/keep': () => ok(credit({ applied: '100.00', left: '134.00', status: 'OPEN' })),
+    });
+    const group = await screen.findByRole('radiogroup');
+    await user.click(within(group).getByRole('radio', { name: /Bill 4471/ }));
+    const amount = screen.getByLabelText('Amount');
+    await user.clear(amount);
+    await user.type(amount, '100');
+    await user.click(screen.getByRole('button', { name: 'Apply ₪100.00' }));
+    await waitFor(() => expect(api.count('POST /v1/supplier-credits')).toBe(1));
+    expect(await screen.findByText('Applied to bill 4471')).toBeInTheDocument();
+    // Still on the credit note: the drawer did not walk on, and it now speaks for the credit.
+    expect(locationOf(router)).toContain(`item=${encodeURIComponent(CN.id)}`);
+    expect(trackPortal).toHaveBeenCalledWith('supplier_credit_applied', expect.objectContaining({ partial: true }));
+    await user.click(await screen.findByRole('radio', { name: /Bill 4472/ }));
+    expect(screen.getByLabelText('Amount')).toHaveValue('134.00');
+    await user.click(screen.getByRole('button', { name: 'Apply ₪134.00' }));
+    await waitFor(() => expect(api.count('POST /v1/supplier-credits/c1111111-1111-4111-8111-111111111111/applications')).toBe(1));
+    const second = lastCall(api, 'POST /v1/supplier-credits/c1111111-1111-4111-8111-111111111111/applications')!;
+    expect(second.headers.get('If-Match')).toBe('3');
+    expect(second.body).toEqual({ billId: BILL[2], amount: '134.00' });
+    expect(api.count('POST /v1/supplier-credits')).toBe(1);
+    await waitFor(() => expect(locationOf(router)).toContain(`item=${encodeURIComponent(NEXT.id)}`));
+  });
+
+  it('Keep as credit on a credit applied in part files it through the credit', async () => {
+    const { api, user } = portal(open, [suggestion(2, 'vendor_amount')], {
+      'GET /v1/supplier-credits/suggest': () => ok({ read: { ...read, amount: '134.00' }, creditId: credit().id, creditVersion: 3, suggestions: [suggestion(2, 'vendor_amount')] }),
+      'POST /v1/supplier-credits/c1111111-1111-4111-8111-111111111111/keep': () => ok(credit({ applied: '100.00', left: '134.00', status: 'OPEN' })),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Keep as credit' }));
+    await waitFor(() => expect(api.count('POST /v1/supplier-credits/c1111111-1111-4111-8111-111111111111/keep')).toBe(1));
+    expect(api.count('POST /v1/supplier-credits')).toBe(0);
+    expect(trackPortal).toHaveBeenCalledWith('credit_note_kept', { source: 'scan', currency: 'ILS', had_suggestions: true, partial: true });
+  });
+
+  it('the row and the drawer show what is left on a credit note applied in part', async () => {
+    const left = { ...CN, creditLeft: { amountMinor: '13400', currency: 'ILS' } };
+    const { api } = portal(open, [], { 'GET /v1/review': () => ok({ items: [left, NEXT], nextCursor: null }) });
+    expect(api).toBeTruthy();
+    expect((await screen.findAllByText('Credit left ₪134.00')).length).toBeGreaterThanOrEqual(2);
   });
 });
 

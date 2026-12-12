@@ -269,6 +269,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.125.0': 'f24f9a029b1b25517eb50592b86e070e8fea30b8bc08b4496b870821b86da9e2',
   // MUT-1819 (epic MUT-1403): the phone bar gains Messages for everyone and Clients for an accountant: nav_bar_opened.destination gains clients and messages, page_profile_switched.page gains messages, more_item_opened.item gains customers and income.
   '2.126.0': 'e85dd5476626e75057be12af482e2378be178d9dd647532d3912a43bcbc0301b',
+  // MUT-1826 (epic MUT-1402): credit_note_kept gains partial (the note already had part applied).
+  '2.127.0': '40e0c235c74890cfdd2789d6abd9f6c3948928963ad2e3ee2568d2dcb8bbb3bf',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

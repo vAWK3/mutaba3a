@@ -5867,6 +5867,8 @@
       "applyPlain": "Apply",
       "keep": "Keep as credit",
       "noBill": "No open bill from {s}",
+      "otherBill": "Other bill…",
+      "date": "Date",
       "max": "No more than {amount}",
       "applied": "Applied to bill {n}",
       "appliedPlain": "Applied",

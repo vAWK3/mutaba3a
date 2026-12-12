@@ -6461,6 +6461,13 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - `src/hosted/pages/__tests__/BillCredit.test.tsx`: Credit left line only when it applies, Apply credit pane (reference chosen, If-Match, cap), credit lines with Remove, reader sees lines only.
 - QA (not yet recorded): `portal.expenses.credit-note-apply`, `portal.expenses.credit-note-keep-open`.
 
+## Credit note apply follow-ups (MUT-1826, 2026-12-12)
+- Store contract (memory and Postgres): a credit note applied in part stays in To review carrying its credit; applying the rest files it; `keep` files it (twice changes nothing, unknown credit is null); kept with nothing applied files at once; a note already on an expense stays filed through a partial apply.
+- `routes-supplier-credits.test.ts`: the To review row carries `creditLeft`; suggest speaks for the credit (`creditVersion`, `read.amount` = left); the second application, the keep route and its audit.
+- `ReviewCreditNote.test.tsx`: ask supplier first; ask amount, currency, day; Other bill… picks and applies (`picked`); partial apply stays and the rest goes through the credit (If-Match); Keep on a partial credit; Credit left on the row and the drawer.
+- `supplierCreditRules.test.ts`: `missingOf`, `overridesOf`, `openBillsOf`.
+- QA (not yet recorded): `portal.expenses.credit-note-partial-apply`, `portal.expenses.credit-note-ask-supplier`.
+
 ## Receipt reader, Cellopark tax invoices (MUT-1792, 2026-12-12)
 - `server/src/receipts/extract/__tests__/`: `mut1792-docno`, `mut1792-exempt-vat`, `mut1792-vendor-beside-addressee`, `mut1792-payment`, `cellopark-graded` (four hand-built invoices in `__fixtures__/cellopark.ts`, every truth field must read right). `routes-receipt-payment-account` (the saved card by tail). Portal: `Receipts.test.tsx` «a date the reader did not read».
 - Accuracy before a change: `server/ocr/bench/run.py --rescore <earlier out> --server <baseline server dir>`, then again with `--compare <that out>`; the real folder's `reads.json` is rewritten by the run, back it up first.

@@ -952,6 +952,7 @@ export const STORE_ACCESS: StoreAccess = {
     findByReceipt: { read: 'bills' },
     list: { read: 'bills' },
     apply: { write: 'bills' },
+    keep: { write: 'bills' },
     reverseApplication: { write: 'bills' },
     ofBill: { read: 'bills' },
     // An expense's detail lists its credits, read where expenses are (a Malafat key reads expenses, never bills).
