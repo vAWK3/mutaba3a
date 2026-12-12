@@ -1,6 +1,6 @@
 // MUT-382: MTB3A runs on iOS, Android and the web; the desktop download constants are gone.
 
-import storeLinks from '../../config/store-links.json';
+import storeLinks from '../../config/store-links.json' with { type: 'json' };
 
 /**
  * Where the landing page sends visitors who want to use the app in the browser:
