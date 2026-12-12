@@ -49,6 +49,8 @@ locals {
   # By name, so monitoring.tf's alert on its failed attempts never plans the job itself.
   stripe_reconcile_job = "mutaba3a-stripe-reconcile${local.suffix}"
   account_purge_job    = "mutaba3a-account-purge${local.suffix}"
+  # MUT-865: by name too, for the alert on its failed attempts and its incomplete runs.
+  trial_mail_job = "mutaba3a-trial-mail${local.suffix}"
   # MUT-735 (ADR-281 §12): the daily usage retention (events 13 months, counters 25, route statistics 90 days).
   usage_prune_job = "mutaba3a-usage-prune${local.suffix}"
   # MUT-767 (ADR-300): the daily sweep of accounts an accountant created that nobody claimed.
@@ -1625,7 +1627,7 @@ resource "google_cloud_scheduler_job" "trial_mail" {
   count = local.trial_mail_enabled ? 1 : 0
 
   project          = var.project_id
-  name             = "mutaba3a-trial-mail${local.suffix}"
+  name             = local.trial_mail_job
   region           = var.region
   description      = "Daily trial reminders (MUT-419)."
   schedule         = "0 10 * * *"

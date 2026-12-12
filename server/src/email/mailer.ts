@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { ACCOUNT_REFUSAL_PREFIX, FINAL_REJECTION_PREFIX, keyDigestOf } from './key-digest.js';
 import { normalizeEmail } from '../auth/users.js';
 import type { Logger } from '../logger.js';
 import type { ClaimDeliveryResult, LedgerStore } from '../repositories/ports.js';
@@ -14,7 +15,8 @@ import {
   type SendInput,
   type SendResult,
 } from './ports.js';
-import { BRAND_NAME, renderMail } from './templates/index.js';
+import { fromHeaderOf, senderNameOf } from './sender.js';
+import { renderMail } from './templates/index.js';
 
 /**
  * MUT-359 (ADR-159 §5): the one way the server sends mail. For each send, in this order:
@@ -35,6 +37,8 @@ export const MAIL_CAP_REACHED = 'mail cap reached; nothing sent';
 export const MAIL_PROVIDER_FAILED = 'mail provider failed';
 export const MAIL_PROVIDER_RATE_LIMITED = 'mail provider rate-limited';
 export const MAIL_LOG_UNAVAILABLE = 'mail send log unavailable';
+/** Provider statuses that mean our key, account or domain is refused, not this mail. */
+const ACCOUNT_LEVEL_STATUSES: ReadonlySet<number> = new Set([401, 403]);
 const DAY_MS = 24 * 3_600_000;
 /** A PENDING claim older than this was a crashed send; its key may be claimed again. */
 const STALE_CLAIM_MS = 10 * 60_000;
@@ -58,6 +62,8 @@ export interface MailerOptions {
   fromAddress: string;
   replyTo: string | null;
   limits: MailLimits;
+  /** MUT-893: the Arabic From display name; absent = «متابعة» (MAIL_SENDER_NAME_AR). */
+  senderNameAr?: string;
   /** MUT-468: PORTAL_ORIGIN, where the mail art is served (`MAIL_ART_PATH`). Unset = mails without pictures. */
   artOrigin?: string;
   /** MUT-468: WEBSITE_ORIGIN, for the footer's Privacy link. Unset = no Privacy link. */
@@ -96,7 +102,7 @@ export function createMailer(options: MailerOptions): Mailer {
 
       const recovery = RECOVERY_TEMPLATES.has(template);
       const total = recovery ? limits.daily : Math.max(0, limits.daily - limits.securityReserve);
-      const keyDigest = sha256(input.idempotencyKey);
+      const keyDigest = keyDigestOf(input.idempotencyKey);
       let claim: ClaimDeliveryResult;
       try {
         if (await store.email.isSuppressed(to)) {
@@ -132,12 +138,15 @@ export function createMailer(options: MailerOptions): Mailer {
 
       let delivered: { id: string };
       try {
-        delivered = await transport.deliver({ ...rendered, to, from: `${BRAND_NAME.en} <${options.fromAddress}>`, replyTo: input.replyTo ?? options.replyTo, template, locale, idempotencyKey: keyDigest, ...(input.headers ? { headers: input.headers } : {}) });
+        delivered = await transport.deliver({ ...rendered, to, from: fromHeaderOf(senderNameOf(locale, options.senderNameAr), options.fromAddress), replyTo: input.replyTo ?? options.replyTo, template, locale, idempotencyKey: keyDigest, ...(input.headers ? { headers: input.headers } : {}) });
       } catch (err) {
         const failure = err instanceof MailTransportError ? err : new MailTransportError('unavailable', err instanceof Error ? err.message : String(err));
         // A timeout or a dropped connection may still have been accepted: it keeps counting toward the caps.
         const uncertain = failure.reason === 'timeout' || failure.reason === 'network';
-        await finish(claim.id, { error: `${failure.reason}: ${failure.message}`, uncertain, at: now() });
+        // MUT-865: a 4xx that is about this mail (a bad address, a refused body) will be refused again tomorrow, so its key
+        // is final. 401/403 are about our account or domain, and 429 and 5xx pass: those keys stay retryable.
+        const final = failure.reason === 'rejected' && !ACCOUNT_LEVEL_STATUSES.has(failure.status ?? 0);
+        await finish(claim.id, { error: `${final ? FINAL_REJECTION_PREFIX : failure.reason === 'rejected' ? ACCOUNT_REFUSAL_PREFIX : `${failure.reason}:`} ${failure.message}`, uncertain, at: now() });
         logger.error({ template, locale, reason: failure.reason, status: failure.status }, failure.reason === 'rate_limited' ? MAIL_PROVIDER_RATE_LIMITED : MAIL_PROVIDER_FAILED);
         return { status: 'failed', reason: failure.reason };
       }

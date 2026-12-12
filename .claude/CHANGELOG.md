@@ -7,6 +7,38 @@
 - Deviation from the plan: the drawer's **Keep** (file with no expense) is not built here; a receipt is FILED only with an expense (DB CHECK), so Keep needs MUT-1800's supplier credit record and ships with it. Until then the credit note's row opens its receipt page; change kind, move, delete and file on an existing expense work.
 - Accuracy (receipt-bench, 78 OCR reads with eye-read truth, 2026-12-12): CREDIT_NOTE n=1 (p22, the one credit note in the set), precision 1/1, recall 1/1, no false positives in the other 77; synthetic title table in `document-kind.test.ts` adds he/ar/en titles and the card-refund, voucher and debit-note exclusions. Above the 90% bar; the set holds only one real note, so the bar is thin evidence and the prod sample set should be re-run when it exists.
 - Tests: `document-kind.test.ts`, `credit-note.test.ts` (reader end to end), `routes-review-actions.test.ts` (credit note block), `store-contract-document-first.ts` (Needs receipt), `reviewRows.test.ts`, `analytics-taxonomy.test.ts` pin 2.118.0. QA: `portal.review.credit-note-kind` (spec), `credit-note-not-proof` (manual, proved by the store contract).
+## 2026-12-12 — DMARC aggregate reports for the apex (MUT-892, epic MUT-466)
+- Why: the apex DMARC record shipped without `rua`, and the old plan (Email Routing on the apex) would have broken Microsoft 365 (TD-209). The reply address is already `info@mtb3a.com` (MUT-382).
+- `frontdoor/inbound_mail.tf`: when `dmarc_report_address` is on the receipts zone, `cloudflare_dns_record.inbound_mail_dmarc_report_auth` publishes `<apex>._report._dmarc.<receipts domain>` TXT `v=DMARC1` (RFC 7489 §7.1). `production.tfvars.example` names `dmarc@mtb3a.cloud`. The apex records are untouched.
+- `docs/operations/before-release.md` MUT-892: the operator steps (tfvars, verified `info@mtb3a.com` destination and the `dmarc@` routing rule before the catch-all, plan, apply, report within 48 h). Nothing applied.
+- Tests: `frontdoor.tftest.hcl` (rua to the receipts address plus the authorization record; none for an address elsewhere); `terraform test` 20 pass, fmt clean.
+
+## 2026-12-12 — Arabic mail comes from «متابعة» (MUT-893, epic MUT-466)
+- Why: the From name was the Latin "MTB3A" in both languages (TD-210); whether Resend passes an encoded name could only be seen live.
+- `email/sender.ts`: `senderNameOf(locale, override)` (ar «متابعة», en and he "MTB3A", from `BRAND_NAME`), `displayNameOf` (ASCII name quoted with `"` and `\` escaped; any other name as RFC 2047 UTF-8 base64 encoded words of at most 75 characters), `fromHeaderOf`. The mailer builds From for every template; the English one is now quoted (`"MTB3A" <...>`).
+- `MAIL_SENDER_NAME_AR` (config, `.env.example`): absent = «متابعة»; `MTB3A` restores the old Arabic From. Not in Terraform (set only if a client shows the name badly).
+- Tests: `sender.test.ts` (both forms, quote/comma/backslash, long names), `mailer.test.ts` (all templates). QA: `portal-selfservice.mail.mail-frame` reads the outbox From (`qa/support/selfService.ts` `Mail.from`); not run (sprint mode).
+- Known: `config.test.ts` "boots with every target switch on" fails on main too (not from this change).
+- Operator hand check after the release in `docs/operations/before-release.md`.
+
+## 2026-12-12 — Trial-mail job alerts, rejected sends are final (MUT-865, epic MUT-466)
+- Why: the trial-mail job's failures never paged (TD-223); a Resend 4xx for one address was re-claimed daily for up to 13 days; an UNCERTAIN send could repeat the next day.
+- `terraform/monitoring.tf`: `trial_mail` alert policies (Scheduler attempt at ERROR, and `trial mail run incomplete`), only while the job exists; `main.tf` `local.trial_mail_job`. `terraform validate` clean; no apply.
+- Mailer (all templates): a FAILED send whose provider status is a 4xx other than 401, 403 and 429 is stored with error `rejected: ...`; `claimDelivery` answers `duplicate` for it, and `sentKeys` reports it. 401/403 (our key or domain) are stored `refused: ...` and stay retryable, as do 429 and 5xx. Constants in `email/key-digest.ts`.
+- `billing/trial-mail.ts`: each page asks `sentKeys`; keys sent, UNCERTAIN or finally rejected answer `duplicate` with no reads and no claim. An incomplete run logs `trial mail run incomplete` at error. Candidates stay oldest trial first (nearest the end; pinned by a test). Comment on why the trial start is not in the key.
+- Tests: `trial-mail.test.ts` (rejected final, 401/403/429/503 retry, UNCERTAIN, order, error log), `mailer.test.ts`.
+
+## 2026-12-12 — Monthly summary skips the people already mailed (MUT-866, epic MUT-466)
+- Why: days 2-7 of the run re-read every figure of someone mailed on day 1 and let the mailer answer `duplicate` (TD-314).
+- `email.sentKeys(keys)` on the send-log port (Prisma over the hashed keys, memory, store-guard operator): which keys are SENT or UNCERTAIN, in one read. `email/key-digest.ts` (`keyDigestOf`) is the one place the key is hashed (mailer and store).
+- `billing/monthly-summary-mail.ts`: each page asks `sentKeys` first; those people become rows with skip `already-sent`, counted in `skipped.alreadySent` (admin run result, OpenAPI regenerated). A FAILED key is read and sent again. MUT-1356's card-trial pass reuses `sentKeys`.
+- Tests: `monthly-summary-mail.test.ts` (not read on day 2, UNCERTAIN counts as sent, FAILED retried).
+
+## 2026-12-12 — Trial-mail run reads a page of people at once (MUT-861, epic MUT-466)
+- Why: the run read memberships, organizations, Malafat integrations and billing facts per candidate (TD-226); past a few hundred a day it hit its 200 s budget and reported `incomplete`.
+- Store ports: `memberships.listByUsers`, `organizations.getByIds`, `integrations.listByOrganizationsAndProvider` (Prisma, memory, store-guard `read`). `billing/coverage.ts` `memberProfilesForBillingMany`: one read of each, per page.
+- `billing/trial-mail.ts`: candidates in pages of 100 (`TRIAL_MAIL_PAGE_SIZE`), one `entitlementsFor` over the page's union of profiles, suppression check and send with concurrency 4 (`TRIAL_MAIL_SEND_CONCURRENCY`; the mailer still serializes per key). Rows keep the oldest-trial-first order. A failed page read falls back to reading each person alone, so one failure still costs only that person's mail.
+- Tests: `trial-mail.test.ts` gains 1000 candidates at 20 ms per read (profile reads bounded per page, run complete inside the budget); the failing-read test follows the batched read.
 
 ## 2026-12-12 — Server: issued-cheque additions (MUT-1623, epic MUT-1402, ADR-493)
 - Why: MUT-1424 (portal) and MUT-1624 (phone) need what MUT-1443 left out. Flag `CHEQUES`; API 1.397.0-mut1623, analytics contract 2.117.0.

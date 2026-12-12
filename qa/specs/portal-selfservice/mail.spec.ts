@@ -41,6 +41,9 @@ test('The Arabic signup mail is on brand, its pictures load from the portal, and
     expect(await header.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(320);
     await expect(page.getByRole('img', { name: 'أيقونة ظرف' })).toBeVisible();
     await expect(page.getByText(email)).toBeVisible();
+    // MUT-893: from «متابعة», sent as an RFC 2047 encoded word.
+    expect(mail.from).toBe('=?UTF-8?B?2YXYqtin2KjYudip?= <' + mail.from.split('<')[1]);
+    expect(Buffer.from(mail.from.match(/=\?UTF-8\?B\?(.+?)\?=/)![1]!, 'base64').toString('utf8')).toBe('متابعة');
   });
 
   await step('Its pictures come from the portal as PNGs cached for a year', async () => {

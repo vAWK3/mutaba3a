@@ -68231,6 +68231,8 @@ export interface components {
                 monthNotOver: number;
                 /** @description No profile had an entry dated in the month with something to show */
                 nothingToShow: number;
+                /** @description Already mailed this month (sent, or possibly sent); not read again */
+                alreadySent: number;
             };
             /** @description The time or send budget ran out, or the mail cap was met; the next run continues */
             incomplete: boolean;
@@ -68250,7 +68252,7 @@ export interface components {
             /** @enum {string} */
             action: "send" | "skip";
             /** @enum {string|null} */
-            skip: "opted-out" | "suppressed" | "nothing-covered" | "month-not-over" | "nothing-to-show" | null;
+            skip: "opted-out" | "suppressed" | "nothing-covered" | "month-not-over" | "nothing-to-show" | "already-sent" | null;
             /**
              * @description The mailer's answer, or failed; null on a skip or a dry run
              * @enum {string|null}

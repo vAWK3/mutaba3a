@@ -30798,12 +30798,16 @@ components:
             nothingToShow:
               type: integer
               description: No profile had an entry dated in the month with something to show
+            alreadySent:
+              type: integer
+              description: Already mailed this month (sent, or possibly sent); not read again
           required:
             - optedOut
             - suppressed
             - nothingCovered
             - monthNotOver
             - nothingToShow
+            - alreadySent
         incomplete:
           type: boolean
           description: The time or send budget ran out, or the mail cap was met; the next run continues
@@ -30861,6 +30865,7 @@ components:
             - nothing-covered
             - month-not-over
             - nothing-to-show
+            - already-sent
             - null
         outcome:
           type: string

@@ -98,3 +98,18 @@ resource "cloudflare_dns_record" "inbound_mail_dmarc" {
   proxied = false
   ttl     = 1
 }
+
+# MUT-892 (TD-209): DMARC aggregate reports for the apex are mailed to an address on this zone (the apex's mailboxes are
+# Microsoft 365's, and Email Routing may never touch it). A report address on another domain is only honoured when that
+# domain publishes this authorization: <reported domain>._report._dmarc.<report domain> TXT "v=DMARC1" (RFC 7489 §7.1).
+# Only when dmarc_report_address is on this zone. The routing rule dmarc@ -> info@mtb3a.com is an operator step
+# (docs/operations/before-release.md MUT-892): its destination must be verified first, and it must sit before the catch-all.
+resource "cloudflare_dns_record" "inbound_mail_dmarc_report_auth" {
+  count   = local.inbound_mail_on && var.dmarc_report_address != null && endswith(var.dmarc_report_address, "@${var.inbound_mail_domain}") ? 1 : 0
+  zone_id = cloudflare_zone.inbound_mail[0].id
+  name    = "${local.domain}._report._dmarc.${var.inbound_mail_domain}"
+  type    = "TXT"
+  content = "\"v=DMARC1\""
+  proxied = false
+  ttl     = 1
+}
