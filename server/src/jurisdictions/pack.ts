@@ -88,6 +88,11 @@ export interface JurisdictionPack {
    * Israel-shaped until MUT-742/743 generalise it (the neutral `clearance` plan feature).
    */
   readonly clearance?: { readonly kind: string } & Pick<typeof TaxAuthorityService, 'needsAllocation' | 'allocationInvoiceId' | 'approvalRequest' | 'allocator' | 'manualAllocator' | 'DEFAULT_MANUAL_ALLOCATION_URL' | 'statusOf'>;
+  /**
+   * MUT-1481 (L5, ADR-532): the most cash one document should take, per payer kind, in `currency`. A warning only, never a
+   * refusal. Absent where the country has no such law (no warning).
+   */
+  readonly cashLimits?: CashLimits;
   /** The file the authority takes on request (Israel: the uniform file, מבנה אחיד 1.31). Absent where there is none. */
   readonly statutoryFile?: {
     readonly mime: string;
@@ -143,3 +148,16 @@ export interface DatedTable {
 
 /** What `composeDocument` needs from a pack. */
 export type ComposePack = Pick<JurisdictionPack, 'currency' | 'documentTypes' | 'dealer' | 'vat'>;
+
+/** MUT-1481 (L5): a country's cash limits, in minor units of `currency`. */
+export interface CashLimits {
+  readonly currency: string;
+  /** The payer is a business. */
+  readonly businessMinor: bigint;
+  /** The payer is a private person, or a walk-in with no customer. */
+  readonly privatePersonMinor: bigint;
+  /** The law the figures come from. */
+  readonly source: string;
+  /** False until Basel or the accountant confirms the figures against the official source. */
+  readonly verified: boolean;
+}

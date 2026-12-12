@@ -34,6 +34,8 @@ export interface CreateLocalAppOptions {
   businessDetails?: boolean;
   /** MUT-1443 (ADR-493): cheques signed out (no reader; typed details only). Absent = off, as the server's CHEQUES. */
   cheques?: boolean;
+  /** MUT-1481 (ADR-532): several payment lines on one receipt signed out. Absent = off, as the server's PAYMENT_LINES. */
+  paymentLines?: boolean;
 }
 
 /**
@@ -86,8 +88,8 @@ export function consoleLogger(): Logger {
  * `ATTACHMENTS_NOT_CONFIGURED` / 503 `FX_RATES_UNAVAILABLE`).
  */
 export function createLocalApp(options: CreateLocalAppOptions): LocalApp {
-  const { store, now, attachments = null, fxRates = null, rateLimitPerMinute = LOCAL_RATE_LIMIT_PER_MINUTE, businessDetails = false, cheques = false } = options;
-  const { app } = createApiShell({ now, logger: consoleLogger(), businessDetails, cheques });
+  const { store, now, attachments = null, fxRates = null, rateLimitPerMinute = LOCAL_RATE_LIMIT_PER_MINUTE, businessDetails = false, cheques = false, paymentLines = false } = options;
+  const { app } = createApiShell({ now, logger: consoleLogger(), businessDetails, cheques, paymentLines });
 
   const scopedStore = requestScopedStore(store);
   const rateLimiter = rateLimitPerMinute === Infinity ? UNLIMITED : new SlidingWindowRateLimiter(rateLimitPerMinute);

@@ -771,6 +771,12 @@ variable "supplier_credits" {
   default     = false
 }
 
+variable "payment_lines" {
+  description = "MUT-1481 (epic MUT-1401, ADR-532): sets PAYMENT_LINES=true: a receipt or invoice-receipt paid in several lines (payments[] on the issue request, a cheque bundle's receipt with CHEQUES, `payment_lines` in /v1/me features). Needs the mut1481 migrations (payment lines table + backfill). false (default) = one line only (422 PAYMENT_LINES_OFF). Turn on after QA with the portal and phone tickets (MUT-1415, MUT-1480)."
+  type        = bool
+  default     = false
+}
+
 variable "document_look_v2" {
   description = "MUT-1614 (epic MUT-1611): sets DOCUMENT_LOOK_V2=true: issued-document PDFs print in the second look (direction B, colour band: the document's accent, the signature area with signature and stamp images, the footer band). Read at render time, so every copy, already-issued documents included, re-prints in the look that is on. false (default) = the first look (black or blue ink). Turn on after QA of MUT-1614/1615/1616."
   type        = bool

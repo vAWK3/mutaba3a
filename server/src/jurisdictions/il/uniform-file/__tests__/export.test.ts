@@ -36,6 +36,8 @@ function doc(docType: IssuedDocType, number: number, over: Partial<Omit<UniformF
     customer: over.customer ?? { name: 'שירותי ענן בע"מ', taxId: '514713288', address: 'הרצל 5' },
     originalId: over.originalId ?? null,
     paymentDetails: over.paymentDetails ?? (docType === 'TAX_INVOICE_RECEIPT' || docType === 'RECEIPT' ? { method: 'BANK', reference: null, receivedOn: '2026-03-10' } : null),
+    paymentLines: over.paymentLines ?? [],
+    paymentId: null,
     lines: composed.lines.map((l) => ({
       index: l.index,
       description: l.description,

@@ -56,6 +56,8 @@ export interface ApiShellDependencies {
   cheques?: boolean;
   /** MUT-1800 (SUPPLIER_CREDITS, ADR-529): supplier credits; off, the routes answer 404 and the detail fields are absent. Absent = off. */
   supplierCredits?: boolean;
+  /** MUT-1481 (PAYMENT_LINES, ADR-532): several payment lines on one issued document; off, more than one is 422 PAYMENT_LINES_OFF. Absent = off. */
+  paymentLines?: boolean;
   /** MUT-1615 (DOCUMENT_LOOK_V2): whether /v1/me names `document_look` in features and the letterhead preview answers. Absent = off. */
   documentLook?: boolean;
   /** MUT-1711 (ACCOUNTANT_THREADS, ADR-508): /v1/me names `accountant_threads` and carries `accountantUnread`. Absent = off. */
@@ -149,6 +151,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('businessDetails', deps.businessDetails ?? false);
     c.set('cheques', deps.cheques ?? false);
     c.set('supplierCredits', deps.supplierCredits ?? false);
+    c.set('paymentLines', deps.paymentLines ?? false);
     c.set('documentLook', deps.documentLook ?? false);
     c.set('accountantThreads', deps.accountantThreads ?? false);
     c.set('accountantPlan', deps.accountantPlan ?? ACCOUNTANT_PLAN_OFF);

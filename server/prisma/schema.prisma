@@ -157,6 +157,8 @@ enum PaymentMethod {
   CARD
   /// MUT-1448 (ADR-480): a cheque; its details (number, bank, branch, maturity) arrive with MUT-1443.
   CHEQUE
+  /// MUT-1481 (ADR-532): any other way (e.g. Bit); an issued document's payment line names it in `reference`. D120 1306 = 9.
+  OTHER
 }
 
 enum PaymentStatus {
@@ -3719,6 +3721,42 @@ model IssuedDocumentLine {
   @@id([documentId, index])
   @@index([organizationId])
   @@map("issued_document_lines")
+}
+
+/// MUT-1481 (ADR-532): how a receipt (400) or invoice-receipt (320) was paid, one row per line, each its own Payment
+/// (`paymentId`). The lines add up to the document's gross; VAT stays on the document. INSERT-only (the issuing trigger,
+/// as issued_document_lines), kept 7 years with its document (MUT-644). No foreign keys, like the document itself. The
+/// cheque columns are the cheque as printed (the cheques row may change later; the document never does). Change on cash
+/// is `tenderedMinor` − `amountMinor`: printed, never money in. `paymentDetails` on the document mirrors line 0.
+model IssuedDocumentPaymentLine {
+  documentId       String        @db.Uuid
+  index            Int
+  organizationId   String        @db.Uuid
+  method           PaymentMethod
+  amountMinor      BigInt
+  /// YYYY-MM-DD
+  receivedOn       String        @db.VarChar(10)
+  /// OTHER requires it (e.g. "Bit").
+  reference        String?       @db.VarChar(100)
+  /// The Payment the line created or took over.
+  paymentId        String?       @db.Uuid
+  /// The MUT-1443 cheques row of a CHEQUE line.
+  chequeId         String?       @db.Uuid
+  chequeNumber     String?       @db.VarChar(12)
+  chequeBankCode   String?       @db.VarChar(3)
+  chequeBranch     String?       @db.VarChar(5)
+  chequeAccount    String?       @db.VarChar(20)
+  /// YYYY-MM-DD, the date on the cheque.
+  chequeMaturityOn String?       @db.VarChar(10)
+  /// MUT-1273: a card's last 4 digits only, never the full number; and its issuer.
+  cardLast4        String?       @db.VarChar(4)
+  cardIssuer       String?       @db.VarChar(20)
+  /// CASH only: what was handed over (≥ amountMinor).
+  tenderedMinor    BigInt?
+
+  @@id([documentId, index])
+  @@index([organizationId, paymentId])
+  @@map("issued_document_payment_lines")
 }
 
 /// One row per copy produced (download, email, share): copy 0 reads "מקור", every later one "העתק".

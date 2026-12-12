@@ -1201,6 +1201,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1481 (ADR-532): several payment lines on one receipt; off = one line only (422 PAYMENT_LINES_OFF).
+        dynamic "env" {
+          for_each = var.payment_lines ? { PAYMENT_LINES = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1614 (epic MUT-1611): issued-document PDFs in the second look; off = the first look.
         dynamic "env" {
           for_each = var.document_look_v2 ? { DOCUMENT_LOOK_V2 = "true" } : {}

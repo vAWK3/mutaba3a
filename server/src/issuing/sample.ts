@@ -95,6 +95,8 @@ export function sampleDocument(input: SampleInput): IssuedDocumentRecord {
     notes: w.notes,
     originalId: null,
     paymentDetails: receipt ? { method: 'BANK', reference: null, receivedOn: today } : null,
+    // MUT-1481: read from paymentDetails (linesOfDocument).
+    paymentLines: [],
     allocationNumber: null,
     allocationSource: null,
     receivableId: null,

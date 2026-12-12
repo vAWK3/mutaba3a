@@ -665,7 +665,15 @@
       "description": "MUT-1695 (contract 2.99.0, epic MUT-1101): a document was issued and the server accepted it. Once per document. Never the number, the client, an amount or a date.",
       "properties": {
         "doc_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt", "receipt", "credit_note", "payment_request"], "description": "The document's type." },
-        "allocation": { "type": "enum", "values": ["api", "manual", "none"], "description": "Where its allocation number came from: api = MTB3A requested it, manual = the business entered it, none = the document took none." }
+        "allocation": { "type": "enum", "values": ["api", "manual", "none"], "description": "Where its allocation number came from: api = MTB3A requested it, manual = the business entered it, none = the document took none." },
+        "payment_lines": { "type": "enum", "values": ["1", "2-3", "4+"], "description": "MUT-1481 (contract 2.126.0): an invoice-receipt or receipt: how many payment lines it was paid in, as a bucket. Absent on other types." },
+        "paid_cash": { "type": "boolean", "description": "MUT-1481 (contract 2.126.0): an invoice-receipt or receipt: a line was paid in cash. Absent on other types. (The plan's `methods` list, as one boolean per method: the contract has no list type.)" },
+        "paid_bank": { "type": "boolean", "description": "MUT-1481 (contract 2.126.0): a line was a bank transfer. Absent on other types." },
+        "paid_card": { "type": "boolean", "description": "MUT-1481 (contract 2.126.0): a line was paid by card. Absent on other types." },
+        "paid_cheque": { "type": "boolean", "description": "MUT-1481 (contract 2.126.0): a line was a cheque. Absent on other types." },
+        "paid_other": { "type": "boolean", "description": "MUT-1481 (contract 2.126.0): a line was another way (e.g. Bit). Absent on other types." },
+        "cash_change": { "type": "boolean", "description": "MUT-1481 (contract 2.126.0): a cash line carried what was tendered and change was given. Absent on other types." },
+        "cash_limit_warned": { "type": "boolean", "description": "MUT-1481 (contract 2.126.0): the issue answered the CASH_OVER_LIMIT warning (it went through). Absent on other types." }
       }
     },
     "document_issue_refused": {

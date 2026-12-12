@@ -12,6 +12,20 @@ import { defaultVatPeriodKind, latestEndedVatPeriod, vatFilingDueDate, vatPeriod
 /** The seven years the Tax Authority's rules keep a document (ADR-277, amended 2026-11-25). */
 const IL_RETENTION_YEARS = 7;
 
+/**
+ * MUT-1481 (L5): the Law for Reducing the Use of Cash (חוק לצמצום השימוש במזומן, התשע״ח–2018, §2, as amended in 2022): a
+ * business may not take more than 6,000 ₪ in cash in one transaction, whoever pays. [verify on official source]: the
+ * figures and the per-payer split stay unconfirmed (and the "10% of the price" rule unmodelled) until Basel or the pilot
+ * accountant confirms them (question ב12). A warning only.
+ */
+const IL_CASH_LIMITS = {
+  currency: 'ILS',
+  businessMinor: 600_000n,
+  privatePersonMinor: 600_000n,
+  source: 'חוק לצמצום השימוש במזומן, התשע״ח–2018, §2 (as amended 2022) [verify on official source]',
+  verified: false,
+} as const;
+
 /** MUT-741 (ADR-287): the Israel pack, the only one. Version 1.0.0 is the rules as they were when they moved out of the core. */
 export const IL_PACK: JurisdictionPack = {
   country: 'IL',
@@ -34,6 +48,7 @@ export const IL_PACK: JurisdictionPack = {
     { name: 'expense.allocationThreshold', starts: ALLOCATION_THRESHOLDS.map((step) => step.from) },
   ],
   expense: { allocationNumberRequired, aboveAllocationThreshold, normalizeAllocationNumber },
+  cashLimits: IL_CASH_LIMITS,
   clearance: { kind: 'IL_ALLOCATION', needsAllocation, allocationInvoiceId, approvalRequest, allocator, manualAllocator, DEFAULT_MANUAL_ALLOCATION_URL, statusOf },
   statutoryFile: IL_STATUTORY_FILE,
 };
