@@ -760,6 +760,12 @@ variable "review_inbox" {
   default     = false
 }
 
+variable "tax_details_required" {
+  description = "MUT-1853 (epic MUT-1401, ADR-541): sets TAX_DETAILS_REQUIRED=true: `tax_details_required` in /v1/me features; a business customer is created (or switched to Business) only with its number and gets a tax invoice, invoice-receipt or credit note only with it; a business profile issues only once its tax identity is complete (409 ISSUING_SETUP_INCOMPLETE with TAX_IDENTITY); bookkeepers may remind the owners. Needs the mut1853 migration. false (default) = none of it. Turn on only after MUT-1855..1858 are merged and the phone build with MUT-1857/1858 is live (docs/operations/before-release.md)."
+  type        = bool
+  default     = false
+}
+
 variable "business_details" {
   description = "MUT-1606 (plan mut-1580-1578, ADR-488): sets BUSINESS_DETAILS=true: `business_details` in /v1/me features; profiles take and return customersPayByTransfer (and a new one its printed transferAccount); bank accounts take and return their transfer details and the print mark. Needs the mut1606 migration. false (default) = those fields are refused (422 FEATURE_OFF) and absent. Turn on with the portal and phone tickets (MUT-1578, MUT-1580, MUT-1608, MUT-1609)."
   type        = bool

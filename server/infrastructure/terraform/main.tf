@@ -1193,6 +1193,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1853 (ADR-541): tax details required; off = nothing changes. On only after the phone build with MUT-1857/1858 is live.
+        dynamic "env" {
+          for_each = var.tax_details_required ? { TAX_DETAILS_REQUIRED = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1443 (ADR-493): cheques; off = their routes answer 404 and the cheque field is refused.
         dynamic "env" {
           for_each = var.cheques ? { CHEQUES = "true" } : {}

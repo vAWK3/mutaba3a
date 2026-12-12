@@ -50,7 +50,8 @@ import { rulesFor } from '../issuing/rules.js';
 import { issuerPackOf } from '../issuing/issuer-pack.js';
 import { ISSUING_CORE_VERSION } from '../issuing/version.js';
 import { decodeSortedCursor, encodeSortedCursor } from '../pagination.js';
-import { canIssueOn, isMalafatFirm, notOwner, ownsProfile, profileOwnerOf, profileTypeOf } from '../personal-profile.js';
+import { canIssueOn, isBusinessProfile, isMalafatFirm, notOwner, ownsProfile, profileOwnerOf, profileTypeOf } from '../personal-profile.js';
+import { customerTaxIdRequiredToIssue, domesticCustomer, taxIdentityGaps, type TaxIdentityField } from '../tax-identity/required.js';
 import type { AllocationOutcome, CreditPaidPart, CustomerRecord, IssueDocumentInput, IssuedDocumentFilter, IssuedDocumentRecord, IssuedPaymentLineInput, PaymentRecord, IssuerDetailsInput, IssuerDetailsRecord, IssuingSetupRecord, JsonObject, LedgerStore, MembershipRole, Organization, BrandPackRecord } from '../repositories/ports.js';
 import {
   CancelPaymentRequestSchema,
@@ -111,7 +112,19 @@ const versionStamp = (pack: JurisdictionPack): JsonObject => ({ coreVersion: ISS
 
 /** MUT-642: the customer printed on a document (name, VAT/company number, address), frozen on it at issue. */
 const customerSnapshot = (customer: CustomerRecord | null): JsonObject =>
-  customer ? { name: customer.name, ...(customer.taxId ? { taxId: customer.taxId } : {}), ...(customer.address ? { address: customer.address } : {}), ...(customer.contactName ? { contactName: customer.contactName } : {}) } : {};
+  customer
+    ? {
+        name: customer.name,
+        ...(customer.taxId ? { taxId: customer.taxId } : {}),
+        // MUT-1853 (Q5): a business abroad's number keeps its country (printed before it; never in the uniform file).
+        ...(customer.taxId && customer.taxIdCountry ? { taxIdCountry: customer.taxIdCountry } : {}),
+        ...(customer.address ? { address: customer.address } : {}),
+        ...(customer.contactName ? { contactName: customer.contactName } : {}),
+      }
+    : {};
+
+/** MUT-1853 (Q5): the number the Tax Authority hears for this customer: only a home one. */
+const allocationTaxIdOf = (customer: CustomerRecord | null, homeCountry: string): string | null => (customer && domesticCustomer(customer, homeCountry) ? customer.taxId : null);
 
 /**
  * The business details printed on a document, frozen on it at issue (MUT-646: with the logo it prints, by id). MUT-1633
@@ -287,10 +300,21 @@ export const logoTypeOf = (bytes: Uint8Array): 'image/png' | 'image/jpeg' | null
   return null;
 };
 
-/** MUT-646 (S1-a): what still blocks issuing. The logo and the defaults are optional; the Tax Authority waits for MUT-571. */
-export function setupMissing(issuer: IssuerDetailsRecord | null, setup: IssuingSetupRecord | null): ('DETAILS' | 'NUMBERING')[] {
-  return [...(issuer && detailsGaps(issuer).length === 0 ? [] : ['DETAILS' as const]), ...(setup?.numberingAnsweredAt ? [] : ['NUMBERING' as const])];
+export type SetupMissing = 'DETAILS' | 'NUMBERING' | 'TAX_IDENTITY';
+
+/**
+ * MUT-646 (S1-a): what still blocks issuing. The logo and the defaults are optional; the Tax Authority waits for MUT-571.
+ * MUT-1853 (ADR-541): `taxIdentityGaps` (read only while TAX_DETAILS_REQUIRED is on) adds TAX_IDENTITY.
+ */
+export function setupMissing(issuer: IssuerDetailsRecord | null, setup: IssuingSetupRecord | null, taxIdentityGaps: readonly TaxIdentityField[] = []): SetupMissing[] {
+  return [...(issuer && detailsGaps(issuer).length === 0 ? [] : ['DETAILS' as const]), ...(setup?.numberingAnsweredAt ? [] : ['NUMBERING' as const]), ...(taxIdentityGaps.length > 0 ? ['TAX_IDENTITY' as const] : [])];
 }
+
+/** MUT-1853: a managed firm's missing items as the 409's and the setup's `missing`. */
+const missingOfItems = (items: readonly MissingItem[]): SetupMissing[] => [...new Set(items.map((i) => (i.item === 'numbering' ? 'NUMBERING' : i.item === 'taxIdentity' ? 'TAX_IDENTITY' : 'DETAILS') as SetupMissing))];
+
+/** MUT-1853: `taxIdentityFields` rides on the setup refusal and the setup read only when something is missing there. */
+const taxIdentityFieldsOf = (gaps: readonly TaxIdentityField[]) => (gaps.length > 0 ? { taxIdentityFields: [...gaps] } : {});
 
 /** MUT-1617: what a saved issuer row still lacks to print on a document: an address, a city, a phone or an email. */
 export type DetailsGap = 'address' | 'city' | 'phone|email';
@@ -509,19 +533,20 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const now = c.get('now')();
       // MUT-646 (S1-a): nothing is issued until the business details and the numbering answer are in.
       const [stored, setup] = await Promise.all([store.issuing.getIssuer(organization.id), store.issuing.getSetup(organization.id)]);
+      // MUT-1853 (ADR-541): a business profile issues once its tax identity is complete (TAX_DETAILS_REQUIRED on).
+      const identityGaps = await taxIdentityGapsOf(c, organization, stored);
       // MUT-1740 (ADR-513 d5): a managed firm prints Malafat's brand pack, in the document's language, over its details.
       const managed = managedByOf(organization, c.get('malafatFirmIssuing'));
       const brandPack = managed ? await store.brandPacks.get(organization.id) : null;
       if (managed) {
-        const items = missingItems(stored, setup, brandPack, body.language).filter((i) => i.required);
+        const items = missingItems(stored, setup, brandPack, body.language, identityGaps).filter((i) => i.required);
         if (items.length > 0) {
-          const missing = [...new Set(items.map((i) => (i.item === 'numbering' ? 'NUMBERING' : 'DETAILS')))];
-          throw new ApiError('CONFLICT', 'Finish the invoicing setup before issuing', { reason: 'ISSUING_SETUP_INCOMPLETE', missing, fields: [], missingItems: await fixLinksFor(c, items, brandPack) });
+          throw new ApiError('CONFLICT', 'Finish the invoicing setup before issuing', { reason: 'ISSUING_SETUP_INCOMPLETE', missing: missingOfItems(items), fields: [], ...taxIdentityFieldsOf(identityGaps), missingItems: await fixLinksFor(c, items, brandPack) });
         }
       }
       const current = managed && stored ? brandedIssuer(stored, brandPack, body.language) : stored;
-      const missing = managed ? [] : setupMissing(current, setup);
-      if (missing.length > 0) throw new ApiError('CONFLICT', 'Finish the invoicing setup before issuing', { reason: 'ISSUING_SETUP_INCOMPLETE', missing, fields: detailsGaps(current) });
+      const missing = managed ? [] : setupMissing(current, setup, identityGaps);
+      if (missing.length > 0) throw new ApiError('CONFLICT', 'Finish the invoicing setup before issuing', { reason: 'ISSUING_SETUP_INCOMPLETE', missing, fields: detailsGaps(current), ...taxIdentityFieldsOf(identityGaps) });
       // MUT-740 (ADR-287 D4): a country whose rules aren't live issues nothing.
       assertLive(c.get('invoicingJurisdictions'), current!.country);
       // MUT-85 (ADR-372): only a Received is paid in shares.
@@ -536,6 +561,10 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const { documentDate, composed } = composeFrom(body, issuer, todayFor(organization, now), await creditedInvoice(organization.id, body));
       const customer = body.customerId ? await store.customers.getById(organization.id, body.customerId) : null;
       if (body.customerId && !customer) throw new ApiError('NOT_FOUND', 'No such customer', { field: 'customerId' });
+      // MUT-1853 (ADR-541): a tax document to a business at home needs its number; refused before numbering, so no number is used.
+      if (c.get('taxDetailsRequired') && customerTaxIdRequiredToIssue(customer, body.docType, packFor(issuer.country))) {
+        throw new ApiError('CONFLICT', 'Add the customer’s VAT file or company number before issuing this document', { reason: 'CUSTOMER_TAX_ID_REQUIRED', customerId: customer!.id });
+      }
       // I1-a: a document for a captured Received prints how that money came in.
       const fromPayment = body.fromEntry?.kind === 'received' ? await store.payments.getById(organization.id, body.fromEntry.id) : null;
       if (body.fromEntry?.kind === 'received' && !fromPayment) throw new ApiError('NOT_FOUND', 'No such entry', { field: 'fromEntry' });
@@ -579,7 +608,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       // MUT-572 (ADR-264): a 305/320 at or over the threshold, to a customer with a VAT number, carries an allocation number.
       const pack = packFor(issuer.country);
       const clearance = pack.clearance;
-      const needs = clearance?.needsAllocation({ docType: body.docType, currency: body.currency, documentDate, composed, customerTaxId: customer?.taxId ?? null }) ?? false;
+      const allocationTaxId = allocationTaxIdOf(customer, issuer.country);
+      const needs = clearance?.needsAllocation({ docType: body.docType, currency: body.currency, documentDate, composed, customerTaxId: allocationTaxId }) ?? false;
       if (body.manualAllocation && !needs) {
         throw new ApiError('VALIDATION_FAILED', 'This document needs no allocation number', { field: 'manualAllocation', reason: 'ALLOCATION_NOT_NEEDED' });
       }
@@ -604,7 +634,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           const docType = body.docType as 'TAX_INVOICE' | 'TAX_INVOICE_RECEIPT';
           const invoiceId = clearance!.allocationInvoiceId(organization.id, input.requestKey);
           input.allocate = clearance!.allocator(ta, organization.id, now, (number) =>
-            clearance!.approvalRequest({ invoiceId, docType, number, vatNumber: issuer.vatId, customerTaxId: customer!.taxId!, customerName: customer!.name, documentDate, issuedOn: todayFor(organization, now), composed, accountingSoftwareNumber: ta.accountingSoftwareNumber, userName: user.displayName?.trim() || user.email }),
+            clearance!.approvalRequest({ invoiceId, docType, number, vatNumber: issuer.vatId, customerTaxId: allocationTaxId!, customerName: customer!.name, documentDate, issuedOn: todayFor(organization, now), composed, accountingSoftwareNumber: ta.accountingSoftwareNumber, userName: user.displayName?.trim() || user.email }),
           );
         }
       }
@@ -736,6 +766,19 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     return store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action, entityType, entityId, ...(merged ? { metadata: merged } : {}), requestId: c.get('requestId') });
   }
 
+  /**
+   * MUT-1853 (ADR-541): a business profile's tax identity against its pack's `requiredForIssuing`, read only while
+   * TAX_DETAILS_REQUIRED is on (`on` false: nothing is read and nothing is added to any answer). A personal profile has none.
+   */
+  async function taxIdentityOf(c: Context<AppEnv>, organization: Organization, issuer: IssuerDetailsRecord | null): Promise<{ on: boolean; gaps: TaxIdentityField[]; ownerRemindedAt: Date | null }> {
+    if (!c.get('taxDetailsRequired') || !isBusinessProfile(organization)) return { on: false, gaps: [], ownerRemindedAt: null };
+    const facts = await store.taxIdentities.issuingFactsOf(organization.id);
+    const pack = issuer ? packFor(issuer.country) : defaultPack();
+    return { on: true, gaps: taxIdentityGaps(facts, pack.taxIdentity.requiredForIssuing), ownerRemindedAt: facts?.ownerRemindedAt ?? null };
+  }
+
+  const taxIdentityGapsOf = async (c: Context<AppEnv>, organization: Organization, issuer: IssuerDetailsRecord | null) => (await taxIdentityOf(c, organization, issuer)).gaps;
+
   async function mustIssuer(organizationId: string): Promise<IssuerDetailsRecord> {
     const issuer = await store.issuing.getIssuer(organizationId);
     if (!issuer) throw new ApiError('VALIDATION_FAILED', 'Add the business details printed on documents first', { reason: 'ISSUER_DETAILS_REQUIRED' });
@@ -854,7 +897,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
   /** MUT-711: the review step's allocation panel, or null when the document needs no number. */
   async function allocationPreview(pack: JurisdictionPack, organization: Organization, body: IssueBody, documentDate: string, composed: ComposedDocument, customer: CustomerRecord | null, now: Date) {
     const clearance = pack.clearance;
-    if (!clearance || !customer?.taxId || !clearance.needsAllocation({ docType: body.docType, currency: body.currency, documentDate, composed, customerTaxId: customer.taxId })) return null;
+    const customerTaxId = allocationTaxIdOf(customer, pack.country);
+    if (!clearance || !customerTaxId || !clearance.needsAllocation({ docType: body.docType, currency: body.currency, documentDate, composed, customerTaxId })) return null;
     const organizationId = organization.id;
     const [{ mode, automaticOn }, counters] = await Promise.all([allocationMode(clearance, organization, now), store.issuing.counters(organizationId)]);
     return {
@@ -863,7 +907,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       nextNumber: counters.find((k) => k.docType === body.docType)?.next ?? 1,
       documentDate,
       net: serializeComposedTotals({ ...composed, currency: body.currency }).net,
-      customerTaxId: customer.taxId,
+      customerTaxId,
       requestUrl: tax.manualAllocationUrl ?? clearance.DEFAULT_MANUAL_ALLOCATION_URL,
       // MUT-1642: no Tax Authority connection on this server (the pilot): nobody can connect yet.
       automaticAvailable: !!tax.deps,
@@ -1158,30 +1202,34 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       }
       await store.issuing.markSetup(organization.id, 'numberingAnsweredAt', c.get('now')());
       await audit(c, 'issuing.numbering_answered', 'issuer_details', organization.id, { alreadyIssuing, ...(entries.length ? { starts: Object.fromEntries(entries) } : {}) });
-      return c.json(await setupOf(organization, c.get('invoicingJurisdictions')), 200);
+      return c.json(await setupOf(c, organization, c.get('invoicingJurisdictions')), 200);
     },
   );
 
-  async function setupOf(organization: Organization, live: readonly string[], brand: { pack: BrandPackRecord | null; language: string } | null = null) {
+  async function setupOf(c: Context<AppEnv>, organization: Organization, live: readonly string[], brand: { pack: BrandPackRecord | null; language: string } | null = null) {
     const organizationId = organization.id;
     const now = new Date();
     const [issuer, setup, connection, counters] = await Promise.all([store.issuing.getIssuer(organizationId), store.issuing.getSetup(organizationId), tax.deps ? store.issuing.getTaxConnection(organizationId) : null, store.issuing.counters(organizationId)]);
+    // MUT-1853 (ADR-541): what the tax identity lacks, and when a bookkeeper last reminded the owners (flag on only).
+    const identity = await taxIdentityOf(c, organization, issuer);
     // MUT-571: the Tax Authority step is done while the connection is good; until then (or without one here) it waits.
     // MUT-736: a connection kept on a plan without it (Starter, `suspended`) is not done either.
     const clearance = (issuer ? packFor(issuer.country) : defaultPack()).clearance;
     const connected = !!tax.deps && !!clearance && clearance.statusOf(connection, tax.deps.client.environment, now).state === 'connected' && (await taxPlanOf(organization, now)).allowed;
     const done = (ok: boolean) => (ok ? ('done' as const) : ('todo' as const));
     // MUT-1740: a managed firm's details are complete when the brand pack and Malafat's invoicing items are in.
-    const items = brand ? missingItems(issuer, setup, brand.pack, brand.language) : null;
+    const items = brand ? missingItems(issuer, setup, brand.pack, brand.language, identity.gaps) : null;
     const required = items?.filter((i) => i.required) ?? null;
-    const missing = required ? [...new Set(required.map((i) => (i.item === 'numbering' ? ('NUMBERING' as const) : ('DETAILS' as const))))] : setupMissing(issuer, setup);
-    const detailsDone = required ? !required.some((i) => i.item !== 'numbering') : !!issuer && detailsGaps(issuer).length === 0;
+    const missing = required ? missingOfItems(required) : setupMissing(issuer, setup, identity.gaps);
+    const detailsDone = required ? !required.some((i) => i.item !== 'numbering' && i.item !== 'taxIdentity') : !!issuer && detailsGaps(issuer).length === 0;
     return {
       ...(items ? { missingItems: items } : {}),
       steps: { details: done(detailsDone), logo: done(!!setup?.logoId), defaults: done(!!setup?.defaultsSavedAt), numbering: done(!!setup?.numberingAnsweredAt), taxAuthority: connected ? ('done' as const) : ('later' as const) },
       canIssue: missing.length === 0,
       missing,
       fields: required ? [] : detailsGaps(issuer),
+      ...taxIdentityFieldsOf(identity.gaps),
+      ...(identity.on ? { ownerRemindedAt: identity.ownerRemindedAt?.toISOString() ?? null } : {}),
       introSeen: !!setup?.introSeenAt,
       hasLogo: !!setup?.logoId,
       hasSignature: !!setup?.signatureId,
@@ -1248,11 +1296,11 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     async (c) => {
       const organization = await issuingProfile(c, 'read');
       const managed = managedByOf(organization, c.get('malafatFirmIssuing'));
-      if (!managed) return c.json(await setupOf(organization, c.get('invoicingJurisdictions')), 200);
+      if (!managed) return c.json(await setupOf(c, organization, c.get('invoicingJurisdictions')), 200);
       // MUT-1740: what is missing, in the language asked (else the default), each with its Malafat link for a Partner.
       const [pack, issuer] = await Promise.all([store.brandPacks.get(organization.id), store.issuing.getIssuer(organization.id)]);
       const query = c.req.valid('query');
-      const setup = await setupOf(organization, c.get('invoicingJurisdictions'), { pack, language: query.language ?? issuer?.defaultLanguage ?? 'he' });
+      const setup = await setupOf(c, organization, c.get('invoicingJurisdictions'), { pack, language: query.language ?? issuer?.defaultLanguage ?? 'he' });
       return c.json({ ...setup, missingItems: await fixLinksFor(c, setup.missingItems ?? [], pack, query.returnTo ?? null), managedBy: managed }, 200);
     },
   );
@@ -1292,7 +1340,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     async (c) => {
       const organization = await issuingProfile(c, 'setup');
       await store.issuing.markSetup(organization.id, 'introSeenAt', c.get('now')());
-      return c.json(await setupOf(organization, c.get('invoicingJurisdictions')), 200);
+      return c.json(await setupOf(c, organization, c.get('invoicingJurisdictions')), 200);
     },
   );
 
@@ -1390,7 +1438,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       tags: ['Issuing'],
       summary: 'Issue a tax invoice, invoice-receipt, receipt or credit note',
       description:
-        'Irreversible: the document takes the next number of its type and is never changed or removed (a credit note corrects a tax invoice). It posts its money: a tax invoice an Owed, an invoice-receipt an Owed paid in full, a receipt a Received (paying appliesToDocumentId when given), a credit note a credit on its tax invoice up to what is still owed (422 ORIGINAL_PAID beyond). The date may not be in the future nor before the last document of its type (422 DATE_BEFORE_LAST_DOCUMENT). Sending the same Idempotency-Key again returns the same document. MUT-646: 409 ISSUING_SETUP_INCOMPLETE (`details.missing`, and `details.fields` for what the details still lack: address, city, phone|email) until the business details and the numbering answer are in. Owner or bookkeeper.',
+        'Irreversible: the document takes the next number of its type and is never changed or removed (a credit note corrects a tax invoice). It posts its money: a tax invoice an Owed, an invoice-receipt an Owed paid in full, a receipt a Received (paying appliesToDocumentId when given), a credit note a credit on its tax invoice up to what is still owed (422 ORIGINAL_PAID beyond). The date may not be in the future nor before the last document of its type (422 DATE_BEFORE_LAST_DOCUMENT). Sending the same Idempotency-Key again returns the same document. MUT-646: 409 ISSUING_SETUP_INCOMPLETE (`details.missing`, and `details.fields` for what the details still lack: address, city, phone|email) until the business details and the numbering answer are in. MUT-1853 (ADR-541, since 1.417.0-mut1853, with `tax_details_required`): `missing` may hold TAX_IDENTITY with `details.taxIdentityFields`; and a tax invoice, invoice-receipt or credit note to a BUSINESS customer at home without its number is 409 CONFLICT `details.reason` CUSTOMER_TAX_ID_REQUIRED with `details.customerId` (no number is used; receipts and payment requests are never refused for it). Owner or bookkeeper.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('issuing:write'), requireTwoFactor(store), idempotent(store, 'issued_document.issue')] as const,
       request: { headers: IdempotencyHeaderSchema, body: jsonBody(IssueDocumentRequestSchema) },

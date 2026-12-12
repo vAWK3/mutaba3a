@@ -4134,6 +4134,7 @@ export class PrismaLedgerStore implements LedgerStore {
       if (patch.documentsPreference !== undefined) data.documentsPreference = patch.documentsPreference;
       if (patch.kind !== undefined) data.kind = patch.kind;
       if (patch.contactName !== undefined) data.contactName = patch.contactName;
+      if (patch.taxIdCountry !== undefined) data.taxIdCountry = patch.taxIdCountry;
       const { count } = await this.prisma.customer.updateMany({ where: { id, organizationId, version: expectedVersion }, data });
       const record = await this.prisma.customer.findFirst({ where: { id, organizationId } });
       if (!record) return { kind: 'not_found' };

@@ -49,7 +49,7 @@ export function changedByAccountantOf(record: Pick<TaxIdentityRecord, 'fieldChan
 }
 
 export function serializeTaxIdentity(record: TaxIdentityRecord | null, options: { door: 'owner' | 'accountant'; warnings?: TaxIdentityWarning[] }) {
-  const r = record ?? { ...EMPTY_TAX_IDENTITY, idNumberLast4: null, fieldChanges: {} as FieldChanges, answeredAt: null, laterAt: null, ownerSeenAt: null, version: 0 };
+  const r = record ?? { ...EMPTY_TAX_IDENTITY, idNumberLast4: null, fieldChanges: {} as FieldChanges, answeredAt: null, laterAt: null, ownerSeenAt: null, ownerRemindedAt: null, version: 0 };
   return {
     legalName: r.legalName,
     tradeName: r.tradeName,

@@ -3669,6 +3669,8 @@ export const CustomerSchema = z
     kind: CustomerKindSchema,
     /** MUT-1621: a business's contact person, printed "Attn" on issued documents; null for a person. */
     contactName: z.string().nullable(),
+    /** MUT-1853 (ADR-541, Q5): the country of `taxId` for a business abroad (ISO 3166-1 alpha-2); null = home (Israel). Additive since 1.417.0-mut1853. */
+    taxIdCountry: z.string().nullable().openapi({ description: 'MUT-1853 (Q5): the country of `taxId` for a business abroad (ISO 3166-1 alpha-2, never IL); null = home (Israel). Additive since 1.417.0-mut1853.' }),
     status: EntityStatusSchema,
     archivedAt: z.string().datetime().nullable(),
     externalReference: ExternalReferenceSchema.nullable(),
@@ -3690,8 +3692,14 @@ export const CreateCustomerRequestSchema = z
     phone: phone.optional(),
     notes: notes.optional(),
     vatTreatment: VatTreatmentSchema.optional(),
-    /** MUT-642: 9 digits with the check digit (shorter numbers are left-padded; dashes and spaces ignored), else 422 TAX_ID_INVALID. */
-    taxId: z.string().max(20).optional(),
+    /**
+     * MUT-642: 9 digits with the check digit (shorter numbers are left-padded; dashes and spaces ignored), else 422
+     * TAX_ID_INVALID. MUT-1853: with `taxIdCountry` abroad, 1–32 letters, digits, spaces, dots or dashes. With
+     * TAX_DETAILS_REQUIRED on, a BUSINESS customer at home created by a person without it is 422 TAX_ID_REQUIRED.
+     */
+    taxId: z.string().max(40).optional().openapi({ description: 'MUT-642: 9 digits with the check digit, else 422 TAX_ID_INVALID. MUT-1853 (since 1.417.0-mut1853): abroad (`taxIdCountry`), 1–32 letters, digits, spaces, dots or dashes; with `tax_details_required`, a BUSINESS customer at home needs it (422 VALIDATION_FAILED, details.reason TAX_ID_REQUIRED, field taxId).' }),
+    /** MUT-1853 (Q5): a business abroad's country (ISO alpha-2; IL or null = home). 422 FEATURE_OFF while TAX_DETAILS_REQUIRED is off, 422 COUNTRY_INVALID when not a code. */
+    taxIdCountry: z.string().max(2).nullable().optional().openapi({ description: 'MUT-1853 (Q5): the country of `taxId` for a business abroad, ISO 3166-1 alpha-2; null, absent or IL = home. 422 FEATURE_OFF without `tax_details_required`; 422 COUNTRY_INVALID otherwise malformed. Since 1.417.0-mut1853.' }),
     address: z.string().trim().max(300).optional(),
     /** MUT-1621: PERSON when omitted. */
     kind: CustomerKindSchema.optional(),
@@ -3709,8 +3717,10 @@ export const UpdateCustomerRequestSchema = z
     phone: phone.nullable().optional(),
     notes: notes.nullable().optional(),
     vatTreatment: VatTreatmentSchema.nullable().optional(),
-    taxId: z.string().max(20).nullable().optional(),
+    taxId: z.string().max(40).nullable().optional().openapi({ description: 'As on create. MUT-1853 (since 1.417.0-mut1853): with `tax_details_required`, a person may not clear the number of a BUSINESS customer at home, switch a customer without one to BUSINESS, or move one home without a number (422 TAX_ID_REQUIRED); other edits of such a customer save as before.' }),
     address: z.string().trim().max(300).nullable().optional(),
+    /** MUT-1853 (Q5): as on create; changing it re-checks the stored number against the new country (422 TAX_ID_INVALID). */
+    taxIdCountry: z.string().max(2).nullable().optional().openapi({ description: 'MUT-1853 (Q5): as on create; a move re-checks the stored number against the new country (422 TAX_ID_INVALID). Since 1.417.0-mut1853.' }),
     /** MUT-660: invoicing profiles only, from a person (404 elsewhere); null = the profile default. */
     documentsPreference: DocumentsPreferenceSchema.nullable().optional(),
     /** MUT-1621: switching to PERSON clears the contact name. */
@@ -7698,6 +7708,8 @@ export const DueSuggestionSchema = z
   .openapi('DueSuggestion', { description: 'MUT-1607: the due date a new tax invoice or payment request starts with. Since 1.345.0-mut1607.' });
 
 const SetupStepSchema = z.enum(['done', 'todo', 'later']);
+/** MUT-1853: a tax identity field issuing needs (the setup's and the 409's `taxIdentityFields`). */
+export const TaxIdentityFieldSchema = z.enum(['businessType', 'legalName', 'companyNumber', 'idNumber']).openapi('TaxIdentityIssuingField');
 /** MUT-1740: GET /v1/issuing/setup's query on a firm managed in Malafat. */
 export const IssuingSetupQuerySchema = z.object({
   language: z.enum(['ar', 'he', 'en']).optional().openapi({ description: 'The document language `missingItems` is for; default the default document language' }),
@@ -7706,7 +7718,7 @@ export const IssuingSetupQuerySchema = z.object({
 
 const MissingItemSchema = z
   .object({
-    item: z.enum(['firmName', 'address', 'vatId', 'dealerType', 'numbering', 'footer']),
+    item: z.enum(['firmName', 'address', 'vatId', 'dealerType', 'numbering', 'footer', 'taxIdentity']).openapi({ description: 'MUT-1853 (since 1.417.0-mut1853): taxIdentity = the firm’s tax identity in MTB3A’s Business details lacks what issuing needs (`taxIdentityFields`); it has no `fixUrl`.' }),
     source: z.enum(['brand', 'invoicing']).openapi({ description: 'brand = Malafat’s firm branding; invoicing = Malafat’s invoicing section' }),
     required: z.boolean().openapi({ description: 'false for what does not stop issuing (a footer too long to print)' }),
     fixUrl: z.string().optional().openapi({ description: 'Malafat’s page for it; for a Partner only, when Malafat sent its link templates' }),
@@ -7717,8 +7729,10 @@ export const IssuingSetupSchema = z
   .object({
     steps: z.object({ details: SetupStepSchema, logo: SetupStepSchema, defaults: SetupStepSchema, numbering: SetupStepSchema, taxAuthority: SetupStepSchema }),
     canIssue: z.boolean(),
-    missing: z.array(z.enum(['DETAILS', 'NUMBERING'])).openapi({ description: 'What blocks issuing (empty when canIssue)' }),
+    missing: z.array(z.enum(['DETAILS', 'NUMBERING', 'TAX_IDENTITY'])).openapi({ description: 'What blocks issuing (empty when canIssue). MUT-1853 (since 1.417.0-mut1853, only with `tax_details_required`): TAX_IDENTITY = the business profile’s tax identity lacks `taxIdentityFields`; it is fixed with PUT /v1/profiles/{id}/tax-identity (owners and co-owners).' }),
     fields: z.array(z.enum(['address', 'city', 'phone|email'])).openapi({ description: 'MUT-1617: what the business details still lack to issue (a missing row lacks all three); empty when the details are complete. Additive.' }),
+    taxIdentityFields: z.array(TaxIdentityFieldSchema).optional().openapi({ description: 'MUT-1853 (ADR-541): with TAX_IDENTITY, what the tax identity lacks, in the form’s order (without a business type only it and the legal name; the number follows the type). Absent otherwise. Since 1.417.0-mut1853.' }),
+    ownerRemindedAt: z.string().datetime().nullable().optional().openapi({ description: 'MUT-1853 (Q4): when a bookkeeper last reminded the owners to complete the tax details (POST /v1/profiles/{id}/tax-identity/remind); null never. Present only with `tax_details_required` on a business profile. Since 1.417.0-mut1853.' }),
     introSeen: z.boolean(),
     hasLogo: z.boolean(),
     hasSignature: z.boolean().openapi({ description: 'MUT-1633: a signature image is set. Additive since 1.361.0-mut1633.' }),

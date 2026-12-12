@@ -260,6 +260,7 @@ export function serializeCustomer(c: CustomerRecord, reference?: ExternalReferen
     documentsPreference: c.documentsPreference,
     kind: c.kind,
     contactName: c.contactName,
+    taxIdCountry: c.taxIdCountry ?? null,
     status: c.status,
     archivedAt: iso(c.archivedAt),
     externalReference: serializeReference(reference),

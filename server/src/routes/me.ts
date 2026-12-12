@@ -73,7 +73,7 @@ export function meRoutes(store: LedgerStore, terms: CurrentTerms | null, billing
     }),
     async (c) => {
       const { user, via } = c.get('identity');
-      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'), c.get('documentSms'), c.get('cheques'), c.get('documentLook'), c.get('accountantThreads'), c.get('accountantOffice'), c.get('accountantWrite'), c.get('supplierCredits'), c.get('paymentLines'), c.get('writeOff'));
+      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'), c.get('documentSms'), c.get('cheques'), c.get('documentLook'), c.get('accountantThreads'), c.get('accountantOffice'), c.get('accountantWrite'), c.get('supplierCredits'), c.get('paymentLines'), c.get('writeOff'), c.get('taxDetailsRequired'));
       return c.json(via ? delegatedMe(me, via) : me, 200);
     },
   );
@@ -227,6 +227,8 @@ export async function buildMe(
   paymentLinesOn = false,
   /** MUT-1662 (WRITE_OFF, ADR-537): `write_off` in features. */
   writeOffOn = true,
+  /** MUT-1853 (TAX_DETAILS_REQUIRED, ADR-541): `tax_details_required` in features: the clients ask for the business customer's number and the profile's tax details before issuing. */
+  taxDetailsRequiredOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
   const loaded = await memberProfilesForBilling(store, user.id);
@@ -349,6 +351,8 @@ export async function buildMe(
   if (writeOffOn && !features.includes('write_off')) features.push('write_off');
   // MUT-1481 (ADR-534): several payment lines on a receipt, for everyone at once.
   if (paymentLinesOn && !features.includes('payment_lines')) features.push('payment_lines');
+  // MUT-1853 (ADR-541): tax details required, for everyone at once (after the phone build that reads it is live).
+  if (taxDetailsRequiredOn && !features.includes('tax_details_required')) features.push('tax_details_required');
   // MUT-1615 (ADR-503): the document look picker, for everyone at once.
   if (documentLookOn && !features.includes('document_look')) features.push('document_look');
   // MUT-1711 (ADR-508): accountant-client conversations, for everyone at once.

@@ -274,9 +274,10 @@ else
   info "building the hosted-portal bundle (npm run build:hosted)"
   npm ci --no-audit --no-fund
   # MUT-1033: the portal ships in Hebrew too (picker ar, he, en). VITE_HEBREW_UI=false builds it without Hebrew.
+  # MUT-1853: VITE_TAX_DETAILS_REQUIRED=true with tax_details_required in Terraform, so signed-out mode matches.
   # MUT-1578: VITE_BUSINESS_DETAILS=true turns the business's details on in the signed-out portal; set it when business_details is on in Terraform.
   # MUT-1415: VITE_CHEQUES=true turns cheques on in the signed-out portal; set it when cheques is on in Terraform.
-  VITE_HEBREW_UI="${VITE_HEBREW_UI:-true}" VITE_BUSINESS_DETAILS="${VITE_BUSINESS_DETAILS:-false}" VITE_CHEQUES="${VITE_CHEQUES:-false}" npm run --silent build:hosted
+  VITE_HEBREW_UI="${VITE_HEBREW_UI:-true}" VITE_BUSINESS_DETAILS="${VITE_BUSINESS_DETAILS:-false}" VITE_CHEQUES="${VITE_CHEQUES:-false}" VITE_TAX_DETAILS_REQUIRED="${VITE_TAX_DETAILS_REQUIRED:-false}" npm run --silent build:hosted
   # TD-084: prove the bundle this release ships (no Sentry in the entry, no maps, no fixtures or tokens, no new origin)
   info "checking the hosted-portal bundle (check-bundles --dist dist-hosted)"
   npx --no-install tsx scripts/check-bundles.ts --dist dist-hosted

@@ -1272,6 +1272,9 @@ model Customer {
   /// MUT-1621: a person or a business; a business may carry a contact name (printed "Attn" on issued documents).
   kind                CustomerKind         @default(PERSON)
   contactName         String?              @db.VarChar(120)
+  /// MUT-1853 (ADR-541, Q5): the country of taxId (ISO 3166-1 alpha-2) for a business abroad; null = home (Israel). A
+  /// foreign number is free-form, never required and never sent to the Tax Authority.
+  taxIdCountry        String?              @db.VarChar(2)
   status              EntityStatus         @default(ACTIVE)
   archivedAt          DateTime?
   /// Optimistic concurrency: PATCH sends If-Match: <version>.
@@ -3366,6 +3369,8 @@ model ProfileTaxIdentity {
   laterAt               DateTime?
   /// The owner last opened Business details: an accountant's change after this is marked for them (MUT-1406 AC 11).
   ownerSeenAt           DateTime?
+  /// MUT-1853 (ADR-541, Q4): a bookkeeper last reminded the owners to complete these details (at most once a day).
+  ownerRemindedAt       DateTime?
   version               Int             @default(1)
   createdAt             DateTime
   updatedAt             DateTime

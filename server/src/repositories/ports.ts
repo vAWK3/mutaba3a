@@ -1058,6 +1058,8 @@ export interface CustomerRecord {
   kind: CustomerKind;
   /** MUT-1621: a business's contact person, printed "Attn" on issued documents; always null for a person. */
   contactName: string | null;
+  /** MUT-1853 (ADR-541, Q5): the country of `taxId` (ISO 3166-1 alpha-2) when it is not the profile's own; null = home (Israel). */
+  taxIdCountry: string | null;
   status: EntityStatus;
   archivedAt: Date | null;
   /** Optimistic-concurrency version; starts at 1, +1 per write. */
@@ -1077,6 +1079,8 @@ export interface CreateCustomerInput {
   address?: string | null;
   kind?: CustomerKind;
   contactName?: string | null;
+  /** MUT-1853: null or absent = home. */
+  taxIdCountry?: string | null;
 }
 
 /** Absent key = unchanged; null = cleared. */
@@ -1092,6 +1096,8 @@ export interface UpdateCustomerPatch {
   documentsPreference?: DocumentsPreference | null;
   kind?: CustomerKind;
   contactName?: string | null;
+  /** MUT-1853: null = home. */
+  taxIdCountry?: string | null;
 }
 
 export interface ProjectRecord {
