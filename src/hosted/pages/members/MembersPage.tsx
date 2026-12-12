@@ -6,13 +6,14 @@ import type { FirmRole, HostedProfile, ProfileMember } from '../../api/client';
 import { Empty, QueryView } from '../../components/QueryView';
 import { ReadOnlyNotice } from '../../components/ReadOnlyNotice';
 import { useToast } from '../../components/Toast';
-import { mayManageMembers, maySeeFirmPage } from '../../data/roleAccess';
+import { mayManageMembers, maySeeTeamPage } from '../../data/roleAccess';
 import { useChangeRole, useMembers, useRemoveMember, useResendInvite, useRevokeInvite, useSeatCap } from '../../data/memberQueries';
 import { useWriteGate } from '../../session/me';
 import { useIsLocalMode } from '../../session/mode';
 import { destinationPath } from '../../shell/destinations';
 import { PageHeader } from '../views/shared';
 import { InviteDrawer } from './InviteDrawer';
+import { useOfficeCounts } from '../../data/clientManagerQueries';
 import { useFirmTabs } from './firmTabs';
 import { SectionTabs } from '../../components/SectionTabs';
 import { RowGroup, RowSwitch } from '../../components/YouRows';
@@ -29,7 +30,7 @@ import { isInvitation, isLastOwner, memberFailure, seatsUsed, type MemberFailure
 
 export function MembersPage({ profile }: { profile: HostedProfile }) {
   const local = useIsLocalMode();
-  if (local || !maySeeFirmPage(profile)) return <Navigate to={destinationPath(profile.id, 'home')} replace />;
+  if (local || !maySeeTeamPage(profile)) return <Navigate to={destinationPath(profile.id, 'home')} replace />;
   return <MembersBody profile={profile} />;
 }
 
@@ -47,6 +48,8 @@ function MembersBody({ profile }: { profile: HostedProfile }) {
   const resend = useResendInvite(profile.id);
   const revoke = useRevokeInvite(profile.id);
   const [inviting, setInviting] = useState(false);
+  // MUT-1551: an accountant office's team shows how many clients each member manages (the desk's rows carry it).
+  const counts = useOfficeCounts(profile.accountantOffice === true);
   const [failed, setFailed] = useState<{ key: string; failure: MemberFailure } | null>(null);
 
   const managed = members.data?.managedInMalafat === true;
@@ -135,6 +138,7 @@ function MembersBody({ profile }: { profile: HostedProfile }) {
                 member={member}
                 editable={editable}
                 lastOwner={isLastOwner(items, member)}
+                clientCount={counts && member.userId ? (counts.get(member.userId) ?? 0) : null}
                 failure={failed?.key === rowKey(member) ? failed.failure : null}
                 onRole={onRole}
                 onRemove={onRemove}
@@ -148,6 +152,7 @@ function MembersBody({ profile }: { profile: HostedProfile }) {
       {inviting && (
         <InviteDrawer
           profileId={profile.id}
+          office={profile.accountantOffice === true}
           items={items}
           full={full}
           onRevokeOne={() => setInviting(false)}

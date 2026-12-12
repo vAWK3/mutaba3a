@@ -9,14 +9,30 @@ import type { Step } from './qa';
  */
 
 /** MUT-1577 (ADR-49x): the You tabs are Settings groups. `app` is the list itself (Language sits there). */
-export type YouPart = 'account' | 'notifications' | 'app' | 'help';
-const PART_GROUP: Record<YouPart, string | null> = { account: 'security', notifications: 'notifications', app: null, help: 'help' };
+export type YouPart = 'account' | 'plan' | 'notifications' | 'privacy' | 'ways' | 'about' | 'app' | 'help';
+const PART_GROUP: Record<YouPart, string | null> = { account: 'security', plan: 'plan', notifications: 'notifications', privacy: 'privacy', ways: 'ways', about: 'about', app: null, help: 'help' };
 
-/** MUT-1389: the profile chip's sheet (switch profile, «This profile», New and Manage profiles). Already open: left open. */
+/** MUT-1389, MUT-1658: the profile chip's sheet (switch profile, a gear on each other profile, the open profile's settings, New profile). Already open: left open. */
 export async function openProfileSheet(page: Page): Promise<void> {
   const chip = page.locator('#hp-profile-chip');
   if ((await chip.getAttribute('aria-expanded')) !== 'true') await chip.click();
   await expect(page.getByRole('dialog').locator('.hp-you-box').first()).toBeVisible();
+}
+
+/** MUT-1661: Reports is the first row of the ✦ More menu. Opens the menu and returns that row (the menu is left open). */
+export async function openReportsRow(page: Page, language: 'en' | 'ar' | 'he' = 'en') {
+  const corner = page.locator('#hp-special');
+  if ((await corner.getAttribute('aria-expanded')) !== 'true') await corner.click();
+  const row = page.getByRole('menu').getByRole('menuitem', { name: language === 'ar' ? 'التقارير' : language === 'he' ? 'דוחות' : 'Reports' });
+  await expect(row).toBeVisible();
+  return row;
+}
+
+/** MUT-1658: the sheet's door: the open profile's settings page. */
+export async function openOpenProfileSettings(page: Page): Promise<void> {
+  await openProfileSheet(page);
+  await page.getByRole('dialog', { name: 'Profiles' }).locator('.hp-you-row--action').first().click();
+  await expect(page.getByTestId('profile-page')).toBeVisible();
 }
 
 export async function openYou(page: Page, part: YouPart = 'account'): Promise<void> {
@@ -24,6 +40,8 @@ export async function openYou(page: Page, part: YouPart = 'account'): Promise<vo
   // Already on Settings, a second press would leave the page (MUT-426 D7), so only the group's row is pressed
   if ((await island.getAttribute('aria-current')) !== 'page') await island.click();
   const list = page.locator('nav.hp-settings-list');
+  // Below 760 px an open group is its own page and hides the list: back to the list address first.
+  if ((await island.getAttribute('aria-current')) === 'page' && !(await list.isVisible())) await page.goto(page.url().replace(/\/settings\/.*$/, '/settings'));
   await expect(list).toBeVisible();
   const group = PART_GROUP[part];
   if (group) {

@@ -116,7 +116,7 @@
 .landing-pricing-card-head h3 {
   margin: 0;
   font-size: var(--text-headline);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-bold);
   color: var(--text);
 }
 

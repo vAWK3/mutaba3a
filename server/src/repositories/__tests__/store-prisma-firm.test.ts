@@ -12,5 +12,5 @@ if (!url) {
   const store = PrismaLedgerStore.connect(url);
   afterAll(() => store.disconnect());
   // Only Postgres can race two transactions; the memory store is single-threaded.
-  describeLedgerStoreFirmContract('Prisma', async () => store, { concurrent: true });
+  describeLedgerStoreFirmContract('Prisma', async () => store);
 }

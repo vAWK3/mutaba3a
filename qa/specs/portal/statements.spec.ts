@@ -1,5 +1,5 @@
 import { test, expect } from '../../support/qa';
-import { PROFILE, READ_ID, StatementsApi } from '../../support/statementsApi';
+import { ARCHIVED_ID, OTHER_PROFILE, PROFILE, READ_ID, StatementsApi } from '../../support/statementsApi';
 
 /**
  * Spent › Statements (MUT-793, layout A "Review table in Spent, one Confirm") and Needs receipt (MUT-794), over MUT-791,
@@ -13,7 +13,8 @@ test('Review a statement in one table and Confirm once, then Undo and Confirm ag
 
   await step('Open the statement waiting for review', async () => {
     await api.open(page, `${SPENT}/statements`);
-    await page.getByRole('link', { name: /Card ••4821/ }).click();
+    // MUT-1496: the archive is a table; a statement's review opens from its row's date link
+    await page.getByRole('row', { name: /Card ••4821/ }).getByRole('link').first().click();
     await expect(page).toHaveURL(new RegExp(`/statements/${READ_ID}$`));
   });
 
@@ -97,11 +98,133 @@ test('Needs receipt lists entries from a statement; No receipt takes one off wit
   });
 });
 
+test('An accountant on a client\'s Needs receipt picks the VAT period and the list narrows to it', { tag: '@portal.statements.needs-vat-period' }, async ({ page, step }) => {
+  // MUT-1646 (MUT-1486's preset): the server answers the client's VAT period to an accountant with a grant.
+  const api = new StatementsApi({ needs: 2, shared: true, vatPeriod: { periodKey: '2026-11', kind: 'BIMONTHLY', startDate: '2026-11-01', endDate: '2026-12-31' } });
+
+  await step('Open the client\'s Needs receipt', async () => {
+    await api.open(page, `${SPENT}?view=needs`);
+    await expect(page.getByTestId('needs-receipt-row')).toHaveCount(2);
+    // The dev server mounts twice (StrictMode) and aborts the first read, as it does the lists' own
+    expect(api.calls('GET', /^\/v1\/expenses\/vat-period$/).length).toBeGreaterThan(0);
+  });
+
+  await step('Period offers VAT period; picking it asks for that range', async () => {
+    const period = page.getByLabel('Period');
+    await expect(period.locator('option', { hasText: 'VAT period' })).toHaveCount(1);
+    await period.selectOption({ label: 'VAT period' });
+    await expect(page.getByRole('textbox', { name: /^From\b/ })).toHaveValue('01/11/2026');
+    await expect(page.getByRole('textbox', { name: /^To\b/ })).toHaveValue('2026-12-31');
+  });
+});
+
 test('With statements off on the server, Spent has no Statements tab', { tag: '@portal.statements.off' }, async ({ page, step }) => {
   const api = new StatementsApi({ off: true });
   await step('Open Spent', async () => {
     await api.open(page, SPENT);
     await expect(page.getByRole('tablist', { name: 'Expenses views' }).getByRole('tab', { name: 'Receipts' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Statements' })).toHaveCount(0);
+  });
+});
+
+test("A statement's rows go to the profile they belong to: suggested profile, bulk move, per-profile counts", { tag: '@portal.statements.split-profiles' }, async ({ page, step }) => {
+  const api = new StatementsApi({ split: true });
+  const toAdd = () => page.getByRole('region', { name: 'To add' });
+  const linked = () => page.getByRole('region', { name: 'Already in your books' });
+
+  await step('Open the statement: every row has a Profile picker set to the upload\'s profile', async () => {
+    await api.open(page, `${SPENT}/statements/${READ_ID}`);
+    await expect(toAdd().getByRole('combobox', { name: 'Profile' })).toHaveValue(PROFILE);
+    await expect(page.getByTestId('statement-counts')).toHaveText('1 expenses · 0 income · 1 linked · 2 skipped');
+  });
+
+  await step('Move to Nour Home on SUPER-PHARM: saved with the profile alone; the footer counts per profile', async () => {
+    await toAdd().getByTestId('statement-suggested-profile').click();
+    await expect.poll(() => api.calls('PUT', /\/choices$/).length).toBe(1);
+    expect(api.calls('PUT', /\/choices$/)[0]!.body).toEqual({ choices: [{ rowKey: 'row1', targetProfileId: OTHER_PROFILE }] });
+    await expect(page.getByTestId('statement-profile-counts')).toHaveCount(2);
+    await expect(page.getByTestId('statement-counts')).toContainText('Nour Home 1 expenses · 0 income · 0 linked · 0 skipped');
+  });
+
+  await step('Select PAPER SHOP, Move to profile Nour Home, then pick Nour Studio for it again', async () => {
+    await linked().getByRole('checkbox').first().check();
+    await page.getByRole('combobox', { name: 'Move to profile' }).selectOption(OTHER_PROFILE);
+    await expect.poll(() => api.calls('PUT', /\/choices$/).length).toBe(2);
+    await linked().getByRole('combobox', { name: 'Profile' }).selectOption(PROFILE);
+    await expect.poll(() => api.calls('PUT', /\/choices$/).length).toBe(3);
+    await expect(page.getByTestId('statement-counts')).toContainText('Nour Studio 0 expenses · 0 income · 1 linked · 2 skipped');
+  });
+
+  await step('Confirm: the summary counts per profile and links Needs receipt for Nour Home', async () => {
+    await page.getByTestId('statement-confirm').click();
+    await expect(page.getByTestId('statement-summary-profile')).toHaveCount(2);
+    await expect(page.getByTestId('statement-summary')).toContainText('Nour Home · 1 expenses · 0 income · 0 linked · 0 skipped');
+    await expect(page.getByTestId('statement-needs-receipt')).toHaveCount(1);
+  });
+});
+
+test('With one profile to write in, the statement review has no Profile picker', { tag: '@portal.statements.split-profiles' }, async ({ page, step }) => {
+  const api = new StatementsApi();
+  await step('Open the statement: no Profile column', async () => {
+    await api.open(page, `${SPENT}/statements/${READ_ID}`);
+    await expect(page.getByTestId('statement-counts')).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Profile' })).toHaveCount(0);
+  });
+});
+
+test('The statements archive: a table with no Status column, a mark only when something is wrong, Open file, Delete, the grid', { tag: '@portal.statements.archive' }, async ({ page, context, step }) => {
+  const api = new StatementsApi({ archive: true });
+  await context.route('http://localhost/qa-statement.pdf', (route) => route.fulfill({ status: 200, contentType: 'application/pdf', body: '%PDF-1.4 qa' }));
+  await api.open(page, `${SPENT}/statements`);
+
+  await step('The table has Issued, Period, Account and Total and no Status column', async () => {
+    const table = page.getByRole('table', { name: 'Statements' });
+    await expect(table.getByRole('columnheader', { name: 'Issued' })).toBeVisible();
+    await expect(table.getByRole('columnheader', { name: 'Total' })).toBeVisible();
+    await expect(table.getByRole('columnheader', { name: 'Status' })).toHaveCount(0);
+  });
+
+  await step('The statement with rows to decide carries a mark; the confirmed one shows none', async () => {
+    await expect(page.getByText('4 rows to review')).toBeVisible();
+    // exact: the step's own caption on the page says "the confirmed one"
+    await expect(page.getByText('Confirmed', { exact: true })).toHaveCount(0);
+    const kept = page.getByRole('row').filter({ hasText: 'Account ••0377' });
+    await expect(kept).toContainText('$1,840.00');
+    await expect(kept).not.toContainText('review');
+  });
+
+  await step('Open file opens the original in a new tab', async () => {
+    // The tab opens at once (no popup blocker) and asks for the file once its link is fetched; headless Chromium
+    // takes a PDF as a download, so the tab's own URL never settles on it. Both are awaited from before the click.
+    const popup = page.waitForEvent('popup');
+    const fileRequest = context.waitForEvent('request', (request) => /qa-statement\.pdf/.test(request.url()));
+    await page.getByRole('row').filter({ hasText: 'Account ••0377' }).getByRole('button', { name: 'Open file' }).click();
+    await popup;
+    await fileRequest;
+    expect(api.calls('GET', /\/file$/)).toHaveLength(1);
+  });
+
+  await step('The thumbnail opens a preview drawer with Open statement', async () => {
+    await page.getByRole('row').filter({ hasText: 'Account ••0377' }).getByRole('button', { name: 'Preview' }).click();
+    const drawer = page.getByRole('dialog');
+    await expect(drawer.getByRole('link', { name: 'Open statement' })).toBeVisible();
+    await drawer.getByRole('button', { name: 'Close' }).click();
+  });
+
+  await step('The grid shows a card per statement and is kept for this device', async () => {
+    await page.getByRole('radio', { name: 'Grid' }).click();
+    await expect(page.getByRole('list', { name: 'Statements' }).getByRole('listitem')).toHaveCount(2);
+    await page.reload();
+    await expect(page.getByRole('list', { name: 'Statements' })).toBeVisible();
+    await page.getByRole('radio', { name: 'Table' }).click();
+  });
+
+  await step('Delete asks in the row, then removes the statement; its entries are not touched', async () => {
+    const kept = page.getByRole('row').filter({ hasText: 'Account ••0377' });
+    await kept.getByRole('button', { name: 'Delete' }).click();
+    await expect(page.getByText('Delete this statement and its file? The entries made from it stay.')).toBeVisible();
+    await page.getByRole('group').getByRole('button', { name: 'Delete' }).click();
+    await expect(page.getByText('Account ••0377')).toHaveCount(0);
+    expect(api.calls('DELETE', new RegExp(`/reads/${ARCHIVED_ID}$`))).toHaveLength(1);
   });
 });

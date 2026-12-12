@@ -19,7 +19,7 @@ import { ADMIN, issuingHarness, businessOf, expenseOn, idem, receiptedExpenseOn,
  * looked at and added, so nothing becomes readable to an accountant by accident.
  */
 /** MUT-665: a read that is a POST only for its body; routes-statements.test.ts prints it as an accountant. */
-const ALLOWED_READ_POSTS = ['POST /v1/customers/{customerId}/statement/pdf', 'POST /v1/receipts/zip-ticket'];
+const ALLOWED_READ_POSTS = ['POST /v1/customers/{customerId}/statement/pdf', 'POST /v1/receipts/zip-ticket', 'POST /v1/issued-documents/zip-ticket'];
 
 const ALLOWED_GETS = [
   'GET /v1/attachments',
@@ -51,13 +51,21 @@ const ALLOWED_GETS = [
   // MUT-660: documents due, read under the grant when the owner holds `invoicing`.
   'GET /v1/documents-due',
   'GET /v1/documents-due/count',
+  // MUT-1651 (D9): income marked not for invoice; money, never an expense row without a receipt.
+  'GET /v1/income/without-document',
   // MUT-568: issued documents, read under the grant when the owner holds `invoicing`.
   'GET /v1/issued-documents',
   'GET /v1/issued-documents/{documentId}',
+  // MUT-1641 (ADR-496, M6): the chip counts and a document's log; recipients come back null for an accountant.
+  'GET /v1/issued-documents/counts',
+  'GET /v1/issued-documents/{documentId}/events',
   'GET /v1/issued-documents/{documentId}/pdf',
   'GET /v1/issuer',
   // MUT-646: the setup and the logo.
   'GET /v1/issuer/logo',
+  // MUT-1633: the signature and stamp images, like the logo.
+  'GET /v1/issuer/signature',
+  'GET /v1/issuer/stamp',
   'GET /v1/issuing/setup',
   'GET /v1/issuing/rules',
   // MUT-647: invoices issued elsewhere, and their files.
@@ -165,6 +173,7 @@ beforeAll(async () => {
   owner = await person(h, { displayName: 'Basel Sader' });
   profileId = await businessOf(h, owner, 'Sader Studio');
   const other = await businessOf(h, owner, 'Other Studio');
+  ids.otherProfileId = other;
   await receiptedExpenseOn(h, owner, profileId, 'Shared paper');
   await expenseOn(h, owner, other, 'Private rent');
   // MUT-799: the owner's other profile is a firm with a bill of its own; the accountant has no grant there.
@@ -215,9 +224,11 @@ beforeAll(async () => {
   ids.attachmentId = attachment.id;
   // MUT-568: the owner issues one tax invoice, so every issuing GET reads a real document.
   await h.store.features.grant({ userId: owner.userId, feature: 'invoicing', grantedBy: 'test', at: h.now(), audit: [] });
-  await h.app.request('/v1/issuer', json({ legalName: 'Sader Studio', vatId: '123456782', dealerType: 'COMPANY' }, owner.on(profileId), 'PUT'));
+  await h.app.request('/v1/issuer', json({ legalName: 'Sader Studio', vatId: '123456782', dealerType: 'COMPANY', address: 'Main St 1', city: 'Nazareth', phone: '0501234567' }, owner.on(profileId), 'PUT'));
   await h.app.request('/v1/issuing/numbering', json({ alreadyIssuing: false }, owner.on(profileId), 'PUT'));
   await h.store.issuing.addLogo(profileId, { contentType: 'image/png', bytes: new Uint8Array(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')), sha256: '0'.repeat(64) }, h.now());
+  // MUT-1633: a signature and a stamp, so their GETs answer 200.
+  for (const kind of ['signature', 'stamp'] as const) await h.store.issuing.addSignImage(profileId, kind, { contentType: 'image/png', bytes: new Uint8Array(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')), sha256: '0'.repeat(64) }, h.now());
   ids.documentId = (await seed('/v1/issued-documents', { docType: 'TAX_INVOICE', documentDate: '2026-11-01', currency: 'ILS', language: 'en', customerId: customer.id, lines: [{ description: 'Logo', kind: 'SERVICE', quantity: '1', unitPrice: '100.00' }] })).id;
   // MUT-647: an invoice issued elsewhere on the Owed, so its list and its file read a real one.
   const externalKey = `attachments/${profileId}/00000000-0000-4000-8000-0000000000e7`;
@@ -302,8 +313,7 @@ describe('the accountant route matrix (MUT-559)', () => {
       const res = await h.app.request(`${path}${QUERIES[key] ?? ''}`, { headers: accountant.on(profileId) });
       // The streak is a person's own personal profile's (409 NOT_PERSONAL on a shared business profile).
       // A batch nobody uploaded is 404 from the handler itself (MUT-1061), after the guard let the accountant in; so is the original email of a receipt that was uploaded (MUT-1143).
-      // MUT-1486 gap, not fixed here: the VAT-period read is tagged expenses:read (so the derived allowlist holds it) but its store call `vatPeriods.viewsOf` is `sessionOnly` in the store guard, so an accountant still meets 403 there.
-      const expected = key === 'GET /v1/expenses/vat-period' ? 403 : key === 'GET /v1/expenses/streak' ? 409 : key === 'GET /v1/books-check/batches/{batchId}' || key === 'GET /v1/receipts/{receiptId}/original-email' ? 404 : 200;
+      const expected = key === 'GET /v1/expenses/streak' ? 409 : key === 'GET /v1/books-check/batches/{batchId}' || key === 'GET /v1/receipts/{receiptId}/original-email' ? 404 : 200;
       if (res.status !== expected) wrong.push(`${key} → ${res.status} ${await res.text()}`);
     }
     expect(wrong).toEqual([]);
@@ -320,6 +330,14 @@ describe('the accountant route matrix (MUT-559)', () => {
     const res = await call(op);
     expect(res.status).toBe(403);
     expect((await read(res)).error.details).toEqual({ reason: 'ACCOUNTANT_READ_ONLY' });
+  });
+
+  it('MUT-1646: an accountant with a grant reads the client’s VAT period; on a profile without a grant it is still refused', async () => {
+    const res = await h.app.request('/v1/expenses/vat-period', { headers: accountant.on(profileId) });
+    expect(res.status).toBe(200);
+    expect(await read(res)).toHaveProperty('period');
+    const refused = await h.app.request('/v1/expenses/vat-period', { headers: accountant.on(ids.otherProfileId!) });
+    expect(refused.status).toBe(404); // a profile the accountant holds no grant on is not theirs to see
   });
 
   it('the list reads carry only the shared profile’s rows', async () => {

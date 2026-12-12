@@ -27,7 +27,9 @@ const RECAP = { from: iso(-40), to: iso(0), transactions: 137, allocationNumbers
 
 interface Shape {
   pilot?: { stage: string; endsAt: string } | null;
-  ended?: { endedAt: string; graceEndsAt: string; stage: string } | null;
+  ended?: { endedAt: string; graceEndsAt: string; stage: string; droppedSeenAt?: string | null } | null;
+  subscription?: Record<string, unknown> | null;
+  shared?: { stage: string; endsAt: string };
   recap?: typeof RECAP & { starterDrops: Array<{ key: string; used: number; starterCap: number }> };
   currentPlan?: string;
 }
@@ -35,7 +37,7 @@ interface Shape {
 function billing(shape: Shape) {
   return {
     configured: true,
-    subscription: null,
+    subscription: shape.subscription ?? null,
     canManage: false,
     trial: null,
     catalog: { ILS: { month: 8900, year: 89000 }, USD: null },
@@ -51,12 +53,13 @@ function billing(shape: Shape) {
       ? { cohort: 'dec-2026', startedAt: iso(-40), endsAt: shape.pilot.endsAt, welcomeSeenAt: iso(-39), firstScanAt: null, firstInvoiceAt: null, watchConsentAt: null, pricesExpected: false, plans: [], stage: shape.pilot.stage }
       : null,
     pilotEnded: shape.ended ? { cohort: 'dec-2026', ...shape.ended } : null,
-    pilotRecap: shape.recap ?? RECAP,
+    pilotRecap: shape.shared ? null : (shape.recap ?? RECAP),
+    ...(shape.shared ? { sharedPilotRecap: { ...RECAP, cohort: 'dec-2026', ...shape.shared } } : {}),
   };
 }
 
 const own = (until: string | null): StubProfile => ({ ...office(OFFICE_A, 'Nour Studio'), billing: { state: 'ACTIVE', source: 'OPERATOR', tier: 'BUSINESS', until } });
-const seed = (shape: Shape, profile: StubProfile) => new FakeApi({ profiles: [profile], clients: 1, billing: billing(shape) });
+const seed = (shape: Shape, profile: StubProfile, moments = false) => new FakeApi({ profiles: [profile], clients: 1, billing: billing(shape), moments });
 
 test('The Home line counts down: calm from 30 days, butter from 7, and no Hide in the last 3', { tag: '@portal.pilot.pilot-end-banner' }, async ({ page, step }) => {
   await step('A tester with a pilot ending in 25 days opens MTB3A', async () => {
@@ -208,5 +211,149 @@ test('After the end, Pilot ended · Starter on <date> stays until the grace is o
     await seed({ ended }, own(iso(5))).open(page, `/p/${OFFICE_A}`, 'ar');
     await expect(page.getByTestId('pilot-end-line')).toContainText(/^انتهت التجربة · البداية من /);
     await expectNoHorizontalOverflow(page, 'the grace line in Arabic at 375 px');
+  });
+});
+
+test('Seven days before the end the recap opens once as a sheet', { tag: '@portal.pilot.recap-moment' }, async ({ page, step }) => {
+  const sheetApi = (days = 6) => seed({ pilot: { stage: 'd7', endsAt: iso(days) } }, own(iso(days)), true);
+
+  await step('A tester with 6 days left opens MTB3A', async () => {
+    await sheetApi().open(page, `/p/${OFFICE_A}`, 'en');
+    const sheet = page.getByTestId('pilot-recap-sheet');
+    await expect(sheet).toBeVisible();
+    await expect(page.getByRole('dialog')).toContainText(/6 days left · ends /);
+    await expect(sheet.getByTestId('pilot-recap-sheet-transactions')).toContainText('137 transactions recorded');
+    await expect(sheet.getByTestId('pilot-recap-sheet-allocations')).toContainText('41 allocation numbers');
+    await expect(sheet.getByTestId('pilot-recap-sheet-time')).toContainText('about 6 hours saved');
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Choose a plan' })).toBeVisible();
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Later' })).toBeVisible();
+  });
+
+  await step('Press Later, then reload', async () => {
+    await page.getByRole('button', { name: 'Later' }).click();
+    await expect(page.getByTestId('pilot-recap-sheet')).toHaveCount(0);
+    // The FakeApi keeps the ledger across the reload as the server's does: once answered, the sheet does not come back.
+    await page.evaluate(() => sessionStorage.clear());
+  });
+
+  await step('A tester presses Choose a plan on the sheet', async () => {
+    await sheetApi().open(page, `/p/${OFFICE_A}`, 'en', { chooseLanguage: false });
+    await page.getByRole('dialog').getByRole('button', { name: 'Choose a plan' }).click();
+    const subscribe = page.getByRole('dialog', { name: 'Subscribe' });
+    await expect(subscribe.getByRole('radio', { name: /^Business/ })).toBeChecked();
+  });
+
+  await step('The co-owner of the creator’s Business profile opens MTB3A with 5 days left', async () => {
+    const shared: StubProfile = {
+      ...office(OFFICE_A, 'Sima Laundry'),
+      owners: [
+        { userId: 'c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0', name: 'Sima Khoury', email: 'sima@laundry.ps', creator: true },
+        { userId: QA_USER_ID, name: 'Rami Khoury', email: 'rami@laundry.ps', creator: false },
+      ],
+      billing: { state: 'ACTIVE', source: 'OPERATOR', tier: 'BUSINESS', until: iso(5) },
+    };
+    await page.evaluate(() => sessionStorage.clear());
+    await seed({ shared: { stage: 'd7', endsAt: iso(5) } }, shared, true).open(page, `/p/${OFFICE_A}`, 'en', { chooseLanguage: false });
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText('Managed by Sima Khoury')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Done' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Choose a plan' })).toHaveCount(0);
+  });
+
+  await step('In Arabic at 375 px', async () => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.evaluate(() => sessionStorage.clear());
+    await sheetApi().open(page, `/p/${OFFICE_A}`, 'ar');
+    await expect(page.getByRole('dialog')).toContainText(/بقيت 6 أيام · تنتهي /);
+    await expect(page.getByTestId('pilot-recap-sheet-transactions')).toContainText('حركة مسجّلة');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expectNoHorizontalOverflow(page, 'the recap sheet in Arabic at 375 px');
+  });
+});
+
+const STARTER_DROPS = [
+  { key: 'allocation_api', used: 4, starterCap: 0 },
+  { key: 'documents', used: 40, starterCap: 3 },
+];
+const starterOwn = (): StubProfile => ({ ...office(OFFICE_A, 'Nour Studio'), billing: { state: 'ACTIVE', source: 'STARTER', tier: 'STARTER', until: null } });
+const afterGrace = () => seed({ ended: { endedAt: iso(-9), graceEndsAt: iso(-2), stage: 'grace_over', droppedSeenAt: null }, currentPlan: 'starter', recap: { ...RECAP, starterDrops: STARTER_DROPS } }, starterOwn(), true);
+
+test('The first open after the grace shows "You\'re now on Starter" once', { tag: '@portal.pilot.starter-moment' }, async ({ page, step }) => {
+  await step('A tester whose grace ended two days ago opens MTB3A', async () => {
+    await afterGrace().open(page, `/p/${OFFICE_A}`, 'en');
+    const sheet = page.getByTestId('pilot-starter-sheet');
+    await expect(sheet).toBeVisible();
+    await expect(page.getByRole('dialog')).toContainText("You're now on Starter");
+    await expect(sheet.locator('[data-scene="pilot-ended"]')).toBeVisible();
+    await expect(sheet.getByTestId('pilot-recap-sheet-transactions')).toContainText('137 transactions recorded');
+    await expect(sheet.getByTestId('pilot-recap-drops')).toContainText('Allocation numbers by hand');
+    await expect(sheet.getByTestId('pilot-recap-drops')).toContainText('40 documents a month → 3');
+    await expect(sheet.getByText('Nothing is deleted.')).toBeVisible();
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Choose a plan' })).toBeVisible();
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Later' })).toBeVisible();
+  });
+
+  await step('Press Later, then reload', async () => {
+    await page.getByRole('button', { name: 'Later' }).click();
+    await expect(page.getByTestId('pilot-starter-sheet')).toHaveCount(0);
+    await page.evaluate(() => sessionStorage.clear());
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByTestId('pilot-starter-sheet')).toHaveCount(0, { timeout: 5_000 });
+  });
+
+  await step('In Arabic at 375 px', async () => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.evaluate(() => sessionStorage.clear());
+    await afterGrace().open(page, `/p/${OFFICE_A}`, 'ar');
+    await expect(page.getByRole('dialog')).toContainText('أنت الآن على برنامج البداية');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expectNoHorizontalOverflow(page, 'the Starter sheet in Arabic at 375 px');
+  });
+});
+
+test('A pilot tester\'s confirmed payment opens Billing on the pilot-kept scene', { tag: '@portal.pilot.pilot-kept' }, async ({ page, step }) => {
+  const paid = { tier: 'BUSINESS', status: 'active', interval: 'year', currency: 'ILS', currentPeriodEnd: iso(365), cancelAtPeriodEnd: false, renewsAtListPrice: true, offer: null };
+  const remember = () => page.evaluate(() => sessionStorage.setItem('mutaba3a-pilot-checkout', JSON.stringify({ plan: 'business', interval: 'year', offer: 'pilot', cohort: 'dec_2026', stage: 'd7' })));
+  const comeBack = async (api: FakeApi, language: 'en' | 'ar', fresh = true, pilotStart = true) => {
+    await api.open(page, `/p/${OFFICE_A}`, language, fresh ? undefined : { chooseLanguage: false });
+    if (pilotStart) await remember();
+    await page.goto(`/p/${OFFICE_A}?billing=true&checkout=success`);
+  };
+  const personal = () => seed({ subscription: paid, currentPlan: 'business' }, { ...office(OFFICE_A, 'Nour Studio'), billing: { state: 'ACTIVE', source: 'STRIPE', tier: 'BUSINESS', until: iso(365) } });
+
+  await step('A pilot tester with a personal profile comes back from Checkout', async () => {
+    await comeBack(personal(), 'en');
+    const kept = page.getByTestId('pilot-kept');
+    await expect(kept).toBeVisible({ timeout: 20_000 });
+    await expect(kept).toHaveAttribute('data-tone', 'playful');
+    await expect(kept.locator('[data-part="sparkles"]')).toHaveCount(1);
+    await expect(page.getByRole('dialog', { name: 'Billing' })).toBeVisible();
+  });
+
+  await step('Reload: the scene does not come back', async () => {
+    await page.goto(`/p/${OFFICE_A}?billing=true&checkout=success`);
+    await expect(page.getByRole('dialog', { name: 'Billing' })).toBeVisible();
+    await expect(page.getByTestId('pilot-kept')).toHaveCount(0);
+  });
+
+  await step('A firm profile gets the same scene without sparkles', async () => {
+    const firm = { ...office(OFFICE_A, 'Nour Firm'), firm: true, billing: { state: 'ACTIVE', source: 'STRIPE', tier: 'FIRM', until: iso(365) } } as StubProfile;
+    await comeBack(seed({ subscription: { ...paid, tier: 'FIRM' }, currentPlan: 'firm' }, firm), 'en', false);
+    await expect(page.getByTestId('pilot-kept')).toHaveAttribute('data-tone', 'restrained', { timeout: 20_000 });
+  });
+
+  await step('A Checkout that did not start from a pilot keeps only the banner', async () => {
+    await comeBack(personal(), 'en', false, false);
+    await expect(page.getByRole('dialog', { name: 'Billing' })).toBeVisible();
+    await expect(page.getByTestId('pilot-kept')).toHaveCount(0);
+  });
+
+  await step('In Arabic at 375 px', async () => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await comeBack(personal(), 'ar');
+    await expect(page.getByTestId('pilot-kept').locator('[data-scene-art="pilot-kept-rtl"]')).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expectNoHorizontalOverflow(page, 'the pilot-kept moment in Arabic at 375 px');
   });
 });

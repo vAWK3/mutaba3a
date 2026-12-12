@@ -9,7 +9,8 @@ import type { EmptyGuideState } from '../../components/emptyGuide/useEmptyGuide'
 import { WaysToLog } from '../../components/WaysToLog';
 import { useWaysToLog } from '../../components/waysRules';
 import { useExpenseViewFacts } from '../expenses/useExpenseViewFacts';
-import type { Currency, Customer, Expense } from '../../api/client';
+import type { Currency, Customer, Expense, ExpenseFirstReceipt, ExpenseListItem } from '../../api/client';
+import { BillChip, ExpenseThumb } from '../../components/documentFirst/ExpenseDocumentMark';
 import { CategoryFilter, ClientFilter, DateFilter, FilterBar } from '../../components/FilterControls';
 import { HostedTable, type Column } from '../../components/HostedTable';
 import { Empty, QueryView } from '../../components/QueryView';
@@ -19,7 +20,9 @@ import { hasOtherProfiles, useExpenseMovedToast } from '../../components/useMove
 import type { HostedProfile } from '../../api/client';
 import { AnchoredNote, SavedNotice } from '../../components/SavedNotice';
 import { useSavedFlashRows } from '../../../lib/useSavedFlash';
-import { isNarrowed, type ExpensesPageSearch } from '../../data/filters';
+import { OfficeWroteMark } from '../../components/OfficeWroteMark';
+import { writerOf, type OfficeWriterOf } from '../client-books/clientBookWriteRules';
+import { isNarrowed, type ExpensesPageSearch, type SearchWriteOptions } from '../../data/filters';
 import { useCustomerDirectory } from '../../data/queries';
 import { useAnchoredList } from '../../data/anchoredList';
 import { useExpenseCategories, useExpenses } from '../../data/expenseQueries';
@@ -34,6 +37,8 @@ import { mayOpenPath } from '../../data/roleAccess';
 import { SecondWayIn } from '../../components/SecondWayIn';
 import { NoMatch, PageHeader, ShowMore } from './shared';
 import { ExpensesNav } from '../expenses/ExpensesNav';
+import { WithoutReceipt } from '../../components/documentFirst/WithoutReceipt';
+import { isDocumentFirst } from '../../data/documentFirst';
 import type { Language } from '../../../lib/i18n/types';
 
 /**
@@ -59,14 +64,19 @@ interface ExpenseRow {
   /** MUT-312: dated in a closed month (a lavender Closed pill). */
   closed: boolean;
   madeIn: Expense['madeIn'];
+  /** MUT-1664: the receipt the row shows (its thumbnail, a Bill chip when it is a bill). */
+  firstReceipt: ExpenseFirstReceipt | null;
+  /** MUT-1728: the accountant's office wrote or amended it. */
+  writer: OfficeWriterOf | null;
 }
 
 function shape(
-  items: Expense[],
+  items: ExpenseListItem[],
   categories: Map<string, { name: string }>,
   customers: Map<string, Customer>,
   language: Language,
   closedThrough: string | null,
+  meUserId: string,
 ): ExpenseRow[] {
   return items.map((e) => ({
     id: e.id,
@@ -81,12 +91,14 @@ function shape(
     approval: e.approval ?? 'APPROVED',
     closed: closedThrough !== null && e.occurredOn.slice(0, 7) <= closedThrough,
     madeIn: e.madeIn,
+    firstReceipt: e.firstReceipt ?? null,
+    writer: writerOf(e, meUserId),
   }));
 }
 
 export interface ExpensesListProps {
   filters: ExpensesPageSearch;
-  setFilters: (next: ExpensesPageSearch) => void;
+  setFilters: (next: ExpensesPageSearch, options?: SearchWriteOptions) => void;
 }
 
 export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
@@ -94,7 +106,9 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
   // MUT-361: a read-only profile lists and opens expenses, but offers nothing to record, change or delete.
   const { writable } = useWriteGate();
   const { t, language } = useLanguage();
-  const list = useExpenses(profile.id, filters);
+  // MUT-1652 (MUT-1650 D1, D5): a business profile lists only expenses with their document; a personal one lists them all.
+  const documentFirst = isDocumentFirst(profile);
+  const list = useExpenses(profile.id, filters, documentFirst);
   const categoriesQuery = useExpenseCategories(profile.id);
   const customers = useCustomerDirectory(profile.id);
   const me = useMe();
@@ -111,8 +125,8 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
   );
 
   const rows = useMemo(
-    () => (list.data && categoriesQuery.data && customers.data ? shape(list.data, categoriesById, customers.data, language, profile.closedThroughMonth ?? null) : undefined),
-    [list.data, categoriesQuery.data, customers.data, categoriesById, language, profile.closedThroughMonth],
+    () => (list.data && categoriesQuery.data && customers.data ? shape(list.data, categoriesById, customers.data, language, profile.closedThroughMonth ?? null, me.user.id) : undefined),
+    [list.data, categoriesQuery.data, customers.data, categoriesById, language, profile.closedThroughMonth, me.user.id],
   );
 
   // After-save (MUT-91): the list claims a save once every query it renders
@@ -122,9 +136,9 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
   // A list in error shows no rows (QueryView), so its stale rows can't claim a save either.
   const listInError = queries.some((q) => q.isError);
   const ids = useMemo(() => (listInError ? [] : rows?.map((r) => r.id) ?? []), [rows, listInError]);
-  const anchored = useAnchoredList(filters, setFilters, list.error);
+  const anchored = useAnchoredList(filters, setFilters, list.error, () => void list.refetch());
   // The list's own filters only: opening the drawer is not a filter change.
-  const filtersKey = JSON.stringify({ ...filters, expense: undefined, newExpense: undefined });
+  const filtersKey = JSON.stringify({ ...filters, expense: undefined, newExpense: undefined, withoutReceipt: undefined });
   const flashed = useSavedFlashRows('hosted-expenses', ids, {
     isLoading: !rows && !queries.some((q) => q.isError),
     isFetching: queries.some((q) => q.isFetching),
@@ -138,7 +152,20 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
         header: t('hosted.expenses.columns.title'),
         cell: (r) => (
           <>
+            {r.firstReceipt && <ExpenseThumb profileId={profile.id} receipt={r.firstReceipt} />}
             {r.title}
+            {r.writer && (
+              <>
+                {' '}
+                <OfficeWroteMark writer={r.writer} />
+              </>
+            )}
+            {r.firstReceipt?.kind === 'BILL' && (
+              <>
+                {' '}
+                <BillChip receipt={r.firstReceipt} />
+              </>
+            )}
             {r.allocationNumberMissing && (
               <>
                 {' '}
@@ -179,7 +206,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
       { key: 'client', header: t('hosted.expenses.columns.client'), cell: (r) => r.client },
       { key: 'amount', header: t('hosted.expenses.columns.amount'), numeric: true, cell: (r) => <DecimalAmount value={r.amount} currency={r.currency} /> },
     ],
-    [t],
+    [t, profile.id],
   );
 
   const patch = (change: Partial<ExpensesPageSearch>) => setFilters({ ...filters, ...change });
@@ -216,7 +243,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
   const nothingWaiting = useExpenseViewFacts().toReview === 0;
   const emptyAction = writable && nothingWaiting ? <WaysToLog onType={openTyped} facts={ways} /> : recordButton;
   // MUT-1432: the guide row sits under the ways to act while they are what the page shows (loaded, nothing in it, no filter, nothing waiting).
-  const narrowed = isNarrowed(filters, { newExpense: undefined, expense: undefined, moveExpense: undefined });
+  const narrowed = isNarrowed({ ...filters, withoutReceipt: undefined }, { newExpense: undefined, expense: undefined, moveExpense: undefined });
   const guideState: EmptyGuideState = !rows || narrowed || queries.some((q) => q.isPending || q.isError) ? 'unknown' : rows.length > 0 ? 'data' : writable && nothingWaiting ? 'empty' : 'unknown';
   // A `?newExpense` link on a read-only profile opens nothing (review R4).
   const creating = Boolean(filters.newExpense) && writable;
@@ -247,7 +274,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
         data={anchored.staleAnchor ? undefined : rows}
         isEmpty={(r) => r.length === 0}
         empty={
-          isNarrowed(filters, { newExpense: undefined, expense: undefined, moveExpense: undefined }) ? (
+          isNarrowed({ ...filters, withoutReceipt: undefined }, { newExpense: undefined, expense: undefined, moveExpense: undefined }) ? (
             <NoMatch onClear={() => setFilters({})} />
           ) : (
             <Empty title={t('hosted.expenses.empty.title')} action={emptyAction} />
@@ -268,8 +295,16 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
           </>
         )}
       </QueryView>
+      {/* MUT-1652 (D7): the list's last row, for the same period; it hides itself when empty. */}
+      <WithoutReceipt
+        period={{ from: filters.from, to: filters.to }}
+        enabled={documentFirst}
+        open={filters.withoutReceipt === true}
+        onOpen={() => setFilters({ ...filters, withoutReceipt: true, expense: undefined, newExpense: undefined })}
+        onClose={() => setFilters({ ...filters, withoutReceipt: undefined })}
+      />
       <EmptyGuide page="expenses" state={guideState} />
-      <SavedNotice kind="expense" message={t('hosted.savedFlash.expenseSaved')} profileId={profile.id} onShow={anchored.show} anchor={filters.anchor} filtersKey={filtersKey} listInError={listInError} preset={saveFeedbackPreset(profile)} />
+      <SavedNotice kind="expense" message={t('hosted.savedFlash.expenseSaved')} profileId={profile.id} onShow={anchored.show} anchor={filters.anchor} filtersKey={filtersKey} listInError={listInError && !anchored.staleAnchor} preset={saveFeedbackPreset(profile)} />
       {(creating || filters.expense) && (
         <ExpenseDrawer
           profileId={profile.id}
@@ -281,7 +316,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
           canAddClient={canAddClient(profile, writable)}
           readOnly={!writable}
           onCreated={(id) => setFilters({ ...filters, expense: id, newExpense: undefined })}
-          firm={profile.firm}
+          firm={profile.business}
           startTyping={typedFromWays}
           submitter={profile.role === 'SUBMITTER'}
           approvalOn={profile.requireApproval}

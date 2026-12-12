@@ -62,8 +62,9 @@ export function profile(overrides: Partial<HostedProfile> = {}): HostedProfile {
     owned: false,
     type: null,
     version: 1,
-    // MUT-300: firm features off, no role, nothing requested.
+    // MUT-300, MUT-960: no team, no role, nothing requested (`firm` repeats `team` until it is removed).
     firm: false,
+    team: false,
     managedInMalafat: false,
     role: null,
     firmRequestedAt: null,
@@ -81,6 +82,8 @@ export function profile(overrides: Partial<HostedProfile> = {}): HostedProfile {
     // MUT-1296: issues its invoices here unless a test says otherwise.
     issuesInvoicesElsewhere: false,
     ...overrides,
+    // MUT-960: books-grade fields follow the type, as the server says: everything but a personal profile is a business.
+    business: overrides.business ?? (!overrides.isPersonalDefault && overrides.type !== 'PERSONAL'),
   };
 }
 
@@ -187,4 +190,13 @@ export async function openYouEnd(user: ReturnType<typeof renderPortal>['user']) 
   await openYou(user, 'app');
   await user.click(await screen.findByRole('link', { name: /^Sign out or close account/ }));
   await screen.findByRole('button', { name: /^Sign out$/ });
+}
+
+/** MUT-1657: a profile's settings are a page, not a drawer; its root stands where the dialog stood in older suites. */
+export const findProfilePage = (): Promise<HTMLElement> => screen.findByTestId('profile-page');
+
+/** MUT-1661: Reports is the first row of the ✦ More menu; this opens the menu and returns that row. */
+export async function reportsRow(user: ReturnType<typeof import('@testing-library/user-event').default.setup>): Promise<HTMLElement> {
+  await user.click(await screen.findByRole('button', { name: 'Special features' }));
+  return within(await screen.findByRole('menu', { name: 'Special features' })).getByRole('menuitem', { name: 'Reports' });
 }

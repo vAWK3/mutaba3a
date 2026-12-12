@@ -85,7 +85,7 @@ describe('MUT-461 the account view', () => {
     });
     const personal = await personalOf(h, p.id);
     expect(account.profiles).toEqual([
-      expect.objectContaining({ id: personal, role: 'OWNER', personal: true, owned: true, firmEnabledAt: null, firmRequestedAt: null, billing: expect.objectContaining({ state: expect.any(String), source: expect.any(String) }) }),
+      expect.objectContaining({ id: personal, role: 'OWNER', personal: true, owned: true, billing: expect.objectContaining({ state: expect.any(String), source: expect.any(String) }) }),
     ]);
     // The view never carries a credential or a link.
     expect(JSON.stringify(account)).not.toMatch(/passwordHash|setup#|tokenDigest/);
@@ -240,7 +240,7 @@ describe('MUT-461 the lapse gate leaves the console open (ADR-212 D2)', () => {
     const h = harness({ billingGate: true });
     const op = await operator(h);
     const p = await person(h);
-    await h.store.billing.setTrialStart(op.id, new Date(h.clock.now.getTime() - 31 * 24 * 60 * 60_000));
+    await h.store.billing.setTrialStart(op.id, new Date(h.clock.now.getTime() - 47 * 24 * 60 * 60_000));
     expect((await read(await get(h, '/v1/inbox', op.token))).error.code).toBe('SUBSCRIPTION_LAPSED');
     expect((await get(h, `/v1/operator/accounts?email=${encodeURIComponent(p.email)}`, op.token)).status).toBe(200);
     expect((await get(h, accountsPath(p.id), op.token)).status).toBe(200);

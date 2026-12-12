@@ -59,8 +59,8 @@ describe('PrivacyPolicyPage', () => {
     expect(section).toMatch(/the records you added stay, without your name/);
     expect(section).toMatch(/a random internal ID, never your name or email/);
     expect(section).toMatch(/invoices for what you paid/);
-    // MUT-644 (ADR-277 D1/D7 as amended 2026-11-25): each issued document outlives the account by 7 years from its date.
-    expect(section).toMatch(/the tax documents you issued with MTB3A and the business details printed on them, each for 7 years from its own date/);
+    // MUT-644 (ADR-277 D1/D7 as amended 2026-11-25): each issued document outlives the account by 7 full tax years after its year (MUT-1450).
+    expect(section).toMatch(/the tax documents you issued with MTB3A and the business details printed on them, each for 7 full tax years after the year it was issued/);
     expect(section).toMatch(/write to us and we'll send you the full archive/);
     expect(section).toMatch(/once you have it, you can ask us to delete them sooner/);
     expect(section).toMatch(/before version 0\.1\.13/);
@@ -648,5 +648,28 @@ describe('PrivacyPolicyPage writing to support (MUT-1238)', () => {
     expect(support).not.toContain('لقطة');
     expect(support).toContain('عند حذف حسابك');
     expect(support).toContain('Anthropic');
+  });
+});
+
+/** MUT-1494 (epic MUT-1493, ADR-510): confirmed statements are kept until deleted; unconfirmed reads go after 7 days. */
+describe('PrivacyPolicyPage bank and card statements (MUT-1494)', () => {
+  const sectionOf = (name: string) => screen.getByRole('heading', { level: 2, name }).parentElement?.textContent ?? '';
+
+  it('gives the 7-day rule, the keep-until-deleted rule, deletion and account closing (en)', () => {
+    renderPage('en');
+    const statements = sectionOf('Bank and card statements');
+    expect(statements).toContain('we delete all of it 7 days after you upload it');
+    expect(statements).toContain('we keep it until you delete it');
+    expect(statements).toContain('the file and rows go at once');
+    expect(statements).toContain('within 30 days');
+    expect(statements).toContain('never appear in our logs or error reports');
+  });
+
+  it('says the same in Arabic', () => {
+    renderPage('ar');
+    const statements = sectionOf('كشوف الحساب وكشوف البطاقات');
+    expect(statements).toContain('بعد 7 أيام');
+    expect(statements).toContain('إلى أن تحذفه أنت');
+    expect(statements).toContain('خلال 30 يومًا');
   });
 });

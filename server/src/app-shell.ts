@@ -54,12 +54,22 @@ export interface ApiShellDependencies {
   businessDetails?: boolean;
   /** MUT-1443 (CHEQUES, ADR-493): cheques; off, the routes answer 404 and the `cheque` field is refused. Absent = off. */
   cheques?: boolean;
+  /** MUT-1615 (DOCUMENT_LOOK_V2): whether /v1/me names `document_look` in features and the letterhead preview answers. Absent = off. */
+  documentLook?: boolean;
+  /** MUT-1711 (ACCOUNTANT_THREADS, ADR-508): /v1/me names `accountant_threads` and carries `accountantUnread`. Absent = off. */
+  accountantThreads?: boolean;
+  /** MUT-1547 (ACCOUNTANT_OFFICE, ADR-512): an accountant's client records and ranges are read by their office. Absent = off. */
+  accountantOffice?: boolean;
+  /** MUT-1725 (ACCOUNTANT_WRITE, ADR-512 d5): a writing grant records and amends in the client's books. Absent = off. */
+  accountantWrite?: boolean;
   /** MUT-565 (ACCOUNTANT_PLAN): the client-books cap. Absent = off, no cap. */
   accountantPlan?: AccountantPlanConfig;
   /** MUT-710 (D10, TWO_FACTOR_ISSUING_GATE_ENABLED): whether issuing needs two-step sign-in. Absent = off. */
   twoFactorIssuingGate?: boolean;
   /** MUT-736 (ADR-282, INVOICING_FOR_ALL): every business profile issues, no operator grant. Absent = off (the grant decides). */
   invoicingForAll?: boolean;
+  /** MUT-725 (ADR-513, MALAFAT_FIRM_ISSUING): issuing on Malafat firms. Absent = off. */
+  malafatFirmIssuing?: boolean;
   /** MUT-740 (ADR-287, INVOICING_JURISDICTIONS): the countries whose invoicing rules are live. Absent = Israel only. */
   invoicingJurisdictions?: readonly string[];
   /** MUT-731: a paid plan can be bought here (Checkout configured): PLAN_LIMIT's `canUpgrade`. Absent = false. */
@@ -111,6 +121,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('passkeys', deps.passkeys ?? false);
     c.set('twoFactorIssuingGate', deps.twoFactorIssuingGate ?? false);
     c.set('invoicingForAll', deps.invoicingForAll ?? false);
+    c.set('malafatFirmIssuing', deps.malafatFirmIssuing ?? false);
     c.set('invoicingJurisdictions', deps.invoicingJurisdictions ?? DEFAULT_LIVE_JURISDICTIONS);
     c.set('planCheckout', deps.planCheckout ?? false);
     c.set('soloTrialOfferSince', deps.soloTrialOfferSince ?? null);
@@ -121,6 +132,8 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('ownerInvites', deps.ownerInvites ?? false);
     c.set('payroll', deps.payroll ?? false);
     c.set('clientIdentity', deps.clientIdentity ?? false);
+    c.set('accountantOffice', deps.accountantOffice ?? false);
+    c.set('accountantWrite', deps.accountantWrite ?? false);
     c.set('booksCheck', deps.booksCheck ?? false);
     c.set('moments', deps.moments ?? false);
     c.set('invoiceInbox', deps.invoiceInbox ?? 'off');
@@ -133,6 +146,8 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('reviewInbox', deps.reviewInbox ?? false);
     c.set('businessDetails', deps.businessDetails ?? false);
     c.set('cheques', deps.cheques ?? false);
+    c.set('documentLook', deps.documentLook ?? false);
+    c.set('accountantThreads', deps.accountantThreads ?? false);
     c.set('accountantPlan', deps.accountantPlan ?? ACCOUNTANT_PLAN_OFF);
     // MUT-447 (review): a handled failure inside a partial answer is logged and reported like an unhandled one, so it
     // leaves a trace even where the reporter is a no-op (local mode, tests).

@@ -1,14 +1,15 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/ui/Button';
-import { ErrorIcon, OfflineIcon } from '../../components/icons/generated';
 import { useT } from '../../lib/i18n/core';
 import { ApiError } from '../api/client';
 import { trackSupport } from '../analytics/portalAnalytics';
 import { Drawer } from '../components/Drawer';
 import { QueryView } from '../components/QueryView';
 import { ME_KEY } from '../session/me';
-import { SUPPORT_BODY_MAX, type SupportCategory } from './categories';
+import type { SupportCategory } from './categories';
+import { ReplyComposer } from './ReplyComposer';
+import { CallOffer } from './CallOffer';
 import { supportApi, type SupportMessage, type SupportThread } from './supportApi';
 import { SUPPORT_KEY, THREAD_POLL_MS, supportThreadKey } from './useSupport';
 import { useWhenText } from './useWhenText';
@@ -71,14 +72,14 @@ function Messages({ thread }: { thread: SupportThread }) {
   return (
     <div className="hp-support-thread">
       {thread.messages.map((message) => (
-        <Bubble key={message.id} message={message} fresh={!first.has(message.id)} />
+        <Bubble key={message.id} message={message} threadId={thread.id} fresh={!first.has(message.id)} />
       ))}
       {thread.status === 'open' && <p className="hp-support-replyby">{t('hosted.support.received.replyBy', { when: when.replyBy(thread.replyBy) })}</p>}
     </div>
   );
 }
 
-function Bubble({ message, fresh }: { message: SupportMessage; fresh: boolean }) {
+function Bubble({ message, threadId, fresh }: { message: SupportMessage; threadId: string; fresh: boolean }) {
   const t = useT();
   if (message.from === 'system') {
     const key = SYSTEM_LINES[message.body];
@@ -90,6 +91,7 @@ function Bubble({ message, fresh }: { message: SupportMessage; fresh: boolean })
     <div className={classes}>
       <span className={team ? 'hp-support-bubble-by' : 'hp-support-bubble-by sr-only'}>{team ? (message.staffName ?? t('hosted.support.team')) : t('hosted.support.thread.you')}</span>
       <span dir="auto">{message.body}</span>
+      {message.call && <CallOffer call={message.call} threadId={threadId} />}
     </div>
   );
 }
@@ -111,59 +113,14 @@ function ThreadFooter({ thread, onAskAgain }: { thread: SupportThread; onAskAgai
 function Composer({ threadId }: { threadId: string }) {
   const t = useT();
   const queryClient = useQueryClient();
-  const fieldId = useId();
-  const [body, setBody] = useState('');
-  const [sending, setSending] = useState(false);
-  const [failure, setFailure] = useState<'offline' | 'send' | null>(null);
-  const key = useRef<string | null>(null);
-
-  const send = async () => {
-    if (!body.trim() || sending) return;
-    key.current ??= crypto.randomUUID();
-    setSending(true);
-    setFailure(null);
-    try {
-      const updated = await supportApi.write(threadId, body.trim(), key.current);
-      key.current = null;
-      setBody('');
-      queryClient.setQueryData(supportThreadKey(threadId), updated);
-      void queryClient.invalidateQueries({ queryKey: [...SUPPORT_KEY, 'threads'] });
-    } catch (error) {
-      setFailure(error instanceof ApiError && error.code === 'NETWORK' ? 'offline' : 'send');
-    } finally {
-      setSending(false);
-    }
-  };
-
   return (
-    <div className="hp-support-composer">
-      {failure && (
-        <div className="hp-banner hp-banner-error drawer-footer-banner" role="alert">
-          {failure === 'offline' ? <OfflineIcon className="hp-banner-icon" /> : <ErrorIcon className="hp-banner-icon" />}
-          <span>{t(failure === 'offline' ? 'hosted.support.err.offline' : 'hosted.support.err.send')}</span>
-        </div>
-      )}
-      <label htmlFor={fieldId} className="sr-only">
-        {t('hosted.support.thread.reply')}
-      </label>
-      <textarea
-        id={fieldId}
-        className="input"
-        dir="auto"
-        rows={2}
-        maxLength={SUPPORT_BODY_MAX}
-        placeholder={t('hosted.support.thread.reply')}
-        value={body}
-        onChange={(event) => {
-          setBody(event.target.value);
-          key.current = null;
-        }}
-      />
-      <div className="drawer-footer-right">
-        <Button variant="primary" onClick={() => void send()} disabled={!body.trim() || sending} isLoading={sending} keepLabelWhileLoading>
-          {failure ? t('hosted.support.err.retry') : t('hosted.support.ask.send')}
-        </Button>
-      </div>
-    </div>
+    <ReplyComposer
+      label={t('hosted.support.thread.reply')}
+      send={async (body, key) => {
+        const updated = await supportApi.write(threadId, body, key);
+        queryClient.setQueryData(supportThreadKey(threadId), updated);
+        void queryClient.invalidateQueries({ queryKey: [...SUPPORT_KEY, 'threads'] });
+      }}
+    />
   );
 }

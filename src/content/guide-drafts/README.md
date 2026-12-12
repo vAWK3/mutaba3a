@@ -32,3 +32,6 @@ portal and, with `web` in `surfaces`, published as a help page on mtb3a.com. A d
 
 ## Status (2026-12-07)
 Thirteen drafts were promoted (MUT-672). Left here: `share-your-partner-link` (no art, accountant-side; parked).
+
+## Status (2026-12-11)
+The four drafts of MUT-1523, MUT-1524 and MUT-1455 were promoted once the art was drawn (CHANGELOG, same date). Their brief stays here as `portal-receipt-web-clients-bills-art-brief.md`. Still to draft: the projects guide (MUT-1455), after the feature is live.

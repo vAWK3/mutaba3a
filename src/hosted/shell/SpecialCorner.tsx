@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
-import { Link } from '@tanstack/react-router';
-import { ConvertIcon, SpecialIcon, TripIcon } from '../../components/icons/generated';
+import { Link, useLocation } from '@tanstack/react-router';
+import { ConvertIcon, InsightsIcon, SpecialIcon, TripIcon } from '../../components/icons/generated';
 import { useT } from '../../lib/i18n/core';
 import type { HostedProfile } from '../api/client';
+import { trackMoreItemOpened, type MoreItem } from '../analytics/profileSettingsAnalytics';
 import { useProfileDrawers } from './ProfileDrawers';
-import { specialItems, specialPath, type SpecialItem } from './specialItems';
+import { backOf, sectionOf } from './youRoutes';
+import { specialItems, specialPath, type SpecialItem, type SpecialItemId } from './specialItems';
 
 /**
- * The ✦ Special corner (MUT-1430, ADR-486): a butter corner beside Reports that opens a menu, never a page. Each row is a
+ * The ✦ More corner (MUT-1430, ADR-486; MUT-1661: Reports is its first row): a butter corner that opens a menu, never a page. Each row is a
  * link to a page that already has its own URL: an icon, a name and one line. The menu's state is the URL key `?special=1`
  * (Back closes it, as `?profiles=1` does the chip's sheet). A popover under the corner on a desktop, a bottom sheet on a
  * phone (one DOM, CSS decides). A menu: focus goes to the first row, the arrow keys walk the rows, Escape, Tab and a tap
@@ -17,7 +19,13 @@ import { specialItems, specialPath, type SpecialItem } from './specialItems';
 export const SPECIAL_CORNER_ID = 'hp-special';
 export const SPECIAL_MENU_ID = 'hp-special-menu';
 
-const ICONS = { convert: ConvertIcon, trip: TripIcon } as const;
+const ICONS = { insights: InsightsIcon, convert: ConvertIcon, trip: TripIcon } as const;
+
+/** The contract's name for each row (`more_item_opened.item`). */
+const EVENT_ITEM: Record<SpecialItemId, MoreItem> = { reports: 'reports', exchange: 'exchange', groups: 'groups' };
+
+/** The Glance's address; a second press on its row returns to the page it was opened from (MUT-448). */
+const GLANCE_PATH = '/reports';
 
 /** Where the menu's start edge and top go to sit under the corner; only the desktop layout reads them. */
 function cornerAnchor(): CSSProperties | undefined {
@@ -60,6 +68,9 @@ function SpecialMenu({ profileId, items }: { profileId: string; items: SpecialIt
   const drawers = useProfileDrawers();
   const panelRef = useRef<HTMLDivElement>(null);
   const [anchor] = useState(cornerAnchor);
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const backParam = useLocation({ select: (location) => (location.search as Record<string, unknown>).back });
+  const onGlance = pathname === GLANCE_PATH;
 
   const dismiss = useCallback(() => {
     drawers.close();
@@ -92,14 +103,26 @@ function SpecialMenu({ profileId, items }: { profileId: string; items: SpecialIt
       <div ref={panelRef} id={SPECIAL_MENU_ID} role="menu" aria-label={t('hosted.special.label')} className="hp-special-menu" style={anchor} onKeyDown={onKeyDown}>
         {items.map((item) => {
           const Icon = ICONS[item.icon];
+          const reports = item.id === 'reports';
+          // Reports: lit on the Glance and on a profile's own Reports address; pressed on the Glance it returns to where it came from
+          const current = reports && (onGlance || sectionOf(pathname) === 'reports');
+          const to = reports && onGlance ? (backOf(backParam) ?? `/p/${profileId}`) : specialPath(profileId, item.id);
           return (
-            <Link key={item.id} to={specialPath(profileId, item.id)} role="menuitem" className="hp-special-row press">
+            <Link
+              key={item.id}
+              to={to}
+              {...(reports && !onGlance ? { search: { back: pathname } } : {})}
+              role="menuitem"
+              className="hp-special-row press"
+              aria-current={current ? 'page' : undefined}
+              onClick={() => trackMoreItemOpened(EVENT_ITEM[item.id])}
+            >
               <span className="hp-special-row-icon" aria-hidden="true">
                 <Icon size={20} />
               </span>
               <span className="hp-you-row-text">
-                <span className="hp-you-row-label">{t(`hosted.special.${item.id}.name`)}</span>
-                <small>{t(`hosted.special.${item.id}.sub`)}</small>
+                <span className="hp-you-row-label">{reports ? t('hosted.reports.title') : t(`hosted.special.${item.id}.name`)}</span>
+                {!reports && <small>{t(`hosted.special.${item.id}.sub`)}</small>}
               </span>
             </Link>
           );

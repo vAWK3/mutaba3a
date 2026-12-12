@@ -29,13 +29,12 @@ export async function storeWithEveryRecord(): Promise<MemoryLedgerStore> {
   if (!membership) throw new Error('the fixture person has no profile');
   const org = membership.organizationId;
 
-  // orgs (MUT-300): an owned Business profile with a pending firm request, and one with firm features on
+  // orgs (MUT-300, MUT-960): two owned Business profiles, one whose owner's team is on (the firm request is retired)
   const audit = { actorId: user.id, requestId: null };
   for (const slug of ['studio-requested', 'studio-firm']) {
     const owned = await store.organizations.createOwned(user.id, { name: 'Studio', slug, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', profileType: 'BUSINESS', at: AT, address: { line1: '12 Rukab St', city: 'Ramallah', postalCode: 'P600', country: 'PS' } }, 6, audit);
     if (owned.kind !== 'created') throw new Error('the fixture person is at the owned-profile cap');
-    if (slug === 'studio-requested') await store.organizations.requestFirm(owned.organization.id, user.id, AT, audit);
-    else await store.organizations.setFirm(owned.organization.id, { enabled: true, ownerUserIds: [] }, LATER, audit);
+    if (slug === 'studio-firm') await store.organizations.setTeam(owned.organization.id, { enabled: true, ownerUserIds: [] }, LATER, audit);
   }
 
   // ints: a Malafat connection
@@ -240,7 +239,7 @@ export async function storeWithEveryRecord(): Promise<MemoryLedgerStore> {
   }
 
   // paymentAccounts (MUT-1472): a labelled card, and an archived bank account with its bank code, added by nobody known
-  await store.paymentAccounts.create({ organizationId: org, kind: 'CARD', label: 'Isracard', tail: '4417', bankCode: null, currency: 'ILS', isDefault: true, createdByUserId: user.id }, AT);
+  await store.paymentAccounts.create({ organizationId: org, kind: 'CARD', label: 'Isracard', issuer: 'Isracard', tail: '4417', bankCode: null, currency: 'ILS', isDefault: true, createdByUserId: user.id }, AT);
   const bank = await store.paymentAccounts.create({ organizationId: org, kind: 'BANK', label: null, tail: '0042', bankCode: '12', currency: null, isDefault: false, createdByUserId: null }, AT);
   await store.paymentAccounts.update(org, bank.id, bank.version, { archived: true }, LATER);
   // MUT-1606 (format 32): the account printed on invoices, with its full transfer details
@@ -296,6 +295,8 @@ async function fillEveryNullableField(store: MemoryLedgerStore, org: string, use
   await store.users.setMonthlySummaryMail(other.id, 'OFF', LATER);
   // ADR-279: the promotional-mail opt-out, so the fingerprint sees offerMail with a value
   await store.users.setOfferMail(other.id, 'OFF', LATER);
+  // MUT-1654: the Books check period, so the fingerprint sees booksCheckWindow with a value
+  await store.users.setBooksCheckWindow(other.id, 'M12', LATER);
   // MUT-762: the person's own phone, so the fingerprint sees phone with a value
   await store.users.setPhone(other.id, '+972 50 123 4567', LATER);
   // MUT-675: the Get started card's dismissal, so the fingerprint sees getStartedDismissedAt with a value
@@ -332,6 +333,8 @@ async function fillEveryNullableField(store: MemoryLedgerStore, org: string, use
       organizationId: org, projectId: ids.project, customerId: ids.customer, type: 'FIXED', currency: 'ILS', pricingBasis: 'VAT_EXCLUSIVE',
       vatTreatment: 'OUT_OF_SCOPE', vatRateBasisPoints: 0, amountMinor: 10_000n, netMinor: 10_000n, vatMinor: 0n, grossMinor: 10_000n,
       agreementDate: '2026-10-01', description: null, paymentTerms: 'IMMEDIATE', startMonth: null, billingDay: null, endMonth: null,
+      // MUT-1727: a client book this agreement bills (the field only; a device never makes an office fee).
+      officeClientId: org,
       installments: [line(1, 10_000n, { triggerType: 'DATE', triggerDate: '2026-12-01', dueDateOverride: '2026-12-15' })],
     },
     AT,

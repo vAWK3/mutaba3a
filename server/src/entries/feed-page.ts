@@ -1,6 +1,10 @@
 import type { FeedPageRequest, LedgerStore } from '../repositories/ports.js';
 import { expenseContextOf, serializeEntry } from '../serializers.js';
 import { encodeFeedCursor } from './merge.js';
+import type { OfficeEntryType } from '../office-writes/entries.js';
+import { officeWritersOfRows } from '../office-writes/writers.js';
+
+const OFFICE_TYPE_OF: Record<'expense' | 'payment' | 'receivable', OfficeEntryType> = { expense: 'expense', payment: 'payment', receivable: 'receivable' };
 
 /**
  * MUT-575 (ADR-249, E7): the one way an entries page is built, for `/v1/entries` (a person's memberships) and
@@ -15,11 +19,19 @@ export async function feedPage(store: LedgerStore, organizationIds: readonly str
   const settleCandidates = page.items.flatMap((row) => (row.kind === 'payment' && row.record.origin === 'CAPTURE' && row.record.allocatedMinor > 0n ? [row.record.id] : []));
   // MUT-557 (A1): the profiles of this page's expenses, for their flags (most pages hold one or two).
   const expenseProfileIds = [...new Set(page.items.flatMap((row) => (row.kind === 'expense' ? [row.record.organizationId] : [])))];
-  const [receiptCounts, settledOwed, expenseProfiles] = await Promise.all([
+  // MUT-1725 (ADR-512 d5): which of the page's entries an office wrote, for "Added by ‹office›" (one read per profile and kind).
+  const officeRows = page.items.flatMap((row) => (row.kind === 'conversion' ? [] : [{ organizationId: row.record.organizationId, type: OFFICE_TYPE_OF[row.kind], id: row.record.id }]));
+  const [receiptCounts, settledOwed, expenseProfiles, writers] = await Promise.all([
     store.expenseReceipts.countReadyByExpenseIds(organizationIds, expenseIds),
     store.entries.settledOwedIds(organizationIds, settleCandidates),
     Promise.all(expenseProfileIds.map((id) => store.organizations.getById(id))),
+    officeWritersOfRows(store, officeRows),
   ]);
   const expenseContexts = new Map(expenseProfiles.flatMap((org) => (org ? [[org.id, expenseContextOf(org)] as const] : [])));
-  return { items: page.items.map((row) => serializeEntry(row, { receiptCounts, settledOwed, expenseContexts })), nextCursor: page.nextCursor ? encodeFeedCursor(page.nextCursor) : null };
+  const items = page.items.map((row) => {
+    const entry = serializeEntry(row, { receiptCounts, settledOwed, expenseContexts });
+    const createdBy = writers.get(row.record.id);
+    return createdBy ? { ...entry, createdBy } : entry;
+  });
+  return { items, nextCursor: page.nextCursor ? encodeFeedCursor(page.nextCursor) : null };
 }

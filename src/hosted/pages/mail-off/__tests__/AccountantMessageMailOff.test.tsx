@@ -14,7 +14,7 @@ vi.mock('../../../api/client', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../../api/client')>();
   return { ...real, api: { ...real.api, messageMuteByLink: hoisted.muteByLink } };
 });
-vi.mock('../../../components/Brand', () => ({ LanguageSwitch: () => null, Wordmark: () => null }));
+vi.mock('../../../components/Brand', () => ({ LanguageControl: () => null, Wordmark: () => null }));
 
 beforeEach(() => {
   localStorage.clear();

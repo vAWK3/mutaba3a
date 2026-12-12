@@ -14,7 +14,8 @@ import { FakeApi, expense, type StubGrant } from '../../support/portalApi';
  * block) and the accountant guide (the Sharing page), and MUT-679's ended-connection entry.
  */
 
-const SETUP = `/p/${OFFICE_A}/you/invoicing`;
+// MUT-1657: Invoicing and Sharing are sections of the profile's settings page (the old /you/… addresses redirect to them).
+const SETUP = `/p/${OFFICE_A}/profiles/${OFFICE_A}/invoicing`;
 const region5 = (page: Page) => page.getByTestId('letterhead').getByRole('button', { name: /^(Step 5:|الخطوة 5)/ });
 
 test('The Tax Authority guide opens from Connect, reads in Arabic then English, and closing it leaves the page as it was', { tag: '@portal.guides.guide-open-read-close' }, async ({ page, step }) => {
@@ -80,7 +81,8 @@ test('The Tax Authority guide opens from Connect, reads in Arabic then English, 
 });
 
 test('The guide opens over the issue drawer from the allocation panel, and closing it returns to the invoice as it was', { tag: '@portal.guides.guide-over-issue-drawer' }, async ({ page, step }) => {
-  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1, invoicing: 'ready', manualAllocation: true });
+  // MUT-1642: the guide is offered only where a connection exists on the server (here: on, this profile not connected).
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1, invoicing: 'ready', taxAuthority: { plan: 'solo' } });
   const issue = page.getByRole('dialog', { name: 'Issue a document' });
   const panel = issue.getByTestId('issue-allocation');
 
@@ -88,7 +90,7 @@ test('The guide opens over the issue drawer from the allocation panel, and closi
     await api.open(page, `/p/${OFFICE_A}/documents/issued`);
     await page.getByTestId('issue-open').click();
     await issue.getByLabel('Client').fill('Client 1');
-    await page.getByRole('option', { name: /Client 1/ }).click();
+    await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
     await issue.getByLabel('Description').fill('Annual retainer');
     await issue.getByRole('textbox', { name: 'Price', exact: true }).fill('6000');
     await expect(panel).toBeVisible();
@@ -138,7 +140,7 @@ test('The invoice guide opens from the empty Issued list and from the ready setu
   });
 
   await step('Open the ready invoicing setup in English and press the guide button there', async () => {
-    await api.open(page, `/p/${OFFICE_A}/you/invoicing`, 'en');
+    await api.open(page, SETUP, 'en');
     await page.getByTestId('setup-ready').getByRole('button', { name: 'How to issue' }).click();
     const dialog = page.getByRole('dialog', { name: 'Issue your first invoice' });
     await expect(dialog).toBeVisible();
@@ -155,7 +157,7 @@ test('The invoice guide opens from the empty Issued list and from the ready setu
 });
 
 const SAMI: StubGrant = { id: 'a1000001-0000-4000-8000-000000000000', email: 'sami@khoury-cpa.com', name: 'Sami Khoury', status: 'active', invitedAt: new Date(Date.now() - 26 * 86_400_000).toISOString(), expiresAt: new Date(Date.now() - 12 * 86_400_000).toISOString(), acceptedAt: new Date(Date.now() - 25 * 86_400_000).toISOString(), lastViewedAt: new Date(Date.now() - 2 * 86_400_000).toISOString() };
-const SHARING = `/p/${OFFICE_B}/you/sharing`;
+const SHARING = `/p/${OFFICE_B}/profiles/${OFFICE_B}/accountant`;
 
 test('The accountant guide opens from the Sharing page, in Arabic then English', { tag: '@portal.guides.accountant-from-sharing' }, async ({ page, step }) => {
   const nobody = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Personal'), office(OFFICE_B, 'Studio')], accountants: { [OFFICE_B]: [] } });
@@ -272,7 +274,8 @@ test('Every promoted guide opens in its drawer by its link, reads in Arabic then
     .filter((name) => name.endsWith('.json'))
     .map((name) => name.replace(/\.json$/, ''))
     .filter((id) => !LIVE_BEFORE.includes(id) && guideFile(id).surfaces.includes('portal'));
-  expect(ids).toHaveLength(10);
+  // MUT-1523, MUT-1524, MUT-1455 promoted three more
+  expect(ids).toHaveLength(13);
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')] });
 
   for (const id of ids) {

@@ -188,7 +188,7 @@ An API key still implies its organization, and no API-key request accepts an org
 <!-- writability-matrix:begin -->
 | Domain | Scopes | Routes covered | Malafat API key | User session · hosted profile | Writer of record | Local profile |
 |---|---|---|---|---|---|---|
-| integration | integration:read, integration:write | /v1/integration*, /v1/api-keys/self/revoke | read-write | none | — | device |
+| integration | integration:read, integration:write, firm:write | /v1/integration*, /v1/api-keys/self/revoke | read-write | none | — | device |
 | customers | customers:read, customers:write | /v1/customers*, /v1/import/* | read-write | read; read-write on a personal profile | MALAFAT | device |
 | projects | projects:read, projects:write | /v1/projects*, /v1/import/* | read-write | read; read-write on a personal profile | MALAFAT | device |
 | agreements | agreements:read, agreements:write | /v1/agreements*, /v1/installments/*, /v1/retainers* (except charges), /v1/fee-proposals*, /v1/vat-rates, /v1/settings/vat | read-write | read | MALAFAT | device |

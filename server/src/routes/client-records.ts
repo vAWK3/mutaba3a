@@ -8,7 +8,7 @@ import type { LedgerStore } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, ProfileIdParamSchema } from '../schemas.js';
 import type { NumberingRanges } from '../client-records/numbering.js';
 import { ClientNumberingSchema, ClientNumberProposalSchema, ClientRecordSchema, UpdateClientNumberingRequestSchema, UpdateClientRecordRequestSchema } from '../client-records/schemas.js';
-import { clientDoor, fieldsOf, proposeNumber, rangesOf, saveRanges, saveRecord } from '../client-records/service.js';
+import { clientDoor, deskOfGrant, deskOfPerson, fieldsOf, proposeNumber, rangesOf, saveRanges, saveRecord } from '../client-records/service.js';
 
 /**
  * MUT-1407 (epic MUT-1400, ADR-474): an accountant's own numbering of their clients and private notes. Session only, no
@@ -51,7 +51,7 @@ export function clientRecordRoutes(options: { store: LedgerStore; baseStore: Led
   const plan = options.accountantPlan ?? ACCOUNTANT_PLAN_OFF;
   const app = new OpenAPIHono<AppEnv>();
   const tags = ['Client records'];
-  const numbering = (ranges: NumberingRanges) => ({ ranges, defaults: defaultPack().clientNumbering.defaults });
+  const numbering = (ranges: NumberingRanges, saved: boolean) => ({ ranges, saved, defaults: defaultPack().clientNumbering.defaults });
 
   app.openapi(
     createRoute({
@@ -63,7 +63,10 @@ export function clientRecordRoutes(options: { store: LedgerStore; baseStore: Led
       security: SESSION_ONLY,
       responses: { 200: { description: 'The ranges', content: { 'application/json': { schema: ClientNumberingSchema } } }, 404: DOOR_ERRORS[404] },
     }),
-    async (c) => c.json(numbering(await rangesOf(store, c.get('identity').user.id)), 200),
+    async (c) => {
+      const key = await deskOfPerson(store, c.get('identity').user.id, c.get('accountantOffice'));
+      return c.json(numbering(await rangesOf(store, key), (await store.clientRecords.rangesOf(key)).size > 0), 200);
+    },
   );
 
   app.openapi(
@@ -79,7 +82,8 @@ export function clientRecordRoutes(options: { store: LedgerStore; baseStore: Led
     }),
     async (c) => {
       const { ranges } = c.req.valid('json');
-      return c.json(numbering(await saveRanges(store, c.get('identity').user.id, ranges as Partial<NumberingRanges>, c.get('now')())), 200);
+      const key = await deskOfPerson(store, c.get('identity').user.id, c.get('accountantOffice'));
+      return c.json(numbering(await saveRanges(store, key, ranges as Partial<NumberingRanges>, c.get('now')()), true), 200);
     },
   );
 
@@ -97,8 +101,8 @@ export function clientRecordRoutes(options: { store: LedgerStore; baseStore: Led
     async (c) => {
       const { profileId } = c.req.valid('param');
       const { user } = c.get('identity');
-      await clientDoor(store, baseStore, plan, user.id, profileId, c.get('now')());
-      return c.json(await proposeNumber(store, user.id, profileId), 200);
+      const grant = await clientDoor(store, baseStore, plan, user.id, profileId, c.get('now')(), c.get('accountantOffice'));
+      return c.json(await proposeNumber(store, deskOfGrant(user.id, grant, c.get('accountantOffice')), profileId), 200);
     },
   );
 
@@ -122,10 +126,10 @@ export function clientRecordRoutes(options: { store: LedgerStore; baseStore: Led
       const body = c.req.valid('json');
       const { user } = c.get('identity');
       const at = c.get('now')();
-      await clientDoor(store, baseStore, plan, user.id, profileId, at);
+      const grant = await clientDoor(store, baseStore, plan, user.id, profileId, at, c.get('accountantOffice'));
       const notes = body.notes === undefined ? undefined : (body.notes?.trim() || null);
       const write = { ...(body.clientNumber !== undefined ? { clientNumber: body.clientNumber } : {}), ...(notes !== undefined ? { notes } : {}) };
-      const record = await saveRecord(store, user.id, profileId, write, expectedVersionOf(c), at);
+      const record = await saveRecord(store, deskOfGrant(user.id, grant, c.get('accountantOffice')), profileId, write, expectedVersionOf(c), at);
       // The fields only: never a number's holder, never a note.
       await store.audit.append({ organizationId: profileId, actorType: 'USER', actorId: user.id, action: 'client_record.updated', entityType: 'client_record', entityId: profileId, metadata: { fields: fieldsOf(write) }, requestId: c.get('requestId') });
       return c.json({ clientNumber: record.clientNumber, notes: record.notes, version: record.version }, 200);

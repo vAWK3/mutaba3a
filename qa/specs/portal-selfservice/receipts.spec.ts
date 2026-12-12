@@ -56,9 +56,9 @@ test('I upload a receipt photo and the server reads it; the review page fills in
   await step('The amount and date fill in from the receipt', async () => {
     await expect(page.getByLabel('Amount')).toHaveValue('52.470', { timeout: READ_TIMEOUT_MS });
     await expect(page.getByLabel('Currency')).toHaveValue('JOD');
-    await expect(page.getByLabel('Date')).toHaveValue('2026-06-25');
+    await expect(page.getByRole('textbox', { name: /^Date\b/ })).toHaveValue('2026-06-25');
     await expect(page.getByLabel('Amount')).toHaveAttribute('data-suggested', 'true');
-    await expect(page.getByLabel('Date')).toHaveAttribute('data-suggested', 'true');
+    await expect(page.getByRole('textbox', { name: /^Date\b/ })).toHaveAttribute('data-suggested', 'true');
     await expect(page.getByText('Reading the receipt…')).toHaveCount(0);
   });
 });
@@ -89,9 +89,9 @@ test('A receipt photographed on its side is turned and read; the review page fil
   await step('The amount and date fill in from the receipt, as for the upright photo', async () => {
     await expect(page.getByLabel('Amount')).toHaveValue('52.470', { timeout: READ_TIMEOUT_MS });
     await expect(page.getByLabel('Currency')).toHaveValue('JOD');
-    await expect(page.getByLabel('Date')).toHaveValue('2026-06-25');
+    await expect(page.getByRole('textbox', { name: /^Date\b/ })).toHaveValue('2026-06-25');
     await expect(page.getByLabel('Amount')).toHaveAttribute('data-suggested', 'true');
-    await expect(page.getByLabel('Date')).toHaveAttribute('data-suggested', 'true');
+    await expect(page.getByRole('textbox', { name: /^Date\b/ })).toHaveAttribute('data-suggested', 'true');
     await expect(page.getByText('Reading the receipt…')).toHaveCount(0);
   });
 });
@@ -122,10 +122,10 @@ test("I upload an invoice PDF a vendor's software made and the server reads it; 
   });
   await step('The amount, date and vendor are filled in from the receipt', async () => {
     await expect(page.getByLabel('Currency')).toHaveValue('USD');
-    await expect(page.getByLabel('Date')).toHaveValue('2026-11-09');
+    await expect(page.getByRole('textbox', { name: /^Date\b/ })).toHaveValue('2026-11-09');
     const vendor = page.getByLabel('Vendor', { exact: true });
     await expect(vendor).toHaveValue('Studio Shubak Ltd');
-    for (const field of ['Amount', 'Date']) await expect(page.getByLabel(field)).toHaveAttribute('data-suggested', 'true');
+    for (const field of [page.getByLabel('Amount'), page.getByRole('textbox', { name: /^Date\b/ })]) await expect(field).toHaveAttribute('data-suggested', 'true');
     // The vendor picker's mark sits on its wrapper.
     await expect(page.locator('[data-suggested="true"]').filter({ has: vendor })).toHaveCount(1);
     await expect(page.getByText('Reading the receipt…')).toHaveCount(0);
@@ -164,10 +164,10 @@ test('An e-invoice with a JoFotara QR is read from the QR: its seller, date and 
   });
   await step('The amount, currency, date and vendor come from the QR, not from the printed lines', async () => {
     await expect(page.getByLabel('Currency')).toHaveValue('JOD');
-    await expect(page.getByLabel('Date')).toHaveValue('2026-11-20');
+    await expect(page.getByRole('textbox', { name: /^Date\b/ })).toHaveValue('2026-11-20');
     const vendor = page.getByLabel('Vendor', { exact: true });
     await expect(vendor).toHaveValue('Al Noor Pharmacy');
-    for (const field of ['Amount', 'Date']) await expect(page.getByLabel(field)).toHaveAttribute('data-suggested', 'true');
+    for (const field of [page.getByLabel('Amount'), page.getByRole('textbox', { name: /^Date\b/ })]) await expect(field).toHaveAttribute('data-suggested', 'true');
     await expect(page.getByLabel('Amount')).not.toHaveValue('22.40');
     await expect(page.getByText('Reading the receipt…')).toHaveCount(0);
   });
@@ -226,7 +226,7 @@ async function soloWithAiReading(page: Page, step: Step): Promise<{ id: string; 
   await step('Under You › App, turn on "Read receipts with AI": none of this month\'s AI reads are used', async () => {
     // The grant came after sign-in: a reload reads /v1/me again, with the switch available.
     await page.reload();
-    await openYou(page, 'app');
+    await openYou(page, 'privacy');
     await expect(toggle).toHaveAttribute('aria-checked', 'false');
     await toggle.click();
     // MUT-1253: turning it on needs a yes to the AI agreement first; it opens over the screen.
@@ -283,14 +283,14 @@ test('With AI reading on, a receipt OCR read no vendor or date from comes back w
   });
   await step('The vendor and the date (the upload day) each say "From the receipt — check it"', async () => {
     const receipt = await receiptOf(page, me.profileId, receiptId);
-    await expect(page.getByLabel('Date')).toHaveValue(receipt.receivedOn);
+    await expect(page.getByRole('textbox', { name: /^Date\b/ })).toHaveValue(receipt.receivedOn);
     for (const field of ['vendor', 'date']) await expect(page.locator(`[data-hint-for="${field}"]`)).toHaveText('From the receipt — check it');
   });
   await step('Under You › App, one of this month\'s AI reads is used', async () => {
     // The read is counted when the AI reads (server/src/receipts/ai/meter.ts). The portal keeps /v1/me for a minute
     // (ME_STALE_MS), so You › App is reloaded, as a person coming back to it later would see it.
     expect((await aiReadsUsed(page)).used).toBe(1);
-    await openYou(page, 'app');
+    await openYou(page, 'privacy');
     await page.reload();
     await expect(page.getByText(`1 of ${me.limit} this month`)).toBeVisible();
   });
@@ -334,7 +334,7 @@ test('With AI reading on, a receipt read completely gets a category from my own 
   });
   await step('This month\'s AI reads are still none: a category pick is not an AI read', async () => {
     expect((await aiReadsUsed(page)).used).toBe(0);
-    await openYou(page, 'app');
+    await openYou(page, 'privacy');
     await expect(page.getByText(`0 of ${me.limit} this month`)).toBeVisible();
   });
   const own = live.find((c) => c.id !== picked)!;

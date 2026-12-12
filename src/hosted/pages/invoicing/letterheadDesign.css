@@ -1,0 +1,46 @@
+/*
+ * MUT-1615: the letterhead picker. The six swatches show the accent presets' own colours (the server's ACCENTS), in
+ * both themes: they are what prints. Listed in brand.test's ALLOWED_LITERAL_FILES. Everything else uses tokens.
+ */
+.hp-swatch[data-accent='blue'] { --swatch: #1b3a8c; }
+.hp-swatch[data-accent='graphite'] { --swatch: #2e3138; }
+.hp-swatch[data-accent='green'] { --swatch: #0f5c55; }
+.hp-swatch[data-accent='violet'] { --swatch: #5e439e; }
+.hp-swatch[data-accent='wine'] { --swatch: #8a2340; }
+.hp-swatch[data-accent='copper'] { --swatch: #8a4a12; }
+.hp-swatches { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.hp-swatch { display: inline-grid; place-items: center; inline-size: 44px; block-size: 44px; padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; cursor: pointer; }
+.hp-swatch::before { content: ''; inline-size: 30px; block-size: 30px; border-radius: 50%; background: var(--swatch); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--text) 18%, transparent); transition: transform 100ms ease; }
+.hp-swatch:active::before { transform: scale(0.97); }
+.hp-swatch[aria-checked='true'] { box-shadow: inset 0 0 0 2px var(--accent); }
+.hp-swatch:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.hp-style-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.hp-style-card { display: grid; gap: var(--space-1); padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-md); background: transparent; color: var(--text); font: inherit; text-align: center; cursor: pointer; }
+.hp-style-card[aria-checked='true'] { border-color: var(--accent); background: var(--accent-subtle); }
+.hp-style-card:active { transform: scale(0.97); }
+.hp-style-card:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.hp-style-card .hp-pdf { pointer-events: none; }
+.hp-setup-switch { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-block-size: 44px; }
+.hp-design-group { display: grid; gap: var(--space-2); }
+.hp-design-title { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: baseline; font-size: var(--text-label); font-weight: var(--weight-medium); }
+.hp-design-title small { color: var(--muted); font-weight: 400; }
+.hp-plate { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px dashed var(--border); border-radius: var(--radius-md); }
+.hp-plate-image { display: grid; place-items: center; min-block-size: 64px; border-radius: var(--radius-sm); background: var(--hp-logo-plate); box-shadow: inset 0 0 0 1px var(--hp-logo-plate-edge); }
+.hp-plate-image img { max-inline-size: 100%; max-block-size: 80px; object-fit: contain; }
+.hp-plate[data-set] { border-style: solid; }
+.hp-design-preview { position: sticky; inset-block-start: var(--space-4); display: grid; gap: var(--space-2); }
+.hp-design-preview-card { padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-muted, var(--surface)); }
+.hp-design-preview-card .hp-pdf { max-inline-size: 560px; margin-inline: auto; }
+.hp-setup-columns--look > .hp-setup-panel { order: -1; }
+.hp-preview-full { position: fixed; inset: 0; z-index: 60; display: grid; grid-template-rows: auto 1fr; background: var(--surface); }
+.hp-preview-full-bar { display: flex; justify-content: flex-end; padding: var(--space-2); }
+.hp-preview-full-body { overflow: auto; padding: var(--space-3); }
+@media (max-width: 720px) { .hp-design-preview { position: static; } }
+/* Three sample names must fit a 390 px column: the control fills it and its options share the width (QA, MUT-1615). */
+.hp-design-preview .segmented-control { display: flex; inline-size: 100%; max-inline-size: 100%; }
+.hp-design-preview .segmented-control-option { flex: 1 1 0; min-inline-size: 0; padding-inline: var(--space-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hp-design, .hp-design-preview, .hp-design-preview-card { min-inline-size: 0; }
+/* A page drawn at the old width never pushes the layout: it shrinks to its box until it is drawn again (QA, MUT-1615). */
+.hp-pdf, .hp-pdf-page { max-inline-size: 100%; overflow: hidden; }
+.hp-pdf-page canvas { max-inline-size: 100%; block-size: auto; }
+.hp-style-card { min-inline-size: 0; overflow: hidden; }

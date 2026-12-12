@@ -64,7 +64,7 @@ The `security_incidents` row's severity is the starting point; raise it if what 
 | A Tax Authority token exposed or misused | Disconnect the profile (`DELETE /v1/issuing/tax-authority`, or ask the owner), then rotate `TAX_AUTHORITY_TOKEN_KEY` (every stored token must then be reconnected). |
 | The Tax Authority OAuth client secret exposed | Ask the Tax Authority to rotate it; put the new one in Secret Manager; redeploy. |
 | Sessions possibly stolen | Rotate `SESSION_TOKEN_PEPPER` (`terraform apply … -replace=random_password.session_pepper`, then deploy): everyone is signed out and every open setup link dies (server/DEPLOYMENT.md). |
-| `TWO_FACTOR_SEAL_KEY` exposed | Rotate it, then every person with the authenticator app must enrol again: reset them with `two-factor-reset` and mail them. |
+| `TWO_FACTOR_SEAL_KEY` exposed | Rotate it without re-enrolment (MUT-838): put the new key in `TWO_FACTOR_SEAL_KEY` and the old one in `TWO_FACTOR_SEAL_KEY_PREVIOUS`, deploy, run `npm run two-factor:reseal` (it prints counts and any user id whose secret no listed key opens; those people reset with `two-factor-reset`), then drop the old key. Recovery codes made under a dropped key stop matching: those people regenerate theirs. If the key leaked, an attacker with the database could read the secrets sealed under it until the reseal has run. |
 | A provider key exposed (Stripe, Resend, GCP) | Revoke it at the provider, put a new one in Secret Manager, redeploy. |
 | A reachable vulnerability | Turn the feature off by its flag where there is one; otherwise ship the fix as a hotfix release. |
 

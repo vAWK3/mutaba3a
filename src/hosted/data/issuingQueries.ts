@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiError, api, type HostedProfile, type IssuerDefaultsRequest, type IssuerDetails, type IssuerDetailsRequest, type IssuingNumberingRequest, type IssuingSetup, type Me } from '../api/client';
+import { ApiError, api, type SignImageKind, type HostedProfile, type IssuerDefaultsRequest, type IssuerDetails, type IssuerDetailsRequest, type IssuingNumberingRequest, type IssuingSetup, type Me } from '../api/client';
 import { profileKey, useMeOrNull } from '../session/me';
 import { useIsLocalMode } from '../session/mode';
+import { mayAskOnMalafatFirm, onMalafatFirm, returnToSetup } from './malafatFirm';
 
 /**
  * MUT-646: the invoicing setup's data. The setup answer is the source of truth for progress: every step's save
@@ -12,11 +13,11 @@ const notFound = (error: unknown) => error instanceof ApiError && error.status =
 const noRetryOn404 = (count: number, error: unknown) => !notFound(error) && count < 2;
 
 export const setupKey = (profileId: string) => profileKey(profileId, 'issuing', 'setup');
-const issuerKey = (profileId: string) => profileKey(profileId, 'issuing', 'issuer');
+export const issuerKey = (profileId: string) => profileKey(profileId, 'issuing', 'issuer');
 const logoKey = (profileId: string) => profileKey(profileId, 'issuing', 'logo');
 const countersKey = (profileId: string) => profileKey(profileId, 'issuing', 'counters');
 
-type InvoicingProfile = Pick<HostedProfile, 'type' | 'owned' | 'owners' | 'writerOfRecord' | 'managedInMalafat'>;
+type InvoicingProfile = Pick<HostedProfile, 'type' | 'owned' | 'owners' | 'writerOfRecord' | 'managedInMalafat'> & Partial<Pick<HostedProfile, 'role'>>;
 
 /**
  * Whether asking the server about issuing on this profile (the setup, the issuer, documents due) can answer anything
@@ -26,7 +27,9 @@ type InvoicingProfile = Pick<HostedProfile, 'type' | 'owned' | 'owners' | 'write
  */
 export function invoicingWorthAsking(profile: InvoicingProfile | null, me: Pick<Me, 'user'> | null, local: boolean): boolean {
   if (local || !profile || !me) return false;
-  if (profile.type === 'PERSONAL' || profile.writerOfRecord === 'MALAFAT' || profile.managedInMalafat) return false;
+  // MUT-727: a Malafat firm answers for its Partners and Bookkeepers (404 while MALAFAT_FIRM_ISSUING is off, which hides everything as before).
+  if (onMalafatFirm(profile)) return mayAskOnMalafatFirm({ ...profile, role: profile.role ?? null });
+  if (profile.type === 'PERSONAL') return false;
   const creator = profile.owners?.find((owner) => owner.creator)?.userId;
   const created = profile.owned && (creator === undefined || creator === me.user.id);
   return created ? me.user.features.includes('invoicing') : true;
@@ -38,13 +41,23 @@ export function invoicingWorthAsking(profile: InvoicingProfile | null, me: Pick<
  */
 export const issuesElsewhere = (profile: Pick<HostedProfile, 'issuesInvoicesElsewhere'> | null): boolean => profile?.issuesInvoicesElsewhere === true;
 
+/**
+ * Whether issuing may be on for this profile for this person (the Issue offers after a save or a payment, Owed's Issue):
+ * where the person holds `invoicing` on a business profile they own, or, on a Malafat firm (MUT-727), where their firm
+ * role issues. The setup answer still decides whether it can.
+ */
+export function issuingEligible(profile: InvoicingProfile & Pick<HostedProfile, 'owned'>, me: Pick<Me, 'user'> | null): boolean {
+  if (onMalafatFirm(profile)) return !!me && mayAskOnMalafatFirm({ ...profile, role: profile.role ?? null });
+  return !!me?.user.features.includes('invoicing') && profile.owned === true && profile.type === 'BUSINESS';
+}
+
 /** `invoicingWorthAsking` for the signed-in person, on this device's mode. */
 export function useInvoicingWorthAsking(profile: InvoicingProfile | null): boolean {
   return invoicingWorthAsking(profile, useMeOrNull(), useIsLocalMode());
 }
 
 export function useIssuingSetup(profileId: string, enabled = true) {
-  return useQuery({ queryKey: setupKey(profileId), queryFn: ({ signal }) => api.issuingSetup(profileId, signal), retry: noRetryOn404, enabled });
+  return useQuery({ queryKey: setupKey(profileId), queryFn: ({ signal }) => api.issuingSetup(profileId, signal, returnToSetup(profileId)), retry: noRetryOn404, enabled });
 }
 
 /** The details, or null before the first save (the server answers 404 ISSUER_DETAILS_REQUIRED). */
@@ -92,6 +105,44 @@ export function useIssuerLogoUrl(profileId: string, hasLogo: boolean): string | 
     staleTime: Infinity,
   });
   return hasLogo ? (query.data ?? null) : null;
+}
+
+const signImageKey = (profileId: string, kind: SignImageKind) => profileKey(profileId, 'issuing', kind);
+
+/** MUT-1615: the signature or stamp image, for its plate; null when there is none. */
+export function useIssuerSignImageUrl(profileId: string, kind: SignImageKind, has: boolean): string | null {
+  const query = useQuery({
+    queryKey: signImageKey(profileId, kind),
+    queryFn: async ({ signal }) => {
+      try {
+        return await dataUrlOf(await api.issuerSignImage(profileId, kind, signal));
+      } catch (error) {
+        if (notFound(error)) return null;
+        throw error;
+      }
+    },
+    enabled: has,
+    staleTime: Infinity,
+  });
+  return has ? (query.data ?? null) : null;
+}
+
+/** MUT-1615: upload, replace (a file) or remove (null) the signature or stamp image; each saves at once, like the logo. */
+export function useSaveIssuerSignImage(profileId: string, kind: SignImageKind) {
+  const queryClient = useQueryClient();
+  const refresh = useRefresh(profileId);
+  return useMutation({
+    mutationFn: async (file: Blob | null) => {
+      if (!file) {
+        await api.removeIssuerSignImage(profileId, kind);
+        queryClient.removeQueries({ queryKey: signImageKey(profileId, kind) });
+        return;
+      }
+      await api.saveIssuerSignImage(profileId, kind, file);
+      queryClient.setQueryData(signImageKey(profileId, kind), await dataUrlOf(file));
+    },
+    onSuccess: () => refresh(),
+  });
 }
 
 function useRefresh(profileId: string) {

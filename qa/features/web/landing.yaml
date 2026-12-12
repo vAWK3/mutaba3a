@@ -118,7 +118,7 @@ features:
     steps:
       - Open the landing page, scroll past Get MTB3A to the phone chapter, read it and the two platform lines; same in Arabic, also at 375 px
     expect:
-      - The chapter says "Log it on your phone. Follow it in your portal." and "One account for both."; it claims no reports and carries no link into Get it
+      - The chapter says "Share from any app." and "One account for both."; it claims no reports and carries no link into Get it
       - Today both iPhone and Android link to their store listings, carrying the landing's campaign; a platform without a configured listing is named with "with your account" or says "coming soon" instead, and a store link presses and keeps its colour like every landing control
       - The laptop-and-phone picture stays whole, also on a phone
   - id: malafat
@@ -247,9 +247,11 @@ features:
       - The answers name checking a receipt's fields before saving, supplier bills showing what is due, an accountant invited by email, and two-step sign-in or a passkey
       - The Arabic answer names التحقّق بخطوتين
   - id: refresh-chapters
-    title: The receipts chapter, the accountant card, the Soon strip and the privacy band's sign-in line read and fit, in English and Arabic, also at 375 px (landing refresh, November 2026)
+    title: The share-first chapters, the accountant card, no Soon strip and the privacy band's sign-in line read and fit, in English and Arabic, also at 375 px (MUT-1668)
     tier: secondary
+    tickets: [MUT-1668]
     paths:
+      - src/pages/landing/LandingPage.tsx
       - src/pages/landing/LandingRefresh.css
       - src/pages/landing/captures.ts
       - src/pages/landing/sampleData.ts
@@ -257,13 +259,13 @@ features:
       - assets/illustrations/source/landing-*.svg
     steps:
       - Open the landing page and scroll to the receipts chapter
-      - Scroll to the accountant card, then to Soon, then to the privacy band
-      - At 375 px scroll to Soon
+      - Scroll to the accountant card, then to the privacy band
+      - At 375 px scroll to the privacy band
     expect:
-      - Receipts shows "Snap the receipt. We read it." with its scan result picture; the accountant card says the accountant reads along and shows no desk, client list or claim code
-      - Soon shows one dashed card tagged Soon, with its picture: bank and card statements; supplier bills and client statements are live and sit in the clients chapter and the FAQ; nothing in the live chapters names a bank or card statement
+      - Receipts shows "Ten receipts, one share." with its scan result picture; the accountant card says "Your accountant sees it too." and shows no desk, client list or claim code
+      - There is no Soon strip anywhere on the page
       - The privacy band says "Two-step sign-in and passkeys."
-      - At 375 px nothing scrolls sideways and the Soon card fits the width
+      - At 375 px nothing scrolls sideways
   - id: signup-closed
     title: While signup is closed, or the portal can't be asked, the landing is exactly as before, with "Request an account" (MUT-369)
     tier: secondary

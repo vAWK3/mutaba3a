@@ -79,7 +79,7 @@ describe('MUT-1443 signed out (local mode)', () => {
     await call(`/v1/cheques/${paid.cheque.id}/deposit`, { method: 'POST', headers: { 'If-Match': '1' } });
     const saved = structuredClone(store.snapshot());
     expect(saved.formatVersion).toBe(LOCAL_FORMAT_VERSION);
-    expect(LOCAL_FORMAT_VERSION).toBe(34);
+    expect(LOCAL_FORMAT_VERSION).toBe(39);
     const restored = new MemoryLedgerStore();
     restored.restore(saved);
     expect(await restored.cheques.getById(personal, paid.cheque.id)).toMatchObject({ state: 'DEPOSITED', account: '987654', amountMinor: 4_000n });
@@ -98,7 +98,7 @@ describe('MUT-1443 signed out (local mode)', () => {
     const v33 = { formatVersion: 33, maps: older as unknown as typeof current.maps };
     expect(addCheques(v33).maps.cheques.size).toBe(0);
     const migrated = migrate(v33);
-    expect(migrated.formatVersion).toBe(34);
+    expect(migrated.formatVersion).toBe(39);
     expect(migrated.maps.cheques).toBeInstanceOf(Map);
   });
 });

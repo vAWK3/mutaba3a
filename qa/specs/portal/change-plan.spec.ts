@@ -13,7 +13,7 @@ const personal: StubProfile = { ...office(OFFICE_B, 'Personal'), type: 'PERSONAL
 const PRINT = '55555555-5555-4555-8555-555555555553';
 
 async function openBilling(page: import('@playwright/test').Page) {
-  await openYou(page, 'account');
+  await openYou(page, 'plan');
   await youRow(page, 'Billing').click();
   return page.getByRole('dialog', { name: 'Billing' });
 }

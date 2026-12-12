@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { screen, within } from '@testing-library/react';
-import { ORG_A, emptyProfileRoutes, locationOf, me, ok, profile, renderPortal, stubApi } from '../../__tests__/harness';
+import { reportsRow, ORG_A, emptyProfileRoutes, locationOf, me, ok, profile, renderPortal, stubApi } from '../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import { CUSTOMERS, page } from './fixtures';
 
@@ -67,13 +67,13 @@ describe('the shell (the floating pill, MUT-426)', () => {
     expect(lit(await sections())).toEqual([]);
   });
 
-  it('opens Reports from its corner icon (MUT-426), lighting no destination there; MUT-448: the account-level Glance', async () => {
+  it('opens Reports from the More menu (MUT-1661; the corner icon before it, MUT-426), lighting no destination there; MUT-448: the account-level Glance', async () => {
     const { user, router } = portal(`/p/${ORG_A}`);
     const nav = await sections();
-    await user.click(screen.getByRole('link', { name: 'Reports' }));
+    await user.click(await reportsRow(user));
     expect(locationOf(router)).toBe(`/reports?back=${encodeURIComponent(`/p/${ORG_A}`)}`);
     expect(lit(nav)).toEqual([]);
-    expect(screen.getByRole('link', { name: 'Reports' })).toHaveAttribute('aria-current', 'page');
+    expect(await reportsRow(user)).toHaveAttribute('aria-current', 'page');
   });
 
   it('names the destinations in Arabic', async () => {
@@ -150,8 +150,8 @@ describe('the old Owed address', () => {
   it("returns from Reports to home, the bare path (the shell's fallback)", async () => {
     const { user, router } = portal(`/p/${ORG_A}`);
     await sections();
-    await user.click(screen.getByRole('link', { name: 'Reports' }));
-    await user.click(screen.getByRole('link', { name: 'Reports' }));
+    await user.click(await reportsRow(user));
+    await user.click(await reportsRow(user));
     expect(locationOf(router)).toBe(`/p/${ORG_A}`);
     expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument();
   });

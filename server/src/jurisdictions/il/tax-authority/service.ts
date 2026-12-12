@@ -46,6 +46,8 @@ export interface StateClaim {
   profileId: string;
   userId: string;
   returnOrigin: string | null;
+  /** MUT-726: a connect started from Malafat returns to this address (an allowed Malafat origin), not the portal. */
+  returnTo?: string | null;
 }
 
 export function signState(secret: string, payload: { profileId: string; userId: string; expiresAt: number; returnOrigin?: string }): string {
@@ -61,16 +63,16 @@ export function readState(secret: string, state: string, now: Date): StateClaim 
   const given = Buffer.from(mac, 'base64url');
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
   try {
-    const payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as { profileId?: unknown; userId?: unknown; expiresAt?: unknown; returnOrigin?: unknown };
+    const payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as { profileId?: unknown; userId?: unknown; expiresAt?: unknown; returnOrigin?: unknown; returnTo?: unknown };
     if (typeof payload.profileId !== 'string' || typeof payload.userId !== 'string' || typeof payload.expiresAt !== 'number' || payload.expiresAt < now.getTime()) return null;
-    return { profileId: payload.profileId, userId: payload.userId, returnOrigin: typeof payload.returnOrigin === 'string' ? payload.returnOrigin : null };
+    return { profileId: payload.profileId, userId: payload.userId, returnOrigin: typeof payload.returnOrigin === 'string' ? payload.returnOrigin : null, returnTo: typeof payload.returnTo === 'string' ? payload.returnTo : null };
   } catch {
     return null;
   }
 }
 
-export function newState(secret: string, profileId: string, userId: string, now: Date, returnOrigin: string | null = null): string {
-  return signState(secret, { profileId, userId, expiresAt: now.getTime() + STATE_TTL_MS, ...(returnOrigin ? { returnOrigin } : {}) });
+export function newState(secret: string, profileId: string, userId: string, now: Date, returnOrigin: string | null = null, returnTo: string | null = null): string {
+  return signState(secret, { profileId, userId, expiresAt: now.getTime() + STATE_TTL_MS, ...(returnOrigin ? { returnOrigin } : {}), ...(returnTo ? { returnTo } : {}) });
 }
 
 /** The record a fresh consent (or a refresh) stores: tokens sealed, the consent's end kept from the first consent. */

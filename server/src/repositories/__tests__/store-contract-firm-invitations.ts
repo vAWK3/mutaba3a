@@ -33,7 +33,7 @@ export function describeLedgerStoreFirmInvitationsContract(name: string, makeSto
   async function firm(store: LedgerStore) {
     const org = await store.organizations.create({ name: 'Firm', slug: `firm-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
     const { user: rana } = await store.users.create(userInput(org.id));
-    const enabled = await store.organizations.setFirm(org.id, { enabled: true, ownerUserIds: [rana.id] }, at(1), OPERATOR);
+    const enabled = await store.organizations.setTeam(org.id, { enabled: true, ownerUserIds: [rana.id] }, at(1), OPERATOR);
     expect(enabled.kind).toBe('updated');
     return { org, rana };
   }
@@ -174,8 +174,12 @@ export function describeLedgerStoreFirmInvitationsContract(name: string, makeSto
       const store = await makeStore();
       const { org, rana } = await firm(store);
       expect(await invite(store, org.id, rana.id, { email: rana.email })).toEqual({ kind: 'already_member' });
-      const plain = await store.organizations.create({ name: 'Plain', slug: `plain-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
-      expect(await invite(store, plain.id, rana.id)).toEqual({ kind: 'not_firm' });
+      const { user: plainOwner } = await store.users.create(userInput());
+      const plainMade = await store.organizations.createOwned(plainOwner.id, { name: 'Plain', slug: `plain-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', profileType: 'BUSINESS', at: at(1) }, 6, { actorId: plainOwner.id, requestId: 'req' });
+      if (plainMade.kind !== 'created') throw new Error(plainMade.kind);
+      // MUT-960: where team features are off is now an owned Business profile whose owner has no team access.
+      const plain = plainMade.organization;
+      expect(await invite(store, plain.id, plainOwner.id)).toEqual({ kind: 'not_firm' });
       const synced = await store.organizations.create({ name: 'Synced', slug: `synced-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
       await store.externalIdentities.syncMembers({ organizationId: synced.id, tenantId: `t-${unique()}`, members: [], at: at(1), audit: [] });
       expect(await invite(store, synced.id, rana.id)).toEqual({ kind: 'managed_in_malafat' });
@@ -297,12 +301,17 @@ export function describeLedgerStoreFirmInvitationsContract(name: string, makeSto
         const { user: owner } = await store.users.create(userInput());
         const owned = await store.organizations.createOwned(owner.id, { name: 'Studio', slug: `s-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', profileType: 'BUSINESS', at: at(1) }, 6, { actorId: owner.id, requestId: 'req' });
         if (owned.kind !== 'created') throw new Error(owned.kind);
-        await store.organizations.setFirm(owned.organization.id, { enabled: true, ownerUserIds: [] }, at(2), OPERATOR);
+        await store.organizations.setTeam(owned.organization.id, { enabled: true, ownerUserIds: [] }, at(2), OPERATOR);
         expect(await remove(store, owned.organization.id, owner.id, owner.id)).toEqual({ kind: 'creator' });
 
-        const plain = await store.organizations.create({ name: 'Plain', slug: `plain-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
-        const { user: member } = await store.users.create(userInput(plain.id));
-        expect(await remove(store, plain.id, member.id, member.id)).toEqual({ kind: 'not_firm' });
+        const { user: plainOwner } = await store.users.create(userInput());
+        const plainMade = await store.organizations.createOwned(plainOwner.id, { name: 'Plain', slug: `plain-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', profileType: 'BUSINESS', at: at(1) }, 6, { actorId: plainOwner.id, requestId: 'req' });
+        if (plainMade.kind !== 'created') throw new Error(plainMade.kind);
+        // MUT-960: where team features are off is now an owned Business profile whose owner has no team access.
+        const plain = plainMade.organization;
+        const { user: member } = await store.users.create(userInput());
+        await store.memberships.grant(member.id, plain.id, at(1));
+        expect(await remove(store, plain.id, member.id, plainOwner.id)).toEqual({ kind: 'not_firm' });
         expect(await audits(store, org.id, 'member.')).toHaveLength(0);
       });
 

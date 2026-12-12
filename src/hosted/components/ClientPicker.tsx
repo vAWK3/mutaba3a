@@ -3,6 +3,7 @@ import { EntityTypeahead, type TypeaheadOption } from '../../components/ui/Entit
 import { useT } from '../../lib/i18n/core';
 import { useCustomerDirectory } from '../data/queries';
 import { useCreateCustomer } from '../data/customerQueries';
+import { addFailureKey, NAME_MAX_LENGTH } from './addPickerErrors';
 import { useToast } from './Toast';
 import type { Customer } from '../api/client';
 
@@ -72,7 +73,7 @@ export function ClientPicker({ profileId, value, onChange, placeholder, disabled
     const lower = trimmed.toLowerCase();
     const list = Array.from(customers.values());
     const matched = lower ? list.filter((c) => c.name.toLowerCase().includes(lower)) : list;
-    const results: TypeaheadOption<Customer>[] = matched.map((c) => ({ id: c.id, label: c.name, isNew: false, item: c }));
+    const results: TypeaheadOption<Customer>[] = matched.map((c) => ({ id: c.id, label: c.name, isNew: false, item: c, ...(c.kind === 'BUSINESS' && c.contactName ? { secondary: c.contactName } : {}) }));
     if (canCreate && trimmed && !list.some((c) => c.name.toLowerCase() === lower)) {
       results.push({ id: NEW_OPTION_ID, label: trimmed, isNew: true });
     }
@@ -100,7 +101,7 @@ export function ClientPicker({ profileId, value, onChange, placeholder, disabled
       prevValue.current = created.id;
       onChange(created.id);
       return true;
-    } catch {
+    } catch (error) {
       // No `finally` (the React Compiler skips a component that has one): each path reports the end itself
       onCreatingChange?.(false);
       // Keep the name in the box, unpicked, and drop any client picked before it: the form must not save under an
@@ -108,7 +109,7 @@ export function ClientPicker({ profileId, value, onChange, placeholder, disabled
       setInputValue(option.label);
       prevValue.current = '';
       onChange('');
-      toast(t('hosted.clients.addFailed'));
+      toast(t(addFailureKey(error, 'clients')));
       return false;
     }
   }
@@ -119,7 +120,12 @@ export function ClientPicker({ profileId, value, onChange, placeholder, disabled
       inputValue={inputValue}
       onInputChange={(next) => {
         setInputValue(next);
-        if (!next.trim()) onChange('');
+        // MUT-848: text that no longer reads as the pick drops the pick, so Save never files the earlier one under new
+        // text. The sync effect mustn't then clear the box (prevValue).
+        if (value && next !== customers?.get(value)?.name) {
+          prevValue.current = '';
+          onChange('');
+        }
       }}
       onSelect={select}
       placeholder={placeholder}
@@ -127,6 +133,7 @@ export function ClientPicker({ profileId, value, onChange, placeholder, disabled
       createLabel={t('hosted.clients.add')}
       id={id}
       flashSignal={flashSignal}
+      maxLength={NAME_MAX_LENGTH}
     />
   );
 }

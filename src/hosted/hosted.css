@@ -50,27 +50,6 @@
 }
 .hp-wordmark-mark { flex: none; }
 
-.hp-lang {
-  display: inline-flex;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  background: var(--surface);
-}
-.hp-lang button {
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: var(--text-label);
-  padding: var(--space-1) var(--space-2-5);
-  cursor: pointer;
-}
-.hp-lang button[lang="ar"] { font-family: var(--font-ar); }
-.hp-lang button[lang="he"] { font-family: var(--font-he); }
-.hp-lang .hp-lang-on { background: var(--surface-3); color: var(--text); font-weight: var(--weight-medium); }
-.hp-lang button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-
 /* ---------- Cards, banners, notes ---------- */
 
 .hp-card {
@@ -228,6 +207,8 @@ body:has(.drawer) .hp-toast { inset-inline-end: auto; inset-inline-start: var(--
 .hp-toast.hp-toast-info .hp-banner-icon { color: var(--success); }
 /* MUT-91's after-save notice shares that look; its Show button sits on the text's line. */
 .hp-toast-info { align-items: center; }
+/* MUT-901: it shares the slot too, so it stacks above a toast that is up (Toast.tsx sets --hp-toast-lift), never under it. */
+.hp-toast--notice { inset-block-end: calc(var(--space-5) + var(--hp-toast-lift, 0px)); }
 
 /* Above a list started at a saved record (MUT-91 anchor). */
 .hp-anchored {
@@ -381,19 +362,7 @@ html:has(.hp-chrome) { scroll-padding-block: var(--hp-chrome-top) var(--hp-chrom
 }
 /* Desktop: Reports top start, the pill top centre, the island top end. The bar only groups them on a phone. */
 .hp-chrome-bar { display: contents; }
-.hp-reports {
-  position: absolute;
-  top: var(--hp-chrome-gap);
-  inset-inline-start: var(--hp-chrome-gap);
-  width: var(--hp-chrome-object);
-  height: var(--hp-chrome-object);
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-pill);
-  color: var(--text-secondary);
-}
-.hp-reports:hover { color: var(--text); }
-/* MUT-1430: the ✦ Special corner beside Reports, in butter; the Client books corner steps one slot over when both show */
+/* MUT-1430, MUT-1661: the ✦ More corner, first in the chrome (Reports is its first row), in butter; the Client books corner steps one slot over when both show */
 .hp-special {
   position: absolute;
   top: var(--hp-chrome-gap);
@@ -434,7 +403,6 @@ html:has(.hp-chrome) { scroll-padding-block: var(--hp-chrome-top) var(--hp-chrom
 .hp-special-row-icon { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--radius-pill); background: var(--warning-subtle); color: var(--warning); }
 .hp-special-row .hp-you-row-text small { color: var(--muted); font-size: var(--text-label); }
 .hp-client-books-corner.hp-corner-slot-2 { inset-inline-start: calc(var(--hp-chrome-gap) + 2 * (var(--hp-chrome-object) + var(--space-2))); }
-.hp-reports[aria-current='page'] { background: var(--text); color: var(--bg); }
 .hp-pill {
   position: absolute;
   top: var(--hp-chrome-gap);
@@ -509,7 +477,7 @@ html:has(.hp-chrome) { scroll-padding-block: var(--hp-chrome-top) var(--hp-chrom
 .hp-profile-chip-dot { flex: none; width: 10px; height: 10px; border-radius: var(--radius-pill); background: var(--border-strong); }
 .hp-profile-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hp-profile-chip-caret { flex: none; font-size: var(--text-micro); opacity: 0.7; }
-.hp-reports:focus-visible, .hp-pill a:focus-visible, .hp-island:focus-visible, .hp-profile-chip:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-pill a:focus-visible, .hp-island:focus-visible, .hp-profile-chip:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 /* The chip's sheet: a popover under the chip on a desktop (the chip's position comes inline from ProfileSheet), a bottom
    sheet on a phone. Rises from the chip and returns to it: the same spring as the popovers. Under the drawers (200), over the chrome. */
 .hp-sheet-layer { position: fixed; inset: 0; z-index: 19; }
@@ -591,7 +559,7 @@ html:has(.hp-chrome) { scroll-padding-block: var(--hp-chrome-top) var(--hp-chrom
 /* ---------- Pages ---------- */
 
 .hp-page-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin: 0 0 var(--space-4); }
-.hp-page-header h1 { font-family: var(--font-en); font-size: var(--text-headline); font-weight: var(--weight-semibold); margin: 0; flex-basis: 100%; }
+.hp-page-header h1 { font-family: var(--font-en); font-size: var(--text-headline); font-weight: var(--weight-bold); margin: 0; flex-basis: 100%; }
 [dir="rtl"] .hp-page-header h1 { font-family: var(--font-ar); }
 :lang(he) .hp-page-header h1 { font-family: var(--font-he); }
 .hp-page-header:has(.hp-search) h1 { flex-basis: auto; }
@@ -875,9 +843,8 @@ button.hp-profile-row[aria-disabled="true"] .hp-profile-row-name { color: var(--
   }
   .hp-page { padding: var(--hp-chrome-top) var(--hp-gutter) var(--hp-chrome-bottom); }
   .hp-fade-bottom { display: block; bottom: 0; height: var(--hp-chrome-bottom); background: linear-gradient(to top, var(--bg), transparent); }
-  .hp-reports { inset-inline-start: auto; inset-inline-end: var(--hp-chrome-gap); }
   .hp-special { inset-inline-start: auto; inset-inline-end: calc(var(--hp-chrome-gap) + var(--hp-chrome-object) + var(--space-2)); }
-  .hp-special.hp-corner-first { inset-inline-end: var(--hp-chrome-gap); }
+  .hp-special.hp-corner-first { inset-inline-start: auto; inset-inline-end: var(--hp-chrome-gap); }
   .hp-chrome-bar {
     position: absolute;
     bottom: calc(var(--hp-chrome-gap) + env(safe-area-inset-bottom));
@@ -931,6 +898,8 @@ button.hp-profile-row[aria-disabled="true"] .hp-profile-row-name { color: var(--
   .hp-toast { inset-inline: var(--hp-gutter); inset-block-end: var(--hp-chrome-bottom); max-width: none; }
   /* The drawer fills the phone, footer included: the toast sits under its header instead (header: 32px close + 2 x space-4). */
   body:has(.drawer) .hp-toast { inset-inline: var(--hp-gutter); inset-block-end: auto; inset-block-start: calc(var(--space-4) * 2 + 32px + var(--space-2)); }
+  .hp-toast--notice { inset-block-end: calc(var(--hp-chrome-bottom) + var(--hp-toast-lift, 0px)); }
+  body:has(.drawer) .hp-toast--notice { inset-block-end: auto; inset-block-start: calc(var(--space-4) * 2 + 32px + var(--space-2) + var(--hp-toast-lift, 0px)); }
 }
 
 /* eng C2: Arabic's four words beside the island fit 320 px; labels tighten, never truncate */
@@ -1273,7 +1242,7 @@ button.hp-profile-row:hover, button.hp-profile-row:focus-visible { background: v
 .hp-report-combined { margin-bottom: var(--space-2); }
 .hp-report-profiles { margin: var(--space-1) 0; padding-inline-start: var(--space-4); font-size: var(--text-label); }
 .hp-report-section { margin-top: var(--space-6); }
-.hp-report-section h2 { margin: 0 0 var(--space-2); font-size: var(--text-body); font-weight: var(--weight-medium); }
+.hp-report-section h2 { margin: 0 0 var(--space-2); font-size: var(--text-body); font-weight: var(--weight-normal); }
 /* DR20: plain sentences under "Lately", hairlines, no icons or colour; the key figures in the number face */
 .hp-insights { list-style: none; margin: 0; padding: 0; }
 .hp-insight { padding: var(--space-2) 0; border-bottom: 1px solid var(--divider); }
@@ -1568,7 +1537,6 @@ a.hp-glance-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .hp-owner-action { flex: none; min-height: 44px; padding-inline: var(--space-2); justify-self: start; }
 .hp-owner-confirm { margin-block: var(--space-2); }
 .hp-owner-add { margin: 0; }
-.hp-owner-address { color: var(--muted); user-select: all; }
 
 .hp-type-card-off { cursor: default; color: var(--muted); }
 /* MUT-373: the shared cue truncates with its full text in title (DR12); the cap hint sits under the count (DR2); the lost-access banner (DR3). */
@@ -1606,7 +1574,7 @@ a.hp-glance-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .hp-billing-fine { color: var(--text-secondary); font-size: var(--text-label); }
 .hp-billing-plan { display: flex; flex-direction: column; gap: var(--space-1); border-block-start: 1px solid var(--border); padding-block-start: var(--space-3); }
 .hp-billing-plan-line { display: flex; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
-.hp-billing-profiles h4 { margin: 0 0 var(--space-1); font-size: var(--text-label); font-weight: var(--weight-medium); color: var(--text-secondary); }
+.hp-billing-profiles h4 { margin: 0 0 var(--space-1); font-size: var(--text-label); font-weight: var(--weight-normal); color: var(--text-secondary); }
 .hp-billing-profiles ul { list-style: none; margin: 0; padding: 0; font-size: var(--text-label); }
 .hp-billing-profiles li { display: flex; justify-content: space-between; gap: var(--space-2); padding-block: var(--space-1); }
 .hp-billing-profile-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1904,6 +1872,22 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-client-book-currency dd { margin: 0; text-align: end; font-weight: var(--weight-semibold); }
 .hp-client-book-main { min-width: 0; display: flex; flex-direction: column; gap: var(--space-3); align-items: stretch; }
 .hp-client-book-main > .btn { align-self: center; }
+.hp-client-docs { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.hp-client-docs > .btn { align-self: center; }
+.hp-client-docs-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+.hp-client-docs-count { margin: 0; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.hp-client-doc-tile-button { appearance: none; background: none; border: 0; font: inherit; text-align: start; cursor: pointer; width: 100%; min-height: 44px; }
+.hp-client-doc-tile-face { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--space-1); aspect-ratio: 4 / 3; padding: var(--space-3); background: var(--surface-2, var(--surface)); border-start-start-radius: inherit; border-start-end-radius: inherit; }
+.hp-client-doc-tile-type { color: var(--text-secondary); font-size: var(--text-label); }
+.hp-client-doc-tile-number { font-family: var(--font-mono); font-size: var(--text-headline); font-weight: 500; font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
+.hp-client-doc-preview { display: flex; flex-direction: column; gap: var(--space-3); touch-action: pan-y; }
+.hp-client-doc-steps { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.hp-client-doc-steps .btn { min-width: 44px; min-height: 44px; }
+.hp-client-doc-position { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.hp-client-doc-file { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.hp-client-doc-file-name { overflow-wrap: anywhere; }
+.hp-client-doc-tile-button:active { transform: scale(0.98); }
+@media (prefers-reduced-motion: reduce) { .hp-client-doc-tile-button:active { transform: none; } }
 .hp-client-gone { max-width: 520px; margin: var(--space-12) auto; text-align: center; }
 .hp-receipt-pane-line { margin: 0 0 var(--space-3); color: var(--text-secondary); }
 .hp-receipt-pane-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-4); }
@@ -1917,7 +1901,7 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-two-panel-lead { margin: 0; font-size: var(--text-body); line-height: 1.6; }
 .hp-two-panel-action { min-width: 0; }
 .hp-two-panel-form, .hp-two-panel-ended { display: flex; flex-direction: column; gap: var(--space-4); }
-.hp-two-panel-form h1, .hp-two-panel-ended h1 { margin: 0; font-size: var(--text-headline); font-weight: var(--weight-semibold); }
+.hp-two-panel-form h1, .hp-two-panel-ended h1 { margin: 0; font-size: var(--text-headline); font-weight: var(--weight-bold); }
 .hp-two-panel-eyebrow { margin: 0; color: var(--text-secondary); font-size: var(--text-label); }
 .hp-two-panel-note { margin: 0; color: var(--text-secondary); font-size: var(--text-label); }
 .hp-two-panel-actions { display: flex; flex-direction: column; gap: var(--space-2); }
@@ -2196,6 +2180,14 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 /* MUT-1411: the Send drawer's consent box. */
 .hp-send-form { display: grid; gap: var(--space-4); }
 .hp-send-consent { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-label); }
+.hp-send-chips { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.hp-send-recipient { display: grid; gap: var(--space-1); justify-items: start; }
+.hp-send-chip { display: inline-flex; align-items: center; gap: var(--space-2); max-inline-size: 100%; padding-block: var(--space-1); padding-inline: var(--space-3) var(--space-1); border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface); font-size: var(--text-label); }
+.hp-send-recipient[data-state='failed'] .hp-send-chip, .hp-send-recipient[data-state='limited'] .hp-send-chip, .hp-send-recipient[data-state='consent'] .hp-send-chip { border-color: var(--error); }
+.hp-send-notsent { color: var(--error); font-style: normal; }
+.hp-send-chip-x { display: inline-grid; place-items: center; inline-size: 24px; block-size: 24px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--muted); cursor: pointer; }
+.hp-send-chip-x:hover { color: var(--text); }
+.hp-send-chip-x:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 @media (max-width: 480px) { .hp-business-list { grid-template-columns: 1fr; } }
 
 /* MUT-646: You › Profiles › Invoicing — the letterhead as the map of the setup (round 3, variant 2). */
@@ -2204,7 +2196,7 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-setup-intro h2 { margin: 0 0 var(--space-4); font-size: var(--text-headline); }
 .hp-setup-cards { margin: 0 0 var(--space-6); padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); counter-reset: setup-card; }
 .hp-setup-card { padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); counter-increment: setup-card; }
-.hp-setup-card h3 { margin: 0 0 var(--space-2); font-size: var(--text-label); font-weight: var(--weight-medium); }
+.hp-setup-card h3 { margin: 0 0 var(--space-2); font-size: var(--text-label); font-weight: var(--weight-normal); }
 .hp-setup-card h3::before { content: counter(setup-card) ". "; color: var(--muted); }
 .hp-setup-card p { margin: 0; color: var(--muted); font-size: var(--text-label); }
 .hp-setup-columns { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
@@ -2233,6 +2225,32 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-issued { display: grid; gap: var(--space-4); }
 .hp-issued-head { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; justify-content: space-between; }
 .hp-issued-head h2 { margin: 0; font-size: var(--text-headline); }
+/* MUT-1594 (epic MUT-1585): the documents list's state chips, counts and the Not sent toggle. */
+.hp-doc-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); }
+.hp-doc-chip { display: inline-flex; align-items: center; gap: var(--space-1-5); min-height: 44px; padding-inline: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg); background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+.hp-doc-chip[aria-pressed='true'] { background: var(--accent-2-subtle); border-color: var(--accent-2); }
+.hp-doc-chip:disabled { opacity: 0.5; cursor: default; }
+.hp-doc-chip:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-doc-chip-count { color: var(--muted); font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.hp-doc-chips-divider { inline-size: 1px; block-size: 24px; background: var(--divider); margin-inline: var(--space-1); }
+.hp-issued-row-delivery { color: var(--muted); }
+.hp-issued-check { inline-size: 44px; text-align: center; }
+.hp-issued-check input { inline-size: 20px; block-size: 20px; cursor: pointer; }
+/* MUT-1593: a document beside its list: a 760 px panel from the inline end (still capped at the viewport), one column. */
+.drawer.hp-drawer-document { --drawer-width: 760px; }
+.hp-issued-doc-embedded .hp-issued-doc-layout { display: block; }
+.hp-issued-panel-nav { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); }
+.hp-issued-row[aria-selected='true'], .hp-issued-row:focus-visible { background: var(--accent-subtle); outline: none; }
+.hp-issued-row { cursor: pointer; }
+/* MUT-1596: search, sort and month; the sort menu is for narrow screens, the column headers sort on wide ones. */
+.hp-issued-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); }
+.hp-issued-toolbar select { min-height: 44px; }
+.hp-issued-sort { background: transparent; border: 0; color: inherit; font: inherit; font-weight: inherit; cursor: pointer; padding: 0; min-height: 44px; }
+.hp-issued-sort-mark { display: inline-flex; vertical-align: middle; margin-inline-start: var(--space-1); }
+.hp-issued-sort:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+/* Needs a sort-direction icon (Claude Design): until it is in the set the sorted header is only bold. */
+.hp-issued-table th[aria-sort='ascending'] .hp-issued-sort, .hp-issued-table th[aria-sort='descending'] .hp-issued-sort { font-weight: var(--weight-semibold, 600); }
+@media (min-width: 900px) { .hp-issued-sort-menu { display: none; } }
 .hp-issued-table { width: 100%; border-collapse: collapse; font-size: var(--text-label); }
 .hp-issued-table th, .hp-issued-table td { padding: var(--space-2) var(--space-3); border-block-end: 1px solid var(--divider); text-align: start; }
 .hp-issued-table .hp-num { text-align: end; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
@@ -2330,7 +2348,7 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 @media (max-width: 760px) { .hp-getstarted { margin-bottom: var(--space-3); } }
 .hp-home-waiting { display: flex; flex-direction: column; gap: var(--space-3); }
 .hp-home-group-head { display: flex; align-items: baseline; gap: var(--space-2); margin-bottom: var(--space-2-5); }
-.hp-home-group-head h2 { margin: 0; font-size: var(--text-body); font-family: inherit; font-weight: var(--weight-semibold); }
+.hp-home-group-head h2 { margin: 0; font-size: var(--text-body); font-family: inherit; font-weight: var(--weight-bold); }
 .hp-home-count { color: var(--muted); font-family: var(--font-mono); font-size: var(--text-label); font-variant-numeric: tabular-nums; }
 .hp-home-see-all { margin-inline-start: auto; color: var(--link); font-size: var(--text-label); font-weight: var(--weight-semibold); text-decoration: none; white-space: nowrap; min-height: 44px; display: inline-flex; align-items: center; }
 .hp-home-strip { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 112px; gap: var(--space-2-5); overflow-x: auto; overscroll-behavior-inline: contain; }
@@ -2354,7 +2372,7 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-home-currency { margin-bottom: var(--space-3); }
 .hp-home-io { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
 .hp-home-io-col { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); padding: var(--space-4); min-width: 0; }
-.hp-home-io-col h2 { margin: 0 0 var(--space-1-5); font-size: var(--text-body); font-family: inherit; font-weight: var(--weight-semibold); }
+.hp-home-io-col h2 { margin: 0 0 var(--space-1-5); font-size: var(--text-body); font-family: inherit; font-weight: var(--weight-bold); }
 .hp-home-io-figure { margin: 0; font-family: var(--font-mono); font-size: var(--text-figure-fluid, var(--text-headline)); font-weight: var(--weight-medium); line-height: 1.1; }
 .hp-home-io-in { color: var(--success); }
 .hp-home-io-caption { margin: var(--space-1) 0 var(--space-2-5); color: var(--muted); font-size: var(--text-label); }
@@ -2386,7 +2404,7 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-due-filters select { min-width: 10rem; }
 .hp-due-group { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); margin-block-end: var(--space-3); overflow: hidden; }
 .hp-due-group-head { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-4); min-height: 52px; border-block-end: 1px solid var(--divider); }
-.hp-due-group-head h3 { margin: 0; flex: 1; min-width: 0; font-size: var(--text-body); font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
+.hp-due-group-head h3 { margin: 0; flex: 1; min-width: 0; font-size: var(--text-body); font-weight: var(--weight-bold); overflow-wrap: anywhere; }
 .hp-due-group .hp-confirm { margin: var(--space-3) var(--space-4); }
 .hp-due-rows { list-style: none; margin: 0; padding: 0; }
 .hp-due-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-4); min-height: 56px; }
@@ -2619,6 +2637,19 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 @keyframes hp-milestone-settle { from { scale: 1.06; } to { scale: 1; } }
 @keyframes hp-milestone-dot { from { scale: 0; } to { scale: 1; } }
 
+/* MUT-1697: the recap sheet. Numbers are the picture: each count in the figure type (Plex Mono, tabular), the sentence around it
+   in body. The drawer's own entrance stands for the pilot-sheet motion; the rows rise 14px and fade in (350ms spring) 50ms apart
+   from 180ms, the Welcome's step motion. Nothing moves after. Reduced motion: the final pose. */
+.hp-pilot-recap-sheet { display: grid; gap: var(--space-4); }
+.hp-pilot-starter-sheet { --hp-settle-delay: 300ms; }
+.hp-pilot-starter-sheet .hp-pilot-ended-art { justify-self: center; }
+.hp-pilot-recap-sheet-manager { margin: 0; color: var(--text-secondary); }
+.hp-pilot-figures { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
+.hp-pilot-figure-row { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: var(--space-2); font-size: var(--text-body); }
+.hp-pilot-figure { font-family: var(--font-mono); font-size: var(--text-figure); font-weight: var(--weight-medium); line-height: 1.1; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: no-preference) {
+  .hp-pilot-figure-row { animation: hp-pilot-step-rise 350ms var(--ease-spring) both; animation-delay: calc(180ms + var(--hp-row, 0) * 50ms); }
+}
 @keyframes hp-pilot-step-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes hp-pilot-nuqta-pop { from { transform: scale(0); } to { transform: scale(1); } }
 .hp-pick-business { display: grid; gap: var(--space-3); }
@@ -2749,9 +2780,51 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 @keyframes hp-gm-limit { from { opacity: 1; } to { opacity: 0.55; } }
 @keyframes hp-gm-confetti { from { translate: var(--dx) var(--dy); scale: 0; opacity: 0; } to { translate: 0 0; scale: 1; opacity: 1; } }
 
+/* MUT-1699: the scene sits centred above the banner (the same 160 px slot ChangePlan gives plan-upgraded). */
+.hp-pilot-kept { display: grid; justify-items: center; }
+
+/* MUT-1699 (docs/design/motion/2026-12-11-pilot-end/ANIMATION-SPEC.md section 13, 1.2 s once): the desk's sheet and receipt settle,
+   the next month's dots appear (the art is mirrored for RTL, so the stagger needs no override), the nuqta lands on the
+   sheet, then the sparkles. Playful: overshoot on the dots, the nuqta's hop and the sparkles. `hp-scene--restrained` (a
+   firm): spring only, no sparkles. Individual transform properties; reduced motion shows the still (the art). */
+.hp-scene--pilot-kept [data-part="sheet"], .hp-scene--pilot-kept [data-part="receipt"] { animation: hp-pk-drop 420ms var(--ease-spring) both, hp-pu-fade 160ms linear both; }
+.hp-scene--pilot-kept [data-part="receipt"] { animation-delay: 80ms; }
+.hp-scene--pilot-kept [data-part="calendar-next"] > * { transform-box: fill-box; transform-origin: center; animation: hp-pu-pop 300ms var(--ease-overshoot) both; }
+.hp-scene--pilot-kept [data-part="next-1"] { animation-delay: 420ms; }
+.hp-scene--pilot-kept [data-part="next-2"] { animation-delay: 480ms; }
+.hp-scene--pilot-kept [data-part="next-3"] { animation-delay: 540ms; }
+.hp-scene--pilot-kept [data-part="nuqta"] { transform-box: fill-box; transform-origin: center; animation: hp-pk-land 360ms var(--ease-spring) 680ms both, hp-pk-grow 360ms var(--ease-overshoot) 680ms both, hp-pu-fade 80ms linear 680ms both; }
+.hp-scene--pilot-kept [data-part="sparkles"] > * { transform-box: fill-box; transform-origin: center; animation: hp-pu-sparkle 280ms var(--ease-overshoot) 880ms both; }
+.hp-scene--pilot-kept [data-part="sparkles"] > :nth-child(2) { animation-delay: 920ms; }
+.hp-scene--pilot-kept.hp-scene--restrained [data-part="calendar-next"] > * { animation-timing-function: var(--ease-spring); }
+.hp-scene--pilot-kept.hp-scene--restrained [data-part="nuqta"] { animation: hp-pk-land 360ms var(--ease-spring) 680ms both, hp-pk-grow 360ms var(--ease-spring) 680ms both, hp-pu-fade 80ms linear 680ms both; }
+.hp-scene--pilot-kept.hp-scene--restrained [data-part="sparkles"] { opacity: 0; }
+.hp-scene--pilot-kept.hp-scene--restrained [data-part="sparkles"] > * { animation: none; }
+@keyframes hp-pk-drop { from { translate: 0 -8px; } to { translate: 0 0; } }
+@keyframes hp-pk-land { from { translate: 0 -18px; } to { translate: 0 0; } }
+@keyframes hp-pk-grow { from { scale: 0.4; } to { scale: 1; } }
+
+/* MUT-1697 M2 (ANIMATION-SPEC section 14, 0.86 s once, spring only, both tones): the records go into the box, back to
+   front (calendar, receipt, sheet); the box settles under the load (2 px at most); the nuqta lands last. The sparkles are
+   never shown here. The track starts when the drawer's open transition ends (the page's own delay, `--hp-settle-delay`). */
+.hp-scene--pilot-ended-settle [data-part="sparkles"] { opacity: 0; }
+.hp-scene--pilot-ended-settle [data-part="calendar"], .hp-scene--pilot-ended-settle [data-part="receipt"], .hp-scene--pilot-ended-settle [data-part="sheet"] { animation: hp-pe-drop 360ms var(--ease-spring) var(--hp-settle-delay, 0ms) both; }
+.hp-scene--pilot-ended-settle [data-part="receipt"] { animation-delay: calc(var(--hp-settle-delay, 0ms) + 60ms); }
+.hp-scene--pilot-ended-settle [data-part="sheet"] { animation-delay: calc(var(--hp-settle-delay, 0ms) + 120ms); }
+.hp-scene--pilot-ended-settle [data-part="box"] { transform-box: fill-box; transform-origin: 50% 100%; animation: hp-pe-box 320ms linear calc(var(--hp-settle-delay, 0ms) + 360ms) both; }
+.hp-scene--pilot-ended-settle [data-part="nuqta"] { transform-box: fill-box; transform-origin: center; animation: hp-pe-nuqta 260ms var(--ease-spring) calc(var(--hp-settle-delay, 0ms) + 600ms) both, hp-pu-fade 80ms linear calc(var(--hp-settle-delay, 0ms) + 600ms) both; }
+@keyframes hp-pe-drop { from { translate: 0 -12px; } to { translate: 0 0; } }
+@keyframes hp-pe-box {
+  0% { scale: 1 1; animation-timing-function: var(--ease-spring); }
+  37.5% { scale: 1.01 0.964; animation-timing-function: var(--ease-spring); }
+  100% { scale: 1 1; }
+}
+@keyframes hp-pe-nuqta { from { translate: 0 -8px; scale: 0.6; } to { translate: 0 0; scale: 1; } }
+
+
 @media (prefers-reduced-motion: reduce) {
-  .hp-scene--plan-upgraded *, .hp-scene--gift-month *, .hp-scene--bill-paid * { animation: none !important; }
-  .hp-scene--plan-upgraded, .hp-scene--gift-month, .hp-scene--bill-paid { animation: hp-pu-fade 150ms linear both; }
+  .hp-scene--plan-upgraded *, .hp-scene--gift-month *, .hp-scene--bill-paid *, .hp-scene--pilot-kept *, .hp-scene--pilot-ended-settle * { animation: none !important; }
+  .hp-scene--plan-upgraded, .hp-scene--gift-month, .hp-scene--bill-paid, .hp-scene--pilot-kept, .hp-scene--pilot-ended-settle { animation: hp-pu-fade 150ms linear both; }
 }
 
 /* MUT-734 (wireframe mut-734 A): Change plan, the list and the preview in one pane; the scheduled line with Undo. */
@@ -2786,14 +2859,21 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
    draws from inline-start (160 ms spring, fading in over 80 ms), holds 1.2 s, then fades (240 ms linear). Reduced
    motion: shown at once, then the same fade. */
 @property --hp-autofill-ink { syntax: '<color>'; inherits: false; initial-value: transparent; }
-.hp-autofill-scope[data-autofill="category"] #expense-category {
+/* MUT-1031: `data-autofill` is a word list (category, amount, currency, vat): a vendor click fills several rows at once. */
+.hp-autofill-scope[data-autofill~="category"] #expense-category,
+.hp-autofill-scope[data-autofill~="amount"] #expense-amount,
+.hp-autofill-scope[data-autofill~="currency"] #expense-currency,
+.hp-autofill-scope[data-autofill~="vat"] #hosted-expense-vat-treatment {
   background-image: linear-gradient(var(--hp-autofill-ink), var(--hp-autofill-ink));
   background-repeat: no-repeat;
   background-position: left bottom;
   background-size: 100% 3px;
   animation: hp-autofill-draw 160ms var(--ease-spring) both, hp-autofill-ink 1640ms linear both;
 }
-[dir="rtl"] .hp-autofill-scope[data-autofill="category"] #expense-category { background-position: right bottom; }
+[dir="rtl"] .hp-autofill-scope[data-autofill~="category"] #expense-category,
+[dir="rtl"] .hp-autofill-scope[data-autofill~="amount"] #expense-amount,
+[dir="rtl"] .hp-autofill-scope[data-autofill~="currency"] #expense-currency,
+[dir="rtl"] .hp-autofill-scope[data-autofill~="vat"] #hosted-expense-vat-treatment { background-position: right bottom; }
 @keyframes hp-autofill-draw { from { background-size: 0% 3px; } to { background-size: 100% 3px; } }
 @keyframes hp-autofill-ink {
   0% { --hp-autofill-ink: transparent; }
@@ -2802,7 +2882,10 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
   100% { --hp-autofill-ink: transparent; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hp-autofill-scope[data-autofill="category"] #expense-category { animation: hp-autofill-ink 1640ms linear both; }
+  .hp-autofill-scope[data-autofill~="category"] #expense-category,
+  .hp-autofill-scope[data-autofill~="amount"] #expense-amount,
+  .hp-autofill-scope[data-autofill~="currency"] #expense-currency,
+  .hp-autofill-scope[data-autofill~="vat"] #hosted-expense-vat-treatment { animation: hp-autofill-ink 1640ms linear both; }
 }
 
 /* MUT-783: VAT period (Claude Design, 2026-11-28). Logical properties only, so Arabic mirrors itself. */
@@ -2933,7 +3016,7 @@ html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir
 .hp-bill-facts dt { color: var(--muted); font-size: var(--text-label); }
 .hp-bill-facts dd { margin: 0; }
 .hp-bill-section { margin-block-start: var(--space-4); }
-.hp-bill-section h3 { font-size: var(--text-label); font-weight: var(--weight-semibold); color: var(--muted); margin: 0 0 var(--space-2); }
+.hp-bill-section h3 { font-size: var(--text-label); font-weight: var(--weight-bold); color: var(--muted); margin: 0 0 var(--space-2); }
 .hp-bill-payments, .hp-bill-receipts { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-md); }
 .hp-bill-payment, .hp-bill-receipts li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3); padding: var(--space-2) var(--space-3); min-height: 44px; }
 .hp-bill-payment + .hp-bill-payment, .hp-bill-receipts li + li { border-top: 1px solid var(--divider); }
@@ -2950,6 +3033,12 @@ html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir
 .hp-posted-by-bill-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--surface-2); margin: var(--space-2) 0 0; }
 .hp-receipt-save-as { margin-block-end: var(--space-4); }
 
+/* MUT-1585 documents-empty (Claude Design): the sheet drops into the tray, 18 px, 600 ms, once; the nuqta stays on it. `translate`, not `transform`: the sheet keeps its tilt. */
+.hp-documents-empty .hp-scene { display: block; margin-inline: auto; margin-block-end: var(--space-3); }
+.hp-documents-empty .hp-scene--drop-in [data-part="nuqta"] { animation: none; }
+.hp-documents-empty .hp-scene--drop-in [data-part="doc"] { animation: hp-doc-drop 600ms var(--ease-spring) both; }
+@keyframes hp-doc-drop { from { opacity: 0; translate: 0 -18px; } to { opacity: 1; translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .hp-documents-empty .hp-scene--drop-in [data-part="doc"] { animation: none; } }
 /* MUT-309 art and motion (Claude Design, 2026-11-29: .claude/designs/mut-309-motion-notes.md) */
 /* 3. bills-empty: only the nuqta drops, 18 px on the spring, 600 ms, once */
 .hp-bills-empty { --scene-drop-distance: 18px; --scene-drop-duration: 600ms; --scene-drop-ease: var(--ease-spring); }
@@ -3221,7 +3310,7 @@ div.hp-msg-row-main { cursor: default; }
 .hp-emp-parts { margin-block-end: var(--space-4); }
 .hp-emp-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-start: var(--space-2); }
 .hp-emp-group { margin-block-end: var(--space-5); }
-.hp-emp-group h3 { font-size: var(--text-label); font-weight: var(--weight-semibold); margin: 0 0 var(--space-2); }
+.hp-emp-group h3 { font-size: var(--text-label); font-weight: var(--weight-bold); margin: 0 0 var(--space-2); }
 .hp-emp-items { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
 .hp-emp-item { border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-3); display: grid; gap: var(--space-1); }
 .hp-emp-item-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
@@ -3349,6 +3438,7 @@ div.hp-msg-row-main { cursor: default; }
 .hp-pdf:focus-visible { outline: 2px solid var(--focus-ring, currentColor); outline-offset: 2px; }
 .hp-pdf-page canvas { display: block; background: var(--qr-plate); border-radius: var(--radius-sm); box-shadow: var(--shadow-1); }
 .hp-pdf-skeleton { background: var(--qr-plate); border-radius: var(--radius-sm); box-shadow: var(--shadow-1); animation: hp-pdf-pulse 1.4s ease-in-out infinite; }
+.hp-pdf[data-stale] { opacity: 0.55; transition: opacity 120ms ease; }
 .hp-pdf-failed { cursor: default; justify-items: start; padding: var(--space-4); border: 1px solid var(--divider); border-radius: var(--radius-md); }
 .hp-pdf-title { margin: 0; font-weight: 600; }
 @keyframes hp-pdf-pulse { 50% { opacity: 0.6; } }
@@ -3436,6 +3526,11 @@ div.hp-msg-row-main { cursor: default; }
 .hp-transfer-add > .hp-you-row--action { inline-size: 100%; }
 @media (max-width: 420px) { .hp-transfer-row { grid-template-columns: 1fr; } }
 
+/* MUT-1630: the Home pill's dot while To review has items: fades over 150 ms; reduced motion has no fade to cut. */
+.hp-tab-home { position: relative; }
+.hp-home-dot { position: absolute; inset-block-start: 0.5rem; inset-inline-end: 0.5rem; inline-size: 0.5rem; block-size: 0.5rem; border-radius: 50%; background: var(--accent); opacity: 0; transition: opacity 150ms ease; pointer-events: none; }
+.hp-home-dot[data-on='true'] { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .hp-home-dot { transition: none; } }
 /* MUT-1577: the language control (globe + endonyms, radio group) and Settings. */
 .hp-langctl { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; min-block-size: 44px; }
 .hp-langctl-icon { flex: none; color: var(--muted); }
@@ -3464,3 +3559,128 @@ div.hp-msg-row-main { cursor: default; }
 }
 .hp-you-row[aria-current="page"] { background: var(--accent-subtle); color: var(--on-accent-subtle); }
 .hp-settings-person { display: flex; align-items: center; gap: var(--space-3); }
+/* MUT-1657: one profile's settings page (the Settings grid): its header names the profile; the eyebrow names it over a section on a phone. */
+.hp-profile-page-back { align-self: flex-start; display: inline-flex; align-items: center; min-block-size: 44px; }
+.hp-profile-page-head { display: flex; align-items: center; gap: var(--space-3); }
+.hp-profile-page-head .hp-you-name { font-size: var(--text-title); font-weight: var(--weight-semibold); margin: 0; overflow-wrap: anywhere; }
+.hp-profile-page-offline { color: var(--text-secondary); margin-inline-start: var(--space-2); }
+.hp-profile-page-eyebrow { display: none; margin: 0; color: var(--text-secondary); font-size: var(--text-label); }
+.hp-page-actions { display: flex; justify-content: flex-end; gap: var(--space-3); margin-block: var(--space-4); }
+.hp-page-actions--start { justify-content: flex-start; }
+@media (max-width: 759px) {
+  .hp-profile-page[data-view="group"] .hp-profile-page-eyebrow { display: block; }
+  .hp-profile-page[data-view="group"] .hp-settings-pane-title { display: block; }
+}
+
+/* MUT-1658: a profile row in the chip's sheet with its quiet gear (the gear is its own 44 px target); the sheet fades out as the page opens. */
+.hp-profile-row-gear { display: flex; align-items: center; }
+.hp-profile-row-gear + .hp-profile-row-gear, .hp-you-row + .hp-profile-row-gear, .hp-profile-row-gear + .hp-you-row { border-top: 1px solid var(--divider); }
+.hp-profile-row-gear > .hp-you-row { flex: 1; min-width: 0; border-top: 0; }
+.hp-profile-gear { flex: none; inline-size: 44px; block-size: 44px; display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; padding: 0; color: var(--ink2, var(--muted)); cursor: pointer; }
+.hp-profile-gear:hover { color: var(--text); }
+.hp-profile-gear:active { background: var(--surface-2); }
+.hp-profile-gear:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-sheet[data-leaving='true'] { opacity: 0; transition: opacity 150ms linear; pointer-events: none; }
+
+/* MUT-289: signed out, one slim bar under the top bar: on this device only, then Create account, the phone app,
+   Sign in, and a close at the inline end. On a phone the actions take a second row. */
+.hp-local-marker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  margin: 0 0 var(--space-3);
+  padding-inline: var(--space-3) var(--space-2);
+  background: var(--accent-2-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  color: var(--text);
+}
+.hp-local-marker-icon { flex: none; color: var(--accent-2); }
+.hp-local-marker-text { flex: 1 1 14rem; margin: 0; font-size: var(--text-body); }
+.hp-local-marker-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.hp-local-marker-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 44px;
+  block-size: 44px;
+  margin-inline-start: auto;
+  padding: 0;
+  color: var(--text-secondary);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+.hp-local-marker-close:hover { color: var(--text); background: var(--surface-hover); }
+.hp-local-marker-close:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+@media (max-width: 759px) {
+  .hp-local-marker-actions { order: 3; inline-size: 100%; }
+}
+
+/* MUT-1712: the conversation's ⋯ (mute, block) sits at the top of the thread, at the inline-end */
+.hp-conv-controls { display: grid; gap: var(--space-2); justify-items: end; }
+.hp-conv-more { display: inline-grid; place-items: center; inline-size: 44px; block-size: 44px; border: 0; border-radius: var(--radius-pill); background: none; color: var(--muted); cursor: pointer; }
+.hp-conv-controls .hp-you-group, .hp-conv-controls > div { justify-self: stretch; }
+
+/* MUT-727 (epic MUT-713, ux F1/F4): a Malafat firm's invoicing, read-only: missing items first, then the two groups Malafat has; the issue drawer's banner. */
+.hp-mf { display: grid; gap: var(--space-4); }
+.hp-mf-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; }
+.hp-mf-managed { font-weight: var(--weight-medium); }
+.hp-mf-group h3 { margin: 0 0 var(--space-2); font-size: var(--text-body); }
+.hp-mf-rows { display: grid; margin: 0; }
+.hp-mf-row { display: grid; grid-template-columns: minmax(7rem, 12rem) minmax(0, 1fr); align-items: center; gap: var(--space-3); min-height: 44px; border-block-end: 1px solid var(--border); }
+.hp-mf-row dt { color: var(--muted); font-size: var(--text-label); }
+.hp-mf-row dd { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hp-mf-row[data-flash] { animation: saved-flash-fade 1.5s ease-out forwards; }
+@media (prefers-reduced-motion: reduce) { .hp-mf-row[data-flash] { animation: none; background-color: var(--accent-subtle); } }
+.hp-mf-logo { display: inline-flex; padding: var(--space-1); border-radius: var(--radius-sm); background: var(--hp-logo-plate, transparent); }
+.hp-mf-logo img { display: block; max-height: 32px; max-width: 120px; }
+.hp-mf-banner-body { display: grid; gap: var(--space-1); min-width: 0; flex: 1; }
+.hp-mf-banner-body p { margin: 0; }
+.hp-mf-list { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.hp-mf-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 44px; }
+.hp-mf-fix { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 44px; }
+.hp-mf-fix-icon { flex: none; }
+@media (max-width: 480px) { .hp-mf-row { grid-template-columns: minmax(0, 1fr); gap: 0; padding-block: var(--space-1); } }
+
+/* MUT-1730: Bill clients. The Fees drawer's sections and the table's «not linked» chip (the one problem state shown). */
+.hp-fee-section { display: grid; gap: var(--space-2); padding-block: var(--space-3); border-block-end: 1px solid var(--border); }
+.hp-fee-heading { margin: 0; font-size: var(--text-label); color: var(--text-secondary); font-weight: 600; }
+.hp-fee-unlinked .hp-fee-heading { color: var(--error); }
+.hp-fee-linked { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin: 0; }
+.hp-fee-actions { display: inline-flex; gap: var(--space-2); }
+.hp-fee-picker { display: grid; gap: var(--space-2); }
+.hp-fee-choices { list-style: none; margin: 0; padding: 0; display: grid; max-block-size: 16rem; overflow-y: auto; }
+.hp-fee-choice { inline-size: 100%; min-block-size: 44px; text-align: start; background: none; border: 0; border-block-end: 1px solid var(--border); padding-inline: var(--space-2); color: inherit; font: inherit; cursor: pointer; }
+.hp-fee-choice:disabled { opacity: 0.5; cursor: default; }
+.hp-fee-unlinked-chip { color: var(--error); font-weight: 600; }
+.hp-fee-owed-line { display: block; }
+
+/* MUT-1031 (epic MUT-1027): vendor chips under the empty Vendor input. Tokens only; reduced motion zeroes the durations and the press scale. */
+.hp-vendor-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-start: var(--space-2); animation: hp-vendor-chips-in var(--duration-fade) linear both; }
+@keyframes hp-vendor-chips-in { from { opacity: 0; } to { opacity: 1; } }
+.hp-vendor-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: 32px;
+  max-inline-size: 100%;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color var(--duration-press) var(--ease-spring), transform var(--duration-press) var(--ease-spring);
+}
+.hp-vendor-chip:hover { background: var(--accent-subtle); }
+.hp-vendor-chip:active { transform: scale(var(--press-scale)); }
+.hp-vendor-chip:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-vendor-chip[aria-pressed='true'] { background: var(--accent-subtle); color: var(--on-accent-subtle); border-color: transparent; }
+.hp-vendor-chip-name { max-inline-size: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hp-vendor-chip-amount { flex: none; font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+.hp-vendor-category-chip { margin-block-start: var(--space-2); }
+.hp-autofill-fields { display: contents; }

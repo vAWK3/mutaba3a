@@ -57,7 +57,7 @@ const FEATURE: PromptPolicy = { scope: 'user', hideDays: 30, maxShows: 3, answer
 const EMPTY_GUIDE: PromptPolicy = { scope: 'user', hideDays: 0, maxShows: null, answers: ['stop', 'undo'], stops: ['stop'] };
 
 const FEATURE_KEY = /^feature\.[a-z0-9][a-z0-9-]{0,39}$/;
-const EMPTY_GUIDE_KEY = /^emptyGuide\.(income|expenses|customers|reports)$/;
+const EMPTY_GUIDE_KEY = /^emptyGuide\.(income|expenses|customers|bills|reports)$/;
 
 /** The policy of a key, or null for a key no client may write (a 404 on the routes). */
 export function promptPolicy(key: string): PromptPolicy | null {

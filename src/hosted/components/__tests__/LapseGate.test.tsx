@@ -142,7 +142,7 @@ describe('locked (MUT-361)', () => {
     const { user, router } = portal(`/p/${ORG_B}`, { billing: ent('LOCKED', 'TRIAL'), standing: 'open', others: [firm] });
     await screen.findByRole('heading', { name: 'Subscribe or download your records' });
     await user.click(screen.getByRole('button', { name: /^Profile:/ }));
-    await user.click(await screen.findByRole('button', { name: /Haddad & Partners/ }));
+    await user.click((await screen.findAllByRole('button', { name: /Haddad & Partners/ })).find((row) => row.hasAttribute('data-profile-row'))!);
     await waitFor(() => expect(locationOf(router)).toMatch(new RegExp(`^/p/${ORG_A}/?$`)));
   });
 
@@ -162,8 +162,8 @@ describe('locked (MUT-361)', () => {
   it('reads in Arabic, right to left', async () => {
     localStorage.setItem(PORTAL_LANGUAGE_KEY, 'ar');
     portal(`/p/${ORG_B}`, { billing: ent('LOCKED', 'TRIAL'), standing: 'locked', locale: 'ar' });
-    expect(await screen.findByRole('heading', { name: 'اشترك أو نزّل سجلاتك' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'نزّل سجلاتي' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'اشترك أو حمّل سجلاتك' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'حمّل سجلاتي' })).toBeInTheDocument();
     expect(document.documentElement.dir).toBe('rtl');
   });
 });

@@ -40,6 +40,9 @@ function hideFromEveryone(clone: HTMLElement) {
   // form natively and reloaded the page.
   clone.removeAttribute('id');
   clone.querySelectorAll('[id]').forEach((element) => element.removeAttribute('id'));
+  // The same for test ids (MUT-1526): the leaving drawer's disabled Issue button was still found as the live one.
+  clone.removeAttribute('data-testid');
+  clone.querySelectorAll('[data-testid]').forEach((element) => element.removeAttribute('data-testid'));
 }
 
 interface ScrollPosition {

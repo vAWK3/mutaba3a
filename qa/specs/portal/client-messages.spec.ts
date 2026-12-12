@@ -10,14 +10,14 @@ import { MessagesStub } from '../../support/messagesStub';
 
 const LINA_ACTIVE = { ...LINA, status: 'active' as const, ownerName: 'Lina Sabbagh', entriesThisMonth: 4 };
 
-test('The You row opens the list and an unread message opens and is marked read', { tag: '@portal.client-messages.read-from-list' }, async ({ page, step }) => {
+test('The Settings row opens the list and an unread message opens and is marked read', { tag: '@portal.client-messages.read-from-list' }, async ({ page, step }) => {
   const messages = new MessagesStub();
   messages.received.push({ id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2', accountantUserId: 'x', accountantName: 'Sami Khoury', body: 'Office closed', createdAt: new Date(Date.now() - 86_400_000).toISOString(), readAt: new Date().toISOString() });
   const unread = messages.receive('Please send receipts.\nThank you.');
   const api = new ClientBooksApi({ messages });
 
-  await step('Open the profile chip’s sheet: the row shows one unread; the list shows the dot on the newest', async () => {
-    await api.open(page, `/p/${OFFICE_A}?profiles=1`);
+  await step('Open Settings: the row after Notifications shows one unread; the list shows the dot on the newest', async () => {
+    await api.open(page, `/p/${OFFICE_A}/settings`);
     await expect(page.getByRole('link', { name: /From your accountant/ })).toContainText('Unread · 1');
     await page.getByRole('link', { name: /From your accountant/ }).click();
     await expect(page.getByTestId('unread-dot')).toHaveCount(1);

@@ -75,7 +75,7 @@ describe('the expense writers link the typed vendor (MUT-254)', () => {
     expect((await create({})).vendorId).toBeNull();
     // What saves as this vendor says so, however it is written.
     expect((await suggest('SUPER DEAL, inc.'))[0]).toMatchObject({ id: first.vendorId, exact: true });
-    expect(await suggest('super')).toEqual([{ id: first.vendorId, name: 'Super Deal Ltd', matchedName: 'Super Deal Ltd', exact: false, registrationNo: null, phone: null, email: null, lastCategoryId: null, lastCurrency: 'ILS', lastVat: null }]);
+    expect(await suggest('super')).toEqual([{ id: first.vendorId, name: 'Super Deal Ltd', matchedName: 'Super Deal Ltd', exact: false, registrationNo: null, phone: null, email: null, lastCategoryId: null, lastCurrency: 'ILS', lastVat: null, suggestedCategoryId: null, usualAmount: null }]);
   });
 
   it('vendorDetails: a matching registration number reuses the vendor under another name, which becomes an alias', async () => {
@@ -200,7 +200,7 @@ describe('GET /v1/vendors (MUT-254)', () => {
 describe('vendor defaults: currency and VAT (MUT-303)', () => {
   const vat16 = { treatment: 'STANDARD_RATED', rateBasisPoints: 1600 };
   const firmOn = async (s: Awaited<ReturnType<typeof setup>>) =>
-    s.store.organizations.setFirm(s.a.id, { enabled: true, ownerUserIds: [s.userId] }, s.clock.now, { actorId: null, requestId: null });
+    s.store.organizations.setTeam(s.a.id, { enabled: true, ownerUserIds: [s.userId] }, s.clock.now, { actorId: null, requestId: null });
 
   it('a new expense teaches its vendor the currency and the VAT; the typeahead offers them', async () => {
     const s = await setup();
@@ -266,10 +266,10 @@ describe('vendor defaults: currency and VAT (MUT-303)', () => {
     expect((await s.suggest('bezeq'))[0].lastVat).toEqual(vat16);
   });
 
-  it('R10 (review): off firm profiles the typeahead offers the currency but never VAT', async () => {
+  it('R10, MUT-960: on a Business profile with no team the typeahead offers the currency and the VAT (books-grade fields follow the type)', async () => {
     const s = await setup();
     await s.create({ vendor: 'Bezeq', currency: 'EUR', amount: '116.00', vat: vat16 });
-    expect((await s.suggest('bezeq'))[0]).toMatchObject({ lastCurrency: 'EUR', lastVat: null });
+    expect((await s.suggest('bezeq'))[0]).toMatchObject({ lastCurrency: 'EUR', lastVat: vat16 });
   });
 
   it('AC3: one profile’s vendor never offers its defaults to another profile', async () => {
@@ -317,13 +317,13 @@ describe('vendor defaults: currency and VAT (MUT-303)', () => {
       expect((await getReceipt(s, unknown.id)).vendorDefaults).toBeNull();
     });
 
-    it('R10: a profile without firm features gets the currency but never the VAT', async () => {
+    it('R10, MUT-960: a Business profile keeps the VAT default after its team is turned off', async () => {
       const s = await setup();
       await firmOn(s);
       await s.create({ vendor: 'Bezeq', currency: 'EUR', amount: '116.00', vat: vat16 });
-      await s.store.organizations.setFirm(s.a.id, { enabled: false }, s.clock.now, { actorId: null, requestId: null });
+      await s.store.organizations.setTeam(s.a.id, { enabled: false }, s.clock.now, { actorId: null, requestId: null });
       const r = await toReview(s, { readerVersion: 'test', vendorName: { value: 'Bezeq', source: 'ocr', confidence: 0.8 } });
-      expect((await getReceipt(s, r.id)).vendorDefaults).toMatchObject({ currency: 'EUR', vat: null });
+      expect((await getReceipt(s, r.id)).vendorDefaults).toMatchObject({ currency: 'EUR', vat: vat16 });
     });
 
     it('never writes the vendor’s values into what the reader read (R1)', async () => {

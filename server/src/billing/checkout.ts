@@ -22,13 +22,14 @@ export const GA_PRICE_LOOKUP_KEYS: Readonly<Record<BillingCurrency, Readonly<Rec
 };
 
 /**
- * MUT-565 (ADR-251): the Accountant plan's list prices, monthly only at launch (Question 2). The amounts live in Stripe
- * (placeholder ₪99 / $25 until Basel sets the final price); a key on a product not tagged `tier: accountant` leaves
- * the plan unsellable (PRICES_NOT_SET), never mischarges.
+ * MUT-565 (ADR-251): the Accountant plan's prices, monthly only. The amounts live in Stripe; a key on a product not
+ * tagged `tier: accountant` leaves the plan unsellable (PRICES_NOT_SET), never mischarges. MUT-1724 (ADR-512 §13.3,
+ * Basel B5): sold at 0 during the pilot on `accountant_pilot_monthly_*`; MUT-747 moves these subscriptions to the real
+ * price with a Stripe price migration (the old `accountant_list_monthly_*` keys stay recognised by the mirror).
  */
 export const ACCOUNTANT_PRICE_LOOKUP_KEYS: Readonly<Record<BillingCurrency, { month: string }>> = {
-  ILS: { month: 'accountant_list_monthly_ils' },
-  USD: { month: 'accountant_list_monthly_usd' },
+  ILS: { month: 'accountant_pilot_monthly_ils' },
+  USD: { month: 'accountant_pilot_monthly_usd' },
 };
 export const ALL_ACCOUNTANT_LOOKUP_KEYS: readonly string[] = Object.values(ACCOUNTANT_PRICE_LOOKUP_KEYS).map((k) => k.month);
 /** MUT-565 review: the Checkout Session metadata naming its plan; absent is the Freelancer plan (sessions made before). */
@@ -128,7 +129,7 @@ export const CHECKOUT_SESSION_TTL_SECONDS = 60 * 60;
 
 /** Shown above Stripe's Pay button. Arabic first: Stripe's page has no Arabic (spike §2.4). At most 1200 characters. */
 export const CHECKOUT_SUBMIT_MESSAGE = [
-  'الأسعار لا تشمل ضريبة القيمة المضافة، وتُضاف حيث يفرضها القانون. يتجدد الاشتراك تلقائيًا، ويمكنك إلغاؤه متى شئت من «إدارة الدفع» في متابعة. إن توقف الدفع تبقى سجلاتك متاحة للقراءة والتنزيل.',
+  'الأسعار لا تشمل ضريبة القيمة المضافة، وتُضاف حيث يفرضها القانون. يتجدد الاشتراك تلقائيًا، ويمكنك إلغاؤه متى شئت من «إدارة الدفع» في متابعة. إن توقف الدفع تبقى سجلاتك متاحة للقراءة والتحميل.',
   'Prices exclude VAT; VAT is added where the law requires it. Your plan renews automatically; cancel any time from Manage billing in MTB3A. If payment stops, your records stay readable and downloadable.',
 ].join('\n\n');
 
@@ -362,7 +363,10 @@ export function accountantCheckoutRefusalOf(input: Pick<CheckoutInput, 'country'
   return null;
 }
 
-/** MUT-565: the Accountant plan's Checkout: the same parameters as the Freelancer plan's, with no trial and no offer. */
+/**
+ * MUT-565: the Accountant plan's Checkout: the same parameters as the Freelancer plan's, with no trial and no offer.
+ * MUT-1724: `payment_method_collection: 'if_required'`, so a ₪0 price asks for no card (Stripe asks once a price is set).
+ */
 export function planAccountantCheckout(input: CheckoutInput, person: AccountantPersonBilling, countries: BillingCountries, catalog: AccountantCatalog): CheckoutPlan {
   const refusal = accountantCheckoutRefusalOf(input, person, countries);
   if (refusal) return { ok: false, code: refusal };
@@ -370,7 +374,8 @@ export function planAccountantCheckout(input: CheckoutInput, person: AccountantP
   const prices = catalog[currency];
   if (!prices) return { ok: false, code: 'PRICES_NOT_SET' };
   // Review: the session names its plan, so expiring open Checkouts touches only this plan's (`expireOpenCheckouts`).
-  return { ok: true, currency, params: { ...paramsOf({ ...input, trialEndsAt: null, offer: null }, currency, prices.month, countries), metadata: { [CHECKOUT_PLAN_METADATA_KEY]: 'accountant' } } };
+  const params = paramsOf({ ...input, trialEndsAt: null, offer: null }, currency, prices.month, countries);
+  return { ok: true, currency, params: { ...params, payment_method_collection: 'if_required', metadata: { [CHECKOUT_PLAN_METADATA_KEY]: 'accountant' } } };
 }
 
 /** Every refusal that needs no price: the route checks these before asking Stripe for the catalog. */

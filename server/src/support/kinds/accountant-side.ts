@@ -1,0 +1,27 @@
+import { readableBooksOf, type ResolverDeps } from '../../accountant-messages/recipients.js';
+import { routedAccountantsOf, type RoutedRecipient } from '../../accountants/alert-routing.js';
+
+/**
+ * MUT-1711 (ADR-508 §6-§7, MUT-1550's seam): the one function that names a profile's accountant side: who reads and writes
+ * its `accountant` threads, and who a client's reply reaches. Today: every accountant with an ACTIVE grant on the
+ * profile whose book is readable for them (the same gate as GET /v1/clients and the broadcast's Who step:
+ * `readableBooksOf`, so a lapsed Accountant plan past its free books hides the thread until the book is readable again).
+ * MUT-1550 leaves this as it is (who may read the thread); who an alert reaches is `routedSideOf` below.
+ */
+export async function accountantSideOf(deps: ResolverDeps, organizationId: string, now: Date): Promise<string[]> {
+  const grants = await deps.store.accountantGrants.listByOrganization(organizationId);
+  const holders = [...new Set(grants.filter((g) => g.status === 'ACTIVE' && g.accountantUserId !== null).map((g) => g.accountantUserId!))];
+  const readable = await Promise.all(holders.map(async (id) => ((await readableBooksOf(deps, id, now)).includes(organizationId) ? id : null)));
+  return readable.filter((id): id is string => id !== null);
+}
+
+/**
+ * MUT-1550: who a client's alert reaches now, and why: an office's client reaches its account manager, else the office
+ * owners; a grant with no office reaches its holder (readable book). Read at send time, so reassigning moves new alerts
+ * only. An office's people are not held to a plan's free books here: the office's plan is MUT-1724's.
+ */
+export async function routedSideOf(deps: ResolverDeps, organizationId: string, now: Date): Promise<RoutedRecipient[]> {
+  const routed = await routedAccountantsOf(deps.store, organizationId);
+  const kept = await Promise.all(routed.map(async (r) => (r.to !== 'holder' || (await readableBooksOf(deps, r.userId, now)).includes(organizationId) ? r : null)));
+  return kept.filter((r): r is RoutedRecipient => r !== null);
+}

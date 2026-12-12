@@ -101,7 +101,7 @@ export function chargeMonthsAcrossVersions(retainer: AgreementRecord, timeline: 
   if (!retainer.startMonth) return [];
   const endMonth = effectiveEndMonth(timeline) ?? undefined;
   const months: IsoMonth[] = [];
-  for (const month of chargeMonths({ startMonth: retainer.startMonth, billingDay: 1, endMonth, cancelEffectiveMonth: retainer.cancelEffectiveMonth ?? undefined, finalMonth: retainer.finalMonth ?? undefined }, today)) {
+  for (const month of chargeMonths({ startMonth: retainer.startMonth, billingDay: 1, endMonth, cancelEffectiveMonth: retainer.cancelEffectiveMonth ?? undefined, finalMonth: retainer.finalMonth ?? undefined, intervalMonths: retainer.intervalMonths }, today)) {
     const terms = termsFor(timeline, month);
     if (chargeDate(month, terms.billingDay) <= today) months.push(month);
   }

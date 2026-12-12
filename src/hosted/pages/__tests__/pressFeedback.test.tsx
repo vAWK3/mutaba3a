@@ -46,7 +46,7 @@ describe('every portal button presses (L10)', () => {
     // MUT-1389: the profiles are the chip's sheet; the lit island returns to the page it came from
     await user.click(screen.getByRole('link', { name: 'Settings' }));
     await openProfileSheet(user);
-    expect(await screen.findByRole('button', { name: /Second firm/ })).toBeInTheDocument();
+    expect((await screen.findAllByRole('button', { name: /Second firm/ })).length).toBeGreaterThan(0);
     expect(unpressable()).toEqual([]);
   });
 

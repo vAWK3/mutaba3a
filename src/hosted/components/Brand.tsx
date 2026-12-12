@@ -3,7 +3,7 @@ import { LanguageIcon } from '../../components/icons/generated';
 import { usePrefersReducedMotion } from '../../lib/motion/mediaQuery';
 import { trackLanguageChanged } from '../analytics/settingsAnalytics';
 import { useLanguage, useT } from '../../lib/i18n/core';
-import { LANGUAGE_NAMES, LANGUAGE_SHORT_NAMES, isRtlLanguage, portalLanguages } from '../../lib/i18n/languages';
+import { LANGUAGE_NAMES, isRtlLanguage, portalLanguages } from '../../lib/i18n/languages';
 import { Wordmark as BrandWordmark } from '../../components/brand/Wordmark';
 import { BrandName } from '../../components/brand/Logotype';
 
@@ -37,27 +37,6 @@ export function PortalTitle() {
     document.title = title;
   }, [title]);
   return null;
-}
-
-/** عربي | עברית | EN, each in its own script (MUT-686 D4/D16); עברית only while VITE_HEBREW_UI is on. An explicit choice, so it persists in this browser (auth-states E4). */
-export function LanguageSwitch() {
-  const { language, setLanguage, t } = useLanguage();
-  return (
-    <div className="hp-lang" role="group" aria-label={t('hosted.shell.language')}>
-      {portalLanguages().map((value) => (
-        <button
-          key={value}
-          type="button"
-          lang={value}
-          aria-pressed={language === value}
-          className={language === value ? 'press hp-lang-on' : 'press'}
-          onClick={() => setLanguage(value)}
-        >
-          {LANGUAGE_SHORT_NAMES[value]}
-        </button>
-      ))}
-    </div>
-  );
 }
 
 /** The page's content cross-fades for this long when the language changes (instant under reduced motion). */

@@ -1,4 +1,5 @@
 import type { RefObject } from 'react';
+import { CoverageEndingLine } from './CoverageEndingLine';
 import { FeaturePromptBanner } from './FeaturePromptBanner';
 import { FirmOnBanner } from './FirmOnBanner';
 import { MalafatCreatedNote } from './MalafatPortal';
@@ -24,6 +25,8 @@ export function LandingNotices({ heading }: { heading: RefObject<HTMLHeadingElem
       <UsageNotice />
       {/* MUT-418: the free trial's days left, until a card is on file */}
       <TrialBanner />
+      {/* MUT-846: a shared profile whose creator's plan is ending: the day, until it is covered again */}
+      <CoverageEndingLine />
       {/* MUT-1106 (MUT-1101): a pilot's last month: the end date and Choose a plan (PILOT_END on), in the trial line's place */}
       <PilotEndLine />
       {/* MUT-370: suggest a passkey, after the trial's first-run step and under its banner (D4) */}

@@ -9,7 +9,7 @@ import { scanAll } from '../attachments/__tests__/scan-support.js';
  * MUT-647: an invoice issued elsewhere, attached to an Owed or a Received. Read (number, date, total), confirmed,
  * kept as the entry's INVOICE attachment, never numbered here; while attached, MTB3A issues no document for the entry.
  */
-const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth' };
+const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' };
 const PDF = new TextEncoder().encode('%PDF-1.4\n% an invoice issued elsewhere\n%%EOF');
 const line = (text: string, y: number) => ({ text, conf: 0.99, box: [10, y, 400, y + 20] as [number, number, number, number] });
 
@@ -93,6 +93,20 @@ describe('invoices issued elsewhere (MUT-647)', () => {
     const again = await attach(w.h, w.on, { entryKind: 'OWED', entryId: w.owedId, number: '3382', documentDate: '2026-11-16', filename: 'b.pdf' });
     expect(again.status).toBe(409);
     expect((await read(again)).error.details).toMatchObject({ reason: 'EXTERNAL_INVOICE_EXISTS', externalInvoiceId: attached.id });
+  });
+
+  it('MUT-1451 lists the profile’s invoices by document date, newest first; a removed one and another range are left out', async () => {
+    const w = await setup();
+    const second = await read(await w.h.app.request('/v1/income', json({ kind: 'owed', amount: '300.00', currency: 'ILS', occurredOn: '2026-11-20', customerId: w.customerId }, { ...w.on, ...idem() })));
+    const a = await read(await attach(w.h, w.on, { entryKind: 'OWED', entryId: w.owedId, number: '3381', documentDate: '2026-11-15', filename: 'a.pdf' }));
+    const b = await read(await attach(w.h, w.on, { entryKind: 'OWED', entryId: second.id, number: '3390', documentDate: '2026-12-02', filename: 'b.pdf' }));
+    const between = async (from: string, to: string) => (await read(await w.h.app.request(`/v1/issuing/external-invoices?from=${from}&to=${to}`, { headers: w.on }))).items.map((x: { id: string }) => x.id);
+    expect(await between('2026-11-01', '2026-12-31')).toEqual([b.id, a.id]);
+    expect(await between('2026-11-01', '2026-11-30')).toEqual([a.id]);
+    expect(await between('2026-10-01', '2026-10-31')).toEqual([]);
+    expect((await w.h.app.request('/v1/issuing/external-invoices?from=2026-12-01&to=2026-11-01', { headers: w.on })).status).toBe(422);
+    expect((await w.h.app.request(`/v1/issuing/external-invoices/${b.id}`, { method: 'DELETE', headers: w.on })).status).toBe(204);
+    expect(await between('2026-11-01', '2026-12-31')).toEqual([a.id]);
   });
 
   it('AC3 issuing a MTB3A invoice for that entry is refused while it is attached; removing it allows it again', async () => {

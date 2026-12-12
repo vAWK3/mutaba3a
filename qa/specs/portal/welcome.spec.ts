@@ -38,7 +38,7 @@ test('A first visit with nobody signed in shows the welcome in Arabic, not the a
     await expect(device.getByRole('listitem')).toHaveText([
       'تبقى في هذا المتصفح فقط، بلا حساب.',
       'مسح بيانات هذا الموقع يمحوها.',
-      'احفظ نسخة منها من بياناتك › تنزيل سجلاتي.',
+      'احفظ نسخة منها من بياناتك › تحميل سجلاتي.',
       'لا تنتقل إلى حساب لاحقًا.',
     ]);
     await expect(device).not.toContainText('هاتف');
@@ -182,8 +182,9 @@ test('You › Account › What is MTB3A? reopens the welcome, and Continue on th
     await expect(page.getByRole('navigation', { name: 'Sections' })).toBeVisible();
   });
 
-  await step('Open You › Account and choose What is MTB3A?', async () => {
-    await openYou(page, 'account');
+  await step('Open Settings › About and choose What is MTB3A?', async () => {
+    // MUT-1577: What is MTB3A? sits in About
+    await openYou(page, 'about');
     await youRow(page, 'What is MTB3A?').click();
     await expect(page).toHaveURL(/\/welcome$/);
     await expect(welcomeHeading(page, WELCOME_EN)).toBeVisible();

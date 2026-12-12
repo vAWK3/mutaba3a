@@ -125,7 +125,7 @@ describe('Your data, signed in (MUT-325)', () => {
   it('reads in Arabic, right to left', async () => {
     portal(`/p/${ORG_A}?yourData=true`, 'ar');
     const dialog = await screen.findByRole('dialog', { name: 'بياناتك' });
-    expect(within(dialog).getByRole('button', { name: 'تنزيل سجلاتي' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'تحميل سجلاتي' })).toBeInTheDocument();
     expect(document.documentElement).toHaveAttribute('dir', 'rtl');
   });
 });

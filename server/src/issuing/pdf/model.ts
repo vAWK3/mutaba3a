@@ -3,6 +3,7 @@ import { israeliBankByCode } from '../../banking/israeli-banks.js';
 import { roundHalfUpDiv } from '../../vat.js';
 import { CANCELLED_MARK, DOCUMENT_LANGUAGES, documentNumberLabel, PAYMENT_REQUEST_NOTICE, type DocumentLanguage } from '../labels.js';
 import { DOC_TYPE_TITLES, PDF_LABELS, type PdfLabels } from './labels.js';
+import { accentOf, type AccentKey } from '../types.js';
 
 /**
  * MUT-640: what a document prints, as plain view data, the same for every style. A style decides where things go and
@@ -17,6 +18,9 @@ export interface PdfRenderOptions {
   originalNumber: number | string | null;
   /** The business's logo (PNG or JPEG), when it has one. */
   logo: Uint8Array | null;
+  /** MUT-1618: the signature and stamp images the document's own snapshot names (loaded by the caller, like the logo). */
+  signatureImage?: Uint8Array | null;
+  stampImage?: Uint8Array | null;
   /** MUT-662: a payment request's cancellation number, printed on its later copies ("Cancelled · CX-0002"). */
   cancelledAs?: number | null;
 }
@@ -35,11 +39,25 @@ export interface PdfLine {
   exempt: boolean;
 }
 
+/**
+ * MUT-1618 (ux.md §6): the signature area's data. A style draws it (MUT-1614); the model always carries it.
+ * `digital` is the visible mark: signed on every copy that leaves, "not signed" on a draft or the setup preview.
+ */
+export interface PdfSignature {
+  digital: { state: 'signed' | 'draft'; label: string; name: string; date: string };
+  image: Buffer | null;
+  signerName: string | null;
+  stamp: Buffer | null;
+  handLine: { label: string } | null;
+}
+
 export interface PdfViewModel {
   language: DocumentLanguage;
   rtl: boolean;
   labels: PdfLabels;
   ink: string;
+  /** MUT-1614: the accent the document prints in (its snapshot; else its ink, BLACK → graphite, BLUE → blue). */
+  accent: AccentKey;
   title: string;
   /** D-PDF1: the Hebrew legal title on Arabic and English documents. */
   legalTitle: string | null;
@@ -49,6 +67,7 @@ export interface PdfViewModel {
   mark: string;
   isDraft: boolean;
   logo: Buffer | null;
+  signature: PdfSignature;
   issuer: { name: string; idLine: string | null; address: string | null; contact: string[] };
   customer: { name: string; attn: string | null; idLine: string | null; address: string | null } | null;
   /** Date, due date, allocation number, the original it refers to. */
@@ -114,6 +133,20 @@ function transferBlock(doc: IssuedDocumentRecord, language: DocumentLanguage, l:
   return rows.length ? { heading: l.transfer.heading, rows } : null;
 }
 
+/** MUT-1618: from the document's own snapshot (a document from before MUT-1633 has none of the keys: digital mark only). */
+function signatureBlock(doc: IssuedDocumentRecord, l: PdfLabels, options: PdfRenderOptions): PdfSignature {
+  const issuer = doc.issuer;
+  const image = options.signatureImage && str(issuer['signatureId']) ? Buffer.from(options.signatureImage) : null;
+  const draft = options.mark === 'DRAFT';
+  return {
+    digital: { state: draft ? 'draft' : 'signed', label: draft ? l.draftUnsigned : l.digitallySigned, name: str(issuer['legalName']) ?? '', date: formatDate(doc.documentDate) },
+    image,
+    signerName: image ? str(issuer['signerName']) : null,
+    stamp: options.stampImage && str(issuer['stampId']) ? Buffer.from(options.stampImage) : null,
+    handLine: issuer['signLine'] === true ? { label: l.signHere } : null,
+  };
+}
+
 export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: PdfRenderOptions): PdfViewModel {
   const language: DocumentLanguage = (DOCUMENT_LANGUAGES as readonly string[]).includes(doc.language) ? (doc.language as DocumentLanguage) : 'he';
   const l = PDF_LABELS[language];
@@ -127,6 +160,9 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
   // MUT-1607: a document fact, printed with or without BUSINESS_DETAILS.
   if (doc.dueDate && (doc.docType === 'TAX_INVOICE' || doc.docType === 'PAYMENT_REQUEST')) meta.push({ label: l.due, value: formatDate(doc.dueDate) });
   if (doc.allocationNumber) meta.push({ label: l.allocation, value: doc.allocationNumber });
+  // MUT-725 (ADR-513 d4): the matter, as frozen in the customer snapshot at issue.
+  const matter = str(customer['matter']);
+  if (matter) meta.push({ label: l.matter, value: matter });
   if (options.originalNumber !== null) meta.push({ label: doc.docType === 'CREDIT_NOTE' ? l.creditFor : l.receiptFor, value: String(options.originalNumber) });
   const totals: LabelValue[] = [];
   const typed = doc.lines.map((line) => roundHalfUpDiv(line.quantityMilli * line.unitPriceMinor, 1000n) - line.discountMinor);
@@ -171,6 +207,7 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
     rtl: language !== 'en',
     labels: l,
     ink,
+    accent: accentOf(issuer['accent'], doc.ink, doc.style),
     title: DOC_TYPE_TITLES[language][doc.docType],
     legalTitle: language === 'he' ? null : DOC_TYPE_TITLES.he[doc.docType],
     number: documentNumberLabel(doc.docType, doc.number),
@@ -178,6 +215,7 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
     mark: options.mark === 'ORIGINAL' ? l.original : options.mark === 'COPY' ? l.copy : l.draft,
     isDraft: options.mark === 'DRAFT',
     logo: options.logo ? Buffer.from(options.logo) : null,
+    signature: signatureBlock(doc, l, options),
     issuer: {
       name: str(issuer['legalName']) ?? '',
       idLine: str(issuer['vatId']) ? `${dealer ? l.issuerId[dealer] : l.customerId} ${str(issuer['vatId'])}` : null,

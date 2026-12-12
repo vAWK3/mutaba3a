@@ -27,9 +27,29 @@ export const USAGE_RECORD_KEY = 'mutaba3a-portal-usage';
 export type UsageChoice = 'on' | 'off';
 export type UsagePrompt = 'first_run' | 'settings';
 /** MUT-1491 (contract 2.65.0, epic MUT-1402): To review. Counts and closed lists only; never an amount, a name or file text. */
-export type ReviewEvent = 'review_opened' | 'review_item_opened' | 'review_item_confirmed' | 'review_item_rerouted' | 'review_item_dismissed' | 'review_undo';
-export type PortalEvent = ReviewEvent | 'receipt_kind_corrected' | 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | RhythmEvent | MemberEvent | ReceiptEmailEvent | InvoiceCopiesEvent | CoOwnerEvent | PayrollEvent | 'expense_decided' | 'month_closed' | 'month_reopened' | AccountantMessageEvent | 'vat_summary_opened' | StatementEvent | 'save_moment_closed' | MomentEvent | BooksCheckEvent | 'receipt_preview_opened' | ReceiptsLibraryEvent | AccountantTrialEvent | 'income_view_opened' | 'expense_view_opened' | 'expense_paid_answered' | 'bill_term_days_changed' | 'payment_account_added' | 'payment_account_picked' | 'bill_receipt_asked' | 'bill_receipt_added' | 'bill_receipt_later' | EmptyGuideEvent | SupportEvent | TaxIdentityEvent | ClientSearchEvent | 'issued_document_action' | ClientIdentityEvent | 'document_sent' | BusinessDetailsEvent | HelpEvent | 'settings_opened' | 'setting_info_opened' | 'language_changed';
+export type ReviewEvent = 'review_opened' | 'review_item_opened' | 'review_item_confirmed' | 'review_item_rerouted' | 'review_item_dismissed' | 'review_undo' | 'review_also_in_opened';
+export type PortalEvent = ReviewEvent | 'receipt_kind_corrected' | 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | 'coverage_ending_viewed' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | 'accountant_plan_subscribed' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | RhythmEvent | MemberEvent | ReceiptEmailEvent | InvoiceCopiesEvent | CoOwnerEvent | PayrollEvent | 'expense_decided' | 'month_closed' | 'month_reopened' | AccountantMessageEvent | AccountantThreadEvent | 'vat_summary_opened' | StatementEvent | 'save_moment_closed' | MomentEvent | BooksCheckEvent | 'receipt_preview_opened' | ReceiptsLibraryEvent | AccountantTrialEvent | 'income_view_opened' | 'expense_view_opened' | 'suggestion_shown' | 'suggestion_accepted' | 'expense_paid_answered' | 'bill_term_days_changed' | 'payment_account_added' | 'payment_account_picked' | 'bill_receipt_asked' | 'bill_receipt_added' | 'bill_receipt_later' | EmptyGuideEvent | SupportEvent | TaxIdentityEvent | ClientSearchEvent | 'issued_document_action' | ClientIdentityEvent | ClientManagerEvent | 'document_sent' | BusinessDetailsEvent | HelpEvent | 'settings_opened' | 'setting_info_opened' | 'customer_saved' | 'send_after_issue_opened' | 'send_after_issue_closed' | 'language_changed' | ClientDocumentsEvent | AllocationStepEvent | PilotReadEvent | DocumentFirstEvent | DocumentsListEvent | 'profile_settings_opened' | 'more_item_opened' | LetterheadEvent | MalafatIssuingEvent;
 
+/**
+ * MUT-727 (contract 2.113.0, epic MUT-713): invoicing on a Malafat firm. `malafat_fix_opened` (which item and where the link
+ * sat) and `malafat_setup_returned` (how many items were missing before the person left for Malafat and after they came
+ * back). Closed lists and counts only; never a value, a name or a link.
+ */
+export type MalafatIssuingEvent = 'malafat_fix_opened' | 'malafat_setup_returned';
+
+/** MUT-1712 (contract 2.107.0, epic MUT-1403; MUT-1732 adds accountant_thread_started, 2.108.0): accountant-client conversations. Closed lists and booleans only; never the text, a name or an id. */
+export type AccountantThreadEvent = 'accountant_thread_opened' | 'accountant_thread_message_sent' | 'accountant_thread_blocked' | 'accountant_thread_started';
+
+/** MUT-1615 (contract 2.94.0, epic MUT-1611): the letterhead picker. Closed lists and booleans only; never an image or the signer's name. */
+export type LetterheadEvent = 'letterhead_style_changed' | 'letterhead_accent_changed' | 'letterhead_signature_set' | 'letterhead_preview_opened';
+export function trackLetterhead(event: LetterheadEvent, properties: Record<string, string | boolean> = {}): void {
+  void trackPortal(event, properties);
+}
+
+/** MUT-1652 (contract 2.87.0, epic MUT-1650): the document-first pages. A bucketed count, where, or which bucket; never an amount, a vendor or a month. */
+export type DocumentFirstEvent = 'needs_receipt_month_waived' | 'needs_receipt_unwaived' | 'no_receipt_bucket_opened';
+/** MUT-1451 (epic MUT-1400): the client book's documents gallery. Closed lists only; never a name, an amount or an id. */
+export type ClientDocumentsEvent = 'client_documents_opened' | 'client_document_previewed' | 'client_documents_filtered';
 /** MUT-1062 (contract 2.39.0, epic MUT-1055): the books check on the portal. Never an amount, a vendor, a document number or a hash. */
 /**
  * MUT-1334 (epic MUT-1331): the Receipts page. `receipts_filtered` (booleans per filter and the sort; never a
@@ -38,16 +58,37 @@ export type PortalEvent = ReviewEvent | 'receipt_kind_corrected' | 'income_recor
 export type ReceiptsLibraryEvent = 'receipts_filtered' | 'receipts_selected_downloaded' | 'receipts_zip_refused';
 /** MUT-1353 (contract 2.45.0, epic MUT-1351): the accountant's trial on the desk, and the client seeing it in Billing. Never a date or a name. */
 export type AccountantTrialEvent = 'desk_trial_given' | 'desk_trial_changed' | 'billing_accountant_trial_viewed';
+/** MUT-1635 (contract 2.89.0, epic MUT-1585): the issued documents list. Closed lists and booleans only; never a term, a month, a number or a count. */
+export type DocumentsListEvent = 'documents_list_filtered' | 'document_preview_opened' | 'documents_bulk_sent' | 'documents_zip_downloaded' | 'documents_zip_refused';
+export function trackDocumentsList(event: DocumentsListEvent, properties: Record<string, string | number | boolean> = {}): void {
+  void trackPortal(event, properties);
+}
 export function trackReceipts(event: ReceiptsLibraryEvent, properties: Record<string, string | number | boolean> = {}): void {
   void trackPortal(event, properties);
 }
 /** MUT-1578 (contract 2.66.0, plan mut-1580-1578): the (i) on "I issue my invoices in another program", the transfer question answered or put off, and the printed account moved. Never a bank or a digit. */
+/** MUT-1642: the manual allocation-number step at issue (pilot: whether testers get stuck). */
+/**
+ * MUT-1695 (contract 2.99.0, epic MUT-1101): what the pilot read needs beside the first-invoice milestone. A document
+ * issued (type, where its allocation number came from), an issue refused (type, the server's reason from a closed
+ * list), a receipt file stored, the uniform file downloaded. Never a number, a client, an amount or a message.
+ */
+export type PilotReadEvent = 'document_issued' | 'document_issue_refused' | 'receipt_filed' | 'uniform_file_downloaded';
+/** The refusal reasons the contract lists (lower case); any other reason is `other`. */
+export const ISSUE_REFUSAL_CODES = ['allocation_number_required', 'allocation_number_moved', 'allocation_refused', 'allocation_held', 'tax_authority_not_connected', 'issuer_details_required', 'issuing_setup_incomplete', 'certificate_not_valid', 'date_before_last_document', 'credit_exceeds_original', 'exceeds_outstanding', 'mixed_allocation', 'plan_limit'] as const;
+export function issueRefusalCode(reason: string | undefined): string {
+  const lower = reason?.toLowerCase();
+  return ISSUE_REFUSAL_CODES.find((code) => code === lower) ?? 'other';
+}
+export type AllocationStepEvent = 'allocation_manual_entered' | 'allocation_step_abandoned';
 export type BusinessDetailsEvent = 'issues_elsewhere_info_opened' | 'business_details_answered' | 'payment_account_print_mark_moved' | 'issue_document_transfer';
 /** MUT-1409 (epic MUT-1400, contract 2.57.0): the business type answered at setup, from the Home prompt or in Business details, or put off. Never a number or a name. */
 export type TaxIdentityEvent = 'tax_identity_answered' | 'tax_identity_later';
 /** MUT-1408 (contract 2.58.0): the desk or the Who step's search found a client. Which field matched, never the query. */
 export type ClientSearchEvent = 'client_search_used';
 /** MUT-1412 (contract 2.69.0): the accountant's client drawer and Full details (clientIdentityAnalytics.ts). */
+/** MUT-1552: an office partner's manager changes (contract 2.110.0). */
+export type ClientManagerEvent = 'client_manager_set' | 'client_manager_reassigned' | 'office_set_up' | 'office_member_invited' | 'office_member_joined';
 export type ClientIdentityEvent = 'client_drawer_opened' | 'client_details_opened' | 'client_number_set' | 'tax_identity_edited' | 'value_copied';
 export function trackClientSearch(matchedField: string, place: 'desk' | 'who'): void {
   void trackPortal('client_search_used', { matched_field: matchedField, place });
@@ -61,6 +102,7 @@ export type BooksCheckEvent =
   | 'books_check_finding_dismissed'
   | 'books_check_teaser_seen'
   | 'books_check_upgrade_clicked'
+  | 'books_check_window_changed'
   | 'books_check_returned';
 export function trackBooksCheck(event: BooksCheckEvent, properties: Record<string, string> = {}): void {
   void trackPortal(event, properties);
@@ -76,9 +118,10 @@ export function trackReceiptPreviewOpened(type: 'image' | 'pdf', hasThumb: boole
  */
 export type PlanEvent = 'plan_cap_reached' | 'plan_upgrade_offered' | 'plan_upgrade_chosen' | 'starter_continue_chosen' | 'plan_change_previewed' | 'plan_change_confirmed' | 'plan_change_undone' | 'plan_gift_shown' | 'plan_gift_accepted' | 'onboarding_plan_shown' | 'onboarding_plan_chosen';
 /**
- * MUT-758 (ADR-298, contract 2.13.0): the free pilot's events, tagged by the `pilot_` prefix and never carrying the
- * cohort. Billing opened (`days_left`), plans viewed, Write to us pressed, the first scan and first invoice
- * (`hours_since_start`), and a usage line at 90% (`limit`). Release-only and opt-in like every portal event.
+ * MUT-758 (ADR-298, contract 2.13.0): the free pilot's events, tagged by the `pilot_` prefix. Billing opened
+ * (`days_left`), plans viewed, Write to us pressed, the first scan and first invoice (`hours_since_start`), and a usage
+ * line at 90% (`limit`). MUT-1663 (contract 2.93.0): every one carries `cohort` (`pilotCohortOf`), never the slug.
+ * Release-only and opt-in like every portal event.
  */
 export type PilotEvent = 'pilot_billing_opened' | 'pilot_plans_viewed' | 'pilot_contact_tapped' | 'pilot_first_scan_saved' | 'pilot_first_invoice_issued' | 'pilot_usage_near_cap' | PilotEndEvent;
 /**
@@ -130,7 +173,9 @@ export type ReceiptEmailEvent = 'receipt_email_sheet_opened' | 'receipt_email_ad
 /** MUT-1297 (contract 2.42.0): the invoice copies address copied (`place`: row | drawer) and turned on or off (`on`). Never the address. */
 export type InvoiceCopiesEvent = 'invoice_copies_address_copied' | 'invoice_copies_switched';
 /** MUT-793/794 (contract 2.24.0, MUT-1135): a statement's Confirm (row counts only), its Undo, and an expense marked No receipt. */
-export type StatementEvent = 'statement_confirmed' | 'statement_confirm_undone' | 'needs_receipt_waived';
+export type StatementEvent = 'statement_confirmed' | 'statement_confirm_undone' | 'needs_receipt_waived' | 'statement_rows_moved' | StatementArchiveEvent;
+/** MUT-1496 (contract 2.104.0, epic MUT-1493): the statements archive. A closed list each; never an amount, a name or a file. */
+export type StatementArchiveEvent = 'statement_view_changed' | 'statement_file_opened' | 'statement_preview_opened' | 'statement_deleted';
 
 /**
  * MUT-995 (epic MUT-989, contract 2.28.0, ux.md §7): payroll. Counts only: never a name, an ID number, a file name, a
@@ -139,7 +184,8 @@ export type StatementEvent = 'statement_confirmed' | 'statement_confirm_undone' 
  */
 export type PayrollEvent = 'payroll_employee_added' | 'payroll_employee_ended' | 'payroll_document_uploaded' | 'payroll_link_created' | 'payroll_link_revoked' | 'payroll_payslip_uploaded' | 'payroll_bulk_confirmed';
 /** MUT-1130 (contract 2.23.0): a firm owner invited someone (`member_invited`, `role`), and an invitee joined (`invite_accepted`, `days_to_accept`). */
-export type MemberEvent = 'member_invited' | 'invite_accepted';
+/** MUT-959: an operator turned team access on for a person (the server answered 200). Never the person. */
+export type MemberEvent = 'member_invited' | 'invite_accepted' | 'team_access_granted';
 /** MUT-1099 (contract 2.29.0): co-owners and the handover (MUT-834, Q2 = B). Never the address, a name or the profile. */
 export type CoOwnerEvent =
   | 'co_owner_invited'
@@ -177,6 +223,12 @@ interface PostHogLike {
 }
 
 let sdk: PostHogLike | null = null;
+/** MUT-1694 (contract 2.100.0): the pilot tester's cohort, kept in memory only (never stored) and stamped on every event by the guard. */
+let testerCohort: string | undefined;
+/** The billing read shows a pilot (running, in its grace, or a co-owner's): its operator slug becomes the contract's `pilot_cohort`; null clears it. */
+export function setTesterCohort(slug: string | null): void {
+  testerCohort = slug === null ? undefined : pilotCohortOf(slug);
+}
 let loading: Promise<PostHogLike | null> | null = null;
 let openedCounted = false;
 /** True once this page has opted out: turning it on again starts a fresh ID. */
@@ -191,7 +243,7 @@ function loadSdk(): Promise<PostHogLike | null> {
       const posthog = sdkModule.default as unknown as PostHogLike;
       posthog.init(
         POSTHOG_KEY,
-        posthogInitOptions(() => ({ surface: 'portal', appVersion: APP_VERSION, locale: documentLocale() })),
+        posthogInitOptions(() => ({ surface: 'portal', appVersion: APP_VERSION, locale: documentLocale(), ...(testerCohort ? { pilotCohort: testerCohort } : {}) })),
       );
       sdk = posthog;
       return posthog;
@@ -263,6 +315,8 @@ export type PublicPageEvent =
   // MUT-365 (contract 2.44.0): the /signup plan picker. Only the contract's enums; never the email.
   | { event: 'pricing_viewed'; properties: { offer: boolean } }
   | { event: 'pricing_period_switched'; properties: { period: 'month' | 'year' } }
+  // MUT-289 (contract 2.105.0): the signed-out bar and its Settings rows (ADR-511)
+  | { event: 'local_marker_clicked'; properties: { action: 'signup' | 'app' | 'sign_in' | 'dismiss'; place: 'bar' | 'settings' } }
   | { event: 'pricing_plan_chosen'; properties: { plan: 'starter' | 'solo' | 'business' | 'firm'; period: 'month' | 'year'; currency: 'ILS' | 'USD'; offer: boolean } };
 
 export function countPublicPage({ event, properties }: PublicPageEvent): void {
@@ -573,7 +627,9 @@ export function trackPlanEvent(event: PlanEvent, properties: Record<string, stri
 }
 
 /** MUT-758: counts a pilot event. Once-per-opening and once-per-account are the callers' (the panel, the milestones). */
-export function trackPilotEvent(event: PilotEvent, properties: Record<string, string | number> = {}): void {
+/** Every pilot event carries the cohort's contract value (MUT-1663, ADR-298 D1 as amended); typed so none can leave without it. */
+export type PilotEventProperties = { cohort: string } & Record<string, string | number>;
+export function trackPilotEvent(event: PilotEvent, properties: PilotEventProperties): void {
   void trackPortal(event, properties);
 }
 
@@ -588,7 +644,7 @@ export function trackSaveMoment(kind: 'expense' | 'income', outcome: SaveMomentO
  * MUT-1384 (contract 2.51.0, epic MUT-1238): Ask for help opened (`door`), a question accepted (`door`, `category`,
  * `has_context`), and a thread with an unread team reply opened. Never the text, the email or an id.
  */
-export type SupportEvent = 'support_ask_opened' | 'support_message_sent' | 'support_reply_seen';
+export type SupportEvent = 'support_ask_opened' | 'support_message_sent' | 'support_reply_seen' | 'support_call_picked' | 'support_call_link_opened';
 export function trackSupport(event: SupportEvent, properties: Record<string, string | boolean> = {}): void {
   void trackPortal(event, properties);
 }
@@ -640,6 +696,7 @@ export function resetPortalUsageForTests() {
   offersShown.clear();
   planEventsCounted.clear();
   sdk = null;
+  testerCohort = undefined;
   loading = null;
   welcomeLoading = null;
   openedCounted = false;

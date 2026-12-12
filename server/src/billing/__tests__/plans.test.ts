@@ -3,6 +3,8 @@ import {
   changeTimingOf,
   cheapestPlanWith,
   ENFORCED_BUSINESS_CAPS,
+  enforcedBusinessCapsOf,
+  PAID_HARD_CAP_PLANS,
   currentPlanOf,
   FREE_PLAN,
   HARD_CAP_PLANS,
@@ -25,8 +27,8 @@ describe('plans', () => {
     expect(PLAN_NAMES).toEqual(['solo', 'business', 'firm']);
   });
 
-  it('maps each plan, and legacy freelancer, to its tier and back', () => {
-    expect(TIER_OF).toEqual({ starter: 'STARTER', solo: 'SOLO', business: 'BUSINESS', firm: 'FIRM', freelancer: 'FREELANCER' });
+  it('maps each plan, legacy freelancer and (MUT-1724) accountant, to its tier and back', () => {
+    expect(TIER_OF).toEqual({ starter: 'STARTER', solo: 'SOLO', business: 'BUSINESS', firm: 'FIRM', freelancer: 'FREELANCER', accountant: 'ACCOUNTANT' });
     for (const [plan, tier] of Object.entries(TIER_OF)) expect(planOfTier(tier)).toBe(plan);
   });
 
@@ -34,7 +36,7 @@ describe('plans', () => {
     expect(RANK.SOLO).toBe(RANK.FREELANCER);
     expect(RANK.SOLO).toBeLessThan(RANK.BUSINESS);
     expect(RANK.BUSINESS).toBeLessThan(RANK.FIRM);
-    expect(Object.keys(RANK).sort()).toEqual(['BUSINESS', 'FIRM', 'FREELANCER', 'SOLO', 'STARTER']);
+    expect(Object.keys(RANK).sort()).toEqual(['ACCOUNTANT', 'BUSINESS', 'FIRM', 'FREELANCER', 'SOLO', 'STARTER']);
   });
 
   describe('changeTimingOf: up now, same or lower rank at the period end', () => {
@@ -62,14 +64,18 @@ describe('plans', () => {
     expect(nextPlanAbove('FREELANCER')).toBe('business');
     expect(nextPlanAbove('BUSINESS')).toBe('firm');
     expect(nextPlanAbove('FIRM')).toBeNull();
+    // MUT-1724: the Accountant plan ranks at or above Firm: nothing is offered above it.
+    expect(nextPlanAbove('ACCOUNTANT')).toBeNull();
   });
 
   it('holds the plan limits MUT-704 enforces (businesses exclude the personal profile)', () => {
     expect(PLAN_LIMITS).toEqual({
       starter: { businesses: 1, partners: 0, documentsPerMonth: 3, scansPerMonth: 12, aiReadsPerMonth: 0, emailReceiptsPerMonth: 0, accountantMessagesPerMonth: 100, documentSmsPerMonth: 0, members: 0, employees: 1_000_000 },
       solo: { businesses: 1, partners: 0, documentsPerMonth: 50, scansPerMonth: 100, aiReadsPerMonth: 100, emailReceiptsPerMonth: 50, accountantMessagesPerMonth: 300, documentSmsPerMonth: 0, members: 0, employees: 1_000_000 },
-      business: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500, aiReadsPerMonth: 500, emailReceiptsPerMonth: 200, accountantMessagesPerMonth: 1000, documentSmsPerMonth: 50, members: 0, employees: 1_000_000 },
-      firm: { businesses: 6, partners: 2, documentsPerMonth: 1000, scansPerMonth: 2000, aiReadsPerMonth: 2000, emailReceiptsPerMonth: 1000, accountantMessagesPerMonth: 3000, documentSmsPerMonth: 200, members: 5, employees: 1_000_000 },
+      business: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500, aiReadsPerMonth: 500, emailReceiptsPerMonth: 200, accountantMessagesPerMonth: 1000, documentSmsPerMonth: 50, members: 2, employees: 1_000_000 },
+      firm: { businesses: 6, partners: 3, documentsPerMonth: 1000, scansPerMonth: 2000, aiReadsPerMonth: 2000, emailReceiptsPerMonth: 1000, accountantMessagesPerMonth: 3000, documentSmsPerMonth: 200, members: 5, employees: 1_000_000 },
+      // MUT-959 (B5): the Accountant plan's row, seeded equal to Firm.
+      accountant: { businesses: 6, partners: 3, documentsPerMonth: 1000, scansPerMonth: 2000, aiReadsPerMonth: 2000, emailReceiptsPerMonth: 1000, accountantMessagesPerMonth: 3000, documentSmsPerMonth: 200, members: 5, employees: 1_000_000 },
     });
     for (const [lower, higher] of [['starter', 'solo'], ['solo', 'business'], ['business', 'firm']] as const) {
       for (const key of ['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth'] as const) {
@@ -167,4 +173,29 @@ describe('plans', () => {
       expect(planOfLookupKey('solo_list_weekly_ils')).toBeNull();
     });
   });
+
+  describe('the Accountant plan (MUT-1724, ADR-512 §13.2)', () => {
+    const active = (tier: ProfilePlanTier) => ({ state: 'ACTIVE' as const, tier });
+    it('ranks at or above Firm and reads the accountant limits row', () => {
+      expect(RANK.ACCOUNTANT).toBeGreaterThanOrEqual(RANK.FIRM);
+      expect(planOfTier('ACCOUNTANT')).toBe('accountant');
+      expect(currentPlanOf([active('FIRM'), active('ACCOUNTANT')])).toBe('accountant');
+      expect(currentPlanOf([active('ACCOUNTANT'), active('SOLO')])).toBe('accountant');
+    });
+
+    it('is a step down to any plan on sale (never an upgrade), and has Firm’s features', () => {
+      expect(changeTimingOf('ACCOUNTANT', 'firm')).toBe('period_end');
+      expect(PLAN_FEATURES.accountant).toEqual(PLAN_FEATURES.firm);
+    });
+
+    it('enforces its business count with PAID_BUSINESS_CAPS on, like Firm', () => {
+      expect(enforcedBusinessCapsOf(true).has('accountant')).toBe(true);
+      expect(enforcedBusinessCapsOf(false).has('accountant')).toBe(false);
+    });
+
+    it('stays off every soft-cap upsell list: its monthly meters count, like Firm', () => {
+      expect(PAID_HARD_CAP_PLANS.has('accountant')).toBe(false);
+    });
+  });
 });
+

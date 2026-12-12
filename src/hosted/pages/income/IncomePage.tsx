@@ -5,13 +5,14 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { Skeleton } from '../../components/QueryView';
 import { ADD_BUTTON_ATTR, IncomeDrawerHost } from '../../components/IncomeDrawerHost';
 import { IssueDocumentDrawer } from '../../components/IssueDocumentDrawer';
-import { splitIncomeDrawer, type DocumentFilters, type IncomePageSearch, type IncomeView, type PaymentFilters, type ReceivableFilters } from '../../data/filters';
+import { splitIncomeDrawer, type DocumentFilters, type DocumentsListSearch, type IncomePageSearch, type IncomeView, type PaymentFilters, type ReceivableFilters } from '../../data/filters';
 import { incomeAffordancesFor, redateAffordancesFor } from '../../data/incomeAffordances';
 import { useCanIssue } from '../../data/issuingAccess';
 import { useIncomeViewOpened } from '../../analytics/incomeViewOpened';
 import { useProfile, useWriteGate } from '../../session/me';
 import { useIsLocalMode } from '../../session/mode';
 import { DocumentsList } from '../views/DocumentsList';
+import { WithoutDocument } from '../../components/documentFirst/WithoutDocument';
 import { DocumentsDuePage } from '../views/DocumentsDuePage';
 import { IssuedDocumentsPage } from '../views/IssuedDocuments';
 import { PaymentsList } from '../views/PaymentsList';
@@ -99,7 +100,17 @@ export function IncomePage({ search, setSearch }: IncomePageProps) {
       ) : view === 'to-issue' ? (
         <DocumentsDuePage profile={profile} />
       ) : facts.issuing ? (
-        <IssuedDocumentsPage profile={profile} />
+        <>
+          <IssuedDocumentsPage profile={profile} search={filters as DocumentsListSearch} setSearch={(next) => go({ ...(filters.withoutDocument ? { withoutDocument: true as const } : {}), ...next } as IncomePageSearch)} />
+          {/* MUT-1652 (D9): Documents' last row, income marked not for invoice with no document; hidden when empty. */}
+          <WithoutDocument
+            profile={profile}
+            enabled
+            open={filters.withoutDocument === true}
+            onOpen={() => go({ ...filters, withoutDocument: true } as IncomePageSearch)}
+            onClose={() => go({ ...filters, withoutDocument: undefined } as IncomePageSearch)}
+          />
+        </>
       ) : (
         <FilesView />
       )}

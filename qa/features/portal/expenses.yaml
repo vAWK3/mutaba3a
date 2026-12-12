@@ -14,9 +14,11 @@ features:
   - id: vendor-typeahead
     title: The vendor field suggests the profile's saved vendors; a new one is kept as typed, and picking one prefills its last category (MUT-254)
     tier: secondary
-    tickets: [MUT-254]
+    tickets: [MUT-254, MUT-1029]
     paths:
       - src/hosted/components/VendorPicker.tsx
+      - server/src/routes/vendors.ts
+      - server/src/vendors/suggest.ts
     steps:
       - Record an expense at a new vendor, Yellow Cab, under Travel
       - Record another and type "yel" in Vendor
@@ -26,6 +28,29 @@ features:
       - GET /v1/vendors is asked with q=yel and suggests Yellow Cab
       - Picking it fills Vendor and prefills Category with Travel
       - POST /v1/expenses gets vendor Yellow Cab and the Travel category
+  - id: vendor-suggestions
+    title: The Record expense drawer offers up to three vendor chips under the empty Vendor input with their usual amounts; one click fills what is empty, the lit chip undoes it, and the save says where the vendor came from (MUT-1031)
+    tier: secondary
+    tickets: [MUT-1031, MUT-1029]
+    paths:
+      - src/hosted/components/expenseForm/VendorSuggestionChips.tsx
+      - src/hosted/components/expenseForm/HostedExpenseFields.tsx
+      - src/hosted/lib/vendorPick.ts
+      - src/hosted/analytics/vendorSuggestions.ts
+      - src/hosted/data/expenseQueries.ts
+      - src/hosted/components/VendorPicker.tsx
+    steps:
+      - Open Record expense with three saved vendors, one of them with a usual amount
+      - Read the chips under Vendor
+      - Click the first chip
+      - Click the lit chip again
+      - Click it once more and save
+    expect:
+      - GET /v1/vendors is asked with the entry's date and a limit of 3
+      - Up to three chips show under Vendor, the one with a usual amount showing it
+      - Clicking a chip fills Vendor, Category, Currency and Amount, and the chip is pressed
+      - Clicking the lit chip empties exactly those fields
+      - POST /v1/expenses gets the vendor, its category and the usual amount
   - id: create
     title: Record an expense; the drawer opens in the profile's currency, says what is missing, takes a currency's own decimals (JOD 3), and the expense is listed and filterable
     tier: secondary
@@ -519,3 +544,51 @@ features:
     expect:
       - The expense is created without paidWith
 
+  - id: document-first
+    title: On a business profile the Expenses list shows only expenses with their receipt or bill; one without shows only in Needs receipt (MUT-1652, MUT-1650 D1/D5)
+    tier: secondary
+    tickets: [MUT-1652]
+    paths:
+      - src/hosted/data/documentFirst.ts
+      - src/hosted/data/documentFirstQueries.ts
+    steps:
+      - On a business profile, record one expense with a receipt and one without
+      - Open Expenses › Receipts, then Needs receipt
+      - Switch to a personal profile and open Expenses
+    expect:
+      - GET /v1/expenses is asked with receipt=with and lists only the expense with the receipt
+      - The expense without a receipt is listed under Needs receipt only
+      - The personal profile lists every expense, with no Without receipt row
+  - id: no-receipt-month
+    title: No receipt for this month marks the whole month; its rows leave Needs receipt, the Without receipt row shows their total per currency, and Undo puts them back (MUT-1652, D6/D7)
+    tier: secondary
+    tickets: [MUT-1652]
+    paths:
+      - src/hosted/pages/statements/NeedsReceiptPage.tsx
+      - src/hosted/analytics/documentFirst.ts
+    steps:
+      - Open Expenses › Needs receipt with two November expenses
+      - Choose No receipt for this month on November
+      - Open Expenses › Receipts, then go back and choose Undo on the toast
+    expect:
+      - POST /v1/expenses/needs-receipt/waive-month gets month 2026-11 and the toast says 2 marked No receipt
+      - The Without receipt row is the list's last row, with the count and one total per currency
+      - Undo posts the ids to /v1/expenses/needs-receipt/unwaive and the rows are back in Needs receipt
+  - id: without-receipt-drawer
+    title: The Without receipt row opens its drawer; categories with %, then the expenses; Needs a receipt sends one back to Needs receipt (MUT-1652, D8)
+    tier: secondary
+    tickets: [MUT-1652]
+    paths:
+      - src/hosted/components/documentFirst/BucketRow.tsx
+      - src/hosted/components/documentFirst/BucketDrawer.tsx
+      - src/hosted/components/documentFirst/WithoutReceipt.tsx
+      - src/hosted/components/documentFirst/documentFirst.css
+    steps:
+      - With expenses marked No receipt in ILS and USD, open Expenses › Receipts
+      - Open the Without receipt row
+      - Switch to USD, then back to ILS
+      - Choose Needs a receipt on one expense
+    expect:
+      - The drawer opens at ?withoutReceipt=1 with a currency switch, the big total and count
+      - By category shows ranked bars with %, uncategorised last
+      - Needs a receipt posts its id to /v1/expenses/needs-receipt/unwaive and the expense is back in Needs receipt

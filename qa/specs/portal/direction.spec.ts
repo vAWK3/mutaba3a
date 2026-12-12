@@ -187,10 +187,11 @@ test('Hebrew: sign-in is right to left, the switch offers all three languages in
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   });
 
-  await step('The switch reads عربي · עברית · EN, with Hebrew pressed', async () => {
-    const buttons = page.getByRole('group').locator('button[lang]');
-    await expect(buttons).toHaveText(['عربي', 'עברית', 'EN']);
-    await expect(page.getByRole('button', { name: 'עברית' })).toHaveAttribute('aria-pressed', 'true');
+  // MUT-1577, MUT-1626: the language control is a radio group of endonyms
+  await step('The language control reads العربية · עברית · English, with Hebrew chosen', async () => {
+    const options = page.getByRole('radiogroup', { name: 'שפה' }).getByRole('radio');
+    await expect(options).toHaveText(['العربية', 'עברית', 'English']);
+    await expect(page.getByRole('radio', { name: 'עברית' })).toHaveAttribute('aria-checked', 'true');
   });
 
   await step('Type an email: the fields are left to right and sit on the right', async () => {
@@ -371,6 +372,14 @@ test('A date field shows its day in the portal’s language, never the browser�
   await step('Open a new expense in Arabic and set its date to 24 November 2026: it reads 24/11/2026, icon on the left', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses?newExpense=true`, 'ar');
     await page.locator('#expense-date').fill('2026-11-24');
+    // While it is edited the ISO text is left to right, and starts clear of the calendar button on the left
+    const clear = await page.locator('#expense-date').evaluate((input) => {
+      const icon = input.closest('.date-input')!.querySelector('.date-input-icon')!.getBoundingClientRect();
+      return input.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(input).paddingLeft) >= icon.right;
+    });
+    expect(clear).toBe(true);
+    // MUT-588: the field shows the ISO text while it is edited, the face once focus leaves it
+    await page.locator('#expense-date').blur();
     await expect(page.locator('#expense-date').locator('xpath=..').getByTestId('date-input-face')).toHaveText(/24.?\/11.?\/2026/);
     expect(await readDateField(page, 'expense-date')).toEqual({ value: '2026-11-24', face: '24/11/2026', nativeText: 'rgba(0, 0, 0, 0)', icon: 'left' });
     await attachScreenshot(page, 'ar-portal-date-field');
@@ -379,6 +388,8 @@ test('A date field shows its day in the portal’s language, never the browser�
   await step('Open a new expense in English and set the same date: it reads Nov 24, 2026, icon on the right', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses?newExpense=true`, 'en');
     await page.locator('#expense-date').fill('2026-11-24');
+    // MUT-588: the field shows the ISO text while it is edited, the face once focus leaves it
+    await page.locator('#expense-date').blur();
     await expect(page.locator('#expense-date').locator('xpath=..').getByTestId('date-input-face')).toHaveText('Nov 24, 2026');
     expect(await readDateField(page, 'expense-date')).toEqual({ value: '2026-11-24', face: 'Nov 24, 2026', nativeText: 'rgba(0, 0, 0, 0)', icon: 'right' });
     await attachScreenshot(page, 'en-portal-date-field');

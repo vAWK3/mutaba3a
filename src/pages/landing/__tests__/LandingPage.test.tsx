@@ -77,16 +77,15 @@ function pageParts(): (string | null)[] {
 }
 
 describe('LandingPage structure', () => {
-  it('renders the twelve parts in order, then the footer', () => {
+  it('renders the eleven parts in order, then the footer', () => {
     renderLanding('en');
     expect(pageParts()).toEqual([
       'hero',
+      'chapter-receipts',
+      'chapter-accountant',
       'chapter-clients',
       'chapter-payment',
-      'chapter-receipts',
       'chapter-businesses',
-      'chapter-accountant',
-      'soon',
       'privacy',
       'get-it',
       'phone',
@@ -99,7 +98,7 @@ describe('LandingPage structure', () => {
   it('leads with the two-beat headline', () => {
     renderLanding('en');
     const h1 = screen.getByRole('heading', { level: 1 });
-    expect(h1).toHaveTextContent('Log it before you forget it.');
+    expect(h1).toHaveTextContent("Share a receipt. It's filed.");
   });
 
   it('gives each chapter its own heading', () => {
@@ -134,20 +133,19 @@ describe('LandingPage honesty', () => {
     expect(text).not.toMatch(/شراء|اشترِ|اشتر /);
   });
 
-  it('puts the live statement and supplier bills where they live, not in Soon (MUT-1046)', () => {
+  it('puts the live statement and supplier bills in their chapter and the FAQ (MUT-1046)', () => {
     renderLanding('en');
     expect(part('chapter-clients')).toHaveTextContent('and a statement to send.');
     fireEvent.click(screen.getByRole('button', { name: 'Can I track what I owe my suppliers?' }));
     expect(part('faq')).toHaveTextContent('Supplier bills show what is due, and you record each payment.');
-    expect(part('soon')).not.toHaveTextContent(/Supplier bills|Client statements/);
   });
 
-  it('says in the meta description who owes, who paid and the documents, in the page language (MUT-1046)', () => {
+  it('says in the meta description what sharing does and who sees it, in the page language (MUT-1668)', () => {
     renderLanding('en');
-    expect(document.head.querySelector('meta[name="description"]')).toHaveAttribute('content', expect.stringContaining('Who owes you, what you\'ve received'));
+    expect(document.head.querySelector('meta[name="description"]')).toHaveAttribute('content', expect.stringContaining('Share a receipt from any app'));
     cleanup();
     renderLanding('ar');
-    expect(document.head.querySelector('meta[name="description"]')).toHaveAttribute('content', expect.stringContaining('من عليه لك'));
+    expect(document.head.querySelector('meta[name="description"]')).toHaveAttribute('content', expect.stringContaining('شارك الإيصال من أي تطبيق'));
   });
 
   it('says plans are by offer, and points to requesting an account', () => {
@@ -215,7 +213,7 @@ describe('LandingPage phone and portal (MUT-173)', () => {
     renderLanding('en');
     const section = part('phone');
     expect(within(section).getByRole('heading', { level: 2 })).toHaveTextContent(
-      'Log it on your phone. Follow it in your portal.',
+      'Share from any app.',
     );
     expect(section).toHaveTextContent('One account for both.');
     expect(within(section).queryByRole('link', { name: 'Request an account' })).toBeNull();
@@ -270,7 +268,7 @@ describe('LandingPage phone and portal (MUT-173)', () => {
   it('reads the same in Arabic', () => {
     renderLanding('ar');
     const section = part('phone');
-    expect(within(section).getByRole('heading', { level: 2 })).toHaveTextContent('سجّل من هاتفك');
+    expect(within(section).getByRole('heading', { level: 2 })).toHaveTextContent('من أي تطبيق، شاركه.');
     expect(within(section).getByRole('list', { name: 'تطبيقات الهاتف' })).toHaveTextContent('Android قريبًا');
   });
 
@@ -322,7 +320,7 @@ describe('LandingPage FAQ', () => {
   it('answers receipts read, the accountant and protecting the account', () => {
     renderLanding('en');
     fireEvent.click(screen.getByRole('button', { name: 'Can it read my receipts?' }));
-    expect(part('faq')).toHaveTextContent('you check them before saving');
+    expect(part('faq')).toHaveTextContent('you check it before saving');
     fireEvent.click(screen.getByRole('button', { name: 'Can my accountant see my books?' }));
     expect(part('faq')).toHaveTextContent('Invite them by email to read a profile');
     fireEvent.click(screen.getByRole('button', { name: 'How do I protect my account?' }));
@@ -343,7 +341,7 @@ describe('LandingPage language', () => {
     renderLanding('ar');
     expect(document.documentElement.dir).toBe('rtl');
     const h1 = screen.getByRole('heading', { level: 1 });
-    expect(h1).toHaveTextContent('سجّلها قبل أن تنساها');
+    expect(h1).toHaveTextContent('شارك الإيصال. يُحفظ في دفاترك.');
   });
 
   it.each(['en', 'ar'] as const)('shows no raw translation keys (%s)', (language) => {
@@ -394,10 +392,10 @@ describe('LandingPage header button (MUT-77)', () => {
 describe('LandingPage title (MUT-77)', () => {
   it('follows the active language', () => {
     renderLanding('en');
-    expect(document.title).toBe('MTB3A — Log it before you forget it');
+    expect(document.title).toBe("MTB3A — Share a receipt. It's filed.");
 
     fireEvent.click(screen.getByRole('button', { name: /Switch language/ }));
-    expect(document.title).toBe('متابعة | سجّلها قبل أن تنساها');
+    expect(document.title).toBe('متابعة | شارك الإيصال. يُحفظ.');
   });
 });
 
@@ -587,7 +585,7 @@ describe('LandingPage free Starter plan (MUT-731)', () => {
   it('says Starter is free in the hero and Get it, and the buttons say Start free', async () => {
     await renderWith({ signup: true, starterPlan: true });
     expect(part('hero')).toHaveTextContent('Starter is free.');
-    expect(part('hero')).toHaveTextContent('your invoices');
+    expect(part('hero')).toHaveTextContent('straight into your books');
     expect(within(part('hero')).getByRole('link', { name: /^Start free/ })).toHaveAttribute('href', `${PORTAL}/signup?lang=en`);
     expect(document.querySelector('[data-part="header-cta"]')).toHaveTextContent('Start free');
     expect(part('get-it')).toHaveTextContent('Start on Starter, free. Move to Solo, Business or Firm when you need more.');
@@ -635,16 +633,16 @@ describe('LandingPage free Starter plan (MUT-731)', () => {
 
   it('adds the invoices chapter, after receipts, only while Starter is on', async () => {
     await renderWith({ signup: true, starterPlan: true });
-    expect(pageParts().slice(3, 6)).toEqual(['chapter-receipts', 'chapter-invoices', 'chapter-businesses']);
-    expect(within(part('chapter-invoices')).getByRole('heading', { level: 2 })).toHaveTextContent('Issue the invoice where you are.');
+    expect(pageParts().slice(1, 4)).toEqual(['chapter-receipts', 'chapter-invoices', 'chapter-accountant']);
+    expect(within(part('chapter-invoices')).getByRole('heading', { level: 2 })).toHaveTextContent('Tax invoice, sent from your phone.');
   });
 });
 
 /**
- * MUT-1080 (epic MUT-1067, launch stage 3): "Just forward." appears only while the portal's door says receipts by email
+ * MUT-1080 (epic MUT-1067, launch stage 3): "Forward the email. Filed." appears only while the portal's door says receipts by email
  * is open to every paid account, so shipping the website earlier advertises nothing.
  */
-describe('LandingPage "Just forward." (MUT-1080)', () => {
+describe('LandingPage "Forward the email. Filed." (MUT-1080)', () => {
   const PORTAL = 'https://portal.test';
   const doors = (body: Record<string, boolean>) =>
     vi.fn(async () => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } }));
@@ -666,7 +664,7 @@ describe('LandingPage "Just forward." (MUT-1080)', () => {
     const parts = pageParts();
     expect(parts[parts.indexOf('chapter-receipts') + 1]).toBe('chapter-forward');
     const block = part('chapter-forward');
-    expect(within(block).getByRole('heading', { level: 2 })).toHaveTextContent('Just forward.');
+    expect(within(block).getByRole('heading', { level: 2 })).toHaveTextContent('Forward the email. Filed.');
     expect(block).toHaveTextContent('receipts@mtb3a.cloud');
     expect(block.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
   });
@@ -675,7 +673,7 @@ describe('LandingPage "Just forward." (MUT-1080)', () => {
     await renderWith({ signup: false, emailReceipts: true }, 'ar');
     await waitFor(() => expect(pageParts()).toContain('chapter-forward'));
     const block = part('chapter-forward');
-    expect(within(block).getByRole('heading', { level: 2 })).toHaveTextContent('أعِد توجيهها، والباقي علينا.');
+    expect(within(block).getByRole('heading', { level: 2 })).toHaveTextContent('حوّله بالبريد. حُفظ.');
     expect(block.querySelector('.landing-forward-address')).toHaveAttribute('dir', 'ltr');
     expect(block.querySelector('svg')).toHaveAttribute('data-dir', 'rtl');
   });
@@ -687,7 +685,7 @@ describe('LandingPage "Just forward." (MUT-1080)', () => {
     await renderWith(body);
     await waitFor(() => expect(document.querySelector('.hero-cta-primary')).toHaveAttribute('href', `${PORTAL}/signup?lang=en`));
     expect(pageParts()).not.toContain('chapter-forward');
-    expect(document.querySelector('main')?.textContent).not.toMatch(/receipts@|Just forward/);
+    expect(document.querySelector('main')?.textContent).not.toMatch(/receipts@|Forward the email/);
   });
 });
 
@@ -716,7 +714,7 @@ describe('LandingPage Books check block (MUT-1064)', () => {
     await renderWith({ signup: true, booksCheck: true });
     await waitFor(() => expect(pageParts()).toContain('chapter-books-check'));
     const block = part('chapter-books-check');
-    expect(within(block).getByRole('heading', { level: 2 })).toHaveTextContent('Accountant-ready the first time');
+    expect(within(block).getByRole('heading', { level: 2 })).toHaveTextContent("See what's missing.");
     expect(block).toHaveTextContent('Every receipt on its expense. Nothing twice.');
     expect(Array.from(block.querySelectorAll('li'), (li) => li.textContent)).toEqual(['Copies', 'Receipts for recorded expenses', 'Expenses with no receipt', 'Small differences']);
     expect(block).toHaveTextContent('On paid plans');
@@ -728,7 +726,7 @@ describe('LandingPage Books check block (MUT-1064)', () => {
     await renderWith({ signup: false, booksCheck: true }, 'ar');
     await waitFor(() => expect(pageParts()).toContain('chapter-books-check'));
     const block = part('chapter-books-check');
-    expect(within(block).getByRole('heading', { level: 2 })).toHaveTextContent('جاهز للمحاسب من المرة الأولى');
+    expect(within(block).getByRole('heading', { level: 2 })).toHaveTextContent('النواقص أمامك.');
     expect(block).toHaveTextContent('كل إيصال على مصروفه، ولا شيء مرتين.');
     expect(block).toHaveTextContent('في برامج الاشتراك المدفوعة');
     const imgs = Array.from(block.querySelectorAll('img'), (img) => img.getAttribute('src') ?? '');
@@ -752,34 +750,31 @@ describe('LandingPage Books check block (MUT-1064)', () => {
     await renderWith(body);
     await waitFor(() => expect(document.querySelector('.hero-cta-primary')).toHaveAttribute('href', `${PORTAL}/signup?lang=en`));
     expect(pageParts()).not.toContain('chapter-books-check');
-    expect(document.querySelector('main')?.textContent).not.toMatch(/Books check|Accountant-ready/);
+    expect(document.querySelector('main')?.textContent).not.toMatch(/Books check|See what's missing/);
   });
 });
 
-/** The 2026-11 refresh: receipts, invoices (Starter only), the accountant line, the Soon strip and the sign-in line. */
+/** The 2026-11 refresh and MUT-1668: receipts, invoices (Starter only), the accountant line and the sign-in line; no Soon strip. */
 describe('LandingPage refresh chapters (2026-11)', () => {
   it('reads receipts as a chapter with its own heading and the scan result mock', () => {
     renderLanding('en');
     const section = part('chapter-receipts');
-    expect(within(section).getByRole('heading', { level: 2 })).toHaveTextContent('Snap the receipt. We read it.');
-    expect(section).toHaveTextContent('Vendor, date, amount and currency, from a photo or a PDF.');
+    expect(within(section).getByRole('heading', { level: 2 })).toHaveTextContent('Ten receipts, one share.');
+    expect(section).toHaveTextContent("A week's receipts in one go.");
     expect(within(section).getByRole('img', { name: 'Review receipt' })).toBeInTheDocument();
   });
 
   it('says what the accountant can do, in one small chapter', () => {
     renderLanding('en');
     const section = part('chapter-accountant');
-    expect(within(section).getByRole('heading', { level: 2 })).toHaveTextContent('Your accountant reads along.');
-    expect(section).toHaveTextContent('Invite them read-only or send a PIN link. End access any time.');
+    expect(within(section).getByRole('heading', { level: 2 })).toHaveTextContent('Your accountant sees it too.');
+    expect(section).toHaveTextContent('Invite them to read along. End access any time.');
   });
 
-  it('shows the Soon strip with each item tagged Soon: bank and card statements, now that bills and client statements are live', () => {
+  it('has no Soon strip: nothing is announced before it is live', () => {
     renderLanding('en');
-    const section = part('soon');
-    expect(within(section).getByRole('heading', { level: 2 })).toHaveTextContent('Soon in MTB3A');
-    const cards = within(section).getAllByRole('listitem').filter((li) => li.classList.contains('landing-soon-card'));
-    expect(cards.map((card) => within(card).getByRole('heading', { level: 3 }).textContent)).toEqual(['Bank and card statements']);
-    for (const card of cards) expect(card).toHaveTextContent('Soon');
+    expect(pageParts()).not.toContain('soon');
+    expect(document.querySelector('main')?.textContent).not.toMatch(/Soon in MTB3A/);
   });
 
   it('says the sign-in options once, in the privacy band', () => {
@@ -796,7 +791,7 @@ describe('LandingPage refresh chapters (2026-11)', () => {
 
   it.each(['en', 'ar'] as const)('keeps the new chapters free of banned claims and prices (%s)', (language) => {
     renderLanding(language);
-    for (const name of ['chapter-receipts', 'chapter-accountant', 'soon', 'privacy']) {
+    for (const name of ['chapter-receipts', 'chapter-accountant', 'privacy']) {
       const copy = partCopy(name);
       if (language === 'en') expect(copy).not.toMatch(/checkout|price|trial|instant|real[- ]?time|seamless/i);
       else expect(bare(copy)).not.toMatch(BANNED_CLAIMS_AR);
@@ -805,15 +800,13 @@ describe('LandingPage refresh chapters (2026-11)', () => {
 
   it('reads the new chapters in Arabic', () => {
     renderLanding('ar');
-    expect(within(part('chapter-receipts')).getByRole('heading', { level: 2 })).toHaveTextContent('صوّر الإيصال، ونحن نقرؤه.');
-    expect(within(part('soon')).getByRole('heading', { level: 2 })).toHaveTextContent('قريبًا في متابعة');
-    expect(part('chapter-accountant')).toHaveTextContent('محاسبك يطّلع معك.');
+    expect(within(part('chapter-receipts')).getByRole('heading', { level: 2 })).toHaveTextContent('10 إيصالات في مشاركة واحدة.');
+    expect(part('chapter-accountant')).toHaveTextContent('محاسبك يراه فورًا.');
   });
 
   it('keeps the mocks out of the reading order: each is one labelled image', () => {
     renderLanding('en');
     expect(within(part('chapter-receipts')).getAllByRole('img')).toHaveLength(1);
-    expect(within(part('soon')).getAllByRole('img')).toHaveLength(1);
   });
 });
 
@@ -851,11 +844,11 @@ describe('LandingPage prices (MUT-365)', () => {
     await waitFor(() => expect(document.querySelector('main [data-part="pricing"]')).not.toBeNull());
   }
 
-  it('shows the plans between the businesses chapter and the accountant', async () => {
+  it('shows the plans between the businesses chapter and the privacy band', async () => {
     await renderPriced('en');
     const parts = pageParts();
     expect(parts.indexOf('pricing')).toBe(parts.indexOf('chapter-businesses') + 1);
-    expect(parts[parts.indexOf('pricing') + 1]).toBe('chapter-accountant');
+    expect(parts[parts.indexOf('pricing') + 1]).toBe('privacy');
   });
 
   it('names only the served amounts, and nothing else on the page names a price', async () => {

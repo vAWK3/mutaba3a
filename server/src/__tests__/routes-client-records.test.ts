@@ -174,11 +174,15 @@ describe('the ranges', () => {
     const colleague = await person(h);
     const start = await read(await ranges(h, accountant));
     expect(start.ranges).toEqual(start.defaults);
+    expect(start.saved).toBe(false);
     expect(start.defaults.COMPANY).toEqual({ start: 100, end: 199 });
     expect(start.defaults.NONPROFIT).toEqual({ start: 500, end: 599 });
     expect(start.defaults.OTHER).toEqual({ start: 600, end: 699 });
     const saved = await read(await setRanges(h, accountant, { ranges: { COMPANY: { start: 1000, end: 1999 } } }));
     expect(saved.ranges.COMPANY).toEqual({ start: 1000, end: 1999 });
+    expect(saved.saved).toBe(true);
+    expect((await read(await ranges(h, accountant))).saved).toBe(true);
+    expect((await read(await ranges(h, colleague))).saved).toBe(false);
     expect(saved.ranges.LICENSED).toEqual({ start: 200, end: 299 });
     expect((await read(await ranges(h, accountant))).ranges.COMPANY).toEqual({ start: 1000, end: 1999 });
     expect((await read(await ranges(h, colleague))).ranges.COMPANY).toEqual({ start: 100, end: 199 });
@@ -285,5 +289,68 @@ describe('the flag', () => {
     expect((await record(h, accountant, profileId, { notes: 'x' })).status).toBe(404);
     const [row] = await clients(h, accountant);
     for (const key of ['clientNumber', 'notes', 'numberOutOfRange', 'recordVersion', 'identitySeenAt', 'identity']) expect(row).not.toHaveProperty(key);
+  });
+});
+
+/**
+ * MUT-1547 (ADR-512, ACCOUNTANT_OFFICE): the accountant's records and ranges belong to their office. The migration (or
+ * set-up, MUT-1548) adopts the office; with the flag on everything is read by it, with it off by the accountant, and
+ * both keys are written either way, so what was saved survives the flag going on or off.
+ */
+describe('the office (MUT-1547)', () => {
+  const officeHarness = (on: boolean, store?: H['store']) => accountantHarness({ clientIdentity: { vault: VAULT }, accountantOffice: on, ...(store ? { store } : {}) });
+
+  async function adoptOffice(h: H, accountant: Person): Promise<string> {
+    const created = await h.store.organizations.createOwned(accountant.userId, { name: 'Dar Accounting', slug: `p-${crypto.randomUUID()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', profileType: 'BUSINESS', at: h.now() }, 20, { actorId: accountant.userId, requestId: null });
+    if (created.kind !== 'created') throw new Error('cap');
+    expect(await h.store.accountantGrants.adoptOffice({ accountantUserId: accountant.userId, organizationId: created.organization.id, at: h.now() })).toBe(true);
+    return created.organization.id;
+  }
+
+  it('on: a grant accepted after the office names it; numbers, notes and ranges are saved under the office', async () => {
+    const h = officeHarness(true);
+    const accountant = await person(h, { displayName: 'Hadi Accountant' });
+    const officeId = await adoptOffice(h, accountant);
+    const { profileId } = await client(h, accountant, 'COMPANY');
+    expect((await h.store.accountantGrants.findActive(accountant.userId, profileId))?.officeOrganizationId).toBe(officeId);
+    // MUT-1726: the accept linked the client to an office customer, so the office's record exists: If-Match as the desk row says.
+    const [before] = await clients(h, accountant);
+    expect((await record(h, accountant, profileId, { clientNumber: 120, notes: 'office note' }, before!.recordVersion || undefined)).status).toBe(200);
+    expect(await h.store.clientRecords.get({ accountantUserId: accountant.userId, officeId, byOffice: true }, profileId)).toMatchObject({ clientNumber: 120, notes: 'office note', officeOrganizationId: officeId });
+    expect((await setRanges(h, accountant, { ranges: { COMPANY: { start: 1000, end: 1999 } } })).status).toBe(200);
+    expect((await h.store.clientRecords.rangesOf({ accountantUserId: accountant.userId, officeId, byOffice: true })).get('COMPANY')).toEqual({ start: 1000, end: 1999 });
+    const [row] = await clients(h, accountant);
+    expect(row).toMatchObject({ clientNumber: 120, notes: 'office note' });
+  });
+
+  it('what an accountant kept before the office stays theirs with the flag off and on', async () => {
+    const off = officeHarness(false);
+    const accountant = await person(off);
+    const { profileId } = await client(off, accountant, 'COMPANY');
+    expect((await record(off, accountant, profileId, { clientNumber: 101, notes: 'before' })).status).toBe(200);
+    expect((await setRanges(off, accountant, { ranges: { COMPANY: { start: 100, end: 150 } } })).status).toBe(200);
+    // The migration: the office is adopted and the rows gain its key.
+    await adoptOffice(off, accountant);
+    for (const h of [off, officeHarness(true, off.store)]) {
+      const [row] = await clients(h, accountant);
+      expect(row).toMatchObject({ clientNumber: 101, notes: 'before', recordVersion: 1 });
+      expect((await read(await ranges(h, accountant))).ranges.COMPANY).toEqual({ start: 100, end: 150 });
+      expect(await read(await next(h, accountant, profileId))).toEqual({ category: 'COMPANY', proposed: 100 });
+    }
+    // A write with the flag on is read with it off, and the other way round.
+    const on = officeHarness(true, off.store);
+    expect((await record(on, accountant, profileId, { notes: 'on' }, 1)).status).toBe(200);
+    expect((await clients(off, accountant))[0]).toMatchObject({ notes: 'on', recordVersion: 2 });
+    expect((await record(off, accountant, profileId, { notes: 'off' }, 2)).status).toBe(200);
+    expect((await clients(on, accountant))[0]).toMatchObject({ notes: 'off', recordVersion: 3 });
+  });
+
+  it('on, an accountant with no office reads and writes by their own key, as before', async () => {
+    const h = officeHarness(true);
+    const accountant = await person(h);
+    const { profileId } = await client(h, accountant, 'LICENSED');
+    expect((await h.store.accountantGrants.findActive(accountant.userId, profileId))?.officeOrganizationId).toBeNull();
+    expect((await record(h, accountant, profileId, { clientNumber: 200 })).status).toBe(200);
+    expect((await clients(h, accountant))[0]).toMatchObject({ clientNumber: 200 });
   });
 });

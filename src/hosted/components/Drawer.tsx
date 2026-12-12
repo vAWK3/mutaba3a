@@ -27,14 +27,14 @@ export interface DrawerProps {
    */
   readOnly?: boolean;
   /** MUT-509 (DESIGN.md): `wide` for a review beside an original (the invoice inbox); the original stacks on a phone. */
-  size?: 'wide';
+  size?: 'wide' | 'document';
   /** MUT-1243: a record drawer's "?": Help for this feature, beside Close. */
   help?: HelpFeature;
 }
 
 export function Drawer({ readOnly = false, footer, children, size, help, ...frame }: DrawerProps) {
   return (
-    <DrawerFrame {...frame} headerExtra={help ? <HelpButton feature={help} place="drawer" /> : undefined} footer={readOnly ? undefined : footer} className={size === 'wide' ? 'hp-drawer-wide' : undefined}>
+    <DrawerFrame {...frame} headerExtra={help ? <HelpButton feature={help} place="drawer" /> : undefined} footer={readOnly ? undefined : footer} className={size === 'wide' ? 'hp-drawer-wide' : size === 'document' ? 'hp-drawer-document' : undefined}>
       {readOnly && <ReadOnlyDrawerNote />}
       {children}
     </DrawerFrame>

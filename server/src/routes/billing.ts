@@ -101,8 +101,6 @@ export interface BillingRouteOptions {
   plan?: PlanGateway | null;
   /** MUT-565 (ACCOUNTANT_ACCESS): GET /v1/billing reports `accountantPlan`. Absent = off. */
   accountantAccess?: boolean;
-  /** MUT-565 (ACCOUNTANT_PLAN): Checkout sells the plan only while the cap is on too. Absent = off. */
-  accountantPlanOn?: boolean;
   /** MUT-702 Part B (PLAN_CHECKOUT): Solo, Business and Firm are on sale. Absent = off (only the legacy Freelancer Checkout). */
   planSales?: boolean;
 }
@@ -268,8 +266,8 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
       const returnUrl = returnUrlOf(c, body.returnPath, options.portalOrigin);
       // MUT-565 (ADR-251): the Accountant plan's Checkout is its own path; nothing below applies to it.
       if (body.plan === 'accountant') {
-        // Review: no sale while the cap is off (nothing to pay for), whatever ACCOUNTANT_ACCESS says.
-        if (!options.accountantAccess || !options.accountantPlanOn) throw new ApiError('NOT_FOUND', 'Not found');
+        // MUT-1724: sold (at 0) wherever ACCOUNTANT_ACCESS is on; the retired ACCOUNTANT_PLAN cap no longer gates it.
+        if (!options.accountantAccess) throw new ApiError('NOT_FOUND', 'Not found');
         const url = await accountantCheckout(c, store, checkout, user, body, returnUrl, now, options);
         return c.json({ url }, 200);
       }

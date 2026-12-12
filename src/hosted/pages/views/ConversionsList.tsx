@@ -8,7 +8,7 @@ import { Empty, QueryView } from '../../components/QueryView';
 import { ConversionDrawer } from '../../components/ConversionDrawer';
 import { AnchoredNote, SavedNotice } from '../../components/SavedNotice';
 import { useSavedFlashRows } from '../../../lib/useSavedFlash';
-import { isNarrowed, type ConversionsPageSearch } from '../../data/filters';
+import { isNarrowed, type ConversionsPageSearch, type SearchWriteOptions } from '../../data/filters';
 import { useConversions } from '../../data/conversionQueries';
 import { useAnchoredList } from '../../data/anchoredList';
 import { DecimalAmount } from '../../format/DecimalAmount';
@@ -50,7 +50,7 @@ function shape(items: Conversion[], language: Language): ConversionRow[] {
 
 export interface ConversionsListProps {
   filters: ConversionsPageSearch;
-  setFilters: (next: ConversionsPageSearch) => void;
+  setFilters: (next: ConversionsPageSearch, options?: SearchWriteOptions) => void;
 }
 
 export function ConversionsList({ filters, setFilters }: ConversionsListProps) {
@@ -67,7 +67,7 @@ export function ConversionsList({ filters, setFilters }: ConversionsListProps) {
   // After-save (MUT-91, eng review D7): the same claim as the expenses list.
   // A list in error shows no rows (QueryView), so its stale rows can't claim a save either.
   const ids = useMemo(() => (list.isError ? [] : rows?.map((r) => r.id) ?? []), [rows, list.isError]);
-  const anchored = useAnchoredList(filters, setFilters, list.error);
+  const anchored = useAnchoredList(filters, setFilters, list.error, () => void list.refetch());
   // The list's own filters only: opening the drawer is not a filter change.
   const filtersKey = JSON.stringify({ ...filters, newConversion: undefined, conversion: undefined });
   const flashed = useSavedFlashRows('hosted-conversions', ids, { isLoading: !rows && !list.isError, isFetching: list.isFetching });
@@ -133,7 +133,7 @@ export function ConversionsList({ filters, setFilters }: ConversionsListProps) {
           </>
         )}
       </QueryView>
-      <SavedNotice kind="conversion" message={t('hosted.savedFlash.conversionSaved')} profileId={profile.id} onShow={anchored.show} anchor={filters.anchor} filtersKey={filtersKey} listInError={list.isError} preset={saveFeedbackPreset(profile)} />
+      <SavedNotice kind="conversion" message={t('hosted.savedFlash.conversionSaved')} profileId={profile.id} onShow={anchored.show} anchor={filters.anchor} filtersKey={filtersKey} listInError={list.isError && !anchored.staleAnchor} preset={saveFeedbackPreset(profile)} />
       {filters.newConversion && writable && <ConversionDrawer profileId={profile.id} timezone={profile.timezone} onClose={closeDrawer} />}
       {filters.conversion && (
         <ConversionDrawer key={filters.conversion} profileId={profile.id} mode="edit" conversionId={filters.conversion} timezone={profile.timezone} onClose={closeDrawer} onDeleted={afterDelete} readOnly={!writable} />

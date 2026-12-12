@@ -200,8 +200,119 @@ describe('P1 alerts (AC 3, 10)', () => {
     h.outbox.clear();
     calls.length = 0;
     await ask(h, p.token, { category: 'how_to', body: 'How do I?' });
+    // A thread that isn't P1 sends the operators no mail (the push is the next describe).
     expect(h.outbox.list({ to: a.email }).filter((m) => m.template !== 'support-received')).toHaveLength(0);
+  });
+});
+
+describe('the push on a new thread that isn\'t P1', () => {
+  it('pushes every operator at once with the category and the thread id, and no mail and no text', async () => {
+    const { calls, push } = recordingPush();
+    const h = harness({ ...ON, push });
+    const a = await operator(h);
+    const b = await operator(h);
+    const p = await signedIn(h);
+    calls.length = 0;
+    h.outbox.clear();
+    const { id } = await read(await ask(h, p.token, { category: 'how_to', body: 'Where is invoice 8830?' }));
+    const alerts = calls.filter((c) => c.request.kind === 'support_alert');
+    expect(alerts.map((c) => c.userId).sort()).toEqual([a.id, b.id].sort());
+    expect(alerts[0]!.request).toMatchObject({ vars: { stage: 5, category: SUPPORT_CATEGORIES.indexOf('how_to') }, data: { threadId: id } });
+    expect(JSON.stringify(alerts)).not.toContain('8830');
+    expect(h.outbox.list({ to: a.email })).toHaveLength(0);
+  });
+
+  it('is once an hour per requester; a later thread still opens, and an hour on it pushes again', async () => {
+    const { calls, push } = recordingPush();
+    const h = harness({ ...ON, push });
+    const op = await operator(h);
+    const p = await signedIn(h);
+    const q = await signedIn(h);
+    calls.length = 0;
+    for (const body of ['one', 'two', 'three']) expect((await ask(h, p.token, { category: 'how_to', body })).status).toBe(201);
+    expect(calls.filter((c) => c.request.kind === 'support_alert' && c.userId === op.id)).toHaveLength(1);
+    await ask(h, q.token, { category: 'idea', body: 'another person' });
+    expect(calls.filter((c) => c.request.kind === 'support_alert' && c.userId === op.id)).toHaveLength(2);
+    minutes(h, 61);
+    await ask(h, p.token, { category: 'billing', body: 'later' });
+    expect(calls.filter((c) => c.request.kind === 'support_alert' && c.userId === op.id)).toHaveLength(3);
+  });
+
+  it('a signed-out ask pushes the operators too', async () => {
+    const { calls, push } = recordingPush();
+    const h = harness({ ...ON, push });
+    const op = await operator(h);
+    calls.length = 0;
+    expect((await askPublic(h, { email: 'out@example.test', category: 'other', body: 'Hello' })).status).toBe(202);
+    expect(calls.filter((c) => c.request.kind === 'support_alert' && c.userId === op.id)).toHaveLength(1);
+  });
+
+  it('is silent while the desk is off', async () => {
+    const { calls, push } = recordingPush();
+    const h = harness({ push });
+    await operator(h);
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe('the morning digest (rides the sweep)', () => {
+  const MORNING = new Date('2026-10-28T07:05:00Z'); // Wednesday 09:05 in Jerusalem: inside the first hour
+  const digests = (h: Harness, to: string) => mails(h, to, 'support-digest');
+
+  it('mails every operator the counts and the console link once in the first hour of a working day, and not again', async () => {
+    const h = harness(ON);
+    const a = await operator(h);
+    const b = await operator(h);
+    const p = await signedIn(h);
+    await ask(h, p.token, { category: 'security', body: 'Private text 6643' });
+    await ask(h, p.token, { category: 'how_to', body: 'A question' });
+    h.clock.now = MORNING;
+    expect((await sweep(h)).status).toBe(200);
+    for (const op of [a, b]) {
+      const [mail] = digests(h, op.email);
+      expect(mail).toBeDefined();
+      expect(mail!.text).toMatch(/(Waiting|بانتظار الرد): 2/);
+      expect(mail!.text).toContain('P1: 1');
+      expect(mail!.text).toMatch(/\/operator\/support/);
+      expect(mail!.text).not.toContain('6643');
+    }
+    minutes(h, 10);
+    await sweep(h);
+    for (const op of [a, b]) expect(digests(h, op.email)).toHaveLength(1);
+  });
+
+  it('counts only threads waiting for us: a thread waiting on the person is left out, and nothing waiting sends nothing', async () => {
+    const h = harness(ON);
+    const op = await operator(h);
+    const p = await signedIn(h);
+    const { id } = await read(await ask(h, p.token, { category: 'how_to', body: 'How?' }));
+    await staff(h, op.token, id, { kind: 'reply', body: 'Done.' });
+    h.clock.now = MORNING;
+    await sweep(h);
+    expect(digests(h, op.email)).toHaveLength(0);
+  });
+
+  it('sends nothing outside the first hour, on a day off, or on a holiday', async () => {
+    const h = harness(ON);
+    const op = await operator(h);
+    const p = await signedIn(h);
+    await ask(h, p.token, { category: 'how_to', body: 'How?' });
+    await sweep(h); // Tuesday 11:00 local
+    const settings = await read(await get(h, '/v1/operator/support/settings', op.token));
+    expect((await h.app.request('/v1/operator/support/settings', json({ ...settings, holidays: ['2026-10-28'] }, withSession(op.token), 'PUT'))).status).toBe(200);
+    h.clock.now = MORNING; // Wednesday 09:05 local, a holiday now
+    await sweep(h);
+    h.clock.now = new Date('2026-10-31T07:05:00Z'); // Saturday 09:05 local
+    await sweep(h);
+    expect(digests(h, op.email)).toHaveLength(0);
+  });
+
+  it('is off while the desk is off', async () => {
+    const h = harness({ productNews: { enabled: false, hebrew: false } });
+    const op = await operator(h);
+    h.clock.now = MORNING;
+    expect((await sweep(h)).status).toBe(404);
+    expect(digests(h, op.email)).toHaveLength(0);
   });
 });
 
@@ -288,16 +399,16 @@ describe('the sweep (AC 4, 5, 6)', () => {
     await ask(h, p.token, { category: 'how_to', body: 'How?' });
     h.outbox.clear();
     calls.length = 0;
-    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 0, purged: 0 });
+    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 0, purged: 0, callReminders: 0 });
     minutes(h, 22 * 60 + 30); // Wednesday 09:30 Jerusalem: 90 working minutes left
-    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 1, nudgedLate: 0, purged: 0 });
-    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 0, purged: 0 });
+    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 1, nudgedLate: 0, purged: 0, callReminders: 0 });
+    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 0, purged: 0, callReminders: 0 });
     for (const op of [a, b]) expect(mails(h, op.email, 'support-nudge')).toHaveLength(1);
     expect(mails(h, a.email, 'support-nudge')[0]!.subject).toMatch(/Reply due soon|الرد يقترب|המענה מתקרב/);
     expect(calls.filter((c) => c.request.kind === 'support_alert' && c.request.vars.stage === 1)).toHaveLength(2);
     minutes(h, 120); // past the reply-by
-    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 1, purged: 0 });
-    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 0, purged: 0 });
+    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 1, purged: 0, callReminders: 0 });
+    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 0, purged: 0, callReminders: 0 });
     for (const op of [a, b]) expect(mails(h, op.email, 'support-nudge')).toHaveLength(2);
   });
 
@@ -320,7 +431,7 @@ describe('the sweep (AC 4, 5, 6)', () => {
     const p = await signedIn(h);
     await ask(h, p.token, { category: 'how_to', body: 'How?' });
     minutes(h, 25 * 60);
-    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 1, purged: 0 });
+    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 1, purged: 0, callReminders: 0 });
     expect(mails(h, a.email, 'support-nudge')).toHaveLength(1);
   });
 
@@ -331,11 +442,11 @@ describe('the sweep (AC 4, 5, 6)', () => {
     const { id } = await read(await ask(h, p.token, { category: 'how_to', body: 'How?' }));
     await staff(h, a.token, id, { kind: 'reply', body: 'Try this.' });
     minutes(h, 25 * 60);
-    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 0, purged: 0 });
+    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 0, purged: 0, callReminders: 0 });
     const again = await passwordSignIn(h, p.email, p.password);
     expect((await personWrites(h, again, id, 'It still fails')).status).toBe(201);
     minutes(h, 25 * 60);
-    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 1, purged: 0 });
+    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 1, purged: 0, callReminders: 0 });
   });
 
   it('purges threads whose last message is older than the retention, and keeps one exactly at the boundary', async () => {
@@ -366,7 +477,7 @@ describe('the sweep (AC 4, 5, 6)', () => {
       thread: { userId: p.id, organizationId: null, requesterEmail: null, locale: 'en', category: 'other', priority: 'P2', channel: 'web', context: null, replyBy: at, lastMessageAt: at, incidentLink: null, createdAt: at },
       message: { authorKind: 'person', authorUserId: p.id, kind: 'message', body: 'kept', draftUsed: false, createdAt: at },
     });
-    expect(await read(await sweep(h))).toMatchObject({ purged: 0 });
+    expect(await read(await sweep(h))).toMatchObject({ purged: 0, callReminders: 0 });
     expect(await h.store.support.getThread(t.thread.id)).not.toBeNull();
   });
 
@@ -381,7 +492,7 @@ describe('the sweep (AC 4, 5, 6)', () => {
       thread: { userId: p.id, organizationId: null, requesterEmail: null, locale: 'en', category: 'other', priority: 'P2', channel: 'web', context: null, replyBy: old, lastMessageAt: old, incidentLink: null, createdAt: old },
       message: { authorKind: 'person', authorUserId: p.id, kind: 'message', body: 'old', draftUsed: false, createdAt: old },
     });
-    expect(await read(await sweep(h))).toMatchObject({ purged: 0 });
+    expect(await read(await sweep(h))).toMatchObject({ purged: 0, callReminders: 0 });
     expect(await h.store.support.getThread(t.thread.id)).not.toBeNull();
   });
 });

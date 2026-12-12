@@ -2,8 +2,8 @@
   "landing": {
     "skipToContent": "Skip to main content",
     "meta": {
-      "title": "MTB3A — Log it before you forget it",
-      "description": "Who owes you, what you've received, and your invoices, receipts and expenses, per currency. On your phone and in your portal."
+      "title": "MTB3A — Share a receipt. It's filed.",
+      "description": "Share a receipt from any app, or forward the email, and it's filed. Tax invoices from your phone, and your accountant sees them."
     },
     "header": {
       "signIn": "Sign in",
@@ -17,10 +17,10 @@
       "label": "Switch language"
     },
     "hero": {
-      "headlineLine1": "Log it before",
-      "headlineLine2": "you forget it.",
-      "subheadline": "Every client, every amount received, every expense — logged in seconds on your phone, receipts read for you, and all of it in your portal on any computer.",
-      "subheadlineStarter": "Clients and what you've received from them, expenses and their receipts, your invoices — on your phone and in your portal.",
+      "headlineLine1": "Share a receipt.",
+      "headlineLine2": "It's filed.",
+      "subheadline": "From Photos, Files or any app, straight into your books.",
+      "subheadlineStarter": "From Photos, Files or any app, straight into your books.",
       "ctaRequest": "Request an account",
       "ctaCreate": "Create an account",
       "ctaSignIn": "Sign in",
@@ -43,15 +43,16 @@
         "body": "Each business its own profile, your personal one kept apart. Switch in one tap."
       },
       "receipts": {
-        "title": "Snap the receipt. We read it.",
-        "body": "Vendor, date, amount and currency, from a photo or a PDF."
+        "title": "Ten receipts, one share.",
+        "body": "A week's receipts in one go."
       },
       "forward": {
-        "title": "Just forward."
+        "title": "Forward the email. Filed.",
+        "chip": "On paid plans"
       },
       "booksCheck": {
         "kicker": "Books check",
-        "title": "Accountant-ready the first time",
+        "title": "See what's missing.",
         "line": "Every receipt on its expense. Nothing twice.",
         "chip": "On paid plans",
         "finds": {
@@ -62,12 +63,12 @@
         }
       },
       "invoices": {
-        "title": "Issue the invoice where you are.",
-        "body": "Tax invoices, receipts, credit notes and payment requests — in Arabic, Hebrew or English, from your phone or your portal."
+        "title": "Tax invoice, sent from your phone.",
+        "body": "In Arabic, Hebrew or English, by email."
       },
       "accountant": {
-        "title": "Your accountant reads along.",
-        "body": "Invite them read-only or send a PIN link. End access any time."
+        "title": "Your accountant sees it too.",
+        "body": "Invite them to read along. End access any time."
       }
     },
     "pricing": {
@@ -148,9 +149,7 @@
       "business2": "Tech Solutions",
       "business3": "Consulting Office",
       "today": "Today",
-      "vendor": "Office Supplies Co.",
-      "fuel": "Fuel station",
-      "hosting": "Hosting plan"
+      "vendor": "Office Supplies Co."
     },
     "privacy": {
       "title": "Your records, on every device you sign in on.",
@@ -171,8 +170,8 @@
       "starterCta": "Start free"
     },
     "phone": {
-      "title": "Log it on your phone. Follow it in your portal.",
-      "body": "The phone app is for logging: an income or an expense in seconds, even offline, or a photo of a receipt that we read for you. The portal, your hosted account in a browser, is where you see it all: every client, what they owe and what they’ve paid, on any computer.",
+      "title": "Share from any app.",
+      "body": "The app on your phone, the portal on the web. One account.",
       "hint": "One account for both.",
       "hintLink": "Request an account",
       "hintLinkOpen": "Create an account",
@@ -213,7 +212,7 @@
       },
       "receipts": {
         "q": "Can it read my receipts?",
-        "a": "Yes. Take a photo on your phone, or upload a photo or PDF in the portal: vendor, date, amount and currency are filled in, and you check them before saving. Your receipts are read on our own servers. If you turn it on in Settings, a second reading, in the EU, fills the fields that are still missing."
+        "a": "Yes. Share or photograph a receipt on your phone, or upload a photo or PDF in the portal. We read what we can, and you check it before saving. Your receipts are read on our own servers. If you turn it on in Settings, a second reading, in the EU, fills the fields that are still missing."
       },
       "bills": {
         "q": "Can I track what I owe my suppliers?",
@@ -302,6 +301,10 @@
         "title": "Receipts by email",
         "body": "If you use receipts by email, we receive the emails that you, or an address you have confirmed, forward to receipts@mtb3a.cloud. We keep the email and its files for as long as a receipt made from it exists, and delete them with that receipt; an email that added no receipt is kept for 30 days at most, and an email held because the monthly limit was reached is kept until it is added or for 31 days. Mail from an address you have not confirmed is not kept: we do not store it, and our logs hold no address or content. Inbound mail passes through Cloudflare, our service provider for receiving email, which does not store it. If you have turned on AI reading, the text of an email with no attachment may be read by it, as an uploaded receipt is, and only then."
       },
+      "statements": {
+        "title": "Bank and card statements",
+        "body": "When you upload a bank or card statement, our own servers read it; no other company does. We keep the file, the rows we read from it, and its period, total and currency. Until you confirm a statement, we delete all of it 7 days after you upload it. Once you confirm it, we keep it until you delete it, so you can open the original file again. You can delete a statement at any time from its page, and the file and rows go at once. Deleting a statement does not delete the entries you made from it, and deleting those entries does not delete the statement. People you have given access to the profile, such as your accountant, see a statement the way they see your other records. If you close your account, we delete your statements and their files with it, within 30 days. We never use statements to show ads or to train models, and they never appear in our logs or error reports."
+      },
       "localMode": {
         "title": "Trying MTB3A without an account",
         "body": "You can use the web portal without signing in. MTB3A then runs entirely in your browser: what you enter is kept in that browser's storage on your device, and none of it is sent to our servers. Your records leave the device only if you download them as a file from Your data. We can't see, back up or recover them, so if you clear your browser's data or lose the device, they're gone, and they can't be moved into an account later. The portal's pages still load from our servers, and the anonymous count described under \"Anonymous usage counts\" and the error reports described under \"Error reports\" work the same way."
@@ -376,11 +379,11 @@
       },
       "retention": {
         "title": "How long we keep information",
-        "body": "We keep information only as long as we need it for the purposes above or the law requires. Your account and records: while your account is open, and for 30 days after you ask to close it; then they're deleted, as described under \"Deleting your account and data\". Tax documents you issued: the bookkeeping rules require them to be kept for 7 years, so we keep each document, and the business details printed on it, for 7 years from the document's own date, even after you close your account, and then delete it. A profile's business details, logo and document numbering go when its last document goes. Until then, a former owner can ask us for the full archive (the signed documents and the uniform file), and we hand it over once we've checked who is asking. If you ask us to erase your documents sooner, we'll do so only after we have given you the full archive to download and told you that you must keep it for 7 years yourself. The security log: 12 months from each event. The count of documents you issue and receipts you scan each month, which applies your plan's limits: each event for 13 months, the monthly totals for 25 months. Daily counts of requests to each part of our servers: 90 days. Our servers' technical logs and our email log: 30 days. Backups: 14 days. Error reports: until Sentry's retention ends. Requests sent through our website's form or by email: up to 12 months. Payment invoices kept by Stripe: as long as tax law requires."
+        "body": "We keep information only as long as we need it for the purposes above or the law requires. Your account and records: while your account is open, and for 30 days after you ask to close it; then they're deleted, as described under \"Deleting your account and data\". Tax documents you issued: the bookkeeping rules require them to be kept for 7 full tax years after the end of the year they were issued, so we keep each document, and the business details printed on it, until 31 December of the seventh year after the year it was issued (a 2026 document until 31 December 2033), even after you close your account, and then delete it. A profile's business details, logo and document numbering go when its last document goes. Until then, a former owner can ask us for the full archive (the signed documents and the uniform file), and we hand it over once we've checked who is asking. If you ask us to erase your documents sooner, we'll do so only after we have given you the full archive to download and told you that you must keep it for the same period yourself. The security log: 12 months from each event. The count of documents you issue and receipts you scan each month, which applies your plan's limits: each event for 13 months, the monthly totals for 25 months. Daily counts of requests to each part of our servers: 90 days. Our servers' technical logs and our email log: 30 days. Backups: 14 days. Error reports: until Sentry's retention ends. Requests sent through our website's form or by email: up to 12 months. Payment invoices kept by Stripe: as long as tax law requires."
       },
       "mobileDeletion": {
         "title": "Deleting your account and data",
-        "body": "You can delete individual entries at any time. To delete your whole account, choose Close my account: in the web portal under You › Account, or in the iPhone and Android apps on the Account tab. For 30 days you can sign in and keep your account; after that, we delete it. A business profile you share with someone who also owns it passes to them. If other people work in it and none of them is an owner, make one of them an owner, or remove them, before you close your account. Once you ask to close your account, your accountants and your share links can't open the profiles you own; if you keep your account, they work again. When your account is deleted, the accountants' access and the share links of the profiles we delete go with them, and a profile that passes to a co-owner keeps its accountants and links. If you're an accountant, your access to the profiles shared with you is deleted with your account. We delete your account, the profiles you own with every record and receipt in them, your sign-ins, passkeys, two-step sign-in settings and recovery codes, the record that you accepted our terms, and your customer record at Stripe. On profiles that stay because you didn't own them, the records you added stay, without your name. We keep: in those profiles' history, a note that a removed account (a random internal ID, never your name or email) was deleted; at Stripe, the invoices for what you paid, which tax law requires us to keep; the tax documents you issued with MTB3A and the business details printed on them, each for 7 years from its own date, as described under \"How long we keep information\" (until then, write to us and we'll send you the full archive once we've checked it's you; once you have it, you can ask us to delete them sooner, as described there); for 12 months from each event, the security log of your sign-ins, two-step checks and Tax Authority connections; your address on our do-not-email list, if you asked us to stop emailing it; for up to 30 days, our email log and our servers' logs, which hold the internal ID or a scrambled form of your address; error reports with the internal ID, until Sentry's retention ends; Resend's records of the emails we sent you; and, if you sent our website's request form or wrote to us, your message, until we delete it within 12 months. Deleted receipt files can be recovered for 14 days, and copies in our backups clear 14 days after deletion. Signing out of the mobile app ends your session. On iPhone, the app's sign-in record can stay in the Keychain until you reinstall the app. Copies of the app's data in iCloud or Google backups made before version 0.1.13 can remain until those backups are replaced."
+        "body": "You can delete individual entries at any time. To delete your whole account, choose Close my account: in the web portal under You › Account, or in the iPhone and Android apps on the Account tab. For 30 days you can sign in and keep your account; after that, we delete it. A business profile you share with someone who also owns it passes to them. If other people work in it and none of them is an owner, make one of them an owner, or remove them, before you close your account. Once you ask to close your account, your accountants and your share links can't open the profiles you own; if you keep your account, they work again. When your account is deleted, the accountants' access and the share links of the profiles we delete go with them, and a profile that passes to a co-owner keeps its accountants and links. If you're an accountant, your access to the profiles shared with you is deleted with your account. We delete your account, the profiles you own with every record and receipt in them, your sign-ins, passkeys, two-step sign-in settings and recovery codes, the record that you accepted our terms, and your customer record at Stripe. On profiles that stay because you didn't own them, the records you added stay, without your name. We keep: in those profiles' history, a note that a removed account (a random internal ID, never your name or email) was deleted; at Stripe, the invoices for what you paid, which tax law requires us to keep; the tax documents you issued with MTB3A and the business details printed on them, each for 7 full tax years after the year it was issued, as described under \"How long we keep information\" (until then, write to us and we'll send you the full archive once we've checked it's you; once you have it, you can ask us to delete them sooner, as described there); for 12 months from each event, the security log of your sign-ins, two-step checks and Tax Authority connections; your address on our do-not-email list, if you asked us to stop emailing it; for up to 30 days, our email log and our servers' logs, which hold the internal ID or a scrambled form of your address; error reports with the internal ID, until Sentry's retention ends; Resend's records of the emails we sent you; and, if you sent our website's request form or wrote to us, your message, until we delete it within 12 months. Deleted receipt files can be recovered for 14 days, and copies in our backups clear 14 days after deletion. Signing out of the mobile app ends your session. On iPhone, the app's sign-in record can stay in the Keychain until you reinstall the app. Copies of the app's data in iCloud or Google backups made before version 0.1.13 can remain until those backups are replaced."
       },
       "yourRights": {
         "title": "Your rights",
@@ -470,14 +473,6 @@
       "body": "Something went wrong on our side. Reloading the page usually fixes it.",
       "reload": "Reload page"
     },
-    "soon": {
-      "title": "Soon in MTB3A",
-      "tag": "Soon",
-      "bankStatement": {
-        "title": "Bank and card statements",
-        "body": "We read the statement into entries."
-      }
-    },
     "mock": {
       "receipt": {
         "title": "Review receipt",
@@ -496,10 +491,6 @@
         "beforeVat": "Before VAT",
         "vat": "VAT",
         "total": "Total"
-      },
-      "import": {
-        "title": "Card statement · {from}–{to}",
-        "add": "Add 3 entries"
       }
     },
     "seo": {

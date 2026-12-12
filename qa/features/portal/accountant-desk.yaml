@@ -290,5 +290,69 @@ features:
       - Open the desk as an accountant who never saved ranges
       - Tap Keep, then open Client numbers and change one range
     expect:
-      - One row reads the six ranges with Edit and Keep, and Keep saves the defaults and removes the row
+      - One row reads the six ranges with Edit and Keep, and Keep saves the defaults and removes the row, also on a second browser (the server's `saved`, no local memory; MUT-1631)
       - Client numbers opens the ranges and saves PUT /v1/clients/numbering
+  - id: client-numbers-settings-row
+    title: Client numbers is a row in Settings › Sign-in & security for an accountant (MUT-1631)
+    tier: secondary
+    tickets: [MUT-1631]
+    manual: true
+    paths:
+      - src/hosted/pages/settings/SettingsPanes.tsx
+    steps:
+      - Open Settings › Sign-in & security as an accountant with client identity on
+      - Choose Client numbers
+    expect:
+      - The row is there only for an accountant with client identity on, and opens the desk's number ranges drawer
+  - id: desk-identity-columns
+    title: The identity desk shows No., Client, Type, ID / Company no., Withholding file and Phone only (MUT-1631)
+    tier: secondary
+    tickets: [MUT-1631]
+    manual: true
+    paths:
+      - src/hosted/pages/client-books/ClientBooksPage.tsx
+    steps:
+      - Open the desk with client identity on, search a client number and a company number
+    expect:
+      - No Invoices, Receipts, Contact or Last filed column; the matching cell is lit and no hint repeats it under the name
+      - The client drawer shows the line of business
+  - id: office-partner-opens-desk
+    title: A partner of an accountant's office opens every client the office holds; staff and strangers do not (MUT-1548)
+    tier: secondary
+    tickets: [MUT-1548]
+    # Server only in MUT-1548 (PUT /v1/accountant-office, /v1/me.office, the office path in selectProfile); the portal's
+    # office set-up and Team pages come with the portal tickets, which automate this. Proven on the API by
+    # server/src/__tests__/routes-accountant-office.test.ts.
+    manual: true
+    steps:
+      - With ACCOUNTANT_OFFICE on, sign in as an accountant with a client and set up the office (name a new one)
+      - As the office owner with team access, add a partner (co-owner) and a staff member (bookkeeper) to the office
+      - Sign in as the partner and open Client books, then the client's book
+      - Sign in as the staff member and as a stranger and try the same client's book
+      - As the client's owner, open Sharing
+    expect:
+      - The partner sees the client in Client books and opens its book
+      - The staff member and the stranger get the profile's not-found
+      - The client's owner sees the office's name, never the partner's or staff member's
+  - id: office-setup
+    title: An accountant sets up their office from the desk and opens its Team (MUT-1551)
+    tier: secondary
+    tickets: [MUT-1551]
+    steps:
+      - Open Client books with ACCOUNTANT_OFFICE on and no office
+      - Set up your office, name a new one and save
+      - Open Team from the desk
+    expect:
+      - Set up your office shows until there is an office, then Team replaces it
+      - PUT /v1/accountant-office carries the name, ILS and Asia/Jerusalem
+      - The Team page lists the owner with 0 clients
+  - id: office-team
+    title: The office Team shows each member's managed clients; staff see the list only (MUT-1551)
+    tier: secondary
+    tickets: [MUT-1551]
+    steps:
+      - Open the office Team as a partner
+      - Open it as staff
+    expect:
+      - Each member shows how many clients they manage, and the partner can Invite
+      - Staff see both members and no Invite

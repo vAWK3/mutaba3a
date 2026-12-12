@@ -102,15 +102,25 @@ describe('caps', () => {
     expect([capOf('firm', 'DOCUMENTS'), capOf('firm', 'SCANS')]).toEqual([1000, 2000]);
   });
 
-  it('Basel 2026-12-06: Malafat counts as Business for emailed receipts only; its other meters stay uncapped', () => {
-    expect(capOf('malafat', 'EMAIL_RECEIPTS')).toBe(capOf('business', 'EMAIL_RECEIPTS'));
-    expect(hardCapOf('malafat', 'EMAIL_RECEIPTS')).toBe(capOf('business', 'EMAIL_RECEIPTS'));
-    for (const meter of ['DOCUMENTS', 'SCANS', 'AI_READS', 'ACCT_MESSAGES'] as const) expect(capOf('malafat', meter), meter).toBeNull();
+  it('MUT-1722 (ADR-512 B7): a Malafat profile reads the Firm row on every meter (replaces Basel 2026-12-06’s Business row for emailed receipts)', () => {
+    for (const meter of ['DOCUMENTS', 'SCANS', 'AI_READS', 'EMAIL_RECEIPTS', 'ACCT_MESSAGES', 'DOC_SMS'] as const) {
+      expect(capOf('malafat', meter), meter).toBe(capOf('firm', meter));
+      expect(capOf('malafat', meter), meter).not.toBeNull();
+    }
     for (const plan of ['none', 'freelancer'] as const) expect(capOf(plan, 'EMAIL_RECEIPTS'), plan).toBeNull();
   });
 
-  it('has no cap for Malafat, no plan or legacy Freelancer', () => {
-    for (const plan of ['malafat', 'none', 'freelancer'] as const) expect(capOf(plan, 'DOCUMENTS')).toBeNull();
+  it('MUT-1722: enforced like Firm: AI reads, emailed receipts, accountant messages and SMS refuse at the cap; documents and scans count', () => {
+    for (const meter of ['AI_READS', 'EMAIL_RECEIPTS', 'ACCT_MESSAGES', 'DOC_SMS'] as const) expect(hardCapOf('malafat', meter), meter).toBe(capOf('firm', meter));
+    for (const meter of ['DOCUMENTS', 'SCANS'] as const) expect(hardCapOf('malafat', meter, { paidHardCaps: true, giftMeter: null, giftAvailable: false }), meter).toBe(hardCapOf('firm', meter, { paidHardCaps: true, giftMeter: null, giftAvailable: false }));
+  });
+
+  it('MUT-1722: a Malafat profile’s stock limits are Firm’s: members 5, co-owners 3', () => {
+    for (const stock of ['businesses', 'partners', 'members', 'employees'] as const) expect(stockLimitOf('malafat', stock), stock).toBe(stockLimitOf('firm', stock));
+  });
+
+  it('has no cap for no plan or legacy Freelancer', () => {
+    for (const plan of ['none', 'freelancer'] as const) expect(capOf(plan, 'DOCUMENTS')).toBeNull();
   });
 
   it('MUT-731: Starter’s caps are 3 documents and 12 scans, and only Starter’s are hard (passed to the counter)', () => {
@@ -136,7 +146,7 @@ describe('caps', () => {
 
   it('a meter view names the meter in lower case, with its limit and level', () => {
     expect(meterView('DOCUMENTS', 41, 'solo')).toEqual({ meter: 'documents', used: 41, limit: 50, level: 'near' });
-    expect(meterView('SCANS', 7, 'malafat')).toEqual({ meter: 'scans', used: 7, limit: null, level: 'ok' });
+    expect(meterView('SCANS', 7, 'malafat')).toEqual({ meter: 'scans', used: 7, limit: capOf('firm', 'SCANS'), level: 'ok' });
   });
 });
 

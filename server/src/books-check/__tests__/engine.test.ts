@@ -58,7 +58,7 @@ describe('MUT-1060 the نال batch (synthetic mirror, plan D16)', () => {
   });
 
   it('has nothing else to say: no expense without a receipt, no duplicates, no field to fix', () => {
-    expect(countsOf(findings).byRule).toEqual({ R1: 2, R2: 1, R3: 1, R4: 0, R5: 18, R6: 0, R7: 0, R9: 0, R10: 0, R11: 0, R12: 0, R13: 0 });
+    expect(countsOf(findings).byRule).toEqual({ R1: 2, R2: 1, R3: 1, R4: 0, R5: 18, R6: 0, R7: 0, R8: 0, R9: 0, R10: 0, R11: 0, R12: 0, R13: 0 });
   });
 
   it('is deterministic: the same findings in the same order whatever order the rows came in', () => {
@@ -97,7 +97,7 @@ describe('MUT-1060 hostile set: never confidently wrong (AC2)', () => {
     expect(by(findings, 'R3')).toHaveLength(1);
   });
 
-  it('a bill payment’s expense is never a candidate, never missing a receipt, never a duplicate', () => {
+  it('a bill payment’s expense is never a candidate, never missing a receipt in Books check (R12 asks, MUT-1650 D13), never a duplicate', () => {
     const { findings } = runBooksCheck(snapshot({ receipts: [BILL_POSTED.receipt], expenses: [BILL_POSTED.expense, { ...BILL_POSTED.expense, id: 'h-bill-e2' }] }));
     expect(findings.map((f) => f.rule)).toEqual(['R3']);
   });
@@ -245,6 +245,14 @@ describe('MUT-1060 rules one by one', () => {
     const b = receipt({ id: 'f2', documentNumber: 'A-77', vendorName: 'Static Sites' });
     const [r2] = by(runBooksCheck(snapshot({ receipts: [a, b], expenses: [expense({ id: 'e-filed', occurredOn: '2026-11-05', amountMinor: 900n, receiptIds: ['f1'] })] })).findings, 'R2');
     expect(r2).toMatchObject({ confidence: 'EXACT', actionArgs: { expenseId: 'e-filed' } });
+  });
+
+  it('MUT-1651 (ADR-497 D2, D13): R4 flags the ids Needs receipt answered, minus the expenses a receipt may belong to and those a bill payment posted (R12 asks for that קבלה)', () => {
+    const expenses = [expense({ id: 'listed', occurredOn: '2026-11-05', amountMinor: 100n }), expense({ id: 'not-listed', occurredOn: '2026-11-06', amountMinor: 200n }), expense({ id: 'bill', occurredOn: '2026-11-07', amountMinor: 300n, billPosted: true })];
+    const run = (needsReceiptIds: string[]) => by(runBooksCheck(snapshot({ expenses, needsReceiptIds: new Set(needsReceiptIds) })).findings, 'R4').map((f) => f.actionArgs.expenseId);
+    expect(run(['listed', 'bill'])).toEqual(['listed']);
+    expect(run([])).toEqual([]);
+    expect(run(['not-listed'])).toEqual(['not-listed']);
   });
 
   it('R4: business profiles only, the last three full months and this one, never a marked "No receipt"', () => {

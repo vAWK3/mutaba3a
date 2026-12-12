@@ -30,7 +30,7 @@ features:
       - Sign in and open the portal at /
       - Open Owed from the pill, read the overview, then switch it to USD
       - Visit Home and each destination in the pill
-      - Open You › App, choose عربي, then go to Currency exchange through the ✦ menu
+      - Open Settings, choose العربية in Language, go back, then go to Currency exchange through the ✦ menu
     expect:
       - / lands on the first profile's home, with Home lit first in the pill
       - Income opens at /owed with the ILS strip (Owed 4,500.00, Overdue 1,200.00, Proposed 800.00) and an As of line
@@ -40,9 +40,9 @@ features:
       - Every profile call carried X-Mutaba3a-Profile for that profile
       - A screenshot of the shell is attached in English and in Arabic, for spacing review
   - id: special-menu
-    title: The ✦ Special corner beside Reports opens a menu, not a page, with Currency exchange and Groups; Escape closes it back onto the corner, and Currency exchange opens its page (MUT-1430)
+    title: The ✦ More corner opens a menu, not a page, with Reports, Currency exchange and Groups; Escape closes it back onto the corner, and Currency exchange opens its page (MUT-1430, MUT-1661)
     tier: secondary
-    tickets: [MUT-1430]
+    tickets: [MUT-1430, MUT-1661]
     paths:
       - src/hosted/shell/SpecialCorner.tsx
       - src/hosted/shell/specialItems.ts
@@ -54,9 +54,26 @@ features:
       - Press ✦ again and choose Currency exchange
     expect:
       - The corner is a menu button; the URL gains ?special=1 and no /special page exists
-      - The menu lists Currency exchange and Groups, each with a name and one line
+      - The menu lists Reports first (a name only), then Currency exchange and Groups, each with a name and one line
       - Escape closes the menu and focus is back on the corner
       - Currency exchange opens at /conversions, titled Currency exchange, with no pill item lit
+  - id: reports-in-more
+    title: Reports is the first row of the ✦ More menu; its row is lit on the Glance and a second press returns (MUT-1661)
+    tier: secondary
+    tickets: [MUT-1661]
+    paths:
+      - src/hosted/shell/SpecialCorner.tsx
+      - src/hosted/shell/specialItems.ts
+      - src/hosted/shell/HostedShell.tsx
+    steps:
+      - Open a profile's Expenses and press the ✦ corner
+      - Press Reports
+      - Open the ✦ menu again
+    expect:
+      - There is no Reports icon in the top corner; the ✦ corner is first
+      - Reports is the first row of the menu
+      - It opens the Glance with the page it was pressed on, and its row is lit there
+      - Pressing the lit row returns to that page
   - id: switch-profile
     title: The profile chip's sheet lists each profile with its mark, switching keeps the section (MUT-1389), and a profile not on the account says so
     tier: secondary
@@ -146,7 +163,7 @@ features:
       - '"You don''t have a profile yet" shows, with no section navigation'
       - New profile opens its drawer (newProfile=true); Back closes it; Sign out is beside it
   - id: firm-enabled-banner
-    title: Once an operator turns firm features on, home shows one "Firm features are on" note; Dismiss keeps it gone, in English and in Arabic (MUT-300, DR5)
+    title: Once an operator turns firm features on, home shows one "Team is on" note; Dismiss keeps it gone, in English and in Arabic (MUT-300, DR5)
     tier: secondary
     paths:
       - src/hosted/components/FirmOnBanner.tsx
@@ -157,9 +174,9 @@ features:
       - Reload the portal
       - Open the portal in Arabic on another profile with firm features on
     expect:
-      - Home shows "Firm features are on for Khatib Law." with Dismiss
+      - Home shows "Team is on for Khatib Law." with Dismiss
       - Dismiss removes it, and it stays gone after the reload
-      - In Arabic the page is right to left and the note reads "ميزات المكتب مفعّلة لملف …" with إغلاق
+      - In Arabic the page is right to left and the note reads "الفريق مفعّل لملف …" with إغلاق
   - id: mtb3a-name
     title: Sign-in, the tab title and You › App name the product MTB3A in English and متابعة in Arabic; the floating chrome has no wordmark (MUT-402, MUT-426 D3)
     tier: secondary
@@ -218,7 +235,7 @@ features:
       - Press the island
       - Press it again
       - Press it, then Received in the pill
-      - Open Reports from its corner icon, then switch profile from the profile chip's sheet
+      - Open Reports from the ✦ More menu, then switch profile from the profile chip's sheet
     expect:
       - The island is the avatar labelled You, not current; the profile's name is the chip's
       - You › Account opens with from=clients and back= in the URL, the island is aria-current and the chip is gone
@@ -259,18 +276,18 @@ features:
       - By default the pill's backdrop is blurred and its background see-through
       - With reduced transparency its backdrop-filter is none and its background opaque
   - id: keyboard
-    title: From the top of a page, Tab reaches Reports, the profile chip, Home, Income, Received, Spent, Clients, then the island, each with a visible focus ring; aria-current marks the lit tab, and the island on You (MUT-426)
+    title: From the top of a page, Tab reaches the ✦ corner, the profile chip, Home, Income, Expenses, Customers, then the Settings island, each with a visible focus ring; aria-current marks the lit tab, and the island on Settings (MUT-426)
     tier: secondary
     paths:
       - src/hosted/shell/HostedShell.tsx
       - src/hosted/shell/YouIsland.tsx
       - src/hosted/hosted.css
     steps:
-      - Open Received and press Tab eight times
+      - Open Income and press Tab seven times
       - Press Enter on the island
     expect:
-      - Focus goes Reports, the profile chip, Home, Income, Received, Spent, Clients, You, each with a focus ring; only Paid is aria-current
-      - You opens and the island is aria-current
+      - Focus goes the ✦ corner, the profile chip, Home, Income, Expenses, Customers, Settings, each with a focus ring; only Income is aria-current
+      - Settings opens and the island is aria-current
   - id: profile-chip
     title: The profile chip names the open profile and opens its sheet in one tap; the arrow keys walk the profiles, Escape returns focus to the chip, and switching keeps Spent (MUT-1389)
     tier: secondary
@@ -293,7 +310,7 @@ features:
       - On a 375px phone, open the chip
     expect:
       - The chip shows Nour Studio, aria-haspopup dialog, aria-expanded false
-      - The sheet opens in one tap; each profile carries one mark (a firm you are a member of says Member), and This profile, New profile and Manage profiles show
+      - The sheet opens in one tap; each profile carries one mark (a firm you are a member of says Member), and the open profile's settings and New profile show
       - The down arrow moves to the next profile and Tab stays in the sheet
       - Escape closes the sheet and focus is on the chip
       - Spent stays Spent on Nour Accounting
@@ -308,7 +325,7 @@ features:
       - src/hosted/shell/ProfileSheet.tsx
     steps:
       - Open /p/<id>/you/profiles
-      - Open ?newProfile and ?manageProfiles
+      - Open ?newProfile and ?manageProfiles (the second opens the chip's sheet)
     expect:
       - The address becomes /p/<id>?profiles=1 and the sheet is open
       - New profile and Profiles open as drawers

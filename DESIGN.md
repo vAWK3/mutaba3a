@@ -9,7 +9,7 @@ Started in MUT-417, seeded from `docs/brand/README.md`, the portal components (`
 ## Surface
 
 - **Mode:** Operate for the portal. People come to it to record and check money, so scanning comes before expression: tables, rows and drawers, one accent, no decoration that doesn't carry meaning. The website is Present: it's allowed the display face, the hero rhythm (`--landing-section-pad*`) and the mock-ups. The portal's first-visit welcome (`WelcomePage`, MUT-513) is the one Present surface inside the portal: the display face for its headline and the brand illustration (Claude Design "Portal Welcome"), and its own type sizes (`--welcome-*`), including the 15px explainer points.
-- **Shell (MUT-426, ADR-195; MUT-1389, ADR-472):** a floating chrome over `<main>` (`src/hosted/shell/HostedShell.tsx`): the Reports corner icon, the profile chip and the pill of destinations (`shell/destinations.ts`), and the You island (`shell/YouIsland.tsx`). The page reserves the chrome's room (`--hp-chrome-top`), so at rest nothing sits under it. Two handles: the **You island** is the person (an avatar; Account, Notifications, App, Help on the You page, `pages/you/`), the **profile chip** is the open profile and everything that belongs to it.
+- **Shell (MUT-426, ADR-195; MUT-1389, ADR-472):** a floating chrome over `<main>` (`src/hosted/shell/HostedShell.tsx`): the ✦ More corner (Reports is its first row, MUT-1661), the profile chip and the pill of destinations (`shell/destinations.ts`), and the You island (`shell/YouIsland.tsx`). The page reserves the chrome's room (`--hp-chrome-top`), so at rest nothing sits under it. Two handles: the **You island** is the person (an avatar; Account, Notifications, App, Help on the You page, `pages/you/`), the **profile chip** is the open profile and everything that belongs to it.
 - **Profile chip and its sheet (MUT-1389):** `● Rana Studio ▾` at the pill's start (`shell/ProfileChip.tsx`; at the start of the bottom bar on a phone). Glass like the pill (`hp-glass`), `--text-body` medium (`--text-label` on a phone), 44px tall (`--hp-chrome-object`), the profile's colour as a 10px dot (`ringColorOf`, `--profile-ring-1…6`), the name cut with an ellipsis; lit (`--text` on `--bg`) while its sheet is open; on the Glance it reads All profiles; hidden on the You pages and the operator console. Its sheet (`shell/ProfileSheet.tsx`, `?profiles=1`) is a popover under the chip on a desktop and a bottom sheet on a phone with a `--overlay` scrim; `--bg`, `--border-strong`, `--shadow-3`, You-page rows (`hp-you-row`) inside `hp-you-box` groups, one mark per profile (`hp-profile-mark`: `--text-micro` on `--surface-2`). It rises from the chip with the popover spring (`hp-popover-in`, `--duration-toggle`, `--ease-spring`; opacity only under reduced motion) and returns to it: Escape, a tap outside or the chip closes it and focus goes back to the chip. A dialog: focus goes in, Tab stays in, the arrow keys walk the profiles.
 - **✦ Special corner and Income tabs (MUT-1430, ADR-486):** the pill is Home · Income · Expenses · Customers. Beside Reports sits the ✦ corner (`shell/SpecialCorner.tsx`, `.hp-special`): 44px (`--hp-chrome-object`), `--warning-subtle` ground with `--warning` ink (the butter pair, AA in `brand.test.ts`), icon `SpecialIcon` at 20px, a 2px `--warning` inset ring while open. Its menu is `.hp-special-menu`: `--bg`, `--border-strong`, `--shadow-3`, 340px, rows of 56px (a 36px butter icon disc, name `--text`, one line `--muted` at `--text-label`); a popover under the corner on a desktop that opens from the corner (160 ms, scale .96 and opacity; opacity only, 100 ms, under reduced motion), a bottom sheet under 760px with the `--overlay` scrim. Menu, not page: no route, `?special=1`. Income's tabs are `SectionTabs` (Owed · Invoices · Received · To issue · Documents); Firm is a row in the chip sheet's This profile.
 - **Light and dark:** both, following the OS. ThemeToggle can force either with `<html data-theme>`. Every semantic token resolves in all four states; `brand.test.ts` checks this.
@@ -25,7 +25,8 @@ Pick by role, never by hex. Components read `theme.css` tokens. `hosted.css` rea
 | Surface | `--surface`, `--surface-hover`, `--surface-2` | `surface`, `fieldBg` | drawers, cards, row groups; hover; the current row and fields |
 | Text | `--text`, `--muted` / `--text-secondary` | `ink`, `ink2` | body text; secondary lines, hints, captions (`ink2` is 7:1 on every light ground) |
 | Placeholder | `--placeholder` | 85% `ink2` toward `fieldBg` | input hints only: the one exemption from 7:1 (ADR-058), so a hint never reads as a typed value |
-| Lines | `--border`, `--divider`, `--border-strong` | `line` | row-group borders, dividers between rows, a hovered input |
+| Lines | `--border`, `--divider`, `--border-strong` | `line` | row-group borders, dividers between rows |
+| Control edges | `--border-control`, `--border-control-hover` (`--input-border`, `.card`) | `line` mixed 40% / 20% with `ink2` | a field's and a card's boundary and a hovered field: 3:1 on `--bg`, `--surface` and `--input-bg` in light and dark (WCAG 1.4.11, asserted in `brand.test.ts`) |
 | Accent (fill) | `--accent`, `--accent-solid` | `primary`, `primaryHover` | decoration and fills. A filled button is `--accent-solid` (`primaryHover`, 7.14:1 under cream) |
 | Accent (text) | `--accent-text`, `--link` | `primaryHover` | links, text buttons (`.hp-link-button`), selected-tab labels. `--accent` as text is only 4.78:1, so never use it for text |
 | Selected | `--accent-subtle` + `--on-accent-subtle` | `lavender` + `lavenderInk` | the selected nav item, chips, the open row, the saved-row tint |
@@ -58,12 +59,14 @@ Three faces, from `src/styles/brand/fonts.css`, bundled and served unmodified (s
 | Token | Size / weight | Where |
 |---|---|---|
 | `--text-display` | 56 / 700 | the website hero only |
-| `--text-title` | 32 / 700 | page titles (`h1`, `h2`) |
-| `--text-headline` | 20 / 500 | section titles (`h3`, `h4`), a confirm's heading |
+| `--text-title` | 32 / 700 | marketing titles: the `.h1`, `.h2` classes (landing, legal, help) |
+| `--text-headline` | 20 / 700 | the app's page and section titles (`h1`, `h2` elements); marketing's `.h3`, `.h4`; a confirm's heading |
 | `--text-body` | 16 / 400 | body, banners, drawer titles (semibold); never smaller for body text |
 | `--text-figure` | 40 / 500, mono | hero figures; `--text-figure-fluid` scales it down to a 375 px phone (Reports) |
 | `--text-label` | 13 / 400 | small words: secondary lines, hints, the "or" divider, text buttons |
 | `--text-micro` | 11 / 500 | counters, step dots and pills such as `.hp-kept`; never body copy |
+
+**One heading scale, two steps** (MUT-943). Marketing uses the `.h1`–`.h6` classes (theme.css): title 32, headline 20, body 16 for h1/h2, h3/h4, h5/h6. The app's bare `h1`–`h6` elements (index.css) are the same scale one step down: h1/h2 headline 20, h3–h6 body 16, for dense screens. Every heading is weight 700 (`--weight-bold`), the only heading weight the Thmanyah files ship; never `--weight-semibold` on a heading, it computes 600 and draws 700. A new heading takes a role from this table, never a size between steps.
 
 Thmanyah ships 400/500/700 and Plex 400/500, so `--weight-semibold` (600) renders with the Bold file; `font-synthesis-weight: none` stops a fake bold. Legacy `.text-xs`…`.text-2xl` map onto this scale; don't add sizes between steps.
 
@@ -80,7 +83,8 @@ Spacing is `--space-*` (N × 4px, from the token file's one scale, MUT-165); rad
   - `drawer-footer-left` holds a record's Delete (`Button variant="danger"`), on edit only. Example: `ExpenseDrawer.tsx`.
   - The primary submits the drawer's `<form>` by `form={FORM_ID}`. While it saves it is busy (`aria-busy` / `isLoading`, `keepLabelWhileLoading` where the label must stay), never removed.
 - **Wide drawer (MUT-509):** `Drawer size="wide"` (class `hp-drawer-wide`, `--drawer-width: 1040px`, still capped at the viewport) is only for a review beside an original: Income › Invoices' `InvoiceReviewDrawer`. The body is the `hp-receipt-review` grid (original | form); under 760 px the original stacks on top.
-- **Panes inside a drawer:** a drawer that needs a second step swaps its body (list → edit in `ProfilesManageDrawer.tsx`; `CorrectionPane.tsx` in `RedateDrawer`) rather than opening a drawer on a drawer.
+- **Document panel (MUT-1593):** `Drawer size="document"` (class `hp-drawer-document`, `--drawer-width: 760px`, still capped at the viewport) is a document beside its list: Income > Documents and a client's Documents tab open the issued document (the same view as its deep-link page, one column, rail first) in it, with the URL's `doc` key; opening pushes one history entry so Back closes it. Previous / Next and the up and down arrows move through the list's rows without closing.
+- **Panes inside a drawer:** a drawer that needs a second step swaps its body (`CorrectionPane.tsx` in `RedateDrawer`) rather than opening a drawer on a drawer.
 
 ### The banner slot
 
@@ -123,6 +127,17 @@ Spacing is `--space-*` (N × 4px, from the token file's one scale, MUT-165); rad
 - **Rows with their own actions:** the row's name and meta come first. Then come text buttons (`.hp-link-button`, danger ones with `.hp-danger`), always visible and at least 44px tall, never only on hover. They wrap under the meta line at 375 px. Recipes: `.hp-passkey-row` (`PasskeysDrawer.tsx`), `.hp-profile-row` (`ProfilesManageDrawer.tsx`, `ProfileOwnersSection.tsx`). Reuse one of these before making a third.
 - **Names in a row:** `dir="auto"`, one line with an ellipsis where the row is a choice (`.hp-profile-row-name`), wrapping anywhere where it's the subject (`.hp-passkey-name`).
 
+### Bucket rows (MUT-1652, MUT-1650 option A)
+
+- **What:** a document-first list (Expenses on a business profile, Income › Documents) shows documented money only. What has no document and was marked so (No receipt, Not for invoice) is one **bucket row**, the list's last, for the same period: `BucketRow` (`src/hosted/components/documentFirst/`).
+- **Look:** like the list's own rows. An empty thumbnail with a dashed `--border-strong` edge and the receipt (or tax invoice) icon in `--muted`; the name (`«بلا إيصال»` / Without receipt / `«ללא קבלה»`, or Without document) in 600 weight; the count as a `--text-label` `--muted` line; the totals stacked one per currency at the inline end (ADR-004: never summed, never converted); a › that mirrors in RTL. On `--surface` with a `--border` box, at least 56 px tall, hover `--surface-hover`.
+- **Hidden** when the bucket is empty, on a personal profile, and wherever the server does not offer it (404/403).
+- **Opens a drawer from a URL key** (`?withoutReceipt=1`, `?withoutDocument=1`), never a page: `BucketDrawer`. A currency switch (`SegmentedTabs`, codes) only with more than one currency; the chosen currency's total in `--text-title` with its count; By category as `CategoryBars` with % (expenses only); then the rows (`BucketItem`) with their text buttons always visible: Attach receipt / Needs a receipt, or Attach invoice / Needs a document.
+- **Month action:** Needs receipt's month heading carries a text button, No receipt for this month (`.hp-needs-month-head`), with one Undo toast for the whole month.
+- **Desk:** an accountant sees the same totals and `CategoryBars` in the client book's side (`ClientWithoutReceipt`), never the rows (ADR-258).
+- **Marked Owed / Received:** a neutral `Badge` «بلا مستند» / No document / «ללא מסמך» with Needs a document beside it (`NotForInvoiceAction`).
+- **Home never shows a bucket's money.**
+
 ### The "or" divider
 
 - **Divider:** `.hp-divider` (`src/hosted/hosted.css`, MUT-115 DR1). A `--text-label` word between two `--border` rules, in `--muted`. Its only use today is between the password form and "Sign in with a passkey" (`src/hosted/pages/auth/SignInPage.tsx`). It isn't rendered when the second way in isn't offered (no passkey support).
@@ -148,6 +163,7 @@ Spacing is `--space-*` (N × 4px, from the token file's one scale, MUT-165); rad
 
 ### Sharing page
 
+- **A profile's settings page** (`/p/<work>/profiles/<id>`, MUT-1657, ADR-499): `.hp-settings` grid like Settings, list on the start side (back link, `ProfileLogo` + the name as h1 + its mark, then `RowNavLink`s), the section in the pane; at 760 px the list is the page and a section shows the profile name above its title and as the back link. Sections embed their former pages (`embedded`) and forms (`place="page"`); actions sit in `.hp-page-actions`, never in a drawer footer. Sharing is now its Accountant section.
 - **One profile's Sharing page** (`/p/:id/you/sharing`, MUT-561 layout B): a back link to You › Profiles, the title and a one-line scope note, then two columns (Accountants, Links with a PIN) that become one at 760 px. Each column has its own `QueryView`, so one failing never blanks the other. Rows follow `.hp-profile-row` with one visible action each; Stop, Cancel and Turn off confirm in place (`InPlaceConfirm appearance="row"`). Invite and Create link open side drawers by URL key. The four access points are always `AccessScopeList`.
 
 ### Press feedback

@@ -171,8 +171,31 @@ export function documentsZip(rows: PeriodRows, issued: readonly IssuedLine[], op
   });
 }
 
+/**
+ * MUT-1636: the issued documents' selection zip: each document's PDF at the top (the signed original as kept, else a
+ * signed copy), and no index. One that cannot be produced is left out and reported once through `onMissing`.
+ */
+export function issuedSelectionZip(lines: readonly IssuedLine[], options: Pick<DocumentsZipOptions, 'idleMs' | 'issuedPdf'> & { onMissing(missing: number): void }): AsyncIterator<Uint8Array> {
+  const planned: PlannedIssued[] = lines.map((line) => ({ kind: 'issued', line, amount: '', status: 'ok', print: null }));
+  // No receipt is read here, so there is no storage to hand the writer.
+  const inner = streamZip(planned, { storage: null as never, scanning: false, ...(options.idleMs ? { idleMs: options.idleMs } : {}) }, options.issuedPdf, null);
+  let reported = false;
+  return {
+    async next() {
+      const result = await inner.next();
+      if (result.done && !reported) {
+        reported = true;
+        const missing = planned.filter((p) => p.status === 'missing').length;
+        if (missing > 0) options.onMissing(missing);
+      }
+      return result;
+    },
+    return: () => inner.return!(),
+  };
+}
+
 /** The one streaming writer: every planned file in order, then index.csv (its lines made last), then the directory. */
-function streamZip(planned: Planned[], options: Pick<ReceiptsZipOptions, 'storage' | 'scanning' | 'idleMs'>, issuedPdf: DocumentsZipOptions['issuedPdf'] | null, indexLines: () => CsvCell[][]): AsyncIterator<Uint8Array> {
+function streamZip(planned: Planned[], options: Pick<ReceiptsZipOptions, 'storage' | 'scanning' | 'idleMs'>, issuedPdf: DocumentsZipOptions['issuedPdf'] | null, indexLines: (() => CsvCell[][]) | null): AsyncIterator<Uint8Array> {
   const idleMs = options.idleMs ?? RECEIPT_IDLE_MS;
   const queue: Uint8Array[] = [];
   let failure: unknown = null;
@@ -187,9 +210,11 @@ function streamZip(planned: Planned[], options: Pick<ReceiptsZipOptions, 'storag
   let cancelled = false;
 
   function writeIndex(): void {
-    const index = new ZipDeflate('index.csv', { level: 6 });
-    zip.add(index);
-    index.push(strToU8(csvDocument(indexLines())), true);
+    if (indexLines) {
+      const index = new ZipDeflate('index.csv', { level: 6 });
+      zip.add(index);
+      index.push(strToU8(csvDocument(indexLines())), true);
+    }
     zip.end();
     finished = true;
   }

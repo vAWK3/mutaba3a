@@ -106,8 +106,8 @@ async function arrange(h: Harness, state: State, userId: string) {
   };
   switch (state) {
     case 'trial-active': return void (await h.store.billing.setTrialStart(userId, daysAgo(3)));
-    case 'trial-read-only': return void (await h.store.billing.setTrialStart(userId, daysAgo(20)));
-    case 'trial-locked': return void (await h.store.billing.setTrialStart(userId, daysAgo(31)));
+    case 'trial-read-only': return void (await h.store.billing.setTrialStart(userId, daysAgo(36)));
+    case 'trial-locked': return void (await h.store.billing.setTrialStart(userId, daysAgo(47)));
     case 'grace': return subscription('past_due', new Date(NOW.getTime() + 3 * DAY));
     case 'paid-lapsed':
       // A trial long over, then a subscription that was paid and cancelled: read-only for good, never locked.
@@ -167,7 +167,7 @@ describe('the lapse gate on a profile (MUT-361)', () => {
     const trial = await person(h, 'trial-read-only');
     const paid = await person(h, 'paid-lapsed');
     const t = await read(await h.app.request('/v1/expenses', expense(trial.on())));
-    expect(t.error.details).toEqual({ profileId: trial.personalId, state: 'READ_ONLY', source: 'TRIAL', until: new Date(daysAgo(20).getTime() + 30 * DAY).toISOString(), paused: false });
+    expect(t.error.details).toEqual({ profileId: trial.personalId, state: 'READ_ONLY', source: 'TRIAL', until: new Date(daysAgo(36).getTime() + 46 * DAY).toISOString(), paused: false });
     const s = await read(await h.app.request('/v1/expenses', expense(paid.on())));
     expect(s.error.details).toEqual({ profileId: paid.personalId, state: 'READ_ONLY', source: 'STRIPE', until: null, paused: false });
   });
@@ -175,14 +175,14 @@ describe('the lapse gate on a profile (MUT-361)', () => {
   it('trial-locked: reads are refused too; the records export and its receipts still answer', async () => {
     const h = harness({ billingGate: false });
     const p = await person(h, 'trial-active');
-    // Record an expense with a receipt while the trial runs, then move the trial back past day 30.
+    // Record an expense with a receipt while the trial runs, then move the trial back past the lock (day 46).
     const created = await read(await h.app.request('/v1/expenses', expense(p.on())));
     const started = await read(await h.app.request(`/v1/expenses/${created.id}/receipts`, json({ filename: 'r.png', mimeType: 'image/png', sizeBytes: 4 }, p.on())));
     const storageKey = new URL(started.upload.url).pathname.replace(/^\/+/, '').replace(/^upload\//, '');
     h.storage.put(storageKey, { sizeBytes: 4, contentType: 'image/png' }, new Uint8Array([1, 2, 3, 4]));
     expect((await h.app.request(`/v1/expenses/${created.id}/receipts/${started.receipt.id}/complete`, { method: 'POST', headers: p.on() })).status).toBe(200);
     await scanAll(h.store, h.storage);
-    await h.store.billing.setTrialStart(p.userId, daysAgo(31));
+    await h.store.billing.setTrialStart(p.userId, daysAgo(47));
     const gated = harness();
     // Same store, gate on: a second app over the first one's data.
     const app = createApp({ ...gatedDeps(gated), store: h.store, attachments: h.storage });
@@ -265,7 +265,7 @@ describe('person-level routes follow the person’s best standing (MUT-361 D4)',
     const firm = await firmWithKey(h);
     await h.app.request(`/admin/v1/users/${p.userId}/memberships`, json({ organizationId: firm.id }, ADMIN));
     await h.app.request('/admin/v1/billing/grants', json({ organizationId: firm.id, tier: 'FIRM', reason: 'pilot' }, ADMIN));
-    await h.store.billing.setTrialStart(p.userId, daysAgo(31));
+    await h.store.billing.setTrialStart(p.userId, daysAgo(47));
 
     const res = await h.app.request('/v1/summaries/verdict', { headers: p.session });
     expect(res.status).toBe(200);
@@ -281,7 +281,7 @@ describe('person-level routes follow the person’s best standing (MUT-361 D4)',
     const firm = await firmWithKey(h);
     await h.app.request(`/admin/v1/users/${p.userId}/memberships`, json({ organizationId: firm.id }, ADMIN));
     await h.app.request('/admin/v1/billing/grants', json({ organizationId: firm.id, tier: 'FIRM', reason: 'pilot' }, ADMIN));
-    await h.store.billing.setTrialStart(p.userId, daysAgo(31));
+    await h.store.billing.setTrialStart(p.userId, daysAgo(47));
     // postDueItems starts by asking for a profile's unposted due installments: the locked profile must never be asked about.
     const asked: string[] = [];
     const listUnpostedDue = h.store.agreements.listUnpostedDue.bind(h.store.agreements);
@@ -308,7 +308,7 @@ describe('person-level routes follow the person’s best standing (MUT-361 D4)',
     const firm = await firmWithKey(h);
     await h.app.request(`/admin/v1/users/${p.userId}/memberships`, json({ organizationId: firm.id }, ADMIN));
     await h.app.request('/admin/v1/billing/grants', json({ organizationId: firm.id, tier: 'FIRM', reason: 'pilot' }, ADMIN));
-    await h.store.billing.setTrialStart(p.userId, daysAgo(31));
+    await h.store.billing.setTrialStart(p.userId, daysAgo(47));
 
     expect((await h.app.request('/v1/inbox', json({ kind: 'expense', amount: '5.00', currency: 'ILS', occurredOn: '2026-10-05' }, { ...p.session, ...idem() }))).status).toBe(201);
     const feed = await read(await h.app.request('/v1/entries', { headers: p.session }));

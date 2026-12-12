@@ -1,8 +1,8 @@
 import { BILLING_KEY } from './billingQueries';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiError, api, type IssueDocumentRequest, type IssuedDocType, type IssuedDocument, type SendIssuedDocumentRequest, type SentIssuedDocument } from '../api/client';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiError, api, type IssuedDocumentsQuery, type IssueDocumentRequest, type IssuedDocType, type IssuedDocument, type SendIssuedDocumentRequest, type SentIssuedDocument } from '../api/client';
 import { profileKey } from '../session/me';
-import { issuesElsewhere, setupKey, useIssuer, useIssuingSetup } from './issuingQueries';
+import { issuesElsewhere, issuingEligible, setupKey, useIssuer, useIssuingSetup } from './issuingQueries';
 import { useMeOrNull } from '../session/me';
 import type { DocumentsPreference, HostedProfile } from '../api/client';
 
@@ -22,6 +22,33 @@ export function useIssuedDocuments(profileId: string, filter: { customerId?: str
     queryFn: ({ signal }) => api.issuedDocuments(profileId, filter, signal),
     retry: noRetryOn404,
     enabled,
+  });
+}
+
+/**
+ * MUT-1594: every document of the list, page after page by the cursor (no 50 cap), for the chosen chip, search, sort and
+ * month. The query key carries the whole filter, so a different one is a different result.
+ */
+export function useIssuedDocumentList(profileId: string, query: Omit<IssuedDocumentsQuery, 'cursor'>, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: issuedKey(profileId, 'pages', JSON.stringify(query)),
+    queryFn: ({ pageParam, signal }) => api.issuedDocuments(profileId, { ...query, cursor: pageParam }, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor,
+    retry: noRetryOn404,
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** MUT-1594: the chips' counts, for the same filters minus the state (counts only, never money). */
+export function useIssuedDocumentCounts(profileId: string, query: Omit<IssuedDocumentsQuery, 'cursor' | 'state' | 'sort'>, enabled = true) {
+  return useQuery({
+    queryKey: issuedKey(profileId, 'counts', JSON.stringify(query)),
+    queryFn: ({ signal }) => api.issuedDocumentCounts(profileId, query, signal),
+    retry: noRetryOn404,
+    enabled,
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -163,7 +190,7 @@ export async function viewPdfInTab(fetchPdf: () => Promise<Blob>, { title, loadi
  */
 export function useIssueAfterSave(profile: HostedProfile): { offer: boolean; exempt: boolean; defaultPreference: DocumentsPreference } {
   const me = useMeOrNull();
-  const eligible = !!me?.user.features.includes('invoicing') && profile.owned === true && profile.type === 'BUSINESS' && !issuesElsewhere(profile);
+  const eligible = issuingEligible(profile, me) && !issuesElsewhere(profile);
   const setup = useIssuingSetup(profile.id, eligible);
   const issuer = useIssuer(profile.id, eligible && !!setup.data?.canIssue);
   // An exempt dealer issues receipts only (review fix).
@@ -177,7 +204,7 @@ export function useIssueAfterSave(profile: HostedProfile): { offer: boolean; exe
  */
 export function useIssueWithPayment(profile: HostedProfile): { canIssue: boolean; defaultPreference: DocumentsPreference } {
   const me = useMeOrNull();
-  const eligible = !!me?.user.features.includes('invoicing') && profile.owned === true && profile.type === 'BUSINESS' && !issuesElsewhere(profile);
+  const eligible = issuingEligible(profile, me) && !issuesElsewhere(profile);
   const setup = useIssuingSetup(profile.id, eligible);
   const issuer = useIssuer(profile.id, eligible && !!setup.data?.canIssue);
   return { canIssue: eligible && !!setup.data?.canIssue, defaultPreference: issuer.data?.defaultDocumentsPreference ?? 'ON_PAYMENT' };

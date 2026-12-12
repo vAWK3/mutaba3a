@@ -7,7 +7,7 @@ import { ADMIN, accountantHarness, businessOf, idem, issuingHarness, json, perso
  * MUT-710 (ADR-274 D10, AC4): issuing and the Tax Authority need two-step sign-in on and a session that passed it;
  * the refusal comes before the idempotency layer, so it is never replayed; disconnecting always works.
  */
-const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth' };
+const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' };
 const TAX = { client: new FakeTaxAuthority(), box: new TokenBox('gate-secret-with-at-least-32-characters!'), stateSecret: 'gate-state', accountingSoftwareNumber: 987654321 };
 
 async function refusal(res: Response) {
@@ -28,10 +28,10 @@ describe('the issuing gate (MUT-710 D10)', () => {
   it('without two-step sign-in, all four routes point to setup (enrolled: false)', async () => {
     const h = accountantHarness({ taxAuthority: TAX, twoFactorIssuingGate: true });
     const { on } = await owner(h);
-    expect(await refusal(await h.app.request('/v1/issuer', json(ISSUER, on, 'PUT')))).toEqual({ enrolled: false });
-    expect(await refusal(await h.app.request('/v1/issued-documents', json({}, { ...on, ...idem() })))).toEqual({ enrolled: false });
-    expect(await refusal(await h.app.request('/v1/issuing/tax-authority/connect', json({}, on)))).toEqual({ enrolled: false });
-    expect(await refusal(await h.app.request('/v1/issuing/allocation-decisions', json({ heldKey: 'k', choice: 'CANCEL' }, on)))).toEqual({ enrolled: false });
+    expect(await refusal(await h.app.request('/v1/issuer', json(ISSUER, on, 'PUT')))).toEqual({ enrolled: false, reason: 'TWO_STEP_REQUIRED' });
+    expect(await refusal(await h.app.request('/v1/issued-documents', json({}, { ...on, ...idem() })))).toEqual({ enrolled: false, reason: 'TWO_STEP_REQUIRED' });
+    expect(await refusal(await h.app.request('/v1/issuing/tax-authority/connect', json({}, on)))).toEqual({ enrolled: false, reason: 'TWO_STEP_REQUIRED' });
+    expect(await refusal(await h.app.request('/v1/issuing/allocation-decisions', json({ heldKey: 'k', choice: 'CANCEL' }, on)))).toEqual({ enrolled: false, reason: 'TWO_STEP_REQUIRED' });
   });
 
   it('a session that passed the step goes through; turning it off un-stamps every session (enrolled: false), turning it on signs the others out', async () => {
@@ -41,7 +41,7 @@ describe('the issuing gate (MUT-710 D10)', () => {
 
     const state = await h.store.twoFactor.get(p.userId);
     await h.store.twoFactor.disable(p.userId, h.now(), []);
-    expect(await refusal(await h.app.request('/v1/issuing/tax-authority/connect', json({}, on)))).toEqual({ enrolled: false });
+    expect(await refusal(await h.app.request('/v1/issuing/tax-authority/connect', json({}, on)))).toEqual({ enrolled: false, reason: 'TWO_STEP_REQUIRED' });
     await h.store.twoFactor.enable({ userId: p.userId, method: 'totp', totpSecretSealed: state!.totpSecretSealed, lastUsedStep: null, recoveryDigests: [], at: h.now(), keepSessionId: null, audit: [] });
     expect((await h.app.request('/v1/issuing/tax-authority/connect', json({}, on))).status).toBe(401);
   });

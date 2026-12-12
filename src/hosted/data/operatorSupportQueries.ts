@@ -12,6 +12,9 @@ export type SupportSavedReply = Schemas['SupportSavedReply'];
 export type SupportSettings = Schemas['SupportSettings'];
 export type SupportDraft = Schemas['SupportDraft'];
 export type SupportDraftRefusal = NonNullable<SupportDraft['refused']>;
+export type OperatorSupportCall = Schemas['OperatorSupportCall'];
+export type SupportCallOffer = Schemas['OperatorSupportCallOfferRequest'];
+export type SupportCallOutcome = Schemas['OperatorSupportCallOutcomeRequest']['outcome'];
 export type SupportSettingsInput = Omit<SupportSettings, 'updatedAt'>;
 export type SupportQueueFilter = 'all' | 'mine' | 'unassigned' | 'p1';
 export type SupportQueueStatus = 'active' | 'closed';
@@ -20,6 +23,8 @@ export type SupportPriority = OperatorSupportThread['priority'];
 
 export const SUPPORT_QUEUE_FILTERS = ['all', 'mine', 'unassigned', 'p1'] as const satisfies readonly SupportQueueFilter[];
 export const SUPPORT_OUTCOMES = ['product_fix', 'guide', 'answer'] as const satisfies readonly SupportOutcome[];
+export const SUPPORT_CALL_OUTCOMES = ['held', 'no_show', 'cancelled'] as const satisfies readonly SupportCallOutcome[];
+export const SUPPORT_CALL_PLANS = ['starter', 'solo', 'business', 'firm'] as const satisfies readonly (keyof SupportSettings['callAllowance'])[];
 export const SUPPORT_PRIORITIES = ['P1', 'P2', 'P3'] as const satisfies readonly SupportPriority[];
 
 /** The queue is read again this often while the page is open, so a thread's clock state moves on its own. */
@@ -41,6 +46,11 @@ export const supportDeskApi = {
   status: (id: string, status: OperatorSupportThread['status'], outcome?: SupportOutcome) =>
     request<OperatorSupportThread>('POST', `${threadPath(id)}/status`, { body: outcome ? { status, outcome } : { status } }),
   priority: (id: string, priority: SupportPriority) => request<OperatorSupportThread>('POST', `${threadPath(id)}/priority`, { body: { priority } }),
+  /** MUT-1245 (ADR-498): offer a call (online link, callback times, or an on-site quote note). 409 CALL_NOT_IN_PLAN past the plan's allowance. */
+  offerCall: (id: string, offer: SupportCallOffer) => request<OperatorSupportThread>('POST', `${threadPath(id)}/calls`, { body: offer }),
+  callBooked: (callId: string, slotAt: string) => request<OperatorSupportThread>('POST', `${BASE}/calls/${encodeURIComponent(callId)}/booked`, { body: { slotAt } }),
+  callOutcome: (callId: string, outcome: SupportCallOutcome, note: string | null) =>
+    request<OperatorSupportThread>('POST', `${BASE}/calls/${encodeURIComponent(callId)}/outcome`, { body: note ? { outcome, note } : { outcome } }),
   savedReplies: (signal?: AbortSignal) => request<Schemas['SupportSavedReplyList']>('GET', `${BASE}/saved-replies`, { signal }),
   addSavedReply: (input: Schemas['CreateSupportSavedReplyRequest']) => request<SupportSavedReply>('POST', `${BASE}/saved-replies`, { body: input }),
   removeSavedReply: (id: string) => request<void>('DELETE', `${BASE}/saved-replies/${encodeURIComponent(id)}`),
@@ -67,10 +77,10 @@ export function useSupportQueue(filter: SupportQueueFilter, status: SupportQueue
   });
 }
 
-/** The tab's count: open threads due soon or late, from the whole active queue (the same read as the default view). */
+/** The tab's count: every thread waiting for a reply from us (status open: new, a person's follow-up, late), from the whole active queue. A thread waiting on the person is not counted. */
 export function useSupportAttention(): number | undefined {
   const queue = useSupportQueue('all', 'active');
-  return queue.data?.threads.filter((t) => t.dueState === 'due_soon' || t.dueState === 'late').length;
+  return queue.data?.threads.filter((t) => t.status === 'open').length;
 }
 
 export function useSupportThread(id: string) {

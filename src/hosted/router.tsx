@@ -22,7 +22,7 @@ import { useLocalStop } from './session/localStop';
 import { ReloadToContinue } from './pages/auth/BootScreens';
 import { CrashCard } from './components/QueryView';
 import { reportBoundaryError } from './observability/errorReporting';
-import { legacyOwedSearch, omitShellOverlay, type IncomeView, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseReviewPage, parseDeskSearch, parseDocuments, parseExpensesViewPage, parseGroupDetail, parseGroupsPage, parseHome, parseIncomePage, parseInvoicesPage, parseReceiptReview, type ExpenseView, parseReports, pickShellOverlay } from './data/filters';
+import { type SearchWriteOptions, legacyOwedSearch, omitShellOverlay, type IncomeView, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseReviewPage, parseDeskSearch, parseDocuments, parseExpensesViewPage, parseGroupDetail, parseGroupsPage, parseHome, parseIncomePage, parseInvoicesPage, parseReceiptReview, type ExpenseView, parseReports, pickShellOverlay } from './data/filters';
 import { IncomePage } from './pages/income/IncomePage';
 import { InvoicesPage } from './pages/views/InvoicesPage';
 import { InvoiceCopiesRow } from './components/invoices/InvoiceCopiesRow';
@@ -44,13 +44,9 @@ import { StatementsPage } from './pages/statements/StatementsPage';
 import { ApprovalQueuePage } from './pages/views/ApprovalQueue';
 import { ReceiptReviewPage } from './pages/views/ReceiptReview';
 import { SettingsPage } from './pages/settings/SettingsPage';
-import { InvoicingSetupPage } from './pages/invoicing/InvoicingSetupPage';
-import { parseSetupStepSearch } from './components/setupHint';
+import { ProfilePage } from './pages/profile/ProfilePage';
+import { parseProfilePageSearch } from './pages/profile/profileSections';
 import { IssuedDocumentPage } from './pages/views/IssuedDocuments';
-import { EmployeesPage } from './pages/employees/EmployeesPage';
-import { parseEmployeesSearch } from './pages/employees/employeeRules';
-import { SharingPage } from './pages/sharing/SharingPage';
-import { parseSharingSearch } from './pages/sharing/sharingRules';
 import { ConsentPage } from './pages/connect/ConsentPage';
 import { AcceptInvitePage } from './pages/accountant-invite/AcceptInvitePage';
 import { OwnerInvitePage } from './pages/owner-invite/OwnerInvitePage';
@@ -73,8 +69,9 @@ import { parseClientBookSearch, type ClientBookSearch } from './pages/client-boo
 import { parseConsentSearch } from './pages/connect/consentSearch';
 import { HostedShell } from './shell/HostedShell';
 import { supportsViewTransitionTypes, viewTransitionOption } from './shell/pageMotion';
-import { LEGACY_PROFILES_SEGMENT, YOU_PARTS, isSettingsGroup, legacyYouPath, legacyYouRedirect, parseYouSearch, profileSheetPath, youPath, type SettingsGroup } from './shell/youRoutes';
+import { LEGACY_PROFILES_SEGMENT, YOU_PARTS, isProfileSection, isSettingsGroup, legacyYouPath, legacyYouRedirect, parseYouSearch, profilePagePath, profileSheetPath, youPath, type ProfileSection, type SettingsGroup } from './shell/youRoutes';
 import { useMe, useProfile } from './session/me';
+import { useReviewInbox } from './data/reviewQueries';
 import { useIsOperator } from './session/features';
 import { OperatorLayout } from './pages/operator/OperatorLayout';
 import { OperatorSignupsPage } from './pages/operator/OperatorSignupsPage';
@@ -82,7 +79,6 @@ import { SignupHistory } from './pages/operator/SignupHistory';
 import { selfServiceQuery, useSelfServiceDoors } from './session/selfServiceDoors';
 import { OperatorAccountsPage } from './pages/operator/OperatorAccountsPage';
 import { OperatorAccountPage } from './pages/operator/OperatorAccountPage';
-import { OperatorFirmsPage } from './pages/operator/OperatorFirmsPage';
 import { OperatorYouPage } from './pages/operator/OperatorYouPage';
 import { OperatorUsagePage } from './pages/operator/OperatorUsagePage';
 import { OperatorPartnersPage } from './pages/operator/OperatorPartnersPage';
@@ -123,8 +119,9 @@ function parseSignIn(raw: Raw): { next?: string; reason?: ArrivalReason } {
  */
 function useReplaceSearch<T extends object>() {
   const navigate = useNavigate();
-  return (next: T) =>
-    void navigate({ to: '.', search: (prev: Raw) => ({ ...pickShellOverlay(prev), ...next }), replace: true });
+  // MUT-901: `push` is for the one write the person must be able to Back out of (Show after a save).
+  return (next: T, options?: SearchWriteOptions) =>
+    void navigate({ to: '.', search: (prev: Raw) => ({ ...pickShellOverlay(prev), ...next }), replace: !options?.push });
 }
 
 function RootLayout() {
@@ -301,6 +298,11 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     component: function Invoices() {
       const search = omitShellOverlay(invoicesRoute.useSearch());
       const setSearch = useReplaceSearch();
+      const profile = useProfile();
+      const reviewOn = useReviewInbox();
+      // MUT-1630: with To review, the bare Invoices address lands on To review's Income (old links keep working); an open
+      // invoice, the registered views and the copies address (its drawer moves with the profile chip, later) keep the page.
+      if (reviewOn && !search.invoice && !search.copies && !search.view && !search.filter) return <Navigate to={`/p/${profile.id}/review`} search={{ view: 'income' }} replace />;
       // MUT-1297: the copies address's row (and its drawer, `?copies=1`) at the top of the page.
       return <InvoicesPage search={search} setSearch={setSearch} top={<InvoiceCopiesRow search={search} setSearch={setSearch} />} />;
     },
@@ -724,31 +726,47 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
   });
 
   /**
-   * MUT-561 (D1): one profile's Sharing page, a child of the profile (not a You tab), so the You island stays lit and
-   * no destination is added. `?invite=true` opens the invite drawer; the shell's own keys pass through untouched.
+   * MUT-1657 (You area, ux R5): the old pages of one profile's own things are sections of its settings page now. Each old
+   * address redirects (replace) to its section of the open profile, its search kept (`?invite`, `?employee`, `?step`), so
+   * the mails and pushes already sent keep working. MUT-561 Sharing → Accountant, MUT-995 Employees, MUT-646 Invoicing.
    */
-  const sharingRoute = createRoute({
-    getParentRoute: () => profileRoute,
-    ...PAGE_CRASH,
-    path: '/you/sharing',
-    validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseSharingSearch(raw) }),
-    component: function Sharing() {
-      return <SharingPage profile={useProfile()} search={parseSharingSearch(omitShellOverlay(sharingRoute.useSearch()))} />;
-    },
+  const legacySectionRoutes = (
+    [
+      ['/you/sharing', 'accountant'],
+      ['/you/employees', 'employees'],
+      ['/you/invoicing', 'invoicing'],
+    ] as const satisfies ReadonlyArray<readonly [string, ProfileSection]>
+  ).map(([path, section]) => {
+    const route = createRoute({
+      getParentRoute: () => profileRoute,
+      path,
+      component: function LegacySectionRedirect() {
+        const profile = useProfile();
+        const search = route.useSearch() as Raw;
+        return <Navigate to={profilePagePath(profile.id, profile.id, section)} search={search as never} replace />;
+      },
+    });
+    return route;
   });
 
   /**
-   * MUT-995 (epic MUT-989, Basel's pick A): one business profile's Employees, from You › Profiles, for its owner. A child
-   * of the profile like Sharing, so the You island stays lit and no destination is added. `?employee=` opens the drawer.
+   * MUT-1657 (You area Y1): one profile's settings, `/p/:id/profiles/:editId[/:section]`. `:id` is the work profile (the
+   * chrome's), `:editId` the profile edited, which may be another of the person's profiles: nothing switches. An unknown
+   * section is the page itself. The search is parsed again at the page (TanStack carries every raw key).
    */
-  const employeesRoute = createRoute({
-    getParentRoute: () => profileRoute,
-    ...PAGE_CRASH,
-    path: '/you/employees',
-    validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseEmployeesSearch(raw) }),
-    component: function Employees() {
-      return <EmployeesPage profile={useProfile()} search={parseEmployeesSearch(omitShellOverlay(employeesRoute.useSearch()))} />;
-    },
+  const profilePageRoutes = [undefined, '$section'].map((segment) => {
+    const route = createRoute({
+      getParentRoute: () => profileRoute,
+      ...PAGE_CRASH,
+      path: segment ? `/profiles/$editId/${segment}` : '/profiles/$editId',
+      validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseProfilePageSearch(raw) }),
+      component: function ProfileSettings() {
+        const params = route.useParams() as Record<string, string>;
+        const section = isProfileSection(params.section) ? params.section : null;
+        return <ProfilePage key={params.editId} work={useProfile()} editId={params.editId} section={section} search={parseProfilePageSearch(route.useSearch() as Raw)} />;
+      },
+    });
+    return route;
   });
 
   /** MUT-1130 (MUT-298 DR1): Firm › Members, for a firm's owner (and, read-only, its bookkeeper). */
@@ -778,18 +796,6 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     path: '/firm/close',
     component: function FirmClose() {
       return <MonthClosePage profile={useProfile()} />;
-    },
-  });
-
-  /** MUT-646: the open profile's invoicing setup, from You › Profiles (a business profile whose owner issues documents). */
-  const invoicingRoute = createRoute({
-    getParentRoute: () => profileRoute,
-    ...PAGE_CRASH,
-    path: '/you/invoicing',
-    // MUT-722: `?step=` opens a step (Set up after a save opens the first one issuing still waits for).
-    validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseSetupStepSearch(raw) }),
-    component: function Invoicing() {
-      return <InvoicingSetupPage profile={useProfile()} initialStep={invoicingRoute.useSearch().step} />;
     },
   });
 
@@ -878,14 +884,6 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       const onGrantOpen = (open: boolean) => void navigate({ to: '/operator/accounts/$userId', params: { userId }, search: open ? { grant: 'new' } : {} });
       return <OperatorPage>{() => <OperatorAccountPage key={userId} userId={userId} grantOpen={grant === 'new'} onGrantOpen={onGrantOpen} />}</OperatorPage>;
     },
-  });
-
-  /** MUT-462 (16A): pending firm requests, enable with owners or decline. */
-  const operatorFirmsRoute = createRoute({
-    getParentRoute: () => authedRoute,
-    ...PAGE_CRASH,
-    path: '/operator/firms',
-    component: () => <OperatorPage>{(heading) => <OperatorFirmsPage headingRef={heading} />}</OperatorPage>,
   });
 
   /** MUT-735 (ADR-281): usage per plan, the people near or at a cap, and the busiest routes. */
@@ -1023,7 +1021,6 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       operatorSignupsRoute,
       operatorAccountsRoute,
       operatorAccountRoute,
-      operatorFirmsRoute,
       operatorYouRoute,
       ...youRoutes.map((route) => route.noProfile),
       ...settingsRoutes.map((route) => route.noProfile),
@@ -1057,9 +1054,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         ...youRoutes.map((route) => route.inProfile),
         ...settingsRoutes.map((route) => route.inProfile),
         ...youProfilesRedirects.map((route) => route.inProfile),
-        sharingRoute,
-        employeesRoute,
-        invoicingRoute,
+        ...legacySectionRoutes,
+        ...profilePageRoutes,
         firmRoute,
         firmVatRoute,
         firmCloseRoute,

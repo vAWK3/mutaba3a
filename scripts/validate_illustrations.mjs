@@ -49,6 +49,8 @@ export const MOMENTS = [
   { name: 'activating', pair: false, tier: 'minimal', rtl: true },
   { name: 'change-scheduled', pair: false, tier: 'minimal', rtl: true },
   { name: 'pilot-ended', pair: false, tier: 'minimal' },
+  // MUT-1101 (Claude Design D1, delivered 2026-12-11): the paid moment's scene beside `plan-upgraded`; the calendar stands on the reading-start side, so it has a -rtl drawing. ANIMATION-SPEC section 13; the `pilot-ended` settle (section 14) animates the existing drawing.
+  { name: 'pilot-kept', pair: false, tier: 'grand', rtl: true },
   { name: 'link-expired', pair: false, tier: 'minimal' },
   { name: 'code-locked', pair: false, tier: 'minimal' },
   { name: 'ledger-empty', pair: false, tier: 'minimal' },
@@ -57,6 +59,8 @@ export const MOMENTS = [
   // left to right, so each ships a -rtl drawing.
   { name: 'bills-empty', pair: false, tier: 'minimal', rtl: true },
   { name: 'bill-paid', pair: false, tier: 'minimal', rtl: true },
+  // MUT-1585: the empty documents list; the sheet (`doc`) drops into the tray. Reads left to right: a -rtl drawing.
+  { name: 'documents-empty', pair: false, tier: 'minimal', rtl: true },
   // MUT-665: the statement drawer's two layout glyphs, quiet and selected (the nuqta marks the pick).
   { name: 'statement-layout-client', pair: false, tier: 'minimal', rtl: true },
   { name: 'statement-layout-client-selected', pair: false, tier: 'minimal', rtl: true },

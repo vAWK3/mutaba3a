@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MALAFAT_ROLES } from '../malafat-members.js';
 import type { MalafatSignInFacts } from '../repositories/ports.js';
 
 /**
@@ -29,7 +30,7 @@ const UserinfoSchema = z.object({
   tenant_id: z.string().min(1).max(255),
   tenant_slug: z.string().min(1).max(63),
   tenant_name: z.string().min(1).max(200),
-  role: z.enum(['PARTNER', 'OFFICE_ADMIN', 'ASSOCIATE', 'INTERN']),
+  role: z.enum(MALAFAT_ROLES),
   email: z.string().email().max(320),
   email_verified: z.literal(true),
   name: z.string().max(200).nullable().optional(),

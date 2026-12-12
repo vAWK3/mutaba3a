@@ -39,6 +39,19 @@ export function describeLedgerStoreM5Contract(name: string, makeStore: () => Pro
   });
 
   describe(`${name} LedgerStore M5 contract`, () => {
+    it('MUT-1727: keeps the interval (default 1) and the office client book, and lists by the client book', async () => {
+      const store = await makeStore();
+      const a = await org(store, 'A');
+      const { c, p, agreement: monthly } = await retainer(store, a.id);
+      expect(monthly).toMatchObject({ intervalMonths: 1, officeClientId: null });
+      const clientBook = '7d1e2f40-1c1b-4f6e-9a3b-2b8c4d5e6f70';
+      const input: CreateAgreementInput = { organizationId: a.id, projectId: p.id, customerId: c.id, type: 'RECURRING', currency: 'ILS', pricingBasis: 'VAT_EXCLUSIVE', vatTreatment: 'STANDARD_RATED', vatRateBasisPoints: 1800, amountMinor: 600000n, netMinor: 600000n, vatMinor: 108000n, grossMinor: 708000n, agreementDate: '2026-10-08', description: null, paymentTerms: 'IMMEDIATE', startMonth: '2026-12', billingDay: 10, endMonth: null, intervalMonths: 12, officeClientId: clientBook, installments: [] };
+      const { agreement: yearly } = await store.agreements.create(input, at(3));
+      expect(await store.agreements.getById(a.id, yearly.id)).toMatchObject({ intervalMonths: 12, officeClientId: clientBook });
+      const page = await store.agreements.list(a.id, { officeClientId: clientBook }, { limit: 10, cursor: null });
+      expect(page.items.map((x) => x.id)).toEqual([yearly.id]);
+    });
+
     it('appends versions with an optimistic check on the agreement, unique per (agreement, version), listed in order, organization-scoped', async () => {
       const store = await makeStore();
       const a = await org(store, 'A');

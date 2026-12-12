@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import type { Me, Schemas } from '../../../api/client';
 import { fail, locationOf, me, ok, profile, renderPortal, stubApi, type Handler } from '../../../__tests__/harness';
+import { toLocalInput } from '../../../operator/callTimes';
 import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
 
 /**
@@ -62,6 +63,9 @@ const thread = (over: Partial<Thread> = {}): Thread => ({
     { id: 'aaaaaaaa-0000-4000-8000-000000000001', authorKind: 'person', authorName: 'Sima Khoury', kind: 'message', body: 'How do I add an expense?', draftUsed: false, createdAt: '2026-12-08T08:00:00.000Z' },
     { id: 'aaaaaaaa-0000-4000-8000-000000000002', authorKind: 'staff', authorName: 'Nour', kind: 'note', body: 'Asked twice before', draftUsed: false, createdAt: '2026-12-08T08:30:00.000Z' },
   ],
+  calls: [],
+  callAllowance: { plan: 'business', allowance: 1, used: 0 },
+  callSlotSuggestions: ['2026-12-15T08:00:00.000Z', '2026-12-15T12:00:00.000Z', '2026-12-17T08:00:00.000Z'],
   ...over,
 });
 
@@ -83,6 +87,7 @@ const SETTINGS: Schemas['SupportSettings'] = {
   retentionMonths: 24,
   screenshotRetentionMonths: 12,
   hourlyCostMinor: 6000,
+  callAllowance: { starter: 0, solo: null, business: 1, firm: 4 },
   updatedAt: null,
 };
 
@@ -90,7 +95,6 @@ function portal(path: string, routes: Record<string, Handler> = {}) {
   const api = stubApi({
     'GET /v1/me': () => ok(operator()),
     'GET /v1/operator/signup-reviews': () => ok({ data: [], nextCursor: null, stepUpUntil: null }),
-    'GET /v1/operator/firm-requests': () => ok({ data: [], nextCursor: null, stepUpUntil: null }),
     'GET /v1/operator/support/threads': () => ok({ threads: QUEUE, nextCursor: null }),
     [`GET /v1/operator/support/threads/${CALM}`]: () => ok(thread()),
     'GET /v1/operator/support/saved-replies': () => ok({ replies: [SAVED_REPLY] }),
@@ -113,9 +117,21 @@ afterEach(() => {
 });
 
 describe('Operator › Messages: the queue (MUT-1385)', () => {
-  it('has a Messages tab with the count of threads due soon or late', async () => {
+  it('has a Messages tab with the count of every thread waiting for a reply, on time ones too', async () => {
     portal('/operator/support');
-    expect(await screen.findByRole('link', { name: 'Messages · 2' })).toHaveAttribute('aria-current', 'page');
+    expect(await screen.findByRole('link', { name: 'Messages · 3' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('leaves a thread waiting on the person out of the tab count, and shows no count when nothing waits', async () => {
+    const waiting = row({ id: 'dddddddd-0000-4000-8000-000000000004', status: 'waiting_on_person', dueState: null });
+    portal('/operator/support', { 'GET /v1/operator/support/threads': () => ok({ threads: [row(), waiting], nextCursor: null }) });
+    expect(await screen.findByRole('link', { name: 'Messages · 1' })).toBeInTheDocument();
+  });
+
+  it('shows the Messages tab without a count when only threads waiting on the person are left', async () => {
+    const waiting = row({ status: 'waiting_on_person', dueState: null });
+    portal('/operator/support', { 'GET /v1/operator/support/threads': () => ok({ threads: [waiting], nextCursor: null }) });
+    expect(await screen.findByRole('link', { name: 'Messages' })).toBeInTheDocument();
   });
 
   it('lists threads in the server’s reply-by order, the clock state in words beside its colour', async () => {
@@ -321,6 +337,7 @@ describe('Operator › Messages: desk settings and saved replies (MUT-1385)', ()
       retentionMonths: 24,
       screenshotRetentionMonths: 12,
       hourlyCostMinor: 7500,
+      callAllowance: { starter: 0, solo: null, business: 1, firm: 4 },
     });
     expect(await dialog.findByText('Saved')).toBeInTheDocument();
   });
@@ -392,5 +409,105 @@ describe('Operator › Messages: Draft a reply (MUT-1386)', () => {
     answer = () => fail(404, 'NOT_FOUND');
     await user.click(dialog.getByRole('button', { name: 'Draft' }));
     await waitFor(() => expect(dialog.queryByRole('button', { name: 'Draft' })).toBeNull());
+  });
+});
+
+describe('Operator › Messages: calls (MUT-1245)', () => {
+  const OFFER = `POST /v1/operator/support/threads/${CALM}/calls`;
+  const callRow = (over: Partial<Schemas['OperatorSupportCall']> = {}): Schemas['OperatorSupportCall'] => ({
+    id: '77777777-aaaa-4aaa-8aaa-777777777777',
+    messageId: null,
+    kind: 'callback',
+    status: 'offered',
+    link: null,
+    slots: ['2026-12-15T08:00:00.000Z'],
+    slotAt: null,
+    pickedAt: null,
+    phone: null,
+    quoteMinor: null,
+    quoteCurrency: null,
+    outcomeNote: null,
+    exception: false,
+    createdAt: '2026-12-08T09:00:00.000Z',
+    ...over,
+  });
+
+  it('says what the plan includes and offers the suggested Tuesday and Thursday times', async () => {
+    const { api, user } = portal(`/operator/support/${CALM}`, { [OFFER]: () => ok(thread(), 201) });
+    const dialog = within(await drawer());
+    expect(await dialog.findByText('Business · 1 a quarter · used 0')).toBeInTheDocument();
+    expect(dialog.getByLabelText('Time 1')).toHaveValue(toLocalInput('2026-12-15T08:00:00.000Z'));
+    await user.click(dialog.getByRole('button', { name: 'Offer' }));
+    await waitFor(() => expect(api.count(OFFER)).toBe(1));
+    const body = api.calls.find((c) => c.url.pathname.endsWith('/calls'))!.body as { kind: string; slots: string[]; exception: boolean };
+    expect(body.kind).toBe('callback');
+    expect(body.slots).toHaveLength(3);
+    expect(body.exception).toBe(false);
+  });
+
+  it('past the allowance the refusal shows with one tap to send the plain reply; Exception offers anyway', async () => {
+    const REPLY = 'Calls aren’t included in your plan.';
+    let refuse = true;
+    const { api, user } = portal(`/operator/support/${CALM}`, {
+      [OFFER]: () => (refuse ? fail(409, 'CALL_NOT_IN_PLAN', { plan: 'business', allowance: 1, used: 1, reply: REPLY }) : ok(thread(), 201)),
+      [`POST /v1/operator/support/threads/${CALM}/messages`]: () => ok(thread(), 201),
+    });
+    const dialog = within(await drawer());
+    await user.click(await dialog.findByRole('button', { name: 'Offer' }));
+    expect(await dialog.findByText(/Not in this plan\./)).toBeInTheDocument();
+    await user.click(dialog.getByRole('button', { name: 'Send plain reply' }));
+    await waitFor(() => expect(api.calls.find((c) => c.url.pathname.endsWith('/messages'))?.body).toEqual({ kind: 'reply', body: REPLY }));
+    refuse = false;
+    await user.click(dialog.getByRole('checkbox', { name: 'Exception' }));
+    await user.click(dialog.getByRole('button', { name: 'Offer' }));
+    await waitFor(() => expect(api.count(OFFER)).toBe(2));
+    expect((api.calls.filter((c) => c.url.pathname.endsWith('/calls')).at(-1)!.body as { exception: boolean }).exception).toBe(true);
+  });
+
+  it('an on-site quote is a note with an amount, never a booking: no times, no Exception', async () => {
+    const { api, user } = portal(`/operator/support/${CALM}`, { [OFFER]: () => ok(thread(), 201) });
+    const dialog = within(await drawer());
+    await user.selectOptions(await dialog.findByRole('combobox', { name: 'Type' }), 'onsite');
+    expect(dialog.queryByLabelText('Time 1')).toBeNull();
+    expect(dialog.queryByRole('checkbox', { name: 'Exception' })).toBeNull();
+    await user.type(dialog.getByRole('spinbutton', { name: 'Quote' }), '450');
+    await user.click(dialog.getByRole('button', { name: 'Add quote' }));
+    await waitFor(() => expect(api.count(OFFER)).toBe(1));
+    expect(api.calls.find((c) => c.url.pathname.endsWith('/calls'))!.body).toEqual({ kind: 'onsite', quoteMinor: 45000, quoteCurrency: 'ILS' });
+  });
+
+  it('records the booked time of an online call and the outcome of a call', async () => {
+    const online = callRow({ id: '88888888-aaaa-4aaa-8aaa-888888888888', kind: 'online', link: 'https://calendar.app.google/x', slots: [] });
+    const BOOKED = `POST /v1/operator/support/calls/${online.id}/booked`;
+    const OUTCOME = `POST /v1/operator/support/calls/${online.id}/outcome`;
+    const { api, user } = portal(`/operator/support/${CALM}`, {
+      [`GET /v1/operator/support/threads/${CALM}`]: () => ok(thread({ calls: [online] })),
+      [BOOKED]: () => ok(thread({ calls: [{ ...online, status: 'booked' }] })),
+      [OUTCOME]: () => ok(thread({ calls: [{ ...online, status: 'held' }] })),
+    });
+    const dialog = within(await drawer());
+    const panel = within(await dialog.findByRole('region', { name: 'Calls' }));
+    await user.type(panel.getByLabelText('Booked for'), '2026-12-16T10:30');
+    await user.click(panel.getAllByRole('button', { name: 'Save' })[0]!);
+    await waitFor(() => expect(api.count(BOOKED)).toBe(1));
+    expect(api.calls.find((c) => c.url.pathname.endsWith('/booked'))!.body).toEqual({ slotAt: new Date('2026-12-16T10:30').toISOString() });
+    await user.type(panel.getByLabelText('Note'), 'Sorted');
+    await user.click(panel.getAllByRole('button', { name: 'Save' }).at(-1)!);
+    await waitFor(() => expect(api.count(OUTCOME)).toBe(1));
+    expect(api.calls.find((c) => c.url.pathname.endsWith('/outcome'))!.body).toEqual({ outcome: 'held', note: 'Sorted' });
+  });
+
+  it('desk settings carry the plans’ calls a quarter as editable data', async () => {
+    const { api, user } = portal('/operator/support', { 'PUT /v1/operator/support/settings': (r) => ok({ ...SETTINGS, ...(r.body as object) }) });
+    await user.click(await screen.findByRole('button', { name: 'Desk settings' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Desk settings' }));
+    const solo = await dialog.findByRole('spinbutton', { name: 'Solo' });
+    expect(solo).toHaveValue(null);
+    await user.type(solo, '2');
+    const business = dialog.getByRole('spinbutton', { name: 'Business' });
+    await user.clear(business);
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.calls.some((c) => c.method === 'PUT')).toBe(true));
+    expect((api.calls.find((c) => c.method === 'PUT')!.body as { callAllowance: unknown }).callAllowance).toEqual({ starter: 0, solo: 2, business: null, firm: 4 });
   });
 });

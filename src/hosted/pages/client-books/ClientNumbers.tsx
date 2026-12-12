@@ -7,43 +7,23 @@ import { Drawer } from '../../components/Drawer';
 import { QueryView, Skeleton } from '../../components/QueryView';
 import { useClientNumbering, useSetClientNumbering } from '../../data/clientIdentityQueries';
 import { useOnline } from '../../data/useOnline';
-import { RANGE_ORDER, RANGES_KEPT_KEY, rangesAreDefault } from './clientIdentityRules';
+import { RANGE_ORDER } from './clientIdentityRules';
 
 /**
  * MUT-1412 (epic MUT-1400, MUT-1407's routes): the accountant's default client-number ranges. The first time the desk opens
  * with the defaults in force it shows one row above the table with the ranges and two choices: Edit (the ranges drawer) and
- * Keep (saves the defaults). The server does not say whether the ranges were saved, so "Keep" is also remembered in this
- * browser. No numbers are assigned until then, and never by this row.
+ * Keep (saves the defaults). MUT-1631: the server says whether the ranges were saved (`saved`), so the row shows until they
+ * are, on every device. No numbers are assigned until then, and never by this row.
  */
-const readKept = (): boolean => {
-  try {
-    return localStorage.getItem(RANGES_KEPT_KEY) === '1';
-  } catch {
-    return false;
-  }
-};
 
 export function ClientNumbersRow({ onEdit }: { onEdit: () => void }) {
   const { t } = useLanguage();
   const numbering = useClientNumbering();
   const save = useSetClientNumbering();
-  const [kept, setKept] = useState(readKept);
   const data = numbering.data;
-  if (!data || kept || !rangesAreDefault(data)) return null;
+  if (!data || data.saved) return null;
   const keep = () =>
-    save.mutate(
-      { ranges: data.ranges },
-      {
-        onSuccess: () => {
-          try {
-            localStorage.setItem(RANGES_KEPT_KEY, '1');
-          } catch {
-            /* a convenience only */
-          }
-          setKept(true);
-        },
-      },
-    );
+    save.mutate({ ranges: data.ranges });
   return (
     <div className="hp-card hp-client-numbers-row" role="region" aria-label={t('hosted.desk.identity.ranges.title')} data-testid="client-numbers-row">
       <span>{t('hosted.desk.identity.ranges.line', Object.fromEntries(RANGE_ORDER.map((key) => [key, String(data.ranges[key].start)])))}</span>
@@ -98,14 +78,7 @@ function RangesForm({ numbering, onClose }: { numbering: ClientNumbering; onClos
     save.mutate(
       { ranges: ranges as ClientNumbering['ranges'] },
       {
-        onSuccess: () => {
-          try {
-            localStorage.setItem(RANGES_KEPT_KEY, '1');
-          } catch {
-            /* a convenience only */
-          }
-          onClose();
-        },
+        onSuccess: onClose,
         onError: () => setProblem(t('hosted.desk.identity.ranges.invalid')),
       },
     );

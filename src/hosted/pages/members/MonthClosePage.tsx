@@ -11,7 +11,7 @@ import { QueryView } from '../../components/QueryView';
 import { SectionTabs } from '../../components/SectionTabs';
 import { useToast } from '../../components/Toast';
 import { useCloseMonth, useMonthClose, useReopenMonth } from '../../data/closeQueries';
-import { maySeeFirmPage } from '../../data/roleAccess';
+import { maySeeTeamPage } from '../../data/roleAccess';
 import { formatMonth } from '../../format/ledger';
 import { useWriteGate } from '../../session/me';
 import { useIsLocalMode } from '../../session/mode';
@@ -26,7 +26,7 @@ import { useFirmTabs } from './firmTabs';
  */
 export function MonthClosePage({ profile }: { profile: HostedProfile }) {
   const local = useIsLocalMode();
-  if (local || !maySeeFirmPage(profile)) return <Navigate to={destinationPath(profile.id, 'home')} replace />;
+  if (local || !maySeeTeamPage(profile)) return <Navigate to={destinationPath(profile.id, 'home')} replace />;
   return <MonthCloseBody profile={profile} />;
 }
 

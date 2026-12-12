@@ -1,3 +1,4 @@
+import { officeWriterField, officeWritersOf } from '../office-writes/writers.js';
 import { auditCheque, chequeFromBody, chequeOf, serializeCheque, type ChequeBody } from '../cheques/service.js';
 import { requestUsage } from '../usage/request.js';
 import { removeThumbnail } from '../receipts/thumbnails/keys.js';
@@ -27,7 +28,7 @@ import { ownsProfile, profileTypeOf } from '../personal-profile.js';
 import { idempotent } from '../idempotency.js';
 import { formatMoney, type Currency } from '../money.js';
 import { ifMatch } from '../if-match.js';
-import type { ExpenseFilter, ExpenseRecord, JsonObject, LedgerStore, Organization } from '../repositories/ports.js';
+import type { AuditEventInput, ExpenseFilter, ExpenseRecord, JsonObject, LedgerStore, Organization } from '../repositories/ports.js';
 import { accountSummaries, resolveAccountOnChange, resolvePaymentAccount } from '../payment-accounts/compose.js';
 import {
   AttachmentDownloadSchema,
@@ -176,6 +177,8 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
         ...(q.linked === 'none' ? { unlinked: true } : {}),
         // MUT-307: the To approve queue (PENDING), or one state; absent = every state.
         ...(q.approval ? { approval: q.approval } : {}),
+        // MUT-1652 (D1): the document-first list, only expenses with a receipt or bill on them.
+        ...(q.receipt === 'with' ? { withReceipt: true } : {}),
       };
       // MUT-267: a group's members (or its left-out expenses inside its window); 404 for a group this profile does not have.
       if (q.groupMembership && !q.groupId) throw validationError('GROUP_ID_REQUIRED', '`groupMembership` needs `groupId`', { field: 'groupMembership' });
@@ -187,7 +190,11 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       const cursor = await ledgerPageStart(q, decodeExpenseCursor, (id) => store.expenses.getById(organization.id, id), 'No such expense');
       const page = await store.expenses.list(organization.id, filter, { limit: q.limit, cursor });
       const context = await contextWithAccounts(organization);
-      return c.json({ items: page.items.map((e) => serializeExpense(e, context)), nextCursor: page.nextCursor ? encodeExpenseCursor(page.nextCursor) : null }, 200);
+      // MUT-1664: the receipt each row shows, one query for the page.
+      const ids = page.items.map((e) => e.id);
+      // MUT-1725: "Added by ‹office›" on the rows an accountant's office wrote (one read for the page).
+      const [firstReceipts, writers] = await Promise.all([store.expenseReceipts.firstReadyByExpenseIds(organization.id, ids), officeWritersOf(store, organization.id, 'expense', ids)]);
+      return c.json({ items: page.items.map((e) => ({ ...serializeExpense(e, context), ...officeWriterField(writers, e.id), firstReceipt: firstReceipts.get(e.id) ?? null })), nextCursor: page.nextCursor ? encodeExpenseCursor(page.nextCursor) : null }, 200);
     },
   );
 
@@ -234,7 +241,8 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       const receipts = await store.expenseReceipts.listByExpense(organization.id, expense.id);
       // MUT-1443: a cheque-paid expense carries its cheque.
       const cheque = expense.paidWith === 'CHEQUE' ? chequeOf(await store.cheques.forExpenses(organization.id, [expense.id]), expense.id) : null;
-      return c.json({ ...serializeExpense(expense, await contextWithAccounts(organization)), cheque, receipts: receipts.map(serializeExpenseReceipt) }, 200);
+      const writers = await officeWritersOf(store, organization.id, 'expense', [expense.id]);
+      return c.json({ ...serializeExpense(expense, await contextWithAccounts(organization)), ...officeWriterField(writers, expense.id), cheque, receipts: receipts.map(serializeExpenseReceipt) }, 200);
     },
   );
 
@@ -327,12 +335,15 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
         patch.currency !== undefined && patch.currency !== existing.currency
           ? { currency: { from: existing.currency, to: patch.currency }, amount: { from: money(existing.amountMinor, existing.currency), to: money(patch.amountMinor!, patch.currency) } }
           : {};
-      const result = await withCategoryForeignKey(() => store.expenses.update(organization.id, existing.id, c.get('expectedVersion'), patch, now));
+      // MUT-881 (ADR-096): the row that keeps a currency move's old amount commits with the edit, or neither does.
+      const auditFor = (record: ExpenseRecord): AuditEventInput[] => [
+        { organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'expense.updated', entityType: 'expense', entityId: record.id, metadata: { fields: Object.keys(body), version: record.version, ...currencyMove, ...(patch.approval ? { resubmitted: true } : {}) }, requestId: c.get('requestId') },
+      ];
+      const result = await withCategoryForeignKey(() => store.expenses.update(organization.id, existing.id, c.get('expectedVersion'), patch, now, undefined, { auditFor }));
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such expense');
       if (result.kind === 'stale') throw versionMismatch(result.record.version);
       const learning = learnedFromPatch(existing, result.record, body);
       if (body.vendor !== undefined || body.categoryId !== undefined || learning.currency || learning.vat) await touchExpenseVendor(store, result.record, now, learning);
-      await audit(c, 'expense.updated', 'expense', result.record.id, { fields: Object.keys(body), version: result.record.version, ...currencyMove, ...(patch.approval ? { resubmitted: true } : {}) });
       return c.json({ ...serializeExpense(result.record, await contextWithAccounts(organization)), ...(await attachExpenseCheque(c, organization, result.record, chequeBody)) }, 200);
     },
   );

@@ -39,10 +39,12 @@ export const PLACEHOLDER_SCENE: SceneArtName = 'empty-state';
  * `drop-in`: the empty states' one-shot (minimal tier, under a second): the nuqta drops onto the art.
  * `plan-upgraded` (MUT-734) and `gift-month` (MUT-733): the 2026-11-27 moments, each built in CSS from its spec in
  * `docs/design/motion/2026-11-27/<moment>/`; they play once on mount and reduced motion shows the still (the art).
+ * `pilot-kept` (MUT-1699, ANIMATION-SPEC 13) and `pilot-ended-settle` (MUT-1697, ANIMATION-SPEC 14): the pilot-end moments, in CSS from
+ * `docs/design/motion/2026-12-11-pilot-end/`; `pilot-kept` is playful (sparkles) unless the page adds `hp-scene--restrained`.
  * `bill-paid` (MUT-309): the paper rises, the stamp lands and the check draws, done by 600 ms; reduced motion fades the
  * still in. A page tunes the drop-in with `--scene-drop-distance`, `--scene-drop-duration` and `--scene-drop-ease`.
  */
-export type SceneMotion = 'drop-in' | 'plan-upgraded' | 'gift-month' | 'bill-paid' | 'support-sent' | 'none';
+export type SceneMotion = 'drop-in' | 'plan-upgraded' | 'gift-month' | 'bill-paid' | 'support-sent' | 'pilot-kept' | 'pilot-ended-settle' | 'none';
 
 function isDrawn(name: string): name is SceneArtName {
   return Object.hasOwn(SCENE_ART, name);

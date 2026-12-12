@@ -45,16 +45,18 @@ afterEach(() => {
 });
 
 describe('From your accountant', () => {
-  it('shows a row in the profile chip’s sheet with the unread count, and opens the list newest first with an unread dot', async () => {
-    const { user, router } = portal(`/p/${ORG_A}?profiles=1`, { read: new Set(), muted: false });
+  it('shows a row in Settings after Notifications with the unread count, and opens the list newest first with an unread dot (MUT-1658)', async () => {
+    const { user, router } = portal(`/p/${ORG_A}/settings`, { read: new Set(), muted: false });
     const row = await screen.findByRole('link', { name: /From your accountant/ });
     expect(row).toHaveTextContent('Unread · 1');
+    const rows = [...document.querySelectorAll('.hp-settings-list a.hp-you-row')].map((node) => node.textContent ?? '');
+    expect(rows.findIndex((text) => text.includes('From your accountant'))).toBe(rows.findIndex((text) => text.includes('Notifications')) + 1);
     await user.click(row);
     await waitFor(() => expect(locationOf(router)).toBe('/messages'));
-    const rows = await screen.findAllByTestId('client-message-row');
-    expect(rows).toHaveLength(2);
-    expect(within(rows[0]).getByTestId('unread-dot')).toBeInTheDocument();
-    expect(within(rows[1]).queryByTestId('unread-dot')).toBeNull();
+    const messages = await screen.findAllByTestId('client-message-row');
+    expect(messages).toHaveLength(2);
+    expect(within(messages[0]).getByTestId('unread-dot')).toBeInTheDocument();
+    expect(within(messages[1]).queryByTestId('unread-dot')).toBeNull();
   });
 
   it('opens a message from its email link, shows it as text with its line break, marks it read once, and counts the email open', async () => {
@@ -85,11 +87,11 @@ describe('From your accountant', () => {
   it('mutes one accountant from You > Notifications and says so to the server', async () => {
     const state = { read: new Set<string>(), muted: false };
     const { user } = portal(`/p/${ORG_A}/you/notifications`, state, { 'GET /v1/mail-prefs': () => ok({ accountantNotices: { on: true }, periodNotices: { on: true }, dailyCheckin: { on: true } }) });
-    const toggle = await screen.findByRole('switch', { name: 'Sami Khoury · Email and WhatsApp' });
+    const toggle = await screen.findByRole('switch', { name: 'Sami Khoury · Notifications and email' });
     expect(toggle).toHaveAttribute('aria-checked', 'true');
     await user.click(toggle);
     await waitFor(() => expect(state.muted).toBe(true));
-    await waitFor(() => expect(screen.getByRole('switch', { name: 'Sami Khoury · Email and WhatsApp' })).toHaveAttribute('aria-checked', 'false'));
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Sami Khoury · Notifications and email' })).toHaveAttribute('aria-checked', 'false'));
     expect(trackPortal).toHaveBeenCalledWith('client_acct_msg_muted', { source: 'settings' });
   });
 });

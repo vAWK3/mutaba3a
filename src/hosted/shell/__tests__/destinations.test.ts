@@ -39,7 +39,7 @@ describe('destinationOf', () => {
   });
 
   it('keeps Reports, the You page, Currency exchange (✦ menu) and Firm (profile chip) as deliberate exceptions', () => {
-    expect([...NO_DESTINATION].sort()).toEqual(['conversions', 'firm', 'reports', 'settings', 'you']);
+    expect([...NO_DESTINATION].sort()).toEqual(['conversions', 'firm', 'profiles', 'reports', 'settings', 'you']);
   });
 
   it('lists Home · Income · Expenses · Customers in the pill order (MUT-1430)', () => {

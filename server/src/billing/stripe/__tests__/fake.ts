@@ -203,8 +203,10 @@ export class FakeCheckoutGateway implements CheckoutGateway {
     return this.addresses.get(customer) ?? null;
   }
 
-  /** MUT-565: the Accountant plan's monthly prices (the placeholder ₪99 / $25), on its own product. */
+  /** MUT-565: the Accountant plan's monthly prices (the placeholder ₪99 / $25), on its own product. MUT-1724: and the ₪0 / $0 pilot ones it sells now. */
   withAccountantPrices(): this {
+    this.prices.set('accountant_pilot_monthly_ils', { id: 'price_accountant_pilot_monthly_ils', currency: 'ILS', unitAmount: 0, interval: 'month', productId: FAKE_ACCOUNTANT_PRODUCT });
+    this.prices.set('accountant_pilot_monthly_usd', { id: 'price_accountant_pilot_monthly_usd', currency: 'USD', unitAmount: 0, interval: 'month', productId: FAKE_ACCOUNTANT_PRODUCT });
     this.prices.set('accountant_list_monthly_ils', { id: 'price_accountant_list_monthly_ils', currency: 'ILS', unitAmount: 9900, interval: 'month', productId: FAKE_ACCOUNTANT_PRODUCT });
     this.prices.set('accountant_list_monthly_usd', { id: 'price_accountant_list_monthly_usd', currency: 'USD', unitAmount: 2500, interval: 'month', productId: FAKE_ACCOUNTANT_PRODUCT });
     return this;

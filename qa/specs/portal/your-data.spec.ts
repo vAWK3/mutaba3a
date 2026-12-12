@@ -49,7 +49,8 @@ async function serveExport(page: Page) {
 }
 
 async function openYourData(page: Page) {
-  await openYou(page, 'account');
+  // MUT-1577: Your data sits in Privacy & data
+  await openYou(page, 'privacy');
   await youRow(page, 'Your data').click();
   const dialog = page.getByRole('dialog', { name: 'Your data' });
   await expect(dialog).toBeVisible();

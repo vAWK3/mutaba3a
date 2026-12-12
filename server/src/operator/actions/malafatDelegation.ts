@@ -8,7 +8,7 @@ import { auditActorIdOf, type ActionContext } from '../actor.js';
  * transaction, so switching it on again revives nothing; each person reconnects from Malafat.
  */
 export function malafatDelegationActions({ store }: { store: LedgerStore }) {
-  async function set(organizationId: string, enabled: boolean, ctx: ActionContext) {
+  async function set(organizationId: string, enabled: boolean, ctx: ActionContext, returnHosts?: readonly string[]) {
     const integration = await store.integrations.findByOrganizationAndProvider(organizationId, 'MALAFAT');
     if (!integration || integration.status !== 'CONNECTED') {
       if (!(await store.organizations.getById(organizationId))) throw new ApiError('NOT_FOUND', 'No such organization');
@@ -34,13 +34,33 @@ export function malafatDelegationActions({ store }: { store: LedgerStore }) {
       ],
     });
     if (!result) throw new ApiError('NOT_FOUND', 'No such organization');
+    // MUT-726 (ADR-513 d5): the origins a Tax Authority connect from Malafat may return to (https only).
+    let hosts = result.integration.returnHosts;
+    if (returnHosts) {
+      hosts = [...new Set(returnHosts.map(httpsOriginOf))];
+      const audit = [{ organizationId, actorType: 'ADMIN' as const, actorId, action: 'organization.malafat_return_hosts_set', entityType: 'organization', entityId: organizationId, metadata: { hosts }, requestId: ctx.requestId }];
+      await store.integrations.setReturnHosts({ id: integration.id, hosts, at: ctx.at, audit });
+    }
     return {
       organizationId,
       tenantId: result.integration.externalTenantId,
       delegationEnabledAt: result.integration.delegationEnabledAt?.toISOString() ?? null,
       grantsRevoked: result.grantsRevoked,
+      returnHosts: hosts,
     };
   }
 
   return { set };
+}
+
+/** An https origin, or 422: a return address names a host, never a path. */
+function httpsOriginOf(value: string): string {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new ApiError('VALIDATION_FAILED', 'A return host is an https origin', { field: 'returnHosts' });
+  }
+  if (url.protocol !== 'https:') throw new ApiError('VALIDATION_FAILED', 'A return host is an https origin', { field: 'returnHosts' });
+  return url.origin;
 }

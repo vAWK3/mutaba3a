@@ -727,31 +727,25 @@ describe('review fixes (MUT-314)', () => {
   });
 });
 
-describe('MUT-565: the Accountant plan at stream time', () => {
-  it('a ticket for a client past the readable 3 dies when the plan lapses; the 3 oldest still stream; the mint is 402', async () => {
+describe('MUT-565 / MUT-1724: the Accountant plan at stream time', () => {
+  it('no client-books cap: a lapsed plan leaves every client mintable and every ticket streaming', async () => {
     const h = downloadHarness({ accountantPlan: { on: true, freeClients: 3, maxClients: 100 } });
     const acc = await person(h, { displayName: 'Hadi Accountant' });
     const grant = await h.app.request('/admin/v1/billing/grants', json({ userId: acc.userId, tier: 'ACCOUNTANT', reason: 'pilot' }, ADMIN));
     expect(grant.status).toBe(201);
     const clients: string[] = [];
-    for (const n of ['One', 'Two', 'Three', 'Four']) {
+    for (let i = 0; i < 4; i++) {
       later(h, 60_000);
       const { p, profileId } = await owner(h);
       await shared(h, p, profileId, acc);
       clients.push(profileId);
-      expect(n).toBeTruthy();
     }
     const fourth = await mintOk(h, acc, clients[3]!);
-    const first = await mintOk(h, acc, clients[0]!);
     expect((await h.app.request(`/admin/v1/billing/grants/${(await read(grant)).id}`, { method: 'DELETE', headers: ADMIN })).status).toBe(200);
-    expect((await streamRequest(h, { ticket: fourth.ticket })).status).toBe(404);
-    expect((await streamRequest(h, { ticket: first.ticket })).status).toBe(200);
-    const mint = await mintRequest(h, acc, clients[3]!);
-    expect(mint.status).toBe(402);
-    expect((await errorOf(mint)).code).toBe('ACCOUNTANT_PLAN_REQUIRED');
+    expect((await streamRequest(h, { ticket: fourth.ticket })).status).toBe(200);
+    await mintOk(h, acc, clients[3]!);
   });
 });
-
 
 describe('MUT-578: a refused form post returns to the page', () => {
   const RETURN_TO = '/client-books/p_1';

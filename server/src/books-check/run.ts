@@ -5,12 +5,14 @@ import type { BooksCheckRunRecord, LedgerStore, Organization } from '../reposito
 import { countsOf, runBooksCheck } from './engine.js';
 import { loadSnapshot } from './snapshot.js';
 import { ENGINE_VERSION, type RunTrigger } from './types.js';
+import { DEFAULT_BOOKS_CHECK_WINDOW, filterByWindow } from './window.js';
 
 /** A RUNNING run older than this died with its process: the next start marks it FAILED and runs again. */
 export const RUN_STALE_AFTER_MS = 5 * 60_000;
 
 export interface BooksCheckRunDeps {
-  store: Pick<LedgerStore, 'booksCheck'>;
+  /** MUT-1364: `organizations` finds the person's other profiles for R8 (siblings.ts). */
+  store: Pick<LedgerStore, 'booksCheck' | 'expenses' | 'organizations'>;
   /** MUT-1409: the tax identity states, when CLIENT_IDENTITY is on (R9 reads them); null = the rule is skipped. */
   taxIdentities?: Pick<LedgerStore['taxIdentities'], 'statesOf'> | null;
   /** MUT-1422 (BOOKS_CHECK_PAID_WITH_SINCE): R10 looks at expenses entered on or after this day; absent or null = R10 is off. */
@@ -50,7 +52,8 @@ export async function executeRun(deps: BooksCheckRunDeps, organization: Organiza
   try {
     const { snapshot, fxSkipped } = await loadSnapshot(deps.store, organization, started, deps.fx, deps.taxIdentities ?? null, (deps.paidWithSince as IsoDate | null | undefined) ?? null);
     const { findings, suppressed } = runBooksCheck(snapshot);
-    const counts = countsOf(findings, fxSkipped);
+    // MUT-1654 (D11): the run keeps every finding of the widest window; its counts (Home, the reminder) are the default window's.
+    const counts = countsOf(filterByWindow(findings, snapshot.today, DEFAULT_BOOKS_CHECK_WINDOW), fxSkipped);
     const finished = await deps.store.booksCheck.finishRun(run.id, findings, counts, deps.now());
     deps.logger.info(
       { code: 'books_check_run', runId: run.id, organizationId: organization.id, trigger: run.trigger, byRule: counts.byRule, exact: counts.exact, suggested: counts.suggested, fxSkipped, suppressed, durationMs: deps.now().getTime() - started.getTime() },

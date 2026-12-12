@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import type { BillingEntitlement } from '../../api/client';
-import { ORG_A, ORG_B, emptyProfileRoutes, locationOf, me, ok, profile, renderPortal, stubApi } from '../../__tests__/harness';
+import { reportsRow, ORG_A, ORG_B, emptyProfileRoutes, locationOf, me, ok, profile, renderPortal, stubApi } from '../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import type { Me } from '../../session/me';
 
@@ -39,7 +39,7 @@ const island = () => screen.findByRole('link', { name: /^Settings/ });
 const hrefOf = (link: HTMLElement) => link.getAttribute('href');
 
 describe('the floating shell (MUT-426)', () => {
-  it('has no sidebar and no header bar, and puts Reports, the pill and the island in reading order', async () => {
+  it('has no sidebar and no header bar, and puts More, the pill and the island in reading order', async () => {
     const { container } = portal(`/p/${ORG_A}`);
     const pill = await screen.findByRole('navigation', { name: 'Sections' });
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
@@ -50,9 +50,9 @@ describe('the floating shell (MUT-426)', () => {
     expect(screen.getByRole('navigation', { name: 'MTB3A' })).toBe(container.querySelector('.hp-chrome'));
 
     const chrome = container.querySelector('.hp-chrome') as HTMLElement;
-    // MUT-1389: the profile chip (a button) sits between Reports and the pill; the island is the person's
+    // MUT-1389: the profile chip (a button) sits between the More corner (Reports is its first row, MUT-1661) and the pill; the island is the person's
     const order = [...chrome.querySelectorAll('a, button')].map((el) => el.getAttribute('aria-label') ?? el.textContent);
-    expect(order).toEqual(['Reports', 'Special features', 'Profile: Haddad & Partners', 'Home', 'Income', 'Expenses', 'Customers', 'Settings']);
+    expect(order).toEqual(['Special features', 'Profile: Haddad & Partners', 'Home', 'Income', 'Expenses', 'Customers', 'Settings']);
     expect(within(pill).getAllByRole('link')).toHaveLength(4);
   });
 
@@ -66,21 +66,21 @@ describe('the floating shell (MUT-426)', () => {
     expect(lit).toEqual(['Income']);
   });
 
-  it('opens the Glance from the corner icon with the page it left, lit there and on no tab (MUT-448)', async () => {
+  it('opens the Glance from the More menu Reports row with the page it left, lit there and on no tab (MUT-448)', async () => {
     const { user, router } = portal(`/p/${ORG_A}/owed`);
-    await user.click(await screen.findByRole('link', { name: 'Reports' }));
+    await user.click(await reportsRow(user));
     expect(locationOf(router)).toBe(`/reports?back=${encodeURIComponent(`/p/${ORG_A}/owed`)}`);
-    expect(screen.getByRole('link', { name: 'Reports' })).toHaveAttribute('aria-current', 'page');
+    expect(await reportsRow(user)).toHaveAttribute('aria-current', 'page');
     const pill = screen.getByRole('navigation', { name: 'Sections' });
     expect(within(pill).getAllByRole('link').filter((link) => link.hasAttribute('aria-current'))).toEqual([]);
     // Its second press returns to that page (the You island's rule, MUT-426 D7)
-    await user.click(screen.getByRole('link', { name: 'Reports' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Reports' }));
     expect(locationOf(router)).toBe(`/p/${ORG_A}/owed`);
   });
 
-  it('keeps the Reports icon lit on a profile’s own Reports, the Glance’s drill-down', async () => {
-    portal(`/p/${ORG_A}/reports`);
-    expect(await screen.findByRole('link', { name: 'Reports' })).toHaveAttribute('aria-current', 'page');
+  it('keeps the Reports row lit on a profile’s own Reports, the Glance’s drill-down', async () => {
+    const { user } = portal(`/p/${ORG_A}/reports`);
+    expect(await reportsRow(user)).toHaveAttribute('aria-current', 'page');
   });
 
   it('keeps the profile the Glance was opened from in the shell, unless it is locked (MUT-448 D8)', async () => {
@@ -176,7 +176,7 @@ describe('the floating shell (MUT-426)', () => {
     portal(`/p/${ORG_A}`, body);
     expect(await island()).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Sections' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Reports' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Special features' })).not.toBeInTheDocument();
   });
 
   describe('with no profile', () => {
@@ -188,7 +188,7 @@ describe('the floating shell (MUT-426)', () => {
       expect(link.querySelector('.hp-island-name')).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /^Profile:/ })).not.toBeInTheDocument();
       expect(screen.queryByRole('navigation', { name: 'Sections' })).not.toBeInTheDocument();
-      expect(screen.queryByRole('link', { name: 'Reports' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Special features' })).not.toBeInTheDocument();
     });
 
     it('is lit on the profile-less You page and leaves it for home', async () => {

@@ -35,9 +35,9 @@ const DESTINATION_OF_SEGMENT: Record<string, Destination> = {
 
 /**
  * Pages that deliberately light no destination: Reports opens from its own icon (eng review R2, MUT-426), the You
- * page from the You island (MUT-425), Currency exchange from the ✦ Special menu and Firm from the profile chip's sheet (MUT-1430). A route that is neither here nor mapped above fails the route-walking test.
+ * page from the You island (MUT-425), Currency exchange from the ✦ Special menu, Firm and a profile’s settings (MUT-1657) from the profile chip’s sheet (MUT-1430). A route that is neither here nor mapped above fails the route-walking test.
  */
-export const NO_DESTINATION: ReadonlySet<string> = new Set(['reports', 'you', 'settings', 'conversions', 'firm']);
+export const NO_DESTINATION: ReadonlySet<string> = new Set(['reports', 'you', 'settings', 'conversions', 'firm', 'profiles']);
 
 const PROFILE_SEGMENT = 'p';
 

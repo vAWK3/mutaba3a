@@ -113,7 +113,7 @@ export function payrollRoutes(options: PayrollRouteOptions): OpenAPIHono<AppEnv>
   async function requestOf(c: Context<AppEnv>, door: PayrollDoor, profileId: string): Promise<PayrollRequest> {
     const { user, session, via } = c.get('identity');
     const now = c.get('now')();
-    const actor: PayrollActor = door === 'owner' ? await ownerDoor(store, user.id, profileId) : await clientDoor(store, baseStore, planConfig, user.id, profileId, now);
+    const actor: PayrollActor = door === 'owner' ? await ownerDoor(store, user.id, profileId) : await clientDoor(store, baseStore, planConfig, user.id, profileId, now, c.get('accountantOffice'));
     return { actor, now, requestId: c.get('requestId'), principal: { kind: 'session', sessionKind: session?.kind ?? null, delegated: via != null }, planCheckout: c.get('planCheckout') ?? false };
   }
 
@@ -477,7 +477,7 @@ export function payrollRoutes(options: PayrollRouteOptions): OpenAPIHono<AppEnv>
       const now = c.get('now')();
       const month = c.req.valid('query').month ?? defaultDeskMonth(now);
       const plan = planConfig.on ? resolveAccountantPlan(user.id, await store.billing.factsFor({ ownerUserIds: [user.id], organizationIds: [] }), now) : null;
-      const books = await clientBooksOf(store, user.id, plan ? clientCapOf(plan, planConfig) : null);
+      const books = await clientBooksOf(store, user.id, plan ? clientCapOf(plan, planConfig) : null, undefined, undefined, false, c.get('accountantOffice'));
       const profileIds = books.rows.filter((r) => r.status === 'active' && !r.needsPlan).map((r) => r.profileId);
       const { start, end } = monthRange(month);
       const status = await store.payroll.monthStatusOf(profileIds, month, start, end);

@@ -3,12 +3,19 @@ import { keyAuth, requireScope, type AppEnv } from '../auth/middleware.js';
 import { canConnectToMalafat } from '../personal-profile.js';
 import { MALAFAT_OPTIONAL_SCOPES, MALAFAT_REQUIRED_SCOPES, missingScopes } from '../auth/scopes.js';
 import { ApiError } from '../errors.js';
+import { publicStepUpJwk, STEP_UP_KEY_OVERLAP_MS } from '../auth/malafat-step-up.js';
+import { brandPackFrom } from '../issuing/malafat-brand-push.js';
+import { SILENT_ISSUING_EVENTS, type IssuingEvents } from '../issuing/issuing-events.js';
 import { idempotent } from '../idempotency.js';
 import { UniqueViolation } from '../repositories/memory.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import {
   SyncMembersRequestSchema,
   SyncMembersResponseSchema,
+  StepUpKeyRequestSchema,
+  BrandPackRequestSchema,
+  BrandPackResponseSchema,
+  StepUpKeyResponseSchema,
   ApiKeySummarySchema,
   BindIntegrationRequestSchema,
   BindIntegrationResponseSchema,
@@ -29,7 +36,7 @@ const errorResponses = {
  * (plan §10.1 validate credential, §10.4 disconnect, §11 "Integration:
  * validate credential, inspect scopes").
  */
-export function integrationRoutes(store: LedgerStore, version: string): OpenAPIHono<AppEnv> {
+export function integrationRoutes(store: LedgerStore, version: string, events: Pick<IssuingEvents, 'brandSynced'> = SILENT_ISSUING_EVENTS): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
 
   app.openapi(
@@ -97,6 +104,7 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
         tenantId: integration.externalTenantId,
         members,
         at: c.get('now')(),
+        roleAudit: { actorType: 'API_KEY', actorId: apiKey.id, requestId: c.get('requestId') },
         audit: [
           {
             organizationId: organization.id,
@@ -138,7 +146,7 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
         200: { description: 'Already bound to this tenant', content: { 'application/json': { schema: BindIntegrationResponseSchema } } },
         201: { description: 'Bound', content: { 'application/json': { schema: BindIntegrationResponseSchema } } },
         409: {
-          description: 'Bound to a different tenant, the tenant is bound to another organization, or this is a profile a person owns (CONFLICT, details.reason PERSONAL_PROFILE or OWNED_PROFILE) or not a firm (CONFLICT, details.reason NOT_A_FIRM, MUT-721)',
+          description: 'Bound to a different tenant, the tenant is bound to another organization, or this is a profile a person owns (CONFLICT, details.reason PERSONAL_PROFILE or OWNED_PROFILE) or a Personal profile (CONFLICT, details.reason PERSONAL_PROFILE; MUT-963: any Business profile may bind, no firm flag)',
           content: { 'application/json': { schema: ErrorEnvelopeSchema } },
         },
         422: { description: 'Validation or idempotency-key failure', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
@@ -160,10 +168,10 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
         return c.json({ integration: serializeIntegration(existing), created: false }, 200);
       }
 
-      // MUT-721 (ADR-367 d6): only a Firm binds to Malafat, never a plain business profile. A binding that already existed
-      // (a reconnect) is left alone, so a firm connected before this rule is never locked out.
+      // MUT-721 (ADR-367 d6), MUT-963 (ADR-512): Malafat binds to a Business profile, never to a Personal one. A binding
+      // that already existed (a reconnect) is left alone.
       if (!existing && !canConnectToMalafat(organization)) {
-        throw new ApiError('CONFLICT', 'Only a firm profile can be connected to Malafat', { reason: 'NOT_A_FIRM' });
+        throw new ApiError('CONFLICT', 'A Personal profile cannot be connected to Malafat', { reason: 'PERSONAL_PROFILE' });
       }
 
       const takenBy = await store.integrations.findByProviderAndTenant(body.provider, body.externalTenantId);
@@ -200,6 +208,80 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
       });
 
       return c.json({ integration: serializeIntegration(integration), created: !existing }, 201);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'put',
+      path: '/v1/integration/step-up-key',
+      tags: ['Integration'],
+      summary: 'Register the key Malafat signs its two-step assertions with (MUT-1738)',
+      description:
+        'ADR-513 d3. Every delegated call that changes issuing carries `X-Malafat-Step-Up`: a compact JWS (ES256) signed with this key, header `{alg: ES256, kid}`, claims `{iss: <OAuth client id>, aud: "mtb3a-issuing", sub: <the token\'s MTB3A user id>, tid: <Malafat tenant id>, amr: ["otp"|"webauthn"], auth_time, iat, exp, jti}`; `exp - iat` at most 300 s, `auth_time` within 12 hours, each `jti` used once (a retry needs a new assertion). A miss is 403 TWO_FACTOR_SETUP_REQUIRED `details.reason: TWO_STEP_REQUIRED`. ' +
+        'Registering a new `kid` keeps the previous key valid for 24 hours (rotation). The same kid with the same key again changes nothing; with another key it is 409. Audited. Since 1.390.0-mut1738.',
+      security: [{ apiKey: [] }],
+      middleware: [requireScope('integration:write')] as const,
+      request: { body: { required: true, content: { 'application/json': { schema: StepUpKeyRequestSchema } } } },
+      responses: {
+        200: { description: 'Registered', content: { 'application/json': { schema: StepUpKeyResponseSchema } } },
+        404: { description: 'This organization is not connected to Malafat', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+        409: { description: 'CONFLICT reason KID_TAKEN: this kid names another key', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+        422: { description: 'VALIDATION_FAILED reason STEP_UP_KEY_INVALID: not a public EC P-256 key', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+        ...errorResponses,
+      },
+    }),
+    async (c) => {
+      const { organization, apiKey } = keyAuth(c);
+      const now = c.get('now')();
+      const parsed = publicStepUpJwk(c.req.valid('json').jwk);
+      if (!parsed) throw new ApiError('VALIDATION_FAILED', 'Send a public EC P-256 key with a kid', { field: 'jwk', reason: 'STEP_UP_KEY_INVALID' });
+      const integration = await store.integrations.findByOrganizationAndProvider(organization.id, 'MALAFAT');
+      if (!integration || integration.status !== 'CONNECTED') throw new ApiError('NOT_FOUND', 'This organization is not connected to Malafat');
+      const retiresAt = new Date(now.getTime() + STEP_UP_KEY_OVERLAP_MS);
+      const audit = [{ organizationId: organization.id, actorType: 'API_KEY' as const, actorId: apiKey.id, action: 'integration.step_up_key_registered', entityType: 'integration', entityId: integration.id, metadata: { kid: parsed.kid }, requestId: c.get('requestId') }];
+      const before = await store.stepUp.usableKeys(integration.id, now);
+      const result = await store.stepUp.putKey({ integrationId: integration.id, kid: parsed.kid, jwk: parsed.jwk, at: now, retiresAt, audit });
+      if (result.kind === 'kid_taken') throw new ApiError('CONFLICT', 'This kid already names another key; register the new key under a new kid', { field: 'jwk.kid', reason: 'KID_TAKEN' });
+      const replaced = result.kind === 'created' && before.some((k) => k.retiredAt === null);
+      return c.json({ kid: parsed.kid, created: result.kind === 'created', previousValidUntil: replaced ? retiresAt.toISOString() : null }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'put',
+      path: '/v1/integration/brand-pack',
+      tags: ['Integration'],
+      summary: 'Push the firm’s brand pack from Malafat (MUT-1740)',
+      description:
+        'ADR-513 d5. On connect and after every brand write. Needs the optional key scope `firm:write` (403 without). MTB3A keeps the copy and prints it on the next document; issued documents keep theirs. A push not newer than the kept `version` changes nothing (200 `applied: false`). Images over 256 KB or not PNG/JPEG are 422 naming the field. The name on a document is the registered name set in Malafat’s invoicing section, when filled, else `locales[lang].firmName`, else `firmName`; the address likewise. Audited. Since 1.392.0-mut1740.',
+      security: [{ apiKey: [] }],
+      middleware: [requireScope('firm:write')] as const,
+      request: { body: { required: true, content: { 'application/json': { schema: BrandPackRequestSchema } } } },
+      responses: {
+        200: { description: 'Kept', content: { 'application/json': { schema: BrandPackResponseSchema } } },
+        404: { description: 'This organization is not connected to Malafat', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+        422: { description: 'VALIDATION_FAILED (an image too large or not PNG/JPEG, with its field)', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+        ...errorResponses,
+      },
+    }),
+    async (c) => {
+      const { organization, apiKey } = keyAuth(c);
+      const now = c.get('now')();
+      const integration = await store.integrations.findByOrganizationAndProvider(organization.id, 'MALAFAT');
+      if (!integration || integration.status !== 'CONNECTED') throw new ApiError('NOT_FOUND', 'This organization is not connected to Malafat');
+      const { pack, images } = brandPackFrom(organization.id, c.req.valid('json'));
+      const version = pack.version.toISOString();
+      const result = await store.brandPacks.apply({
+        pack,
+        images,
+        at: now,
+        audit: (fields) => [{ organizationId: organization.id, actorType: 'API_KEY', actorId: apiKey.id, action: 'issuer.brand_synced_from_malafat', entityType: 'issuer_details', entityId: organization.id, metadata: { fields, version }, requestId: c.get('requestId') }],
+      });
+      if (!result.applied) return c.json({ applied: false, fields: [] }, 200);
+      if (result.fields.length) events.brandSynced({ field_count: result.fields.length, images_changed: result.fields.some((f) => f === 'logo' || f === 'signature' || f === 'stamp') });
+      return c.json({ applied: true, fields: result.fields }, 200);
     },
   );
 

@@ -6,7 +6,6 @@ tier: secondary
 paths:
   - src/hosted/shell/ProfileDrawers.tsx
   - src/hosted/shell/ProfileSheet.tsx
-  - src/hosted/components/ProfilesManageDrawer.tsx
   - src/hosted/components/ProfileEditForm.tsx
   - src/hosted/components/ProfileTypeCards.tsx
   - src/hosted/components/ProfileBanner.tsx
@@ -28,7 +27,6 @@ paths:
   - src/hosted/data/useTransferDraft.ts
   - src/lib/banking/legacyBankText.ts
   - server/src/payment-accounts/transfer.ts
-  - src/hosted/components/BusinessDetailsEntryRow.tsx
   - src/hosted/components/TaxIdentityForm.tsx
   - src/hosted/data/taxIdentityQueries.ts
   - src/hosted/data/taxIdentityRules.ts
@@ -42,21 +40,20 @@ features:
       - Reload, rename and change the currency again, and save
     expect:
       - The list shows the used count, Open now, each kind, and the Malafat firm locked
-      - The pane shows Name, Currency and the time zone, and Save waits for a change
+      - The profile's page opens on Details (no chip) with Name, Currency and the time zone, and Save waits for a change
       - The stale save (If-Match 1) shows "This profile was changed elsewhere…" with Reload; Reload shows the name it has now
-      - The save sends If-Match 2 with only name and currency; "Profile saved", and the list and the island show the new name
+      - The save sends If-Match 2 with only name and currency; "Profile saved", the page keeps the new name and currency, and Back shows the new name on the chip
   - id: type-change
-    title: Change a profile's type; the cards say what each seeds, the confirm counts the expenses that lose a category, and the note leads to Expenses
+    title: Change a profile's type; the cards say what each seeds, and the confirm counts the expenses that lose a category
     tier: secondary
     steps:
       - Open a Business profile in Manage profiles and choose Personal
       - Save, go Back, then Save and Switch to Personal
-      - Open Expenses from the note
     expect:
       - Both cards show what they seed
       - Save asks the server for the preview first and focuses "Switch to Personal?" with "3 expenses will become uncategorized."; nothing is saved yet
       - Back returns focus to Save; the switch sends PATCH {type PERSONAL} once
-      - The list notes "Now Personal. 3 expenses are uncategorized." and Open Expenses goes to that profile's Expenses with the drawer closed
+      - After the switch the page says "Profile saved" and shows Personal checked
   - id: create
     title: New profile asks for a name and a type, lets the zone be changed, says so at the cap, and opens the new profile
     tier: secondary
@@ -83,33 +80,16 @@ features:
     expect:
       - New profile is aria-disabled with "You've used 6 of 6 profiles" and opens nothing
       - The Malafat firm's row is not a button and reads "Managed in Malafat. Change it there."; New profile is aria-disabled there too
-      - The link shows the profile list, not an edit pane
-  - id: firm-request
-    title: The owner of a Business profile asks for firm features from its edit pane; it then reads Requested, and a Personal profile never offers it (MUT-300)
-    tier: secondary
-    paths:
-      - src/hosted/components/FirmRequestSection.tsx
-    steps:
-      - Open Manage profiles and choose a Personal profile you own
-      - Go back and choose a Business profile you own
-      - Request firm features
-      - Reopen the portal and the same profile
-    expect:
-      - The Personal profile's pane has no firm request
-      - The Business profile's pane offers "Use this profile for a firm" with Request firm features
-      - POST /v1/profiles/{id}/firm-request goes once with an Idempotency-Key, and the pane reads "Requested on …" with no button
-      - After the reload it still reads Requested
+      - The link opens the firm's page on Details as facts ("Connected to Malafat"), with no form
   - id: co-owner-write
     title: A co-owner sees the shared profile named for their partner, owns it fully, and its Owners section lists both; the Personal type stays locked (MUT-373)
     tier: secondary
     paths:
       - src/hosted/components/ProfileOwnersSection.tsx
       - src/hosted/data/profileRules.ts
-      - src/hosted/data/partnerMail.ts
-      - src/hosted/data/firmRequestLine.ts
     steps:
       - Open the profile chip's sheet on a profile Basel created and shared with you
-      - Open Manage profiles and the shared profile
+      - Open Manage profiles and the shared profile, then its Owners
       - Add a received income on the shared profile
     expect:
       - the profile chip's sheet marks it Co-owned, and Manage profiles reads "Business · Shared with Basel Sader"
@@ -124,7 +104,7 @@ features:
       - src/hosted/components/ProfileOwnersSection.tsx
       - src/hosted/components/profileApiErrors.ts
     steps:
-      - Open your shared profile in Manage profiles
+      - Open your shared profile's Owners
       - Choose Remove on Lina's row, then Remove Lina Saleh in the confirm
     expect:
       - The creator's Owners section offers Remove and never Leave
@@ -132,17 +112,16 @@ features:
       - DELETE /v1/profiles/{id}/owners/{lina} goes once with an Idempotency-Key
       - The toast reads "Lina Saleh removed from Sader & Haddad" and her row is gone
   - id: co-owner-leave
-    title: A co-owner leaves the open shared profile, lands on their personal profile with a toast, and the drawer closes (MUT-373)
+    title: A co-owner leaves the open shared profile, lands on their personal profile with a toast, and the profile page closes (MUT-373)
     tier: secondary
     paths:
       - src/hosted/components/ProfileOwnersSection.tsx
-      - src/hosted/components/ProfilesManageDrawer.tsx
     steps:
-      - On the shared profile, open it in Manage profiles
+      - On the shared profile, open its Owners
       - Choose Leave, then Leave Sader & Haddad in the confirm
     expect:
       - The confirm reads "You'll lose access to Sader & Haddad. What you recorded stays." and Save is gone while it is open
-      - The personal profile opens with the toast "You left Sader & Haddad", the drawer is closed, and the profile chip's sheet no longer lists the shared profile
+      - The personal profile opens with the toast "You left Sader & Haddad", the profile page is gone, and the profile chip's sheet no longer lists the shared profile
   - id: co-owner-removed
     title: Someone removed while working on the shared profile lands on their personal profile with a banner naming it (MUT-373)
     tier: secondary
@@ -165,7 +144,7 @@ features:
       - On the shared profile, add Owed income for a new client with Add client
       - Record a payment on an open entry
       - Record an expense
-      - Rename the shared profile in Manage profiles
+      - Rename the shared profile on its page, then go Back
     expect:
       - The client, the income, the payment and the expense are each sent for the shared profile
       - The rename sends PATCH {name} only, says Profile saved, and the island shows the new name
@@ -180,7 +159,7 @@ features:
       - src/hosted/api/client.ts
       - src/hosted/analytics/portalAnalytics.ts
     steps:
-      - Open your shared profile in Manage profiles
+      - Open your shared profile's Owners
       - Choose Invite a partner, type reem@studio.ps and Send invitation
       - Choose Cancel invitation on the row, then Keep
     expect:
@@ -197,7 +176,7 @@ features:
       - src/hosted/components/ProfileOwnersSection.tsx
       - src/hosted/data/ownerInvites.ts
     steps:
-      - As the main owner of a Solo profile, open it in Manage profiles
+      - As the main owner of a Solo profile, open its Owners
       - As the main owner of a Business profile, open it and invite reem@studio.ps, then omar@studio.ps
     expect:
       - The Solo profile reads "Only you own this profile." and "1 of 1 owners", with no Invite a partner
@@ -278,7 +257,7 @@ features:
       - src/hosted/data/ownerInvites.ts
     steps:
       - As the main owner, choose Hand over, then Hand over to Lina Saleh in the confirm
-      - As the co-owner asked, open the shared profile in Manage profiles and choose Take over
+      - As the co-owner asked, open the shared profile's Owners and choose Take over
     expect:
       - The confirm reads "Lina Saleh becomes the main owner. Billing moves to Lina Saleh."
       - POST /v1/profiles/{id}/handover goes with {toUserId}; the row reads "Handover to Lina Saleh · Waiting · ends {date}" with Cancel request, and Hand over is gone
@@ -293,7 +272,7 @@ features:
       - src/hosted/components/billForm/BillFields.tsx
       - src/hosted/data/billRules.ts
     steps:
-      - Open a business profile's edit pane and set Bills due after (days) to 45
+      - Open a business profile's Details and set Bills due after (days) to 45
       - Save
       - Open Add bill on a profile that reads bills
     expect:
@@ -370,7 +349,7 @@ features:
     steps:
       - Open the profile chip's sheet and choose Business details
       - Change Line of business from Services to Liberal profession and press Save
-      - Close Business details and open it again
+      - Go back and open Business details again
     expect:
       - Line of business reads Services before anything is changed, and Save is disabled
       - PUT sends only { activity: LIBERAL_PROFESSION } with If-Match
@@ -384,7 +363,7 @@ features:
       - src/hosted/data/taxIdentityQueries.ts
     steps:
       - Open Business details after the accountant changed the withholding file
-      - Close it and open it again
+      - Go back and open it again
     expect:
       - The label shows beside the withholding file and nowhere else, with no stamp or approve
       - POST …/tax-identity/seen goes once, and the label is gone the next time

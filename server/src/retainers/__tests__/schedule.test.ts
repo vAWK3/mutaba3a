@@ -34,3 +34,24 @@ describe('retainer schedule', () => {
     expect(chargeMonths({ ...spec, finalMonth: 'WAIVE' }, '2027-03-01')).toEqual(['2026-10']);
   });
 });
+
+describe('MUT-1727: charged every 1, 2 or 12 months', () => {
+  it('every two months steps across the year boundary', () => {
+    expect(chargeMonths({ startMonth: '2025-11', billingDay: 1, intervalMonths: 2 }, '2026-05-01')).toEqual(['2025-11', '2026-01', '2026-03', '2026-05']);
+  });
+
+  it('yearly charges once a year, the next one only once its billing day comes', () => {
+    expect(chargeMonths({ startMonth: '2025-12', billingDay: 10, intervalMonths: 12 }, '2026-12-09')).toEqual(['2025-12']);
+    expect(chargeMonths({ startMonth: '2025-12', billingDay: 10, intervalMonths: 12 }, '2026-12-10')).toEqual(['2025-12', '2026-12']);
+  });
+
+  it('a cancellation stops later periods; absent interval is monthly', () => {
+    expect(chargeMonths({ startMonth: '2026-01', billingDay: 1, intervalMonths: 2, cancelEffectiveMonth: '2026-03', finalMonth: 'FULL' }, '2026-12-01')).toEqual(['2026-01', '2026-03']);
+    expect(chargeMonths({ startMonth: '2026-01', billingDay: 1 }, '2026-03-01')).toEqual(['2026-01', '2026-02', '2026-03']);
+  });
+
+  it('only 1, 2 and 12 are valid intervals', () => {
+    expect(validateRetainerSpec({ startMonth: '2026-01', billingDay: 1, intervalMonths: 3 })).toEqual({ reason: 'INTERVAL_INVALID' });
+    expect(validateRetainerSpec({ startMonth: '2026-01', billingDay: 1, intervalMonths: 12 })).toBeNull();
+  });
+});

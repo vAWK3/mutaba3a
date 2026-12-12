@@ -1,0 +1,21 @@
+app: portal
+area: coverage-ending
+title: A shared profile whose creator's plan is ending (MUT-846)
+tier: secondary
+# MUT-846 (ADR-512): the creator's coverage of a shared profile ends (closing, cancelling, lapsing): the co-owner's Home
+# shows one butter line with the day, status only when wrong. The mail half is the server's (coverage-ending.test.ts).
+paths:
+  - src/hosted/components/CoverageEndingLine.tsx
+  - src/hosted/components/LandingNotices.tsx
+features:
+  - id: line
+    title: A co-owner sees the day the creator's plan ends on the shared profile's Home, and nothing while it is covered
+    tier: secondary
+    tickets: [MUT-846]
+    steps:
+      - As a co-owner of a shared business profile whose creator cancelled, open Home
+      - Open the same profile while the creator's plan continues
+    expect:
+      - One butter line names the end date and that the creator cancelled
+      - No line shows while the plan continues
+      - Arabic reads right to left at 375 px with no horizontal overflow

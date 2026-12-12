@@ -1,5 +1,5 @@
-import type { HostedProfile, Me, ProfileType, UpdateProfileRequest } from '../api/client';
-import type { HostedCurrency } from '../format/currencies';
+import type { HostedProfile, Me, UpdateProfileRequest } from '../api/client';
+import type { EditProfileValues } from '../components/profileFormSchema';
 import { parseTermDays, termDaysOf } from './billRules';
 import { personStandingOf } from './trialPrompt';
 
@@ -66,20 +66,6 @@ export function profileEditability(profile: HostedProfile): ProfileEditability {
   return { editable: true, typeLocked: profile.isPersonalDefault };
 }
 
-export type FirmRequestState = 'hidden' | 'offer' | 'requested';
-
-/**
- * MUT-300: what the edit pane shows about firm features. Only the owner of a
- * Business profile (not the built-in one) may ask; once firm features are on
- * there is nothing to ask for. A server older than 1.41.0-mut300 sends no
- * `firm` and has no route to take the request, so nothing shows.
- */
-export function firmRequestState(profile: HostedProfile): FirmRequestState {
-  if (profile.firm !== false) return 'hidden';
-  if (!ownsItsRecords(profile) || profile.isPersonalDefault || profile.type !== 'BUSINESS') return 'hidden';
-  return profile.firmRequestedAt ? 'requested' : 'offer';
-}
-
 /**
  * The line under a profile's name, in the switcher and the Manage list alike
  * (plan §2.2, design review Issue 4). An owned profile takes income since
@@ -105,13 +91,8 @@ export function profileMarkOf(profile: HostedProfile): ProfileMark {
   return 'yours';
 }
 
-export interface ProfileEditValues {
-  name: string;
-  defaultCurrency: HostedCurrency;
-  type: ProfileType;
-  /** MUT-1420: "Bills due after N days" as typed; a business profile's form only. */
-  billTermDays?: string;
-}
+/** MUT-899: the edit form's values; the schema's inferred type is the one definition. */
+export type ProfileEditValues = EditProfileValues;
 
 /** The PATCH body: only what changed. Never a type for the built-in Personal profile. */
 export function changedFields(profile: HostedProfile, values: ProfileEditValues): UpdateProfileRequest {

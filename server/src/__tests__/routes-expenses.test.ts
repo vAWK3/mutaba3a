@@ -111,8 +111,8 @@ describe('MUT-42 carries MUT-39’s expense criteria', () => {
     const ops = Object.entries(doc.paths)
       .filter(([path]) => /^\/v1\/(expenses|expense-categories|vendors|summaries\/expenses)/.test(path))
       .flatMap(([path, item]) => ['get', 'post', 'patch', 'delete'].filter((m) => item[m]).map((m) => [m.toUpperCase(), path] as const));
-    // MUT-339 added GET /v1/expenses/streak, MUT-254 GET /v1/vendors, MUT-589 the move's preview and the move, MUT-307 the decision; MUT-1448 Needs receipt and its No receipt mark, mounted whatever BANK_STATEMENTS says; MUT-1468 make-bill; MUT-1472 a vendor's last payment.
-    expect(ops).toHaveLength(22);
+    // MUT-339 added GET /v1/expenses/streak, MUT-254 GET /v1/vendors, MUT-589 the move's preview and the move, MUT-307 the decision; MUT-1448 Needs receipt and its No receipt mark, mounted whatever BANK_STATEMENTS says; MUT-1468 make-bill; MUT-1472 a vendor's last payment. MUT-1651 the Without receipt read and Needs receipt's month waive and unwaive, and the rest of the document-first pages (26 operations).
+    expect(ops).toHaveLength(26);
     // MUT-717: the reads Malafat's key makes on a connected firm are covered in income-routes.test.ts; this is every other operation.
     const keyReads = new Set(['GET /v1/expenses', 'GET /v1/expenses/{expenseId}', 'GET /v1/expenses/{expenseId}/receipts/{receiptId}/download', 'GET /v1/summaries/expenses']);
     for (const [method, path] of ops.filter(([m, p]) => !keyReads.has(`${m} ${p}`))) {
@@ -601,7 +601,7 @@ describe('MUT-557: the Israeli allocation number (ADR-246)', () => {
   /** Profile A with firm features, the profiles whose forms record VAT and the number; B stays without. */
   const firmSetup = async () => {
     const s = await setup();
-    await s.h.store.organizations.setFirm(s.a.org.id, { enabled: true, ownerUserIds: [s.p.userId] }, s.h.clock.now, { actorId: null, requestId: null });
+    await s.h.store.organizations.setTeam(s.a.org.id, { enabled: true, ownerUserIds: [s.p.userId] }, s.h.clock.now, { actorId: null, requestId: null });
     return s;
   };
 
@@ -619,9 +619,10 @@ describe('MUT-557: the Israeli allocation number (ADR-246)', () => {
     expect((await read(res)).error.details).toMatchObject({ reason: 'ALLOCATION_NUMBER_INVALID', field: 'allocationNumber' });
   });
 
-  it('a Business profile without firm features is never flagged (its forms record no VAT)', async () => {
-    const { b, create } = await firmSetup();
-    expect((await read(await create({ amount: '9000.00', vat: STD18 }, b.org.id))).allocationNumberMissing).toBe(false);
+  it('is flagged on any Business profile, team or not, and never on a personal one (MUT-960: books-grade fields follow the type)', async () => {
+    const { b, p, create } = await firmSetup();
+    expect((await read(await create({ amount: '9000.00', vat: STD18 }, b.org.id))).allocationNumberMissing).toBe(true);
+    expect((await read(await create({ amount: '9000.00' }, p.personalProfileId))).allocationNumberMissing).toBe(false);
   });
 
   it('flags a firm\'s ILS expense with VAT at or above ₪5,000 net and no number; adding one clears the flag', async () => {
@@ -654,7 +655,7 @@ describe('MUT-557: the Israeli allocation number (ADR-246)', () => {
 
   it('never on a Personal profile', async () => {
     const { p, create } = await firmSetup();
-    expect((await read(await create({ amount: '9000.00', vat: STD18 }, p.personalProfileId))).allocationNumberMissing).toBe(false);
+    expect((await read(await create({ amount: '9000.00' }, p.personalProfileId))).allocationNumberMissing).toBe(false);
   });
 
   it('the list, the expense and the entries feed carry the flag', async () => {

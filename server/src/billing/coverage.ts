@@ -146,7 +146,9 @@ async function factsOf(store: Pick<LedgerStore, 'billing'>, profiles: readonly P
 }
 
 function resolve({ organization, malafatConnected }: ProfileForBilling, facts: BillingFactsRecord, now: Date, options: ResolveOptions = { starter: false }): Entitlement {
-  return resolveEntitlement({ organizationId: organization.id, ownerUserId: profileOwnerOf(organization), malafatConnected }, facts, now, options);
+  // MUT-1724: a Business profile is one with an owner that isn't a personal profile (the Accountant plan reaches only those).
+  const business = organization.ownerUserId !== null && organization.personalOwnerUserId === null;
+  return resolveEntitlement({ organizationId: organization.id, ownerUserId: profileOwnerOf(organization), malafatConnected, business }, facts, now, options);
 }
 
 /** The wire shape on `/v1/me` (BillingEntitlementSchema): ISO timestamps. MUT-1102: the pilot grace goes out as OPERATOR. */

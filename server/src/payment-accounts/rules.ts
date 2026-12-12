@@ -44,6 +44,21 @@ export function checkedLabel(label: string | null | undefined): string | null {
   return trimmed;
 }
 
+export const ISSUER_MAX = 40;
+
+/**
+ * MUT-1639 (ADR-499): who issued a card (e.g. "Isracard", "Visa Cal"), CARD accounts only. Trimmed; empty is none; never
+ * an account number (5+ digits in a row is refused, never echoed).
+ */
+export function checkedIssuer(kind: PaymentAccountKind, issuer: string | null | undefined): string | null {
+  const trimmed = issuer?.trim() ?? '';
+  if (trimmed === '') return null;
+  if (kind !== 'CARD') throw refused('ISSUER_ONLY_FOR_CARD', 'issuer belongs to a card', 'issuer');
+  if (looksLikeAccountNumber(trimmed)) throw refused('LOOKS_LIKE_ACCOUNT_NUMBER', 'An issuer cannot hold an account number', 'issuer');
+  if (trimmed.length > ISSUER_MAX) throw refused('ISSUER_TOO_LONG', `issuer is at most ${ISSUER_MAX} characters`, 'issuer');
+  return trimmed;
+}
+
 /** The Israeli bank code (1 to 3 digits, e.g. 10 Leumi, 12 Hapoalim), BANK accounts only. */
 export function checkedBankCode(kind: PaymentAccountKind, bankCode: string | null | undefined): string | null {
   const trimmed = bankCode?.trim() ?? '';

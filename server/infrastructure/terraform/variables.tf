@@ -765,6 +765,12 @@ variable "cheques" {
   default     = false
 }
 
+variable "document_look_v2" {
+  description = "MUT-1614 (epic MUT-1611): sets DOCUMENT_LOOK_V2=true: issued-document PDFs print in the second look (direction B, colour band: the document's accent, the signature area with signature and stamp images, the footer band). Read at render time, so every copy, already-issued documents included, re-prints in the look that is on. false (default) = the first look (black or blue ink). Turn on after QA of MUT-1614/1615/1616."
+  type        = bool
+  default     = false
+}
+
 variable "projects_v2" {
   description = "MUT-1456 (epic MUT-1404, ADR-475): sets PROJECTS_V2=true: `projects_v2` in /v1/me features (the portal and the phone show projects instead of expense groups) and /v1/expense-groups* answers 410 GONE_USE_PROJECTS. false (default) = groups answer as before. Keep off until the projects_v2 data migration (branch feature/mut-1456-projects-full) is released, then the portal and the phone."
   type        = bool
@@ -803,6 +809,30 @@ variable "vat_period_reminders" {
 
 variable "accountant_messages" {
   description = "MUT-980/981 (epic MUT-977): sets ACCOUNTANT_MESSAGES=true: accountants write message templates, preview them, and send or schedule them to client books (app, push, email); clients read and mute them; adds the every-minute dispatch job (POST /jobs/v1/accountant-messages/dispatch). false (default) = every route and the job answer 404. Needs the MUT-980 and MUT-981 migrations applied first. Basel signs off the starter copy (MUT-979) and the cadence and caps (MUT-977) before this is turned on."
+  type        = bool
+  default     = false
+}
+
+variable "accountant_threads" {
+  description = "MUT-1711 (MUT-1427 S1, epic MUT-1403, ADR-508): sets ACCOUNTANT_THREADS=true: accountant-client conversations on the support thread model (two-way, per profile), each accountant send also lands in the client's conversation, and the client's old message routes answer from the conversations. Needs accountant_messages on and the MUT-1711 migrations applied. false (default) = every thread route answers 404 and accountant messages work exactly as before. Turn on only with MUT-1712 (portal) and MUT-1713 (phone), on Basel's command."
+  type        = bool
+  default     = false
+}
+
+variable "accountant_office" {
+  description = "MUT-1547 (epic MUT-1368, ADR-512): sets ACCOUNTANT_OFFICE=true: an accountant's client records (numbers, notes, identity-seen stamps) and numbering ranges are read and matched by their office (their Business profile) instead of their login. Needs the MUT-1547 migration applied. false (default) = read by the accountant exactly as before; both keys are written either way, so it can be turned on and off. Turn on only on Basel's command."
+  type        = bool
+  default     = false
+}
+
+variable "accountant_write" {
+  description = "MUT-1725 (epic MUT-1368, ADR-512 d5): sets ACCOUNTANT_WRITE=true: an office with a writing grant (accountant_grants.canWrite, on by default) records and amends a client's expenses, receipts, income, payments, owed, customers, vendors and categories through the profile routes; issuing, sharing, members, billing, settings and tax identity stay refused. Needs the MUT-1725 migration applied. false (default) = an accountant only reads, exactly as before. Turn on only on Basel's command, with the one notice to client owners (docs/operations/before-release.md)."
+  type        = bool
+  default     = false
+}
+
+variable "client_fees" {
+  description = "MUT-1727 (epic MUT-1368, ADR-512): sets CLIENT_FEES=true: an accountant office sets each client's fee (monthly, every two months or yearly) and one-off charges, posted as owed income on the office's books, never a document. Needs accountant_office and the MUT-1727 migration applied. false (default) = every client-fee route answers 404. Turn on only on Basel's command."
   type        = bool
   default     = false
 }
@@ -903,14 +933,14 @@ variable "solo_trial_offer_since" {
   default     = ""
 }
 
-variable "needs_receipt_since" {
-  description = "MUT-1448 (ADR-480): Needs receipt lists direct expenses (not a statement's, not a bill payment's) entered at or after this RFC 3339 instant (NEEDS_RECEIPT_SINCE). Set once at the release that ships MUT-1448. Empty (default) = no direct expense is listed."
-  type        = string
-  default     = ""
-}
-
 variable "invoicing_for_all" {
   description = "MUT-736 (ADR-282): sets INVOICING_FOR_ALL=true, so every business profile issues invoices with no operator grant and /v1/me names `invoicing` for everyone (shipped phone builds open issuing with no update). false (default) = the operator's per-person `invoicing` grant decides (the kill switch). Starter's Tax Authority rule does not depend on it."
+  type        = bool
+  default     = false
+}
+
+variable "malafat_firm_issuing" {
+  description = "MUT-725 (ADR-513, epic MUT-713): sets MALAFAT_FIRM_ISSUING=true, so Partners and Bookkeepers of a firm Malafat syncs issue invoices, receipts and credit notes (portal, phone and, from MUT-1738, Malafat). false (default) = every issuing route answers 404 on a Malafat firm, as before. Turn on only after MUT-727 (portal) and MUT-728 (phone) ship."
   type        = bool
   default     = false
 }

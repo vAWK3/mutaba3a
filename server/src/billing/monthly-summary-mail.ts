@@ -75,6 +75,8 @@ export interface MonthlySummaryRunOptions {
   dryRun: boolean;
   /** MUT-736: the server's INVOICING_FOR_ALL, so the books split reads as the portal's Reports do. Absent = off. */
   invoicingForAll?: boolean;
+  /** MUT-725: the server's MALAFAT_FIRM_ISSUING. Absent = off. */
+  malafatFirmIssuing?: boolean;
   sendBudget?: number;
   elapsedMs?: () => number;
   budgetMs?: number;
@@ -183,7 +185,7 @@ async function blocksFor(options: MonthlySummaryRunOptions, candidate: MonthlySu
   const posting: PostingDoor | null = options.dryRun ? null : { store, actor: { actorType: 'SYSTEM', actorId: null, requestId: null } };
   const blocks: ProfileBlock[] = [];
   for (const { organization } of profiles) {
-    const figures = await readProfileFigures(store, organization, month, now, posting, options.invoicingForAll ?? false);
+    const figures = await readProfileFigures(store, organization, month, now, posting, options.invoicingForAll ?? false, options.malafatFirmIssuing ?? false);
     if (!monthEndedFor(figures.today, month)) return { skip: 'month-not-over' };
     const block = profileBlockOf({ id: organization.id, name: organization.name }, figures);
     if (block) blocks.push(block);

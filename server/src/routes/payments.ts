@@ -41,6 +41,7 @@ import {
   LinkPaymentClientRequestSchema,
   UpdatePaymentRequestSchema,
 } from '../schemas.js';
+import { officeWriterField, officeWritersOf } from '../office-writes/writers.js';
 import { outstandingMinor, receivableStatus, serializeAllocation, serializePayment, type CapturedBy } from '../serializers.js';
 import { PAYMENT_REDATED } from './audit.js';
 import { conflictResponse, encodeNextCursor, errorResponses, IdempotencyHeaderSchema, notFoundResponse, toPageRequest, validationResponse, versionMismatch } from './shared.js';
@@ -351,7 +352,9 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       );
       const people = await capturersOf(page.items);
       const items = [];
-      for (const p of page.items) items.push(await paymentView(organization.id, p, today, people));
+      // MUT-1777: "Added by ‹office›" on the payments an accountant's office recorded or amended.
+      const writers = await officeWritersOf(store, organization.id, 'payment', page.items.map((p) => p.id));
+      for (const p of page.items) items.push({ ...(await paymentView(organization.id, p, today, people)), ...officeWriterField(writers, p.id) });
       return c.json({ items, nextCursor: encodeNextCursor(page.nextCursor) }, 200);
     },
   );
@@ -370,7 +373,9 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     async (c) => {
       const { organization } = c.get('auth');
       const today = todayFor(organization, c.get('now')());
-      return c.json(await viewOf(organization.id, await mustGetPayment(organization.id, c.req.valid('param').paymentId), today), 200);
+      const payment = await mustGetPayment(organization.id, c.req.valid('param').paymentId);
+      const writers = await officeWritersOf(store, organization.id, 'payment', [payment.id]);
+      return c.json({ ...(await viewOf(organization.id, payment, today)), ...officeWriterField(writers, payment.id) }, 200);
     },
   );
 
@@ -564,13 +569,17 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         const targets = await store.receivables.getByIds(organization.id, allocations.map((a) => a.receivableId));
         if (targets.some((r) => r.origin !== 'ADJUSTMENT')) throw new ApiError('NOT_FOUND', 'No such payment');
       }
-      const result = await store.payments.reverse(organization.id, payment.id, c.req.valid('json').reason, now).catch((err: unknown) => {
+      const reason = c.req.valid('json').reason;
+      // MUT-456: the audit row is written in the reversal's own transaction, with the allocations it actually undid.
+      const auditFor = ({ allocationsUndone }: { allocationsUndone: number }) => [
+        { organizationId: actor.organizationId, actorType: actor.actorType, actorId: actor.actorId, action: 'payment.reversed', entityType: 'payment', entityId: payment.id, metadata: { number: payment.number, reason, allocationsUndone, amount: formatMoney({ minor: payment.amountMinor, currency: payment.currency as Currency }) }, requestId: actor.requestId },
+      ];
+      const result = await store.payments.reverse(organization.id, payment.id, reason, now, { auditFor }).catch((err: unknown) => {
         if (err instanceof LockConflict) throw new ApiError('CONFLICT', 'A receivable was being changed at the same moment; nothing was reversed, send the request again', { reason: 'VERSION_MISMATCH' });
         if (err instanceof StateConflict && err.reason === 'PAYMENT_HAS_REFUND') throw paymentHasRefund();
         throw err;
       });
       if (!result) throw new ApiError('NOT_FOUND', 'No such payment');
-      if (result.changed) await audit(actor, 'payment.reversed', 'payment', payment.id, { number: payment.number, reason: c.req.valid('json').reason, allocationsUndone: allocations.length, amount: formatMoney({ minor: payment.amountMinor, currency: payment.currency as Currency }) });
       return c.json(await viewOf(organization.id, result.payment, today), 200);
     },
   );

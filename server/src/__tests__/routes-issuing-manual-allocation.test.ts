@@ -10,7 +10,7 @@ import { ADMIN, accountantHarness, businessOf, idem, json, person, read, type Ac
  * it was requested for is only a preview: the numbering never has a gap, and a number requested for another invoice
  * number is never printed.
  */
-const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '777777715', dealerType: 'COMPANY', city: 'Nazareth' };
+const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '777777715', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' };
 const box = new TokenBox('route-test-secret-with-at-least-32-characters');
 
 async function profile(h: AccountantHarness) {
@@ -42,10 +42,24 @@ describe('manual allocation number (MUT-711)', () => {
     const h = accountantHarness();
     const w = await profile(h);
     const preview = await read(await h.app.request('/v1/issued-documents/preview', json(invoice(w.business, '6000.00'), w.on)));
-    expect(preview.allocation).toEqual({ mode: 'MANUAL', nextNumber: 1, documentDate: '2026-11-05', net: '6000.00', customerTaxId: '516123452', requestUrl: DEFAULT_MANUAL_ALLOCATION_URL, automaticOn: null });
+    expect(preview.allocation).toEqual({ mode: 'MANUAL', nextNumber: 1, documentDate: '2026-11-05', net: '6000.00', customerTaxId: '516123452', requestUrl: DEFAULT_MANUAL_ALLOCATION_URL, automaticOn: null, automaticAvailable: false });
     // Under the threshold, or to a private person: no panel.
     expect((await read(await h.app.request('/v1/issued-documents/preview', json(invoice(w.business, '4999.99'), w.on)))).allocation).toBeNull();
     expect((await read(await h.app.request('/v1/issued-documents/preview', json(invoice(w.privatePerson, '9000.00'), w.on)))).allocation).toBeNull();
+  });
+
+  it('MUT-1642: the boundary is ₪5,000 before VAT: ₪4,999.99 has no allocation step, ₪5,000.00 asks for the number', async () => {
+    const h = accountantHarness();
+    const w = await profile(h);
+    expect((await read(await h.app.request('/v1/issued-documents/preview', json(invoice(w.business, '4999.99'), w.on)))).allocation).toBeNull();
+    const at = await read(await h.app.request('/v1/issued-documents/preview', json(invoice(w.business, '5000.00'), w.on)));
+    expect(at.allocation).toMatchObject({ mode: 'MANUAL', net: '5000.00', automaticAvailable: false });
+    // Under it the invoice issues with no number; at it the issue waits for one.
+    expect((await issue(h, w.on, invoice(w.business, '4999.99'))).status).toBe(201);
+    const refused = await issue(h, w.on, invoice(w.business, '5000.00'));
+    expect(refused.status).toBe(409);
+    expect((await read(refused)).error.details).toMatchObject({ reason: 'ALLOCATION_NUMBER_REQUIRED' });
+    expect((await issue(h, w.on, invoice(w.business, '5000.00', { manualAllocation: { number: '123456789', forNumber: 2 } }))).status).toBe(201);
   });
 
   it('the preview is AUTOMATIC once the profile is connected, MANUAL while it is not; the link is configurable', async () => {
@@ -53,7 +67,7 @@ describe('manual allocation number (MUT-711)', () => {
     const h = accountantHarness({ taxAuthority: { client, box, stateSecret: 'state-secret-for-tests', accountingSoftwareNumber: 987654321 }, manualAllocationUrl: 'https://example.test/allocation' });
     const w = await profile(h);
     const before = await read(await h.app.request('/v1/issued-documents/preview', json(invoice(w.business, '6000.00'), w.on)));
-    expect(before.allocation).toMatchObject({ mode: 'MANUAL', requestUrl: 'https://example.test/allocation' });
+    expect(before.allocation).toMatchObject({ mode: 'MANUAL', requestUrl: 'https://example.test/allocation', automaticAvailable: true });
     const started = await read(await h.app.request('/v1/issuing/tax-authority/connect', { method: 'POST', headers: w.on }));
     const state = new URL(started.authorizeUrl).searchParams.get('state')!;
     await h.app.request(`/v1/issuing/tax-authority/callback?code=good-code&state=${encodeURIComponent(state)}`);

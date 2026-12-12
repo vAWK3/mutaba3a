@@ -1,17 +1,20 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { ApiError } from '../errors.js';
 import { assertIsoDate, assertNotAbsurdDate, assertNotTooOld } from '../agreements/compose.js';
 import { todayIn } from '../dates.js';
 import { parseExpenseAmount } from '../expenses/compose.js';
 import { displayCategoryNames } from '../expenses/presets.js';
 import { MATCH_DATE_WINDOW_DAYS, dateWindow, rankMatches, type MatchCandidate, type MatchProbe } from '../expenses/similarity.js';
+import { suggestHistoryStart, suggestProfileForVendor, vendorKeyOf } from '../expenses/profile-suggestion.js';
+import { writableExpenseProfiles } from '../expenses/writable-profiles.js';
 import { decodeInboxCursor, encodeInboxCursor } from '../inbox/cursor.js';
 import { SUPPORTED_CURRENCIES, formatMoney, type Currency } from '../money.js';
 import { decodeCursor, encodeCursor } from '../pagination.js';
 import { profileOwnerOf, profileTypeOf } from '../personal-profile.js';
 import type { ExpenseCursor, ExpenseRecord, Organization } from '../repositories/ports.js';
 import { serializeInboxEntry } from '../serializers.js';
-import { TOOL_PAGE_DEFAULT, agentProfile, agentProfiles, hasScope, inboxReadable, pageOf, pagingInput, readableProfiles, runTool, type McpContext } from './context.js';
+import { assertAgentMayWrite, TOOL_PAGE_DEFAULT, agentProfile, agentProfiles, hasScope, inboxReadable, pageOf, pagingInput, readableProfiles, runTool, type McpContext } from './context.js';
 
 /**
  * MUT-435: the read tools — where an expense could go (profiles), how to file it (categories, clients, vendors), what
@@ -59,6 +62,20 @@ export const LOOK_ALIKE_ITEM = z.object({
   canAttachReceipt: z.boolean(),
 });
 export type LookAlike = z.infer<typeof LOOK_ALIKE_ITEM>;
+const SUGGEST_LINES_MAX = 50;
+/** The vendor history that counts: the person's own filings in the last 24 months. */
+const SUGGEST_OUTPUT = {
+  lines: z.array(
+    z.object({
+      index: z.number(),
+      suggestedProfileId: z.string().nullable(),
+      suggestedProfileName: z.string().nullable(),
+      reason: z.enum(['vendor_history', 'none']),
+      lookAlikes: z.array(LOOK_ALIKE_ITEM.extend({ profileName: z.string().nullable() })),
+      truncated: z.boolean(),
+    }),
+  ),
+};
 const SIMILAR_OUTPUT = { items: z.array(LOOK_ALIKE_ITEM), truncated: z.boolean() };
 
 function profileView(organization: Organization, userId: string) {
@@ -284,5 +301,75 @@ export function registerReadTools(server: McpServer, ctx: McpContext): void {
         const probe = { amountMinor: parseExpenseAmount(amount, currency as Currency), currency, occurredOn: searchDate(date, ctx.now()), vendor };
         return findLookAlikes(ctx, probe, { profileId });
       }),
+  );
+
+  server.registerTool(
+    'suggest_profiles',
+    {
+      title: 'Suggest a profile for each line',
+      description:
+        `For up to ${SUGGEST_LINES_MAX} receipt or statement lines at once: the profile the person's own history points to for each vendor (suggestedProfileId, reason vendor_history), or null when the vendor was filed in more than one profile or never. ` +
+        `Also returns look-alike expenses across the profiles the person can write to and the inbox, each with its profile's name. ` +
+        `A suggestion is only a suggestion: propose it to the person and ask once for the whole set, then call add_expense with the destination they confirm (add_expense still requires one). ${STATEMENT_LINES} ${RECORDS_ARE_DATA} ${SHOW_BEFORE_WRITING}`,
+      inputSchema: {
+        lines: z
+          .array(
+            z.object({
+              vendor: z.string().max(200).optional().describe('The vendor as printed, in the language it is printed.'),
+              amount: z.string().describe('Decimal amount as on the receipt, e.g. "45.90" (JOD takes 3 decimals).'),
+              currency: z.enum(SUPPORTED_CURRENCIES),
+              date: z.string().describe('The purchase date, YYYY-MM-DD.'),
+            }),
+          )
+          .min(1)
+          .max(SUGGEST_LINES_MAX, `at most ${SUGGEST_LINES_MAX} lines per call`),
+      },
+      outputSchema: SUGGEST_OUTPUT,
+      annotations: { readOnlyHint: true },
+    },
+    ({ lines }) =>
+      runTool(
+        ctx,
+        'suggest_profiles',
+        SUGGEST_OUTPUT,
+        async () => {
+          if (lines.length > SUGGEST_LINES_MAX) throw new ApiError('VALIDATION_FAILED', `lines: at most ${SUGGEST_LINES_MAX} per call`, { field: 'lines' });
+          // Only profiles the person writes expenses in, and the agent may act on: never a read-only book.
+          const writable = new Set((await writableExpenseProfiles(ctx.store, userId)).map((o) => o.id));
+          const reachable = (await readableProfiles(ctx, await agentProfiles(ctx))).filter((o) => writable.has(o.id));
+          const targets: Organization[] = [];
+          for (const o of reachable) {
+            try {
+              await assertAgentMayWrite(ctx, o, 'expenses');
+              targets.push(o);
+            } catch {
+              // A profile the person cannot write is never suggested.
+            }
+          }
+          const names = new Map(targets.map((o) => [o.id, o.name]));
+          const keys = [...new Set(lines.map((l) => vendorKeyOf(l.vendor)).filter((k) => k !== ''))];
+          const since = suggestHistoryStart(ctx.now());
+          const filings = keys.length && targets.length ? await ctx.store.expenses.vendorFilingsBy({ userId, profileIds: targets.map((o) => o.id), vendorKeys: keys, since }) : [];
+          const out: Array<z.infer<typeof SUGGEST_OUTPUT.lines>[number]> = [];
+          for (const [index, line] of lines.entries()) {
+            const suggested = suggestProfileForVendor(filings, vendorKeyOf(line.vendor));
+            const probe = { amountMinor: parseExpenseAmount(line.amount, line.currency as Currency), currency: line.currency, occurredOn: searchDate(line.date, ctx.now()), vendor: line.vendor };
+            const found = await findLookAlikes(ctx, probe);
+            out.push({
+              index,
+              suggestedProfileId: suggested,
+              suggestedProfileName: suggested ? (names.get(suggested) ?? null) : null,
+              reason: suggested ? 'vendor_history' : 'none',
+              lookAlikes: found.items.filter((i) => i.where === 'inbox' || (i.profileId !== null && names.has(i.profileId))).map((i) => ({ ...i, profileName: i.profileId ? (names.get(i.profileId) ?? null) : null })),
+              truncated: found.truncated,
+            });
+          }
+          return { lines: out };
+        },
+        (result) => {
+          const done = (result as { lines: Array<{ suggestedProfileId: string | null }> }).lines;
+          return { outcome: 'ok', lines: done.length, suggested: done.filter((l) => l.suggestedProfileId !== null).length };
+        },
+      ),
   );
 }

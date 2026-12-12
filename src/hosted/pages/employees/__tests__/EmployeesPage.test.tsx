@@ -71,21 +71,21 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('who gets Employees', () => {
-  it('the owner reaches it from You › Profiles', async () => {
-    const { user } = portal({ path: `/p/${ORG_A}/you` });
-    await user.click(await screen.findByRole('link', { name: 'Employees' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Employees' })).toBeInTheDocument();
+  it('the owner reaches it from the profile page (MUT-1657)', async () => {
+    const { user } = portal({ path: `/p/${ORG_A}/profiles/${ORG_A}` });
+    await user.click(await screen.findByRole('link', { name: /^Employees/ }));
+    expect(await screen.findByRole('heading', { level: 2, name: 'Employees' })).toBeInTheDocument();
   });
 
   it('is gone where PAYROLL is off: no row, and the page goes back to the profile', async () => {
     const { router } = portal({ features: [] });
-    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}`));
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/profiles/${ORG_A}`));
     expect(screen.queryByRole('link', { name: 'Employees' })).not.toBeInTheDocument();
   });
 
   it('is gone for a firm bookkeeper', async () => {
     const { router } = portal({ profileOver: { role: 'BOOKKEEPER', firm: true } });
-    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}`));
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/profiles/${ORG_A}`));
   });
 });
 

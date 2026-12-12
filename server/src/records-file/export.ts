@@ -1,4 +1,4 @@
-import type { LedgerStore, MembershipRecord, Organization, ProfileExportField, UserRecord } from '../repositories/ports.js';
+import type { LedgerStore, MembershipRecord, Organization, ProfileExportField, RecordsExportSnapshot, UserRecord } from '../repositories/ports.js';
 import { SNAPSHOT_FIELDS, type RecordsFilePage } from './codec.js';
 import { LOCAL_PERSON_EMAIL } from './local-person.js';
 
@@ -42,6 +42,7 @@ export function localPersonOf(person: UserRecord): UserRecord {
     monthlySummaryMail: null,
     // MUT-675: the Get started card is the hosted account's; a device has no card.
     getStartedDismissedAt: null,
+    booksCheckWindow: null,
     // MUT-762: the person's own phone is theirs; it travels in their own records file.
     phone: person.phone,
     // ADR-279: promotional mail is the hosted account's.
@@ -59,8 +60,8 @@ export function localMembershipOf(membership: MembershipRecord): MembershipRecor
  * Locally the one person owns every profile (ADR-097 §2.2): renaming, retyping and re-dating are the owner's
  * (`isOwnProfile`), so a profile the exporter belongs to but doesn't own (a firm, or anyone else's) becomes theirs:
  * a BUSINESS profile, or PERSONAL when it was someone's personal one. Their own profiles keep their ownership.
- * Field by field, so a column a firm gains later (ADR-099's) never reaches a device. The firm switch (MUT-300)
- * arrives off: a device has no operator to turn it on or to read a request.
+ * Field by field, so a column a firm gains later (ADR-099's) never reaches a device. A Malafat roster arrives off: a
+ * device has no Malafat to sync it.
  */
 export function localProfileOf(organization: Organization, personId: string): Organization {
   const own = organization.personalOwnerUserId === personId || (organization.personalOwnerUserId === null && organization.ownerUserId === personId);
@@ -70,7 +71,7 @@ export function localProfileOf(organization: Organization, personId: string): Or
     personalOwnerUserId: own ? organization.personalOwnerUserId : null,
     ownerUserId: own ? organization.ownerUserId : personId,
     profileType: own ? organization.profileType : wasPersonal ? 'PERSONAL' : (organization.profileType ?? 'BUSINESS'),
-    firmEnabledAt: null, firmRequestedAt: null, firmRequestedByUserId: null, memberSyncAt: null,
+    memberSyncAt: null,
     // MUT-788: the business address travels with the profile.
     addressLine1: organization.addressLine1, city: organization.city, postalCode: organization.postalCode, addressCountry: organization.addressCountry,
     version: organization.version, createdAt: organization.createdAt,
@@ -82,7 +83,20 @@ export async function* profileExportPages(
   subject: ProfileExportSubject,
   pageSize: number = EXPORT_PAGE_SIZE,
 ): AsyncGenerator<RecordsFilePage> {
-  const { person, organization, membership } = subject;
+  // MUT-908: every page from one snapshot, released however the download ends (done, cancelled, failed).
+  const snapshot = await store.recordsExport.snapshot();
+  try {
+    yield* snapshotPages(snapshot.pages, subject, pageSize);
+  } finally {
+    await snapshot.close();
+  }
+}
+
+async function* snapshotPages(
+  pages: RecordsExportSnapshot['pages'],
+  { person, organization, membership }: ProfileExportSubject,
+  pageSize: number,
+): AsyncGenerator<RecordsFilePage> {
   for (const field of SNAPSHOT_FIELDS) {
     switch (field) {
       case 'orgs':
@@ -98,10 +112,10 @@ export async function* profileExportPages(
         yield { field, entries: [[`${person.id}:${organization.id}`, localMembershipOf(membership)]] };
         break;
       case 'inbox':
-        yield* pagesOf(field, (after) => store.recordsExport.inboxPage(person.id, after, pageSize));
+        yield* pagesOf(field, (after) => pages.inboxPage(person.id, after, pageSize));
         break;
       default:
-        yield* pagesOf(field, (after) => store.recordsExport.profilePage(organization.id, field as ProfileExportField, after, pageSize));
+        yield* pagesOf(field, (after) => pages.profilePage(organization.id, field as ProfileExportField, after, pageSize));
     }
   }
 }

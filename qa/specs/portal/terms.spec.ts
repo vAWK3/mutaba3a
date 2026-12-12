@@ -51,7 +51,7 @@ test('switching the setup page’s language clears the terms tick, so the agreem
   });
 
   await step('Switch to Arabic: the tick is cleared and the link now opens the Arabic text', async () => {
-    await page.getByRole('button', { name: 'عربي' }).click();
+    await page.getByRole('radio', { name: 'العربية' }).click();
     const tick = page.getByRole('checkbox', { name: /شروط الخدمة/ });
     await expect(tick).not.toBeChecked();
     await expect(page.getByRole('link', { name: 'شروط الخدمة' })).toHaveAttribute('href', new RegExp(`/terms/${QA_TERMS_VERSION}\\?lang=ar$`));
@@ -133,7 +133,7 @@ test('You › App and the sign-in page link the terms of service', { tag: '@port
   await step('You › App links the terms in a new tab', async () => {
     const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')] });
     await api.open(page, `/p/${OFFICE_A}`, 'en');
-    await openYou(page, 'app');
+    await openYou(page, 'about');
     const item = page.getByRole('main').getByRole('link', { name: /^Terms of service/ });
     await expect(item).toHaveAttribute('href', /\/terms\?lang=en$/);
     await expect(item).toHaveAttribute('target', '_blank');

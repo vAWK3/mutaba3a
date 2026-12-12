@@ -244,6 +244,9 @@ describe('4. the token and PIN at rest (MUT-560)', () => {
       expect(ops.post.security, path).toEqual([]);
     }
     for (const [path, ops] of Object.entries(doc.paths as Record<string, Record<string, Loose>>)) {
+      // ADR-493 (MUT-1436), the other exception: the SMS short link `GET /d/{token}`. It carries its own HMAC, stores
+      // nothing, redirects to the signed document-link path and opens nothing by itself.
+      if (path === '/d/{token}') continue;
       expect(path).not.toMatch(/token/i);
       for (const [method, op] of Object.entries(ops)) {
         // ADR-279, the one exception: RFC 8058 puts the recipient in a one-click unsubscribe URL. Its token is signed for one

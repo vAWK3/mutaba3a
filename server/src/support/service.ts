@@ -5,7 +5,7 @@ import type { AuditActorType, JsonObject, LedgerStore, UserLocale } from '../rep
 import { replyBy, workingMinutesBetween, type SupportPriorityLevel } from './clock.js';
 import { contextPackJson, contextPackOf } from './context-pack.js';
 import { incidentLinkOf, priorityOf, type SupportCategory } from './priority.js';
-import type { SupportChannel, SupportMessageRecord, SupportOutcome, SupportStatus, SupportThreadPatch, SupportThreadRecord } from './records.js';
+import type { SupportCallKind, SupportCallOutcome, SupportChannel, SupportMessageRecord, SupportOutcome, SupportStatus, SupportThreadPatch, SupportThreadRecord } from './records.js';
 import type { SupportSettingsRecord } from './settings.js';
 
 /**
@@ -24,7 +24,7 @@ export const SUPPORT_BODY_MAX = 5000;
 /** Operators read a thread at most once an hour into the audit (D4). */
 export const SUPPORT_VIEW_AUDIT_WINDOW_MS = 3_600_000;
 
-type SupportStore = Pick<LedgerStore, 'support' | 'audit' | 'memberships' | 'organizations'>;
+export type SupportStore = Pick<LedgerStore, 'support' | 'audit' | 'memberships' | 'organizations'>;
 
 // ---- telemetry (D14) ---------------------------------------------------------------------------------------------
 
@@ -41,6 +41,12 @@ export interface SupportEvents {
   draftRequested(event: { refused: boolean }): void;
   /** MUT-1244: a reply was sent from an AI draft. */
   draftUsed(event: Record<string, never>): void;
+  /** MUT-1245: staff offered a call (online, callback, or an on-site quote). */
+  callOffered(event: { kind: SupportCallKind; exception: boolean }): void;
+  /** MUT-1245: the person picked a callback time. Never the phone or the time. */
+  callPicked(event: { kind: SupportCallKind }): void;
+  /** MUT-1245: staff recorded how a call ended. */
+  callOutcome(event: { kind: SupportCallKind; outcome: SupportCallOutcome }): void;
 }
 
 export function loggedSupportEvents(logger: Pick<Logger, 'info'>): SupportEvents {
@@ -50,10 +56,13 @@ export function loggedSupportEvents(logger: Pick<Logger, 'info'>): SupportEvents
     threadClosed: (e) => logger.info({ event: 'support_thread_closed', ...e }, 'support_thread_closed'),
     draftRequested: (e) => logger.info({ event: 'support_draft_requested', ...e }, 'support_draft_requested'),
     draftUsed: () => logger.info({ event: 'support_draft_used' }, 'support_draft_used'),
+    callOffered: (e) => logger.info({ event: 'support_call_offered', ...e }, 'support_call_offered'),
+    callPicked: (e) => logger.info({ event: 'support_call_picked', ...e }, 'support_call_picked'),
+    callOutcome: (e) => logger.info({ event: 'support_call_outcome', ...e }, 'support_call_outcome'),
   };
 }
 
-export const SILENT_SUPPORT_EVENTS: SupportEvents = { threadOpened: () => {}, firstReply: () => {}, threadClosed: () => {}, draftRequested: () => {}, draftUsed: () => {} };
+export const SILENT_SUPPORT_EVENTS: SupportEvents = { threadOpened: () => {}, firstReply: () => {}, threadClosed: () => {}, draftRequested: () => {}, draftUsed: () => {}, callOffered: () => {}, callPicked: () => {}, callOutcome: () => {} };
 
 // ---- audit (D4) --------------------------------------------------------------------------------------------------
 
@@ -179,17 +188,24 @@ export async function staffWrites(
   thread: SupportThreadRecord,
   input: { kind: 'reply' | 'note'; body: string; operatorUserId: string; draftUsed: boolean; now: Date },
 ): Promise<{ thread: SupportThreadRecord; message: SupportMessageRecord }> {
-  const patch: SupportThreadPatch = {};
-  const first = input.kind === 'reply' && thread.firstReplyAt === null;
-  if (input.kind === 'reply') Object.assign(patch, { lastMessageAt: input.now, status: 'waiting_on_person', closedAt: null, outcome: null, ...(first ? { firstReplyAt: input.now } : {}) } satisfies SupportThreadPatch);
+  const patch: SupportThreadPatch = input.kind === 'reply' ? staffReplyPatch(thread, input.now) : {};
   const result = await store.support.appendMessage({ threadId: thread.id, message: { authorKind: 'staff', authorUserId: input.operatorUserId, kind: input.kind, body: input.body, draftUsed: input.draftUsed, createdAt: input.now }, patch });
   if (!result) throw new ApiError('NOT_FOUND', 'Not found');
   if (input.kind === 'reply' && input.draftUsed) events.draftUsed({});
-  if (first) {
-    const settings = await store.support.settings();
-    events.firstReply({ working_minutes: workingMinutesBetween(thread.createdAt, input.now, settings), within_promise: input.now.getTime() <= thread.replyBy.getTime(), priority: thread.priority });
-  }
+  if (input.kind === 'reply') await firstReplyCounted(store, events, thread, input.now);
   return result;
+}
+
+/** What a staff reply does to its thread: waiting on the person, last message now, and the first reply's time once. */
+export function staffReplyPatch(thread: SupportThreadRecord, now: Date): SupportThreadPatch {
+  return { lastMessageAt: now, status: 'waiting_on_person', closedAt: null, outcome: null, ...(thread.firstReplyAt === null ? { firstReplyAt: now } : {}) };
+}
+
+/** D14: the first staff reply's event, when this reply was it. */
+export async function firstReplyCounted(store: SupportStore, events: SupportEvents, thread: SupportThreadRecord, now: Date): Promise<void> {
+  if (thread.firstReplyAt !== null) return;
+  const settings = await store.support.settings();
+  events.firstReply({ working_minutes: workingMinutesBetween(thread.createdAt, now, settings), within_promise: now.getTime() <= thread.replyBy.getTime(), priority: thread.priority });
 }
 
 export async function setStatus(

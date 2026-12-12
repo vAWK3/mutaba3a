@@ -1,4 +1,58 @@
 {
+  "0.15.0": {
+    "en": [
+      "Conversations: you and your accountant write to each other here, with notifications and email.",
+      "Documents in a new look, with a signature area. Choose your letterhead and see the document before you issue it.",
+      "Bank statements: confirmed statements are kept, as a table or thumbnails. Send a statement's rows to the right profile.",
+      "To review and Books check say when the same receipt is already in another of your profiles.",
+      "Books check: choose the period: this month, the last 3 months or the last 12 months.",
+      "A new date picker, in your language. The documents month menu shows only months with documents.",
+      "New guides, and a new website home page.",
+      "Pilot testers: a summary of your pilot, and an offer to stay.",
+      "Improvements and fixes."
+    ],
+    "ar": [
+      "المحادثات: تراسَل مع محاسبك هنا، مع إشعارات وبريد إلكتروني.",
+      "مظهر جديد للمستندات، مع مكان للتوقيع. اختر ترويسة مستنداتك وشاهد المستند قبل إصداره.",
+      "كشوفات الحساب: تُحفظ الكشوفات المؤكدة، في جدول أو كصور مصغّرة. أرسل صفوف الكشف إلى الملف الصحيح.",
+      "«للمراجعة» و«فحص الدفاتر» يخبرانك عندما يكون الإيصال نفسه موجودًا في ملف آخر من ملفاتك.",
+      "فحص الدفاتر: اختر الفترة: هذا الشهر، أو آخر 3 أشهر، أو آخر 12 شهرًا.",
+      "منتقي تاريخ جديد بلغتك. قائمة الأشهر في المستندات تعرض فقط الأشهر التي فيها مستندات.",
+      "أدلة جديدة، وصفحة رئيسية جديدة للموقع.",
+      "المشاركون في التجربة: ملخص لتجربتك، وعرض للاستمرار.",
+      "تحسينات وإصلاحات."
+    ]
+  },
+  "0.14.0": {
+    "en": [
+      "Expenses and Income lead with their documents: Without receipt, Without document, and To attach.",
+      "Expense rows show the receipt's picture and a Bill mark.",
+      "To review: one list for everything waiting, money in and out.",
+      "Documents: search, sort and pick a month; filter by state; select several to send or download as one zip.",
+      "A document opens beside the list, as the page itself, with its status and actions. Record a payment from it.",
+      "Send a document to your customer by email. Customers can be a person or a business, with a contact name.",
+      "Business details: business type, company and ID numbers, and tax files.",
+      "Invoices can carry your bank details for payment by bank transfer, and a due date.",
+      "Accountants: client numbers, find a client by any detail, and a gallery of a client's documents.",
+      "Each profile has its own settings page, from the profile chip. Reports is in More.",
+      "Help on every page.",
+      "Improvements and fixes."
+    ],
+    "ar": [
+      "المصاريف والدخل تبدأ بمستنداتها: بلا إيصال، بلا مستند، وللإرفاق.",
+      "صفوف المصاريف تعرض صورة الإيصال وعلامة الفاتورة.",
+      "للمراجعة: قائمة واحدة لكل ما ينتظر، للدخل والمصاريف.",
+      "المستندات: ابحث ورتّب واختر شهرًا، وصفّ حسب الحالة، وحدّد عدة مستندات لإرسالها أو تنزيلها في ملف مضغوط واحد.",
+      "يُفتح المستند بجانب القائمة كصفحة كاملة، مع حالته وإجراءاته. سجّل دفعة من داخله.",
+      "أرسل المستند إلى زبونك بالبريد. الزبون شخص أو مصلحة، مع اسم جهة الاتصال.",
+      "تفاصيل المصلحة: نوع المصلحة، ورقم الشركة ورقم الهوية، وملفات الضريبة.",
+      "يمكن أن تحمل فواتيرك تفاصيل حسابك البنكي للدفع بحوالة بنكية، وتاريخ الاستحقاق.",
+      "المحاسبون: أرقام العملاء، والبحث عن عميل بأي تفصيل، ومعرض لمستندات العميل.",
+      "لكل ملف صفحة إعدادات تُفتح من الملف المختار أعلى الصفحة. التقارير صارت في «المزيد».",
+      "مساعدة في كل صفحة.",
+      "تحسينات وإصلاحات."
+    ]
+  },
   "0.13.0": {
     "en": [
       "Expenses is one page: To review, Bills, Receipts and Needs receipt.",

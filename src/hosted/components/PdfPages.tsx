@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Button } from '../../components/ui/Button';
@@ -65,9 +65,11 @@ function PdfPage({ pdf, index, width }: PageProps) {
  * The bytes come from `fetchPdf` (the uncounted view copy) and stay in memory for the session. One focusable image
  * for assistive tech; a click, Enter or Space calls `onOpen` (the full-screen viewer).
  */
-export function PdfPages({ queryKey, fetchPdf, label, onOpen }: { queryKey: readonly unknown[]; fetchPdf: () => Promise<Blob>; label: string; onOpen: () => void }) {
+export function PdfPages({ queryKey, fetchPdf, label, onOpen, keepPrevious = false, thumbnail = false }: { queryKey: readonly unknown[]; fetchPdf: (signal?: AbortSignal) => Promise<Blob>; label: string; onOpen?: () => void; keepPrevious?: boolean; thumbnail?: boolean }) {
   const t = useT();
-  const bytes = useQuery({ queryKey: ['pdf-view', ...queryKey], queryFn: async () => (await fetchPdf()).arrayBuffer(), staleTime: Infinity, gcTime: BYTES_GC_MS, retry: false });
+  // MUT-1615: `fetchPdf` gets the query's signal, so a superseded request is cancelled; `keepPrevious` keeps the last page
+  // (dimmed) until the next is ready, so a change never blanks it; `thumbnail` is a picture only (no focus, no click).
+  const bytes = useQuery({ queryKey: ['pdf-view', ...queryKey], queryFn: async ({ signal }) => (await fetchPdf(signal)).arrayBuffer(), staleTime: Infinity, gcTime: BYTES_GC_MS, retry: false, ...(keepPrevious ? { placeholderData: keepPreviousData } : {}) });
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [parseFailed, setParseFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -120,7 +122,7 @@ export function PdfPages({ queryKey, fetchPdf, label, onOpen }: { queryKey: read
   function onKey(e: KeyboardEvent) {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      onOpen();
+      onOpen?.();
     }
   }
 
@@ -142,7 +144,12 @@ export function PdfPages({ queryKey, fetchPdf, label, onOpen }: { queryKey: read
   }
 
   return (
-    <div ref={box} className="hp-pdf" role="img" tabIndex={0} aria-label={label} onClick={onOpen} onKeyDown={onKey}>
+    <div
+      ref={box}
+      className="hp-pdf"
+      data-stale={bytes.isPlaceholderData || undefined}
+      {...(thumbnail ? { 'aria-hidden': true } : { role: 'img', tabIndex: 0, 'aria-label': label, onClick: onOpen, onKeyDown: onKey })}
+    >
       {pdf ? (
         Array.from({ length: pdf.numPages }, (_, i) => <PdfPage key={i} pdf={pdf} index={i} width={width} />)
       ) : (

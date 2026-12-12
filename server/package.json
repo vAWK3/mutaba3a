@@ -1,7 +1,7 @@
 {
   "name": "@mutaba3a/api",
   "private": true,
-  "version": "0.30.0",
+  "version": "0.31.0",
   "description": "Mutaba3a hosted financial API — organization-scoped ledger service consumed by Malafat (MUT/MAL Money v1)",
   "type": "module",
   "engines": {
@@ -32,6 +32,8 @@
     "openapi:check": "tsx src/scripts/export-openapi.ts --check",
     "guides:sync": "tsx src/scripts/support-guides.ts",
     "guides:check": "tsx src/scripts/support-guides.ts --check",
+    "help:sync": "tsx src/scripts/help-pages.ts",
+    "help:check": "tsx src/scripts/help-pages.ts --check",
     "eval:support": "tsx src/support/__evals__/run.ts",
     "provision": "tsx src/scripts/provision.ts",
     "provision:user": "tsx src/scripts/users.ts create",
@@ -69,6 +71,7 @@
     "security:incidents": "tsx src/scripts/users.ts security-incidents",
     "security:incident-close": "tsx src/scripts/users.ts security-incident-close",
     "two-factor:reset": "tsx src/scripts/users.ts two-factor-reset",
+    "two-factor:reseal": "tsx src/scripts/reseal-two-factor.ts",
     "two-factor:coverage": "tsx src/scripts/users.ts two-factor-coverage",
     "accountant:create": "tsx src/scripts/users.ts accountant-create",
     "billing:link": "tsx src/scripts/users.ts billing-link",
@@ -93,6 +96,7 @@
     "reconcile": "tsx src/scripts/reconcile.ts",
     "backfill:personal-categories": "tsx src/scripts/backfill-personal-expense-categories.ts",
     "backfill:vendors": "tsx src/scripts/backfill-vendors.ts",
+    "vendors:ranking-replay": "tsx src/scripts/vendor-ranking-replay.ts",
     "qa:payroll-seed": "tsx src/scripts/qa-payroll-seed.ts",
     "receipts:reread": "tsx src/scripts/receipts-reread.ts",
     "books-check:bench": "tsx src/scripts/books-check-bench.ts",

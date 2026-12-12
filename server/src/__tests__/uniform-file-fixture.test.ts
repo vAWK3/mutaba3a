@@ -24,7 +24,7 @@ const HOUSE = {
   houseName: process.env.SOFTWARE_HOUSE_NAME ?? UNIFORM_FILE_HOUSE_PLACEHOLDER.houseName,
 };
 const DAYS = 365;
-const ISSUER = { legalName: 'סטודיו לדוגמה בע״מ', vatId: '515151512', dealerType: 'COMPANY', address: 'שדרות יפו 12', city: 'נצרת' };
+const ISSUER = { legalName: 'סטודיו לדוגמה בע״מ', vatId: '515151512', dealerType: 'COMPANY', address: 'שדרות יפו 12', city: 'נצרת', phone: '0501234567' };
 const CUSTOMERS = [
   { name: 'שירותי ענן הגליל בע״מ', taxId: '514713288' },
   { name: 'شركة النور للتطوير', taxId: '039337761' },

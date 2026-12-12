@@ -37,6 +37,7 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
   'PATCH /v1/me/malafat-suggestions': 'open',
   'PATCH /v1/me/trial-prompt': 'open',
   'PATCH /v1/me/locale': 'open',
+  'PATCH /v1/me/books-check-window': 'open',
   'POST /v1/me/terms-acceptance': 'open',
   // MUT-787: the signup choice is a preference on the person (like the trial prompt), open while locked.
   'POST /v1/me/signup-choice': 'open',
@@ -117,10 +118,6 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
   'DELETE /v1/operator/accounts/:userId/billing-grants/:grantId': 'open',
   'PUT /v1/operator/accounts/:userId/features/:feature': 'open',
   'DELETE /v1/operator/accounts/:userId/features/:feature': 'open',
-  'GET /v1/operator/firm-requests': 'open',
-  'GET /v1/operator/firm-requests/:organizationId': 'open',
-  'POST /v1/operator/firm-requests/:organizationId/enable': 'open',
-  'POST /v1/operator/firm-requests/:organizationId/decline': 'open',
   // MUT-593: the per-firm Malafat switch.
   'POST /v1/operator/organizations/:organizationId/malafat-delegation': 'open',
   // MUT-764: approving an accountant to create customers, the same rule.
@@ -213,7 +210,6 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
   // A profile's own settings follow that profile.
   'PATCH /v1/profiles/:profileId': 'pathProfile',
   'GET /v1/profiles/:profileId/type-change': 'pathProfile',
-  'POST /v1/profiles/:profileId/firm-request': 'pathProfile',
 };
 
 const SAFE_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);

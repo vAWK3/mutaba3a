@@ -4,7 +4,7 @@ import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
 import { idempotent } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
-import { checkedBankCode, checkedLabel } from '../payment-accounts/rules.js';
+import { checkedBankCode, checkedIssuer, checkedLabel } from '../payment-accounts/rules.js';
 import { accountViewFor, assertBusinessDetailsOn, assertTransferWriter, carriesTransfer, checkedNewTransfer, checkedTransferPatch } from '../payment-accounts/transfer.js';
 import { UniqueViolation } from '../repositories/memory.js';
 import type { JsonObject, LedgerStore, PaymentAccountRecord, UpdatePaymentAccountPatch } from '../repositories/ports.js';
@@ -101,12 +101,13 @@ export function paymentAccountRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       assertBusinessDetailsOn(c, carries, 'accountNumber');
       if (carries) assertTransferWriter(c);
       const label = checkedLabel(body.label);
+      const issuer = checkedIssuer(body.kind, body.issuer);
       const bankCode = checkedBankCode(body.kind, body.bankCode);
       const { tail, transfer, onDocuments } = checkedNewTransfer(body.kind, bankCode, body.tail, body);
       const isDefault = body.isDefault ?? (await store.paymentAccounts.defaultFor(organization.id, body.kind)) === null;
       const account = await duplicateAccount(() =>
         store.paymentAccounts.create(
-          { organizationId: organization.id, kind: body.kind, tail, label, bankCode, currency: body.currency ?? null, isDefault, createdByUserId: user.id, ...(transfer ? { transfer } : {}), ...(onDocuments !== undefined ? { onDocuments } : {}) },
+          { organizationId: organization.id, kind: body.kind, tail, label, issuer, bankCode, currency: body.currency ?? null, isDefault, createdByUserId: user.id, ...(transfer ? { transfer } : {}), ...(onDocuments !== undefined ? { onDocuments } : {}) },
           c.get('now')(),
         ),
       );
@@ -138,6 +139,7 @@ export function paymentAccountRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       assertBusinessDetailsOn(c, carries, 'accountNumber');
       const patch: UpdatePaymentAccountPatch = {};
       if (body.label !== undefined) patch.label = checkedLabel(body.label);
+      if (body.issuer !== undefined) patch.issuer = checkedIssuer(existing.kind, body.issuer);
       if (body.bankCode !== undefined) patch.bankCode = checkedBankCode(existing.kind, body.bankCode);
       if (body.currency !== undefined) patch.currency = body.currency;
       if (body.isDefault !== undefined) patch.isDefault = body.isDefault;

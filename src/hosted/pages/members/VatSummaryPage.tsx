@@ -11,7 +11,7 @@ import { HostedTable, type Column } from '../../components/HostedTable';
 import { MoneyStatCell } from '../../components/MoneyStrip';
 import { Empty, QueryView } from '../../components/QueryView';
 import { SectionTabs } from '../../components/SectionTabs';
-import { maySeeFirmPage } from '../../data/roleAccess';
+import { maySeeTeamPage } from '../../data/roleAccess';
 import { useCustomerDirectory, useProjectDirectory } from '../../data/queries';
 import { useVatRows, useVatSummary, type VatSide } from '../../data/vatSummaryQueries';
 import { useCurrentVatPeriod } from '../../data/vatPeriodQueries';
@@ -34,7 +34,7 @@ type VatRow = Schemas['VatSummaryRow'];
  */
 export function VatSummaryPage({ profile }: { profile: HostedProfile }) {
   const local = useIsLocalMode();
-  if (local || !maySeeFirmPage(profile)) return <Navigate to={destinationPath(profile.id, 'home')} replace />;
+  if (local || !maySeeTeamPage(profile)) return <Navigate to={destinationPath(profile.id, 'home')} replace />;
   return <VatSummaryBody profile={profile} />;
 }
 

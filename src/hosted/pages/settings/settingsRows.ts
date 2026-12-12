@@ -18,6 +18,7 @@ export const SETTINGS_ROWS: readonly SettingsRow[] = [
   { id: 'twoFactor', group: 'security' },
   { id: 'connectClaude', group: 'security' },
   { id: 'connectedApps', group: 'security' },
+  { id: 'clientNumbers', group: 'security' },
   { id: 'billing', group: 'plan' },
   { id: 'phoneReminders', group: 'notifications' },
   { id: 'tips', group: 'notifications' },

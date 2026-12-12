@@ -136,6 +136,30 @@ export function useRevokeAccountant(profileId: string) {
   });
 }
 
+/**
+ * MUT-1728 (ADR-512 d5): the write switch on an accountant's row. It flips at once and goes back by itself if the server
+ * says no; switching it back is the undo, with no confirm (reversible).
+ */
+export function useSetAccountantWrite(profileId: string) {
+  const queryClient = useQueryClient();
+  const key = accountantsKey(profileId);
+  const set = (grantId: string, canWrite: boolean) =>
+    queryClient.setQueryData<AccountantGrantList>(key, (list) => (list ? { ...list, items: list.items.map((item) => (item.id === grantId ? { ...item, canWrite } : item)) } : list));
+  return useMutation({
+    mutationFn: ({ grantId, canWrite }: { grantId: string; canWrite: boolean }) => api.setAccountantWrite(profileId, grantId, canWrite),
+    onMutate: async ({ grantId, canWrite }) => {
+      await queryClient.cancelQueries({ queryKey: key });
+      const before = queryClient.getQueryData<AccountantGrantList>(key)?.items.find((item) => item.id === grantId)?.canWrite;
+      set(grantId, canWrite);
+      return { grantId, before };
+    },
+    onError: (_error, _vars, context) => {
+      if (context && context.before !== undefined) set(context.grantId, context.before);
+    },
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: key }),
+  });
+}
+
 // ---- Share links (MUT-560) ------------------------------------------------------------------------------------------
 
 /** `off`: the server answers 404 (SHARE_LINKS off): the Links column hides itself and Accountants takes the page. */

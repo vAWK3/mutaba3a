@@ -4,6 +4,7 @@ import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWK } from
 
 type CryptoKeyLike = Awaited<ReturnType<typeof generateKeyPair>>['privateKey'];
 import { expect } from 'vitest';
+import type { Logger } from 'pino';
 import type { MalafatRole } from '../../repositories/ports.js';
 import type { MalafatSignInConfig } from '../../malafat/sign-in-client.js';
 import { SCOPES } from '../../auth/scopes.js';
@@ -30,7 +31,7 @@ export async function signingKey(kid = 'k1') {
   return { privateKey: pair.privateKey, jwk };
 }
 
-export async function delegatedHarness(options: { malafatDelegation?: boolean; periodDownloads?: boolean; accountantAccess?: boolean; shareLinks?: boolean; malafatSignIn?: MalafatSignInConfig; attachments?: AppDependencies['attachments'] } = {}) {
+export async function delegatedHarness(options: { malafatDelegation?: boolean; periodDownloads?: boolean; accountantAccess?: boolean; shareLinks?: boolean; malafatSignIn?: MalafatSignInConfig; attachments?: AppDependencies['attachments']; app?: Partial<AppDependencies>; logger?: Logger } = {}) {
   const key = await signingKey();
   const published: JWK[] = [key.jwk];
   const h = harness({
@@ -41,6 +42,8 @@ export async function delegatedHarness(options: { malafatDelegation?: boolean; p
     ...(options.shareLinks ? { shareLinks: true } : {}),
     ...(options.malafatSignIn ? { malafatSignIn: options.malafatSignIn } : {}),
     ...(options.attachments ? { attachments: options.attachments } : {}),
+    ...(options.app ? { app: options.app } : {}),
+    ...(options.logger ? { logger: options.logger } : {}),
   });
   const res = await h.app.request('/admin/v1/oauth/confidential-clients', json({ name: 'Malafat', redirectUris: [MALAFAT_CB], jwksUri: 'https://office.malafat.app/.well-known/mtb3a-jwks.json' }, ADMIN));
   expect(res.status).toBe(201);

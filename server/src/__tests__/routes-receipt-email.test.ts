@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { PLAN_LIMITS } from '../billing/plans.js';
 import { sessionDigest } from '../auth/sessions.js';
 import type { EmailReceiptsConfig } from '../routes/receipt-email.js';
 import { ADMIN, get, harness, json, passwordSignIn, person, post, read, SAME_ORIGIN, withSession, type Harness, type Loose } from './helpers/operator-harness.js';
@@ -264,7 +265,7 @@ describe('MUT-1072 adding and confirming', () => {
     expect(await h.store.receiptEmailSenders.listForUser(p.id)).toEqual([]);
   });
 
-  it('a Malafat-connected profile counts as Business: the address is added and the screen shows the Business cap', async () => {
+  it('a Malafat-connected profile counts as Firm (MUT-1722): the address is added and the screen shows the Firm cap', async () => {
     const h = harness({ emailReceipts: ON });
     const p = await signedIn(h, null);
     await h.store.integrations.connect({ organizationId: p.organizationId, provider: 'MALAFAT', externalTenantId: 't-malafat-1', displayName: 'Firm', connectedByApiKeyId: null, at: h.clock.now } as Loose);
@@ -272,7 +273,7 @@ describe('MUT-1072 adding and confirming', () => {
     expect(res.status).toBe(201);
     const shown = await view(h, p.token, `?profileId=${p.organizationId}`);
     expect(shown.available).toBe(true);
-    expect(shown.month.cap).toBe(200);
+    expect(shown.month.cap).toBe(PLAN_LIMITS.firm.emailReceiptsPerMonth);
   });
 
   it('a profile that isn’t yours is 404, as if it didn’t exist', async () => {

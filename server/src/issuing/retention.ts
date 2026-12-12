@@ -7,10 +7,9 @@ import type { IssuingRetentionEventRecord, JsonObject } from '../repositories/po
  * documents are kept. Pure; the sweep (accounts/issuing-retention-sweep.ts), the operator's listing and archive, and
  * both stores use it.
  *
- * Each document is kept 7 years from its own date (`documentDate`; a cancelled payment request from its
- * cancellation's Israel date when that is later), then deleted on its own: through its 7th anniversary, gone from the
- * next day (`retainedUntil`). A 29 February document's anniversary in a common year is 28 February, as Postgres adds
- * years. The profile's own rows (business details, logos, counters) go with its last document.
+ * Each document is kept 7 full tax years after the end of the year of its own date (`documentDate`; a cancelled payment
+ * request from its cancellation's Israel date when that is later; MUT-1450 replaced the earlier 7 years from the day),
+ * then deleted on its own: through 31 December of year + 7, gone from 1 January (`retainedUntil`). The profile's own rows (business details, logos, counters) go with its last document.
  *
  * "Today" is the UTC day: UTC midnight is already 02:00 or 03:00 in Israel, so nothing is ever deleted before its day
  * there.
@@ -19,34 +18,33 @@ import type { IssuingRetentionEventRecord, JsonObject } from '../repositories/po
 export const ISSUING_RETENTION_YEARS = defaultPack().retention.years;
 
 /**
- * The 7-year keep notice in the archive's README (D6 as amended). An erasure may shorten the 7 years only after an
+ * The 7-tax-year keep notice in the archive's README (D6 as amended; version 2 since MUT-1450, archives that told the owner 7 years from the date no longer hand over). An erasure may shorten the 7 years only after an
  * archive carrying it was exported; the export's log entry records this version. Bump it when the notice's wording
  * changes in substance.
  */
-export const ARCHIVE_KEEP_NOTICE_VERSION = 1;
-
-const DAY_MS = 86_400_000;
-
-const isoOf = (ms: number): IsoDate => new Date(ms).toISOString().slice(0, 10);
+export const ARCHIVE_KEEP_NOTICE_VERSION = 2;
 
 function partsOf(date: IsoDate): [number, number, number] {
   return [Number(date.slice(0, 4)), Number(date.slice(5, 7)), Number(date.slice(8, 10))];
 }
 
-/** The first day a document dated `date` (its retention date) may be deleted: the day after its 7th anniversary. */
+/**
+ * The first day a document dated `date` (its retention date) may be deleted. MUT-1450 (bookkeeping directives, Basel
+ * 2026-12-08): every document is kept for 7 full tax years after the end of the year it was issued, so a 2026 document is
+ * kept through 2033-12-31 and goes from 2034-01-01, whatever its day in the year.
+ */
 export function retainedUntil(date: IsoDate): IsoDate {
-  const [y, m, d] = partsOf(date);
-  const year = y + ISSUING_RETENTION_YEARS;
-  const lastOfMonth = new Date(Date.UTC(year, m, 0)).getUTCDate();
-  return isoOf(Date.UTC(year, m - 1, Math.min(d, lastOfMonth)) + DAY_MS);
+  const [y] = partsOf(date);
+  return `${String(y + ISSUING_RETENTION_YEARS + 1).padStart(4, '0')}-01-01`;
 }
 
 /**
- * A document whose retention date is before this day is due now. Seven years before today's UTC day, rolled forward
- * when that day does not exist (29 February → 1 March), which is exactly when `retainedUntil` has been reached.
+ * A document whose retention date is before this day is due now: the first day of the year `ISSUING_RETENTION_YEARS`
+ * before today's UTC year, so documents of all earlier years have had their 7 full years, exactly when `retainedUntil`
+ * has been reached.
  */
 export function sweepCutoff(now: Date): IsoDate {
-  return isoOf(Date.UTC(now.getUTCFullYear() - ISSUING_RETENTION_YEARS, now.getUTCMonth(), now.getUTCDate()));
+  return `${String(now.getUTCFullYear() - ISSUING_RETENTION_YEARS).padStart(4, '0')}-01-01`;
 }
 
 const ISRAEL_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: defaultPack().timezone, year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -56,7 +54,7 @@ export function israelDateOf(at: Date): IsoDate {
   return ISRAEL_DAY.format(at);
 }
 
-/** The date a document's 7 years count from: its own date, or its cancellation's Israel date when that is later. */
+/** The date a document's 7 tax years count from: its own date, or its cancellation's Israel date when that is later. */
 export function retentionDateOf(documentDate: IsoDate, cancelledAt: Date | null): IsoDate {
   if (!cancelledAt) return documentDate;
   const cancelled = israelDateOf(cancelledAt);
@@ -74,5 +72,5 @@ export function retentionSweepMetadata(swept: { documents: number; cancellations
  */
 export function handsOverArchive(event: Pick<IssuingRetentionEventRecord, 'action' | 'metadata' | 'createdAt'>, at: Date): boolean {
   const version = event.metadata.noticeVersion;
-  return event.action === 'ARCHIVE_EXPORTED' && typeof version === 'number' && version >= 1 && event.createdAt.getTime() <= at.getTime();
+  return event.action === 'ARCHIVE_EXPORTED' && typeof version === 'number' && version >= ARCHIVE_KEEP_NOTICE_VERSION && event.createdAt.getTime() <= at.getTime();
 }

@@ -202,6 +202,13 @@ describe('loadConfig — the server reads receipts (MUT-441)', () => {
     expect(() => loadConfig({ ...deployed, READ_QUEUE: 'receipt-reads' })).toThrow(/READ_QUEUE/);
   });
 
+  it('TWO_FACTOR_SEAL_KEY_PREVIOUS (MUT-838): optional earlier keys, each a real secret, never the current one', () => {
+    expect(loadConfig({ ...base }).TWO_FACTOR_SEAL_KEY_PREVIOUS).toBeUndefined();
+    expect(loadConfig({ ...base, TWO_FACTOR_SEAL_KEY_PREVIOUS: `${'o'.repeat(32)},${'p'.repeat(32)}` }).TWO_FACTOR_SEAL_KEY_PREVIOUS).toBe(`${'o'.repeat(32)},${'p'.repeat(32)}`);
+    expect(() => loadConfig({ ...base, TWO_FACTOR_SEAL_KEY_PREVIOUS: 'short' })).toThrow('TWO_FACTOR_SEAL_KEY_PREVIOUS');
+    expect(() => loadConfig({ ...base, TWO_FACTOR_SEAL_KEY_PREVIOUS: 't'.repeat(32) })).toThrow('TWO_FACTOR_SEAL_KEY_PREVIOUS');
+  });
+
   it('TWO_FACTOR_SEAL_KEY (MUT-710 D4): required on production and staging, optional elsewhere', () => {
     const without = { ...base, TWO_FACTOR_SEAL_KEY: undefined };
     for (const env of ['production', 'staging']) expect(() => loadConfig({ ...without, NODE_ENV: env }), env).toThrow('TWO_FACTOR_SEAL_KEY');

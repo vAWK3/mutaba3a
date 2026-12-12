@@ -1,4 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
+import { assertDelegatedStepUp } from './malafat-step-up-gate.js';
 import type { Context, MiddlewareHandler } from 'hono';
 import type { Mailer } from '../email/ports.js';
 import { ApiError } from '../errors.js';
@@ -205,8 +206,12 @@ export class TwoFactorFlow {
     if (presented.recoveryCode !== undefined) {
       const code = normalizeRecoveryCode(presented.recoveryCode);
       if (!code) return null;
-      const result = await store.twoFactor.useRecoveryCode(challenge.userId, this.options.keys.recoveryDigest(challenge.userId, code), now);
-      return result.used ? { used: 'recovery_code', recoveryCodesLeft: result.left } : null;
+      // MUT-838: a stored code carries the digest of the key it was made under; try the newest first, then the earlier ones.
+      for (const digest of this.options.keys.recoveryDigests(challenge.userId, code)) {
+        const result = await store.twoFactor.useRecoveryCode(challenge.userId, digest, now);
+        if (result.used) return { used: 'recovery_code', recoveryCodesLeft: result.left };
+      }
+      return null;
     }
     const code = (presented.code ?? '').replace(/\s/g, '');
     if (challenge.method === 'email') return this.emailCodeMatches(challenge, code) ? { used: 'email' } : null;
@@ -357,14 +362,22 @@ export async function auditPerson(c: Context<AppEnv>, store: LedgerStore, user: 
  * 4xx, so a refusal inside the handler would replay forever under the same key). `issuing:write` is session-only, so
  * no API key or agent reaches it; anything else without a person session is refused the same way.
  */
-export function requireTwoFactor(store: Pick<LedgerStore, 'twoFactor'>): MiddlewareHandler<AppEnv> {
+export function requireTwoFactor(store: Pick<LedgerStore, 'twoFactor' | 'integrations' | 'stepUp'>): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
+    // MUT-1738 (ADR-513 d3): Malafat acting as the person proves a fresh two-step with a signed assertion on every
+    // call, whatever TWO_FACTOR_ISSUING_GATE_ENABLED says. A delegated call never reaches the session check below.
+    const auth = c.get('auth');
+    if (auth?.kind === 'session' && auth.via) {
+      // Off (MALAFAT_FIRM_ISSUING), the route's own gate answers 404 as before.
+      if (c.get('malafatFirmIssuing')) await assertDelegatedStepUp(c, store);
+      return next();
+    }
     // TWO_FACTOR_ISSUING_GATE_ENABLED off (the default until the screens ship): issuing is open as before MUT-710.
     if (c.get('twoFactorIssuingGate') !== true) return next();
     const session = c.get('identity')?.session ?? null;
     const state = session ? await store.twoFactor.get(c.get('identity').user.id) : null;
     if (!session || !state || !session.twoFactorAt) {
-      throw new ApiError('TWO_FACTOR_SETUP_REQUIRED', state ? 'Sign in again with two-step sign-in to do this' : 'Turn on two-step sign-in to do this', { enrolled: state !== null });
+      throw new ApiError('TWO_FACTOR_SETUP_REQUIRED', state ? 'Sign in again with two-step sign-in to do this' : 'Turn on two-step sign-in to do this', { enrolled: state !== null, reason: 'TWO_STEP_REQUIRED' });
     }
     await next();
   };

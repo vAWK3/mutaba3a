@@ -177,7 +177,7 @@ export function describeLedgerStoreOwnerInvitesContract(name: string, makeStore:
       // A co-owner may not invite.
       expect(await store.ownerInvites.invite({ organizationId: profile.id, actorId: lina.id, actorEmail: lina.email, inviteEmail: 'x@studio.ps', locale: 'en', tokenDigest: `d-${unique()}`, at: at(7), expiresAt: at(59), auditFor: () => [] })).toEqual({ kind: 'not_creator' });
       // Firm staff hold another role.
-      await store.organizations.setFirm(profile.id, { enabled: true, ownerUserIds: [] }, at(8), { actorId: null, requestId: null });
+      await store.organizations.setTeam(profile.id, { enabled: true, ownerUserIds: [] }, at(8), { actorId: null, requestId: null });
       const staff = (await store.users.create(userInput('Rami'))).user;
       await store.memberships.grant(staff.id, profile.id, at(8));
       expect(await invite(store, creator, profile.id, staff.email, 9)).toEqual({ kind: 'role_conflict', role: 'BOOKKEEPER' });

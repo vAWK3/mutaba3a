@@ -53,7 +53,7 @@ describe('UniformFileExport', () => {
   it('downloads last year by default and says how many documents and records it holds', async () => {
     uniformFile.mockResolvedValue({ blob: new Blob(['zip']), filename: 'OPENFRMT-515151515-2025-01-01_2025-12-31.zip', documents: 312, records: 1204 });
     show();
-    expect(screen.getByLabelText('From')).toHaveValue('2025-01-01');
+    expect(screen.getByLabelText('From')).toHaveValue('01/01/2025');
     expect(screen.getByLabelText('From')).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Download the file' }));
     expect(uniformFile).toHaveBeenCalledWith('p1', { from: '2025-01-01', to: '2025-12-31', lang: 'en' });
@@ -66,7 +66,7 @@ describe('UniformFileExport', () => {
   it('says so when no documents fall in the dates, and asks for the report in Arabic', async () => {
     uniformFile.mockResolvedValue({ blob: new Blob(['zip']), filename: 'f.zip', documents: 0, records: 2 });
     show('ar');
-    await userEvent.click(screen.getByRole('button', { name: 'تنزيل الملف' }));
+    await userEvent.click(screen.getByRole('button', { name: 'تحميل الملف' }));
     expect(uniformFile).toHaveBeenCalledWith('p1', expect.objectContaining({ lang: 'ar' }));
     expect(await screen.findByRole('status')).toHaveTextContent('لا مستندات في هذه التواريخ.');
   });

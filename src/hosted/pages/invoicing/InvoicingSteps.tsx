@@ -22,6 +22,8 @@ import { isTwoFactorRefusal } from '../../twoFactor/twoFactor';
 import { useAccountDrawers } from '../../shell/AccountDrawers';
 import { GuideButton } from '../../components/GuideButton';
 import { Scene, type SceneName } from '../../components/Scene';
+import { LetterheadDesign } from './LetterheadDesign';
+import { documentLookOn, isAccentKey, type AccentKey } from './letterheadAccents';
 
 /** MUT-660: the documents preference choices, in the order the client page offers them. */
 const DOCUMENTS_PREFERENCES: readonly DocumentsPreference[] = ['TAX_INVOICE_FIRST', 'PAYMENT_REQUEST_FIRST', 'ON_PAYMENT', 'NO_DOCUMENT'];
@@ -76,7 +78,7 @@ function StepActions({ pending, blocked = false, onLater }: { pending: boolean; 
 }
 
 /** Step 1: the details every document prints. A company or nonprofit number fills the name and address from the registry. */
-export function DetailsStep({ profileId, issuer, setup, onPreview, onDone }: StepProps & { issuer: IssuerDetails | null; setup: Pick<IssuingSetup, 'liveJurisdictions' | 'countryLocked'> }) {
+export function DetailsStep({ profileId, issuer, setup, onPreview, onDone }: StepProps & { issuer: IssuerDetails | null; setup: Pick<IssuingSetup, 'liveJurisdictions' | 'countryLocked'> & Partial<Pick<IssuingSetup, 'fields'>> }) {
   const t = useT();
   const { language } = useLanguage();
   const save = useSaveIssuer(profileId);
@@ -95,8 +97,10 @@ export function DetailsStep({ profileId, issuer, setup, onPreview, onDone }: Ste
     city: issuer?.city ?? '',
     phone: issuer?.phone ?? '',
     email: issuer?.email ?? '',
+    website: issuer?.website ?? '',
   });
-  const [tried, setTried] = useState(false);
+  // MUT-1617: a saved row that the server still holds back for its address, city or contact opens with those flagged.
+  const [tried, setTried] = useState(issuer !== null && (setup.fields?.length ?? 0) > 0);
   const number = completeNumber(form.vatId);
   const lookup = useBusinessLookup(profileId, number);
   const found = number && lookup.data ? lookup.data : null;
@@ -126,8 +130,16 @@ export function DetailsStep({ profileId, issuer, setup, onPreview, onDone }: Ste
   const set = (key: keyof typeof form) => (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const value = event.target.value;
     setForm({ ...form, [key]: value });
-    onPreview({ [key]: value } as Partial<PaperModel>);
+    if (key !== 'website') onPreview({ [key]: value } as Partial<PaperModel>);
   };
+  // MUT-1617: the server's gate, mirrored: address, city, and a phone or an email.
+  const noAddress = !form.address.trim();
+  const noCity = !form.city.trim();
+  const noContact = !form.phone.trim() && !form.email.trim();
+  const incomplete = noAddress || noCity || noContact;
+  const requiredText = t('hosted.invoicing.details.required');
+  const addressError = tried && noAddress ? requiredText : undefined;
+  const cityError = tried && noCity ? requiredText : undefined;
   const invalid = lookup.error instanceof ApiError && apiErrorReason(lookup.error) === 'TAX_ID_INVALID';
   const numberError = (tried && !number) || invalid ? t('hosted.invoicing.details.invalid') : undefined;
   const countryError = tried && !country ? t('hosted.invoicing.details.countryRequired') : undefined;
@@ -137,7 +149,7 @@ export function DetailsStep({ profileId, issuer, setup, onPreview, onDone }: Ste
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setTried(true);
-    if (!countryLive || !number || invalid || !form.legalName.trim() || emailError || (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()))) return;
+    if (incomplete || !countryLive || !number || invalid || !form.legalName.trim() || emailError || (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()))) return;
     const body = {
       country,
       vatId: number,
@@ -147,6 +159,7 @@ export function DetailsStep({ profileId, issuer, setup, onPreview, onDone }: Ste
       city: form.city.trim() || null,
       phone: form.phone.trim() || null,
       email: form.email.trim() || null,
+      website: form.website.trim() || null,
     };
     save.mutate({ version: issuer?.version ?? null, body }, { onSuccess: onDone });
   };
@@ -202,14 +215,18 @@ export function DetailsStep({ profileId, issuer, setup, onPreview, onDone }: Ste
           ))}
         </Select>
       )}
-      <Input id="issuer-address" label={t('hosted.invoicing.details.address')} value={form.address} dir="auto" maxLength={300} onChange={set('address')} />
-      <Input id="issuer-city" label={t('hosted.invoicing.details.city')} value={form.city} dir="auto" maxLength={100} onChange={set('city')} />
+      <Input id="issuer-address" label={t('hosted.invoicing.details.address')} value={form.address} dir="auto" maxLength={300} onChange={set('address')} error={addressError} hint={requiredText} required />
+      <Input id="issuer-city" label={t('hosted.invoicing.details.city')} value={form.city} dir="auto" maxLength={100} onChange={set('city')} error={cityError} hint={requiredText} required />
+      <p className={tried && noContact ? 'input-error-message' : 'hp-muted'} role={tried && noContact ? 'alert' : undefined} data-testid="details-contact-required">
+        {t('hosted.invoicing.details.phoneOrEmail')} · {requiredText}
+      </p>
       <div className="hp-setup-pair">
         <Input id="issuer-phone" label={t('hosted.invoicing.details.phone')} value={form.phone} dir="ltr" type="tel" maxLength={40} onChange={set('phone')} />
         <Input id="issuer-email" label={t('hosted.invoicing.details.email')} value={form.email} dir="ltr" type="email" maxLength={200} onChange={set('email')} error={emailError} />
       </div>
+      <Input id="issuer-website" label={t('hosted.invoicing.details.website')} value={form.website} dir="ltr" type="url" maxLength={200} onChange={set('website')} />
       <SaveError error={save.error} />
-      <StepActions pending={save.isPending} blocked={country !== '' && !countryLive} />
+      <StepActions pending={save.isPending} blocked={(country !== '' && !countryLive) || incomplete} />
     </form>
   );
 }
@@ -269,22 +286,30 @@ export function LogoStep({ profileId, hasLogo, onPreview, onDone }: StepProps & 
 }
 
 /** Step 3: what new documents start with. Needs the details first: they share one record and its version. */
-export function DefaultsStep({ profileId, issuer, onPreview, onDone }: StepProps & { issuer: IssuerDetails | null }) {
+export function DefaultsStep({ profileId, issuer, hasSignature = false, hasStamp = false, imagesKey = '', onImagesChanged, onPreview, onDone }: StepProps & { issuer: IssuerDetails | null; hasSignature?: boolean; hasStamp?: boolean; imagesKey?: string; onImagesChanged?: () => void }) {
   const t = useT();
   const save = useSaveIssuerDefaults(profileId);
   const styles = useIssuingStyles(profileId);
   // MUT-1580: with the business's details on, payment terms and the bank box are not asked here (the due date is per
   // document, the transfer details are the business's own); the stored values go back unchanged, as the server clears an omitted one.
   const detailsOn = businessDetailsOn(useMeOrNull());
+  // MUT-1582: "Offer to email after issuing" only while sending is on (DOCUMENT_SEND).
+  const sendOn = useMeOrNull()?.user.features.includes('document_send') === true;
+  // MUT-1615 (DOCUMENT_LOOK_V2): the picker with a live PDF preview replaces the style and ink controls.
+  const lookOn = documentLookOn(useMeOrNull());
   const [form, setForm] = useState({
     documentStyle: (issuer?.documentStyle ?? 'PROFESSIONAL') as PaperModel['style'],
     ink: (issuer?.ink ?? DEFAULT_INK) as PaperModel['ink'],
+    accent: (isAccentKey(issuer?.accent) ? issuer?.accent : null) as AccentKey | null,
+    signLine: issuer?.signLine ?? false,
+    signerName: issuer?.signerName ?? '',
     defaultLanguage: (issuer?.defaultLanguage ?? 'he') as PaperModel['language'],
     pricesIncludeVat: issuer?.pricesIncludeVat ?? false,
     paymentTermsDays: issuer?.paymentTermsDays == null ? '' : String(issuer.paymentTermsDays),
     bankDetails: issuer?.bankDetails ?? '',
     footerNote: issuer?.footerNote ?? '',
     offerAfterSave: issuer?.offerAfterSave ?? true,
+    offerSendAfterIssue: issuer?.offerSendAfterIssue ?? false,
     defaultDocumentsPreference: (issuer?.defaultDocumentsPreference ?? 'ON_PAYMENT') as DocumentsPreference,
   });
   if (!issuer) return <p className="hp-muted">{t('hosted.invoicing.defaults.needsDetails')}</p>;
@@ -300,7 +325,8 @@ export function DefaultsStep({ profileId, issuer, onPreview, onDone }: StepProps
     event.preventDefault();
     if (daysInvalid && !detailsOn) return;
     const terms = detailsOn ? { paymentTermsDays: issuer.paymentTermsDays ?? null, bankDetails: issuer.bankDetails ?? null } : { paymentTermsDays: days, bankDetails: form.bankDetails.trim() || null };
-    const body = { documentStyle: form.documentStyle, ink: form.ink, defaultLanguage: form.defaultLanguage, pricesIncludeVat: form.pricesIncludeVat, ...terms, footerNote: form.footerNote.trim() || null, offerAfterSave: form.offerAfterSave, defaultDocumentsPreference: form.defaultDocumentsPreference };
+    const look = lookOn ? { accent: form.accent, signLine: form.signLine, signerName: form.signerName.trim() || null } : {};
+    const body = { ...look, documentStyle: form.documentStyle, ink: form.ink, defaultLanguage: form.defaultLanguage, pricesIncludeVat: form.pricesIncludeVat, ...terms, footerNote: form.footerNote.trim() || null, offerAfterSave: form.offerAfterSave, ...(sendOn ? { offerSendAfterIssue: form.offerSendAfterIssue } : {}), defaultDocumentsPreference: form.defaultDocumentsPreference };
     save.mutate({ version: issuer.version, body }, { onSuccess: onDone });
   };
 
@@ -311,6 +337,22 @@ export function DefaultsStep({ profileId, issuer, onPreview, onDone }: StepProps
   );
   return (
     <form className="hp-setup-form" onSubmit={submit} noValidate>
+      {lookOn ? (
+        <LetterheadDesign
+          profileId={profileId}
+          choice={{ style: form.documentStyle, accent: form.accent, language: form.defaultLanguage, signLine: form.signLine, signerName: form.signerName }}
+          onChange={(patch) => {
+            const next = { ...(patch.style ? { documentStyle: patch.style } : {}), ...('accent' in patch ? { accent: patch.accent } : {}), ...('signLine' in patch ? { signLine: patch.signLine } : {}), ...('signerName' in patch ? { signerName: patch.signerName } : {}) };
+            setForm({ ...form, ...next });
+            onPreview(patch);
+          }}
+          hasSignature={hasSignature}
+          hasStamp={hasStamp}
+          imagesKey={imagesKey}
+          onImagesChanged={onImagesChanged}
+        />
+      ) : (
+        <>
       {labelled('issuer-style-label', t('hosted.invoicing.defaults.style'))}
       <SegmentedControl
         labelledBy="issuer-style-label"
@@ -320,6 +362,8 @@ export function DefaultsStep({ profileId, issuer, onPreview, onDone }: StepProps
       />
       {labelled('issuer-ink-label', t('hosted.invoicing.defaults.ink'))}
       <SegmentedControl labelledBy="issuer-ink-label" value={form.ink} options={INKS.map((value) => ({ value, label: t(`hosted.invoicing.defaults.inks.${value}`) }))} onChange={(value) => change('ink', value, { ink: value })} />
+        </>
+      )}
       {labelled('issuer-language-label', t('hosted.invoicing.defaults.language'))}
       <SegmentedControl
         labelledBy="issuer-language-label"
@@ -363,6 +407,20 @@ export function DefaultsStep({ profileId, issuer, onPreview, onDone }: StepProps
         ]}
         onChange={(value) => change('offerAfterSave', value === 'yes')}
       />
+      {sendOn && (
+        <>
+          {labelled('issuer-offer-send-label', t('hosted.invoicing.defaults.offerSendAfterIssue'))}
+          <SegmentedControl
+            labelledBy="issuer-offer-send-label"
+            value={form.offerSendAfterIssue ? 'yes' : 'no'}
+            options={[
+              { value: 'yes', label: t('hosted.invoicing.defaults.yes') },
+              { value: 'no', label: t('hosted.invoicing.defaults.no') },
+            ]}
+            onChange={(value) => change('offerSendAfterIssue', value === 'yes')}
+          />
+        </>
+      )}
       {/* MUT-660: the documents a client with no preference of its own is due. */}
       <label htmlFor="issuer-documents-preference" className="hp-filter-label">
         {t('hosted.invoicing.defaults.documentsPreference')}
@@ -472,6 +530,9 @@ const CONNECT_STEPS: readonly { key: 'connect' | 'signIn' | 'back'; scene: Scene
   { key: 'back', scene: 'guide-tax-4' },
 ];
 
+/** MUT-1642: the 404 a server without a Tax Authority connection answers (reason TAX_AUTHORITY_OFF). */
+const isTaxAuthorityOff = (error: unknown) => error instanceof ApiError && apiErrorReason(error) === 'TAX_AUTHORITY_OFF';
+
 export function TaxAuthorityStep({ profileId, onDone }: { profileId: string; onDone: () => void }) {
   const t = useT();
   const { language } = useLanguage();
@@ -510,7 +571,14 @@ export function TaxAuthorityStep({ profileId, onDone }: { profileId: string; onD
   if (plan && !plan.allowed) return <NotOnPlan state={state} nextPlan={plan.nextPlan} returned={returned} busy={busy} onDisconnect={() => void disconnect()} onDone={onDone} />;
   return (
     <div className="hp-setup-form" data-testid="tax-authority-step">
-      {status.error ? null : ending ? (
+      {status.error ? (
+        // MUT-1642: this server has no Tax Authority connection yet (the pilot): nothing to connect, numbers are typed by hand.
+        isTaxAuthorityOff(status.error) ? (
+          <p role="status" data-testid="tax-authority-soon">
+            {t('hosted.issue.allocation.automaticSoon')}
+          </p>
+        ) : null
+      ) : ending ? (
         <p role="status" data-testid="tax-authority-ending">
           {t('hosted.invoicing.taxAuthority.endingSoon', { until })}
         </p>

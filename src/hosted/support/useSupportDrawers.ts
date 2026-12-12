@@ -18,6 +18,8 @@ export interface AskOptions {
   category?: SupportCategory;
   /** MUT-1243: the page or drawer whose Help it was opened from (door `page`). */
   feature?: HelpFeature;
+  /** MUT-1657: the question starts with this subject written (Owners' invites-off line). */
+  subject?: 'owners';
 }
 
 export function useSupportDrawers() {
@@ -25,8 +27,8 @@ export function useSupportDrawers() {
   const go = (next: ProfileDrawerSearch, replace: boolean) =>
     void navigate({ to: '.', search: (prev: Raw) => ({ ...omitShellOverlay(prev), ...next }), replace } as never);
   return {
-    openAsk: ({ door, guideId, errorRequestId, category, feature }: AskOptions, replace = false) =>
-      go({ ask: door, ...(feature ? { askFeature: feature } : {}), ...(guideId ? { askGuide: guideId } : {}), ...(errorRequestId ? { askError: errorRequestId } : {}), ...(category ? { askCategory: category } : {}) }, replace),
+    openAsk: ({ door, guideId, errorRequestId, category, feature, subject }: AskOptions, replace = false) =>
+      go({ ask: door, ...(subject ? { askSubject: subject } : {}), ...(feature ? { askFeature: feature } : {}), ...(guideId ? { askGuide: guideId } : {}), ...(errorRequestId ? { askError: errorRequestId } : {}), ...(category ? { askCategory: category } : {}) }, replace),
     openThread: (id: string) => go({ thread: id }, false),
     close: () => go({}, true),
   };

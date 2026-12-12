@@ -6,7 +6,7 @@ import { movedReceiptStorageKey } from '../attachments/rules.js';
 import { agentWriteGate } from '../auth/billing-gate.js';
 import { profileWriterOf } from '../auth/writability.js';
 import { ApiError } from '../errors.js';
-import { notOwner, ownsProfile } from '../personal-profile.js';
+import { isBusinessProfile, notOwner, ownsProfile } from '../personal-profile.js';
 import type { AuditEventInput, ExpenseReceiptRecord, ExpenseRecord, JsonObject, Organization, UserLocale } from '../repositories/ports.js';
 import { learnedFromNew, touchExpenseVendor } from './compose.js';
 import { isGroupMember } from './groups.js';
@@ -87,7 +87,7 @@ async function planFor(deps: ReceiptDeps, expense: ExpenseRecord, target: Organi
     lang,
     sourceCategoryName: category?.name ?? null,
     targetCategories,
-    targetFirm: target.firmEnabledAt !== null,
+    targetFirm: isBusinessProfile(target),
     targetVendorId,
     clientName: client?.name ?? null,
     matterName: matter?.name ?? null,

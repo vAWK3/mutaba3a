@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { ApiError, api, apiErrorReason, type BooksCheckBatch, type BooksCheckFinding, type BooksCheckLatest, type HostedProfile } from '../api/client';
+import { ApiError, api, apiErrorReason, type BooksCheckBatch, type BooksCheckFinding, type BooksCheckLatest, type BooksCheckWindow, type HostedProfile } from '../api/client';
 import { profileKey, useMeOrNull } from '../session/me';
 import { useIsLocalMode } from '../session/mode';
 import { isSubmitter } from './roleAccess';
@@ -42,10 +42,17 @@ export function useBooksCheckEnabled(profile: Pick<HostedProfile, 'role'>): bool
   return access !== null && !local && !isSubmitter(profile);
 }
 
-export function useBooksCheckLatest(profileId: string, enabled = true) {
+/** Home's count, the tabs' counts and the reminder always read this period, whatever the person chose (MUT-1654, D11). */
+export const COUNT_WINDOW: BooksCheckWindow = 'M3';
+
+/**
+ * The report. No `window` = the person's remembered period (the page); a count passes COUNT_WINDOW. Both keys sit under
+ * `[…, 'latest']`, so one invalidation refreshes them together.
+ */
+export function useBooksCheckLatest(profileId: string, enabled = true, window?: BooksCheckWindow) {
   return useQuery({
-    queryKey: booksCheckKey(profileId, 'latest'),
-    queryFn: ({ signal }) => api.booksCheckLatest(profileId, signal),
+    queryKey: window ? booksCheckKey(profileId, 'latest', window) : booksCheckKey(profileId, 'latest'),
+    queryFn: ({ signal }) => api.booksCheckLatest(profileId, signal, window),
     enabled,
     staleTime: LATEST_STALE_MS,
     // A running check shows its report as it lands.
@@ -55,7 +62,7 @@ export function useBooksCheckLatest(profileId: string, enabled = true) {
 
 /** What the tab, Home and the strip show: the open findings that need the person, or the teaser's total. Null while unknown or off. */
 export function useBooksCheckCount(profileId: string, enabled: boolean): number | null {
-  const latest = useBooksCheckLatest(profileId, enabled);
+  const latest = useBooksCheckLatest(profileId, enabled, COUNT_WINDOW);
   return needCountOf(latest.data);
 }
 
@@ -117,7 +124,23 @@ function withoutFinding(latest: BooksCheckLatest | undefined, ids: ReadonlySet<s
 
 /** Takes the rows out of the cached report at once, so the list and the counts move in the same frame. */
 export function dropFromReport(queryClient: QueryClient, profileId: string, ids: readonly string[]) {
-  queryClient.setQueryData<BooksCheckLatest>(booksCheckKey(profileId, 'latest'), (latest) => withoutFinding(latest, new Set(ids)));
+  queryClient.setQueriesData<BooksCheckLatest>({ queryKey: booksCheckKey(profileId, 'latest') }, (latest) => withoutFinding(latest, new Set(ids)));
+}
+
+/**
+ * The person's period (MUT-1654, D11): the server remembers it, so every device and every client's books open on it.
+ * A change is one PATCH, then the report is asked again; `pending` is what to show while it goes.
+ */
+export function useBooksCheckWindow(profileId: string, onChanged?: (window: BooksCheckWindow) => void) {
+  const queryClient = useQueryClient();
+  const change = useMutation({
+    mutationFn: (window: BooksCheckWindow) => api.setBooksCheckWindow(window),
+    onSuccess: (_stored, window) => {
+      onChanged?.(window);
+      void queryClient.invalidateQueries({ queryKey: booksCheckKey(profileId, 'latest') });
+    },
+  });
+  return { change: change.mutate, pending: change.isPending ? change.variables : null };
 }
 
 export function useRunBooksCheck(profileId: string) {
@@ -132,17 +155,29 @@ export interface ApplyInput {
   finding: BooksCheckFinding;
   /** A SUGGESTED match filed onto another of its candidates. */
   expenseId?: string;
+  /** MUT-1365 (R8): the side of the pair to keep; the copy on the other side is deleted. */
+  keepIn?: 'here' | 'other';
+}
+
+/** What an R8 delete changed in the other profile too: its report (the pair is gone there as well), receipts and expenses. */
+function refreshOtherProfile(queryClient: QueryClient, finding: BooksCheckFinding) {
+  const other = finding.otherProfile?.id;
+  if (!other) return;
+  void queryClient.invalidateQueries({ queryKey: booksCheckKey(other, 'latest') });
+  invalidateReceipts(queryClient, other);
+  invalidateExpenses(queryClient, other);
 }
 
 export function useApplyFinding(profileId: string) {
   const queryClient = useQueryClient();
   const attempts = useAttemptKeys();
   return useMutation({
-    mutationFn: ({ finding, expenseId }: ApplyInput) => api.booksCheckApply(profileId, finding.id, attempts.keyFor(`apply:${finding.id}:${expenseId ?? ''}`), expenseId ? { expenseId } : undefined),
-    onSuccess: (_applied, { finding, expenseId }) => {
-      attempts.done(`apply:${finding.id}:${expenseId ?? ''}`);
+    mutationFn: ({ finding, expenseId, keepIn }: ApplyInput) => api.booksCheckApply(profileId, finding.id, attempts.keyFor(`apply:${finding.id}:${expenseId ?? keepIn ?? ''}`), keepIn ? { keepIn } : expenseId ? { expenseId } : undefined),
+    onSuccess: (_applied, { finding, expenseId, keepIn }) => {
+      attempts.done(`apply:${finding.id}:${expenseId ?? keepIn ?? ''}`);
       dropFromReport(queryClient, profileId, [finding.id]);
       refreshAfterFix(queryClient, profileId);
+      refreshOtherProfile(queryClient, finding);
     },
   });
 }
@@ -156,6 +191,8 @@ export function useDismissFinding(profileId: string) {
       attempts.done(`dismiss:${finding.id}`);
       dropFromReport(queryClient, profileId, [finding.id]);
       void queryClient.invalidateQueries({ queryKey: booksCheckKey(profileId, 'latest') });
+      // An R8 pair is dismissed in both profiles' reports.
+      if (finding.otherProfile) void queryClient.invalidateQueries({ queryKey: booksCheckKey(finding.otherProfile.id, 'latest') });
     },
   });
 }
@@ -168,9 +205,13 @@ export function useRestoreFinding(profileId: string) {
     onSuccess: (_done, finding) => {
       attempts.done(`restore:${finding.id}`);
       void queryClient.invalidateQueries({ queryKey: booksCheckKey(profileId, 'latest') });
+      if (finding.otherProfile) void queryClient.invalidateQueries({ queryKey: booksCheckKey(finding.otherProfile.id, 'latest') });
     },
   });
 }
+
+/** A finding id; an R8 pair also names its other profile, whose report and lists change with the undo. */
+type UndoInput = string | { findingId: string; otherProfileId?: string };
 
 /**
  * Undo of one applied fix. The server marks the finding UNDONE, so the row comes back through a new check (under 3 s):
@@ -179,12 +220,22 @@ export function useRestoreFinding(profileId: string) {
 export function useUndoFinding(profileId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (findingId: string) => {
+    mutationFn: async (input: UndoInput) => {
+      const findingId = typeof input === 'string' ? input : input.findingId;
       const undone = await api.booksCheckUndo(profileId, findingId, crypto.randomUUID());
       if (undone.undone) await api.booksCheckRun(profileId);
       return undone;
     },
-    onSettled: () => refreshAfterFix(queryClient, profileId),
+    onSettled: (_undone, _error, input) => {
+      const otherProfileId = typeof input === 'string' ? undefined : input.otherProfileId;
+      refreshAfterFix(queryClient, profileId);
+      // An undone R8 delete restored a copy in the other profile: its report and lists refetch.
+      if (otherProfileId) {
+        void queryClient.invalidateQueries({ queryKey: booksCheckKey(otherProfileId, 'latest') });
+        invalidateReceipts(queryClient, otherProfileId);
+        invalidateExpenses(queryClient, otherProfileId);
+      }
+    },
   });
 }
 

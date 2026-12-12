@@ -52,6 +52,8 @@ export function monthCloseRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
   function closer(c: Parameters<typeof sessionAuth>[0]) {
     const auth = sessionAuth(c);
     teamOrRefuse(auth.organization);
+    // MUT-1725 (ADR-512 decision #8): a writing office closes and reopens its client's month, like the client's owner.
+    if (auth.access === 'accountant' && auth.writingFor) return { ...auth, role: 'OWNER' as const };
     const role = firmRoleOf(auth.organization, auth.membershipRole);
     if (!role || !roleAllows(role, 'close', 'write')) throw roleNotPermitted(role ?? 'SUBMITTER', { domain: 'close' });
     return { ...auth, role };

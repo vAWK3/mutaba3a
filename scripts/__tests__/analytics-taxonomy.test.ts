@@ -186,12 +186,73 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.80.0': 'dc76bba8c16c1cbcd08b17b1ea4b05c185a2b64d739ae6168807f0ebf03690a6',
   // MUT-1437 / MUT-1438 (epic MUT-1400): tax_identity_answered, tax_identity_later and client_search_used gain the phone (ios, android).
   '2.82.0': 'f2e6bfa94061b2ed7aff151990f827cf4e0a0f700932360ca28642820485ca36',
+  // MUT-1451 (epic MUT-1400): client_documents_opened (layout), client_document_previewed (kind), client_documents_filtered (kind).
+  '2.83.0': 'e01e75b06e02d6e875ff042c849bbaa1c52b73c7831c3a515eb2db9775482f06',
+  // MUT-1582 (epic MUT-1400): customer_saved, send_after_issue_opened, send_after_issue_closed (portal); document_sent gains `recipients`.
+  '2.84.0': '50d5b56b09f590db738cde6ca4e99897753225ba2135268f350e05328b865757',
+  // MUT-1554: entries_sheet_opened.from gains swipe, chip and a11y_action (the feed sheet from the Capture bar, the Saved chip).
+  '2.85.0': '6518c3e304ee66ca0c91f346f8b249852b194c6e3bfe6693714955586f903555',
+  // MUT-1622 (epic MUT-1400): customer_saved, send_after_issue_opened, send_after_issue_closed gain the phone (ios, android). 2.85.0 is MUT-1554's.
+  '2.86.0': '63928492ff2a3d5775b2cec56f92dbd63e6ad5b2cb8b0fef6bf9bbcb4c1872bc',
+  // MUT-1651: needs_receipt_month_waived, needs_receipt_unwaived and no_receipt_bucket_opened (document-first money pages).
+  '2.87.0': '01be4030b1d55628e6c8f4749ddee798bd6f73e5b99f83d3804ebe3cc17a988e',
+  // MUT-1642
+  '2.88.0': '501b3a319aeda6bb2e6a0049b180553ac4b71167ad70df9678cd278c1e437440',
+  // MUT-1635 (epic MUT-1585): documents_list_filtered, document_preview_opened, documents_bulk_sent, documents_zip_downloaded, documents_zip_refused.
+  '2.89.0': '0f84c2bca0ea2d1c58f6d5f39f4428d3466353aca07b286eaa6536d1d4f403be',
+  // MUT-1657 (epic MUT-1404): profile_settings_opened (section, entry) and more_item_opened (item), portal, ios, android.
+  '2.90.0': '96469234e0fef275d82cd7a2f989b2dd3a0d32c633e1952a462e0dc938c87008',
+  // MUT-1245 (epic MUT-1238): support_call_picked (kind) and support_call_link_opened (portal and phone).
+  '2.91.0': '688b529c1742165b519a28ee6fc1d9b5ce61826c8a1264c078043b23ae1871f6',
+  // MUT-1663 (epic MUT-751): cohort on the six pilot events (billing opened, plans viewed, contact, first scan, first invoice, near cap). 2.95.0 is MUT-1696's.
+  '2.93.0': '313c890729f6c1e0be747635f73dc9c497e8d96f38934ec7b32b8ab25a5e54ee',
+  // MUT-1363/MUT-1364 (epic MUT-1362): review_also_in_opened (place); books_check_finding_applied and _dismissed gain rule r8; applied gains keep_side (here, other).
+  '2.94.0': 'fbe3ca0083cb9966b5abb48546d9f8b9d9e717108fae2b5f4f742389eadabc15',
+  // MUT-1696 (epic MUT-1101): notice_pilot_recap and notice_pilot_starter in the moment enums; pilot_recap_viewed place gains `sheet`.
+  '2.95.0': '09c1228e035736492248f8f833bd18d40a7a58ce5d09cff3dcd35f9c39589721',
+  // MUT-1615 (epic MUT-1611): letterhead_style_changed, letterhead_accent_changed, letterhead_signature_set, letterhead_preview_opened (portal).
+  '2.98.0': 'd99285c516dd90f1d5ee720b1ddd268c92b063bb6db3761b97a5d29dd7f363e4',
+  // MUT-1695 (epic MUT-1101): document_issued, document_issue_refused, receipt_filed, uniform_file_downloaded; `serverEvents` documents receipt_ai_read.
+  '2.99.0': '0785c305503fe13397f395db2dd629471846cba6e8054ea363083e931910676c',
+  // MUT-1694 (epic MUT-1101): the shared property `pilot_cohort`, stamped on every event of a pilot tester.
+  '2.100.0': 'cfae4276d8266b6cabc5ac13859e12429fe6798b902f01a51e745483fe1351b3',
+  // MUT-1654 (epic MUT-1650): books_check_window_changed {window}, portal only.
+  '2.101.0': '00b2ca28f43f184f5770f8b434270ea48aeb68f6eb56a6e387c7e3667acfa542',
+  // MUT-1358 (epic MUT-1369): statement_rows_moved (portal); statement_confirmed gains profiles. Renumbered from 2.99.0 onto mac-main's 2.101.0.
+  '2.102.0': 'e1a7f074ed00baf006d674332edcc05284f802385fa15931a5026b26a58bbc23',
+  // MUT-1523, MUT-1524, MUT-1455 (epic MUT-672): four guide ids in the guide enums; the empty Clients page joins the empty_guide events. Renumbered from 2.102.0 onto main's MUT-1358 contract.
+  '2.103.0': 'df97498e2698434178654e3ed565c2613f3e744bbfdd3405ac7ff597be4c5a11',
+  // MUT-1496 (epic MUT-1493): statement_view_changed, statement_file_opened, statement_preview_opened, statement_deleted (portal only). Renumbered from 2.103.0 onto mac-main's guides contract.
+  '2.104.0': '47c260c77d666573609ce2dc7fab47e785a41d7ddaf9b3abaa6675f9f5aa86d1',
+  // MUT-289 (epic MUT-1373): local_marker_clicked (action, place), portal, cookieless while signed out (ADR-511).
+  '2.105.0': '2f34db55bbb129d8f46e128efb82d73abbe692a6b2f1988f616bf6a681cad3ea',
+  // MUT-1455 (epic MUT-672): the empty Bills page joins the empty_guide events (page `bills`, guide `record_and_pay_a_bill`).
+  '2.106.0': 'b4c198c211befa12d50269f24673a30927426428bc43e62e071be4440f12c36f',
+  // MUT-1711 (epic MUT-1403, ADR-508): accountant_thread_opened (side, place), accountant_thread_message_sent (side, deferred),
+  // accountant_thread_blocked (on), portal, ios, android; `serverEvents` documents accountant_thread_message (from, deferred).
+  '2.107.0': 'dc246a03d2becfe370b51cf03156ccc4c52dcc150bc006a3e753871c3832a9c0',
+  // MUT-1732 (epic MUT-1403): accountant_thread_started (place), portal, ios, android; `serverEvents` documents accountant_thread_notice (channel, outcome, deferred).
+  '2.108.0': '8941c9c226105a6359da06caab042dd6680dfa9f77514485536a04308a58f1f4',
+  // MUT-959: team_access_granted, portal (pinned late by MUT-1725: the 2.109.0 bump shipped without its pin).
+  '2.109.0': '2c60cb729ed46bbb43f3fa80c3b37892b52b7af8f01f2dc77cc5cb5cea7d2e46',
+  // MUT-1549: client_manager_set (cleared) and client_manager_reassigned (moved), portal only.
+  '2.110.0': '36b19d1f19877d640ccc13c7181b1c6737c36d2d2881402af4384881b6215527',
+  // MUT-1368 merge: the epic's branches each claimed 2.110.0 for their own events; the union is 2.111.0 (accountant_plan_subscribed, coverage_ending_viewed, office_set_up, office_member_invited, office_member_joined, team_access_granted, client_alert_routed, trial_started).
+  '2.111.0': 'f354c54a723d4c03716eb22c448238f971d9da0d4966d1014ab019c954102b2b',
+  // MUT-725, MUT-726, MUT-1739, MUT-1740 (epic MUT-713, ADR-513): `serverEvents` documents firm_brand_synced (field_count, images_changed), firm_document_opened (doc_type, surface), firm_document_issued (doc_type, surface, managed_by), issuing_refused (reason, surface) and issuing_setup_changed (managed_by, field).
+  '2.112.0': '5753eb2a873dc64866f33f9350197a3760e7bf9ed97928f480579031488c5e20',
+  // MUT-727 (epic MUT-713): `events` documents malafat_fix_opened (item, source, place) and malafat_setup_returned (missing_before, missing_after).
+  '2.113.0': '1bb71127ce5d0ee0c5d17d48323f5cf428c58ef3d7129b678685dc9be1e435fd',
+  // MUT-1368 round 2: MUT-1725 (accountant_entry_recorded, accountant_entry_amended, accountant_write_switched), MUT-1726 (server client_customer_linked) and MUT-1727's events, merged as one version.
+  '2.114.0': '64d1f2c9fbc45af454c94fb873c666a31bd13f9199ef45b3cdec174b77877267',
+  // MUT-1029 (epic MUT-1027, ADR-525): suggestion_shown (place, count, mode), suggestion_accepted (place, rank, field) and expense_recorded.payee_source (where the vendor came from; `vendor` is a banned token).
+  '2.115.0': '3f746ea55bd6837c4a92e27e71a49308720b4278fea168a91e7282c6f4844d83',
   // MUT-1623 (epic MUT-1402): cheque_recorded gains on (bill_payment | expense) and amount_differed; cheque_read gains not_a_cheque and direction.
-  '2.83.0': 'fba76dd9e341db25eb4e974e89378ddb5d66cfdec3e22aa5369b2f003004e700',
+  '2.116.0': '9c79ebfa8f5bb5ae3327f0f4b602857ebee8b6b027ae20493b926363f8497ce0',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
-const GUIDE_VALUES = ['tax_authority', 'issue_first_invoice', 'accountant_access', 'record_income_and_expenses', 'owed_and_payments', 'receipts_by_email', 'add_a_co_owner', 'books_check_after_upload', 'convert_between_currencies', 'see_what_you_kept', 'see_where_your_money_went', 'invoices_issued_elsewhere', 'connect_claude', 'scan_a_receipt', 'share_a_bank_text'];
+const GUIDE_VALUES = ['tax_authority', 'issue_first_invoice', 'accountant_access', 'record_income_and_expenses', 'owed_and_payments', 'receipts_by_email', 'add_a_co_owner', 'books_check_after_upload', 'convert_between_currencies', 'see_what_you_kept', 'see_where_your_money_went', 'invoices_issued_elsewhere', 'connect_claude', 'scan_a_receipt', 'share_a_bank_text', 'attach_a_receipt_on_the_portal', 'use_mtb3a_on_the_web', 'add_a_client_and_read_a_statement', 'record_and_pay_a_bill'];
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;
 const FORBIDDEN_EMITTERS = ['server', 'web', 'desktop'];
@@ -199,10 +260,10 @@ const FORBIDDEN_EMITTERS = ['server', 'web', 'desktop'];
 const PROPERTY_TYPES = ['enum', 'boolean', 'integer', 'currency', 'semver'];
 const CURRENCY_CODE = /^[A-Z]{3}$/;
 const POSTHOG_BUILT_INS = ['$pageview'];
-const SHARED_PROPERTIES = ['surface', 'app_version', 'locale', 'environment'];
+const SHARED_PROPERTIES = ['surface', 'app_version', 'locale', 'environment', 'pilot_cohort'];
 /** `semver` is a version number, never a way to smuggle digits: only the build version may use it. */
 const SEMVER_PROPERTIES = ['app_version'];
-const CONTRACT_KEYS = ['version', 'currencies', 'sharedProperties', 'events'];
+const CONTRACT_KEYS = ['version', 'currencies', 'sharedProperties', 'events', 'serverEvents'];
 const EVENT_KEYS = ['emitters', 'description', 'properties'];
 const PROPERTY_KEYS = ['type', 'values', 'description'];
 /** Whole snake_case tokens a property name may never contain, so `paid` passes and `client_id` fails. */
@@ -222,6 +283,8 @@ type Contract = {
   currencies?: unknown;
   sharedProperties?: Record<string, Property>;
   events?: Record<string, EventDefinition>;
+  /** MUT-1695: what the API itself sends (not an app event): no emitters, no shared properties. */
+  serverEvents?: Record<string, { description?: unknown; properties?: Record<string, Property> }>;
   [key: string]: unknown;
 };
 
@@ -315,6 +378,12 @@ function contractProblems(contract: Contract): string[] {
   const events = contract.events ?? {};
   if (Object.keys(events).length === 0) problems.push('no events');
   for (const [event, definition] of Object.entries(events)) problems.push(...eventProblems(event, definition, shared));
+  for (const [event, definition] of Object.entries(contract.serverEvents ?? {})) {
+    problems.push(...eventNameProblems(event));
+    if (event in events) problems.push(`${event}: is both an app event and a server event`);
+    if (typeof definition.description !== 'string' || definition.description.trim() === '') problems.push(`${event}: needs a description`);
+    for (const [name, property] of Object.entries(definition.properties ?? {})) problems.push(...propertyProblems(event, name, property));
+  }
   return problems;
 }
 
@@ -336,6 +405,7 @@ function validContract(): Contract {
       app_version: { type: 'semver' },
       locale: { type: 'enum', values: ['ar', 'en'] },
       environment: { type: 'enum', values: ['production', 'development'] },
+      pilot_cohort: { type: 'enum', values: ['dec_2026', 'other'] },
     },
     events: {
       income_recorded: {
@@ -385,6 +455,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       issued_document_action: ['portal', 'ios', 'android'],
       // MUT-1411 (contract 2.67.0): an issued document sent to a customer.
       document_sent: ['portal', 'ios', 'android'],
+      // MUT-1582 (contract 2.84.0): business customers and the send after issuing.
+      customer_saved: ['portal', 'ios', 'android'],
+      send_after_issue_opened: ['portal', 'ios', 'android'],
+      send_after_issue_closed: ['portal', 'ios', 'android'],
       // MUT-1412 (contract 2.71.0): the accountant's client drawer and Full details.
       client_drawer_opened: ['portal', 'ios', 'android'],
       client_details_opened: ['portal', 'ios', 'android'],
@@ -394,12 +468,32 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-1489 (contract 2.65.0): To review.
       review_opened: ['portal', 'ios', 'android'],
       review_item_opened: ['portal', 'ios', 'android'],
+      review_also_in_opened: ['portal', 'ios', 'android'],
       review_item_confirmed: ['portal', 'ios', 'android'],
       review_item_rerouted: ['portal', 'ios', 'android'],
       review_item_dismissed: ['portal', 'ios', 'android'],
       review_undo: ['portal', 'ios', 'android'],
       // MUT-1421: a person corrected a To-review receipt's document kind.
       receipt_kind_corrected: ['portal'],
+      needs_receipt_month_waived: ['portal', 'ios', 'android'],
+      needs_receipt_unwaived: ['portal', 'ios', 'android'],
+      no_receipt_bucket_opened: ['portal', 'ios', 'android'],
+      allocation_manual_entered: ['portal', 'ios', 'android'],
+      allocation_step_abandoned: ['portal', 'ios', 'android'],
+      documents_list_filtered: ['portal', 'ios', 'android'],
+      document_preview_opened: ['portal', 'ios', 'android'],
+      documents_bulk_sent: ['portal', 'ios', 'android'],
+      documents_zip_downloaded: ['portal', 'ios', 'android'],
+      letterhead_style_changed: ['portal'],
+      letterhead_accent_changed: ['portal'],
+      letterhead_signature_set: ['portal'],
+      letterhead_preview_opened: ['portal'],
+      // MUT-1711 (contract 2.107.0): client-accountant conversations.
+      accountant_thread_opened: ['portal', 'ios', 'android'],
+      accountant_thread_message_sent: ['portal', 'ios', 'android'],
+      accountant_thread_blocked: ['portal', 'ios', 'android'],
+      accountant_thread_started: ['portal', 'ios', 'android'],
+      documents_zip_refused: ['portal', 'ios', 'android'],
       issues_elsewhere_info_opened: ['portal', 'ios', 'android'],
       business_details_answered: ['portal', 'ios', 'android'],
       payment_account_print_mark_moved: ['portal', 'ios', 'android'],
@@ -412,6 +506,14 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       bill_term_days_changed: ['portal', 'ios', 'android'],
       payment_account_added: ['portal', 'ios', 'android'],
       payment_account_picked: ['portal', 'ios', 'android'],
+      client_manager_set: ['portal'],
+      team_access_granted: ['portal'],
+      client_manager_reassigned: ['portal'],
+      accountant_entry_recorded: ['portal', 'ios', 'android'],
+      accountant_entry_amended: ['portal', 'ios', 'android'],
+      accountant_write_switched: ['portal', 'ios', 'android'],
+      suggestion_shown: ['portal', 'ios', 'android'],
+      suggestion_accepted: ['portal', 'ios', 'android'],
       client_search_used: ['portal', 'ios', 'android'],
       tax_identity_answered: ['portal', 'ios', 'android'],
       tax_identity_later: ['portal', 'ios', 'android'],
@@ -445,9 +547,12 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       setup_passkey_not_now: ['portal'],
       setup_passkey_not_created: ['portal'],
       portal_welcome_choice: ['portal'],
+      local_marker_clicked: ['portal'],
       billing_offer_shown: ['portal'],
       billing_checkout_started: ['portal'],
       // MUT-1130: a firm owner invites; an invitee joins (portal and phone).
+      malafat_fix_opened: ['portal', 'ios', 'android'],
+      malafat_setup_returned: ['portal', 'ios', 'android'],
       member_invited: ['portal'],
       invite_accepted: ['portal', 'ios', 'android'],
       // MUT-1099 / MUT-1100: co-owners and the handover (portal and phone).
@@ -488,7 +593,18 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       sign_in_code_signed_in: ['portal', 'ios', 'android'],
       share_link_opened: ['portal'],
       period_downloaded: ['portal', 'ios', 'android'],
+      document_issued: ['portal', 'ios', 'android'],
+      document_issue_refused: ['portal', 'ios', 'android'],
+      receipt_filed: ['portal', 'ios', 'android'],
+      uniform_file_downloaded: ['portal'],
       accountant_plan_offer_shown: ['portal', 'ios', 'android'],
+      // MUT-1368 merge: events whose branches did not list their emitters.
+      accountant_plan_subscribed: ['portal'],
+      coverage_ending_viewed: ['portal'],
+      office_set_up: ['portal'],
+      office_member_invited: ['portal'],
+      office_member_joined: ['portal'],
+      team_access_granted: ['portal'],
       // MUT-1353 (2.45.0): the accountant's trial on the desk and in the client's Billing.
       desk_trial_given: ['portal'],
       desk_trial_changed: ['portal'],
@@ -529,6 +645,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       daily_checkin_setting_changed: ['portal', 'ios', 'android'],
       mail_prefs_changed: ['portal'],
       receipt_preview_opened: ['portal'],
+      client_documents_opened: ['portal'],
+      client_document_previewed: ['portal'],
+      client_documents_filtered: ['portal'],
       receipts_filtered: ['portal'],
       receipts_selected_downloaded: ['portal'],
       receipts_zip_refused: ['portal'],
@@ -544,16 +663,27 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       tips_level_changed: ['portal', 'ios', 'android'],
       // MUT-1135 (epic MUT-790): a statement's Confirm, its Undo, and No receipt (MUT-793/794/795 send them).
       statement_confirmed: ['portal', 'ios', 'android'],
+      // MUT-1358 (epic MUT-1369): rows sent to another profile in a statement's review.
+      statement_rows_moved: ['portal'],
+      // MUT-1496 (epic MUT-1493): the statements archive, portal only until the phone follows (MUT-1497).
+      statement_view_changed: ['portal'],
+      statement_file_opened: ['portal'],
+      statement_preview_opened: ['portal'],
+      statement_deleted: ['portal'],
       // MUT-1384 (epic MUT-1238): the support desk's three client events.
       support_ask_opened: ['portal', 'ios', 'android'],
       support_message_sent: ['portal', 'ios', 'android'],
       support_reply_seen: ['portal', 'ios', 'android'],
+      support_call_picked: ['portal', 'ios', 'android'],
+      support_call_link_opened: ['portal', 'ios', 'android'],
       help_opened: ['portal', 'ios', 'android'],
       help_topic_opened: ['portal', 'ios', 'android'],
       help_search_used: ['portal'],
       help_topic_gap: ['portal', 'ios', 'android'],
       settings_opened: ['portal', 'ios', 'android'],
       setting_info_opened: ['portal', 'ios', 'android'],
+      profile_settings_opened: ['portal', 'ios', 'android'],
+      more_item_opened: ['portal', 'ios', 'android'],
       receipt_email_sheet_opened: ['portal', 'ios', 'android'],
       receipt_email_address_copied: ['portal', 'ios', 'android'],
       receipt_email_sender_added: ['portal', 'ios', 'android'],
@@ -592,6 +722,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       acct_msg_test_sent: ['portal'],
       client_acct_msg_opened: ['portal', 'ios', 'android'],
       client_acct_msg_muted: ['portal', 'ios', 'android'],
+      // MUT-1654: the period picker's event is the portal's alone until the phone has the picker.
+      books_check_window_changed: ['portal'],
       // MUT-1060 (epic MUT-1055): the books check (MUT-1062/1063 send them; MUT-1094 the fixes).
       ...Object.fromEntries(
         ['books_check_run', 'books_check_report_opened', 'books_check_finding_applied', 'books_check_fix_all', 'books_check_fix_all_undone', 'books_check_finding_dismissed', 'books_check_teaser_seen', 'books_check_upgrade_clicked', 'books_check_returned'].map((e) => [e, ['portal', 'ios', 'android']]),
@@ -600,20 +732,22 @@ describe('docs/analytics/events.json (ADR-090)', () => {
   });
 
   it('MUT-758: the pilot events carry only counts and a closed list, never a free-text cohort', () => {
+    // MUT-1663 (2.93.0): the cohort's closed list, the same one the pilot-end events carry.
+    const COHORT = ['dec_2026', 'other'];
     const shape = (event: string) =>
       Object.fromEntries(Object.entries(contract.events?.[event]?.properties ?? {}).map(([name, p]) => [name, p.type === 'enum' ? p.values : p.type]));
-    expect(shape('pilot_billing_opened')).toEqual({ days_left: 'integer' });
-    expect(shape('pilot_plans_viewed')).toEqual({});
-    expect(shape('pilot_contact_tapped')).toEqual({});
-    expect(shape('pilot_first_scan_saved')).toEqual({ hours_since_start: 'integer' });
-    expect(shape('pilot_first_invoice_issued')).toEqual({ hours_since_start: 'integer' });
-    expect(shape('pilot_usage_near_cap')).toEqual({ limit: ['documents', 'scans', 'businesses', 'partners'] });
+    expect(shape('pilot_billing_opened')).toEqual({ days_left: 'integer', cohort: COHORT });
+    expect(shape('pilot_plans_viewed')).toEqual({ cohort: COHORT });
+    expect(shape('pilot_contact_tapped')).toEqual({ cohort: COHORT });
+    expect(shape('pilot_first_scan_saved')).toEqual({ hours_since_start: 'integer', cohort: COHORT });
+    expect(shape('pilot_first_invoice_issued')).toEqual({ hours_since_start: 'integer', cohort: COHORT });
+    expect(shape('pilot_usage_near_cap')).toEqual({ limit: ['documents', 'scans', 'businesses', 'partners'], cohort: COHORT });
     // MUT-1109 (ADR-388 amends ADR-298): the pilot-end funnel carries the cohort, but only from a closed list (an unlisted cohort is `other`).
     const stages = ['d30', 'd14', 'd7', 'd1', 'end', 'grace', 'grace_over'];
     const cohorts = ['dec_2026', 'other'];
     const offers = ['pilot', 'launch', 'none'];
     expect(shape('pilot_end_mail_opened')).toEqual({ stage: stages, cohort: cohorts });
-    expect(shape('pilot_recap_viewed')).toEqual({ place: ['banner', 'panel', 'phone'], stage: stages, cohort: cohorts });
+    expect(shape('pilot_recap_viewed')).toEqual({ place: ['banner', 'panel', 'phone', 'sheet'], stage: stages, cohort: cohorts });
     expect(shape('pilot_checkout_started')).toEqual({ plan: ['solo', 'business', 'firm'], interval: ['month', 'year'], offer: offers, stage: stages, cohort: cohorts });
     expect(shape('pilot_converted')).toEqual({ plan: ['solo', 'business', 'firm'], interval: ['month', 'year'], offer: offers, stage: stages, cohort: cohorts });
     expect(shape('pilot_dropped_to_starter')).toEqual({ cohort: cohorts });
@@ -661,6 +795,15 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     expect(shape('onboarding_plan_chosen')).toEqual({ choice: ['solo', 'starter'] });
   });
 
+  it('2.86.0: the document-first events carry a count bucket, a source or a direction, never an amount or a vendor (MUT-1651)', () => {
+    const shape = (event: string) =>
+      Object.fromEntries(Object.entries(contract.events?.[event]?.properties ?? {}).map(([name, p]) => [name, p.type === 'enum' ? p.values : p.type]));
+    expect(shape('needs_receipt_month_waived')).toEqual({ count_bucket: ['one', 'two_to_five', 'six_to_twenty', 'over_twenty'] });
+    expect(shape('needs_receipt_unwaived')).toEqual({ source: ['undo', 'bucket'] });
+    expect(shape('no_receipt_bucket_opened')).toEqual({ direction: ['expense', 'income'] });
+    for (const event of ['needs_receipt_month_waived', 'needs_receipt_unwaived', 'no_receipt_bucket_opened']) expect(contract.events?.[event]?.emitters).toEqual(['portal', 'ios', 'android']);
+  });
+
   it('is pinned under its version, so a content change needs a version bump (R2)', () => {
     const version = contract.version as string;
     expect(PINNED_VERSIONS[version]).toBe(createHash('sha256').update(raw).digest('hex'));
@@ -670,6 +813,38 @@ describe('docs/analytics/events.json (ADR-090)', () => {
 
   it('lists exactly the currencies the hosted API accepts, so every guard reads them from the contract', () => {
     expect([...(contract.currencies as string[])].sort()).toEqual([...SUPPORTED_CURRENCIES].sort());
+  });
+});
+
+describe('MUT-1695: the pilot read events and the API own event', () => {
+  const shape = (event: string) =>
+    Object.fromEntries(Object.entries(contract.events?.[event]?.properties ?? {}).map(([name, p]) => [name, p.type === 'enum' ? p.values : p.type]));
+  const DOC_TYPES = ['tax_invoice', 'tax_invoice_receipt', 'receipt', 'credit_note', 'payment_request'];
+
+  it('document_issued, document_issue_refused, receipt_filed and uniform_file_downloaded carry closed lists only', () => {
+    expect(shape('document_issued')).toEqual({ doc_type: DOC_TYPES, allocation: ['api', 'manual', 'none'] });
+    expect(shape('document_issue_refused').doc_type).toEqual(DOC_TYPES);
+    expect(shape('document_issue_refused').code).toContain('allocation_number_required');
+    expect((shape('document_issue_refused').code as string[]).at(-1)).toBe('other');
+    expect(shape('receipt_filed')).toEqual({ to: ['review', 'expense'] });
+    expect(contract.events?.uniform_file_downloaded?.emitters).toEqual(['portal']);
+    expect(shape('uniform_file_downloaded')).toEqual({});
+  });
+
+  it('receipt_ai_read is a server event: documented, never an app event, and the API sends exactly the documented fields', () => {
+    expect(contract.events?.receipt_ai_read).toBeUndefined();
+    const documented = Object.keys(contract.serverEvents?.receipt_ai_read?.properties ?? {}).sort();
+    expect(documented).toEqual(['environment', 'filled_count', 'outcome']);
+    const source = readFileSync('server/src/receipts/ai/posthog-events.ts', 'utf8');
+    for (const field of ['outcome', 'reason', 'model', 'filled_count', 'recheck', 'environment']) expect(source).toContain(`${field}: `);
+  });
+});
+
+describe('MUT-1694: the pilot cohort on every event', () => {
+  it('is a shared property with the same closed list as the pilot events', () => {
+    const shared = (contract.sharedProperties ?? {}) as Record<string, Property>;
+    expect(shared.pilot_cohort).toMatchObject({ type: 'enum', values: ['dec_2026', 'other'] });
+    expect(contract.events?.pilot_recap_viewed?.properties?.cohort?.values).toEqual(shared.pilot_cohort.values);
   });
 });
 
@@ -697,7 +872,7 @@ describe('contract rules', () => {
     expect(contractProblems({ ...base, sharedProperties: shared })).toContain(`shared property "${name}" is missing`);
   });
 
-  it('refuses a fourth shared property', () => {
+  it('refuses a sixth shared property', () => {
     const base = validContract();
     const sharedProperties = { ...base.sharedProperties, theme: { type: 'enum', values: ['dark'] } };
     expect(contractProblems({ ...base, sharedProperties })).toContain('shared property "theme" is not allowed');
