@@ -1729,7 +1729,7 @@
         "post_dated": { "type": "boolean", "description": "Whether any of them is dated after the day it was handed over." },
         "place": { "type": "enum", "values": ["income", "owed", "bundle", "bill_payment", "expense", "issue", "cheques"], "description": "Where it was recorded (the shared `surface` says which app)." },
         "on": { "type": "enum", "values": ["bill_payment", "expense"], "description": "MUT-1623: an issued cheque's money: a bill payment (one or several cheques for bills) or an expense paid directly. Absent on a received cheque." },
-        "amount_differed": { "type": "boolean", "description": "MUT-1623: the amount read from the photo differed from what was left to pay and the person kept or changed it. Never the amounts." }
+        "read_differed": { "type": "boolean", "description": "MUT-1623: the amount read from the photo differed from what was left to pay and the person kept or changed it. Never the amounts." }
       }
     },
     "cheque_read": {

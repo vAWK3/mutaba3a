@@ -47,7 +47,7 @@ async function setup() {
   const res = await app.request('/v1/sessions', json({ email, password: created.password }, SAME_ORIGIN));
   const token = new RegExp(`${COOKIE}=([^;]*)`).exec(res.headers.get('set-cookie') ?? '')?.[1] ?? '';
   const as = { cookie: `${COOKIE}=${token}`, ...SAME_ORIGIN, 'x-mutaba3a-profile': firm.id };
-  const post = (path: string, body: unknown, headers: Record<string, string> = {}) => app.request(path, json(body, { ...as, ...idem(), ...headers }));
+  const post = async (path: string, body: unknown, headers: Record<string, string> = {}) => app.request(path, json(body, { ...as, ...idem(), ...headers }));
   const patch = (path: string, body: unknown, version: number) => app.request(path, json(body, { ...as, 'if-match': String(version) }, 'PATCH'));
   const get = async (path: string) => read(await app.request(path, { headers: as }));
   const act = (c: { id: string; version: number }, action: string) => app.request(`/v1/cheques/${c.id}/${action}`, { method: 'POST', headers: { ...as, 'if-match': String(c.version) } });
@@ -124,7 +124,7 @@ describe('MUT-1623 G2: several cheques for one bill payment', () => {
   it('names the wrong cheque, refuses cheque with cheques, and refuses another method', async () => {
     const { post, bill } = await setup();
     const b = await bill('300.00');
-    const pay = (over: Record<string, unknown>) => post('/v1/bill-payments', { currency: 'ILS', amount: '300.00', paidOn: '2026-12-08', method: 'CHEQUE', allocations: [{ billId: b.id, amount: '300.00' }], ...over }).then(read);
+    const pay = (over: Record<string, unknown>) => post('/v1/bill-payments', { currency: 'ILS', amount: '300.00', paidOn: '2026-12-08', method: 'CHEQUE', allocations: [{ billId: b.id, amount: '300.00' }], ...over }).then((r) => read(r));
     expect((await pay({ cheques: [cheque({ amount: '100.00' }), cheque({ amount: '200.00', number: '12ab' })] })).error.details).toMatchObject({ reason: 'CHEQUE_NUMBER_INVALID', field: 'cheques[1].number' });
     expect((await pay({ cheque: cheque(), cheques: [cheque({ amount: '300.00' })] })).error.details.reason).toBe('CHEQUE_OR_CHEQUES');
     expect((await pay({ method: 'BANK', cheques: [cheque({ amount: '300.00' })] })).error.details.reason).toBe('CHEQUE_METHOD_MISMATCH');

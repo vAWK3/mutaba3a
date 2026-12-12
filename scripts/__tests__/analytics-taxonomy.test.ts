@@ -247,8 +247,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.114.0': '64d1f2c9fbc45af454c94fb873c666a31bd13f9199ef45b3cdec174b77877267',
   // MUT-1029 (epic MUT-1027, ADR-525): suggestion_shown (place, count, mode), suggestion_accepted (place, rank, field) and expense_recorded.payee_source (where the vendor came from; `vendor` is a banned token).
   '2.115.0': '3f746ea55bd6837c4a92e27e71a49308720b4278fea168a91e7282c6f4844d83',
-  // MUT-1623 (epic MUT-1402): cheque_recorded gains on (bill_payment | expense) and amount_differed; cheque_read gains not_a_cheque and direction.
-  '2.116.0': '9c79ebfa8f5bb5ae3327f0f4b602857ebee8b6b027ae20493b926363f8497ce0',
+  // MUT-1623 (epic MUT-1402): cheque_recorded gains on (bill_payment | expense) and read_differed (named amount_differed in the plan: `amount` is a banned token); cheque_read gains not_a_cheque and direction.
+  '2.116.0': '52c856d527227a0485f481739ad1122c8315ee5efc8718884d1c23549745ef35',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

@@ -92,7 +92,7 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
   async function recordedAll(organizationId: string, views: BillPaymentView[]) {
     const each = await Promise.all(views.map((v) => recorded(organizationId, v)));
     const first = each[0]!;
-    return { ...first, receiptAsk: { expenseIds: each.flatMap((r) => r.receiptAsk.expenseIds) }, payments: each.map(({ receiptAsk: _ask, ...payment }) => payment) };
+    return { ...first, receiptAsk: { expenseIds: each.flatMap((r) => r.receiptAsk.expenseIds) }, payments: each.map((r) => { const { receiptAsk, ...payment } = r; void receiptAsk; return payment; }) };
   }
 
   /** The payments written with this one by the same `cheques` request (its cheque's bundle), in the order written; null when it was alone. */
