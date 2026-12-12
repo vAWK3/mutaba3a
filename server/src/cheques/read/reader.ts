@@ -1,0 +1,192 @@
+import { randomUUID } from 'node:crypto';
+import { MAX_ATTACHMENT_BYTES, storageKey } from '../../attachments/rules.js';
+import type { AttachmentStorage } from '../../attachments/storage.js';
+import { ApiError } from '../../errors.js';
+import { formatMoney, type Currency } from '../../money.js';
+import type { ReceiptAiModel } from '../../receipts/ai/model.js';
+import { OcrReadError, type OcrClient } from '../../receipts/ocr-client.js';
+import { scanLimitError } from '../../expenses/receipts-compose.js';
+import type { LedgerStore, Organization, UsageStamp } from '../../repositories/ports.js';
+import { hardCapOf } from '../../usage/caps.js';
+import { usageEvent } from '../../usage/event.js';
+import { classifyDirection, DIRECTION_THRESHOLDS, type DirectionThresholds, type ReadDirection } from './direction.js';
+import { extractCheque, missingRequired, type ChequeFieldName, type ChequeFields } from './extract.js';
+import { NO_MATCH, suggestMatch, type ChequeMatch } from './suggest.js';
+
+/**
+ * MUT-1478 (epic MUT-1401, cheques.md C6, C10): a cheque photo in, its fields out for the person to confirm. Nothing is
+ * saved by the read except the photo itself, kept as an attachment so MUT-1443's `cheque.imageFileId` can link it as the
+ * payment's proof. The OCR service reads it (the receipts' sidecar, contract v1); when a required field is still empty,
+ * the AI fallback reads the photo too (Basel 2026-12-08: always, on every plan that has cheques, metered). The read is
+ * metered as a scan of the payer's month (as a receipt's). Never logs a field, an account number or the OCR text.
+ */
+
+export const CHEQUE_FILE_TYPES = ['image/jpeg', 'image/png'] as const;
+export type ChequeFileType = (typeof CHEQUE_FILE_TYPES)[number];
+
+/** A JPEG or PNG by its own first bytes (never the header's word). */
+export function chequeFileType(bytes: Uint8Array): ChequeFileType | null {
+  const at = (i: number) => bytes[i] ?? -1;
+  if (at(0) === 0xff && at(1) === 0xd8 && at(2) === 0xff) return 'image/jpeg';
+  if (at(0) === 0x89 && at(1) === 0x50 && at(2) === 0x4e && at(3) === 0x47) return 'image/png';
+  return null;
+}
+
+export interface ChequeReadDeps {
+  store: LedgerStore;
+  /**
+   * The photo's attachment row is written on the unguarded store: a person's session reads attachments but never writes
+   * them (that domain is the API key's), and this is the person's own photo in their own profile, as the receipts'.
+   */
+  attachments: LedgerStore['attachments'];
+  storage: AttachmentStorage;
+  ocr: OcrClient;
+  /** The receipt AI model (RECEIPT_AI): absent, or one with no cheque reader, = no fallback. */
+  model: ReceiptAiModel | null;
+  thresholds?: DirectionThresholds;
+  now: () => Date;
+}
+
+export interface ChequeReadInput {
+  organization: Organization;
+  userId: string;
+  bytes: Uint8Array;
+  mimeType: ChequeFileType;
+  requestId: string;
+  /** The request's usage stamp (door, payer's plan, caps). */
+  usage: () => Promise<UsageStamp>;
+  canUpgrade: boolean;
+}
+
+export interface ChequeReadResult {
+  readId: string;
+  imageFileId: string;
+  fields: ChequeFields;
+  aiRead: boolean;
+  direction: ReadDirection;
+  directionConfidence: number;
+  paymentAccountId: string | null;
+  match: ChequeMatch;
+}
+
+const unavailable = () => new ApiError('CHEQUE_READ_UNAVAILABLE', 'The cheque reader did not answer; try again');
+
+/** The OCR read, once more on a timeout (as the receipts' job retries it). */
+async function ocrRead(ocr: OcrClient, bytes: Uint8Array, mimeType: string) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await ocr.read({ body: bytes, contentType: mimeType, hint: 'photo' });
+    } catch (err) {
+      if (err instanceof OcrReadError && err.code === 'timeout' && attempt === 0) continue;
+      if (err instanceof OcrReadError && err.code === 'unreadable') throw new ApiError('VALIDATION_FAILED', 'The cheque could not be read from this photo', { reason: 'CHEQUE_UNREADABLE' });
+      if (err instanceof OcrReadError && err.code === 'too_large') throw new ApiError('PAYLOAD_TOO_LARGE', 'The photo is over the reader’s limits');
+      throw unavailable();
+    }
+  }
+}
+
+/** The fields the AI read, merged under the OCR's: what OCR read stays, the AI fills only what is empty. */
+function filled(ocr: ChequeFields, ai: ChequeFields): ChequeFields {
+  return { ...ai, ...ocr };
+}
+
+async function aiFill(deps: ChequeReadDeps, input: ChequeReadInput, stamp: UsageStamp, readId: string): Promise<ChequeFields | null> {
+  const { model, ocr, store } = deps;
+  if (!model?.readCheque) return null;
+  // The AI read counts against the payer's AI-read cap first; at the cap nothing is sent (the fields stay empty).
+  const cap = hardCapOf(stamp.plan, 'AI_READS', stamp.caps, stamp.limits) ?? 0;
+  const counted = await store.usage.record(usageEvent(stamp, { kind: 'AI_READ', detail: 'FILL', entityKey: readId, organizationId: input.organization.id }, deps.now()), cap);
+  if (counted.kind === 'cap_reached') return null;
+  try {
+    const image = (await ocr.read({ body: input.bytes, contentType: input.mimeType, hint: 'photo', aiImage: 'only' })).aiImage;
+    if (!image) return null;
+    return await model.readCheque({ image });
+  } catch (err) {
+    // A failed AI read, whatever threw it, leaves the OCR read as it is: the person types the rest (never an error to them).
+    void err;
+    return null;
+  }
+}
+
+async function ownIdentity(store: LedgerStore, organization: Organization) {
+  const [accounts, issuer] = await Promise.all([store.paymentAccounts.list(organization.id, { includeArchived: false }), store.issuing.getIssuer(organization.id)]);
+  return {
+    bankAccounts: accounts.filter((a) => a.kind === 'BANK').map((a) => ({ id: a.id, bankCode: a.bankCode, tail: a.tail })),
+    names: [issuer?.legalName, organization.name].filter((n): n is string => Boolean(n)),
+  };
+}
+
+export async function readChequePhoto(deps: ChequeReadDeps, input: ChequeReadInput): Promise<ChequeReadResult> {
+  if (input.bytes.length === 0 || input.bytes.length > MAX_ATTACHMENT_BYTES) throw new ApiError('PAYLOAD_TOO_LARGE', 'The photo is too large');
+  const { store, storage, now } = deps;
+  const readId = randomUUID();
+  const stamp = await input.usage();
+
+  // Metered like a receipt scan: the conditional upsert at the payer's hard cap, the same 409 PLAN_LIMIT.
+  const scanCap = hardCapOf(stamp.plan, 'SCANS', stamp.caps, stamp.limits);
+  const scan = await store.usage.record(usageEvent(stamp, { kind: 'SCAN', detail: 'CHEQUE', entityKey: readId, organizationId: input.organization.id }, now()), scanCap);
+  if (scan.kind === 'cap_reached') throw scanLimitError(stamp, { now: now(), canUpgrade: input.canUpgrade }, scan.used, scan.cap);
+
+  const result = await ocrRead(deps.ocr, input.bytes, input.mimeType);
+  let fields = extractCheque({ lines: result.lines });
+
+  // The photo, kept as the payment's proof: the file first, then its row.
+  const created = await deps.attachments.create(
+    { organizationId: input.organization.id, kind: 'OTHER', filename: input.mimeType === 'image/png' ? 'cheque.png' : 'cheque.jpg', mimeType: input.mimeType, sizeBytes: input.bytes.length, customerId: null, projectId: null, paymentId: null, invoiceNumber: null, invoiceDate: null, uploadedByKeyId: null, requestId: input.requestId },
+    now(),
+  );
+  const key = storageKey(input.organization.id, created.id);
+  try {
+    await storage.write(key, input.bytes, input.mimeType);
+    await deps.attachments.setKey(input.organization.id, created.id, key);
+    await deps.attachments.complete(input.organization.id, created.id, now(), (await storage.head(key))?.generation ?? null);
+  } catch {
+    await storage.remove(key).catch(() => undefined);
+    await deps.attachments.softDelete(input.organization.id, created.id, now()).catch(() => undefined);
+    throw unavailable();
+  }
+
+  const missing: ChequeFieldName[] = missingRequired(fields);
+  let aiRead = false;
+  if (missing.length > 0) {
+    const ai = await aiFill(deps, input, stamp, readId);
+    if (ai) {
+      fields = filled(fields, ai);
+      aiRead = true;
+    }
+  }
+
+  const own = await ownIdentity(store, input.organization);
+  const verdict = classifyDirection(fields, own, deps.thresholds ?? DIRECTION_THRESHOLDS);
+  // A cheque of the profile's own is paid out, not owed in: no customer to suggest for it.
+  const match = verdict.direction === 'ISSUED' ? NO_MATCH : await suggestMatch(store, input.organization.id, fields);
+  return { readId, imageFileId: created.id, fields, aiRead, direction: verdict.direction, directionConfidence: Math.round(verdict.score * 100) / 100, paymentAccountId: verdict.paymentAccountId, match };
+}
+
+/** The wire's `fields` and `confidence`: strings or null, per field. */
+export function wireOf(fields: ChequeFields) {
+  const currency = (fields.currency?.value ?? 'ILS') as Currency;
+  const values = {
+    number: fields.number?.value ?? null,
+    bankCode: fields.bankCode?.value ?? null,
+    branch: fields.branch?.value ?? null,
+    account: fields.account?.value ?? null,
+    amount: fields.amountMinor ? formatMoney({ minor: BigInt(fields.amountMinor.value), currency }) : null,
+    currency: (fields.currency?.value ?? null) as Currency | null,
+    date: fields.date?.value ?? null,
+    payeeName: fields.payeeName?.value ?? null,
+    drawerName: fields.drawerName?.value ?? null,
+  };
+  const confidence = {
+    number: fields.number?.confidence,
+    bankCode: fields.bankCode?.confidence,
+    branch: fields.branch?.confidence,
+    account: fields.account?.confidence,
+    amount: fields.amountMinor?.confidence,
+    currency: fields.currency?.confidence,
+    date: fields.date?.confidence,
+    payeeName: fields.payeeName?.confidence,
+    drawerName: fields.drawerName?.confidence,
+  };
+  return { values, confidence: Object.fromEntries(Object.entries(confidence).filter(([, v]) => v !== undefined)) as Record<string, number> };
+}

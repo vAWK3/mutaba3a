@@ -1201,7 +1201,7 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
-        # MUT-469 (ADR-526): the welcome mail; off = "your password is set" and "your account is ready" go as before.
+        # MUT-469 (ADR-527): the welcome mail; off = "your password is set" and "your account is ready" go as before.
         dynamic "env" {
           for_each = var.welcome_mail_enabled ? { WELCOME_MAIL = "true" } : {}
           content {

@@ -1029,7 +1029,7 @@ variable "israel_backup_quarter_bucket" {
 }
 
 variable "welcome_mail_enabled" {
-  description = "MUT-469 (ADR-526): sets WELCOME_MAIL=true: one welcome mail per account replaces \"your password is set\" and \"your account is ready\", with the store badges from config/store-links.json. false (default) = those two mails go as before. Turned on after the client checks (docs/operations/before-release.md, MUT-469); needs mailer = \"resend\"."
+  description = "MUT-469 (ADR-527): sets WELCOME_MAIL=true: one welcome mail per account replaces \"your password is set\" and \"your account is ready\", with the store badges from config/store-links.json. false (default) = those two mails go as before. Turned on after the client checks (docs/operations/before-release.md, MUT-469); needs mailer = \"resend\"."
   type        = bool
   default     = false
 }

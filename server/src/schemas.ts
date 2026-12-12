@@ -5041,6 +5041,35 @@ export const ChequeSchema = z
   })
   .openapi('Cheque', { description: `MUT-1443 (ADR-493): one cheque on its payment. ${CHEQUES_SINCE}` });
 
+/** MUT-1478: the fields of one cheque photo, every one nullable (an empty one is for the person to type). */
+const ChequeReadFieldsShape = {
+  number: z.string().nullable(),
+  bankCode: z.string().nullable(),
+  branch: z.string().nullable(),
+  account: z.string().nullable().openapi({ description: 'The whole account number. Never logged.' }),
+  amount: AmountSchema.nullable(),
+  currency: CurrencySchema.nullable(),
+  date: IsoDateSchema.nullable().openapi({ description: 'The date written on the cheque; a post-dated one is in the future. Send it as `maturityOn`.' }),
+  payeeName: z.string().nullable(),
+  drawerName: z.string().nullable(),
+};
+
+export const ChequeReadResponseSchema = z
+  .object({
+    readId: uuid.openapi({ description: 'Send it as `readId` in the cheque, for accuracy counts.' }),
+    imageFileId: uuid.openapi({ description: 'The photo, kept as an attachment of this profile: send it as `imageFileId` in the cheque.' }),
+    fields: z.object(ChequeReadFieldsShape),
+    confidence: z.object(Object.fromEntries(Object.keys(ChequeReadFieldsShape).map((k) => [k, z.number().min(0).max(1).optional()]))).openapi({ description: 'Per field read, 0 to 1. A field under 0.6 is left null.' }),
+    aiRead: z.boolean().openapi({ description: 'The AI fallback filled a field OCR missed.' }),
+    direction: z.enum(['RECEIVED', 'ISSUED', 'UNSORTED']).openapi({ description: 'Which way the cheque goes (C10): ISSUED when its drawer is this profile’s own bank account or name; RECEIVED when it is nobody’s of the profile; UNSORTED when unsure.' }),
+    directionConfidence: z.number().min(0).max(1).openapi({ description: 'How sure the cheque is this profile’s own.' }),
+    paymentAccountId: uuid.nullable().openapi({ description: 'ISSUED by account: the matched payment account.' }),
+    match: z.object({ customerId: uuid.nullable(), receivableId: uuid.nullable() }).openapi({ description: 'Suggestions to prefill, never saved: the customer (the MICR account seen on past cheques, else the drawer’s name) and their oldest open Owed in the cheque’s currency.' }),
+  })
+  .openapi('ChequeReadResponse', {
+    description: `MUT-1478: what a cheque photo says, for the person to confirm. Nothing but the photo is saved. Since 1.399.0-mut1478, while CHEQUES is on.`,
+  });
+
 const chequeInput = ChequeInputSchema.optional().openapi({ description: `MUT-1443: method CHEQUE only: its details, saved with the payment in one write. ${CHEQUES_SINCE}` });
 const chequeOutput = ChequeSchema.nullable().optional().openapi({ description: `MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. ${CHEQUES_SINCE}` });
 

@@ -3,7 +3,7 @@ import type { LedgerStore, UserLocale } from '../repositories/ports.js';
 import type { Mailer, SendResult } from './ports.js';
 
 /**
- * MUT-469 (ADR-526): the welcome, one per account, once. Sent when an account opens: after the first password of a
+ * MUT-469 (ADR-527): the welcome, one per account, once. Sent when an account opens: after the first password of a
  * verified sign-up (`signup`) or when a review is approved (`approved`, with the Sign in button), in place of "your
  * password is set" and "your account is ready". Behind WELCOME_MAIL: off, the callers send what they sent before.
  *

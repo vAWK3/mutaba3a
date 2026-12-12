@@ -1,4 +1,4 @@
-## 2026-12-12 — One welcome mail per account, behind WELCOME_MAIL (MUT-469, epic MUT-466, ADR-526)
+## 2026-12-12 — One welcome mail per account, behind WELCOME_MAIL (MUT-469, epic MUT-466, ADR-527)
 - Why: a new account got "password is set" or "account ready" and a self-service sign-up nothing; Basel wants one mail, in the person's language, with three first steps, the store badges and a reply that reaches a person. Copy approved on the Review Desk 2026-12-12 (Arabic and English final, Hebrew a draft, MUT-689).
 - `welcome` template (`TEMPLATE_IDS`, `TemplateVars['welcome']`, `COPY.welcome` from the deck, `LOOK.welcome`: hello mood, onboarding header with its mirrored file, step chips `client`, `receipt`, `insights`). `layout.ts` gains generic `steps` (icon, number as text, link or the one button, raw link to copy), `apps` (the badges of `STORE_BADGES`, text link with the badge's words when there is no art origin) and `signoff`. Hebrew badge alt is the text printed on the badge, not the deck's «זמין ב-Google Play».
 - `email/welcome.ts` (`createWelcomeMail`): key `welcome:<userId>`, skipped when `sentKeys` has it, Reply-To = `SUPPORT_ADDRESS` while the desk is on, `welcome_mail_sent` log line on SENT. Wired in `routes/account-setup.ts` (the first password of a person link; a sign-up that opens ACTIVE) and `operator/actions/signupReviews.ts` (approve and release send it, "send again" stays `account-ready`).
@@ -7,6 +7,13 @@
 - `mail:preview` renders `welcome-approved` too. QA: `portal-selfservice.mail.welcome` (spec written, not run) and `welcome-approved` (manual: the QA API runs OPEN_SIGNUP, so there is no review to approve); the QA API sets `WELCOME_MAIL` and the store links.
 - Tests: `welcome-template.test.ts`, the generic `templates.test.ts` (images, links and digits allowances for the welcome), `routes-signup-review.test.ts` (W1-W6), `routes-password-notice.test.ts`, `welcome_mail.tftest.hcl`.
 - Not changed: `paid-trial-welcome` (a card-trial sign-up gets two "Welcome" mails; Basel's call on the desk).
+
+## 2026-12-12 — Server: read a cheque from a photo (MUT-1478, epic MUT-1401, ADR-526)
+- Why: MUT-1415, MUT-1424 and the phone cheque tickets need the fields of a cheque photo to confirm. API 1.399.0-mut1478 (after MUT-1799's 1.398.0). No contract change, no migration. Flag `CHEQUES`.
+- `POST /v1/cheques/read` (raw JPEG or PNG, at most 10 MB): the CMC-7 line first (number, bank, branch, account), then amount, date and names from the OCR lines; the AI fallback reads the photo when a required field is still empty. Answers each field with its confidence, the direction (RECEIVED, ISSUED, UNSORTED), the customer / Owed to prefill and `imageFileId`. Nothing is saved but the photo. Metered as a scan of the month (409 PLAN_LIMIT); 422 CHEQUE_UNREADABLE, 413, 504 CHEQUE_READ_UNAVAILABLE; signed out 404.
+- Never logs a field, the account number or the OCR text.
+- Files: `server/src/cheques/read/**`, `routes/cheque-read.ts`, `receipts/ai/*` (cheque schema), `usage/kinds.ts`, `scripts/cheque-bench.ts`, `server/ocr/bench/cheques/README.md`.
+- Tests: `routes-cheque-read.test.ts`, `cheques/read/__tests__/{cmc7-extract,direction,bench}.test.ts`. AC 5 (accuracy on the accountant's real samples) stays open until the samples arrive; the bench is ready.
 
 ## 2026-12-12 — Official App Store and Google Play badges for the welcome mail (MUT-1805, epic MUT-466)
 - Why: MUT-469's welcome shows the store badges; they must be the stores' own artwork, not the kit's redraw.

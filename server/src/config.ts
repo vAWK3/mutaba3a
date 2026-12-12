@@ -432,7 +432,7 @@ const envSchema = z.object({
    */
   SUPPORT_DESK_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
-   * MUT-469 (ADR-526): the welcome mail, one per account, in place of "your password is set" and "your account is
+   * MUT-469 (ADR-527): the welcome mail, one per account, in place of "your password is set" and "your account is
    * ready". Off (the default), those mails go as before.
    */
   WELCOME_MAIL: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
