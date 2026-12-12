@@ -13,5 +13,9 @@ Owed income the person knows will not be paid stays in Owed and overdue. Written
 ## QA scenarios
 - `portal.income.write-off`: Record payment > Won't be paid > reason > confirm: the entry leaves Owed, the Written off row lists it with the reason, Undo write-off brings it back.
 
-## Not built here
-The Books check rule and accountant-desk flag (needs the rule enum, snapshot and both clients); the phone; an icon for the Written off row.
+## Finished 2026-12-12
+Wireframe copied to `.claude/designs/mut-1662/wireframes.html` (option B, Basel's pick). Built: the `WRITE_OFF` flag (on), Books check R14 and the desk's `writtenOffInvoiced`, reopen by the lump sum and apply, the owed item's footer (Won't be paid beside Record payment), the Write off screen and Written off row and drawer as drawn, Reports cards, the phone. Icons: the existing set (undo, tax-invoice, calendar, chevron, close).
+
+## QA scenarios
+- `portal.income.write-off`: tap the owed item, Won't be paid in the footer, reason, Write off 500.00, toast "Written off ·" with Undo, the Written off row lists it, Undo write-off brings it back.
+- Phone `ios.recent.owed-corrections` (the footer and the screen) and `ios.income.written-off` (the row and its sheet).
