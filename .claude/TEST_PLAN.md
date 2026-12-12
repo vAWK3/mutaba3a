@@ -6415,3 +6415,7 @@ Unit: `vendorPick.test.ts` (fills only empty and untouched, usual amount with it
 
 ## Supplier credit notes: recognise (MUT-1799, 2026-12-12)
 Unit: `document-kind.test.ts` (he/ar/en titles; card refund, voucher, debit note, body-only mentions say nothing), `credit-note.test.ts` (kind, own number, referenced invoice, positive total). Routes: `routes-review-actions.test.ts` (row kind, filter, chip menu, bulk confirm refused, approve 409 RECEIPT_IS_CREDIT_NOTE). Store contract (memory and Postgres): a credit note on an expense stays in Needs receipt. Portal: `reviewRows.test.ts`. QA: `portal.review.credit-note-kind`.
+
+## Welcome mail (MUT-469, 2026-12-12)
+Unit: `welcome-template.test.ts` (subjects, preview lines, one button, numbered steps, official badges, a store without a link, mirrored art, alt text, nothing about a trial or a price), `templates.test.ts` (every template, welcome included), `look.test.ts` (the badge and chip files ship). Integration: `routes-signup-review.test.ts` W1-W6 (sign-up welcome, off = nothing, desk Reply-To, approval, resend stays `account-ready`, once per account, a failing send log), `routes-password-notice.test.ts` (first password with the flag on and off). Infra: `welcome_mail.tftest.hcl`. QA: `portal-selfservice.mail.welcome` (written, not run), `welcome-approved` manual.
+

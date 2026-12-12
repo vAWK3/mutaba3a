@@ -43,3 +43,41 @@ features:
       - The account opens on Home, with no review
       - The closing page takes over
       - The mail is Arabic, right to left, headed "سيُحذف حسابك بتاريخ …", and its header is the mirrored bin picture (mail-header-goodbye-destructive-confirmation-rtl-2x.png), loaded from the portal
+  - id: welcome
+    title: A new account gets one welcome in its language, with three first steps and the store badges, and no "password is set" mail
+    tier: secondary
+    tickets: [MUT-469, MUT-1805]
+    paths:
+      - server/src/email/welcome.ts
+      - server/src/routes/account-setup.ts
+      - server/src/email/templates/copy.ts
+      - server/src/email/templates/layout.ts
+      - src/hosted/public/mail/v2/**
+    steps:
+      - Sign up in Arabic with a business address and finish /setup
+      - Open the welcome mail
+      - Turn images off and open it again
+      - Press the first step's button
+    expect:
+      - The outbox holds one welcome and no "your password is set" mail
+      - 'The mail is Arabic, right to left, headed "أهلًا بك في متابعة", from «متابعة», with the mirrored header and the three steps numbered 1, 2, 3'
+      - Step 1 is the only button; steps 2 and 3 are links; each shows its link to copy
+      - The App Store and Google Play badges are the official ones, each linking its store, and the closing line invites a reply
+      - With images off the headline, every step, the badges' words and the sign-off are still there
+      - The first step's link is /start/client?from=welcome on the portal
+  - id: welcome-approved
+    title: An approved review gets the welcome with Sign in as its button, and nothing more when the person sets a password
+    tier: secondary
+    manual: true
+    tickets: [MUT-469]
+    paths:
+      - server/src/operator/actions/signupReviews.ts
+    steps:
+      - Sign up with a webmail address while review is on and finish /setup
+      - An operator approves the review
+      - Open the mail
+      - Send the approval again from the console
+    expect:
+      - 'The mail is the welcome ("Your MTB3A account is ready"), with Sign in as its one button and the three steps as links, and not "account-ready"'
+      - Sending again mails "account-ready", not a second welcome
+

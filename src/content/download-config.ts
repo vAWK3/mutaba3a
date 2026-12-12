@@ -1,5 +1,7 @@
 // MUT-382: MTB3A runs on iOS, Android and the web; the desktop download constants are gone.
 
+import storeLinks from '../../config/store-links.json';
+
 /**
  * Where the landing page sends visitors who want to use the app in the browser:
  * straight onto the Clients list of a sample business (MUT-78, ADR-042). A
@@ -30,8 +32,8 @@ export interface MobileAppLink {
  * installing first would end at a sign-in screen they cannot pass (MUT-186, 9A).
  */
 export const MOBILE_APP_LINKS: Record<'ios' | 'android', MobileAppLink> = {
-  ios: { available: true, url: 'https://apps.apple.com/us/app/متابعة-مالية/id6821813829' },
-  android: { available: true, url: 'https://play.google.com/store/apps/details?id=com.barmajiyat.mutaba3a' },
+  ios: storeLinks.ios,
+  android: storeLinks.android,
 };
 
 /**
