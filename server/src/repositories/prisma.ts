@@ -304,6 +304,7 @@ import type {
   BounceResult,
   ChequeDirection,
   ChequeRecord,
+  ChequeRow,
   ChequeRepository,
   NewCheque,
   ReturnResult,
@@ -368,7 +369,7 @@ import type {
 import { CAPTURE_UNDO_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, definedTransferFields, EXTERNAL_INVOICE_DOC_TYPES, STATEMENT_CAPTURE_SOURCE, mailPrefsOf, VAT_ASKS_PER_PERIOD, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, pickFirstReceipts, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
 import { FEATURES, isFeature } from '../features.js';
 import { billPaymentNumber, ledgerYear, receivableNumber } from '../payments/numbering.js';
-import { planBillPayment } from '../bills/allocate.js';
+import { planBillPayment, splitPlan } from '../bills/allocate.js';
 import { postingFor } from '../bills/posting.js';
 import { changesPaidMoney } from '../bills/state.js';
 import { COPY_REPLAY_MS } from '../issuing/copies.js';
@@ -5364,46 +5365,56 @@ export class PrismaLedgerStore implements LedgerStore {
               : [];
           const plan = planBillPayment({ currency: input.currency, amountMinor: input.amountMinor, allocations: input.allocations, vendorId: input.vendorId }, candidates);
           if (!plan.ok) return { kind: 'refused' as const, error: plan.error };
-          const number = await nextBillPaymentNumberTx(tx, organizationId, input.paidOn);
-          const payment: BillPaymentRecord = await tx.billPayment.create({
-            data: {
-              organizationId,
-              number,
-              vendorId: plan.vendorId,
-              currency: input.currency,
-              amountMinor: input.amountMinor,
-              allocatedMinor: input.amountMinor,
-              paidOn: input.paidOn,
-              method: input.method,
-              reference: input.reference,
-              notes: input.notes,
-              status: 'POSTED',
-              requestId: input.requestId,
-              clientRequestKey: input.clientRequestKey,
-              createdByUserId: input.createdByUserId,
-              version: 1,
-              createdAt: at,
-              updatedAt: at,
-              paymentAccountId: input.paymentAccountId ?? null,
-            },
-          });
-          // MUT-1443: the cheque it was paid with, in the same transaction.
-          if (input.cheque) await insertChequeTx(tx, { organizationId, direction: 'ISSUED', owner: { billPaymentId: payment.id }, amountMinor: payment.amountMinor, currency: payment.currency, createdByUserId: payment.createdByUserId }, input.cheque, at);
-          const byId = new Map(candidates.map((b) => [b.id, b]));
-          const allocations: BillAllocationRecord[] = [];
-          for (const [i, planned] of plan.allocations.entries()) {
-            const bill = byId.get(planned.billId)!;
-            const posted = await tx.billAllocation.aggregate({ where: { organizationId, billId: bill.id, billPayment: { status: 'POSTED' } }, _sum: { vatMinor: true } });
-            const posting = postingFor({ bill, billPaymentId: payment.id, paidOn: input.paidOn, amountMinor: planned.amountMinor, vatPostedBeforeMinor: posted._sum.vatMinor ?? 0n, createdByUserId: input.createdByUserId, method: input.method, paymentAccountId: input.paymentAccountId ?? null });
-            const expense = await createExpenseRow(tx, posting.expense, at);
-            allocations.push(await tx.billAllocation.create({ data: { organizationId, billPaymentId: payment.id, billId: bill.id, amountMinor: planned.amountMinor, vatMinor: posting.vatMinor, expenseId: expense.id, createdAt: new Date(at.getTime() + i) } }));
-            const paid = bill.paidMinor + planned.amountMinor;
-            await tx.bill.update({ where: { id: bill.id }, data: { paidMinor: paid, status: paid === bill.grossMinor ? 'SETTLED' : 'OPEN', version: { increment: 1 }, updatedAt: at } });
+          // MUT-1623 G2: one payment, or one per cheque part over the same plan, all in this transaction.
+          const parts = input.parts && input.parts.length > 0 ? input.parts : [{ amountMinor: input.amountMinor, cheque: input.cheque ?? null }];
+          const slices = splitPlan(plan.allocations, parts.map((part) => part.amountMinor));
+          // The bills as this transaction leaves them: a bill may be paid by two parts.
+          const byId = new Map(candidates.map((b) => [b.id, { ...b }]));
+          const views: BillPaymentView[] = [];
+          for (const [n, part] of parts.entries()) {
+            const number = await nextBillPaymentNumberTx(tx, organizationId, input.paidOn);
+            const payment: BillPaymentRecord = await tx.billPayment.create({
+              data: {
+                organizationId,
+                number,
+                vendorId: plan.vendorId,
+                currency: input.currency,
+                amountMinor: part.amountMinor,
+                allocatedMinor: part.amountMinor,
+                paidOn: input.paidOn,
+                method: input.method,
+                reference: input.reference,
+                notes: input.notes,
+                status: 'POSTED',
+                requestId: input.requestId,
+                clientRequestKey: n === 0 ? input.clientRequestKey : null,
+                createdByUserId: input.createdByUserId,
+                version: 1,
+                createdAt: new Date(at.getTime() + n),
+                updatedAt: at,
+                paymentAccountId: input.paymentAccountId ?? null,
+              },
+            });
+            // MUT-1443: the cheque it was paid with, in the same transaction.
+            if (part.cheque) await insertChequeTx(tx, { organizationId, direction: 'ISSUED', owner: { billPaymentId: payment.id }, amountMinor: payment.amountMinor, currency: payment.currency, createdByUserId: payment.createdByUserId }, part.cheque, at);
+            const allocations: BillAllocationRecord[] = [];
+            for (const [i, planned] of slices[n]!.entries()) {
+              const bill = byId.get(planned.billId)!;
+              const posted = await tx.billAllocation.aggregate({ where: { organizationId, billId: bill.id, billPayment: { status: 'POSTED' } }, _sum: { vatMinor: true } });
+              const posting = postingFor({ bill, billPaymentId: payment.id, paidOn: input.paidOn, amountMinor: planned.amountMinor, vatPostedBeforeMinor: posted._sum.vatMinor ?? 0n, createdByUserId: input.createdByUserId, method: input.method, paymentAccountId: input.paymentAccountId ?? null });
+              const expense = await createExpenseRow(tx, posting.expense, at);
+              allocations.push(await tx.billAllocation.create({ data: { organizationId, billPaymentId: payment.id, billId: bill.id, amountMinor: planned.amountMinor, vatMinor: posting.vatMinor, expenseId: expense.id, createdAt: new Date(at.getTime() + i) } }));
+              const paid = bill.paidMinor + planned.amountMinor;
+              const status = paid === bill.grossMinor ? 'SETTLED' : 'OPEN';
+              await tx.bill.update({ where: { id: bill.id }, data: { paidMinor: paid, status, version: { increment: 1 }, updatedAt: at } });
+              Object.assign(bill, { paidMinor: paid, status, version: bill.version + 1 });
+            }
+            const view: BillPaymentView = { payment, allocations };
+            const events = audit(view);
+            if (events.length > 0) await tx.auditEvent.createMany({ data: auditRows(events, at) });
+            views.push(view);
           }
-          const view: BillPaymentView = { payment, allocations };
-          const events = audit(view);
-          if (events.length > 0) await tx.auditEvent.createMany({ data: auditRows(events, at) });
-          return { kind: 'recorded' as const, view };
+          return { kind: 'recorded' as const, view: views[0]!, views };
         }, RECEIPT_TX_OPTIONS),
       ),
     findPaymentByClientRequestKey: async (organizationId, clientRequestKey) => billPaymentViewOf(await this.prisma.billPayment.findFirst({ where: { organizationId, clientRequestKey }, include: BILL_PAYMENT_WITH_ALLOCATIONS })),
@@ -5589,9 +5600,11 @@ export class PrismaLedgerStore implements LedgerStore {
   // payment's reversal touches in the order `reverse` takes them (receivables in id order; the organization for bills).
 
   readonly cheques: ChequeRepository = {
-    attach: (organizationId, owner, cheque, createdByUserId, at) =>
+    attach: (organizationId, owner, cheque, createdByUserId, at, expectedOwnerVersion) =>
       translate(() =>
         this.prisma.$transaction(async (tx) => {
+          // MUT-1623 G6: If-Match on the money, when the route sends it.
+          const stale = (version: number) => (expectedOwnerVersion !== undefined && version !== expectedOwnerVersion ? { kind: 'stale' as const, currentVersion: version } : null);
           const ownerWhere = 'paymentId' in owner ? { paymentId: owner.paymentId } : 'billPaymentId' in owner ? { billPaymentId: owner.billPaymentId } : { expenseId: owner.expenseId };
           const existing = await tx.cheque.findFirst({ where: { organizationId, ...ownerWhere } });
           if (existing) return { kind: 'exists' as const, record: existing };
@@ -5599,18 +5612,24 @@ export class PrismaLedgerStore implements LedgerStore {
             const p = await tx.payment.findFirst({ where: { id: owner.paymentId, organizationId, status: 'POSTED' } });
             if (!p) return { kind: 'not_found' as const };
             if (p.method !== 'CHEQUE') return { kind: 'not_cheque' as const };
+            const moved = stale(p.version);
+            if (moved) return moved;
             return { kind: 'created' as const, record: await insertChequeTx(tx, { organizationId, direction: 'RECEIVED', owner, amountMinor: p.amountMinor, currency: p.currency, createdByUserId }, cheque, at) };
           }
           if ('billPaymentId' in owner) {
             const p = await tx.billPayment.findFirst({ where: { id: owner.billPaymentId, organizationId, status: 'POSTED' } });
             if (!p) return { kind: 'not_found' as const };
             if (p.method !== 'CHEQUE') return { kind: 'not_cheque' as const };
+            const moved = stale(p.version);
+            if (moved) return moved;
             return { kind: 'created' as const, record: await insertChequeTx(tx, { organizationId, direction: 'ISSUED', owner, amountMinor: p.amountMinor, currency: p.currency, createdByUserId }, cheque, at) };
           }
           // A bill payment's posted expense carries its payment's cheque, not one of its own.
           const e = await tx.expense.findFirst({ where: { id: owner.expenseId, organizationId, deletedAt: null, billPaymentId: null } });
           if (!e) return { kind: 'not_found' as const };
           if (e.paidWith !== 'CHEQUE') return { kind: 'not_cheque' as const };
+          const moved = stale(e.version);
+          if (moved) return moved;
           return { kind: 'created' as const, record: await insertChequeTx(tx, { organizationId, direction: 'ISSUED', owner, amountMinor: e.amountMinor, currency: e.currency, createdByUserId }, cheque, at) };
         }),
       ),
@@ -5622,9 +5641,11 @@ export class PrismaLedgerStore implements LedgerStore {
       if (filter.maturityBefore) and.push({ maturityOn: { lte: filter.maturityBefore } });
       if (filter.customerId) and.push({ payment: { customerId: filter.customerId } });
       if (filter.bundleId) and.push({ bundleId: filter.bundleId });
+      if (filter.same) and.push({ bankCode: filter.same.bankCode, branch: filter.same.branch, number: filter.same.number });
       if (page.cursor) and.push({ OR: [{ maturityOn: { gt: page.cursor.maturityOn } }, { maturityOn: page.cursor.maturityOn, id: { gt: page.cursor.id } }] });
-      const rows = await this.prisma.cheque.findMany({ where: { organizationId, AND: and }, orderBy: [{ maturityOn: 'asc' }, { id: 'asc' }], take: page.limit + 1 });
-      const items = rows.slice(0, page.limit);
+      // MUT-1623 G3: the other side and what it opens come with the page (one read per relation, never one per row).
+      const rows = await this.prisma.cheque.findMany({ where: { organizationId, AND: and }, include: CHEQUE_ROW_INCLUDE, orderBy: [{ maturityOn: 'asc' }, { id: 'asc' }], take: page.limit + 1 });
+      const items = rows.slice(0, page.limit).map(toChequeRow);
       const last = items[items.length - 1];
       return { items, nextCursor: rows.length > page.limit && last ? { maturityOn: last.maturityOn, id: last.id } : null };
     },
@@ -10418,6 +10439,29 @@ async function insertChequeTx(
 async function lockChequeTx(tx: Tx, organizationId: string, id: string): Promise<ChequeRecord | null> {
   const locked = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "cheques" WHERE "id" = ${id}::uuid AND "organizationId" = ${organizationId}::uuid FOR UPDATE`;
   return locked.length === 0 ? null : tx.cheque.findUniqueOrThrow({ where: { id } });
+}
+
+/** MUT-1623 G3: what a cheque list row reads with the page: names only, and the bill payment's first bill. */
+const CHEQUE_ROW_INCLUDE = {
+  billPayment: { select: { vendorRef: { select: { id: true, canonicalName: true } }, allocations: { select: { billId: true }, orderBy: [{ createdAt: 'asc' as const }, { id: 'asc' as const }], take: 1 } } },
+  expense: { select: { vendor: true, vendorRef: { select: { id: true, canonicalName: true } } } },
+  payment: { select: { customer: { select: { id: true, name: true } } } },
+} satisfies Prisma.ChequeInclude;
+
+function toChequeRow(row: Prisma.ChequeGetPayload<{ include: typeof CHEQUE_ROW_INCLUDE }>): ChequeRow {
+  const { billPayment, expense, payment, ...cheque } = row;
+  if (cheque.billPaymentId) {
+    const v = billPayment?.vendorRef;
+    const first = billPayment?.allocations[0];
+    return { ...cheque, counterparty: v ? { kind: 'VENDOR', id: v.id, name: v.canonicalName } : null, opens: first ? { kind: 'BILL', id: first.billId } : null };
+  }
+  if (cheque.expenseId) {
+    const v = expense?.vendorRef;
+    const name = v?.canonicalName ?? expense?.vendor ?? null;
+    return { ...cheque, counterparty: name ? { kind: 'VENDOR', id: v?.id ?? null, name } : null, opens: { kind: 'EXPENSE', id: cheque.expenseId } };
+  }
+  const customer = payment?.customer;
+  return { ...cheque, counterparty: customer ? { kind: 'CUSTOMER', id: customer.id, name: customer.name } : null, opens: cheque.paymentId ? { kind: 'PAYMENT', id: cheque.paymentId } : null };
 }
 
 function chequesByOwner(rows: readonly ChequeRecord[], key: 'paymentId' | 'billPaymentId' | 'expenseId'): Map<string, ChequeRecord> {
