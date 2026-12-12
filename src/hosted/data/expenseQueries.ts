@@ -1,5 +1,6 @@
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, type CreateExpenseCategoryRequest, type CreateExpenseRequest, type UpdateExpenseCategoryRequest, type Expense, type ExpenseListItem, type UpdateExpenseRequest } from '../api/client';
+import { api, type CreateExpenseCategoryRequest, type CreateExpenseRequest, type Currency, type UpdateExpenseCategoryRequest, type VendorSuggestion, type Expense, type ExpenseListItem, type UpdateExpenseRequest } from '../api/client';
 import { SCAN_POLL_MS, useCursorList } from './queries';
 import { profileKey } from '../session/me';
 import type { ExpenseFilters } from './filters';
@@ -113,18 +114,81 @@ export function useUpdateExpenseCategory(profileId: string) {
   });
 }
 
+/** MUT-1031: what the entry is, so the server ranks the vendors for it: the date, and the amount once typed (minor units). */
+export interface VendorContext {
+  on: string;
+  amountMinor?: string;
+  currency?: Currency;
+}
+
+const contextQuery = (context?: VendorContext) => (context ? { on: context.on, ...(context.amountMinor ? { amountMinor: context.amountMinor } : {}), ...(context.currency ? { currency: context.currency } : {}) } : {});
+
 /**
  * MUT-254: the profile's vendors matching what was typed (`q` empty: the most recently used). The previous answer stays
- * up while the next one loads, so the list doesn't blink between keystrokes.
+ * up while the next one loads, so the list doesn't blink between keystrokes. MUT-1031: with a `context` (a new expense's
+ * date and amount) an empty box is ranked for it and each vendor carries its usual amount; `ranking` says which.
  */
-export function useVendorSuggestions(profileId: string, q: string) {
+export function useVendorSuggestions(profileId: string, q: string, context?: VendorContext) {
   return useQuery({
-    queryKey: profileKey(profileId, 'vendors', q),
+    queryKey: profileKey(profileId, 'vendors', q, context ?? null),
     // The answer carries its own query, so the picker can tell a suggestion's `exact` is about what is typed now.
-    queryFn: async () => ({ q, items: (await api.vendors(profileId, q ? { q, limit: 10 } : { limit: 10 })).items }),
+    queryFn: async () => {
+      const answer = await api.vendors(profileId, { ...(q ? { q } : {}), limit: context && !q ? 8 : 10, ...contextQuery(context) });
+      return { q, items: answer.items, ranking: answer.ranking };
+    },
     placeholderData: (previous) => previous,
     staleTime: STALE_MS,
   });
+}
+
+/** MUT-1031 (ux §9.3 F5/F6): a ranking later than this after the drawer opened shows no chips, now or later. */
+export const VENDOR_CHIPS_CUTOFF_MS = 800;
+export const VENDOR_CHIPS_MAX = 3;
+
+export type VendorChipsState = { status: 'pending' | 'none' } | { status: 'ready'; items: VendorSuggestion[]; ranking: 'context' | 'recent' };
+
+/**
+ * MUT-1031: the up-to-3 vendors the Vendor field's chips offer. The first answer must land within
+ * `VENDOR_CHIPS_CUTOFF_MS` of the drawer opening; a late or failed one means no chips for this opening (never a chip that
+ * jumps in while the person is reading). Once shown, a new amount re-ranks them (a failure keeps the chips as they are).
+ * `enabled` is false when the chips don't apply (edit mode, a vendor already typed): nothing is requested then.
+ */
+export function useVendorChips(profileId: string, context: VendorContext, enabled: boolean): VendorChipsState {
+  const [state, setState] = useState<VendorChipsState>({ status: 'pending' });
+  const settled = useRef(false);
+  const openedAt = useRef<number | null>(null);
+  const { on, amountMinor, currency } = context;
+  useEffect(() => {
+    if (!enabled || (settled.current && state.status === 'none')) return;
+    openedAt.current ??= Date.now();
+    let live = true;
+    const first = !settled.current;
+    const timer = first
+      ? setTimeout(() => {
+          if (!live || settled.current) return;
+          settled.current = true;
+          setState({ status: 'none' });
+        }, Math.max(0, VENDOR_CHIPS_CUTOFF_MS - (Date.now() - openedAt.current!)))
+      : undefined;
+    api
+      .vendors(profileId, { limit: VENDOR_CHIPS_MAX, ...contextQuery({ on, amountMinor, currency }) })
+      .then((answer) => {
+        if (!live || (first && settled.current)) return;
+        settled.current = true;
+        setState({ status: 'ready', items: answer.items.slice(0, VENDOR_CHIPS_MAX), ranking: answer.ranking });
+      })
+      .catch(() => {
+        if (!live || !first || settled.current) return;
+        settled.current = true;
+        setState({ status: 'none' });
+      });
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profileId, enabled, on, amountMinor, currency]);
+  return state;
 }
 
 /** MUT-1486: the VAT period the profile files for now, for the Date filter's VAT period preset; null while it files none. */

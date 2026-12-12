@@ -101,6 +101,8 @@ export interface ExpenseFormFieldsProps<T extends ExpenseFormFieldsShape> {
    * fields its suggestion filled ("From the receipt"). Local leaves it unset, and nothing changes there.
    */
   hints?: Partial<Record<ExpenseFormHintField, ReactNode>>;
+  /** MUT-1031: a node under the category select (the vendor's category as one chip). Local leaves it unset. */
+  categoryAddon?: ReactNode;
 }
 
 function FieldHint({ field, hints }: { field: ExpenseFormHintField; hints?: Partial<Record<ExpenseFormHintField, ReactNode>> }) {
@@ -131,6 +133,7 @@ export function ExpenseFormFields<T extends ExpenseFormFieldsShape>({
   showNotes = true,
   titleRequired = false,
   hints,
+  categoryAddon,
 }: ExpenseFormFieldsProps<T>) {
   const currentCurrency = useWatch({ control, name: 'currency' as never }) as unknown as string;
 
@@ -271,6 +274,7 @@ export function ExpenseFormFields<T extends ExpenseFormFieldsShape>({
           <p className="form-error">{errors.categoryId.type === 'manual' ? String(errors.categoryId.message ?? '') : labels.requiredError}</p>
         )}
         <FieldHint field="category" hints={hints} />
+        {categoryAddon}
       </div>
 
       <div className="form-group">{clientField}</div>

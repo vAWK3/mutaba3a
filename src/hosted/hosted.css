@@ -2859,14 +2859,21 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
    draws from inline-start (160 ms spring, fading in over 80 ms), holds 1.2 s, then fades (240 ms linear). Reduced
    motion: shown at once, then the same fade. */
 @property --hp-autofill-ink { syntax: '<color>'; inherits: false; initial-value: transparent; }
-.hp-autofill-scope[data-autofill="category"] #expense-category {
+/* MUT-1031: `data-autofill` is a word list (category, amount, currency, vat): a vendor click fills several rows at once. */
+.hp-autofill-scope[data-autofill~="category"] #expense-category,
+.hp-autofill-scope[data-autofill~="amount"] #expense-amount,
+.hp-autofill-scope[data-autofill~="currency"] #expense-currency,
+.hp-autofill-scope[data-autofill~="vat"] #hosted-expense-vat-treatment {
   background-image: linear-gradient(var(--hp-autofill-ink), var(--hp-autofill-ink));
   background-repeat: no-repeat;
   background-position: left bottom;
   background-size: 100% 3px;
   animation: hp-autofill-draw 160ms var(--ease-spring) both, hp-autofill-ink 1640ms linear both;
 }
-[dir="rtl"] .hp-autofill-scope[data-autofill="category"] #expense-category { background-position: right bottom; }
+[dir="rtl"] .hp-autofill-scope[data-autofill~="category"] #expense-category,
+[dir="rtl"] .hp-autofill-scope[data-autofill~="amount"] #expense-amount,
+[dir="rtl"] .hp-autofill-scope[data-autofill~="currency"] #expense-currency,
+[dir="rtl"] .hp-autofill-scope[data-autofill~="vat"] #hosted-expense-vat-treatment { background-position: right bottom; }
 @keyframes hp-autofill-draw { from { background-size: 0% 3px; } to { background-size: 100% 3px; } }
 @keyframes hp-autofill-ink {
   0% { --hp-autofill-ink: transparent; }
@@ -2875,7 +2882,10 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
   100% { --hp-autofill-ink: transparent; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hp-autofill-scope[data-autofill="category"] #expense-category { animation: hp-autofill-ink 1640ms linear both; }
+  .hp-autofill-scope[data-autofill~="category"] #expense-category,
+  .hp-autofill-scope[data-autofill~="amount"] #expense-amount,
+  .hp-autofill-scope[data-autofill~="currency"] #expense-currency,
+  .hp-autofill-scope[data-autofill~="vat"] #hosted-expense-vat-treatment { animation: hp-autofill-ink 1640ms linear both; }
 }
 
 /* MUT-783: VAT period (Claude Design, 2026-11-28). Logical properties only, so Arabic mirrors itself. */
@@ -3647,3 +3657,30 @@ div.hp-msg-row-main { cursor: default; }
 .hp-fee-choice:disabled { opacity: 0.5; cursor: default; }
 .hp-fee-unlinked-chip { color: var(--error); font-weight: 600; }
 .hp-fee-owed-line { display: block; }
+
+/* MUT-1031 (epic MUT-1027): vendor chips under the empty Vendor input. Tokens only; reduced motion zeroes the durations and the press scale. */
+.hp-vendor-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-start: var(--space-2); animation: hp-vendor-chips-in var(--duration-fade) linear both; }
+@keyframes hp-vendor-chips-in { from { opacity: 0; } to { opacity: 1; } }
+.hp-vendor-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: 32px;
+  max-inline-size: 100%;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color var(--duration-press) var(--ease-spring), transform var(--duration-press) var(--ease-spring);
+}
+.hp-vendor-chip:hover { background: var(--accent-subtle); }
+.hp-vendor-chip:active { transform: scale(var(--press-scale)); }
+.hp-vendor-chip:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-vendor-chip[aria-pressed='true'] { background: var(--accent-subtle); color: var(--on-accent-subtle); border-color: transparent; }
+.hp-vendor-chip-name { max-inline-size: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hp-vendor-chip-amount { flex: none; font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+.hp-vendor-category-chip { margin-block-start: var(--space-2); }
+.hp-autofill-fields { display: contents; }
