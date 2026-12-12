@@ -96,6 +96,8 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'card-trial-7-days': { plan: 'solo', interval: 'month', price: 2900, currency: 'ILS', endDate: { year: 2026, month: 12, day: 21 }, chargeDate: { year: 2026, month: 12, day: 22 }, card4: '4242', manageLink: 'https://portal.example.test/?billing=true' },
   'card-trial-3-days': { plan: 'solo', interval: 'month', price: 2900, currency: 'ILS', endDate: { year: 2026, month: 12, day: 21 }, chargeDate: { year: 2026, month: 12, day: 22 }, card4: '4242', manageLink: 'https://portal.example.test/?billing=true' },
   'card-trial-last-day': { plan: 'solo', interval: 'month', price: 2900, currency: 'ILS', endDate: { year: 2026, month: 12, day: 21 }, chargeDate: { year: 2026, month: 12, day: 22 }, card4: '4242', manageLink: 'https://portal.example.test/?billing=true' },
+  'earlier-setup': { link: LINK, validDays: 7 },
+  'earlier-welcome': { featureLink: 'https://portal.example.test/help/scan-a-receipt', receipts: { address: 'receipts@example.test', guideLink: 'https://portal.example.test/help/receipts-by-email' }, stores: { ios: 'https://apps.apple.com/app/id1', android: 'https://play.google.com/store/apps/details?id=com.example' }, offLink: 'https://portal.example.test/mail-off?mail=product-news#tok_ABC123def' },
   'card-trial-charged': { plan: 'solo', amount: 3393, currency: 'ILS', chargeDate: { year: 2026, month: 12, day: 22 }, card4: '4242', nextDate: { year: 2027, month: 1, day: 22 }, manageLink: 'https://portal.example.test/?billing=true', invoiceLink: 'https://invoice.stripe.com/i/acct_1/test_inv' },
   'issued-document': { businessName: 'Café Nour', docType: 'TAX_INVOICE', documentNumber: '1042', link: 'https://portal.example.test/v1/document-links/abc', validDays: 30 },
   'accountant-message': { accountantName: 'Hadi Khatib', lines: ['Hello Samer,', 'Please send this period’s receipts.'], link: 'https://portal.example.test/messages/abc', offLink: 'https://portal.example.test/mail-off?mail=accountant-messages#tok_ABC123def' },
@@ -158,6 +160,9 @@ const NUMERIC_VARS: Partial<Record<MailTemplateId, string[]>> = {
   // '18' and the contact address (mtb3a) are in the sender's details (s.30A).
   // MUT-1233: the issue's month and year, in the subject and the sender line.
   'product-news': ['2026', '18', 'info@mtb3a.com'],
+  // MUT-1852: the setup link's validity (validDays 7) in the one, the sender's details (s.30A) in the other.
+  'earlier-setup': ['7'],
+  'earlier-welcome': ['18', 'info@mtb3a.com'],
   'comeback-offer': ['₪290', '₪270', '₪29', '₪9', '18', 'info@mtb3a.com'],
   // MUT-1212 (ADR-433): the move's day and its window (times, never a money date).
   'move-notice': [mailDay({ year: 2026, month: 12, day: 12 }, 'en'), mailDay({ year: 2026, month: 12, day: 12 }, 'ar'), '23:00', '00:15'],
@@ -224,7 +229,9 @@ const LINKS_OF = (vars: object): string[] =>
 /** MUT-469: links a mail shows only as a picture (the store badges, whose alt text names them), so no raw URL is printed for them. */
 const PICTURE_LINKS = (vars: object): string[] => ('stores' in vars ? Object.values(vars.stores as Record<string, string | null>).filter((v): v is string => typeof v === 'string') : []);
 /** The pictures a customer mail draws: its header and chip, and the welcome's three step chips and its store badges. */
-const IMAGE_COUNT = (id: MailTemplateId, vars: object): number => (id === 'welcome' ? 2 + 3 + PICTURE_LINKS(vars).length : 2);
+const IMAGE_COUNT = (id: MailTemplateId, vars: object): number => (id === 'welcome' ? 2 + 3 + PICTURE_LINKS(vars).length : id === 'earlier-welcome' ? 2 + PICTURE_LINKS(vars).length : 2);
+/** MUT-1852: the receipts button of the earlier-welcome opens a new mail to the receipts address. */
+const MAILTO_LINKS = (vars: object): string[] => ('receipts' in vars && vars.receipts ? [`mailto:${(vars.receipts as { address: string }).address}`] : []);
 const CURRENCY = /\b(USD|ILS|NIS|EUR|GBP|JOD|AED|SAR|QAR|KWD|BHD|OMR|EGP)\b|[₪$€£]|شيكل|دولار|دينار|درهم|ريال/;
 const ARABIC = /[؀-ۿ]/;
 
@@ -253,7 +260,7 @@ describe.each(TEMPLATE_IDS)('template %s', (id) => {
     for (const mail of [en, ar]) {
       expect(mail.html).not.toMatch(/<img|<style|<script|<link|url\(|background-image/i);
       const hrefs = [...mail.html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]!.replace(/&amp;/g, '&'));
-      const allowed = [...LINKS_OF(vars), ...('supportAddress' in vars ? [`mailto:${vars.supportAddress}`] : [])];
+      const allowed = [...LINKS_OF(vars), ...MAILTO_LINKS(vars), ...('supportAddress' in vars ? [`mailto:${vars.supportAddress}`] : [])];
       for (const href of hrefs) expect(allowed).toContain(href);
       const urls = [...mail.html.matchAll(/https?:\/\/[^\s"<]+/g)].map((m) => m[0].replace(/&amp;/g, '&'));
       for (const url of urls) expect(LINKS_OF(vars)).toContain(url);
@@ -494,6 +501,9 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'card-trial-7-days': { en: 'Your MTB3A free trial ends on Monday, December 21, 2026', ar: 'تنتهي تجربتك المجانية في متابعة يوم الاثنين، 21 كانون الأول 2026' },
   'card-trial-3-days': { en: 'Your MTB3A free trial ends on Monday, December 21, 2026', ar: 'تنتهي تجربتك المجانية في متابعة يوم الاثنين، 21 كانون الأول 2026' },
   'card-trial-last-day': { en: 'Your MTB3A free trial ends today', ar: 'تنتهي تجربتك المجانية في متابعة اليوم' },
+  'earlier-setup': { en: 'Continue setting up your MTB3A account', ar: 'أكمل إعداد حسابك في متابعة' },
+  // MUT-1852: the welcome carries a feature, so it is an advertisement (s.30A): the label opens its subject, like the product news.
+  'earlier-welcome': { en: 'פרסומת: Welcome to MTB3A', ar: 'פרסומת: أهلًا بك في متابعة' },
   'card-trial-charged': { en: 'Your MTB3A Solo plan has started', ar: 'بدأ اشتراكك في برنامج «مستقل» في متابعة' },
   'accountant-message': { en: 'A message from Hadi Khatib', ar: 'رسالة من Hadi Khatib' },
   'client-message': { en: 'New message from Sader Studio', ar: 'رسالة جديدة من Sader Studio' },
@@ -537,7 +547,7 @@ describe.each(CUSTOMER_IDS)('MUT-468 frame: %s', (id) => {
     for (const { locale, mail } of mails) {
       const privacy = `${WEBSITE}/privacy?lang=${locale}`;
       const hrefs = [...mail.html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]!.replace(/&amp;/g, '&'));
-      const allowed = [...LINKS_OF(vars), ...('supportAddress' in vars ? [`mailto:${vars.supportAddress}`] : []), privacy];
+      const allowed = [...LINKS_OF(vars), ...MAILTO_LINKS(vars), ...('supportAddress' in vars ? [`mailto:${vars.supportAddress}`] : []), privacy];
       for (const href of hrefs) expect(allowed).toContain(href);
       expect(hrefs).toContain(privacy);
       const urls = [...mail.html.matchAll(/https?:\/\/[^\s"<]+/g)].map((m) => m[0].replace(/&amp;/g, '&'));
@@ -778,7 +788,7 @@ describe('the come-back offer is an advertisement (Communications Law s.30A)', (
   }
 
   it('no other mail carries a sender block or the advertisement label', () => {
-    for (const id of CUSTOMER_IDS.filter((t) => t !== 'comeback-offer' && t !== 'product-news')) {
+    for (const id of CUSTOMER_IDS.filter((t) => t !== 'comeback-offer' && t !== 'product-news' && t !== 'earlier-welcome')) {
       const mail = renderMail(id, 'en', SAMPLE[id] as never, FRAME);
       expect(mail.subject).not.toContain('פרסומת');
       expect(mail.html).not.toContain('data-sender');
