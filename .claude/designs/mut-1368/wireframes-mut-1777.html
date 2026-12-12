@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>MUT-1777 wireframes: income and customers in a client's book</title>
+<style>
+body{font:14px system-ui;background:#f4f1ea;color:#1c1b19;margin:24px}
+h1{font-size:18px}h2{font-size:14px;margin:28px 0 8px}
+.row{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}
+.frame{background:#fff;border:1px solid #d8d3c8;border-radius:10px;overflow:hidden}
+.desk{width:640px}.phone{width:300px}
+.band{background:#1c1b19;color:#fff;padding:8px 12px;display:flex;gap:10px;align-items:center;font-size:13px}
+.bar{display:flex;gap:8px;padding:10px 12px;border-bottom:1px solid #eee;align-items:center}
+.seg{display:inline-flex;border:1px solid #ccc;border-radius:8px;overflow:hidden}
+.seg button{border:0;background:#fff;padding:5px 10px;cursor:pointer}.seg button.on{background:#1c1b19;color:#fff}
+.btn{border:1px solid #1c1b19;background:#fff;border-radius:8px;padding:5px 10px;cursor:pointer}
+.btn.pri{background:#1c1b19;color:#fff}
+table{width:100%;border-collapse:collapse}td,th{padding:8px 12px;border-bottom:1px solid #f0ede6;text-align:start;font-weight:400}
+th{color:#777;font-size:12px}tr.flash td{background:#fff6d6}
+.mk{display:inline-block;width:14px;height:14px;border:1.5px solid #1c1b19;border-radius:50%;vertical-align:-2px;margin-inline-start:6px;position:relative}
+.mk:after{content:"";position:absolute;inset:3px;background:#1c1b19;border-radius:50%}
+.note{color:#777;font-size:12px;margin:6px 0}
+.drawer{border-inline-start:1px solid #ddd;padding:12px;background:#faf8f3;min-height:140px}
+.field{border:1px solid #ccc;border-radius:6px;padding:6px 8px;margin:6px 0;color:#777;background:#fff}
+.hide{display:none}
+.card{padding:10px 12px;border-bottom:1px solid #f0ede6}
+</style>
+<h1>MUT-1777: income and customers in a client's book, office mark on the owner's lists</h1>
+<p class="note">Parts wireframe A does not draw. Built with the existing band, drawers, <code>row-flash</code> and the <code>office-wrote</code> icon (the dot here stands for it). Click the segments, rows and buttons.</p>
+
+<h2>1. Desktop: the client's book (band as in A) with Income rows, Record income and the Customers segment</h2>
+<div class="row"><div class="frame desk" id="d1">
+ <div class="band"><span>‹ Back</span><b>Zaytouna Restaurant</b><span style="margin-inline-start:auto">‹ 4 of 12 ›</span></div>
+ <div class="bar">
+  <span class="seg" id="seg"><button class="on" data-v="inout">In &amp; out</button><button data-v="cust">Customers</button></span>
+  <span style="margin-inline-start:auto"></span>
+  <button class="btn" id="bInc">Record income</button><button class="btn pri" id="bExp">Record expense</button>
+  <button class="btn hide" id="bCust">Add customer</button>
+ </div>
+ <table id="tInOut"><tr><th>Date</th><th>Type</th><th>Name</th><th>Amount</th></tr>
+  <tr id="newrow" class="hide flash"><td>12 Dec</td><td>Income</td><td>Zaytouna<span class="mk"></span></td><td>₪ 1,200</td></tr>
+  <tr><td>9 Dec</td><td>Expense</td><td>Electric Co<span class="mk"></span></td><td>₪ 340</td></tr>
+  <tr><td>5 Dec</td><td>Income</td><td>Bakery Nour</td><td>₪ 800</td></tr></table>
+ <table id="tCust" class="hide"><tr><th>Name</th><th>Email</th><th>Phone</th></tr>
+  <tr><td>Bakery Nour<span class="mk"></span></td><td>nour@…</td><td>05…</td></tr><tr><td>Cafe Salma</td><td>—</td><td>05…</td></tr></table>
+ <div class="drawer hide" id="drawer"><b id="dt"></b><div id="df"></div><button class="btn pri" id="dsave">Save</button> <button class="btn" id="dcancel">Cancel</button></div>
+</div></div>
+<p class="note">Income drawer = the normal income drawer (amount, date, customer, matter). Customer drawer = the normal customer form; opening a row adds one line at the top: "Edited by Haddad &amp; Khoury · 9 Dec 14:32". Save closes the drawer and the row flashes. A client with writing off: both Record buttons and Add customer disappear, rows do not open.</p>
+
+<h2>2. Desktop: the owner's Owed, Payments and Customers lists, and the customer page</h2>
+<div class="row"><div class="frame desk">
+ <table><tr><th>Owed</th><th>Customer</th><th>Amount</th></tr>
+  <tr><td>Dec fee<span class="mk" title="Added by Haddad &amp; Khoury"></span></td><td>Bakery Nour</td><td>₪ 500</td></tr>
+  <tr><td>Nov invoice</td><td>Cafe Salma</td><td>₪ 900</td></tr></table>
+ <table><tr><th>Payments</th><th>Customer</th><th>Amount</th></tr>
+  <tr><td>#112<span class="mk"></span></td><td>Bakery Nour</td><td>₪ 500</td></tr></table>
+ <table><tr><th>Customers</th><th>Email</th></tr>
+  <tr><td>Bakery Nour<span class="mk"></span></td><td>nour@…</td></tr></table>
+ <div class="card"><b>Bakery Nour</b><div class="note">● Added by Haddad &amp; Khoury · 9 Dec 14:32</div></div>
+</div></div>
+<p class="note">The mark sits after the first cell, like Expenses in A. Its label (hover, long-press, screen reader) is "Added by / Edited by ‹office›". The customer page and the payment drawer carry the one dated line.</p>
+
+<h2>3. Phone: client book with the same parts</h2>
+<div class="row">
+ <div class="frame phone"><div class="band"><span>‹</span><b>Zaytouna</b><span style="margin-inline-start:auto">‹ 4/12 ›</span></div>
+  <div class="bar"><span class="seg"><button class="on">In &amp; out</button><button>Customers</button></span></div>
+  <div class="card">Income · Zaytouna<span class="mk"></span><br><span class="note">12 Dec · ₪ 1,200</span></div>
+  <div class="card">Expense · Electric Co<span class="mk"></span><br><span class="note">9 Dec · ₪ 340</span></div>
+  <div class="bar"><button class="btn">Record income</button><button class="btn pri">Record expense</button></div></div>
+ <div class="frame phone"><div class="band"><span>‹</span><b>Zaytouna</b></div>
+  <div class="bar"><span class="seg"><button>In &amp; out</button><button class="on">Customers</button></span></div>
+  <div class="card">Bakery Nour<span class="mk"></span></div><div class="card">Cafe Salma</div>
+  <div class="bar"><button class="btn pri">Add customer</button></div></div>
+</div>
+<p class="note">Open question for Basel: the phone app is a separate repo; this ticket is the portal only. The phone frames show the intended shape so the two stay aligned.</p>
+
+<script>
+const $=id=>document.getElementById(id);
+document.querySelectorAll('#seg button').forEach(b=>b.onclick=()=>{
+ document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on',x===b));
+ const c=b.dataset.v==='cust';$('tInOut').classList.toggle('hide',c);$('tCust').classList.toggle('hide',!c);
+ $('bCust').classList.toggle('hide',!c);$('bInc').classList.toggle('hide',c);$('bExp').classList.toggle('hide',c);$('drawer').classList.add('hide')});
+function open_(t,f){$('dt').textContent=t;$('df').innerHTML=f.map(x=>'<div class="field">'+x+'</div>').join('');$('drawer').classList.remove('hide')}
+$('bInc').onclick=()=>open_('Record income',['Amount','Date','Customer','Matter']);
+$('bExp').onclick=()=>open_('Record expense',['Receipt','Amount','Date','Vendor','Category']);
+$('bCust').onclick=()=>open_('Add customer',['Name','Email','Phone']);
+$('tCust').querySelectorAll('tr:not(:first-child)').forEach(r=>r.onclick=()=>open_('Customer',['Name','Email','Phone','● Edited by Haddad & Khoury · 9 Dec 14:32']));
+$('dcancel').onclick=()=>$('drawer').classList.add('hide');
+$('dsave').onclick=()=>{$('drawer').classList.add('hide');if($('dt').textContent==='Record income'){$('newrow').classList.remove('hide')}};
+</script></html>
