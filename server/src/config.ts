@@ -770,6 +770,8 @@ const envSchema = z.object({
   RECOVERY_RESPONSE_FLOOR_MS: z.coerce.number().int().min(0).max(10_000).default(SELF_SERVICE_POLICY.recoveryFloorMs),
   /** no-reply@<apex>, written by Terraform from config/hosts.json. One plain address; the display name is the product's. */
   MAIL_FROM_ADDRESS: z.string().email().max(254).optional(),
+  /** MUT-893: the Arabic From display name; absent = «متابعة». `MTB3A` brings back the Latin name. */
+  MAIL_SENDER_NAME_AR: z.string().trim().min(1).max(60).refine((v) => !/\p{Cc}/u.test(v), 'must not contain control characters').optional(),
   /** Where replies go (D6). */
   MAIL_REPLY_TO: z.string().email().max(254).optional(),
   /** Mutaba3a's sending key, restricted to its domain (Secret Manager). */

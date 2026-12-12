@@ -29,6 +29,8 @@ interface LiveState {
 
 export interface Mail {
   to: string;
+  /** MUT-893: the From header as sent (the display name RFC 2047 encoded when it is not ASCII). */
+  from: string;
   template: string;
   locale: 'en' | 'ar';
   subject: string;

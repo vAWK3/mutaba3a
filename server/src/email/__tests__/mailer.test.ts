@@ -151,7 +151,7 @@ describe('mailer (memory transport)', () => {
     expect(outbox).toHaveLength(TEMPLATE_IDS.length * 2);
     for (const mail of outbox) {
       expect(mail.to).toBe(mail.to.toLowerCase());
-      expect(mail.from).toBe('MTB3A <no-reply@mail.example.test>');
+      expect(mail.from).toBe(mail.locale === 'ar' ? '=?UTF-8?B?2YXYqtin2KjYudip?= <no-reply@mail.example.test>' : '"MTB3A" <no-reply@mail.example.test>');
       expect(mail.replyTo).toBe('help@example.test');
       expect(mail.idempotencyKey).toMatch(/^[0-9a-f]{64}$/);
       expect(mail.html).toContain(mail.locale === 'ar' ? 'dir="rtl"' : 'dir="ltr"');
