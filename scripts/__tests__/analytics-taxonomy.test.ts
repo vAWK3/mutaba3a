@@ -253,6 +253,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.117.0': '7e6e4391a09270141b68f918e544c9370029f5da17de9a1437a02007c949bfe9',
   // MUT-1799 (epic MUT-1402): receipt_kind_corrected from/to and the review_item_* kind enums gain credit_note.
   '2.118.0': '3da6ed7775e4e446e79d0d38cd5ea94aed0f6d9a95b3c59083aa73f197543f9d',
+  // MUT-1356 (epic MUT-466, ADR-527): `serverEvents` documents card_trial_mail_sent (stage, locale).
+  '2.119.0': '5ed2b88a976fae11aa03183faf62b9c80fdc5b96897a3186dfe89f91cb1dea13',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

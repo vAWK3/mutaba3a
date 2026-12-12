@@ -3,6 +3,7 @@ import { TEMPLATE_IDS, type MailTemplateId, type TemplateVars } from '../ports.j
 import { renderMail } from '../templates/index.js';
 import { mailDay } from '../templates/copy.js';
 import { pilotDay } from '../templates/pilot-end-copy.js';
+import { cardTrialDay } from '../templates/card-trial-copy.js';
 import { SECONDARY_INK, TEXT_PAIRS } from '../templates/layout.js';
 import { ART_FILES, MAIL_ART_PATH, type CustomerTemplateId } from '../templates/look.js';
 
@@ -90,6 +91,11 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'paid-trial-welcome': { address: 'receipts@mtb3a.cloud' },
   'upgrade-confirmed': { address: 'receipts@mtb3a.cloud' },
   'receipt-email-gmail-confirm': { email: 'office@studio.example', link: 'https://portal.example.test/expenses/receipts' },
+  // MUT-1356: a card trial's reminders and its first charge (ADR-527).
+  'card-trial-7-days': { plan: 'solo', interval: 'month', price: 2900, currency: 'ILS', endDate: { year: 2026, month: 12, day: 21 }, chargeDate: { year: 2026, month: 12, day: 22 }, card4: '4242', manageLink: 'https://portal.example.test/?billing=true' },
+  'card-trial-3-days': { plan: 'solo', interval: 'month', price: 2900, currency: 'ILS', endDate: { year: 2026, month: 12, day: 21 }, chargeDate: { year: 2026, month: 12, day: 22 }, card4: '4242', manageLink: 'https://portal.example.test/?billing=true' },
+  'card-trial-last-day': { plan: 'solo', interval: 'month', price: 2900, currency: 'ILS', endDate: { year: 2026, month: 12, day: 21 }, chargeDate: { year: 2026, month: 12, day: 22 }, card4: '4242', manageLink: 'https://portal.example.test/?billing=true' },
+  'card-trial-charged': { plan: 'solo', amount: 3393, currency: 'ILS', chargeDate: { year: 2026, month: 12, day: 22 }, card4: '4242', nextDate: { year: 2027, month: 1, day: 22 }, manageLink: 'https://portal.example.test/?billing=true', invoiceLink: 'https://invoice.stripe.com/i/acct_1/test_inv' },
   'issued-document': { businessName: 'Café Nour', docType: 'TAX_INVOICE', documentNumber: '1042', link: 'https://portal.example.test/v1/document-links/abc', validDays: 30 },
   'accountant-message': { accountantName: 'Hadi Khatib', lines: ['Hello Samer,', 'Please send this period’s receipts.'], link: 'https://portal.example.test/messages/abc', offLink: 'https://portal.example.test/mail-off?mail=accountant-messages#tok_ABC123def' },
   'client-message': { profileName: 'Sader Studio', link: 'https://portal.example.test/client-books?talk=abc', offLink: 'https://portal.example.test/mail-off?mail=accountant-notices#tok_ABC123def' },
@@ -178,6 +184,16 @@ const NUMERIC_VARS: Partial<Record<MailTemplateId, string[]>> = {
   'customer-setup': ['14'],
   // MUT-1435: the document's number (an identifier) and how many days its link works.
   'issued-document': ['1042', '30'],
+  // MUT-1356 (ADR-527, overriding ADR-159 §5 for these mails only): the plan's price before VAT, the trial's last day and
+  // the charge day with their weekdays, the card's last 4 digits, the 7 or 3 of the headline; after the charge, the amount
+  // charged and the next payment's day. Longest first, so none hides inside another.
+  ...Object.fromEntries(
+    ['card-trial-7-days', 'card-trial-3-days', 'card-trial-last-day'].map((id) => [
+      id,
+      [cardTrialDay({ year: 2026, month: 12, day: 21 }, 'en'), cardTrialDay({ year: 2026, month: 12, day: 21 }, 'ar'), cardTrialDay({ year: 2026, month: 12, day: 22 }, 'en'), cardTrialDay({ year: 2026, month: 12, day: 22 }, 'ar'), '₪29', '4242', '7', '3'],
+    ]),
+  ),
+  'card-trial-charged': [cardTrialDay({ year: 2026, month: 12, day: 22 }, 'en'), cardTrialDay({ year: 2026, month: 12, day: 22 }, 'ar'), cardTrialDay({ year: 2027, month: 1, day: 22 }, 'en'), cardTrialDay({ year: 2027, month: 1, day: 22 }, 'ar'), '₪33.93', '4242'],
   // MUT-613: the period's name and two counts (never an amount).
   'period-ready': ['2026', '41', '38'],
   // MUT-614: the period's name and the count the accountant asks for (never an amount).
@@ -465,6 +481,11 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'upgrade-confirmed': { en: 'Your plan is active', ar: 'خطتك فعّالة' },
   'receipt-email-gmail-confirm': { en: 'Gmail asks to confirm forwarding from office@studio.example', ar: 'يطلب Gmail تأكيد إعادة التوجيه من office@studio.example' },
   'issued-document': { en: 'Tax invoice 1042 · Café Nour', ar: 'فاتورة ضريبية 1042 · Café Nour' },
+  // MUT-1356: the approved deck's subjects (Basel, 2026-12-12).
+  'card-trial-7-days': { en: 'Your MTB3A free trial ends on Monday, December 21, 2026', ar: 'تنتهي تجربتك المجانية في متابعة يوم الاثنين، 21 كانون الأول 2026' },
+  'card-trial-3-days': { en: 'Your MTB3A free trial ends on Monday, December 21, 2026', ar: 'تنتهي تجربتك المجانية في متابعة يوم الاثنين، 21 كانون الأول 2026' },
+  'card-trial-last-day': { en: 'Your MTB3A free trial ends today', ar: 'تنتهي تجربتك المجانية في متابعة اليوم' },
+  'card-trial-charged': { en: 'Your MTB3A Solo plan has started', ar: 'بدأ اشتراكك في برنامج «مستقل» في متابعة' },
   'accountant-message': { en: 'A message from Hadi Khatib', ar: 'رسالة من Hadi Khatib' },
   'client-message': { en: 'New message from Sader Studio', ar: 'رسالة جديدة من Sader Studio' },
   'tax-identity-changed': { en: 'Hadi Khatib changed your business details', ar: 'غيّر Hadi Khatib تفاصيل مصلحتك' },
@@ -593,7 +614,7 @@ describe('MUT-468 frame', () => {
     const closing = renderMail('account-closing', 'ar', SAMPLE['account-closing'], FRAME);
     expect(closing.html).toContain('data-details');
     expect(closing.text).toContain(`يوم الحذف: ${mailDay(SAMPLE['account-closing'].deleteOn, 'ar')}`);
-    for (const id of CUSTOMER_IDS.filter((t) => t !== 'passkey-added' && t !== 'account-closing' && t !== 'offer-renewing-soon' && t !== 'coowner-coverage-ending' && t !== 'comeback-offer' && t !== 'accountant-invite' && t !== 'period-ready' && t !== 'accountant-accepted' && t !== 'tax-identity-changed' && t !== 'receipts-requested' && t !== 'monthly-summary' && t !== 'plan-change-scheduled' && t !== 'receipt-sender-verify' && t !== 'security-alert' && !t.startsWith('pilot-end-') && t !== 'support-alert-p1' && t !== 'support-nudge' && t !== 'support-digest' && t !== 'support-weekly')) {
+    for (const id of CUSTOMER_IDS.filter((t) => t !== 'passkey-added' && t !== 'account-closing' && t !== 'offer-renewing-soon' && t !== 'coowner-coverage-ending' && t !== 'comeback-offer' && t !== 'accountant-invite' && t !== 'period-ready' && t !== 'accountant-accepted' && t !== 'tax-identity-changed' && t !== 'receipts-requested' && t !== 'monthly-summary' && t !== 'plan-change-scheduled' && t !== 'receipt-sender-verify' && t !== 'security-alert' && !t.startsWith('pilot-end-') && !t.startsWith('card-trial-') && t !== 'support-alert-p1' && t !== 'support-nudge' && t !== 'support-digest' && t !== 'support-weekly')) {
       expect(renderMail(id, 'en', SAMPLE[id] as never, FRAME).html).not.toContain('data-details');
     }
   });

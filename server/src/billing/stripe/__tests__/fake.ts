@@ -2,6 +2,7 @@ import Stripe from 'stripe';
 import type { LiveSubscription } from '../../../accounts/closure.js';
 import type { AccountStripeGateway } from '../account-gateway.js';
 import type { CouponFact } from '../../offer.js';
+import type { CardTrialFacts } from '../../card-trial-mail.js';
 import type { RenewalFacts } from '../../renewal-mail.js';
 import type { CheckoutGateway, CheckoutPerson, PriceFact } from '../checkout-gateway.js';
 import type { BillingAddress, CheckoutPlanName } from '../../checkout.js';
@@ -358,6 +359,14 @@ export class FakeCheckoutGateway implements CheckoutGateway {
   async renewalOf(subscriptionId: string): Promise<RenewalFacts | null> {
     this.take(`renewal:${subscriptionId}`);
     return this.renewals.get(subscriptionId) ?? null;
+  }
+
+  /** MUT-1356: Stripe's word on each card-trial subscription, for its mails. */
+  readonly cardTrials = new Map<string, CardTrialFacts>();
+
+  async cardTrialOf(subscriptionId: string): Promise<CardTrialFacts | null> {
+    this.take(`card-trial:${subscriptionId}`);
+    return this.cardTrials.get(subscriptionId) ?? null;
   }
 
   async couponById(id: string, options: { fresh?: boolean } = {}): Promise<CouponFact | null> {

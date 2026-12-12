@@ -9945,3 +9945,35 @@ The book reuses the income drawers through a synthetic `HostedProfile` (`clientB
 - **Bad params answer 422 `VALIDATION_FAILED`**, the API's existing validation shape (the ticket said 400).
 - **`expense_recorded.payee_source`**, not `vendor_source`: the events contract bans the token `vendor` in property names; values unchanged (`suggestion | picked | typed | none`).
 
+
+## ADR-527: A card trial's mails name the plan, price, charge day and card's last 4 digits; four of them, once per subscription and stage (MUT-1356, epic MUT-466), 2026-12-12
+
+**Status**: Accepted (Basel, 2026-12-12, MUT-1356 comments: card details yes for these mails only; the 7-day Visa reminder yes; the copy deck approved, ar and en final, he a draft until MUT-689).
+**Context**: Terms 2026-12-07 (MUT-732, ADR-468 d5) promise that a card trial turning into a paid plan sends three emails: 3 days before the trial ends, on the day it ends before the charge, and after the charge. Visa's rules for free trials with a stored card also ask for a reminder about 7 days before. ADR-159 §5 keeps amounts, currencies, dates and card details out of every mail unless an ADR lists the exception.
+
+**Decision**:
+1. **Four mails, `card-trial-7-days`, `card-trial-3-days`, `card-trial-last-day`, `card-trial-charged`** (`server/src/billing/card-trial-mail.ts`, copy in `email/templates/card-trial-copy.ts`), in the person's language (Arabic by default).
+2. **Days are Asia/Jerusalem days.** The charge day is `trial_end`'s day; the trial's last day (`endDate`) is the day before, so "cancel by the end of {endDate}" and "cancel today" are always before the charge, whatever the hour Stripe charges. The reminders are due 7 and 3 days before the last day (each also the day after, so a missed daily run catches up once) and on the last day while the trial still runs. Never on the charge day.
+3. **Who:** the mirror's `trialing`, not-cancelling subscriptions of a linked active payer (`billing.cardTrialCandidates`); Stripe's subscription then decides: still trialing, not cancelling (`cancel_at_period_end` or a `cancel_at` at the period end), a card on file (the subscription's payment method, else the customer's invoice default). The reminders run first inside the daily trial-mail job (`/jobs/v1/billing/trial-mail`) with a 40 s share of its 200 s budget.
+4. **After the charge:** `invoice.paid`, after the subscription is mirrored and the invoice recorded, for a `subscription_cycle` invoice that charged more than 0 and whose period starts at the subscription's `trial_end` (the first after the trial). A later renewal, a plan change, a cancelled trial and a failed payment never qualify. Best effort: a failure is logged, never the webhook's.
+5. **Once:** keys `card-trial:<subscriptionId>:<stage>` in the mailer's send log; a key already sent, uncertain or finally rejected (MUT-865) is not read again, so job re-runs and webhook replays send nothing more and a rejected send is never retried daily. Outside the per-recipient cap (`RECIPIENT_CAP_EXEMPT`).
+6. **What they say (the exception):** the plan and its interval, the plan's price before VAT with its currency ("plus VAT where it applies"), the trial's last day and the charge day with their weekdays, the card's last 4 digits, one Manage billing button; after the charge, the amount actually charged (VAT included), the day, the card, the next payment's day and Stripe's hosted invoice link when there is one. Nothing else.
+7. **Analytics:** server event `card_trial_mail_sent {stage: seven_days|three_days|last_day|charged, locale}` (contract 2.119.0), PostHog only from a production API (ADR-236), a log line elsewhere.
+8. **Gate:** card trials are offered only once `SOLO_TRIAL_OFFER_SINCE` is set (MUT-731) and the portal's `SOLO_TRIAL_CHECKOUT` is on; nothing new gates these mails, which go to any card trial Stripe holds.
+
+**Override log**:
+
+| Overridden | What it said | Replaced by | Why | Date |
+|---|---|---|---|---|
+| ADR-159 §5 ("money records never enter an email"; no amount, currency or date in mail) | No mail names an amount, a currency, a date or a card | The four `card-trial-*` mails only name the plan, price before VAT, the trial's last day and charge day, the card's last 4 digits, the amount charged and the next payment's day (decision 6); `templates.test.ts` allow-lists exactly these | The terms and Visa's trial rules require the person be told what is charged, when, and to which card; Basel, 2026-12-12 | 2026-12-12 |
+| Basel's 2026-11-02 "no card digits" call on the card-failed mails (MUT-533) | Mails never show the card's digits | Kept for `card-failed*`; the `card-trial-*` mails show the last 4 digits | Basel, 2026-12-12 (deck note, decision 1) | 2026-12-12 |
+
+**Consequences**:
+- Stripe's own trial-ending reminder email must stay off in the Stripe dashboard (Settings › Billing › Subscriptions and emails), or the person gets two (operator step in `docs/operations/before-release.md`).
+- A trial without a card (`missing_payment_method: cancel`) gets no reminder: it ends without a charge.
+- `TrialMailSummary` gains `cardTrial` and the operator run `cardTrialRows` (API 1.399.0-mut1356).
+
+**Alternatives considered**:
+- Stripe's `customer.subscription.trial_will_end` webhook for the 3-day mail. Rejected: it fires once, 3 days before `trial_end` by the clock (not by the Jerusalem day), and gives no 7-day or last-day signal; the daily job covers all three alike.
+- Sending the last-day mail on the charge day before the charge. Rejected: "cancel today and nothing is charged" would be false after the charge hour.
+- Strict single-day windows. Rejected: one missed run would lose a mail the terms promise; one catch-up day keeps the headline's count off by at most one, with the exact day in the subject.

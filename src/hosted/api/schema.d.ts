@@ -45935,7 +45935,7 @@ export interface paths {
         put?: never;
         /**
          * Daily trial reminders (Cloud Scheduler)
-         * @description Mails each person in days 11–30 of an unpaid trial the reminder for the stage they are in: the trial ends within 3 days, it has ended (read-only), the account locks within 3 days. Each stage once per person; a second run the same day sends nothing new. Answers counts only. Always 200 once it ran; `incomplete` means its time budget ran out and the next run continues.
+         * @description Mails each person in days 11–30 of an unpaid trial the reminder for the stage they are in: the trial ends within 3 days, it has ended (read-only), the account locks within 3 days. Each stage once per person; a second run the same day sends nothing new. Answers counts only. Always 200 once it ran; `incomplete` means its time budget ran out and the next run continues. MUT-1356: first, each card trial 7 and 3 days before its last day, and on it, gets its reminder (`cardTrial`), once per subscription and stage.
          */
         post: {
             parameters: {
@@ -67948,10 +67948,37 @@ export interface components {
             };
             /** @description The time budget ran out; the next run continues */
             incomplete: boolean;
+            cardTrial: components["schemas"]["CardTrialMailSummary"];
         };
+        /** @description MUT-1356: the card trial reminders of this run; null when Stripe Checkout is not configured */
+        CardTrialMailSummary: {
+            /** @description Card-trial subscriptions due a reminder today by the mirror */
+            checked: number;
+            /** @description Mailed, or in a dry run would be */
+            due: number;
+            sent: number;
+            /** @description Already mailed for this stage */
+            duplicate: number;
+            /** @description Due but not sent: mail off, capped, provider or Stripe failure, refused or suppressed */
+            notSent: number;
+            skipped: {
+                /** @description Stripe no longer has the subscription */
+                gone: number;
+                notTrialing: number;
+                cancelling: number;
+                /** @description No card on file: the trial ends without a charge */
+                noCard: number;
+                /** @description Stripe's trial end puts no reminder on today */
+                notDue: number;
+                suppressed: number;
+            };
+            /** @description Its budget share ran out; the next run continues */
+            incomplete: boolean;
+        } | null;
         TrialMailRun: {
             summary: components["schemas"]["TrialMailSummary"];
             rows: components["schemas"]["TrialMailRow"][];
+            cardTrialRows: components["schemas"]["CardTrialMailRow"][];
         };
         TrialMailRow: {
             /** Format: uuid */
@@ -67967,6 +67994,25 @@ export interface components {
             action: "send" | "skip";
             /** @enum {string|null} */
             skip: "paying" | "covered" | "other-profiles" | "suppressed" | "gate-off" | null;
+            /**
+             * @description The mailer's answer; null on a skip or a dry run
+             * @enum {string|null}
+             */
+            outcome: "sent" | "duplicate" | "suppressed" | "refused" | "capped" | "disabled" | "failed" | null;
+        };
+        CardTrialMailRow: {
+            /** Format: uuid */
+            userId: string;
+            email: string;
+            /** @enum {string} */
+            locale: "en" | "ar" | "he";
+            stripeSubscriptionId: string;
+            /** @enum {string} */
+            stage: "7-days" | "3-days" | "last-day";
+            /** @enum {string} */
+            action: "send" | "skip";
+            /** @enum {string|null} */
+            skip: "gone" | "not-trialing" | "cancelling" | "no-card" | "not-due" | "suppressed" | null;
             /**
              * @description The mailer's answer; null on a skip or a dry run
              * @enum {string|null}

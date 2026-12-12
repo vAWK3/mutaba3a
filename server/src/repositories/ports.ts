@@ -3416,6 +3416,17 @@ export interface OfferRenewalCandidate {
   locale: UserLocale;
 }
 
+/** MUT-1356: a subscription in its card trial, ending soon, and the linked payer to tell. */
+export interface CardTrialCandidate {
+  stripeSubscriptionId: string;
+  tier: BillingTierRecord;
+  /** The mirror's period end: during a trial, the trial's end. */
+  currentPeriodEnd: Date;
+  userId: string;
+  email: string;
+  locale: UserLocale;
+}
+
 /** MUT-535 (plan D2): a person whose own billing facts may cover a profile, for the monthly summary run. */
 export interface MonthlySummaryCandidate {
   userId: string;
@@ -3610,6 +3621,11 @@ export interface BillingRepository {
    * endsUpTo], paid by a linked ACTIVE person who isn't closing their account; soonest renewal first.
    */
   offerRenewalCandidates(window: { endsAfter: Date; endsUpTo: Date }): Promise<OfferRenewalCandidate[]>;
+  /**
+   * MUT-1356: `trialing` subscriptions, not cancelling, whose period (the trial) ends in (endsAfter, endsUpTo], paid by a
+   * linked ACTIVE person who isn't closing their account; soonest end first. Stripe still decides (the card, the price).
+   */
+  cardTrialCandidates(window: { endsAfter: Date; endsUpTo: Date }): Promise<CardTrialCandidate[]>;
   /**
    * MUT-533: `past_due` subscriptions paid by a linked ACTIVE person who isn't closing their account, soonest period
    * end first: who the hourly failed-card mail looks at. Stripe's own invoices then decide.
