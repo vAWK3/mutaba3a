@@ -12,12 +12,10 @@ import {
   declinedRenewal,
   deleteOfferCoupon,
   fillStripeCheckout,
-  stripeFormFrame,
   finishSignupInPage,
   invoicesOf,
   liveState,
   outboxOf,
-  paidLapse,
   payCheckoutByApi,
   payingUntilSoon,
   provisionPerson,
@@ -746,33 +744,6 @@ test('A declined renewal a week on - exactly one reminder, then nothing more for
     expect((await outboxOf(person.email)).filter((m) => m.template.startsWith('card-failed'))).toHaveLength(1);
   });
 });
-
-/*
- * MUT-534 (ADR-243): the come-back offer. A paid monthly plan ended 31 days ago on a sandbox clock started in the past;
- * the daily job is run through its operator door; this run's come-back coupon is ₪20 / $6 off the first invoice.
- */
-async function comebackMailed(person: Awaited<ReturnType<typeof provisionPerson>>) {
-  await expect.poll(async () => {
-    await runMailJob('comeback-mail');
-    return (await outboxOf(person.email)).filter((m) => m.template === 'comeback-offer').length;
-  }, { timeout: 90_000 }).toBe(1);
-  return (await outboxOf(person.email)).find((m) => m.template === 'comeback-offer')!;
-}
-
-async function comebackCheckout(page: import('@playwright/test').Page, mail: { html: string }, country: string, yearly: boolean) {
-  const link = /href="([^"]*step=subscribe[^"]*)"/.exec(mail.html)?.[1];
-  expect(link).toBeTruthy();
-  await page.goto(link!.replace(/&amp;/g, '&'));
-  const sheet = page.getByRole('dialog', { name: 'Subscribe to Freelancer' });
-  await sheet.getByRole('combobox', { name: 'Billing address country' }).selectOption(country);
-  if (yearly) await sheet.getByRole('radio', { name: /^Yearly/ }).click();
-  return sheet;
-}
-
-
-
-
-
 
 /**
  * MUT-962 (ADR-512): Firm is a person's plan. The subscription carries a legacy tie to the first business (as old
