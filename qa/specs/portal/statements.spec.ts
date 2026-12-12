@@ -1,5 +1,5 @@
 import { test, expect } from '../../support/qa';
-import { ARCHIVED_ID, OTHER_PROFILE, PROFILE, READ_ID, StatementsApi } from '../../support/statementsApi';
+import { ARCHIVED_ID, OTHER_PROFILE, PROFILE, READ_ID, RECEIPT_ID, StatementsApi } from '../../support/statementsApi';
 
 /**
  * Spent › Statements (MUT-793, layout A "Review table in Spent, one Confirm") and Needs receipt (MUT-794), over MUT-791,
@@ -245,5 +245,25 @@ test('A statement the AI read shows its vendor, and a Check mark on each value i
     await toAdd().getByRole('combobox', { name: 'Category' }).selectOption({ label: 'Travel' });
     await expect(toAdd().getByText('Check')).toHaveCount(1);
     await expect(page.getByTestId('statement-vendor').getByText('Check')).toBeVisible();
+  });
+});
+
+test('A statement row links to a To-review receipt: "Receipt · date" in the Entry list, saved and confirmed as a receipt link', { tag: '@portal.statements.receipt-link' }, async ({ page, step }) => {
+  const api = new StatementsApi({ receipt: true });
+  const inBooks = () => page.getByRole('region', { name: 'Already in your books' });
+
+  await step('Open the statement: the PAPER SHOP row lists the receipt as Receipt with its date', async () => {
+    await api.open(page, `${SPENT}/statements/${READ_ID}`);
+    await expect(inBooks().getByRole('combobox', { name: 'Entry' }).locator('option', { hasText: /^Receipt · / })).toHaveCount(1);
+  });
+
+  await step('Pick the receipt: the row is saved with a receipt link', async () => {
+    await inBooks().getByRole('combobox', { name: 'Entry' }).selectOption(RECEIPT_ID);
+    await expect.poll(() => api.calls('PUT', /\/choices$/).at(-1)?.body).toMatchObject({ choices: [{ rowKey: 'row2', choice: 'LINK', linkTo: { kind: 'receipt', id: RECEIPT_ID } }] });
+  });
+
+  await step('Confirm: it goes through once and the row counts as linked', async () => {
+    await page.getByRole('button', { name: 'Confirm' }).first().click();
+    await expect.poll(() => api.calls('POST', /\/confirm$/).length).toBe(1);
   });
 });

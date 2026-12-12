@@ -154,3 +154,36 @@ describe('planConfirm with a profile per row (MUT-1358, ADR-504)', () => {
     expect(planned.plan.entries[0]).toMatchObject({ kind: 'expense', targetProfileId: B, expense: { paymentAccountId: 'acct-b', paidWith: 'CARD' } });
   });
 });
+
+describe('planConfirm with a row linked to a To-review receipt (MUT-1831)', () => {
+  const receipts = new Map([['rc-1', { occurredOn: '2026-11-01', vendor: 'Sun Bakery', categoryId: 'cat-food' }]]);
+
+  it('the receipt is approved as the row’s expense: its date, vendor and category, the bank’s amount and the statement’s account; counted as linked', () => {
+    const planned = planConfirm(readingOf([tx('a', '-450')]), results({ a: { choice: 'LINK', reason: 'match', link: { kind: 'receipt', id: 'rc-1' } } }), new Map(), {
+      ...options, receipts, account: { kind: 'CARD', id: 'acct-1' },
+    });
+    if (planned.kind !== 'plan') throw new Error('refused');
+    const expense = { occurredOn: '2026-11-01', amountMinor: 450n, currency: 'ILS', vendor: 'Sun Bakery', categoryId: 'cat-food' };
+    expect(planned.plan.entries).toEqual([
+      {
+        kind: 'expense', rowKeySha256: rowKeyHash('a'),
+        expense: expect.objectContaining({ ...expense, notes: null, paidWith: 'CARD', paymentAccountId: 'acct-1' }),
+        receipt: { id: 'rc-1', approved: { ...expense, amountMinor: '450' } },
+      },
+    ]);
+    expect(planned.plan.counts).toEqual({ addedExpense: 0, addedIncome: 0, linked: 1, linkedReceipts: 1, skipped: 0, duplicates: 0 });
+    // The receipt's category is checked live by the route, not again as a chosen one.
+    expect(planned.plan.categoryIds).toEqual([]);
+  });
+
+  it('a chosen receipt link wins over a suggested expense; a receipt not loaded falls back to the row’s date and text', () => {
+    const planned = planConfirm(
+      readingOf([tx('a', '-450')]),
+      results({ a: { choice: 'LINK', reason: 'match', link: { kind: 'expense', id: 'exp-1' } } }),
+      new Map([choice('a', { choice: 'LINK', link: { kind: 'receipt', id: 'rc-9' } })]),
+      options,
+    );
+    if (planned.kind !== 'plan') throw new Error('refused');
+    expect(planned.plan.entries[0]).toMatchObject({ kind: 'expense', expense: { occurredOn: '2026-11-03', vendor: 'Row a', categoryId: null }, receipt: { id: 'rc-9' } });
+  });
+});

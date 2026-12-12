@@ -51,6 +51,18 @@ export interface ConfirmPlanOptions {
   profileId?: string;
   accounts?: ReadonlyMap<string, { kind: PaymentAccountKind | null; id: string | null }>;
   malafatProfiles?: ReadonlySet<string>;
+  /**
+   * MUT-1831: the To-review receipts rows link to, by id, as read (the route loads them from each row's profile; a
+   * category is passed only while it is live there). Absent from the map: the row's own date and text stand in.
+   */
+  receipts?: ReadonlyMap<string, LinkedReceipt>;
+}
+
+/** MUT-1831: what was read off a To-review receipt a row links to. */
+export interface LinkedReceipt {
+  occurredOn: string | null;
+  vendor: string | null;
+  categoryId: string | null;
 }
 
 /** One row of the reading, signed or not. */
@@ -95,6 +107,25 @@ export function statementMonthOf(reading: StatementReading): string | null {
 /** An expense or income's text: the bank's description, as the person may have rewritten it (at most 200 characters). */
 const textOf = (row: PlanRow, choice: StatementChoiceRecord | undefined) => (choice?.description ?? row.description).trim().slice(0, 200) || null;
 
+type ExpenseFields = Extract<StatementConfirmEntry, { kind: 'expense' }>['expense'];
+
+/** The parts every expense Confirm writes share: no VAT, no client or project, the statement's account. */
+function expenseOf(fields: Pick<ExpenseFields, 'occurredOn' | 'amountMinor' | 'currency' | 'vendor' | 'categoryId' | 'notes'>, account: ConfirmPlanOptions['account']): ExpenseFields {
+  return {
+    ...fields,
+    title: null,
+    customerId: null,
+    projectId: null,
+    vatTreatment: null,
+    vatRateBasisPoints: null,
+    netMinor: null,
+    vatMinor: null,
+    allocationNumber: null,
+    ...(account?.kind ? { paidWith: paidWithForAccount(account.kind) } : {}),
+    ...(account?.id ? { paymentAccountId: account.id } : {}),
+  };
+}
+
 export function planConfirm(
   reading: StatementReading,
   results: ReadonlyMap<string, RowResult>,
@@ -136,7 +167,23 @@ export function planConfirm(
       if (direction !== -1) return refuse('CHOICE_NOT_ALLOWED');
       const link = explicit ? explicit.link : suggestion.link;
       if (!link) return refuse('LINK_REQUIRED');
-      entries.push({ kind: 'link', rowKeySha256, expenseId: link.id, ...here });
+      if (link.kind === 'receipt') {
+        // MUT-1831: the receipt approved as the row's expense: what was read off it, the bank's amount and the statement's account.
+        const read = options.receipts?.get(link.id);
+        const expense = expenseOf(
+          {
+            occurredOn: (read?.occurredOn ?? row.date) as IsoDate, amountMinor: row.amountMinor, currency: row.currency,
+            vendor: read?.vendor?.trim().slice(0, 200) || suggestion.vendor?.trim().slice(0, 200) || textOf(row, undefined),
+            categoryId: read?.categoryId ?? null, notes: statementNote(row),
+          },
+          account,
+        );
+        const approved = { occurredOn: expense.occurredOn, amountMinor: expense.amountMinor.toString(), currency: expense.currency, vendor: expense.vendor, categoryId: expense.categoryId };
+        entries.push({ kind: 'expense', rowKeySha256, expense, receipt: { id: link.id, approved }, ...here });
+        counts.linkedReceipts = (counts.linkedReceipts ?? 0) + 1;
+      } else {
+        entries.push({ kind: 'link', rowKeySha256, expenseId: link.id, ...here });
+      }
       counts.linked += 1;
       profileCounts(where).linked += 1;
       continue;
@@ -172,26 +219,19 @@ export function planConfirm(
       kind: 'expense',
       rowKeySha256,
       ...here,
-      expense: {
-        occurredOn,
-        amountMinor: direction === -1 ? row.amountMinor : -row.amountMinor,
-        currency: row.currency,
-        title: null,
-        // The vendor as the person wrote it, else the AI's clean name (MUT-1361), else as the bank printed it;
-        // MUT-254's linking resolves it to a vendor later (vendorId stays null here).
-        vendor: choice?.description?.trim() ? textOf(row, choice) : (suggestion.vendor?.trim().slice(0, 200) || textOf(row, choice)),
-        categoryId,
-        customerId: null,
-        projectId: null,
-        notes: statementNote(row),
-        vatTreatment: null,
-        vatRateBasisPoints: null,
-        netMinor: null,
-        vatMinor: null,
-        allocationNumber: null,
-        ...(account?.kind ? { paidWith: paidWithForAccount(account.kind) } : {}),
-        ...(account?.id ? { paymentAccountId: account.id } : {}),
-      },
+      expense: expenseOf(
+        {
+          occurredOn,
+          amountMinor: direction === -1 ? row.amountMinor : -row.amountMinor,
+          currency: row.currency,
+          // The vendor as the person wrote it, else the AI's clean name (MUT-1361), else as the bank printed it;
+          // MUT-254's linking resolves it to a vendor later (vendorId stays null here).
+          vendor: choice?.description?.trim() ? textOf(row, choice) : (suggestion.vendor?.trim().slice(0, 200) || textOf(row, choice)),
+          categoryId,
+          notes: statementNote(row),
+        },
+        account,
+      ),
     });
     counts.addedExpense += 1;
     profileCounts(where).addedExpense += 1;

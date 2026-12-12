@@ -1,3 +1,11 @@
+## 2026-12-12 — Statement rows link to a To-review receipt (MUT-1831, epic MUT-1369, ADR-538)
+- Why: a receipt waiting in To review is often the same purchase as a statement row; the person had to approve it first and come back.
+- Server (API 1.414.0-mut1831, migration `20261212210000_mut1831_receipt_statement_confirm`, additive: `expense_receipts.statementConfirmId`): To-review receipts are link candidates (rules: same amount and currency within 3 days, an expense wins, one row per receipt; AI: ADR-536's wider candidates). Confirm approves the linked receipt as the row's expense in the same transaction; Undo puts it back To review. Counts gain `linkedReceipts`; audit `expense_receipt.filed` (mode `statement`) and `expense_receipt.refiled` (reason `statement_undo`).
+- Portal: the Entry list shows a receipt as "Receipt · date" and sends `kind: receipt`. Phone (mutaba3a-flutter, same ticket): the same.
+- Analytics 2.134.0: `statement_confirmed.linked_receipts`.
+- Files: `server/src/bank-statements/{suggest,ai,context,confirm}.ts`, `server/src/routes/bank-statements.ts`, `server/src/repositories/{ports,memory,prisma,prisma-records-export}.ts`, `server/prisma/schema.prisma`, `src/hosted/data/statementReview.ts`, `src/hosted/pages/statements/StatementPage.tsx`, `src/hosted/i18n/{en,ar,he}.json`, `docs/analytics/events.json`, `qa/{features,specs,support}`.
+- Tests: rules, AI, plan (unit); store contract (memory and Postgres); `routes-bank-statement-receipt-link.test.ts` (the three ACs); `Statements.test.tsx`. QA `portal.statements.receipt-link` passed on a preview build.
+
 ## 2026-12-12 — API: the accountant write switch is open to switch off, refused to switch on when lapsed (MUT-1725, Basel)
 - Why: Basel decided: switching the office's write access off is always allowed, like revoking an accountant; switching it on needs a profile that is neither read-only nor locked.
 - `PUT /v1/profiles/:profileId/accountants/:grantId/write` is `open` in `PERSON_LEVEL_GATE`; the handler refuses `canWrite: true` with the lapse gate's 402 SUBSCRIPTION_LAPSED (`agentWriteGate`). Replaces the `pathProfile` class set earlier today.

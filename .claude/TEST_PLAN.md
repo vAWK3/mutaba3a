@@ -6506,3 +6506,11 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - `src/hosted/components/__tests__/WriteOff.test.tsx`: the drawer shows the unpaid rest, sends the date and reason, offers Undo and sends the two events; the issued-invoice line; the Written off row hidden when empty, its drawer lists items with Undo.
 - QA: `portal.income.write-off` (written, not recorded). Skipped as unaffected: `portal.reports.*` (the Reports line only shows when the API sends `writtenOff`; the existing stubs send none), `portal.documents-list.*`.
 
+## Statement rows link to a To-review receipt (MUT-1831, 2026-12-12)
+- `server/src/bank-statements/__tests__/{suggest,ai,confirm}.test.ts`: a receipt within 3 days links, 4 days doesn't; an expense wins; one row per receipt; never a refund; the AI's receipt candidate (named in the prompt, never its id), only the row's own, once; the plan's expense from the receipt with the bank's amount and the account, counted linked.
+- `server/src/repositories/__tests__/store-contract-statement-confirm.ts` (memory and Postgres): AC1 filed and approved; AC2 Undo back To review and Confirm again; a receipt filed since or used twice is `link_gone` with nothing written; Undo too late after another receipt or a moved one.
+- `server/src/__tests__/routes-bank-statement-receipt-link.test.ts`: the three ACs over HTTP, a chosen receipt link, LINK_TARGET_NOT_FOUND, no suggestion for a credit note or an unread total.
+- `src/hosted/pages/__tests__/Statements.test.tsx`: "Receipt · date" in the Entry list; choosing it sends `kind: receipt`.
+- Phone: `test/domain/models/bank_statement_test.dart` (match kind, `linkTo.kind`).
+- QA: `portal.statements.receipt-link` passed (preview build). In the same file run `portal.statements.needs-vat-period` failed on its own assertion (From expects `01/11/2026`, To `2026-12-31`); not touched by this change.
+

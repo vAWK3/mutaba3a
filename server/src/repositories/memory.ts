@@ -8105,6 +8105,11 @@ export class MemoryLedgerStore implements LedgerStore {
           if (entry.expense.categoryId !== null && !this.expCats.has(entry.expense.categoryId)) throw new ForeignKeyViolation('expenses_categoryId_fkey');
           if (entry.expense.vendorId && !this.vendorMap.has(entry.expense.vendorId)) throw new ForeignKeyViolation('expenses_vendorId_fkey');
           assertExpenseVatColumns({ ...entry.expense, organizationId } as unknown as ExpenseRecord);
+          // MUT-1831: the receipt it approves must still be To review in the row's profile (and taken by one row only).
+          if (entry.receipt) {
+            const taken = input.entries.filter((e) => e.kind === 'expense' && e.receipt?.id === entry.receipt!.id).length > 1;
+            if (taken || toReviewRefusal(this.expReceipts.get(entry.receipt.id), targetOf(entry))) return { kind: 'link_gone', expenseId: entry.receipt.id };
+          }
         } else if (entry.kind === 'income') {
           this.assertPaymentRefs({ ...entry.income, organizationId: targetOf(entry), createdByUserId: userId, captureSource: STATEMENT_CAPTURE_SOURCE, reference: null, receiptNumber: null, replacesPaymentId: null, origin: 'CAPTURE', allocations: [] });
         } else if (entry.kind === 'link') {
@@ -8112,11 +8117,12 @@ export class MemoryLedgerStore implements LedgerStore {
           if (!e || e.organizationId !== targetOf(entry) || e.deletedAt) return { kind: 'link_gone', expenseId: entry.expenseId };
         }
       }
-      const made: StatementConfirmMade = { confirmId, expenseIds: [], paymentIds: [], linkedExpenseIds: [], profileOf: {} };
+      const made: StatementConfirmMade = { confirmId, expenseIds: [], paymentIds: [], linkedExpenseIds: [], receiptIds: [], profileOf: {} };
       const keys: Array<{ organizationId: string; rowKeySha256: string; entryKind: StatementRowKeyRecord['entryKind']; entryId: string | null }> = [];
       for (const entry of input.entries) {
         const target = targetOf(entry);
         if (entry.kind === 'expense') {
+          const approves = entry.receipt;
           const record: ExpenseRecord = {
             id: randomUUID(), ...entry.expense, organizationId: target, createdByUserId: userId, captureSource: STATEMENT_CAPTURE_SOURCE, statementConfirmId: confirmId,
             vendorId: entry.expense.vendorId ?? null, allocationNumber: entry.expense.allocationNumber ?? null, occurredTime: entry.expense.occurredTime ?? null,
@@ -8125,6 +8131,12 @@ export class MemoryLedgerStore implements LedgerStore {
           this.exps.set(record.id, record);
           made.expenseIds.push(record.id);
           made.profileOf![record.id] = target;
+          if (approves) {
+            const r = this.expReceipts.get(approves.id)!;
+            Object.assign(r, { expenseId: record.id, filingStatus: 'FILED', approved: approves.approved, approvedAt: at, approvedByUserId: userId, statementConfirmId: confirmId, version: r.version + 1 });
+            made.receiptIds!.push(r.id);
+            made.profileOf![r.id] = target;
+          }
           keys.push({ organizationId: target, rowKeySha256: entry.rowKeySha256, entryKind: 'expense', entryId: record.id });
         } else if (entry.kind === 'income') {
           const { payment } = this.insertPayment(
@@ -8170,11 +8182,16 @@ export class MemoryLedgerStore implements LedgerStore {
       // MUT-1358: the Confirm's entries may be in several profiles; its id is unique to this read.
       const expenses = [...this.exps.values()].filter((e) => e.statementConfirmId === confirmId);
       const payments = [...this.pays.values()].filter((p) => p.statementConfirmId === confirmId);
-      const touchedExpense = (e: ExpenseRecord) => e.deletedAt !== null || e.version !== 1 || e.receiptWaived === true || [...this.expReceipts.values()].some((x) => x.expenseId === e.id && !x.deletedAt);
+      // MUT-1831: the receipt Confirm approved as the expense is part of it, while live and still there; any other is a touch.
+      const approvedHere = [...this.expReceipts.values()].filter((x) => x.statementConfirmId === confirmId);
+      const touchedExpense = (e: ExpenseRecord) =>
+        e.deletedAt !== null || e.version !== 1 || e.receiptWaived === true || [...this.expReceipts.values()].some((x) => x.expenseId === e.id && !x.deletedAt && x.statementConfirmId !== confirmId);
+      const movedReceipt = (x: ExpenseReceiptRecord) => x.deletedAt !== null || x.filingStatus !== 'FILED' || !x.expenseId || !expenses.some((e) => e.id === x.expenseId);
       const touchedPayment = (p: PaymentRecord) =>
         p.status !== 'POSTED' || p.origin !== 'CAPTURE' || p.version !== 1 || p.allocatedMinor !== 0n ||
         [...this.externalInvoiceMap.values()].some((x) => x.organizationId === p.organizationId && x.entryKind === 'RECEIVED' && x.entryId === p.id && !x.removedAt);
-      if (expenses.some(touchedExpense) || payments.some(touchedPayment)) return { kind: 'too_late', record: this.statementReadCopy(r) };
+      if (expenses.some(touchedExpense) || payments.some(touchedPayment) || approvedHere.some(movedReceipt)) return { kind: 'too_late', record: this.statementReadCopy(r) };
+      for (const x of approvedHere) Object.assign(x, { expenseId: null, filingStatus: 'TO_REVIEW', approved: null, approvedAt: null, approvedByUserId: null, statementConfirmId: null, version: x.version + 1 });
       for (const e of expenses) Object.assign(e, { deletedAt: at, version: e.version + 1, updatedAt: at });
       for (const p of payments) Object.assign(p, { status: 'REVERSED', reversedAt: at, reversalReason: CAPTURE_UNDO_REASON, reversalReasonCode: null, version: p.version + 1, updatedAt: at });
       const linked = [...this.exps.values()].filter((e) => e.statementLinkConfirmId === confirmId);
@@ -8185,7 +8202,8 @@ export class MemoryLedgerStore implements LedgerStore {
       Object.assign(r, { status: 'REVIEW', confirmId: null, confirmedAt: null, expiresAt: new Date(at.getTime() + STATEMENT_RETENTION_MS), version: r.version + 1, updatedAt: at });
       const made: StatementConfirmMade = {
         confirmId, expenseIds: expenses.map((e) => e.id).sort(), paymentIds: payments.map((p) => p.id).sort(), linkedExpenseIds: linked.map((e) => e.id).sort(),
-        profileOf: Object.fromEntries([...expenses, ...payments, ...linked].map((e) => [e.id, e.organizationId] as const)),
+        receiptIds: approvedHere.map((x) => x.id).sort(),
+        profileOf: Object.fromEntries([...expenses, ...payments, ...linked, ...approvedHere].map((e) => [e.id, e.organizationId] as const)),
       };
       for (const event of input.audit(made)) void this.audit.append(event);
       return { kind: 'undone', record: this.statementReadCopy(r), confirm: structuredClone(confirm), made };

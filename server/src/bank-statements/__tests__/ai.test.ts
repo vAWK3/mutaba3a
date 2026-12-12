@@ -222,3 +222,36 @@ describe('a stored answer in the review', () => {
     expect(applyAi(r.transactions, found, null, P, { suggest: suggestCtx, ai: aiContext() })).toEqual(found);
   });
 });
+
+describe('To-review receipts as the AI’s link candidates (MUT-1831)', () => {
+  const row = tx({ description: 'ADBE*CREATIVE 8001234', amountMinor: '-8900' });
+  const r = reading([row]);
+  const receipt = (over: Partial<SuggestCandidate> & { id: string }): SuggestCandidate => ({ ...expense({ amountMinor: 8900n, occurredOn: '2026-11-15', vendor: 'Adobe', ...over }), kind: 'receipt' });
+
+  it('a late receipt is offered, named as a receipt, never by its id', () => {
+    const { user, refs } = buildStatementAiPrompt([row], aiContext({ expenses: [receipt({ id: 'receipt-uuid' })] }));
+    expect(user).toContain('candidate e1 (receipt not yet recorded): 2026-11-15 | 89.00 ILS | Adobe');
+    expect(user).not.toContain('receipt-uuid');
+    expect(refs.links.get('r1')?.get('e1')).toBe('receipt-uuid');
+  });
+
+  it('a pick of the row’s own receipt candidate becomes a receipt link, with the match', () => {
+    const [result] = reviewed(r, stored({ [row.rowKey]: { linkId: 'rc-1' } }), { ai: { expenses: [receipt({ id: 'rc-1' })] } });
+    expect(result!.suggestion).toMatchObject({ choice: 'LINK', link: { kind: 'receipt', id: 'rc-1' }, ai: ['link'] });
+    expect(result!.matches).toEqual([expect.objectContaining({ kind: 'receipt', id: 'rc-1', daysApart: 5 })]);
+  });
+
+  it('a receipt that is not the row’s own candidate (too far, another amount) is dropped', () => {
+    for (const far of [receipt({ id: 'rc-1', occurredOn: '2026-11-18' }), receipt({ id: 'rc-1', amountMinor: 8000n })]) {
+      const [result] = reviewed(r, stored({ [row.rowKey]: { linkId: 'rc-1' } }), { ai: { expenses: [far] } });
+      expect(result!.suggestion.choice).toBe('EXPENSE');
+    }
+  });
+
+  it('one receipt goes to one row: a second pick of it is dropped', () => {
+    const other = tx({ description: 'ADOBE SYSTEMS', amountMinor: '-8900', date: '2026-11-11' });
+    const both = reading([row, other]);
+    const results = reviewed(both, stored({ [row.rowKey]: { linkId: 'rc-1' }, [other.rowKey]: { linkId: 'rc-1' } }), { ai: { expenses: [receipt({ id: 'rc-1' })] } });
+    expect(results.map((x) => x.suggestion.link?.id ?? null)).toEqual(['rc-1', null]);
+  });
+});

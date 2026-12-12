@@ -283,6 +283,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.132.0': 'bf5b2add6774958f6fbde7022109b0604e7675cf5b152c0467e80137ac7a36bc',
   // MUT-1662 (epic MUT-1401): receivable_written_off (has_tax_invoice, partial) and receivable_write_off_undone (source).
   '2.133.0': '4b04a8fa6c0ccf4c6e6e54aa35d01e00ae15a7b2bc0fb2e857106574125ff62f',
+  // MUT-1831 (epic MUT-1369): statement_confirmed gains linked_receipts (rows whose To-review receipt was approved as their expense).
+  '2.134.0': '39352b8a9787c95e5bdfce3ce4095afa1757d443277ddfe318a45be8fc513d57',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

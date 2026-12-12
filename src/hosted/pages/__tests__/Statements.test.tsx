@@ -491,3 +491,35 @@ describe('AI marks on a statement review (MUT-1829, ADR-536)', () => {
     expect(screen.queryByTestId('statement-vendor')).toBeNull();
   });
 });
+
+describe('a row linked to a To-review receipt (MUT-1831)', () => {
+  const R1 = 'f0000000-0000-4000-8000-000000000001';
+  const withReceipt = (): StatementRead => {
+    const base = read();
+    const tx = base.reading!.transactions;
+    tx[1] = {
+      ...tx[1],
+      suggestion: { choice: 'LINK', reason: 'match', link: { kind: 'expense', id: E1 } },
+      matches: [tx[1].matches[0], { kind: 'receipt', id: R1, score: 0.8, daysApart: 1, reasons: ['amount'], vendorMatch: 'unknown', occurredOn: '2026-11-03', vendor: 'Paper' }],
+    } as never;
+    return base;
+  };
+
+  it('shows the receipt as “Receipt · date”, and choosing it sends a receipt link', async () => {
+    let sent: unknown = null;
+    const { user } = portal(`${BASE}/statements/${READ}`, {
+      read: withReceipt(),
+      routes: {
+        [`PUT /v1/bank-statements/reads/${READ}/choices`]: (req) => {
+          sent = req.body;
+          return ok(withReceipt());
+        },
+      },
+    });
+    const inBooks = await screen.findByRole('region', { name: 'Already in your books' });
+    const entry = within(inBooks).getByRole('combobox', { name: 'Entry' });
+    expect(within(entry).getByRole('option', { name: /^Receipt · / })).toBeTruthy();
+    await user.selectOptions(entry, R1);
+    await waitFor(() => expect(sent).toMatchObject({ choices: [{ rowKey: 'k2', choice: 'LINK', linkTo: { kind: 'receipt', id: R1 } }] }));
+  });
+});

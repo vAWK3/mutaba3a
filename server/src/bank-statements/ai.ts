@@ -52,7 +52,7 @@ export interface AiProfileContext {
   vendors: readonly { id: string; name: string; categoryId: string | null }[];
   /** Live categories, the automatic Other left out. */
   categories: readonly { id: string; name: string }[];
-  /** Expenses around the statement's dates (AI_LINK_MAX_DAYS either side). */
+  /** Expenses around the statement's dates (AI_LINK_MAX_DAYS either side), and (MUT-1831) To-review receipts as read. */
   expenses: readonly SuggestCandidate[];
 }
 
@@ -78,7 +78,7 @@ export function rowsForAi(reading: StatementReading, results: ReadonlyMap<string
 }
 
 /**
- * Expenses the same-purchase rule cannot see, for the AI to judge: the row's own currency and amount 4 to 7 days away
+ * Entries (expenses, To-review receipts) the same-purchase rule cannot see, for the AI to judge: the row's own currency and amount 4 to 7 days away
  * (a late posting), or the original currency and amount of a purchase made abroad within 7 days. Nearest first.
  */
 export function widerCandidates(row: StatementTransaction, expenses: readonly SuggestCandidate[]): SuggestCandidate[] {
@@ -102,7 +102,7 @@ export interface StatementAiRefs {
   rows: Map<string, string>;
   vendors: Map<string, string>;
   categories: Map<string, string>;
-  /** Per row ref: candidate ref → expense id. */
+  /** Per row ref: candidate ref → expense or receipt id. */
   links: Map<string, Map<string, string>>;
 }
 
@@ -184,7 +184,7 @@ export function buildStatementAiPrompt(rows: readonly StatementTransaction[], co
     const lines = candidates.map((e) => {
       linkN += 1;
       map.set(`e${linkN}`, e.id);
-      return `   candidate e${linkN}: ${e.occurredOn} | ${minorText(e.amountMinor)} ${e.currency} | ${e.vendor ? clean(e.vendor, 80) : '(no vendor)'}`;
+      return `   candidate e${linkN}${e.kind === 'receipt' ? ' (receipt not yet recorded)' : ''}: ${e.occurredOn} | ${minorText(e.amountMinor)} ${e.currency} | ${e.vendor ? clean(e.vendor, 80) : '(no vendor)'}`;
     });
     refs.links.set(ref, map);
     return [head, ...lines].join('\n');
@@ -242,7 +242,7 @@ export function filledCount(rows: Record<string, StatementAiRow>): number {
 }
 
 function aiMatch(row: StatementTransaction, e: SuggestCandidate): RowMatch {
-  return { kind: 'expense', id: e.id, score: 0, daysApart: Math.abs(daysBetween(row.date as IsoDate, e.occurredOn)), reasons: [], vendorMatch: 'unknown', occurredOn: e.occurredOn, vendor: e.vendor };
+  return { kind: e.kind ?? 'expense', id: e.id, score: 0, daysApart: Math.abs(daysBetween(row.date as IsoDate, e.occurredOn)), reasons: [], vendorMatch: 'unknown', occurredOn: e.occurredOn, vendor: e.vendor };
 }
 
 /**
@@ -269,6 +269,8 @@ export function applyAi(
   // A vendor's last category may be the automatic Other: live, but never offered to the AI.
   for (const v of context.ai.vendors) if (v.categoryId) live.add(v.categoryId);
   const expenseById = new Map(context.ai.expenses.map((e) => [e.id, e] as const));
+  // MUT-1831: a receipt becomes one expense: one the rules (or an earlier AI pick) gave a row is not offered again.
+  const takenReceipts = new Set(results.flatMap((r) => (r.suggestion.link?.kind === 'receipt' ? [r.suggestion.link.id] : [])));
   return results.map((result) => {
     const pick = ai.rows[result.rowKey];
     const row = byKey.get(result.rowKey);
@@ -292,10 +294,11 @@ export function applyAi(
       marks.add('category');
     }
     const linked = sameProfile && pick.linkId ? expenseById.get(pick.linkId) : undefined;
-    if (linked && widerCandidates(row, [linked]).length === 1) {
+    if (linked && widerCandidates(row, [linked]).length === 1 && !(linked.kind === 'receipt' && takenReceipts.has(linked.id))) {
+      if (linked.kind === 'receipt') takenReceipts.add(linked.id);
       suggestion.choice = 'LINK';
       suggestion.reason = 'match';
-      suggestion.link = { kind: 'expense', id: linked.id };
+      suggestion.link = { kind: linked.kind ?? 'expense', id: linked.id };
       delete suggestion.categoryId;
       marks.delete('category');
       matches = [aiMatch(row, linked)];

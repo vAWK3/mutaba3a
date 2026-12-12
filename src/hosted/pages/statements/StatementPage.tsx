@@ -34,6 +34,7 @@ import {
   effectiveChoice,
   effectiveClient,
   effectiveLink,
+  linkTargetOf,
   failureKeyOf,
   groupRows,
   isAiValue,
@@ -281,6 +282,7 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
           added_expense: result.counts.addedExpense,
           added_income: result.counts.addedIncome,
           linked: result.counts.linked,
+          ...(result.counts.linkedReceipts ? { linked_receipts: result.counts.linkedReceipts } : {}),
           skipped: result.counts.skipped,
           duplicates: result.counts.duplicates,
           ...(result.counts.profiles ? { profiles: result.counts.profiles.length } : {}),
@@ -667,10 +669,19 @@ function RowDetail({ row, targetId, editable, send }: { row: ReviewRow; targetId
     const value = effectiveLink(row) ?? '';
     return (
       <div className="hp-stmt-detail">
-        <Select aria-label={t('hosted.statements.entryLabel')} value={value} disabled={!editable} onChange={(e) => e.target.value && send([patchItem(row, { linkTo: { kind: 'expense', id: e.target.value } })])}>
+        <Select
+          aria-label={t('hosted.statements.entryLabel')}
+          value={value}
+          disabled={!editable}
+          onChange={(e) => {
+            const target = e.target.value ? linkTargetOf(row, e.target.value) : null;
+            if (target) send([patchItem(row, { linkTo: target })]);
+          }}
+        >
           {row.matches.map((m) => (
             <option key={m.id} value={m.id}>
-              {`${m.vendor ?? '—'} · ${formatDay(m.occurredOn, language)}`}
+              {/* MUT-1831: a To-review receipt reads "Receipt · date"; an expense its vendor and date. */}
+              {`${m.kind === 'receipt' ? t('hosted.statements.receiptMatch') : (m.vendor ?? '—')} · ${formatDay(m.occurredOn, language)}`}
             </option>
           ))}
         </Select>

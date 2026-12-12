@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.413.0-mut1662
+  version: 1.414.0-mut1831
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -23600,7 +23600,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/StatementRowMatch"
-          description: Entries that look like the same purchase (MUT-437’s matcher), best first, at most 5.
+          description: "Entries that look like the same purchase (MUT-437’s matcher): expenses first, then To-review receipts no earlier row was given (MUT-1831), best first, at most 5."
         choice:
           $ref: "#/components/schemas/StatementChoice"
         suggestedProfileId:
@@ -23659,6 +23659,8 @@ components:
               type: string
               enum:
                 - expense
+                - receipt
+              description: "expense: an expense already there. receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt; Confirm approves it as the row’s expense and Undo puts it back To review."
             id:
               type: string
               format: uuid
@@ -23690,6 +23692,8 @@ components:
           type: string
           enum:
             - expense
+            - receipt
+          description: "receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt, its date and vendor as read."
         id:
           type: string
           format: uuid
@@ -23757,6 +23761,8 @@ components:
               type: string
               enum:
                 - expense
+                - receipt
+              description: "expense: an expense already there. receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt; Confirm approves it as the row’s expense and Undo puts it back To review."
             id:
               type: string
               format: uuid
@@ -23846,7 +23852,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/StatementRowMatch"
-          description: Entries that look like the same purchase (MUT-437’s matcher), best first, at most 5.
+          description: "Entries that look like the same purchase (MUT-437’s matcher): expenses first, then To-review receipts no earlier row was given (MUT-1831), best first, at most 5."
         choice:
           $ref: "#/components/schemas/StatementChoice"
         suggestedProfileId:
@@ -24053,6 +24059,8 @@ components:
                     type: string
                     enum:
                       - expense
+                      - receipt
+                    description: "expense: an expense already there. receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt; Confirm approves it as the row’s expense and Undo puts it back To review."
                   id:
                     type: string
                     format: uuid
@@ -24113,6 +24121,10 @@ components:
           type: integer
         linked:
           type: integer
+          description: "Rows linked to an entry: an expense already there, or a To-review receipt approved as the row’s expense (MUT-1831)."
+        linkedReceipts:
+          type: integer
+          description: "MUT-1831: of `linked`, the rows whose To-review receipt was approved as their expense. Absent: none. Since 1.414.0-mut1831."
         skipped:
           type: integer
           description: Every row skipped, duplicates included.
