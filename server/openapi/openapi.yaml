@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.408.0-mut1481
+  version: 1.409.0-mut1827
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -15046,7 +15046,7 @@ components:
           type: string
           nullable: true
           format: uuid
-          description: "MUT-1472: the card (paidWith CARD) or bank account (paidWith BANK) that paid. Absent takes the kind's default; null names none. CASH and no answer take none; a CHEQUE takes no default but may name the BANK account it is drawn on (since 1.408.0-mut1827). 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472."
+          description: "MUT-1472: the card (paidWith CARD) or bank account (paidWith BANK) that paid. Absent takes the kind's default; null names none. CASH and no answer take none; a CHEQUE takes no default but may name the BANK account it is drawn on (since 1.409.0-mut1827). 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472."
         cheque:
           $ref: "#/components/schemas/ChequeInput"
       required:
@@ -25533,7 +25533,7 @@ components:
           type: string
           nullable: true
           format: uuid
-          description: "MUT-1472: the card (CARD) or bank account (BANK) it was paid from. Absent takes the kind's default; null names none; CASH takes none; a CHEQUE takes no default but may name the BANK account it is drawn on (since 1.408.0-mut1827). 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472."
+          description: "MUT-1472: the card (CARD) or bank account (BANK) it was paid from. Absent takes the kind's default; null names none; CASH takes none; a CHEQUE takes no default but may name the BANK account it is drawn on (since 1.409.0-mut1827). 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472."
         cheque:
           $ref: "#/components/schemas/ChequeInput"
         cheques:
@@ -26514,7 +26514,7 @@ components:
           type: string
           nullable: true
           format: uuid
-          description: "MUT-1472: the card (paidWith CARD) or bank account (paidWith BANK) that paid. Absent takes the kind's default; null names none. CASH and no answer take none; a CHEQUE takes no default but may name the BANK account it is drawn on (since 1.408.0-mut1827). 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472."
+          description: "MUT-1472: the card (paidWith CARD) or bank account (paidWith BANK) that paid. Absent takes the kind's default; null names none. CASH and no answer take none; a CHEQUE takes no default but may name the BANK account it is drawn on (since 1.409.0-mut1827). 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472."
         cheque:
           $ref: "#/components/schemas/ChequeInput"
         suggested:
@@ -26693,7 +26693,7 @@ components:
           description: The AI fallback filled a field OCR missed.
         notCheque:
           type: boolean
-          description: "MUT-1827: true when none of the cheque’s printed line (number, bank, branch, account) was read, by OCR or the AI: the photo is not a cheque (a receipt). The client offers it as the receipt and makes no cheque line. Since 1.408.0-mut1827."
+          description: "MUT-1827: true when none of the cheque’s printed line (number, bank, branch, account) was read, by OCR or the AI: the photo is not a cheque (a receipt). The client offers it as the receipt and makes no cheque line. Since 1.409.0-mut1827."
         direction:
           type: string
           enum:

@@ -275,6 +275,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.128.0': '5796329408e835927a65d8378ef3a35d0bd45899d982fe1b49486b8e76d7b68a',
   // MUT-1481 (epic MUT-1401): document_issued gains payment_lines, paid_cash/bank/card/cheque/other, cash_change, cash_limit_warned.
   '2.129.0': '2f773979a91b8ad46b1155aa333ca6c911d150cf39dfa3dd92d5521e56044660',
+  // MUT-1827 (epic MUT-1402): cheque_own_recorded and cheque_details_added (portal); payment_account_added.source gains cheque.
+  '2.130.0': 'e1ecd3cee81ab242b445b4f13ff37370f5f432934f62de3c52b499ba03e70420',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
