@@ -26,7 +26,7 @@ const COPY = {
     create: 'Create account',
     home: 'Home',
     billing: 'Billing',
-    starter: "You're on Starter, free",
+    trial: /days? left in your free trial/,
   },
   ar: {
     title: 'أنشئ حسابك',
@@ -39,7 +39,7 @@ const COPY = {
     create: 'أنشئ الحساب',
     home: 'الرئيسية',
     billing: 'الاشتراك',
-    starter: 'أنت على برنامج البداية المجاني',
+    trial: /من تجربتك المجانية/,
   },
 } as const;
 
@@ -274,7 +274,7 @@ test('An address on a domain that passes the business checks signs up at once', 
 });
 
 for (const language of ['en', 'ar'] as const) {
-  test(`A webmail signup opens at once on Starter, with no review and no trial (${language})`, { tag: '@portal-selfservice.signup.webmail-starter' }, async ({ page, step }) => {
+  test(`A webmail signup opens at once on the 30-day trial, with no review (${language})`, { tag: '@portal-selfservice.signup.webmail-starter' }, async ({ page, step }) => {
     await chooseLanguage(page, language);
     const email = address(`open-${language}`, 'gmail.com');
     await step('Sign up with an @gmail.com address and finish /setup: Home, signed in', async () => {
@@ -282,11 +282,11 @@ for (const language of ['en', 'ar'] as const) {
       await finishSetup(page, email, language);
       await expectHomeAfterSetup(page, language);
     });
-    await step('Open Billing: the person is on Starter, free', async () => {
+    await step('Open Billing: the person is on the free trial (MUT-1721), no review held', async () => {
       // MUT-1577: Billing is the Plan group's row
       await openYou(page, 'plan');
       await youRow(page, COPY[language].billing).click();
-      await expect(page.getByRole('heading', { name: COPY[language].starter })).toBeVisible();
+      await expect(page.getByRole('heading', { name: COPY[language].trial })).toBeVisible();
     });
     await step('On a new browser, sign in with the new password: Home', async () => {
       await page.context().clearCookies();

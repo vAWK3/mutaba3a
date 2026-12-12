@@ -190,7 +190,7 @@ test('A new account gets one Arabic welcome with three first steps and the store
 
   await step('The official badges link their stores and the closing line invites a reply', async () => {
     await expect(page.getByRole('link', { name: 'Download on the App Store' })).toHaveAttribute('href', /^https:\/\/apps\.apple\.com\//);
-    await expect(page.getByRole('link', { name: 'احصل عليه من Google Play' })).toHaveAttribute('href', /^https:\/\/play\.google\.com\//);
+    await expect(page.getByRole('link', { name: 'Get it on Google Play' })).toHaveAttribute('href', /^https:\/\/play\.google\.com\//);
     await expect(page.getByText('ردّ على هذه الرسالة وسيجيبك شخص من فريقنا.')).toBeVisible();
   });
 

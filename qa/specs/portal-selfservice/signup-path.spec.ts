@@ -316,6 +316,7 @@ test('The Get started card ticks "Add a client" once the business has a client, 
     await page.goto('/setup');
     await signUp(page, email, 'ar', 'business');
     await fillBusiness(page, 'ar');
+    await reachHome(page);
     await expect(page.getByRole('heading', { level: 2, name: c.getStarted })).toBeVisible();
     home = page.url();
   });
@@ -347,6 +348,7 @@ test('Hiding the Get started card on one device hides it on every device of the 
     await page.goto('/setup');
     await signUp(page, email, 'en', 'business');
     await fillBusiness(page, 'en');
+    await reachHome(page);
     await expect(page.getByRole('heading', { level: 2, name: c.getStarted })).toBeVisible();
     const state = await stepsOf(page);
     expect(state.dismissed).toBe(false);

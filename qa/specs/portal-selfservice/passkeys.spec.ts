@@ -290,9 +290,9 @@ test('After signup, a Not now on the setup step means Home does not ask again ri
     await passReceiptTour(page, 'en');
     await page.goto('/');
   });
-  await step('Home on Starter (no trial step, TD-371): no passkey card, the offer was just answered', async () => {
-    await expect(page.getByRole('dialog')).toHaveCount(0);
+  await step('Home opens on the free-trial step (MUT-1721); close it: no passkey card, the offer was just answered', async () => {
     await reachHome(page);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
     await expect(page.getByText(SUGGESTION)).toHaveCount(0);
   });
