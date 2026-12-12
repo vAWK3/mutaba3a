@@ -59,12 +59,14 @@ Errors and crashes go to Sentry (epic MUT-146), never to PostHog.
    - On the portal it lives in `localStorage` (`persistence: 'localStorage'`), never in a
      cookie: the portal shares its origin with the API, so a cookie would travel with every
      signed-in request.
-   - Opting out, signing out and switching account reset it completely, so `$device_id` rotates
+   - Opting out and switching account reset it completely, so `$device_id` rotates
      too: posthog-js `reset(true)`, and on the phone deleting the install ID. Opting in again starts a
      fresh ID that can't be linked to the old one.
+   - Signing out: the phone forgets the ID; the portal keeps a yes and its ID on that browser (ADR-301
+     rule 1) and drops both the moment another person signs in without a yes of their own (rule 6).
    - The only other stored values are the opt-in choice, the "already asked" flag and the
-     phone's "first open already sent" flag. All three are cleared on sign-out or account
-     switch. They are a cache (MUT-1110): the answer itself lives on the server, with the account
+     phone's "first open already sent" flag. All three are cleared on an account switch, and on the
+     phone at sign-out. They are a cache (MUT-1110): the answer itself lives on the server, with the account
      (rule 6), and the next sign-in reads it back.
 4. **Off by default, and the SDK doesn't start before consent.** On the portal and the phone,
    the SDK isn't initialised until the person opts in, so not even feature-flag or
@@ -83,14 +85,17 @@ Errors and crashes go to Sentry (epic MUT-146), never to PostHog.
 
    On a phone that is offline, the queue waits for the next connection, and nothing new is
    captured meanwhile. Tests prove this order (MUT-155, MUT-157).
-6. **The answer lives on the server, with the account (MUT-1110, ADR-382; replaces ADR-301's
+6. **The answer lives on the server, with the account (MUT-1110, ADR-386, MUT-778; replaces ADR-301's
    browser-only "yes").** The consent catalog's `usage_analytics` entry (person scope,
    `docs/consent/README.md`) is stored as one row per person: version of the question, choice,
    where (`ios`, `android`, `portal`), source (`prompt`, `settings`, `legacy`) and when. Every device
    reads it from `GET /v1/me` `consents` and asks only when `ask` is true; a launch without that
    answer (offline, server error) does not ask. The device keeps a cache that only sets the analytics
-   status; signing out still clears the cache, the random install ID and the flags (rule 3), and the
-   next sign-in restores the answer without asking.
+   status; signing out clears the phone's cache, install ID and flags (rule 3), and the next sign-in
+   restores the answer without asking. A device that is counting re-reads the answer when it comes
+   back to the foreground (the phone at most every 10 minutes, the portal when `/v1/me` is stale), so an
+   off from Settings elsewhere stops it there too (MUT-778). Each person answers for themselves: a
+   second account on the same device is asked unless it has its own answer.
    - A yes is never asked again. A no to the current version is final. A no from Settings or the account
      menu (`source: settings`) is final under any version. A no from the ask itself (`prompt`), or one a
      device kept from before the engine (`legacy`), is asked once more when the question's version

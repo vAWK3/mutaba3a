@@ -3281,6 +3281,7 @@ Not exercised here: the portal `/setup` page (MUT-236, which carries the UI rele
   - `trackPortal` is a no-op unless on;
   - `portal_opened` once per page load;
   - on again after off → `opt_in_capturing` with no `$opt_in`.
+- **MUT-778** (2026-12-12): flutter `test/presentation/providers/usage_recheck_test.dart` (3: an off from another device stops counting on resume; once per 10 minutes; nothing while off or offline) and the QA scenario `consent_usage_off_elsewhere_scenario.dart` in `ios.consent.usage`; portal `portalAnalytics.test.ts` retitled (the no-server-answer path only; the real sign-in path is UsageConsent's).
 - **`src/hosted/shell/__tests__/UsageConsent.test.tsx`** (8, through the real shell):
   - the prompt with two equal buttons and no SDK;
   - on from the prompt (`first_run`);

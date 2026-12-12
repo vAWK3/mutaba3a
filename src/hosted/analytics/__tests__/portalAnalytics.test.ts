@@ -279,7 +279,9 @@ describe('sign-out and another account (rule 6)', () => {
     expect(Object.keys(localStorage).filter((k) => /ph_/.test(k))).toEqual([]);
   });
 
-  it('another account signing in on this browser is not asked again: the accepted choice is the browser\'s', async () => {
+  // MUT-778: only without the server's copy (offline, an old server) does the browser's yes carry over to another
+  // account; with it, the person's own answer decides and someone with none is asked (UsageConsent.test.tsx, ADR-386).
+  it('with no server answer to read, another account on this browser keeps the browser\'s yes', async () => {
     localStorage.setItem(USAGE_RECORD_KEY, JSON.stringify({ owner: ME, choice: 'on' }));
     await syncPortalUsage(OTHER);
     expect(usePortalUsage.getState()).toMatchObject({ choice: 'on', owner: OTHER });
