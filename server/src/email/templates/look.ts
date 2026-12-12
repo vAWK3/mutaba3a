@@ -220,11 +220,39 @@ export function artFor(look: Look, userLocale: UserLocale): { header: Picture; c
   };
 }
 
+export type StoreId = 'app-store' | 'google-play';
+
+/**
+ * MUT-1805: the official store badges for the welcome mail (MUT-469), from the stores' own marketing pages, never redrawn,
+ * recoloured or cropped. @2x PNGs; `width` and `height` are what the mail draws them at (css px), the file's size / 2.
+ *
+ *   App Store   tools.applemediaservices.com/api/badges/download-on-the-app-store/black/<en-us|he-il>?size=250x83, the SVG
+ *               rendered 2x as a PNG (rsvg-convert, no other change). Apple serves no Arabic badge there (ar-sa answers the
+ *               English artwork), so the Arabic file is the English badge, as the ticket allows. Downloaded 2026-12-12.
+ *   Google Play play.google.com/intl/en_us/badges/static/images/badges/<en|ar|iw>_badge_web_generic.png, scaled to 119 px high
+ *               (the badge 80 px inside Google's own clear space, which the file keeps). Downloaded 2026-12-12.
+ *
+ * `alt` is the text printed on each badge; the stores' own localized embed strings could not be fetched.
+ */
+export const STORE_BADGES: Record<StoreId, Record<UserLocale, { file: string; alt: string; width: number; height: number }>> = {
+  'app-store': {
+    en: { file: 'badge-app-store-en-2x.png', alt: 'Download on the App Store', width: 120, height: 40 },
+    ar: { file: 'badge-app-store-ar-2x.png', alt: 'Download on the App Store', width: 120, height: 40 },
+    he: { file: 'badge-app-store-he-2x.png', alt: 'להורדה ב-App Store', width: 122, height: 42 },
+  },
+  'google-play': {
+    en: { file: 'badge-google-play-en-2x.png', alt: 'Get it on Google Play', width: 154, height: 60 },
+    ar: { file: 'badge-google-play-ar-2x.png', alt: 'احصل عليه من Google Play', width: 154, height: 60 },
+    he: { file: 'badge-google-play-he-2x.png', alt: 'כעת ב-Google Play', width: 154, height: 60 },
+  },
+};
+
 /**
  * Every file a mail can point at, both directions (look.test.ts checks each ships). The folder also holds art reserved
  * for MUT-469's welcome mail (onboarding header; attach, insights, receipt and client chips), served but not yet named.
  */
 export const ART_FILES: readonly string[] = [
+  ...Object.values(STORE_BADGES).flatMap((byLocale) => Object.values(byLocale).map((badge) => badge.file)),
   ...new Set(
     Object.values(LOOK).flatMap((look) => [
       ...(WIDE_HEADERS.has(look.header)
