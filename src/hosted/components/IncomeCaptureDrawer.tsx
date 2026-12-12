@@ -27,6 +27,7 @@ import { useReceiptEmail } from '../data/receiptEmailQueries';
 import { useIsLocalMode } from '../session/mode';
 import { useTp } from '../../lib/i18n/plural';
 import { ChequeBlock } from './cheques/ChequeBlock';
+import { useRecordAsPayment } from './cheques/useRecordAsPayment';
 import { ChequePays } from './cheques/ChequePays';
 import { bundleReceiptStart } from './cheques/bundleReceipt';
 import { trackChequesSaved } from './cheques/chequeAnalytics';
@@ -151,6 +152,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
     name: ['kind', 'currency', 'occurredOn', 'customerId', 'dueDate', 'method', 'amount'],
   });
 
+  const recordAsPayment = useRecordAsPayment(profile, currency, writable);
   const chequeMode = kind === 'received' && method === 'CHEQUE' && methods.includes('CHEQUE');
   // MUT-1825: the Owed a reading suggested; it holds only while the client it belongs to is still the chosen one.
   const [pays, setPays] = useState<{ id: string; customerId: string } | null>(null);
@@ -352,6 +354,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
   );
 
   return (
+    <>
     <Drawer
       help="income-drawer"
       size={drafts.some((d) => d.photoUrl) ? 'wide' : undefined}
@@ -552,6 +555,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
                   reader={!local}
                   forwardTo={receiptEmail.data?.enabled ? receiptEmail.data.address : null}
                   customerKnown={!!customerId}
+                  {...recordAsPayment.props}
                   onMatch={(match) => {
                     const chosen = form.getValues('customerId');
                     if (match.customerId && !chosen) form.setValue('customerId', match.customerId);
@@ -593,5 +597,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
           )}
       </form>
     </Drawer>
+    {recordAsPayment.sheet}
+    </>
   );
 }

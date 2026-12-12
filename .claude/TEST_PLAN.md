@@ -6,6 +6,8 @@
 
 ---
 
+- **MUT-1827 (2026-12-12):** cheques I pay with, the unbuilt part: server `routes-cheque-read` (notCheque), `routes-payment-account-links` and `rules` (a cheque names a BANK account); portal `WhatPaysSheet`, `useRecordAsPayment`, `ExpenseDrawerCheques`, `BillPaymentRowCheque`, new account and hand-over cases in `BillPayCheques`. QA specs `portal.cheques.{own-cheque-record-as-payment,new-account,payment-photo,details-on-expense}` written, not recorded.
+
 ## Testing Pyramid
 
 ```

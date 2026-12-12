@@ -1653,6 +1653,9 @@ export const api = {
   /** MUT-1623 G6: cheque details for a CHEQUE bill payment saved without them; If-Match is that bill payment's version. */
   attachChequeToBillPayment: (profileId: string, body: ChequeInput, billPaymentId: string, version: number) =>
     request<Cheque>('POST', '/v1/cheques', { profileId, body: { ...body, billPaymentId }, ifMatchVersion: String(version) }),
+  /** MUT-1827 (G6): cheque details for a CHEQUE expense saved without them; If-Match is that expense's version. */
+  attachChequeToExpense: (profileId: string, body: ChequeInput, expenseId: string, version: number) =>
+    request<Cheque>('POST', '/v1/cheques', { profileId, body: { ...body, expenseId }, ifMatchVersion: String(version) }),
   payablesSummary: (profileId: string) => request<PayablesSummary>('GET', '/v1/summaries/payables', { profileId }),
 
   // Supplier credits (MUT-1800, MUT-1809): business profiles, session only; 404 while SUPPLIER_CREDITS is off.

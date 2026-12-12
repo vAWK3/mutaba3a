@@ -6,6 +6,8 @@ import { HostedLanguageProvider, PORTAL_LANGUAGE_KEY } from '../../../i18n/Hoste
 import { ToastProvider } from '../../Toast';
 import { BillPayPane } from '../BillPayPane';
 import type { BillDetail, HostedProfile } from '../../../api/client';
+import { handOverCheque, issuedDraftOf } from '../../cheques/chequeHandOver';
+import { draftFromRead } from '../../cheques/chequeForm';
 
 /** MUT-1424 (AC1-AC5): paying a bill by cheque. Photos read in place, the payment's amount follows the cheques, one request carries `cheques[]`. */
 
@@ -24,6 +26,7 @@ const reading = (n: number, amount: string | null, payee: string | null = 'Ramal
   fields: { number: `00481${n}`, bankCode: '10', branch: '912', account: '165521', amount, currency: 'ILS', date: inDays(10 + n), payeeName: payee, drawerName: null },
   confidence: { number: 0.99, bankCode: 0.99, branch: 0.99, account: 0.99, amount: 0.99, date: 0.99, payeeName: 0.95 },
   aiRead: false,
+  notCheque: false,
   direction: 'ISSUED',
   directionConfidence: 0.9,
   paymentAccountId: null,
@@ -32,6 +35,8 @@ const reading = (n: number, amount: string | null, payee: string | null = 'Ramal
 
 let reads: unknown[] = [];
 let posted: { body: Record<string, unknown> } | null = null;
+let accounts: Record<string, unknown>[] = [];
+let addedAccount: Record<string, unknown> | null = null;
 
 function wrap() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -54,6 +59,8 @@ beforeEach(() => {
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:photo'), revokeObjectURL: vi.fn() }));
   fetchMock.mockReset();
   posted = null;
+  accounts = [];
+  addedAccount = null;
   fetchMock.mockImplementation(async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const url = new URL(String(input), 'http://portal.test');
     const method = (init.method ?? 'GET').toUpperCase();
@@ -61,6 +68,11 @@ beforeEach(() => {
     if (method === 'POST' && url.pathname === '/v1/bill-payments') {
       posted = { body: JSON.parse(String(init.body)) };
       return ok({ id: 'bp-1', allocations: [], receiptAsk: { expenseIds: [] } }, 201);
+    }
+    if (method === 'GET' && url.pathname === '/v1/payment-accounts') return ok({ items: accounts });
+    if (method === 'POST' && url.pathname === '/v1/payment-accounts') {
+      addedAccount = JSON.parse(String(init.body));
+      return ok({ id: 'acc-new', kind: 'BANK' }, 201);
     }
     return ok({ items: [], nextCursor: null });
   });
@@ -118,8 +130,8 @@ describe('Record payment by cheque', () => {
     expect((await screen.findByTestId('cheque-payee-differs')).textContent).toContain('Someone Else Ltd');
   });
 
-  it('offers a photo with no cheque line as the receipt, and makes no cheque line', async () => {
-    reads = [{ ...reading(1, '100.00'), fields: { ...reading(1, '100.00').fields, number: null, bankCode: null, branch: null, account: null } }];
+  it('offers a photo the reader says is no cheque as the receipt, and makes no cheque line', async () => {
+    reads = [{ ...reading(1, '100.00'), notCheque: true, fields: { ...reading(1, '100.00').fields, number: null, bankCode: null, branch: null, account: null } }];
     const user = userEvent.setup();
     wrap();
     await user.click(screen.getByRole('radio', { name: 'Cheque' }));
@@ -143,5 +155,47 @@ describe('Record payment by cheque', () => {
     expect(screen.queryByTestId('cheque-block')).toBeNull();
     await user.click(screen.getByRole('radio', { name: 'Cheque' }));
     expect(screen.getByTestId('cheque-line-0')).toBeInTheDocument();
+  });
+
+  it('MUT-1827: a bank account the profile does not hold yet is added as the payment is recorded, and the payment names it', async () => {
+    reads = [reading(1, '100.00')];
+    const user = userEvent.setup();
+    wrap();
+    await user.click(screen.getByRole('radio', { name: 'Cheque' }));
+    await user.upload(screen.getByTestId('cheque-input'), photo('a.jpg'));
+    await screen.findByTestId('cheque-line-0');
+    await user.click(screen.getByRole('button', { name: 'Record payment' }));
+    await waitFor(() => expect(posted).not.toBeNull());
+    expect(addedAccount).toEqual({ kind: 'BANK', tail: '5521', bankCode: '10' });
+    expect(posted!.body.paymentAccountId).toBe('acc-new');
+  });
+
+  it('MUT-1827: the account the cheque is drawn on, when the profile holds it, is named and none is added', async () => {
+    accounts = [{ id: 'acc-1', kind: 'BANK', tail: '5521', bankCode: '10' }];
+    reads = [reading(1, '100.00')];
+    const user = userEvent.setup();
+    wrap();
+    await user.click(screen.getByRole('radio', { name: 'Cheque' }));
+    await user.upload(screen.getByTestId('cheque-input'), photo('a.jpg'));
+    await screen.findByTestId('cheque-line-0');
+    await user.click(screen.getByRole('button', { name: 'Record payment' }));
+    await waitFor(() => expect(posted).not.toBeNull());
+    expect(addedAccount).toBeNull();
+    expect(posted!.body.paymentAccountId).toBe('acc-1');
+  });
+
+  it('MUT-1827: an own cheque handed over by Record as a payment opens the pane on Cheque, read, with its amount', async () => {
+    const own = draftFromRead(reading(1, '60.00') as never, 'own1', null, 'RECEIVED');
+    handOverCheque({ kind: 'bill', billId: 'bill-1', draft: issuedDraftOf({ ...own, payee: 'Ramallah Print House' }) });
+    wrap();
+    expect(screen.getByRole('radio', { name: 'Cheque' })).toBeChecked();
+    expect(await screen.findByTestId('cheque-line-0')).toBeInTheDocument();
+    expect((screen.getByLabelText(/^Amount \*/) as HTMLInputElement).value).toBe('60.00');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Record payment' }));
+    await waitFor(() => expect(posted).not.toBeNull());
+    const body = posted!.body as { cheques: { number: string; payeeName: string; imageFileId: string }[] };
+    expect(body.cheques[0]).toMatchObject({ number: '004811', payeeName: 'Ramallah Print House' });
+    expect(body.cheques[0]!.imageFileId).toBeTruthy();
   });
 });
