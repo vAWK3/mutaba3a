@@ -16,7 +16,6 @@ import { openYou, openYouEnd, youRow } from '../../support/you';
  */
 
 const PASSWORD = 'the first long passphrase';
-const HOME = /\/p\/[0-9a-f-]{36}$/;
 
 async function signedIn(page: Page, language: 'en' | 'ar' = 'en'): Promise<{ email: string; authenticator: VirtualAuthenticator }> {
   const email = address('passkey');

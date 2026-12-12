@@ -20,8 +20,7 @@ import type { LedgerStore, MalafatSignInRecord, UserLocale, UserRecord } from '.
 import { CurrencySchema, ErrorEnvelopeSchema, MeSchema } from '../schemas.js';
 import { isValidTimezone } from '../dates.js';
 import { termsAcceptanceOf, termsAcceptedEvent } from '../terms-acceptance.js';
-import { buildMe, passkeysClockOf } from './me.js';
-import { ownedProfileCap } from './profiles.js';
+import { buildMeFor } from './me.js';
 import { draftForCode, PARTNER_PROGRAM_OFF, type PartnerProgramConfig } from '../partners/program.js';
 
 /**
@@ -167,7 +166,7 @@ export function malafatSignInRoutes(options: MalafatSignInRouteOptions): OpenAPI
     const sessionKind = kind === 'app' ? 'device' : 'cookie';
     const { user: person, token } = await beginOrIssue(c, signInDeps, user, { sessionKind, method: 'malafat' }, sessionLifetime(sessionKind, settings), passed);
     if (kind === 'web') setCookie(c, cookieName, token, { ...cookieOptions, maxAge: settings.absoluteHours * 3600 });
-    const me = await buildMe(store, person, terms, c.get('now')(), c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'));
+    const me = await buildMeFor(c, store, person, terms, c.get('now')());
     return { state: 'signed_in' as const, me, ...(kind === 'app' ? { token } : {}) };
   }
 
