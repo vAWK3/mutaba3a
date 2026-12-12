@@ -98,6 +98,7 @@ export function IncomeDrawerHost({ profile, drawer, onClose, defaultCustomerId, 
         profile={profile}
         receivableId={receivableId}
         onClose={onClose}
+        onOfferIssue={onOfferIssue}
         onSettled={(result) => {
           focusAfterSettle(receivableId, result);
           onClose();

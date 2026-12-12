@@ -29,6 +29,7 @@ import { statementViewModel, STATEMENT_LAYOUTS, type StatementLayout, type State
 import type { StatementPdfRenderer } from '../statements/pdf/render.js';
 import type { StatementLineTags } from '../statements/tags.js';
 import { tagsFor } from './customers.js';
+import { chequeRefsFor, type StatementChequeRef } from '../statements/cheque-refs.js';
 import { errorResponses, notFoundResponse, validationResponse } from './shared.js';
 
 /**
@@ -144,11 +145,12 @@ export function statementRoutes(options: StatementRouteOptions): OpenAPIHono<App
   }
 
   /** The statement page and its document tags, the ledger card's own build; null cursor, every line up to `limit`. */
-  async function statementOf(c: Context<AppEnv>, s: LedgerStore, organization: Organization, customerId: string, currency: Currency, view: StatementView, limit: number): Promise<{ page: StatementPage; tags: Map<string, StatementLineTags> | undefined }> {
+  async function statementOf(c: Context<AppEnv>, s: LedgerStore, organization: Organization, customerId: string, currency: Currency, view: StatementView, limit: number): Promise<{ page: StatementPage; tags: Map<string, StatementLineTags> | undefined; cheques: Map<string, StatementChequeRef> }> {
     const sources = await s.receivables.statementSources(organization.id, customerId, currency);
     const page = buildStatement(sources, view, { limit, cursor: null });
     const tags = await tagsFor(s, organization, customerId, currency, page.lines, c.get('invoicingForAll') ?? false, c.get('malafatFirmIssuing') ?? false);
-    return { page, tags };
+    const cheques = await chequeRefsFor(s, organization.id, page.lines);
+    return { page, tags, cheques };
   }
 
   /** The letterhead: the business's invoicing details and current logo when set (MUT-646), else its name as type. */
@@ -197,7 +199,7 @@ export function statementRoutes(options: StatementRouteOptions): OpenAPIHono<App
       const posting = lazyPostingOf(c, store);
       await postDueItems(posting.store, organization, asOf, now, posting.actor);
       const view: StatementView = { asOf, timezone: organization.timezone, from: body.from ?? null, to: body.to ?? null, projectId: null };
-      const { page, tags } = await statementOf(c, store, organization, customer.id, body.currency, view, MAX_STATEMENT_PDF_LINES + 1);
+      const { page, tags, cheques } = await statementOf(c, store, organization, customer.id, body.currency, view, MAX_STATEMENT_PDF_LINES + 1);
       if (page.lines.length > MAX_STATEMENT_PDF_LINES) throw new ApiError('STATEMENT_TOO_LONG', 'This statement is too long to print; pick a shorter period', { limit: MAX_STATEMENT_PDF_LINES });
       const layout: StatementLayout = body.layout;
       const live = layout === 'ACCOUNTANT' ? await store.statementLinks.findLive(organization.id, customer.id, body.currency) : null;
@@ -209,6 +211,7 @@ export function statementRoutes(options: StatementRouteOptions): OpenAPIHono<App
         view,
         page,
         tags,
+        cheques,
         customer,
         organizationName: organization.name,
         issuer,
@@ -360,14 +363,14 @@ export function statementRoutes(options: StatementRouteOptions): OpenAPIHono<App
   /** The whole statement in the link's currency (D13), no period; the latest LIVE_PAGE_MAX_LINES with the opening carried. */
   async function liveStatementOf(c: Context<AppEnv>, organization: Organization, customer: CustomerRecord, currency: Currency, now: Date, maxLines: number) {
     const view: StatementView = { asOf: todayFor(organization, now), timezone: organization.timezone, from: null, to: null, projectId: null };
-    const { page, tags } = await statementOf(c, baseStore, organization, customer.id, currency, view, MAX_STATEMENT_PDF_LINES + 1);
-    if (page.lines.length <= maxLines) return { view, page, tags, truncated: false };
+    const { page, tags, cheques } = await statementOf(c, baseStore, organization, customer.id, currency, view, MAX_STATEMENT_PDF_LINES + 1);
+    if (page.lines.length <= maxLines) return { view, page, tags, cheques, truncated: false };
     const cut = page.lines.length - maxLines;
     const lines = page.lines.slice(cut);
     // The opening is the running balance just before the slice: never re-summed, so it always meets the first line shown.
     const openingMinor = page.lines[cut - 1]!.runningMinor;
     const totals = { debitMinor: lines.reduce((s, l) => s + l.debitMinor, 0n), creditMinor: lines.reduce((s, l) => s + l.creditMinor, 0n) };
-    return { view, page: { ...page, openingMinor, totals, lines }, tags, truncated: true };
+    return { view, page: { ...page, openingMinor, totals, lines }, tags, cheques, truncated: true };
   }
 
   app.openapi(
@@ -392,9 +395,9 @@ export function statementRoutes(options: StatementRouteOptions): OpenAPIHono<App
       const { link, organization, customer, now } = await openLink(c, c.req.valid('json').token);
       const language = link.language as DocumentLanguage;
       const currency = link.currency as Currency;
-      const { view, page, tags, truncated } = await liveStatementOf(c, organization, customer, currency, now, LIVE_PAGE_MAX_LINES);
+      const { view, page, tags, cheques, truncated } = await liveStatementOf(c, organization, customer, currency, now, LIVE_PAGE_MAX_LINES);
       const { issuer, logo } = await letterheadOf(organization.id);
-      const vm = statementViewModel({ layout: 'CLIENT', language, currency, view, page, tags, customer, organizationName: organization.name, issuer, logo: null, note: null, qrUrl: null, printedAt: now });
+      const vm = statementViewModel({ layout: 'CLIENT', language, currency, view, page, tags, cheques, customer, organizationName: organization.name, issuer, logo: null, note: null, qrUrl: null, printedAt: now });
       await baseStore.statementLinks.recordOpen({ id: link.id, at: now });
       const png = logo ? logo[0] === 0x89 : false;
       return c.json(
@@ -436,10 +439,10 @@ export function statementRoutes(options: StatementRouteOptions): OpenAPIHono<App
     async (c) => {
       const { link, organization, customer, now } = await openLink(c, c.req.valid('json').token);
       const currency = link.currency as Currency;
-      const { view, page, tags } = await liveStatementOf(c, organization, customer, currency, now, MAX_STATEMENT_PDF_LINES + 1);
+      const { view, page, tags, cheques } = await liveStatementOf(c, organization, customer, currency, now, MAX_STATEMENT_PDF_LINES + 1);
       if (page.lines.length > MAX_STATEMENT_PDF_LINES) throw new ApiError('STATEMENT_TOO_LONG', 'This statement is too long to print', { limit: MAX_STATEMENT_PDF_LINES });
       const { issuer, logo } = await letterheadOf(organization.id);
-      const bytes = await renderWithLogo({ layout: 'CLIENT', language: link.language as DocumentLanguage, currency, view, page, tags, customer, organizationName: organization.name, issuer, logo, note: null, qrUrl: null, printedAt: now });
+      const bytes = await renderWithLogo({ layout: 'CLIENT', language: link.language as DocumentLanguage, currency, view, page, tags, cheques, customer, organizationName: organization.name, issuer, logo, note: null, qrUrl: null, printedAt: now });
       return pdf(c, bytes, filenameOf(customer, view));
     },
   );

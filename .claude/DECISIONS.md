@@ -10104,4 +10104,4 @@ Renumber at merge if another branch took 536.
 
 **Alternatives rejected:** an AI call per row (cost, and 80 calls for one statement); an AI link inside the 3-day window (the rules already link those); linking to a To-review receipt (Confirm has no receipt link kind; a follow-up); the AI creating vendors or categories (the person's lists stay theirs).
 
-**Consequences:** API 1.411.0-mut1361 (`StatementSuggestion.vendor`, `.ai`); migration `20261212160000_mut1361_statement_ai_suggestions` (additive); analytics 2.132.0 (`statement_ai_read`); Terraform `statement_ai_enabled` (default false). Stays off until the portal and the phone show the mark.
+**Consequences:** API 1.412.0-mut1361 (`StatementSuggestion.vendor`, `.ai`); migration `20261212160000_mut1361_statement_ai_suggestions` (additive); analytics 2.132.0 (`statement_ai_read`); Terraform `statement_ai_enabled` (default false). Stays off until the portal and the phone show the mark.

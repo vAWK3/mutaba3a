@@ -119,8 +119,8 @@ const SuggestionSchema = z
     customerId: z.string().uuid().optional(),
     link: EntryLinkSchema.optional(),
     statementMonth: z.string().optional().openapi({ description: 'For `dup`: YYYY-MM of the statement the row was taken from.' }),
-    vendor: z.string().optional().openapi({ description: 'MUT-1361 (ADR-536): the vendor’s clean name, read by AI from the bank text; Confirm writes it as the expense’s vendor unless the person wrote their own text. Since 1.411.0-mut1361.' }),
-    ai: z.array(z.enum(['vendor', 'category', 'link'])).optional().openapi({ description: 'MUT-1361 (ADR-536): the fields of this suggestion AI chose (show them marked for checking). Absent: none. Since 1.411.0-mut1361.' }),
+    vendor: z.string().optional().openapi({ description: 'MUT-1361 (ADR-536): the vendor’s clean name, read by AI from the bank text; Confirm writes it as the expense’s vendor unless the person wrote their own text. Since 1.412.0-mut1361.' }),
+    ai: z.array(z.enum(['vendor', 'category', 'link'])).optional().openapi({ description: 'MUT-1361 (ADR-536): the fields of this suggestion AI chose (show them marked for checking). Absent: none. Since 1.412.0-mut1361.' }),
   })
   .openapi('StatementSuggestion');
 

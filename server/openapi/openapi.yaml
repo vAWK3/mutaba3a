@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.411.0-mut1361
+  version: 1.412.0-mut1361
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -11620,6 +11620,21 @@ components:
                   enum:
                     - CHEQUE_BOUNCED
                 - nullable: true
+            cheque:
+              type: object
+              nullable: true
+              properties:
+                number:
+                  type: string
+                bankCode:
+                  type: string
+                bankName:
+                  type: string
+                  nullable: true
+              required:
+                - number
+                - bankCode
+                - bankName
           required:
             - id
             - date
@@ -11635,6 +11650,7 @@ components:
             - receiptNumber
             - reason
             - reasonCode
+            - cheque
         - type: object
           properties:
             id:
@@ -23513,7 +23529,7 @@ components:
           description: "For `dup`: YYYY-MM of the statement the row was taken from."
         vendor:
           type: string
-          description: "MUT-1361 (ADR-536): the vendor’s clean name, read by AI from the bank text; Confirm writes it as the expense’s vendor unless the person wrote their own text. Since 1.411.0-mut1361."
+          description: "MUT-1361 (ADR-536): the vendor’s clean name, read by AI from the bank text; Confirm writes it as the expense’s vendor unless the person wrote their own text. Since 1.412.0-mut1361."
         ai:
           type: array
           items:
@@ -23522,7 +23538,7 @@ components:
               - vendor
               - category
               - link
-          description: "MUT-1361 (ADR-536): the fields of this suggestion AI chose (show them marked for checking). Absent: none. Since 1.411.0-mut1361."
+          description: "MUT-1361 (ADR-536): the fields of this suggestion AI chose (show them marked for checking). Absent: none. Since 1.412.0-mut1361."
       required:
         - choice
         - reason

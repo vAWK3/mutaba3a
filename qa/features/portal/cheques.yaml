@@ -280,6 +280,32 @@ features:
     expect:
       - The toast offers Issue one receipt · 3 cheques
       - POST /v1/issued-documents is a RECEIPT with fromEntry kind bundle and no payment line of its own
+  - id: owed-bundle-receipt
+    title: Owed › Record payment with several cheques offers one receipt for all of them
+    tier: secondary
+    tickets: [MUT-1830, MUT-1825, MUT-1481]
+    paths:
+      - src/hosted/components/RecordPaymentDrawer.tsx
+      - src/hosted/components/cheques/bundleReceipt.ts
+    steps:
+      - Open Owed, press Record payment on a client's row, choose Cheque and upload two photos
+      - Press Record payment
+      - Press Issue one receipt · 2 cheques in the toast and issue it
+    expect:
+      - The toast offers Issue one receipt · 2 cheques
+      - POST /v1/issued-documents is a RECEIPT with fromEntry kind bundle
+  - id: statement-bounce-line
+    title: The client statement's bounce line names the cheque and its bank
+    tier: secondary
+    tickets: [MUT-1830, MUT-1825]
+    paths:
+      - src/hosted/components/ledger/LedgerCard.tsx
+      - server/src/statements/cheque-refs.ts
+      - server/src/statements/pdf/model.ts
+    steps:
+      - Open a client whose cheque bounced
+    expect:
+      - The statement shows the line "Cheque bounced 004811 · Bank Leumi"
   - id: undo-deposit-clear
     title: Deposited and Cleared each have an Undo in their toast
     tier: secondary
