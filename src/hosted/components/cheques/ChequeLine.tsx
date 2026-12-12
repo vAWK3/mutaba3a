@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { ChevronIcon } from '../../../components/icons/generated';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { DateInput } from '../../../components/ui/DateInput';
@@ -187,9 +188,7 @@ export function ChequeLine({ draft, index, profileId, currency, errors = {}, onC
       </div>
       {!typed && !hasErrors && (
         <button type="button" className="form-disclosure" aria-expanded={detailsToggled === true} onClick={() => setDetailsToggled(detailsToggled !== true)}>
-          <svg className="form-disclosure-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" d="m9 5 7 7-7 7" />
-          </svg>
+          <ChevronIcon size={12} className="form-disclosure-chevron" />
           <span className="form-disclosure-label">{t('hosted.cheques.details')}</span>
         </button>
       )}
