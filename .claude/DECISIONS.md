@@ -10135,7 +10135,7 @@ Renumber at merge if another branch took 538.
 8. **Reopen by payment** is one rule on every path (single, lump sum, apply): the write-off goes first, the allocation then settles it, and a failure after the reopen writes the same amount off again. A written-off item reads PAID, so the clients offer no Record payment on it: the reopen is for the API and its callers, reported as the server event `receivable_write_off_reopened`; the app event keeps `source: undo` only.
 9. **Where Won't be paid lives** (wireframe option B): the owed item's drawer or sheet footer, beside Record payment; not inside Record payment, and not a Recent action tile.
 
-## ADR-539: The earlier accounts get one script-sent mail, split by real sign-in data; the welcome one is an advertisement (MUT-1852, epic MUT-466; builds on ADR-527), 2026-12-12
+## ADR-540: The earlier accounts get one script-sent mail, split by real sign-in data; the welcome one is an advertisement (MUT-1852, epic MUT-466; builds on ADR-527), 2026-12-12
 
 - **Why a script, not the flag:** ADR-527's welcome fires at an account's opening; accounts opened before it never get one. Basel: send once after the release, to every earlier account.
 - **Split:** signed in = `users.lastSignInAt` set or any `sessions` row (every sign-in method stamps one). Never signed in gets a fresh setup link (the recovery flow's `accountSetup.issue`, 7 days) in `earlier-setup`; the rest get `earlier-welcome`, the welcome plus one feature chosen per release (`EARLIER_FEATURE`).

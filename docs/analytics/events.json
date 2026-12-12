@@ -1,5 +1,5 @@
 {
-  "version": "2.136.0",
+  "version": "2.137.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -2150,6 +2150,13 @@
     }
   },
   "serverEvents": {
+    "agent_access_switched": {
+      "description": "MUT-1158 (epic MUT-432, contract 2.136.0): the person turned their own Claude switch on or off (PUT /v1/me/agent-access), once per call from the portal or the phone. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile; never an agent's name, a client or an id.",
+      "properties": {
+        "on": { "type": "boolean", "description": "The switch after the call." },
+        "agents_disconnected": { "type": "integer", "description": "Connected agents the call disconnected: 0 when turning on, when it was already off or when none was connected." }
+      }
+    },
     "receivable_write_off_reopened": {
       "description": "MUT-1662 (epic MUT-1401, ADR-537, contract 2.135.0): a payment recorded on a written-off owed item took back what it pays, once per reopened item. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile; never an amount, a client or an id.",
       "properties": {
@@ -2214,7 +2221,7 @@
       }
     },
     "earlier_mail_sent": {
-      "description": "MUT-1852 (epic MUT-466): the one-time script mailed an account that existed before the welcome mail (npm run mail:earlier-accounts -- --apply), once per account (send-log key `earlier:<audience>:<userId>`). audience setup = never signed in, a fresh setup link; welcome = signed in, the welcome and one feature. A log line from the operator's script, like the API's other server events; no person profile, no surface; never an address, a name or an id.",
+      "description": "MUT-1852 (epic MUT-466, contract 2.137.0): the one-time script mailed an account that existed before the welcome mail (npm run mail:earlier-accounts -- --apply), once per account (send-log key `earlier:<audience>:<userId>`). audience setup = never signed in, a fresh setup link; welcome = signed in, the welcome and one feature. A log line from the operator's script, like the API's other server events; no person profile, no surface; never an address, a name or an id.",
       "properties": {
         "audience": { "type": "enum", "values": ["setup", "welcome"], "description": "setup = never signed in (a fresh setup link); welcome = signed in at least once (the welcome and one feature)." },
         "locale": { "type": "enum", "values": ["ar", "en", "he"], "description": "The mail's language." }

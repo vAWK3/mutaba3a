@@ -287,8 +287,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.134.0': '39352b8a9787c95e5bdfce3ce4095afa1757d443277ddfe318a45be8fc513d57',
   // MUT-1662 (epic MUT-1401, ADR-537): receivable_write_off_undone.source is undo only; `serverEvents` documents receivable_write_off_reopened (path).
   '2.135.0': '43687a8c1f346c1d176163c097df39ce2eddbb0fef0d1f7a58d0cb6f96f9b070',
+  // MUT-1158 (epic MUT-432): `serverEvents` documents agent_access_switched (on, agents_disconnected).
+  '2.136.0': 'b52e6b91cd92486110e9f449c5d517ce519428f3eaad4539f51267fcca752604',
   // MUT-1852 (epic MUT-466): `serverEvents` documents earlier_mail_sent (audience, locale), the one-time mail to earlier accounts.
-  '2.136.0': '81d01878e1b58d4a85c9c0e678f39767a542c9a83cf82ef1d90611838412f97e',
+  '2.137.0': '9bc60b74cc99fbca742b3c02831a9f72167e8a6ff7d68ac032f38bce4df9c1a2',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
