@@ -48,6 +48,8 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'account-under-review': {},
   'account-ready': { signInLink: SAMPLE_SIGN_IN },
   welcome: { variant: 'signup', steps: { client: `${SAMPLE_PORTAL}/start/client?from=welcome`, income: `${SAMPLE_PORTAL}/start/income?from=welcome`, owed: `${SAMPLE_PORTAL}/start/owed?from=welcome` }, stores: { ios: 'https://apps.apple.com/app/id1', android: 'https://play.google.com/store/apps/details?id=com.example' } },
+  'earlier-setup': { link: SAMPLE_LINK, validDays: 7 },
+  'earlier-welcome': { featureLink: 'https://example.com/help/scan-a-receipt', stores: { ios: 'https://apps.apple.com/app/id1', android: 'https://play.google.com/store/apps/details?id=com.example' }, offLink: 'https://app.example.com/mail-off?mail=product-news#sample-token' },
   'account-declined': { supportAddress: 'help@example.com' },
   'review-digest': { pending: 3, command: 'npm --prefix server run signups:review', reviewLink: 'https://app.example.com/operator/signups' },
   'trial-ending-soon': { daysLeft: 3, subscribeLink: 'https://app.example.com/?billing=true&step=subscribe' },

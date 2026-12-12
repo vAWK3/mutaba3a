@@ -2394,6 +2394,115 @@ function productNewsBody(vars: TemplateVars['product-news'], locale: UserLocale)
 }
 const productNews: Copy<'product-news'> = { en: (v) => productNewsBody(v, 'en'), ar: (v) => productNewsBody(v, 'ar'), he: (v) => productNewsBody(v, 'he') };
 
+/**
+ * MUT-1852: the one-time mail to every earlier account (a script, run after the release that turns the welcome on). Same look
+ * as the welcome (MUT-469). Arabic and English are a draft until Basel approves them on the Review Desk; Hebrew a draft until
+ * MUT-689. `earlier-setup` (never signed in): a fresh setup link. `earlier-welcome` (signed in): the welcome and ONE feature,
+ * set here for the release (`EARLIER_FEATURE`: its guide's id, as in src/content/guides, and the guide's own title and lead).
+ */
+export const EARLIER_FEATURE = {
+  guideId: 'scan-a-receipt',
+  title: { en: 'Scan a receipt', ar: 'مسح إيصال', he: 'סריקת קבלה' },
+  lead: {
+    en: 'Photograph a receipt and MTB3A reads the vendor, total, currency and date.',
+    ar: 'صوّر الإيصال فيقرأ «متابعة» المورّد والمجموع والعملة والتاريخ.',
+    he: 'צלמו קבלה, ו-MTB3A תקרא את הספק, הסכום, המטבע והתאריך.',
+  },
+} as const;
+
+/** MUT-1852: the wording of `earlier-setup` and `earlier-welcome` is a draft; the script sends nothing until Basel approves it on the Review Desk and this turns true. */
+export const EARLIER_MAIL_APPROVED = false;
+
+const EARLIER_WORDS = {
+  en: {
+    setupSubject: 'Continue setting up your MTB3A account',
+    setupPreheader: 'Set a password to start.',
+    setupHeadline: 'Your account is waiting',
+    setupBody: 'Your account is ready. Set a password to start.',
+    setupButton: 'Set your password',
+    validity: (days: number) => `The link works once and expires in ${enDays(days)}.`,
+    welcomeSubject: 'Welcome to MTB3A',
+    welcomePreheader: `One thing to try: ${EARLIER_FEATURE.title.en.toLowerCase()}.`,
+    welcomeHeadline: 'Welcome to MTB3A',
+    welcomeBody: 'One thing worth trying:',
+    guide: 'Open the guide',
+    apps: 'Get the app on your phone',
+    signoff: 'Reply to this email and a person will answer.',
+    signed: 'The MTB3A team',
+    optOut: { text: "Don't want product news from MTB3A?", label: 'Unsubscribe.', after: 'Emails about your account still reach you.' },
+  },
+  ar: {
+    setupSubject: 'أكمل إعداد حسابك في متابعة',
+    setupPreheader: 'عيّن كلمة المرور لتبدأ.',
+    setupHeadline: 'حسابك بانتظارك',
+    setupBody: 'حسابك جاهز. عيّن كلمة المرور لتبدأ.',
+    setupButton: 'تعيين كلمة المرور',
+    validity: (days: number) => `يعمل الرابط مرة واحدة وتنتهي صلاحيته بعد ${arDays(days)}.`,
+    welcomeSubject: 'أهلًا بك في متابعة',
+    welcomePreheader: `شيء واحد يستحق التجربة: ${EARLIER_FEATURE.title.ar}.`,
+    welcomeHeadline: 'أهلًا بك في متابعة',
+    welcomeBody: 'شيء واحد يستحق التجربة:',
+    guide: 'افتح الدليل',
+    apps: 'حمّل التطبيق على هاتفك',
+    signoff: 'ردّ على هذه الرسالة وسيجيبك شخص من فريقنا.',
+    signed: 'فريق متابعة',
+    optOut: { text: 'لا تريد أخبار المنتج من متابعة؟', label: 'ألغِ الاشتراك.', after: 'وتبقى الرسائل المتعلقة بحسابك تصلك.' },
+  },
+  he: {
+    setupSubject: 'השלמת הגדרת חשבון MTB3A',
+    setupPreheader: 'הגדירו סיסמה כדי להתחיל.',
+    setupHeadline: 'החשבון שלכם מחכה',
+    setupBody: 'החשבון שלכם מוכן. הגדירו סיסמה כדי להתחיל.',
+    setupButton: 'הגדרת סיסמה',
+    validity: (days: number) => `הקישור תקף לשימוש חד-פעמי ותוקפו יפוג בעוד ${heDays(days)}.`,
+    welcomeSubject: 'ברוכים הבאים ל-MTB3A',
+    welcomePreheader: `דבר אחד שכדאי לנסות: ${EARLIER_FEATURE.title.he}.`,
+    welcomeHeadline: 'ברוכים הבאים ל-MTB3A',
+    welcomeBody: 'דבר אחד שכדאי לנסות:',
+    guide: 'פתיחת המדריך',
+    apps: 'האפליקציה בטלפון',
+    signoff: 'השיבו להודעה זו, ואדם מהצוות יענה לכם.',
+    signed: 'צוות MTB3A',
+    optOut: { text: 'להפסיק לקבל חדשות מוצר מ-MTB3A?', label: 'ביטול הרישום.', after: 'הודעות על החשבון ממשיכות להישלח.' },
+  },
+} satisfies Record<UserLocale, Record<string, unknown>>;
+
+function earlierSetupBody(locale: UserLocale, vars: TemplateVars['earlier-setup']): CustomerMailBody {
+  const w = EARLIER_WORDS[locale];
+  return {
+    subject: w.setupSubject,
+    preheader: w.setupPreheader,
+    headline: w.setupHeadline,
+    intro: [[w.setupBody], [w.validity(vars.validDays)]],
+    action: { label: w.setupButton, href: vars.link },
+    outro: [[IGNORE[locale]]],
+    signoff: { text: w.signoff, signed: w.signed },
+  };
+}
+
+function earlierWelcomeBody(locale: UserLocale, vars: TemplateVars['earlier-welcome']): CustomerMailBody {
+  const w = EARLIER_WORDS[locale];
+  const stores = [
+    ...(vars.stores.ios ? [{ store: 'app-store' as const, href: vars.stores.ios }] : []),
+    ...(vars.stores.android ? [{ store: 'google-play' as const, href: vars.stores.android }] : []),
+  ];
+  return {
+    // The feature makes it an advertisement (s.30A), like the product news: its label, its sender, its way out.
+    subject: `${ADVERTISEMENT_LABEL}: ${w.welcomeSubject}`,
+    preheader: w.welcomePreheader,
+    headline: w.welcomeHeadline,
+    intro: [[w.welcomeBody], [EARLIER_FEATURE.title[locale]], [EARLIER_FEATURE.lead[locale]]],
+    action: { label: w.guide, href: vars.featureLink },
+    ...(stores.length > 0 ? { apps: { line: w.apps, stores } } : {}),
+    signoff: { text: w.signoff, signed: w.signed },
+    optOut: { text: w.optOut.text, label: w.optOut.label, href: vars.offLink, after: w.optOut.after },
+    sender: ADVERTISER_SENDER[locale],
+  };
+}
+
+const earlierSetup: Copy<'earlier-setup'> = { en: (v) => earlierSetupBody('en', v), ar: (v) => earlierSetupBody('ar', v), he: (v) => earlierSetupBody('he', v) };
+const earlierWelcome: Copy<'earlier-welcome'> = { en: (v) => earlierWelcomeBody('en', v), ar: (v) => earlierWelcomeBody('ar', v), he: (v) => earlierWelcomeBody('he', v) };
+
 export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'finish-signup': finishSignup,
   'account-exists': accountExists,
@@ -2403,6 +2512,8 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'account-under-review': accountUnderReview,
   'account-ready': accountReady,
   welcome,
+  'earlier-setup': earlierSetup,
+  'earlier-welcome': earlierWelcome,
   'account-declined': accountDeclined,
   'review-digest': reviewDigest,
   'trial-ending-soon': trialEndingSoon,
