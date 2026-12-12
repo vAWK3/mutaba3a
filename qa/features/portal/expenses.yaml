@@ -592,3 +592,47 @@ features:
       - The drawer opens at ?withoutReceipt=1 with a currency switch, the big total and count
       - By category shows ranked bars with %, uncategorised last
       - Needs a receipt posts its id to /v1/expenses/needs-receipt/unwaive and the expense is back in Needs receipt
+  # MUT-1809 (epic MUT-1402, Basel's pick A, 2026-12-12): applying a supplier's credit note.
+  - id: credit-note-apply
+    title: A supplier's credit note is applied to the bill it names from the To review drawer, shown on the bill as a credit line, and taken back with Remove (MUT-1809)
+    tier: secondary
+    tickets: [MUT-1809]
+    paths:
+      - src/hosted/pages/review/ReviewDrawer.tsx
+      - src/hosted/pages/review/CreditNotePanel.tsx
+      - src/hosted/pages/review/useCreditNoteReview.ts
+      - src/hosted/data/supplierCreditRules.ts
+      - src/hosted/data/supplierCreditQueries.ts
+      - src/hosted/components/credits/CreditLineRow.tsx
+      - src/hosted/components/bills/BillDrawer.tsx
+      - src/hosted/components/bills/BillAmounts.tsx
+    steps:
+      - Open To review on a business profile with a credit note that names a bill
+      - Open the credit note
+      - Press Apply
+      - Open the bill
+      - Press Remove on the credit line
+    expect:
+      - The bill the note names is chosen, with the amount the credit has
+      - One write makes the credit and applies it, and a toast says Applied to bill
+      - The bill's Left is lower by the credit and a Credit note line lists it
+      - After Remove the bill's Left is back to what it was
+  - id: credit-note-keep-open
+    title: A credit note kept as credit on the supplier is applied later from the supplier's bill (MUT-1809)
+    tier: secondary
+    tickets: [MUT-1809]
+    paths:
+      - src/hosted/pages/review/ReviewDrawer.tsx
+      - src/hosted/components/bills/BillCreditPane.tsx
+      - src/hosted/components/bills/BillDrawer.tsx
+      - src/hosted/data/supplierCreditQueries.ts
+    steps:
+      - Open the credit note in To review and press Keep as credit
+      - Open the supplier's bill
+      - Press Apply on Credit left
+      - Press Apply on the chosen credit
+    expect:
+      - The credit is made with nothing applied and a toast says Kept as credit
+      - The bill says Credit left with the amount
+      - The Apply credit pane chooses the credit that names the bill
+      - The bill's Left is lower by the credit and a Credit note line lists it

@@ -10,8 +10,13 @@ import { formatDay } from '../../format/dates';
 import { minorStringToDecimal } from '../../format/minor';
 import { actionOf, chipLabel, chipOf, placeInWalk, reviewPathOf } from '../../data/reviewRows';
 import { useReceipt } from '../../data/receiptQueries';
-import { useMe } from '../../session/me';
+import { billsWritable, canonicalAmount } from '../../data/billRules';
+import { useSupplierCreditsOn } from '../../data/supplierCreditQueries';
+import { applyAmountError } from '../../data/supplierCreditRules';
+import { useMe, useProfile, useWriteGate } from '../../session/me';
+import { CreditNotePanel } from './CreditNotePanel';
 import { DocumentKindChip } from './DocumentKindChip';
+import { useCreditNoteReview } from './useCreditNoteReview';
 
 /**
  * MUT-1630 (epic MUT-1402, MUT-1444 layout A refined): one To review item in a drawer over the list. Wide (1040) beside the
@@ -33,14 +38,19 @@ export interface ReviewDrawerProps {
   onRemove: () => void;
   onRoute: (change: { direction?: 'IN' | 'OUT'; profileId?: string }) => void;
   onKind: (next: NonNullable<ReviewItem['documentKind']>) => void;
+  /** MUT-1809: a credit note was applied or kept: the walk moves on. */
+  onCreditDone?: () => void;
 }
 
 /** The keys that walk the list must not fire while someone types or picks in a field. */
 const inField = (target: EventTarget | null): boolean => target instanceof HTMLElement && ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName);
 
-export function ReviewDrawer({ profileId, item, items, busy, onWalk, onClose, onConfirm, onFile, onRemove, onRoute, onKind }: ReviewDrawerProps) {
+export function ReviewDrawer({ profileId, item, items, busy, onWalk, onClose, onConfirm, onFile, onRemove, onRoute, onKind, onCreditDone }: ReviewDrawerProps) {
   const { t, language } = useLanguage();
   const me = useMe();
+  const profile = useProfile();
+  const { writable } = useWriteGate();
+  const creditsOn = useSupplierCreditsOn();
   const place = placeInWalk(items, item.id);
   const action = actionOf(item);
   const chip = chipOf(item);
@@ -48,6 +58,14 @@ export function ReviewDrawer({ profileId, item, items, busy, onWalk, onClose, on
   const party = item.read.party ?? t('hosted.review.unnamed');
   const amount = item.read.amountMinor && item.read.currency ? formatDecimal(minorStringToDecimal(item.read.amountMinor, item.read.currency as Currency), item.read.currency as Currency, language) : null;
   const sub = [t(`hosted.review.source.${item.source}`), item.read.date ? formatDay(item.read.date, language) : null].filter(Boolean).join(' · ');
+
+  // MUT-1809 (pick A): a supplier's credit note applies here, for those who write bills, while the server has supplier credits on.
+  const isCreditNote = item.opens.kind === 'RECEIPT' && (item.kind === 'CREDIT_NOTE' || item.documentKind === 'CREDIT_NOTE');
+  const credit = useCreditNoteReview({ profileId, item, enabled: isCreditNote && creditsOn && billsWritable(profile, writable), onDone: onCreditDone ?? onClose });
+  const creditMode = isCreditNote && creditsOn && billsWritable(profile, writable) && credit.state !== 'unreadable';
+  const creditBusy = busy || credit.pending || credit.state === 'loading';
+  const creditAmount = credit.read ? canonicalAmount(credit.amount, credit.read.currency) : null;
+  const creditReady = credit.chosen !== null && credit.cap !== null && credit.read !== null && creditAmount !== null && applyAmountError(credit.amount, credit.cap, credit.read.currency) === null;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -63,7 +81,24 @@ export function ReviewDrawer({ profileId, item, items, busy, onWalk, onClose, on
   }, [onWalk, onConfirm, action, busy]);
 
   const alsoIn = item.alsoIn && item.opens.kind === 'RECEIPT' ? item.alsoIn : null;
-  const footer = alsoIn ? (
+  const footer = creditMode ? (
+    <div className="hp-review-drawer-foot">
+      {credit.chosen && (
+        <Button variant="secondary" onClick={() => void credit.keep()} disabled={creditBusy}>
+          {t('hosted.credits.keep')}
+        </Button>
+      )}
+      {credit.chosen ? (
+        <Button onClick={() => void credit.apply()} disabled={creditBusy || !creditReady}>
+          {credit.read && creditAmount ? t('hosted.credits.apply', { amount: formatDecimal(creditAmount, credit.read.currency, language) }) : t('hosted.credits.applyPlain')}
+        </Button>
+      ) : (
+        <Button onClick={() => void credit.keep()} disabled={creditBusy}>
+          {t('hosted.credits.keep')}
+        </Button>
+      )}
+    </div>
+  ) : alsoIn ? (
     <div className="hp-review-drawer-foot">
       <Button variant="secondary" onClick={onRemove} disabled={busy}>
         {t('hosted.review.alsoIn.remove')}
@@ -154,6 +189,7 @@ export function ReviewDrawer({ profileId, item, items, busy, onWalk, onClose, on
                 )}
               </div>
             </fieldset>
+            {creditMode && credit.state === 'ready' && <CreditNotePanel credit={credit} />}
           </div>
         </div>
       </div>

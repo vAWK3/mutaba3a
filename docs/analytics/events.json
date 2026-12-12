@@ -1,5 +1,5 @@
 {
-  "version": "2.121.0",
+  "version": "2.122.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -131,6 +131,69 @@
       "description": "A payment received was saved. Phone: on the local save. Portal: when the server confirms Record payment.",
       "properties": {
         "currency": { "type": "currency", "description": "The payment's currency code. Never the amount." }
+      }
+    },
+    "supplier_credit_suggested": {
+      "emitters": ["portal"],
+      "description": "MUT-1809 (epic MUT-1402, contract 2.122.0): suggestions were shown for a supplier credit note, once per open. Counts and closed lists only; never an amount, a supplier or a number.",
+      "properties": {
+        "match": {
+          "type": "enum",
+          "values": ["reference", "supplier_amount", "none"],
+          "description": "How the best suggestion was found: the number the credit note names, the same supplier and an amount that fits, or no suggestion."
+        },
+        "candidates": { "type": "integer", "description": "How many suggestions the drawer lists (0 to 3)." },
+        "place": { "type": "enum", "values": ["review", "bill"], "description": "Where they were shown: the To review drawer, or a bill's Apply credit pane." }
+      }
+    },
+    "supplier_credit_applied": {
+      "emitters": ["portal"],
+      "description": "MUT-1809 (contract 2.122.0): a supplier credit was set against a bill or an expense, once the server confirmed it. Never an amount or a name.",
+      "properties": {
+        "match": {
+          "type": "enum",
+          "values": ["reference", "supplier_amount", "picked"],
+          "description": "How the target was found: its number is the one the credit note names, a same-supplier suggestion, or the person's own pick."
+        },
+        "target": { "type": "enum", "values": ["bill", "expense"], "description": "What it was set against." },
+        "place": { "type": "enum", "values": ["review", "bill"], "description": "Where it was applied: the To review drawer, or the bill's Apply credit pane." },
+        "currency": { "type": "currency", "description": "The credit's currency code. Never the amount." },
+        "partial": { "type": "boolean", "description": "true when part of the credit is left on the supplier." },
+        "settled": { "type": "boolean", "description": "true when the bill now has nothing left to pay (always false for an expense)." }
+      }
+    },
+    "credit_note_kept": {
+      "emitters": ["portal"],
+      "description": "MUT-1809 (contract 2.122.0): a credit note was kept as credit on its supplier, applied to nothing. Never an amount or a name.",
+      "properties": {
+        "source": {
+          "type": "enum",
+          "values": ["scan", "upload", "email", "share", "pos", "statement", "claude", "capture"],
+          "description": "Where the credit note came from."
+        },
+        "currency": { "type": "currency", "description": "The credit's currency code." },
+        "had_suggestions": { "type": "boolean", "description": "true when the drawer listed at least one suggestion." }
+      }
+    },
+    "supplier_credit_unapplied": {
+      "emitters": ["portal"],
+      "description": "MUT-1809 (contract 2.122.0): an applied credit was undone, once the server confirmed it.",
+      "properties": {
+        "via": { "type": "enum", "values": ["toast", "line"], "description": "The Undo on the toast right after, or Remove on the credit's line later." },
+        "target": { "type": "enum", "values": ["bill", "expense"], "description": "What it had been set against." },
+        "age_days_bucket": { "type": "enum", "values": ["today", "this_week", "this_month", "older"], "description": "How old the credit note was when undone, by its date: today, 1 to 6 days, 7 to 29, 30 or more." }
+      }
+    },
+    "supplier_credit_refused": {
+      "emitters": ["portal"],
+      "description": "MUT-1809 (contract 2.122.0): the server refused to apply a supplier credit.",
+      "properties": {
+        "reason": {
+          "type": "enum",
+          "values": ["over_outstanding", "currency", "already_applied", "bill_gone", "vendor", "closed_month"],
+          "description": "Why: more than is left, another currency, nothing left on the credit (or changed meanwhile), the bill or expense is gone, another supplier's, or a closed month."
+        },
+        "place": { "type": "enum", "values": ["review", "bill"], "description": "Where it was tried." }
       }
     },
     "bill_payment_recorded": {

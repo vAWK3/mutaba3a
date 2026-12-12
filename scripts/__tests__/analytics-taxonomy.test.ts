@@ -259,6 +259,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.120.0': 'a68759d7c553e04a8dcfb2786406cb9fa76dcc23906feecc06cd07d34eca0d83',
   // MUT-1356 (epic MUT-466, ADR-528): `serverEvents` documents card_trial_mail_sent (stage, locale).
   '2.121.0': '9fb955d4ef99e1219e5590860caeeab2bb953e9e198ba081f2b2bd5a22d35269',
+  // MUT-1809 (epic MUT-1402): supplier_credit_suggested, supplier_credit_applied, credit_note_kept, supplier_credit_unapplied, supplier_credit_refused (portal).
+  '2.122.0': 'deb5d1086f485a62b5fb3abcac1620d2a73b0800d614d61f307f9dde0f11b9dd',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -547,6 +549,12 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       payment_recorded: ['portal', 'ios', 'android'],
       // MUT-309: a payment on a vendor bill (the portal's bill drawer; the phone follows).
       bill_payment_recorded: ['portal', 'ios', 'android'],
+      // MUT-1809: supplier credit notes (portal).
+      supplier_credit_suggested: ['portal'],
+      supplier_credit_applied: ['portal'],
+      credit_note_kept: ['portal'],
+      supplier_credit_unapplied: ['portal'],
+      supplier_credit_refused: ['portal'],
       trial_card_prompt_shown: ['portal'],
       trial_card_prompt_accepted: ['portal'],
       trial_card_prompt_skipped: ['portal'],

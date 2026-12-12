@@ -6427,3 +6427,9 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - Store contract (memory + Postgres): `store-contract-supplier-credits.ts`: create + apply in one write files the credit note; one credit per receipt; keep open then apply later; refusals write nothing; undo keeps the row and reopens a settled bill; payment after a credit; expense caps, closed month, `expenseCreditsBetween`; two concurrent applications never overshoot; keyset list.
 - Routes: `routes-supplier-credits.test.ts` (switch off 404 / on in /v1/me, suggest, apply, keep open, undo, BILL_HAS_CREDITS, expense credits, idempotent create, NOT_A_BUSINESS).
 - QA: server only; the recorded flows (`credit-note-apply`, `credit-note-keep-open`) come with MUT-1809.
+
+## Portal: apply a supplier credit note (MUT-1809, 2026-12-12)
+- `src/hosted/data/__tests__/supplierCreditRules.test.ts`: three suggestions, only a reference match chosen, cap = min(credit, target), amount errors, the read a credit needs, the write body, digits-only number match, refusal mapping, age buckets.
+- `src/hosted/pages/__tests__/ReviewCreditNote.test.tsx`: drawer lists three and chooses the named bill; Apply in one write, toast, Undo, walk on; nothing chosen without a number match; cap at the field; server refusal at the field and in the banner; Keep as credit; no suggestion; expense with Paid tag; unreadable read falls back to Open; off with the switch off, for a bills reader, without bills.
+- `src/hosted/pages/__tests__/BillCredit.test.tsx`: Credit left line only when it applies, Apply credit pane (reference chosen, If-Match, cap), credit lines with Remove, reader sees lines only.
+- QA (not yet recorded): `portal.expenses.credit-note-apply`, `portal.expenses.credit-note-keep-open`.

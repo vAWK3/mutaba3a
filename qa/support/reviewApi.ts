@@ -29,13 +29,23 @@ function receipt(n: number, party: string, over: Record<string, unknown> = {}): 
   } as Item;
 }
 
+/** MUT-1809: the bill a credit note names, and the credit made from it (in memory, like the server's two writes). */
+export const CREDIT_BILL = uuid(7);
+const BILL = CREDIT_BILL;
+const CREDIT = uuid(8);
+const APPLICATION = uuid(9);
+const CREDIT_RECEIPT = uuid(6);
+
 export interface Logged { method: string; path: string; body: Record<string, unknown> | null }
 
 export class ReviewApi {
   readonly log: Logged[] = [];
   items: Item[] = [receipt(1, PARTIES[0]), receipt(2, PARTIES[1]), receipt(3, PARTIES[2]), receipt(4, PARTIES[3], { direction: 'UNKNOWN', missing: ['DIRECTION'], source: 'EMAIL' })];
   /** MUT-1648: `claude` adds an expense Claude logged (MCP capture): an unsorted entry that files from the drawer. */
-  constructor(private readonly options: { off?: boolean; claude?: boolean; alsoIn?: boolean; creditNote?: boolean } = {}) {
+  /** MUT-1809: `credits` turns on supplier credits (the server switch, bills on the profile) and adds the credit note with a bill it names. */
+  private credit: { exists: boolean; applied: boolean; appliedMinor: number; liveApplication: boolean } = { exists: false, applied: false, appliedMinor: 0, liveApplication: false };
+  constructor(private readonly options: { off?: boolean; claude?: boolean; alsoIn?: boolean; creditNote?: boolean; credits?: boolean } = {}) {
+    if (options.credits) options = { ...options, creditNote: true };
     // MUT-1799: a supplier's credit note the reader recognised: its row opens, never confirms.
     if (options.creditNote) this.items.push(receipt(6, CREDIT_PARTY, { kind: 'CREDIT_NOTE', documentKind: 'CREDIT_NOTE', read: { party: CREDIT_PARTY, amountMinor: '23400', currency: 'ILS', date: '2026-12-03' } }));
     if (options.alsoIn) this.items[1] = { ...this.items[1]!, alsoIn: ALSO_IN } as Item;
@@ -53,7 +63,7 @@ export class ReviewApi {
   }
 
   async open(page: Page, path = REVIEW) {
-    const profiles: StubProfile[] = [{ id: PROFILE, name: 'Nour Studio', type: 'BUSINESS', owned: true, writerOfRecord: null }];
+    const profiles: StubProfile[] = [{ id: PROFILE, name: 'Nour Studio', type: 'BUSINESS', owned: true, writerOfRecord: null, ...(this.options.credits ? { bills: true } : {}) }];
     return openSignedInPortal(page, {
       profiles,
       path,
@@ -61,10 +71,10 @@ export class ReviewApi {
         let body: Record<string, unknown> | null = null;
         try { body = request.postDataJSON() as Record<string, unknown> | null; } catch { body = null; }
         const method = request.method();
-        if (url.pathname.startsWith('/v1/review') || url.pathname.startsWith('/v1/inbox') || url.pathname === '/v1/me') this.log.push({ method, path: url.pathname, body });
+        if (url.pathname.startsWith('/v1/review') || url.pathname.startsWith('/v1/inbox') || url.pathname.startsWith('/v1/supplier-credits') || url.pathname === '/v1/me') this.log.push({ method, path: url.pathname, body });
         if (method === 'GET' && url.pathname === '/v1/me') {
           const me = meBody(profiles, 'en');
-          me.user.features = this.options.off ? [] : ['review_inbox'];
+          me.user.features = this.options.off ? [] : this.options.credits ? ['review_inbox', 'supplier_credits'] : ['review_inbox'];
           await route.fulfill(json(me));
           return true;
         }
@@ -81,7 +91,64 @@ export class ReviewApi {
     return { total: this.items.length, unknownDirection: this.items.filter((i) => i.direction === 'UNKNOWN').length, byDirection: { IN: this.items.filter((i) => i.direction === 'IN').length, OUT: out } };
   }
 
+  private creditBody() {
+    const { applied: made, appliedMinor, liveApplication } = this.credit;
+    const decimal = (minor: number) => (minor / 100).toFixed(2);
+    return {
+      id: CREDIT, vendorId: uuid(3), vendor: CREDIT_PARTY, currency: 'ILS', amount: '234.00', applied: decimal(appliedMinor), left: decimal(23400 - appliedMinor), issueDate: '2026-12-03', reference: 'CN-1043', referencedNumber: 'INV-4471',
+      status: appliedMinor >= 23400 ? 'APPLIED' : 'OPEN', receiptId: CREDIT_RECEIPT, version: 2, createdAt: STAMP, updatedAt: STAMP,
+      applications: made ? [{ id: APPLICATION, target: { kind: 'bill', id: BILL }, amount: decimal(23400), appliedOn: '2026-12-03', createdAt: STAMP, reversedAt: liveApplication ? null : STAMP }] : [],
+    };
+  }
+
+  private billBody() {
+    const credited = this.credit.liveApplication ? this.credit.appliedMinor : 0;
+    const decimal = (minor: number) => (minor / 100).toFixed(2);
+    return {
+      id: BILL, vendorId: uuid(3), vendor: CREDIT_PARTY, currency: 'ILS', amount: '1170.00', vat: null, issueDate: '2026-11-20', dueDate: '2026-12-30', status: 'OPEN', paymentState: 'UNPAID', paid: '0.00', credited: decimal(credited), outstanding: decimal(117000 - credited),
+      overdue: false, daysOverdue: 0, title: null, reference: 'INV-4471', notes: null, categoryId: null, receiptIds: [], createdByUserId: null, version: 1, createdAt: STAMP, updatedAt: STAMP,
+    };
+  }
+
+  /** MUT-1809: the supplier-credit and bill routes, only while `credits` is on. */
+  private answerCredits(method: string, url: URL, body: Record<string, unknown> | null) {
+    const path = url.pathname;
+    if (method === 'GET' && path === '/v1/supplier-credits/suggest') {
+      return json({
+        read: { vendor: CREDIT_PARTY, vendorId: null, currency: 'ILS', amount: '234.00', issueDate: '2026-12-03', reference: 'CN-1043', referencedNumber: 'INV-4471' },
+        creditId: null,
+        suggestions: [{ target: { kind: 'bill', id: BILL }, matchedBy: 'reference', left: '1170.00', vendor: CREDIT_PARTY, reference: 'INV-4471', date: '2026-11-20', amount: '1170.00', title: null }],
+      });
+    }
+    if (method === 'POST' && path === '/v1/supplier-credits') {
+      this.credit = { exists: true, applied: Boolean(body?.apply), appliedMinor: body?.apply ? 23400 : 0, liveApplication: Boolean(body?.apply) };
+      this.items = this.items.filter((i) => (i.opens as { id: string }).id !== CREDIT_RECEIPT);
+      return json(this.creditBody(), 201);
+    }
+    if (method === 'POST' && path === `/v1/supplier-credits/${CREDIT}/applications/${APPLICATION}/reverse`) {
+      this.credit = { ...this.credit, appliedMinor: 0, liveApplication: false };
+      return json(this.creditBody());
+    }
+    if (method === 'GET' && path === '/v1/supplier-credits') return json({ items: this.credit.exists && this.credit.appliedMinor < 23400 ? [this.creditBody()] : [], nextCursor: null });
+    if (method === 'POST' && path === `/v1/supplier-credits/${CREDIT}/applications`) {
+      this.credit = { exists: true, applied: true, appliedMinor: 23400, liveApplication: true };
+      return json(this.creditBody(), 201);
+    }
+    if (method === 'GET' && path === '/v1/bills') return json({ items: [this.billBody()], nextCursor: null });
+    if (method === 'GET' && path === `/v1/bills/${BILL}`) {
+      const left = this.credit.exists && this.credit.appliedMinor < 23400 ? [{ currency: 'ILS', amount: ((23400 - this.credit.appliedMinor) / 100).toFixed(2) }] : [];
+      const line = { id: APPLICATION, creditId: CREDIT, reference: 'CN-1043', issueDate: '2026-12-03', amount: '234.00', receiptId: CREDIT_RECEIPT };
+      return json({ ...this.billBody(), payments: [], receipts: [], credits: this.credit.liveApplication ? [line] : [], creditLeft: left });
+    }
+    if (method === 'GET' && path === '/v1/summaries/payables') return json({ asOf: '2026-12-12', currencies: [{ currency: 'ILS', outstanding: '1170.00', overdue: '0.00', openBills: 1, overdueBills: 0, aging: { notDue: '1170.00', days1To30: '0.00', days31To60: '0.00', days60Plus: '0.00' } }] });
+    return null;
+  }
+
   private answer(method: string, url: URL, body: Record<string, unknown> | null) {
+    if (this.options.credits) {
+      const credits = this.answerCredits(method, url, body);
+      if (credits) return credits;
+    }
     if (method === 'GET' && url.pathname === '/v1/review/counts') return json(this.counts());
     if (method === 'GET' && url.pathname === '/v1/review') {
       const want = url.searchParams.get('direction');

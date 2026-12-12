@@ -10,6 +10,8 @@ import { useToast } from './Toast';
 import { ErrorIcon } from '../../components/icons/generated';
 import { useSavedFlashStore } from '../../lib/savedFlashStore';
 import { ReceiptUploader } from './ReceiptUploader';
+import { CreditLineRow } from './credits/CreditLineRow';
+import { billsWritable } from '../data/billRules';
 import { QueuedReceipts } from './ReceiptPickButton';
 import { Drawer, ReadOnlyFields } from './Drawer';
 import { InPlaceConfirm, useConfirmStep } from './InPlaceConfirm';
@@ -453,6 +455,25 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
       )}
       {/* MUT-268 (11A): the groups this expense is in, and Add to group… */}
       {mode === 'edit' && existingExpense && <InGroupsLine profileId={profileId} expense={existingExpense} readOnly={readOnly} />}
+      {/* MUT-1809: the supplier credits set against it (the server names them only while supplier credits are on). */}
+      {mode === 'edit' && existingExpense?.credits && existingExpense.credits.length > 0 && (
+        <section className="hp-bill-section">
+          <h3 id={`expense-credits-${existingExpense.id}`}>{t('hosted.credits.section')}</h3>
+          <ul className="hp-bill-payments" aria-labelledby={`expense-credits-${existingExpense.id}`}>
+            {existingExpense.credits.map((line) => (
+              <CreditLineRow
+                key={line.id}
+                profileId={profileId}
+                line={line}
+                currency={existingExpense.currency}
+                target="expense"
+                canWrite={profile !== null && billsWritable(profile, !readOnly)}
+                onRemoved={() => void queryClient.invalidateQueries({ queryKey: expenseKey(profileId, existingExpense.id) })}
+              />
+            ))}
+          </ul>
+        </section>
+      )}
     </Drawer>
   );
 }

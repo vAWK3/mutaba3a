@@ -22,11 +22,15 @@ import { BillAmounts } from './BillAmounts';
 import { BillEditPane } from './BillEditPane';
 import { BillPaymentRow } from './BillPaymentRow';
 import { BillPayPane } from './BillPayPane';
+import { BillCreditPane } from './BillCreditPane';
+import { CreditLineRow } from '../credits/CreditLineRow';
+import { CreditNoteIcon } from '../../../components/icons/generated';
+import { useSupplierCreditsOn } from '../../data/supplierCreditQueries';
 import { BillStatePill } from './BillStatePill';
 
 /**
  * One bill (MUT-309, S3), `?bill=<id>`. Its panes swap inside this one drawer (DESIGN.md: no drawer on a drawer):
- * details, Record payment (`billPane=pay`, S4) and Edit (`billPane=edit`, S5). Details: the state pill, Total · Paid ·
+ * details, Record payment (`billPane=pay`, S4), Edit (`billPane=edit`, S5) and Apply credit (`billPane=credit`, MUT-1809). Details: the state pill, Total · Paid ·
  * Left, dates, VAT, the payments (each with Reverse, S6) and the receipt. Delete only while nothing is paid (B308-12).
  * `canWrite` false (a role that reads bills, a lapsed profile) shows everything and offers nothing.
  *
@@ -51,6 +55,9 @@ export function BillDrawer({ profile, billId, pane, canWrite, readOnly, onPane, 
   const { t } = useLanguage();
   const query = useBill(profile.id, billId);
   const [recorded, setRecorded] = useState<string | null>(null);
+  /** MUT-1809: the last change that moved Left was a supplier credit, not a payment (what the polite line says). */
+  const [byCredit, setByCredit] = useState(false);
+  const creditsOn = useSupplierCreditsOn();
   const [paidSpotSpent, setPaidSpotSpent] = useState(false);
   const spendPaidSpot = useCallback(() => setPaidSpotSpent(true), []);
   const reread = () => void query.refetch();
@@ -93,6 +100,23 @@ export function BillDrawer({ profile, billId, pane, canWrite, readOnly, onPane, 
         onReread={reread}
         onDone={(left) => {
           setRecorded(left);
+          setByCredit(false);
+          onPane(undefined);
+        }}
+      />
+    );
+  }
+  if (pane === 'credit' && canWrite && open && creditsOn) {
+    return (
+      <BillCreditPane
+        profile={profile}
+        bill={bill}
+        onBack={() => onPane(undefined)}
+        onClose={onClose}
+        onReread={reread}
+        onDone={(left) => {
+          setRecorded(left);
+          setByCredit(true);
           onPane(undefined);
         }}
       />
@@ -107,6 +131,8 @@ export function BillDrawer({ profile, billId, pane, canWrite, readOnly, onPane, 
       readOnly={readOnly}
       open={open}
       recorded={recorded}
+      byCredit={byCredit}
+      creditsOn={creditsOn}
       paidSpotSpent={paidSpotSpent}
       onPaidSpot={spendPaidSpot}
       onPane={onPane}
@@ -124,6 +150,8 @@ interface BillDetailsProps {
   readOnly: boolean;
   open: boolean;
   recorded: string | null;
+  byCredit: boolean;
+  creditsOn: boolean;
   /** The bill-paid spot already played in this drawer. */
   paidSpotSpent: boolean;
   onPaidSpot: () => void;
@@ -133,7 +161,7 @@ interface BillDetailsProps {
   onReread: () => void;
 }
 
-function BillDetails({ profile, bill, canWrite, readOnly, open, recorded, paidSpotSpent, onPaidSpot, onPane, onClose, onDeleted, onReread }: BillDetailsProps) {
+function BillDetails({ profile, bill, canWrite, readOnly, open, recorded, byCredit, creditsOn, paidSpotSpent, onPaidSpot, onPane, onClose, onDeleted, onReread }: BillDetailsProps) {
   const { t, language } = useLanguage();
   const showToast = useToast();
   const remove = useDeleteBill(profile.id);
@@ -144,6 +172,8 @@ function BillDetails({ profile, bill, canWrite, readOnly, open, recorded, paidSp
   const unpaid = !/[1-9]/.test(bill.paid);
   const amount = formatDecimal(bill.amount, bill.currency, language);
   const justPaid = recorded !== null;
+  // MUT-1809: what the supplier has left on credit in this bill's currency (the server names it only while supplier credits are on).
+  const creditLeftHere = bill.creditLeft?.find((l) => l.currency === bill.currency && /[1-9]/.test(l.amount))?.amount ?? null;
   const [paidSpot, setPaidSpot] = useState(false);
   if (!paidSpot && justPaid && !paidSpotSpent && billTone(bill, today) === 'paid') setPaidSpot(true);
   useEffect(() => {
@@ -221,7 +251,7 @@ function BillDetails({ profile, bill, canWrite, readOnly, open, recorded, paidSp
         </div>
       )}
       <p className="sr-only" role="status" aria-live="polite">
-        {recorded !== null ? t('hosted.bills.pay.recorded', { amount: formatDecimal(recorded, bill.currency, language) }) : ''}
+        {recorded !== null ? t(byCredit ? 'hosted.credits.recorded' : 'hosted.bills.pay.recorded', { amount: formatDecimal(recorded, bill.currency, language) }) : ''}
       </p>
       {paidSpot && <Scene name="bill-paid" size={120} motion="bill-paid" className="hp-bill-paid-spot" />}
       <div className="hp-bill-head" ref={head}>
@@ -233,6 +263,16 @@ function BillDetails({ profile, bill, canWrite, readOnly, open, recorded, paidSp
         )}
       </div>
       <BillAmounts bill={bill} countLeft={justPaid} />
+      {canWrite && open && creditsOn && creditLeftHere && (
+        <p className="hp-bill-credit-left">
+          <span>
+            <CreditNoteIcon size={16} /> {t('hosted.credits.creditLeft', { amount: formatDecimal(creditLeftHere, bill.currency, language) })}
+          </span>
+          <button type="button" className="hp-link-button press" onClick={() => onPane('credit')}>
+            {t('hosted.credits.creditLeftApply')}
+          </button>
+        </p>
+      )}
       <dl className="hp-bill-facts">
         <div>
           <dt>{t('hosted.bills.fields.issueDate')}</dt>
@@ -272,6 +312,16 @@ function BillDetails({ profile, bill, canWrite, readOnly, open, recorded, paidSp
           <ul className="hp-bill-payments" aria-labelledby={`bill-payments-${bill.id}`}>
             {bill.payments.map((payment) => (
               <BillPaymentRow key={payment.billPaymentId} profile={profile} payment={payment} currency={bill.currency} canWrite={canWrite} onReversed={onReread} onReread={onReread} />
+            ))}
+          </ul>
+        </section>
+      )}
+      {bill.credits && bill.credits.length > 0 && (
+        <section className="hp-bill-section">
+          <h3 id={`bill-credits-${bill.id}`}>{t('hosted.credits.section')}</h3>
+          <ul className="hp-bill-payments" aria-labelledby={`bill-credits-${bill.id}`}>
+            {bill.credits.map((line) => (
+              <CreditLineRow key={line.id} profileId={profile.id} line={line} currency={bill.currency} target="bill" canWrite={canWrite} onRemoved={onReread} />
             ))}
           </ul>
         </section>
