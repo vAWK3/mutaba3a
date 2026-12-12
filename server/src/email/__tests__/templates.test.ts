@@ -486,7 +486,7 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'receipt-email-cap-reached': { en: "Receipts by email: December 2026's limit is reached", ar: 'اكتمل حدّ الإيصالات بالبريد لشهر كانون الأول 2026' },
   'receipt-email-no-plan': { en: 'Receipts by email is on paid plans', ar: 'الإيصالات بالبريد في برامج الاشتراك المدفوعة' },
   'invoice-copies-held': { en: 'Invoice copies waiting', ar: 'نسخ فواتير تنتظر' },
-  'paid-trial-welcome': { en: 'Welcome to MTB3A', ar: 'أهلًا بك في متابعة' },
+  'paid-trial-welcome': { en: 'Your receipts address', ar: 'عنوان إيصالاتك' },
   'upgrade-confirmed': { en: 'Your plan is active', ar: 'خطتك فعّالة' },
   'receipt-email-gmail-confirm': { en: 'Gmail asks to confirm forwarding from office@studio.example', ar: 'يطلب Gmail تأكيد إعادة التوجيه من office@studio.example' },
   'issued-document': { en: 'Tax invoice 1042 · Café Nour', ar: 'فاتورة ضريبية 1042 · Café Nour' },

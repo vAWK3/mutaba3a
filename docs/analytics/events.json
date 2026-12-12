@@ -1,5 +1,5 @@
 {
-  "version": "2.121.0",
+  "version": "2.124.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1106,7 +1106,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1226 / MUT-1225 (epic MUT-1222, ADR-441, ADR-443): a moment from the arbiter was fully on screen for 1 second. Once per showing; a moment closed sooner is not counted. Counts which moment, never who or what was behind it.",
       "properties": {
-        "moment": { "type": "enum", "values": ["gate_update_forced", "gate_terms", "gate_closing", "gate_app_lock_unlock", "consent_usage_analytics", "consent_notifications_desk", "ask_notifications", "ask_rhythm", "ask_daily_checkin", "gate_update_soft", "notice_plan_limit", "service_backoff_line", "service_get_started", "push_daily_checkin", "push_reminder", "accountant_message", "push_accountant_message", "celebration_milestone", "celebration_streak", "celebration_pilot_milestone", "tip_scan", "tip_bank_texts", "tip_portal", "ask_app_lock", "ask_passkey", "ask_second_way_in", "tip_issue_offer", "tip_voice", "tip_widgets", "tip_malafat", "tip_co_owners", "tip_tax_authority", "tip_claude", "tip_invoicing", "ask_invite_accountant", "ask_business_type", "notice_trial", "notice_pilot_recap", "notice_pilot_starter"], "description": "The catalog id (server/src/moments/catalog.json) with its dots as underscores." },
+        "moment": { "type": "enum", "values": ["gate_update_forced", "gate_terms", "gate_closing", "gate_app_lock_unlock", "consent_usage_analytics", "consent_notifications_desk", "ask_notifications", "ask_rhythm", "ask_daily_checkin", "gate_update_soft", "notice_plan_limit", "service_backoff_line", "service_get_started", "push_daily_checkin", "push_reminder", "accountant_message", "push_accountant_message", "push_receipts_ready", "push_accountant_accepted", "push_receipts_asked", "push_period_ready", "celebration_milestone", "celebration_streak", "celebration_pilot_milestone", "tip_scan", "tip_bank_texts", "tip_portal", "ask_app_lock", "ask_passkey", "ask_second_way_in", "tip_issue_offer", "tip_voice", "tip_widgets", "tip_malafat", "tip_co_owners", "tip_tax_authority", "tip_claude", "tip_invoicing", "ask_invite_accountant", "ask_business_type", "notice_trial", "notice_pilot_recap", "notice_pilot_starter"], "description": "The catalog id (server/src/moments/catalog.json) with its dots as underscores." },
         "moment_class": { "type": "enum", "values": ["required", "consent", "service", "accountant", "celebration", "discovery", "commercial"], "description": "The moment's class." },
         "channel": { "type": "enum", "values": ["phone", "portal"], "description": "Where it was shown: the phone app or the portal (the shared surface says which app)." },
         "slot": { "type": "enum", "values": ["after_save", "idle", "launch"], "description": "The slot the client asked in." }
@@ -1116,7 +1116,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1226 / MUT-1225 (epic MUT-1222, ADR-443): the person answered a moment (the same answer the ledger records). A consent moment's Share is accept and Don't share is stop.",
       "properties": {
-        "moment": { "type": "enum", "values": ["gate_update_forced", "gate_terms", "gate_closing", "gate_app_lock_unlock", "consent_usage_analytics", "consent_notifications_desk", "ask_notifications", "ask_rhythm", "ask_daily_checkin", "gate_update_soft", "notice_plan_limit", "service_backoff_line", "service_get_started", "push_daily_checkin", "push_reminder", "accountant_message", "push_accountant_message", "celebration_milestone", "celebration_streak", "celebration_pilot_milestone", "tip_scan", "tip_bank_texts", "tip_portal", "ask_app_lock", "ask_passkey", "ask_second_way_in", "tip_issue_offer", "tip_voice", "tip_widgets", "tip_malafat", "tip_co_owners", "tip_tax_authority", "tip_claude", "tip_invoicing", "ask_invite_accountant", "ask_business_type", "notice_trial", "notice_pilot_recap", "notice_pilot_starter"], "description": "The catalog id with its dots as underscores." },
+        "moment": { "type": "enum", "values": ["gate_update_forced", "gate_terms", "gate_closing", "gate_app_lock_unlock", "consent_usage_analytics", "consent_notifications_desk", "ask_notifications", "ask_rhythm", "ask_daily_checkin", "gate_update_soft", "notice_plan_limit", "service_backoff_line", "service_get_started", "push_daily_checkin", "push_reminder", "accountant_message", "push_accountant_message", "push_receipts_ready", "push_accountant_accepted", "push_receipts_asked", "push_period_ready", "celebration_milestone", "celebration_streak", "celebration_pilot_milestone", "tip_scan", "tip_bank_texts", "tip_portal", "ask_app_lock", "ask_passkey", "ask_second_way_in", "tip_issue_offer", "tip_voice", "tip_widgets", "tip_malafat", "tip_co_owners", "tip_tax_authority", "tip_claude", "tip_invoicing", "ask_invite_accountant", "ask_business_type", "notice_trial", "notice_pilot_recap", "notice_pilot_starter"], "description": "The catalog id with its dots as underscores." },
         "answer": { "type": "enum", "values": ["later", "accept", "stop", "keep", "fewer", "turn_off", "ignored", "fewer_like_this", "undo"], "description": "The ledger's answer: the server's MomentEventInput answer list." }
       }
     },
@@ -1324,7 +1324,8 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1060 (epic MUT-1055): the person asked for a books check (the server answered 201 or 202). Runs after a batch are the server's and send nothing.",
       "properties": {
-        "trigger": { "type": "enum", "values": ["on_demand", "month_close"], "description": "on_demand: Check now; month_close: from the month close (MUT-971)." }
+        "trigger": { "type": "enum", "values": ["on_demand", "month_close"], "description": "on_demand: Check now; month_close: from the month close (MUT-971)." },
+        "outcome": { "type": "enum", "values": ["done", "failed", "offline", "timeout"], "description": "MUT-1789 (2.123.0, phone only): how the check ended, sent once when it does: done = the run finished, failed = the run ended FAILED or the request was refused, offline = no connection or the server unreachable, timeout = the phone stopped waiting while the run was still going. Absent from the portal and from older phones." }
       }
     },
     "books_check_report_opened": {
@@ -1724,7 +1725,7 @@
       "description": "MUT-1443 (ADR-493): one or more cheques saved with their money (one event per save; a bundle is one). Never a number, bank, branch, account, name or amount.",
       "properties": {
         "direction": { "type": "enum", "values": ["received", "issued"], "description": "A cheque handed to the business, or one it paid with." },
-        "source": { "type": "enum", "values": ["scan", "manual"], "description": "Read from a photo (MUT-1478) or typed." },
+        "source": { "type": "enum", "values": ["scan", "manual", "email"], "description": "Read from a photo (MUT-1478), typed, or confirmed from a cheque that arrived by email (MUT-1483, contract 2.122.0)." },
         "count": { "type": "integer", "description": "How many cheques this save recorded: 1, or a bundle's size." },
         "post_dated": { "type": "boolean", "description": "Whether any of them is dated after the day it was handed over." },
         "place": { "type": "enum", "values": ["income", "owed", "bundle", "bill_payment", "expense", "issue", "cheques"], "description": "Where it was recorded (the shared `surface` says which app)." },
@@ -2036,6 +2037,13 @@
     }
   },
   "serverEvents": {
+    "cheque_filed": {
+      "description": "MUT-1483 (epic MUT-1401, contract 2.122.0): a document that arrived by email was read as a cheque and filed by its direction, once per cheque, while CHEQUES is on. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile; never a number, a bank, an account, a name or an amount.",
+      "properties": {
+        "direction": { "type": "enum", "values": ["received", "issued", "unsorted"], "description": "Where it was filed: received (To confirm), issued (the Out side) or unsorted (the person chooses In or Out)." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
     "receipt_ai_read": {
       "description": "MUT-1009 / MUT-1018, documented here by MUT-1695 (contract 2.99.0): the API's one PostHog event, sent only from a production API (ADR-236; anywhere else it is a log line). One per AI read of a receipt that reached an end. No person profile, and no surface, locale or app_version: it is not an app event. It also carries `reason` (the short code of a skipped, failed or retried read: cap, not_opted_in, timeout and so on), `model` (the last model id that answered) and `recheck` (the second look's outcome): codes the API picks from its own lists, never a word or an amount from the receipt.",
       "properties": {

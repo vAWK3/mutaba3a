@@ -550,6 +550,14 @@ export const STORE_ACCESS: StoreAccess = {
     undoReturn: { write: 'bills' },
     toDepositByDay: { read: 'payments' },
   },
+  // MUT-1483: a cheque that arrived by email. The intake (a job, on the unguarded store) writes it; the person reads their
+  // To confirm list (payments) and confirms or dismisses with the same capture write as a recorded cheque.
+  chequeIntakes: {
+    create: 'operator',
+    getById: { read: 'payments' },
+    listPending: { read: 'payments' },
+    resolve: { write: 'capture' },
+  },
   // MUT-254: vendors are expense data — session-only; Malafat's API key never reads or writes them (MUT-298 D1).
   vendors: {
     resolve: { write: 'expenses' },

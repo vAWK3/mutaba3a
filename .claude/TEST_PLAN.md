@@ -3281,6 +3281,7 @@ Not exercised here: the portal `/setup` page (MUT-236, which carries the UI rele
   - `trackPortal` is a no-op unless on;
   - `portal_opened` once per page load;
   - on again after off → `opt_in_capturing` with no `$opt_in`.
+- **MUT-778** (2026-12-12): flutter `test/presentation/providers/usage_recheck_test.dart` (3: an off from another device stops counting on resume; once per 10 minutes; nothing while off or offline) and the QA scenario `consent_usage_off_elsewhere_scenario.dart` in `ios.consent.usage`; portal `portalAnalytics.test.ts` retitled (the no-server-answer path only; the real sign-in path is UsageConsent's). Basel's calls: server `rules.test.ts` (shared table v2: 89 days not yet, 90 days asked, Settings off and yes final, no `declinedPromptAfterDays` final), `view.test.ts` (`consentStatesOf` with `now`), `catalog.test.ts` (the optional key's validation), `consent-catalog.test.ts` (catalog 1.4.0 and table v2 pinned); portal `portalAnalytics.test.ts` (sign-out drops the ID and keeps the yes; the same person's next sign-in counts under a fresh ID unasked) and `UsageConsent.test.tsx` (sign-out through the shell resets the ID); flutter `consent_catalog_test.dart` (catalog 1.4.0 pinned, 90 days parsed, the Dart twin on table v2).
 - **`src/hosted/shell/__tests__/UsageConsent.test.tsx`** (8, through the real shell):
   - the prompt with two equal buttons and no SDK;
   - on from the prompt (`first_run`);
@@ -6428,6 +6429,15 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - Routes: `routes-supplier-credits.test.ts` (switch off 404 / on in /v1/me, suggest, apply, keep open, undo, BILL_HAS_CREDITS, expense credits, idempotent create, NOT_A_BUSINESS).
 - QA: server only; the recorded flows (`credit-note-apply`, `credit-note-keep-open`) come with MUT-1809.
 
+## Cheques by email (MUT-1483, ADR-530, 2026-12-12)
+- `server/src/cheques/__tests__/intake.test.ts`: received, issued (own bank account), unsorted, thresholds as config, one intake per document, not a cheque, CHEQUES off, an upload, no account number in a log or audit row.
+- `server/src/__tests__/routes-cheque-intake.test.ts`: list (In side, ISSUED filter, flag off), confirm (one payment and cheque, the Owed paid, the document as photo, edits, once only, a race, stale version, no customer, a missing field, unsorted In/Out, issued refused, another profile, no account in a log), dismiss.
+- `store-contract-cheques.ts` (memory and Postgres): one intake per document, newest first, resolved once. `src/hosted/local/__tests__/cheques.test.ts`: signed out, an empty list.
+## MUT-617 (2026-12-11): server push for the four events
+- `push/__tests__/event-push.test.ts`: the gate (sent, quiet hours, per-day cap, local pushes counted, person's switches, days off and best time with `replaces`, off / operator switch / no phone, idempotent row), `insideBestTime`, who hears it, the four lines in ar/en/he without digits.
+- `__tests__/routes-event-push-mut617.test.ts`: accept (both paths' hook) reaches the owner's phone with no name; notices off or no phone sends nothing; Done reaches the accountant; ask reaches the owner once per ask; a push never changes the answer.
+- `receipts/__tests__/reader-on-read-mut617.test.ts`: `onRead` once on done, never on skipped.
+- Release-QA: the four flows need a real phone and APNs/FCM: `manual: true`.
 ## Spend nets supplier credits (MUT-1810, 2026-12-12)
 - Unit: `summaries/__tests__/spend-credits.test.ts` (negative rows on the credit's date, counts untouched, client/project narrowing, activity month netting, multi-currency), `period-pack/__tests__/report-supplier-credits.test.ts` (gross net, count and VAT unchanged).
 - Routes: `routes-supplier-credits.test.ts` MUT-1810 block (activity history and expense summary per month, undo restores, bill credit changes nothing, PERIOD_CLOSED on a closed month for an expense, allowed for a bill).

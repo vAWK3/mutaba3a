@@ -1,3 +1,4 @@
+import type { IsoDate } from '../dates.js';
 import { assertOpenPeriod, CLOSE_PENDING_IDS, closeAuditRow, periodLockApplies, watermarkAfterReopen } from '../close/period.js';
 import type { ReceiptAiState } from '../receipts/ai/consent.js';
 import { STATEMENT_RETENTION_MS } from '../bank-statements/retention.js';
@@ -307,6 +308,9 @@ import type {
   ChequeRecord,
   ChequeRow,
   ChequeRepository,
+  ChequeIntakeFields,
+  ChequeIntakeRecord,
+  ChequeIntakeRepository,
   NewCheque,
   ReturnResult,
   UndoBounceResult,
@@ -5754,6 +5758,40 @@ export class PrismaLedgerStore implements LedgerStore {
   // Every money-moving write is one transaction that locks the cheque row first, then its payment, then the rows the
   // payment's reversal touches in the order `reverse` takes them (receivables in id order; the organization for bills).
 
+  /** MUT-1483: cheques that arrived by email, waiting to be confirmed. */
+  readonly chequeIntakes: ChequeIntakeRepository = {
+    create: (input, at) =>
+      translate(async () => {
+        const { receiptId } = input;
+        if (receiptId) {
+          const twin = await this.prisma.chequeIntake.findUnique({ where: { receiptId } });
+          if (twin) return { record: toChequeIntake(twin), created: false };
+        }
+        const row = await this.prisma.chequeIntake.create({ data: { ...input, fields: input.fields as Prisma.InputJsonObject, createdAt: at, updatedAt: at } });
+        return { record: toChequeIntake(row), created: true };
+      }),
+    getById: async (organizationId, id) => mapNullable(await this.prisma.chequeIntake.findFirst({ where: { id, organizationId } }), toChequeIntake),
+    listPending: async (organizationId, filter, limit) =>
+      (
+        await this.prisma.chequeIntake.findMany({
+          where: { organizationId, status: 'PENDING', ...(filter.classifiedAs ? { classifiedAs: { in: [...filter.classifiedAs] } } : {}) },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          take: limit,
+        })
+      ).map(toChequeIntake),
+    resolve: (organizationId, id, expectedVersion, change, at) =>
+      translate(async (): Promise<UpdateResult<ChequeIntakeRecord>> => {
+        const data: Prisma.ChequeIntakeUpdateManyMutationInput = { version: { increment: 1 }, updatedAt: at };
+        if (change.classifiedAs) data.classifiedAs = change.classifiedAs;
+        if (change.status) Object.assign(data, { status: change.status, resolvedAt: at });
+        const { count } = await this.prisma.chequeIntake.updateMany({ where: { id, organizationId, version: expectedVersion, status: 'PENDING' }, data });
+        if (count === 1 && change.chequeId !== undefined) await this.prisma.chequeIntake.updateMany({ where: { id, organizationId }, data: { chequeId: change.chequeId } });
+        const row = await this.prisma.chequeIntake.findFirst({ where: { id, organizationId } });
+        if (!row) return { kind: 'not_found' };
+        return count === 1 ? { kind: 'updated', record: toChequeIntake(row) } : { kind: 'stale', record: toChequeIntake(row) };
+      }),
+  };
+
   readonly cheques: ChequeRepository = {
     attach: (organizationId, owner, cheque, createdByUserId, at, expectedOwnerVersion) =>
       translate(() =>
@@ -10671,6 +10709,14 @@ const CHEQUE_ROW_INCLUDE = {
   expense: { select: { vendor: true, vendorRef: { select: { id: true, canonicalName: true } } } },
   payment: { select: { customer: { select: { id: true, name: true } } } },
 } satisfies Prisma.ChequeInclude;
+
+function toChequeIntake(row: Prisma.ChequeIntakeGetPayload<object>): ChequeIntakeRecord {
+  return {
+    id: row.id, organizationId: row.organizationId, receiptId: row.receiptId, inboundEmailId: row.inboundEmailId, classifiedAs: row.classifiedAs, status: row.status, fields: row.fields as ChequeIntakeFields,
+    directionScore: row.directionScore, paymentAccountId: row.paymentAccountId, customerId: row.customerId, receivableId: row.receivableId, imageFileId: row.imageFileId, readId: row.readId,
+    receivedOn: row.receivedOn as IsoDate, chequeId: row.chequeId, resolvedAt: row.resolvedAt, version: row.version, createdAt: row.createdAt, updatedAt: row.updatedAt,
+  };
+}
 
 function toChequeRow(row: Prisma.ChequeGetPayload<{ include: typeof CHEQUE_ROW_INCLUDE }>): ChequeRow {
   const { billPayment, expense, payment, ...cheque } = row;

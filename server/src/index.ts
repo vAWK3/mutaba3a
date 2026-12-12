@@ -416,6 +416,7 @@ const app = createApp({
   businessDetails: config.BUSINESS_DETAILS,
   // MUT-1443 (ADR-493): cheques, dark unless CHEQUES.
   cheques: config.CHEQUES,
+  chequeDirectionThresholds: { issued: config.CHEQUE_DIRECTION_ISSUED, received: config.CHEQUE_DIRECTION_RECEIVED },
   // MUT-1800 (ADR-529): supplier credits, dark unless SUPPLIER_CREDITS.
   supplierCredits: config.SUPPLIER_CREDITS,
   // MUT-1244 (ADR-471): AI drafts for staff, dark unless SUPPORT_AI_DRAFTS_ENABLED.

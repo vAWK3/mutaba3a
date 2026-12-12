@@ -46,7 +46,7 @@ features:
   - id: welcome
     title: A new account gets one welcome in its language, with three first steps and the store badges, and no "password is set" mail
     tier: secondary
-    tickets: [MUT-469, MUT-1805]
+    tickets: [MUT-469, MUT-1805, MUT-1821]
     paths:
       - server/src/email/welcome.ts
       - server/src/routes/account-setup.ts
@@ -60,6 +60,7 @@ features:
       - Press the first step's button
     expect:
       - The outbox holds one welcome and no "your password is set" mail
+      - 'The welcome is titled "أهلًا بك في متابعة", never the receipts-address mail''s "عنوان إيصالاتك"'
       - 'The mail is Arabic, right to left, headed "أهلًا بك في متابعة", from «متابعة», with the mirrored header and the three steps numbered 1, 2, 3'
       - Step 1 is the only button; steps 2 and 3 are links; each shows its link to copy
       - The App Store and Google Play badges are the official ones, each linking its store, and the closing line invites a reply

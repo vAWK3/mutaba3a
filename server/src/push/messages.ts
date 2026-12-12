@@ -80,6 +80,27 @@ const COPY: Record<PushKind, Record<UserLocale, (v: Vars) => PushCopy>> = {
   // MUT-1374 (ADR-476): the category and the stage only, never a message's text.
   support_alert: { ar: (v) => supportAlertCopy('ar', v), en: (v) => supportAlertCopy('en', v), he: (v) => supportAlertCopy('he', v) },
   support_reply: { ar: (v) => supportReplyCopy('ar', v), en: (v) => supportReplyCopy('en', v), he: (v) => supportReplyCopy('he', v) },
+  // MUT-617 (ADR-531): what happened and nothing else; never a name, a count or an amount.
+  receipts_ready: {
+    ar: () => ({ title: AR_TITLE, body: 'إيصالاتك جاهزة للمراجعة' }),
+    en: () => ({ title: EN_TITLE, body: 'Your receipts are read and ready to check' }),
+    he: () => ({ title: HE_TITLE, body: 'הקבלות שלך נקראו ומוכנות לבדיקה' }),
+  },
+  accountant_accepted: {
+    ar: () => ({ title: AR_TITLE, body: 'محاسبك قبل الدعوة' }),
+    en: () => ({ title: EN_TITLE, body: 'Your accountant accepted the invite' }),
+    he: () => ({ title: HE_TITLE, body: 'רואה החשבון שלך אישר את ההזמנה' }),
+  },
+  receipts_asked: {
+    ar: () => ({ title: AR_TITLE, body: 'طلب محاسبك إيصالات ناقصة' }),
+    en: () => ({ title: EN_TITLE, body: 'Your accountant asked for missing receipts' }),
+    he: () => ({ title: HE_TITLE, body: 'רואה החשבון שלך ביקש קבלות חסרות' }),
+  },
+  period_ready: {
+    ar: () => ({ title: AR_TITLE, body: 'أرسل أحد عملائك فترة جاهزة للمراجعة' }),
+    en: () => ({ title: EN_TITLE, body: 'A client sent a period ready for review' }),
+    he: () => ({ title: HE_TITLE, body: 'לקוח שלח תקופה מוכנה לבדיקה' }),
+  },
   // MUT-1251: the operator's test push (`push:test`), the same line on every phone.
   test: {
     ar: () => ({ title: AR_TITLE, body: 'إشعار تجريبي' }),

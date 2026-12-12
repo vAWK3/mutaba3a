@@ -56,7 +56,7 @@ export const CLIENT_DETECTORS = [
   'pilot_starter_due',
 ] as const;
 /** Detectors the server implements (`eligibility.ts` for in-app ones; the sweep itself for pushes). */
-export const SERVER_DETECTORS = ['accountant_message', 'accountant_message_push', 'daily_checkin_sweep'] as const;
+export const SERVER_DETECTORS = ['accountant_message', 'accountant_message_push', 'daily_checkin_sweep', 'receipts_ready_push', 'accountant_accepted_push', 'receipts_asked_push', 'period_ready_push'] as const;
 
 const ID = /^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/;
 

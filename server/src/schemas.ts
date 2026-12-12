@@ -9761,6 +9761,7 @@ export const PushPlanResponseSchema = z
     sentThisWeek: z.number().int(),
     serverSentThisWeek: z.number().int().openapi({ description: 'Of sentThisWeek, the pushes the server sent (MUT-1247).' }),
     serverPushesPlanned: z.array(z.object({ at: z.string().datetime(), momentId: z.string() })).openapi({ description: 'Pushes the server will send in the next `days` (MUT-1247): accountant message deliveries held for their notBefore; empty when none, or when MOMENTS_ACCOUNTANT_SPENDS is off.' }),
+    serverPushesSent: z.array(z.object({ at: z.string().datetime(), momentId: z.string() })).openapi({ description: 'MUT-617: the pushes the server sent this person in the last 48 hours, newest first (moment id and when; never a count, a name or text). The phone drops its own reminder for the same thing (push.receipts_ready replaces receipts_read, push.period_ready replaces period) so nobody gets both. Additive since MUT-617.' }),
     validUntil: z.string().datetime(),
   })
   .openapi('PushPlanResponse');
@@ -10127,6 +10128,67 @@ export const ChequeRowSchema = ChequeSchema.extend({
 }).openapi('ChequeRow');
 
 export const ChequePageSchema = z.object({ items: z.array(ChequeRowSchema), nextCursor: z.string().nullable() }).openapi('ChequePage');
+
+// ---- MUT-1483 (epic MUT-1401): cheques that arrived by email, To confirm ---------------------------------------------
+
+const CHEQUE_INTAKE_SINCE = '1.402.0-mut1483, while CHEQUES is on.';
+
+export const ChequeIntakeClassSchema = z.enum(['CHEQUE_RECEIVED', 'CHEQUE_ISSUED', 'UNSORTED']).openapi('ChequeIntakeClass');
+
+export const ChequeIntakeIdParamSchema = z.object({ intakeId: uuid.openapi({ param: { name: 'intakeId', in: 'path' } }) });
+
+export const ListChequeIntakesQuerySchema = z.object({
+  direction: z.enum(['RECEIVED', 'ISSUED', 'UNSORTED']).optional().openapi({ description: 'Only this one: RECEIVED (To confirm), ISSUED (the Out side, MUT-1424) or UNSORTED (the person sorts it). Absent: RECEIVED and UNSORTED, the In side’s To confirm.' }),
+});
+
+export const ChequeIntakeSchema = z
+  .object({
+    id: uuid,
+    classifiedAs: ChequeIntakeClassSchema,
+    source: z.literal('email'),
+    fields: z.object(ChequeReadFieldsShape),
+    confidence: z.object(Object.fromEntries(Object.keys(ChequeReadFieldsShape).map((k) => [k, z.number().min(0).max(1).optional()]))).openapi({ description: 'Per field read, 0 to 1.' }),
+    directionConfidence: z.number().min(0).max(1).openapi({ description: 'How sure the cheque is this profile’s own.' }),
+    paymentAccountId: uuid.nullable(),
+    match: z.object({ customerId: uuid.nullable(), receivableId: uuid.nullable() }).openapi({ description: 'The customer and their oldest open Owed it suggests; the person confirms or changes them.' }),
+    imageFileId: uuid.nullable().openapi({ description: 'The cheque’s document, kept as an attachment: it becomes the cheque’s `imageFileId` on confirm.' }),
+    readId: uuid,
+    receivedOn: IsoDateSchema.openapi({ description: 'The day the email arrived.' }),
+    version: z.number().int().positive().openapi({ description: 'Send it back in If-Match on confirm and dismiss.' }),
+    createdAt: z.string().datetime(),
+  })
+  .openapi('ChequeIntake', { description: `A cheque that arrived by email and waits for the person. Nothing is recorded until confirm. Since ${CHEQUE_INTAKE_SINCE}` });
+
+export const ChequeIntakePageSchema = z.object({ items: z.array(ChequeIntakeSchema) }).openapi('ChequeIntakePage', { description: 'Newest first, at most 100.' });
+
+export const ConfirmChequeIntakeRequestSchema = z
+  .object({
+    direction: z.enum(['RECEIVED', 'ISSUED']).optional().openapi({ description: 'Only for an UNSORTED one: RECEIVED records it now; ISSUED files it on the Out side (nothing is recorded). Absent on an UNSORTED one: 422 CHEQUE_DIRECTION_REQUIRED.' }),
+    customerId: uuid.optional().openapi({ description: 'Whose cheque it is. Required (here or from the suggestion) to record a received cheque: 422 CUSTOMER_REQUIRED.' }),
+    receivableId: uuid.nullable().optional().openapi({ description: 'The Owed it pays, up to what is left of it; null = none. Absent: the suggestion.' }),
+    amount: AmountSchema.optional().openapi({ description: 'Absent: the amount read.' }),
+    currency: CurrencySchema.optional(),
+    receivedOn: BoundedMoneyDateSchema.optional().openapi({ description: 'The day it was handed over. Absent: today.' }),
+    number: ChequeInputSchema.shape.number.optional(),
+    bankCode: ChequeInputSchema.shape.bankCode.optional(),
+    branch: ChequeInputSchema.shape.branch.optional(),
+    account: ChequeInputSchema.shape.account.optional(),
+    maturityOn: IsoDateSchema.optional().openapi({ description: 'The date on the cheque. Absent: the date read.' }),
+    drawerName: z.string().max(80).nullable().optional(),
+    payeeName: z.string().max(80).nullable().optional(),
+  })
+  .strict()
+  .openapi('ConfirmChequeIntakeRequest', { description: `The edits the person made; every field absent is taken from the read. Since ${CHEQUE_INTAKE_SINCE}` });
+
+export const ChequeIntakeOutcomeSchema = z
+  .object({
+    id: uuid,
+    classifiedAs: ChequeIntakeClassSchema,
+    status: z.enum(['CONFIRMED', 'DISMISSED', 'PENDING']).openapi({ description: 'PENDING after an UNSORTED one was filed on the Out side.' }),
+    paymentId: uuid.nullable(),
+    cheque: ChequeSchema.nullable(),
+  })
+  .openapi('ChequeIntakeOutcome', { description: `What a confirm or dismiss did: the payment and cheque it recorded (one each, once), or nothing. Since ${CHEQUE_INTAKE_SINCE}` });
 
 export const AttachChequeRequestSchema = ChequeInputSchema.extend({
   paymentId: uuid.optional().openapi({ description: 'A POSTED income payment of this profile whose method is CHEQUE.' }),

@@ -233,9 +233,9 @@ function stepsBlock(steps: NonNullable<MailBody['steps']>, locale: UserLocale, a
 }
 
 /** MUT-469: the apps line and the official badges (a text link with the badge's words when no art origin is set). */
-function appsBlock(apps: NonNullable<MailBody['apps']>, locale: UserLocale, artOrigin: string | undefined): string {
+function appsBlock(apps: NonNullable<MailBody['apps']>, artOrigin: string | undefined): string {
   const badges = apps.stores.map(({ store, href }) => {
-    const badge = STORE_BADGES[store][locale];
+    const badge = STORE_BADGES[store];
     const link = checkedHref(href);
     const inner = artOrigin
       ? `<img src="${escapeHtml(`${artOrigin}${MAIL_ART_PATH}${badge.file}`)}" alt="${escapeHtml(badge.alt)}" width="${badge.width}" height="${badge.height}" style="display:block;border:0;width:${badge.width}px;height:${badge.height}px;">`
@@ -335,7 +335,7 @@ export function renderLayout(userLocale: UserLocale, body: MailBody, look?: Look
       ? [`<p style="margin:0 0 16px;font-size:14px;color:${SECONDARY_INK};"><a href="${escapeHtml(secondary.href)}" style="color:${LINK};">${escapeHtml(secondary.label)}</a><br><bdi dir="ltr">${escapeHtml(secondary.href)}</bdi></p>`]
       : []),
     ...(body.steps && body.steps.length > 0 ? [stepsBlock(body.steps, locale, artOrigin)] : []),
-    ...(body.apps && body.apps.stores.length > 0 ? [appsBlock(body.apps, locale, artOrigin)] : []),
+    ...(body.apps && body.apps.stores.length > 0 ? [appsBlock(body.apps, artOrigin)] : []),
     ...(body.signoff ? [`<p style="margin:8px 0 4px;color:${INK};">${escapeHtml(body.signoff.text)}</p><p style="margin:0 0 8px;font-weight:700;color:${INK};">${escapeHtml(body.signoff.signed)}</p>`] : []),
     ...(body.outro && body.outro.length > 0
       ? [`<div style="margin-top:24px;padding-top:20px;border-top:1px solid ${LINE};">`, ...body.outro.map((p) => paragraphHtml(p, SECONDARY_INK)), '</div>']
@@ -360,7 +360,7 @@ export function renderLayout(userLocale: UserLocale, body: MailBody, look?: Look
     ...(action ? [`${action.label}:`, action.href, ''] : []),
     ...(secondary ? [`${secondary.label}:`, secondary.href, ''] : []),
     ...(body.steps ?? []).flatMap((step, i) => [`${i + 1}. ${step.label}:`, step.href, '']),
-    ...(body.apps && body.apps.stores.length > 0 ? [`${body.apps.line}:`, ...body.apps.stores.map(({ store, href }) => `${STORE_BADGES[store][locale].alt}: ${href}`), ''] : []),
+    ...(body.apps && body.apps.stores.length > 0 ? [`${body.apps.line}:`, ...body.apps.stores.map(({ store, href }) => `${STORE_BADGES[store].alt}: ${href}`), ''] : []),
     ...(body.signoff ? [body.signoff.text, body.signoff.signed, ''] : []),
     ...(body.outro ?? []).map((p) => p.map(inlineText).join('')).flatMap((p) => [p, '']),
     ...(body.sender ? [body.sender, ''] : []),
