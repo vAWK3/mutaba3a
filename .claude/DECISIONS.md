@@ -10142,5 +10142,5 @@ Renumber at merge if another branch took 538.
 - **Excluded:** not ACTIVE, closing, accountant-provisioned and unclaimed (a code-less link would skip the claim code, ADR-294), Product news or offers off, already welcomed or mailed.
 - **Idempotent** by `earlier:<audience>:<id>` checked before a link is made; capped by the mailer's `MAIL_DAILY_CAP` (stops and says how many are left).
 - **The welcome one is promotional** (it features a feature): advertisement label, sender line, Product news unsubscribe and List-Unsubscribe, like the monthly news. The setup one is a service mail.
-- **Gate:** `EARLIER_MAIL_APPROVED` false until Basel approves the wording; `--apply` refuses.
+- **Gate:** `EARLIER_MAIL_APPROVED`; `--apply` refuses while false. Basel approved the wording and the receipts block 2026-12-12, so it is true (Hebrew a draft until MUT-689).
 

@@ -2410,8 +2410,8 @@ export const EARLIER_FEATURE = {
   },
 } as const;
 
-/** MUT-1852: the wording of `earlier-setup` and `earlier-welcome` is a draft; the script sends nothing until Basel approves it on the Review Desk and this turns true. */
-export const EARLIER_MAIL_APPROVED = false;
+/** MUT-1852: the wording of `earlier-setup` and `earlier-welcome` (ar, en; he stays a draft until MUT-689), approved by Basel 2026-12-12, receipts block included. */
+export const EARLIER_MAIL_APPROVED = true;
 
 const EARLIER_WORDS = {
   en: {
