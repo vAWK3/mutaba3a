@@ -9856,7 +9856,7 @@ MUT-721's "only Firm profiles bind to Malafat" is overridden: Malafat binds to a
 
 ## ADR-515: HR is a module inside the MTB3A server, sold as the add-on `hr.work_hours`; one employee record extends MUT-989's `Employee`; employees exist on their own, each with a supervisor or "No supervisor" (MUT-1643; overrides MUT-1643's "not now" and MUT-989's out-of-scope hours), 2026-12-12
 
-**Status:** Accepted (Basel, 2026-12-12; MUT-1687 and MUT-1688 closed as decided). Renumber at merge if taken.
+**Status:** **Amended 2026-12-13 (Basel, ADR-543): d1 and d2 are superseded. HR is not a module of this server; Mthool is its own product and owns HR data (Mthool ADR 0001). This server keeps only the shared people directory (who works where). No `server/src/hr` was built, so nothing is unwound.** Accepted (Basel, 2026-12-12; MUT-1687 and MUT-1688 closed as decided). Renumber at merge if taken.
 
 **Context.** MUT-1643 (2026-12-10/11) shaped an HR app "like Sondok" and parked it; MUT-989 copied Malafat's HR Desk employee checklist and payslips into MTB3A and left hours out of scope. Basel now moves Malafat's Work Hours to MTB3A first, with Sader law firm as the first customer, and wants Malafat to keep using it.
 
@@ -9874,7 +9874,7 @@ MUT-721's "only Firm profiles bind to Malafat" is overridden: Malafat binds to a
 
 ## ADR-516: The monthly hours cycle: the month closes on the 1st at 09:00 Israel time, the supervisor approves, approval locks it (later changes are audited amendments), the owner sends it to the accountant office or by XLSX/PDF email, a reminder on the 5th (next working day on Shabbat or a holiday), and the month ends Paid with a payslip and proof of payment (MUT-1756, MUT-1757, MUT-1758), 2026-12-12
 
-**Status:** Accepted (Basel, 2026-12-12; the timings are his). Renumber at merge if taken.
+**Status:** **Amended 2026-12-13 (Basel, ADR-543): the monthly cycle is built in Mthool (its ADR 0002); this server receives the approved month for filing and answers "month paid". The timings and rules stand.** Accepted (Basel, 2026-12-12; the timings are his). Renumber at merge if taken.
 
 **Decision.**
 1. **1st, 09:00 Asia/Jerusalem:** each active employee's previous month becomes one timesheet; its approver gets a push and an email.
@@ -10157,7 +10157,7 @@ Renumber at merge if another branch took 538.
 
 ## ADR-541: Barmajiyat Identity is the one sign-in for every app; MTB3A is a relying party and the core, not the identity provider; passkeys run in their own service under two RP IDs, then one (overrides ADR-514 d5), 2026-12-12
 
-**Status:** Accepted (Basel, 2026-12-12: Identity separate from MTB3A; passkey plan "both, then retire"). Design brief: `.claude/designs/barmajiyat-identity.md` (draft, build not started). Renumber at merge if ADR-541 is taken.
+**Status:** **Amended 2026-12-13 (Basel): Mthool has no live users or data, so it moves to `barmajiyat-identity` with no uid migration (its test accounts are deleted and recreated). "Sign in with Barmajiyat" is the one sign-in in every app. Mthool ADR 0001 naming `mtb3a-barmajiyat` is amended to match.** Accepted (Basel, 2026-12-12: Identity separate from MTB3A; passkey plan "both, then retire"). Design brief: `.claude/designs/barmajiyat-identity.md` (draft, build not started). Renumber at merge if ADR-541 is taken.
 
 **Context.** ADR-514 d5 made MTB3A the identity provider and retired Malafat's provider role. Basel rules that identity belongs to Barmajiyat, not to one product: every app, MTB3A included, signs in with the same account, and MTB3A stays the core that holds ledger, entitlements and billing for the add-ons (Malafat, Sondok, Mthool, HR). Firebase Auth has no documented passkey or WebAuthn sign-in or MFA (checked 2026-12-12: no docs page, no release-note entry through JS SDK 13.4.0, the 2019 feature request still open; a 2024 private-preview mention is unconfirmed), and a WebAuthn credential is bound to its RP ID for life (ADR-190).
 
@@ -10201,3 +10201,22 @@ Renumber at merge if another branch took 538.
 - Open: Sondok and Mthool tenants created before they connect to a profile (a Mthool-only business already has its business held here, per Mthool ADR 0001); whether the editor needs the two-step proof of ADR-513 d3 (suggest yes, as for issuing setup).
 
 **Why:** the same firm set up twice drifts, and printing needs one answer. **Reversible:** yes, the apps cache and can keep their own copy again. **Cost:** none new; it replaces a push and its retry job.
+
+## ADR-543: MTB3A is the mandatory core: every business in any app has an MTB3A profile; "standalone" Malafat or Mthool is a limited experience over MTB3A, not an app without it (amends ADR-514, ADR-515, ADR-516; Mthool ADR 0001 d4), 2026-12-13
+
+**Status:** Accepted (Basel, 2026-12-13).
+
+**Context.** Mthool's ADR 0001 said Mthool works without MTB3A. Basel's ruling: anyone using Sondok, Malafat or Mthool necessarily uses MTB3A, because anything touching money, accounting and the ledger lives here. A limited experience inside Malafat or Mthool is allowed; a backend without MTB3A is not.
+
+**Decision.**
+1. **Every business has one MTB3A profile**, created at the first app sign-up if the person has none (the app's signup calls a provisioning route here). It is the business id every app maps its tenant to.
+2. **MTB3A holds what is shared:** the business record and firm identity (ADR-542), the people directory (who works where; Mthool ADR 0001 d1), entitlements and billing (ADR-514 d4, d6), and the ledger. Apps own their own domain data keyed by these ids.
+3. **Apps cache, never fork.** An app caches what it reads from here (short TTL, this server wins) so it keeps working through an outage, but has no mode in which the business, people or entitlements are set up without MTB3A.
+4. **Sending an approved month** goes through MTB3A's accountant office; email XLSX/PDF stays as a delivery option of that send, not as a mode without MTB3A.
+5. **Platforms for the people directory and provisioning:** server-side; the editors are the MTB3A portal (web desktop; web mobile for employee-facing screens).
+
+**Overrides.** Mthool ADR 0001 d4 (works without MTB3A); ADR-515 d1, d2; the "Mthool-only business" caveat in ADR 0001's consequences (it now simply has a profile).
+
+**Consequences.** Every app signup needs the provisioning route and a profile-picking step for people who already have one (the owner's different-email case: link by operator invitation until the reconcile script exists). The people directory (`server/src/platform/people`, `people:read` / `people:write`, events `employee.created|updated|ended`) is the next build here.
+
+**Why:** one business set up once; one owner for money and entitlements. **Reversible:** costly once apps rely on it. **Cost:** every app's signup depends on this server.
