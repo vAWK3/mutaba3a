@@ -2522,7 +2522,9 @@ export class MemoryLedgerStore implements LedgerStore {
       const out = new Map<string, DeliveryCopy[]>();
       for (const id of documentIds) {
         const d = this.issuedDocMap.get(id);
-        if (d && d.organizationId === organizationId) out.set(id, this.deliveryCopiesOf(id));
+        // MUT-1641: a document with no copy has no entry, as in Postgres (one read of the copies table, no read of the documents).
+        const copies = d && d.organizationId === organizationId ? this.deliveryCopiesOf(id) : [];
+        if (copies.length > 0) out.set(id, copies);
       }
       return out;
     },

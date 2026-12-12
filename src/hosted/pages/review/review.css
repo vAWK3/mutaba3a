@@ -68,6 +68,6 @@
 .hp-credit-option + .hp-credit-option { border-top: 1px solid var(--divider); }
 .hp-credit-option--on { background: var(--surface-2); }
 .hp-credit-option-main { display: flex; flex-direction: column; flex: 1; min-width: 0; }
-.hp-credit-option-meta { font-size: var(--text-label); color: var(--muted); font-variant-numeric: tabular-nums; }
+.hp-credit-option-meta { font-family: var(--font-mono); font-size: var(--text-label); color: var(--muted); font-variant-numeric: tabular-nums; }
 .hp-credit-amount { margin: 0; }
 .hp-credit-ask { display: flex; flex-direction: column; gap: var(--space-2); }

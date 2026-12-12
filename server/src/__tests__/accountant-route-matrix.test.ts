@@ -85,6 +85,11 @@ const ALLOWED_GETS = [
   // MUT-1443 (ADR-493): the client's cheques (to clear, bounced); never a write.
   'GET /v1/cheques',
   'GET /v1/cheques/{chequeId}',
+  'GET /v1/cheques/to-confirm',
+  // Supplier credit notes sit beside the bills the accountant reads; never a write.
+  'GET /v1/supplier-credits',
+  'GET /v1/supplier-credits/suggest',
+  'GET /v1/supplier-credits/{creditId}',
   'GET /v1/issuing/settings',
   // MUT-1607 (due suggestion), the document-consent read, MUT-1486 (the VAT period that holds today): reads, never a write.
   'GET /v1/issuing/due-suggestion',
@@ -171,7 +176,7 @@ const call = (op: Operation, query = '') =>
 beforeAll(async () => {
   storage = new MemoryAttachmentStorage();
   // MUT-507: the invoice inbox is mounted (INVOICE_INBOX, on the OCR reader), so its routes are walked too: never an accountant's.
-  h = issuingHarness({ cheques: true, reviewInbox: true, booksCheck: { fx: null }, receiptsLibrary: true, attachments: storage, periodDownloads: true, receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: { enqueue: async () => undefined } }, invoiceInbox: { dispatcher: { enqueue: async () => undefined }, forAll: true }, invoiceCopies: true, taxAuthority: { client: new FakeTaxAuthority(), box: new TokenBox('matrix-secret-with-at-least-32-characters'), stateSecret: 'matrix-state', accountingSoftwareNumber: 987654321 } });
+  h = issuingHarness({ cheques: true, supplierCredits: true, reviewInbox: true, booksCheck: { fx: null }, receiptsLibrary: true, attachments: storage, periodDownloads: true, receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: { enqueue: async () => undefined } }, invoiceInbox: { dispatcher: { enqueue: async () => undefined }, forAll: true }, invoiceCopies: true, taxAuthority: { client: new FakeTaxAuthority(), box: new TokenBox('matrix-secret-with-at-least-32-characters'), stateSecret: 'matrix-state', accountingSoftwareNumber: 987654321 } });
   owner = await person(h, { displayName: 'Basel Sader' });
   profileId = await businessOf(h, owner, 'Sader Studio');
   const other = await businessOf(h, owner, 'Other Studio');
@@ -217,6 +222,11 @@ beforeAll(async () => {
   storage.put(keyOf(library.upload.url), { sizeBytes: file.sizeBytes, contentType: file.mimeType });
   expect((await h.app.request(`/v1/receipts/${library.receipt.id}/complete`, { method: 'POST', headers: owner.on(profileId) })).status).toBe(200);
   ids.receiptId = library.receipt.id;
+  // MUT-1800: the library receipt read as a credit note makes a supplier credit, so its reads have a real one.
+  const creditNote = (await h.store.expenseReceipts.getById(profileId, ids.receiptId!))!;
+  expect((await h.store.expenseReceipts.setSuggested(profileId, creditNote.id, creditNote.version, { readerVersion: 't', documentKind: { value: 'CREDIT_NOTE', source: 'ocr', confidence: 0.95 } } as never)).kind).toBe('updated');
+  ids.creditId = (await seed('/v1/supplier-credits', { receiptId: ids.receiptId, vendor: 'Al-Quds Stationery', currency: 'ILS', amount: '10.00', issueDate: '2026-11-05' })).id as string;
+  QUERIES['GET /v1/supplier-credits/suggest'] = `?creditId=${ids.creditId}`;
   // Attachments are Malafat's to write (an owned profile has no key), so the store makes one.
   const attachment = await h.store.attachments.create({ organizationId: profileId, kind: 'INVOICE', filename: 'invoice.pdf', mimeType: 'application/pdf', sizeBytes: 2048, customerId: customer.id, projectId: null, paymentId: null, invoiceNumber: null, invoiceDate: null, uploadedByKeyId: null, requestId: null }, h.now());
   const attachmentKey = `attachments/${profileId}/${attachment.id}`;

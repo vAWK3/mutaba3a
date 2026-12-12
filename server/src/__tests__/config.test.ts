@@ -873,7 +873,7 @@ describe('server/.env.example: the Switch rollout target for dev (Basel, 2026-11
     return { ...env, ...base };
   }
 
-  it('boots with every target switch on and INVOICING_FOR_ALL and ACCOUNTANT_PLAN off', () => {
+  it('boots with every target switch on and INVOICING_FOR_ALL off', () => {
     const config = loadConfig(shippedEnv());
     expect(config).toMatchObject({
       STARTER_PLAN: true,
@@ -886,8 +886,9 @@ describe('server/.env.example: the Switch rollout target for dev (Basel, 2026-11
       MALAFAT_SIGN_IN: true,
       MALAFAT_DELEGATION: true,
       INVOICING_FOR_ALL: false,
-      ACCOUNTANT_PLAN: false,
     });
+    // MUT-1724: ACCOUNTANT_PLAN is retired; the plan is a real one, so there is no switch to hold off.
+    expect(config).not.toHaveProperty('ACCOUNTANT_PLAN');
   });
 });
 

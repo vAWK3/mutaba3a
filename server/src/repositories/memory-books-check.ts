@@ -150,7 +150,19 @@ export class MemoryBooksCheck implements BooksCheckRepository {
   };
 
   #newestDone(organizationId: string): BooksCheckRunRecord | null {
-    return [...this.#runs.values()].filter((r) => r.organizationId === organizationId && r.status === 'DONE').sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime() || b.id.localeCompare(a.id))[0] ?? null;
+    return this.#newestFirst((r) => r.organizationId === organizationId && r.status === 'DONE')[0] ?? null;
+  }
+
+  /**
+   * Runs newest first. Two runs can share a start instant (a frozen test clock, a re-run in the same millisecond), and the
+   * random id is no order: the later insertion is the newer run (MUT-1824: R12 read the earlier run's report about one time in three).
+   */
+  #newestFirst(keep: (run: BooksCheckRunRecord) => boolean): BooksCheckRunRecord[] {
+    return [...this.#runs.values()]
+      .map((run, inserted) => ({ run, inserted }))
+      .filter(({ run }) => keep(run))
+      .sort((a, b) => b.run.startedAt.getTime() - a.run.startedAt.getTime() || b.inserted - a.inserted)
+      .map(({ run }) => run);
   }
 
   latest: BooksCheckRepository['latest'] = async (organizationId) => {
@@ -161,7 +173,7 @@ export class MemoryBooksCheck implements BooksCheckRepository {
   };
 
   newestRun: BooksCheckRepository['newestRun'] = async (organizationId) => {
-    const run = [...this.#runs.values()].filter((r) => r.organizationId === organizationId).sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime() || b.id.localeCompare(a.id))[0];
+    const run = this.#newestFirst((r) => r.organizationId === organizationId)[0];
     return run ? { ...run } : null;
   };
 

@@ -390,7 +390,8 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       const send = { producedByUserId: w.user.id, requestKey: 'send-1', contactKind: 'EMAIL' as const, recipient: 'dana@example.com', consent: null };
       expect(await store.issuing.recordSend(w.a.id, doc.id, send, at(10))).toEqual({ kind: 'consent_required' });
       expect(await store.issuing.recordSend(w.b.id, doc.id, send, at(10))).toBeNull();
-      expect(await store.issuing.copiesOf(w.a.id, [doc.id])).toEqual(new Map([[doc.id, []]]));
+      // A document with no copy has no entry (MUT-1641: Postgres reads the copies table only).
+      expect(await store.issuing.copiesOf(w.a.id, [doc.id])).toEqual(new Map());
       const inline = await store.issuing.recordSend(w.a.id, doc.id, { ...send, consent: { ...statement, requestKey: 'consent-1' } }, at(11));
       expect(inline).toMatchObject({ kind: 'recorded', copyIndex: 0 });
       // The same key replays: no second copy, no second consent.

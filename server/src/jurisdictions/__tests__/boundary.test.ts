@@ -31,6 +31,7 @@ export const DEFAULT_PACK_USERS: Readonly<Record<string, string>> = {
   'vat-periods/pack.ts': 'a profile with no issuer details carries no country yet, yet an accountant may still choose its VAT period (MUT-782); the country on its issuer details is read first',
   'routes/business-lookup.ts': 'tax-ID check on a lookup: no issuer in the request',
   'routes/customers.ts': 'tax-ID check on a customer: customers carry no country yet',
+  'client-records/customer-link.ts': 'the tax ID of the customer an office bills a client as (MUT-1726): customers carry no country yet, as on routes/customers.ts',
   'routes/issuing.ts': 'the setup read before any issuer exists, and the uniform-file route\'s documented media type',
   'routes/issuing-retention.ts': 'archive file names: a document row carries no jurisdiction until MUT-742',
   'accountants/grants.ts': 'the accountant\'s client-numbering ranges: the accountant carries no country, so the pack defaults apply (MUT-1407)',

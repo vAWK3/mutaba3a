@@ -412,7 +412,7 @@ describe('9. /v1/profile-entries as an owner or member (MUT-575)', () => {
   it('a LOCKED profile answers 402 to its member', async () => {
     const h = accountantHarness({ billingGate: true });
     const owner = await person(h);
-    await h.store.billing.setTrialStart(owner.userId, new Date(T0.getTime() - 40 * DAY));
+    await h.store.billing.setTrialStart(owner.userId, new Date(T0.getTime() - 50 * DAY));
     const res = await h.app.request('/v1/profile-entries', { headers: owner.on(owner.personalId) });
     expect(res.status).toBe(402);
   });

@@ -7503,6 +7503,8 @@ export class PrismaLedgerStore implements LedgerStore {
         await tx.auditEvent.deleteMany({ where: { action: 'user.terms_accepted', actorId: userId } });
         const deleted = decision.deleteProfileIds;
         if (deleted.length > 0) {
+          // MUT-1738: the used step-up token ids of the profiles' integrations have no foreign key, so they go by their integration, before it.
+          await tx.$executeRaw`DELETE FROM "step_up_jtis" WHERE "integrationId" IN (SELECT id FROM "integrations" WHERE "organizationId" = ANY(${deleted}::uuid[]))`;
           for (const table of PURGE_PROFILE_TABLES) await tx.$executeRawUnsafe(`DELETE FROM "${table}" WHERE "organizationId" = ANY($1::uuid[])`, deleted);
           await tx.organization.deleteMany({ where: { id: { in: deleted } } });
           await tx.storagePurge.createMany({ data: deleted.map((organizationId) => ({ organizationId, queuedAt: at })), skipDuplicates: true });

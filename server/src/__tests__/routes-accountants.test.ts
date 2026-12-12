@@ -442,13 +442,13 @@ describe('the lapse gate (MUT-559)', () => {
   }
 
   it('owner READ_ONLY: the accountant reads; a write is refused', async () => {
-    const { h, owner, acc } = await lapsed(20);
+    const { h, owner, acc } = await lapsed(35);
     expect((await h.app.request('/v1/expenses', { headers: acc.on(owner.personalId) })).status).toBe(200);
     expect((await h.app.request('/v1/expenses', json({ amount: '1.00', currency: 'ILS', occurredOn: '2026-11-01' }, { ...acc.on(owner.personalId), ...idem() }))).status).toBe(403);
   });
 
   it('owner LOCKED: the accountant still reads (gated as read-only), and a write is 403', async () => {
-    const { h, owner, acc } = await lapsed(40);
+    const { h, owner, acc } = await lapsed(50);
     // The owner is locked out of their own reads...
     expect((await h.app.request('/v1/expenses', { headers: owner.on(owner.personalId) })).status).toBe(402);
     // ...the accountant keeps read.
