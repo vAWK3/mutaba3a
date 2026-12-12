@@ -3752,6 +3752,11 @@ export interface EmailRepository {
    * globally and for the recipient. Not atomic on its own: the mailer serializes its claims (one instance, TD-017).
    */
   claimDelivery(input: ClaimDeliveryInput): Promise<ClaimDeliveryResult>;
+  /**
+   * MUT-866: which of these idempotency keys already have a SENT or UNCERTAIN row (an UNCERTAIN send may have been
+   * accepted, so a job counts it as sent), in one read. Returns the keys, not their digests.
+   */
+  sentKeys(keys: readonly string[]): Promise<Set<string>>;
   /** `uncertain`: a timeout or dropped connection, which the provider may still have accepted; it keeps counting. */
   finishDelivery(id: string, outcome: { providerId: string; at: Date } | { error: string; uncertain: boolean; at: Date }): Promise<void>;
   /** Deletes send-log rows created before `before`; returns how many. */

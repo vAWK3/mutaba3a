@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { keyDigestOf } from './key-digest.js';
 import { normalizeEmail } from '../auth/users.js';
 import type { Logger } from '../logger.js';
 import type { ClaimDeliveryResult, LedgerStore } from '../repositories/ports.js';
@@ -96,7 +97,7 @@ export function createMailer(options: MailerOptions): Mailer {
 
       const recovery = RECOVERY_TEMPLATES.has(template);
       const total = recovery ? limits.daily : Math.max(0, limits.daily - limits.securityReserve);
-      const keyDigest = sha256(input.idempotencyKey);
+      const keyDigest = keyDigestOf(input.idempotencyKey);
       let claim: ClaimDeliveryResult;
       try {
         if (await store.email.isSuppressed(to)) {
