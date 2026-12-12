@@ -257,3 +257,7 @@ The phone needs no new ARB key. Arabic still goes through `arabic-copy-pass` (on
 - `suggestion_shown`: once per form opening per place. Phone: `count: 1` when the ghost appears (the person sees one candidate). If no ghost appeared and the person opens the picker with nothing typed, `count` = rows shown. Portal: `count` = chips shown (1-3), or list rows if no chips appeared. `mode: ranked|recent`.
 - `suggestion_accepted`: one per tap; `rank` = position in the ranked list (ghost = 1; a picker row keeps its original rank even when the accepted vendor is left out of the list); `field: vendor|category` (`amount` reserved, never sent in v1).
 - `expense_recorded.vendor_source`: `suggestion` = ghost, chip, or a list row picked with nothing typed; `picked` = list row after typing; `typed` = typed text used as is; `none` = no vendor (including a ghost left untapped).
+
+## 10. Moments pass (2026-12-12)
+
+No Claude Design assets: an everyday, minimal-tier moment (MUT-350) with no first run, no visible wait and no store surface. The fill feedback reuses the existing `motion-autofill` moment (MUT-775: `AutofillUnderline` on the phone, `.hp-autofill-scope[data-autofill]` on the portal) instead of the lavender fade in §9; lavender stays the ghost's press fill and the lit chip. Phone: one `HapticFeedback.selectionClick()` on the ghost accept, on the commit frame; nothing on appear or undo. Portal: no haptics; chip fade and press use `--duration-fade`, `--duration-press`, `--press-scale`, `--ease-spring`. Exact specs are in the MUT-1030 and MUT-1031 comments.
