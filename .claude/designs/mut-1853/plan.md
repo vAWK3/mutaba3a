@@ -145,3 +145,15 @@ Portal `qa/features/portal/customers.yaml` and `issuing.yaml`; phone `qa/feature
 - **Q7:** «رقم المشتغل أو رقم الشركة» everywhere, phone included.
 
 MUT-1853 grows to L (one migration: `customers.taxIdCountry`, `profile_tax_identities.ownerRemindedAt`).
+
+## After the pick (2026-12-12)
+
+- A refined in `ux.md` / `wireframes.html` v2 (A only; B and C kept as history). The portal's «إضافة زبون «…»» would
+  open the same inline panel instead of creating from the name: back to Basel as decision `mut-1855-1212195557`
+  (rec yes); MUT-1855 waits on it, the rest moved to Planned.
+- Moments pass: nothing for Claude Design. Icons reuse ErrorIcon (portal `src/components/icons/generated/ErrorIcon.tsx`,
+  phone `lib/presentation/theme/icons/generated/error_icon.dart`). Motion: existing `--ease-spring` /
+  `--duration-toggle`, opacity only under reduced motion. Phone haptics: light impact on «حفظ ومتابعة» and on a sent
+  reminder, selection click on a field error or flagged fields, medium on a version conflict; the firm-only heavy
+  impact on refusal stays. No sound.
+- Status: MUT-1853 Planned (L, opus); MUT-1856, 1857, 1858 Planned (M, sonnet); MUT-1855 Backlog until the decision.
