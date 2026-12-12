@@ -165,7 +165,7 @@ that waits for Home never blocks the passkey card behind it.
 the budget, and period-status `reminderDefaults.caps` reads `MOMENTS_PUSH_PER_*` instead of `REMINDER_CAP_PER_*`.
 `MOMENTS_LEARNING` (default off, acts only with the engine): off = no profile is read or written, multiplier 1. Turn on only after MUT-1234's privacy text is approved.
 
-## Event pushes (MUT-617, ADR-527)
+## Event pushes (MUT-617, ADR-528)
 
 Four server pushes for what the phone can't know offline, each a catalog moment: `push.receipts_ready` (service), `push.accountant_accepted`,
 `push.receipts_asked` and `push.period_ready` (accountant). They go through `server/src/push/event-push.ts`, which skips (and never holds) an

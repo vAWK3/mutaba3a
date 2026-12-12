@@ -6,7 +6,7 @@ import { MemoryLedgerStore } from '../repositories/memory.js';
 import { acceptInvite, accountantHarness, businessOf, inviteAccountant, inviteTokenFor, json, person, read, shared, type AccountantHarness, type Person } from './helpers/accountants.js';
 
 /**
- * MUT-617 (ADR-527): the server events the phone cannot know offline reach the phone. The accountant accepted and the
+ * MUT-617 (ADR-528): the server events the phone cannot know offline reach the phone. The accountant accepted and the
  * accountant asked for receipts reach the owner; the owner's Done reaches the accountant. Same rules as the other pushes:
  * the accountant-notices switch, quiet hours, one push a day; the mails still go. No names or numbers on the lock screen.
  */

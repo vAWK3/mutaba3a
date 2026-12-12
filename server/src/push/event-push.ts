@@ -15,7 +15,7 @@ import type { PushKind } from './ports.js';
 import type { PushService } from './service.js';
 
 /**
- * MUT-617 (ADR-527): the server events the phone cannot know offline, sent as pushes under the same rules as the phone's own
+ * MUT-617 (ADR-528): the server events the phone cannot know offline, sent as pushes under the same rules as the phone's own
  * reminders and the moments budget. One door, `EventPush.send`, in front of `PushService.notifyUser`:
  *
  *   push off, or the moment's operator switch off ──────────────────────────► skipped

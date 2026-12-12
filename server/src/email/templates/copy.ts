@@ -315,6 +315,86 @@ const accountReady: Copy<'account-ready'> = {
   }),
 };
 
+/**
+ * MUT-469: the welcome, from the approved Review Desk deck (Basel, 2026-12-12; Arabic and English final, Hebrew a draft
+ * until a native reader, MUT-689). No trial facts, prices or amounts (ADR-159 §5). `signup`: step 1 is the one button;
+ * `approved`: Sign in is, and the steps are links.
+ */
+const WELCOME_WORDS = {
+  en: {
+    signupSubject: 'Welcome to MTB3A',
+    signupPreheader: 'Your account is ready. Start by adding a client.',
+    signupBody: 'Your account is ready.',
+    approvedSubject: 'Your MTB3A account is ready',
+    approvedPreheader: 'We approved your account.',
+    approvedBody: "We approved your account. It's ready.",
+    headline: 'Welcome to MTB3A',
+    signIn: 'Sign in',
+    steps: { client: 'Add a client', income: 'Record income', owed: "See what's owed" },
+    apps: 'Get the app on your phone',
+    signoff: 'Reply to this email and a person will answer.',
+    signed: 'The MTB3A team',
+  },
+  ar: {
+    signupSubject: 'أهلًا بك في متابعة',
+    signupPreheader: 'حسابك جاهز. ابدأ بإضافة زبون.',
+    signupBody: 'حسابك جاهز.',
+    approvedSubject: 'حسابك في متابعة جاهز',
+    approvedPreheader: 'وافقنا على حسابك.',
+    approvedBody: 'وافقنا على حسابك، وهو جاهز.',
+    headline: 'أهلًا بك في متابعة',
+    signIn: 'تسجيل الدخول',
+    steps: { client: 'أضف زبونًا', income: 'سجّل دخلًا', owed: 'شاهد المستحق لك' },
+    apps: 'حمّل التطبيق على هاتفك',
+    signoff: 'ردّ على هذه الرسالة وسيجيبك شخص من فريقنا.',
+    signed: 'فريق متابعة',
+  },
+  he: {
+    signupSubject: 'ברוכים הבאים ל-MTB3A',
+    signupPreheader: 'החשבון מוכן. אפשר להתחיל בהוספת לקוח.',
+    signupBody: 'החשבון שלכם מוכן.',
+    approvedSubject: 'החשבון שלכם ב-MTB3A מוכן',
+    approvedPreheader: 'אישרנו את החשבון שלכם.',
+    approvedBody: 'אישרנו את החשבון שלכם, והוא מוכן.',
+    headline: 'ברוכים הבאים ל-MTB3A',
+    signIn: 'התחברות',
+    steps: { client: 'הוספת לקוח', income: 'רישום הכנסה', owed: 'צפייה בחוב הפתוח' },
+    apps: 'האפליקציה בטלפון',
+    signoff: 'השיבו להודעה זו, ואדם מהצוות יענה לכם.',
+    signed: 'צוות MTB3A',
+  },
+} satisfies Record<UserLocale, Record<string, unknown>>;
+
+function welcomeBody(locale: UserLocale, vars: TemplateVars['welcome']): CustomerMailBody {
+  const w = WELCOME_WORDS[locale];
+  const approved = vars.variant === 'approved';
+  if (approved && !vars.signInLink) throw new Error('the approved welcome needs a sign-in link');
+  const stores = [
+    ...(vars.stores.ios ? [{ store: 'app-store' as const, href: vars.stores.ios }] : []),
+    ...(vars.stores.android ? [{ store: 'google-play' as const, href: vars.stores.android }] : []),
+  ];
+  return {
+    subject: approved ? w.approvedSubject : w.signupSubject,
+    preheader: approved ? w.approvedPreheader : w.signupPreheader,
+    headline: w.headline,
+    intro: [[approved ? w.approvedBody : w.signupBody]],
+    ...(approved ? { action: { label: w.signIn, href: vars.signInLink! } } : {}),
+    steps: [
+      { chip: 'client', label: w.steps.client, href: vars.steps.client, ...(approved ? {} : { button: true }) },
+      { chip: 'receipt', label: w.steps.income, href: vars.steps.income },
+      { chip: 'insights', label: w.steps.owed, href: vars.steps.owed },
+    ],
+    ...(stores.length > 0 ? { apps: { line: w.apps, stores } } : {}),
+    signoff: { text: w.signoff, signed: w.signed },
+  };
+}
+
+const welcome: Copy<'welcome'> = {
+  en: (vars) => welcomeBody('en', vars),
+  ar: (vars) => welcomeBody('ar', vars),
+  he: (vars) => welcomeBody('he', vars),
+};
+
 const accountDeclined: Copy<'account-declined'> = {
   en: ({ supportAddress }) => ({
     subject: 'About your MTB3A account request',
@@ -2320,6 +2400,7 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'password-changed': passwordChanged,
   'account-under-review': accountUnderReview,
   'account-ready': accountReady,
+  welcome,
   'account-declined': accountDeclined,
   'review-digest': reviewDigest,
   'trial-ending-soon': trialEndingSoon,

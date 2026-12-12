@@ -27,6 +27,8 @@ export const TEMPLATE_IDS = [
   'password-changed',
   'account-under-review',
   'account-ready',
+  // MUT-469: one welcome per account (keyed `welcome:<userId>`), behind WELCOME_MAIL.
+  'welcome',
   'account-declined',
   'review-digest',
   'trial-ending-soon',
@@ -128,6 +130,8 @@ export const RECIPIENT_CAP_EXEMPT: ReadonlySet<MailTemplateId> = new Set<MailTem
   // (a flood of failed sign-ins is the attack itself). At most one per kind per hour per person (security_alerts).
   'security-alert',
   'account-ready',
+  // MUT-469: sent once per account, after the person set a password or was approved.
+  'welcome',
   'account-declined',
   'review-digest',
   // MUT-419 (D11): only the daily run sends these, at most one a day per person, and a stranger asking for signup links
@@ -290,6 +294,11 @@ export interface TemplateVars {
   /** MUT-367. */
   'account-under-review': Record<string, never>;
   'account-ready': { signInLink: string };
+  /**
+   * MUT-469: the welcome. `signup`: step 1 is the button. `approved`: Sign in (`signInLink`) is the button and the three
+   * steps are links. `steps` are the portal's /start/<step>?from=welcome links; a store whose link is null is left out.
+   */
+  welcome: { variant: 'signup' | 'approved'; signInLink?: string; steps: { client: string; income: string; owed: string }; stores: { ios: string | null; android: string | null } };
   'account-declined': { supportAddress: string };
   /** MUT-367: to the operator. */
   'review-digest': { pending: number; command: string; reviewLink: string | null };

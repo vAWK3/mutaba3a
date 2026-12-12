@@ -18,7 +18,7 @@ import type { PushPlatform } from '../repositories/ports.js';
 /**
  * MUT-1732: `accountant_thread_reply` = a client wrote in a conversation, to the accountant (the deck line only, never the
  * text or a name; `data.threadId`, `data.profileId`). The phone already accepts this kind (MUT-1713).
- * MUT-617 (phase 2, ADR-527): server events the phone cannot know offline. `receipts_ready` = the person's receipts were read and
+ * MUT-617 (phase 2, ADR-528): server events the phone cannot know offline. `receipts_ready` = the person's receipts were read and
  * wait for a check; to an owner: `accountant_accepted` (the accountant took the invite), `receipts_asked` (the accountant asked for
  * missing receipts); to an accountant: `period_ready` (a client sent a period ready for review). No names, counts or amounts (lock screen).
  */

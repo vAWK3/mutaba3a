@@ -80,7 +80,7 @@ const COPY: Record<PushKind, Record<UserLocale, (v: Vars) => PushCopy>> = {
   // MUT-1374 (ADR-476): the category and the stage only, never a message's text.
   support_alert: { ar: (v) => supportAlertCopy('ar', v), en: (v) => supportAlertCopy('en', v), he: (v) => supportAlertCopy('he', v) },
   support_reply: { ar: (v) => supportReplyCopy('ar', v), en: (v) => supportReplyCopy('en', v), he: (v) => supportReplyCopy('he', v) },
-  // MUT-617 (ADR-527): what happened and nothing else; never a name, a count or an amount.
+  // MUT-617 (ADR-528): what happened and nothing else; never a name, a count or an amount.
   receipts_ready: {
     ar: () => ({ title: AR_TITLE, body: 'إيصالاتك جاهزة للمراجعة' }),
     en: () => ({ title: EN_TITLE, body: 'Your receipts are read and ready to check' }),
