@@ -6,7 +6,7 @@ import { USAGE_PENDING_KEY, USAGE_RECORD_KEY, resetPortalUsageForTests } from '.
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 
 /**
- * MUT-155 through the real shell: the usage ask, the You › App toggle, and sign-out keeping an accepted choice. Since
+ * MUT-155 through the real shell: the usage ask, the You › App toggle, and sign-out keeping an accepted choice (its ID goes, MUT-778). Since
  * MUT-1115 (ADR-386) the ask is the consent engine's drawer, decided by `/v1/me` `consents` (the server keeps one answer
  * per person), and every answer is PUT to /v1/me/consents/usage_analytics. PostHog itself is a spy.
  */
@@ -246,7 +246,7 @@ describe('You › App toggle (MUT-155, MUT-425)', () => {
 });
 
 describe('Sign-out (MUT-155, README rule 6)', () => {
-  it('keeps an accepted choice and its ID, sending nothing', async () => {
+  it('keeps an accepted choice and drops its ID, sending nothing (MUT-778)', async () => {
     localStorage.setItem(USAGE_RECORD_KEY, JSON.stringify({ owner: USER_ID, choice: 'on' }));
     localStorage.setItem('ph_phc_test_posthog', '{"distinct_id":"x"}');
     const { user } = renderPortal(`/p/${ORG_A}`);
@@ -255,8 +255,8 @@ describe('Sign-out (MUT-155, README rule 6)', () => {
     await user.click(screen.getByRole('button', { name: /^Sign out/ }));
     await screen.findByRole('button', { name: /^Sign in/ });
     expect(JSON.parse(localStorage.getItem(USAGE_RECORD_KEY)!)).toEqual({ owner: USER_ID, choice: 'on' });
-    expect(localStorage.getItem('ph_phc_test_posthog')).not.toBeNull();
+    expect(localStorage.getItem('ph_phc_test_posthog')).toBeNull();
     expect(captured().filter((event) => event !== 'settings_opened')).toEqual(['portal_opened']);
-    expect(sdk.reset).not.toHaveBeenCalled();
+    expect(sdk.reset).toHaveBeenCalledWith(true);
   });
 });

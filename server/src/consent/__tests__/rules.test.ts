@@ -11,6 +11,7 @@ import { shouldAsk, type ConsentRuleAnswer, type ConsentRuleEntry } from '../rul
  */
 interface CaseTable {
   version: number;
+  now: string;
   entries: Record<string, ConsentRuleEntry>;
   cases: Array<{ name: string; entry: string; answer: ConsentRuleAnswer | null; ask: boolean }>;
 }
@@ -21,12 +22,12 @@ describe('shouldAsk (the shared case table)', () => {
   it.each(table.cases.map((c) => [c.name, c] as const))('%s', (_name, c) => {
     const entry = table.entries[c.entry];
     expect(entry, c.entry).toBeDefined();
-    expect(shouldAsk(entry!, c.answer)).toBe(c.ask);
+    expect(shouldAsk(entry!, c.answer, new Date(table.now))).toBe(c.ask);
   });
 
   it('covers every rule the plan names', () => {
     const names = table.cases.map((c) => c.name);
-    for (const rule of ['no answer: ask', 'yes at v1 from the prompt: never again', 'no at v1 from the prompt: asked once at v2', 'no at v1 from Settings: final', 'legacy no at v1: asked once at v2', 'no at v2 from the prompt: final', 'yes at v2: never again', 'Settings off at v2: final']) {
+    for (const rule of ['no answer: ask', 'yes at v1 from the prompt: never again', 'no at v1 from the prompt: asked once at v2', 'no at v1 from Settings: final', 'legacy no at v1: asked once at v2', 'no at v2 from the prompt: final', 'yes at v2: never again', 'Settings off at v2: final', 'no at v2 from the prompt 89 days ago: not yet', 'no at v2 from the prompt 90 days ago: asked again', 'Settings off at v2 a year ago: final']) {
       expect(names).toContain(rule);
     }
   });

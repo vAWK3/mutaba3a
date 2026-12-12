@@ -94,11 +94,19 @@ export function catalogProblems(raw: unknown): string[] {
     for (const key of ['illustration', 'motif'] as const) if (entry[key] !== undefined && (typeof entry[key] !== 'string' || !ASSET_KEY.test(entry[key] as string))) problems.push(`${at}: ${key} must be an asset key`);
     problems.push(...stringProblems(at, entry.strings, stringIds));
     const reask = entry.reask;
-    if (!isRecord(reask) || reask.accepted !== 'never' || (reask.declinedOlderVersion !== 'once' && reask.declinedOlderVersion !== 'never') || Object.keys(reask).length !== 2) {
-      problems.push(`${at}: reask must be { accepted: never, declinedOlderVersion: once | never }`);
+    if (!reaskOk(reask)) {
+      problems.push(`${at}: reask must be { accepted: never, declinedOlderVersion: once | never, declinedPromptAfterDays?: whole days ≥ 1 }`);
     }
   }
   return problems;
+}
+
+/** MUT-778: `declinedPromptAfterDays` is optional; when present, a whole number of days from 1. */
+function reaskOk(reask: unknown): boolean {
+  if (!isRecord(reask) || reask.accepted !== 'never' || (reask.declinedOlderVersion !== 'once' && reask.declinedOlderVersion !== 'never')) return false;
+  const days = reask.declinedPromptAfterDays;
+  if (days !== undefined && !(typeof days === 'number' && Number.isInteger(days) && days >= 1)) return false;
+  return Object.keys(reask).every((key) => ['accepted', 'declinedOlderVersion', 'declinedPromptAfterDays'].includes(key));
 }
 
 function stringProblems(at: string, strings: unknown, seen: Set<string>): string[] {
