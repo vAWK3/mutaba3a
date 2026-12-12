@@ -552,7 +552,7 @@ test('A receipt from a known vendor opens with its last category filled in, unde
     await page.getByRole('link', { name: 'Open egged.jpg' }).click();
     await expect(page.getByLabel('Category')).toHaveValue(travel.id);
     await expect(page.getByText('Last used for this vendor')).toBeVisible();
-    await expect(page.locator('.hp-autofill-scope')).toHaveAttribute('data-autofill', 'category');
+    await expect(page.locator('.hp-autofill-scope[data-autofill="category"]')).toHaveCount(1);
   });
 
   await step('Approve and file it', async () => {

@@ -114,7 +114,7 @@ test('An accountant on a client\'s Needs receipt picks the VAT period and the li
     await expect(period.locator('option', { hasText: 'VAT period' })).toHaveCount(1);
     await period.selectOption({ label: 'VAT period' });
     await expect(page.getByRole('textbox', { name: /^From\b/ })).toHaveValue('01/11/2026');
-    await expect(page.getByRole('textbox', { name: /^To\b/ })).toHaveValue('2026-12-31');
+    await expect(page.getByRole('textbox', { name: /^To\b/ })).toHaveValue('31/12/2026');
   });
 });
 

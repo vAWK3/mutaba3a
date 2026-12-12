@@ -38,6 +38,9 @@ export const uid = (kind: number, n: number) => `${kind.toString(16)}${String(n)
 export const todayInJerusalem = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 
+/** The date a date field shows and edits (MUT-1807): dd/MM/yyyy in every language; its value on the wire stays YYYY-MM-DD. */
+export const dmy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+
 /** A calendar date `days` after `iso` (negative goes back). */
 export const daysAfter = (iso: string, days: number) => {
   const d = new Date(`${iso}T00:00:00Z`);

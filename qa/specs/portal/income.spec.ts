@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { FIRM, OFFICE_A, customer, malafatFirm, office } from '../../support/portal';
-import { FakeApi, allocation, apiError, ceilingOf, customerSummary, daysAfter, payment, project, receivable, todayInJerusalem } from '../../support/portalApi';
+import { FakeApi, allocation, apiError, ceilingOf, customerSummary, daysAfter, payment, project, receivable, todayInJerusalem, dmy } from '../../support/portalApi';
 
 /**
  * Income on an owned hosted profile (MUT-133): Add income (Received or Owed)
@@ -66,7 +66,7 @@ test('Add income, Received: amount, client and method go to the server, and the 
     await pickClient(page, 'Client (optional)', 'Client 1');
     await drawer.getByRole('button', { name: /More details/ }).click();
     await drawer.getByRole('radio', { name: 'Bank transfer' }).click();
-    await expect(drawer.getByRole('textbox', { name: /^Date\b/ })).toHaveValue(todayInJerusalem());
+    await expect(drawer.getByRole('textbox', { name: /^Date\b/ })).toHaveValue(dmy(todayInJerusalem()));
   });
 
   await step('Save income', async () => {
@@ -328,7 +328,7 @@ test('Record payment on an open Owed entry: the drawer says what the amount leav
     await expect(drawer).toContainText('Client 1 · — · due Oct 30, 2026');
     await expect(amount).toHaveValue('500.00');
     await expect(drawer.getByRole('status')).toHaveText('Received in full');
-    await expect(drawer.getByLabel('Received on')).toHaveValue(todayInJerusalem());
+    await expect(drawer.getByLabel('Received on')).toHaveValue(dmy(todayInJerusalem()));
   });
 
   await step('Type 700: more than is left, so it cannot be recorded', async () => {
@@ -528,7 +528,7 @@ test('A settled entry lists its payment; changing that payment’s date shows on
   await step('Open its payment line and pick an earlier day', async () => {
     await entry.getByRole('button', { name: /500\.00/ }).click();
     await expect(paymentDrawer).toBeVisible();
-    await expect(paymentDrawer.getByLabel('Received on')).toHaveValue(today);
+    await expect(paymentDrawer.getByLabel('Received on')).toHaveValue(dmy(today));
     await paymentDrawer.getByLabel('Received on').fill('2026-10-01');
     await paymentDrawer.getByRole('button', { name: 'Save' }).click();
     await expect(paymentDrawer).toHaveCount(0);
@@ -1051,7 +1051,7 @@ test('Record payment on a client’s page pays three open entries oldest first; 
     for (const box of await drawer.getByTestId('settle-client-row').getByRole('checkbox').all()) await expect(box).toBeChecked();
     await expect(amount).toHaveValue('8000.00');
     await expect(drawer.getByRole('status')).toHaveText('Covers 3 entries');
-    await expect(drawer.getByLabel('Received on')).toHaveValue(todayInJerusalem());
+    await expect(drawer.getByLabel('Received on')).toHaveValue(dmy(todayInJerusalem()));
     await expect(drawer.getByRole('radio', { name: 'Bank transfer' })).toHaveAttribute('aria-checked', 'true');
   });
 

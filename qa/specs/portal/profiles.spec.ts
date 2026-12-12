@@ -1,6 +1,6 @@
 import { test, expect } from '../../support/qa';
 import { FIRM, OFFICE_A, OFFICE_B, QA_TERMS_VERSION, QA_USER_ID, customer, malafatFirm, office, type StubOwner, type StubProfile } from '../../support/portal';
-import { FakeApi, apiError, category, receivable, todayInJerusalem, uid } from '../../support/portalApi';
+import { FakeApi, apiError, category, receivable, todayInJerusalem, uid, dmy } from '../../support/portalApi';
 import { youRow, openProfileSheet } from '../../support/you';
 
 /**
@@ -389,7 +389,7 @@ test('A co-owner adds a client, records a payment and an expense, and renames th
   await step('Record a payment on Client 1’s open entry', async () => {
     await page.getByRole('table', { name: 'Owed' }).getByRole('button', { name: /^Record payment for Client 1/ }).click();
     const drawer = page.getByRole('dialog', { name: /Record payment/ });
-    await expect(drawer.getByLabel('Received on')).toHaveValue(todayInJerusalem());
+    await expect(drawer.getByLabel('Received on')).toHaveValue(dmy(todayInJerusalem()));
     await drawer.getByRole('button', { name: 'Record payment' }).click();
     await expect(drawer).toHaveCount(0);
     expect(asShared('POST', /\/settle$/)).toBe(OFFICE_A);
