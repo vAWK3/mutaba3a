@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 ## 2026-12-12 — Supplier credits set against bills and expenses (MUT-1800, epic MUT-1402)
 - Why: a supplier's credit note lowers what is owed, but nothing linked it to the bill it corrects. API 1.401.0-mut1800, ADR-529. Dark behind `SUPPLIER_CREDITS` (off).
 - Migration `20261212130000_mut1800_supplier_credits`: `supplier_credits`, `supplier_credit_applications` (exactly one target, append-only), `bills.creditedMinor` (default 0), `expense_receipts.supplierCreditId` (unique). Bills CHECKs now use paid + credited; the receipt filing CHECK accepts a credit's document.
@@ -7,6 +8,13 @@
 - Covers MUT-1799's deferred **Keep**: a To-review credit note is filed by making a credit with no application.
 - Deviations from the plan: scopes are `bills:read|write` (the bills routes' own), not `expenses:write`; not registered in local mode and not in the records file (bills are in neither); no `GET /v1/vendors/{id}` exists, so `creditLeft` is on the bill detail only; refusal `VENDOR_MISMATCH` added; suggestion `matchedBy` adds `filed`.
 - Tests: `supplier-credits/__tests__/{state,suggest,vat-effect}.test.ts`, `store-contract-supplier-credits.ts` (memory + Prisma, test:db), `routes-supplier-credits.test.ts`.
+=======
+## 2026-12-12 — The receipts-address mail gets its own subject (MUT-1821, epic MUT-466)
+- Why: a card-trial sign-up got two mails titled "Welcome to MTB3A" (the welcome and `paid-trial-welcome`). Basel's call, 2026-12-12.
+- `email/templates/copy.ts` `paid-trial-welcome`: subject and headline «Your receipts address» / «عنوان إيصالاتك» / «כתובת הקבלות שלכם» (he draft until MUT-689). Template id, body line and send time unchanged. Copy on the desk: `epic-ops/state/review/mut-1821-receipts-mail-subject.md`.
+- Tests: `templates.test.ts` subjects, `receipts-address-mail.test.ts` (own subject, never "welcome"). QA `portal-selfservice.mail.welcome` asserts the welcome's subject is not the receipts mail's (written, not run).
+
+>>>>>>> fix/mut-1821-paid-trial-welcome-subject
 ## 2026-12-12 — Mail uses the English store badges in every language (MUT-1805 follow-up)
 - Why: Basel, 2026-12-12: "for store badges it's ok just use the english ones".
 - `email/templates/look.ts` `STORE_BADGES` is one English badge per store (alt "Download on the App Store" / "Get it on Google Play"); `layout.ts` `appsBlock` no longer takes a locale. The ar and he badge PNGs in `src/hosted/public/mail/v2` are removed (v2 art is not hash-pinned; only v1 is).
