@@ -9945,6 +9945,23 @@ The book reuses the income drawers through a synthetic `HostedProfile` (`clientB
 - **Bad params answer 422 `VALIDATION_FAILED`**, the API's existing validation shape (the ticket said 400).
 - **`expense_recorded.payee_source`**, not `vendor_source`: the events contract bans the token `vendor` in property names; values unchanged (`suggestion | picked | typed | none`).
 
+## ADR-527: One welcome mail per account replaces "your password is set" and "your account is ready"; the apps' store links live in config/store-links.json; the sender is «متابعة» in Arabic (epic MUT-466: MUT-469, MUT-1805, MUT-893), 2026-12-12
+
+**Context.** A new account got "Your password is set" (operator-created, or an approved review's later password) or "Your account is ready" (an approved review), and a self-service sign-up got nothing. Basel (intake call): one mail, not two, a person answers replies. The copy deck was approved on the Review Desk 2026-12-12 (Arabic and English final, Hebrew a draft until MUT-689).
+
+**Decision.**
+1. **Template `welcome`**, once per account: send-log key `welcome:<userId>` from both entry points (a verified sign-up's first password, an approval or release). SENT, UNCERTAIN and a finally rejected key (ADR-527 rule 5, MUT-865) are never claimed again (`email.sentKeys`). Two variants: `signup` (step 1, add a client, is the one button) and `approved` (Sign in is the button, the three steps are links). Steps link to `<PORTAL_ORIGIN>/start/<client|income|owed>?from=welcome` (MUT-1806). No trial facts, prices or amounts (ADR-159 §5 stays tested over `welcome`).
+2. **Behind `WELCOME_MAIL`** (Terraform `welcome_mail_enabled`, default false). Off, the callers send exactly what they sent before. The operator's "send again" stays `account-ready`: a reminder, not a second welcome. Every later password change still sends `password-changed{first:false}`.
+3. **Reply-To** is the support desk's address while the desk is on (a reply opens a thread a person answers), else `MAIL_REPLY_TO`.
+4. **Store links** moved from `src/content/download-config.ts` into `config/store-links.json` (the pattern of `config/hosts.json`). The web reads the file; the API container has no `config/`, so Terraform reads it and hands the available listings to the API as `STORE_LINK_IOS` and `STORE_LINK_ANDROID`. A store without a link hides its badge; none hides the apps row. The badges are the stores' official artwork (MUT-1805: Apple serves no Arabic badge, the Arabic file is its English one).
+5. **A rejected send is final** (MUT-865): a 4xx other than 401, 403 and 429 is stored `rejected:` and its key is never claimed again; our own account or domain being refused (401, 403) is stored `refused:` and stays retryable.
+6. **Sender name** (MUT-893): the From display name is the product's in the mail's language («متابعة» in Arabic, "MTB3A" in English and Hebrew), an RFC 2047 encoded word when not ASCII. `MAIL_SENDER_NAME_AR` overrides it (`MTB3A` restores the Latin name if a client shows the Arabic one badly).
+7. **Event** `welcome_mail_sent {variant, locale}` (contract 2.119.0, server; a log line like the API's other events, PostHog behind the gate later).
+
+**Consequences.** One welcome per account in the person's language (Arabic when none). The first password of an operator-created account no longer says "password is set" while the flag is on. The `paid-trial-welcome` of a card-trial sign-up is a second "Welcome" mail; Basel decides on the desk whether it is renamed or folded in (not changed here).
+
+**Alternatives considered.** A welcome series (rejected: one mail, calm). Importing `config/store-links.json` into the server (the image has no `config/`). Reply-To `no-reply` (rejected: the sign-off invites a reply).
+
 ## ADR-526: A cheque photo is read by the receipts' OCR sidecar (CMC-7 line first) with the AI reader as fallback; the read saves only the photo and is metered as a scan (MUT-1478), 2026-12-12
 
 - **Reader:** no new service. `receipts/ocr-client.ts` and the sidecar contract v1; `cheques/read/cmc7.ts` parses the Bank of Israel CMC-7 line (number, bank, branch, account) before any text line; amount, date and names come from the text lines.
@@ -9953,3 +9970,58 @@ The book reuses the income drawers through a synthetic `HostedProfile` (`clientB
 - **Nothing but the photo is saved** (an attachment, returned as `imageFileId` for `cheque.imageFileId`). Never logs a field, an account number or OCR text. Signed out: 404.
 - **Open:** accuracy targets (95% number, bank, branch, account; 90% amount and date) are checked with `scripts/cheque-bench.ts` once the accountant's real samples arrive; thresholds are then fixed here.
 
+
+## ADR-528: A card trial's mails name the plan, price, charge day and card's last 4 digits; four of them, once per subscription and stage (MUT-1356, epic MUT-466), 2026-12-12
+
+**Status**: Accepted (Basel, 2026-12-12, MUT-1356 comments: card details yes for these mails only; the 7-day Visa reminder yes; the copy deck approved, ar and en final, he a draft until MUT-689).
+**Context**: Terms 2026-12-07 (MUT-732, ADR-468 d5) promise that a card trial turning into a paid plan sends three emails: 3 days before the trial ends, on the day it ends before the charge, and after the charge. Visa's rules for free trials with a stored card also ask for a reminder about 7 days before. ADR-159 §5 keeps amounts, currencies, dates and card details out of every mail unless an ADR lists the exception.
+
+**Decision**:
+1. **Four mails, `card-trial-7-days`, `card-trial-3-days`, `card-trial-last-day`, `card-trial-charged`** (`server/src/billing/card-trial-mail.ts`, copy in `email/templates/card-trial-copy.ts`), in the person's language (Arabic by default).
+2. **Days are Asia/Jerusalem days.** The charge day is `trial_end`'s day; the trial's last day (`endDate`) is the day before, so "cancel by the end of {endDate}" and "cancel today" are always before the charge, whatever the hour Stripe charges. The reminders are due 7 and 3 days before the last day (each also the day after, so a missed daily run catches up once) and on the last day while the trial still runs. Never on the charge day.
+3. **Who:** the mirror's `trialing`, not-cancelling subscriptions of a linked active payer (`billing.cardTrialCandidates`); Stripe's subscription then decides: still trialing, not cancelling (`cancel_at_period_end` or a `cancel_at` at the period end), a card on file (the subscription's payment method, else the customer's invoice default). The reminders run first inside the daily trial-mail job (`/jobs/v1/billing/trial-mail`) with a 40 s share of its 200 s budget.
+4. **After the charge:** `invoice.paid`, after the subscription is mirrored and the invoice recorded, for a `subscription_cycle` invoice that charged more than 0 and whose period starts at the subscription's `trial_end` (the first after the trial). A later renewal, a plan change, a cancelled trial and a failed payment never qualify. Best effort: a failure is logged, never the webhook's.
+5. **Once:** keys `card-trial:<subscriptionId>:<stage>` in the mailer's send log; a key already sent, uncertain or finally rejected (MUT-865) is not read again, so job re-runs and webhook replays send nothing more and a rejected send is never retried daily. Outside the per-recipient cap (`RECIPIENT_CAP_EXEMPT`).
+6. **What they say (the exception):** the plan and its interval, the plan's price before VAT with its currency ("plus VAT where it applies"), the trial's last day and the charge day with their weekdays, the card's last 4 digits, one Manage billing button; after the charge, the amount actually charged (VAT included), the day, the card, the next payment's day and Stripe's hosted invoice link when there is one. Nothing else.
+7. **Analytics:** server event `card_trial_mail_sent {stage: seven_days|three_days|last_day|charged, locale}` (contract 2.121.0), PostHog only from a production API (ADR-236), a log line elsewhere.
+8. **Gate:** card trials are offered only once `SOLO_TRIAL_OFFER_SINCE` is set (MUT-731) and the portal's `SOLO_TRIAL_CHECKOUT` is on; nothing new gates these mails, which go to any card trial Stripe holds.
+
+**Override log**:
+
+| Overridden | What it said | Replaced by | Why | Date |
+|---|---|---|---|---|
+| ADR-159 §5 ("money records never enter an email"; no amount, currency or date in mail) | No mail names an amount, a currency, a date or a card | The four `card-trial-*` mails only name the plan, price before VAT, the trial's last day and charge day, the card's last 4 digits, the amount charged and the next payment's day (decision 6); `templates.test.ts` allow-lists exactly these | The terms and Visa's trial rules require the person be told what is charged, when, and to which card; Basel, 2026-12-12 | 2026-12-12 |
+| Basel's 2026-11-02 "no card digits" call on the card-failed mails (MUT-533) | Mails never show the card's digits | Kept for `card-failed*`; the `card-trial-*` mails show the last 4 digits | Basel, 2026-12-12 (deck note, decision 1) | 2026-12-12 |
+
+**Consequences**:
+- Stripe's own trial-ending reminder email must stay off in the Stripe dashboard (Settings › Billing › Subscriptions and emails), or the person gets two (operator step in `docs/operations/before-release.md`).
+- A trial without a card (`missing_payment_method: cancel`) gets no reminder: it ends without a charge.
+- `TrialMailSummary` gains `cardTrial` and the operator run `cardTrialRows` (API 1.400.0-mut1356).
+
+**Alternatives considered**:
+- Stripe's `customer.subscription.trial_will_end` webhook for the 3-day mail. Rejected: it fires once, 3 days before `trial_end` by the clock (not by the Jerusalem day), and gives no 7-day or last-day signal; the daily job covers all three alike.
+- Sending the last-day mail on the charge day before the charge. Rejected: "cancel today and nothing is charged" would be false after the charge hour.
+- Strict single-day windows. Rejected: one missed run would lose a mail the terms promise; one catch-up day keeps the headline's count off by at most one, with the exact day in the subject.
+
+## ADR-529: Supplier credits are their own record; a bill's outstanding = gross − paid − credited (MUT-1800, epic MUT-1402), 2026-12-12
+
+**Status:** Accepted (MUT-1800, 2026-12-12). Extends ADR-360 (bills) the way ReceivableCredit extends receivables; overrides nothing. Plan: `.claude/designs/mut-1402/credit-notes/plan.md` (T5–T9).
+
+**Decision.**
+1. **Own record.** A supplier's credit note made a credit is a `SupplierCredit` (positive minor units in its own currency, ADR-004; OPEN until all of it is applied, then APPLIED), never a negative bill or expense. Applications are `SupplierCreditApplication` rows against exactly one bill or one expense (CHECK), dated `appliedOn` = the credit's issue date. Append-only: undo sets `reversedAt`; nothing is deleted (MUT-566).
+2. **Denormalised sums under the lock.** `Bill.creditedMinor` and `SupplierCredit.appliedMinor` are the sums of live applications, written in the same transaction under the profile row lock (as `paidMinor`, ADR-360). `bills/state.ts` is the only reader of a bill's outstanding: gross − paid − credited; SETTLED exactly when paid + credited = gross (the bills CHECKs now say so). Payment allocation, aging, overdue, payables and the phone's `outstanding` all read it. A credited bill keeps its money fields and is not deleted (409 BILL_HAS_CREDITS) until the credit is undone.
+3. **Caps.** An application is at most min(credit left, target left), same currency (no conversion in v1), same supplier (a bill's vendorId; an expense's vendorId, or its typed name case-folded). An expense's left is its amount less live credits on it; only counted (APPROVED) expenses take one. Refusals: AMOUNT_OVER_LEFT (with the most that fits), CURRENCY_MISMATCH, ALREADY_APPLIED, TARGET_NOT_LIVE, VENDOR_MISMATCH, PERIOD_CLOSED.
+4. **Month close.** Applying to (or undoing on) an expense is refused when the credit's date is in a closed month: it lowers that month's spend (MUT-1810). A bill's never changes spend, so it is allowed in any month.
+5. **The credit note's receipt.** The link is on the receipt (`expense_receipts.supplierCreditId`, unique, RESTRICT), like `billId`. A To-review credit note is FILED by its credit with only that link set (the filing CHECK widened: FILED when on an expense or a bill, or when it is a credit's document). One already filed on an expense keeps that link too; it becomes the first suggestion. A receipt makes at most one credit. This is To review's "Keep" for a credit note (deferred from MUT-1799).
+6. **Suggestions, never auto.** `supplier-credits/suggest.ts`: the expense it is filed on; then the bill or expense whose number (digits) is the one the note names; then the vendor's open bills, then its expenses, dated in the 180 days up to the credit with left ≥ the credit, nearest amount first; at most five.
+7. **VAT seam.** `supplier-credits/vat-effect.ts` returns NONE; the VAT summary calls it and adds nothing until MUT-1811 (D2, pending the accountant). Net and VAT as read are stored on the credit.
+8. **Switch.** `SUPPLIER_CREDITS` (env, off by default): `/v1/supplier-credits*` answer 404 before authentication, detail fields `credits`/`creditLeft` are absent, `/v1/me` names `supplier_credits` when on. Session only, business profiles only, the bills domain and roles (store guard `bills`; an expense's credits read under `expenses`). Hosted only, like bills: not in signed-out local mode and not in the records file.
+
+## ADR-530: A cheque that arrives by email is filed by direction as a `ChequeIntake`, never as an expense receipt; nothing is recorded before the person confirms (MUT-1483), 2026-12-12
+
+- **Where it hooks:** the receipts' reader, after the OCR read of an EMAIL receipt, while CHEQUES is on (`isCheque(lines)`, ADR-526). The receipt row is soft-deleted (it leaves To review) and the document is kept as an attachment for the cheque's `imageFileId`. An upload never takes this path: a person sends a cheque through the cheque photo.
+- **Direction** is MUT-1478's `classifyDirection` (C10): a match with the profile's own payment account or name is ISSUED (the Out side, MUT-1424), none is RECEIVED, between is UNSORTED. Thresholds are config (`CHEQUE_DIRECTION_ISSUED`, `CHEQUE_DIRECTION_RECEIVED`).
+- **Storage:** its own table `cheque_intakes`, not columns on the receipt: the receipts' lists and counts stay as they are. One row per document (`receiptId` unique).
+- **Confirm** writes through MUT-1443's `payments.createMany` with the intake's own request key, so one payment and one cheque exist however often it is asked; UNSORTED needs In or Out (Basel's interim, 2026-12-08), Out files it for the Out side. Dismiss records nothing.
+- **No AI fallback** on an emailed cheque in this ticket (no scan meter to charge, and the confirm lets the person type the rest).
+- **Analytics:** `cheque_recorded.source = email` from the clients on confirm; `cheque_filed` is a server event (a log line off production).

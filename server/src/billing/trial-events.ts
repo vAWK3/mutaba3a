@@ -52,3 +52,40 @@ export function posthogTrialEvents(options: PostHogTrialOptions): TrialEvents {
     },
   };
 }
+
+/**
+ * MUT-1356 (ADR-528): `card_trial_mail_sent`, one per card-trial mail the mailer sent (the three reminders and the mail
+ * after the first charge). The stage and the mail's language only: no address, id or amount. Logged by default; the
+ * PostHog sink plugs in behind the server telemetry gate (index.ts), like `trial_started`.
+ */
+export interface CardTrialMailSentEvent {
+  /** `seven_days`, `three_days`, `last_day` or `charged` (card-trial-mail.ts CARD_TRIAL_EVENT_STAGE). */
+  stage: string;
+  locale: string;
+}
+
+export interface CardTrialMailEvents {
+  cardTrialMailSent(event: CardTrialMailSentEvent): void;
+}
+
+export function loggedCardTrialMailEvents(logger: Logger): CardTrialMailEvents {
+  return { cardTrialMailSent: (event) => logger.info({ event: 'card_trial_mail_sent', ...event }, 'card_trial_mail_sent') };
+}
+
+/** Sends `card_trial_mail_sent` to PostHog with no person profile. Fire and forget, like `trial_started`. */
+export function posthogCardTrialMailEvents(options: PostHogTrialOptions): CardTrialMailEvents {
+  const doFetch = options.fetchImpl ?? fetch;
+  return {
+    cardTrialMailSent(event: CardTrialMailSentEvent): void {
+      const body = JSON.stringify({
+        api_key: options.key,
+        event: 'card_trial_mail_sent',
+        distinct_id: 'mtb3a-api',
+        properties: { stage: event.stage, locale: event.locale, environment: options.environment, $process_person_profile: false },
+      });
+      void doFetch(POSTHOG_CAPTURE_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body })
+        .then((res) => { if (!res.ok) options.warn(`card_trial_mail_sent: PostHog answered ${res.status}`); })
+        .catch(() => options.warn('card_trial_mail_sent: PostHog could not be reached'));
+    },
+  };
+}

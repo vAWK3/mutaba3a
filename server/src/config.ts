@@ -431,6 +431,14 @@ const envSchema = z.object({
    * features. Off (the default), those routes answer 404; the operator console's desk stays on so staff can test.
    */
   SUPPORT_DESK_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-469 (ADR-527): the welcome mail, one per account, in place of "your password is set" and "your account is
+   * ready". Off (the default), those mails go as before.
+   */
+  WELCOME_MAIL: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-469: the App Store and Google Play listings the welcome's badges link to (Terraform reads config/store-links.json). Absent = that badge is left out. */
+  STORE_LINK_IOS: z.string().url().startsWith('https://').max(300).optional(),
+  STORE_LINK_ANDROID: z.string().url().startsWith('https://').max(300).optional(),
   /** MUT-1589 (epic MUT-1584): `document_actions` in /v1/me features, so the portal and the phone show the issued document's new page (status line, bottom bar). Off: today's page. */
   DOCUMENT_ACTIONS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-1435 (epic MUT-1400): `document_send` in /v1/me features, and POST /v1/issued-documents/{id}/send answers instead of 404. Off: no send. */
@@ -482,6 +490,19 @@ const envSchema = z.object({
    * routes answer 404 before authentication and the `cheque` field is refused (422 FEATURE_OFF).
    */
   CHEQUES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1483 (AC 2): the direction thresholds of a cheque that arrives by email (cheques/read/direction.ts). A match score
+   * at or above ISSUED is the profile's own cheque (Out); under RECEIVED it is somebody else's (In); between, unsorted.
+   * Data, not code: the bench run on the accountant's samples sets the defaults (ADR-526).
+   */
+  CHEQUE_DIRECTION_ISSUED: z.coerce.number().min(0).max(1).default(0.8),
+  CHEQUE_DIRECTION_RECEIVED: z.coerce.number().min(0).max(1).default(0.4),
+  /**
+   * MUT-1800 (epic MUT-1402, ADR-529): supplier credits (`/v1/supplier-credits*`, `credits`/`creditLeft` on a bill's and
+   * an expense's detail, `supplier_credits` in /v1/me features). Off (the default): the routes answer 404 before
+   * authentication and the detail fields are absent. A bill's `credited` and net `outstanding` read the same either way.
+   */
+  SUPPLIER_CREDITS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-1244 (ADR-471): AI drafts of support replies for staff (POST /v1/operator/support/threads/{id}/draft). Off (the
    * default) = 404. On, it calls Claude through the receipt reader's provider settings (RECEIPT_AI_PROVIDER with

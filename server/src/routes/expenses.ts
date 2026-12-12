@@ -1,4 +1,5 @@
 import { officeWriterField, officeWritersOf } from '../office-writes/writers.js';
+
 import { auditCheque, chequeFromBody, chequeOf, serializeCheque, type ChequeBody } from '../cheques/service.js';
 import { requestUsage } from '../usage/request.js';
 import { removeThumbnail } from '../receipts/thumbnails/keys.js';
@@ -57,7 +58,7 @@ import {
   StreakResponseSchema,
   UpdateExpenseRequestSchema,
 } from '../schemas.js';
-import { expenseContextOf, serializeExpense, serializeExpenseReceipt } from '../serializers.js';
+import { expenseContextOf, serializeExpense, serializeExpenseReceipt, serializeSupplierCreditLine } from '../serializers.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, ledgerPageStart, notFoundResponse, requestLanguage, validationResponse, versionMismatch } from './shared.js';
 import { PERSON, PERSON_OR_MALAFAT, PERSON_OR_MALAFAT_KEY_READ } from './security.js';
 import { DELEGATED_CAPTURE_SOURCE } from '../auth/delegation.js';
@@ -242,7 +243,9 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       // MUT-1443: a cheque-paid expense carries its cheque.
       const cheque = expense.paidWith === 'CHEQUE' ? chequeOf(await store.cheques.forExpenses(organization.id, [expense.id]), expense.id) : null;
       const writers = await officeWritersOf(store, organization.id, 'expense', [expense.id]);
-      return c.json({ ...serializeExpense(expense, await contextWithAccounts(organization)), ...officeWriterField(writers, expense.id), cheque, receipts: receipts.map(serializeExpenseReceipt) }, 200);
+      // MUT-1800 (ADR-529): the supplier credits set against it, while SUPPLIER_CREDITS is on.
+      const credits = c.get('supplierCredits') ? { credits: (await store.supplierCredits.ofExpense(organization.id, expense.id)).map(serializeSupplierCreditLine) } : {};
+      return c.json({ ...serializeExpense(expense, await contextWithAccounts(organization)), ...officeWriterField(writers, expense.id), cheque, receipts: receipts.map(serializeExpenseReceipt), ...credits }, 200);
     },
   );
 

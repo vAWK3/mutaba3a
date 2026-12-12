@@ -550,6 +550,14 @@ export const STORE_ACCESS: StoreAccess = {
     undoReturn: { write: 'bills' },
     toDepositByDay: { read: 'payments' },
   },
+  // MUT-1483: a cheque that arrived by email. The intake (a job, on the unguarded store) writes it; the person reads their
+  // To confirm list (payments) and confirms or dismisses with the same capture write as a recorded cheque.
+  chequeIntakes: {
+    create: 'operator',
+    getById: { read: 'payments' },
+    listPending: { read: 'payments' },
+    resolve: { write: 'capture' },
+  },
   // MUT-254: vendors are expense data — session-only; Malafat's API key never reads or writes them (MUT-298 D1).
   vendors: {
     resolve: { write: 'expenses' },
@@ -799,6 +807,8 @@ export const STORE_ACCESS: StoreAccess = {
     trialMailCandidates: 'operator',
     accountantTrialCandidates: 'operator',
     offerRenewalCandidates: 'operator',
+    // MUT-1356: the daily card-trial reminders (inside the trial-mail run).
+    cardTrialCandidates: 'operator',
     // MUT-533: the hourly failed-card mail run.
     pastDueCandidates: 'operator',
     // MUT-534: the daily come-back run.
@@ -934,6 +944,22 @@ export const STORE_ACCESS: StoreAccess = {
     getPayment: { read: 'bills' },
     listPayments: { read: 'bills' },
     reversePayment: { write: 'bills' },
+  },
+  // MUT-1800 (ADR-529): supplier credits are a business's books beside its bills: the same domain and the same roles.
+  supplierCredits: {
+    create: { write: 'bills' },
+    getById: { read: 'bills' },
+    findByReceipt: { read: 'bills' },
+    list: { read: 'bills' },
+    apply: { write: 'bills' },
+    reverseApplication: { write: 'bills' },
+    ofBill: { read: 'bills' },
+    // An expense's detail lists its credits, read where expenses are (a Malafat key reads expenses, never bills).
+    ofExpense: { read: 'expenses' },
+    leftForVendor: { read: 'bills' },
+    candidates: { read: 'bills' },
+    // MUT-1810: spend reports read it beside expenses.
+    expenseCreditsBetween: { read: 'expenses' },
   },
   // MUT-1072 (epic MUT-1067): a person's own senders, from their session on the /v1/receipt-email routes (the routes
   // check the profile: theirs to write, or a client's under an active grant). The public verify and the intake (MUT-1073)

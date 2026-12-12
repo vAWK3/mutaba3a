@@ -1,5 +1,5 @@
 import { test, expect } from '../../support/qa';
-import { address, chooseSignupPath, liveState, mailTo, newsMonth, passReceiptTour, runNewsJob, seedApprovedNews, setupLinkIn, skipSetupPasskey } from '../../support/selfService';
+import { address, chooseSignupPath, liveState, mailTo, newsMonth, outbox, passReceiptTour, runNewsJob, seedApprovedNews, setupLinkIn, skipSetupPasskey } from '../../support/selfService';
 import { stubTurnstile } from '../../support/turnstile';
 
 /**
@@ -135,5 +135,109 @@ test("An Arabic account's closing mail faces its directional art right to left",
     const header = page.getByRole('img', { name: 'سلة بغطاء مفتوح' });
     await expect(header).toHaveAttribute('src', `${origin}/mail/v2/mail-header-goodbye-destructive-confirmation-rtl-2x.png`);
     expect(await header.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(320);
+  });
+});
+
+test('A new account gets one Arabic welcome with three first steps and the store badges, and no "password is set" mail', { tag: '@portal-selfservice.mail.welcome' }, async ({ page, step }) => {
+  const email = address('mail-welcome');
+  const origin = liveState().origin;
+
+  await step('Sign up in Arabic with a business address and finish /setup', async () => {
+    await page.goto('/signup');
+    await page.getByLabel('البريد الإلكتروني').fill(email);
+    await page.getByRole('button', { name: 'متابعة' }).click();
+    await expect(page.getByText(email)).toBeVisible();
+    await page.goto(setupLinkIn(await mailTo(email, 'finish-signup')));
+    await chooseSignupPath(page, 'ar', 'private');
+    await page.getByLabel('كلمة المرور الجديدة').fill(PASSWORD);
+    await page.getByRole('checkbox', { name: /شروط الخدمة/ }).check();
+    await page.getByRole('button', { name: 'أنشئ الحساب' }).click();
+    await skipSetupPasskey(page, 'ar');
+  });
+
+  const welcome = await mailTo(email, 'welcome');
+
+  await step('The outbox holds one welcome and no "your password is set" mail', async () => {
+    const mails = await outbox(email);
+    expect(mails.filter((m) => m.template === 'welcome')).toHaveLength(1);
+    expect(mails.filter((m) => m.template === 'password-changed')).toHaveLength(0);
+  });
+
+  await step('The welcome is headed «أهلًا بك في متابعة», not the receipts-address mail\'s «عنوان إيصالاتك»', async () => {
+    expect(welcome.subject).toBe('أهلًا بك في متابعة');
+    expect(welcome.subject).not.toBe('عنوان إيصالاتك');
+  });
+
+  await step('Open the welcome: Arabic, right to left, from «متابعة», the mirrored header, three numbered steps', async () => {
+    expect(welcome.locale).toBe('ar');
+    expect(Buffer.from(welcome.from.match(/=\?UTF-8\?B\?(.+?)\?=/)![1]!, 'base64').toString('utf8')).toBe('متابعة');
+    await page.setContent(welcome.html, { waitUntil: 'load' });
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.getByRole('heading', { level: 1, name: 'أهلًا بك في متابعة' })).toBeVisible();
+    const header = page.getByRole('img', { name: 'باب مفتوح ومسار منقّط يؤدي إليه' });
+    await expect(header).toHaveAttribute('src', `${origin}/mail/v2/mail-header-hello-onboarding-rtl-2x.png`);
+    expect(await header.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(320);
+    for (const n of ['1', '2', '3']) await expect(page.locator('[data-steps] span', { hasText: new RegExp(`^${n}$`) })).toBeVisible();
+  });
+
+  await step('Step 1 is the only button; steps 2 and 3 are links, each with its link to copy', async () => {
+    await expect(page.getByRole('link', { name: 'أضف زبونًا' })).toHaveAttribute('href', `${origin}/start/client?from=welcome`);
+    await expect(page.getByRole('link', { name: 'سجّل دخلًا' })).toHaveAttribute('href', `${origin}/start/income?from=welcome`);
+    await expect(page.getByRole('link', { name: 'شاهد المستحق لك' })).toHaveAttribute('href', `${origin}/start/owed?from=welcome`);
+    expect(await page.locator('a[style*="padding:14px 28px"]').count()).toBe(1);
+    await expect(page.getByText(`${origin}/start/owed?from=welcome`)).toBeVisible();
+  });
+
+  await step('The official badges link their stores and the closing line invites a reply', async () => {
+    await expect(page.getByRole('link', { name: 'Download on the App Store' })).toHaveAttribute('href', /^https:\/\/apps\.apple\.com\//);
+    await expect(page.getByRole('link', { name: 'احصل عليه من Google Play' })).toHaveAttribute('href', /^https:\/\/play\.google\.com\//);
+    await expect(page.getByText('ردّ على هذه الرسالة وسيجيبك شخص من فريقنا.')).toBeVisible();
+  });
+
+  await step('Turn images off and open it again: every step, the badges’ words and the sign-off are still there', async () => {
+    const imagesOff = await page.context().newPage();
+    await imagesOff.route('**/mail/v*/**', (route) => route.abort());
+    await imagesOff.setContent(welcome.html, { waitUntil: 'load' });
+    await expect(imagesOff.getByRole('heading', { level: 1, name: 'أهلًا بك في متابعة' })).toBeVisible();
+    await expect(imagesOff.getByRole('link', { name: 'سجّل دخلًا' })).toBeVisible();
+    await expect(imagesOff.getByRole('link', { name: 'Download on the App Store' })).toBeVisible();
+    await expect(imagesOff.getByText('فريق متابعة')).toBeVisible();
+    await imagesOff.close();
+  });
+
+  await step('Press the first step: the portal’s /start/client page', async () => {
+    await page.goto(`${origin}/start/client?from=welcome`);
+    await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}\/clients/);
+  });
+});
+
+test("The welcome's step links open the add-client drawer and Owed on the first profile", { tag: '@portal-selfservice.mail.welcome-step-links' }, async ({ page, step }) => {
+  const email = address('mail-steps');
+  const origin = liveState().origin;
+
+  await step('Sign up and finish /setup, then open the welcome from the outbox', async () => {
+    await page.goto('/signup');
+    await page.getByLabel('البريد الإلكتروني').fill(email);
+    await page.getByRole('button', { name: 'متابعة' }).click();
+    await expect(page.getByText(email)).toBeVisible();
+    await page.goto(setupLinkIn(await mailTo(email, 'finish-signup')));
+    await chooseSignupPath(page, 'ar', 'private');
+    await page.getByLabel('كلمة المرور الجديدة').fill(PASSWORD);
+    await page.getByRole('checkbox', { name: /شروط الخدمة/ }).check();
+    await page.getByRole('button', { name: 'أنشئ الحساب' }).click();
+    await skipSetupPasskey(page, 'ar');
+    await mailTo(email, 'welcome');
+  });
+
+  await step('Follow step 1: the first profile’s Clients page with the add-client drawer open', async () => {
+    await page.goto(`${origin}/start/client?from=welcome`);
+    await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}\/clients/);
+    await expect(page).not.toHaveURL(/from=welcome/);
+    await expect(page.getByRole('dialog')).toBeVisible();
+  });
+
+  await step('Follow step 3: the first profile’s Owed page', async () => {
+    await page.goto(`${origin}/start/owed?from=welcome`);
+    await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}\/owed/);
   });
 });

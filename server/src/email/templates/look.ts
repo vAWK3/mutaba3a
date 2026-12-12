@@ -36,8 +36,12 @@ type Header =
   | 'customer-setup-cancelled'
   | 'accountant-unclaimed-digest'
   // MUT-1144: Claude Design's D3 wide band for the receipts-by-email mails (the Scene component's d3-band layout).
-  | 'receipts-band';
-type Chip = 'email' | 'edit' | 'pending' | 'success' | 'password' | 'lock' | 'badge' | 'person' | 'calendar' | 'schedule' | 'info' | 'delete';
+  | 'receipts-band'
+  // MUT-469: the welcome's header (an open doorway and a dotted path), from the kit; the file has a mirrored version.
+  | 'onboarding';
+type Chip = 'email' | 'edit' | 'pending' | 'success' | 'password' | 'lock' | 'badge' | 'person' | 'calendar' | 'schedule' | 'info' | 'delete' | StepChip;
+/** MUT-469: the welcome's three step icons (hello mood). `insights` has a mirrored file: its line rises toward the reading end. */
+export type StepChip = 'client' | 'receipt' | 'insights';
 
 /** `rtl`: the art has a direction, so Arabic and Hebrew mails use its mirrored `-rtl` file. */
 const HEADERS: Record<Header, { rtl: boolean; alt: Words }> = {
@@ -55,6 +59,7 @@ const HEADERS: Record<Header, { rtl: boolean; alt: Words }> = {
   'customer-setup': { rtl: true, alt: { en: 'A key on its way to a folder', ar: 'مفتاح في طريقه إلى ملف', he: 'מפתח בדרכו אל תיקייה' } },
   'customer-setup-cancelled': { rtl: false, alt: { en: 'A folder with a padlock', ar: 'ملف عليه قفل', he: 'תיקייה עם מנעול' } },
   'accountant-unclaimed-digest': { rtl: false, alt: { en: 'Three folders in a stack', ar: 'ثلاثة ملفات فوق بعضها', he: 'שלוש תיקיות בערימה' } },
+  'onboarding': { rtl: true, alt: { en: 'An open doorway with a dotted path leading to it', ar: 'باب مفتوح ومسار منقّط يؤدي إليه', he: 'פתח פתוח ושביל מנוקד שמוביל אליו' } },
   'receipts-band': { rtl: true, alt: { en: 'An envelope on its way to a tray of receipts', ar: 'ظرف في طريقه إلى صينية إيصالات', he: 'מעטפה בדרכה אל מגש קבלות' } },
 };
 /** The headers drawn as a wide band (1200×300 @2x, shown 560 px wide) instead of the 150 px square art; each also has a dark file. */
@@ -73,6 +78,9 @@ const CHIPS: Record<Chip, Words> = {
   schedule: { en: 'Clock icon', ar: 'أيقونة ساعة', he: 'סמל שעון' },
   info: { en: 'Information icon', ar: 'أيقونة معلومات', he: 'סמל מידע' },
   delete: { en: 'Bin icon', ar: 'أيقونة سلة', he: 'סמל פח' },
+  client: { en: 'Client icon', ar: 'أيقونة زبون', he: 'סמל לקוח' },
+  receipt: { en: 'Receipt icon', ar: 'أيقونة إيصال', he: 'סמל קבלה' },
+  insights: { en: 'Rising line icon', ar: 'أيقونة خط صاعد', he: 'סמל קו עולה' },
 };
 
 export interface Look {
@@ -87,6 +95,8 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'finish-setup': { mood: 'hello', header: 'empty-state', chip: 'edit' },
   'account-under-review': { mood: 'hello', header: 'spot-pending', chip: 'pending' },
   'account-ready': { mood: 'hello', header: 'milestone-firm', chip: 'success' },
+  // MUT-469: the kit's welcome: the onboarding header, with the step chips under it (stepChipFor).
+  welcome: { mood: 'hello', header: 'onboarding', chip: 'success' },
   'reset-password': { mood: 'safety', header: 'spot-lock', chip: 'password' },
   'password-changed': { mood: 'safety', header: 'spot-lock', chip: 'lock' },
   'passkey-added': { mood: 'safety', header: 'spot-badge', chip: 'badge' },
@@ -184,6 +194,11 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'plan-change-scheduled': { mood: 'trial', header: 'plan-change-scheduled', chip: 'calendar' },
   // MUT-1410: the accountant changed the business details; the existing art only (no new picture).
   'tax-identity-changed': { mood: 'hello', header: 'spot-email', chip: 'edit' },
+  // MUT-1356: a card trial's reminders (the calendar, then the clock on its last day) and its first charge; existing art only.
+  'card-trial-7-days': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
+  'card-trial-3-days': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
+  'card-trial-last-day': { mood: 'trial', header: 'spot-schedule', chip: 'schedule' },
+  'card-trial-charged': { mood: 'hello', header: 'milestone-firm', chip: 'success' },
 };
 
 export function isCustomerTemplate(template: MailTemplateId): template is CustomerTemplateId {
@@ -197,13 +212,19 @@ export const MAIL_ART_PATH = '/mail/v2/';
 const headerFile = (mood: Mood, header: Header, rtl: boolean) => `mail-header-${mood}-${header}${rtl ? '-rtl' : ''}-2x.png`;
 /** MUT-1144: the band is transparent, so it has no mood in its name; light and dark, each with a mirrored file. */
 const bandFile = (header: Header, rtl: boolean, dark: boolean) => `mail-band-${header.replace(/-band$/, '')}${dark ? '-dark' : ''}${rtl ? '-rtl' : ''}-2x.png`;
-const chipFile = (mood: Mood, chip: Chip) => `chip-${chip}-${mood}-2x.png`;
+const chipFile = (mood: Mood, chip: Chip, rtl = false) => `chip-${chip}-${mood}${rtl ? '-rtl' : ''}-2x.png`;
 
 export interface Picture {
   file: string;
   alt: string;
   /** MUT-1144: a wide band: drawn at the card's width, and the file a dark-mode client shows instead. */
   wide?: { darkFile: string };
+}
+
+/** MUT-469: a welcome step's icon in a language; Arabic and Hebrew take the mirrored `insights` file. */
+export function stepChipFor(chip: StepChip, userLocale: UserLocale): Picture {
+  const mirrored = chip === 'insights' && (userLocale === 'ar' || userLocale === 'he');
+  return { file: chipFile('hello', chip, mirrored), alt: CHIPS[chip][userLocale] };
 }
 
 /** The two pictures of a look, in a language: Arabic and Hebrew take the mirrored file of art with a direction. */
@@ -226,39 +247,32 @@ export type StoreId = 'app-store' | 'google-play';
  * MUT-1805: the official store badges for the welcome mail (MUT-469), from the stores' own marketing pages, never redrawn,
  * recoloured or cropped. @2x PNGs; `width` and `height` are what the mail draws them at (css px), the file's size / 2.
  *
- *   App Store   tools.applemediaservices.com/api/badges/download-on-the-app-store/black/<en-us|he-il>?size=250x83, the SVG
- *               rendered 2x as a PNG (rsvg-convert, no other change). Apple serves no Arabic badge there (ar-sa answers the
- *               English artwork), so the Arabic file is the English badge, as the ticket allows. Downloaded 2026-12-12.
- *   Google Play play.google.com/intl/en_us/badges/static/images/badges/<en|ar|iw>_badge_web_generic.png, scaled to 119 px high
+ *   App Store   tools.applemediaservices.com/api/badges/download-on-the-app-store/black/<en-us>?size=250x83, the SVG
+ *               rendered 2x as a PNG (rsvg-convert, no other change). Downloaded 2026-12-12.
+ *   Google Play play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png, scaled to 119 px high
  *               (the badge 80 px inside Google's own clear space, which the file keeps). Downloaded 2026-12-12.
  *
- * `alt` is the text printed on each badge; the stores' own localized embed strings could not be fetched.
+ * Every locale's mail uses the English badges (Basel, 2026-12-12: "for store badges it's ok just use the english ones"), so
+ * the Arabic and Hebrew badge files are gone. `alt` is the text printed on the badge.
  */
-export const STORE_BADGES: Record<StoreId, Record<UserLocale, { file: string; alt: string; width: number; height: number }>> = {
-  'app-store': {
-    en: { file: 'badge-app-store-en-2x.png', alt: 'Download on the App Store', width: 120, height: 40 },
-    ar: { file: 'badge-app-store-ar-2x.png', alt: 'Download on the App Store', width: 120, height: 40 },
-    he: { file: 'badge-app-store-he-2x.png', alt: 'להורדה ב-App Store', width: 122, height: 42 },
-  },
-  'google-play': {
-    en: { file: 'badge-google-play-en-2x.png', alt: 'Get it on Google Play', width: 154, height: 60 },
-    ar: { file: 'badge-google-play-ar-2x.png', alt: 'احصل عليه من Google Play', width: 154, height: 60 },
-    he: { file: 'badge-google-play-he-2x.png', alt: 'כעת ב-Google Play', width: 154, height: 60 },
-  },
+export const STORE_BADGES: Record<StoreId, { file: string; alt: string; width: number; height: number }> = {
+  'app-store': { file: 'badge-app-store-en-2x.png', alt: 'Download on the App Store', width: 120, height: 40 },
+  'google-play': { file: 'badge-google-play-en-2x.png', alt: 'Get it on Google Play', width: 154, height: 60 },
 };
 
 /**
  * Every file a mail can point at, both directions (look.test.ts checks each ships). The folder also holds art reserved
- * for MUT-469's welcome mail (onboarding header; attach, insights, receipt and client chips), served but not yet named.
+ * for later mails (the attach chips), served but not yet named.
  */
 export const ART_FILES: readonly string[] = [
-  ...Object.values(STORE_BADGES).flatMap((byLocale) => Object.values(byLocale).map((badge) => badge.file)),
-  ...new Set(
-    Object.values(LOOK).flatMap((look) => [
+  ...new Set([
+    ...Object.values(STORE_BADGES).map((badge) => badge.file),
+    ...(['client', 'receipt', 'insights'] as const).flatMap((chip) => (['en', 'ar'] as const).map((locale) => stepChipFor(chip, locale).file)),
+    ...Object.values(LOOK).flatMap((look) => [
       ...(WIDE_HEADERS.has(look.header)
         ? [false, true].flatMap((dark) => [bandFile(look.header, false, dark), bandFile(look.header, true, dark)])
         : [headerFile(look.mood, look.header, false), ...(HEADERS[look.header].rtl ? [headerFile(look.mood, look.header, true)] : [])]),
       chipFile(look.mood, look.chip),
     ]),
-  ),
+  ]),
 ];

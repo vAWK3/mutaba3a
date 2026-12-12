@@ -25,3 +25,19 @@ export async function routedSideOf(deps: ResolverDeps, organizationId: string, n
   const kept = await Promise.all(routed.map(async (r) => (r.to !== 'holder' || (await readableBooksOf(deps, r.userId, now)).includes(organizationId) ? r : null)));
   return kept.filter((r): r is RoutedRecipient => r !== null);
 }
+
+/**
+ * MUT-1814: everyone on a profile's accountant side by role, whether or not they also own the book: every ACTIVE grant
+ * holder, plus whoever its alerts are routed to (an account manager, an office owner). An accountant's message is
+ * «from your accountant» only to a client: these people get it in the app, never as a push or a mail.
+ */
+export async function accountantStaffOf(deps: Pick<ResolverDeps, 'store'>, organizationId: string): Promise<Set<string>> {
+  const [grants, routed] = await Promise.all([deps.store.accountantGrants.listByOrganization(organizationId), routedAccountantsOf(deps.store, organizationId)]);
+  const holders = grants.filter((g) => g.status === 'ACTIVE' && g.accountantUserId !== null).map((g) => g.accountantUserId!);
+  return new Set([...holders, ...routed.map((r) => r.userId)]);
+}
+
+/** MUT-1814: the channels an owner gets for an accountant's message: the app row always; push and mail only for a client. */
+export function clientChannelsOnly<T extends { channel: string }>(channels: readonly T[], isStaff: boolean): T[] {
+  return channels.filter((c) => !isStaff || c.channel === 'APP');
+}

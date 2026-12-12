@@ -10,6 +10,8 @@ export interface AgingBill {
   dueDate: IsoDate;
   grossMinor: bigint;
   paidMinor: bigint;
+  /** MUT-1800: absent reads 0. */
+  creditedMinor?: bigint;
   status: 'OPEN' | 'SETTLED';
 }
 

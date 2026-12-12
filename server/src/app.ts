@@ -24,7 +24,11 @@ import { CLIENT_FEE_ROUTES, clientFeeRoutes } from './routes/client-fees.js';
 import { loggedClientFeeEvents, type ClientFeeEvents } from './client-fees/fees.js';
 import { CLIENT_RECORD_ENDPOINTS, CLIENT_RECORD_ORGANIZATION_INDEPENDENT_ROUTES, clientRecordRoutes } from './routes/client-records.js';
 import { CLIENT_TAX_IDENTITY_ENDPOINTS, CLIENT_TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, clientTaxIdentityRoutes } from './routes/client-tax-identity.js';
+import { fileEmailedCheque } from './cheques/intake.js';
+import type { DirectionThresholds } from './cheques/read/direction.js';
+import { CHEQUE_INTAKE_ENDPOINTS } from './routes/cheque-intake.js';
 import { CHEQUE_ENDPOINTS } from './routes/cheques.js';
+import { SUPPLIER_CREDIT_ENDPOINTS, supplierCreditRoutes } from './routes/supplier-credits.js';
 import { CHEQUE_READ_ENDPOINTS, chequeReadRoutes } from './routes/cheque-read.js';
 import { TAX_IDENTITY_ENDPOINTS, TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, taxIdentityJobRoutes, taxIdentityRoutes } from './routes/tax-identity.js';
 import { profileIdVault, type SealedIdVault } from './pii/sealed-id.js';
@@ -178,6 +182,8 @@ import { FIRM_INVITE_POLICY } from './firm.js';
 import { ACCOUNTANT_PLAN_OFF, type AccountantPlanConfig } from './billing/accountant-plan.js';
 import { SHARE_LINK_ENDPOINTS, SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES, shareLinkRoutes } from './routes/share-links.js';
 import { SHARE_LINK_CREATE_POLICY, SHARE_LINK_SUMMARY_POLICY, SHARE_LINK_VIEW_IP_POLICY, SHARE_LINK_VIEW_POLICY, SHARE_LINKS_PER_PROFILE_DEFAULT, shareLinkUnavailable } from './share-links/links.js';
+import { createWelcomeMail, loggedWelcomeEvents, type WelcomeStores } from './email/welcome.js';
+import { SUPPORT_ADDRESS } from './support/inbound-address.js';
 import { defaultSelfServiceOptions, deviceSignupOpen, selfServiceRoutes, type SelfServiceOptions } from './routes/self-service.js';
 import { adminSignupReviewRoutes } from './routes/admin-signup-reviews.js';
 import { MALAFAT_DELEGATION_OPERATOR_ENDPOINTS, OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES, operatorRoutes } from './routes/operator.js';
@@ -237,7 +243,8 @@ import type { RenderInWorker } from './receipts/thumbnails/sandbox.js';
 import { createReceiptAiReader } from './receipts/ai/ai-reader.js';
 import type { ReceiptAiModel } from './receipts/ai/model.js';
 import type { ReceiptAiEvents } from './receipts/ai/telemetry.js';
-import { loggedTrialEvents, type TrialEvents } from './billing/trial-events.js';
+import { loggedCardTrialMailEvents, loggedTrialEvents, type CardTrialMailEvents, type TrialEvents } from './billing/trial-events.js';
+import { sendCardTrialCharged } from './billing/card-trial-mail.js';
 import type { OcrClient } from './receipts/ocr-client.js';
 import { retainerRoutes } from './routes/retainers.js';
 import { vatRoutes } from './routes/vat.js';
@@ -385,6 +392,8 @@ export interface AppDependencies {
   receiptAiEvents?: ReceiptAiEvents;
   /** MUT-1721: where `trial_started` goes. Absent = a structured log line. */
   trialEvents?: TrialEvents;
+  /** MUT-1356: `card_trial_mail_sent`; PostHog in a production API (index.ts), a log line otherwise. */
+  cardTrialMailEvents?: CardTrialMailEvents;
   /** MUT-702 Part B (ADR-288): PLAN_CHECKOUT, Solo, Business and Firm on sale through Checkout. Absent = off. */
   planSales?: boolean;
   /** MUT-474: a dev server's owned-profile cap (QA_MAX_OWNED_PROFILES, refused in production). Absent = the product limit. */
@@ -431,6 +440,8 @@ export interface AppDependencies {
    * (MAIL_REPLY_TO). Absent = no digest, and a placeholder support address (tests).
    */
   signupReview?: { digest: ReviewDigest; supportAddress: string };
+  /** MUT-469: the welcome mail (WELCOME_MAIL) and the store listings its badges link to. Absent = off. */
+  welcomeMail?: { enabled: boolean; stores: WelcomeStores };
   /**
    * MUT-434 (ADR-197): the OAuth server for MCP agents. Needs `sessions.portalOrigin` too (the issuer). Null or absent =
    * the /oauth endpoints, the OAuth discovery documents, /mcp and /v1/oauth/* answer 503 OAUTH_NOT_CONFIGURED.
@@ -596,6 +607,13 @@ export interface AppDependencies {
    * answer 404 before authentication, the `cheque` field is refused (422 FEATURE_OFF), /v1/me never names `cheques`.
    */
   cheques?: boolean;
+  /** MUT-1483 (AC 2): the direction thresholds of an emailed cheque. Absent = the defaults (direction.ts). */
+  chequeDirectionThresholds?: DirectionThresholds;
+  /**
+   * MUT-1800 (SUPPLIER_CREDITS, ADR-529): supplier credits set against bills and expenses. Absent = off:
+   * `/v1/supplier-credits*` answer 404 before authentication, /v1/me never names `supplier_credits`.
+   */
+  supplierCredits?: boolean;
   /** MUT-1511: the desk's intake caps (SUPPORT_* in config.ts). Absent = limits.ts's defaults. */
   supportLimits?: Partial<SupportLimits>;
   /** MUT-1240: where the desk's product events go. Absent = a structured log line (the API has no PostHog client). */
@@ -798,7 +816,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.399.0-mut1478';
+export const API_VERSION = '1.402.0-mut1483';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -823,7 +841,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-1711 (ADR-508): conversations ride the accountant messages' deliveries, so they need both switches.
   const accountantThreadsOn = Boolean(deps.accountantThreads && deps.accountantMessages);
   const threadEvents = loggedThreadEvents(deps.logger);
-  const { app } = createApiShell({ now, logger: deps.logger, reporter, billingGate: deps.billingGate ?? false, twoFactorIssuingGate: deps.twoFactorIssuingGate ?? false, invoicingForAll: deps.invoicingForAll ?? false, malafatFirmIssuing: deps.malafatFirmIssuing ?? false, ...(deps.invoicingJurisdictions ? { invoicingJurisdictions: deps.invoicingJurisdictions } : {}), planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway), soloTrialOfferSince: deps.soloTrialOfferSince ?? null, receiptAi: deps.receiptAi ?? false, passkeys: Boolean(deps.webauthn), maxOwnedProfiles: deps.maxOwnedProfiles, accountantAccess, ownerInvites: deps.ownerInvites ?? false, payroll: Boolean(deps.payroll), clientIdentity: Boolean(deps.clientIdentity), booksCheck: Boolean(deps.booksCheck), moments: deps.moments?.engine ?? false, invoiceInbox: deps.invoiceInbox && deps.receiptReading && deps.attachments ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off', invoiceCopies: invoiceCopiesOn, supportDesk: deps.supportDesk ?? false, projectsV2: deps.projectsV2 ?? false, documentActions: deps.documentActions ?? false, documentSend: deps.documentSend ?? false, documentSms: Boolean(deps.documentSend && deps.documentSms), cheques: deps.cheques ?? false, documentLook: deps.documentLookV2 ?? false, accountantThreads: accountantThreadsOn, accountantOffice: deps.accountantOffice ?? false, accountantWrite: deps.accountantWrite ?? false, reviewInbox: deps.reviewInbox ?? false, businessDetails: deps.businessDetails ?? false, accountantPlan, partnerProgram: partnerProgram.on });
+  const { app } = createApiShell({ now, logger: deps.logger, reporter, billingGate: deps.billingGate ?? false, twoFactorIssuingGate: deps.twoFactorIssuingGate ?? false, invoicingForAll: deps.invoicingForAll ?? false, malafatFirmIssuing: deps.malafatFirmIssuing ?? false, ...(deps.invoicingJurisdictions ? { invoicingJurisdictions: deps.invoicingJurisdictions } : {}), planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway), soloTrialOfferSince: deps.soloTrialOfferSince ?? null, receiptAi: deps.receiptAi ?? false, passkeys: Boolean(deps.webauthn), maxOwnedProfiles: deps.maxOwnedProfiles, accountantAccess, ownerInvites: deps.ownerInvites ?? false, payroll: Boolean(deps.payroll), clientIdentity: Boolean(deps.clientIdentity), booksCheck: Boolean(deps.booksCheck), moments: deps.moments?.engine ?? false, invoiceInbox: deps.invoiceInbox && deps.receiptReading && deps.attachments ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off', invoiceCopies: invoiceCopiesOn, supportDesk: deps.supportDesk ?? false, projectsV2: deps.projectsV2 ?? false, documentActions: deps.documentActions ?? false, documentSend: deps.documentSend ?? false, documentSms: Boolean(deps.documentSend && deps.documentSms), cheques: deps.cheques ?? false, supplierCredits: deps.supplierCredits ?? false, documentLook: deps.documentLookV2 ?? false, accountantThreads: accountantThreadsOn, accountantOffice: deps.accountantOffice ?? false, accountantWrite: deps.accountantWrite ?? false, reviewInbox: deps.reviewInbox ?? false, businessDetails: deps.businessDetails ?? false, accountantPlan, partnerProgram: partnerProgram.on });
   // MUT-1224: one switch cache per instance, shared by the arbiter and the operator's switch (a change here is seen at once).
   const momentSettings = deps.moments ?? MOMENTS_OFF;
   const supportEvents = deps.supportEvents ?? loggedSupportEvents(deps.logger);
@@ -864,10 +882,21 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   const terms = deps.terms ?? CURRENT_TERMS;
   // MUT-367: on the unguarded store, like the mailer's send log.
   const signupReview = deps.signupReview ?? { digest: createReviewDigest({ store: deps.store, mailer, logger: deps.logger, now, to: null }), supportAddress: 'help@example.invalid' };
+  // MUT-469: one welcome per account; the Reply-To is the support desk's address while the desk is on.
+  const welcomeMail = createWelcomeMail({
+    enabled: deps.welcomeMail?.enabled ?? false,
+    mailer,
+    store: deps.store,
+    logger: deps.logger,
+    stores: deps.welcomeMail?.stores ?? { ios: null, android: null },
+    replyTo: deps.supportDesk ? SUPPORT_ADDRESS : null,
+    events: loggedWelcomeEvents(deps.logger),
+  });
   // MUT-737 (ADR-289): OPEN_SIGNUP, carried with the self-service options; it opens every verified sign-up and retires the review.
   const openSignup = deps.selfService?.openSignup ?? false;
   // MUT-1044 (ADR-378): the phone's Create an account, asked on the self-service route and finished by the device code sign-in.
   const trialEvents = deps.trialEvents ?? loggedTrialEvents(deps.logger);
+  const cardTrialMailEvents = deps.cardTrialMailEvents ?? loggedCardTrialMailEvents(deps.logger);
   const deviceSignup = {
     on: deviceSignupOpen(deps.selfService ?? defaultSelfServiceOptions()),
     createLimiter: deps.selfService?.deviceSignupCreateLimiter ?? new SlidingWindowRateLimiter(DEVICE_SIGNUP_POLICY.createIpPerDay, 24 * 3_600_000),
@@ -960,7 +989,9 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     // MUT-1410: the accountant's door to a client's tax identity.
     { endpoints: CLIENT_TAX_IDENTITY_ENDPOINTS, on: Boolean(deps.clientIdentity), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1443 (ADR-493): cheques.
-    { endpoints: new Set([...CHEQUE_ENDPOINTS, ...CHEQUE_READ_ENDPOINTS]), on: deps.cheques ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    { endpoints: new Set([...CHEQUE_ENDPOINTS, ...CHEQUE_READ_ENDPOINTS, ...CHEQUE_INTAKE_ENDPOINTS]), on: deps.cheques ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    // MUT-1800 (ADR-529): supplier credits.
+    { endpoints: SUPPLIER_CREDIT_ENDPOINTS, on: deps.supplierCredits ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1060: the books check.
     { endpoints: BOOKS_CHECK_ENDPOINTS, on: Boolean(deps.booksCheck), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1489: To review (REVIEW_INBOX).
@@ -1082,7 +1113,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-333: Close my account / Keep my account, signed in only (the signed-out portal has no account to close).
   app.route('/', accountClosureRoutes({ store, passwordHasher, throttle: signInThrottle, settings: sessions, mailer, logger: deps.logger, stripe: deps.stripe?.accountGateway ?? null }));
   // MUT-235: the setup-link routes share the sign-in IP limiter, under their own key.
-  app.route('/', accountSetupRoutes({ store, passwordHasher, settings: sessions, ipLimiter: signInIpLimiter, throttle: signInThrottle, terms, mailer, logger: deps.logger, reviewDigest: signupReview.digest, twoFactor, openSignup, checkout: deps.stripe?.checkoutGateway ?? null, partnerProgram, trialEvents }));
+  app.route('/', accountSetupRoutes({ store, passwordHasher, settings: sessions, ipLimiter: signInIpLimiter, throttle: signInThrottle, terms, mailer, logger: deps.logger, reviewDigest: signupReview.digest, twoFactor, openSignup, welcomeMail, checkout: deps.stripe?.checkoutGateway ?? null, partnerProgram, trialEvents }));
   // MUT-366: the routes that mail those links. Public, like sign-in; the switch closes signup, never recovery.
   const selfService = { ...(deps.selfService ?? defaultSelfServiceOptions()), malafatSignIn: Boolean(deps.malafatSignIn), support: deps.supportDesk ?? false };
   app.route('/', selfServiceRoutes({ store, settings: sessions, mailer, logger: deps.logger, options: selfService, now, partnerProgram }));
@@ -1361,6 +1392,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       ? { store: deps.store, paidWithSince: deps.booksCheck.paidWithSince ?? null, taxIdentities: deps.clientIdentity ? deps.store.taxIdentities : null, dispatcher: booksCheckDispatcher, fx: deps.booksCheck.fx ? { store: deps.store, ...deps.booksCheck.fx, logger: deps.logger, now } : null, logger: deps.logger, now }
       : null;
   if (booksCheckBatch && booksCheckDispatcher instanceof InlineDispatcher) booksCheckDispatcher.bind((runId) => runBatchJob(booksCheckBatch, runId));
+  const chequeStorage = deps.attachments;
   const receiptReader =
     deps.receiptReading && deps.attachments
       ? createReceiptReader({
@@ -1371,6 +1403,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
           logger: deps.logger,
           now,
           ai: receiptAiReader,
+          // MUT-1483: an emailed cheque is filed by its direction while CHEQUES is on.
+          chequeIntake: deps.cheques && chequeStorage ? (receipt, lines, bytes) => fileEmailedCheque({ store: deps.store, storage: chequeStorage, ...(deps.chequeDirectionThresholds ? { thresholds: deps.chequeDirectionThresholds } : {}), now, onFiled: (e) => deps.logger.info({ event: 'cheque_filed', ...e }, 'cheque_filed') }, receipt, lines, bytes) : null,
           ...(booksCheckBatch ? { settled: (receiptId: string) => afterReceiptSettled(booksCheckBatch, receiptId), afterSweep: () => sweepBatches(booksCheckBatch).catch(() => 0) } : {}),
         })
       : null;
@@ -1480,6 +1514,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', businessLookupRoutes({ registry: deps.registry ?? null, limiter: deps.businessLookupLimiter ?? new SlidingWindowRateLimiter(30) }));
   // MUT-308 (ADR-360): bills are a firm feature and a device never has a firm (B308-16), so hosted only, outside PORTAL_ROUTES.
   app.route('/', billRoutes(store));
+  // MUT-1800 (ADR-529): hosted only, as every bills route (dark-launched above).
+  app.route('/', supplierCreditRoutes(store));
   // MUT-313: the VAT summary reads bills (a firm feature, never on a device), so hosted only, outside PORTAL_ROUTES.
   app.route('/', vatSummaryRoutes(store));
   // MUT-255 (decision P1): the receipts library is hosted only, so outside PORTAL_ROUTES; signed-out local mode has none.
@@ -1509,10 +1545,10 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-1151 (ADR-420): the incident register and the two-step coverage list.
   app.route('/', adminSecurityRoutes({ store, logger: deps.logger }));
   // MUT-367: the signup review queue (operator; the store guard refuses every principal, as for accountSetup).
-  app.route('/', adminSignupReviewRoutes({ store, mailer, logger: deps.logger, settings: sessions, supportAddress: signupReview.supportAddress, openSignup }));
+  app.route('/', adminSignupReviewRoutes({ store, mailer, logger: deps.logger, settings: sessions, supportAddress: signupReview.supportAddress, openSignup, welcomeMail }));
   // MUT-459 (ADR-212): the portal's operator console. The unguarded base store, as /admin's: the store guard refuses
   // `operator` methods to every principal, and these routes reach them only through operatorGate.
-  app.route('/', operatorRoutes({ store: deps.store, mailer, logger: deps.logger, settings: sessions, supportAddress: signupReview.supportAddress, openSignup, webauthn: deps.webauthn ?? null, reporter, partnerProgram }));
+  app.route('/', operatorRoutes({ store: deps.store, mailer, logger: deps.logger, settings: sessions, supportAddress: signupReview.supportAddress, openSignup, welcomeMail, webauthn: deps.webauthn ?? null, reporter, partnerProgram }));
   // MUT-735 (ADR-281): Operator › Usage, on the same unguarded store behind the same gate.
   app.route('/', operatorUsageRoutes(deps.store));
   // MUT-1108: Operator › Pilot ending.
@@ -1571,6 +1607,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     deps.stripe?.planGateway && checkoutDoor
       ? createTaxFollowsAddress({ plan: deps.stripe.planGateway, israelVatRateId: async () => (vatPercent === null ? null : checkoutDoor.israelVatRateId(vatPercent)) })
       : null;
+  const cardTrialManageLink = sessions.portalOrigin ? `${sessions.portalOrigin.replace(/\/+$/, '')}/?billing=true` : null;
   const stripe = deps.stripe
     ? {
         webhookGateway: deps.stripe.webhookGateway,
@@ -1584,7 +1621,13 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
                 if (ending) await warnCoOwners({ store: deps.store, mailer, logger: deps.logger, signInLink: `${sessions.portalOrigin}/` }, payer, ending);
               })().catch((err: unknown) => deps.logger.error({ err, code: 'coowner_coverage_mail_failed' }, 'co-owner coverage mail not sent'));
             }
-          }, logger: deps.logger, now }),
+          },
+          // MUT-1356: the card trial's first charge is told (card-trial-mail.ts); the checkout door reads the card and the trial.
+          // Its Manage billing link needs the portal's origin (PORTAL_ORIGIN): without one, no mail.
+          ...(checkoutDoor && cardTrialManageLink
+            ? { onInvoicePaid: (invoice) => sendCardTrialCharged({ store: deps.store, mailer, logger: deps.logger, stripe: checkoutDoor, manageLink: cardTrialManageLink, events: cardTrialMailEvents }, invoice) }
+            : {}),
+          logger: deps.logger, now }),
       }
     : null;
   app.route(
@@ -1596,7 +1639,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       ...(sessions.frontDoorToken ? { frontDoorToken: sessions.frontDoorToken } : {}), ...(sessions.forwarderToken ? { forwarderToken: sessions.forwarderToken } : {}),
     }),
   );
-  // MUT-419: the daily trial reminders (job + operator), on the unguarded store like the Stripe sync.
+  // MUT-419: the daily trial reminders (job + operator), on the unguarded store like the Stripe sync. MUT-1356: with the card trial's.
   app.route(
     '/',
     trialMailRoutes({
@@ -1610,6 +1653,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       checkout: deps.stripe?.checkoutGateway ?? null,
       ...(deps.offers ? { offers: deps.offers } : {}),
       planSales: deps.planSales ?? false,
+      cardTrialMailEvents,
     }),
   );
   // MUT-1355 (ADR-469): the daily end-of-trial notices for accountant trials, dark unless ACCOUNTANT_TRIALS.

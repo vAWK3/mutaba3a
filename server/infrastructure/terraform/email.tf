@@ -19,6 +19,13 @@ locals {
   secret_turnstile  = "mutaba3a-api-turnstile-secret${local.suffix}"
   mail_from_address = local.mail_domain == null ? null : "no-reply@${local.mail_domain}"
 
+  # MUT-469: the store listings the welcome mail's badges link to; a store that isn't available, or has no URL, sets nothing.
+  store_links = jsondecode(file("${path.module}/${var.store_links_file}"))
+  store_link_env = merge(
+    try(local.store_links.ios.available, false) && try(local.store_links.ios.url, null) != null ? { STORE_LINK_IOS = local.store_links.ios.url } : {},
+    try(local.store_links.android.available, false) && try(local.store_links.android.url, null) != null ? { STORE_LINK_ANDROID = local.store_links.android.url } : {},
+  )
+
   # Plain env for Cloud Run. MAILER is always set, so the server's default never decides it.
   mail_env = merge(
     { MAILER = var.mailer },

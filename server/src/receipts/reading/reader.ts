@@ -7,6 +7,7 @@ import { readReceipt } from '../extract/extract.js';
 import { fillAbsent, isCompleteSuggestion } from '../extract/merge.js';
 import { applyFingerprint, layoutHashOfPdfText, UPLOAD_DOMAIN } from '../fingerprint.js';
 import { OcrReadError, scrubbed, type OcrClient, type OcrReadErrorCode } from '../ocr-client.js';
+import type { OcrLine } from '../extract/types.js';
 import type { ReceiptAiReader } from '../ai/ai-reader.js';
 import type { ReadDispatcher } from './dispatcher.js';
 
@@ -81,6 +82,12 @@ export interface ReceiptReaderOptions {
   settled?: ((receiptId: string) => Promise<void>) | null;
   /** MUT-1061: the sweep's last step (batches a missed trigger left open). Must not throw. */
   afterSweep?: (() => Promise<unknown>) | null;
+  /**
+   * MUT-1483 (CHEQUES): an emailed document whose OCR lines read as a cheque is filed as a cheque, not read as a receipt.
+   * Called with the receipt, its OCR lines and bytes; true = it was a cheque (and its receipt row is gone). Absent while
+   * CHEQUES is off. Never called for an upload (a person sends a cheque through the cheque photo).
+   */
+  chequeIntake?: ((receipt: ExpenseReceiptRecord, lines: readonly OcrLine[], bytes: Uint8Array) => Promise<boolean>) | null;
 }
 
 /**
@@ -120,6 +127,7 @@ export function serverReaderGeneration(readerVersion: string): number | null {
 export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReader {
   const { store, storage, ocr, dispatcher, logger, now } = options;
   const ai = options.ai ?? null;
+  const chequeIntake = options.chequeIntake ?? null;
   const receipts = store.expenseReceipts;
   /** MUT-1061: a read that ended; `busy`, `none` and `retry` didn't. */
   async function settle(receiptId: string, status: ReadJobStatus): Promise<void> {
@@ -257,7 +265,7 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
     chars?: number;
   }
 
-  async function readFile(receipt: ExpenseReceiptRecord): Promise<{ read: ReceiptSuggestion; identifiers: ReadIdentifiers; stats: FileStats; text: string; layoutHash: string | null }> {
+  async function readFile(receipt: ExpenseReceiptRecord): Promise<{ cheque: true; stats: FileStats } | { cheque?: false; read: ReceiptSuggestion; identifiers: ReadIdentifiers; stats: FileStats; text: string; layoutHash: string | null }> {
     const body = await scrubbed('unavailable', () => storage.read(receipt.storageKey));
     if (!body) throw new OcrReadError('missing');
     const bytes = await bytesOf(body);
@@ -265,6 +273,8 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
     // leaves the backfill), so a hash problem never fails a read.
     if (!receipt.contentSha256) await receipts.setContentHash(receipt.id, sha256Of(bytes)).catch(() => false);
     const result = await ocr.read({ body: bytes, contentType: receipt.mimeType, hint: receipt.captureHint === 'SCANNED' ? 'scanned' : 'photo' });
+    // MUT-1483: an emailed cheque is filed by its direction, not read as a receipt.
+    if (chequeIntake && receipt.source === 'EMAIL' && (await scrubbed('store_failed', () => chequeIntake(receipt, result.lines, bytes)))) return { cheque: true, stats: { engine: result.engine, lines: result.lines.length } };
     const learned = await buyerIds(receipt);
     const options = { readerVersion: serverReaderVersion(result.engine), receivedOn: receipt.receivedOn, buyerIds: learned };
     const reading = await scrubbed('extract_failed', () => readReceipt({ lines: result.lines, pdfText: result.pdfText, qr: result.qr }, options));
@@ -310,7 +320,7 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
     }
     const receipt = claim.record;
     const attempts = receipt.readAttempts ?? 1;
-    type Extra = { code?: OcrReadErrorCode | ReadSkipCode | 'exhausted' | 'moved'; added?: number; record?: ExpenseReceiptRecord; ai?: boolean } & Partial<FileStats>;
+    type Extra = { code?: OcrReadErrorCode | ReadSkipCode | 'exhausted' | 'moved' | 'cheque'; added?: number; record?: ExpenseReceiptRecord; ai?: boolean } & Partial<FileStats>;
     const done = ({ status, record: _record, ...extra }: { status: ReadJobStatus } & Extra) => {
       // The record holds the suggestion (receipt text): never on a log line.
       void _record;
@@ -324,7 +334,10 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
     if (receipt.uploadedByUserId === null) return done(await finish(receiptId, receipt.version, { status: 'SKIPPED' }, 'uploader_gone'));
     if (isCompleteSuggestion(receipt.suggested)) return done(await handOver(await finish(receiptId, receipt.version, { status: 'SKIPPED' }, 'complete')));
     try {
-      const { read, identifiers, stats, text, layoutHash } = await readFile(receipt);
+      const file = await readFile(receipt);
+      // MUT-1483: filed as a cheque: its receipt row is gone, nothing to save or hand over.
+      if (file.cheque) return done({ status: 'done', code: 'cheque', ...file.stats });
+      const { read, identifiers, stats, text, layoutHash } = file;
       const saved = await handOver(await save(receipt, read, identifiers, layoutHash), text);
       return done({ ...saved, ...stats });
     } catch (err) {
