@@ -74,7 +74,7 @@ export class ReviewApi {
         let body: Record<string, unknown> | null = null;
         try { body = request.postDataJSON() as Record<string, unknown> | null; } catch { body = null; }
         const method = request.method();
-        if (url.pathname.startsWith('/v1/review') || url.pathname.startsWith('/v1/inbox') || url.pathname.startsWith('/v1/supplier-credits') || url.pathname === '/v1/me') this.log.push({ method, path: url.pathname, body });
+        if (url.pathname.startsWith('/v1/review') || url.pathname.startsWith('/v1/inbox') || url.pathname.startsWith('/v1/supplier-credits') || url.pathname.startsWith('/v1/receipts') || url.pathname === '/v1/me') this.log.push({ method, path: url.pathname, body });
         if (method === 'GET' && url.pathname === '/v1/me') {
           const me = meBody(profiles, 'en');
           me.user.features = this.options.off ? [] : this.options.credits ? ['review_inbox', 'supplier_credits'] : ['review_inbox'];
