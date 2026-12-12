@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import pino from 'pino';
 import { createApp } from '../app.js';
 import { MemoryAttachmentStorage } from '../attachments/storage.js';
+import { RUN_STALE_AFTER_MS } from '../books-check/run.js';
 import { ENGINE_VERSION } from '../books-check/types.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
@@ -109,7 +110,7 @@ describe('MUT-1060 a paid plan: the full report', () => {
     expect(await read(await h.app.request('/v1/me', { headers: p.me() }))).toMatchObject({ booksCheck: { access: 'full' } });
 
     const before = await read(await h.app.request('/v1/books-check/latest', { headers: p.as() }));
-    expect(before).toEqual({ access: 'full', window: 'M3', nextPlan: null, run: null, running: false, findings: [], dismissed: [] });
+    expect(before).toEqual({ access: 'full', window: 'M3', nextPlan: null, run: null, running: false, newestRun: null, findings: [], dismissed: [] });
 
     const ran = await run(h, p.as());
     expect(ran.status).toBe(201);
@@ -157,6 +158,53 @@ describe('MUT-1060 a paid plan: the full report', () => {
     expect(res.status).toBe(202);
     expect((await read(res)).run).toMatchObject({ id: going.run.id, status: 'RUNNING' });
     expect(await read(await h.app.request('/v1/books-check/latest', { headers: p.as() }))).toMatchObject({ run: null, running: true });
+  });
+
+  // MUT-1788: the newest run in any status, so a failed or abandoned check is never silent.
+  describe('newestRun (MUT-1788)', () => {
+    const latestOf = async (h: Harness, p: Awaited<ReturnType<typeof personOn>>) => read(await h.app.request('/v1/books-check/latest', { headers: p.as() }));
+    const start = (h: Harness, p: Awaited<ReturnType<typeof personOn>>, trigger: 'BATCH' | 'ON_DEMAND') =>
+      h.store.booksCheck.startRun({ organizationId: p.profileId, trigger, uploadBatchId: null, engineVersion: ENGINE_VERSION, requestedByUserId: null, startedAt: h.clock.now }, new Date(0));
+
+    it('a FAILED newest run is returned with a reason while `run` still holds the last DONE report', async () => {
+      const h = harness();
+      const p = await personOn(h, 'SOLO');
+      await seedMatch(h, p);
+      const { run: done } = await read(await run(h, p.as()));
+      h.clock.now = new Date(h.clock.now.getTime() + 60_000);
+      const failed = await start(h, p, 'ON_DEMAND');
+      h.clock.now = new Date(h.clock.now.getTime() + 5_000);
+      await h.store.booksCheck.failRun(failed.run.id, h.clock.now);
+      expect(await latestOf(h, p)).toMatchObject({
+        running: false,
+        run: { id: done.id, status: 'DONE' },
+        newestRun: { id: failed.run.id, status: 'FAILED', trigger: 'ON_DEMAND', finishedAt: h.clock.now.toISOString(), failure: { reason: 'ERROR' } },
+      });
+    });
+
+    it('RUNNING carries startedAt and the trigger (after a batch upload, or on demand)', async () => {
+      const h = harness();
+      const p = await personOn(h, 'SOLO');
+      const going = await start(h, p, 'BATCH');
+      expect(await latestOf(h, p)).toMatchObject({ running: true, newestRun: { id: going.run.id, status: 'RUNNING', trigger: 'BATCH', startedAt: h.clock.now.toISOString(), finishedAt: null, failure: null } });
+    });
+
+    it('a run abandoned past the stale limit reads FAILED (STALE), not RUNNING', async () => {
+      const h = harness();
+      const p = await personOn(h, 'SOLO');
+      const going = await start(h, p, 'ON_DEMAND');
+      h.clock.now = new Date(h.clock.now.getTime() + RUN_STALE_AFTER_MS - 1_000);
+      expect(await latestOf(h, p)).toMatchObject({ running: true, newestRun: { status: 'RUNNING', failure: null } });
+      h.clock.now = new Date(h.clock.now.getTime() + 2_000);
+      expect(await latestOf(h, p)).toMatchObject({ running: false, newestRun: { id: going.run.id, status: 'FAILED', finishedAt: null, failure: { reason: 'STALE' } } });
+    });
+
+    it('a DONE newest run carries no failure', async () => {
+      const h = harness();
+      const p = await personOn(h, 'SOLO');
+      const { run: done } = await read(await run(h, p.as()));
+      expect(await latestOf(h, p)).toMatchObject({ newestRun: { id: done.id, status: 'DONE', failure: null } });
+    });
   });
 
   it('logs carry ids, rules and counts, never the amount or the vendor', async () => {

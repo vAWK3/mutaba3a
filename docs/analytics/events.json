@@ -1,5 +1,5 @@
 {
-  "version": "2.122.0",
+  "version": "2.123.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1324,7 +1324,8 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1060 (epic MUT-1055): the person asked for a books check (the server answered 201 or 202). Runs after a batch are the server's and send nothing.",
       "properties": {
-        "trigger": { "type": "enum", "values": ["on_demand", "month_close"], "description": "on_demand: Check now; month_close: from the month close (MUT-971)." }
+        "trigger": { "type": "enum", "values": ["on_demand", "month_close"], "description": "on_demand: Check now; month_close: from the month close (MUT-971)." },
+        "outcome": { "type": "enum", "values": ["done", "failed", "offline", "timeout"], "description": "MUT-1789 (2.123.0, phone only): how the check ended, sent once when it does: done = the run finished, failed = the run ended FAILED or the request was refused, offline = no connection or the server unreachable, timeout = the phone stopped waiting while the run was still going. Absent from the portal and from older phones." }
       }
     },
     "books_check_report_opened": {
