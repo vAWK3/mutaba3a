@@ -249,6 +249,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.115.0': '3f746ea55bd6837c4a92e27e71a49308720b4278fea168a91e7282c6f4844d83',
   // MUT-1665 (epic MUT-1402): books_check_window_changed gains the phone (ios, android).
   '2.116.0': 'c589c298be82396e06bf5ede5cf97b365777a98342fd27263dd8da0b96e9a39d',
+  // MUT-1623 (epic MUT-1402): cheque_recorded gains on (bill_payment | expense) and read_differed (named amount_differed in the plan: `amount` is a banned token); cheque_read gains not_a_cheque and direction.
+  '2.117.0': '7e6e4391a09270141b68f918e544c9370029f5da17de9a1437a02007c949bfe9',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

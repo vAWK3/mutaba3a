@@ -4,6 +4,14 @@
 - `billing/trial-mail.ts`: candidates in pages of 100 (`TRIAL_MAIL_PAGE_SIZE`), one `entitlementsFor` over the page's union of profiles, suppression check and send with concurrency 4 (`TRIAL_MAIL_SEND_CONCURRENCY`; the mailer still serializes per key). Rows keep the oldest-trial-first order. A failed page read falls back to reading each person alone, so one failure still costs only that person's mail.
 - Tests: `trial-mail.test.ts` gains 1000 candidates at 20 ms per read (profile reads bounded per page, run complete inside the budget); the failing-read test follows the batched read.
 
+## 2026-12-12 — Server: issued-cheque additions (MUT-1623, epic MUT-1402, ADR-493)
+- Why: MUT-1424 (portal) and MUT-1624 (phone) need what MUT-1443 left out. Flag `CHEQUES`; API 1.397.0-mut1623, analytics contract 2.117.0.
+- G1 `payeeName` on the issued cheque. G2 `POST /v1/bill-payments` takes `cheques[]` (1-12): one bill payment per cheque in one transaction under one Idempotency-Key, one `receiptAsk` across them, 422 `CHEQUES_SUM_MISMATCH`, `cheque` + `cheques` refused (`CHEQUE_OR_CHEQUES`). G3 `GET /v1/cheques?toClear=true` rows carry `counterparty` and `opens`, one query with joins (query-count test). G4 returning a direct-expense cheque makes the bill due today. G5 `PATCH` takes `imageFileId` / `readId` in any state. G6 `POST /v1/cheques` attaches a cheque to an existing CHEQUE payment without one (If-Match). G7 `GET /v1/cheques?bankCode&branch&number` finds the same cheque before (the account is compared by the client, never in the URL).
+- Deviations: a return in a closed month answers 409 `PERIOD_CLOSED` (the API's existing code), not 422 `MONTH_CLOSED`. G9 `amount_differed` is `read_differed` (`amount` is a banned token in the contract).
+- Contract 2.117.0: `cheque_recorded.on` (bill_payment | expense), `cheque_recorded.read_differed`, `cheque_read.not_a_cheque`, `cheque_read.direction`.
+- Files: `server/src/routes/{bills,cheques}.ts`, `bills/allocate.ts`, `repositories/{ports,memory,prisma}.ts`, `schemas.ts`, local-mode cheques store, `docs/analytics/events.json`, OpenAPI and portal types regenerated. No migration.
+- Tests: `routes-cheques-issued.test.ts`, store contracts (bills, cheques) over memory, Postgres and local mode, `analytics-taxonomy.test.ts` pin 2.117.0.
+
 ## 2026-12-12 - Contract 2.116.0: the phone sends books_check_window_changed (MUT-1665, epic MUT-1402)
 - Why: the phone's Books check gets the period picker MUT-1654 built on the portal; the event is the same.
 - `docs/analytics/events.json`: `books_check_window_changed` emitters are portal, ios, android. Version 2.116.0 (sha pinned in `scripts/__tests__/analytics-taxonomy.test.ts`, emitters list updated). No server change.
