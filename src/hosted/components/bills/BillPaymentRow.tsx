@@ -2,11 +2,9 @@ import { useId, useState } from 'react';
 import { useLanguage } from '../../../lib/i18n/core';
 import type { BillDetail, BillPayment, Currency, HostedProfile } from '../../api/client';
 import { Badge } from '../../../components/ui/Badge';
-import { Button } from '../../../components/ui/Button';
-import { ChequeBlock } from '../cheques/ChequeBlock';
-import { chequeReasonKey, draftErrors, hasErrors, toIssuedInput, type ChequeDraft, type ChequeErrors } from '../cheques/chequeForm';
+import { ChequeDetailsAdder } from '../cheques/ChequeDetailsAdder';
+import { ChequeThumb } from '../cheques/ChequeThumb';
 import { useAttachBillPaymentCheque } from '../../data/chequeQueries';
-import { ApiError, apiErrorReason } from '../../api/client';
 import { useAttemptKey } from '../../data/attemptKey';
 import { useReverseBillPayment } from '../../data/billQueries';
 import { DecimalAmount, formatDecimal } from '../../format/DecimalAmount';
@@ -39,30 +37,9 @@ export function BillPaymentRow({ profile, payment, currency, canWrite, onReverse
   const [closedMonth, setClosedMonth] = useState<string | null>(null);
   const reversed = payment.status === 'REVERSED';
   const attach = useAttachBillPaymentCheque(profile.id);
-  const [adding, setAdding] = useState(false);
-  const [drafts, setDrafts] = useState<ChequeDraft[]>([]);
-  const [chequeErrors, setChequeErrors] = useState<Record<string, ChequeErrors>>({});
-  const [chequeBlock, setChequeBlock] = useState<string | null>(null);
   const cheque = cheques?.ready ? cheques.cheque : null;
   const canAddCheque = cheques?.ready === true && !cheque && payment.method === 'CHEQUE' && !reversed && canWrite;
 
-  const saveCheque = async () => {
-    if (!cheques?.ready) return;
-    const [draft] = drafts;
-    if (!draft) return setChequeBlock('hosted.cheques.errors.none');
-    const found = draftErrors(draft, currency, payment.paidOn);
-    setChequeErrors(hasErrors(found) ? { [draft.key]: found } : {});
-    setChequeBlock(null);
-    if (hasErrors(found)) return;
-    try {
-      await attach.mutateAsync({ billPaymentId: payment.billPaymentId, cheque: toIssuedInput(draft), version: cheques.version });
-      setAdding(false);
-      setDrafts([]);
-    } catch (failure) {
-      const key = failure instanceof ApiError ? chequeReasonKey(apiErrorReason(failure)) : null;
-      setChequeBlock(key ?? 'hosted.cheques.errors.failed');
-    }
-  };
   const amount = formatDecimal(payment.amount, currency, language);
 
   const cancel = () => {
@@ -160,35 +137,11 @@ export function BillPaymentRow({ profile, payment, currency, canWrite, onReverse
               {cheque.state === 'ISSUED' ? t('hosted.cheques.toClear') : t(`hosted.cheques.state.${cheque.state}`)}
             </Badge>
           )}
+          <ChequeThumb profileId={profile.id} imageFileId={cheque.imageFileId} />
         </span>
       )}
-      {canAddCheque && !adding && (
-        <button type="button" className="hp-link-button press" onClick={() => setAdding(true)}>
-          {t('hosted.cheques.addDetails')}
-        </button>
-      )}
-      {adding && (
-        <div className="hp-bill-payment-cheque-add" data-testid="bill-payment-cheque-add">
-          <ChequeBlock profileId={profile.id} direction="ISSUED" currency={currency} drafts={drafts} onChange={setDrafts} errors={chequeErrors} blockError={chequeBlock} reader max={1} disabled={attach.isPending} />
-          <div className="hp-cheque-actions">
-            <Button type="button" size="sm" isLoading={attach.isPending} keepLabelWhileLoading onClick={() => void saveCheque()}>
-              {t('hosted.cheques.saveDetails')}
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                setAdding(false);
-                setDrafts([]);
-                setChequeErrors({});
-                setChequeBlock(null);
-              }}
-            >
-              {t('common.cancel')}
-            </Button>
-          </div>
-        </div>
+      {canAddCheque && cheques?.ready && (
+        <ChequeDetailsAdder profileId={profile.id} currency={currency} on="bill_payment" handedOn={payment.paidOn} busy={attach.isPending} save={(input) => attach.mutateAsync({ billPaymentId: payment.billPaymentId, cheque: input, version: cheques.version })} />
       )}
       {canWrite && !reversed && (
         <button type="button" className="hp-link-button hp-danger press" onClick={() => setConfirming(true)}>

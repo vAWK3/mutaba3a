@@ -1,6 +1,6 @@
 import { ISRAELI_BANKS } from '../../../../server/src/banking/israeli-banks';
 import type { Language } from '../../../lib/i18n/types';
-import type { ChequeBundleRequest, ChequeDirection, ChequeInput, ChequeRead, Currency } from '../../api/client';
+import type { Bill, ChequeBundleRequest, ChequeDirection, ChequeInput, ChequeRead, CreatePaymentAccountRequest, Currency, PaymentAccount } from '../../api/client';
 import { minorToDecimal } from '../../format/currencies';
 import { amountError, parseIncomeAmount } from '../incomeForm';
 
@@ -67,10 +67,12 @@ export interface ChequeDraft {
   failed: boolean;
   /** MUT-1424: a cheque the business pays with: the reader's payment account when it matched one of the profile's. */
   paymentAccountId: string | null;
+  /** MUT-1827: who the cheque is made out to, as read (the own-cheque card hands it to "What does it pay?"); empty when none was read. */
+  payee: string;
 }
 
 export function emptyDraft(key: string): ChequeDraft {
-  return { key, number: '', bankCode: '', bankName: '', branch: '', account: '', maturityOn: '', amount: '', drawerName: '', imageFileId: null, readId: null, source: 'manual', read: [], unsure: [], edited: [], photoUrl: null, own: false, ownAccount: null, failed: false, paymentAccountId: null };
+  return { key, number: '', bankCode: '', bankName: '', branch: '', account: '', maturityOn: '', amount: '', drawerName: '', imageFileId: null, readId: null, source: 'manual', read: [], unsure: [], edited: [], photoUrl: null, own: false, ownAccount: null, failed: false, paymentAccountId: null, payee: '' };
 }
 
 const READ_FIELDS: Record<Exclude<ChequeField, 'maturityOn' | 'bankName'>, keyof ChequeRead['fields']> = {
@@ -113,7 +115,7 @@ export function draftFromRead(read: ChequeReading, key: string, photoUrl: string
       draft.unsure.push(field);
     }
   }
-  return { ...draft, source: 'scan', imageFileId: read.imageFileId, readId: read.readId, photoUrl, own: read.direction === 'ISSUED', ownAccount: read.direction === 'ISSUED' && fields.account ? lastDigits(fields.account) : null, paymentAccountId: read.paymentAccountId ?? null };
+  return { ...draft, source: 'scan', imageFileId: read.imageFileId, readId: read.readId, photoUrl, own: read.direction === 'ISSUED', ownAccount: read.direction === 'ISSUED' && fields.account ? lastDigits(fields.account) : null, paymentAccountId: read.paymentAccountId ?? null, payee: fields.payeeName ?? '' };
 }
 
 const lastDigits = (account: string): string => account.replace(/\D/g, '').slice(-4);
@@ -305,12 +307,6 @@ export function amountDiffers(draft: Pick<ChequeDraft, 'amount' | 'read'>, payin
   return said.kind === 'ok' && pay.kind === 'ok' && said.minor !== pay.minor ? said.canonical : null;
 }
 
-/** A cheque photo with none of the cheque's printed line (number, bank, branch, account) is no cheque: the reader found only text. */
-export function readsAsNoCheque(read: Pick<ChequeRead, 'fields'>): boolean {
-  const f = read.fields;
-  return !f.number && !f.bankCode && !f.branch && !f.account;
-}
-
 /** What is left to pay after the cheques so far (a bill's outstanding less their amounts), as a canonical decimal; null when nothing is left or an amount is not one. */
 export function amountLeft(outstanding: string, drafts: readonly ChequeDraft[], currency: Currency): string | null {
   const left = parseIncomeAmount(outstanding, currency);
@@ -333,4 +329,34 @@ export function checkExpenseCheque(drafts: readonly ChequeDraft[], currency: Cur
   const paid = parseIncomeAmount(amount, currency);
   if (said.kind === 'ok' && paid.kind === 'ok' && said.minor !== paid.minor) return { errors: {}, block: 'hosted.cheques.errors.sumMismatch', cheque: null };
   return { errors: {}, block: null, cheque: toIssuedInput(draft) };
+}
+
+/** MUT-1827: the profile's own bank account a cheque is drawn on: the reader's match, else the same last four digits at the same bank. */
+export function matchOwnAccount(accounts: readonly PaymentAccount[] | undefined, draft: Pick<ChequeDraft, 'account' | 'bankCode' | 'paymentAccountId'>): PaymentAccount | undefined {
+  const tail = accountTail(draft.account);
+  if (!accounts || tail === null) return undefined;
+  const bank = draft.bankCode.trim().replace(/^0+/, '');
+  return accounts.find((a) => a.id === draft.paymentAccountId || (a.kind === 'BANK' && a.tail === tail && (!a.bankCode || a.bankCode.replace(/^0+/, '') === bank)));
+}
+
+/** The last four digits of the account a cheque is drawn on (all the product ever keeps of it, ADR-488); null under four. */
+export function accountTail(account: string): string | null {
+  const digits = account.replace(/\D/g, '');
+  return digits.length >= 4 ? digits.slice(-4) : null;
+}
+
+/** "New account": the bank account a cheque is drawn on that the profile does not hold yet, as the server takes it (the last four digits and the bank, never the number). */
+export function newAccountBody(draft: Pick<ChequeDraft, 'account' | 'bankCode'>): CreatePaymentAccountRequest | null {
+  const tail = accountTail(draft.account);
+  if (tail === null) return null;
+  const bank = plainDigits(draft.bankCode);
+  return { kind: 'BANK', tail, ...(/^\d{1,3}$/.test(bank) ? { bankCode: bank } : {}) };
+}
+
+/** The open bills a cheque made out to `payee` may pay: the payee's, in the cheque's currency, oldest first. No payee read: every open bill. */
+export function billsForCheque(bills: readonly Bill[], payee: string, currency: Currency): Bill[] {
+  const name = payee.trim();
+  return bills
+    .filter((bill) => bill.currency === currency && bill.status === 'OPEN' && (name === '' || samePayee(name, bill.vendor)))
+    .sort((a, b) => a.issueDate.localeCompare(b.issueDate) || a.dueDate.localeCompare(b.dueDate));
 }

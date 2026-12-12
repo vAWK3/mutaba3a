@@ -2,6 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, customer, office } from '../../support/portal';
+import { FakeApi, category, daysAfter, expense, todayInJerusalem } from '../../support/portalApi';
 import { FakeApi, attachment, category, daysAfter, receivable, todayInJerusalem } from '../../support/portalApi';
 import { stubBill } from '../../support/billsApi';
 import type { StubCheque, StubChequeRead } from '../../support/chequesStub';
@@ -569,7 +570,7 @@ test('Returned reopens the bill and marks its payment; Undo puts it back as Paid
 });
 
 test('a receipt dropped in the cheque zone is offered as the receipt and never filed as a cheque', { tag: '@portal.cheques.not-a-cheque' }, async ({ page, step }) => {
-  const noLine: StubChequeRead = { ...issuedRead(1), fields: { ...issuedRead(1).fields, number: null, bankCode: null, branch: null, account: null } };
+  const noLine: StubChequeRead = { ...issuedRead(1), notCheque: true, fields: { ...issuedRead(1).fields, number: null, bankCode: null, branch: null, account: null } };
   const api = new FakeApi({ profiles: [FIRM], bills: [BILL], cheques: { reads: [noLine] } });
   let pane: Awaited<ReturnType<typeof openPay>>;
 
@@ -584,4 +585,103 @@ test('a receipt dropped in the cheque zone is offered as the receipt and never f
     await pane.getByRole('button', { name: 'Use it as the receipt' }).click();
     await expect(pane.getByText('cheque-1.jpg')).toBeVisible();
   });
+});
+
+// ---- MUT-1827 (epic MUT-1402): what MUT-1424 left unbuilt ----
+
+test('the own-cheque card: Record as a payment asks What does it pay?, a bill opens its Record payment on Cheque, already read', { tag: '@portal.cheques.own-cheque-record-as-payment' }, async ({ page, step }) => {
+  const own = { ...issuedRead(1, { drawerName: 'Nour Studio' }), direction: 'ISSUED' as const };
+  const api = new FakeApi({ profiles: [FIRM], bills: [BILL], cheques: { reads: [own] } });
+  let drawer: Awaited<ReturnType<typeof openCheque>>;
+
+  await step('Open Add income, choose Cheque and upload the business\'s own cheque', async () => {
+    drawer = await openCheque(page, api);
+    await drawer.getByTestId('cheque-input').setInputFiles(photos[0]!);
+    await expect(drawer.getByTestId('cheque-own')).toContainText('Your own cheque');
+  });
+
+  await step('Press Record as a payment', async () => {
+    await drawer.getByRole('button', { name: 'Record as a payment' }).click();
+    const sheet = dialogOf(page, 'What does it pay?');
+    await expect(sheet.getByTestId(`what-pays-bill-${BILL.id}`)).toContainText('Al-Quds Office Supplies');
+    await expect(sheet.getByTestId('what-pays-expense')).toBeVisible();
+  });
+
+  await step('Choose the bill: Record payment opens on Cheque with the cheque read', async () => {
+    await page.getByTestId(`what-pays-bill-${BILL.id}`).click();
+    const pane = dialogOf(page, 'Record payment · Al-Quds Office Supplies');
+    await expect(pane.getByRole('radio', { name: 'Cheque' })).toBeChecked();
+    await expect(pane.getByTestId('cheque-line-0')).toContainText('004811');
+  });
+
+  await step('Press Record payment', async () => {
+    await dialogOf(page, 'Record payment · Al-Quds Office Supplies').getByRole('button', { name: 'Record payment' }).click();
+    expect(api.last('POST', '/v1/bill-payments')?.body).toMatchObject({ method: 'CHEQUE', cheques: [{ number: '004811', payeeName: 'Al-Quds Office Supplies' }] });
+  });
+});
+
+test('a cheque drawn on a bank account the profile does not hold adds it when the payment is recorded, and the payment names it', { tag: '@portal.cheques.new-account' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [FIRM], bills: [BILL], cheques: { reads: [issuedRead(1)] } });
+  let pane: Awaited<ReturnType<typeof openPay>>;
+
+  await step('Open Record payment, choose Cheque and upload the photo: the From line says New account', async () => {
+    pane = await openPay(page, api);
+    await pane.getByTestId('cheque-input').setInputFiles(photos[0]!);
+    await expect(pane.getByTestId('cheque-from')).toContainText('New account');
+  });
+
+  await step('Press Record payment', async () => {
+    await pane.getByRole('button', { name: 'Record payment' }).click();
+    await expect.poll(() => api.calls('POST', '/v1/bill-payments').length).toBe(1);
+  });
+
+  const account = api.last('POST', '/v1/payment-accounts');
+  expect(account?.body).toEqual({ kind: 'BANK', tail: '5521', bankCode: '10' });
+  expect(api.last('POST', '/v1/bill-payments')?.body).toMatchObject({ method: 'CHEQUE', paymentAccountId: expect.any(String) });
+});
+
+test('the bill\'s payment row shows the cheque photo as a thumbnail', { tag: '@portal.cheques.payment-photo' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [FIRM], bills: [BILL], cheques: { reads: [issuedRead(1)] } });
+
+  await step('Pay the bill by cheque with a photo', async () => {
+    const pane = await openPay(page, api);
+    await pane.getByTestId('cheque-input').setInputFiles(photos[0]!);
+    await expect(pane.getByTestId('cheque-line-0')).toBeVisible();
+    await pane.getByRole('button', { name: 'Record payment' }).click();
+  });
+
+  await step('Open the bill: the payment row shows the photo', async () => {
+    const drawer = dialogOf(page, 'Al-Quds Office Supplies');
+    await expect(drawer.getByTestId('bill-payment-cheque')).toContainText('Cheque 004811');
+    await expect(drawer.getByTestId('cheque-thumb')).toBeVisible();
+  });
+});
+
+test('Add cheque details on an older expense paid by cheque saves the cheque against the expense', { tag: '@portal.cheques.details-on-expense' }, async ({ page, step }) => {
+  const older = { ...expense(1, { amount: '480.00', vendor: 'Al-Quds Office Supplies', title: 'Paper', categoryId: supplies.id, occurredOn: daysAfter(TODAY, -3) }), paidWith: 'CHEQUE' } as never;
+  const api = new FakeApi({ profiles: [FIRM], categories: [supplies], expenses: [older], cheques: {} });
+  const id = (older as { id: string }).id;
+
+  await step('Open the expense: it was paid by cheque and has none', async () => {
+    await api.open(page, `/p/${OFFICE_A}/expenses?expense=${id}`);
+    await expect(page.getByTestId('cheque-add-details')).toBeVisible();
+  });
+
+  await step('Press Add cheque details, type the cheque and save it', async () => {
+    await page.getByTestId('cheque-add-details').click();
+    await page.getByTestId('cheque-type-it').click();
+    const line = page.getByTestId('bill-payment-cheque-add').getByTestId('cheque-line-0');
+    await line.getByLabel(/Cheque no\./).fill('4820');
+    await line.getByLabel(/^Bank/).fill('12');
+    await line.getByLabel(/^Branch/).fill('600');
+    await line.getByLabel(/^Account/).fill('123456');
+    await line.getByLabel(/^Due date/).fill(daysAfter(TODAY, 14));
+    await line.getByLabel(/^Amount/).fill('480');
+    await page.getByTestId('bill-payment-cheque-add').getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByTestId('cheque-add-details')).toHaveCount(0);
+  });
+
+  const post = api.last('POST', '/v1/cheques');
+  expect(post?.body).toMatchObject({ expenseId: id, number: '4820', bankCode: '12' });
+  expect(post?.headers['if-match']).toBe('1');
 });

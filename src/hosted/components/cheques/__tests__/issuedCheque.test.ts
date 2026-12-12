@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { ChequeRead } from '../../../api/client';
-import { amountDiffers, amountLeft, checkExpenseCheque, draftFromRead, emptyDraft, nextDraft, payeeDiffers, readsAsNoCheque, samePayee, toBillCheques, toIssuedInput, type ChequeDraft } from '../chequeForm';
+import type { ChequeRead, PaymentAccount } from '../../../api/client';
+import { amountDiffers, amountLeft, checkExpenseCheque, draftFromRead, emptyDraft, nextDraft, matchOwnAccount, newAccountBody, payeeDiffers, samePayee, toBillCheques, toIssuedInput, type ChequeDraft } from '../chequeForm';
 
 /** MUT-1424: the rules of a cheque the business pays with (pure). */
 
@@ -10,6 +10,7 @@ const READ: ChequeRead = {
   fields: { number: '004812', bankCode: '10', branch: '912', account: '165521', amount: '4860.00', currency: 'ILS', date: '2026-12-15', payeeName: 'Ramallah Print House', drawerName: 'My Firm' },
   confidence: { number: 0.99, bankCode: 0.98, branch: 0.97, account: 0.96, amount: 0.95, date: 0.93, drawerName: 0.9, payeeName: 0.5 },
   aiRead: false,
+  notCheque: false,
   direction: 'ISSUED',
   directionConfidence: 0.9,
   paymentAccountId: '33333333-3333-4333-8333-333333333333',
@@ -72,10 +73,22 @@ describe('differences warn, they are not errors', () => {
   });
 });
 
-describe('readsAsNoCheque', () => {
-  it('is true when none of the printed line was read', () => {
-    expect(readsAsNoCheque({ fields: { ...READ.fields, number: null, bankCode: null, branch: null, account: null } })).toBe(true);
-    expect(readsAsNoCheque(READ)).toBe(false);
+describe('own bank account (MUT-1827)', () => {
+  const account = (over: Partial<PaymentAccount>): PaymentAccount => ({ id: 'a1', kind: 'BANK', tail: '6552', bankCode: '10', label: null, ...over }) as PaymentAccount;
+  it('matches the reader\'s account, else the same bank and last four digits', () => {
+    expect(matchOwnAccount([account({ id: 'x', tail: '0000' })], typed({ paymentAccountId: 'x' }))?.id).toBe('x');
+    expect(matchOwnAccount([account({ tail: '5521' })], typed({ account: '16-5521' }))?.id).toBe('a1');
+    expect(matchOwnAccount([account({ tail: '5521', bankCode: '12' })], typed({ account: '165521' }))).toBeUndefined();
+    expect(matchOwnAccount([account({ kind: 'CARD', tail: '5521' })], typed({ account: '165521' }))).toBeUndefined();
+    expect(matchOwnAccount(undefined, typed({}))).toBeUndefined();
+  });
+  it('a new account is the last four digits and the bank, never the number', () => {
+    expect(newAccountBody(typed({ account: '16-5521', bankCode: '010' }))).toEqual({ kind: 'BANK', tail: '5521', bankCode: '010' });
+    expect(newAccountBody(typed({ account: '165521', bankCode: 'x' }))).toEqual({ kind: 'BANK', tail: '5521' });
+    expect(newAccountBody(typed({ account: '12' }))).toBeNull();
+  });
+  it('keeps the payee as read for the own-cheque card', () => {
+    expect(draftFromRead(READ, 'k1', null, 'RECEIVED').payee).toBe('Ramallah Print House');
   });
 });
 

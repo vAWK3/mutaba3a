@@ -277,8 +277,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.129.0': '2f773979a91b8ad46b1155aa333ca6c911d150cf39dfa3dd92d5521e56044660',
   // MUT-1825 (epic MUT-1401): cheque_recorded gains other_bank and pays_owed, cheque_state_changed gains undo (portal; the phone follows).
   '2.130.0': '8936828a0ee88d5b768df7e25fce31601a93c215d727f67e5b79a059ff5d25d7',
+  // MUT-1827 (epic MUT-1402): cheque_own_recorded and cheque_details_added (portal); payment_account_added.source gains cheque.
+  '2.131.0': '212c243668fbf06bdda4c549951137b4680f0b6dce3b19e9ac240c54e453a048',
   // MUT-1361 (epic MUT-1369, ADR-536): `serverEvents` documents statement_ai_read (outcome, rows_sent, filled_count); statement_rows_moved gains ios and android (MUT-1360).
-  '2.131.0': 'b125d1fcbf25013cecff6a88247a3de899a31ab32df1a302b40a672b4e6cd147',
+  '2.132.0': 'bf5b2add6774958f6fbde7022109b0604e7675cf5b152c0467e80137ac7a36bc',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -552,6 +554,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-1443 (contract 2.76.0): cheques received and paid with.
       cheque_recorded: ['portal', 'ios', 'android'],
       cheque_read: ['portal', 'ios', 'android'],
+      cheque_own_recorded: ['portal', 'ios', 'android'],
+      cheque_details_added: ['portal', 'ios', 'android'],
       cheque_state_changed: ['portal', 'ios', 'android'],
       cheques_to_clear_opened: ['portal', 'ios', 'android'],
       bill_receipt_added: ['portal', 'ios', 'android'],

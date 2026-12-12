@@ -1,4 +1,4 @@
-import { useCallback, useId, useRef, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
@@ -29,6 +29,8 @@ import { ChequeBlock } from '../cheques/ChequeBlock';
 import { trackChequesSaved } from '../cheques/chequeAnalytics';
 import { amountLeft, chequeReasonKey, chequesTotal, draftErrors, hasErrors, toBillCheques, type ChequeDraft, type ChequeErrors } from '../cheques/chequeForm';
 import { useChequesOn } from '../../data/chequeQueries';
+import { clearHandOver, peekHandOver } from '../cheques/chequeHandOver';
+import { useChequeAccount } from '../cheques/useChequeAccount';
 import { useIsLocalMode } from '../../session/mode';
 import { ApiError, apiErrorReason } from '../../api/client';
 
@@ -57,9 +59,14 @@ export function BillPayPane({ profile, bill, onBack, onDone, onClose, onReread }
   const [receipt, setReceipt] = useState<File | null>(null);
   const [receiptError, setReceiptError] = useState<string | null>(null);
   const today = todayInZone(profile.timezone);
-  const [amount, setAmount] = useState(bill.outstanding);
+  // MUT-1827: the own-cheque card's Record as a payment arrives here with the cheque already read; it pays what it says when that fits the bill.
+  const [handed] = useState(() => peekHandOver('bill', bill.id)?.draft ?? null);
+  useEffect(() => {
+    if (handed) clearHandOver();
+  }, [handed]);
+  const [amount, setAmount] = useState(handed && !payAmountError(handed.amount, bill.outstanding, bill.currency) ? (canonicalAmount(handed.amount, bill.currency) ?? bill.outstanding) : bill.outstanding);
   const [paidOn, setPaidOn] = useState(today);
-  const [pickedMethod, setPickedMethod] = useState<BillPayMethod | null>(null);
+  const [pickedMethod, setPickedMethod] = useState<BillPayMethod | null>(handed ? 'CHEQUE' : null);
   const [reference, setReference] = useState('');
   const [accountId, setAccountId] = useState<string | null>(null);
   const lastPayment = useVendorLastPayment(profile.id, bill.vendorId ?? null).data;
@@ -73,7 +80,8 @@ export function BillPayPane({ profile, bill, onBack, onDone, onClose, onReread }
   // MUT-1424: the cheques paid with. The drafts are kept while another method is shown (the block folds away, the draft stays).
   const local = useIsLocalMode();
   const chequesOn = useChequesOn() && !local;
-  const [drafts, setDrafts] = useState<ChequeDraft[]>([]);
+  const [drafts, setDrafts] = useState<ChequeDraft[]>(() => (handed ? [handed] : []));
+  const chequeAccountOf = useChequeAccount(profile);
   const [chequeErrors, setChequeErrors] = useState<Record<string, ChequeErrors>>({});
   const [chequeBlockError, setChequeBlockError] = useState<string | null>(null);
   const [receiptOffer, setReceiptOffer] = useState<File | null>(null);
@@ -151,7 +159,7 @@ export function BillPayPane({ profile, bill, onBack, onDone, onClose, onReread }
       if (total !== paying && canonicalAmount(paying, bill.currency) !== total) return setChequeBlockError('hosted.cheques.errors.sumMismatch');
     }
     const body = {
-      ...billPaymentBody(bill, { amount: paying, paidOn, method, reference, paymentAccountId: accountId }),
+      ...billPaymentBody(bill, { amount: paying, paidOn, method, reference, paymentAccountId: chequeMode ? await chequeAccountOf(drafts[0]) : accountId }),
       ...(chequeMode ? { cheques: toBillCheques(drafts, bill.currency) } : {}),
     };
     try {

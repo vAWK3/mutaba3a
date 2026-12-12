@@ -73,7 +73,7 @@ export function chequeReadRoutes(deps: ChequeReadRouteDeps): OpenAPIHono<AppEnv>
       );
       const { values, confidence } = wireOf(result.fields);
       return c.json(
-        { readId: result.readId, imageFileId: result.imageFileId, fields: values, confidence, aiRead: result.aiRead, direction: result.direction, directionConfidence: result.directionConfidence, paymentAccountId: result.paymentAccountId, match: result.match },
+        { readId: result.readId, imageFileId: result.imageFileId, fields: values, confidence, aiRead: result.aiRead, notCheque: result.notCheque, direction: result.direction, directionConfidence: result.directionConfidence, paymentAccountId: result.paymentAccountId, match: result.match },
         200,
       );
     },

@@ -56,3 +56,8 @@
 /* MUT-1424: a payment's cheque on the bill, and "Add cheque details" under it. */
 .hp-bill-payment-cheque { grid-column: 1 / -1; color: var(--muted); font-size: var(--text-label); }
 .hp-bill-payment-cheque-add { grid-column: 1 / -1; display: flex; flex-direction: column; gap: var(--space-2); }
+
+/* MUT-1827: What does it pay? (the own-cheque card's sheet) */
+.hp-what-pays { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2, 8px); }
+.hp-what-pays-row { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: var(--space-3, 12px); border: 1px solid var(--border, currentColor); border-radius: var(--radius-md, 8px); background: transparent; color: inherit; text-align: start; cursor: pointer; }
+.hp-cheque-thumb-link { display: inline-flex; vertical-align: middle; margin-inline-start: var(--space-2, 8px); }
