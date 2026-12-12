@@ -8,6 +8,7 @@ import { IncomeCaptureDrawer } from './IncomeCaptureDrawer';
 import { RecordPaymentDrawer } from './RecordPaymentDrawer';
 import { SettleClientDrawer } from './SettleClientDrawer';
 import { WriteOffDrawer } from './WriteOffDrawer';
+import { useWriteOffOn } from '../data/writeOffQueries';
 import { useMe, useWritableFor } from '../session/me';
 import { RedateDrawer } from './RedateDrawer';
 
@@ -86,6 +87,7 @@ export function IncomeDrawerHost({ profile, drawer, onClose, defaultCustomerId, 
   const redate = redateAffordancesFor(profile, writable);
   const navigate = useNavigate();
   const userId = useMe().user.id;
+  const writeOffOn = useWriteOffOn();
   // MUT-648: the save toast's "Issue …" opens the issue drawer for the entry just saved. The profile's layout owns that
   // drawer (IssueOfferProvider), so the button still works after this page is left inside the toast's six seconds.
   const onOfferIssue = useOfferIssue() ?? undefined;
@@ -100,7 +102,6 @@ export function IncomeDrawerHost({ profile, drawer, onClose, defaultCustomerId, 
         receivableId={receivableId}
         onClose={onClose}
         onOfferIssue={onOfferIssue}
-        onWriteOff={() => onOpen({ writeOff: receivableId })}
         onSettled={(result) => {
           focusAfterSettle(receivableId, result);
           onClose();
@@ -108,8 +109,8 @@ export function IncomeDrawerHost({ profile, drawer, onClose, defaultCustomerId, 
       />
     );
   }
-  // MUT-1662: Won't be paid, opened from the owed drawer's action; closes back to the list.
-  if (drawer.writeOff && canSettle) return <WriteOffDrawer key={drawer.writeOff} profile={profile} receivableId={drawer.writeOff} onClose={onClose} />;
+  // MUT-1662: Won't be paid, opened from the owed item drawer's footer; closes back to the list. Off with WRITE_OFF.
+  if (drawer.writeOff && canSettle && writeOffOn) return <WriteOffDrawer key={drawer.writeOff} profile={profile} receivableId={drawer.writeOff} onClose={onClose} />;
   // MUT-1025: one payment for several of this client's entries; closes back to the header's Record payment.
   if (drawer.settleClient && canSettle && defaultCustomerId) {
     const currency = drawer.settleClient;
@@ -149,6 +150,8 @@ export function IncomeDrawerHost({ profile, drawer, onClose, defaultCustomerId, 
         id={redateTarget.id}
         userId={userId}
         officeView={officeView}
+        onRecordPayment={canSettle ? (receivableId) => onOpen({ settle: receivableId }) : undefined}
+        onWriteOff={canSettle && writeOffOn ? (receivableId) => onOpen({ writeOff: receivableId }) : undefined}
         onClose={onClose}
         onOpenPayment={(paymentId) => onOpen({ payment: paymentId })}
         onSeePayments={seePayments}

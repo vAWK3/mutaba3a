@@ -81,7 +81,7 @@ describe('R12 paid bill with no קבלה', () => {
   it('counts a receipt, a tax-invoice receipt and a card slip as proof, never the bill\'s own document (rows)', () => {
     const org = { id: 'o', profileType: 'BUSINESS', personalOwnerUserId: null } as never;
     const row = { id: 'b-1', vendor: 'V', currency: 'ILS', grossMinor: 100n, dueDate: '2026-11-01', status: 'SETTLED', lastPaidOn: '2026-11-02' } as const;
-    const withKind = (kind: string | null) => snapshotFromRows(org, { receipts: [{ id: 'r', billId: 'b-1', documentKind: kind, filingStatus: 'FILED', version: 1, createdAt: new Date(), receivedOn: '2026-11-02', status: 'READY' } as never], expenses: [], conversions: [], vendors: [], bills: [row] }, '2026-12-03', []).bills[0]!.hasProof;
+    const withKind = (kind: string | null) => snapshotFromRows(org, { receipts: [{ id: 'r', billId: 'b-1', documentKind: kind, filingStatus: 'FILED', version: 1, createdAt: new Date(), receivedOn: '2026-11-02', status: 'READY' } as never], expenses: [], conversions: [], vendors: [], bills: [row], writtenOff: [] }, '2026-12-03', []).bills[0]!.hasProof;
     expect(withKind('RECEIPT')).toBe(true);
     expect(withKind('TAX_INVOICE_RECEIPT')).toBe(true);
     expect(withKind('CARD_SLIP')).toBe(true);

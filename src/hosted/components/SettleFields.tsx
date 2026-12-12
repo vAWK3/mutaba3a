@@ -78,19 +78,12 @@ export interface SettleFooterProps {
   disabled: boolean;
   saving: boolean;
   label: string;
-  /** MUT-1662: a text action beside Cancel (Won't be paid). */
-  secondary?: { label: string; onClick: () => void; testId: string };
 }
 
-export function SettleFooter({ formId, onCancel, disabled, saving, label, secondary }: SettleFooterProps) {
+export function SettleFooter({ formId, onCancel, disabled, saving, label }: SettleFooterProps) {
   const { t } = useLanguage();
   return (
     <div className="drawer-footer-right">
-      {secondary && (
-        <button type="button" className="hp-link-button press" onClick={secondary.onClick} data-testid={secondary.testId}>
-          {secondary.label}
-        </button>
-      )}
       <Button type="button" variant="secondary" onClick={onCancel}>
         {t('common.cancel')}
       </Button>

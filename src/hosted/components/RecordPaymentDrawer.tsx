@@ -55,13 +55,11 @@ export interface RecordPaymentDrawerProps {
   onShowIssued?: (documentId: string) => void;
   /** MUT-1830: opens the issue drawer; the toast after n cheques offers one receipt for them. */
   onOfferIssue?: (start: IssueStart) => void;
-  /** MUT-1662: Won't be paid, beside Record payment; absent where the profile can't write off. */
-  onWriteOff?: () => void;
 }
 
 const FORM_ID = 'hosted-settle-form';
 
-export function RecordPaymentDrawer({ profile, receivableId, onClose, onSettled, onShowIssued, onOfferIssue, onWriteOff }: RecordPaymentDrawerProps) {
+export function RecordPaymentDrawer({ profile, receivableId, onClose, onSettled, onShowIssued, onOfferIssue }: RecordPaymentDrawerProps) {
   const { t, language } = useLanguage();
   const query = useReceivable(profile.id, receivableId);
   const receivable = query.data;
@@ -94,7 +92,6 @@ export function RecordPaymentDrawer({ profile, receivableId, onClose, onSettled,
           disabled={!receivable || !isSettleable(receivable) || blocked}
           saving={saving}
           label={t('hosted.settle.record')}
-          secondary={onWriteOff && receivable && isSettleable(receivable) ? { label: t('hosted.writeOff.action'), onClick: onWriteOff, testId: 'write-off-open' } : undefined}
         />
       }
     >

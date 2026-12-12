@@ -510,6 +510,12 @@ const envSchema = z.object({
    */
   SUPPLIER_CREDITS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1662 (epic MUT-1401, ADR-537): Won't be paid (`/v1/receivables/{id}/write-off`, `undo-write-off`, `written-off`, the
+   * Books check's R14, `write_off` in /v1/me features). On (the default); `false` makes the routes answer 404 before
+   * authentication and removes the feature from /v1/me, so the portal and the phone hide every write-off surface.
+   */
+  WRITE_OFF: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  /**
    * MUT-1481 (epic MUT-1401, ADR-534): a receipt or invoice-receipt paid in several lines (`payments[]`, a cheque bundle's
    * receipt), `payment_lines` in /v1/me features. Off (the default): one line only (422 PAYMENT_LINES_OFF beyond it).
    */

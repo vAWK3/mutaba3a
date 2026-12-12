@@ -8,7 +8,7 @@ export function trackWriteOff(hasTaxInvoice: boolean, partial: boolean): void {
   void trackPortal('receivable_written_off', { has_tax_invoice: hasTaxInvoice, partial });
 }
 
-/** `undo`: the toast or the Written off drawer. `payment`: a payment reopened it (the phone and the API report it). */
-export function trackWriteOffUndone(source: 'undo' | 'payment'): void {
+/** `undo`: the toast or the Written off drawer. A payment that reopens an item is the server's own event (`receivable_write_off_reopened`). */
+export function trackWriteOffUndone(source: 'undo'): void {
   void trackPortal('receivable_write_off_undone', { source });
 }

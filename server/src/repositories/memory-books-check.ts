@@ -12,8 +12,11 @@ import type {
   BooksCheckUndoStep,
   BooksCheckRunRecord,
   ConversionRecord,
+  CustomerRecord,
   ExpenseReceiptRecord,
   ExpenseRecord,
+  IssuedDocumentRecord,
+  ReceivableRecord,
   VendorNameRecord,
   VendorRecord,
 } from './ports.js';
@@ -29,6 +32,10 @@ export interface MemoryBooksCheckSources {
   bills: () => Iterable<BillRecord>;
   billPayments: () => Iterable<BillPaymentRecord>;
   billAllocations: () => Iterable<BillAllocationRecord>;
+  /** MUT-1662 (R14): the owed items and the issued documents that can stand for them. */
+  receivables: () => Iterable<ReceivableRecord>;
+  issuedDocuments: () => Iterable<IssuedDocumentRecord>;
+  customers: () => Iterable<CustomerRecord>;
 }
 
 const byRuleThenKey = (a: BooksCheckFindingRecord, b: BooksCheckFindingRecord) => a.rule.localeCompare(b.rule) || a.subjectKey.localeCompare(b.subjectKey);
@@ -64,7 +71,18 @@ export class MemoryBooksCheck implements BooksCheckRepository {
     const bills = [...this.sources.bills()]
       .filter((b) => b.organizationId === organizationId && b.deletedAt === null && (b.status === 'OPEN' || (paidOn.get(b.id) ?? '') >= bounds.expensesFrom))
       .map((b) => ({ id: b.id, vendor: b.vendor, currency: b.currency, grossMinor: b.grossMinor, dueDate: b.dueDate, status: b.status, lastPaidOn: (paidOn.get(b.id) as IsoDate | undefined) ?? null }));
-    return { receipts, expenses, conversions, vendors, bills };
+    // MUT-1662 (R14): written off in the window, with the number of the tax invoice issued for it.
+    const documents = [...this.sources.issuedDocuments()].filter((d) => d.organizationId === organizationId && d.receivableId && d.docType !== 'CREDIT_NOTE' && d.docType !== 'PAYMENT_REQUEST').sort((a, b) => a.issuedAt.getTime() - b.issuedAt.getTime() || (a.id < b.id ? -1 : 1));
+    const writtenOff = !bounds.withWrittenOff
+      ? []
+      : [...this.sources.receivables()]
+          .filter((r) => r.organizationId === organizationId && r.deletedAt === null && (r.writtenOffMinor ?? 0n) > 0n && r.writtenOffOn && r.writtenOffOn >= bounds.expensesFrom)
+          .sort((a, b) => (a.id < b.id ? -1 : 1))
+          .flatMap((r) => {
+            const doc = documents.find((d) => d.receivableId === r.id);
+            return doc ? [{ id: r.id, version: r.version, currency: r.currency, writtenOffMinor: r.writtenOffMinor ?? 0n, writtenOffOn: r.writtenOffOn as IsoDate, taxInvoiceNumber: doc.number, customerName: [...this.sources.customers()].find((c) => c.id === r.customerId)?.name ?? null }] : [];
+          });
+    return { receipts, expenses, conversions, vendors, bills, writtenOff };
   };
 
   siblingRows: BooksCheckRepository['siblingRows'] = async (organizationIds, filter) => {

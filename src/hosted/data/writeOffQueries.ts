@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, type WrittenOffItem } from '../api/client';
-import { profileKey } from '../session/me';
+import { profileKey, useMeOrNull } from '../session/me';
 import { invalidateIncome } from './incomeQueries';
 import { isBucketOff, joined, type BucketPages } from './documentFirstQueries';
 
@@ -10,6 +10,13 @@ import { isBucketOff, joined, type BucketPages } from './documentFirstQueries';
  */
 
 const STALE_MS = 15_000;
+
+export const WRITE_OFF_FEATURE = 'write_off';
+
+/** Whether Won't be paid is on (WRITE_OFF, `write_off` in /v1/me features): every write-off surface hides without it. */
+export function useWriteOffOn(): boolean {
+  return useMeOrNull()?.user.features.includes(WRITE_OFF_FEATURE) === true;
+}
 const PAGE = 50;
 
 export const writtenOffKey = (profileId: string) => profileKey(profileId, 'receivables', 'written-off');

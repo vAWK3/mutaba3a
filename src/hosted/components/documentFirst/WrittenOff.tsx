@@ -1,6 +1,7 @@
 import { useLanguage } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import type { Currency, HostedProfile, WithoutBucketCurrency, WrittenOffItem } from '../../api/client';
+import { UndoIcon } from '../../../components/icons/generated';
 import { trackWriteOffUndone } from '../../analytics/writeOff';
 import { bucketCount, bucketCurrency, bucketShown } from '../../data/documentFirst';
 import { useCustomerDirectory } from '../../data/queries';
@@ -13,8 +14,8 @@ import { BucketRow } from './BucketRow';
 
 /**
  * MUT-1662 (option B): Written off, the last row of the Owed list and its drawer, the pattern of MUT-1650's Without
- * document: the totals per currency (never summed across currencies, ADR-004), then each item with Undo write-off.
- * Hidden when nothing is written off.
+ * document: the totals per currency (never summed across currencies, ADR-004), stacked, then each item with an initial,
+ * the customer, "Written off {date}", its amount and Undo write-off (wireframe). Hidden when nothing is written off.
  */
 export interface WrittenOffProps {
   profile: HostedProfile;
@@ -69,7 +70,6 @@ function WrittenOffDrawer({ profile, currencies, items, hasMore, loadingMore, on
   const undo = useUndoWriteOff(profile.id);
   const [asked, setAsked] = useState<Currency | undefined>(undefined);
   const shown = bucketCurrency(currencies, asked) ?? currencies[0]!;
-  const visible = items.filter((i) => i.currency === shown.currency);
   const undoItem = (item: WrittenOffItem) =>
     undo.mutate(
       { receivableId: item.id, idempotencyKey: crypto.randomUUID() },
@@ -83,23 +83,26 @@ function WrittenOffDrawer({ profile, currencies, items, hasMore, loadingMore, on
       onCurrency={setAsked}
       countText={tp('hosted.writeOff.count', shown.count)}
       categories={null}
+      stacked
       listLabel={t('hosted.writeOff.items')}
       hasMore={hasMore}
       loadingMore={loadingMore}
       onMore={onMore}
       onClose={onClose}
     >
-      {visible.map((item) => (
+      {items.map((item) => (
         <BucketItem
           key={item.id}
           testId={`bucket-written-off-${item.id}`}
           name={names.data?.get(item.customerId)?.name ?? '—'}
-          meta={[item.number, item.date ? formatDay(item.date, language) : null, item.taxInvoiceNumber !== null ? t('hosted.writeOff.taxInvoiceNo', { number: String(item.taxInvoiceNumber) }) : null, item.reason].filter(Boolean).join(' · ')}
+          initial={Array.from(names.data?.get(item.customerId)?.name ?? '—')[0]}
+          meta={[item.date ? t('hosted.writeOff.writtenOn', { date: formatDay(item.date, language) }) : null, item.taxInvoiceNumber !== null ? t('hosted.writeOff.taxInvoiceIssued', { number: String(item.taxInvoiceNumber) }) : null, item.reason].filter(Boolean).join(' · ')}
           amount={item.amount}
           currency={item.currency}
           actions={
             writable ? (
-              <button type="button" className="hp-link-button press" disabled={undo.isPending} onClick={() => undoItem(item)} data-testid="written-off-undo">
+              <button type="button" className="hp-link-button hp-bucket-undo press" disabled={undo.isPending} onClick={() => undoItem(item)} data-testid="written-off-undo">
+                <UndoIcon size={16} />
                 {t('hosted.writeOff.undoItem')}
               </button>
             ) : null

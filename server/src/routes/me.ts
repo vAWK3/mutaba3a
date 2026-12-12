@@ -73,7 +73,7 @@ export function meRoutes(store: LedgerStore, terms: CurrentTerms | null, billing
     }),
     async (c) => {
       const { user, via } = c.get('identity');
-      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'), c.get('documentSms'), c.get('cheques'), c.get('documentLook'), c.get('accountantThreads'), c.get('accountantOffice'), c.get('accountantWrite'), c.get('supplierCredits'), c.get('paymentLines'));
+      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'), c.get('documentSms'), c.get('cheques'), c.get('documentLook'), c.get('accountantThreads'), c.get('accountantOffice'), c.get('accountantWrite'), c.get('supplierCredits'), c.get('paymentLines'), c.get('writeOff'));
       return c.json(via ? delegatedMe(me, via) : me, 200);
     },
   );
@@ -225,6 +225,8 @@ export async function buildMe(
   supplierCreditsOn = false,
   /** MUT-1481 (PAYMENT_LINES, ADR-534): `payment_lines` in features. */
   paymentLinesOn = false,
+  /** MUT-1662 (WRITE_OFF, ADR-537): `write_off` in features. */
+  writeOffOn = true,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
   const loaded = await memberProfilesForBilling(store, user.id);
@@ -343,6 +345,8 @@ export async function buildMe(
   if (chequesOn && !features.includes('cheques')) features.push('cheques');
   // MUT-1800 (ADR-529): supplier credits, for everyone at once; the portal shows its apply UI only with it.
   if (supplierCreditsOn && !features.includes('supplier_credits')) features.push('supplier_credits');
+  // MUT-1662 (ADR-537): Won't be paid, for everyone at once; the portal and the phone show their write-off surfaces only with it.
+  if (writeOffOn && !features.includes('write_off')) features.push('write_off');
   // MUT-1481 (ADR-534): several payment lines on a receipt, for everyone at once.
   if (paymentLinesOn && !features.includes('payment_lines')) features.push('payment_lines');
   // MUT-1615 (ADR-503): the document look picker, for everyone at once.

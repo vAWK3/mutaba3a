@@ -546,6 +546,7 @@ function ClientBooksTable({ identity, onClient, items, query, filter, manager, v
             )}
             {needsPlan(row.client) && row.state !== 'ended' && <div className="hp-ended-note">{t('hosted.clientBooks.needsPlan')}</div>}
             {(row.client?.overdueBills ?? 0) > 0 && row.state !== 'ended' && <div className="hp-desk-cant">{tp('hosted.desk.overdueBills', row.client!.overdueBills!)}</div>}
+            {(row.client?.writtenOffInvoiced ?? 0) > 0 && row.state !== 'ended' && <div className="hp-desk-cant">{t('hosted.desk.writtenOffInvoiced', { count: row.client!.writtenOffInvoiced! })}</div>}
           </>
         ),
       },

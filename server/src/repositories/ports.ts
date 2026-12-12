@@ -7450,6 +7450,8 @@ export interface ClientDeskCounts {
   invoices: number;
   receipts: number;
   cantClaim: number;
+  /** MUT-1662: owed items written off after the cutoff while an issued tax invoice stands for them (the accountant handles the VAT). */
+  writtenOffInvoiced: number;
 }
 
 /** MUT-575: one client's month, as money dates in the profile's own calendar. */
@@ -9710,6 +9712,20 @@ export interface BooksCheckSnapshotRows {
   vendors: Array<{ id: string; registrationKey: string | null; lastCategoryId: string | null; nameKeys: string[] }>;
   /** MUT-1422: the live bills R11 and R12 read: every OPEN one, and every SETTLED one a posted payment paid on or after `expensesFrom`. */
   bills: BooksCheckBillRow[];
+  /** MUT-1662 (R14): owed items written off on or after `expensesFrom` that an issued tax invoice stands for; empty unless `bounds.withWrittenOff`. */
+  writtenOff: BooksCheckWrittenOffRow[];
+}
+
+/** MUT-1662 (R14): one written-off owed item with the number of its tax invoice. */
+export interface BooksCheckWrittenOffRow {
+  id: string;
+  version: number;
+  currency: string;
+  writtenOffMinor: bigint;
+  writtenOffOn: IsoDate;
+  taxInvoiceNumber: number;
+  /** The customer's name, for the row to draw; null when it has none. */
+  customerName: string | null;
 }
 
 /** MUT-1422: one bill for the books check, with the last day a posted payment paid it. */
@@ -9727,6 +9743,8 @@ export interface BooksCheckSnapshotBounds {
   expensesFrom: IsoDate;
   conversionsFrom: IsoDate;
   receiptsCreatedSince: Date;
+  /** MUT-1662 (R14, WRITE_OFF on): also read the written-off owed items that carry a tax invoice. */
+  withWrittenOff?: boolean;
 }
 
 /** MUT-1364 (R8, ADR-502): what can match in the person's other profiles: these file hashes, these amounts, the same window. */

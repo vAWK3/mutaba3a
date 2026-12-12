@@ -199,6 +199,27 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       expect((await store.issuing.getById(w.a.id, doc.id))!.paymentLines).toEqual(doc.paymentLines);
     });
 
+    it('R14 rows (MUT-1662): a written-off tax invoice reaches the books check with its number, only when asked, never another profile\'s', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const invoice = await w.issued(store, w.issue());
+      const bounds = { expensesFrom: '2026-01-01', conversionsFrom: '2025-12-29', receiptsCreatedSince: new Date('2026-01-01T00:00:00Z') } as const;
+      expect((await store.booksCheck.snapshot(w.a.id, { ...bounds, withWrittenOff: true })).writtenOff).toEqual([]);
+      const written = await store.receivables.writeOff(w.a.id, invoice.receivableId!, { date: '2026-11-25', reason: null }, at(5));
+      expect(written.kind).toBe('done');
+      const rows = (await store.booksCheck.snapshot(w.a.id, { ...bounds, withWrittenOff: true })).writtenOff;
+      expect(rows).toEqual([expect.objectContaining({ id: invoice.receivableId, writtenOffOn: '2026-11-25', taxInvoiceNumber: invoice.number, currency: 'ILS' })]);
+      expect(rows[0]!.writtenOffMinor).toBeGreaterThan(0n);
+      expect((await store.booksCheck.snapshot(w.a.id, bounds)).writtenOff).toEqual([]);
+      expect((await store.booksCheck.snapshot(w.a.id, { ...bounds, expensesFrom: '2026-12-01', withWrittenOff: true })).writtenOff).toEqual([]);
+      // The accountant's desk counts it after the last filed period's end, and stops once that period reaches the write-off.
+      const desk = await store.entries.clientDeskCounts([{ organizationId: w.a.id, after: null, firm: false }]);
+      expect(desk.get(w.a.id)!.writtenOffInvoiced).toBe(1);
+      expect((await store.entries.clientDeskCounts([{ organizationId: w.a.id, after: '2026-11-30', firm: false }])).get(w.a.id)!.writtenOffInvoiced).toBe(0);
+      await store.receivables.undoWriteOff(w.a.id, invoice.receivableId!, { amountMinor: null }, at(6));
+      expect((await store.booksCheck.snapshot(w.a.id, { ...bounds, withWrittenOff: true })).writtenOff).toEqual([]);
+    });
+
     it('a receipt pays an open tax invoice, up to what it still owes', async () => {
       const store = await makeStore();
       const w = await world(store);

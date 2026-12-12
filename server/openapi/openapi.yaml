@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.414.0-mut1831
+  version: 1.415.0-mut1662
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -2827,6 +2827,11 @@ components:
               nullable: true
               minimum: 0
               description: "MUT-762: of `receiptsSince`, the ones that need an allocation number and have none (the expense flag `allocationNumberMissing`, ADR-246); 0 on a profile without firm features. Null for an ended or locked row."
+            writtenOffInvoiced:
+              type: integer
+              nullable: true
+              minimum: 0
+              description: "MUT-1662: owed items the client wrote off after the end of `lastFiled` (from the start when none) while an issued tax invoice stands for them: flagged for you, the write-off touches no document. Null for an ended or locked row. Since 1.415.0-mut1662."
             overdueBills:
               type: integer
               nullable: true
@@ -2939,6 +2944,7 @@ components:
             - invoicesSince
             - receiptsSince
             - receiptsCantClaim
+            - writtenOffInvoiced
             - overdueBills
             - withoutReceipt
             - needsReceiptCount
@@ -8306,6 +8312,10 @@ components:
             - date
             - reason
           description: "MUT-1662: the unpaid rest the person wrote off (outstanding = gross − paid − credited − written off), its date and reason; null when none. A written-off item reads status PAID with this set. Since 1.413.0-mut1662."
+        taxInvoiceNumber:
+          type: integer
+          nullable: true
+          description: "MUT-1662: the number of the tax invoice issued for it, on GET /v1/receivables/{id} only (null when none); absent in lists. Since 1.415.0-mut1662."
         vatTreatment:
           $ref: "#/components/schemas/VatTreatment"
         vatRateBasisPoints:
@@ -10474,6 +10484,8 @@ components:
           type: integer
         R13:
           type: integer
+        R14:
+          type: integer
       required:
         - R1
         - R2
@@ -10488,6 +10500,7 @@ components:
         - R11
         - R12
         - R13
+        - R14
     BooksCheckLatest:
       type: object
       properties:
@@ -10691,7 +10704,8 @@ components:
         - R11
         - R12
         - R13
-      description: R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R8 the same file or purchase in two of the person’s own profiles (since 1.375.0-mut1364) · R9 business type missing (since 1.340.0-mut1409) · R10 expense with no answer to How was it paid? · R11 bill past its due date · R12 paid bill with no קבלה · R13 cheque with no image (dark until the cheque model) (R10-R13 since 1.354.0-mut1422)
+        - R14
+      description: R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R8 the same file or purchase in two of the person’s own profiles (since 1.375.0-mut1364) · R9 business type missing (since 1.340.0-mut1409) · R10 expense with no answer to How was it paid? · R11 bill past its due date · R12 paid bill with no קבלה · R13 cheque with no image (dark until the cheque model) (R10-R13 since 1.354.0-mut1422) · R14 owed item written off while a tax invoice stands for it (since 1.415.0-mut1662)
     BooksCheckAction:
       type: string
       enum:
@@ -10709,7 +10723,8 @@ components:
         - ADD_BILL_RECEIPT
         - ADD_CHEQUE_IMAGE
         - KEEP_ONE_OF_PAIR
-      description: "KEEP_ONE_OF_PAIR (R8, since 1.375.0-mut1364): apply with `keepIn` here or other; the copy on the other side is deleted."
+        - OPEN_WRITTEN_OFF
+      description: "KEEP_ONE_OF_PAIR (R8, since 1.375.0-mut1364): apply with `keepIn` here or other; the copy on the other side is deleted. OPEN_WRITTEN_OFF (R14, since 1.415.0-mut1662): nothing to apply; the client opens the written-off item (`receivableId`)."
     BooksCheckCandidate:
       type: object
       properties:

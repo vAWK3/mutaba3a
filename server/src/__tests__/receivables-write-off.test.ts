@@ -19,7 +19,7 @@ const COOKIE = '__Host-mut_session';
 const SAME_ORIGIN = { origin: 'http://localhost' };
 
 /** `wrap` lets one test hand the app a stubbed store while the assertions keep reading the real one. */
-function harness(wrap: (store: MemoryLedgerStore) => LedgerStore = (s) => s) {
+function harness(wrap: (store: MemoryLedgerStore) => LedgerStore = (s) => s, writeOff?: boolean) {
   const store = new MemoryLedgerStore();
   const clock = { now: new Date('2026-10-12T09:00:00Z') };
   const app = createApp({
@@ -30,6 +30,7 @@ function harness(wrap: (store: MemoryLedgerStore) => LedgerStore = (s) => s) {
     keyEnvironment: 'test',
     version: '0.1.0-test',
     now: () => clock.now,
+    ...(writeOff === undefined ? {} : { writeOff }),
     sessions: { pepper: 'session-pepper-with-at-least-32-chars!!', idleMinutes: 120, absoluteHours: 12, secureCookie: true, trustedProxyHops: 1 },
   });
   return { app, store, clock };
@@ -173,5 +174,70 @@ describe('MUT-1662 won\'t be paid', () => {
     const paid = await h.app.request(`/v1/receivables/${receivableId}/settle`, json({}, { ...as(profile), ...idem() }));
     expect(paid.status).toBe(201);
     expect((await read(paid)).receivable).toMatchObject({ paid: '500.00', outstanding: '0.00', writtenOff: null, status: 'PAID' });
+  });
+
+  async function twoOwed(h: Harness, as: (p: string, e?: Record<string, string>) => Record<string, string>, profile: string) {
+    const customer = (await read(await h.app.request('/v1/customers', json({ name: 'Nadia' }, { ...as(profile), ...idem() })))) as { id: string };
+    const make = async (amount: string) => (await read(await h.app.request('/v1/income', json({ kind: 'owed', amount, currency: 'ILS', occurredOn: '2026-10-08', customerId: customer.id }, { ...as(profile), ...idem() })))).id as string;
+    return { customerId: customer.id, a: await make('500.00'), b: await make('300.00') };
+  }
+
+  it('the lump sum reopens each written-off entry by what its allocation pays', async () => {
+    const h = harness();
+    const { profile, as } = await personalProfile(h);
+    const { customerId, a, b } = await twoOwed(h, as, profile);
+    for (const id of [a, b]) await h.app.request(`/v1/receivables/${id}/write-off`, json({ reason: 'closed' }, { ...as(profile), ...idem() }));
+    const res = await h.app.request('/v1/receivables/settle', json({ customerId, currency: 'ILS', allocations: [{ receivableId: a, amount: '200.00' }, { receivableId: b, amount: '300.00' }] }, { ...as(profile), ...idem() }));
+    expect(res.status, await res.clone().text()).toBe(201);
+    const byId = new Map((await read(res)).receivables.map((r: Loose) => [r.id, r]));
+    expect(byId.get(a)).toMatchObject({ paid: '200.00', outstanding: '0.00', writtenOff: { amount: '300.00', reason: 'closed' } });
+    expect(byId.get(b)).toMatchObject({ paid: '300.00', outstanding: '0.00', writtenOff: null, status: 'PAID' });
+    const audit = (await h.store.audit.list(profile, { action: 'receivable.write_off_undone' }, { limit: 10, cursor: null })).items;
+    expect(audit.map((e) => (e.metadata as Loose).source)).toEqual(['payment', 'payment']);
+  });
+
+  it('a lump sum that is refused leaves the write-offs as they were', async () => {
+    const h = harness();
+    const { profile, as } = await personalProfile(h);
+    const { customerId, a, b } = await twoOwed(h, as, profile);
+    for (const id of [a, b]) await h.app.request(`/v1/receivables/${id}/write-off`, json({}, { ...as(profile), ...idem() }));
+    // The second entry is asked for more than it ever held: the first, already reopened, goes back.
+    const res = await h.app.request('/v1/receivables/settle', json({ customerId, currency: 'ILS', allocations: [{ receivableId: a, amount: '100.00' }, { receivableId: b, amount: '999.00' }] }, { ...as(profile), ...idem() }));
+    expect(res.status).toBe(422);
+    const bucket = await rows(h, as, profile, '/v1/receivables/written-off');
+    expect(bucket.currencies[0]).toMatchObject({ total: '800.00', count: 2 });
+    expect((await rows(h, as, profile, '/v1/receivables?status=OPEN')).items).toHaveLength(0);
+  });
+
+  it('a payment of a past date that fails restores the single settle write-off', async () => {
+    const h = harness();
+    const { profile, as } = await personalProfile(h);
+    const { receivableId } = await owed(h, as, profile, '500.00');
+    await h.app.request(`/v1/receivables/${receivableId}/write-off`, json({ reason: 'kept' }, { ...as(profile), ...idem() }));
+    const bad = await h.app.request(`/v1/receivables/${receivableId}/settle`, json({ amount: '100.00', paidAt: '2026-12-31' }, { ...as(profile), ...idem() }));
+    expect(bad.status).toBe(422);
+    const bucket = await rows(h, as, profile, '/v1/receivables/written-off');
+    expect(bucket.items[0]).toMatchObject({ id: receivableId, amount: '500.00', reason: 'kept' });
+  });
+
+  it('the Written off routes answer 404 and /v1/me drops write_off while WRITE_OFF is off', async () => {
+    const on = harness();
+    const { profile: p1, as: as1 } = await personalProfile(on);
+    expect((await read(await on.app.request('/v1/me', { headers: as1(p1) }))).user.features).toContain('write_off');
+
+    const off = harness((s) => s, false);
+    const { profile, as } = await personalProfile(off);
+    const { receivableId } = await owed(off, as, profile, '50.00');
+    expect((await off.app.request('/v1/receivables/written-off', { headers: as(profile) })).status).toBe(404);
+    expect((await off.app.request(`/v1/receivables/${receivableId}/write-off`, json({}, { ...as(profile), ...idem() }))).status).toBe(404);
+    expect((await off.app.request(`/v1/receivables/${receivableId}/undo-write-off`, json({}, { ...as(profile), ...idem() }))).status).toBe(404);
+    expect((await read(await off.app.request('/v1/me', { headers: as(profile) }))).user.features).not.toContain('write_off');
+  });
+
+  it('the item detail names the tax invoice number (null without one)', async () => {
+    const h = harness();
+    const { profile, as } = await personalProfile(h);
+    const { receivableId } = await owed(h, as, profile, '50.00');
+    expect((await rows(h, as, profile, `/v1/receivables/${receivableId}`)).taxInvoiceNumber).toBeNull();
   });
 });

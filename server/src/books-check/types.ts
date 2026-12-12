@@ -6,10 +6,10 @@ import type { IsoDate } from '../dates.js';
  */
 
 /** Bump when a rule changes what it finds: a new version re-emits findings; dismissals hold while the fingerprint does. */
-export const ENGINE_VERSION = 4;
+export const ENGINE_VERSION = 5;
 
 /** R8 is MUT-1364's (copies across the person's own profiles, ADR-502); R9 is MUT-1409's (the business type is missing). */
-export const RULES = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12', 'R13'] as const;
+export const RULES = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12', 'R13', 'R14'] as const;
 export type Rule = (typeof RULES)[number];
 
 /** Plan D3: EXACT only when nothing else could be meant; everything else is SUGGESTED, one at a time. */
@@ -42,6 +42,8 @@ export type FindingAction =
   | 'ADD_BILL_RECEIPT'
   /** R13: add the cheque's photo (dark until the cheque model). */
   | 'ADD_CHEQUE_IMAGE'
+  /** R14 (MUT-1662): open the written-off item (the Written off list); nothing to apply here. */
+  | 'OPEN_WRITTEN_OFF'
   /**
    * R8 (MUT-1364): one copy of a pair across two of the person's profiles goes; the person picks the side to keep
    * (`keepIn: here | other`). Args: `otherProfileId` and `thisReceiptId`/`otherReceiptId` or `thisExpenseId`/`otherExpenseId`.
@@ -148,6 +150,20 @@ export interface SnapBill {
   hasProof: boolean;
 }
 
+/** MUT-1662 (R14): an owed item the person wrote off while an issued tax invoice still stands for it. */
+export interface SnapWrittenOff {
+  id: string;
+  version: number;
+  currency: string;
+  /** The unpaid rest that was written off, minor units. */
+  amountMinor: bigint;
+  /** The day the write-off is dated. */
+  writtenOffOn: IsoDate;
+  /** The number of the tax invoice issued for the item. */
+  taxInvoiceNumber: number;
+  customerName: string | null;
+}
+
 export interface SnapConversion {
   id: string;
   version: number;
@@ -191,6 +207,8 @@ export interface Snapshot {
   vendors: SnapVendor[];
   /** MUT-1422: the profile's live bills (business profiles only; empty elsewhere). */
   bills: SnapBill[];
+  /** MUT-1662 (R14, WRITE_OFF on): written-off owed items that carry an issued tax invoice. Empty when the flag is off. */
+  writtenOff: SnapWrittenOff[];
   /** MUT-1651 (ADR-497, D2): the ids Needs receipt lists in the R4 window (`expenses.needsReceiptIds`); R4 reads nothing else. Empty on a personal profile. */
   needsReceiptIds: ReadonlySet<string>;
   /** MUT-1422 (BOOKS_CHECK_PAID_WITH_SINCE): R10 looks at expenses entered on or after this day; null = R10 is off. */

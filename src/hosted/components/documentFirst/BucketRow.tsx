@@ -1,4 +1,4 @@
-import { ChevronIcon, ReceiptIcon, TaxInvoiceIcon } from '../../../components/icons/generated';
+import { ChevronIcon, ReceiptIcon, TaxInvoiceIcon, UndoIcon } from '../../../components/icons/generated';
 import type { Currency, WithoutBucketCurrency } from '../../api/client';
 import { DecimalAmount } from '../../format/DecimalAmount';
 import './documentFirst.css';
@@ -18,11 +18,11 @@ export interface BucketRowProps {
 }
 
 export function BucketRow({ kind, label, countText, currencies, onOpen }: BucketRowProps) {
-  // MUT-1662: Written off has no icon of its own yet (needs a Written off icon): the dashed thumb stays empty.
-  const Thumb = kind === 'expense' ? ReceiptIcon : kind === 'income' ? TaxInvoiceIcon : null;
+  // MUT-1662 (wireframe option B): Written off takes the undo icon in a dashed circle.
+  const Thumb = kind === 'expense' ? ReceiptIcon : kind === 'income' ? TaxInvoiceIcon : UndoIcon;
   return (
     <button type="button" className="hp-bucket-row press" onClick={onOpen} data-testid={`bucket-row-${kind}`}>
-      <span className="hp-bucket-thumb" aria-hidden="true">
+      <span className={`hp-bucket-thumb${kind === 'written-off' ? ' hp-bucket-thumb-round' : ''}`} aria-hidden="true">
         {Thumb && <Thumb size={20} />}
       </span>
       <span className="hp-bucket-main">

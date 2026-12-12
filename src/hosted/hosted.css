@@ -1243,6 +1243,11 @@ button.hp-profile-row:hover, button.hp-profile-row:focus-visible { background: v
 .hp-report-breakdown-table th, .hp-report-breakdown-table td { padding: var(--space-1) var(--space-2); text-align: end; }
 .hp-report-breakdown-table th:first-child { text-align: start; }
 .hp-report-owed { margin: var(--space-2) 0 var(--space-4); }
+.hp-report-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); margin-block: var(--space-3) var(--space-4); }
+.hp-report-card { padding: var(--space-3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.hp-report-card-label { margin: 0 0 var(--space-1); font-size: var(--text-label); color: var(--muted); font-weight: 600; }
+.hp-report-card-big { margin: 0; font-size: var(--text-title); font-weight: 600; }
+.hp-report-card-line { margin: var(--space-0-5) 0 0; color: var(--muted); }
 .hp-report-combined { margin-bottom: var(--space-2); }
 .hp-report-profiles { margin: var(--space-1) 0; padding-inline-start: var(--space-4); font-size: var(--text-label); }
 .hp-report-section { margin-top: var(--space-6); }

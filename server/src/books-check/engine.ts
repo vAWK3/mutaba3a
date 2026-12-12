@@ -14,6 +14,7 @@ import { r10Findings } from './rules/r10-paid-with.js';
 import { r11Findings } from './rules/r11-bill-past-due.js';
 import { r12Findings } from './rules/r12-bill-no-receipt.js';
 import { r13Findings } from './rules/r13-cheque-no-image.js';
+import { r14Findings } from './rules/r14-written-off-invoiced.js';
 import { RULES, type EngineResult, type Finding, type RunCounts, type Snapshot } from './types.js';
 
 /**
@@ -86,10 +87,12 @@ export function runBooksCheck(snapshot: Snapshot): EngineResult {
   const r11 = r11Findings(bills, snapshot.business, snapshot.today);
   const r12 = r12Findings(bills, snapshot.business, snapshot.today);
   const r13 = r13Findings();
+  // MUT-1662: written off with a tax invoice still standing.
+  const r14 = r14Findings([...snapshot.writtenOff].sort((a, b) => a.id.localeCompare(b.id)));
 
   let suppressed = 0;
   const findings: Finding[] = [];
-  for (const draft of [...r1, ...r2, ...r3, ...r4, ...r5, ...r6, ...r7, ...r8, ...r9, ...r10, ...r11, ...r12, ...r13]) {
+  for (const draft of [...r1, ...r2, ...r3, ...r4, ...r5, ...r6, ...r7, ...r8, ...r9, ...r10, ...r11, ...r12, ...r13, ...r14]) {
     const finding = withFingerprint(draft, receiptById, expenseById, others);
     if (snapshot.dismissals.get(finding.subjectKey) === finding.dataFingerprint) {
       suppressed += 1;

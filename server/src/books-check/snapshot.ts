@@ -164,6 +164,7 @@ export function snapshotFromRows(organization: Organization, rows: BooksCheckSna
     conversions: rows.conversions.map((c) => ({ id: c.id, version: c.version, occurredOn: c.occurredOn, amountMinor: c.amountMinor, currency: c.currency, toAmountMinor: c.toAmountMinor, toCurrency: c.toCurrency })),
     vendors: rows.vendors,
     bills,
+    writtenOff: rows.writtenOff.map((w) => ({ id: w.id, version: w.version, currency: w.currency, amountMinor: w.writtenOffMinor, writtenOffOn: w.writtenOffOn, taxInvoiceNumber: w.taxInvoiceNumber, customerName: w.customerName })),
     paidWithSince,
     needsReceiptIds,
     fxRates: new Map(),
@@ -201,9 +202,9 @@ export interface LoadedSnapshot {
 }
 
 /** Reads the profile, then fetches its FX pairs (when `fx` is given) before the engine runs. */
-export async function loadSnapshot(store: { booksCheck: LedgerStore['booksCheck']; expenses: Pick<LedgerStore['expenses'], 'needsReceiptIds'>; organizations: Pick<LedgerStore['organizations'], 'listOwnedBy'> }, organization: Organization, now: Date, fx: FxHistoryDeps | null, taxIdentities: Pick<LedgerStore['taxIdentities'], 'statesOf'> | null = null, paidWithSince: IsoDate | null = null): Promise<LoadedSnapshot> {
+export async function loadSnapshot(store: { booksCheck: LedgerStore['booksCheck']; expenses: Pick<LedgerStore['expenses'], 'needsReceiptIds'>; organizations: Pick<LedgerStore['organizations'], 'listOwnedBy'> }, organization: Organization, now: Date, fx: FxHistoryDeps | null, taxIdentities: Pick<LedgerStore['taxIdentities'], 'statesOf'> | null = null, paidWithSince: IsoDate | null = null, writeOff = false): Promise<LoadedSnapshot> {
   const today = todayIn(organization.timezone, now);
-  const bounds = boundsFor(today, now);
+  const bounds = { ...boundsFor(today, now), withWrittenOff: writeOff };
   const [first, dismissals] = await Promise.all([store.booksCheck.snapshot(organization.id, bounds), store.booksCheck.dismissals(organization.id)]);
   const wider = widenBounds(bounds, first.receipts.map(snapReceipt));
   const rows = wider === bounds ? first : await store.booksCheck.snapshot(organization.id, wider);
