@@ -47,7 +47,7 @@ export type Skipped = 'inactive' | 'closing' | 'unclaimed' | 'created-later' | '
 export const SETUP_LINK_DAYS = 7;
 const LOCALES: readonly UserLocale[] = ['ar', 'en', 'he'];
 /** ADR-077: Arabic wherever a person's language isn't one we write. */
-export const localeOf = (value: string): UserLocale => (LOCALES as readonly string[]).find((l) => value.toLowerCase().startsWith(l)) ?? 'ar' as UserLocale;
+export const localeOf = (value: string): UserLocale => LOCALES.find((l) => value.toLowerCase().startsWith(l)) ?? 'ar';
 
 export const keyOf = (audience: EarlierAudience, userId: string) => `earlier:${audience}:${userId}`;
 const welcomeKeyOf = (userId: string) => `welcome:${userId}`;
@@ -250,7 +250,7 @@ async function main(argv: string[]): Promise<number> {
             limits: { daily: Number(need('MAIL_DAILY_CAP')), securityReserve: Number(env('MAIL_SECURITY_RESERVE') ?? 50), perRecipient: 10 },
             ...(env('PORTAL_ORIGIN') ? { artOrigin: env('PORTAL_ORIGIN')! } : {}),
             ...(env('WEBSITE_ORIGIN') ? { websiteOrigin: env('WEBSITE_ORIGIN')! } : {}),
-          });
+          }) as unknown as EarlierMailer;
         },
       },
       { apply: values.apply ?? false, createdBefore, limit },
