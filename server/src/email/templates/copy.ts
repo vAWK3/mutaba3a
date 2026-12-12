@@ -2499,8 +2499,8 @@ function earlierWelcomeBody(locale: UserLocale, vars: TemplateVars['earlier-welc
     ...(vars.stores.android ? [{ store: 'google-play' as const, href: vars.stores.android }] : []),
   ];
   return {
-    // The feature makes it an advertisement (s.30A), like the product news: its label, its sender, its way out.
-    subject: `${ADVERTISEMENT_LABEL}: ${w.welcomeSubject}`,
+    // Basel, 2026-12-12: no «פרסומת» in the subject. The sender block and the way out stay.
+    subject: w.welcomeSubject,
     preheader: w.welcomePreheader,
     headline: w.welcomeHeadline,
     intro: [[w.welcomeBody], [EARLIER_FEATURE.title[locale]], [EARLIER_FEATURE.lead[locale]], ...(vars.receipts ? [[w.receiptsLine, ' ', { mailto: vars.receipts.address }] as Inline[]] : [])],

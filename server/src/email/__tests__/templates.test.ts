@@ -503,7 +503,7 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'card-trial-last-day': { en: 'Your MTB3A free trial ends today', ar: 'تنتهي تجربتك المجانية في متابعة اليوم' },
   'earlier-setup': { en: 'Continue setting up your MTB3A account', ar: 'أكمل إعداد حسابك في متابعة' },
   // MUT-1852: the welcome carries a feature, so it is an advertisement (s.30A): the label opens its subject, like the product news.
-  'earlier-welcome': { en: 'פרסומת: Welcome to MTB3A', ar: 'פרסומת: أهلًا بك في متابعة' },
+  'earlier-welcome': { en: 'Welcome to MTB3A', ar: 'أهلًا بك في متابعة' },
   'card-trial-charged': { en: 'Your MTB3A Solo plan has started', ar: 'بدأ اشتراكك في برنامج «مستقل» في متابعة' },
   'accountant-message': { en: 'A message from Hadi Khatib', ar: 'رسالة من Hadi Khatib' },
   'client-message': { en: 'New message from Sader Studio', ar: 'رسالة جديدة من Sader Studio' },
