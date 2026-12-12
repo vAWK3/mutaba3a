@@ -85,6 +85,22 @@ features:
       - The report's ticket is posted to the stream by a form and the page stays
       - '"Too large for one download. Pick a shorter period." and Receipts (zip) off'
       - The row mints last month's report only and posts it
+  - id: accountant-vat-detailed
+    title: An accountant downloads a client's detailed VAT report (PCN874) for its ended VAT period from the client book (MUT-1323)
+    tier: secondary
+    tickets: [MUT-1323]
+    paths:
+      - src/hosted/components/PeriodDownloads.tsx
+      - src/hosted/pages/client-books/ClientBookPage.tsx
+      - server/src/routes/period-downloads.ts
+      - server/src/routes/vat-periods.ts
+    steps:
+      - Open a client book whose client is offered October's detailed VAT report, and open Download
+      - Press Detailed VAT report (PCN874)
+    expect:
+      - Download lists Excel report, Receipts (zip) and Detailed VAT report (PCN874) with "Oct 2026 · 1 expense left out: no supplier number"
+      - The VAT report's ticket is minted for 2026-10..2026-10 whatever period the book shows, and posted to the stream; the page stays
+      - A client the desk doesn't offer it for has only the two files
   - id: download-refused
     title: A download the stream refuses brings the person back to the client book with the existing message, not the API's JSON (MUT-578)
     tier: secondary

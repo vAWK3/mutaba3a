@@ -62,3 +62,21 @@ features:
       - The group says "Your accountant needs more", shows the accountant's note and offers Done
       - After Done the line says "Waiting for your accountant"; the note and the button are gone
       - A confirmed period shows "Confirmed by your accountant" with no Done button
+  - id: vat-detailed-download
+    title: "The owner of a company that issues in MTB3A downloads the detailed VAT report (PCN874) of the VAT period that ended (MUT-1323)"
+    tier: secondary
+    tickets: [MUT-1323]
+    paths:
+      - src/hosted/pages/sharing/DownloadPeriodRow.tsx
+      - src/hosted/data/periodStatusQueries.ts
+      - server/src/vat-periods/detailed-report.ts
+      - server/src/jurisdictions/il/pcn874/**
+    steps:
+      - Open Sharing on a company whose period status names October as the ended VAT period
+      - Press Detailed VAT report (PCN874)
+      - Press Download
+    expect:
+      - Download a period offers Excel report, Receipts (zip) and Detailed VAT report (PCN874)
+      - The ticket asks for vat-detailed over October whatever the From and To selects say, and the row reads "Detailed VAT report for October 2026, 3 sales · 2 purchases · 1 expense left out, no supplier number"
+      - The browser saves PCN874-514713288-202610.txt; period_downloaded counts place owner, file vat-detailed and 1 month
+      - In Arabic the label reads «تقرير ضريبة القيمة المضافة المفصّل (PCN874)», right to left, with no horizontal overflow at 375 px
