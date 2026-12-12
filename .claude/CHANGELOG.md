@@ -1,3 +1,9 @@
+## 2026-12-12 — Mail uses the English store badges in every language (MUT-1805 follow-up)
+- Why: Basel, 2026-12-12: "for store badges it's ok just use the english ones".
+- `email/templates/look.ts` `STORE_BADGES` is one English badge per store (alt "Download on the App Store" / "Get it on Google Play"); `layout.ts` `appsBlock` no longer takes a locale. The ar and he badge PNGs in `src/hosted/public/mail/v2` are removed (v2 art is not hash-pinned; only v1 is).
+- `docs/operations/before-release.md`: MUT-1356's Stripe trial-ending reminder step marked done.
+- Tests: `look.test.ts` (two badges, only the English files ship), `welcome-template.test.ts` (ar/en/he all use the English badges and alt text).
+
 ## 2026-12-12 — Card trial mails: 7 and 3 days before, the last day, and after the first charge (MUT-1356, epic MUT-466)
 - Why: terms 2026-12-07 (ADR-468 d5) promise a card trial's reminders and the mail after the charge; Basel added the 7-day Visa reminder and allowed the plan, price, days and card digits in these mails (ADR-528, overriding ADR-159 §5 for them only). API 1.400.0-mut1356, analytics contract 2.121.0.
 - `server/src/billing/card-trial-mail.ts`: `cardTrialStageOf` (Jerusalem days: charge day = `trial_end`'s day, last day the day before; 7-days at 7/6 days before the last day, 3-days at 3/2, last-day on it, never on the charge day), `runCardTrialMail` (mirror candidates → Stripe `cardTrialOf` → send, keys `card-trial:<sub>:<stage>`, `sentKeys` first), `sendCardTrialCharged` (`invoice.paid`, first `subscription_cycle` invoice whose period starts at `trial_end`).
