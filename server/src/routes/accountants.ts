@@ -17,6 +17,7 @@ import {
 import { notifyOwnersAccepted } from '../accountants/accepted-mail.js';
 import { NO_EVENT_PUSH, pushOwnersOf, type EventPush } from '../push/event-push.js';
 import { generateSetupToken } from '../auth/account-setup.js';
+import { agentWriteGate } from '../auth/billing-gate.js';
 import type { AppEnv, SessionSettings } from '../auth/middleware.js';
 import { defaultDisplayName } from '../auth/self-service.js';
 import { requestClientIp, sessionDigest } from '../auth/sessions.js';
@@ -373,6 +374,9 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       const organization = await ownedBy(user, profileId);
       const now = c.get('now')();
       const requestId = c.get('requestId');
+      // Basel, 2026-12-12: switching off is always allowed (the gate is `open`, like revoking an accountant); switching on needs a
+      // profile that is neither read-only nor locked, refused with the lapse gate's own 402.
+      if (canWrite) await agentWriteGate(store, organization, now, c.get('billingGate') === true);
       const grant = await store.accountantGrants.setCanWrite({ organizationId: organization.id, grantId, canWrite, at: now, auditFor: (g) => [grantAudit(g, canWrite ? 'accountant.write_on' : 'accountant.write_off', user.id, requestId)] });
       if (!grant) throw new ApiError('NOT_FOUND', 'Accountant not found');
       return c.json(await grantView(grant, now, c.get('accountantOffice'), true), 200);
