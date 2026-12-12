@@ -148,8 +148,9 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
   'GET /v1/profiles/:profileId/accountants': 'open',
   'DELETE /v1/profiles/:profileId/accountants/:grantId': 'open',
   'POST /v1/profiles/:profileId/accountants': 'pathProfile',
-  // MUT-1725: the owner's write switch on a grant changes what the office may do in the profile, so like inviting it is a write on the profile in the path.
-  'PUT /v1/profiles/:profileId/accountants/:grantId/write': 'pathProfile',
+  // MUT-1725: the owner's write switch. Switching off is always allowed, like revoking (Basel, 2026-12-12), so the gate is open;
+  // switching on is refused by the route itself on a read-only or locked profile (routes/accountants.ts).
+  'PUT /v1/profiles/:profileId/accountants/:grantId/write': 'open',
   'POST /v1/accountant-invites/accept': 'open',
   // MUT-1098 (ADR-387): who owns a profile is never a paid feature: cancelling frees a seat, and accepting needs no plan
   // of the partner's (AC5). Inviting is a write on the profile in the path, gated by its state like accountants'.
