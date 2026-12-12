@@ -118,3 +118,20 @@ describe('statementViewModel', () => {
     expect(all.period).toBe('All movements · 30 November 2026');
   });
 });
+
+describe('a bounced cheque line (MUT-1830)', () => {
+  const bounced = line({ id: 'b1', kind: 'PAYMENT_REVERSAL', date: '2026-11-05', debitMinor: 10000n, creditMinor: 0n, runningMinor: 10000n, payment: { id: 'p1', method: 'CASH', reference: null, receiptNumber: null, reversalReasonCode: 'CHEQUE_BOUNCED' } as never });
+  const movement = (language: 'en' | 'ar' | 'he', cheque?: { number: string; bankCode: string; bankName: string | null }) =>
+    statementViewModel(input({ language, page: page([bounced]), cheques: cheque ? new Map([['b1', cheque]]) : undefined })).lines[0]!.movement;
+
+  it('names the cheque number and its bank in the statement language', () => {
+    expect(movement('en', { number: '004811', bankCode: '10', bankName: null })).toBe('Cheque bounced 004811 · Bank Leumi');
+    expect(movement('he', { number: '004811', bankCode: '10', bankName: null })).toBe("צ'ק חוזר 004811 · בנק לאומי");
+    expect(movement('ar', { number: '004811', bankCode: '10', bankName: null })).toBe('شيك مرتد 004811 · بنك لئومي');
+  });
+
+  it('a typed bank name wins, and a line with no cheque still says it bounced', () => {
+    expect(movement('en', { number: '9', bankCode: '93', bankName: 'Quds Bank' })).toBe('Cheque bounced 9 · Quds Bank');
+    expect(movement('en')).toBe('Cheque bounced');
+  });
+});

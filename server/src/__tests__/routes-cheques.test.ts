@@ -317,7 +317,9 @@ describe('MUT-1825: what MUT-1415 left unbuilt, on the server', () => {
     const raised = await get(`/v1/receivables/${bounced.owedId}`);
     expect(raised).toMatchObject({ bouncedChequeId: paid.cheque.id, postingDate: '2026-12-08' });
     const statement = await get(`/v1/customers/${client.id}/statement?currency=ILS`);
-    expect(statement.lines.find((l: Loose) => l.kind === 'PAYMENT_REVERSAL')).toMatchObject({ reasonCode: 'CHEQUE_BOUNCED', reason: 'Cheque bounced' });
+    expect(statement.lines.find((l: Loose) => l.kind === 'PAYMENT_REVERSAL')).toMatchObject({ reasonCode: 'CHEQUE_BOUNCED', reason: 'Cheque bounced', cheque: { number: '000123', bankCode: '12', bankName: null } });
+    // MUT-1830: the account never rides on the statement.
+    expect(JSON.stringify(statement)).not.toContain(ACCOUNT);
     const ordinary = await read(await post('/v1/income', { kind: 'owed', amount: '10.00', currency: 'ILS', occurredOn: '2026-12-08', customerId: client.id }));
     expect((await get(`/v1/receivables/${ordinary.id}`)).bouncedChequeId).toBeNull();
   });

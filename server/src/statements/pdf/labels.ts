@@ -41,6 +41,8 @@ export interface StatementLabels {
   credit: string;
   payment: string;
   reversal: string;
+  /** MUT-1830: a bounced cheque's reversal line, before its number and bank. */
+  chequeBounced: string;
   refund: string;
   currencies: Readonly<Record<Currency, string>>;
 }
@@ -76,6 +78,7 @@ export const STATEMENT_LABELS: Readonly<Record<DocumentLanguage, StatementLabels
     credit: EXPORT_TERMS.he.creditNote,
     payment: EXPORT_TERMS.he.cashReceipts,
     reversal: EXPORT_TERMS.he.receiptReversed,
+    chequeBounced: "צ'ק חוזר",
     refund: EXPORT_TERMS.he.refund,
     currencies: { ILS: 'שקל חדש (₪)', USD: 'דולר אמריקאי ($)', EUR: 'אירו (€)', JOD: 'דינר ירדני (JD)' },
   },
@@ -109,6 +112,7 @@ export const STATEMENT_LABELS: Readonly<Record<DocumentLanguage, StatementLabels
     credit: EXPORT_TERMS.ar.creditNote,
     payment: EXPORT_TERMS.ar.cashReceipts,
     reversal: EXPORT_TERMS.ar.receiptReversed,
+    chequeBounced: 'شيك مرتد',
     refund: EXPORT_TERMS.ar.refund,
     currencies: { ILS: 'شيكل جديد (₪)', USD: 'دولار أمريكي ($)', EUR: 'يورو (€)', JOD: 'دينار أردني (JD)' },
   },
@@ -142,6 +146,7 @@ export const STATEMENT_LABELS: Readonly<Record<DocumentLanguage, StatementLabels
     credit: EXPORT_TERMS.en.creditNote,
     payment: EXPORT_TERMS.en.cashReceipts,
     reversal: EXPORT_TERMS.en.receiptReversed,
+    chequeBounced: 'Cheque bounced',
     refund: EXPORT_TERMS.en.refund,
     currencies: { ILS: 'new shekel (₪)', USD: 'US dollar ($)', EUR: 'euro (€)', JOD: 'Jordanian dinar (JD)' },
   },

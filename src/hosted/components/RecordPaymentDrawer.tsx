@@ -7,6 +7,7 @@ import { useAttemptKey } from '../data/attemptKey';
 import { isSettleable } from '../data/incomeAffordances';
 import { settleMutationKey, useReceivable, useSettleAndIssue, useSettleReceivable } from '../data/incomeQueries';
 import { useIssueWithPayment } from '../data/issuedQueries';
+import type { IssueStart } from './IssueDocumentDrawer';
 import { useCustomerDirectory, useProjectDirectory } from '../data/queries';
 import { formatDecimal } from '../format/DecimalAmount';
 import { formatDay, todayInZone } from '../format/dates';
@@ -27,6 +28,7 @@ import { ApiError, apiErrorReason } from '../api/client';
 import { useRecordAsPayment } from './cheques/useRecordAsPayment';
 import { useTp } from '../../lib/i18n/plural';
 import { ChequeBlock } from './cheques/ChequeBlock';
+import { bundleReceiptStart } from './cheques/bundleReceipt';
 import { trackChequesSaved } from './cheques/chequeAnalytics';
 import { chequeReasonKey, chequesTotal, draftErrors, emptyDraft, hasErrors, toBundleRequest, toChequeInput, type ChequeDraft } from './cheques/chequeForm';
 
@@ -51,11 +53,13 @@ export interface RecordPaymentDrawerProps {
   onSettled: (result: SettleReceivableResponse) => void;
   /** MUT-1591: the issued document's page: the toast then offers Show for the document just issued. */
   onShowIssued?: (documentId: string) => void;
+  /** MUT-1830: opens the issue drawer; the toast after n cheques offers one receipt for them. */
+  onOfferIssue?: (start: IssueStart) => void;
 }
 
 const FORM_ID = 'hosted-settle-form';
 
-export function RecordPaymentDrawer({ profile, receivableId, onClose, onSettled, onShowIssued }: RecordPaymentDrawerProps) {
+export function RecordPaymentDrawer({ profile, receivableId, onClose, onSettled, onShowIssued, onOfferIssue }: RecordPaymentDrawerProps) {
   const { t, language } = useLanguage();
   const query = useReceivable(profile.id, receivableId);
   const receivable = query.data;
@@ -110,6 +114,7 @@ export function RecordPaymentDrawer({ profile, receivableId, onClose, onSettled,
             onBundled={onClose}
             onPhotos={setWide}
             onShowIssued={onShowIssued}
+            onOfferIssue={onOfferIssue}
             reread={() => void query.refetch()}
           />
         )}
@@ -130,11 +135,12 @@ interface SettleFormProps {
   /** MUT-1415: whether cheque photos are on the form (the drawer then widens). */
   onPhotos: (on: boolean) => void;
   onShowIssued: ((documentId: string) => void) | undefined;
+  onOfferIssue: ((start: IssueStart) => void) | undefined;
   reread: () => void;
 }
 
 /** One mount per receivable; a re-read updates its outstanding in place and keeps the typed amount and errors. */
-function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, onBundled, onPhotos, onShowIssued, reread }: SettleFormProps) {
+function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, onBundled, onPhotos, onShowIssued, onOfferIssue, reread }: SettleFormProps) {
   const { t, language } = useLanguage();
   const tp = useTp();
   const showToast = useToast();
@@ -227,10 +233,22 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
       if (bundleMode) {
         // Several cheques: one payment each, filling this entry oldest first; the documents wait in To issue.
         const request = toBundleRequest(drafts, currency, receivable.customerId, paidAt, [receivable.id]);
-        await bundle.mutateAsync({ body: request, idempotencyKey: attempt.keyFor(request) });
+        const created = await bundle.mutateAsync({ body: request, idempotencyKey: attempt.keyFor(request) });
         attempt.succeeded();
         trackChequesSaved(drafts, 'owed', paidAt);
-        showToast(tp('hosted.cheques.saved.bundle', drafts.length), { tone: 'info' });
+        const receipt = bundleReceiptStart({
+          offer: withPayment.canIssue && !!onOfferIssue,
+          currency,
+          customerId: receivable.customerId,
+          sum: chequeSum,
+          bundleId: created.bundleId,
+          lineDescription: t('hosted.issue.offer.line'),
+          noDocument: preference === 'NO_DOCUMENT',
+        });
+        showToast(tp('hosted.cheques.saved.bundle', drafts.length), {
+          tone: 'info',
+          ...(receipt ? { action: { label: tp('hosted.cheques.issueOne', drafts.length), onAction: () => onOfferIssue?.(receipt) } } : {}),
+        });
         onBundled();
         return;
       }

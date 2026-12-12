@@ -29,6 +29,7 @@ import { useTp } from '../../lib/i18n/plural';
 import { ChequeBlock } from './cheques/ChequeBlock';
 import { useRecordAsPayment } from './cheques/useRecordAsPayment';
 import { ChequePays } from './cheques/ChequePays';
+import { bundleReceiptStart } from './cheques/bundleReceipt';
 import { trackChequesSaved } from './cheques/chequeAnalytics';
 import { chequeReasonKey, chequesTotal, draftErrors, emptyDraft, hasErrors, toBundleRequest, toChequeInput, type ChequeDraft } from './cheques/chequeForm';
 import { apiErrorReason, ApiError } from '../api/client';
@@ -237,16 +238,15 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
         trackChequesSaved(drafts, 'bundle', values.occurredOn, undefined, undefined, !!paysId);
         // MUT-1825: one receipt for the n cheques (MUT-1481's `fromEntry {kind: 'bundle'}`), offered with the toast like any document.
         const preference = customers.data?.get(values.customerId)?.documentsPreference ?? issueAfterSave.defaultPreference;
-        const receipt: IssueStart | null =
-          offerIssue && values.currency === 'ILS' && chequeSum && preference !== 'NO_DOCUMENT'
-            ? {
-                docType: 'RECEIPT',
-                customerId: values.customerId,
-                lines: [{ description: t('hosted.issue.offer.line'), kind: 'SERVICE', quantity: '1', unitPrice: chequeSum, discount: '', pricesIncludeVat: true }],
-                pricesIncludeVat: true,
-                fromEntry: { kind: 'bundle', bundleId: held.value.bundleId },
-              }
-            : null;
+        const receipt = bundleReceiptStart({
+          offer: offerIssue,
+          currency: values.currency,
+          customerId: values.customerId,
+          sum: chequeSum,
+          bundleId: held.value.bundleId,
+          lineDescription: t('hosted.issue.offer.line'),
+          noDocument: preference === 'NO_DOCUMENT',
+        });
         showToast(tp('hosted.cheques.saved.bundle', drafts.length), {
           tone: 'info',
           icon: <SaveFeedbackIcon preset={saveFeedbackPreset(profile)} />,

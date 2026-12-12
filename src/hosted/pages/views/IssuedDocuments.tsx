@@ -511,6 +511,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
           receivableId={d.receivableId}
           onClose={() => setPaying(false)}
           onSettled={() => setPaying(false)}
+          onOfferIssue={setDrawer}
           onShowIssued={(documentId) => void navigate({ to: `/p/${profile.id}/documents/issued/${documentId}` })}
         />
       )}

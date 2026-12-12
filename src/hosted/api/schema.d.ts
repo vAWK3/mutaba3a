@@ -61676,6 +61676,11 @@ export interface components {
             receiptNumber: string | null;
             reason: string | null;
             reasonCode: components["schemas"]["CreditReasonCode"] | "CHEQUE_BOUNCED" | unknown;
+            cheque: {
+                number: string;
+                bankCode: string;
+                bankName: string | null;
+            } | null;
         } | {
             id: string;
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */

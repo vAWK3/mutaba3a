@@ -170,6 +170,8 @@ export function payment(
     number?: string;
     /** MUT-224: captured by the signed-in user (what the server says for their own Received or settle). */
     mine?: boolean;
+    /** MUT-1830: a REVERSED payment whose cheque bounced; the statement then carries its CHEQUE_BOUNCED reversal line. */
+    bouncedCheque?: { number: string; bankCode: string; bankName?: string | null };
   },
 ) {
   const allocations = p.allocations ?? [];
@@ -194,6 +196,7 @@ export function payment(
     status: p.status ?? 'POSTED',
     reversedAt: p.status === 'REVERSED' ? STAMP : null,
     reversalReason: null as string | null,
+    bouncedCheque: p.bouncedCheque ?? null,
     replacesPaymentId: null,
     replacedByPaymentId: null,
     allocations,
@@ -2421,6 +2424,10 @@ export class FakeApi {
     return [
       ...this.receivables.filter((r) => r.customerId === customerId && r.currency === currency).map((r) => ({ id: r.id, date: r.postingDate as string, projectId: r.projectId as string | null, debit: toMinor(r.gross), credit: 0, line: { kind: 'CHARGE' as const, receivableId: r.id, number: (r as { number?: string }).number ?? null, outstanding: r.outstanding, origin: { type: 'ADJUSTMENT', title: r.title ?? null } } })),
       ...this.payments.filter((p) => p.customerId === customerId && p.currency === currency && p.status === 'POSTED').map((p) => ({ id: p.id, date: p.receivedOn as string, projectId: null as string | null, debit: 0, credit: toMinor(p.amount), line: { kind: 'PAYMENT' as const, paymentId: p.id, number: p.number, method: p.method, reference: (p as { reference?: string | null }).reference ?? null } })),
+      ...this.payments.filter((p) => p.customerId === customerId && p.currency === currency && p.status === 'REVERSED' && p.bouncedCheque).flatMap((p) => [
+        { id: p.id, date: p.receivedOn as string, projectId: null as string | null, debit: 0, credit: toMinor(p.amount), line: { kind: 'PAYMENT' as const, paymentId: p.id, number: p.number, method: p.method, reference: null as string | null } },
+        { id: `${p.id}:reversal`, date: p.receivedOn as string, projectId: null as string | null, debit: toMinor(p.amount), credit: 0, line: { kind: 'PAYMENT_REVERSAL' as const, paymentId: p.id, number: p.number, receiptNumber: null, reason: 'Cheque bounced', reasonCode: 'CHEQUE_BOUNCED', cheque: { bankName: null, ...p.bouncedCheque! } } },
+      ]),
       ...this.issuedLines(customerId),
     ].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : LINE_RANK[a.line.kind as string]! - LINE_RANK[b.line.kind as string]!));
   }
