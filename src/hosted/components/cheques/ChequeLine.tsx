@@ -9,7 +9,7 @@ import { useSameCheques } from '../../data/chequeQueries';
 import { usePaymentAccounts } from '../../data/paymentAccountQueries';
 import { formatDecimal } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
-import { amountDiffers, bankNameOfCode, isSameCheque, isUnlistedBank, payeeDiffers, withField, type ChequeDraft, type ChequeErrors, type ChequeField } from './chequeForm';
+import { accountTail, amountDiffers, bankNameOfCode, isSameCheque, isUnlistedBank, matchOwnAccount, payeeDiffers, withField, type ChequeDraft, type ChequeErrors, type ChequeField } from './chequeForm';
 import './cheques.css';
 
 export interface ChequeLineProps {
@@ -71,9 +71,9 @@ export function ChequeLine({ draft, index, profileId, currency, errors = {}, onC
   const issued = direction === 'ISSUED';
   const label = (field: ChequeField) => t(field === 'drawerName' && issued ? 'hosted.cheques.fields.payeeName' : `hosted.cheques.fields.${field}`);
   const accounts = usePaymentAccounts(profileId, issued && draft.account.trim() !== '').data;
-  const tail = draft.account.replace(/\D/g, '').slice(-4);
-  const ownAccount = issued && tail.length > 0 ? accounts?.find((a) => a.id === draft.paymentAccountId || (a.kind === 'BANK' && a.tail === tail && (!a.bankCode || a.bankCode.replace(/^0+/, '') === draft.bankCode.trim().replace(/^0+/, '')))) : undefined;
-  const fromLine = issued && tail.length > 0 ? `${bank ?? draft.bankCode} •••• ${tail}` : null;
+  const tail = accountTail(draft.account);
+  const ownAccount = issued && tail !== null ? matchOwnAccount(accounts, draft) : undefined;
+  const fromLine = issued && tail !== null ? `${bank ?? draft.bankCode} •••• ${tail}` : null;
   const amountSays = issued && compare?.paying ? amountDiffers(draft, compare.paying, currency) : null;
   const payeeSays = issued && compare?.supplier ? payeeDiffers(draft, compare.supplier) : null;
 

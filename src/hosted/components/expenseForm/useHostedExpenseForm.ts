@@ -175,6 +175,8 @@ export interface UseHostedExpenseFormOptions {
   timezone?: string;
   /** Values over the empty form at mount (MUT-260: a receipt's suggestion). Later changes are the caller's `reset`. */
   initialValues?: Partial<HostedExpenseFormValues>;
+  /** MUT-1827: the cheque the own-cheque card handed over (Record as a payment, An expense): the block opens on it. */
+  initialCheque?: ChequeDraft[];
 }
 
 export interface HostedExpenseForm {
@@ -194,7 +196,7 @@ export interface HostedExpenseForm {
   vendorOrigin: MutableRefObject<{ source: 'suggestion' | 'picked'; name: string } | null>;
 }
 
-export function useHostedExpenseForm({ profileId, timezone, initialValues }: UseHostedExpenseFormOptions): HostedExpenseForm {
+export function useHostedExpenseForm({ profileId, timezone, initialValues, initialCheque }: UseHostedExpenseFormOptions): HostedExpenseForm {
   const { t } = useLanguage();
   const { data: categories, isLoading: categoriesLoading } = useExpenseCategories(profileId);
   const form = useForm<HostedExpenseFormValues>({
@@ -205,7 +207,7 @@ export function useHostedExpenseForm({ profileId, timezone, initialValues }: Use
   const picks = usePendingPicks();
   const [unpaidOn, setUnpaidOn] = useState(false);
   const [dueOn, setDueOn] = useState('');
-  const [chequeDrafts, setChequeDrafts] = useState<ChequeDraft[]>([]);
+  const [chequeDrafts, setChequeDrafts] = useState<ChequeDraft[]>(initialCheque ?? []);
   const [chequeErrors, setChequeErrors] = useState<Record<string, ChequeErrors>>({});
   const [chequeBlockError, setChequeBlockError] = useState<string | null>(null);
   const vendorOrigin = useRef<{ source: 'suggestion' | 'picked'; name: string } | null>(null);

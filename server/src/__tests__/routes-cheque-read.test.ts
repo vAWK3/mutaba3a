@@ -104,6 +104,7 @@ describe('MUT-1478: POST /v1/cheques/read', () => {
     expect(body.fields).toEqual({ number: '00001234', bankCode: '12', branch: '345', account: ACCOUNT, amount: '1250.00', currency: 'ILS', date: '2027-01-15', payeeName: 'Rana Saleh', drawerName: 'Haddad Trading' });
     expect(body.confidence.number).toBeGreaterThan(0.6);
     expect(body.aiRead).toBe(false);
+    expect(body.notCheque).toBe(false);
     expect(body.direction).toBe('RECEIVED');
     expect(model.cheques).toBe(0);
     const file = await store.attachments.getById(firm.id, body.imageFileId);
@@ -131,6 +132,14 @@ describe('MUT-1478: POST /v1/cheques/read', () => {
     expect(body.aiRead).toBe(true);
     // From the AI: the MICR fields and the amount; from OCR: the date it did read.
     expect(body.fields).toMatchObject({ number: '00000042', bankCode: '12', amount: '42.00', date: '2027-01-15', payeeName: 'Rana Saleh' });
+  });
+
+  it('MUT-1827: says notCheque when no printed line was read, even after the AI fallback; a partial read is still a cheque', async () => {
+    const { scan, ocr } = await setup({ ai: false });
+    ocr.lines = [line('Haddad Trading', 30), line('15/01/2027', 60), line('₪ 1,250.00', 120)];
+    expect((await read(await scan())).notCheque).toBe(true);
+    ocr.lines = [line(`⑈00001234⑈ 12 ⑆ 345 ⑆ ${ACCOUNT}⑈ 01`, 300)];
+    expect((await read(await scan())).notCheque).toBe(false);
   });
 
   it('leaves the fields empty when the AI is off or not configured', async () => {

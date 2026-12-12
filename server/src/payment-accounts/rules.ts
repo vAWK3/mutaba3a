@@ -69,9 +69,9 @@ export function checkedBankCode(kind: PaymentAccountKind, bankCode: string | nul
 }
 
 /**
- * The kind of account a payment method names in this use, or null when the method takes none (CASH; CHEQUE, whose
- * own details arrive with MUT-1443). Expenses and bill payments: a card payment names a card, a transfer names the
- * bank account it left from. Income (Basel, 2026-12-08): card income settles into a bank account, so CARD and BANK
+ * The kind of account a payment method takes by default in this use, or null when the method takes none (CASH; CHEQUE,
+ * which has no default: the account it is drawn on is named, see `namedAccountKindFor`, MUT-1827). Expenses and bill
+ * payments: a card payment names a card, a transfer names the bank account it left from. Income (Basel, 2026-12-08): card income settles into a bank account, so CARD and BANK
  * both name a BANK account.
  */
 export function accountKindFor(use: AccountUse, method: PaymentMethod | null | undefined): PaymentAccountKind | null {
@@ -80,9 +80,17 @@ export function accountKindFor(use: AccountUse, method: PaymentMethod | null | u
   return null;
 }
 
+/**
+ * The kind of account a payment may NAME. As `accountKindFor`, plus (MUT-1827) a CHEQUE the business pays with: it
+ * names the BANK account it is drawn on. A cheque never takes the BANK default (that is `accountKindFor`'s null).
+ */
+export function namedAccountKindFor(use: AccountUse, method: PaymentMethod | null | undefined): PaymentAccountKind | null {
+  return method === 'CHEQUE' && use !== 'income' ? 'BANK' : accountKindFor(use, method);
+}
+
 /** The account named for a payment fits its method, and is live (an archived account stays on old rows only). */
 export function assertAccountFits(use: AccountUse, method: PaymentMethod | null | undefined, account: Pick<PaymentAccountRecord, 'kind' | 'archivedAt'>): void {
-  const kind = accountKindFor(use, method);
+  const kind = namedAccountKindFor(use, method);
   if (kind === null || kind !== account.kind) {
     throw refused('ACCOUNT_KIND_MISMATCH', kind === null ? 'This payment method takes no card or bank account' : `This payment method takes a ${kind === 'CARD' ? 'card' : 'bank account'}`, 'paymentAccountId');
   }
