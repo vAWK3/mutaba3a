@@ -487,6 +487,7 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly organizations: OrganizationRepository = {
     create: (input) => translate(() => this.prisma.organization.create({ data: input })),
     getById: (id) => this.prisma.organization.findUnique({ where: { id } }),
+    getByIds: (ids) => this.prisma.organization.findMany({ where: { id: { in: [...ids] } } }),
     getBySlug: (slug) => this.prisma.organization.findUnique({ where: { slug } }),
     list: () => this.prisma.organization.findMany({ orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
     createOwned: (ownerUserId, input, cap, audit) =>
@@ -3704,6 +3705,8 @@ export class PrismaLedgerStore implements LedgerStore {
       mapNullable(await this.prisma.membership.findUnique({ where: { userId_organizationId: { userId, organizationId } } }), toMembership),
     listByUser: async (userId) =>
       (await this.prisma.membership.findMany({ where: { userId }, orderBy: [{ createdAt: 'asc' }, { organizationId: 'asc' }] })).map(toMembership),
+    listByUsers: async (userIds) =>
+      (await this.prisma.membership.findMany({ where: { userId: { in: [...userIds] } }, orderBy: [{ createdAt: 'asc' }, { organizationId: 'asc' }] })).map(toMembership),
     listByOrganization: async (organizationId) =>
       (await this.prisma.membership.findMany({ where: { organizationId }, orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }] })).map(toMembership),
   };
@@ -3714,6 +3717,7 @@ export class PrismaLedgerStore implements LedgerStore {
     findByProviderAndTenant: (provider, externalTenantId) =>
       this.prisma.integration.findUnique({ where: { provider_externalTenantId: { provider, externalTenantId } } }),
     listByOrganization: (organizationId) => this.prisma.integration.findMany({ where: { organizationId } }),
+    listByOrganizationsAndProvider: (organizationIds, provider) => this.prisma.integration.findMany({ where: { organizationId: { in: [...organizationIds] }, provider } }),
     connect: (input) =>
       translate(async () => {
         // MUT-593 (ADR-254 D10): a new tenant, or coming back after a disconnect, starts with Malafat access off.

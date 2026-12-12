@@ -46,6 +46,7 @@ export const STORE_ACCESS: StoreAccess = {
   organizations: {
     create: 'operator',
     getById: 'read',
+    getByIds: 'read',
     getBySlug: 'read',
     list: 'read',
     // MUT-182: a person's own standalone profiles. Owner checks live in the queries (`ownerUserId`); an API key has no
@@ -125,7 +126,7 @@ export const STORE_ACCESS: StoreAccess = {
   // checks run inside removeOwner's transaction). The owners list is read on /v1/me.
   // MUT-306: an owner changes a member's role and removes a member from their own session (the route checks they are the
   // firm's OWNER); the operator's role change runs on /admin, unguarded, as before.
-  memberships: { grant: 'operator', revoke: 'operator', grantOwner: 'operator', removeOwner: 'sessionOnly', handOver: 'operator', setRole: 'sessionOnly', removeMember: 'sessionOnly', find: 'read', listByUser: 'read', listByOrganization: 'read', listOwnersOf: 'read' },
+  memberships: { grant: 'operator', revoke: 'operator', grantOwner: 'operator', removeOwner: 'sessionOnly', handOver: 'operator', setRole: 'sessionOnly', removeMember: 'sessionOnly', find: 'read', listByUser: 'read', listByUsers: 'read', listByOrganization: 'read', listOwnersOf: 'read' },
   sessions: { create: { write: 'identity' }, findByDigest: 'read', getById: 'operator', touch: 'control', revoke: { write: 'identity' }, revokeAllForUser: 'operator', markStepUp: { write: 'identity' }, countLiveForUser: 'operator' },
   // MUT-115: a person's own passkeys, written by their session (identity row, like changePassword). Sign-in finds a
   // credential, stamps its use and consumes its challenge on the public routes, which run with no guard, so those
@@ -349,6 +350,7 @@ export const STORE_ACCESS: StoreAccess = {
   malafatSignIns: { create: 'operator', claimCallback: 'operator', recordResult: 'operator', claimResult: 'operator', issueTicket: 'operator', findByTicket: 'operator', proveLink: 'operator', claimCompletion: 'operator' },
   integrations: {
     findByOrganizationAndProvider: 'read',
+    listByOrganizationsAndProvider: 'read',
     findByProviderAndTenant: 'read',
     listByOrganization: 'read',
     connect: { write: 'integration' },

@@ -335,6 +335,8 @@ export type UpdateOwnedOrganizationResult =
 export interface OrganizationRepository {
   create(input: CreateOrganizationInput): Promise<Organization>;
   getById(id: string): Promise<Organization | null>;
+  /** MUT-861: many organizations in one read (a job's batch); ids that match nothing are absent. */
+  getByIds(ids: readonly string[]): Promise<Organization[]>;
   getBySlug(slug: string): Promise<Organization | null>;
   /** Every organization, oldest first (M5 reconcile script). */
   list(): Promise<Organization[]>;
@@ -425,6 +427,8 @@ export interface ApiKeyRepository {
 
 export interface IntegrationRepository {
   findByOrganizationAndProvider(organizationId: string, provider: IntegrationProvider): Promise<IntegrationRecord | null>;
+  /** MUT-861: the provider's integrations of many organizations in one read (a job's batch). */
+  listByOrganizationsAndProvider(organizationIds: readonly string[], provider: IntegrationProvider): Promise<IntegrationRecord[]>;
   findByProviderAndTenant(provider: IntegrationProvider, externalTenantId: string): Promise<IntegrationRecord | null>;
   listByOrganization(organizationId: string): Promise<IntegrationRecord[]>;
   /** Creates, or re-connects a DISCONNECTED row for the same (organization, provider) keeping its id. */
@@ -2710,6 +2714,8 @@ export interface MembershipRepository {
   find(userId: string, organizationId: string): Promise<MembershipRecord | null>;
   /** Oldest first. */
   listByUser(userId: string): Promise<MembershipRecord[]>;
+  /** MUT-861: the memberships of many people in one read (a job's batch), oldest first. */
+  listByUsers(userIds: readonly string[]): Promise<MembershipRecord[]>;
   /** Oldest first. */
   listByOrganization(organizationId: string): Promise<MembershipRecord[]>;
 }
