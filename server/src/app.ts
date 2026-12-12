@@ -248,7 +248,6 @@ import type { ReceiptAiEvents } from './receipts/ai/telemetry.js';
 import { loggedStatementAiEvents, type StatementAiEvents } from './bank-statements/ai-step.js';
 import type { StatementAiModel } from './bank-statements/ai-model.js';
 import { loggedCardTrialMailEvents, loggedTrialEvents, type CardTrialMailEvents, type TrialEvents } from './billing/trial-events.js';
-import { sendCardTrialCharged } from './billing/card-trial-mail.js';
 import type { OcrClient } from './receipts/ocr-client.js';
 import { retainerRoutes } from './routes/retainers.js';
 import { vatRoutes } from './routes/vat.js';
@@ -1644,10 +1643,10 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
               })().catch((err: unknown) => deps.logger.error({ err, code: 'coowner_coverage_mail_failed' }, 'co-owner coverage mail not sent'));
             }
           },
-          // MUT-1356: the card trial's first charge is told (card-trial-mail.ts); the checkout door reads the card and the trial.
+          // MUT-1356: the card trial's first charge is told (card-trial-mail.ts, loaded on use: MUT-1870 keeps the Stripe SDK out of the portal bundle); the checkout door reads the card and the trial.
           // Its Manage billing link needs the portal's origin (PORTAL_ORIGIN): without one, no mail.
           ...(checkoutDoor && cardTrialManageLink
-            ? { onInvoicePaid: (invoice) => sendCardTrialCharged({ store: deps.store, mailer, logger: deps.logger, stripe: checkoutDoor, manageLink: cardTrialManageLink, events: cardTrialMailEvents }, invoice) }
+            ? { onInvoicePaid: async (invoice) => (await import('./billing/card-trial-mail.js')).sendCardTrialCharged({ store: deps.store, mailer, logger: deps.logger, stripe: checkoutDoor, manageLink: cardTrialManageLink, events: cardTrialMailEvents }, invoice) }
             : {}),
           logger: deps.logger, now }),
       }
