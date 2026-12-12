@@ -2,6 +2,7 @@ import { receiptGaps } from '../gaps.js';
 import { sourceCursorOf } from '../cursor.js';
 import type { ExpenseReceiptRecord } from '../../repositories/ports.js';
 import { ownedSiblings } from '../../books-check/siblings.js';
+import { creditLeft } from '../../supplier-credits/state.js';
 import { collect } from './collect.js';
 import { NO_COUNTS, type ReviewItem, type ReviewKind, type ReviewReadState, type ReviewScope, type ReviewSource, type ReviewSourceKind } from '../types.js';
 
@@ -72,6 +73,18 @@ async function withAlsoIn(scope: ReviewScope, items: ReviewItem[], hashes: Reado
  * Receipts waiting To review (scan, upload, share, email): READY, live, `filingStatus` TO_REVIEW, on the library's own
  * keyset (createdAt, id). The store narrows a firm submitter to their own uploads (`ownRowsView`).
  */
+/** MUT-1826: a credit note applied in part shows what is left on its credit. Only rows that carry a credit are read (rare). */
+async function withCreditLeft(scope: ReviewScope, items: ReviewItem[], credits: ReadonlyMap<string, string>): Promise<ReviewItem[]> {
+  if (credits.size === 0) return items;
+  return Promise.all(
+    items.map(async (item) => {
+      const creditId = credits.get(item.id);
+      const view = creditId ? await scope.store.supplierCredits.getById(scope.organization.id, creditId) : null;
+      return view ? { ...item, creditLeft: { amountMinor: String(creditLeft(view.credit)), currency: view.credit.currency } } : item;
+    }),
+  );
+}
+
 export const receiptSource: ReviewSource = {
   prefix: RECEIPT_PREFIX,
   available: (scope) => scope.receiptsOpen && scope.scopes.includes('expenses:read'),
@@ -80,11 +93,15 @@ export const receiptSource: ReviewSource = {
     if (filter.direction && filter.direction !== 'OUT') return [];
     // The file hash of each row read, by receipt id: `ReviewItem` never carries it (never on the wire), but the chip needs it.
     const hashes = new Map<string, string>();
+    const credits = new Map<string, string>();
     // The kind (a bill, a tax invoice) is the row's, not a column the store can filter by: page until the page is full.
     const items = await collect(
       async (next: { createdAt: Date; id: string } | null) => {
         const page = await scope.store.expenseReceipts.list(scope.organization.id, { filingStatus: 'TO_REVIEW' }, { limit: limit + 1, cursor: next });
-        for (const r of page.items) if (r.contentSha256) hashes.set(`${RECEIPT_PREFIX}:${r.id}`, r.contentSha256);
+        for (const r of page.items) {
+          if (r.contentSha256) hashes.set(`${RECEIPT_PREFIX}:${r.id}`, r.contentSha256);
+          if (r.supplierCreditId) credits.set(`${RECEIPT_PREFIX}:${r.id}`, r.supplierCreditId);
+        }
         return { rows: page.items, next: page.nextCursor };
       },
       receiptItem,
@@ -92,7 +109,7 @@ export const receiptSource: ReviewSource = {
       limit,
       filter,
     );
-    return withAlsoIn(scope, items, hashes);
+    return withCreditLeft(scope, await withAlsoIn(scope, items, hashes), credits);
   },
   async count(scope) {
     const { toReview } = await scope.store.expenseReceipts.countByFilingStatus(scope.organization.id);

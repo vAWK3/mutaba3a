@@ -705,7 +705,8 @@
         "account": "חשבון",
         "maturityOn": "תאריך פירעון",
         "amount": "סכום",
-        "drawerName": "מושך"
+        "drawerName": "מושך",
+        "payeeName": "מוטב"
       },
       "errors": {
         "number": "מספר הצ'ק הוא 1 עד 10 ספרות",
@@ -720,6 +721,8 @@
         "fileType": "תמונת צ'ק היא JPEG או PNG",
         "fileTooLarge": "תמונת צ'ק היא עד 10 MB",
         "periodClosed": "החודש הזה סגור",
+        "sumMismatch": "סכום הצ'קים שונה מהסכום",
+        "exists": "לתשלום הזה כבר יש צ'ק",
         "changed": "הצ'ק השתנה · רעננו",
         "owedPaid": "החוב כבר שולם",
         "network": "לא הצלחנו להגיע לשרת",
@@ -727,6 +730,18 @@
       },
       "toClear": "ממתין לפירעון",
       "toClearCount": "ממתין לפירעון · {count}",
+      "from": "מ{account}",
+      "newAccount": "חשבון חדש · {account}",
+      "amountDiffers": "בצ'ק כתוב {amount}",
+      "useAmount": "להשתמש ב-{amount}",
+      "payeeDiffers": "על הצ'ק: {name}",
+      "notCheque": "נראה כמו קבלה",
+      "useAsReceipt": "לצרף כקבלה",
+      "dueOn": "לפירעון {date}",
+      "postDated": "דחוי",
+      "returnedTag": "צ'ק חזר · {date}",
+      "addDetails": "הוספת פרטי צ'ק",
+      "saveDetails": "שמירה",
       "empty": "אין צ'קים לפירעון.",
       "group": {
         "due": "לפירעון · באיחור",
@@ -759,7 +774,8 @@
         "deposit": "הצ'ק {number} הופקד",
         "clear": "הצ'ק נפרע",
         "bounce": "הצ'ק חזר · {amount} חוב שוב",
-        "return": "הצ'ק חזר · החשבון פתוח שוב"
+        "return": "הצ'ק חזר · החשבון פתוח שוב · {amount}",
+        "returnExpense": "הצ'ק חזר · נוצר חשבון · לתשלום {date}"
       },
       "saved": {
         "bundle": {
@@ -990,7 +1006,8 @@
         "review": "לבדיקה",
         "bills": "חשבונות",
         "receipts": "קבלות",
-        "needs": "חסרה קבלה"
+        "needs": "חסרה קבלה",
+        "clear": "ממתין לפירעון"
       },
       "layout": {
         "label": "תצוגה",
@@ -1826,6 +1843,7 @@
         "filedTitle": "קבלה שנרשמה",
         "fromReceipt": "מתוך הקבלה",
         "fromReceiptUnsure": "מתוך הקבלה — בדקו אותה",
+        "dateNotRead": "התאריך לא נקרא",
         "receiptSays": "הקבלה מציגה {currency} {amount}. בחרו את המטבע שלה.",
         "receiptSaysCurrency": "הקבלה מציגה {currency}. בחרו את המטבע שלה.",
         "pickCurrency": "בחרו את המטבע של הקבלה הזו",
@@ -5973,6 +5991,47 @@
       "count": "קבלות שהתבקשו",
       "preview": "מה שבעל הפרופיל יקבל",
       "askLimit": "כבר ביקשתם פעמיים לתקופה הזו."
+    },
+    "credits": {
+      "applyTo": "קיזוז מ",
+      "billN": "חשבון {n}",
+      "expense": "הוצאה",
+      "ref": "אסמכתא {n}",
+      "paid": "שולם",
+      "left": "נותר {amount}",
+      "amount": "סכום",
+      "apply": "קיזוז {amount}",
+      "applyPlain": "קיזוז",
+      "keep": "השארה כזיכוי",
+      "noBill": "אין חשבון פתוח מ{s}",
+      "otherBill": "חשבון אחר…",
+      "date": "תאריך",
+      "max": "לא יותר מ־{amount}",
+      "applied": "קוזז מחשבון {n}",
+      "appliedPlain": "קוזז",
+      "kept": "נשמר כזיכוי",
+      "undo": "ביטול",
+      "undone": "בוטל",
+      "section": "זיכוי",
+      "amountsLabel": "זיכוי",
+      "line": "זיכוי {n}",
+      "linePlain": "זיכוי",
+      "remove": "הסרה",
+      "creditLeft": "יתרת זיכוי {amount}",
+      "creditLeftApply": "קיזוז",
+      "paneTitle": "קיזוז זיכוי · {vendor}",
+      "paneChoose": "זיכוי",
+      "noCredit": "אין יתרת זיכוי",
+      "recorded": "הזיכוי קוזז · נותר {amount}",
+      "errors": {
+        "over": "יותר ממה שנותר",
+        "currency": "מטבע אחר",
+        "alreadyApplied": "כבר קוזז",
+        "billGone": "החשבון כבר לא קיים",
+        "vendor": "של ספק אחר",
+        "closed": "החודש סגור",
+        "deleteHasCredit": "יש להסיר את הזיכוי קודם"
+      }
     },
     "bills": {
       "tab": "חשבוניות ספקים",

@@ -1,5 +1,5 @@
 {
-  "version": "2.124.0",
+  "version": "2.128.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -131,6 +131,70 @@
       "description": "A payment received was saved. Phone: on the local save. Portal: when the server confirms Record payment.",
       "properties": {
         "currency": { "type": "currency", "description": "The payment's currency code. Never the amount." }
+      }
+    },
+    "supplier_credit_suggested": {
+      "emitters": ["portal"],
+      "description": "MUT-1809 (epic MUT-1402, contract 2.125.0): suggestions were shown for a supplier credit note, once per open. Counts and closed lists only; never an amount, a supplier or a number.",
+      "properties": {
+        "match": {
+          "type": "enum",
+          "values": ["reference", "supplier_amount", "none"],
+          "description": "How the best suggestion was found: the number the credit note names, the same supplier and an amount that fits, or no suggestion."
+        },
+        "candidates": { "type": "integer", "description": "How many suggestions the drawer lists (0 to 3)." },
+        "place": { "type": "enum", "values": ["review", "bill"], "description": "Where they were shown: the To review drawer, or a bill's Apply credit pane." }
+      }
+    },
+    "supplier_credit_applied": {
+      "emitters": ["portal"],
+      "description": "MUT-1809 (contract 2.125.0): a supplier credit was set against a bill or an expense, once the server confirmed it. Never an amount or a name.",
+      "properties": {
+        "match": {
+          "type": "enum",
+          "values": ["reference", "supplier_amount", "picked"],
+          "description": "How the target was found: its number is the one the credit note names, a same-supplier suggestion, or the person's own pick."
+        },
+        "target": { "type": "enum", "values": ["bill", "expense"], "description": "What it was set against." },
+        "place": { "type": "enum", "values": ["review", "bill"], "description": "Where it was applied: the To review drawer, or the bill's Apply credit pane." },
+        "currency": { "type": "currency", "description": "The credit's currency code. Never the amount." },
+        "partial": { "type": "boolean", "description": "true when part of the credit is left on the supplier." },
+        "settled": { "type": "boolean", "description": "true when the bill now has nothing left to pay (always false for an expense)." }
+      }
+    },
+    "credit_note_kept": {
+      "emitters": ["portal"],
+      "description": "MUT-1809 (contract 2.125.0): a credit note was kept as credit on its supplier, applied to nothing. Never an amount or a name.",
+      "properties": {
+        "source": {
+          "type": "enum",
+          "values": ["scan", "upload", "email", "share", "pos", "statement", "claude", "capture"],
+          "description": "Where the credit note came from."
+        },
+        "currency": { "type": "currency", "description": "The credit's currency code." },
+        "had_suggestions": { "type": "boolean", "description": "true when the drawer listed at least one suggestion." },
+        "partial": { "type": "boolean", "description": "MUT-1826: true when part of the credit had already been applied (the note waited in To review with what was left)." }
+      }
+    },
+    "supplier_credit_unapplied": {
+      "emitters": ["portal"],
+      "description": "MUT-1809 (contract 2.125.0): an applied credit was undone, once the server confirmed it.",
+      "properties": {
+        "via": { "type": "enum", "values": ["toast", "line"], "description": "The Undo on the toast right after, or Remove on the credit's line later." },
+        "target": { "type": "enum", "values": ["bill", "expense"], "description": "What it had been set against." },
+        "age_days_bucket": { "type": "enum", "values": ["today", "this_week", "this_month", "older"], "description": "How old the credit note was when undone, by its date: today, 1 to 6 days, 7 to 29, 30 or more." }
+      }
+    },
+    "supplier_credit_refused": {
+      "emitters": ["portal"],
+      "description": "MUT-1809 (contract 2.125.0): the server refused to apply a supplier credit.",
+      "properties": {
+        "reason": {
+          "type": "enum",
+          "values": ["over_outstanding", "currency", "already_applied", "bill_gone", "vendor", "closed_month"],
+          "description": "Why: more than is left, another currency, nothing left on the credit (or changed meanwhile), the bill or expense is gone, another supplier's, or a closed month."
+        },
+        "place": { "type": "enum", "values": ["review", "bill"], "description": "Where it was tried." }
       }
     },
     "bill_payment_recorded": {
@@ -467,9 +531,9 @@
     },
     "nav_bar_opened": {
       "emitters": ["ios", "android"],
-      "description": "MUT-1441: the person tapped Income, Expenses or Customers on the phone's Capture bar. The keypad slot is Capture itself and counts nothing.",
+      "description": "MUT-1441: the person tapped Income, Expenses or Customers on the phone's Capture bar. The keypad slot is Capture itself and counts nothing. MUT-1819 (contract 2.128.0): Messages joins every bar and an accountant's bar has Clients; Customers moved into More (`more_item_opened`), so older apps still send `customers` and newer ones never do.",
       "properties": {
-        "destination": { "type": "enum", "values": ["income", "expenses", "customers"], "description": "Which bar item was tapped." },
+        "destination": { "type": "enum", "values": ["income", "expenses", "customers", "clients", "messages"], "description": "Which bar item was tapped. `clients` (MUT-1819) is Client books on an accountant's bar; `messages` is the Messages item every bar has." },
         "profile_kind": { "type": "enum", "values": ["personal", "business", "firm", "signed_out"], "description": "MUT-1537 (contract 2.60.0): the kind of Capture's recording profile when the bar item was tapped; signed_out when nobody is signed in. Additive: `destination` keeps its values." }
       }
     },
@@ -477,7 +541,7 @@
       "emitters": ["ios", "android"],
       "description": "MUT-1537 (epic MUT-1530, contract 2.60.0): the person changed the profile of a browsing page with its profile chip. Never sent when the page starts on Capture's profile by itself. Never a profile name or id.",
       "properties": {
-        "page": { "type": "enum", "values": ["income", "expenses", "customers", "entries"], "description": "The page whose profile changed: Income, Expenses, Customers or the entries sheet." },
+        "page": { "type": "enum", "values": ["income", "expenses", "customers", "entries", "messages"], "description": "The page whose profile changed: Income, Expenses, Customers, the entries sheet or Messages (MUT-1819, contract 2.128.0)." },
         "profile_kind": { "type": "enum", "values": ["personal", "business", "firm", "signed_out"], "description": "The kind of the profile the page changed to." }
       }
     },
@@ -666,14 +730,14 @@
       "properties": {
         "doc_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt", "receipt", "credit_note", "payment_request"], "description": "The document's type." },
         "allocation": { "type": "enum", "values": ["api", "manual", "none"], "description": "Where its allocation number came from: api = MTB3A requested it, manual = the business entered it, none = the document took none." },
-        "payment_lines": { "type": "enum", "values": ["1", "2-3", "4+"], "description": "MUT-1481 (contract 2.126.0): an invoice-receipt or receipt: how many payment lines it was paid in, as a bucket. Absent on other types." },
-        "paid_cash": { "type": "boolean", "description": "MUT-1481 (contract 2.126.0): an invoice-receipt or receipt: a line was paid in cash. Absent on other types. (The plan's `methods` list, as one boolean per method: the contract has no list type.)" },
-        "paid_bank": { "type": "boolean", "description": "MUT-1481 (contract 2.126.0): a line was a bank transfer. Absent on other types." },
-        "paid_card": { "type": "boolean", "description": "MUT-1481 (contract 2.126.0): a line was paid by card. Absent on other types." },
-        "paid_cheque": { "type": "boolean", "description": "MUT-1481 (contract 2.126.0): a line was a cheque. Absent on other types." },
-        "paid_other": { "type": "boolean", "description": "MUT-1481 (contract 2.126.0): a line was another way (e.g. Bit). Absent on other types." },
-        "cash_change": { "type": "boolean", "description": "MUT-1481 (contract 2.126.0): a cash line carried what was tendered and change was given. Absent on other types." },
-        "cash_limit_warned": { "type": "boolean", "description": "MUT-1481 (contract 2.126.0): the issue answered the CASH_OVER_LIMIT warning (it went through). Absent on other types." }
+        "payment_lines": { "type": "enum", "values": ["1", "2-3", "4+"], "description": "MUT-1481 (contract 2.128.0): an invoice-receipt or receipt: how many payment lines it was paid in, as a bucket. Absent on other types." },
+        "paid_cash": { "type": "boolean", "description": "MUT-1481 (contract 2.128.0): an invoice-receipt or receipt: a line was paid in cash. Absent on other types. (The plan's `methods` list, as one boolean per method: the contract has no list type.)" },
+        "paid_bank": { "type": "boolean", "description": "MUT-1481 (contract 2.128.0): a line was a bank transfer. Absent on other types." },
+        "paid_card": { "type": "boolean", "description": "MUT-1481 (contract 2.128.0): a line was paid by card. Absent on other types." },
+        "paid_cheque": { "type": "boolean", "description": "MUT-1481 (contract 2.128.0): a line was a cheque. Absent on other types." },
+        "paid_other": { "type": "boolean", "description": "MUT-1481 (contract 2.128.0): a line was another way (e.g. Bit). Absent on other types." },
+        "cash_change": { "type": "boolean", "description": "MUT-1481 (contract 2.128.0): a cash line carried what was tendered and change was given. Absent on other types." },
+        "cash_limit_warned": { "type": "boolean", "description": "MUT-1481 (contract 2.128.0): the issue answered the CASH_OVER_LIMIT warning (it went through). Absent on other types." }
       }
     },
     "document_issue_refused": {
@@ -1525,7 +1589,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1657 (epic MUT-1404, contract 2.90.0; used by MUT-1660/MUT-1661): a row of the ✦ More menu or sheet was opened. Once per tap. Never a name or an id.",
       "properties": {
-        "item": { "type": "enum", "values": ["client_books", "reports", "exchange", "groups"], "description": "Which row." }
+        "item": { "type": "enum", "values": ["client_books", "reports", "exchange", "groups", "customers", "income"], "description": "Which row. `customers` and `income` (MUT-1819, contract 2.128.0) are the rows the bar gave up: Customers on a business or firm bar, Income on an accountant's." }
       }
     },
     "setting_info_opened": {
@@ -1733,7 +1797,7 @@
       "description": "MUT-1443 (ADR-493): one or more cheques saved with their money (one event per save; a bundle is one). Never a number, bank, branch, account, name or amount.",
       "properties": {
         "direction": { "type": "enum", "values": ["received", "issued"], "description": "A cheque handed to the business, or one it paid with." },
-        "source": { "type": "enum", "values": ["scan", "manual", "email"], "description": "Read from a photo (MUT-1478), typed, or confirmed from a cheque that arrived by email (MUT-1483, contract 2.122.0)." },
+        "source": { "type": "enum", "values": ["scan", "manual", "email"], "description": "Read from a photo (MUT-1478), typed, or confirmed from a cheque that arrived by email (MUT-1483, contract 2.125.0)." },
         "count": { "type": "integer", "description": "How many cheques this save recorded: 1, or a bundle's size." },
         "post_dated": { "type": "boolean", "description": "Whether any of them is dated after the day it was handed over." },
         "place": { "type": "enum", "values": ["income", "owed", "bundle", "bill_payment", "expense", "issue", "cheques"], "description": "Where it was recorded (the shared `surface` says which app)." },
@@ -2046,7 +2110,7 @@
   },
   "serverEvents": {
     "cheque_filed": {
-      "description": "MUT-1483 (epic MUT-1401, contract 2.122.0): a document that arrived by email was read as a cheque and filed by its direction, once per cheque, while CHEQUES is on. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile; never a number, a bank, an account, a name or an amount.",
+      "description": "MUT-1483 (epic MUT-1401, contract 2.125.0): a document that arrived by email was read as a cheque and filed by its direction, once per cheque, while CHEQUES is on. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile; never a number, a bank, an account, a name or an amount.",
       "properties": {
         "direction": { "type": "enum", "values": ["received", "issued", "unsorted"], "description": "Where it was filed: received (To confirm), issued (the Out side) or unsorted (the person chooses In or Out)." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }

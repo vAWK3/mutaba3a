@@ -1,6 +1,7 @@
 import { useRef, useState, type DragEvent } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
+import { useTp } from '../../../lib/i18n/plural';
 import { isolate } from '../../../lib/utils';
 import { useToast } from '../Toast';
 import { CHEQUE_PHOTO_TYPES, checkChequePhoto } from './chequeForm';
@@ -24,6 +25,7 @@ export interface ChequeDropZoneProps {
  */
 export function ChequeDropZone({ onFiles, reading, disabled = false, forwardTo, onTypeIt }: ChequeDropZoneProps) {
   const { t } = useLanguage();
+  const tp = useTp();
   const showToast = useToast();
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
@@ -57,7 +59,7 @@ export function ChequeDropZone({ onFiles, reading, disabled = false, forwardTo, 
         onDrop={onDrop}
       >
         {busy ? (
-          <strong role="status">{t('hosted.cheques.reading', { count: reading })}</strong>
+          <strong role="status">{tp('hosted.cheques.reading', reading)}</strong>
         ) : (
           <>
             <strong>{t('hosted.cheques.drop')}</strong>

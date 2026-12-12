@@ -4736,7 +4736,7 @@ export const ReconcileResponseSchema = z
 // bank, branch, maturity) arrive with MUT-1443; until then an issued receipt refuses a CHEQUE payment line.
 export const PaymentMethodSchema = z
   .enum(['CASH', 'BANK', 'CARD', 'CHEQUE', 'OTHER'])
-  .openapi('PaymentMethod', { description: 'How money moved. CARD and CHEQUE since 1.330.0-mut1448; OTHER (e.g. Bit; an issued document\'s payment line names it in `reference`) since 1.406.0-mut1481; readers accept values they do not know.' });
+  .openapi('PaymentMethod', { description: 'How money moved. CARD and CHEQUE since 1.330.0-mut1448; OTHER (e.g. Bit; an issued document\'s payment line names it in `reference`) since 1.408.0-mut1481; readers accept values they do not know.' });
 
 /**
  * MUT-1468: an expense's payment answer, the same values as PaymentMethod. Inline, not the registered component: a
@@ -5882,6 +5882,9 @@ export const ReceiptSuggestionSchema = z
     documentNumber: suggestedField(z.string().min(1).max(40)).optional(),
     referencedNumber: suggestedField(z.string().min(1).max(40)).optional().openapi({ description: 'MUT-1799: on a credit note, the number of the invoice it corrects, as printed. Used only to suggest a match.' }),
     documentKind: suggestedField(z.enum(['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'CREDIT_NOTE'])).optional().openapi({ description: 'MUT-1421: what kind of document the reader says it is, from its title. Never OTHER: an unsure reading says nothing.' }),
+    paidWith: suggestedField(PaidWithSchema).optional().openapi({ description: 'MUT-1792: how the document says it was paid (CARD, CASH, BANK, CHEQUE), from its payments table or a card slip row. Since 1.406.0-mut1792.' }),
+    cardTail: suggestedField(z.string().regex(/^\d{4}$/)).optional().openapi({ description: "MUT-1792: the card's last four digits as the payments table prints them. Never a longer number. Since 1.406.0-mut1792." }),
+    paymentDate: suggestedField(IsoDateSchema).optional().openapi({ description: 'MUT-1792: the charge date from the payments table. Not the document date; a client shows it and does not file it. Since 1.406.0-mut1792.' }),
   })
   .openapi('ReceiptSuggestion');
 
@@ -6087,6 +6090,7 @@ const receiptChecks = {
 export const ReceiptDetailSchema = ExpenseReceiptSchema.extend({
   ...receiptChecks,
   vendorDefaults: ReceiptVendorDefaultsSchema.nullable(),
+  suggestedPaymentAccount: PaymentAccountSummarySchema.nullable().openapi({ description: "MUT-1792: the profile's live saved card whose last four digits the receipt's payments table printed (`suggested.cardTail`), for a To-review receipt not read as paid another way; null otherwise. A client preselects it only in an untouched How-was-it-paid answer. Since 1.406.0-mut1792." }),
   allocationNumberExpected: z.boolean().openapi({
     description: 'MUT-557: on a profile with firm features, what was read is an ILS invoice with VAT at or above the allocation threshold and no allocation number was read: a client marks the field as needed. Since 1.106.0-mut557.',
   }),
@@ -6793,6 +6797,7 @@ export const ReviewItemSchema = z
     arrivedAt: z.string().datetime(),
     opens: z.object({ kind: z.enum(['RECEIPT', 'INVOICE_COPY', 'STATEMENT', 'INBOX_ENTRY']), id: uuid }).openapi({ description: 'The existing review the client opens for the row.' }),
     documentKind: ReceiptDocumentKindSchema.nullable().openapi({ description: 'MUT-1421: what the reader or the person said a receipt is (null = not read: no kind chip). Correct it with PATCH /v1/receipts/{id}.' }),
+    creditLeft: z.object({ amountMinor: z.string(), currency: z.string() }).nullable().optional().openapi({ description: 'MUT-1826: a credit note applied in part stays here with what is left on its credit (minor units of `currency`); absent for every other row. Since 1.407.0-mut1826.' }),
     version: z.number().int().positive().openapi({ description: 'The record\'s version, the If-Match of route and confirm.' }),
   })
   .openapi('ReviewItem');
@@ -7751,7 +7756,7 @@ export const IssueDocumentRequestSchema = z
       .optional()
       .openapi({
         description:
-          'MUT-1481 (ADR-532): an invoice-receipt or a receipt paid in several ways: 1–24 lines, each its own Received with its own method. Not with `payment` (422 PAYMENT_OR_PAYMENTS) nor with a `fromEntry` (the entry says how it was paid). The amounts add up to the document\'s gross (422 PAYMENT_LINES_TOTAL, `details.gross`); VAT stays on the document. More than one line is 422 PAYMENT_LINES_OFF while PAYMENT_LINES is off. Per line (`field` payments[i].…): CHEQUE needs its `cheque` (422 CHEQUE_DETAILS_REQUIRED), OTHER its `reference` (422 REFERENCE_REQUIRED), only CARD takes `cardLast4`/`cardIssuer` and only CASH `tendered` (422 FIELD_NOT_ALLOWED_FOR_METHOD), `tendered` is at least the amount (422 TENDERED_BELOW_AMOUNT). Since 1.406.0-mut1481.',
+          'MUT-1481 (ADR-532): an invoice-receipt or a receipt paid in several ways: 1–24 lines, each its own Received with its own method. Not with `payment` (422 PAYMENT_OR_PAYMENTS) nor with a `fromEntry` (the entry says how it was paid). The amounts add up to the document\'s gross (422 PAYMENT_LINES_TOTAL, `details.gross`); VAT stays on the document. More than one line is 422 PAYMENT_LINES_OFF while PAYMENT_LINES is off. Per line (`field` payments[i].…): CHEQUE needs its `cheque` (422 CHEQUE_DETAILS_REQUIRED), OTHER its `reference` (422 REFERENCE_REQUIRED), only CARD takes `cardLast4`/`cardIssuer` and only CASH `tendered` (422 FIELD_NOT_ALLOWED_FOR_METHOD), `tendered` is at least the amount (422 TENDERED_BELOW_AMOUNT). Since 1.408.0-mut1481.',
       }),
     discount: AmountSchema.optional().openapi({ description: 'A discount on the whole document, in the document\'s terms (VAT included or not)' }),
     pricesIncludeVat: z.boolean().optional().openapi({ description: 'V1-a: whether the prices typed include VAT; default from the business details' }),
@@ -7766,7 +7771,7 @@ export const IssueDocumentRequestSchema = z
           .object({ kind: z.literal('bundle'), bundleId: uuid })
           .openapi({
             description:
-              'MUT-1481 (C3): a receipt for a bundle of cheques (POST /v1/cheque-bundles): it takes over every Received of the bundle (no new Received; their allocations stay) and prints one payment line per cheque, from the cheque rows. Receipt only, with no `payment`, `payments` or `appliesToDocumentId`; the gross is the bundle\'s total (422 ENTRY_MISMATCH). 404 when the bundle is unknown or a cheque of it already has a document. Needs PAYMENT_LINES and CHEQUES (422 FEATURE_OFF). Since 1.406.0-mut1481.',
+              'MUT-1481 (C3): a receipt for a bundle of cheques (POST /v1/cheque-bundles): it takes over every Received of the bundle (no new Received; their allocations stay) and prints one payment line per cheque, from the cheque rows. Receipt only, with no `payment`, `payments` or `appliesToDocumentId`; the gross is the bundle\'s total (422 ENTRY_MISMATCH). 404 when the bundle is unknown or a cheque of it already has a document. Needs PAYMENT_LINES and CHEQUES (422 FEATURE_OFF). Since 1.408.0-mut1481.',
           }),
       ])
       .optional()
@@ -7886,7 +7891,7 @@ export const CreditNoteFactsSchema = z
 export const IssuedDocumentPreviewSchema = IssuedTotalsSchema.extend({
   allocation: IssueAllocationSchema.nullable().openapi({ description: 'MUT-711: null when the document needs no allocation number. Since 1.133.0-mut711.' }),
   creditNote: CreditNoteFactsSchema.nullable().openapi({ description: 'MUT-643: a credit note\'s facts against its original; null for other types. Since 1.137.0-mut643.' }),
-  warnings: z.array(IssueWarningSchema).openapi({ description: 'MUT-1481 (L5): what the issue would warn about (it still goes through); empty when nothing. Since 1.406.0-mut1481.' }),
+  warnings: z.array(IssueWarningSchema).openapi({ description: 'MUT-1481 (L5): what the issue would warn about (it still goes through); empty when nothing. Since 1.408.0-mut1481.' }),
 }).openapi('IssuedDocumentPreview');
 
 export const IssuedDocumentBaseSchema = IssuedTotalsSchema.extend({
@@ -7912,8 +7917,8 @@ export const IssuedDocumentBaseSchema = IssuedTotalsSchema.extend({
       cheque: z.object({ number: z.string(), bankCode: z.string(), branch: z.string(), account: z.string(), maturityOn: IsoDateSchema }).optional().openapi({ description: 'MUT-1443: the cheque the document prints (a CHEQUE line). Since 1.353.0-mut1443.' }),
     })
     .nullable()
-    .openapi({ deprecated: true, description: 'Deprecated since 1.406.0-mut1481: the first of `paymentLines`, kept for older readers.' }),
-  paymentLines: z.array(IssuedPaymentLineSchema).openapi({ description: 'MUT-1481 (ADR-532): how an invoice-receipt or receipt was paid, one line per Received, adding up to the gross; empty on other types. Documents issued before read back one line. Since 1.406.0-mut1481.' }),
+    .openapi({ deprecated: true, description: 'Deprecated since 1.408.0-mut1481: the first of `paymentLines`, kept for older readers.' }),
+  paymentLines: z.array(IssuedPaymentLineSchema).openapi({ description: 'MUT-1481 (ADR-532): how an invoice-receipt or receipt was paid, one line per Received, adding up to the gross; empty on other types. Documents issued before read back one line. Since 1.408.0-mut1481.' }),
   allocationNumber: z.string().nullable(),
   allocationSource: z.enum(['API', 'MANUAL']).nullable().openapi({ description: 'MUT-711: where the allocation number came from: requested by MTB3A (API) or entered by the business (MANUAL). Null when there is none. Since 1.133.0-mut711.' }),
   receivableId: uuid.nullable(),
@@ -7950,7 +7955,7 @@ export const IssuedDocumentSchema = IssuedDocumentBaseSchema.extend({
   dueDate: IsoDateSchema.nullable().openapi({ description: 'MUT-1605: the Owed’s due date; null when it has none. Since 1.340.0-mut1605.' }),
   overdue: z.boolean().openapi({ description: 'MUT-1605: unpaid or partly paid and past its due date (the profile’s today). Since 1.340.0-mut1605.' }),
   delivery: IssuedDeliverySchema,
-  warnings: z.array(IssueWarningSchema).optional().openapi({ description: 'MUT-1481 (L5): on the issue response only: what the issue warns about (it went through). Absent on reads. Since 1.406.0-mut1481.' }),
+  warnings: z.array(IssueWarningSchema).optional().openapi({ description: 'MUT-1481 (L5): on the issue response only: what the issue warns about (it went through). Absent on reads. Since 1.408.0-mut1481.' }),
 }).openapi('IssuedDocument');
 /** MUT-664: the list item is the document itself (name kept for generated clients). */
 export const IssuedDocumentListItemSchema = IssuedDocumentSchema.extend({}).openapi('IssuedDocumentListItem');
@@ -8894,7 +8899,8 @@ export const SupplierCreditSuggestionsSchema = z
       reference: z.string().nullable(),
       referencedNumber: z.string().nullable(),
     }).openapi({ description: 'What the suggestions were made for: the credit\'s own fields, or the credit note\'s reading overlaid with what the query sent' }),
-    creditId: uuid.nullable().openapi({ description: 'The credit this receipt already made, if any' }),
+    creditId: uuid.nullable().openapi({ description: 'The credit this receipt already made, if any. Then `read` is that credit\'s own facts with `amount` what is left of it (MUT-1826), and the next application goes to POST /v1/supplier-credits/{creditId}/applications.' }),
+    creditVersion: z.number().int().positive().nullable().openapi({ description: 'MUT-1826: that credit\'s version, the If-Match of its next application; null without a credit. Since 1.407.0-mut1826.' }),
     suggestions: z.array(SupplierCreditSuggestionSchema).openapi({ description: 'Best first, at most 5; never applied without the person' }),
   })
   .openapi('SupplierCreditSuggestions');

@@ -18,6 +18,8 @@ import { termDaysOf } from '../../data/billRules';
 import { useOptionalProfile } from '../../session/me';
 import { ExpenseAllocationNumberRow } from './ExpenseAllocationNumberRow';
 import { PaidHowRow } from './PaidHowRow';
+import { ChequeBlock } from '../cheques/ChequeBlock';
+import type { ChequeDraft } from '../cheques/chequeForm';
 import { PaymentAccountLine } from '../paymentAccounts/PaymentAccountLine';
 import { accountKindOf, mayManageAccounts } from '../../data/paymentAccountRules';
 import { useVendorLastPayment } from '../../data/paymentAccountQueries';
@@ -42,6 +44,8 @@ export interface HostedExpenseFieldsProps {
   idPrefix?: string;
   /** MUT-260: lines under the fields a receipt's suggestion filled. */
   hints?: Partial<Record<HostedExpenseHintField, ReactNode>>;
+  /** MUT-1792: the date the reader found none for, said under it (no "filled" mark). */
+  unreadHints?: Partial<Record<ExpenseFormHintField, ReactNode>>;
   /** MUT-302 (AC3), MUT-960: the VAT row shows on a business profile (`profile.business`, ADR-512). */
   firm?: boolean;
   /** MUT-557: the receipt reads as an invoice that needs an allocation number and none was read. */
@@ -64,7 +68,7 @@ export interface HostedExpenseFieldsProps {
    * caller routes: the drawer keeps its own state (`expenseForm.unpaid`), the receipt review leaves for the bill form
    * (`onUnpaid`).
    */
-  paidHow?: { unpaidOffered: boolean; onUnpaid?: () => void; hint?: string; surface?: 'expense' | 'review' };
+  paidHow?: { unpaidOffered: boolean; onUnpaid?: () => void; hint?: string; surface?: 'expense' | 'review'; /** MUT-1424: Cheque grows the cheque block (a new expense, CHEQUES on). */ cheque?: boolean };
   /**
    * MUT-1031 (ADR-525): suggest vendors for this entry: up to three chips under the empty Vendor input, the vendor's category
    * as a chip under Category, and a ranked list on focus. On for the drawer's new expense only; the receipt review and an
@@ -94,7 +98,7 @@ const AMOUNT_SETTLE_MS = 300;
 /** MUT-303: the values a vendor's defaults put in the form, so they can be said and later replaced. */
 export type VendorFilled = { currency?: string; vatTreatment?: string; categoryId?: string };
 
-export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddClient = false, readOnly = false, idPrefix = 'hosted-expense', hints, firm = false, allocationNumberNeeded = false, prefillDefaults = false, readFields, vendorFilled: keptFilled, onVendorFill, paidHow, vendorSuggestions = false }: HostedExpenseFieldsProps) {
+export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddClient = false, readOnly = false, idPrefix = 'hosted-expense', hints, unreadHints, firm = false, allocationNumberNeeded = false, prefillDefaults = false, readFields, vendorFilled: keptFilled, onVendorFill, paidHow, vendorSuggestions = false }: HostedExpenseFieldsProps) {
   const { t } = useLanguage();
   const { form, categories, labels, clientFlash, picks, unpaid, vendorOrigin } = expenseForm;
   const profile = useOptionalProfile();
@@ -218,6 +222,7 @@ export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddCl
         amountInputMode="decimalText"
         labels={labels}
         hints={fieldHints}
+        unreadHints={unreadHints}
         categoryAddon={
           categoryOffer ? (
             <button
@@ -353,6 +358,29 @@ export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddCl
           onDue={unpaid.setDueOn}
           hint={paidHow.hint ?? (lastAnswer && paidWith === lastAnswer && !getFieldState('paidWith').isDirty ? t('hosted.paidHow.asLast') : undefined)}
         />
+      )}
+      {paidHow?.cheque && profile && !unpaid.on && paidWith === 'CHEQUE' && (
+        <div className="form-group" data-testid="expense-cheque-block">
+          <ChequeBlock
+            profileId={profileId}
+            direction="ISSUED"
+            currency={(selectedCurrency ?? 'ILS') as Currency}
+            drafts={expenseForm.cheque.drafts}
+            onChange={(update) =>
+              expenseForm.cheque.setDrafts((current) => {
+                const next: ChequeDraft[] = typeof update === 'function' ? update(current) : update;
+                const known = new Set(current.map((d) => d.key));
+                return next.map((d) => (known.has(d.key) ? d : { ...d, drawerName: d.drawerName || (vendorValue ?? '').trim(), amount: d.amount || (amountValue ?? '') }));
+              })
+            }
+            errors={expenseForm.cheque.errors}
+            blockError={expenseForm.cheque.blockError}
+            reader
+            max={1}
+            disabled={readOnly}
+            compare={{ paying: amountValue ?? '', supplier: (vendorValue ?? '').trim() || null, handedOn: occurredAt, onUseAmount: (said) => setValue('amount', said, { shouldDirty: true }) }}
+          />
+        </div>
       )}
       {paidHow && profile && !unpaid.on && accountKindOf(paidWith) && (
         <PaymentAccountLine

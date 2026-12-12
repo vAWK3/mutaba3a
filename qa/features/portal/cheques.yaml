@@ -2,7 +2,7 @@ app: portal
 area: cheques
 title: Cheques received, photo first, to clear, deposited, cleared, bounced
 tier: secondary
-# MUT-1415 (epic MUT-1401, ADR-493). Needs CHEQUES on (the `cheques` feature). Issued cheques are MUT-1424 (shared components).
+# MUT-1415 (epic MUT-1401, ADR-493) and MUT-1424 (epic MUT-1402, cheques I pay with). Needs CHEQUES on (the `cheques` feature).
 paths:
   - src/hosted/components/cheques/ChequeBlock.tsx
   - src/hosted/components/cheques/ChequeLine.tsx
@@ -13,6 +13,7 @@ paths:
   - src/hosted/components/cheques/toClear.ts
   - src/hosted/components/cheques/cheques.css
   - src/hosted/data/chequeQueries.ts
+  - src/hosted/pages/expenses/ToClearPage.tsx
 features:
   - id: type-it
     title: Record income paid by cheque with Type it saves the cheque's details with the payment in one write
@@ -87,3 +88,113 @@ features:
       - The To confirm group sits above the rest with the client guess, By email and the due date
       - The review opens with the client and the day it arrived filled, and only one field open
       - POST /v1/cheques/to-confirm/{id}/confirm carries the version and the edits, and the cheque joins To clear
+  - id: pay-bill-by-cheque
+    title: Paying a bill by cheque reads the photo in place, fixes the one Check this and saves the cheque with the payment; the bill is Paid and its payment row shows the cheque
+    tier: secondary
+    tickets: [MUT-1424]
+    paths:
+      - src/hosted/components/bills/BillPayPane.tsx
+      - src/hosted/components/bills/BillPaymentRow.tsx
+      - src/hosted/components/bills/BillDrawer.tsx
+    steps:
+      - Open a bill and choose Record payment
+      - Choose Cheque and upload the cheque photo
+      - Fix the field marked Check this
+      - Press Record payment
+      - Open the bill
+    expect:
+      - The drop zone shows first with Type it as a quiet link; the photo is read in place and the payee is the bill's supplier
+      - POST /v1/bill-payments carries method CHEQUE and cheques[] with the cheque's number, bank, branch, account, due date, payee and photo
+      - The bill reads Paid and its payment row shows "Cheque 004811", the due date and To clear
+  - id: pay-bill-three-cheques
+    title: + Next cheque adds two more cheques with the number one up, the due date a month on and what is left; one request saves all three
+    tier: secondary
+    tickets: [MUT-1424]
+    paths:
+      - src/hosted/components/bills/BillPayPane.tsx
+    steps:
+      - Open a bill and choose Record payment, then Cheque and Type it
+      - Type the first cheque for part of the bill
+      - Press + Next cheque twice
+      - Press Record payment
+    expect:
+      - Each new cheque starts with the number one more, the due date a month later, the same account and payee, and what is left of the bill
+      - The payment amount reads the sum of the cheques and cannot be typed over
+      - One POST /v1/bill-payments carries three cheques and the bill reads Paid with three payment rows
+  - id: expense-by-cheque
+    title: An expense paid by cheque saves its one cheque with it and joins To clear
+    tier: secondary
+    tickets: [MUT-1424]
+    paths:
+      - src/hosted/components/expenseForm/HostedExpenseFields.tsx
+      - src/hosted/components/expenseForm/useHostedExpenseForm.ts
+      - src/hosted/components/ExpenseDrawer.tsx
+      - src/hosted/pages/views/ReceiptReview.tsx
+    steps:
+      - Open Log expense on a business profile, type an amount and a category
+      - Choose Cheque under How was it paid? and Type it
+      - Type the cheque and Save
+      - Open Expenses › To clear
+    expect:
+      - The cheque block grows under the answer and folds away, keeping its draft, when another answer is chosen
+      - POST /v1/expenses carries paidWith CHEQUE and a cheque with the payee
+      - The cheque is listed under To clear
+  - id: out-to-clear
+    title: Expenses › To clear lists the cheques paid with by due date; Cleared takes one off, and the chip is hidden at 0
+    tier: secondary
+    tickets: [MUT-1424]
+    paths:
+      - src/hosted/pages/expenses/ToClearPage.tsx
+      - src/hosted/pages/expenses/expensesViews.ts
+      - src/hosted/pages/expenses/ExpensesNav.tsx
+      - src/hosted/pages/expenses/useExpenseViewFacts.ts
+      - src/hosted/components/cheques/ToClearList.tsx
+    steps:
+      - Open Expenses with three cheques to clear
+      - Choose To clear
+      - Press Cleared? on the cheque past its due date
+    expect:
+      - The To clear chip reads the count; groups read Due · past due then Later, by due date, with the sum under the list
+      - The cheque past due offers Cleared? and Returned; one due later offers Cleared and Returned
+      - Cleared posts with the cheque's version, says "Cheque cleared" and the row leaves
+  - id: issued-returned
+    title: Returned reopens the bill with Cheque returned on its payment, and Undo puts it back as Paid
+    tier: secondary
+    tickets: [MUT-1424]
+    paths:
+      - src/hosted/components/cheques/ToClearList.tsx
+      - src/hosted/components/bills/BillPaymentRow.tsx
+    steps:
+      - Pay a bill by cheque, then open Expenses › To clear
+      - Press Returned
+      - Open the bill
+      - Press Undo in the toast
+    expect:
+      - The toast reads "Cheque returned · Bill open again" with the amount, with Undo and Open
+      - The bill is open again and its payment reads Reversed with "Cheque returned" and the day
+      - Undo posts undo-return and the bill is Paid again
+  - id: not-a-cheque
+    title: A receipt dropped in the cheque zone is offered as the receipt, never filed as a cheque
+    tier: secondary
+    tickets: [MUT-1424]
+    paths:
+      - src/hosted/components/cheques/ChequeBlock.tsx
+      - src/hosted/components/cheques/chequeForm.ts
+    steps:
+      - Open a bill's Record payment, choose Cheque
+      - Drop a photo with no cheque line on it
+      - Press Use it as the receipt
+    expect:
+      - No cheque line is made; "This looks like a receipt" offers Use it as the receipt
+      - The photo's name shows on the Receipt slot
+  - id: accountant-to-clear-read-only
+    title: An accountant reads Expenses › To clear and its rows carry no Cleared or Returned
+    tier: secondary
+    tickets: [MUT-1424]
+    manual: true
+    paths:
+      - src/hosted/pages/expenses/ToClearPage.tsx
+    steps:
+      - Open a client's books as an accountant and choose Expenses › To clear
+    expect:
+      - The rows show with their due dates and the sum, and no row has a Cleared or Returned action

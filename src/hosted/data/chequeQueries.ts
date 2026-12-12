@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, type ChequeAction, type ChequeBundleRequest, type ChequeDirection, type ChequeIntake, type ChequeRow, type ConfirmChequeIntakeRequest } from '../api/client';
+import { api, type BillPayment, type Cheque, type ChequeAction, type ChequeInput, type ChequeBundleRequest, type ChequeDirection, type ChequeIntake, type ChequeRow, type ConfirmChequeIntakeRequest } from '../api/client';
 import { useMeOrNull, profileKey } from '../session/me';
 import { invalidateIncome } from './incomeQueries';
 import { everyPage } from './queries';
@@ -88,4 +88,26 @@ export function useResolveIntake(profileId: string) {
     onSuccess: done,
   });
   return { confirm, dismiss };
+}
+
+/** MUT-1424: a bill's payments with the cheque each was paid with (the bill's own read carries none); only while CHEQUES is on. */
+export function useBillPaymentCheques(profileId: string, billId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: chequesKey(profileId, 'bill', billId),
+    queryFn: ({ signal }) => api.billPaymentsOf(profileId, billId, signal).then((page) => new Map<string, BillPayment>(page.items.map((p) => [p.id, p]))),
+    enabled,
+  });
+}
+
+/** "Add cheque details" on an older CHEQUE payment: records the cheque on it (the cheque lists and the bill refetch). */
+export function useAttachBillPaymentCheque(profileId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ billPaymentId, cheque, version }: { billPaymentId: string; cheque: ChequeInput; version: number }): Promise<Cheque> => api.attachChequeToBillPayment(profileId, cheque, billPaymentId, version),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: chequesKey(profileId) });
+      void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'bills') });
+      void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'bill') });
+    },
+  });
 }

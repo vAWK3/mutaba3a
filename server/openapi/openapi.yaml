@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.406.0-mut1481
+  version: 1.408.0-mut1481
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -9842,7 +9842,7 @@ components:
         - CARD
         - CHEQUE
         - OTHER
-      description: How money moved. CARD and CHEQUE since 1.330.0-mut1448; OTHER (e.g. Bit; an issued document's payment line names it in `reference`) since 1.406.0-mut1481; readers accept values they do not know.
+      description: How money moved. CARD and CHEQUE since 1.330.0-mut1448; OTHER (e.g. Bit; an issued document's payment line names it in `reference`) since 1.408.0-mut1481; readers accept values they do not know.
     EntryPage:
       type: object
       properties:
@@ -14843,6 +14843,87 @@ components:
             - source
             - confidence
           description: "MUT-1421: what kind of document the reader says it is, from its title. Never OTHER: an unsure reading says nothing."
+        paidWith:
+          type: object
+          properties:
+            value:
+              type: string
+              enum:
+                - CASH
+                - BANK
+                - CARD
+                - CHEQUE
+                - OTHER
+            source:
+              type: string
+              enum:
+                - qr
+                - pdf-text
+                - ocr
+                - vendor
+                - ai
+                - fingerprint
+                - rules
+            confidence:
+              type: number
+              minimum: 0
+              maximum: 1
+          required:
+            - value
+            - source
+            - confidence
+          description: "MUT-1792: how the document says it was paid (CARD, CASH, BANK, CHEQUE), from its payments table or a card slip row. Since 1.406.0-mut1792."
+        cardTail:
+          type: object
+          properties:
+            value:
+              type: string
+              pattern: ^\d{4}$
+            source:
+              type: string
+              enum:
+                - qr
+                - pdf-text
+                - ocr
+                - vendor
+                - ai
+                - fingerprint
+                - rules
+            confidence:
+              type: number
+              minimum: 0
+              maximum: 1
+          required:
+            - value
+            - source
+            - confidence
+          description: "MUT-1792: the card's last four digits as the payments table prints them. Never a longer number. Since 1.406.0-mut1792."
+        paymentDate:
+          type: object
+          properties:
+            value:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+            source:
+              type: string
+              enum:
+                - qr
+                - pdf-text
+                - ocr
+                - vendor
+                - ai
+                - fingerprint
+                - rules
+            confidence:
+              type: number
+              minimum: 0
+              maximum: 1
+          required:
+            - value
+            - source
+            - confidence
+          description: "MUT-1792: the charge date from the payments table. Not the document date; a client shows it and does not file it. Since 1.406.0-mut1792."
       required:
         - readerVersion
     ApprovedReceiptFields:
@@ -17542,7 +17623,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/IssueWarning"
-          description: "MUT-1481 (L5): what the issue would warn about (it still goes through); empty when nothing. Since 1.406.0-mut1481."
+          description: "MUT-1481 (L5): what the issue would warn about (it still goes through); empty when nothing. Since 1.408.0-mut1481."
       required:
         - subtotal
         - discount
@@ -17778,7 +17859,7 @@ components:
             $ref: "#/components/schemas/IssuePaymentLine"
           minItems: 1
           maxItems: 24
-          description: "MUT-1481 (ADR-532): an invoice-receipt or a receipt paid in several ways: 1–24 lines, each its own Received with its own method. Not with `payment` (422 PAYMENT_OR_PAYMENTS) nor with a `fromEntry` (the entry says how it was paid). The amounts add up to the document's gross (422 PAYMENT_LINES_TOTAL, `details.gross`); VAT stays on the document. More than one line is 422 PAYMENT_LINES_OFF while PAYMENT_LINES is off. Per line (`field` payments[i].…): CHEQUE needs its `cheque` (422 CHEQUE_DETAILS_REQUIRED), OTHER its `reference` (422 REFERENCE_REQUIRED), only CARD takes `cardLast4`/`cardIssuer` and only CASH `tendered` (422 FIELD_NOT_ALLOWED_FOR_METHOD), `tendered` is at least the amount (422 TENDERED_BELOW_AMOUNT). Since 1.406.0-mut1481."
+          description: "MUT-1481 (ADR-532): an invoice-receipt or a receipt paid in several ways: 1–24 lines, each its own Received with its own method. Not with `payment` (422 PAYMENT_OR_PAYMENTS) nor with a `fromEntry` (the entry says how it was paid). The amounts add up to the document's gross (422 PAYMENT_LINES_TOTAL, `details.gross`); VAT stays on the document. More than one line is 422 PAYMENT_LINES_OFF while PAYMENT_LINES is off. Per line (`field` payments[i].…): CHEQUE needs its `cheque` (422 CHEQUE_DETAILS_REQUIRED), OTHER its `reference` (422 REFERENCE_REQUIRED), only CARD takes `cardLast4`/`cardIssuer` and only CASH `tendered` (422 FIELD_NOT_ALLOWED_FOR_METHOD), `tendered` is at least the amount (422 TENDERED_BELOW_AMOUNT). Since 1.408.0-mut1481."
         discount:
           type: string
           pattern: ^-?\d+(\.\d+)?$
@@ -17817,7 +17898,7 @@ components:
               required:
                 - kind
                 - bundleId
-              description: "MUT-1481 (C3): a receipt for a bundle of cheques (POST /v1/cheque-bundles): it takes over every Received of the bundle (no new Received; their allocations stay) and prints one payment line per cheque, from the cheque rows. Receipt only, with no `payment`, `payments` or `appliesToDocumentId`; the gross is the bundle's total (422 ENTRY_MISMATCH). 404 when the bundle is unknown or a cheque of it already has a document. Needs PAYMENT_LINES and CHEQUES (422 FEATURE_OFF). Since 1.406.0-mut1481."
+              description: "MUT-1481 (C3): a receipt for a bundle of cheques (POST /v1/cheque-bundles): it takes over every Received of the bundle (no new Received; their allocations stay) and prints one payment line per cheque, from the cheque rows. Receipt only, with no `payment`, `payments` or `appliesToDocumentId`; the gross is the bundle's total (422 ENTRY_MISMATCH). 404 when the bundle is unknown or a cheque of it already has a document. Needs PAYMENT_LINES and CHEQUES (422 FEATURE_OFF). Since 1.408.0-mut1481."
           description: "I1-a: the recorded Owed (tax invoice) or Received (invoice-receipt or receipt) this document is for. The document takes it over; no new Owed or Received is posted. Same customer, currency and amount (422 ENTRY_MISMATCH). MUT-1481: or a bundle of cheques (`kind: bundle`)."
         notes:
           type: string
@@ -18048,7 +18129,7 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/IssueWarning"
-              description: "MUT-1481 (L5): on the issue response only: what the issue warns about (it went through). Absent on reads. Since 1.406.0-mut1481."
+              description: "MUT-1481 (L5): on the issue response only: what the issue warns about (it went through). Absent on reads. Since 1.408.0-mut1481."
           required:
             - settled
             - settlement
@@ -18397,12 +18478,12 @@ components:
             - reference
             - receivedOn
           deprecated: true
-          description: "Deprecated since 1.406.0-mut1481: the first of `paymentLines`, kept for older readers."
+          description: "Deprecated since 1.408.0-mut1481: the first of `paymentLines`, kept for older readers."
         paymentLines:
           type: array
           items:
             $ref: "#/components/schemas/IssuedPaymentLine"
-          description: "MUT-1481 (ADR-532): how an invoice-receipt or receipt was paid, one line per Received, adding up to the gross; empty on other types. Documents issued before read back one line. Since 1.406.0-mut1481."
+          description: "MUT-1481 (ADR-532): how an invoice-receipt or receipt was paid, one line per Received, adding up to the gross; empty on other types. Documents issued before read back one line. Since 1.408.0-mut1481."
         allocationNumber:
           type: string
           nullable: true
@@ -20394,6 +20475,18 @@ components:
           allOf:
             - $ref: "#/components/schemas/ReceiptDocumentKind"
             - description: "MUT-1421: what the reader or the person said a receipt is (null = not read: no kind chip). Correct it with PATCH /v1/receipts/{id}."
+        creditLeft:
+          type: object
+          nullable: true
+          properties:
+            amountMinor:
+              type: string
+            currency:
+              type: string
+          required:
+            - amountMinor
+            - currency
+          description: "MUT-1826: a credit note applied in part stays here with what is left on its credit (minor units of `currency`); absent for every other row. Since 1.407.0-mut1826."
         version:
           type: integer
           minimum: 0
@@ -25584,7 +25677,13 @@ components:
           type: string
           nullable: true
           format: uuid
-          description: The credit this receipt already made, if any
+          description: The credit this receipt already made, if any. Then `read` is that credit's own facts with `amount` what is left of it (MUT-1826), and the next application goes to POST /v1/supplier-credits/{creditId}/applications.
+        creditVersion:
+          type: integer
+          nullable: true
+          minimum: 0
+          exclusiveMinimum: true
+          description: "MUT-1826: that credit's version, the If-Match of its next application; null without a credit. Since 1.407.0-mut1826."
         suggestions:
           type: array
           items:
@@ -25593,6 +25692,7 @@ components:
       required:
         - read
         - creditId
+        - creditVersion
         - suggestions
     SupplierCreditSuggestion:
       type: object
@@ -26257,11 +26357,16 @@ components:
               description: "MUT-1060: the latest books check's open findings on this receipt; absent while BOOKS_CHECK is off or for a firm submitter. Additive since 1.286.0-mut1060."
             vendorDefaults:
               $ref: "#/components/schemas/ReceiptVendorDefaults"
+            suggestedPaymentAccount:
+              allOf:
+                - $ref: "#/components/schemas/PaymentAccountSummary"
+                - description: "MUT-1792: the profile's live saved card whose last four digits the receipt's payments table printed (`suggested.cardTail`), for a To-review receipt not read as paid another way; null otherwise. A client preselects it only in an untouched How-was-it-paid answer. Since 1.406.0-mut1792."
             allocationNumberExpected:
               type: boolean
               description: "MUT-557: on a profile with firm features, what was read is an ILS invoice with VAT at or above the allocation threshold and no allocation number was read: a client marks the field as needed. Since 1.106.0-mut557."
           required:
             - vendorDefaults
+            - suggestedPaymentAccount
             - allocationNumberExpected
     ReceiptVendorDefaults:
       type: object
@@ -62090,7 +62195,7 @@ paths:
       tags:
         - Bills
       summary: Make a supplier credit from a credit note, applied now or kept open on the supplier
-      description: "One write: the credit (positive, in its own currency, ADR-004), its CREDIT_NOTE receipt filed by it (a To-review one leaves To review; one already on an expense stays there too), and `apply` when sent. A receipt makes at most one credit (409 RECEIPT_HAS_CREDIT, details.creditId); 409 RECEIPT_NOT_CREDIT_NOTE, RECEIPT_NOT_READY; 404 for no such receipt. 422 VENDOR_REQUIRED, AMOUNT_INVALID, TARGET_REQUIRED, DATE_INVALID. Audited supplier_credit.created (and supplier_credit.applied). A retry with the same Idempotency-Key answers the same credit. Refusals are 409 CONFLICT with details.reason: AMOUNT_OVER_LEFT (details.left: the most that fits, the credit's left or the target's, whichever is smaller), CURRENCY_MISMATCH (no conversion), ALREADY_APPLIED (nothing left on the credit), TARGET_NOT_LIVE (deleted, or an expense not counted), VENDOR_MISMATCH (another supplier's), PERIOD_CLOSED (an expense's credit dated in a closed month lowers that month's spend; a bill's is allowed in any month). Since 1.401.0-mut1800; 404 while SUPPLIER_CREDITS is off."
+      description: "One write: the credit (positive, in its own currency, ADR-004), its CREDIT_NOTE receipt filed by it (a To-review one leaves To review, unless `apply` takes only part of the credit: then it waits there with what is left, until the rest is applied or kept, MUT-1826; one already on an expense stays there too), and `apply` when sent. A receipt makes at most one credit (409 RECEIPT_HAS_CREDIT, details.creditId); 409 RECEIPT_NOT_CREDIT_NOTE, RECEIPT_NOT_READY; 404 for no such receipt. 422 VENDOR_REQUIRED, AMOUNT_INVALID, TARGET_REQUIRED, DATE_INVALID. Audited supplier_credit.created (and supplier_credit.applied). A retry with the same Idempotency-Key answers the same credit. Refusals are 409 CONFLICT with details.reason: AMOUNT_OVER_LEFT (details.left: the most that fits, the credit's left or the target's, whichever is smaller), CURRENCY_MISMATCH (no conversion), ALREADY_APPLIED (nothing left on the credit), TARGET_NOT_LIVE (deleted, or an expense not counted), VENDOR_MISMATCH (another supplier's), PERIOD_CLOSED (an expense's credit dated in a closed month lowers that month's spend; a bill's is allowed in any month). Since 1.401.0-mut1800; 404 while SUPPLIER_CREDITS is off."
       security:
         - session: []
         - deviceSession: []
@@ -62253,6 +62358,65 @@ paths:
       responses:
         "201":
           description: "Applied: the credit"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierCredit"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/supplier-credits/{creditId}/keep:
+    post:
+      tags:
+        - Bills
+      summary: "Keep what is left of a credit on its supplier: its credit note leaves To review"
+      description: "For a credit note applied in part, which waits in To review showing what is left: files it, leaving the rest as credit on the supplier. A credit note already filed answers 200 with nothing changed. Audited supplier_credit.kept. Since 1.401.0-mut1800; 404 while SUPPLIER_CREDITS is off."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: creditId
+          in: path
+      responses:
+        "200":
+          description: "Kept: the credit"
           content:
             application/json:
               schema:

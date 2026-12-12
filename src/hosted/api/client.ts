@@ -257,6 +257,13 @@ export type ReceiptDocumentKind = NonNullable<Schemas['ReceiptDocumentKind']>;
 export type ReviewCounts = Schemas['ReviewCounts'];
 export type ReviewConfirmResult = Schemas['ReviewConfirmResult'];
 export type BillDetail = Schemas['BillDetail'];
+/** MUT-1809 (epic MUT-1402, ADR-529): supplier credits set against bills and expenses. */
+export type SupplierCredit = Schemas['SupplierCredit'];
+export type SupplierCreditSuggestions = Schemas['SupplierCreditSuggestions'];
+export type SupplierCreditSuggestion = Schemas['SupplierCreditSuggestion'];
+export type SupplierCreditLine = Schemas['SupplierCreditLine'];
+export type CreateSupplierCreditRequest = Schemas['CreateSupplierCreditRequest'];
+export type ApplySupplierCreditRequest = Schemas['ApplySupplierCreditRequest'];
 export type BillPayment = Schemas['BillPayment'];
 export type PaymentAccount = Schemas['PaymentAccount'];
 export type PaymentAccountKind = Schemas['PaymentAccountKind'];
@@ -1642,7 +1649,26 @@ export const api = {
     request<RecordedBillPayment>('POST', '/v1/bill-payments', { profileId, body, idempotencyKey }),
   reverseBillPayment: (profileId: string, billPaymentId: string, reason: string, idempotencyKey: string) =>
     request<BillPayment>('POST', `/v1/bill-payments/${encodeURIComponent(billPaymentId)}/reverse`, { profileId, body: { reason }, idempotencyKey }),
+  /** MUT-1424: a bill's payments with their cheques (reversed ones too, newest first). */
+  billPaymentsOf: (profileId: string, billId: string, signal?: AbortSignal) => request<Get<'/v1/bill-payments'>>('GET', '/v1/bill-payments', { profileId, query: { billId, limit: 100 }, signal }),
+  /** MUT-1623 G6: cheque details for a CHEQUE bill payment saved without them; If-Match is that bill payment's version. */
+  attachChequeToBillPayment: (profileId: string, body: ChequeInput, billPaymentId: string, version: number) =>
+    request<Cheque>('POST', '/v1/cheques', { profileId, body: { ...body, billPaymentId }, ifMatchVersion: String(version) }),
   payablesSummary: (profileId: string) => request<PayablesSummary>('GET', '/v1/summaries/payables', { profileId }),
+
+  // Supplier credits (MUT-1800, MUT-1809): business profiles, session only; 404 while SUPPLIER_CREDITS is off.
+  supplierCreditSuggest: (profileId: string, query: { receiptId?: string; creditId?: string; vendor?: string; currency?: Currency; amount?: string; issueDate?: string }) =>
+    request<SupplierCreditSuggestions>('GET', '/v1/supplier-credits/suggest', { profileId, query }),
+  supplierCredits: (profileId: string, query: { vendorId?: string; currency?: Currency; status?: 'OPEN' | 'APPLIED' }) =>
+    request<Schemas['SupplierCreditPage']>('GET', '/v1/supplier-credits', { profileId, query: { limit: 100, ...query } }),
+  createSupplierCredit: (profileId: string, body: CreateSupplierCreditRequest, idempotencyKey: string) =>
+    request<SupplierCredit>('POST', '/v1/supplier-credits', { profileId, body, idempotencyKey }),
+  applySupplierCredit: (profileId: string, creditId: string, body: ApplySupplierCreditRequest, version: number, idempotencyKey: string) =>
+    request<SupplierCredit>('POST', `/v1/supplier-credits/${encodeURIComponent(creditId)}/applications`, { profileId, body, idempotencyKey, ifMatchVersion: String(version) }),
+  /** MUT-1826: Keep as credit on a credit applied in part: its credit note leaves To review. */
+  keepSupplierCredit: (profileId: string, creditId: string) => request<SupplierCredit>('POST', `/v1/supplier-credits/${encodeURIComponent(creditId)}/keep`, { profileId }),
+  reverseSupplierCredit: (profileId: string, creditId: string, applicationId: string) =>
+    request<SupplierCredit>('POST', `/v1/supplier-credits/${encodeURIComponent(creditId)}/applications/${encodeURIComponent(applicationId)}/reverse`, { profileId }),
 
   // Income (MUT-133) — personal profiles only (data/incomeAffordances.ts). Both writes carry an
   // attempt-scoped Idempotency-Key (data/attemptKey.ts), never one minted per click.

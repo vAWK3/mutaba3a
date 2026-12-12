@@ -16,6 +16,14 @@ export function creditStatusFor(credit: Pick<SupplierCreditRecord, 'amountMinor'
   return creditLeft(credit) === 0n ? 'APPLIED' : 'OPEN';
 }
 
+/**
+ * MUT-1826 (Basel's pick A, ux.md F3.5): a credit note leaves To review when it is kept (nothing applied) or fully applied;
+ * one applied in part stays there, showing what is left, until the rest is applied or kept.
+ */
+export function leavesReview(creditMinor: bigint, firstApplicationMinor: bigint | null): boolean {
+  return firstApplicationMinor === null || firstApplicationMinor >= creditMinor;
+}
+
 /** What an expense can still take: its amount less the live credits already on it. */
 export function expenseLeft(expense: Pick<ExpenseRecord, 'amountMinor'>, creditedMinor: bigint): bigint {
   return expense.amountMinor - creditedMinor;

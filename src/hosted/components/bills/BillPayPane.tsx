@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useId, useRef, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
@@ -8,7 +8,7 @@ import { invalidateExpenses } from '../../data/expenseQueries';
 import { profileKey } from '../../session/me';
 import { useAttemptKey } from '../../data/attemptKey';
 import { useRecordBillPayment } from '../../data/billQueries';
-import { BILL_PAY_METHODS, billPaymentBody, leftAfter, payAmountError, type BillPayMethod } from '../../data/billRules';
+import { BILL_PAY_METHODS, billPaymentBody, canonicalAmount, leftAfter, payAmountError, type BillPayMethod } from '../../data/billRules';
 import { RECEIPT_MIME_TYPES, checkReceiptFile } from '../../data/receiptFileRules';
 import { uploadExpenseReceipt } from '../../data/receiptUpload';
 import { useToast } from '../Toast';
@@ -25,6 +25,12 @@ import { closedMonthOf } from '../../data/closeRules';
 import { ClosedMonthNotice } from '../ClosedMonthNotice';
 import { BillAmounts } from './BillAmounts';
 import { DateInput } from '../../../components/ui/DateInput';
+import { ChequeBlock } from '../cheques/ChequeBlock';
+import { trackChequesSaved } from '../cheques/chequeAnalytics';
+import { amountLeft, chequeReasonKey, chequesTotal, draftErrors, hasErrors, toBillCheques, type ChequeDraft, type ChequeErrors } from '../cheques/chequeForm';
+import { useChequesOn } from '../../data/chequeQueries';
+import { useIsLocalMode } from '../../session/mode';
+import { ApiError, apiErrorReason } from '../../api/client';
 
 /**
  * Record payment (MUT-309, S4), the bill drawer's pane `?billPane=pay`. One bill per payment (D4): the amount defaults
@@ -64,9 +70,20 @@ export function BillPayPane({ profile, bill, onBack, onDone, onClose, onReread }
   const [serverField, setServerField] = useState<{ field: 'payAmount' | 'paidOn'; message: string } | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
   const [closedMonth, setClosedMonth] = useState<string | null>(null);
+  // MUT-1424: the cheques paid with. The drafts are kept while another method is shown (the block folds away, the draft stays).
+  const local = useIsLocalMode();
+  const chequesOn = useChequesOn() && !local;
+  const [drafts, setDrafts] = useState<ChequeDraft[]>([]);
+  const [chequeErrors, setChequeErrors] = useState<Record<string, ChequeErrors>>({});
+  const [chequeBlockError, setChequeBlockError] = useState<string | null>(null);
+  const [receiptOffer, setReceiptOffer] = useState<File | null>(null);
+  const chequeMode = chequesOn && method === 'CHEQUE';
+  const several = chequeMode && drafts.length > 1;
+  const total = chequeMode ? chequesTotal(drafts, bill.currency) : null;
+  const paying = several && total ? total : amount;
   const money = (value: string) => formatDecimal(value, bill.currency, language);
 
-  const ruleError = submitted ? payAmountError(amount, bill.outstanding, bill.currency) : null;
+  const ruleError = submitted ? payAmountError(paying, bill.outstanding, bill.currency) : null;
   const amountMessage =
     serverField?.field === 'payAmount'
       ? serverField.message
@@ -78,7 +95,7 @@ export function BillPayPane({ profile, bill, onBack, onDone, onClose, onReread }
             ? t('hosted.bills.errors.amountInvalid')
             : null;
   const dateMessage = serverField?.field === 'paidOn' ? serverField.message : submitted && !paidOn ? t('hosted.bills.errors.dateRequired') : null;
-  const after = leftAfter(bill.outstanding, amount, bill.currency);
+  const after = leftAfter(bill.outstanding, paying, bill.currency);
 
   /** MUT-1423 (pick A): a chosen file goes onto the expense the payment posted; none chosen leaves it on Needs receipt. */
   const fileReceipt = async (expenseId: string | undefined) => {
@@ -106,17 +123,41 @@ export function BillPayPane({ profile, bill, onBack, onDone, onClose, onReread }
     setReceipt(problem ? null : file);
   };
 
+  /** A cheque added to the block starts with the supplier as payee and what is left to pay as its amount. */
+  const changeDrafts: Dispatch<SetStateAction<ChequeDraft[]>> = useCallback(
+    (update) =>
+      setDrafts((current) => {
+        const next = typeof update === 'function' ? update(current) : update;
+        const known = new Set(current.map((d) => d.key));
+        return next.map((d) => (known.has(d.key) ? d : { ...d, drawerName: d.drawerName || bill.vendor, amount: d.amount || (current.length === 0 ? amount : (amountLeft(bill.outstanding, current, bill.currency) ?? '')) }));
+      }),
+    [bill.vendor, bill.outstanding, bill.currency, amount],
+  );
+  const useChequeAmount = (said: string) => setAmount(said);
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setSubmitted(true);
     setServerField(null);
     setBanner(null);
     setClosedMonth(null);
-    if (payAmountError(amount, bill.outstanding, bill.currency) || !paidOn) return;
-    const body = billPaymentBody(bill, { amount, paidOn, method, reference, paymentAccountId: accountId });
+    setChequeBlockError(null);
+    if (payAmountError(paying, bill.outstanding, bill.currency) || !paidOn) return;
+    if (chequeMode) {
+      const found = Object.fromEntries(drafts.map((d) => [d.key, draftErrors(d, bill.currency, paidOn)] as const).filter(([, e]) => hasErrors(e)));
+      setChequeErrors(found);
+      if (drafts.length === 0) return setChequeBlockError('hosted.cheques.errors.none');
+      if (Object.keys(found).length > 0) return;
+      if (total !== paying && canonicalAmount(paying, bill.currency) !== total) return setChequeBlockError('hosted.cheques.errors.sumMismatch');
+    }
+    const body = {
+      ...billPaymentBody(bill, { amount: paying, paidOn, method, reference, paymentAccountId: accountId }),
+      ...(chequeMode ? { cheques: toBillCheques(drafts, bill.currency) } : {}),
+    };
     try {
       const payment = await record.mutateAsync({ body, idempotencyKey: attempt.keyFor(body) });
       attempt.succeeded();
+      if (chequeMode) trackChequesSaved(drafts, 'bill_payment', paidOn, 'bill_payment', drafts.some((d) => d.read.includes('amount') && canonicalAmount(d.amount, bill.currency) !== canonicalAmount(bill.outstanding, bill.currency)));
       await fileReceipt(payment.receiptAsk?.expenseIds[0]);
       const left = after ?? '0';
       void trackPortal('bill_payment_recorded', { currency: bill.currency, paid_in_full: isZeroDecimal(left), part_number: partNumber(bill), place: 'drawer' });
@@ -126,6 +167,11 @@ export function BillPayPane({ profile, bill, onBack, onDone, onClose, onReread }
       const closed = closedMonthOf(error);
       if (closed) {
         setClosedMonth(closed);
+        return;
+      }
+      const chequeKey = chequeMode && error instanceof ApiError ? chequeReasonKey(apiErrorReason(error)) : null;
+      if (chequeKey) {
+        setChequeBlockError(chequeKey);
         return;
       }
       const refusal = billRefusal(error, 'payment', money);
@@ -172,7 +218,8 @@ export function BillPayPane({ profile, bill, onBack, onDone, onClose, onReread }
             inputMode="decimal"
             dir="ltr"
             className={`input ${amountMessage ? 'input-error' : ''}`}
-            value={amount}
+            value={several && total ? total : amount}
+            disabled={several}
             onChange={(event) => {
               setAmount(event.target.value);
               setServerField(null);
@@ -217,6 +264,43 @@ export function BillPayPane({ profile, bill, onBack, onDone, onClose, onReread }
             ))}
           </div>
         </fieldset>
+        {chequeMode && (
+          <div className="form-group" data-testid="bill-cheque-block">
+            <ChequeBlock
+              profileId={profile.id}
+              direction="ISSUED"
+              currency={bill.currency}
+              drafts={drafts}
+              onChange={changeDrafts}
+              errors={chequeErrors}
+              blockError={chequeBlockError}
+              reader
+              max={20}
+              compare={{ paying: several ? null : amount, supplier: bill.vendor, handedOn: paidOn, onUseAmount: useChequeAmount }}
+              nextAmount={(current) => amountLeft(bill.outstanding, current, bill.currency) ?? current[current.length - 1]?.amount ?? ''}
+              onNotCheque={(file) => {
+                setReceiptOffer(file);
+                void trackPortal('cheque_read', { fields_read: 0, fields_edited: 0, not_a_cheque: true, direction: 'issued' });
+              }}
+            />
+            {receiptOffer && (
+              <p className="hp-cheque-notice" role="status" data-testid="cheque-not-a-cheque">
+                <span>{t('hosted.cheques.notCheque')}</span>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    pickReceipt(receiptOffer);
+                    setReceiptOffer(null);
+                  }}
+                >
+                  {t('hosted.cheques.useAsReceipt')}
+                </Button>
+              </p>
+            )}
+          </div>
+        )}
         {accountKindOf(method) && (
           <PaymentAccountLine
             key={method}
