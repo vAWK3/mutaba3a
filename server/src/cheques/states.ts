@@ -6,22 +6,26 @@ import type { ChequeDirection, ChequeState } from '../repositories/ports.js';
  *
  * RECEIVED: IN_HAND → DEPOSITED → CLEARED | BOUNCED (a bounce straight from IN_HAND too: the person may skip Deposit).
  * ISSUED:   ISSUED → CLEARED | RETURNED.
- * Deposit and clear move the state only (cash basis: the money was received or paid at handover, ADR-422). Bounce and
+ * Deposit and clear move the state only (cash basis: the money was received or paid at handover, ADR-422), and so do their
+ * undos (MUT-1825: no money moved, so no same-day limit; a clear remembers the state it came from). Bounce and
  * return reverse the payment; their undo, the same day only, restores it and the state before.
  */
 
-export const CHEQUE_ACTIONS = ['deposit', 'clear', 'bounce', 'undo-bounce', 'return', 'undo-return'] as const;
+export const CHEQUE_ACTIONS = ['deposit', 'undo-deposit', 'clear', 'undo-clear', 'bounce', 'undo-bounce', 'return', 'undo-return'] as const;
 export type ChequeAction = (typeof CHEQUE_ACTIONS)[number];
 
 const TABLE: Record<ChequeDirection, Partial<Record<ChequeAction, { from: readonly ChequeState[]; to: ChequeState | 'previous' }>>> = {
   RECEIVED: {
     deposit: { from: ['IN_HAND'], to: 'DEPOSITED' },
+    'undo-deposit': { from: ['DEPOSITED'], to: 'IN_HAND' },
     clear: { from: ['IN_HAND', 'DEPOSITED'], to: 'CLEARED' },
+    'undo-clear': { from: ['CLEARED'], to: 'previous' },
     bounce: { from: ['IN_HAND', 'DEPOSITED'], to: 'BOUNCED' },
     'undo-bounce': { from: ['BOUNCED'], to: 'previous' },
   },
   ISSUED: {
     clear: { from: ['ISSUED'], to: 'CLEARED' },
+    'undo-clear': { from: ['CLEARED'], to: 'previous' },
     return: { from: ['ISSUED'], to: 'RETURNED' },
     'undo-return': { from: ['RETURNED'], to: 'previous' },
   },

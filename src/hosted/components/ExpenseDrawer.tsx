@@ -42,7 +42,7 @@ import { useMeOrNull, useOptionalProfile } from '../session/me';
 import { billingGateOf } from '../data/trialPrompt';
 import { useIsLocalMode } from '../session/mode';
 import { useMakeBill } from '../data/billQueries';
-import { effectiveDueOn, paidAnswerEvent, paidHowAsked, unpaidOffered, updatePaidWith, makeBillRefusalKey } from '../data/paidHow';
+import { asPaidAnswer, effectiveDueOn, paidAnswerEvent, paidHowAsked, unpaidOffered, updatePaidWith, makeBillRefusalKey } from '../data/paidHow';
 import { termDaysOf } from '../data/billRules';
 import { updatePaymentAccountId } from '../data/paymentAccountRules';
 import { WaysToLog } from './WaysToLog';
@@ -511,7 +511,7 @@ function valuesOf(expense: Expense): HostedExpenseFormValues {
     notes: expense.notes ?? '',
     ...vatValuesOf(expense),
     allocationNumber: expense.allocationNumber ?? '',
-    paidWith: expense.paidWith ?? '',
+    paidWith: asPaidAnswer(expense.paidWith),
     paymentAccountId: expense.paymentAccountId ?? '',
   };
 }

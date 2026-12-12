@@ -42,6 +42,8 @@ export function doc(docType: IssuedDocType, number: number, over: Omit<Partial<U
     originalId: over.originalId ?? null,
     refundId: over.refundId ?? null,
     paymentDetails: over.paymentDetails ?? (docType === 'TAX_INVOICE_RECEIPT' || docType === 'RECEIPT' ? { method: over.method ?? 'BANK', reference: null, receivedOn: over.documentDate ?? '2026-03-10' } : null),
+    paymentLines: over.paymentLines ?? [],
+    paymentId: null,
     lines: composed.lines.map((l) => ({ index: l.index, description: l.description, kind: l.kind, quantityMilli: l.quantityMilli, unitPriceMinor: l.unitPriceMinor, discountMinor: l.discountMinor, netMinor: l.netMinor, pricesIncludeVat: l.pricesIncludeVat, vatRateBasisPoints: l.vatRateBasisPoints, vatMinor: l.vatMinor })),
   };
 }

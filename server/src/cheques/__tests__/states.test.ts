@@ -8,11 +8,13 @@ const STATES: ChequeState[] = ['IN_HAND', 'DEPOSITED', 'CLEARED', 'BOUNCED', 'IS
 const ALLOWED: Record<ChequeDirection, Partial<Record<ChequeState, Partial<Record<ChequeAction, ChequeState>>>>> = {
   RECEIVED: {
     IN_HAND: { deposit: 'DEPOSITED', clear: 'CLEARED', bounce: 'BOUNCED' },
-    DEPOSITED: { clear: 'CLEARED', bounce: 'BOUNCED' },
+    DEPOSITED: { 'undo-deposit': 'IN_HAND', clear: 'CLEARED', bounce: 'BOUNCED' },
+    CLEARED: { 'undo-clear': 'DEPOSITED' },
     BOUNCED: { 'undo-bounce': 'DEPOSITED' },
   },
   ISSUED: {
     ISSUED: { clear: 'CLEARED', return: 'RETURNED' },
+    CLEARED: { 'undo-clear': 'ISSUED' },
     RETURNED: { 'undo-return': 'ISSUED' },
   },
 };
@@ -29,6 +31,11 @@ describe('MUT-1443: the cheque state table', () => {
     }
   }
 
+  it('an undone clear goes back to the state it was cleared from', () => {
+    expect(nextState('RECEIVED', 'CLEARED', 'undo-clear', 'IN_HAND')).toBe('IN_HAND');
+    expect(nextState('RECEIVED', 'CLEARED', 'undo-clear', 'DEPOSITED')).toBe('DEPOSITED');
+  });
+
   it('an undo goes back to the state before the bounce', () => {
     expect(nextState('RECEIVED', 'BOUNCED', 'undo-bounce', 'IN_HAND')).toBe('IN_HAND');
   });
@@ -44,7 +51,13 @@ describe('MUT-1443: the cheque fields', () => {
   const base = { number: '00 12-3', bankCode: '12', branch: '600', account: '12-345-678', maturityOn: '2027-01-15', drawerName: '  Haddad  ', payeeName: '' };
 
   it('keeps digits only, trims names, empty is none', () => {
-    expect(checkedChequeFields(base, '2026-12-08')).toEqual({ number: '00123', bankCode: '12', branch: '600', account: '12345678', maturityOn: '2027-01-15', drawerName: 'Haddad', payeeName: null });
+    expect(checkedChequeFields(base, '2026-12-08')).toEqual({ number: '00123', bankCode: '12', branch: '600', account: '12345678', maturityOn: '2027-01-15', bankName: null, drawerName: 'Haddad', payeeName: null });
+  });
+
+  it('MUT-1825: a bank name is trimmed, empty is none, over 60 characters is refused', () => {
+    expect(checkedChequeFields({ ...base, bankName: '  Bank of Palestine ' }, '2026-12-08').bankName).toBe('Bank of Palestine');
+    expect(checkedChequeFields({ ...base, bankName: '   ' }, '2026-12-08').bankName).toBeNull();
+    expect(() => checkedChequeFields({ ...base, bankName: 'x'.repeat(61) }, '2026-12-08')).toThrow();
   });
 
   it('dates: up to six months before the payment and three years after it', () => {

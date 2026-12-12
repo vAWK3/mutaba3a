@@ -63,7 +63,7 @@ export interface IssueStart {
   /** The original's "prices include VAT" (a credit note or a similar document keeps it). */
   pricesIncludeVat?: boolean;
   /** MUT-648 (I1-a): the recorded Owed or Received this document is for; it takes the entry over (no second one). */
-  fromEntry?: { kind: 'owed' | 'received'; id: string };
+  fromEntry?: { kind: 'owed' | 'received'; id: string } | { kind: 'bundle'; bundleId: string };
   /**
    * MUT-1580: the transfer details a similar document starts with (MUT-1584): undefined = the printed account, null = none,
    * an account id of the profile (the printed one, or another with its details typed again), or details alone.
@@ -207,7 +207,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           ...(start.originalId && docType === 'CREDIT_NOTE' ? { originalId: start.originalId } : {}),
           ...(start.appliesToDocumentId && takesPayment ? { appliesToDocumentId: start.appliesToDocumentId } : {}),
           // A Received this document takes over already says how the money came in.
-          ...(takesPayment && start.fromEntry?.kind !== 'received' ? { payment: { method, reference: reference.trim() || null, receivedOn } } : {}),
+          ...(takesPayment && start.fromEntry?.kind !== 'received' && start.fromEntry?.kind !== 'bundle' ? { payment: { method, reference: reference.trim() || null, receivedOn } } : {}),
           ...(start.fromEntry ? { fromEntry: start.fromEntry } : {}),
           pricesIncludeVat,
           ...(notes.trim() ? { notes: notes.trim() } : {}),
@@ -385,7 +385,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const typeLabel = (type: IssuedDocType) => t(`hosted.issue.types.${type}`);
   // Linked to an entry (I1-a): an Owed takes a tax invoice, a Received an invoice-receipt or a receipt (review fix).
   // MUT-662: an Owed may also take a payment request (an exempt dealer's only document for one).
-  const entryTypes: IssuedDocType[] | null = start.fromEntry ? (start.fromEntry.kind === 'owed' ? (exempt ? ['PAYMENT_REQUEST'] : ['TAX_INVOICE', 'PAYMENT_REQUEST']) : exempt ? ['RECEIPT'] : ['TAX_INVOICE_RECEIPT', 'RECEIPT']) : null;
+  const entryTypes: IssuedDocType[] | null = start.fromEntry ? (start.fromEntry.kind === 'owed' ? (exempt ? ['PAYMENT_REQUEST'] : ['TAX_INVOICE', 'PAYMENT_REQUEST']) : start.fromEntry.kind === 'bundle' ? ['RECEIPT'] : exempt ? ['RECEIPT'] : ['TAX_INVOICE_RECEIPT', 'RECEIPT']) : null;
   const allowedTypes = entryTypes ?? (exempt ? (['RECEIPT', 'PAYMENT_REQUEST'] as IssuedDocType[]) : TYPES.filter((type) => type !== 'CREDIT_NOTE' || start.originalId));
   // The entry fixes the client and the amount: those stay as they are (the server refuses a mismatch).
   const linked = !!start.fromEntry;
@@ -629,7 +629,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
 
           {lineShown && <TransferLine profile={profile} docType={docType} choice={transferChoice} onChoice={(next) => { setChoice(next); setTransferWriteFailed(false); }} showErrors={tried} disabled={issue.isPending} writeFailed={transferWriteFailed} />}
 
-          {takesPayment && start.fromEntry?.kind !== 'received' && (
+          {takesPayment && start.fromEntry?.kind !== 'received' && start.fromEntry?.kind !== 'bundle' && (
             <section className="hp-issue-payment" aria-labelledby={`${formId}-payment`}>
               <h3 id={`${formId}-payment`}>{t('hosted.issue.payment')}</h3>
               <SegmentedControl

@@ -510,6 +510,11 @@ const envSchema = z.object({
    */
   SUPPLIER_CREDITS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1481 (epic MUT-1401, ADR-534): a receipt or invoice-receipt paid in several lines (`payments[]`, a cheque bundle's
+   * receipt), `payment_lines` in /v1/me features. Off (the default): one line only (422 PAYMENT_LINES_OFF beyond it).
+   */
+  PAYMENT_LINES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1244 (ADR-471): AI drafts of support replies for staff (POST /v1/operator/support/threads/{id}/draft). Off (the
    * default) = 404. On, it calls Claude through the receipt reader's provider settings (RECEIPT_AI_PROVIDER with
    * RECEIPT_AI_ANTHROPIC_API_KEY, or VERTEX_PROJECT), independent of RECEIPT_AI itself.

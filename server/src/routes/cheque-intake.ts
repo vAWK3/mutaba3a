@@ -146,6 +146,7 @@ export function chequeIntakeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         {
           number: body.number ?? read.number?.value ?? '',
           bankCode: body.bankCode ?? read.bankCode?.value ?? '',
+          bankName: body.bankName,
           branch: body.branch ?? read.branch?.value ?? '',
           account: body.account ?? read.account?.value ?? '',
           maturityOn: body.maturityOn ?? read.date?.value ?? receivedOn,

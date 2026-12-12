@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MemoryLedgerStore } from '../../../../server/src/repositories/memory.js';
 import { createLocalApp } from '../createLocalApp.js';
 import { mintLocalSession } from '../mintLocalSession.js';
-import { addCheques, LOCAL_FORMAT_VERSION, migrate } from '../migrations/index.js';
+import { addChequeBankName, addCheques, LOCAL_FORMAT_VERSION, migrate } from '../migrations/index.js';
 import { decodeRecordsFile, encodeRecordsFile } from '../recordsFile.js';
 
 /**
@@ -79,7 +79,7 @@ describe('MUT-1443 signed out (local mode)', () => {
     await call(`/v1/cheques/${paid.cheque.id}/deposit`, { method: 'POST', headers: { 'If-Match': '1' } });
     const saved = structuredClone(store.snapshot());
     expect(saved.formatVersion).toBe(LOCAL_FORMAT_VERSION);
-    expect(LOCAL_FORMAT_VERSION).toBe(39);
+    expect(LOCAL_FORMAT_VERSION).toBe(40);
     const restored = new MemoryLedgerStore();
     restored.restore(saved);
     expect(await restored.cheques.getById(personal, paid.cheque.id)).toMatchObject({ state: 'DEPOSITED', account: '987654', amountMinor: 4_000n });
@@ -98,9 +98,19 @@ describe('MUT-1443 signed out (local mode)', () => {
     const v33 = { formatVersion: 33, maps: older as unknown as typeof current.maps };
     expect(addCheques(v33).maps.cheques.size).toBe(0);
     const migrated = migrate(v33);
-    expect(migrated.formatVersion).toBe(39);
+    expect(migrated.formatVersion).toBe(40);
     expect(migrated.maps.cheques).toBeInstanceOf(Map);
   });
+  it('MUT-1825: a format 39 snapshot migrates to 40 with a null bank name on every cheque', async () => {
+    const { store, call } = await signedOut();
+    await call('/v1/income', { method: 'POST', body: { kind: 'received', amount: '40.00', currency: 'ILS', occurredOn: '2026-12-08', method: 'CHEQUE', cheque: CHEQUE } });
+    const current = store.snapshot();
+    const cheques = new Map([...current.maps.cheques].map(([id, c]) => { const { bankName: _drop, ...old } = c; void _drop; return [id, old]; }));
+    const v39 = { formatVersion: 39, maps: { ...current.maps, cheques: cheques as unknown as typeof current.maps.cheques } };
+    const migrated = addChequeBankName(v39);
+    expect([...migrated.maps.cheques.values()].map((c) => c.bankName)).toEqual([null]);
+  });
+
   it('MUT-1483: To confirm answers an empty list signed out (no email there); the item routes find nothing', async () => {
     const { call } = await signedOut();
     const list = await call('/v1/cheques/to-confirm');

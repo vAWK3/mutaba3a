@@ -125,6 +125,18 @@ describe('ChequeBlock', () => {
     expect(seen.drafts[1]).toMatchObject({ number: '0101', bankCode: '12', branch: '600', account: '123456', amount: '250' });
   });
 
+  it('MUT-1825: a bank code outside the list opens Bank name, and Other bank opens it for a listed one', async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByTestId('cheque-type-it'));
+    expect(screen.queryByTestId('cheque-bank-name')).toBeNull();
+    await user.type(screen.getByLabelText(/^Bank$/), '93');
+    await user.type(screen.getByTestId('cheque-bank-name'), 'Bank of Palestine');
+    await waitFor(() => expect(seen.drafts[0]).toMatchObject({ bankCode: '93', bankName: 'Bank of Palestine' }));
+    await user.click(screen.getByTestId('cheque-next'));
+    await waitFor(() => expect(seen.drafts[1]).toMatchObject({ bankName: 'Bank of Palestine' }));
+  });
+
   it('signed out there is no reader: no drop zone, one button to start typing', async () => {
     const user = userEvent.setup();
     mount({ reader: false });

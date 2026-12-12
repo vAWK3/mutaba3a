@@ -39,7 +39,7 @@ import { PERSON } from './security.js';
  *   GET   /v1/cheques/{id}
  *   POST  /v1/cheques                       "Add cheque details" to a CHEQUE payment, bill payment or expense saved without them
  *   PATCH /v1/cheques/{id}                  the fields, while not cleared, bounced or returned
- *   POST  /v1/cheques/{id}/{action}         deposit, clear, bounce, undo-bounce, return, undo-return
+ *   POST  /v1/cheques/{id}/{action}         deposit, undo-deposit, clear, undo-clear, bounce, undo-bounce, return, undo-return
  *   POST  /v1/cheque-bundles                several cheques from one client: one payment each, one transaction
  *
  * CHEQUES off: every route answers 404 before authentication (the dark-launch table; local mode checks the same switch
@@ -217,6 +217,7 @@ export function chequeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         {
           number: body.number ?? existing.number,
           bankCode: body.bankCode ?? existing.bankCode,
+          bankName: body.bankName === undefined ? existing.bankName : body.bankName,
           branch: body.branch ?? existing.branch,
           account: body.account ?? existing.account,
           maturityOn: body.maturityOn ?? existing.maturityOn,
@@ -241,7 +242,7 @@ export function chequeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Cheques'],
       summary: 'Deposit, clear, bounce or return a cheque, or undo a bounce or return the same day',
       description:
-        'RECEIVED: deposit (IN_HAND → DEPOSITED), clear (→ CLEARED), bounce (→ BOUNCED: the payment is reversed with reversalReasonCode CHEQUE_BOUNCED, the Owed entries it paid reopen, and what it had not paid becomes a new Owed of its client, `owedId`; the issued receipt stays), undo-bounce (the same day: the payment and its allocations back, that Owed removed; 409 OWED_ALREADY_PAID once anything paid it). ISSUED: clear (→ CLEARED), return (→ RETURNED: a bill payment is reversed and its bills reopen; a direct expense becomes a bill due on `?dueDate=`, default the return day, ADR-481), undo-return (a bill payment’s, the same day). Deposit and clear move no money. 409 CHEQUE_STATE when the state does not allow the action; 409 VERSION_MISMATCH on a stale If-Match; 409 PAYMENT_NOT_POSTED or PAYMENT_HAS_REFUND when the payment moved otherwise. ' +
+        'RECEIVED: deposit (IN_HAND → DEPOSITED), clear (→ CLEARED), bounce (→ BOUNCED: the payment is reversed with reversalReasonCode CHEQUE_BOUNCED, the Owed entries it paid reopen, and what it had not paid becomes a new Owed of its client, `owedId`; the issued receipt stays), undo-bounce (the same day: the payment and its allocations back, that Owed removed; 409 OWED_ALREADY_PAID once anything paid it). ISSUED: clear (→ CLEARED), return (→ RETURNED: a bill payment is reversed and its bills reopen; a direct expense becomes a bill due on `?dueDate=`, default the return day, ADR-481), undo-return (a bill payment’s, the same day). Deposit and clear move no money, and undo-deposit (DEPOSITED → IN_HAND) and undo-clear (CLEARED → where it was) move none back: any day (undo-clear since 1.409.0-mut1825). 409 CHEQUE_STATE when the state does not allow the action; 409 VERSION_MISMATCH on a stale If-Match; 409 PAYMENT_NOT_POSTED or PAYMENT_HAS_REFUND when the payment moved otherwise. ' +
         SINCE,
       security: PERSON,
       middleware: [requireScope('capture:write'), ifMatch()] as const,
@@ -286,9 +287,11 @@ export function chequeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     const paymentStatusOf = async (): Promise<'POSTED' | 'REVERSED' | null> =>
       cheque.paymentId ? ((await store.payments.getById(organization.id, cheque.paymentId))?.status ?? null) : cheque.billPaymentId ? ((await store.bills.getPayment(organization.id, cheque.billPaymentId))?.payment.status ?? null) : null;
 
-    if (action === 'deposit' || action === 'clear') {
-      const from = action === 'deposit' ? (['IN_HAND'] as const) : cheque.direction === 'RECEIVED' ? (['IN_HAND', 'DEPOSITED'] as const) : (['ISSUED'] as const);
-      const result = await store.cheques.setState(organization.id, cheque.id, expected, from, action === 'deposit' ? 'DEPOSITED' : 'CLEARED', today, now);
+    if (action === 'deposit' || action === 'clear' || action === 'undo-deposit' || action === 'undo-clear') {
+      // Only the state moves (no money, so no same-day limit on the undos); the table says where it goes and from where.
+      const to = nextState(cheque.direction, cheque.state, action, cheque.previousState);
+      if (to === null) throw stateConflict(cheque, action);
+      const result = await store.cheques.setState(organization.id, cheque.id, expected, [cheque.state], to, today, now);
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such cheque');
       if (result.kind === 'stale') throw staleOf(expected, result.record, action);
       return { cheque: result.record, paymentStatus: await paymentStatusOf(), ...none };

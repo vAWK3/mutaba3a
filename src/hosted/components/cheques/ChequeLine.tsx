@@ -9,7 +9,7 @@ import { useSameCheques } from '../../data/chequeQueries';
 import { usePaymentAccounts } from '../../data/paymentAccountQueries';
 import { formatDecimal } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
-import { amountDiffers, bankNameOfCode, isSameCheque, payeeDiffers, withField, type ChequeDraft, type ChequeErrors, type ChequeField } from './chequeForm';
+import { amountDiffers, bankNameOfCode, isSameCheque, isUnlistedBank, payeeDiffers, withField, type ChequeDraft, type ChequeErrors, type ChequeField } from './chequeForm';
 import './cheques.css';
 
 export interface ChequeLineProps {
@@ -56,6 +56,9 @@ export function ChequeLine({ draft, index, profileId, currency, errors = {}, onC
   const isShown = (name: ChequeField) => allOpen || openedUnsure.includes(name) || draft.unsure.includes(name);
 
   const bank = bankNameOfCode(draft.bankCode, language);
+  // MUT-1825: a bank outside the Israeli list (or "Other bank") takes its name typed.
+  const [otherBank, setOtherBank] = useState(() => draft.bankName !== '');
+  const nameOpen = otherBank || draft.bankName !== '' || isUnlistedBank(draft.bankCode);
   const sameKey =
     /^\d{1,3}$/.test(draft.bankCode.trim()) && /^\d{1,5}$/.test(draft.branch.trim()) && /^\d{1,10}$/.test(draft.number.trim())
       ? { bankCode: draft.bankCode.trim(), branch: draft.branch.trim(), number: draft.number.trim() }
@@ -161,6 +164,19 @@ export function ChequeLine({ draft, index, profileId, currency, errors = {}, onC
       <div className="hp-cheque-fields">
         {text('number', { inputMode: 'numeric', maxLength: 14 })}
         {text('bankCode', { inputMode: 'numeric', maxLength: 5 })}
+        {nameOpen
+          ? isShown('bankCode') && (
+              <div className="hp-cheque-field" key="bankName">
+                <label htmlFor={id('bankName')}>{label('bankName')}</label>
+                <input id={id('bankName')} type="text" className="input" maxLength={60} autoComplete="off" value={draft.bankName} onChange={(event) => set('bankName')(event.target.value)} data-testid="cheque-bank-name" />
+                {errors.bankName && <p className="form-error">{t(errors.bankName)}</p>}
+              </div>
+            )
+          : isShown('bankCode') && (
+              <button type="button" className="hp-cheque-link" onClick={() => setOtherBank(true)} data-testid="cheque-other-bank">
+                {t('hosted.cheques.otherBank')}
+              </button>
+            )}
         {text('branch', { inputMode: 'numeric', maxLength: 8 })}
         {text('account', { inputMode: 'numeric', maxLength: 30 })}
         {field('maturityOn', ({ id: inputId, invalid }) => (

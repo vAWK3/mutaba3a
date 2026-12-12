@@ -4,6 +4,7 @@ import { NotForInvoiceAction } from '../../components/NotForInvoiceAction';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Button } from '../../../components/ui/Button';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
+import { Badge } from '../../../components/ui/Badge';
 import { useLanguage } from '../../../lib/i18n/core';
 import type { Currency, Customer, HostedProfile, Project, Receivable } from '../../api/client';
 import { ClientFilter, CurrencyFilter, DateFilter, FilterBar, MatterFilter } from '../../components/FilterControls';
@@ -59,6 +60,8 @@ interface ReceivableRow {
   issuable: boolean;
   customerId: string;
   title: string | null;
+  /** MUT-1825: the day this Owed was raised for a bounced cheque (its tag "Cheque bounced · date"); null on every other. */
+  bouncedOn: string | null;
   /** MUT-660: marked not for invoice, and the version a mark sends (If-Match). */
   notForInvoice: boolean;
   version: number;
@@ -90,6 +93,7 @@ function shape(items: Receivable[], customers: Map<string, Customer>, projects: 
     issuable: r.origin === 'ADJUSTMENT' && r.currency === 'ILS' && r.paid === '0.00' && r.credited === '0.00',
     customerId: r.customerId,
     title: r.title,
+    bouncedOn: r.bouncedChequeId ? formatDay(r.postingDate, language) : null,
     notForInvoice: r.notForInvoice,
     version: r.version,
     madeIn: r.madeIn,
@@ -217,6 +221,14 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
           <>
             {r.matter}
             <MadeInCaption madeIn={r.madeIn} />
+            {r.bouncedOn && (
+              <>
+                {' '}
+                <Badge variant="overdue" size="sm" data-testid="owed-bounced">
+                  {t('hosted.cheques.fromBounce', { date: r.bouncedOn })}
+                </Badge>
+              </>
+            )}
             {r.writer && (
               <>
                 {' '}
