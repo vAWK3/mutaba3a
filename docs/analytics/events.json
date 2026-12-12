@@ -1,5 +1,5 @@
 {
-  "version": "2.119.0",
+  "version": "2.120.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -2025,6 +2025,13 @@
       "description": "MUT-1732 (epic MUT-1403, contract 2.108.0): a client opened a conversation with one of their accountants before either side had written. Never the text, a name or the accountant.",
       "properties": {
         "place": { "type": "enum", "values": ["chip", "profile", "list"], "description": "Where: chip = the profile chip's sheet; profile = the profile's Accountant section; list = the profile's conversations list (two or more accountants)." }
+      }
+    },
+    "welcome_mail_step_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-1806 (epic MUT-466, contract 2.120.0): a step link of the welcome mail (MUT-469) was opened: the portal's /start/<step>?from=welcome, once per landing, after sign-in. Never an id or a profile.",
+      "properties": {
+        "step": { "type": "enum", "values": ["client", "income", "owed"], "description": "Which step: add a client, record income, see what is owed." }
       }
     }
   },

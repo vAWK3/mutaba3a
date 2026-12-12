@@ -80,4 +80,18 @@ features:
     expect:
       - 'The mail is the welcome ("Your MTB3A account is ready"), with Sign in as its one button and the three steps as links, and not "account-ready"'
       - Sending again mails "account-ready", not a second welcome
+  - id: welcome-step-links
+    title: The welcome's step links open the add-client drawer and Owed on the person's first profile
+    tier: secondary
+    tickets: [MUT-1806, MUT-469]
+    paths:
+      - src/hosted/session/AuthGate.tsx
+      - src/hosted/router.tsx
+    steps:
+      - Sign up and finish /setup, then open the welcome from the outbox
+      - Follow step 1
+      - Follow step 3
+    expect:
+      - Step 1 lands on the first profile's Clients page with the add-client drawer open, and the address no longer carries from=welcome
+      - Step 3 lands on the first profile's Owed page
 
