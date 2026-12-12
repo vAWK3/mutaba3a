@@ -1,0 +1,24 @@
+app: portal-selfservice
+area: issuing-api
+title: Issuing over the live API (MUT-1481 payment lines)
+tier: secondary
+# MUT-1481 (epic MUT-1401, ADR-534): payment lines have no screen of their own; the portal (MUT-1415) and phone (MUT-1480)
+# bundle flows record them on screen. This one proves the issue API's split payment against the real server. Needs
+# PAYMENT_LINES on the live dev API.
+paths:
+  - server/src/issuing/payment-lines.ts
+  - server/src/routes/issuing-payment-lines.ts
+  - server/prisma/migrations/20261212160000_mut1481_payment_method_other/migration.sql
+  - server/prisma/migrations/20261212160100_mut1481_payment_lines/migration.sql
+features:
+  - id: split-cash-card
+    title: An invoice-receipt paid in cash with change and by card issues with two payment lines, the change returned, one VAT on the document
+    tier: secondary
+    tickets: [MUT-1481]
+    steps:
+      - A business owner with invoicing on sets the business details and the numbering, and adds a client
+      - Issue an invoice-receipt for 1,000.00 + VAT paid as 700.00 cash with 750.00 handed over, and 480.00 by card ending 1234
+      - Read the document back
+    expect:
+      - The document's total is 1,180.00 with 180.00 VAT, and it reads Paid
+      - Its payment lines are Cash 700.00 (750.00 handed over, 50.00 change) and Card 480.00 ending 1234

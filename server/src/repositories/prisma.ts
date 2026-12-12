@@ -106,6 +106,8 @@ import type {
   IssueResult,
   IssuedDocumentFilter,
   IssuedDocumentRecord,
+  IssuedPaymentLine,
+  IssuedPaymentLineInput,
   DigitalConsentRecord,
   DigitalConsentInput,
   DeliveryRowState,
@@ -380,6 +382,7 @@ import { billOutstanding, billStatusFor, changesPaidMoney } from '../bills/state
 import { creditLeft, creditStatusFor, leavesReview, validateApplication, type ApplicationTarget } from '../supplier-credits/state.js';
 import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierCreditRecord, SupplierCreditRepository, SupplierCreditStatus, SupplierCreditTarget, SupplierCreditView } from './ports.js';
 import { COPY_REPLAY_MS } from '../issuing/copies.js';
+import { legacyPaymentLines, lineInputsOf, paymentLineRows } from '../issuing/payment-lines.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledgerPlan, postsNewOwed, shareEntryState, type EntryState, type LedgerPlan } from '../issuing/ledger-plan.js';
 import { planRelease, splitCredit, type LiveAllocation } from '../issuing/credit-split.js';
 import type { DeliveryCopy } from '../issuing/delivery.js';
@@ -2349,12 +2352,19 @@ export class PrismaLedgerStore implements LedgerStore {
       const dueOf = new Map(owed.map((r) => [r.id, r.dueDate]));
       return rows.map((r) => ({ documentDate: r.documentDate, dueDate: r.dueDate, receivableDueDate: r.receivableId ? (dueOf.get(r.receivableId) ?? null) : null }));
     },
-    moneyDocumentOn: (organizationId, paymentId, shareOf) =>
-      this.prisma.issuedDocument.findFirst({
-        where: { organizationId, paymentId, docType: { in: ['RECEIPT', 'TAX_INVOICE_RECEIPT'] }, ...(shareOf === undefined ? {} : { shareReceivableId: shareOf }) },
+    moneyDocumentOn: async (organizationId, paymentId, shareOf) => {
+      // MUT-1481: a payment on a later line of a document is that document's too (never a lump sum's share).
+      const viaLines = shareOf === undefined ? (await this.prisma.issuedDocumentPaymentLine.findMany({ where: { organizationId, paymentId }, select: { documentId: true } })).map((l) => l.documentId) : [];
+      return this.prisma.issuedDocument.findFirst({
+        where: {
+          organizationId,
+          docType: { in: ['RECEIPT', 'TAX_INVOICE_RECEIPT'] },
+          OR: [{ paymentId, ...(shareOf === undefined ? {} : { shareReceivableId: shareOf }) }, ...(viaLines.length ? [{ id: { in: viaLines } }] : [])],
+        },
         select: { id: true, docType: true, number: true },
         orderBy: [{ issuedAt: 'asc' }, { id: 'asc' }],
-      }),
+      });
+    },
     invoiceDocumentOn: (organizationId, receivableId) =>
       this.prisma.issuedDocument.findFirst({
         where: { organizationId, receivableId, docType: { notIn: ['CREDIT_NOTE', 'PAYMENT_REQUEST'] } },
@@ -2509,15 +2519,17 @@ export class PrismaLedgerStore implements LedgerStore {
       const rows = await this.prisma.payment.findMany({ where: { organizationId, id: { in: [...paymentIds] } }, select: { id: true, replacesPaymentId: true } });
       const ids = rows.map((r) => r.id);
       const linkedTo = [...ids, ...rows.flatMap((r) => (r.replacesPaymentId ? [r.replacesPaymentId] : []))];
-      const [docs, externals, allocations, issuer, preferences] = await Promise.all([
+      const [docs, lineDocs, externals, allocations, issuer, preferences] = await Promise.all([
         this.prisma.issuedDocument.findMany({ where: { organizationId, paymentId: { in: linkedTo } }, select: { paymentId: true, shareReceivableId: true } }),
+        // MUT-1481: a payment on a later line of a document is documented too (line 0 is the document's own paymentId).
+        this.prisma.issuedDocumentPaymentLine.findMany({ where: { organizationId, paymentId: { in: linkedTo }, index: { gt: 0 } }, select: { paymentId: true } }),
         this.prisma.externalInvoice.findMany({ where: { organizationId, entryKind: 'RECEIVED', entryId: { in: ids }, removedAt: null }, select: { entryId: true } }),
         liveAllocationsOf(this.prisma, organizationId, ids),
         this.prisma.issuerDetails.findUnique({ where: { organizationId }, select: { defaultDocumentsPreference: true } }),
         preferencesOf(this.prisma, organizationId),
       ]);
       // MUT-85 (ADR-372): a lump sum's per-entry documents are its shares', not the whole payment's.
-      const documented = new Set(docs.filter((d) => d.shareReceivableId === null).map((d) => d.paymentId));
+      const documented = new Set([...docs.filter((d) => d.shareReceivableId === null).map((d) => d.paymentId), ...lineDocs.map((l) => l.paymentId)]);
       const sharesOf = (id: string) => docs.flatMap((d) => (d.paymentId === id && d.shareReceivableId ? [d.shareReceivableId] : []));
       const attached = new Set(externals.map((x) => x.entryId));
       const reached = [...new Set([...allocations.values()].flat().map((a) => a.receivableId))];
@@ -2578,8 +2590,9 @@ export class PrismaLedgerStore implements LedgerStore {
         const lines = await this.prisma.issuedDocumentLine.findMany({ where: { organizationId, documentId: { in: ids } }, orderBy: [{ documentId: 'asc' }, { index: 'asc' }] });
         for (const line of lines) byDocument.set(line.documentId, [...(byDocument.get(line.documentId) ?? []), line]);
       }
+      const paymentLines = await paymentLinesByDocument(this.prisma, rows.map((r) => r.id));
       return rows
-        .map((row) => issuedRecord(row, byDocument.get(row.id) ?? []))
+        .map((row) => issuedRecord(row, byDocument.get(row.id) ?? [], paymentLines.get(row.id) ?? []))
         .sort((a, b) => DOC_TYPE_RANK[a.docType] - DOC_TYPE_RANK[b.docType] || a.number - b.number);
     },
     gaps: async (organizationId) => {
@@ -2712,12 +2725,13 @@ export class PrismaLedgerStore implements LedgerStore {
       ORDER BY ${orderBy}
       LIMIT ${page.limit + 1}`;
     const kept = ids.slice(0, page.limit);
-    const [rows, lines] = await Promise.all([
+    const [rows, lines, paymentLines] = await Promise.all([
       this.prisma.issuedDocument.findMany({ where: { organizationId, id: { in: kept.map((r) => r.documentId) } } }),
       this.prisma.issuedDocumentLine.findMany({ where: { documentId: { in: kept.map((r) => r.documentId) } }, orderBy: [{ documentId: 'asc' }, { index: 'asc' }] }),
+      paymentLinesByDocument(this.prisma, kept.map((r) => r.documentId)),
     ]);
     const byId = new Map(rows.map((r) => [r.id, r]));
-    const items = kept.map((k) => issuedRecord(byId.get(k.documentId)!, lines.filter((l) => l.documentId === k.documentId)));
+    const items = kept.map((k) => issuedRecord(byId.get(k.documentId)!, lines.filter((l) => l.documentId === k.documentId), paymentLines.get(k.documentId) ?? []));
     const last = kept[kept.length - 1];
     const next = last ? { createdAt: last.issuedAt, id: last.documentId, key: cursorKeyOf(sort, { documentDate: last.documentDate, issuedAt: last.issuedAt, id: last.documentId, currency: last.currency, grossMinor: BigInt(last.grossMinor) }) } : null;
     return { items, nextCursor: ids.length > page.limit ? next : null };
@@ -9596,6 +9610,45 @@ class IssueRefused extends Error {
 
 type IssuedRow = Prisma.IssuedDocumentGetPayload<object>;
 type IssuedLineRow = Prisma.IssuedDocumentLineGetPayload<object>;
+type IssuedPaymentLineRow = Prisma.IssuedDocumentPaymentLineGetPayload<object>;
+
+/** MUT-1481: a payment line as the document keeps it (the cheque columns are the cheque as printed). */
+function toPaymentLine(r: IssuedPaymentLineRow): IssuedPaymentLine {
+  const cheque = r.chequeNumber && r.chequeBankCode && r.chequeBranch && r.chequeAccount && r.chequeMaturityOn ? { number: r.chequeNumber, bankCode: r.chequeBankCode, branch: r.chequeBranch, account: r.chequeAccount, maturityOn: r.chequeMaturityOn } : null;
+  return { index: r.index, method: r.method, amountMinor: r.amountMinor, receivedOn: r.receivedOn, reference: r.reference, cheque, cardLast4: r.cardLast4, cardIssuer: r.cardIssuer, tenderedMinor: r.tenderedMinor, paymentId: r.paymentId, chequeId: r.chequeId };
+}
+
+function paymentLineData(documentId: string, organizationId: string, line: IssuedPaymentLine): Prisma.IssuedDocumentPaymentLineCreateManyInput {
+  return {
+    documentId,
+    organizationId,
+    index: line.index,
+    method: line.method,
+    amountMinor: line.amountMinor,
+    receivedOn: line.receivedOn,
+    reference: line.reference,
+    paymentId: line.paymentId,
+    chequeId: line.chequeId,
+    chequeNumber: line.cheque?.number ?? null,
+    chequeBankCode: line.cheque?.bankCode ?? null,
+    chequeBranch: line.cheque?.branch ?? null,
+    chequeAccount: line.cheque?.account ?? null,
+    chequeMaturityOn: line.cheque?.maturityOn ?? null,
+    cardLast4: line.cardLast4,
+    cardIssuer: line.cardIssuer,
+    tenderedMinor: line.tenderedMinor,
+  };
+}
+
+/** MUT-1481: each document's payment lines, by document id (chunked like the lines: a whole history can be large). */
+async function paymentLinesByDocument(db: Pick<PrismaClient, 'issuedDocumentPaymentLine'> | Tx, ids: readonly string[]): Promise<Map<string, IssuedPaymentLineRow[]>> {
+  const out = new Map<string, IssuedPaymentLineRow[]>();
+  for (let i = 0; i < ids.length; i += ISSUED_LINES_CHUNK) {
+    const rows = await db.issuedDocumentPaymentLine.findMany({ where: { documentId: { in: ids.slice(i, i + ISSUED_LINES_CHUNK) as string[] } }, orderBy: [{ documentId: 'asc' }, { index: 'asc' }] });
+    for (const r of rows) out.set(r.documentId, [...(out.get(r.documentId) ?? []), r]);
+  }
+  return out;
+}
 
 function toDelivery(row: PrismaIssuedDocumentDelivery): IssuedDeliveryRecord {
   return { ...row, state: row.state as DeliveryRowState };
@@ -9625,12 +9678,15 @@ async function recordConsentIn(db: ConsentDb, organizationId: string, input: Dig
   }
 }
 
-function issuedRecord(row: IssuedRow, lines: IssuedLineRow[]): IssuedDocumentRecord {
+function issuedRecord(row: IssuedRow, lines: IssuedLineRow[], paymentLines: IssuedPaymentLineRow[]): IssuedDocumentRecord {
+  const paymentDetails = row.paymentDetails as IssuedDocumentRecord['paymentDetails'];
   return {
     ...row,
     issuer: row.issuer as JsonObject,
     customer: row.customer as JsonObject,
-    paymentDetails: row.paymentDetails as IssuedDocumentRecord['paymentDetails'],
+    paymentDetails,
+    // MUT-1481: a document the backfill has not reached yet reads its one line from paymentDetails, as the backfill writes it.
+    paymentLines: paymentLines.length > 0 ? paymentLines.map(toPaymentLine) : legacyPaymentLines({ paymentDetails, grossMinor: row.grossMinor, paymentId: row.paymentId }),
     // MUT-711: a number issued before the column has no source; the API was the only one then.
     allocationSource: (row.allocationSource ?? (row.allocationNumber ? 'API' : null)) as IssuedDocumentRecord['allocationSource'],
     lines: lines.map((l) => ({ index: l.index, description: l.description, kind: l.kind, quantityMilli: l.quantityMilli, unitPriceMinor: l.unitPriceMinor, discountMinor: l.discountMinor, netMinor: l.netMinor, pricesIncludeVat: l.pricesIncludeVat, vatRateBasisPoints: l.vatRateBasisPoints, vatMinor: l.vatMinor })),
@@ -9638,7 +9694,11 @@ function issuedRecord(row: IssuedRow, lines: IssuedLineRow[]): IssuedDocumentRec
 }
 
 async function withLines(db: Tx | PrismaClient, row: IssuedRow): Promise<IssuedDocumentRecord> {
-  return issuedRecord(row, await db.issuedDocumentLine.findMany({ where: { documentId: row.id }, orderBy: { index: 'asc' } }));
+  const [lines, paymentLines] = await Promise.all([
+    db.issuedDocumentLine.findMany({ where: { documentId: row.id }, orderBy: { index: 'asc' } }),
+    db.issuedDocumentPaymentLine.findMany({ where: { documentId: row.id }, orderBy: { index: 'asc' } }),
+  ]);
+  return issuedRecord(row, lines, paymentLines);
 }
 
 /** MUT-1641: the list's filters other than status, on the `issued_document_states` view (alias `s`). */
@@ -9763,6 +9823,29 @@ async function lockFromEntryTx(tx: Tx, input: IssueDocumentInput, expected: 'tak
   const refusal = fromEntryRefusal({ ok: mode !== null && mode === expected, customerId: entry?.customerId ?? null, currency: entry?.currency ?? '', amountMinor: entry ? entryAmount(entry) : 0n }, input);
   if (refusal || !mode) throw new IssueRefused(refusal ?? { kind: 'entry_not_found' });
   return { ...from, mode };
+}
+
+/**
+ * MUT-1481 (C3): locks a bundle receipt's Payments (in id order, so two issues never deadlock) and checks each is a live
+ * Received a person captured, with no document yet, of this client and currency, for its line's amount; together they
+ * are the document's gross. A change since the route read them refuses the issue.
+ */
+async function lockBundleTx(tx: Tx, input: IssueDocumentInput, lines: readonly IssuedPaymentLineInput[]): Promise<void> {
+  const ids = lines.map((l) => l.paymentId).filter((id): id is string => !!id);
+  if (ids.length === 0 || ids.length !== lines.length || new Set(ids).size !== ids.length) throw new IssueRefused({ kind: 'entry_not_found' });
+  const sorted = [...ids].sort();
+  const locked = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "payments" WHERE "id" = ANY(${sorted}::uuid[]) AND "organizationId" = ${input.organizationId}::uuid ORDER BY "id" FOR UPDATE`;
+  if (locked.length !== ids.length) throw new IssueRefused({ kind: 'entry_not_found' });
+  let total = 0n;
+  for (const line of lines) {
+    const entry = await entryStateTx(tx, input.organizationId, { kind: 'payment', id: line.paymentId! });
+    if (!entry || entry.documented || !entry.posted || entry.origin !== 'CAPTURE') throw new IssueRefused({ kind: 'entry_not_found' });
+    if (entry.customerId !== input.customerId) throw new IssueRefused({ kind: 'entry_mismatch', field: 'customer' });
+    if (entry.currency !== input.currency) throw new IssueRefused({ kind: 'entry_mismatch', field: 'currency' });
+    if (entry.grossMinor !== line.amountMinor) throw new IssueRefused({ kind: 'entry_mismatch', field: 'amount' });
+    total += entry.grossMinor;
+  }
+  if (total !== input.composed.grossMinor) throw new IssueRefused({ kind: 'entry_mismatch', field: 'amount' });
 }
 
 /** MUT-660: a live 305 (not fully cancelled by credit notes) or a 320 is linked to the entry; a receipt doesn't count. */
@@ -9908,9 +9991,12 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
   const linked = expected === 'link';
   // Review fix 7: the year counters before any receivable lock, the order every other posting writer takes (MUT-443).
   const postsOwed = !linked && postsNewOwed(input);
-  const postsReceived = !linked && (input.docType === 'TAX_INVOICE_RECEIPT' || input.docType === 'RECEIPT') && input.fromEntry?.kind !== 'payment' && input.payment !== null;
+  // MUT-1481: one Received per payment line, each numbered before any lock; a bundle's are taken over, not posted.
+  const paymentLines = lineInputsOf(input);
+  const postsReceived = !linked && (input.docType === 'TAX_INVOICE_RECEIPT' || input.docType === 'RECEIPT') && input.fromEntry?.kind !== 'payment' && !input.fromBundle && paymentLines.length > 0;
   const owedNumber = postsOwed ? await nextReceivableNumberTx(tx, organizationId, input.documentDate) : null;
-  const receivedNumber = postsReceived && input.payment ? await nextPaymentNumberTx(tx, organizationId, input.payment.receivedOn) : null;
+  const receivedNumbers: string[] = [];
+  if (postsReceived) for (const line of paymentLines) receivedNumbers.push(await nextPaymentNumberTx(tx, organizationId, line.receivedOn));
   const last = await tx.issuedDocument.findFirst({ where: { organizationId, docType: input.docType }, orderBy: { documentDate: 'desc' }, select: { documentDate: true } });
   if (last && last.documentDate > input.documentDate) throw new IssueRefused({ kind: 'date_before_last', lastDate: last.documentDate });
   if (input.customerId && !(await tx.customer.findFirst({ where: { id: input.customerId, organizationId }, select: { id: true } }))) {
@@ -9942,6 +10028,7 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
     }
   }
   const from = await lockFromEntryTx(tx, input, expected);
+  if (input.fromBundle) await lockBundleTx(tx, input, paymentLines);
   // MUT-572 (ADR-264): every check has passed and the counter is locked; the Tax Authority is asked now, so a refusal
   // rolls the whole issue back and takes no number.
   let allocationNumber = input.allocationNumber;
@@ -9952,10 +10039,12 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
     allocationNumber = outcome.number;
     allocationSource = outcome.source;
   }
-  const plan: LedgerPlan = linked ? { receivable: null, payment: null, credit: null } : ledgerPlan(input, number);
+  const plan: LedgerPlan = linked ? { receivable: null, payments: [], credit: null } : ledgerPlan(input, number);
   const documentId = randomUUID();
   let receivableId: string | null = null;
   let paymentId: string | null = null;
+  /** MUT-1481: per payment line, the Payment it stands on and its cheque. */
+  let lineLinks: Array<{ paymentId: string | null; chequeId: string | null }> = [];
   let shareReceivableId: string | null = null;
   let creditId: string | null = null;
   if (linked && from) {
@@ -9989,35 +10078,51 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
     });
     receivableId = receivable.id;
   }
-  if (plan.payment && from?.kind === 'payment') {
+  if (plan.payments.length > 0 && from?.kind === 'payment') {
     // I1-a: the captured Received becomes the document's, and pays its Owed (320) or the invoice it names (400).
-    const target = plan.payment.allocate === 'own' ? receivableId : plan.payment.allocate === 'applies' ? originalReceivableId : null;
+    const planned = plan.payments[0]!;
+    const target = planned.allocate === 'own' ? receivableId : planned.allocate === 'applies' ? originalReceivableId : null;
     const payment = await tx.payment.update({ where: { id: from.id }, data: { origin: 'ISSUED_DOCUMENT', version: { increment: 1 }, updatedAt: at } });
     if (target) await applyAllocations(tx, payment, [{ receivableId: target, amountMinor: payment.amountMinor }], at, true);
     paymentId = from.id;
-  } else if (plan.payment) {
-    const { allocate, ...p } = plan.payment;
-    const target = allocate === 'own' ? receivableId : allocate === 'applies' ? originalReceivableId : null;
-    const { payment } = await insertPaymentTx(
-      tx,
-      {
-        ...p,
-        organizationId,
-        projectId: input.projectId ?? null,
-        receiptNumber: null,
-        notes: null,
-        replacesPaymentId: null,
-        requestId: input.requestId,
-        createdByUserId: input.createdByUserId,
-        origin: 'ISSUED_DOCUMENT',
-        captureSource: null,
-        allocations: target ? [{ receivableId: target, amountMinor: p.amountMinor }] : [],
-      },
-      receivedNumber ?? (await nextPaymentNumberTx(tx, organizationId, p.receivedOn)),
-      at,
-      true,
-    );
-    paymentId = payment.id;
+  } else if (plan.payments.length > 0 && input.fromBundle) {
+    // MUT-1481 (C3, ADR-260 d9): the bundle's Payments become the receipt's; nothing new is posted, their allocations stay.
+    for (const line of paymentLines) await tx.payment.update({ where: { id: line.paymentId! }, data: { origin: 'ISSUED_DOCUMENT', version: { increment: 1 }, updatedAt: at } });
+    lineLinks = paymentLines.map((line) => ({ paymentId: line.paymentId ?? null, chequeId: line.chequeId ?? null }));
+    paymentId = lineLinks[0]?.paymentId ?? null;
+  } else if (plan.payments.length > 0) {
+    // MUT-1481 (L3): one Payment per line, each with its own method, in this transaction under the issue's key.
+    for (const [i, planned] of plan.payments.entries()) {
+      const { allocate, ...p } = planned;
+      const target = allocate === 'own' ? receivableId : allocate === 'applies' ? originalReceivableId : null;
+      const { payment } = await insertPaymentTx(
+        tx,
+        {
+          ...p,
+          organizationId,
+          projectId: input.projectId ?? null,
+          receiptNumber: null,
+          notes: null,
+          replacesPaymentId: null,
+          requestId: input.requestId,
+          createdByUserId: input.createdByUserId,
+          origin: 'ISSUED_DOCUMENT',
+          captureSource: null,
+          allocations: target ? [{ receivableId: target, amountMinor: p.amountMinor }] : [],
+        },
+        receivedNumbers[i] ?? (await nextPaymentNumberTx(tx, organizationId, p.receivedOn)),
+        at,
+        true,
+      );
+      const cheque = p.cheque ? await tx.cheque.findFirst({ where: { paymentId: payment.id }, select: { id: true } }) : null;
+      lineLinks.push({ paymentId: payment.id, chequeId: cheque?.id ?? null });
+    }
+    paymentId = lineLinks[0]?.paymentId ?? null;
+  }
+  if (lineLinks.length === 0 && paymentId && paymentLines.length > 0) {
+    // A document for a captured Received (taken over or linked): its one line is that payment, and its cheque.
+    const cheque = paymentLines[0]!.method === 'CHEQUE' ? await tx.cheque.findFirst({ where: { paymentId }, select: { id: true } }) : null;
+    lineLinks = [{ paymentId, chequeId: cheque?.id ?? null }];
   }
   let refundId: string | null = null;
   if (plan.credit && credited) {
@@ -10086,6 +10191,8 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
     vatMinor: l.vatMinor,
   }));
   await tx.issuedDocumentLine.createMany({ data: lines });
+  const paymentLineRecords = paymentLineRows(paymentLines, lineLinks);
+  if (paymentLineRecords.length > 0) await tx.issuedDocumentPaymentLine.createMany({ data: paymentLineRecords.map((l) => paymentLineData(documentId, organizationId, l)) });
   // MUT-735 (ADR-281): metered strictly after the document row, so two requests racing on one key resolve through the
   // P2002 replay above, never through the meter. No cap yet (MUT-731 passes one).
   if (input.usage) {
@@ -10094,7 +10201,7 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
     const cap = documentCapOf(input.usage, input);
     for (const event of issueUsageEvents(input.usage, input, documentId, allocationSource, at)) await recordUsageTx(tx, event, event.kind === 'DOCUMENT_ISSUED' ? cap : null);
   }
-  return { kind: 'issued', document: issuedRecord(row, lines), created: true };
+  return { kind: 'issued', document: { ...issuedRecord(row, lines, []), paymentLines: paymentLineRecords }, created: true };
 }
 
 /** MUT-1456: the list's `kind` as a where clause (memory.ts projectKindMatches). */

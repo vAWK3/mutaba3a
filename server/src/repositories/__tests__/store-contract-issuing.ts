@@ -160,6 +160,45 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       expect(doc.paymentDetails).toEqual({ method: 'BANK', reference: 'TRX-1', receivedOn: '2026-11-22' });
     });
 
+    it('MUT-1481: an invoice-receipt in three lines posts one Received per line, all paying its Owed; the lines read back as written', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const cheque = { number: '777', bankCode: '12', branch: '600', account: '987654', maturityOn: '2026-12-20' };
+      const base = { reference: null, cheque: null, cardLast4: null, cardIssuer: null, tenderedMinor: null, receivedOn: '2026-11-22' };
+      const paymentLines = [
+        { ...base, method: 'CASH' as const, amountMinor: shekels(180), tenderedMinor: shekels(200) },
+        { ...base, method: 'CARD' as const, amountMinor: shekels(500), cardLast4: '1234', cardIssuer: 'Isracard' },
+        { ...base, method: 'CHEQUE' as const, amountMinor: shekels(500), cheque },
+      ];
+      const input = w.issue({ docType: 'TAX_INVOICE_RECEIPT', payment: { method: 'CASH', reference: null, receivedOn: '2026-11-22' }, paymentLines });
+      const doc = await w.issued(store, input);
+      expect(doc.paymentLines.map((l) => [l.index, l.method, l.amountMinor, l.tenderedMinor, l.cardLast4])).toEqual([[0, 'CASH', shekels(180), shekels(200), null], [1, 'CARD', shekels(500), null, '1234'], [2, 'CHEQUE', shekels(500), null, null]]);
+      expect(doc.paymentLines[2]!.cheque).toEqual(cheque);
+      expect(doc.paymentLines[2]!.chequeId).toBeTruthy();
+      expect(doc.paymentId).toBe(doc.paymentLines[0]!.paymentId);
+      const owed = await store.receivables.getById(w.a.id, doc.receivableId!);
+      expect(owed).toMatchObject({ grossMinor: shekels(1_180), paidMinor: shekels(1_180), status: 'SETTLED' });
+      for (const l of doc.paymentLines) {
+        // Change is never money in: each Received is its line's amount.
+        expect(await store.payments.getById(w.a.id, l.paymentId!)).toMatchObject({ origin: 'ISSUED_DOCUMENT', method: l.method, amountMinor: l.amountMinor, allocatedMinor: l.amountMinor });
+        expect(await store.issuing.moneyDocumentOn(w.a.id, l.paymentId!)).toMatchObject({ id: doc.id });
+      }
+      expect(await store.issuing.getById(w.a.id, doc.id)).toEqual(doc);
+      const again = await store.issuing.issue(input, at(5));
+      expect(again).toMatchObject({ kind: 'issued', created: false });
+      if (again.kind === 'issued') expect(again.document).toEqual(doc);
+      expect((await store.payments.list(w.a.id, {}, { limit: 50, cursor: null })).items).toHaveLength(3);
+      expect((await store.issuing.inRange(w.a.id, '2026-11-01', '2026-11-30'))[0]!.paymentLines).toHaveLength(3);
+    });
+
+    it('MUT-1481: a single-payment document reads back one line for its gross', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const doc = await w.issued(store, w.issue({ docType: 'RECEIPT' }));
+      expect(doc.paymentLines).toEqual([{ index: 0, method: 'BANK', amountMinor: shekels(1_000), receivedOn: '2026-11-22', reference: 'TRX-1', cheque: null, cardLast4: null, cardIssuer: null, tenderedMinor: null, paymentId: doc.paymentId, chequeId: null }]);
+      expect((await store.issuing.getById(w.a.id, doc.id))!.paymentLines).toEqual(doc.paymentLines);
+    });
+
     it('a receipt pays an open tax invoice, up to what it still owes', async () => {
       const store = await makeStore();
       const w = await world(store);

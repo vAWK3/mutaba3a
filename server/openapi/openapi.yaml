@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.407.0-mut1826
+  version: 1.408.0-mut1481
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -9351,6 +9351,7 @@ components:
             - BANK
             - CARD
             - CHEQUE
+            - OTHER
             - null
           description: "MUT-1468: how it was paid (CASH, BANK, CARD, CHEQUE); null = not answered. A bill payment's expense reads its payment's method. Since 1.331.0-mut1468."
         paymentAccountId:
@@ -9840,7 +9841,8 @@ components:
         - BANK
         - CARD
         - CHEQUE
-      description: How money moved. CARD and CHEQUE since 1.330.0-mut1448; readers accept values they do not know.
+        - OTHER
+      description: How money moved. CARD and CHEQUE since 1.330.0-mut1448; OTHER (e.g. Bit; an issued document's payment line names it in `reference`) since 1.408.0-mut1481; readers accept values they do not know.
     EntryPage:
       type: object
       properties:
@@ -14851,6 +14853,7 @@ components:
                 - BANK
                 - CARD
                 - CHEQUE
+                - OTHER
             source:
               type: string
               enum:
@@ -15036,6 +15039,7 @@ components:
             - BANK
             - CARD
             - CHEQUE
+            - OTHER
             - null
           description: "MUT-1468: how it was paid. Absent or null records no answer. Since 1.331.0-mut1468."
         paymentAccountId:
@@ -15128,6 +15132,7 @@ components:
             - BANK
             - CARD
             - CHEQUE
+            - OTHER
             - null
           description: "MUT-1468: how it was paid; absent keeps it, null clears it. A PATCH with only paidWith (and paymentAccountId) is accepted in a closed month (it changes no money). Since 1.331.0-mut1468."
         paymentAccountId:
@@ -15752,6 +15757,7 @@ components:
             - BANK
             - CARD
             - CHEQUE
+            - OTHER
             - null
         paymentAccountId:
           type: string
@@ -17613,6 +17619,11 @@ components:
           $ref: "#/components/schemas/IssueAllocation"
         creditNote:
           $ref: "#/components/schemas/CreditNoteFacts"
+        warnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/IssueWarning"
+          description: "MUT-1481 (L5): what the issue would warn about (it still goes through); empty when nothing. Since 1.408.0-mut1481."
       required:
         - subtotal
         - discount
@@ -17624,6 +17635,7 @@ components:
         - lines
         - allocation
         - creditNote
+        - warnings
     IssueAllocation:
       type: object
       nullable: true
@@ -17695,6 +17707,24 @@ components:
         - paid
         - maximum
       description: "MUT-643: a credit note's facts against its original; null for other types. Since 1.137.0-mut643."
+    IssueWarning:
+      type: object
+      properties:
+        code:
+          type: string
+          enum:
+            - CASH_OVER_LIMIT
+          description: "CASH_OVER_LIMIT: the cash lines pass the jurisdiction's cash limit for the payer (a walk-in counts as a private person)"
+        limit:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        currency:
+          type: string
+      required:
+        - code
+        - limit
+        - currency
     IssueDocumentRequest:
       type: object
       properties:
@@ -17822,7 +17852,14 @@ components:
           required:
             - method
             - receivedOn
-          description: "An invoice-receipt or a receipt: how the money came in. MUT-1448: CHEQUE is 422 VALIDATION_FAILED reason CHEQUE_DETAILS_REQUIRED without `cheque` (MUT-1443); issuing from a Received paid by cheque takes the cheque recorded with it."
+          description: "An invoice-receipt or a receipt: how the money came in, as one line for the whole amount. MUT-1448: CHEQUE is 422 VALIDATION_FAILED reason CHEQUE_DETAILS_REQUIRED without `cheque` (MUT-1443); issuing from a Received paid by cheque takes the cheque recorded with it. MUT-1481: send `payments` instead for several lines (not both: 422 PAYMENT_OR_PAYMENTS)."
+        payments:
+          type: array
+          items:
+            $ref: "#/components/schemas/IssuePaymentLine"
+          minItems: 1
+          maxItems: 24
+          description: "MUT-1481 (ADR-534): an invoice-receipt or a receipt paid in several ways: 1–24 lines, each its own Received with its own method. Not with `payment` (422 PAYMENT_OR_PAYMENTS) nor with a `fromEntry` (the entry says how it was paid). The amounts add up to the document's gross (422 PAYMENT_LINES_TOTAL, `details.gross`); VAT stays on the document. More than one line is 422 PAYMENT_LINES_OFF while PAYMENT_LINES is off. Per line (`field` payments[i].…): CHEQUE needs its `cheque` (422 CHEQUE_DETAILS_REQUIRED), OTHER its `reference` (422 REFERENCE_REQUIRED), only CARD takes `cardLast4`/`cardIssuer` and only CASH `tendered` (422 FIELD_NOT_ALLOWED_FOR_METHOD), `tendered` is at least the amount (422 TENDERED_BELOW_AMOUNT). Since 1.408.0-mut1481."
         discount:
           type: string
           pattern: ^-?\d+(\.\d+)?$
@@ -17831,24 +17868,38 @@ components:
           type: boolean
           description: "V1-a: whether the prices typed include VAT; default from the business details"
         fromEntry:
-          type: object
-          properties:
-            kind:
-              type: string
-              enum:
-                - owed
-                - received
-            id:
-              type: string
-              format: uuid
-            shareOf:
-              type: string
-              format: uuid
-              description: "MUT-85 (ADR-372): a Received that paid several Owed entries: the Owed whose share this document is for (its amount is that share). Received only. Since 1.234.0-mut85."
-          required:
-            - kind
-            - id
-          description: "I1-a: the recorded Owed (tax invoice) or Received (invoice-receipt or receipt) this document is for. The document takes it over; no new Owed or Received is posted. Same customer, currency and amount (422 ENTRY_MISMATCH)."
+          anyOf:
+            - type: object
+              properties:
+                kind:
+                  type: string
+                  enum:
+                    - owed
+                    - received
+                id:
+                  type: string
+                  format: uuid
+                shareOf:
+                  type: string
+                  format: uuid
+                  description: "MUT-85 (ADR-372): a Received that paid several Owed entries: the Owed whose share this document is for (its amount is that share). Received only. Since 1.234.0-mut85."
+              required:
+                - kind
+                - id
+            - type: object
+              properties:
+                kind:
+                  type: string
+                  enum:
+                    - bundle
+                bundleId:
+                  type: string
+                  format: uuid
+              required:
+                - kind
+                - bundleId
+              description: "MUT-1481 (C3): a receipt for a bundle of cheques (POST /v1/cheque-bundles): it takes over every Received of the bundle (no new Received; their allocations stay) and prints one payment line per cheque, from the cheque rows. Receipt only, with no `payment`, `payments` or `appliesToDocumentId`; the gross is the bundle's total (422 ENTRY_MISMATCH). 404 when the bundle is unknown or a cheque of it already has a document. Needs PAYMENT_LINES and CHEQUES (422 FEATURE_OFF). Since 1.408.0-mut1481."
+          description: "I1-a: the recorded Owed (tax invoice) or Received (invoice-receipt or receipt) this document is for. The document takes it over; no new Owed or Received is posted. Same customer, currency and amount (422 ENTRY_MISMATCH). MUT-1481: or a bundle of cheques (`kind: bundle`)."
         notes:
           type: string
           nullable: true
@@ -17962,6 +18013,83 @@ components:
         - currency
         - language
         - lines
+    IssuePaymentLine:
+      type: object
+      properties:
+        method:
+          $ref: "#/components/schemas/PaymentMethod"
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Positive, in the document's currency
+        receivedOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        reference:
+          type: string
+          nullable: true
+          maxLength: 100
+          description: Required for OTHER (e.g. "Bit")
+        cheque:
+          type: object
+          properties:
+            number:
+              type: string
+              minLength: 1
+              maxLength: 20
+              description: "The cheque number: 1 to 10 digits (spaces and dashes dropped); else 422 CHEQUE_NUMBER_INVALID."
+              example: "000123"
+            bankCode:
+              type: string
+              minLength: 1
+              maxLength: 5
+              description: The bank code as the cheque prints it, 1 to 3 digits (e.g. 12); else 422 BANK_CODE_INVALID.
+              example: "12"
+            branch:
+              type: string
+              minLength: 1
+              maxLength: 8
+              description: The branch, 1 to 5 digits; else 422 BRANCH_INVALID.
+              example: "600"
+            account:
+              type: string
+              minLength: 1
+              maxLength: 30
+              description: The whole account number, 1 to 15 digits; else 422 ACCOUNT_INVALID. Printed on the receipt and in the uniform file (1309); never logged.
+              example: "123456"
+            maturityOn:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+          required:
+            - number
+            - bankCode
+            - branch
+            - account
+            - maturityOn
+          additionalProperties: false
+          description: Required for CHEQUE; checked as on recording; 422 FEATURE_OFF while CHEQUES is off
+        cardLast4:
+          type: string
+          nullable: true
+          pattern: ^\d{4}$
+          description: "CARD only: the last 4 digits; never the full number"
+        cardIssuer:
+          type: string
+          nullable: true
+          maxLength: 20
+          description: 'CARD only: the card company, e.g. "Isracard"'
+        tendered:
+          type: string
+          nullable: true
+          pattern: ^-?\d+(\.\d+)?$
+          description: "CASH only: what was handed over; the change (tendered − amount) is printed and returned, never counted as money in"
+      required:
+        - method
+        - amount
+        - receivedOn
+      additionalProperties: false
     IssuedDocument:
       allOf:
         - $ref: "#/components/schemas/IssuedDocumentBase"
@@ -17997,6 +18125,11 @@ components:
               description: "MUT-1605: unpaid or partly paid and past its due date (the profile’s today). Since 1.340.0-mut1605."
             delivery:
               $ref: "#/components/schemas/IssuedDelivery"
+            warnings:
+              type: array
+              items:
+                $ref: "#/components/schemas/IssueWarning"
+              description: "MUT-1481 (L5): on the issue response only: what the issue warns about (it went through). Absent on reads. Since 1.408.0-mut1481."
           required:
             - settled
             - settlement
@@ -18005,6 +18138,84 @@ components:
             - overdue
             - delivery
       description: An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue).
+    IssuedPaymentLine:
+      type: object
+      properties:
+        index:
+          type: integer
+        method:
+          $ref: "#/components/schemas/PaymentMethod"
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        receivedOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        reference:
+          type: string
+          nullable: true
+        cheque:
+          type: object
+          nullable: true
+          properties:
+            number:
+              type: string
+            bankCode:
+              type: string
+            branch:
+              type: string
+            account:
+              type: string
+            maturityOn:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+          required:
+            - number
+            - bankCode
+            - branch
+            - account
+            - maturityOn
+        cardLast4:
+          type: string
+          nullable: true
+        cardIssuer:
+          type: string
+          nullable: true
+        tendered:
+          type: string
+          nullable: true
+          pattern: ^-?\d+(\.\d+)?$
+          description: "CASH: what was handed over; null otherwise"
+        change:
+          type: string
+          nullable: true
+          pattern: ^-?\d+(\.\d+)?$
+          description: "CASH with `tendered`: the change given (tendered − amount), never money in; null otherwise"
+        paymentId:
+          type: string
+          nullable: true
+          format: uuid
+          description: The Received this line is
+        chequeId:
+          type: string
+          nullable: true
+          format: uuid
+      required:
+        - index
+        - method
+        - amount
+        - receivedOn
+        - reference
+        - cheque
+        - cardLast4
+        - cardIssuer
+        - tendered
+        - change
+        - paymentId
+        - chequeId
     PaymentRequestFacts:
       type: object
       nullable: true
@@ -18266,6 +18477,13 @@ components:
             - method
             - reference
             - receivedOn
+          deprecated: true
+          description: "Deprecated since 1.408.0-mut1481: the first of `paymentLines`, kept for older readers."
+        paymentLines:
+          type: array
+          items:
+            $ref: "#/components/schemas/IssuedPaymentLine"
+          description: "MUT-1481 (ADR-534): how an invoice-receipt or receipt was paid, one line per Received, adding up to the gross; empty on other types. Documents issued before read back one line. Since 1.408.0-mut1481."
         allocationNumber:
           type: string
           nullable: true
@@ -18342,6 +18560,7 @@ components:
         - notes
         - originalId
         - paymentDetails
+        - paymentLines
         - allocationNumber
         - allocationSource
         - receivableId
@@ -26288,6 +26507,7 @@ components:
             - BANK
             - CARD
             - CHEQUE
+            - OTHER
             - null
           description: "MUT-1468: how it was paid. Absent or null records no answer. Since 1.331.0-mut1468."
         paymentAccountId:
