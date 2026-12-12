@@ -42,6 +42,8 @@ export interface HostedExpenseFieldsProps {
   idPrefix?: string;
   /** MUT-260: lines under the fields a receipt's suggestion filled. */
   hints?: Partial<Record<HostedExpenseHintField, ReactNode>>;
+  /** MUT-1792: the date the reader found none for, said under it (no "filled" mark). */
+  unreadHints?: Partial<Record<ExpenseFormHintField, ReactNode>>;
   /** MUT-302 (AC3), MUT-960: the VAT row shows on a business profile (`profile.business`, ADR-512). */
   firm?: boolean;
   /** MUT-557: the receipt reads as an invoice that needs an allocation number and none was read. */
@@ -94,7 +96,7 @@ const AMOUNT_SETTLE_MS = 300;
 /** MUT-303: the values a vendor's defaults put in the form, so they can be said and later replaced. */
 export type VendorFilled = { currency?: string; vatTreatment?: string; categoryId?: string };
 
-export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddClient = false, readOnly = false, idPrefix = 'hosted-expense', hints, firm = false, allocationNumberNeeded = false, prefillDefaults = false, readFields, vendorFilled: keptFilled, onVendorFill, paidHow, vendorSuggestions = false }: HostedExpenseFieldsProps) {
+export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddClient = false, readOnly = false, idPrefix = 'hosted-expense', hints, unreadHints, firm = false, allocationNumberNeeded = false, prefillDefaults = false, readFields, vendorFilled: keptFilled, onVendorFill, paidHow, vendorSuggestions = false }: HostedExpenseFieldsProps) {
   const { t } = useLanguage();
   const { form, categories, labels, clientFlash, picks, unpaid, vendorOrigin } = expenseForm;
   const profile = useOptionalProfile();
@@ -218,6 +220,7 @@ export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddCl
         amountInputMode="decimalText"
         labels={labels}
         hints={fieldHints}
+        unreadHints={unreadHints}
         categoryAddon={
           categoryOffer ? (
             <button

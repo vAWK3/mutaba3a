@@ -1826,6 +1826,7 @@
         "filedTitle": "קבלה שנרשמה",
         "fromReceipt": "מתוך הקבלה",
         "fromReceiptUnsure": "מתוך הקבלה — בדקו אותה",
+        "dateNotRead": "התאריך לא נקרא",
         "receiptSays": "הקבלה מציגה {currency} {amount}. בחרו את המטבע שלה.",
         "receiptSaysCurrency": "הקבלה מציגה {currency}. בחרו את המטבע שלה.",
         "pickCurrency": "בחרו את המטבע של הקבלה הזו",
