@@ -39,7 +39,8 @@ outstanding feeds payment allocation, aging, payables strips and the phone: one 
 - Q1 **decided, Basel 2026-12-12: A.** A credit applied to an already-paid expense lowers spend
   by the credit on the credit note's date; past months and reports already sent stay as they
   were. Built in MUT-1810.
-- Q2 wireframe pick A/B/C for the portal apply flow. Blocks only MUT-1809 (portal UI).
+- Q2 **decided, Basel 2026-12-12: A.** Apply inside the To review drawer (up to 3 suggested bills,
+  referenced-number match pre-selected, amount capped), plus "Credit left · Apply" on the bill. MUT-1809.
 - D2 VAT effect: pending the pilot accountant. Blocks only MUT-1811. Default approved by Basel:
   a credit reduces input VAT in the period it is applied.
 
@@ -108,7 +109,7 @@ tagged spec, which the final pass records; affected tests per ticket, full suite
 | 1 | MUT-1799 | mini-crm | CREDIT_NOTE kind: reader, guards, chip, OpenAPI, events | sonnet | M | — |
 | 2 | MUT-1808 | flutter | Phone shows CREDIT_NOTE in To review; no confirm for it | sonnet | S | 1 |
 | 3 | MUT-1800 | mini-crm | Server: supplier credits, apply/undo, bill outstanding, suggestions, VAT seam | opus | L | 1 |
-| 4 | MUT-1809 | mini-crm | Portal: apply from To review and bill; lines on bill/expense; credit left | sonnet | M | 3, Basel's pick |
+| 4 | MUT-1809 | mini-crm | Portal: apply from To review and bill; lines on bill/expense; credit left | sonnet | M | 3 (pick: A) |
 | 5 | MUT-1810 | mini-crm | Spend nets credits applied to paid expenses | opus | M | 3 (Q1 decided: A) |
 | 6 | MUT-1811 | mini-crm | VAT effect of supplier credits (D2) | opus | S | accountant |
 | 7 | MUT-1812 | flutter | Phone: apply a credit note (follow-up) | — | — | 3, 4 (not planned now) |
