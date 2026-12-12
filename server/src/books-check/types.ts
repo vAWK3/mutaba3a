@@ -161,6 +161,7 @@ export interface SnapWrittenOff {
   writtenOffOn: IsoDate;
   /** The number of the tax invoice issued for the item. */
   taxInvoiceNumber: number;
+  customerName: string | null;
 }
 
 export interface SnapConversion {

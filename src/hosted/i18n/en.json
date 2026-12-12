@@ -90,21 +90,24 @@
     },
     "writeOff": {
       "action": "Won't be paid",
-      "rest": "Unpaid",
+      "rest": "To write off",
+      "paidOf": "Paid {paid} of {total}",
       "date": "Date",
       "reason": "Reason (optional)",
-      "taxInvoice": "Tax invoice issued",
-      "taxInvoiceNo": "Tax invoice {number}",
-      "done": "Won't be paid: {amount}",
+      "taxInvoiceIssued": "Tax invoice {number} issued",
+      "confirm": "Write off {amount}",
+      "done": "Written off · {amount}",
       "undo": "Undo",
       "failed": "That didn't save. Check your connection and try again.",
       "row": "Written off",
       "count": {
-        "one": "{count} item",
+        "one": "{count} items",
         "other": "{count} items"
       },
       "undoItem": "Undo write-off",
       "items": "Items",
+      "writtenOn": "Written off {date}",
+      "customer": "Customer",
       "chip": "Written off"
     },
     "documentFirst": {
@@ -1649,6 +1652,7 @@
       "possible": "Possible",
       "g": {
         "billproof": "Missing receipt",
+        "writtenoff": "Written off with a tax invoice",
         "billdue": "Bills past due",
         "paywith": "How was it paid?",
         "cheque": "Cheques without a photo",
@@ -1663,6 +1667,7 @@
         "R10": "No answer",
         "R11": "Due {date}",
         "R12": "Paid {date}, no receipt",
+        "R14": "Tax invoice {number}",
         "R1": "Same file",
         "R8r": "Same file",
         "R8e": "Same amount, close dates",
@@ -1684,6 +1689,7 @@
         "R10": "Answer",
         "R11": "Pay",
         "R12": "Add receipt",
+        "R14": "Written off",
         "R1": "Delete copy",
         "R2": "Record as one expense",
         "R3": "Approve",
@@ -5693,6 +5699,7 @@
         "other": "{count} overdue bills",
         "zero": "{count} overdue bills"
       },
+      "writtenOffInvoiced": "{count} written off with a tax invoice",
       "contact": {
         "title": "Contact",
         "email": "Email",

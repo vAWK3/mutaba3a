@@ -526,3 +526,56 @@ describe('RedateDrawer — corrections, review fixes (MUT-453 qa-reconcile)', ()
     expect(onClose).not.toHaveBeenCalled();
   });
 });
+
+/** MUT-1662 (wireframe option B): the owed item's drawer carries Record payment (solid) and Won't be paid (secondary). */
+describe('RedateDrawer — the owed item drawer footer (MUT-1662)', () => {
+  function renderItem(over: { onWriteOff?: (id: string) => void } = {}) {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    const onRecordPayment = vi.fn();
+    const onWriteOff = over.onWriteOff ?? vi.fn();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <HostedLanguageProvider>
+          <ToastProvider>
+            <RedateDrawer kind="owed" profile={PERSONAL} id={R} userId={ME} onClose={vi.fn()} onOpenPayment={vi.fn()} onSeePayments={vi.fn()} onRecordPayment={onRecordPayment} onWriteOff={onWriteOff} />
+          </ToastProvider>
+        </HostedLanguageProvider>
+      </QueryClientProvider>,
+    );
+    return { onRecordPayment, onWriteOff, user: userEvent.setup() };
+  }
+
+  it('shows the summary and the two actions, each opening its own drawer', async () => {
+    stub({ getOwed: () => json(owed({ paid: '200.00', outstanding: '300.00', status: 'OVERDUE' })) });
+    const { user, onRecordPayment, onWriteOff } = renderItem();
+    const summary = await screen.findByTestId('owed-item-summary');
+    expect(summary.textContent).toContain('Customer');
+    expect(summary.textContent).toContain('300.00');
+    expect(summary.textContent).toContain('Overdue');
+    expect(summary.textContent).toMatch(/Paid .*200\.00.* of .*500\.00/);
+    await user.click(screen.getByRole('button', { name: "Won't be paid" }));
+    expect(onWriteOff).toHaveBeenCalledWith(R);
+    await user.click(screen.getByRole('button', { name: 'Record payment' }));
+    expect(onRecordPayment).toHaveBeenCalledWith(R);
+  });
+
+  it('has no Won\'t be paid while write-off is off, and Save replaces the actions once the date changes', async () => {
+    stub();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <HostedLanguageProvider>
+          <ToastProvider>
+            <RedateDrawer kind="owed" profile={PERSONAL} id={R} userId={ME} onClose={vi.fn()} onOpenPayment={vi.fn()} onSeePayments={vi.fn()} onRecordPayment={vi.fn()} />
+          </ToastProvider>
+        </HostedLanguageProvider>
+      </QueryClientProvider>,
+    );
+    await screen.findByTestId('owed-item-summary');
+    expect(screen.queryByRole('button', { name: "Won't be paid" })).toBeNull();
+    await setDate(user, '2026-09-30');
+    expect(screen.queryByRole('button', { name: 'Record payment' })).toBeNull();
+    expect(save()).toBeInTheDocument();
+  });
+});

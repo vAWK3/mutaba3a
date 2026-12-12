@@ -126,7 +126,7 @@ interface ReopenedWriteOff {
   reason: string | null;
 }
 
-async function reopenForPayment(store: LedgerStore, c: Context<AppEnv>, receivable: ReceivableRecord, amountMinor: bigint | null): Promise<ReopenedWriteOff | null> {
+async function reopenForPayment(store: LedgerStore, c: Context<AppEnv>, receivable: ReceivableRecord, amountMinor: bigint | null, path: 'single' | 'lump_sum' | 'apply' = 'single'): Promise<ReopenedWriteOff | null> {
   const held = receivable.writtenOffMinor ?? 0n;
   if (held <= 0n || receivable.deletedAt) return null;
   const open = outstandingMinor(receivable);
@@ -138,6 +138,8 @@ async function reopenForPayment(store: LedgerStore, c: Context<AppEnv>, receivab
     auditFor: (r) => [{ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'receivable.write_off_undone', entityType: 'receivable', entityId: receivable.id, metadata: { source: 'payment', amount: formatMoney({ minor: r.reopenedMinor, currency: receivable.currency as Currency }) }, requestId: c.get('requestId') }],
   });
   if (result.kind !== 'done') return null;
+  // docs/analytics/events.json `serverEvents.receivable_write_off_reopened` (contract 2.134.0): the way the payment arrived, nothing else.
+  c.get('serverEvents').info({ event: 'receivable_write_off_reopened', path }, 'receivable_write_off_reopened');
   return { receivable: result.receivable, date: receivable.writtenOffOn ?? todayFor(organization, now), reason: receivable.writeOffReason ?? null };
 }
 
@@ -146,12 +148,12 @@ async function reopenForPayment(store: LedgerStore, c: Context<AppEnv>, receivab
  * needs, before the allocations are checked (a written-off entry reads as nothing outstanding). Returns the entries as
  * they read now, in the request's order, and what was reopened, for `restoreWriteOffs` when the write fails.
  */
-async function reopenForPayments(store: LedgerStore, c: Context<AppEnv>, owed: readonly ReceivableRecord[], amountsMinor: ReadonlyArray<bigint>): Promise<{ owed: ReceivableRecord[]; reopened: ReopenedWriteOff[] }> {
+async function reopenForPayments(store: LedgerStore, c: Context<AppEnv>, owed: readonly ReceivableRecord[], amountsMinor: ReadonlyArray<bigint>, path: 'lump_sum' | 'apply'): Promise<{ owed: ReceivableRecord[]; reopened: ReopenedWriteOff[] }> {
   const reopened: ReopenedWriteOff[] = [];
   const now: ReceivableRecord[] = [];
   try {
     for (const [i, r] of owed.entries()) {
-      const reopen = await reopenForPayment(store, c, r, amountsMinor[i] ?? null);
+      const reopen = await reopenForPayment(store, c, r, amountsMinor[i] ?? null, path);
       if (reopen) reopened.push(reopen);
       now.push(reopen?.receivable ?? r);
     }
@@ -304,7 +306,7 @@ export async function applyReceived(
   const requested = allocations.reduce((sum, a) => sum + a.amountMinor, 0n);
   if (unallocated <= 0n) throw allocationFailure({ reason: 'ALLOCATION_EXCEEDS_PAYMENT', excessMinor: requested }, currency);
   // MUT-1662: an entry that is written off takes back what its allocation pays, before the allocations are checked.
-  const { owed, reopened } = await reopenForPayments(store, c, found, allocations.map((a) => a.amountMinor));
+  const { owed, reopened } = await reopenForPayments(store, c, found, allocations.map((a) => a.amountMinor), 'apply');
   try {
   const checked = validateAllocations({ customerId: payment.customerId, currency, amountMinor: unallocated, allocations, receivables: owed });
   if (!checked.ok) throw allocationFailure(checked.error, currency);
@@ -394,7 +396,7 @@ export async function settleOwedBatch(
   const allocations = body.allocations.map((a, i) => ({ receivableId: a.receivableId, amountMinor: parseAmount(a.amount, currency, `allocations[${i}].amount`) }));
   const amountMinor = allocations.reduce((sum, a) => sum + a.amountMinor, 0n);
   // MUT-1662: an entry that is written off takes back what its allocation pays, before the allocations are checked.
-  const { owed, reopened } = await reopenForPayments(store, c, found, allocations.map((a) => a.amountMinor));
+  const { owed, reopened } = await reopenForPayments(store, c, found, allocations.map((a) => a.amountMinor), 'lump_sum');
   try {
   const checked = validateAllocations({ customerId: body.customerId, currency, amountMinor, allocations, receivables: owed });
   if (!checked.ok) throw allocationFailure(checked.error, currency);

@@ -12,6 +12,7 @@ import type {
   BooksCheckUndoStep,
   BooksCheckRunRecord,
   ConversionRecord,
+  CustomerRecord,
   ExpenseReceiptRecord,
   ExpenseRecord,
   IssuedDocumentRecord,
@@ -34,6 +35,7 @@ export interface MemoryBooksCheckSources {
   /** MUT-1662 (R14): the owed items and the issued documents that can stand for them. */
   receivables: () => Iterable<ReceivableRecord>;
   issuedDocuments: () => Iterable<IssuedDocumentRecord>;
+  customers: () => Iterable<CustomerRecord>;
 }
 
 const byRuleThenKey = (a: BooksCheckFindingRecord, b: BooksCheckFindingRecord) => a.rule.localeCompare(b.rule) || a.subjectKey.localeCompare(b.subjectKey);
@@ -78,7 +80,7 @@ export class MemoryBooksCheck implements BooksCheckRepository {
           .sort((a, b) => (a.id < b.id ? -1 : 1))
           .flatMap((r) => {
             const doc = documents.find((d) => d.receivableId === r.id);
-            return doc ? [{ id: r.id, version: r.version, currency: r.currency, writtenOffMinor: r.writtenOffMinor ?? 0n, writtenOffOn: r.writtenOffOn as IsoDate, taxInvoiceNumber: doc.number }] : [];
+            return doc ? [{ id: r.id, version: r.version, currency: r.currency, writtenOffMinor: r.writtenOffMinor ?? 0n, writtenOffOn: r.writtenOffOn as IsoDate, taxInvoiceNumber: doc.number, customerName: [...this.sources.customers()].find((c) => c.id === r.customerId)?.name ?? null }] : [];
           });
     return { receipts, expenses, conversions, vendors, bills, writtenOff };
   };

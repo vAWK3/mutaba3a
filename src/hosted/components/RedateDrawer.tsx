@@ -5,7 +5,9 @@ import { BrandLoader } from '../../components/brand/BrandLoader';
 import { useLanguage } from '../../lib/i18n/core';
 import { isolate, isolateAmount } from '../../lib/utils';
 import { ApiError, type HostedProfile, type Payment, type Receivable } from '../api/client';
-import { canCreditOwed, canOpenOwed, canOpenPayment, canRedateOwed, canRedatePayment, canReversePayment, hasCredits } from '../data/incomeAffordances';
+import { canCreditOwed, canOpenOwed, canOpenPayment, canRedateOwed, canRedatePayment, canReversePayment, hasCredits, isSettleable } from '../data/incomeAffordances';
+import { StatusBadge } from '../pages/views/shared';
+import { isZeroDecimal } from '../format/DecimalAmount';
 import { usePayment, usePaymentsForEntry, useReceivable, useReceivableCredits, useRedateOwed, useRedatePayment } from '../data/incomeQueries';
 import { useCustomerDirectory, useProjectDirectory } from '../data/queries';
 import { formatDecimal } from '../format/DecimalAmount';
@@ -53,13 +55,17 @@ export interface RedateDrawerProps {
   onSeePayments: (customerId: string) => void;
   /** MUT-1777: the office reading its own work in a client's book: the writer line says "Added" whoever made the row. */
   officeView?: boolean;
+  /** MUT-1662 (wireframe option B): the owed item's footer, Record payment (solid) and Won't be paid (secondary); absent where the profile can't settle. */
+  onRecordPayment?: (receivableId: string) => void;
+  /** Absent where the profile can't write off or WRITE_OFF is off. */
+  onWriteOff?: (receivableId: string) => void;
 }
 
 const FORM_ID = 'hosted-redate-form';
 /** Statuses with money applied: only then does the drawer look up the entry's payment lines (R4). */
 const PAID_STATUSES: ReadonlySet<string> = new Set(['PAID', 'PARTIALLY_PAID']);
 
-export function RedateDrawer({ kind, profile, id, userId, onClose, onOpenPayment, onSeePayments, officeView = false }: RedateDrawerProps) {
+export function RedateDrawer({ kind, profile, id, userId, onClose, onOpenPayment, onSeePayments, officeView = false, onRecordPayment, onWriteOff }: RedateDrawerProps) {
   const { t } = useLanguage();
   // Both are called every render (rules of hooks); `enabled` runs only the one this kind needs.
   const owed = useReceivable(profile.id, id, kind === 'owed');
@@ -111,6 +117,8 @@ export function RedateDrawer({ kind, profile, id, userId, onClose, onOpenPayment
       onSeePayments={onSeePayments}
       officeView={officeView}
       meUserId={userId}
+      onRecordPayment={onRecordPayment}
+      onWriteOff={onWriteOff}
     />
   );
 }
@@ -130,7 +138,7 @@ function dateOf(kind: RedateKind, record: Receivable | Payment): string {
   return kind === 'owed' ? (record as Receivable).postingDate : (record as Payment).receivedOn;
 }
 
-function RedateForm({ kind, profile, record, title, dateEditable, corrections, onReread, onClose, onOpenPayment, onSeePayments, officeView = false, meUserId }: RedateFormProps) {
+function RedateForm({ kind, profile, record, title, dateEditable, corrections, onReread, onClose, onOpenPayment, onSeePayments, officeView = false, meUserId, onRecordPayment, onWriteOff }: RedateFormProps) {
   const { t, language } = useLanguage();
   const showToast = useToast();
   const queryClient = useQueryClient();
@@ -210,13 +218,27 @@ function RedateForm({ kind, profile, record, title, dateEditable, corrections, o
     return <CorrectionPane mode={correcting} profile={profile} record={record} onBack={() => setCorrecting(null)} onDone={onClose} onReread={onReread} />;
   }
 
+  // MUT-1662 (wireframe option B): an open owed item opens with its summary and the two actions; a changed date swaps them for Cancel / Save.
+  const openItem = receivable !== null && onRecordPayment !== undefined && isSettleable(receivable);
+  const showActions = openItem && date === loadedDate;
   return (
     <Drawer
       title={title}
       onClose={onClose}
       closeLabel={t('common.close')}
       footer={
-        dateEditable ? (
+        showActions && receivable ? (
+          <div className="drawer-footer-right">
+            {onWriteOff && (
+              <Button type="button" variant="secondary" onClick={() => onWriteOff(receivable.id)} data-testid="write-off-open">
+                {t('hosted.writeOff.action')}
+              </Button>
+            )}
+            <Button type="button" onClick={() => onRecordPayment?.(receivable.id)} data-testid="record-payment-open">
+              {t('hosted.settle.record')}
+            </Button>
+          </div>
+        ) : dateEditable ? (
           <div className="drawer-footer-right">
             <Button type="button" variant="secondary" onClick={onClose}>
               {t('common.cancel')}
@@ -235,7 +257,26 @@ function RedateForm({ kind, profile, record, title, dateEditable, corrections, o
       }
     >
       <form id={FORM_ID} onSubmit={onSubmit} noValidate>
-        <p className="hp-settle-context">{context.join(' · ')}</p>
+        {openItem && receivable ? (
+          <div className="hp-owed-item" data-testid="owed-item-summary">
+            <div>
+              <p className="hp-write-off-label">{t('hosted.writeOff.customer')}</p>
+              <p className="hp-settle-context">{client ? isolate(client) : '—'}</p>
+            </div>
+            <div>
+              <p className="hp-write-off-amount">{money(receivable.outstanding)}</p>
+              <p className="hp-owed-item-meta">
+                {receivable.status === 'OVERDUE' && <StatusBadge family="item" status={receivable.status} />}
+                <span>
+                  {t('hosted.receivables.columns.due')} {formatDay(receivable.dueDate, language)}
+                </span>
+              </p>
+            </div>
+            {!isZeroDecimal(receivable.paid) && <p className="hp-settle-note">{t('hosted.writeOff.paidOf', { paid: money(receivable.paid), total: money(receivable.gross) })}</p>}
+          </div>
+        ) : (
+          <p className="hp-settle-context">{context.join(' · ')}</p>
+        )}
         {/* MUT-1777: «Added by ‹office›» for a row the accountant's office wrote or amended */}
         <OfficeWriterLine createdBy={record.createdBy} createdByUserId={receivable ? receivable.capturedByUserId : (pay!.capturedBy?.userId ?? null)} meUserId={meUserId} officeView={officeView} at={pay?.createdAt} />
         {pay?.status === 'REVERSED' && (

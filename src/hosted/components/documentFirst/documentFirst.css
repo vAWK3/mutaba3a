@@ -12,6 +12,14 @@
   display: inline-flex; align-items: center; justify-content: center; flex: none; inline-size: 40px; block-size: 40px;
   border: 1.5px dashed var(--border-strong); border-radius: var(--radius-sm); color: var(--muted);
 }
+.hp-bucket-thumb-round { border-radius: 50%; }
+.hp-bucket-initial {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; inline-size: 36px; block-size: 36px;
+  border-radius: 50%; background: var(--surface-2); color: var(--muted); font-weight: 600;
+}
+.hp-bucket-item-main { display: flex; align-items: center; gap: var(--space-3); min-inline-size: 0; }
+.hp-bucket-stack { display: flex; flex-direction: column; gap: var(--space-0-5); }
+.hp-bucket-undo { display: inline-flex; align-items: center; gap: var(--space-1); }
 .hp-bucket-main { display: flex; flex-direction: column; flex: 1; min-inline-size: 0; }
 .hp-bucket-name { font-weight: 600; overflow-wrap: anywhere; }
 .hp-bucket-meta { color: var(--muted); font-size: var(--text-label); }
@@ -44,3 +52,9 @@
 /* MUT-1664: the thumbnail a document-first list row shows, beside its title. */
 .hp-expense-thumb { display: inline-flex; align-items: center; justify-content: center; inline-size: 28px; block-size: 36px; flex: none; margin-inline-end: var(--space-2); vertical-align: middle; border-radius: var(--radius-xs); overflow: hidden; background: var(--surface-2); color: var(--muted); }
 .hp-expense-thumb img { inline-size: 100%; block-size: 100%; object-fit: cover; }
+
+/* MUT-1662 (Won't be paid): the write-off screen's amount block, its tax-invoice badge, and Reports' two cards. */
+.hp-write-off-amount { font-size: var(--text-title); font-weight: 600; margin: 0; }
+.hp-write-off-label { margin: var(--space-2) 0 0; font-size: var(--text-label); color: var(--muted); font-weight: 600; }
+.hp-owed-item { display: flex; flex-direction: column; gap: var(--space-3); margin-block-end: var(--space-4); }
+.hp-owed-item-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); color: var(--muted); font-size: var(--text-label); }

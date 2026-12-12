@@ -154,6 +154,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('cheques', deps.cheques ?? false);
     c.set('supplierCredits', deps.supplierCredits ?? false);
     c.set('writeOff', deps.writeOff ?? true);
+    c.set('serverEvents', logger);
     c.set('paymentLines', deps.paymentLines ?? false);
     c.set('documentLook', deps.documentLook ?? false);
     c.set('accountantThreads', deps.accountantThreads ?? false);

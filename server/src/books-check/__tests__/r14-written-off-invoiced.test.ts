@@ -7,12 +7,12 @@ import type { SnapWrittenOff } from '../types.js';
 
 /** MUT-1662 (ADR-537): R14, an owed item written off while a tax invoice stands for it. */
 
-const W = (over: Partial<SnapWrittenOff> = {}): SnapWrittenOff => ({ id: 'w-1', version: 3, currency: 'ILS', amountMinor: 250_000n, writtenOffOn: '2026-12-01', taxInvoiceNumber: 1038, ...over });
+const W = (over: Partial<SnapWrittenOff> = {}): SnapWrittenOff => ({ id: 'w-1', version: 3, currency: 'ILS', amountMinor: 250_000n, writtenOffOn: '2026-12-01', taxInvoiceNumber: 1038, customerName: 'Nadi Design', ...over });
 
 describe('R14 written off with a tax invoice', () => {
   it('finds one SUGGESTED finding per item, dated the day of the write-off, that opens the item', () => {
     expect(r14Findings([W()])).toEqual([
-      expect.objectContaining({ rule: 'R14', confidence: 'SUGGESTED', subjectKey: 'R14:w:w-1', subjectOn: '2026-12-01', action: 'OPEN_WRITTEN_OFF', actionArgs: { receivableId: 'w-1', amountMinor: '250000', currency: 'ILS', writtenOffOn: '2026-12-01', taxInvoiceNumber: 1038 } }),
+      expect.objectContaining({ rule: 'R14', confidence: 'SUGGESTED', subjectKey: 'R14:w:w-1', subjectOn: '2026-12-01', action: 'OPEN_WRITTEN_OFF', actionArgs: { receivableId: 'w-1', amountMinor: '250000', currency: 'ILS', writtenOffOn: '2026-12-01', taxInvoiceNumber: 1038, customerName: 'Nadi Design' } }),
     ]);
   });
 
@@ -32,7 +32,7 @@ describe('R14 written off with a tax invoice', () => {
 
   it('the snapshot carries the rows as the engine reads them', () => {
     const org = { id: 'o', profileType: 'BUSINESS', personalOwnerUserId: null } as never;
-    const snap = snapshotFromRows(org, { receipts: [], expenses: [], conversions: [], vendors: [], bills: [], writtenOff: [{ id: 'w-1', version: 3, currency: 'ILS', writtenOffMinor: 250_000n, writtenOffOn: '2026-12-01', taxInvoiceNumber: 1038 }] }, '2026-12-03', []);
+    const snap = snapshotFromRows(org, { receipts: [], expenses: [], conversions: [], vendors: [], bills: [], writtenOff: [{ id: 'w-1', version: 3, currency: 'ILS', writtenOffMinor: 250_000n, writtenOffOn: '2026-12-01', taxInvoiceNumber: 1038, customerName: 'Nadi Design' }] }, '2026-12-03', []);
     expect(snap.writtenOff).toEqual([W()]);
   });
 });

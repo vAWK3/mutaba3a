@@ -49,6 +49,7 @@ function DeskListRow({ row, item, now, onContact, payslips, hint }: { row: DeskR
   const tp = useTp();
   const counts = useCountsLine(row.client);
   const overdueBills = row.state === 'ended' ? 0 : (row.client?.overdueBills ?? 0);
+  const writtenOffInvoiced = row.state === 'ended' ? 0 : (row.client?.writtenOffInvoiced ?? 0);
   const cantClaim = row.client?.receiptsCantClaim ?? 0;
   const openable = row.client && row.state !== 'ended' && !needsPlan(row.client);
   return (
@@ -75,6 +76,7 @@ function DeskListRow({ row, item, now, onContact, payslips, hint }: { row: DeskR
           </div>
         )}
         {overdueBills > 0 && <div className="hp-desk-cant hp-desk-list-sub">{tp('hosted.desk.overdueBills', overdueBills)}</div>}
+        {writtenOffInvoiced > 0 && <div className="hp-desk-cant hp-desk-list-sub">{t('hosted.desk.writtenOffInvoiced', { count: writtenOffInvoiced })}</div>}
         {slips && payslips && (
           <div className="hp-muted hp-desk-list-sub">{t('hosted.desk.payslipsLine', { month: monthName(payslips.month, language), n: String(slips.done), total: String(slips.of) })}</div>
         )}

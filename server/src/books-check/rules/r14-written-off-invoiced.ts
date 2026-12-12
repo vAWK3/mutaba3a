@@ -15,6 +15,6 @@ export function r14Findings(items: readonly SnapWrittenOff[]): DraftFinding[] {
     subjectOn: w.writtenOffOn,
     refs: { receiptIds: [], expenseIds: [], candidates: [] },
     action: 'OPEN_WRITTEN_OFF',
-    actionArgs: { receivableId: w.id, amountMinor: w.amountMinor.toString(), currency: w.currency, writtenOffOn: w.writtenOffOn, taxInvoiceNumber: w.taxInvoiceNumber },
+    actionArgs: { receivableId: w.id, amountMinor: w.amountMinor.toString(), currency: w.currency, writtenOffOn: w.writtenOffOn, taxInvoiceNumber: w.taxInvoiceNumber, customerName: w.customerName },
   }));
 }

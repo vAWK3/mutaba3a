@@ -6,11 +6,11 @@ import { currencyExponent } from '../../lib/utils';
  * the server finds and fixes, this file only groups what it sent and says which button a row has. Views never match.
  */
 
-export const KINDS = ['copy', 'profiles', 'match', 'unfiled', 'noreceipt', 'billproof', 'billdue', 'paywith', 'cheque', 'detail'] as const;
+export const KINDS = ['copy', 'profiles', 'match', 'unfiled', 'noreceipt', 'billproof', 'billdue', 'paywith', 'cheque', 'writtenoff', 'detail'] as const;
 export type Kind = (typeof KINDS)[number];
 
 /** Severity order of the groups: doubles overstate costs and VAT, then matches, then the rest (ux §5 decision 3). */
-export const KIND_OF_RULE: Record<BooksCheckRule, Kind> = { R1: 'copy', R6: 'copy', R2: 'match', R5: 'match', R3: 'unfiled', R4: 'noreceipt', R7: 'detail', R8: 'profiles', R9: 'detail', R10: 'paywith', R11: 'billdue', R12: 'billproof', R13: 'cheque' };
+export const KIND_OF_RULE: Record<BooksCheckRule, Kind> = { R1: 'copy', R6: 'copy', R2: 'match', R5: 'match', R3: 'unfiled', R4: 'noreceipt', R7: 'detail', R8: 'profiles', R9: 'detail', R10: 'paywith', R11: 'billdue', R12: 'billproof', R13: 'cheque', R14: 'writtenoff' };
 
 /** Fix all takes only the sure copies, pairs and matches (the server's FIX_ALL_RULES, plan D3). */
 const FIX_ALL_RULES: ReadonlySet<BooksCheckRule> = new Set(['R1', 'R2', 'R5']);
@@ -41,7 +41,7 @@ export interface Side {
 
 /** The cause label (a label, not a sentence; ux §1) with its variables. */
 export interface Cause {
-  key: 'R1' | 'R8r' | 'R8e' | 'R2' | 'R5x' | 'R5s' | 'R6' | 'R7a' | 'R7c' | 'R7v' | 'R7vat' | 'R9' | 'R10' | 'R11' | 'R12' | 'R3' | 'R4' | 'same' | 'close';
+  key: 'R1' | 'R8r' | 'R8e' | 'R2' | 'R5x' | 'R5s' | 'R6' | 'R7a' | 'R7c' | 'R7v' | 'R7vat' | 'R9' | 'R10' | 'R11' | 'R12' | 'R14' | 'R3' | 'R4' | 'same' | 'close';
   vars?: Record<string, string>;
 }
 
@@ -54,6 +54,8 @@ export type RowAction =
   | { type: 'expense'; labelKey: string; expenseId: string }
   /** MUT-1409 (R9): opens the profile's Business details drawer. */
   | { type: 'businessDetails'; labelKey: string }
+  /** MUT-1662 (R14): opens the Written off list over Owed. */
+  | { type: 'writtenOff'; labelKey: string }
   /** MUT-1422 (R11, R12): opens the bill: Pay bill, or the bill with its payment and documents. */
   | { type: 'bill'; labelKey: string; billId: string; pane: 'pay' | null }
   /** Files a picked file onto the expense. */
@@ -221,6 +223,12 @@ export function rowOf(finding: BooksCheckFinding, subjects: BooksCheckSubjects =
     }
     case 'R13':
       return done(null, [], null, { type: 'none' });
+    case 'R14': {
+      // MUT-1662: an owed item written off while its tax invoice stands: the finding carries what the row draws.
+      const id = str(args.receivableId) ?? '';
+      const side: Side = { role: 'invoice', of: 'expense', id, vendor: str(args.customerName), amountMinor: str(args.amountMinor), currency: str(args.currency), date: str(args.writtenOffOn) };
+      return done(side, [side], { key: 'R14', vars: { number: String(args.taxInvoiceNumber ?? '') } }, { type: 'writtenOff', labelKey: 'act.R14' });
+    }
     default: {
       // R7: details of one expense
       const id = str(args.expenseId) ?? finding.expenseIds[0] ?? '';
@@ -278,7 +286,7 @@ export function summaryOf(findings: readonly BooksCheckFinding[]): Summary {
 
 /** The open findings per kind, from the counts a free or trial plan gets (R1+R6, R8, R2+R5, R3, R4, R7). */
 export function kindCountsOf(byRule: Record<BooksCheckRule, number>): Record<Kind, number> {
-  const counts: Record<Kind, number> = { copy: 0, profiles: 0, match: 0, unfiled: 0, noreceipt: 0, billproof: 0, billdue: 0, paywith: 0, cheque: 0, detail: 0 };
+  const counts: Record<Kind, number> = { copy: 0, profiles: 0, match: 0, unfiled: 0, noreceipt: 0, billproof: 0, billdue: 0, paywith: 0, cheque: 0, writtenoff: 0, detail: 0 };
   for (const rule of Object.keys(byRule) as BooksCheckRule[]) counts[KIND_OF_RULE[rule]] += byRule[rule];
   return counts;
 }

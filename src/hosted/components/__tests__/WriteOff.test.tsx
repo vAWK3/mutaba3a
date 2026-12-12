@@ -26,7 +26,7 @@ const PERSONAL = profile({
   timezone: 'Asia/Jerusalem',
 });
 
-const owed = (overrides: Partial<Receivable> = {}): Receivable => ({ ...receivable(R, C1, P1, '300.00', 'DUE', '2026-10-15'), origin: 'ADJUSTMENT', number: 'CHG-2026-0001', paid: '200.00', writtenOff: null, ...overrides }) as Receivable;
+const owed = (overrides: Partial<Receivable> = {}): Receivable => ({ ...receivable(R, C1, P1, '300.00', 'DUE', '2026-10-15'), origin: 'ADJUSTMENT', number: 'CHG-2026-0001', paid: '200.00', gross: '500.00', writtenOff: null, ...overrides }) as Receivable;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 function stub(routes: { bucket?: unknown; receivable?: Receivable } = {}) {
@@ -79,9 +79,12 @@ describe('WriteOffDrawer (MUT-1662)', () => {
     render(shell(<WriteOffDrawer profile={PERSONAL} receivableId={R} onClose={onClose} />));
     const rest = await screen.findByTestId('write-off-rest');
     expect(rest.textContent).toContain('300.00');
+    expect(screen.getByText('To write off')).toBeTruthy();
+    expect(screen.getByText(/Paid .*200\.00.* of .*500\.00/)).toBeTruthy();
     await user.type(screen.getByLabelText('Reason (optional)'), 'Client closed');
-    await user.click(screen.getByRole('button', { name: "Won't be paid" }));
+    await user.click(screen.getByRole('button', { name: /^Write off .*300\.00/ }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(await screen.findByText(/Written off · .*300\.00/)).toBeTruthy();
     const post = api.calls.find((c) => c.method === 'POST')!;
     expect(post.body).toEqual({ date: '2026-10-14', reason: 'Client closed' });
     expect(trackPortal).toHaveBeenCalledExactlyOnceWith('receivable_written_off', { has_tax_invoice: false, partial: true });
@@ -90,10 +93,17 @@ describe('WriteOffDrawer (MUT-1662)', () => {
     await waitFor(() => expect(trackPortal).toHaveBeenCalledWith('receivable_write_off_undone', { source: 'undo' }));
   });
 
-  it('names an issued tax invoice, and only then', async () => {
-    stub({ receivable: owed({ origin: 'ISSUED_DOCUMENT' }) });
+  it('shows no tax invoice badge without one', async () => {
+    stub();
     render(shell(<WriteOffDrawer profile={PERSONAL} receivableId={R} onClose={() => {}} />));
-    expect((await screen.findByTestId('write-off-invoiced')).textContent).toBe('Tax invoice issued');
+    await screen.findByTestId('write-off-rest');
+    expect(screen.queryByTestId('write-off-invoiced')).toBeNull();
+  });
+
+  it('names an issued tax invoice, and only then', async () => {
+    stub({ receivable: owed({ origin: 'ISSUED_DOCUMENT', taxInvoiceNumber: 1038 }) });
+    render(shell(<WriteOffDrawer profile={PERSONAL} receivableId={R} onClose={() => {}} />));
+    expect((await screen.findByTestId('write-off-invoiced')).textContent).toBe('Tax invoice 1038 issued');
   });
 });
 
@@ -117,8 +127,10 @@ describe('WrittenOff row and drawer (MUT-1662)', () => {
     render(shell(<WrittenOff profile={PERSONAL} writable open onOpen={() => {}} onClose={() => {}} />));
     const drawer = await screen.findByTestId('bucket-drawer');
     const item = await within(drawer).findByTestId(`bucket-written-off-${R}`);
-    expect(item.textContent).toContain('Tax invoice 1234');
+    expect(item.textContent).toContain('Written off Oct 11, 2026');
+    expect(item.textContent).toContain('Tax invoice 1234 issued');
     expect(item.textContent).toContain('Client closed');
+    expect(within(drawer).getByText('Items')).toBeTruthy();
     await user.click(within(item).getByTestId('written-off-undo'));
     await waitFor(() => expect(api.calls.some((c) => c.url.pathname === `/v1/receivables/${R}/undo-write-off`)).toBe(true));
   });

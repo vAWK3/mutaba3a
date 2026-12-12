@@ -9706,6 +9706,8 @@ export interface BooksCheckWrittenOffRow {
   writtenOffMinor: bigint;
   writtenOffOn: IsoDate;
   taxInvoiceNumber: number;
+  /** The customer's name, for the row to draw; null when it has none. */
+  customerName: string | null;
 }
 
 /** MUT-1422: one bill for the books check, with the last day a posted payment paid it. */

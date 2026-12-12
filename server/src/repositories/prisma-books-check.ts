@@ -77,7 +77,7 @@ export function prismaBooksCheck(db: () => PrismaClient): BooksCheckRepository {
         bounds.withWrittenOff
           ? prisma.receivable.findMany({
               where: { organizationId, deletedAt: null, writtenOffMinor: { gt: 0n }, writtenOffOn: { gte: bounds.expensesFrom } },
-              select: { id: true, version: true, currency: true, writtenOffMinor: true, writtenOffOn: true },
+              select: { id: true, version: true, currency: true, writtenOffMinor: true, writtenOffOn: true, customerId: true },
               orderBy: { id: 'asc' },
             })
           : [],
@@ -89,6 +89,8 @@ export function prismaBooksCheck(db: () => PrismaClient): BooksCheckRepository {
             orderBy: [{ issuedAt: 'asc' }, { id: 'asc' }],
           })
         : [];
+      const customers = invoices.length ? await prisma.customer.findMany({ where: { organizationId, id: { in: writtenOff.map((w) => w.customerId) } }, select: { id: true, name: true } }) : [];
+      const nameOf = new Map(customers.map((c) => [c.id, c.name]));
       const invoiceOf = new Map<string, number>();
       for (const d of invoices) if (d.receivableId && !invoiceOf.has(d.receivableId)) invoiceOf.set(d.receivableId, d.number);
       return {
@@ -105,7 +107,7 @@ export function prismaBooksCheck(db: () => PrismaClient): BooksCheckRepository {
           status: b.status,
           lastPaidOn: (b.allocations.map((a) => (a.billPayment.status === 'POSTED' ? a.billPayment.paidOn : '')).sort().at(-1) || null) as IsoDate | null,
         })),
-        writtenOff: writtenOff.flatMap((w) => (invoiceOf.has(w.id) && w.writtenOffOn ? [{ id: w.id, version: w.version, currency: w.currency, writtenOffMinor: w.writtenOffMinor, writtenOffOn: w.writtenOffOn as IsoDate, taxInvoiceNumber: invoiceOf.get(w.id)! }] : [])),
+        writtenOff: writtenOff.flatMap((w) => (invoiceOf.has(w.id) && w.writtenOffOn ? [{ id: w.id, version: w.version, currency: w.currency, writtenOffMinor: w.writtenOffMinor, writtenOffOn: w.writtenOffOn as IsoDate, taxInvoiceNumber: invoiceOf.get(w.id)!, customerName: nameOf.get(w.customerId) ?? null }] : [])),
       };
     },
 
