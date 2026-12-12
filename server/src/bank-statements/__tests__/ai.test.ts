@@ -17,7 +17,7 @@ import { suggest, type SuggestCandidate, type SuggestContext } from '../suggest.
 import type { StatementReading, StatementTransaction } from '../types.js';
 
 /**
- * MUT-1361 (ADR-535): the AI fallback's pure parts. Which rows go, what the model sees, what of its answer is kept, and
+ * MUT-1361 (ADR-536): the AI fallback's pure parts. Which rows go, what the model sees, what of its answer is kept, and
  * how a stored answer joins the rules' suggestion. Every name and amount is invented.
  */
 

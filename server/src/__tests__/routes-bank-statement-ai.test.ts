@@ -11,7 +11,7 @@ import { InlineDispatcher } from '../receipts/reading/dispatcher.js';
 import { ADMIN, T0, idem, issuingHarness, json, person, read, type AccountantHarness, type Loose } from './helpers/accountants.js';
 
 /**
- * MUT-1361 (epic MUT-1369, ADR-535): the AI fallback on a statement's rows, end to end over the memory store. The
+ * MUT-1361 (epic MUT-1369, ADR-536): the AI fallback on a statement's rows, end to end over the memory store. The
  * English bank fixture: a coffee (money out, the only row the rules leave open), a refund (money in), a row whose sign
  * can't be read, and a card payment. The model is a fake answering by row ref.
  */
@@ -117,7 +117,7 @@ describe('statement AI (MUT-1361)', () => {
   it('AC6: a failed call or an answer of the wrong shape counts nothing and the read is DONE as the rules read it', async () => {
     for (const answer of [
       () => {
-        throw new AiReadError('timeout', 'the model did not answer in time');
+        throw new AiReadError('timeout');
       },
       () => 'not the tool',
     ]) {

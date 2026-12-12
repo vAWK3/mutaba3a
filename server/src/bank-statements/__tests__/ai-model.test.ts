@@ -4,7 +4,7 @@ import { AiReadError } from '../../receipts/ai/model.js';
 import { STATEMENT_AI_TOOL } from '../ai.js';
 import { ClaudeStatementAiModel, FakeStatementAiModel } from '../ai-model.js';
 
-/** MUT-1361 (ADR-535): the statement's one call to Claude. No network: a stand-in client takes the SDK's place. */
+/** MUT-1361 (ADR-536): the statement's one call to Claude. No network: a stand-in client takes the SDK's place. */
 
 type Reply = Awaited<ReturnType<MessagesClient['messages']['create']>>;
 
@@ -36,7 +36,7 @@ describe('ClaudeStatementAiModel (MUT-1361)', () => {
 
   it('null on a refusal or an answer without the tool', async () => {
     expect(await new ClaudeStatementAiModel(client({ content: [], stop_reason: 'refusal' } as unknown as Reply).c, 'claude-haiku-5-5').suggest({ user: 'x' })).toBeNull();
-    expect(await new ClaudeStatementAiModel(client({ content: [{ type: 'text', text: 'hi' }], stop_reason: 'end_turn' } as Reply).c, 'claude-haiku-5-5').suggest({ user: 'x' })).toBeNull();
+    expect(await new ClaudeStatementAiModel(client({ content: [{ type: 'text', text: 'hi' }], stop_reason: 'end_turn' } as unknown as Reply).c, 'claude-haiku-5-5').suggest({ user: 'x' })).toBeNull();
   });
 
   it('a failed call leaves as AiReadError, never quoting the request', async () => {

@@ -10271,7 +10271,7 @@ function toStatementRead(row: Prisma.BankStatementReadGetPayload<object>): BankS
     firstClaimedAt: row.firstClaimedAt,
     windows: row.windows as unknown as StatementWindowRecord[],
     result: row.result as unknown as BankStatementReadRecord['result'],
-    aiSuggestions: (row.aiSuggestions ?? null) as unknown as BankStatementReadRecord['aiSuggestions'],
+    aiSuggestions: (row.aiSuggestions ?? null) as unknown as NonNullable<BankStatementReadRecord['aiSuggestions']> | null,
     expiresAt: row.expiresAt,
     version: row.version,
     createdAt: row.createdAt,

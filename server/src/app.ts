@@ -480,7 +480,7 @@ export interface AppDependencies {
    */
   bankStatements?: { dispatcher: ReadDispatcher } | null;
   /**
-   * MUT-1361 (STATEMENT_AI, ADR-535): the statement read's AI step. Runs only with `receiptAi` on too (the receipts'
+   * MUT-1361 (STATEMENT_AI, ADR-536): the statement read's AI step. Runs only with `receiptAi` on too (the receipts'
    * opt-in, plan and cap gate it). Absent or null = rules only. `events`: where `statement_ai_read` goes (absent = a log line).
    */
   statementAi?: { model: StatementAiModel; events?: StatementAiEvents } | null;

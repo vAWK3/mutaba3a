@@ -1,6 +1,6 @@
 # MUT-1361: an AI fallback on statement rows for vendor, category and matching (epic MUT-1369, under MUT-790)
 
-Decisions: Basel, 2026-12-07 (ticket and memory `statement-rows-to-profiles-mut-1358`). The receipt AI rules apply unchanged: opt-in per person, paid plans only, the monthly AI-read cap, the Anthropic API (memory `receipt-ai-fallback-decisions-2026-12-02`, override 2026-12-06). This brief takes the technical calls (RULES §3). ADR-535 records the build.
+Decisions: Basel, 2026-12-07 (ticket and memory `statement-rows-to-profiles-mut-1358`). The receipt AI rules apply unchanged: opt-in per person, paid plans only, the monthly AI-read cap, the Anthropic API (memory `receipt-ai-fallback-decisions-2026-12-02`, override 2026-12-06). This brief takes the technical calls (RULES §3). ADR-536 records the build.
 
 ## Problem
 Bank text such as "PAYPAL *ADOBE 4029357733" doesn't match vendor memory, so the row gets no category. The same-purchase rule (`expenses/similarity.ts`: same currency and amount, within 3 days) also misses a purchase that was charged in another currency or posted late. The person sorts these rows by hand.
@@ -13,7 +13,7 @@ Only **transaction** rows whose rules suggestion is `EXPENSE` qualify: never und
 | Vendor name | none | a clean vendor name from the bank text ("Adobe"), at most 80 characters |
 | Vendor | `vendorCategoryOf` on the bank text | one of the profile's existing vendors (an id from the list sent). Never creates a vendor |
 | Category | the vendor's last category: on the bank text, then on the clean name, then on the AI's vendor | one of the profile's live categories (an id from the list sent; the automatic Other is never offered). Never creates one |
-| Link | `rankMatches` (same currency and amount, within 3 days) | one of the row's **wider candidates**: the profile's expenses with the row's original currency and amount (a purchase made abroad) within 3 days, or the row's own currency and amount 4 to 7 days away. These are expenses the rule cannot see, so the AI only has to judge whether the vendor fits |
+| Link | `rankMatches` (same currency and amount, within 3 days) | one of the row's **wider candidates**: the profile's expenses with the row's original currency and amount (a purchase made abroad) within 7 days, or the row's own currency and amount 4 to 7 days away. These are expenses the rule cannot see, so the AI only has to judge whether the vendor fits |
 
 **Ticket wording, noted on MUT-1361:** the AC "a same-amount expense 2 days away gets an AI LINK" is already met by the rules today: the rules link any same-amount, same-currency expense within 3 days, and the suggestion is a rules LINK. The AI link therefore covers the two cases the rule misses: the original amount and currency of a purchase made abroad, and a charge that posted 4 to 7 days after the purchase. Linking a row to a To-review **receipt** needs a receipt link kind in Confirm (today `link.kind` is only `expense`). That is out of scope here and filed as a follow-up.
 
@@ -27,7 +27,7 @@ Only **transaction** rows whose rules suggestion is `EXPENSE` qualify: never und
   - each row's wider candidates as `{id, date, vendor, amount, currency}`, at most 5
   
   No file, no image, nothing from another profile (ADR-371 d3). The model is `RECEIPT_AI_MODEL` (Haiku) with one forced tool, `suggest_statement_rows`, through `toolCallFields`. There is no Sonnet escalation: one statement means one read.
-- At most `STATEMENT_AI_MAX_ROWS` (150) rows are sent, earliest first. A longer statement has its remaining rows read by rules only.
+- At most `STATEMENT_AI_MAX_ROWS` (80) rows are sent, earliest first. A longer statement has its remaining rows read by rules only.
 
 ## The gate and the meter
 - **Gate:** `loadReceiptAiGate(store, { organization: upload profile, uploaderUserId: read.uploadedByUserId })`. It needs the `RECEIPT_AI` flag, the uploader's opt-in, a paid plan for the payer of the upload's profile (the same payer the scan was metered to), and reads left under the cap. A gate that says no means no call, and the read is exactly today's.

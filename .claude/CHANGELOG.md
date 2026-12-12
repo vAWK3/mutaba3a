@@ -1,3 +1,13 @@
+## 2026-12-12 — API: an AI fallback on statement rows, dark (MUT-1361, epic MUT-1369, ADR-536)
+- Why: bank text such as "PAYPAL *ADOBE 4029357733" doesn't match vendor memory, and the 3-day rule misses a purchase charged abroad or posted late, so people sort those rows by hand.
+- Read job: after the rows are read, one Haiku call per statement for the rows the rules left open (at most 80), behind `STATEMENT_AI` and the receipts' gate (opt-in, paid plan, cap). It may give a clean vendor name and pick a vendor, a category and a wider link from the upload profile's own lists (refs, never ids). The answer is kept on the read (`aiSuggestions`) and applied under the rules each time the review is built; one `AI_READ` (detail `STATEMENT`) is counted on success only.
+- API 1.410.0-mut1361: `StatementSuggestion.vendor` and `.ai` (`vendor`, `category`, `link`). Confirm writes the clean name as the expense's vendor unless the person wrote their own text.
+- Analytics 2.131.0: server event `statement_ai_read` (`outcome`, `reason`, `model`, `rows_sent`, `filled_count`).
+- Infra: Terraform `statement_ai_enabled` (default false) sets `STATEMENT_AI=true`; migration `20261212160000_mut1361_statement_ai_suggestions` (additive).
+- Not built: the mark in the portal (MUT-1829) and the phone (MUT-1360); linking a row to a To-review receipt (follow-up).
+- Files: `server/src/bank-statements/{ai,ai-model,ai-step,context,suggest,confirm,job}.ts`, `routes/bank-statements.ts`, `repositories/{ports,memory,prisma}.ts`, `usage/kinds.ts`, `config.ts`, `app.ts`, `index.ts`, `prisma/schema.prisma`, `openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`, `infrastructure/terraform/{receipt_ai,main,variables}.tf`, `docs/analytics/events.json`.
+- Tests: `bank-statements/__tests__/{ai,ai-model}.test.ts`, `__tests__/routes-bank-statement-ai.test.ts`, `repositories/__tests__/{store-contract-statement-choices.ts,migration-mut1361.test.ts}`.
+
 ## 2026-12-12 — Portal: Messages is its own entry in the accountant desk's pill (MUT-1818, epic MUT-1403, MUT-1817 option B)
 - Why: Basel approved wireframe B: the accountant's conversations were a tab inside Client books marked by a dot; they are now Client books | Messages [n] | My books, with the unread conversations counted.
 - Pill (`DeskPill`): a third link, `desk-pill-messages`, only where the Messages tab was (accountant role, `ACCOUNTANT_MESSAGES` on); badge = unread conversations (`useUnreadConversations`, the shared inbox query; nothing at 0, 99+ over 99); its name is «Messages, n Unread». Lit state follows `?view=messages`. Counts the tap: `accountant_messages_pill_tapped` (`unread`), contract 2.128.0.

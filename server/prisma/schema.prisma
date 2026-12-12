@@ -4071,7 +4071,7 @@ model BankStatementRead {
   windows          Json         @default("[]")
   /// The reading (bank-statements/types.ts StatementReading) once DONE.
   result           Json?
-  /// MUT-1361 (ADR-535): the AI step's answer for the upload's profile (ids and clean vendor names, never bank text).
+  /// MUT-1361 (ADR-536): the AI step's answer for the upload's profile (ids and clean vendor names, never bank text).
   aiSuggestions    Json?
   /// NULL while CONFIRMED (MUT-1495, ADR-510: kept until the person deletes it); Undo sets it to 7 days on.
   expiresAt        DateTime?

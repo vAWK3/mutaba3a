@@ -35,7 +35,7 @@ export interface RowSuggestion {
   statementMonth?: string;
   /** MUT-1361: the vendor's clean name, when the AI read one from the bank text (Confirm writes it as the vendor). */
   vendor?: string;
-  /** MUT-1361 (ADR-535): the fields the AI chose; absent when the rules chose everything. Clients mark them as AI. */
+  /** MUT-1361 (ADR-536): the fields the AI chose; absent when the rules chose everything. Clients mark them as AI. */
   ai?: ('vendor' | 'category' | 'link')[];
 }
 

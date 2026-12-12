@@ -13,7 +13,7 @@ import { suggest } from './suggest.js';
 import type { StatementReading } from './types.js';
 
 /**
- * MUT-1361 (ADR-535): the AI step of a statement read, run once by the read job when the rows are read and before the
+ * MUT-1361 (ADR-536): the AI step of a statement read, run once by the read job when the rows are read and before the
  * read is DONE. Never fails the read: any failure is the rules-only read of today, and nothing is counted.
  *
  * 1. Gates (the receipts', receipts/ai/gate.ts): STATEMENT_AI and RECEIPT_AI on, the uploader opted in, a paid plan on
@@ -83,7 +83,7 @@ export async function statementAiStep(options: StatementAiStepOptions, record: B
     const stamp = await usageStampFor(store, { organization, principal: { kind: 'job' }, actorUserId: null }, now);
     const cap = hardCapOf(stamp.plan, 'AI_READS', stamp.caps, stamp.limits) ?? 0;
     const counted = await store.usage.record(usageEvent(stamp, { kind: 'AI_READ', detail: 'STATEMENT', entityKey: statementAiEntityKey(record.id), organizationId: organization.id }, now), cap);
-    if (counted.kind === 'cap') return failed('cap');
+    if (counted.kind === 'cap_reached') return failed('cap');
     const value: StatementAiSuggestions = { v: 1, profileId: organization.id, model: model.model, rows: parsed };
     return end({ outcome: 'done', reason: null, model: model.model, rows_sent: rows.length, filled_count: filledCount(parsed) }, value);
   } catch {

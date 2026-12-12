@@ -9,14 +9,14 @@ import type { AttachmentStorage } from '../attachments/storage.js';
 import { statementStorageKey, type StatementReader } from '../bank-statements/job.js';
 import { STATEMENT_RETENTION_MS, statementThumbnailKey } from '../bank-statements/retention.js';
 import type { RenderInWorker } from '../receipts/thumbnails/sandbox.js';
-import { rowKeyHash, suggest, type RowResult } from '../bank-statements/suggest.js';
+import { suggest, type RowResult } from '../bank-statements/suggest.js';
 import { applyAi } from '../bank-statements/ai.js';
 import { loadProfileContext } from '../bank-statements/context.js';
 import { planConfirm, statementMonthOf, type ConfirmPlan } from '../bank-statements/confirm.js';
 import { claimKeyFor, IDEMPOTENCY_HEADER, idempotent } from '../idempotency.js';
 import type { Logger } from '../logger.js';
 import type { StatementReading } from '../bank-statements/types.js';
-import { addDays, isIsoDate, type IsoDate } from '../dates.js';
+import { isIsoDate, type IsoDate } from '../dates.js';
 import { ifMatch } from '../if-match.js';
 import { isMalafatFirm } from '../personal-profile.js';
 import { suggestHistoryStart, suggestProfileForVendor, vendorKeyOf } from '../expenses/profile-suggestion.js';
@@ -24,7 +24,7 @@ import { writableExpenseProfiles } from '../expenses/writable-profiles.js';
 import { giftDetail, nextPlanFor, planLimitError } from '../billing/plan-limit.js';
 import { ApiError } from '../errors.js';
 import type { ReadJobVerifier } from '../receipts/reading/oidc.js';
-import type { AuditEventInput, BankStatementReadRecord, PaymentAccountSummary, CustomerRecord, ExpenseCursor, ExpenseRecord, PaymentRecord, LedgerStore, PageCursor, StatementChoiceChange, StatementChoiceRecord, StatementConfirmCounts, StatementConfirmMade, UsageStamp, Organization } from '../repositories/ports.js';
+import type { AuditEventInput, BankStatementReadRecord, PaymentAccountSummary, LedgerStore, StatementChoiceChange, StatementChoiceRecord, StatementConfirmCounts, StatementConfirmMade, UsageStamp, Organization } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, PaymentAccountKindSchema, PaymentAccountSummarySchema } from '../schemas.js';
 import { checkedBankCode, checkedLabel, checkedTail, statementAccountKind } from '../payment-accounts/rules.js';
 import { UniqueViolation } from '../repositories/memory.js';
@@ -119,8 +119,8 @@ const SuggestionSchema = z
     customerId: z.string().uuid().optional(),
     link: EntryLinkSchema.optional(),
     statementMonth: z.string().optional().openapi({ description: 'For `dup`: YYYY-MM of the statement the row was taken from.' }),
-    vendor: z.string().optional().openapi({ description: 'MUT-1361 (ADR-535): the vendor’s clean name, read by AI from the bank text; Confirm writes it as the expense’s vendor unless the person wrote their own text. Since 1.410.0-mut1361.' }),
-    ai: z.array(z.enum(['vendor', 'category', 'link'])).optional().openapi({ description: 'MUT-1361 (ADR-535): the fields of this suggestion AI chose (show them marked for checking). Absent: none. Since 1.410.0-mut1361.' }),
+    vendor: z.string().optional().openapi({ description: 'MUT-1361 (ADR-536): the vendor’s clean name, read by AI from the bank text; Confirm writes it as the expense’s vendor unless the person wrote their own text. Since 1.410.0-mut1361.' }),
+    ai: z.array(z.enum(['vendor', 'category', 'link'])).optional().openapi({ description: 'MUT-1361 (ADR-536): the fields of this suggestion AI chose (show them marked for checking). Absent: none. Since 1.410.0-mut1361.' }),
   })
   .openapi('StatementSuggestion');
 
@@ -435,7 +435,7 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
 
   /**
    * What one profile's records say about a set of rows: the suggestions of MUT-792, computed against that profile, then
-   * the stored AI answer where the rules left a gap (MUT-1361, ADR-535: only ids of this profile, rules win).
+   * the stored AI answer where the rules left a gap (MUT-1361, ADR-536: only ids of this profile, rules win).
    */
   async function suggestIn(profile: Organization, record: BankStatementReadRecord, reading: StatementReading) {
     const context = await loadProfileContext(store, profile, record.id, reading);

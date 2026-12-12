@@ -5,7 +5,7 @@ import { vendorCategoryOf, type RowMatch, type RowResult, type SuggestCandidate,
 import type { StatementReading, StatementTransaction } from './types.js';
 
 /**
- * MUT-1361 (epic MUT-1369, ADR-535): the AI fallback on a statement's rows. Pure: no I/O, nothing logged. The job
+ * MUT-1361 (epic MUT-1369, ADR-536): the AI fallback on a statement's rows. Pure: no I/O, nothing logged. The job
  * (ai-step.ts) asks once per statement; this file decides which rows go, what the model sees, what of its answer is
  * kept, and how a stored answer becomes part of a row's suggestion. Our rules always win; the AI only fills what they
  * left empty, and only from the profile's own lists (never creates a vendor or a category, never reads another

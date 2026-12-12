@@ -3,7 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-/** MUT-1361 (ADR-535): additive. One nullable JSONB column on the statement reads for the AI's answer. */
+/** MUT-1361 (ADR-536): additive. One nullable JSONB column on the statement reads for the AI's answer. */
 const SERVER = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const NAME = '20261212160000_mut1361_statement_ai_suggestions';
 const sql = readFileSync(join(SERVER, `prisma/migrations/${NAME}/migration.sql`), 'utf8');

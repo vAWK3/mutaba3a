@@ -441,6 +441,13 @@ variable "receipt_ai_enabled" {
   default     = true
 }
 
+# MUT-1361 (ADR-536): the AI fallback on bank and card statement rows.
+variable "statement_ai_enabled" {
+  description = "MUT-1361 (ADR-536): one AI read per statement for the rows the rules leave open (clean vendor name, a category from the profile's list, a link the date window misses), on receipt AI's provider and RECEIPT_AI_MODEL: sets STATEMENT_AI=true on the API. Needs receipt_ai_enabled and bank_statements_enabled; false (default) = no env. Turn on only once the portal and the phone show the AI mark (MUT-1829, MUT-1360)."
+  type        = bool
+  default     = false
+}
+
 variable "receipt_ai_provider" {
   description = "MUT-1319 (ADR-464): who runs receipt AI. anthropic (default): Anthropic's own API, in whatever region Anthropic uses, with the key from Secret Manager (mutaba3a-api-anthropic-api-key, created empty whatever receipt_ai_enabled says; add the version before turning receipt AI on). vertex: Claude on Vertex AI in the eu multi-region (MUT-1014), with roles/aiplatform.user for the API's service account."
   type        = string

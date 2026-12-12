@@ -3,7 +3,7 @@ import { aiErrorOf } from '../receipts/ai/model.js';
 import { STATEMENT_AI_INPUT_SCHEMA, STATEMENT_AI_MAX_TOKENS, STATEMENT_AI_SYSTEM_PROMPT, STATEMENT_AI_TOOL } from './ai.js';
 
 /**
- * MUT-1361 (ADR-535): the model behind a statement's AI step. One call per statement, text only, one forced tool,
+ * MUT-1361 (ADR-536): the model behind a statement's AI step. One call per statement, text only, one forced tool,
  * on the receipts' primary model (RECEIPT_AI_MODEL, Haiku): no Sonnet escalation, a statement is one AI read. A test
  * stands in a fake; deployed it is Claude through the receipts' client (receipts/ai/provider.ts). Every failure leaves
  * as `AiReadError` with a fixed message: the SDK's errors can quote the request, and the request is the statement.

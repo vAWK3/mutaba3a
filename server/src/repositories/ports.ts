@@ -9230,7 +9230,7 @@ export interface BankStatementReadRecord {
   confirmedAt?: Date | null;
   /** MUT-1472 (ADR-482): the card or bank account this statement is from. Optional: absent reads null. */
   paymentAccountId?: string | null;
-  /** MUT-1361 (ADR-535): the AI step's answer for the upload's profile, kept with the read. Optional: absent reads null. */
+  /** MUT-1361 (ADR-536): the AI step's answer for the upload's profile, kept with the read. Optional: absent reads null. */
   aiSuggestions?: StatementAiSuggestions | null;
 }
 

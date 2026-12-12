@@ -9,7 +9,7 @@ import type { StatementReading } from './types.js';
 
 /**
  * MUT-1361: what one profile's records say about a statement's rows, loaded once per profile. Moved out of
- * routes/bank-statements.ts (MUT-792, MUT-1358) so the read job (the AI step, ADR-535) and the route load the same
+ * routes/bank-statements.ts (MUT-792, MUT-1358) so the read job (the AI step, ADR-536) and the route load the same
  * lists the same way. Reads only; nothing here is logged.
  */
 

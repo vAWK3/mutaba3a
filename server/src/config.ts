@@ -376,7 +376,7 @@ const envSchema = z.object({
    */
   RECEIPT_AI: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
-   * MUT-1361 (ADR-535): the AI step on statement rows (clean vendor, vendor, category, a wider link), one AI read per
+   * MUT-1361 (ADR-536): the AI step on statement rows (clean vendor, vendor, category, a wider link), one AI read per
    * statement under the receipts' opt-in, plan and cap. Needs RECEIPT_AI and BANK_STATEMENTS. Off until the portal
    * (MUT-1829) and the phone (MUT-1360) mark AI values.
    */

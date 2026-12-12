@@ -298,7 +298,7 @@ const invoiceInbox =
     : null;
 // MUT-1009 / MUT-1319 (ADR-464): Claude on Anthropic's own API (the default) or on Vertex AI, or QA's fake.
 const receiptAiModel = receiptAiModelFrom(config);
-// MUT-1361 (ADR-535): the statement AI step on the receipts' primary model and client; QA's fake under RECEIPT_AI_FAKE.
+// MUT-1361 (ADR-536): the statement AI step on the receipts' primary model and client; QA's fake under RECEIPT_AI_FAKE.
 const statementAiModel: StatementAiModel | null =
   config.STATEMENT_AI && config.RECEIPT_AI ? (config.RECEIPT_AI_FAKE ? new FakeStatementAiModel() : new ClaudeStatementAiModel(claudeMessagesClientFrom(config), config.RECEIPT_AI_MODEL)) : null;
 const readInvokers = [config.READ_INVOKER_SA, config.SWEEP_INVOKER_SA].filter((email): email is string => Boolean(email));

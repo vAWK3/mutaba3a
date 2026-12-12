@@ -55,7 +55,7 @@ export interface StatementReaderOptions {
   dispatcher: ReadDispatcher;
   logger: Logger;
   now: () => Date;
-  /** MUT-1361 (ADR-535): the AI step, once the rows are read. Absent or off: rules only. */
+  /** MUT-1361 (ADR-536): the AI step, once the rows are read. Absent or off: rules only. */
   ai?: { model: StatementAiModel | null; flagOn: boolean; events?: StatementAiEvents };
 }
 
