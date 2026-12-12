@@ -1,5 +1,5 @@
 {
-  "version": "2.117.0",
+  "version": "2.118.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1630,7 +1630,7 @@
       "description": "MUT-1489 (contract 2.65.0): a To review row was opened in its own review.",
       "properties": {
         "source": { "type": "enum", "values": ["scan", "upload", "email", "share", "pos", "statement", "claude", "capture"], "description": "Where the item came from." },
-        "kind": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "invoice_copy", "cheque", "statement", "batch", "entry", "unknown"], "description": "What the item is." }
+        "kind": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "credit_note", "invoice_copy", "cheque", "statement", "batch", "entry", "unknown"], "description": "What the item is." }
       }
     },
     "review_item_confirmed": {
@@ -1638,7 +1638,7 @@
       "description": "MUT-1489 (contract 2.65.0): a To review item was confirmed into the books, one by one or in bulk.",
       "properties": {
         "source": { "type": "enum", "values": ["scan", "upload", "email", "share", "pos", "statement", "claude", "capture"], "description": "Where the item came from." },
-        "kind": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "invoice_copy", "cheque", "statement", "batch", "entry", "unknown"], "description": "What the item was when confirmed." },
+        "kind": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "credit_note", "invoice_copy", "cheque", "statement", "batch", "entry", "unknown"], "description": "What the item was when confirmed." },
         "direction": { "type": "enum", "values": ["in", "out"], "description": "Money in or money out." },
         "changed_kind": { "type": "boolean", "description": "True when the person changed what the item is before confirming." },
         "changed_direction": { "type": "boolean", "description": "True when the person changed its direction before confirming." },
@@ -1649,8 +1649,8 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1489 (contract 2.65.0): a To review item was moved to another kind, direction or profile without uploading it again.",
       "properties": {
-        "from_kind": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "invoice_copy", "cheque", "entry", "unknown"], "description": "What it was." },
-        "to_kind": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "invoice_copy", "cheque", "entry", "unknown"], "description": "What it became." },
+        "from_kind": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "credit_note", "invoice_copy", "cheque", "entry", "unknown"], "description": "What it was." },
+        "to_kind": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "credit_note", "invoice_copy", "cheque", "entry", "unknown"], "description": "What it became." },
         "changed_profile": { "type": "boolean", "description": "True when it also moved to another profile." }
       }
     },
@@ -1762,8 +1762,8 @@
       "emitters": ["portal"],
       "description": "MUT-1421 (epic MUT-1402, contract 2.75.0): a person corrected what kind of document a To-review receipt is (the chip's menu). Kinds only; never an amount, a name or file text.",
       "properties": {
-        "from": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "tax_invoice_receipt", "card_slip", "other"], "description": "The kind the reader (or an earlier answer) said." },
-        "to": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "tax_invoice_receipt", "card_slip", "other"], "description": "The kind the person chose." }
+        "from": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "tax_invoice_receipt", "card_slip", "credit_note", "other"], "description": "The kind the reader (or an earlier answer) said." },
+        "to": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "tax_invoice_receipt", "card_slip", "credit_note", "other"], "description": "The kind the person chose." }
       }
     },
     "needs_receipt_month_waived": {

@@ -6407,3 +6407,6 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 
 ## Vendor chips in the Record expense drawer (MUT-1031, 2026-12-12)
 Unit: `vendorPick.test.ts` (fills only empty and untouched, usual amount with its currency, undo exact), `VendorSuggestionChips.test.tsx` (names, roving focus LTR and RTL, frozen order), `vendorSuggestions.test.ts` (events, nothing signed out, payee_source). Integration: `ExpenseDrawerVendorChips.test.tsx` (800 ms cutoff, failure, fill, undo, category chip, payee_source). QA: `portal.expenses.vendor-suggestions`; `vendor-typeahead` stays green.
+
+## Supplier credit notes: recognise (MUT-1799, 2026-12-12)
+Unit: `document-kind.test.ts` (he/ar/en titles; card refund, voucher, debit note, body-only mentions say nothing), `credit-note.test.ts` (kind, own number, referenced invoice, positive total). Routes: `routes-review-actions.test.ts` (row kind, filter, chip menu, bulk confirm refused, approve 409 RECEIPT_IS_CREDIT_NOTE). Store contract (memory and Postgres): a credit note on an expense stays in Needs receipt. Portal: `reviewRows.test.ts`. QA: `portal.review.credit-note-kind`.

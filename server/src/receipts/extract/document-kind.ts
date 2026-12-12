@@ -24,6 +24,16 @@ const boundary = (body: string) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${body})(?!
 const TAX_INVOICE_RECEIPT = boundary(
   `${alt('חשבונית מס')}\\s*[/\\-–]?\\s*${alt('קבלה')}|${alt('فاتورة ضريبية', 'فاتورة ضريبة')}\\s*[/\\-–]?\\s*و?\\s*${alt('ايصال', 'إيصال')}|${alt('tax invoice')}\\s*[/\\-–&]?\\s*(?:and\\s*)?${alt('receipt')}`,
 );
+/**
+ * MUT-1799: a supplier's credit note: «חשבונית מס זיכוי» (also «חשבונית מס/זיכוי»), «חשבונית זיכוי», «תעודת זיכוי», «הודעת זיכוי»,
+ * «إشعار دائن», "credit note", "credit memo". Only as a title. «עסקת זיכוי» (a card refund slip) and «שובר זיכוי» (a voucher) never match, and a
+ * debit note («إشعار مدين», "debit note") is a supplier's charge: not here. «إشعار خصم» means different things by region: not a title word.
+ */
+const CREDIT_NOTE = boundary(
+  `${alt('חשבונית מס')}\\s*[/\\-–]?\\s*${alt('זיכוי')}|${alt('חשבונית')}\\s+${alt('זיכוי')}|${alt(
+    'תעודת זיכוי', 'הודעת זיכוי', 'اشعار دائن', 'إشعار دائن', 'إشعار إضافة دائن', 'فاتورة دائنة', 'tax credit note', 'credit note', 'credit memo', 'credit invoice',
+  )}`,
+);
 /** A request to pay: the Israeli «חשבון עסקה», a proforma. */
 const BILL = boundary(
   alt('חשבון עסקה', 'חשבון עיסקה', 'חשבונית עסקה', 'חשבונית עיסקה', 'חשבונית פרופורמה', 'פרופורמה', 'فاتورة صفقة', 'فاتورة عملية', 'proforma invoice', 'pro forma invoice', 'proforma', 'pro forma'),
@@ -41,6 +51,8 @@ export interface DocumentKindReading {
 }
 
 function kindsOf(text: string): ReceiptDocumentKind[] {
+  // «חשבונית מס זיכוי» is one kind, not a tax invoice: the credit title wins over the invoice words inside it.
+  if (CREDIT_NOTE.test(text)) return ['CREDIT_NOTE'];
   if (TAX_INVOICE_RECEIPT.test(text)) return ['TAX_INVOICE_RECEIPT'];
   const found: ReceiptDocumentKind[] = [];
   if (BILL.test(text)) found.push('BILL');
@@ -65,6 +77,8 @@ export function classifyDocumentKind(rows: readonly Row[]): DocumentKindReading 
     kinds.delete('RECEIPT');
     kinds.add('TAX_INVOICE_RECEIPT');
   }
+  // A credit note titled on its own row beside a «חשבונית מס» row is still the credit note.
+  if (kinds.has('CREDIT_NOTE') && kinds.has('TAX_INVOICE')) kinds.delete('TAX_INVOICE');
   if (kinds.size === 1) return { value: [...kinds][0]!, rule: RULE_TITLE, conf };
   if (kinds.size > 1) return null;
   const masked = rows.some((r) => MASKED_CARD.test(r.text));

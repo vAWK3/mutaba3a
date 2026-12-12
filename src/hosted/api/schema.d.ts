@@ -60055,8 +60055,11 @@ export interface components {
             id: string;
             kind: components["schemas"]["ReceiptDocumentKind"];
         } | null;
-        /** @enum {string|null} */
-        ReceiptDocumentKind: "RECEIPT" | "BILL" | "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CARD_SLIP" | "OTHER" | null;
+        /**
+         * @description MUT-1421. CREDIT_NOTE (MUT-1799, since 1.398.0-mut1799): a supplier's credit note: never an expense (approving it answers 409 RECEIPT_IS_CREDIT_NOTE), never proof of payment; its amount stays positive and the kind carries the sign.
+         * @enum {string|null}
+         */
+        ReceiptDocumentKind: "RECEIPT" | "BILL" | "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CARD_SLIP" | "CREDIT_NOTE" | "OTHER" | null;
         NeedsInvoiceItem: {
             /** Format: uuid */
             id: string;
@@ -61794,10 +61797,17 @@ export interface components {
                 source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint" | "rules";
                 confidence: number;
             };
+            /** @description MUT-1799: on a credit note, the number of the invoice it corrects, as printed. Used only to suggest a match. */
+            referencedNumber?: {
+                value: string;
+                /** @enum {string} */
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint" | "rules";
+                confidence: number;
+            };
             /** @description MUT-1421: what kind of document the reader says it is, from its title. Never OTHER: an unsure reading says nothing. */
             documentKind?: {
                 /** @enum {string} */
-                value: "RECEIPT" | "BILL" | "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CARD_SLIP";
+                value: "RECEIPT" | "BILL" | "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CARD_SLIP" | "CREDIT_NOTE";
                 /** @enum {string} */
                 source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint" | "rules";
                 confidence: number;
@@ -64023,7 +64033,7 @@ export interface components {
             version: number;
         };
         /** @enum {string} */
-        ReviewKind: "RECEIPT" | "BILL" | "TAX_INVOICE" | "INVOICE_COPY" | "CHEQUE" | "STATEMENT" | "BATCH" | "ENTRY" | "UNKNOWN";
+        ReviewKind: "RECEIPT" | "BILL" | "TAX_INVOICE" | "CREDIT_NOTE" | "INVOICE_COPY" | "CHEQUE" | "STATEMENT" | "BATCH" | "ENTRY" | "UNKNOWN";
         /** @enum {string} */
         ReviewDirection: "IN" | "OUT" | "UNKNOWN";
         ReviewCounts: {

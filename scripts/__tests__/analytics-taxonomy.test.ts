@@ -251,6 +251,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.116.0': 'c589c298be82396e06bf5ede5cf97b365777a98342fd27263dd8da0b96e9a39d',
   // MUT-1623 (epic MUT-1402): cheque_recorded gains on (bill_payment | expense) and read_differed (named amount_differed in the plan: `amount` is a banned token); cheque_read gains not_a_cheque and direction.
   '2.117.0': '7e6e4391a09270141b68f918e544c9370029f5da17de9a1437a02007c949bfe9',
+  // MUT-1799 (epic MUT-1402): receipt_kind_corrected from/to and the review_item_* kind enums gain credit_note.
+  '2.118.0': '3da6ed7775e4e446e79d0d38cd5ea94aed0f6d9a95b3c59083aa73f197543f9d',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

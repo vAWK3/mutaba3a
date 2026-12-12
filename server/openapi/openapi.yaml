@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.397.0-mut1623
+  version: 1.398.0-mut1799
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -10125,8 +10125,10 @@ components:
         - TAX_INVOICE
         - TAX_INVOICE_RECEIPT
         - CARD_SLIP
+        - CREDIT_NOTE
         - OTHER
         - null
+      description: "MUT-1421. CREDIT_NOTE (MUT-1799, since 1.398.0-mut1799): a supplier's credit note: never an expense (approving it answers 409 RECEIPT_IS_CREDIT_NOTE), never proof of payment; its amount stays positive and the kind carries the sign."
     NeedsInvoiceItem:
       type: object
       properties:
@@ -14685,6 +14687,32 @@ components:
             - value
             - source
             - confidence
+        referencedNumber:
+          type: object
+          properties:
+            value:
+              type: string
+              minLength: 1
+              maxLength: 40
+            source:
+              type: string
+              enum:
+                - qr
+                - pdf-text
+                - ocr
+                - vendor
+                - ai
+                - fingerprint
+                - rules
+            confidence:
+              type: number
+              minimum: 0
+              maximum: 1
+          required:
+            - value
+            - source
+            - confidence
+          description: "MUT-1799: on a credit note, the number of the invoice it corrects, as printed. Used only to suggest a match."
         documentKind:
           type: object
           properties:
@@ -14696,6 +14724,7 @@ components:
                 - TAX_INVOICE
                 - TAX_INVOICE_RECEIPT
                 - CARD_SLIP
+                - CREDIT_NOTE
             source:
               type: string
               enum:
@@ -19809,6 +19838,7 @@ components:
         - RECEIPT
         - BILL
         - TAX_INVOICE
+        - CREDIT_NOTE
         - INVOICE_COPY
         - CHEQUE
         - STATEMENT

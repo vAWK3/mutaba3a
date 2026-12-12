@@ -80,3 +80,35 @@ features:
       - The row carries the chip Also in Personal and Open instead of Confirm
       - The drawer says Also in Personal with Keep here and Remove
       - Keep here confirms the row once and it leaves the list
+  - id: credit-note-kind
+    title: A supplier's credit note shows the Credit note chip, opens instead of confirming, and the chip corrects it (MUT-1799)
+    tier: secondary
+    tickets: [MUT-1799]
+    paths:
+      - src/hosted/pages/review/DocumentKindChip.tsx
+      - src/hosted/data/reviewRows.ts
+      - server/src/receipts/extract/document-kind.ts
+      - server/src/receipts/extract/referenced-number.ts
+      - server/src/receipts/approve-core.ts
+      - server/src/review/sources/receipts.ts
+    steps:
+      - Open To review with a scanned «חשבונית מס זיכוי» from Alpha Print
+      - Read the row
+      - Pick Receipt in the kind chip, then Credit note again
+    expect:
+      - The row's chip reads Credit note and its action is Open; there is no Confirm and no bulk-select box
+      - With Receipt picked the row offers Confirm; with Credit note picked it is gone again
+  - id: credit-note-not-proof
+    title: A credit note attached to an expense never clears its Needs receipt (MUT-1799)
+    tier: secondary
+    tickets: [MUT-1799]
+    manual: true
+    paths:
+      - server/src/repositories/prisma.ts
+      - server/src/repositories/memory.ts
+      - server/src/books-check/subjects.ts
+    steps:
+      - File a credit note on an expense that is in Needs receipt
+      - Open Needs receipt
+    expect:
+      - The expense is still in Needs receipt (proved by server tests routes-credit-note.test.ts; recorded by hand in the release pass)

@@ -1682,6 +1682,7 @@
           "TAX_INVOICE": "فاتورة ضريبية",
           "TAX_INVOICE_RECEIPT": "فاتورة ضريبية وإيصال",
           "CARD_SLIP": "قسيمة بطاقة",
+          "CREDIT_NOTE": "إشعار دائن",
           "OTHER": "أخرى"
         },
       "listLabel": "الإيصالات",
@@ -8231,6 +8232,7 @@
           "RECEIPT": "إيصال",
           "BILL": "فاتورة مورّد",
           "TAX_INVOICE": "فاتورة ضريبية",
+          "CREDIT_NOTE": "إشعار دائن",
           "INVOICE_COPY": "نسخة فاتورة",
           "CHEQUE": "شيك",
           "STATEMENT": "كشف حساب",
