@@ -1,3 +1,9 @@
+## 2026-12-12 — Monthly summary skips the people already mailed (MUT-866, epic MUT-466)
+- Why: days 2-7 of the run re-read every figure of someone mailed on day 1 and let the mailer answer `duplicate` (TD-314).
+- `email.sentKeys(keys)` on the send-log port (Prisma over the hashed keys, memory, store-guard operator): which keys are SENT or UNCERTAIN, in one read. `email/key-digest.ts` (`keyDigestOf`) is the one place the key is hashed (mailer and store).
+- `billing/monthly-summary-mail.ts`: each page asks `sentKeys` first; those people become rows with skip `already-sent`, counted in `skipped.alreadySent` (admin run result, OpenAPI regenerated). A FAILED key is read and sent again. MUT-1356's card-trial pass reuses `sentKeys`.
+- Tests: `monthly-summary-mail.test.ts` (not read on day 2, UNCERTAIN counts as sent, FAILED retried).
+
 ## 2026-12-12 — Trial-mail run reads a page of people at once (MUT-861, epic MUT-466)
 - Why: the run read memberships, organizations, Malafat integrations and billing facts per candidate (TD-226); past a few hundred a day it hit its 200 s budget and reported `incomplete`.
 - Store ports: `memberships.listByUsers`, `organizations.getByIds`, `integrations.listByOrganizationsAndProvider` (Prisma, memory, store-guard `read`). `billing/coverage.ts` `memberProfilesForBillingMany`: one read of each, per page.

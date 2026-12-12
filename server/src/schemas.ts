@@ -1312,6 +1312,7 @@ export const MonthlySummaryMailSummarySchema = z
       nothingCovered: z.number().int().openapi({ description: 'No profile their plan covers today, or only Malafat-covered ones by default' }),
       monthNotOver: z.number().int().openapi({ description: 'A profile whose own today is still in the month (west of UTC); the next run mails' }),
       nothingToShow: z.number().int().openapi({ description: 'No profile had an entry dated in the month with something to show' }),
+      alreadySent: z.number().int().openapi({ description: 'Already mailed this month (sent, or possibly sent); not read again' }),
     }),
     incomplete: z.boolean().openapi({ description: 'The time or send budget ran out, or the mail cap was met; the next run continues' }),
   })
@@ -1324,7 +1325,7 @@ export const MonthlySummaryMailRowSchema = z
     locale: z.enum(['en', 'ar', 'he']),
     profiles: z.number().int().openapi({ description: 'Panels in the mail' }),
     action: z.enum(['send', 'skip']),
-    skip: z.enum(['opted-out', 'suppressed', 'nothing-covered', 'month-not-over', 'nothing-to-show']).nullable(),
+    skip: z.enum(['opted-out', 'suppressed', 'nothing-covered', 'month-not-over', 'nothing-to-show', 'already-sent']).nullable(),
     outcome: z.enum(['sent', 'duplicate', 'suppressed', 'refused', 'capped', 'disabled', 'failed']).nullable().openapi({ description: "The mailer's answer, or failed; null on a skip or a dry run" }),
   })
   .openapi('MonthlySummaryMailRow');

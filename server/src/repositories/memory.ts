@@ -28,6 +28,7 @@ import { brandPackChanges } from '../issuing/malafat-brand.js';
 import type { BrandPackRecord, BrandPackRepository } from './ports.js';
 import { MemoryTaxIdentities } from './memory-tax-identities.js';
 import { MemoryClientRecords } from './memory-client-records.js';
+import { keyDigestOf } from '../email/key-digest.js';
 import { dealerTypeOf } from '../tax-identity/business-type.js';
 import { MemoryMoments } from './memory-moments.js';
 import { MemoryProductNews } from './memory-product-news.js';
@@ -8008,6 +8009,10 @@ export class MemoryLedgerStore implements LedgerStore {
       this.emailDeliveries.set(input.keyDigest, { id, recipientDigest: input.recipientDigest, status: 'PENDING', createdAt: input.at });
       return { status: 'claimed', id };
     },
+    sentKeys: async (keys) => new Set(keys.filter((key) => {
+      const row = this.emailDeliveries.get(keyDigestOf(key));
+      return row?.status === 'SENT' || row?.status === 'UNCERTAIN';
+    })),
     finishDelivery: async (id, outcome) => {
       for (const row of this.emailDeliveries.values()) if (row.id === id) row.status = 'providerId' in outcome ? 'SENT' : outcome.uncertain ? 'UNCERTAIN' : 'FAILED';
     },

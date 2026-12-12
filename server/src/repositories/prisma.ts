@@ -17,6 +17,7 @@ import { prismaReceiptEmailSenders } from './prisma-receipt-email-senders.js';
 import { prismaAccountantMessageTemplates } from './prisma-accountant-message-templates.js';
 import { prismaAccountantMessages } from './prisma-accountant-messages.js';
 import { prismaPayroll } from './prisma-payroll.js';
+import { keyDigestOf } from '../email/key-digest.js';
 import { PAYROLL_FILE_KINDS } from './memory-payroll.js';
 import { prismaInboundEmails } from './prisma-inbound-emails.js';
 import { approvedCreditNoteTx, claimIncomeInvoiceForApprovalTx, incomeInvoiceScanStateTx, prismaIncomeInvoices, setIncomeInvoiceOutcomeTx, toIncomeInvoice } from './prisma-income-invoices.js';
@@ -7472,6 +7473,12 @@ export class PrismaLedgerStore implements LedgerStore {
         throw err;
       }
       return { status: 'claimed', id };
+    },
+    sentKeys: async (keys) => {
+      if (keys.length === 0) return new Set<string>();
+      const byDigest = new Map(keys.map((key) => [keyDigestOf(key), key]));
+      const rows = await this.prisma.emailDelivery.findMany({ where: { keyDigest: { in: [...byDigest.keys()] }, status: { in: ['SENT', 'UNCERTAIN'] } }, select: { keyDigest: true } });
+      return new Set(rows.flatMap((r) => byDigest.get(r.keyDigest) ?? []));
     },
     finishDelivery: async (id, outcome) => {
       await this.prisma.emailDelivery.update({
