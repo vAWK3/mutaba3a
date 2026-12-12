@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { invoicingWorthAsking, issuesElsewhere } from '../issuingQueries';
+import { invoicingWorthAsking, issuesElsewhere, issuingEligible } from '../issuingQueries';
 
 const ME = 'u-me';
 const OTHER = 'u-other';
@@ -33,6 +33,27 @@ describe('invoicingWorthAsking', () => {
     expect(invoicingWorthAsking(profile(), me(['invoicing']), true)).toBe(false);
     expect(invoicingWorthAsking(profile(), null, false)).toBe(false);
     expect(invoicingWorthAsking(null, me(['invoicing']), false)).toBe(false);
+  });
+});
+
+/** MUT-727: a Malafat firm answers for the roles that issue; the server's 404 hides it while MALAFAT_FIRM_ISSUING is off. */
+describe('invoicingWorthAsking on a Malafat firm', () => {
+  const firm = (role: string | null) => profile({ managedInMalafat: true, role, owned: role === 'OWNER' });
+  it('asks for a Partner and a Bookkeeper, never for a Submitter or a profile with no role', () => {
+    expect(invoicingWorthAsking(firm('OWNER'), me([]), false)).toBe(true);
+    expect(invoicingWorthAsking(firm('BOOKKEEPER'), me([]), false)).toBe(true);
+    expect(invoicingWorthAsking(firm('SUBMITTER'), me(['invoicing']), false)).toBe(false);
+    expect(invoicingWorthAsking(firm(null), me(['invoicing']), false)).toBe(false);
+  });
+  it('never asks signed out or on this device', () => {
+    expect(invoicingWorthAsking(firm('OWNER'), null, false)).toBe(false);
+    expect(invoicingWorthAsking(firm('OWNER'), me([]), true)).toBe(false);
+  });
+  it('issuingEligible follows the same roles', () => {
+    expect(issuingEligible(firm('BOOKKEEPER') as never, me([]))).toBe(true);
+    expect(issuingEligible(firm('SUBMITTER') as never, me(['invoicing']))).toBe(false);
+    expect(issuingEligible(profile() as never, me(['invoicing']))).toBe(true);
+    expect(issuingEligible(profile() as never, me([]))).toBe(false);
   });
 });
 

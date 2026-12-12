@@ -14,9 +14,11 @@ features:
   - id: vendor-typeahead
     title: The vendor field suggests the profile's saved vendors; a new one is kept as typed, and picking one prefills its last category (MUT-254)
     tier: secondary
-    tickets: [MUT-254]
+    tickets: [MUT-254, MUT-1029]
     paths:
       - src/hosted/components/VendorPicker.tsx
+      - server/src/routes/vendors.ts
+      - server/src/vendors/suggest.ts
     steps:
       - Record an expense at a new vendor, Yellow Cab, under Travel
       - Record another and type "yel" in Vendor
@@ -26,6 +28,29 @@ features:
       - GET /v1/vendors is asked with q=yel and suggests Yellow Cab
       - Picking it fills Vendor and prefills Category with Travel
       - POST /v1/expenses gets vendor Yellow Cab and the Travel category
+  - id: vendor-suggestions
+    title: The Record expense drawer offers up to three vendor chips under the empty Vendor input with their usual amounts; one click fills what is empty, the lit chip undoes it, and the save says where the vendor came from (MUT-1031)
+    tier: secondary
+    tickets: [MUT-1031, MUT-1029]
+    paths:
+      - src/hosted/components/expenseForm/VendorSuggestionChips.tsx
+      - src/hosted/components/expenseForm/HostedExpenseFields.tsx
+      - src/hosted/lib/vendorPick.ts
+      - src/hosted/analytics/vendorSuggestions.ts
+      - src/hosted/data/expenseQueries.ts
+      - src/hosted/components/VendorPicker.tsx
+    steps:
+      - Open Record expense with three saved vendors, one of them with a usual amount
+      - Read the chips under Vendor
+      - Click the first chip
+      - Click the lit chip again
+      - Click it once more and save
+    expect:
+      - GET /v1/vendors is asked with the entry's date and a limit of 3
+      - Up to three chips show under Vendor, the one with a usual amount showing it
+      - Clicking a chip fills Vendor, Category, Currency and Amount, and the chip is pressed
+      - Clicking the lit chip empties exactly those fields
+      - POST /v1/expenses gets the vendor, its category and the usual amount
   - id: create
     title: Record an expense; the drawer opens in the profile's currency, says what is missing, takes a currency's own decimals (JOD 3), and the expense is listed and filterable
     tier: secondary

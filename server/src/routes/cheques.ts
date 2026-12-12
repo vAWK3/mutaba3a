@@ -5,7 +5,7 @@ import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { parseAmount, todayFor, validationError } from '../agreements/compose.js';
 import { makeBillRefusal, makeBillRefused, prepareBillFromExpense } from '../bills/from-expense.js';
 import { auditCheque, chequeFromBody, serializeCheque } from '../cheques/service.js';
-import { checkedChequeFields } from '../cheques/rules.js';
+import { checkedChequeBankCode, checkedBranch, checkedChequeFields, checkedChequeNumber } from '../cheques/rules.js';
 import { CHEQUE_ACTIONS, isEditable, nextState, type ChequeAction } from '../cheques/states.js';
 import { isIsoDate, type IsoDate } from '../dates.js';
 import { ApiError } from '../errors.js';
@@ -14,7 +14,7 @@ import { ifMatch } from '../if-match.js';
 import { pastMoneyDate } from '../income/compose.js';
 import type { Currency } from '../money.js';
 import { InsufficientCapacity, LockConflict, StateConflict } from '../repositories/memory.js';
-import { CHEQUE_RETURNED_REASON, type ChequeCursor, type ChequePatch, type ChequeRecord, type CreatePaymentInput, type LedgerStore, type PaymentRecord, type ReceivableRecord } from '../repositories/ports.js';
+import { CHEQUE_RETURNED_REASON, type ChequeCursor, type ChequePatch, type ChequeRecord, type ChequeRow, type CreatePaymentInput, type LedgerStore, type PaymentRecord, type ReceivableRecord } from '../repositories/ports.js';
 import {
   AttachChequeRequestSchema,
   ChequeBundleRequestSchema,
@@ -68,6 +68,19 @@ function decodeCursor(value: string): ChequeCursor {
   return { maturityOn: m[1]!, id: m[2]!.toLowerCase() };
 }
 
+/** MUT-1623 G7: bank, branch and number together, digits as stored; none of them = no lookup. */
+function sameChequeOf(q: { bankCode?: string | undefined; branch?: string | undefined; number?: string | undefined }): { bankCode: string; branch: string; number: string } | null {
+  const given = [q.bankCode, q.branch, q.number].filter((v) => v !== undefined).length;
+  if (given === 0) return null;
+  if (given !== 3) throw validationError('CHEQUE_LOOKUP_INCOMPLETE', 'Send bankCode, branch and number together', { field: q.bankCode === undefined ? 'bankCode' : q.branch === undefined ? 'branch' : 'number' });
+  return { bankCode: checkedChequeBankCode(q.bankCode!), branch: checkedBranch(q.branch!), number: checkedChequeNumber(q.number!) };
+}
+
+/** MUT-1623 G3: a list row: the cheque, its other side and what it opens. */
+function serializeChequeRow(row: ChequeRow) {
+  return { ...serializeCheque(row), counterparty: row.counterparty, opens: row.opens };
+}
+
 const ActionParamSchema = ChequeIdParamSchema.extend({ action: z.enum(CHEQUE_ACTIONS).openapi({ param: { name: 'action', in: 'path' } }) });
 
 export function chequeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
@@ -95,7 +108,7 @@ export function chequeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/cheques',
       tags: ['Cheques'],
       summary: 'Cheques received and paid with, by maturity date',
-      description: `toClear=true: RECEIVED in hand or deposited, ISSUED not yet cleared or returned (derived, never stored). ${SINCE}`,
+      description: `toClear=true: RECEIVED in hand or deposited, ISSUED not yet cleared or returned (derived, never stored). Each row carries \`counterparty\` (the vendor of a cheque you paid with, the client of one received) and \`opens\` (the bill, expense or payment it belongs to), read with the page (since 1.397.0-mut1623). bankCode + branch + number (all three, else 422 CHEQUE_LOOKUP_INCOMPLETE) find the same cheque recorded before, for the duplicate warning; it never blocks a save, and the account is compared by the client (never in a URL). ${SINCE}`,
       security: PERSON,
       middleware: [requireScope('payments:read')] as const,
       request: { query: ListChequesQuerySchema },
@@ -105,12 +118,13 @@ export function chequeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       assertOn(c);
       const { organization } = sessionAuth(c);
       const q = c.req.valid('query');
+      const same = sameChequeOf(q);
       const page = await store.cheques.list(
         organization.id,
-        { ...(q.direction ? { direction: q.direction } : {}), ...(q.toClear === 'true' ? { toClear: true } : {}), ...(q.maturityBefore ? { maturityBefore: q.maturityBefore } : {}), ...(q.customerId ? { customerId: q.customerId } : {}) },
+        { ...(q.direction ? { direction: q.direction } : {}), ...(q.toClear === 'true' ? { toClear: true } : {}), ...(q.maturityBefore ? { maturityBefore: q.maturityBefore } : {}), ...(q.customerId ? { customerId: q.customerId } : {}), ...(same ? { same } : {}) },
         { limit: q.limit, cursor: q.cursor ? decodeCursor(q.cursor) : null },
       );
-      return c.json({ items: page.items.map(serializeCheque), nextCursor: page.nextCursor ? encodeCursor(page.nextCursor) : null }, 200);
+      return c.json({ items: page.items.map(serializeChequeRow), nextCursor: page.nextCursor ? encodeCursor(page.nextCursor) : null }, 200);
     },
   );
 
@@ -139,10 +153,10 @@ export function chequeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/cheques',
       tags: ['Cheques'],
       summary: 'Add cheque details to a CHEQUE payment saved without them',
-      description: `Exactly one of paymentId (income, RECEIVED), billPaymentId or expenseId (paid with, ISSUED) (422 CHEQUE_OWNER_REQUIRED). The money must be POSTED (404) and paid by CHEQUE (422 CHEQUE_METHOD_MISMATCH); a second cheque on it is 409 CHEQUE_EXISTS. Its amount and currency are the money's. ${SINCE}`,
+      description: `Exactly one of paymentId (income, RECEIVED), billPaymentId or expenseId (paid with, ISSUED) (422 CHEQUE_OWNER_REQUIRED). The money must be POSTED (404) and paid by CHEQUE (422 CHEQUE_METHOD_MISMATCH); a second cheque on it is 409 CHEQUE_EXISTS. Its amount and currency are the money's. If-Match: the version of that payment, bill payment or expense (409 VERSION_MISMATCH when it moved; since 1.397.0-mut1623). ${SINCE}`,
       security: PERSON,
-      middleware: [requireScope('capture:write'), idempotent(store, 'cheques.attach')] as const,
-      request: { headers: IdempotencyHeaderSchema, body: jsonBody(AttachChequeRequestSchema) },
+      middleware: [requireScope('capture:write'), ifMatch(), idempotent(store, 'cheques.attach')] as const,
+      request: { headers: IfMatchHeaderSchema.merge(IdempotencyHeaderSchema), body: jsonBody(AttachChequeRequestSchema) },
       responses: { 201: json('Recorded', ChequeSchema), ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
@@ -157,8 +171,9 @@ export function chequeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const paidOn = await ownerDate(organization.id, owner);
       if (!paidOn) throw new ApiError('NOT_FOUND', 'No such payment');
       const cheque = (await chequeFromBody(c, store, organization.id, 'CHEQUE', fields, paidOn, today))!;
-      const attached = await store.cheques.attach(organization.id, owner, cheque, user.id, now);
+      const attached = await store.cheques.attach(organization.id, owner, cheque, user.id, now, c.get('expectedVersion'));
       if (attached.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such payment');
+      if (attached.kind === 'stale') throw versionMismatch(attached.currentVersion);
       if (attached.kind === 'not_cheque') throw validationError('CHEQUE_METHOD_MISMATCH', 'That money was not paid by cheque', { field: 'paymentId' });
       if (attached.kind === 'exists') throw new ApiError('CONFLICT', 'That money already has its cheque', { reason: 'CHEQUE_EXISTS', chequeId: attached.record.id });
       await auditCheque(store, c, organization.id, user.id, 'cheque.recorded', attached.record);
@@ -179,7 +194,7 @@ export function chequeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/cheques/{chequeId}',
       tags: ['Cheques'],
       summary: 'Correct a cheque’s details',
-      description: `The fields only, never its amount or state. While it is in hand, deposited or issued (409 CHEQUE_STATE once cleared, bounced or returned). Validation as on recording (422 CHEQUE_NUMBER_INVALID, BANK_CODE_INVALID, BRANCH_INVALID, ACCOUNT_INVALID, MATURITY_INVALID). If-Match. ${SINCE}`,
+      description: `The fields only, never its amount or state. While it is in hand, deposited or issued (409 CHEQUE_STATE once cleared, bounced or returned); the photo and its reading (imageFileId, readId) in any state, since 1.397.0-mut1623: the photo is proof, not money. Validation as on recording (422 CHEQUE_NUMBER_INVALID, BANK_CODE_INVALID, BRANCH_INVALID, ACCOUNT_INVALID, MATURITY_INVALID). If-Match. ${SINCE}`,
       security: PERSON,
       middleware: [requireScope('capture:write'), ifMatch()] as const,
       request: { params: ChequeIdParamSchema, headers: IfMatchHeaderSchema, body: jsonBody(UpdateChequeRequestSchema) },
@@ -192,9 +207,13 @@ export function chequeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const existing = await mustGet(organization.id, c.req.valid('param').chequeId);
       const expected = c.get('expectedVersion');
       if (existing.version !== expected) throw versionMismatch(existing.version);
-      if (!isEditable(existing.state)) throw stateConflict(existing, 'edit');
+      if (body.imageFileId && !(await store.attachments.getById(organization.id, body.imageFileId))) throw validationError('CHEQUE_IMAGE_NOT_FOUND', 'No such file in this profile', { field: 'imageFileId' });
+      const proof: ChequePatch = { ...(body.imageFileId !== undefined ? { imageFileId: body.imageFileId } : {}), ...(body.readId !== undefined ? { readId: body.readId } : {}) };
+      // MUT-1623 G5: the photo and its reading only: any state.
+      const photoOnly = Object.keys(body).every((k) => k === 'imageFileId' || k === 'readId');
+      if (!photoOnly && !isEditable(existing.state)) throw stateConflict(existing, 'edit');
       // The merged fields are checked whole, against the money's date, as on recording.
-      const merged = checkedChequeFields(
+      const merged = photoOnly ? {} : checkedChequeFields(
         {
           number: body.number ?? existing.number,
           bankCode: body.bankCode ?? existing.bankCode,
@@ -206,8 +225,7 @@ export function chequeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         },
         existing.handedOn,
       );
-      if (body.imageFileId && !(await store.attachments.getById(organization.id, body.imageFileId))) throw validationError('CHEQUE_IMAGE_NOT_FOUND', 'No such file in this profile', { field: 'imageFileId' });
-      const patch: ChequePatch = { ...merged, ...(body.imageFileId !== undefined ? { imageFileId: body.imageFileId } : {}) };
+      const patch: ChequePatch = { ...merged, ...proof };
       const result = await store.cheques.update(organization.id, existing.id, expected, patch, c.get('now')());
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such cheque');
       if (result.kind === 'stale') throw versionMismatch(result.record.version);

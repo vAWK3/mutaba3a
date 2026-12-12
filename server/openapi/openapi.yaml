@@ -1,13 +1,13 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.379.0-mut617
+  version: 1.400.0-mut617
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
-    Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read.
+    Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read, firm:write.
 
-    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, ROLE_NOT_PERMITTED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, VALIDATION_FAILED, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, TOO_MANY, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
+    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, THREAD_BLOCKED, ROLE_NOT_PERMITTED, TEAM_ACCESS_REQUIRED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, THREAD_ENDED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, VALIDATION_FAILED, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, TOO_MANY, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, CHEQUE_READ_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
 
     Financial writes require an `Idempotency-Key` header (8–128 chars). Same key + same body replays the stored outcome; same key + different body is rejected with IDEMPOTENCY_KEY_REUSED. A JSON body is compared by meaning: key order, whitespace and escaping (`\/`, `\u00e9`) do not count; array order and values do.
 
@@ -400,6 +400,7 @@ components:
                 - solo
                 - business
                 - firm
+                - accountant
                 - freelancer
                 - null
             businesses:
@@ -447,6 +448,35 @@ components:
           type: boolean
         unreadAccountantMessages:
           type: integer
+        accountantUnread:
+          type: array
+          items:
+            type: object
+            properties:
+              profileId:
+                type: string
+                format: uuid
+              count:
+                type: integer
+            required:
+              - profileId
+              - count
+        office:
+          type: object
+          nullable: true
+          properties:
+            profileId:
+              type: string
+              format: uuid
+            role:
+              type: string
+              enum:
+                - OWNER
+                - BOOKKEEPER
+                - SUBMITTER
+          required:
+            - profileId
+            - role
         securityAlerts:
           type: array
           items:
@@ -641,6 +671,10 @@ components:
           minimum: 1
         firm:
           type: boolean
+        team:
+          type: boolean
+        business:
+          type: boolean
         managedInMalafat:
           type: boolean
         role:
@@ -701,6 +735,22 @@ components:
           nullable: true
         offerSendAfterIssue:
           type: boolean
+        coverageEnding:
+          type: object
+          properties:
+            reason:
+              type: string
+              enum:
+                - closing
+                - cancelling
+                - lapsing
+            endsAt:
+              type: string
+          required:
+            - reason
+            - endsAt
+        accountantOffice:
+          type: boolean
         taxIdentityState:
           $ref: "#/components/schemas/TaxIdentityState"
         billing:
@@ -731,6 +781,7 @@ components:
                 - SOLO
                 - BUSINESS
                 - FIRM
+                - ACCOUNTANT
                 - STARTER
                 - null
             until:
@@ -763,6 +814,8 @@ components:
         - type
         - version
         - firm
+        - team
+        - business
         - managedInMalafat
         - role
         - requireApproval
@@ -920,6 +973,8 @@ components:
           nullable: true
           format: date-time
         needsPlan:
+          type: boolean
+        canWrite:
           type: boolean
       required:
         - profileId
@@ -1172,7 +1227,9 @@ components:
                 - INSUFFICIENT_SCOPE
                 - PRINCIPAL_NOT_ACCEPTED
                 - READ_ONLY_PROFILE
+                - THREAD_BLOCKED
                 - ROLE_NOT_PERMITTED
+                - TEAM_ACCESS_REQUIRED
                 - PROFILE_KIND_NOT_ALLOWED
                 - PERIOD_CLOSED
                 - CROSS_SITE_REQUEST
@@ -1226,6 +1283,7 @@ components:
                 - AI_AGREEMENT_REQUIRED
                 - PRODUCT_NEWS_SENT
                 - SUPPORT_OUTCOME_REQUIRED
+                - THREAD_ENDED
                 - CALL_NOT_IN_PLAN
                 - NO_ADDRESS
                 - SETUP_LINK_UNUSABLE
@@ -1261,6 +1319,7 @@ components:
                 - SIGNING_NOT_CONFIGURED
                 - SIGNING_UNAVAILABLE
                 - SUPPORT_DRAFT_UNAVAILABLE
+                - CHEQUE_READ_UNAVAILABLE
                 - APP_UPDATE_REQUIRED
                 - MAINTENANCE
               description: One of x-extensible-enum. New codes are added without notice; treat an unknown code as a generic error for its HTTP status.
@@ -2580,6 +2639,15 @@ components:
           type: string
           nullable: true
           format: date-time
+        office:
+          type: object
+          properties:
+            name:
+              type: string
+          required:
+            - name
+        canWrite:
+          type: boolean
       required:
         - id
         - email
@@ -2598,6 +2666,8 @@ components:
           format: email
         locale:
           $ref: "#/components/schemas/UserLocale"
+        canWrite:
+          type: boolean
       required:
         - email
     AccountantGrantList:
@@ -2613,6 +2683,14 @@ components:
       required:
         - items
         - limit
+    SetAccountantWriteRequest:
+      type: object
+      properties:
+        canWrite:
+          type: boolean
+      required:
+        - canWrite
+      additionalProperties: false
     AccountantInviteCheck:
       type: object
       properties:
@@ -2835,6 +2913,22 @@ components:
             viaPartnerLink:
               type: boolean
               description: "MUT-583: the profile’s owner signed up through your partner link (source PARTNER_LINK, not VOID) and you are an active partner; false otherwise (accounts you created or pilot testers get no badge). Since 1.239.0."
+            managerUserId:
+              type: string
+              nullable: true
+              format: uuid
+              description: "MUT-1549 (ADR-512 d4): the office member who manages this client; null = the owners. Present only while ACCOUNTANT_OFFICE is on and you work in an office. Additive since 1.387.0-mut1549."
+            customerId:
+              type: string
+              nullable: true
+              format: uuid
+              description: "MUT-1726 (design §17.1): the customer on the office’s books this client is billed as (PUT /v1/clients/{profileId}/customer-link); null when unlinked, and for an ended or locked row. Same presence as managerUserId. Additive since 1.389.0-mut1726."
+            officeOwed:
+              type: array
+              nullable: true
+              items:
+                $ref: "#/components/schemas/OfficeOwed"
+              description: "MUT-1726 (design §17.2): the office’s balance with that customer per currency, as on its statement (negative = in credit); never summed across currencies; empty when nothing is owed; null when unlinked. Same presence as customerId. Additive since 1.389.0-mut1726."
           required:
             - entriesThisMonth
             - lastActivityAt
@@ -2949,6 +3043,17 @@ components:
       enum:
         - SERVICES
         - LIBERAL_PROFESSION
+    OfficeOwed:
+      type: object
+      properties:
+        currency:
+          $ref: "#/components/schemas/Currency"
+        balance:
+          type: string
+          example: "1500.00"
+      required:
+        - currency
+        - balance
     ClientContact:
       type: object
       properties:
@@ -4441,6 +4546,222 @@ components:
         - messages
         - capped
         - delivered
+    ThreadList:
+      type: object
+      properties:
+        threads:
+          type: array
+          items:
+            $ref: "#/components/schemas/ThreadSummary"
+        nextCursor:
+          type: string
+          nullable: true
+        startable:
+          type: array
+          items:
+            $ref: "#/components/schemas/StartableAccountant"
+          description: "MUT-1732: the profile's accountants with an ACTIVE grant and no conversation yet; empty after the first page. Since 1.382.0-mut1732."
+      required:
+        - threads
+        - nextCursor
+        - startable
+    ThreadSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+            - accountant
+        profileId:
+          type: string
+          format: uuid
+        accountantUserId:
+          type: string
+          nullable: true
+          format: uuid
+          description: Null once the accountant's account is gone.
+        accountantName:
+          type: string
+          nullable: true
+        state:
+          type: string
+          enum:
+            - open
+            - ended
+          description: "ended: the accountant's access ended; the client reads it, a write answers 409 THREAD_ENDED."
+        lastMessageAt:
+          type: string
+          format: date-time
+        unread:
+          type: boolean
+          description: The other side wrote after the caller's last read.
+        youBlocked:
+          type: boolean
+          description: "The client's view only: the caller blocked this accountant."
+        blocked:
+          type: boolean
+          description: "The accountant's view only: an owner of the profile blocked them, so a write answers 403 THREAD_BLOCKED."
+        muted:
+          type: boolean
+          description: "The client's view only, on the one conversation: the caller muted this accountant (no push or email; the app keeps every message). Since 1.382.0-mut1732."
+      required:
+        - id
+        - kind
+        - profileId
+        - accountantUserId
+        - accountantName
+        - state
+        - lastMessageAt
+        - unread
+    StartableAccountant:
+      type: object
+      properties:
+        grantId:
+          type: string
+          format: uuid
+          description: The ACTIVE grant to start the conversation on (POST /v1/threads).
+        accountantName:
+          type: string
+          nullable: true
+      required:
+        - grantId
+        - accountantName
+    ThreadDetail:
+      allOf:
+        - $ref: "#/components/schemas/ThreadSummary"
+        - type: object
+          properties:
+            messages:
+              type: array
+              items:
+                $ref: "#/components/schemas/ThreadMessage"
+          required:
+            - messages
+    ThreadMessage:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        from:
+          type: string
+          enum:
+            - client
+            - accountant
+          description: client = an owner of the profile; accountant = the accountant.
+        mine:
+          type: boolean
+          description: The caller wrote it.
+        authorName:
+          type: string
+          nullable: true
+          description: The accountant's name when they wrote it; null for a client's message.
+        body:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        broadcast:
+          type: boolean
+          description: The accountant's own message came from a send to several client books. Only on the accountant's side; absent for a client.
+      required:
+        - id
+        - from
+        - mine
+        - authorName
+        - body
+        - createdAt
+    StartThreadRequest:
+      type: object
+      properties:
+        profileId:
+          type: string
+          format: uuid
+        grantId:
+          type: string
+          format: uuid
+          description: An ACTIVE accountant grant on the profile (`startable[].grantId`).
+      required:
+        - profileId
+        - grantId
+    ThreadWriteResponse:
+      type: object
+      properties:
+        message:
+          $ref: "#/components/schemas/ThreadMessage"
+        deferredUntil:
+          type: string
+          nullable: true
+          format: date-time
+          description: When the other side's push and email go (quiet hours, 21:00-08:30 Asia/Jerusalem); null when now. The app shows the message at once either way.
+      required:
+        - message
+        - deferredUntil
+    ThreadMessageRequest:
+      type: object
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 2000
+      required:
+        - body
+    AccountantBlock:
+      type: object
+      properties:
+        accountantUserId:
+          type: string
+          format: uuid
+        blocked:
+          type: boolean
+      required:
+        - accountantUserId
+        - blocked
+    AccountantInbox:
+      type: object
+      properties:
+        threads:
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountantInboxItem"
+        nextCursor:
+          type: string
+          nullable: true
+      required:
+        - threads
+        - nextCursor
+    AccountantInboxItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        profileId:
+          type: string
+          format: uuid
+        profileName:
+          type: string
+        lastMessageAt:
+          type: string
+          format: date-time
+        unread:
+          type: boolean
+        lastFrom:
+          type: string
+          enum:
+            - client
+            - accountant
+          description: Who wrote last; accountant means waiting on the client.
+      required:
+        - id
+        - profileId
+        - profileName
+        - lastMessageAt
+        - unread
+        - lastFrom
     ReportingRhythm:
       type: object
       properties:
@@ -5391,6 +5712,7 @@ components:
         - summaries:read
         - audit:read
         - expenses:read
+        - firm:write
     Integration:
       type: object
       nullable: true
@@ -5465,6 +5787,7 @@ components:
                 type: string
                 enum:
                   - PARTNER
+                  - BOOKKEEPER
                   - OFFICE_ADMIN
                   - ASSOCIATE
                   - INTERN
@@ -5505,6 +5828,192 @@ components:
         - provider
         - externalTenantId
         - displayName
+    StepUpKeyResponse:
+      type: object
+      properties:
+        kid:
+          type: string
+        created:
+          type: boolean
+          description: false when this kid was already registered with the same key
+        previousValidUntil:
+          type: string
+          nullable: true
+          format: date-time
+          description: Until when the key it replaced still verifies (24 hours); null when nothing was replaced
+      required:
+        - kid
+        - created
+        - previousValidUntil
+    StepUpKeyRequest:
+      type: object
+      properties:
+        jwk:
+          type: object
+          additionalProperties:
+            nullable: true
+          description: "A public EC P-256 JWK: `kty` EC, `crv` P-256, `x`, `y` (base64url, 43 characters) and a `kid` (1-128 characters). A private key (`d`) or another curve is 422."
+      required:
+        - jwk
+    BrandPackResponse:
+      type: object
+      properties:
+        applied:
+          type: boolean
+          description: false when the push was not newer than the kept pack (nothing changed)
+        fields:
+          type: array
+          items:
+            type: string
+          description: What changed
+      required:
+        - applied
+        - fields
+    BrandPackRequest:
+      type: object
+      properties:
+        version:
+          type: string
+          format: date-time
+          description: "Malafat’s `updatedAt` for the pack; a push not newer than the kept one is ignored (200 `applied: false`)"
+        firmName:
+          type: string
+          minLength: 1
+          maxLength: 200
+        address:
+          type: string
+          nullable: true
+          maxLength: 300
+        locales:
+          type: object
+          properties:
+            ar:
+              type: object
+              properties:
+                firmName:
+                  type: string
+                  nullable: true
+                  maxLength: 200
+                address:
+                  type: string
+                  nullable: true
+                  maxLength: 300
+            he:
+              type: object
+              properties:
+                firmName:
+                  type: string
+                  nullable: true
+                  maxLength: 200
+                address:
+                  type: string
+                  nullable: true
+                  maxLength: 300
+            en:
+              type: object
+              properties:
+                firmName:
+                  type: string
+                  nullable: true
+                  maxLength: 200
+                address:
+                  type: string
+                  nullable: true
+                  maxLength: 300
+          description: The name and address per document language; a language left out prints the defaults
+        phone:
+          type: string
+          nullable: true
+          maxLength: 40
+        email:
+          type: string
+          nullable: true
+          maxLength: 254
+          format: email
+        website:
+          type: string
+          nullable: true
+          maxLength: 200
+        logo:
+          type: object
+          nullable: true
+          properties:
+            png:
+              type: string
+              maxLength: 1000000
+              description: The image, base64 (PNG or JPEG; at most 256 KB decoded)
+            sha256:
+              type: string
+              pattern: ^[0-9a-f]{64}$
+              description: Hex SHA-256 of the decoded bytes; the same as the kept image changes nothing
+          required:
+            - png
+            - sha256
+          description: "Absent or null: no logo"
+        signature:
+          type: object
+          nullable: true
+          properties:
+            png:
+              type: string
+              maxLength: 1000000
+              description: The image, base64 (PNG or JPEG; at most 256 KB decoded)
+            sha256:
+              type: string
+              pattern: ^[0-9a-f]{64}$
+              description: Hex SHA-256 of the decoded bytes; the same as the kept image changes nothing
+            signatoryName:
+              type: string
+              nullable: true
+              maxLength: 120
+          required:
+            - png
+            - sha256
+          description: "Only when Malafat has the signature on; absent or null: none"
+        stamp:
+          type: object
+          nullable: true
+          properties:
+            png:
+              type: string
+              maxLength: 1000000
+              description: The image, base64 (PNG or JPEG; at most 256 KB decoded)
+            sha256:
+              type: string
+              pattern: ^[0-9a-f]{64}$
+              description: Hex SHA-256 of the decoded bytes; the same as the kept image changes nothing
+          required:
+            - png
+            - sha256
+        disclaimer:
+          type: string
+          nullable: true
+          maxLength: 5000
+          description: Printed as the footer; over 300 characters it is not printed and `missing` names it (item footer, not required)
+        letterheadStyle:
+          type: string
+          nullable: true
+          maxLength: 32
+          description: classic | modern | prestige; mapped to MTB3A’s style where one matches, else the profile keeps its own
+        links:
+          type: object
+          properties:
+            brand:
+              type: string
+              maxLength: 500
+              format: uri
+            invoicing:
+              type: string
+              maxLength: 500
+              format: uri
+          required:
+            - brand
+            - invoicing
+          description: https templates with `{tab}` and `{field}`, for "Fix in Malafat"
+      required:
+        - version
+        - firmName
+        - links
     DisconnectIntegrationResponse:
       type: object
       properties:
@@ -7724,6 +8233,8 @@ components:
         id:
           type: string
           format: uuid
+        createdBy:
+          $ref: "#/components/schemas/OfficeWriter"
         customerId:
           type: string
           format: uuid
@@ -7833,6 +8344,19 @@ components:
         - capturedByUserId
         - number
         - version
+    OfficeWriter:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - office
+        name:
+          type: string
+          nullable: true
+      required:
+        - kind
+        - name
     MadeIn:
       type: string
       enum:
@@ -8970,6 +9494,8 @@ components:
             - version
             - createdAt
           description: "MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
+        createdBy:
+          $ref: "#/components/schemas/OfficeWriter"
       required:
         - id
         - occurredOn
@@ -9342,6 +9868,8 @@ components:
             createdAt:
               type: string
               format: date-time
+            createdBy:
+              $ref: "#/components/schemas/OfficeWriter"
             createdByUserId:
               type: string
               nullable: true
@@ -9376,6 +9904,8 @@ components:
             createdAt:
               type: string
               format: date-time
+            createdBy:
+              $ref: "#/components/schemas/OfficeWriter"
             createdByUserId:
               type: string
               nullable: true
@@ -9424,6 +9954,8 @@ components:
             createdAt:
               type: string
               format: date-time
+            createdBy:
+              $ref: "#/components/schemas/OfficeWriter"
             createdByUserId:
               type: string
               nullable: true
@@ -9448,6 +9980,8 @@ components:
             createdAt:
               type: string
               format: date-time
+            createdBy:
+              $ref: "#/components/schemas/OfficeWriter"
             createdByUserId:
               type: string
               nullable: true
@@ -9607,8 +10141,10 @@ components:
         - TAX_INVOICE
         - TAX_INVOICE_RECEIPT
         - CARD_SLIP
+        - CREDIT_NOTE
         - OTHER
         - null
+      description: "MUT-1421. CREDIT_NOTE (MUT-1799, since 1.398.0-mut1799): a supplier's credit note: never an expense (approving it answers 409 RECEIPT_IS_CREDIT_NOTE), never proof of payment; its amount stays positive and the kind carries the sign."
     NeedsInvoiceItem:
       type: object
       properties:
@@ -10465,6 +11001,16 @@ components:
         updatedAt:
           type: string
           format: date-time
+        createdBy:
+          $ref: "#/components/schemas/OfficeWriter"
+        clientBook:
+          type: object
+          properties:
+            profileId:
+              type: string
+              format: uuid
+          required:
+            - profileId
       required:
         - id
         - name
@@ -11453,6 +11999,8 @@ components:
         id:
           type: string
           format: uuid
+        createdBy:
+          $ref: "#/components/schemas/OfficeWriter"
         number:
           type: string
         customerId:
@@ -13213,7 +13761,7 @@ components:
                   - BUSINESS
                   - PERSONAL
                   - FIRM
-                description: BUSINESS and FIRM lines show net; a PERSONAL line is shown as spent (+ came in)
+                description: A BUSINESS line shows net; a PERSONAL line is shown as spent (+ came in). FIRM is no longer sent (MUT-960) and reads as BUSINESS.
               shared:
                 type: boolean
                 description: More than one owner; its whole net counts in the total (R6)
@@ -14155,6 +14703,32 @@ components:
             - value
             - source
             - confidence
+        referencedNumber:
+          type: object
+          properties:
+            value:
+              type: string
+              minLength: 1
+              maxLength: 40
+            source:
+              type: string
+              enum:
+                - qr
+                - pdf-text
+                - ocr
+                - vendor
+                - ai
+                - fingerprint
+                - rules
+            confidence:
+              type: number
+              minimum: 0
+              maximum: 1
+          required:
+            - value
+            - source
+            - confidence
+          description: "MUT-1799: on a credit note, the number of the invoice it corrects, as printed. Used only to suggest a match."
         documentKind:
           type: object
           properties:
@@ -14166,6 +14740,7 @@ components:
                 - TAX_INVOICE
                 - TAX_INVOICE_RECEIPT
                 - CARD_SLIP
+                - CREDIT_NOTE
             source:
               type: string
               enum:
@@ -14707,8 +15282,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/VendorSuggestion"
+        ranking:
+          type: string
+          enum:
+            - context
+            - recent
       required:
         - items
+        - ranking
     VendorSuggestion:
       type: object
       properties:
@@ -14740,6 +15321,12 @@ components:
             - nullable: true
         lastVat:
           $ref: "#/components/schemas/VendorVat"
+        suggestedCategoryId:
+          type: string
+          nullable: true
+          format: uuid
+        usualAmount:
+          $ref: "#/components/schemas/VendorUsualAmount"
       required:
         - id
         - name
@@ -14751,6 +15338,8 @@ components:
         - lastCategoryId
         - lastCurrency
         - lastVat
+        - suggestedCategoryId
+        - usualAmount
     VendorVat:
       type: object
       nullable: true
@@ -14764,6 +15353,24 @@ components:
       required:
         - treatment
         - rateBasisPoints
+    VendorUsualAmount:
+      type: object
+      nullable: true
+      properties:
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        amountMinor:
+          type: string
+          pattern: ^[0-9]+$
+          description: The amount in minor units of `currency`, as an integer string.
+        currency:
+          $ref: "#/components/schemas/Currency"
+      required:
+        - amount
+        - amountMinor
+        - currency
     PaymentAccountList:
       type: object
       properties:
@@ -15026,13 +15633,60 @@ components:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/Cheque"
+            $ref: "#/components/schemas/ChequeRow"
         nextCursor:
           type: string
           nullable: true
       required:
         - items
         - nextCursor
+    ChequeRow:
+      allOf:
+        - $ref: "#/components/schemas/Cheque"
+        - type: object
+          properties:
+            counterparty:
+              type: object
+              nullable: true
+              properties:
+                kind:
+                  type: string
+                  enum:
+                    - VENDOR
+                    - CUSTOMER
+                id:
+                  type: string
+                  nullable: true
+                  format: uuid
+                  description: Null for an expense whose vendor is only typed.
+                name:
+                  type: string
+              required:
+                - kind
+                - id
+                - name
+              description: "Who is on the other side: the vendor of a cheque you paid with, the client of one received; null when none is named. Since 1.397.0-mut1623."
+            opens:
+              type: object
+              nullable: true
+              properties:
+                kind:
+                  type: string
+                  enum:
+                    - BILL
+                    - EXPENSE
+                    - PAYMENT
+                id:
+                  type: string
+                  format: uuid
+              required:
+                - kind
+                - id
+              description: "What a tap opens: a bill payment’s first bill, the expense it paid, or the income payment. Since 1.397.0-mut1623."
+          required:
+            - counterparty
+            - opens
+      description: "MUT-1443 (ADR-493): one cheque on its payment. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
     Cheque:
       type: object
       properties:
@@ -15251,6 +15905,12 @@ components:
           type: string
           nullable: true
           format: uuid
+          description: "The photo: in any state (MUT-1623 G5, since 1.397.0-mut1623)."
+        readId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "The reading that filled it: in any state, like the photo. Since 1.397.0-mut1623."
       additionalProperties: false
     ChequeChangeResponse:
       type: object
@@ -15884,6 +16544,19 @@ components:
           description: "MUT-1633: printed under the signature image. Additive since 1.361.0-mut1633."
         version:
           type: integer
+        managedBy:
+          type: string
+          enum:
+            - MALAFAT
+          description: "MUT-726 (ADR-513 d5): this firm’s invoicing setup is managed in Malafat (read-only here; Malafat’s Partner edits it). Absent elsewhere. Since 1.391.0-mut726."
+        sources:
+          type: object
+          additionalProperties:
+            type: string
+            enum:
+              - brand
+              - invoicing
+          description: "MUT-726: with `managedBy`, where each field comes from: `brand` = Malafat’s brand pack, `invoicing` = Malafat’s invoicing section. Since 1.391.0-mut726."
       required:
         - legalName
         - vatId
@@ -15921,8 +16594,8 @@ components:
       properties:
         legalName:
           type: string
-          minLength: 1
           maxLength: 200
+          description: "The name printed on documents (required). MUT-1740: on a firm managed in Malafat it is the optional registered name: empty or absent, documents print the firm name from Malafat’s brand pack in their language."
         vatId:
           type: string
           pattern: ^\d{9}$
@@ -15958,7 +16631,6 @@ components:
           type: boolean
           description: "V1-a: the default for new documents (default false)"
       required:
-        - legalName
         - vatId
         - dealerType
     IssuerDefaultsRequest:
@@ -16121,6 +16793,16 @@ components:
           items:
             type: string
           description: "MUT-740: the countries whose invoicing rules are live on this server; clients offer issuing only for these. Additive since 1.147.0-mut740."
+        missingItems:
+          type: array
+          items:
+            $ref: "#/components/schemas/IssuingMissingItem"
+          description: "MUT-1740: on a firm managed in Malafat, what is missing to issue (and the footer, when too long). Since 1.392.0-mut1740."
+        managedBy:
+          type: string
+          enum:
+            - MALAFAT
+          description: "MUT-726 (ADR-513 d5): this firm’s invoicing setup is managed in Malafat (read-only here; Malafat’s Partner edits it). Absent elsewhere. Since 1.391.0-mut726."
       required:
         - steps
         - canIssue
@@ -16133,6 +16815,34 @@ components:
         - country
         - countryLocked
         - liveJurisdictions
+    IssuingMissingItem:
+      type: object
+      properties:
+        item:
+          type: string
+          enum:
+            - firmName
+            - address
+            - vatId
+            - dealerType
+            - numbering
+            - footer
+        source:
+          type: string
+          enum:
+            - brand
+            - invoicing
+          description: brand = Malafat’s firm branding; invoicing = Malafat’s invoicing section
+        required:
+          type: boolean
+          description: false for what does not stop issuing (a footer too long to print)
+        fixUrl:
+          type: string
+          description: Malafat’s page for it; for a Partner only, when Malafat sent its link templates
+      required:
+        - item
+        - source
+        - required
     IssuingNumberingRequest:
       type: object
       properties:
@@ -16367,6 +17077,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/IssuingCounter"
+        managedBy:
+          type: string
+          enum:
+            - MALAFAT
+          description: "MUT-726: the numbering is managed in Malafat. Since 1.391.0-mut726."
       required:
         - counters
     IssuingCounter:
@@ -16572,6 +17287,11 @@ components:
           nullable: true
           format: uuid
           description: Required except for a receipt
+        projectId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-725 (ADR-513 d4): the matter (a project of this profile whose client is `customerId`) the document is for; printed on it. Required on a free-standing document on a Malafat firm (422 MATTER_REQUIRED); a project of another client is 422 PROJECT_CUSTOMER_MISMATCH. Ignored when issued from an entry or as a credit note (they take the entry's or the original's). Since 1.389.0-mut725."
         dueDate:
           type: string
           pattern: ^\d{4}-\d{2}-\d{2}$
@@ -17146,6 +17866,11 @@ components:
           nullable: true
           format: uuid
           description: "MUT-643: a credit note whose paid part was refunded. Since 1.137.0-mut643."
+        projectId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-725 (ADR-513 d4): the matter (project) the document is for: its Owed's or Received's project when issued from an entry, a credit note's original's, else the request's `projectId`. Null when none. Since 1.389.0-mut725."
         coreVersion:
           type: string
         jurisdiction:
@@ -17194,6 +17919,7 @@ components:
         - paymentId
         - shareReceivableId
         - refundId
+        - projectId
         - coreVersion
         - jurisdiction
         - jurisdictionPackVersion
@@ -17400,6 +18126,20 @@ components:
       required:
         - style
         - language
+    IssuedDocumentViewLink:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+          description: A signed link to a copy of the PDF; open it, never store it.
+        expiresAt:
+          type: string
+          format: date-time
+          description: The link stops working then (10 minutes after it is made).
+      required:
+        - url
+        - expiresAt
     IssuedCopyRequest:
       oneOf:
         - type: object
@@ -17857,6 +18597,11 @@ components:
             - allowed
             - nextPlan
           description: "MUT-736 (ADR-282): the connection is a paid-plan feature. Additive since 1.143.0-mut736."
+        managedBy:
+          type: string
+          enum:
+            - MALAFAT
+          description: "MUT-726 (ADR-513 d5): this firm’s invoicing setup is managed in Malafat (read-only here; Malafat’s Partner edits it). Absent elsewhere. Since 1.391.0-mut726."
       required:
         - state
         - connectedAt
@@ -17872,6 +18617,13 @@ components:
           description: "Open it in the browser: the Tax Authority sign-in"
       required:
         - authorizeUrl
+    TaxAuthorityConnectRequest:
+      type: object
+      properties:
+        returnTo:
+          type: string
+          maxLength: 2000
+          description: An https URL on an origin the operator allowed for this firm (422 RETURN_TO_NOT_ALLOWED otherwise); the callback sends the browser there with `taxAuthority=<outcome>`. Since 1.391.0-mut726.
     AllocationDecisionRequest:
       type: object
       properties:
@@ -18804,19 +19556,6 @@ components:
         - uncategorizedExpenses
         - deletedCategories
         - preset
-    FirmRequestResponse:
-      type: object
-      properties:
-        firmRequest:
-          type: object
-          properties:
-            requestedAt:
-              type: string
-              format: date-time
-          required:
-            - requestedAt
-      required:
-        - firmRequest
     RemoveProfileOwnerResponse:
       type: object
       properties:
@@ -19115,6 +19854,7 @@ components:
         - RECEIPT
         - BILL
         - TAX_INVOICE
+        - CREDIT_NOTE
         - INVOICE_COPY
         - CHEQUE
         - STATEMENT
@@ -19208,6 +19948,48 @@ components:
           type: object
           additionalProperties:
             nullable: true
+        conversations:
+          type: array
+          items:
+            type: object
+            properties:
+              profileId:
+                type: string
+                format: uuid
+              accountantName:
+                type: string
+                nullable: true
+              messages:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    from:
+                      type: string
+                      enum:
+                        - client
+                        - accountant
+                    mine:
+                      type: boolean
+                    authorName:
+                      type: string
+                      nullable: true
+                    body:
+                      type: string
+                    createdAt:
+                      type: string
+                      format: date-time
+                  required:
+                    - from
+                    - mine
+                    - authorName
+                    - body
+                    - createdAt
+            required:
+              - profileId
+              - accountantName
+              - messages
+          description: "MUT-1732: the profile's conversations with its accountants, for an owner while ACCOUNTANT_THREADS is on; absent otherwise. Beside `maps`: a restore ignores it. Since 1.382.0-mut1732."
       required:
         - kind
         - formatVersion
@@ -19657,6 +20439,7 @@ components:
             - solo
             - business
             - firm
+            - accountant
             - freelancer
             - null
         usage:
@@ -20053,10 +20836,11 @@ components:
             - solo
             - business
             - firm
+            - accountant
             - freelancer
             - malafat
             - none
-          description: "The plan the limits are read from: the payer’s (`none` when nothing covers them)."
+          description: "The plan the limits are read from: the payer’s (`none` when nothing covers them). `accountant` since 1.385.0-mut1724."
         meters:
           type: array
           items:
@@ -21620,10 +22404,40 @@ components:
           type: integer
         expiresAt:
           type: string
+          nullable: true
           format: date-time
+          description: "When an unconfirmed read and its file are deleted. Null once CONFIRMED: kept until deleted (ADR-510). Undo sets it again."
         createdAt:
           type: string
           format: date-time
+        periodFrom:
+          type: string
+          nullable: true
+          format: date
+          description: The first transaction date, once DONE. Since 1.379.0-mut1495.
+        periodTo:
+          type: string
+          nullable: true
+          format: date
+          description: The last transaction date, once DONE.
+        total:
+          type: string
+          nullable: true
+          pattern: ^-?\d+$
+          description: "The signed sum of the rows in `currency`, in minor units (negative: net money out); rows in another currency are not in it. Null until DONE or with no rows."
+        currency:
+          type: string
+          nullable: true
+          enum:
+            - ILS
+            - USD
+            - EUR
+            - JOD
+            - null
+          description: The currency `total` is in.
+        hasFile:
+          type: boolean
+          description: The original file is stored (GET …/file). False once deleted, and for a statement confirmed before 1.379.0-mut1495 (its file went at Confirm).
         reading:
           type: object
           nullable: true
@@ -21691,6 +22505,11 @@ components:
             - unreadable
             - undecided
             - checks
+        targets:
+          type: array
+          items:
+            $ref: "#/components/schemas/StatementTarget"
+          description: "MUT-1358: the profiles a row may go to: this one and the others where the person writes expenses. Show the picker only with 2 or more. Since 1.380.0-mut1358."
         paymentAccountId:
           type: string
           nullable: true
@@ -21726,7 +22545,13 @@ components:
         - pagesDone
         - expiresAt
         - createdAt
+        - periodFrom
+        - periodTo
+        - total
+        - currency
+        - hasFile
         - reading
+        - targets
         - paymentAccountId
         - paymentAccount
         - accountSuggestion
@@ -21799,6 +22624,11 @@ components:
           description: Entries that look like the same purchase (MUT-437’s matcher), best first, at most 5.
         choice:
           $ref: "#/components/schemas/StatementChoice"
+        suggestedProfileId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.380.0-mut1358."
       required:
         - page
         - date
@@ -21813,6 +22643,7 @@ components:
         - suggestion
         - matches
         - choice
+        - suggestedProfileId
     StatementSuggestion:
       type: object
       properties:
@@ -21911,11 +22742,14 @@ components:
       properties:
         choice:
           type: string
+          nullable: true
           enum:
             - EXPENSE
             - INCOME
             - LINK
             - SKIP
+            - null
+          description: "Null: only the row’s profile was chosen (`targetProfileId`); the suggestion for that profile decides."
         categoryId:
           type: string
           nullable: true
@@ -21952,6 +22786,11 @@ components:
             - IN
             - OUT
             - null
+        targetProfileId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-1358: the profile the row goes to; null: the upload’s. Since 1.380.0-mut1358."
         updatedAt:
           type: string
           format: date-time
@@ -21963,6 +22802,7 @@ components:
         - description
         - occurredOn
         - sign
+        - targetProfileId
         - updatedAt
       description: "What the person chose; it wins over the suggestion. Null: they have not."
     StatementUnreadableRow:
@@ -22018,6 +22858,11 @@ components:
           description: Entries that look like the same purchase (MUT-437’s matcher), best first, at most 5.
         choice:
           $ref: "#/components/schemas/StatementChoice"
+        suggestedProfileId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.380.0-mut1358."
       required:
         - page
         - date
@@ -22028,6 +22873,18 @@ components:
         - suggestion
         - matches
         - choice
+        - suggestedProfileId
+    StatementTarget:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+      required:
+        - id
+        - name
     StatementList:
       type: object
       properties:
@@ -22084,10 +22941,40 @@ components:
           description: "MUT-1472: the card or bank account it is from (resolve with GET /v1/payment-accounts). Since 1.337.0-mut1472."
         expiresAt:
           type: string
+          nullable: true
           format: date-time
+          description: "Null once CONFIRMED: kept until deleted (ADR-510)."
         createdAt:
           type: string
           format: date-time
+        periodFrom:
+          type: string
+          nullable: true
+          format: date
+          description: The first transaction date, once DONE. Since 1.379.0-mut1495.
+        periodTo:
+          type: string
+          nullable: true
+          format: date
+          description: The last transaction date, once DONE.
+        total:
+          type: string
+          nullable: true
+          pattern: ^-?\d+$
+          description: "The signed sum of the rows in `currency`, in minor units (negative: net money out); rows in another currency are not in it. Null until DONE or with no rows."
+        currency:
+          type: string
+          nullable: true
+          enum:
+            - ILS
+            - USD
+            - EUR
+            - JOD
+            - null
+          description: The currency `total` is in.
+        hasFile:
+          type: boolean
+          description: The original file is stored (GET …/file). False once deleted, and for a statement confirmed before 1.379.0-mut1495 (its file went at Confirm).
       required:
         - id
         - status
@@ -22101,6 +22988,11 @@ components:
         - paymentAccountId
         - expiresAt
         - createdAt
+        - periodFrom
+        - periodTo
+        - total
+        - currency
+        - hasFile
     UpdateStatementReadRequest:
       type: object
       properties:
@@ -22152,7 +23044,11 @@ components:
                   - LINK
                   - SKIP
                   - null
-                description: Null puts the row back on its suggestion.
+                description: "Null puts the row back on its suggestion. Absent: only `targetProfileId` (MUT-1358): the row goes to that profile and its suggestion there decides."
+              targetProfileId:
+                type: string
+                format: uuid
+                description: "MUT-1358 (ADR-504): send the row to another profile where the person writes expenses (an owned, co-owned or bookkept one); 422 TARGET_NOT_ALLOWED otherwise. Absent or the upload’s own profile: the upload’s. The category, client and link of the choice are checked against that profile. Since 1.380.0-mut1358."
               categoryId:
                 type: string
                 format: uuid
@@ -22187,7 +23083,6 @@ components:
                 description: "Only for a row in `undecided`: money in or out."
             required:
               - rowKey
-              - choice
             additionalProperties: false
           minItems: 1
           maxItems: 2000
@@ -22233,12 +23128,57 @@ components:
         duplicates:
           type: integer
           description: Rows skipped because an earlier statement already took them.
+        profiles:
+          type: array
+          items:
+            $ref: "#/components/schemas/StatementProfileCounts"
+          description: "MUT-1358: the same counts per profile, present only when a row went to a profile other than the upload’s. Since 1.380.0-mut1358."
       required:
         - addedExpense
         - addedIncome
         - linked
         - skipped
         - duplicates
+    StatementProfileCounts:
+      type: object
+      properties:
+        profileId:
+          type: string
+          format: uuid
+        addedExpense:
+          type: integer
+        addedIncome:
+          type: integer
+        linked:
+          type: integer
+        skipped:
+          type: integer
+      required:
+        - profileId
+        - addedExpense
+        - addedIncome
+        - linked
+        - skipped
+    StatementFileLink:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+        expiresAt:
+          type: string
+          format: date-time
+        mimeType:
+          type: string
+          enum:
+            - application/pdf
+            - image/jpeg
+            - image/png
+            - image/webp
+      required:
+        - url
+        - expiresAt
+        - mimeType
     StatementReadJobResult:
       type: object
       properties:
@@ -23814,7 +24754,12 @@ components:
                   description: The expenses this payment posted that have no receipt attached and are not marked No receipt. Empty when none.
               required:
                 - expenseIds
-              description: "MUT-1448: paying a bill asks for its receipt (קבלה). The client offers Add the receipt (scan, upload, later) for these expenses: attach with the receipts path (target {kind:\"expense\"}); later leaves them on Needs receipt. The bill's own document never counts. Since 1.330.0-mut1448."
+              description: "MUT-1448: paying a bill asks for its receipt (קבלה). The client offers Add the receipt (scan, upload, later) for these expenses: attach with the receipts path (target {kind:\"expense\"}); later leaves them on Needs receipt. The bill's own document never counts. Since 1.330.0-mut1448. With `cheques`, one ask for the expenses of every payment written."
+            payments:
+              type: array
+              items:
+                $ref: "#/components/schemas/BillPayment"
+              description: "MUT-1623 G2: with `cheques`, every bill payment written, one per cheque in the order sent (each with its cheque); the top-level fields are the first. Absent otherwise. Since 1.397.0-mut1623."
           required:
             - receiptAsk
     CreateBillPaymentRequest:
@@ -23870,6 +24815,24 @@ components:
           description: "MUT-1472: the card (CARD) or bank account (BANK) it was paid from. Absent takes the kind's default; null names none; CASH and CHEQUE take none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472."
         cheque:
           $ref: "#/components/schemas/ChequeInput"
+        cheques:
+          type: array
+          items:
+            allOf:
+              - $ref: "#/components/schemas/ChequeInput"
+              - type: object
+                properties:
+                  amount:
+                    type: string
+                    pattern: ^-?\d+(\.\d+)?$
+                    description: What this cheque pays; greater than zero.
+                required:
+                  - amount
+                additionalProperties: false
+            description: "MUT-1443: a cheque's details on a money write whose method is CHEQUE (else 422 CHEQUE_METHOD_MISMATCH). Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
+          minItems: 1
+          maxItems: 12
+          description: "MUT-1623 G2: several cheques for these bills (method CHEQUE; not with `cheque`, 422 CHEQUE_OR_CHEQUES). One bill payment per cheque, all in one transaction under the one Idempotency-Key; the allocation is planned for `amount` and cut in the order sent. Their amounts add up to `amount` (422 CHEQUES_SUM_MISMATCH). Errors on one cheque name it (cheques[i].…). Since 1.397.0-mut1623; Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
       required:
         - currency
         - amount
@@ -24563,6 +25526,149 @@ components:
       required:
         - expenseId
       additionalProperties: false
+    ChequeReadResponse:
+      type: object
+      properties:
+        readId:
+          type: string
+          format: uuid
+          description: Send it as `readId` in the cheque, for accuracy counts.
+        imageFileId:
+          type: string
+          format: uuid
+          description: "The photo, kept as an attachment of this profile: send it as `imageFileId` in the cheque."
+        fields:
+          type: object
+          properties:
+            number:
+              type: string
+              nullable: true
+            bankCode:
+              type: string
+              nullable: true
+            branch:
+              type: string
+              nullable: true
+            account:
+              type: string
+              nullable: true
+              description: The whole account number. Never logged.
+            amount:
+              type: string
+              nullable: true
+              pattern: ^-?\d+(\.\d+)?$
+              description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+            currency:
+              allOf:
+                - $ref: "#/components/schemas/Currency"
+                - nullable: true
+            date:
+              type: string
+              nullable: true
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: The date written on the cheque; a post-dated one is in the future. Send it as `maturityOn`.
+            payeeName:
+              type: string
+              nullable: true
+            drawerName:
+              type: string
+              nullable: true
+          required:
+            - number
+            - bankCode
+            - branch
+            - account
+            - amount
+            - currency
+            - date
+            - payeeName
+            - drawerName
+        confidence:
+          type: object
+          properties:
+            number:
+              type: number
+              minimum: 0
+              maximum: 1
+            bankCode:
+              type: number
+              minimum: 0
+              maximum: 1
+            branch:
+              type: number
+              minimum: 0
+              maximum: 1
+            account:
+              type: number
+              minimum: 0
+              maximum: 1
+            amount:
+              type: number
+              minimum: 0
+              maximum: 1
+            currency:
+              type: number
+              minimum: 0
+              maximum: 1
+            date:
+              type: number
+              minimum: 0
+              maximum: 1
+            payeeName:
+              type: number
+              minimum: 0
+              maximum: 1
+            drawerName:
+              type: number
+              minimum: 0
+              maximum: 1
+          description: Per field read, 0 to 1. A field under 0.6 is left null.
+        aiRead:
+          type: boolean
+          description: The AI fallback filled a field OCR missed.
+        direction:
+          type: string
+          enum:
+            - RECEIVED
+            - ISSUED
+            - UNSORTED
+          description: "Which way the cheque goes (C10): ISSUED when its drawer is this profile’s own bank account or name; RECEIVED when it is nobody’s of the profile; UNSORTED when unsure."
+        directionConfidence:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: How sure the cheque is this profile’s own.
+        paymentAccountId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "ISSUED by account: the matched payment account."
+        match:
+          type: object
+          properties:
+            customerId:
+              type: string
+              nullable: true
+              format: uuid
+            receivableId:
+              type: string
+              nullable: true
+              format: uuid
+          required:
+            - customerId
+            - receivableId
+          description: "Suggestions to prefill, never saved: the customer (the MICR account seen on past cheques, else the drawer’s name) and their oldest open Owed in the cheque’s currency."
+      required:
+        - readId
+        - imageFileId
+        - fields
+        - confidence
+        - aiRead
+        - direction
+        - directionConfidence
+        - paymentAccountId
+        - match
+      description: "MUT-1478: what a cheque photo says, for the person to confirm. Nothing but the photo is saved. Since 1.399.0-mut1478, while CHEQUES is on."
     PublicFxRatesResponse:
       type: object
       properties:
@@ -24605,30 +25711,7 @@ components:
       allOf:
         - $ref: "#/components/schemas/Organization"
         - type: object
-          properties:
-            firm:
-              $ref: "#/components/schemas/OrganizationFirm"
-          required:
-            - firm
-    OrganizationFirm:
-      type: object
-      properties:
-        enabledAt:
-          type: string
-          nullable: true
-          format: date-time
-        requestedAt:
-          type: string
-          nullable: true
-          format: date-time
-        requestedByUserId:
-          type: string
-          nullable: true
-          format: uuid
-      required:
-        - enabledAt
-        - requestedAt
-        - requestedByUserId
+          properties: {}
     CreateOrganizationRequest:
       type: object
       properties:
@@ -25237,45 +26320,6 @@ components:
         - bySource
         - recheck
       description: "MUT-255: how often people change what the receipt reader suggested. Counts only, across every profile."
-    FirmRequestList:
-      type: object
-      properties:
-        data:
-          type: array
-          items:
-            $ref: "#/components/schemas/FirmRequest"
-        nextCursor:
-          type: string
-          nullable: true
-      required:
-        - data
-        - nextCursor
-    FirmRequest:
-      type: object
-      properties:
-        organizationId:
-          type: string
-          format: uuid
-        name:
-          type: string
-        requestedAt:
-          type: string
-          format: date-time
-        requestedByUserId:
-          type: string
-          format: uuid
-        requestedByEmail:
-          type: string
-          nullable: true
-        owned:
-          type: boolean
-      required:
-        - organizationId
-        - name
-        - requestedAt
-        - requestedByUserId
-        - requestedByEmail
-        - owned
     OperatorMalafatDelegation:
       type: object
       properties:
@@ -25292,16 +26336,30 @@ components:
         grantsRevoked:
           type: integer
           description: Members’ Malafat connections this change ended (0 when turning it on)
+        returnHosts:
+          type: array
+          items:
+            type: string
+          description: "MUT-726: where a Tax Authority connect from Malafat may return. Since 1.391.0-mut726."
       required:
         - organizationId
         - tenantId
         - delegationEnabledAt
         - grantsRevoked
+        - returnHosts
     OperatorMalafatDelegationRequest:
       type: object
       properties:
         enabled:
           type: boolean
+        returnHosts:
+          type: array
+          items:
+            type: string
+            maxLength: 200
+            format: uri
+          maxItems: 5
+          description: "MUT-726: the Malafat origins (https://host) a Tax Authority connect started from Malafat may return to; omitted = unchanged. Since 1.391.0-mut726."
       required:
         - enabled
     ConfidentialClient:
@@ -26195,14 +27253,6 @@ components:
                     type: boolean
                   owned:
                     type: boolean
-                  firmEnabledAt:
-                    type: string
-                    nullable: true
-                    format: date-time
-                  firmRequestedAt:
-                    type: string
-                    nullable: true
-                    format: date-time
                   billing:
                     $ref: "#/components/schemas/BillingEntitlement"
                 required:
@@ -26211,8 +27261,6 @@ components:
                   - role
                   - personal
                   - owned
-                  - firmEnabledAt
-                  - firmRequestedAt
                   - billing
             signupDomain:
               type: object
@@ -26316,6 +27364,7 @@ components:
             - SOLO
             - BUSINESS
             - FIRM
+            - ACCOUNTANT
             - STARTER
             - null
         until:
@@ -26458,66 +27507,6 @@ components:
       required:
         - grant
         - revoked
-    OperatorFirmRequestList:
-      allOf:
-        - $ref: "#/components/schemas/FirmRequestList"
-        - type: object
-          properties:
-            stepUpUntil:
-              type: string
-              nullable: true
-              format: date-time
-          required:
-            - stepUpUntil
-    OperatorFirmRequestDetail:
-      type: object
-      properties:
-        request:
-          $ref: "#/components/schemas/FirmRequest"
-        members:
-          type: array
-          items:
-            type: object
-            properties:
-              userId:
-                type: string
-                format: uuid
-              email:
-                type: string
-              displayName:
-                type: string
-              role:
-                type: string
-                enum:
-                  - OWNER
-                  - BOOKKEEPER
-                  - SUBMITTER
-              status:
-                $ref: "#/components/schemas/UserStatus"
-            required:
-              - userId
-              - email
-              - displayName
-              - role
-              - status
-        stepUpUntil:
-          type: string
-          nullable: true
-          format: date-time
-      required:
-        - request
-        - members
-        - stepUpUntil
-    OperatorEnableFirmRequest:
-      type: object
-      properties:
-        ownerUserIds:
-          type: array
-          items:
-            type: string
-            format: uuid
-          maxItems: 50
-      additionalProperties: false
     OperatorUsageOverview:
       type: object
       properties:
@@ -26535,6 +27524,7 @@ components:
                   - solo
                   - business
                   - firm
+                  - accountant
                   - freelancer
                   - malafat
                   - none
@@ -26608,6 +27598,7 @@ components:
                   - solo
                   - business
                   - firm
+                  - accountant
                   - freelancer
                   - malafat
                   - none
@@ -26682,6 +27673,7 @@ components:
                   - solo
                   - business
                   - firm
+                  - accountant
                   - freelancer
                   - malafat
                   - none
@@ -28350,6 +29342,7 @@ components:
                   - solo
                   - business
                   - firm
+                  - accountant
               field:
                 type: string
                 enum:
@@ -28388,6 +29381,7 @@ components:
                   - solo
                   - business
                   - firm
+                  - accountant
               field:
                 type: string
                 enum:
@@ -28453,6 +29447,7 @@ components:
                   - solo
                   - business
                   - firm
+                  - accountant
               field:
                 type: string
                 enum:
@@ -28528,6 +29523,7 @@ components:
                   - solo
                   - business
                   - firm
+                  - accountant
               field:
                 type: string
                 enum:
@@ -28566,6 +29562,7 @@ components:
                   - solo
                   - business
                   - firm
+                  - accountant
               field:
                 type: string
                 enum:
@@ -29960,12 +30957,16 @@ components:
             nothingToShow:
               type: integer
               description: No profile had an entry dated in the month with something to show
+            alreadySent:
+              type: integer
+              description: Already mailed this month (sent, or possibly sent); not read again
           required:
             - optedOut
             - suppressed
             - nothingCovered
             - monthNotOver
             - nothingToShow
+            - alreadySent
         incomplete:
           type: boolean
           description: The time or send budget ran out, or the mail cap was met; the next run continues
@@ -30023,6 +31024,7 @@ components:
             - nothing-covered
             - month-not-over
             - nothing-to-show
+            - already-sent
             - null
         outcome:
           type: string
@@ -34021,6 +35023,329 @@ components:
           maxLength: 2000
           description: Your private notes (at most 2,000 characters). Null or empty clears them; absent keeps them.
       additionalProperties: false
+    AccountantOfficeView:
+      type: object
+      properties:
+        office:
+          type: object
+          properties:
+            profileId:
+              type: string
+              format: uuid
+            role:
+              type: string
+              enum:
+                - OWNER
+                - BOOKKEEPER
+                - SUBMITTER
+          required:
+            - profileId
+            - role
+      required:
+        - office
+    SetUpOfficeRequest:
+      anyOf:
+        - type: object
+          properties:
+            profileId:
+              type: string
+              format: uuid
+          required:
+            - profileId
+          additionalProperties: false
+        - type: object
+          properties:
+            name:
+              type: string
+              minLength: 1
+              maxLength: 80
+            defaultCurrency:
+              $ref: "#/components/schemas/Currency"
+            timezone:
+              type: string
+              minLength: 1
+            taxIdentity:
+              type: object
+              properties:
+                businessType:
+                  $ref: "#/components/schemas/BusinessType"
+                incomeTaxTrack:
+                  $ref: "#/components/schemas/IncomeTaxTrack"
+              required:
+                - businessType
+              additionalProperties: false
+          required:
+            - name
+            - defaultCurrency
+            - timezone
+          additionalProperties: false
+    ClientManager:
+      type: object
+      properties:
+        profileId:
+          type: string
+          format: uuid
+        managerUserId:
+          type: string
+          nullable: true
+          format: uuid
+      required:
+        - profileId
+        - managerUserId
+    SetClientManagerRequest:
+      type: object
+      properties:
+        managerUserId:
+          type: string
+          nullable: true
+          format: uuid
+      required:
+        - managerUserId
+      additionalProperties: false
+    ReassignManagerResult:
+      type: object
+      properties:
+        moved:
+          type: integer
+      required:
+        - moved
+    ReassignManagerRequest:
+      type: object
+      properties:
+        fromUserId:
+          type: string
+          format: uuid
+        toUserId:
+          type: string
+          nullable: true
+          format: uuid
+      required:
+        - fromUserId
+        - toUserId
+      additionalProperties: false
+    OfficeMemberScope:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        allClients:
+          type: boolean
+      required:
+        - userId
+        - allClients
+    OfficeMemberScopeRequest:
+      type: object
+      properties:
+        allClients:
+          type: boolean
+      required:
+        - allClients
+      additionalProperties: false
+    ClientCustomerLink:
+      type: object
+      properties:
+        profileId:
+          type: string
+          format: uuid
+        customerId:
+          type: string
+          nullable: true
+          format: uuid
+      required:
+        - profileId
+        - customerId
+    SetCustomerLinkRequest:
+      type: object
+      properties:
+        customerId:
+          type: string
+          nullable: true
+          format: uuid
+          description: A customer on the office’s books; null unlinks (the customer stays).
+      required:
+        - customerId
+      additionalProperties: false
+    ClientFeeView:
+      type: object
+      properties:
+        profileId:
+          type: string
+          format: uuid
+        fee:
+          $ref: "#/components/schemas/ClientFee"
+      required:
+        - profileId
+        - fee
+    ClientFee:
+      type: object
+      nullable: true
+      properties:
+        agreementId:
+          type: string
+          format: uuid
+        amount:
+          type: string
+        currency:
+          $ref: "#/components/schemas/Currency"
+        cadence:
+          $ref: "#/components/schemas/ClientFeeCadence"
+        startMonth:
+          type: string
+        billingDay:
+          type: integer
+        pricingBasis:
+          type: string
+          enum:
+            - VAT_EXCLUSIVE
+            - VAT_INCLUSIVE
+        nextBillingDate:
+          type: string
+          nullable: true
+      required:
+        - agreementId
+        - amount
+        - currency
+        - cadence
+        - startMonth
+        - billingDay
+        - pricingBasis
+        - nextBillingDate
+    ClientFeeCadence:
+      type: string
+      enum:
+        - MONTHLY
+        - BIMONTHLY
+        - YEARLY
+    SetClientFeeRequest:
+      type: object
+      properties:
+        fee:
+          $ref: "#/components/schemas/ClientFeeInput"
+      required:
+        - fee
+      additionalProperties: false
+    ClientFeeInput:
+      type: object
+      nullable: true
+      properties:
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        currency:
+          $ref: "#/components/schemas/Currency"
+        cadence:
+          $ref: "#/components/schemas/ClientFeeCadence"
+        startMonth:
+          type: string
+          pattern: ^\d{4}-\d{2}$
+          description: Calendar month, YYYY-MM
+        billingDay:
+          type: integer
+          minimum: 1
+          maximum: 28
+        pricingBasis:
+          type: string
+          enum:
+            - VAT_EXCLUSIVE
+            - VAT_INCLUSIVE
+      required:
+        - amount
+        - cadence
+        - startMonth
+        - billingDay
+      additionalProperties: false
+    ClientCharge:
+      type: object
+      properties:
+        receivableId:
+          type: string
+          format: uuid
+        profileId:
+          type: string
+          format: uuid
+        amount:
+          type: string
+        currency:
+          $ref: "#/components/schemas/Currency"
+        label:
+          type: string
+        date:
+          type: string
+      required:
+        - receivableId
+        - profileId
+        - amount
+        - currency
+        - label
+        - date
+    AddClientChargeRequest:
+      type: object
+      properties:
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        currency:
+          $ref: "#/components/schemas/Currency"
+        label:
+          type: string
+          minLength: 1
+          maxLength: 120
+        date:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        pricingBasis:
+          type: string
+          enum:
+            - VAT_EXCLUSIVE
+            - VAT_INCLUSIVE
+      required:
+        - amount
+        - label
+      additionalProperties: false
+    ClientBilling:
+      type: object
+      properties:
+        clients:
+          type: array
+          items:
+            type: object
+            properties:
+              profileId:
+                type: string
+                format: uuid
+              name:
+                type: string
+              customerId:
+                type: string
+                nullable: true
+                format: uuid
+              fee:
+                $ref: "#/components/schemas/ClientFee"
+              owed:
+                type: array
+                nullable: true
+                items:
+                  type: object
+                  properties:
+                    currency:
+                      $ref: "#/components/schemas/Currency"
+                    balance:
+                      type: string
+                  required:
+                    - currency
+                    - balance
+            required:
+              - profileId
+              - name
+              - customerId
+              - fee
+              - owed
+      required:
+        - clients
     ClientTaxIdentity:
       allOf:
         - $ref: "#/components/schemas/TaxIdentity"
@@ -36441,6 +37766,54 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/accountants/{grantId}/write:
+    put:
+      tags:
+        - Profiles
+      summary: Let an accountant record and amend in this profile, or only read
+      description: "MUT-1725 (ADR-512 d5). On: the accountant’s office records and amends this profile’s expenses, receipts, income, owed and customers; never issuing, Sharing, members, billing or settings. Off: they only read. A pending invite keeps the switch for when it is accepted. Audited accountant.write_on / accountant.write_off. 404 while ACCOUNTANT_WRITE is off. Since 1.388.0-mut1725."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: grantId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetAccountantWriteRequest"
+      responses:
+        "200":
+          description: The accountant, as listed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountantGrant"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such profile, no pending or active grant with that id on it, or ACCOUNTANT_WRITE is off
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/accountant-invites/check:
     post:
       tags:
@@ -36706,13 +38079,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/FirmInviteSent"
         "403":
-          description: "ROLE_NOT_PERMITTED { domain: members }: not the firm’s OWNER"
+          description: "ROLE_NOT_PERMITTED { domain: members }: not the firm’s OWNER; TEAM_ACCESS_REQUIRED: the owner lacks team access"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: "PLAN_LIMIT { limit: members }; CONFLICT reason NOT_FIRM or MANAGED_IN_MALAFAT"
+          description: "PLAN_LIMIT { limit: members }; CONFLICT reason NOT_FIRM, PERSONAL_PROFILE, NOT_BUSINESS or MANAGED_IN_MALAFAT"
           content:
             application/json:
               schema:
@@ -36753,7 +38126,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/FirmInviteSent"
         "403":
-          description: "ROLE_NOT_PERMITTED { domain: members }"
+          description: "ROLE_NOT_PERMITTED { domain: members }; TEAM_ACCESS_REQUIRED: the owner lacks team access"
           content:
             application/json:
               schema:
@@ -36765,7 +38138,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: "PLAN_LIMIT { limit: members }; CONFLICT reason NOT_FIRM or MANAGED_IN_MALAFAT"
+          description: "PLAN_LIMIT { limit: members }; CONFLICT reason NOT_FIRM, PERSONAL_PROFILE, NOT_BUSINESS or MANAGED_IN_MALAFAT"
           content:
             application/json:
               schema:
@@ -36796,7 +38169,7 @@ paths:
         "204":
           description: Withdrawn
         "403":
-          description: "ROLE_NOT_PERMITTED { domain: members }"
+          description: "ROLE_NOT_PERMITTED { domain: members }; TEAM_ACCESS_REQUIRED: the owner lacks team access"
           content:
             application/json:
               schema:
@@ -36808,7 +38181,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: CONFLICT reason NOT_FIRM or MANAGED_IN_MALAFAT
+          description: CONFLICT reason NOT_FIRM, PERSONAL_PROFILE, NOT_BUSINESS or MANAGED_IN_MALAFAT
           content:
             application/json:
               schema:
@@ -36843,7 +38216,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/MemberRole"
         "403":
-          description: "ROLE_NOT_PERMITTED { domain: members }"
+          description: "ROLE_NOT_PERMITTED { domain: members }; TEAM_ACCESS_REQUIRED: the owner lacks team access"
           content:
             application/json:
               schema:
@@ -36855,7 +38228,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: CONFLICT reason LAST_OWNER, CREATOR, NOT_FIRM or MANAGED_IN_MALAFAT
+          description: CONFLICT reason LAST_OWNER, CREATOR, NOT_FIRM, PERSONAL_PROFILE, NOT_BUSINESS or MANAGED_IN_MALAFAT
           content:
             application/json:
               schema:
@@ -36879,7 +38252,7 @@ paths:
         "204":
           description: Removed
         "403":
-          description: "ROLE_NOT_PERMITTED { domain: members }"
+          description: "ROLE_NOT_PERMITTED { domain: members }; TEAM_ACCESS_REQUIRED: the owner lacks team access"
           content:
             application/json:
               schema:
@@ -36891,7 +38264,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: CONFLICT reason LAST_OWNER, CREATOR, NOT_FIRM or MANAGED_IN_MALAFAT
+          description: CONFLICT reason LAST_OWNER, CREATOR, NOT_FIRM, PERSONAL_PROFILE, NOT_BUSINESS or MANAGED_IN_MALAFAT
           content:
             application/json:
               schema:
@@ -37026,7 +38399,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: CONFLICT reason NOT_FIRM or MANAGED_IN_MALAFAT
+          description: CONFLICT reason NOT_FIRM, PERSONAL_PROFILE, NOT_BUSINESS or MANAGED_IN_MALAFAT
           content:
             application/json:
               schema:
@@ -37069,7 +38442,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: CONFLICT reason NOT_FIRM or MANAGED_IN_MALAFAT
+          description: CONFLICT reason NOT_FIRM, PERSONAL_PROFILE, NOT_BUSINESS or MANAGED_IN_MALAFAT
           content:
             application/json:
               schema:
@@ -38912,6 +40285,522 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/threads:
+    get:
+      tags:
+        - Accountant threads
+      summary: A profile's conversations with its accountants (MUT-1711)
+      description: For an owner of the profile; anyone else gets 404. Latest message first; page with `cursor` = `nextCursor`. 404 while ACCOUNTANT_THREADS is off. Since 1.381.0-mut1711.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: query
+        - schema:
+            type: string
+          required: false
+          name: cursor
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          required: false
+          name: limit
+          in: query
+      responses:
+        "200":
+          description: The conversations
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadList"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - Accountant threads
+      summary: Start the conversation with one of your accountants (MUT-1732)
+      description: "For an owner of the profile, on an ACTIVE accountant grant whose accountant can read the books now (`startable` in GET /v1/threads); otherwise 404. One per profile and accountant: 201 when it was opened now (empty), 200 when it was there. Needs an Idempotency-Key. Since 1.382.0-mut1732."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartThreadRequest"
+      responses:
+        "200":
+          description: It was there
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadDetail"
+        "201":
+          description: Opened
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadDetail"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/threads/{id}:
+    get:
+      tags:
+        - Accountant threads
+      summary: One conversation with its messages (MUT-1711)
+      description: For an owner of its profile; anyone else gets 404. Reading it does not mark it read (POST …/seen does). Since 1.381.0-mut1711.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "200":
+          description: The conversation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadDetail"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/threads/{id}/messages:
+    post:
+      tags:
+        - Accountant threads
+      summary: Write to the accountant in a conversation (MUT-1711)
+      description: In the accountant's app at once; their push and email at most once per 15 minutes per conversation, not in quiet hours (`deferredUntil`, since 1.382.0-mut1732). Needs an Idempotency-Key. 409 THREAD_ENDED once the accountant's access ended (the conversation stays, read-only). 429 RATE_LIMITED (reason THREAD_RATE, Retry-After) past 20 an hour in a conversation. Since 1.381.0-mut1711.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ThreadMessageRequest"
+      responses:
+        "201":
+          description: Written
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadWriteResponse"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: THREAD_ENDED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/threads/{id}/seen:
+    post:
+      tags:
+        - Accountant threads
+      summary: Mark a conversation read (MUT-1711)
+      description: Up to now, for the caller only (each co-owner has their own unread). Idempotent. Since 1.381.0-mut1711.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "204":
+          description: Marked
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/accountant-message-blocks/{accountantUserId}:
+    post:
+      tags:
+        - Accountant threads
+      summary: Block one accountant's messages (MUT-1711)
+      description: For an accountant on one of your profiles (an ACTIVE grant or a conversation); anyone else is 404. Their writes then answer 403 THREAD_BLOCKED and nothing reaches you outside the app; their access to your books does not change. Needs an Idempotency-Key. Since 1.381.0-mut1711.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: accountantUserId
+          in: path
+      responses:
+        "200":
+          description: The block now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountantBlock"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Accountant threads
+      summary: Unblock one accountant's messages (MUT-1711)
+      description: Undoes a block; a mute you set stays. Needs an Idempotency-Key. Since 1.381.0-mut1711.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: accountantUserId
+          in: path
+      responses:
+        "200":
+          description: The block now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountantBlock"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/threads:
+    get:
+      tags:
+        - Accountant threads
+      summary: The accountant's conversations with every client (MUT-1711)
+      description: "Your conversations on the client books you can read now: unread first (a client wrote after your last read), then latest message. Page with `cursor` = `nextCursor`. Not an accountant: 404. Since 1.381.0-mut1711."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+          required: false
+          name: cursor
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          required: false
+          name: limit
+          in: query
+      responses:
+        "200":
+          description: The inbox
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountantInbox"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/threads:
+    get:
+      tags:
+        - Accountant threads
+      summary: Your conversation with one client, with its messages (MUT-1711)
+      description: While your grant on the client is ACTIVE and the book readable; otherwise, or when there is none yet, 404 (POST opens it). Since 1.381.0-mut1711.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: The conversation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadDetail"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - Accountant threads
+      summary: Open your conversation with one client (MUT-1711)
+      description: "One per client and accountant: 201 when it was opened now, 200 when it was there. While your grant is ACTIVE and the book readable; otherwise 404. Needs an Idempotency-Key. Since 1.381.0-mut1711."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: It was there
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadDetail"
+        "201":
+          description: Opened
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadDetail"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/threads/{id}/messages:
+    post:
+      tags:
+        - Accountant threads
+      summary: Write to a client in your conversation (MUT-1711)
+      description: "In the client's app at once; push and email as your sends go (not in quiet hours: `deferredUntil`). Needs an Idempotency-Key. 403 THREAD_BLOCKED when the client blocked you. 429 RATE_LIMITED: THREAD_RATE (30 an hour, Retry-After), or, for a message that starts a conversation (no client message since your last), CADENCE_DAY, CADENCE_WEEK or DAILY_SENDS, counted with your sends. Since 1.381.0-mut1711."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ThreadMessageRequest"
+      responses:
+        "201":
+          description: Written
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadWriteResponse"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: THREAD_BLOCKED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/threads/{id}/seen:
+    post:
+      tags:
+        - Accountant threads
+      summary: Mark your conversation with a client read (MUT-1711)
+      description: Up to now. Idempotent. Since 1.381.0-mut1711.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "204":
+          description: Marked
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/profiles/{profileId}/reporting-rhythm:
     put:
       tags:
@@ -39086,7 +40975,7 @@ paths:
       tags:
         - Reminders
       summary: Answer one of your soft asks (MUT-603)
-      description: "notifications and dailyCheckin: later hides it 14 days, at most 3 answers; accept or stop ends it. backoff.<period|receipts|bankTexts|quietDays|owed|streak>: keep, fewer or turn_off. feature.<id>: later hides it 30 days, at most 3. emptyGuide.<income|expenses|customers|reports>: stop hides the empty page’s guide row for good, undo brings it back (MUT-1432). An answer to an ask that is not due changes nothing. Additive since 1.244.0-mut603."
+      description: "notifications and dailyCheckin: later hides it 14 days, at most 3 answers; accept or stop ends it. backoff.<period|receipts|bankTexts|quietDays|owed|streak>: keep, fewer or turn_off. feature.<id>: later hides it 30 days, at most 3. emptyGuide.<income|expenses|customers|bills|reports>: stop hides the empty page’s guide row for good, undo brings it back (MUT-1432). An answer to an ask that is not due changes nothing. Additive since 1.244.0-mut603."
       security:
         - session: []
         - deviceSession: []
@@ -39631,13 +41520,121 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: Bound to a different tenant, the tenant is bound to another organization, or this is a profile a person owns (CONFLICT, details.reason PERSONAL_PROFILE or OWNED_PROFILE) or not a firm (CONFLICT, details.reason NOT_A_FIRM, MUT-721)
+          description: "Bound to a different tenant, the tenant is bound to another organization, or this is a profile a person owns (CONFLICT, details.reason PERSONAL_PROFILE or OWNED_PROFILE) or a Personal profile (CONFLICT, details.reason PERSONAL_PROFILE; MUT-963: any Business profile may bind, no firm flag)"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/integration/step-up-key:
+    put:
+      tags:
+        - Integration
+      summary: Register the key Malafat signs its two-step assertions with (MUT-1738)
+      description: "ADR-513 d3. Every delegated call that changes issuing carries `X-Malafat-Step-Up`: a compact JWS (ES256) signed with this key, header `{alg: ES256, kid}`, claims `{iss: <OAuth client id>, aud: \"mtb3a-issuing\", sub: <the token's MTB3A user id>, tid: <Malafat tenant id>, amr: [\"otp\"|\"webauthn\"], auth_time, iat, exp, jti}`; `exp - iat` at most 300 s, `auth_time` within 12 hours, each `jti` used once (a retry needs a new assertion). A miss is 403 TWO_FACTOR_SETUP_REQUIRED `details.reason: TWO_STEP_REQUIRED`. Registering a new `kid` keeps the previous key valid for 24 hours (rotation). The same kid with the same key again changes nothing; with another key it is 409. Audited. Since 1.390.0-mut1738."
+      security:
+        - apiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StepUpKeyRequest"
+      responses:
+        "200":
+          description: Registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StepUpKeyResponse"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: This organization is not connected to Malafat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT reason KID_TAKEN: this kid names another key"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED reason STEP_UP_KEY_INVALID: not a public EC P-256 key"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/integration/brand-pack:
+    put:
+      tags:
+        - Integration
+      summary: Push the firm’s brand pack from Malafat (MUT-1740)
+      description: "ADR-513 d5. On connect and after every brand write. Needs the optional key scope `firm:write` (403 without). MTB3A keeps the copy and prints it on the next document; issued documents keep theirs. A push not newer than the kept `version` changes nothing (200 `applied: false`). Images over 256 KB or not PNG/JPEG are 422 naming the field. The name on a document is the registered name set in Malafat’s invoicing section, when filled, else `locales[lang].firmName`, else `firmName`; the address likewise. Audited. Since 1.392.0-mut1740."
+      security:
+        - apiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BrandPackRequest"
+      responses:
+        "200":
+          description: Kept
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BrandPackResponse"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: This organization is not connected to Malafat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED (an image too large or not PNG/JPEG, with its field)
           content:
             application/json:
               schema:
@@ -47770,7 +49767,7 @@ paths:
       tags:
         - Expenses
       summary: Vendor suggestions for what was typed (the typeahead)
-      description: "Names (a vendor’s own or an alias) that start with the query rank first, then names that contain it, then near-misses (similar spelling, at least 60%); one row per vendor, best name first. Matching ignores case, spacing, punctuation, Arabic letter forms and diacritics, and a trailing legal suffix (Ltd, Inc, בע״מ, ش.م.م …). Empty q: the most recently used. Suggestions only: saving an expense matches its vendor exactly."
+      description: "Names (a vendor’s own or an alias) that start with the query rank first, then names that contain it, then near-misses (similar spelling, at least 60%); one row per vendor, best name first. Matching ignores case, spacing, punctuation, Arabic letter forms and diacritics, and a trailing legal suffix (Ltd, Inc, בע״מ, ش.م.م …). Empty q: the most recently used; with any of `on`, `amountMinor`, `currency` (MUT-1029) ranked for the entry’s date, hour (today only), weekday and amount once the profile has 8+ vendor expenses in the last year (`ranking: context`). Typed q with context: matching first, the context score breaks ties. Each vendor carries its suggested category and usual amount. Suggestions only: saving an expense matches its vendor exactly."
       security:
         - session: []
         - deviceSession: []
@@ -47793,6 +49790,30 @@ paths:
           required: false
           description: 1–25.
           name: limit
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: "MUT-1029: the entry’s date (YYYY-MM-DD); absent with another context field = today in the profile’s timezone. The hour counts only when this is today, from the profile’s clock. Since 1.396.0-mut1029."
+          required: false
+          description: "MUT-1029: the entry’s date (YYYY-MM-DD); absent with another context field = today in the profile’s timezone. The hour counts only when this is today, from the profile’s clock. Since 1.396.0-mut1029."
+          name: on
+          in: query
+        - schema:
+            type: string
+            pattern: ^[1-9][0-9]{0,14}$
+            description: "MUT-1029: the amount typed so far, in minor units of `currency` (or of the vendor’s last currency without one). Since 1.396.0-mut1029."
+          required: false
+          description: "MUT-1029: the amount typed so far, in minor units of `currency` (or of the vendor’s last currency without one). Since 1.396.0-mut1029."
+          name: amountMinor
+          in: query
+        - schema:
+            allOf:
+              - $ref: "#/components/schemas/Currency"
+              - description: "MUT-1029: the entry’s currency: the amount’s, and the one `usualAmount` is in. Since 1.396.0-mut1029."
+          required: false
+          description: "MUT-1029: the entry’s currency: the amount’s, and the one `usualAmount` is in. Since 1.396.0-mut1029."
+          name: currency
           in: query
       responses:
         "200":
@@ -48176,7 +50197,7 @@ paths:
       tags:
         - Cheques
       summary: Cheques received and paid with, by maturity date
-      description: "toClear=true: RECEIVED in hand or deposited, ISSUED not yet cleared or returned (derived, never stored). Since 1.353.0-mut1443; 404 while CHEQUES is off."
+      description: "toClear=true: RECEIVED in hand or deposited, ISSUED not yet cleared or returned (derived, never stored). Each row carries `counterparty` (the vendor of a cheque you paid with, the client of one received) and `opens` (the bill, expense or payment it belongs to), read with the page (since 1.397.0-mut1623). bankCode + branch + number (all three, else 422 CHEQUE_LOOKUP_INCOMPLETE) find the same cheque recorded before, for the duplicate warning; it never blocks a save, and the account is compared by the client (never in a URL). Since 1.353.0-mut1443; 404 while CHEQUES is off."
       security:
         - session: []
         - deviceSession: []
@@ -48229,6 +50250,33 @@ paths:
           description: The RECEIVED cheques of this client.
           name: customerId
           in: query
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 5
+            description: "MUT-1623 G7: with branch and number, the same cheque recorded before (the duplicate warning). Never blocks a save. Since 1.397.0-mut1623."
+          required: false
+          description: "MUT-1623 G7: with branch and number, the same cheque recorded before (the duplicate warning). Never blocks a save. Since 1.397.0-mut1623."
+          name: bankCode
+          in: query
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 10
+            description: "MUT-1623 G7: see bankCode."
+          required: false
+          description: "MUT-1623 G7: see bankCode."
+          name: branch
+          in: query
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 20
+            description: "MUT-1623 G7: see bankCode. The account is compared by the client from the rows (it never goes in a URL)."
+          required: false
+          description: "MUT-1623 G7: see bankCode. The account is compared by the client from the rows (it never goes in a URL)."
+          name: number
+          in: query
       responses:
         "200":
           description: A page
@@ -48264,11 +50312,18 @@ paths:
       tags:
         - Cheques
       summary: Add cheque details to a CHEQUE payment saved without them
-      description: Exactly one of paymentId (income, RECEIVED), billPaymentId or expenseId (paid with, ISSUED) (422 CHEQUE_OWNER_REQUIRED). The money must be POSTED (404) and paid by CHEQUE (422 CHEQUE_METHOD_MISMATCH); a second cheque on it is 409 CHEQUE_EXISTS. Its amount and currency are the money's. Since 1.353.0-mut1443; 404 while CHEQUES is off.
+      description: "Exactly one of paymentId (income, RECEIVED), billPaymentId or expenseId (paid with, ISSUED) (422 CHEQUE_OWNER_REQUIRED). The money must be POSTED (404) and paid by CHEQUE (422 CHEQUE_METHOD_MISMATCH); a second cheque on it is 409 CHEQUE_EXISTS. Its amount and currency are the money's. If-Match: the version of that payment, bill payment or expense (409 VERSION_MISMATCH when it moved; since 1.397.0-mut1623). Since 1.353.0-mut1443; 404 while CHEQUES is off."
       security:
         - session: []
         - deviceSession: []
       parameters:
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
         - schema:
             type: string
             minLength: 8
@@ -48384,7 +50439,7 @@ paths:
       tags:
         - Cheques
       summary: Correct a cheque’s details
-      description: The fields only, never its amount or state. While it is in hand, deposited or issued (409 CHEQUE_STATE once cleared, bounced or returned). Validation as on recording (422 CHEQUE_NUMBER_INVALID, BANK_CODE_INVALID, BRANCH_INVALID, ACCOUNT_INVALID, MATURITY_INVALID). If-Match. Since 1.353.0-mut1443; 404 while CHEQUES is off.
+      description: "The fields only, never its amount or state. While it is in hand, deposited or issued (409 CHEQUE_STATE once cleared, bounced or returned); the photo and its reading (imageFileId, readId) in any state, since 1.397.0-mut1623: the photo is proof, not money. Validation as on recording (422 CHEQUE_NUMBER_INVALID, BANK_CODE_INVALID, BRANCH_INVALID, ACCOUNT_INVALID, MATURITY_INVALID). If-Match. Since 1.353.0-mut1443; 404 while CHEQUES is off."
       security:
         - session: []
         - deviceSession: []
@@ -50327,11 +52382,31 @@ paths:
       tags:
         - Issuing
       summary: Where this profile stands in the invoicing setup
-      description: "MUT-646: the five steps; `canIssue` once the business details and the numbering answer are in (`missing` says which is not). The Tax Authority step stays `later` until the connection exists (MUT-571)."
+      description: "MUT-646: the five steps; `canIssue` once the business details and the numbering answer are in (`missing` says which is not). The Tax Authority step stays `later` until the connection exists (MUT-571). MUT-1740: on a firm managed in Malafat, `missingItems` names each missing item in `language` (default: the default document language) with its source and, for a Partner, `fixUrl` to its Malafat field; `returnTo` (a page of this portal) rides on each link."
       security:
         - session: []
         - deviceSession: []
         - delegated: []
+      parameters:
+        - schema:
+            type: string
+            enum:
+              - ar
+              - he
+              - en
+            description: The document language `missingItems` is for; default the default document language
+          required: false
+          description: The document language `missingItems` is for; default the default document language
+          name: language
+          in: query
+        - schema:
+            type: string
+            maxLength: 2000
+            description: A page of this portal; added to each `fixUrl` so Malafat can send the person back
+          required: false
+          description: A page of this portal; added to each `fixUrl` so Malafat can send the person back
+          name: returnTo
+          in: query
       responses:
         "200":
           description: The setup
@@ -50709,6 +52784,32 @@ paths:
           name: customerId
           in: query
         - schema:
+            type: string
+            format: uuid
+            description: "MUT-1739: the matter (project) the document is for. Since 1.391.0-mut1739."
+          required: false
+          description: "MUT-1739: the matter (project) the document is for. Since 1.391.0-mut1739."
+          name: projectId
+          in: query
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+            description: "MUT-1739: Malafat's id of the matter (the project's externalReference, provider MALAFAT); one this profile has not linked returns an empty page, not 404. Combines with projectId (both must name the same matter). Since 1.391.0-mut1739."
+          required: false
+          description: "MUT-1739: Malafat's id of the matter (the project's externalReference, provider MALAFAT); one this profile has not linked returns an empty page, not 404. Combines with projectId (both must name the same matter). Since 1.391.0-mut1739."
+          name: externalProjectId
+          in: query
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+            description: "MUT-1739: Malafat's id of the client (the customer's externalReference, provider MALAFAT); an unlinked one returns an empty page, not 404. Combines with customerId. Since 1.391.0-mut1739."
+          required: false
+          description: "MUT-1739: Malafat's id of the client (the customer's externalReference, provider MALAFAT); an unlinked one returns an empty page, not 404. Combines with customerId. Since 1.391.0-mut1739."
+          name: externalCustomerId
+          in: query
+        - schema:
             allOf:
               - $ref: "#/components/schemas/Currency"
               - description: MUT-664
@@ -50848,6 +52949,32 @@ paths:
             format: uuid
           required: false
           name: customerId
+          in: query
+        - schema:
+            type: string
+            format: uuid
+            description: "MUT-1739: the matter (project) the document is for. Since 1.391.0-mut1739."
+          required: false
+          description: "MUT-1739: the matter (project) the document is for. Since 1.391.0-mut1739."
+          name: projectId
+          in: query
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+            description: "MUT-1739: Malafat's id of the matter (the project's externalReference, provider MALAFAT); one this profile has not linked returns an empty page, not 404. Combines with projectId (both must name the same matter). Since 1.391.0-mut1739."
+          required: false
+          description: "MUT-1739: Malafat's id of the matter (the project's externalReference, provider MALAFAT); one this profile has not linked returns an empty page, not 404. Combines with projectId (both must name the same matter). Since 1.391.0-mut1739."
+          name: externalProjectId
+          in: query
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+            description: "MUT-1739: Malafat's id of the client (the customer's externalReference, provider MALAFAT); an unlinked one returns an empty page, not 404. Combines with customerId. Since 1.391.0-mut1739."
+          required: false
+          description: "MUT-1739: Malafat's id of the client (the customer's externalReference, provider MALAFAT); an unlinked one returns an empty page, not 404. Combines with customerId. Since 1.391.0-mut1739."
+          name: externalCustomerId
           in: query
         - schema:
             allOf:
@@ -51224,7 +53351,7 @@ paths:
       tags:
         - Issuing
       summary: View a document as a PDF (a copy, not counted)
-      description: 'D-PDF2: prints "copy" and records nothing. Downloading, emailing or sharing is POST, which counts the copy (the first is the original). MUT-641: digitally signed.'
+      description: 'D-PDF2: prints "copy" and records nothing. Downloading, emailing or sharing is POST, which counts the copy (the first is the original). MUT-641: digitally signed. MUT-1739 (flag MALAFAT_FIRM_ISSUING): on a delegated call (Malafat acting as the person) the answer is JSON `{url, expiresAt}`, a signed link to the same view copy that stops working after 10 minutes and records nothing; Malafat opens it and never stores it. 503 MAILER_NOT_CONFIGURED when this server has no public origin to build the link on. Since 1.391.0-mut1739.'
       security:
         - session: []
         - deviceSession: []
@@ -51238,12 +53365,15 @@ paths:
           in: path
       responses:
         "200":
-          description: The PDF
+          description: The PDF; on a Malafat (delegated) call a signed link to it instead, valid 10 minutes
           content:
             application/pdf:
               schema:
                 type: string
                 format: binary
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedDocumentViewLink"
         "401":
           description: Missing, malformed, unknown, revoked, expired or wrong-environment key
           content:
@@ -51351,6 +53481,60 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "429":
           description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "MUT-641: nothing was sent. SIGNING_UNAVAILABLE: signing failed for now (KMS or the time-stamp authority); try again shortly (a produced original stays owed). SIGNING_NOT_CONFIGURED: this server has no signer, or its certificate needs fixing (details.reason: CERTIFICATE_NOT_VALID, KEY_MISMATCH, CHAIN_INVALID, KEY_ALGORITHM, SIGNATURE_TOO_LARGE)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/document-views/{organizationId}/{documentId}/{expires}/{signature}:
+    get:
+      tags:
+        - Issuing
+      summary: "A view copy Malafat opened: its PDF"
+      description: MUT-1739. Public; the signed path is the credential and works 10 minutes from when it was made. Prints "copy", records nothing. An unknown, forged or expired link, or one while MALAFAT_FIRM_ISSUING is off, is 404. Since 1.391.0-mut1739.
+      security: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: organizationId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+        - schema:
+            type: integer
+            nullable: true
+            minimum: 0
+          required: false
+          name: expires
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 64
+          required: true
+          name: signature
+          in: path
+      responses:
+        "200":
+          description: The PDF
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: No such entity in this organization
           content:
             application/json:
               schema:
@@ -52047,6 +54231,12 @@ paths:
         - session: []
         - deviceSession: []
         - delegated: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaxAuthorityConnectRequest"
       responses:
         "200":
           description: Where to sign in
@@ -52074,6 +54264,12 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
           description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
           content:
             application/json:
               schema:
@@ -53415,68 +55611,6 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: Validation or idempotency-key failure
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "429":
-          description: Rate limited
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-  /v1/profiles/{profileId}/firm-request:
-    post:
-      tags:
-        - Profiles
-      summary: Ask for firm features on a Business profile you own
-      description: "MUT-300 (ADR-099): records the request for an operator, who turns firm features on in place: the profile stays yours. Idempotent: a repeat answers with the first request. Refused on your built-in personal profile (409 CONFLICT, details.reason PERSONAL_PROFILE), on a profile typed PERSONAL (NOT_BUSINESS) and once firm features are on (ALREADY_FIRM)."
-      security:
-        - session: []
-        - deviceSession: []
-      parameters:
-        - schema:
-            type: string
-            format: uuid
-          required: true
-          name: profileId
-          in: path
-        - schema:
-            type: string
-            minLength: 8
-            maxLength: 128
-            description: Client-generated key, unique per operation attempt (plan §14.2).
-          required: true
-          description: Client-generated key, unique per operation attempt (plan §14.2).
-          name: idempotency-key
-          in: header
-      responses:
-        "202":
-          description: Requested (now or earlier)
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/FirmRequestResponse"
-        "401":
-          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "403":
-          description: "READ_ONLY_PROFILE with details.reason NOT_OWNER: a profile the caller belongs to but does not own"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "404":
-          description: No such entity in this organization
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "409":
-          description: Conflict; `details.reason` says which (see the API description)
           content:
             application/json:
               schema:
@@ -56060,7 +58194,7 @@ paths:
       tags:
         - Bank statements
       summary: Upload a bank or card statement to be read into its transactions (MUT-791)
-      description: The raw PDF or photo (at most 10 MB, at most 20 pages). Answers 202 with the read; poll GET …/reads/{readId} until DONE or FAILED. The same file sent again to the same profile answers 200 with the read already there. One read counts as one scan (409 PLAN_LIMIT at the plan’s cap). Nothing is saved as an income or an expense. The read and its file are deleted after 7 days.
+      description: The raw PDF or photo (at most 10 MB, at most 20 pages). Answers 202 with the read; poll GET …/reads/{readId} until DONE or FAILED. The same file sent again to the same profile answers 200 with the read already there. One read counts as one scan (409 PLAN_LIMIT at the plan’s cap). Nothing is saved as an income or an expense. Until it is confirmed, the read and its file are deleted after 7 days; once confirmed they are kept until you delete them.
       security:
         - session: []
         - deviceSession: []
@@ -56138,7 +58272,7 @@ paths:
       tags:
         - Bank statements
       summary: The profile’s stored statement reads, newest first (MUT-793)
-      description: At most 50, each with its status and, once read, its kind, account tail and row count. A read is stored until it is confirmed and swept, or 7 days. 403 ROLE_NOT_PERMITTED for a firm’s submitter.
+      description: At most 50, each with its status and, once read, its kind, account tail and row count. An unconfirmed read is stored for 7 days; a confirmed one until it is deleted (ADR-510). Each carries its period, total, currency and whether its file is stored (MUT-1495). 403 ROLE_NOT_PERMITTED for a firm’s submitter.
       security:
         - session: []
         - deviceSession: []
@@ -56281,7 +58415,8 @@ paths:
     delete:
       tags:
         - Bank statements
-      summary: Delete a statement read and its file now (MUT-791)
+      summary: Delete a statement read, its file and its thumbnail now, in any state (MUT-791, ADR-510)
+      description: A confirmed statement too. The entries made from it stay. 404 when there is no such read.
       security:
         - session: []
         - deviceSession: []
@@ -56396,7 +58531,7 @@ paths:
       tags:
         - Bank statements
       summary: Write a reviewed statement to the books, in one transaction (MUT-1135)
-      description: "Every row as chosen (else as suggested): EXPENSE and INCOME rows become entries made from the statement (`captureSource` `statement`), each in its own currency and amount, never converted; LINK rows mark the chosen expense and attach nothing; SKIP rows write nothing but their row key. Every row’s key is stored hashed, so next month’s statement flags it as a duplicate. A failure anywhere writes nothing. The statement file is deleted now; the rows stay until the 7-day sweep, so Undo can bring the review back. Answers counts only. Needs Idempotency-Key: the same key again answers the same counts and writes nothing. 409 ALREADY_CONFIRMED (another Confirm), STATEMENT_NOT_READY, VERSION_MISMATCH (a choice was saved meanwhile), PERIOD_CLOSED (an expense row is dated in a closed month, MUT-1200: nothing is written; income, links and skips are never locked); 422 with a `reason` when a row can’t be written as chosen. Entries made here count against no plan cap (the read was counted at upload). 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant."
+      description: "Every row as chosen (else as suggested): EXPENSE and INCOME rows become entries made from the statement (`captureSource` `statement`), each in its own currency and amount, never converted; LINK rows mark the chosen expense and attach nothing; SKIP rows write nothing but their row key. Every row’s key is stored hashed, so next month’s statement flags it as a duplicate. A failure anywhere writes nothing. The read, its rows and its file are then kept until you delete them (ADR-510; the file used to go at Confirm), and Undo can still bring the review back. Answers counts only. Needs Idempotency-Key: the same key again answers the same counts and writes nothing. 409 ALREADY_CONFIRMED (another Confirm), STATEMENT_NOT_READY, VERSION_MISMATCH (a choice was saved meanwhile), PERIOD_CLOSED (an expense row is dated in a closed month, MUT-1200: nothing is written; income, links and skips are never locked); 422 with a `reason` when a row can’t be written as chosen. Entries made here count against no plan cap (the read was counted at upload). 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant."
       security:
         - session: []
         - deviceSession: []
@@ -56464,7 +58599,7 @@ paths:
       tags:
         - Bank statements
       summary: Take back what Confirm wrote, while none of it was touched (MUT-1135)
-      description: "Deletes exactly the expenses Confirm made, takes back the income it recorded (as an undone capture), removes its LINK marks and the row keys it stored, and puts the read back to REVIEW with its choices. Only while every entry it made is untouched: not edited, deleted, marked No receipt, given a receipt, an invoice or an allocation (409 UNDO_TOO_LATE otherwise; nothing changes). The server checks the entries, not the time. 409 STATEMENT_NOT_CONFIRMED when the read is not confirmed; 404 once the read is gone (day 7). Needs Idempotency-Key. Answers the read."
+      description: "Deletes exactly the expenses Confirm made, takes back the income it recorded (as an undone capture), removes its LINK marks and the row keys it stored, and puts the read back to REVIEW with its choices. Only while every entry it made is untouched: not edited, deleted, marked No receipt, given a receipt, an invoice or an allocation (409 UNDO_TOO_LATE otherwise; nothing changes). The server checks the entries, not the time. 409 STATEMENT_NOT_CONFIRMED when the read is not confirmed; Undo gives the read its 7 days again; 404 once the read is gone (deleted, or swept after 7 days). Needs Idempotency-Key. Answers the read."
       security:
         - session: []
         - deviceSession: []
@@ -56511,6 +58646,115 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
           description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/bank-statements/reads/{readId}/file:
+    get:
+      tags:
+        - Bank statements
+      summary: A short-lived signed link to the statement’s original file (MUT-1495)
+      description: Valid for 300 seconds. Only the profile's members (an accountant reads). 404 FILE_GONE when no file is stored (`hasFile` false). The file and the link are never logged. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.379.0-mut1495.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: readId
+          in: path
+        - schema:
+            type: string
+            enum:
+              - inline
+              - attachment
+            default: inline
+          required: false
+          name: disposition
+          in: query
+      responses:
+        "200":
+          description: The link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatementFileLink"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/bank-statements/reads/{readId}/thumbnail:
+    get:
+      tags:
+        - Bank statements
+      summary: A short-lived signed link to the statement’s first page as a small image (MUT-1495)
+      description: A WebP, at most 480 px on its longest side, made the first time it is asked for and kept beside the file (removed with it). Valid for 300 seconds. 404 FILE_GONE when no file is stored; 404 THUMBNAIL_UNAVAILABLE when this server makes none or the file can't be drawn (show a plain tile). Since 1.379.0-mut1495.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: readId
+          in: path
+      responses:
+        "200":
+          description: The link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatementFileLink"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
           content:
             application/json:
               schema:
@@ -59645,6 +61889,69 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/cheques/read:
+    post:
+      tags:
+        - Cheques
+      summary: Read a cheque from a photo
+      description: "MUT-1478: the raw JPEG or PNG (at most 10 MB). Answers the fields it read, each with its confidence, the direction (RECEIVED, ISSUED or UNSORTED) and the customer and Owed to prefill; nothing is saved but the photo (`imageFileId`). The CMC-7 line is read first; when OCR misses a required field the AI reader fills it. Metered as a scan of the payer’s month (409 PLAN_LIMIT at its cap). 422 CHEQUE_UNREADABLE (a photo nothing can be read from), 413, 504 CHEQUE_READ_UNAVAILABLE. Signed out: 404, the person types the fields. Since 1.399.0-mut1478; 404 while CHEQUES is off."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/png:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: What the photo says
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChequeReadResponse"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "413":
+          description: Over 10 MB
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "504":
+          description: The reader did not answer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/public/fx-rates:
     get:
       tags:
@@ -59745,8 +62052,8 @@ paths:
     patch:
       tags:
         - Admin
-      summary: Turn firm features on or off (MUT-300)
-      description: "Enabling works in place (ADR-099, MUT-300 eng review D4): an owned Business profile stays owned and its owner becomes OWNER; an operator firm needs `ownerUserIds` (422 without), each already a member (409 CONFLICT, details.reason NOT_A_MEMBER). Every other member becomes BOOKKEEPER, and a pending request is cleared. Disabling keeps roles. The same state again changes nothing. Refused on the built-in personal profile (409 PERSONAL_PROFILE) and on an owned Personal profile (409 NOT_BUSINESS)."
+      summary: Turn a profile’s team on or off, for scripts and QA seeds (MUT-300, MUT-960)
+      description: MUT-960 (ADR-512) retired the firm flag; `firmEnabled` is now the team switch. On an owned Business profile it grants or revokes the owner’s `team_access` (which opens a team on every Business profile they own) and its owner and co-owners stay OWNER; an operator firm (always a team) needs `ownerUserIds` (422 without), each already a member (409 CONFLICT, details.reason NOT_A_MEMBER). Enabling makes every other member BOOKKEEPER; disabling keeps roles. The same state again changes nothing. Refused on the built-in personal profile (409 PERSONAL_PROFILE) and on an owned Personal profile (409 NOT_BUSINESS).
       security:
         - adminToken: []
       parameters:
@@ -59987,40 +62294,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
-  /admin/v1/organizations/{organizationId}/firm-request:
-    delete:
-      tags:
-        - Admin
-      summary: Decline a pending request for firm features (MUT-300)
-      description: Clears the request (eng review D6), audited firm.request_declined. The owner sees the offer again and may ask again. 404 when nothing is pending.
-      security:
-        - adminToken: []
-      parameters:
-        - schema:
-            type: string
-            format: uuid
-          required: true
-          name: organizationId
-          in: path
-      responses:
-        "200":
-          description: Declined
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/OrganizationResponse"
-        "401":
-          description: Missing or invalid admin token
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "404":
-          description: Unknown organization, or no pending request
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
   /admin/v1/receipts/edit-rates:
     get:
       tags:
@@ -60053,44 +62326,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ReceiptEditRates"
-        "401":
-          description: Missing or invalid admin token
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "422":
-          description: Validation failed
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-  /admin/v1/firm-requests:
-    get:
-      tags:
-        - Admin
-      summary: List pending requests for firm features, oldest first (MUT-300)
-      security:
-        - adminToken: []
-      parameters:
-        - schema:
-            type: integer
-            nullable: true
-          required: false
-          name: limit
-          in: query
-        - schema:
-            type: string
-          required: false
-          name: cursor
-          in: query
-      responses:
-        "200":
-          description: Pending requests
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/FirmRequestList"
         "401":
           description: Missing or invalid admin token
           content:
@@ -62137,192 +64372,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
-  /v1/operator/firm-requests:
-    get:
-      tags:
-        - Operator
-      summary: Pending requests for firm features, oldest first, as the admin list, plus when the step-up lapses (MUT-462)
-      security:
-        - session: []
-      parameters:
-        - schema:
-            type: integer
-            nullable: true
-          required: false
-          name: limit
-          in: query
-        - schema:
-            type: string
-          required: false
-          name: cursor
-          in: query
-      responses:
-        "200":
-          description: Pending requests
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/OperatorFirmRequestList"
-        "401":
-          description: Not signed in
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "403":
-          description: 'CROSS_SITE_REQUEST; or, on a write, RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first'
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "404":
-          description: Not an operator (or, on a decision, no review for this user)
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "422":
-          description: Validation failed
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-  /v1/operator/firm-requests/{organizationId}:
-    get:
-      tags:
-        - Operator
-      summary: One pending request and the profile’s members, to name its owners (MUT-462)
-      security:
-        - session: []
-      parameters:
-        - schema:
-            type: string
-            format: uuid
-          required: true
-          name: organizationId
-          in: path
-      responses:
-        "200":
-          description: The request and its members
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/OperatorFirmRequestDetail"
-        "401":
-          description: Not signed in
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "403":
-          description: 'CROSS_SITE_REQUEST; or, on a write, RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first'
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "404":
-          description: "Not an operator, or NOT_FOUND with details.reason FIRM_REQUEST_NOT_FOUND: nothing pending on this profile"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-  /v1/operator/firm-requests/{organizationId}/enable:
-    post:
-      tags:
-        - Operator
-      summary: "Turn firm features on for a pending request: the named owners become OWNER, everyone else BOOKKEEPER (MUT-462)"
-      description: "As PATCH /admin/v1/organizations/{id} with firmEnabled true: an owned Business profile is enabled in place and keeps its owners (`ownerUserIds` is not needed); an operator firm needs at least one, each already a member."
-      security:
-        - session: []
-      parameters:
-        - schema:
-            type: string
-            format: uuid
-          required: true
-          name: organizationId
-          in: path
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/OperatorEnableFirmRequest"
-      responses:
-        "200":
-          description: Enabled
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/OrganizationResponse"
-        "401":
-          description: Not signed in
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "403":
-          description: 'CROSS_SITE_REQUEST; or, on a write, RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first'
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "404":
-          description: "Not an operator, or NOT_FOUND with details.reason FIRM_REQUEST_NOT_FOUND: nothing pending on this profile"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "409":
-          description: CONFLICT with details.reason PERSONAL_PROFILE, NOT_BUSINESS or NOT_A_MEMBER
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "422":
-          description: Validation failed, or an operator firm with no owner named (details.field ownerUserIds)
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-  /v1/operator/firm-requests/{organizationId}/decline:
-    post:
-      tags:
-        - Operator
-      summary: "Decline a pending request for firm features: the profile stays as it was, and the owner may ask again (MUT-462)"
-      security:
-        - session: []
-      parameters:
-        - schema:
-            type: string
-            format: uuid
-          required: true
-          name: organizationId
-          in: path
-      responses:
-        "200":
-          description: Declined
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/OrganizationResponse"
-        "401":
-          description: Not signed in
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "403":
-          description: 'CROSS_SITE_REQUEST; or, on a write, RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first'
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "404":
-          description: "Not an operator, or NOT_FOUND with details.reason FIRM_REQUEST_NOT_FOUND: nothing pending on this profile"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/operator/organizations/{organizationId}/malafat-delegation:
     post:
       tags:
@@ -62447,6 +64496,7 @@ paths:
               - solo
               - business
               - firm
+              - accountant
               - freelancer
               - malafat
               - none
@@ -62642,6 +64692,7 @@ paths:
               - solo
               - business
               - firm
+              - accountant
               - freelancer
               - malafat
               - none
@@ -66299,7 +68350,7 @@ paths:
       tags:
         - Support
       summary: "Every 10 minutes: nudge operators about threads close to or past their reply-by time, and purge old threads (Cloud Scheduler)"
-      description: "An open thread is nudged once when under a quarter of its promise is left and once when it goes late: to its owner, or every operator when nobody owns it (a mail and a push each; the category, the priority and a console link, never a message). Threads whose last message is older than the retention setting (24 months by default) are deleted with their messages. A second run changes nothing. Additive since 1.327.0-mut1374."
+      description: "An open thread is nudged once when under a quarter of its promise is left and once when it goes late: to its owner, or every operator when nobody owns it (a mail and a push each; the category, the priority and a console link, never a message). In the first hour of a working day it also mails every operator one digest (threads waiting, late, P1 and a console link), once a day, only when something waits. Threads whose last message is older than the retention setting (24 months by default) are deleted with their messages. A second run changes nothing. Additive since 1.327.0-mut1374."
       security:
         - jobToken: []
       responses:
@@ -70465,6 +72516,371 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
           description: "CONFLICT: CLIENT_NUMBER_TAKEN or VERSION_MISMATCH"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/accountant-office:
+    put:
+      tags:
+        - Accountants
+      summary: Set up your office
+      description: "Name one of your own Business profiles as your office (`profileId`), or a new one (`name`, `defaultCurrency`, `timezone`, and the tax identity's `taxIdentity` while CLIENT_IDENTITY is on). Your client books, numbers and notes move to the office; its partners (owners) and staff (members) work the desk. Repeating it with your office is 200 and changes nothing. One office per person: another one is 409 CONFLICT, details.reason OFFICE_EXISTS. A profile that is not your own Business profile is 422 VALIDATION_FAILED, details.reason NOT_OWNED_BUSINESS. 403 ACCOUNTANT_NOT_APPROVED when you hold no client books and the operator has not approved you. A new profile counts toward your profiles (409 PROFILE_LIMIT). MUT-1548 (ADR-512). Additive since 1.386.0-mut1548."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetUpOfficeRequest"
+      responses:
+        "200":
+          description: Your office
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountantOfficeView"
+        "403":
+          description: ACCOUNTANT_NOT_APPROVED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Off on this server (ACCOUNTANT_OFFICE)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT: OFFICE_EXISTS or PROFILE_LIMIT"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: NOT_OWNED_BUSINESS"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/manager:
+    put:
+      tags:
+        - Accountants
+      summary: Name a client’s manager
+      description: A partner (owner) of the office names the member who manages this client, or null to give it back to the owners. Staff open only the clients they manage (unless all clients are open to them). The client must be the office’s (else 404). A manager who is not an owner or bookkeeper of the office is 422 VALIDATION_FAILED, details.reason NOT_OFFICE_MEMBER. Staff get 403 READ_ONLY_PROFILE, details.reason NOT_OWNER. MUT-1549 (ADR-512 d4). Additive since 1.387.0-mut1549.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetClientManagerRequest"
+      responses:
+        "200":
+          description: The client’s manager now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientManager"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of the office’s clients, no office, or off on this server (ACCOUNTANT_OFFICE)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: NOT_OFFICE_MEMBER"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/manager-reassign:
+    post:
+      tags:
+        - Accountants
+      summary: Move one member’s clients to another
+      description: "A partner moves every client `fromUserId` manages to `toUserId` (null: back to the owners), in one write. `toUserId` must be an owner or bookkeeper of the office (422 VALIDATION_FAILED, details.reason NOT_OFFICE_MEMBER). Staff get 403 READ_ONLY_PROFILE, details.reason NOT_OWNER. MUT-1549 (ADR-512 d4). Additive since 1.387.0-mut1549."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReassignManagerRequest"
+      responses:
+        "200":
+          description: How many clients moved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReassignManagerResult"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No office, or off on this server (ACCOUNTANT_OFFICE)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: NOT_OFFICE_MEMBER"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/accountant-office/members/{userId}/scope:
+    put:
+      tags:
+        - Accountants
+      summary: Open every client to a staff member
+      description: "A partner switches `allClients` on for a bookkeeper of the office (the auditor): they then open every client, not only the ones they manage. Off again: only theirs. Not a bookkeeper of the office: 422 VALIDATION_FAILED, details.reason NOT_OFFICE_STAFF. Staff get 403 READ_ONLY_PROFILE, details.reason NOT_OWNER. MUT-1549 (ADR-512 d4). Additive since 1.387.0-mut1549."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: userId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OfficeMemberScopeRequest"
+      responses:
+        "200":
+          description: The member’s scope now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfficeMemberScope"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No office, or off on this server (ACCOUNTANT_OFFICE)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: NOT_OFFICE_STAFF"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/customer-link:
+    put:
+      tags:
+        - Accountants
+      summary: Link a client to a customer on the office’s books
+      description: "The customer the office bills this client as. A member of the office who opens the client sets it; null unlinks (the customer stays, and the client is not linked by itself again). Clients are linked by themselves when the office takes them on: by registration number, else by legal name, else a new customer. A customer that is not an active one of the office’s is 422 VALIDATION_FAILED, details.reason CUSTOMER_NOT_FOUND; one already linked to another client of the office is 409 CONFLICT, details.reason CUSTOMER_LINKED with details.heldBy (that client’s profile id). MUT-1726 (ADR-512, design §17.1). Additive since 1.389.0-mut1726."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetCustomerLinkRequest"
+      responses:
+        "200":
+          description: The client’s customer now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientCustomerLink"
+        "404":
+          description: Not one of the office’s clients you open, or off on this server (ACCOUNTANT_OFFICE)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT: CUSTOMER_LINKED"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: CUSTOMER_NOT_FOUND"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/fee:
+    get:
+      tags:
+        - Accountants
+      summary: A client’s fee
+      description: The fee the office charges this client, with charges that came due posted first; null when none. A client not linked to a customer is 422 VALIDATION_FAILED, details.reason CLIENT_NOT_LINKED. MUT-1727 (ADR-512, design §17.2). Additive since 1.390.0-mut1727.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: The fee
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientFeeView"
+        "404":
+          description: Not one of the office’s clients you open, or off on this server (CLIENT_FEES)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: CLIENT_NOT_LINKED"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    put:
+      tags:
+        - Accountants
+      summary: Set a client’s fee
+      description: Charged to the client’s customer on the office’s books from `startMonth` on `billingDay`, every month, every two months or once a year, as owed income (no document). Months already due post at once. The same fee again changes nothing; another one stops the current fee after its last charged month and must start after what that fee covered (422 VALIDATION_FAILED, details.reason START_MONTH_COVERED with details.from). null stops the fee; charges already posted stay. A client not linked to a customer is 422 VALIDATION_FAILED, details.reason CLIENT_NOT_LINKED. MUT-1727 (ADR-512, design §17.2). Additive since 1.390.0-mut1727.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetClientFeeRequest"
+      responses:
+        "200":
+          description: The fee now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientFeeView"
+        "404":
+          description: Not one of the office’s clients you open, or off on this server (CLIENT_FEES)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: CLIENT_NOT_LINKED, START_MONTH_COVERED, AMOUNT_INVALID, CURRENCY_MISMATCH"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/charges:
+    post:
+      tags:
+        - Accountants
+      summary: Charge a client for a service
+      description: A one-off service the client owes the office, as owed income on the client’s customer (no document), dated `date` (today when absent). A client not linked to a customer is 422 VALIDATION_FAILED, details.reason CLIENT_NOT_LINKED. MUT-1727 (ADR-512, design §17.2). Additive since 1.390.0-mut1727.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddClientChargeRequest"
+      responses:
+        "201":
+          description: Charged
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientCharge"
+        "404":
+          description: Not one of the office’s clients you open, or off on this server (CLIENT_FEES)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: CLIENT_NOT_LINKED, AMOUNT_INVALID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/billing:
+    get:
+      tags:
+        - Accountants
+      summary: Billing across the office’s clients
+      description: "Every client on your office desk: its customer, its fee with the next billing date, and what it owes the office per currency (null when not linked). Fees that came due are posted first. MUT-1727 (ADR-512, design §17.2). Additive since 1.390.0-mut1727."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The clients
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientBilling"
+        "404":
+          description: No office, or off on this server (CLIENT_FEES)
           content:
             application/json:
               schema:

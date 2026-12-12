@@ -124,7 +124,7 @@ describe('MUT-459 the /v1/operator gate', () => {
   it('lets a lapsed operator in (the lapse gate is open here, D2) while their own inbox stays locked', async () => {
     const h = harness({ billingGate: true });
     const op = await operator(h);
-    await h.store.billing.setTrialStart(op.id, new Date(h.clock.now.getTime() - 31 * 24 * 60 * 60_000));
+    await h.store.billing.setTrialStart(op.id, new Date(h.clock.now.getTime() - 47 * 24 * 60 * 60_000));
     expect((await read(await get(h, '/v1/inbox', op.token))).error.code).toBe('SUBSCRIPTION_LAPSED');
     expect((await get(h, '/v1/operator/signup-reviews', op.token)).status).toBe(200);
   });

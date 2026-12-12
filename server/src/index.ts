@@ -32,6 +32,7 @@ import { shutdownAndFlush } from './observability/reporter.js';
 import { apiRelease, createSentryReporter, serverPackageVersion } from './observability/sentry-node.js';
 import { parseTelemetryFlag, POSTHOG_ENABLED_FLAG, SENTRY_ENABLED_FLAG, serverPostHogEnabled, serverSentryEnabled } from './observability/telemetry-gate.js';
 import { posthogReceiptAiEvents } from './receipts/ai/posthog-events.js';
+import { posthogTrialEvents } from './billing/trial-events.js';
 import { SlidingWindowRateLimiter } from './rate-limit.js';
 import { PrismaLedgerStore } from './repositories/prisma.js';
 import { GcsAttachmentStorage } from './attachments/storage.js';
@@ -51,6 +52,7 @@ import { STRIPE_WEBHOOK_POLICY } from './routes/stripe-billing.js';
 import { BILLING_SESSION_POLICY } from './routes/billing.js';
 import { EMAIL_WEBHOOK_POLICY } from './routes/email-webhook.js';
 import { defaultOAuthLimiters } from './routes/oauth.js';
+import { createMailHealth } from './email/mail-health.js';
 import { createMailer } from './email/mailer.js';
 import type { MailTransport } from './email/ports.js';
 import { createResendTransport } from './email/transports/resend.js';
@@ -131,6 +133,7 @@ const mailer = createMailer({
   now: () => new Date(),
   fromAddress: config.MAIL_FROM_ADDRESS ?? 'no-reply@example.invalid',
   replyTo: config.MAIL_REPLY_TO ?? null,
+  ...(config.MAIL_SENDER_NAME_AR ? { senderNameAr: config.MAIL_SENDER_NAME_AR } : {}),
   limits: { daily: config.MAIL_DAILY_CAP, securityReserve: config.MAIL_SECURITY_RESERVE, perRecipient: config.MAIL_RECIPIENT_DAILY_CAP },
   // MUT-468: the mail art is served by the portal; the Privacy link goes to the website.
   ...(config.PORTAL_ORIGIN ? { artOrigin: config.PORTAL_ORIGIN } : {}),
@@ -164,6 +167,8 @@ const selfService = {
   ...deviceSignupLimiters(),
   // MUT-368 (D1): GET /v1/self-service offers a door only where a link can really be mailed.
   mailsLinks: config.MAILER !== 'noop' && Boolean(config.TURNSTILE_SECRET),
+  // MUT-889: the sign-in page stops offering recovery while the mailer is capped or the provider refuses our account.
+  mailHealth: createMailHealth({ store, logger, now: () => new Date(), dailyCap: config.MAIL_DAILY_CAP }),
   turnstile: config.TURNSTILE_SECRET ? createTurnstileVerifier({ secret: config.TURNSTILE_SECRET, logger }) : UNCONFIGURED_TURNSTILE,
   floors: { signupMs: config.SIGNUP_RESPONSE_FLOOR_MS, recoveryMs: config.RECOVERY_RESPONSE_FLOOR_MS, screenMs: DOMAIN_CHECK_BUDGET_MS },
   // MUT-367 (ADR-159 §7a): DNS and RDAP in production (config refuses the fixture there), cached per domain.
@@ -309,6 +314,7 @@ const app = createApp({
   store,
   logger,
   ...(posthogEnabled && posthogKey ? { receiptAiEvents: posthogReceiptAiEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
+  ...(posthogEnabled && posthogKey ? { trialEvents: posthogTrialEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   rateLimiter,
   routeMeter,
   // MUT-710 (ADR-274 D4): its own key on production and staging (config refuses to start without it); elsewhere
@@ -348,6 +354,10 @@ const app = createApp({
   push: pushService,
   vatPeriodReminders: config.VAT_PERIOD_REMINDERS,
   accountantMessages: config.ACCOUNTANT_MESSAGES,
+  accountantThreads: config.ACCOUNTANT_THREADS,
+  accountantOffice: config.ACCOUNTANT_OFFICE,
+  clientFees: config.CLIENT_FEES,
+  accountantWrite: config.ACCOUNTANT_WRITE,
   // MUT-1060: the books check, dark unless BOOKS_CHECK; historical FX from the same provider as /v1/fx-rates (MUT-1093).
   // MUT-1061: a batch's check is a task on the read queue (its own job route, the same invoker); locally, inline.
   booksCheck: config.BOOKS_CHECK
@@ -420,7 +430,6 @@ const app = createApp({
   oauthClientLocalHttp: config.OAUTH_CLIENT_LOCAL_HTTP,
   malafatSignIn: config.MALAFAT_SIGN_IN ? { originTemplate: config.MALAFAT_ORIGIN_TEMPLATE, clientId: config.MALAFAT_SIGN_IN_CLIENT_ID } : null,
   accountantsPerProfileMax: config.ACCOUNTANTS_PER_PROFILE_MAX,
-  accountantPlan: { on: config.ACCOUNTANT_PLAN, freeClients: config.ACCOUNTANT_FREE_CLIENTS, maxClients: config.ACCOUNTANT_PLAN_MAX_CLIENTS },
   shareLinks: config.SHARE_LINKS,
   shareLinksPerProfileMax: config.SHARE_LINKS_PER_PROFILE_MAX,
   periodDownloads: config.PERIOD_DOWNLOADS,
@@ -431,6 +440,7 @@ const app = createApp({
   // MUT-1151 (ADR-420): the burst thresholds that open a credential-stuffing incident.
   attackThresholds: { ipFailures: config.ATTACK_IP_FAILURES, siteFailures: config.ATTACK_SITE_FAILURES },
   invoicingForAll: config.INVOICING_FOR_ALL,
+  malafatFirmIssuing: config.MALAFAT_FIRM_ISSUING,
   invoicingJurisdictions: config.INVOICING_JURISDICTIONS,
   soloTrialOfferSince: config.SOLO_TRIAL_OFFER_SINCE ?? null,
   // MUT-702 Part B: the plans on sale; a limit refusal offers the upgrade only while they are.

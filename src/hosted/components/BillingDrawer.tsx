@@ -68,6 +68,7 @@ import { useCancelFlow, type CancelOutcome } from './useCancelFlow';
 import { Drawer } from './Drawer';
 import { InPlaceConfirm, useConfirmStep } from './InPlaceConfirm';
 import { OfferTopLine } from './OfferTopLine';
+import { AccountantPlanBilling, accountantCheckoutPending, accountantPlanCovers, takeAccountantCheckout } from './AccountantPlanOffer';
 import { activeBusinessesOf, billingStarterOf, planUsageOf, recommendedPlanOf, starterUsageOf } from '../data/planUsage';
 import { PickActiveBusinesses, ReadOnlyBusinesses } from './BusinessChecklist';
 import { PlanMeters } from './PlanMeters';
@@ -97,8 +98,8 @@ import { Scene } from './Scene';
 
 export type BillingStep = 'subscribe' | 'welcome' | 'switch' | 'cancel' | 'change';
 
-/** ADR-160 D3: the free trial's length, for the welcome's "has started" wording (the server's TRIAL_DAYS). */
-const TRIAL_LENGTH_DAYS = 14;
+/** ADR-160 D3, MUT-1721: the free trial's length, for the welcome's "has started" wording (the server's TRIAL_DAYS). */
+const TRIAL_LENGTH_DAYS = 30;
 
 export interface BillingDrawerProps {
   step: BillingStep | undefined;
@@ -403,10 +404,25 @@ function usePilotConverted(phase: Phase): void {
 
 function useCheckoutReturn(checkout: BillingDrawerProps['checkout'], billing: BillingOverview | undefined): Phase {
   const [phase, setPhase] = useState<Phase>(checkout === 'success' ? 'confirming' : null);
+  // MUT-1724: an Accountant Checkout is confirmed by its own plan, never by the profile subscription.
+  const [accountant] = useState(() => checkout === 'success' && accountantCheckoutPending());
+  const confirmed = (b: BillingOverview) => (accountant ? accountantPlanCovers(b) : isConfirmed(b.subscription));
   // Render-time adjustment, not an effect (react-hooks v7): the poll ends as soon as the subscription is paid.
-  if (phase === 'confirming' && billing && isConfirmed(billing.subscription)) setPhase('done');
+  if (phase === 'confirming' && billing && confirmed(billing)) setPhase('done');
   usePollBilling(phase === 'confirming', useCallback(() => setPhase('slow'), []));
+  useAccountantSubscribed(accountant && phase === 'done');
   return phase;
+}
+
+/** MUT-1724: the Accountant plan's confirmed return counts `accountant_plan_subscribed` once, with where it was bought. */
+function useAccountantSubscribed(done: boolean): void {
+  const sent = useRef(false);
+  useEffect(() => {
+    if (!done || sent.current) return;
+    sent.current = true;
+    const memory = takeAccountantCheckout();
+    if (memory) void trackPortal('accountant_plan_subscribed', { place: memory.place, currency: memory.currency });
+  }, [done]);
 }
 
 /**
@@ -591,9 +607,13 @@ function StatusView({
       )}
       {view.action === 'subscribe' && !view.openSoon && phase === null && view.panel.kind !== 'pilot' && !(view.panel.kind === 'pilotEnded' && view.panel.grace) && <PlanLines catalog={billing.catalog} offer={offer} language={language} />}
       {list.length > 0 && !onStarter && view.panel.kind !== 'pilot' && <ProfilesList profiles={list} />}
+      {/* MUT-1724: the Accountant plan's line while it covers, or its offer to an approved accountant. */}
+      {settled && <AccountantPlanBilling plan={(billing as { accountantPlan?: AccountantPlanBillingWire | null }).accountantPlan} returnPath={billingReturnPath(pathname)} />}
     </div>
   );
 }
+
+type AccountantPlanBillingWire = Parameters<typeof AccountantPlanBilling>[0]['plan'];
 
 function PanelStatus({
   panel,

@@ -47,16 +47,18 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Typography - App headings (compact for cockpit UI)
-   Note: Landing page uses theme.css larger headings separately.
-   App headings are intentionally smaller for data-dense UI. */
+/* Typography - App headings (MUT-943). One heading scale, two steps of density, documented in DESIGN.md › Type:
+   the marketing step is theme.css's `.h1`-`.h6` classes (title 32 / headline 20 / body 16); the element selectors
+   below are the dense app step, one size down (h1/h2 headline 20, h3-h6 body 16). Weight is --weight-bold (700)
+   everywhere: it is the only heading weight the Thmanyah files ship, so what computes is what is drawn
+   (600 computed but drew the 700 file). */
 h1,
 h2,
 h3,
 h4,
 h5,
 h6 {
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-bold);
   line-height: var(--leading-tight);
 }
 
@@ -1439,10 +1441,10 @@ div.input-with-prefix {
   margin: var(--space-2) 0;
 }
 
-/* Cards */
+/* Cards (MUT-942: the boundary keeps 3:1, --border-control) */
 .card {
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   border-radius: var(--radius-lg);
   padding: var(--space-4);
 }
@@ -2930,7 +2932,7 @@ a.project-tag:hover {
 
 .detail-card h3 {
   font-size: var(--text-body);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-bold);
   margin-bottom: var(--space-3);
   color: var(--text);
 }

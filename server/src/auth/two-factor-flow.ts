@@ -1,4 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
+import { assertDelegatedStepUp } from './malafat-step-up-gate.js';
 import type { Context, MiddlewareHandler } from 'hono';
 import type { Mailer } from '../email/ports.js';
 import { ApiError } from '../errors.js';
@@ -361,14 +362,22 @@ export async function auditPerson(c: Context<AppEnv>, store: LedgerStore, user: 
  * 4xx, so a refusal inside the handler would replay forever under the same key). `issuing:write` is session-only, so
  * no API key or agent reaches it; anything else without a person session is refused the same way.
  */
-export function requireTwoFactor(store: Pick<LedgerStore, 'twoFactor'>): MiddlewareHandler<AppEnv> {
+export function requireTwoFactor(store: Pick<LedgerStore, 'twoFactor' | 'integrations' | 'stepUp'>): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
+    // MUT-1738 (ADR-513 d3): Malafat acting as the person proves a fresh two-step with a signed assertion on every
+    // call, whatever TWO_FACTOR_ISSUING_GATE_ENABLED says. A delegated call never reaches the session check below.
+    const auth = c.get('auth');
+    if (auth?.kind === 'session' && auth.via) {
+      // Off (MALAFAT_FIRM_ISSUING), the route's own gate answers 404 as before.
+      if (c.get('malafatFirmIssuing')) await assertDelegatedStepUp(c, store);
+      return next();
+    }
     // TWO_FACTOR_ISSUING_GATE_ENABLED off (the default until the screens ship): issuing is open as before MUT-710.
     if (c.get('twoFactorIssuingGate') !== true) return next();
     const session = c.get('identity')?.session ?? null;
     const state = session ? await store.twoFactor.get(c.get('identity').user.id) : null;
     if (!session || !state || !session.twoFactorAt) {
-      throw new ApiError('TWO_FACTOR_SETUP_REQUIRED', state ? 'Sign in again with two-step sign-in to do this' : 'Turn on two-step sign-in to do this', { enrolled: state !== null });
+      throw new ApiError('TWO_FACTOR_SETUP_REQUIRED', state ? 'Sign in again with two-step sign-in to do this' : 'Turn on two-step sign-in to do this', { enrolled: state !== null, reason: 'TWO_STEP_REQUIRED' });
     }
     await next();
   };

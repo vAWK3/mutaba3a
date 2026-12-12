@@ -29,7 +29,7 @@ export function describeLedgerStoreFirmRolesContract(name: string, makeStore: ()
     const { user: rana } = await store.users.create(userInput(org.id));
     const { user: omar } = await store.users.create(userInput(org.id));
     const { user: lina } = await store.users.create(userInput(org.id));
-    const enabled = await store.organizations.setFirm(org.id, { enabled: true, ownerUserIds: [rana.id] }, at(1), OPERATOR);
+    const enabled = await store.organizations.setTeam(org.id, { enabled: true, ownerUserIds: [rana.id] }, at(1), OPERATOR);
     expect(enabled.kind).toBe('updated');
     return { org, rana, omar, lina };
   }
@@ -184,14 +184,19 @@ export function describeLedgerStoreFirmRolesContract(name: string, makeStore: ()
 
       it('refuses where roles don’t apply, the creator of an owned profile, and a non-member', async () => {
         const store = await makeStore();
-        const plain = await store.organizations.create({ name: 'Plain', slug: `plain-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
-        const { user: member } = await store.users.create(userInput(plain.id));
+        const { user: plainOwner } = await store.users.create(userInput());
+        const plainMade = await store.organizations.createOwned(plainOwner.id, { name: 'Plain', slug: `plain-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', profileType: 'BUSINESS', at: at(1) }, 6, { actorId: plainOwner.id, requestId: 'req' });
+        if (plainMade.kind !== 'created') throw new Error(plainMade.kind);
+        // MUT-960: where team features are off is now an owned Business profile whose owner has no team access.
+        const plain = plainMade.organization;
+        const { user: member } = await store.users.create(userInput());
+        await store.memberships.grant(member.id, plain.id, at(1));
         expect(await setRole(store, plain.id, member.id, 'SUBMITTER')).toEqual({ kind: 'not_firm' });
 
         const { user: owner } = await store.users.create(userInput());
         const owned = await store.organizations.createOwned(owner.id, { name: 'Studio', slug: `s-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', profileType: 'BUSINESS', at: at(1) }, 6, { actorId: owner.id, requestId: 'req' });
         if (owned.kind !== 'created') throw new Error(owned.kind);
-        await store.organizations.setFirm(owned.organization.id, { enabled: true, ownerUserIds: [] }, at(2), OPERATOR);
+        await store.organizations.setTeam(owned.organization.id, { enabled: true, ownerUserIds: [] }, at(2), OPERATOR);
         expect(await setRole(store, owned.organization.id, owner.id, 'BOOKKEEPER')).toEqual({ kind: 'creator' });
 
         const { org } = await firm(store);

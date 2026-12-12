@@ -6,7 +6,7 @@ import { todayIn } from '../dates.js';
 import { parseExpenseAmount } from '../expenses/compose.js';
 import { displayCategoryNames } from '../expenses/presets.js';
 import { MATCH_DATE_WINDOW_DAYS, dateWindow, rankMatches, type MatchCandidate, type MatchProbe } from '../expenses/similarity.js';
-import { suggestProfileForVendor, vendorKeyOf } from '../expenses/profile-suggestion.js';
+import { suggestHistoryStart, suggestProfileForVendor, vendorKeyOf } from '../expenses/profile-suggestion.js';
 import { writableExpenseProfiles } from '../expenses/writable-profiles.js';
 import { decodeInboxCursor, encodeInboxCursor } from '../inbox/cursor.js';
 import { SUPPORTED_CURRENCIES, formatMoney, type Currency } from '../money.js';
@@ -64,7 +64,6 @@ export const LOOK_ALIKE_ITEM = z.object({
 export type LookAlike = z.infer<typeof LOOK_ALIKE_ITEM>;
 const SUGGEST_LINES_MAX = 50;
 /** The vendor history that counts: the person's own filings in the last 24 months. */
-const SUGGEST_HISTORY_MONTHS = 24;
 const SUGGEST_OUTPUT = {
   lines: z.array(
     z.object({
@@ -78,12 +77,6 @@ const SUGGEST_OUTPUT = {
   ),
 };
 const SIMILAR_OUTPUT = { items: z.array(LOOK_ALIKE_ITEM), truncated: z.boolean() };
-
-/** The first day of the vendor history window: 24 months before today. */
-function suggestHistoryStart(now: Date): string {
-  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - SUGGEST_HISTORY_MONTHS, now.getUTCDate()));
-  return d.toISOString().slice(0, 10);
-}
 
 function profileView(organization: Organization, userId: string) {
   const type = profileTypeOf(organization);

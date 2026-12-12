@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { useT } from '../../../lib/i18n/core';
 import { ErrorIcon } from '../../../components/icons/generated';
 import { SectionTabs } from '../../components/SectionTabs';
-import { useOperatorAccount, useOperatorFirmRequests, useOperatorSignups } from '../../data/operatorQueries';
+import { useOperatorAccount, useOperatorSignups } from '../../data/operatorQueries';
 import { useSupportAttention } from '../../data/operatorSupportQueries';
 import { OperatorStepUpProvider } from '../../operator/OperatorStepUp';
 import { useMe } from '../../session/me';
@@ -11,7 +11,7 @@ import { useSelfServiceDoors } from '../../session/selfServiceDoors';
 
 /**
  * MUT-460 (ADR-213, design 6A): the operator console's frame, under `/operator`, in the shell with no profile (the You
- * island is the way out). A title and one tab per part, each with what waits in it. MUT-461 adds Accounts; MUT-462 Firms (with how many requests wait).
+ * island is the way out). A title and one tab per part, each with what waits in it. MUT-461 adds Accounts. MUT-960 retired MUT-462's Firms tab (the firm request is gone).
  *
  * MUT-527: a fourth tab, Your settings (your passkeys, the step-up, your own features). And when you have no passkey,
  * every page says once, at the top, that operator changes need one and where to add it, rather than each action failing.
@@ -19,9 +19,7 @@ import { useSelfServiceDoors } from '../../session/selfServiceDoors';
 export function OperatorLayout({ headingRef, children }: { headingRef: RefObject<HTMLHeadingElement | null>; children: ReactNode }) {
   const t = useT();
   const signups = useOperatorSignups();
-  const firms = useOperatorFirmRequests();
   const waiting = signups.data?.data.length;
-  const requests = firms.data?.data.length;
   // MUT-1385: the support desk, with how many threads are due soon or late.
   const attention = useSupportAttention();
   // MUT-737 (AC4): with open sign-up nothing waits for review, so Signups is a filter of Accounts, not a tab.
@@ -30,7 +28,6 @@ export function OperatorLayout({ headingRef, children }: { headingRef: RefObject
     ...(openSignup ? [] : [{ to: '/operator/signups', label: waiting ? t('hosted.operator.tabs.signupsCount', { count: waiting }) : t('hosted.operator.tabs.signups') }]),
     { to: '/operator/support', label: attention ? t('hosted.operator.tabs.supportCount', { count: attention }) : t('hosted.operator.tabs.support') },
     { to: '/operator/accounts', label: t('hosted.operator.tabs.accounts') },
-    { to: '/operator/firms', label: requests ? t('hosted.operator.tabs.firmsCount', { count: requests }) : t('hosted.operator.tabs.firms') },
     // MUT-735 (ADR-281): who uses what, on which plan.
     { to: '/operator/usage', label: t('hosted.operator.tabs.usage') },
     // MUT-1232 (epic MUT-1222): which moments work, with each one's switch.

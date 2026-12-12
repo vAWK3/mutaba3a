@@ -12,15 +12,17 @@ import type { PushPlatform } from '../repositories/ports.js';
 /** MUT-1355: `accountant_trial`, the end of an after-pilot trial an accountant gave (vars.days: 1–3 before, 0 = it ended). */
 /**
  * MUT-1374 (ADR-476): `support_alert` = to an operator's own devices: a P1 thread, or a reply close to or past its time
- * (`vars.stage` 0 = P1, 1 = due soon, 2 = late; MUT-1245: 3 = a call booked, 4 = a call in 30 minutes; `vars.category` = the index in SUPPORT_CATEGORIES). `support_reply` = a staff
+ * (`vars.stage` 0 = P1, 1 = due soon, 2 = late; MUT-1245: 3 = a call booked, 4 = a call in 30 minutes, 5 = a new thread that isn't P1; `vars.category` = the index in SUPPORT_CATEGORIES). `support_reply` = a staff
  * reply to the person (MUT-1463: sent beside the reply mail, for an account requester; `vars.category` = the index, `data.threadId`; never the reply text). Neither carries a message's text.
  */
 /**
- * MUT-617 (phase 2, ADR-483): server events the phone cannot know offline. `receipts_ready` = the person's receipts were read and
+ * MUT-1732: `accountant_thread_reply` = a client wrote in a conversation, to the accountant (the deck line only, never the
+ * text or a name; `data.threadId`, `data.profileId`). The phone already accepts this kind (MUT-1713).
+ * MUT-617 (phase 2, ADR-527): server events the phone cannot know offline. `receipts_ready` = the person's receipts were read and
  * wait for a check; to an owner: `accountant_accepted` (the accountant took the invite), `receipts_asked` (the accountant asked for
  * missing receipts); to an accountant: `period_ready` (a client sent a period ready for review). No names, counts or amounts (lock screen).
  */
-export type PushKind = 'unclaimed_digest' | 'daily_checkin' | 'accountant_message' | 'pilot_end' | 'accountant_trial' | 'support_alert' | 'support_reply' | 'receipts_ready' | 'accountant_accepted' | 'receipts_asked' | 'period_ready' | 'test';
+export type PushKind = 'unclaimed_digest' | 'daily_checkin' | 'accountant_message' | 'accountant_thread_reply' | 'pilot_end' | 'accountant_trial' | 'support_alert' | 'support_reply' | 'receipts_ready' | 'accountant_accepted' | 'receipts_asked' | 'period_ready' | 'test';
 
 /** What a feature asks for; the words are chosen per person's locale by push/messages.ts. */
 export interface PushRequest {

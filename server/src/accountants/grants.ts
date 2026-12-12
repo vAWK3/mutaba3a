@@ -1,12 +1,17 @@
 import { closingSince, profileOwner } from '../access/owner-closing.js';
 import { addMonths, monthOf, todayIn } from '../dates.js';
 import { readableClientIds } from '../billing/accountant-plan.js';
-import { profileOwnerOf } from '../personal-profile.js';
+import { isBusinessProfile, profileOwnerOf } from '../personal-profile.js';
 import { vatPackFor } from '../vat-periods/pack.js';
 import { clientRecordFieldsOf, type ClientRecordFields } from '../client-records/desk.js';
 import { effectiveRanges } from '../client-records/numbering.js';
+import { deskOfPerson } from '../client-records/service.js';
+import { deskGrantsOf } from './office.js';
 import { defaultPack } from '../jurisdictions/index.js';
 import { serializeWithoutCurrencies } from '../routes/without-bucket.js';
+import { formatMoney, type Currency } from '../money.js';
+import { customerBalances } from '../statements/balances.js';
+import { ledgerEntries } from '../statements/lines.js';
 import type { AccountantGrantRecord, AuditEventInput, ClientActivity, ClientActivityWindow, ClientDeskCounts, LedgerStore, Organization, VatPeriodRecord } from '../repositories/ports.js';
 
 /**
@@ -59,6 +64,9 @@ export type GrantAuditAction =
   | 'accountant.revoked'
   | 'accountant.left'
   | 'accountant.viewed'
+  // MUT-1725 (ADR-512 d5): the owner's write switch.
+  | 'accountant.write_on'
+  | 'accountant.write_off'
   // MUT-762 (accountant channel): an approved accountant's customers. Only `customer_created` is written by MUT-764; the others by MUT-765/766.
   | 'accountant.customer_created'
   | 'accountant.customer_activated'
@@ -84,7 +92,7 @@ export function grantAudit(grant: Pick<AccountantGrantRecord, 'id' | 'organizati
 
 /** What the client list needs to know about one profile: the profile, its owner's name, and whether they are closing. */
 export interface ClientProfileFacts {
-  organization: Pick<Organization, 'id' | 'name' | 'profileType' | 'timezone' | 'firmEnabledAt' | 'ownerUserId' | 'personalOwnerUserId'>;
+  organization: Pick<Organization, 'id' | 'name' | 'profileType' | 'timezone' | 'ownerUserId' | 'personalOwnerUserId'>;
   ownerName: string | null;
   /** MUT-762 (desk v2): the owner's account email and own phone; null when there is no owner account (an operator firm). */
   ownerEmail: string | null;
@@ -105,6 +113,18 @@ export interface AccountantClientRow {
   endedAt: string | null;
   /** MUT-565 (ADR-251): active, but past the books the accountant may read without the plan: every read answers 402. */
   needsPlan: boolean;
+  /** MUT-1725 (ADR-512 d5): the grant's write level; published only while ACCOUNTANT_WRITE is on (`withWriteLevel`). */
+  canWrite?: boolean;
+}
+
+/** MUT-1725: client rows as published: `canWrite` only while ACCOUNTANT_WRITE is on, so off answers exactly as before. */
+export function withWriteLevel<T extends { canWrite?: boolean }>(rows: readonly T[], on: boolean): T[] {
+  if (on) return [...rows];
+  return rows.map((r) => {
+    const row = { ...r };
+    delete row.canWrite;
+    return row;
+  });
 }
 
 /** MUT-762 (desk v2): the last filed (CONFIRMED) VAT period, as the desk words it. */
@@ -194,6 +214,7 @@ function clientRowOf(grant: AccountantGrantRecord, facts: ClientProfileFacts, lo
     endedReason,
     endedAt: endedReason && endedAt ? endedAt.toISOString() : null,
     needsPlan: endedReason ? false : locked,
+    canWrite: !endedReason && grant.canWrite,
   };
   return { row, order: (endedReason ? (endedAt ?? shared) : shared).getTime() };
 }
@@ -244,7 +265,7 @@ export interface ClientBooks<R> {
  * two queries in all (/v1/clients). Ended rows carry null stats. MUT-565: `cap` (clientCapOf; null = no cap) marks the
  * rows past the readable ones `needsPlan`, and those carry null stats too: a locked client is never read.
  */
-export async function clientBooksOf(store: LedgerStore, userId: string, cap?: number | null): Promise<ClientBooks<AccountantClientRow>>;
+export async function clientBooksOf(store: LedgerStore, userId: string, cap?: number | null, activityAt?: undefined, partnerLinkReferees?: undefined, clientIdentity?: boolean, accountantOffice?: boolean): Promise<ClientBooks<AccountantClientRow>>;
 export async function clientBooksOf(
   store: LedgerStore,
   userId: string,
@@ -252,9 +273,11 @@ export async function clientBooksOf(
   activityAt: Date,
   partnerLinkReferees?: PartnerLinkReferees,
   clientIdentity?: boolean,
-): Promise<ClientBooks<AccountantClientRow & { entriesThisMonth: number | null; lastActivityAt: string | null } & DeskFields & { viaPartnerLink: boolean } & Partial<ClientRecordFields>>>;
-export async function clientBooksOf(store: LedgerStore, userId: string, cap: number | null = null, activityAt?: Date, partnerLinkReferees?: PartnerLinkReferees, clientIdentity = false) {
-  const grants = await store.accountantGrants.listForAccountant(userId);
+  accountantOffice?: boolean,
+): Promise<ClientBooks<AccountantClientRow & { entriesThisMonth: number | null; lastActivityAt: string | null } & DeskFields & { viaPartnerLink: boolean } & Partial<ClientRecordFields> & { customerId?: string | null; officeOwed?: OfficeOwed[] | null }>>;
+export async function clientBooksOf(store: LedgerStore, userId: string, cap: number | null = null, activityAt?: Date, partnerLinkReferees?: PartnerLinkReferees, clientIdentity = false, accountantOffice = false) {
+  // MUT-1548: the office's books while ACCOUNTANT_OFFICE is on (accountants/office.ts).
+  const grants = await deskGrantsOf(store, userId, accountantOffice);
   const profiles = await profileFactsOf(store, grants);
   // MUT-565 review: a client shown as ended (owner closing, or the profile gone) takes no place, as in the store's count.
   const active = grants.filter((g) => g.status === 'ACTIVE' && profiles.has(g.organizationId) && profiles.get(g.organizationId)!.closingSince === null);
@@ -267,9 +290,9 @@ export async function clientBooksOf(store: LedgerStore, userId: string, cap: num
   const readIds = read.map((r) => r.profileId);
   const [confirmed, views] = readIds.length > 0 ? await Promise.all([store.vatPeriods.confirmedOf(readIds), store.vatPeriods.viewsOf(readIds)]) : [new Map<string, VatPeriodRecord[]>(), new Map()];
   const filed = new Map(readIds.map((id) => [id, lastFiledOf(confirmed.get(id) ?? [], views.get(id)?.country ?? null)]));
-  const deskWindows = read.map((r) => ({ organizationId: r.profileId, after: filed.get(r.profileId)?.endDate ?? null, firm: profiles.get(r.profileId)!.organization.firmEnabledAt !== null }));
+  const deskWindows = read.map((r) => ({ organizationId: r.profileId, after: filed.get(r.profileId)?.endDate ?? null, firm: isBusinessProfile(profiles.get(r.profileId)!.organization) }));
   const desk = deskWindows.length > 0 ? await store.entries.clientDeskCounts(deskWindows) : new Map<string, ClientDeskCounts>();
-  // MUT-1197: overdue bills per client, as of each profile's own today; a profile without firm features has none.
+  // MUT-1197: overdue bills per client, as of each profile's own today; a Personal profile has none.
   const billWindows = read.map((r) => ({ organizationId: r.profileId, asOf: monthWindowTodayOf(profiles.get(r.profileId)!.organization, activityAt) }));
   const overdueBills = billWindows.length > 0 ? await store.bills.overdueCounts(billWindows) : new Map<string, number>();
   // MUT-1651 (D10): the bucket's totals and Needs receipt's count per client, one query each: aggregates only, never a row without a receipt (ADR-258).
@@ -281,11 +304,20 @@ export async function clientBooksOf(store: LedgerStore, userId: string, cap: num
   const viaLink = partnerLinkReferees && owners.length > 0 ? await partnerLinkReferees(owners) : new Set<string>();
   // MUT-1407 (CLIENT_IDENTITY): the accountant's number, notes and the identities of the readable rows: one read each, whatever the list's length.
   const identityOn = clientIdentity && readIds.length > 0;
-  const [records, identities, overrides] = identityOn ? await Promise.all([store.clientRecords.listFor(userId), store.taxIdentities.listOf(readIds), store.clientRecords.rangesOf(userId)]) : [[], [], new Map()];
+  // MUT-1547: the desk's records (the office's while ACCOUNTANT_OFFICE is on).
+  const recordDesk = identityOn ? await deskOfPerson(store, userId, accountantOffice) : null;
+  const [records, identities, overrides] = recordDesk ? await Promise.all([store.clientRecords.listFor(recordDesk), store.taxIdentities.listOf(readIds), store.clientRecords.rangesOf(recordDesk)]) : [[], [], new Map()];
   const recordOf = new Map(records.map((r) => [r.organizationId, r]));
   const identityOf = new Map(identities.map((i) => [i.organizationId, i]));
   const ranges = effectiveRanges(overrides, defaultPack().clientNumbering.defaults);
   const acceptedAt = new Map(grants.filter((g) => g.status === 'ACTIVE').map((g) => [g.organizationId, g.acceptedAt]));
+  // MUT-1549: each client's manager, from the office's records (one read) while ACCOUNTANT_OFFICE is on.
+  const officeDesk = accountantOffice && readIds.length > 0 ? await deskOfPerson(store, userId, true) : null;
+  const officeRecords = officeDesk?.byOffice ? await store.clientRecords.listFor(officeDesk) : null;
+  const managerOf = officeRecords ? new Map(officeRecords.map((r) => [r.organizationId, r.managerUserId])) : null;
+  // MUT-1726: each client's customer on the office's books, and the office's balance with it (one ledger read).
+  const customerOf = officeRecords ? new Map(officeRecords.map((r) => [r.organizationId, r.customerId])) : null;
+  const officeOwed = customerOf && officeDesk?.officeId ? await officeBalancesOf(store, officeDesk.officeId, [...customerOf.values()], activityAt) : null;
   const withStats = rows.map((row) => {
     const readable = row.status === 'active' && !row.needsPlan;
     const stats = readable ? activity.get(row.profileId) : undefined;
@@ -307,10 +339,37 @@ export async function clientBooksOf(store: LedgerStore, userId: string, cap: num
       withoutReceipt: readable ? serializeWithoutCurrencies(withoutReceipt.get(row.profileId) ?? []) : null,
       needsReceiptCount: readable ? (needsReceiptCount.get(row.profileId) ?? 0) : null,
       viaPartnerLink: viaLink.has(ownerOfRow.get(row.profileId) ?? ''),
+      ...(managerOf ? { managerUserId: readable ? (managerOf.get(row.profileId) ?? null) : null } : {}),
+      ...(customerOf ? officeLinkFields(readable ? (customerOf.get(row.profileId) ?? null) : null, officeOwed) : {}),
       ...(identityOn && readable ? clientRecordFieldsOf(recordOf.get(row.profileId), identityOf.get(row.profileId), ranges, acceptedAt.get(row.profileId) ?? null) : {}),
     };
   });
   return { rows: withStats, activeCount: active.length };
+}
+
+/** MUT-1726: the office's balance with a customer, per currency (charges less credits and payments; negative = in credit). */
+export interface OfficeOwed {
+  currency: Currency;
+  balance: string;
+}
+
+/** MUT-1726: the office's balance with each of these customers, as of the office's own today; zero balances left out. */
+export async function officeBalancesOf(store: LedgerStore, officeId: string, customerIds: ReadonlyArray<string | null>, at: Date): Promise<Map<string, OfficeOwed[]>> {
+  const wanted = new Set(customerIds.filter((id): id is string => id !== null));
+  const office = wanted.size > 0 ? await store.organizations.getById(officeId) : null;
+  if (!office) return new Map();
+  const rows = await store.receivables.periodSources(officeId, null);
+  const byCustomer = new Map<string, OfficeOwed[]>();
+  for (const b of customerBalances(ledgerEntries(rows, { asOf: monthWindowTodayOf(office, at), timezone: office.timezone }))) {
+    if (!wanted.has(b.customerId) || b.balanceMinor === 0n) continue;
+    byCustomer.set(b.customerId, [...(byCustomer.get(b.customerId) ?? []), { currency: b.currency as Currency, balance: formatMoney({ minor: b.balanceMinor, currency: b.currency as Currency }) }]);
+  }
+  return byCustomer;
+}
+
+/** MUT-1726: a desk row's `customerId` and `officeOwed` (null when unlinked). */
+function officeLinkFields(customerId: string | null, owed: ReadonlyMap<string, OfficeOwed[]> | null): { customerId: string | null; officeOwed: OfficeOwed[] | null } {
+  return { customerId, officeOwed: customerId ? (owed?.get(customerId) ?? []) : null };
 }
 
 /** One ACTIVE grant as the accountant sees it (what accepting answers). Null if the profile is gone. */

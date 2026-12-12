@@ -38,6 +38,25 @@ export function todayIn(timezone: string, now: Date): IsoDate {
   return `${get('year')}-${get('month')}-${get('day')}`;
 }
 
+const localHourFormatters = new Map<string, Intl.DateTimeFormat>();
+
+/** MUT-1028: the calendar date and the clock hour (0-23) at `instant` in `timezone`; one cached formatter per zone. */
+export function localDateHourIn(timezone: string, instant: Date): { date: IsoDate; hour: number } {
+  let formatter = localHourFormatters.get(timezone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' });
+    localHourFormatters.set(timezone, formatter);
+  }
+  const parts = formatter.formatToParts(instant);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  return { date: `${get('year')}-${get('month')}-${get('day')}`, hour: Number(get('hour')) % 24 };
+}
+
+/** MUT-1028: the clock hour (0-23) at `instant` in `timezone`. */
+export function hourIn(timezone: string, instant: Date): number {
+  return localDateHourIn(timezone, instant).hour;
+}
+
 export function isIsoDate(value: string): boolean {
   const m = DATE_RE.exec(value);
   if (!m) return false;

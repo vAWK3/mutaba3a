@@ -283,7 +283,8 @@ for (const language of ['en', 'ar'] as const) {
       await expectHomeAfterSetup(page, language);
     });
     await step('Open Billing: the person is on Starter, free', async () => {
-      await openYou(page, 'account');
+      // MUT-1577: Billing is the Plan group's row
+      await openYou(page, 'plan');
       await youRow(page, COPY[language].billing).click();
       await expect(page.getByRole('heading', { name: COPY[language].starter })).toBeVisible();
     });

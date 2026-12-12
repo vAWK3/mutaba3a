@@ -4,7 +4,7 @@ import type { AppEnv } from '../auth/middleware.js';
 import type { Catalog } from '../billing/checkout.js';
 import { firstAmountsOf, OFFERS, type OfferCatalogs, type OfferEntry } from '../billing/offer.js';
 import { launchOfferFor } from '../billing/offer-read.js';
-import { LIMIT_FIELDS, LIMITED_PLANS } from '../billing/plan-limits.js';
+import { LIMIT_FIELDS, PUBLIC_PLANS } from '../billing/plan-limits.js';
 import { limitsViewOf } from '../billing/plan-limits-store.js';
 import { PLAN_NAMES, type PlanName } from '../billing/plans.js';
 import type { CheckoutGateway } from '../billing/stripe/checkout-gateway.js';
@@ -50,7 +50,7 @@ const PublicPlansSchema = z
   .object({
     plans: z.array(
       z.object({
-        plan: z.enum(LIMITED_PLANS),
+        plan: z.enum(PUBLIC_PLANS),
         limits: PlanLimitsSchema,
         scheduled: z.array(z.object({ field: LimitFieldSchema, value: z.number().int(), effectiveFrom: z.string().datetime() })).openapi({ description: 'Announced changes, soonest first. A decrease lists here until the first of next month.' }),
         prices: PublicPlanPricesSchema.nullable().openapi({ description: 'MUT-365: null for Starter, and for every plan while the catalog cannot be read.' }),
@@ -128,7 +128,7 @@ export function plansRoutes(store: Pick<LedgerStore, 'planLimits'>, options?: Pl
       const now = c.get('now')();
       const [{ limits, scheduled }, sold] = await Promise.all([limitsViewOf(store, now), pricesAndLaunches(options, now, c.get('requestId'))]);
       const body = {
-        plans: LIMITED_PLANS.map((plan) => ({
+        plans: PUBLIC_PLANS.map((plan) => ({
           plan,
           limits: { ...limits[plan] },
           scheduled: scheduled.filter((s) => s.plan === plan).map((s) => ({ field: s.field, value: s.value, effectiveFrom: s.effectiveFrom.toISOString() })),

@@ -21,10 +21,12 @@ test("A firm submitter's portal is their Expenses", { tag: '@portal.firm-roles.s
       await expect(page).toHaveURL(EXPENSES);
     }
   });
-  await step('The pill shows Expenses only, and there is no Special corner', async () => {
+  await step('The pill shows Expenses only, and the More menu holds Reports only', async () => {
     const pill = page.getByRole('navigation', { name: 'Sections' });
     await expect(pill.getByRole('link')).toHaveText(['Expenses']);
-    await expect(page.getByRole('button', { name: 'Special features' })).toHaveCount(0);
+    // MUT-1661: Reports is the More menu's first row for every role; a submitter gets nothing else
+    await page.getByRole('button', { name: 'Special features' }).click();
+    await expect(page.getByRole('menu', { name: 'Special features' }).getByRole('menuitem')).toHaveText(['Reports']);
   });
 });
 
@@ -32,12 +34,13 @@ test('A firm bookkeeper keeps the whole portal', { tag: '@portal.firm-roles.book
   await step('As a firm bookkeeper, open the profile', async () => {
     await openSignedInPortal(page, { profiles: [firmAs('BOOKKEEPER')], path: `/p/${OFFICE_A}` });
   });
-  await step('Home opens, and the pill shows Home, Income, Expenses and Customers, with Firm in the profile chip', async () => {
+  await step('Home opens, and the pill shows Home, Income, Expenses and Customers, with the firm marked Member in the profile chip', async () => {
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}$`));
     const pill = page.getByRole('navigation', { name: 'Sections' });
     await expect(pill.getByRole('link')).toHaveCount(4);
+    // MUT-1658: the sheet marks a firm you belong to Member; the firm link lives on the profile's settings page
     await page.getByRole('button', { name: /^Profile:/ }).click();
-    await expect(page.getByRole('dialog', { name: 'Profiles' }).getByRole('link', { name: /^Firm/ })).toBeVisible();
+    await expect(page.getByRole('dialog').getByText('Member', { exact: true })).toBeVisible();
   });
 });
 
@@ -54,7 +57,7 @@ test('A bookkeeper issues a payment request and cancels it', { tag: '@portal.fir
   });
   await step('Issue a payment request of 500 for Client 1', async () => {
     await drawer.getByLabel('Client').fill('Client 1');
-    await page.getByRole('option', { name: /Client 1/ }).click();
+    await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
     await drawer.getByRole('radio', { name: 'Payment request' }).click();
     await drawer.getByLabel('Description').fill('Sent twice');
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('500');

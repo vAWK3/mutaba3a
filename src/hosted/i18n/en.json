@@ -1,5 +1,19 @@
 {
   "common": {
+    "dateField": {
+      "between": "Between {min} and {max}",
+      "onOrAfter": "{min} or later",
+      "onOrBefore": "{max} or earlier",
+      "openDay": "Choose a date",
+      "openMonth": "Choose a month",
+      "prevMonth": "Previous month",
+      "nextMonth": "Next month",
+      "prevYear": "Previous year",
+      "nextYear": "Next year",
+      "today": "Today",
+      "thisMonth": "This month",
+      "clear": "Clear"
+    },
     "clearSearch": "Clear search",
     "search": "Search...",
     "save": "Save",
@@ -13,6 +27,40 @@
     "loadingSlow": "Still loading…"
   },
   "hosted": {
+    "officeBook": {
+      "recordIncome": "Record income",
+      "band": "{client} · client book",
+      "previous": "Previous client: {client}",
+      "next": "Next client: {client}",
+      "position": "{a} of {b}",
+      "readOnly": "Read-only",
+      "readOnlyOff": "The owner turned off adding and editing",
+      "writer": {
+        "added": "Added by {office}",
+        "edited": "Edited by {office}",
+        "addedOn": "Added by {office} · {date} {time}",
+        "editedOn": "Edited by {office} · {date} {time}",
+        "addedPlain": "Added by the accountant",
+        "editedPlain": "Edited by the accountant"
+      },
+      "sharing": {
+        "canWrite": "Can add and edit"
+      },
+      "saveFailed": "Couldn't save. Check your connection and try again."
+    },
+    "coverageEnding": {
+      "label": "Plan ending",
+      "closing": "The plan covering this profile ends on {date}: the person who created it closed their account",
+      "cancelling": "The plan covering this profile ends on {date}: the person who created it cancelled",
+      "lapsing": "The plan covering this profile ends on {date}: the person who created it has a payment overdue"
+    },
+    "localMarker": {
+      "text": "Saved on this device only, not on your phone",
+      "create": "Create an account",
+      "app": "Get the phone app",
+      "signIn": "Sign in",
+      "dismiss": "Dismiss"
+    },
     "profilePage": {
       "sections": {
         "details": "Details",
@@ -23,14 +71,14 @@
         "employees": "Employees",
         "categories": "Categories",
         "members": "Members",
-        "firm": "Firm"
+        "firm": "Team"
       },
       "ownersCount": {
         "one": "Only you",
         "other": "{count} owners"
       },
       "back": "Back",
-      "managedByFirm": "Managed by the firm",
+      "managedByFirm": "Connected to Malafat",
       "gone": "This profile is no longer yours",
       "offline": "Offline",
       "editCategories": "Edit categories",
@@ -312,8 +360,8 @@
         "lead": "Your password is set. Create a passkey so you won’t need to type it.",
         "create": "Create a passkey",
         "notNow": "Not now",
-        "cancelled": "No passkey was created. You can try again, or add one later in You › Account › Passkeys.",
-        "failed": "Couldn’t create a passkey. You can try again, or add one later in You › Account › Passkeys."
+        "cancelled": "No passkey was created. You can try again, or add one later in Settings › Sign-in & security › Passkeys.",
+        "failed": "Couldn’t create a passkey. You can try again, or add one later in Settings › Sign-in & security › Passkeys."
       }
     },
     "terms": {
@@ -347,7 +395,7 @@
           "personal": "Personal",
           "member": "Member"
         },
-        "firm": "Firm"
+        "firm": "Team"
       },
       "attention": "New reply"
     },
@@ -480,10 +528,12 @@
       },
       "noMatch": "No clients match \"{query}\".",
       "addFailed": "Couldn't add the client. Try again.",
+      "nameTooLong": "The name is over 200 characters.",
       "settled": "Settled"
     },
     "client": {
       "back": "All clients",
+      "clientBook": "Client book",
       "notFound": {
         "title": "This client isn't on this profile"
       },
@@ -576,6 +626,8 @@
     "matters": {
       "add": "Add matter",
       "addFailed": "Couldn't add the matter. Try again.",
+      "archivedClient": "This client is archived.",
+      "nameTooLong": "The name is over 200 characters.",
       "needsClient": "Choose a client first to add a matter."
     },
     "receivables": {
@@ -683,6 +735,9 @@
         "vendorPlaceholder": "Business or vendor name",
         "vendorNew": "New vendor",
         "vendorAlias": "Matched “{name}”",
+        "vendorChips": "Suggestions",
+        "vendorChip": "{name}",
+        "vendorChipAmount": "{name}, {amount}",
         "client": "Client",
         "clientPlaceholder": "Search for a client",
         "matter": "Matter",
@@ -1105,16 +1160,6 @@
         "coOwned": "A profile you share with other owners stays Business.",
         "billTermDays": "0 to 365"
       },
-      "firm": {
-        "title": "Use this profile for a firm",
-        "body": "Tools for running an office's books with its team.",
-        "request": "Request firm features",
-        "requesting": "Sending request…",
-        "requested": "Requested on {date}.",
-        "error": "Your request didn't go through. Try again.",
-        "requestedBy": "Requested by {name} on {date}.",
-        "requestedByYou": "You requested this on {date}."
-      },
       "owners": {
         "title": "Owners",
         "you": "You",
@@ -1217,7 +1262,28 @@
       "dismiss": "Don't show this again",
       "menuLink": "Malafat, for law firms and accounting offices",
       "menuSwitch": "Show Malafat suggestions",
-      "saveFailed": "Couldn't save. Try again."
+      "saveFailed": "Couldn't save. Try again.",
+        "managed": "Managed in Malafat",
+        "fix": "Fix in Malafat",
+        "fixAria": "Fix {item} in Malafat",
+        "ready": "Ready to issue",
+        "missingCount": "{n} missing",
+        "missing": "Missing",
+        "notSet": "Not set",
+        "added": "Added",
+        "connected": "Connected",
+        "notConnected": "Not connected",
+        "missingInMalafat": "Missing in Malafat",
+        "missingInMalafatItem": "Missing in Malafat: {item}",
+        "askPartner": "A partner completes this in Malafat.",
+        "groupBrand": "Firm branding",
+        "groupInvoicing": "Invoicing",
+        "matter": "Matter",
+        "matterSearch": "Search matters",
+        "matterRequired": "Choose the matter.",
+        "noMatters": "No matters for this client. Add it in Malafat.",
+        "clientNotListed": "Not listed? Add the client in Malafat.",
+        "item": {"firmName": "Firm name", "address": "Address", "phone": "Phone", "email": "Email", "website": "Website", "logo": "Logo", "signature": "Signature", "stamp": "Stamp", "footer": "Document footer", "vatId": "VAT file or company number", "dealerType": "Dealer type", "bank": "Bank details", "language": "Document language", "numbering": "Numbering", "taxAuthority": "Tax Authority"}
     },
     "appDownload": {
       "platform": {
@@ -1548,6 +1614,7 @@
           "TAX_INVOICE": "Tax invoice",
           "TAX_INVOICE_RECEIPT": "Tax invoice receipt",
           "CARD_SLIP": "Card slip",
+          "CREDIT_NOTE": "Credit note",
           "OTHER": "Other"
         },
       "listLabel": "Receipts",
@@ -1726,11 +1793,11 @@
     },
     "firm": {
       "banner": {
-        "text": "Firm features are on for {profile}.",
+        "text": "Team is on for {profile}.",
         "dismiss": "Dismiss"
       },
-      "title": "Firm",
-      "sectionsLabel": "Firm sections"
+      "title": "Team",
+      "sectionsLabel": "Team sections"
     },
     "local": {
       "continueLead": "Or keep your records in this browser, without an account.",
@@ -1924,7 +1991,7 @@
       "mailSubject": "MTB3A billing",
       "welcome": {
         "title": "Your free trial",
-        "headline": "Your 14-day free trial has started",
+        "headline": "Your 30-day free trial has started",
         "endsOn": "It ends on {date}.",
         "pitch": "Add a card now so nothing stops. You won't be charged until {date}.",
         "addCard": "Add a card now (recommended)",
@@ -2332,8 +2399,8 @@
         "vat": "These prices do not include VAT",
         "continueWith": "Continue with {plan}",
         "partners": {
-          "one": "{count} partner",
-          "other": "{count} partners"
+          "one": "{count} co-owner",
+          "other": "{count} co-owners"
         },
         "members": {
           "one": "{count} team member",
@@ -2788,8 +2855,6 @@
         "signups": "Signups",
         "signupsCount": "Signups · {count}",
         "accounts": "Accounts",
-        "firms": "Firms",
-        "firmsCount": "Firms · {count}",
         "you": "Your settings",
         "usage": "Usage",
         "partners": "Partners",
@@ -3003,8 +3068,6 @@
           "SUBMITTER": "Submitter"
         },
         "personal": "Personal",
-        "firm": "Firm",
-        "firmRequested": "Firm requested",
         "billingState": {
           "ACTIVE": "Active",
           "GRACE": "Grace period",
@@ -3026,8 +3089,8 @@
         "noMatchBody": "Try part of the email or the name.",
         "loadMore": "Load more",
         "featuresOn": "On: {features}",
-        "ownNote": "This is your account. Sign-in and security are in You › Account.",
-        "ownLink": "Open You › Account"
+        "ownNote": "This is your account.",
+        "ownLink": "Open Settings › Sign-in & security"
       },
       "billing": {
         "title": "Billing",
@@ -3118,32 +3181,11 @@
           "label": "Trial up to 90 days",
           "sub": "Their accountant can extend the trial to 90 days.",
           "confirmOff": "{email}'s trial goes back to a 60-day limit."
-        }
-      },
-      "firms": {
-        "listLabel": "Firm requests",
-        "emptyTitle": "No firm requests",
-        "emptyBody": "When an owner asks for firm features, the request shows here.",
-        "requestedBy": "Asked by",
-        "owned": "Their own business profile",
-        "operatorFirm": "Firm with members",
-        "enable": "Enable",
-        "enableWithPasskey": "Enable with passkey",
-        "decline": "Decline",
-        "declineWithPasskey": "Decline with passkey",
-        "ownersLabel": "Owners",
-        "confirmEnable": "{name} gets firm features. Owners: {owners}. Everyone else becomes a bookkeeper.",
-        "confirmEnableOwned": "{name} gets firm features. Its owners stay as they are ({owners}); everyone else becomes a bookkeeper.",
-        "confirmDecline": "{name} stays a regular profile. Its owner can ask again.",
-        "enabled": "Firm features on for {name}",
-        "declined": "Request for {name} declined",
-        "ownersRequired": "Choose at least one owner.",
-        "notMember": "An owner has to be a member of this profile. Read the list again and choose.",
-        "notBusiness": "Only a business profile can get firm features.",
-        "memberStatus": {
-          "ACTIVE": "Active",
-          "DISABLED": "Disabled: can't be an owner",
-          "PENDING_REVIEW": "Waiting for review: can't be an owner"
+        },
+        "team_access": {
+          "label": "Team",
+          "sub": "They can invite people to their businesses with a role.",
+          "confirmOff": "{email} can't invite anyone new."
         }
       },
       "you": {
@@ -3160,7 +3202,7 @@
         "lastUsed": "Last used {time}",
         "neverUsed": "Not used yet",
         "managePasskeys": "Manage passkeys",
-        "managePasskeysSub": "In You › Account › Passkeys",
+        "managePasskeysSub": "In Settings › Sign-in & security › Passkeys",
         "confirmation": "Confirmation",
         "confirmedUntil": "Confirmed with your passkey until {time}",
         "confirmedSub": "Changes go through without asking again until then.",
@@ -3250,7 +3292,7 @@
         }
       },
       "noPasskey": {
-        "banner": "Operator changes need a passkey. Add one in You › Account › Passkeys, then come back.",
+        "banner": "Operator changes need a passkey. Add one in Settings › Sign-in & security › Passkeys, then come back.",
         "link": "Add a passkey"
       },
       "usage": {
@@ -3770,11 +3812,16 @@
         "gross": "Total",
         "lines": "Items"
       },
+      "customers": {
+        "email": "Email",
+        "phone": "Phone"
+      },
       "views": {
         "label": "Show",
         "entries": "Entries",
         "invoices": "Invoices",
-        "payroll": "Payroll"
+        "payroll": "Payroll",
+        "customers": "Customers"
       },
       "tabs": {
         "clients": "Clients",
@@ -3928,6 +3975,7 @@
     "accountantPlan": {
       "name": "Accountant plan · unlimited client books",
       "price": "{price} a month",
+      "line": "Accountant · {price}",
       "country": "Country",
       "pickCountry": "Choose your country",
       "subscribe": "Subscribe",
@@ -4177,8 +4225,8 @@
       "revokeAsk": "Revoke the invitation to {name}?",
       "remove": "Remove",
       "removeAsk": "Remove {name}?",
-      "leave": "Leave firm",
-      "leaveAsk": "Leave this firm?",
+      "leave": "Leave team",
+      "leaveAsk": "Leave this team?",
       "lastOwner": "Last owner",
       "saved": "Saved",
       "undo": "Undo",
@@ -4188,7 +4236,7 @@
         "other": "Too many invitations. Try again in {count} minutes."
       },
       "limit": {
-        "title": "Firm includes {max} members",
+        "title": "This plan includes {max} members",
         "line": "Limit reached: {n} of {max}",
         "revoke": "Revoke an invite"
       }
@@ -4239,7 +4287,7 @@
       "offDone": "The monthly summary is off.",
       "onButton": "Turn it back on",
       "onDone": "The monthly summary is on.",
-      "linkBroken": "This link no longer works. You can turn it off in You › Notifications."
+      "linkBroken": "This link no longer works. You can turn it off in Settings › Notifications."
     },
     "offerMail": {
       "offAsk": "Stop offers from MTB3A?",
@@ -4643,6 +4691,8 @@
         "DATE_BEFORE_CREDIT_NOTE": "A refund can't be dated before its credit note.",
         "ORIGINAL_CHANGED": "A payment on this document changed while you were issuing. Try again.",
         "EXCEEDS_OUTSTANDING": "The receipt is more than the tax invoice still owes.",
+        "MATTER_REQUIRED": "Choose the matter.",
+        "PROJECT_CUSTOMER_MISMATCH": "The matter belongs to another client.",
         "ISSUING_SETUP_INCOMPLETE": "Finish the invoicing setup before issuing.",
         "DATE_BEFORE_ORIGINAL": "A credit note can't be dated before its tax invoice.",
         "QUANTITY_INVALID": "Enter a quantity greater than zero.",
@@ -5147,8 +5197,8 @@
       "newCodeAsked": "That step has expired. Enter the new code.",
       "usePassword": "Sign in with your password instead.",
       "recoveryUsed": {
-        "one": "You signed in with a recovery code. {count} is left. If you lost your phone, set two-step sign-in up again in You › Account.",
-        "other": "You signed in with a recovery code. {count} are left. If you lost your phone, set two-step sign-in up again in You › Account."
+        "one": "You signed in with a recovery code. {count} is left. If you lost your phone, set two-step sign-in up again in Settings › Sign-in & security.",
+        "other": "You signed in with a recovery code. {count} are left. If you lost your phone, set two-step sign-in up again in Settings › Sign-in & security."
       },
       "setupStep": "First, confirm it’s you",
       "rowOff": "Off",
@@ -5209,7 +5259,8 @@
         "business": "Business",
         "firm": "Firm",
         "starter": "Starter",
-        "freelancer": "Previous plan"
+        "freelancer": "Previous plan",
+        "accountant": "Accountant"
       },
       "starter": {
         "includes": "1 business and your personal profile",
@@ -5282,6 +5333,71 @@
         "invoice": "First invoice issued"
       }
     },
+    "fees": {
+      "title": "Fees",
+      "cols": {
+        "inOffice": "In office books",
+        "fee": "Fee",
+        "next": "Next",
+        "owed": "Owed to the office"
+      },
+      "notLinked": "Not linked",
+      "drawer": {
+        "title": "Fees · {client}"
+      },
+      "link": {
+        "heading": "Customer in office books",
+        "link": "Link",
+        "change": "Change",
+        "unlink": "Unlink",
+        "new": "New customer: {client}",
+        "open": "Open in office books"
+      },
+      "cadence": {
+        "MONTHLY": "Monthly",
+        "BIMONTHLY": "Every 2 months",
+        "YEARLY": "Yearly",
+        "NONE": "None"
+      },
+      "amount": "Amount",
+      "starts": "Starts",
+      "billingDay": "Billing day",
+      "oneOff": {
+        "title": "One-off service",
+        "descr": "Description",
+        "add": "Add",
+        "added": "Added"
+      },
+      "saved": "Saved",
+      "errors": {
+        "vatRateMissing": "Set a VAT rate first",
+        "notLinked": "Link a customer first",
+        "startCovered": "Start from {month}",
+        "customerLinked": "That customer is linked to another client",
+        "amount": "Check the amount",
+        "currency": "Currency doesn't match the fee",
+        "customerGone": "Customer not found",
+        "failed": "Something went wrong"
+      }
+    },
+    "office": {
+      "team": "Team",
+      "setup": {
+        "cta": "Set up your office",
+        "title": "Your office",
+        "save": "Save",
+        "new": "New office",
+        "name": "Office name"
+      },
+      "clients": {
+        "zero": "{count} clients",
+        "one": "{count} client",
+        "two": "{count} clients",
+        "few": "{count} clients",
+        "many": "{count} clients",
+        "other": "{count} clients"
+      }
+    },
     "desk": {
       "add": "Add client",
       "filters": {
@@ -5299,7 +5415,19 @@
         "active": "Active",
         "ended": "No longer shared"
       },
+      "manager": {
+        "label": "Clients",
+        "mine": "My clients",
+        "all": "All clients",
+        "partners": "Partners",
+        "reassign": "Move clients",
+        "from": "From",
+        "to": "To",
+        "apply": "Move",
+        "moved": "{count} moved"
+      },
       "cols": {
+        "manager": "Manager",
         "customer": "Client",
         "state": "State",
         "receipts": "Receipts",
@@ -6393,7 +6521,7 @@
       "offDone": "Turned off: {kind}",
       "onButton": "Turn it back on",
       "onDone": "Turned on: {kind}",
-      "linkBroken": "This link no longer works. You can change it in You › Notifications."
+      "linkBroken": "This link no longer works. You can change it in Settings › Notifications."
     },
     "emailIn": {
       "title": "Receipts by email",
@@ -6504,6 +6632,22 @@
       "kindBank": "Account ••{last4}",
       "untitled": "Statement",
       "deletesOn": "Deleted on {date}",
+      "table": "Table",
+      "grid": "Grid",
+      "viewLabel": "View",
+      "issued": "Issued",
+      "period": "Period",
+      "account": "Account",
+      "total": "Total",
+      "openFile": "Open file",
+      "delete": "Delete",
+      "cancel": "Cancel",
+      "deleteConfirm": "Delete this statement and its file? The entries made from it stay.",
+      "deleteFailed": "Couldn't delete. Try again.",
+      "openFailed": "Couldn't open the file.",
+      "preview": "Preview",
+      "openStatement": "Open statement",
+      "noFile": "No file",
       "rowsToReview": {
         "one": "{count} row to review",
         "other": "{count} rows to review"
@@ -6554,6 +6698,8 @@
       "counts": "{e} expenses · {i} income · {l} linked · {s} skipped",
       "confirm": "Confirm",
       "confirmFailed": "Nothing was added. Try again.",
+      "profileLabel": "Profile",
+      "moveTo": "Move to {name}",
       "doneTitle": "Done",
       "fileDeleted": "The statement file is deleted.",
       "undo": "Undo",
@@ -6571,7 +6717,8 @@
       },
       "bulk": {
         "choice": "Set choice",
-        "category": "Set category"
+        "category": "Set category",
+        "profile": "Move to profile"
       },
       "failure": {
         "title": "Couldn't read this statement",
@@ -6844,9 +6991,27 @@
       "plans": "Plans",
       "profileLimit": "You already own as many profiles as one person can."
     },
+    "conv": {
+      "write": "Write a message",
+      "quiet": "Push and email go at {time}",
+      "block": "Block",
+      "unblock": "Unblock",
+      "blockedToast": "Messages from {name} blocked",
+      "undo": "Undo",
+      "blockedFooter": "Messages from {name} are blocked",
+      "ended": "Access ended",
+      "emptyAccountant": "No conversations yet",
+      "waiting": "Waiting on client",
+      "notReaching": "Your messages don't reach this client",
+      "notReachingChip": "Not reaching",
+      "broadcast": "Sent to several clients",
+      "gone": "You can no longer open {name}",
+      "open": "Conversation"
+    },
     "msg": {
       "title": "Messages",
       "tabs": {
+        "conversations": "Conversations",
         "scheduled": "Scheduled",
         "sent": "Sent",
         "templates": "Templates"
@@ -7006,7 +7171,7 @@
         "unread": "Unread",
         "more": "More",
         "back": "Messages",
-        "mute": "Email and WhatsApp",
+        "mute": "Notifications and email",
         "mutes": "Accountant messages",
         "loadFailed": "Couldn't load",
         "gone": "Message not found"
@@ -7499,6 +7664,7 @@
           "RECEIPT": "Receipt",
           "BILL": "Bill",
           "TAX_INVOICE": "Tax invoice",
+          "CREDIT_NOTE": "Credit note",
           "INVOICE_COPY": "Invoice copy",
           "CHEQUE": "Cheque",
           "STATEMENT": "Statement",

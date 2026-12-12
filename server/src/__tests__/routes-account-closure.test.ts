@@ -187,7 +187,7 @@ describe('POST /v1/me/closure (MUT-333)', () => {
     const other = await person(h);
     const created = await h.store.organizations.createOwned(p.userId, { name: 'Nour Firm', slug: `f-${++seq}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', profileType: 'BUSINESS', at: T0 }, 6, { actorId: p.userId, requestId: null });
     if (created.kind !== 'created') throw new Error('cap');
-    await h.store.organizations.setFirm(created.organization.id, { enabled: true, ownerUserIds: [] }, T0, { actorId: null, requestId: null });
+    await h.store.organizations.setTeam(created.organization.id, { enabled: true, ownerUserIds: [] }, T0, { actorId: null, requestId: null });
     await h.store.memberships.grant(other.userId, created.organization.id, T0);
     const { auth } = await deviceSession(h, p);
     const res = await close(h, auth, p.password);
@@ -233,7 +233,7 @@ describe('POST /v1/me/closure (MUT-333)', () => {
   it('a locked person can close and keep their account (MUT-361: open in the lapse gate)', async () => {
     const h = harness({ billingGate: true });
     const p = await person(h);
-    await h.store.billing.setTrialStart(p.userId, new Date(T0.getTime() - 31 * DAY));
+    await h.store.billing.setTrialStart(p.userId, new Date(T0.getTime() - 47 * DAY));
     const { auth } = await deviceSession(h, p);
     expect((await me(h, auth)).billingStanding).toBe('locked');
     expect((await close(h, auth, p.password)).status).toBe(200);

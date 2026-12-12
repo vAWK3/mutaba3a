@@ -4,7 +4,8 @@ import type { ExpenseReceiptRecord } from '../../../server/src/repositories/port
 import type { ExportHostedRecords, RecordsExportTransport } from '../session/recordsExportContract.js';
 import { LOCAL_FORMAT_VERSION } from './migrations/index.js';
 import { zipRecordsArchive } from './recordsArchive.js';
-import { decodeRecordsFile, encodeRecordsFile } from './recordsFile.js';
+import { decodeRecordsFileWithOrigin, encodeRecordsFile } from './recordsFile.js';
+import type { ExportedConversation } from '../../../server/src/records-file/codec.js';
 
 /**
  * "Download my records", signed in (MUT-325, ADR-156): each chosen profile's
@@ -44,11 +45,15 @@ export const exportHostedRecords: ExportHostedRecords = async (options) => {
   const waitingOutLimits = <T>(run: () => Promise<T>) => withRateLimitWaits(run, sleep, signal);
 
   const merged = emptyMaps();
+  const conversations: ExportedConversation[] = [];
   for (const [index, profileId] of profileIds.entries()) {
     onProgress?.({ phase: 'records', done: index, total: profileIds.length });
     const text = await waitingOutLimits(async () => (await transport.records(profileId, signal)).text());
     // Decoded here, before anything is saved: a cut-off or newer file is refused now, not on someone's restore.
-    mergeInto(merged, decodeRecordsFile(text).maps);
+    const decoded = decodeRecordsFileWithOrigin(text);
+    mergeInto(merged, decoded.snapshot.maps);
+    // MUT-1732: each profile's conversations with its accountants ride along, beside the maps.
+    conversations.push(...decoded.conversations);
   }
 
   const receipts = [...merged.expReceipts.values()].filter((r) => r.status === 'READY' && !r.deletedAt && r.storageKey);
@@ -69,7 +74,7 @@ export const exportHostedRecords: ExportHostedRecords = async (options) => {
   });
 
   signal?.throwIfAborted();
-  const recordsJson = encodeRecordsFile({ formatVersion: LOCAL_FORMAT_VERSION, stateVersion: 0, savedAt: now(), maps: merged }, HOSTED_EXPORT_ORIGIN);
+  const recordsJson = encodeRecordsFile({ formatVersion: LOCAL_FORMAT_VERSION, stateVersion: 0, savedAt: now(), maps: merged }, HOSTED_EXPORT_ORIGIN, conversations);
   return { blob: await zipRecordsArchive({ recordsJson, files }), missingReceipts, uncheckedReceipts, blockedReceipts };
 };
 

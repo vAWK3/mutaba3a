@@ -28,7 +28,17 @@ export type UsageChoice = 'on' | 'off';
 export type UsagePrompt = 'first_run' | 'settings';
 /** MUT-1491 (contract 2.65.0, epic MUT-1402): To review. Counts and closed lists only; never an amount, a name or file text. */
 export type ReviewEvent = 'review_opened' | 'review_item_opened' | 'review_item_confirmed' | 'review_item_rerouted' | 'review_item_dismissed' | 'review_undo' | 'review_also_in_opened';
-export type PortalEvent = ReviewEvent | 'receipt_kind_corrected' | 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | RhythmEvent | MemberEvent | ReceiptEmailEvent | InvoiceCopiesEvent | CoOwnerEvent | PayrollEvent | 'expense_decided' | 'month_closed' | 'month_reopened' | AccountantMessageEvent | 'vat_summary_opened' | StatementEvent | 'save_moment_closed' | MomentEvent | BooksCheckEvent | 'receipt_preview_opened' | ReceiptsLibraryEvent | AccountantTrialEvent | 'income_view_opened' | 'expense_view_opened' | 'expense_paid_answered' | 'bill_term_days_changed' | 'payment_account_added' | 'payment_account_picked' | 'bill_receipt_asked' | 'bill_receipt_added' | 'bill_receipt_later' | EmptyGuideEvent | SupportEvent | TaxIdentityEvent | ClientSearchEvent | 'issued_document_action' | ClientIdentityEvent | 'document_sent' | BusinessDetailsEvent | HelpEvent | 'settings_opened' | 'setting_info_opened' | 'customer_saved' | 'send_after_issue_opened' | 'send_after_issue_closed' | 'language_changed' | ClientDocumentsEvent | AllocationStepEvent | PilotReadEvent | DocumentFirstEvent | DocumentsListEvent | 'profile_settings_opened' | 'more_item_opened' | LetterheadEvent;
+export type PortalEvent = ReviewEvent | 'receipt_kind_corrected' | 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | 'coverage_ending_viewed' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | 'accountant_plan_subscribed' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | RhythmEvent | MemberEvent | ReceiptEmailEvent | InvoiceCopiesEvent | CoOwnerEvent | PayrollEvent | 'expense_decided' | 'month_closed' | 'month_reopened' | AccountantMessageEvent | AccountantThreadEvent | 'vat_summary_opened' | StatementEvent | 'save_moment_closed' | MomentEvent | BooksCheckEvent | 'receipt_preview_opened' | ReceiptsLibraryEvent | AccountantTrialEvent | 'income_view_opened' | 'expense_view_opened' | 'suggestion_shown' | 'suggestion_accepted' | 'expense_paid_answered' | 'bill_term_days_changed' | 'payment_account_added' | 'payment_account_picked' | 'bill_receipt_asked' | 'bill_receipt_added' | 'bill_receipt_later' | EmptyGuideEvent | SupportEvent | TaxIdentityEvent | ClientSearchEvent | 'issued_document_action' | ClientIdentityEvent | ClientManagerEvent | 'document_sent' | BusinessDetailsEvent | HelpEvent | 'settings_opened' | 'setting_info_opened' | 'customer_saved' | 'send_after_issue_opened' | 'send_after_issue_closed' | 'language_changed' | ClientDocumentsEvent | AllocationStepEvent | PilotReadEvent | DocumentFirstEvent | DocumentsListEvent | 'profile_settings_opened' | 'more_item_opened' | LetterheadEvent | MalafatIssuingEvent;
+
+/**
+ * MUT-727 (contract 2.113.0, epic MUT-713): invoicing on a Malafat firm. `malafat_fix_opened` (which item and where the link
+ * sat) and `malafat_setup_returned` (how many items were missing before the person left for Malafat and after they came
+ * back). Closed lists and counts only; never a value, a name or a link.
+ */
+export type MalafatIssuingEvent = 'malafat_fix_opened' | 'malafat_setup_returned';
+
+/** MUT-1712 (contract 2.107.0, epic MUT-1403; MUT-1732 adds accountant_thread_started, 2.108.0): accountant-client conversations. Closed lists and booleans only; never the text, a name or an id. */
+export type AccountantThreadEvent = 'accountant_thread_opened' | 'accountant_thread_message_sent' | 'accountant_thread_blocked' | 'accountant_thread_started';
 
 /** MUT-1615 (contract 2.94.0, epic MUT-1611): the letterhead picker. Closed lists and booleans only; never an image or the signer's name. */
 export type LetterheadEvent = 'letterhead_style_changed' | 'letterhead_accent_changed' | 'letterhead_signature_set' | 'letterhead_preview_opened';
@@ -77,6 +87,8 @@ export type TaxIdentityEvent = 'tax_identity_answered' | 'tax_identity_later';
 /** MUT-1408 (contract 2.58.0): the desk or the Who step's search found a client. Which field matched, never the query. */
 export type ClientSearchEvent = 'client_search_used';
 /** MUT-1412 (contract 2.69.0): the accountant's client drawer and Full details (clientIdentityAnalytics.ts). */
+/** MUT-1552: an office partner's manager changes (contract 2.110.0). */
+export type ClientManagerEvent = 'client_manager_set' | 'client_manager_reassigned' | 'office_set_up' | 'office_member_invited' | 'office_member_joined';
 export type ClientIdentityEvent = 'client_drawer_opened' | 'client_details_opened' | 'client_number_set' | 'tax_identity_edited' | 'value_copied';
 export function trackClientSearch(matchedField: string, place: 'desk' | 'who'): void {
   void trackPortal('client_search_used', { matched_field: matchedField, place });
@@ -161,7 +173,9 @@ export type ReceiptEmailEvent = 'receipt_email_sheet_opened' | 'receipt_email_ad
 /** MUT-1297 (contract 2.42.0): the invoice copies address copied (`place`: row | drawer) and turned on or off (`on`). Never the address. */
 export type InvoiceCopiesEvent = 'invoice_copies_address_copied' | 'invoice_copies_switched';
 /** MUT-793/794 (contract 2.24.0, MUT-1135): a statement's Confirm (row counts only), its Undo, and an expense marked No receipt. */
-export type StatementEvent = 'statement_confirmed' | 'statement_confirm_undone' | 'needs_receipt_waived';
+export type StatementEvent = 'statement_confirmed' | 'statement_confirm_undone' | 'needs_receipt_waived' | 'statement_rows_moved' | StatementArchiveEvent;
+/** MUT-1496 (contract 2.104.0, epic MUT-1493): the statements archive. A closed list each; never an amount, a name or a file. */
+export type StatementArchiveEvent = 'statement_view_changed' | 'statement_file_opened' | 'statement_preview_opened' | 'statement_deleted';
 
 /**
  * MUT-995 (epic MUT-989, contract 2.28.0, ux.md §7): payroll. Counts only: never a name, an ID number, a file name, a
@@ -170,7 +184,8 @@ export type StatementEvent = 'statement_confirmed' | 'statement_confirm_undone' 
  */
 export type PayrollEvent = 'payroll_employee_added' | 'payroll_employee_ended' | 'payroll_document_uploaded' | 'payroll_link_created' | 'payroll_link_revoked' | 'payroll_payslip_uploaded' | 'payroll_bulk_confirmed';
 /** MUT-1130 (contract 2.23.0): a firm owner invited someone (`member_invited`, `role`), and an invitee joined (`invite_accepted`, `days_to_accept`). */
-export type MemberEvent = 'member_invited' | 'invite_accepted';
+/** MUT-959: an operator turned team access on for a person (the server answered 200). Never the person. */
+export type MemberEvent = 'member_invited' | 'invite_accepted' | 'team_access_granted';
 /** MUT-1099 (contract 2.29.0): co-owners and the handover (MUT-834, Q2 = B). Never the address, a name or the profile. */
 export type CoOwnerEvent =
   | 'co_owner_invited'
@@ -300,6 +315,8 @@ export type PublicPageEvent =
   // MUT-365 (contract 2.44.0): the /signup plan picker. Only the contract's enums; never the email.
   | { event: 'pricing_viewed'; properties: { offer: boolean } }
   | { event: 'pricing_period_switched'; properties: { period: 'month' | 'year' } }
+  // MUT-289 (contract 2.105.0): the signed-out bar and its Settings rows (ADR-511)
+  | { event: 'local_marker_clicked'; properties: { action: 'signup' | 'app' | 'sign_in' | 'dismiss'; place: 'bar' | 'settings' } }
   | { event: 'pricing_plan_chosen'; properties: { plan: 'starter' | 'solo' | 'business' | 'firm'; period: 'month' | 'year'; currency: 'ILS' | 'USD'; offer: boolean } };
 
 export function countPublicPage({ event, properties }: PublicPageEvent): void {

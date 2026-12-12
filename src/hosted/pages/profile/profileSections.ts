@@ -1,21 +1,22 @@
 import type { HostedProfile, Me } from '../../api/client';
 import { ownersSectionVisible } from '../../data/profileRules';
-import { isSubmitter, maySeeFirmPage, maySeeMembers } from '../../data/roleAccess';
+import { isSubmitter, maySeeTeamPage, maySeeMembers } from '../../data/roleAccess';
 import { businessDetailsOpen } from '../../data/taxIdentityRules';
 import { parseSetupStepSearch } from '../../components/setupHint';
 import { backOf, type ProfileSection } from '../../shell/youRoutes';
 import { employeesOpen, parseEmployeesSearch } from '../employees/employeeRules';
 import { parseSharingSearch, sharingOpen } from '../sharing/sharingRules';
+import { mayAskOnMalafatFirm } from '../../data/malafatFirm';
 
 /**
  * MUT-1657 (You area, ux §1.2 + R1): the rows of one profile's settings page, in order. Who and what it is, who can see
  * it, then what it does: Details · Business details · Owners · Accountant · Invoicing · Employees · Categories · Firm ·
- * Members. Firm is a work page, so its row leaves the settings page (`kind: 'firm'`). Pure: every role is a unit test.
+ * Members. Firm is a work page, so its row leaves the settings page (`kind: 'team'`). Pure: every role is a unit test.
  *
  * `invoicing` is the caller's answer (it needs the issuing setup and the invoice inbox, both queries); `writable` is the
  * billing gate for this profile.
  */
-export type ProfilePageRow = { kind: 'section'; id: ProfileSection } | { kind: 'firm' };
+export type ProfilePageRow = { kind: 'section'; id: ProfileSection } | { kind: 'team' };
 
 export interface ProfileSectionGates {
   local: boolean;
@@ -35,10 +36,11 @@ export function profilePageRows(me: Me, profile: HostedProfile, gates: ProfileSe
   section('business', !gates.local && !personal && !isSubmitter(profile) && businessDetailsOpen(me, profile));
   section('owners', !gates.local && !personal && ownersSectionVisible(profile));
   section('accountant', !personal && sharingOpen(me, profile, gates.local));
-  section('invoicing', !gates.local && !personal && owner && gates.invoicing);
+  // MUT-727: on a Malafat firm the Invoicing section is read-only for a Bookkeeper too (the server's gate answers).
+  section('invoicing', !gates.local && !personal && (owner || mayAskOnMalafatFirm(profile)) && gates.invoicing);
   section('employees', employeesOpen(me, profile, gates.local));
   section('categories', owner && gates.writable && !isSubmitter(profile));
-  if (maySeeFirmPage(profile)) rows.push({ kind: 'firm' });
+  if (maySeeTeamPage(profile)) rows.push({ kind: 'team' });
   section('members', !gates.local && profile.managedInMalafat === true && maySeeMembers(profile));
   return rows;
 }

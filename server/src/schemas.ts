@@ -25,7 +25,7 @@ import { CONTINGENCY_OUTCOMES, MAX_COMMISSION_RATE_BASIS_POINTS, MIN_COMMISSION_
 import { DAYS_IN_FUTURE_LIMIT, DAYS_IN_PAST_LIMIT } from './agreements/compose.js';
 import { GROUP_NAME_MAX, MAX_GROUP_SPAN_DAYS } from './expenses/groups.js';
 import { MAX_INSTALLMENTS } from './agreements/schedule.js';
-import { isValidTimezone, PAYMENT_TERMS } from './dates.js';
+import { isIsoDate, isValidTimezone, PAYMENT_TERMS } from './dates.js';
 import { USD_PEGS } from './fx-rates.js';
 import { IMPORT_MAX_ROWS } from './import/plan.js';
 import { SUPPORTED_CURRENCIES } from './money.js';
@@ -79,23 +79,8 @@ export const OrganizationSchema = z
   })
   .openapi('Organization');
 
-/**
- * MUT-300 (ADR-099): the organization as the operator sees it, with the firm
- * switch. Only admin routes answer with it: the firm block names the
- * requesting user, so Malafat's `/v1/integration` keeps the plain
- * `Organization`. Additive since 1.41.0-mut300.
- */
-export const AdminOrganizationSchema = OrganizationSchema.extend({
-  firm: z
-    .object({
-      /** Firm features are on from this instant; null = off. */
-      enabledAt: z.string().datetime().nullable(),
-      /** The owner's pending request; null when none is pending. */
-      requestedAt: z.string().datetime().nullable(),
-      requestedByUserId: z.string().uuid().nullable(),
-    })
-    .openapi('OrganizationFirm'),
-}).openapi('AdminOrganization');
+/** MUT-300 (ADR-099): the organization as the admin routes answer it. MUT-960 removed its firm block (the flag is retired). */
+export const AdminOrganizationSchema = OrganizationSchema.extend({}).openapi('AdminOrganization');
 
 /** MUT-300 (ADR-099): a member's role in a firm. Read only while the organization's firm features are on. */
 export const MembershipRoleSchema = z.enum(['OWNER', 'BOOKKEEPER', 'SUBMITTER']).openapi('MembershipRole');
@@ -106,8 +91,9 @@ export const OrganizationMemberSchema = z
   .openapi('OrganizationMember');
 
 /**
- * MUT-300 (eng review D4): turn firm features on in place, or off. `ownerUserIds` names an operator firm's owners
- * (at least one, each already a member; 422 without); it is ignored on an owned profile, whose owner is the OWNER.
+ * MUT-300 (eng review D4), MUT-960: the admin team switch (scripts and QA seeds), named `firmEnabled` from the retired
+ * firm flag. On an owned Business profile it grants or revokes the owner's `team_access`; `ownerUserIds` names an
+ * operator firm's owners (at least one, each already a member; 422 without) and is ignored on an owned profile.
  */
 export const UpdateOrganizationRequestSchema = z
   .union([
@@ -117,28 +103,6 @@ export const UpdateOrganizationRequestSchema = z
   .openapi('UpdateOrganizationRequest');
 
 export const OrganizationResponseSchema = z.object({ organization: AdminOrganizationSchema }).openapi('OrganizationResponse');
-
-/** MUT-300: one pending request for firm features, as the operator lists them. */
-export const FirmRequestSchema = z
-  .object({
-    organizationId: z.string().uuid(),
-    name: z.string(),
-    requestedAt: z.string().datetime(),
-    requestedByUserId: z.string().uuid(),
-    requestedByEmail: z.string().nullable(),
-    /** True on a profile a person owns (enabled in place, D4); false on an operator firm. */
-    owned: z.boolean(),
-  })
-  .openapi('FirmRequest');
-
-export const FirmRequestListSchema = z
-  .object({ data: z.array(FirmRequestSchema), nextCursor: z.string().nullable() })
-  .openapi('FirmRequestList');
-
-/** MUT-300: what POST /v1/profiles/{profileId}/firm-request answers, the first time and on every repeat. */
-export const FirmRequestResponseSchema = z
-  .object({ firmRequest: z.object({ requestedAt: z.string().datetime() }) })
-  .openapi('FirmRequestResponse');
 
 /** Never includes the secret or its hash. */
 export const ApiKeySummarySchema = z
@@ -320,17 +284,22 @@ export const AuditListSchema = z.object({ events: z.array(AuditEventSchema) }).o
  * as `nullable`, which OpenAPI 3.1 ignores. Additive since 1.136.0-mut702.
  */
 const ProfilePlanTierSchema = z.enum(['FREELANCER', 'SOLO', 'BUSINESS', 'FIRM']);
+/**
+ * MUT-1724 (ADR-512 §13.2): what can cover a profile: the profile plans plus ACCOUNTANT (the subscriber's own Business
+ * profiles only). Additive since 1.385.0-mut1724.
+ */
+const CoveringTierSchema = z.enum([...ProfilePlanTierSchema.options, 'ACCOUNTANT']);
 
 /**
  * MUT-731 (ADR-284): the tiers an entitlement can carry: the stored ones plus STARTER, the free fallback plan (never a
  * subscription's or a grant's). Inline everywhere, like ProfilePlanTierSchema. Additive since 1.145.0-mut731.
  */
-const EntitledTierSchema = z.enum([...ProfilePlanTierSchema.options, 'STARTER']);
+const EntitledTierSchema = z.enum([...CoveringTierSchema.options, 'STARTER']);
 /** MUT-731: what decides an entitlement; STARTER is the free plan (with STARTER_PLAN on). Additive since 1.145.0-mut731. */
 const EntitlementSourceSchema = z.enum(['MALAFAT', 'OPERATOR', 'STRIPE', 'TRIAL', 'STARTER', 'NONE']);
 
 /** MUT-565 (ADR-251): ACCOUNTANT is the person's Accountant plan (client books), only ever on a person, never a profile. */
-const BillingTierSchema = z.enum([...ProfilePlanTierSchema.options, 'ACCOUNTANT']).openapi('BillingTier');
+const BillingTierSchema = z.enum(CoveringTierSchema.options).openapi('BillingTier');
 
 /** An operator grant: covers a person's own profiles (`userId`) or one profile (`organizationId`), never both. */
 export const EntitlementGrantSchema = z
@@ -711,7 +680,7 @@ export const BillingUsageSchema = z
   .object({
     month: z.string().openapi({ example: '2026-12', description: 'The Asia/Jerusalem calendar month (YYYY-MM).' }),
     resetsOn: z.string().openapi({ example: '2027-01-01', description: 'The day the monthly meters start again.' }),
-    plan: z.enum(['starter', 'solo', 'business', 'firm', 'freelancer', 'malafat', 'none']).openapi({ description: 'The plan the limits are read from: the payer’s (`none` when nothing covers them).' }),
+    plan: z.enum(['starter', 'solo', 'business', 'firm', 'accountant', 'freelancer', 'malafat', 'none']).openapi({ description: 'The plan the limits are read from: the payer’s (`none` when nothing covers them). `accountant` since 1.385.0-mut1724.' }),
     meters: z.array(
       z.object({
         meter: z.enum(['documents', 'scans']),
@@ -936,7 +905,7 @@ export const BillingOverviewSchema = z
      * running trial, which is business): the highest-ranked one that covers any of them. `freelancer` is the legacy plan.
      * Null when nothing covers them (lapsed, read-only, locked, or only Malafat). Additive since 1.136.0-mut702.
      */
-    currentPlan: z.enum(['starter', 'solo', 'business', 'firm', 'freelancer']).nullable(),
+    currentPlan: z.enum(['starter', 'solo', 'business', 'firm', 'accountant', 'freelancer']).nullable(),
     /** MUT-735 (ADR-281). Additive since 1.142.0-mut735. */
     usage: BillingUsageSchema,
     /** MUT-950: changes to the person's plan since they last saw one, oldest first (empty: nothing to show). Additive since 1.226.0-mut950. */
@@ -1343,6 +1312,7 @@ export const MonthlySummaryMailSummarySchema = z
       nothingCovered: z.number().int().openapi({ description: 'No profile their plan covers today, or only Malafat-covered ones by default' }),
       monthNotOver: z.number().int().openapi({ description: 'A profile whose own today is still in the month (west of UTC); the next run mails' }),
       nothingToShow: z.number().int().openapi({ description: 'No profile had an entry dated in the month with something to show' }),
+      alreadySent: z.number().int().openapi({ description: 'Already mailed this month (sent, or possibly sent); not read again' }),
     }),
     incomplete: z.boolean().openapi({ description: 'The time or send budget ran out, or the mail cap was met; the next run continues' }),
   })
@@ -1355,7 +1325,7 @@ export const MonthlySummaryMailRowSchema = z
     locale: z.enum(['en', 'ar', 'he']),
     profiles: z.number().int().openapi({ description: 'Panels in the mail' }),
     action: z.enum(['send', 'skip']),
-    skip: z.enum(['opted-out', 'suppressed', 'nothing-covered', 'month-not-over', 'nothing-to-show']).nullable(),
+    skip: z.enum(['opted-out', 'suppressed', 'nothing-covered', 'month-not-over', 'nothing-to-show', 'already-sent']).nullable(),
     outcome: z.enum(['sent', 'duplicate', 'suppressed', 'refused', 'capped', 'disabled', 'failed']).nullable().openapi({ description: "The mailer's answer, or failed; null on a skip or a dry run" }),
   })
   .openapi('MonthlySummaryMailRow');
@@ -1617,19 +1587,29 @@ export const HostedProfileSchema = z
     type: z.enum(['PERSONAL', 'BUSINESS']).nullable(),
     /** MUT-182: send as If-Match on PATCH /v1/profiles/{id}. */
     version: z.number().int().min(1),
-    /** MUT-300 (ADR-099): true while an operator has firm features on for this profile, owned or not. Additive since 1.41.0-mut300. */
+    /** MUT-300 (ADR-099). Deprecated by MUT-960 (ADR-512): the firm flag is retired, and this repeats `team` for older clients until it is removed. */
     firm: z.boolean(),
+    /**
+     * MUT-959 (ADR-512): team features are on here: roles, invitations and members (the owner's `team_access`, a
+     * Malafat roster, or an operator firm). Never on a personal profile. Additive since 1.383.0-mut959.
+     */
+    team: z.boolean(),
+    /**
+     * MUT-960 (ADR-512): a business profile (anything but a Personal one): the books-grade fields (VAT, the allocation
+     * number, vendor VAT defaults) are its own, for every member. Replaces `firm` for those. Additive since 1.384.0-mut960.
+     */
+    business: z.boolean(),
     /** MUT-596: true for a firm whose members Malafat syncs (MUT-594): its name, members, clients and income are Malafat's, even for a partner who owns it. Additive since 1.113.0-mut596. */
     managedInMalafat: z.boolean(),
     /** MUT-300: the caller's role while `firm` is true; null otherwise. Additive since 1.41.0-mut300. MUT-305 (R1): also on a firm whose members Malafat syncs, since roles apply there. */
     role: MembershipRoleSchema.nullable(),
-    /** MUT-307: the firm requires approval of submitters' expenses (team features on and the owner's switch on). Additive since 1.290.0-mut307. */
+    /** MUT-307: a submitter's expense waits for approval here (the owner's switch; MUT-960: a per-profile setting). Additive since 1.290.0-mut307. */
     requireApproval: z.boolean(),
     /** MUT-312: every month up to and including this one (YYYY-MM) is closed; null when none. Additive since 1.291.0-mut312. */
     closedThroughMonth: z.string().nullable(),
-    /** MUT-300: the owner's pending request for firm features; null when none is pending, and always null for anyone but the owner. Additive since 1.41.0-mut300. */
+    /** MUT-300. Deprecated by MUT-960: the firm request is retired; always null until it is removed. */
     firmRequestedAt: z.string().datetime().nullable(),
-    /** MUT-373 (design review DR13): who asked for firm features, with `firmRequestedAt`; `name` null when unknown (no display name, or they left). Additive since 1.43.0-mut373. */
+    /** MUT-373 (design review DR13). Deprecated by MUT-960: always null until it is removed. */
     firmRequestedBy: z.object({ userId: z.string().uuid(), name: z.string().nullable() }).nullable(),
     /** MUT-788: when the profile was created; the portal's Get-started card shows for 14 days from it. */
     createdAt: z.string().datetime(),
@@ -1660,6 +1640,17 @@ export const HostedProfileSchema = z
      * DOCUMENT_SEND is on; false until set. Owners set it with PUT /v1/issuer/defaults.
      */
     offerSendAfterIssue: z.boolean().optional(),
+    /**
+     * MUT-846: on GET /v1/me, a shared profile (a Business profile the caller co-owns, not created) whose creator's
+     * plan is ending: closing their account, cancelling, or lapsing. `endsAt` is the day the coverage ends. Absent while
+     * it is covered. Additive since 1.383.0-mut846.
+     */
+    coverageEnding: z.object({ reason: z.enum(['closing', 'cancelling', 'lapsing']), endsAt: z.string() }).optional(),
+    /**
+     * MUT-1548 (ADR-512): whether the profile is an accountant's office. On GET /v1/me only, while ACCOUNTANT_OFFICE is on.
+     * Additive since 1.386.0-mut1548.
+     */
+    accountantOffice: z.boolean().optional(),
     /**
      * MUT-1406 (ADR-474): a business profile's tax identity: MISSING (never answered, or nothing chosen), LATER (the owner
      * chose Later), ANSWERED (a business type was given). On GET /v1/me only, while CLIENT_IDENTITY is on; absent on
@@ -1826,6 +1817,8 @@ export const AccountantClientSchema = z
      * Always false on an ended row and while the plan is switched off. Since 1.108.0-mut565.
      */
     needsPlan: z.boolean(),
+    /** MUT-1725 (ADR-512 d5): the office records and amends in this client's books (the owner's switch in Sharing); false on an ended row. Present only while ACCOUNTANT_WRITE is on. Additive since 1.388.0-mut1725. */
+    canWrite: z.boolean().optional(),
   })
   .openapi('AccountantClient');
 
@@ -1924,6 +1917,13 @@ export const AccountantClientWithStatsSchema = AccountantClientSchema.extend({
   identitySeenAt: z.string().datetime().nullable().optional().openapi({ description: 'MUT-1407: when you last opened this client’s identity (stamped by MUT-1410); null when never.' }),
   identity: ClientIdentitySchema.nullable().optional().openapi({ description: 'MUT-1407: the client’s tax identity; null while the profile has none. The ID number only as its last 4.' }),
   viaPartnerLink: z.boolean().openapi({ description: 'MUT-583: the profile’s owner signed up through your partner link (source PARTNER_LINK, not VOID) and you are an active partner; false otherwise (accounts you created or pilot testers get no badge). Since 1.239.0.' }),
+  managerUserId: z.string().uuid().nullable().optional().openapi({ description: 'MUT-1549 (ADR-512 d4): the office member who manages this client; null = the owners. Present only while ACCOUNTANT_OFFICE is on and you work in an office. Additive since 1.387.0-mut1549.' }),
+  customerId: z.string().uuid().nullable().optional().openapi({ description: 'MUT-1726 (design §17.1): the customer on the office’s books this client is billed as (PUT /v1/clients/{profileId}/customer-link); null when unlinked, and for an ended or locked row. Same presence as managerUserId. Additive since 1.389.0-mut1726.' }),
+  officeOwed: z
+    .array(z.object({ currency: CurrencySchema, balance: z.string().openapi({ example: '1500.00' }) }).openapi('OfficeOwed'))
+    .nullable()
+    .optional()
+    .openapi({ description: 'MUT-1726 (design §17.2): the office’s balance with that customer per currency, as on its statement (negative = in credit); never summed across currencies; empty when nothing is owed; null when unlinked. Same presence as customerId. Additive since 1.389.0-mut1726.' }),
 }).openapi('AccountantClientWithStats');
 
 export const AccountantClientListSchema = z.object({ items: z.array(AccountantClientWithStatsSchema) }).openapi('AccountantClientList');
@@ -2179,7 +2179,7 @@ export const MeSchema = z
      */
     plan: z
       .object({
-        current: z.enum(['starter', 'solo', 'business', 'firm', 'freelancer']).nullable(),
+        current: z.enum(['starter', 'solo', 'business', 'firm', 'accountant', 'freelancer']).nullable(),
         businesses: z
           .object({ cap: z.number().int(), active: z.array(z.string().uuid()), readOnly: z.array(z.string().uuid()), mustChoose: z.boolean() })
           .nullable(),
@@ -2206,6 +2206,17 @@ export const MeSchema = z
     supportUnread: z.boolean().optional(),
     /** MUT-981: unread messages from the person's accountants; absent when there are none. Additive since 1.266.0-mut981. */
     unreadAccountantMessages: z.number().int().optional(),
+    /**
+     * MUT-1711 (ADR-508): per profile the person owns, the accountants' messages in its conversations they have not read
+     * (profiles with none left out). Present only while ACCOUNTANT_THREADS is on (`accountant_threads` in features);
+     * absent in a delegated Me. Additive since 1.381.0-mut1711.
+     */
+    accountantUnread: z.array(z.object({ profileId: z.string().uuid(), count: z.number().int() })).optional(),
+    /**
+     * MUT-1548 (ADR-512): the accountant office the person works in (OWNER = partner, BOOKKEEPER/SUBMITTER = staff), or
+     * null. Present only while ACCOUNTANT_OFFICE is on. Set one up with PUT /v1/accountant-office. Additive since 1.386.0-mut1548.
+     */
+    office: z.object({ profileId: z.string().uuid(), role: z.enum(['OWNER', 'BOOKKEEPER', 'SUBMITTER']) }).nullable().optional(),
     /**
      * MUT-1151 (ADR-420): the newest unseen security alerts (at most 3, newest first); absent when there are none and in
      * a delegated Me. POST /v1/me/security-alerts/seen marks them seen. Additive since 1.280.0-mut710.
@@ -2552,8 +2563,15 @@ export const AccountantGrantSchema = z
     lastViewedAt: z.string().datetime().nullable(),
     /** MUT-612 (since 1.247.0): when the accountant left, on a `left` row (listed for 30 days, no action); null otherwise. */
     leftAt: z.string().datetime().nullable().optional(),
+    /** MUT-1548 (ADR-512 d4): the office that holds the access (its name), while ACCOUNTANT_OFFICE is on and the grant has one. Staff are never named. Additive since 1.386.0-mut1548. */
+    office: z.object({ name: z.string() }).optional(),
+    /** MUT-1725 (ADR-512 d5): the accountant records and amends in this profile's expenses, receipts, income, owed and customers; never issuing, Sharing or settings. Present only while ACCOUNTANT_WRITE is on. Additive since 1.388.0-mut1725. */
+    canWrite: z.boolean().optional(),
   })
   .openapi('AccountantGrant');
+
+/** MUT-1725: the owner's write switch on an accountant's access. */
+export const SetAccountantWriteRequestSchema = z.object({ canWrite: z.boolean() }).strict().openapi('SetAccountantWriteRequest');
 
 export const AccountantGrantListSchema = z
   .object({ items: z.array(AccountantGrantSchema), limit: z.number().int().openapi({ description: 'The most pending and active accountants one profile may have (409 ACCOUNTANT_LIMIT past it)' }) })
@@ -2564,6 +2582,8 @@ export const InviteAccountantRequestSchema = z
     email: z.string().trim().max(254).email(),
     /** The invite mail's language (and the account's, if the accountant signs up from it). The inviter's when omitted. */
     locale: UserLocaleSchema.optional(),
+    /** MUT-1725 (ADR-512 d5): whether the accountant may record and amend; on when omitted. Kept while ACCOUNTANT_WRITE is off; it takes effect when it is on. Additive since 1.388.0-mut1725. */
+    canWrite: z.boolean().optional(),
   })
   .openapi('InviteAccountantRequest');
 
@@ -3227,8 +3247,6 @@ export const OperatorAccountSchema = UserSummarySchema.extend({
       personal: z.boolean(),
       /** A profile they created (billing follows the creator, MUT-358); false on a firm they belong to or a co-owned one. */
       owned: z.boolean(),
-      firmEnabledAt: z.string().datetime().nullable(),
-      firmRequestedAt: z.string().datetime().nullable(),
       /** As /v1/me reports it for this profile. */
       billing: BillingEntitlementSchema,
     }),
@@ -3267,33 +3285,6 @@ export const OperatorCreateBillingGrantRequestSchema = z
   .object({ tier: BillingTierSchema, reason: z.string().trim().min(1).max(200), expiresAt: z.string().datetime().optional(), ...PilotGrantFields })
   .strict()
   .openapi('OperatorCreateBillingGrantRequest');
-
-/** MUT-462 (16A): the pending firm requests, as /admin/v1/firm-requests lists them, and when the step-up lapses. */
-export const OperatorFirmRequestListSchema = FirmRequestListSchema.extend({ stepUpUntil: z.string().datetime().nullable() }).openapi('OperatorFirmRequestList');
-
-/** MUT-462 (16A, outside finding O7): one pending request and the people the operator may name as owners. */
-export const OperatorFirmRequestDetailSchema = z
-  .object({
-    request: FirmRequestSchema,
-    members: z.array(
-      z.object({
-        userId: z.string().uuid(),
-        email: z.string(),
-        displayName: z.string(),
-        role: z.enum(['OWNER', 'BOOKKEEPER', 'SUBMITTER']),
-        /** A disabled or waiting member can't be named an owner who signs in: the console shows them inert. */
-        status: UserStatusSchema,
-      }),
-    ),
-    stepUpUntil: z.string().datetime().nullable(),
-  })
-  .openapi('OperatorFirmRequestDetail');
-
-/** MUT-462: enable firm features for a pending request. `ownerUserIds` names an operator firm's owners (an owned profile keeps its own). */
-export const OperatorEnableFirmRequestSchema = z
-  .object({ ownerUserIds: z.array(z.string().uuid()).max(50).optional() })
-  .strict()
-  .openapi('OperatorEnableFirmRequest');
 
 /** MUT-461 (design 4A): the admin route's `{ user }`, plus what the disable ended, for the result's own counts. */
 export const OperatorAccountStatusResponseSchema = UserStatusResponseSchema.extend({
@@ -3619,6 +3610,12 @@ export const DocumentsPreferenceSchema = z.enum(DOCUMENTS_PREFERENCES).openapi('
 
 export const CustomerKindSchema = z.enum(['PERSON', 'BUSINESS']).openapi('CustomerKind');
 
+/**
+ * MUT-1725 (ADR-512 d5): an entry an accountant's office recorded or amended in this profile's books: the office's name
+ * (null if it has none on record), never the person. Absent on entries the profile's own people wrote. Since 1.388.0-mut1725.
+ */
+export const OfficeWriterSchema = z.object({ kind: z.literal('office'), name: z.string().nullable() }).openapi('OfficeWriter');
+
 export const CustomerSchema = z
   .object({
     id: uuid,
@@ -3644,6 +3641,10 @@ export const CustomerSchema = z
     version: z.number().int().min(1),
     createdAt: z.string().datetime(),
     updatedAt: z.string().datetime(),
+    /** MUT-1725 (ADR-512 d5): "Added by ‹office›": present when an accountant's office recorded or amended it. Since 1.388.0-mut1725. */
+    createdBy: OfficeWriterSchema.optional(),
+    /** MUT-1726 (design §17.2): on an office's books, the client book this customer is billed for ("Client book ›"); present only then, while ACCOUNTANT_OFFICE is on. Additive since 1.389.0-mut1726. */
+    clientBook: z.object({ profileId: uuid }).optional(),
   })
   .openapi('Customer');
 
@@ -4502,6 +4503,8 @@ export type MadeIn = z.infer<typeof MadeInSchema>;
 export const ReceivableSchema = z
   .object({
     id: uuid,
+    /** MUT-1777 (ADR-512 d5): "Added by ‹office›": present when an accountant's office recorded or amended it. Additive since 1.395.0-mut1777. */
+    createdBy: OfficeWriterSchema.optional(),
     customerId: uuid,
     /** Null for an "Owed" capture with no matter (MUT-65); always set for INSTALLMENT/RETAINER_CHARGE. */
     projectId: uuid.nullable(),
@@ -5038,6 +5041,35 @@ export const ChequeSchema = z
   })
   .openapi('Cheque', { description: `MUT-1443 (ADR-493): one cheque on its payment. ${CHEQUES_SINCE}` });
 
+/** MUT-1478: the fields of one cheque photo, every one nullable (an empty one is for the person to type). */
+const ChequeReadFieldsShape = {
+  number: z.string().nullable(),
+  bankCode: z.string().nullable(),
+  branch: z.string().nullable(),
+  account: z.string().nullable().openapi({ description: 'The whole account number. Never logged.' }),
+  amount: AmountSchema.nullable(),
+  currency: CurrencySchema.nullable(),
+  date: IsoDateSchema.nullable().openapi({ description: 'The date written on the cheque; a post-dated one is in the future. Send it as `maturityOn`.' }),
+  payeeName: z.string().nullable(),
+  drawerName: z.string().nullable(),
+};
+
+export const ChequeReadResponseSchema = z
+  .object({
+    readId: uuid.openapi({ description: 'Send it as `readId` in the cheque, for accuracy counts.' }),
+    imageFileId: uuid.openapi({ description: 'The photo, kept as an attachment of this profile: send it as `imageFileId` in the cheque.' }),
+    fields: z.object(ChequeReadFieldsShape),
+    confidence: z.object(Object.fromEntries(Object.keys(ChequeReadFieldsShape).map((k) => [k, z.number().min(0).max(1).optional()]))).openapi({ description: 'Per field read, 0 to 1. A field under 0.6 is left null.' }),
+    aiRead: z.boolean().openapi({ description: 'The AI fallback filled a field OCR missed.' }),
+    direction: z.enum(['RECEIVED', 'ISSUED', 'UNSORTED']).openapi({ description: 'Which way the cheque goes (C10): ISSUED when its drawer is this profile’s own bank account or name; RECEIVED when it is nobody’s of the profile; UNSORTED when unsure.' }),
+    directionConfidence: z.number().min(0).max(1).openapi({ description: 'How sure the cheque is this profile’s own.' }),
+    paymentAccountId: uuid.nullable().openapi({ description: 'ISSUED by account: the matched payment account.' }),
+    match: z.object({ customerId: uuid.nullable(), receivableId: uuid.nullable() }).openapi({ description: 'Suggestions to prefill, never saved: the customer (the MICR account seen on past cheques, else the drawer’s name) and their oldest open Owed in the cheque’s currency.' }),
+  })
+  .openapi('ChequeReadResponse', {
+    description: `MUT-1478: what a cheque photo says, for the person to confirm. Nothing but the photo is saved. Since 1.399.0-mut1478, while CHEQUES is on.`,
+  });
+
 const chequeInput = ChequeInputSchema.optional().openapi({ description: `MUT-1443: method CHEQUE only: its details, saved with the payment in one write. ${CHEQUES_SINCE}` });
 const chequeOutput = ChequeSchema.nullable().optional().openapi({ description: `MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. ${CHEQUES_SINCE}` });
 
@@ -5072,6 +5104,8 @@ export const AllocationSchema = z
 export const PaymentSchema = z
   .object({
     id: uuid,
+    /** MUT-1777 (ADR-512 d5): "Added by ‹office›": present when an accountant's office recorded or amended it. Additive since 1.395.0-mut1777. */
+    createdBy: OfficeWriterSchema.optional(),
     number: z.string(),
     /** Null for "Received" captured with no client (MUT-65). */
     customerId: uuid.nullable(),
@@ -5770,6 +5804,8 @@ export const ExpenseSchema = z
     createdAt: z.string().datetime(),
     updatedAt: z.string().datetime(),
     cheque: chequeOutput,
+    /** MUT-1725 (ADR-512 d5): "Added by ‹office›": present when an accountant's office recorded or amended it. Since 1.388.0-mut1725. */
+    createdBy: OfficeWriterSchema.optional(),
   })
   .openapi('Expense');
 
@@ -5810,7 +5846,8 @@ export const ReceiptSuggestionSchema = z
     time: suggestedField(OccurredTimeSchema).optional(),
     /** MUT-1059: the receipt's or invoice's own number as printed (not the allocation or registration number). Since 1.247.0-mut1059. */
     documentNumber: suggestedField(z.string().min(1).max(40)).optional(),
-    documentKind: suggestedField(z.enum(['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP'])).optional().openapi({ description: 'MUT-1421: what kind of document the reader says it is, from its title. Never OTHER: an unsure reading says nothing.' }),
+    referencedNumber: suggestedField(z.string().min(1).max(40)).optional().openapi({ description: 'MUT-1799: on a credit note, the number of the invoice it corrects, as printed. Used only to suggest a match.' }),
+    documentKind: suggestedField(z.enum(['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'CREDIT_NOTE'])).optional().openapi({ description: 'MUT-1421: what kind of document the reader says it is, from its title. Never OTHER: an unsure reading says nothing.' }),
   })
   .openapi('ReceiptSuggestion');
 
@@ -5825,7 +5862,7 @@ export const ReceiptReadingSchema = z.enum(['pending', 'done', 'failed']).openap
 export const ReceiptCaptureSchema = z.enum(['scanned', 'photo']).openapi('ReceiptCapture');
 
 /** MUT-1421: the kinds a scan can be (OTHER is a person's "none of these"; the reader never sets it). */
-export const ReceiptDocumentKindSchema = z.enum(['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'OTHER']).openapi('ReceiptDocumentKind');
+export const ReceiptDocumentKindSchema = z.enum(['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'CREDIT_NOTE', 'OTHER']).openapi('ReceiptDocumentKind', { description: "MUT-1421. CREDIT_NOTE (MUT-1799, since 1.398.0-mut1799): a supplier's credit note: never an expense (approving it answers 409 RECEIPT_IS_CREDIT_NOTE), never proof of payment; its amount stays positive and the kind carries the sign." });
 
 export const SetReceiptDocumentKindRequestSchema = z.object({ documentKind: ReceiptDocumentKindSchema }).strict().openapi('SetReceiptDocumentKindRequest');
 
@@ -5872,6 +5909,14 @@ export const ExpensePageSchema = z.object({ items: z.array(ExpenseRowSchema), ne
 export const ListVendorsQuerySchema = z.object({
   q: z.string().max(200).optional().openapi({ description: 'What was typed so far. Empty or absent: the most recently used vendors.' }),
   limit: z.coerce.number().int().min(1).max(25).default(10).openapi({ description: '1–25.' }),
+  /** MUT-1029 (ADR-525 §9): the entry's context. Any of the three ranks for it; none keeps the plain recent list. Since 1.396.0-mut1029. */
+  on: IsoDateSchema.refine(isIsoDate, 'a real calendar date').optional().openapi({ description: 'MUT-1029: the entry’s date (YYYY-MM-DD); absent with another context field = today in the profile’s timezone. The hour counts only when this is today, from the profile’s clock. Since 1.396.0-mut1029.' }),
+  amountMinor: z
+    .string()
+    .regex(/^[1-9][0-9]{0,14}$/, 'a positive whole number of minor units')
+    .optional()
+    .openapi({ description: 'MUT-1029: the amount typed so far, in minor units of `currency` (or of the vendor’s last currency without one). Since 1.396.0-mut1029.' }),
+  currency: CurrencySchema.optional().openapi({ description: 'MUT-1029: the entry’s currency: the amount’s, and the one `usualAmount` is in. Since 1.396.0-mut1029.' }),
 });
 
 /** MUT-303: a VAT a vendor remembers (treatment and rate; 0 for the non-standard treatments). */
@@ -5892,6 +5937,11 @@ export const ReceiptVendorDefaultsSchema = z
   })
   .openapi('ReceiptVendorDefaults');
 
+/** MUT-1029: a vendor's usual amount: the canonical decimal and the same in minor units, always with its currency. */
+export const VendorUsualAmountSchema = z
+  .object({ amount: AmountSchema, amountMinor: z.string().regex(/^[0-9]+$/).openapi({ description: 'The amount in minor units of `currency`, as an integer string.' }), currency: CurrencySchema })
+  .openapi('VendorUsualAmount');
+
 export const VendorSuggestionSchema = z
   .object({
     id: uuid,
@@ -5910,10 +5960,20 @@ export const VendorSuggestionSchema = z
     lastCurrency: CurrencySchema.nullable(),
     /** MUT-303: the VAT of this vendor's last expense that carried VAT. A client prefills it on a firm profile, into an untouched VAT row only. Since 1.96.0-mut303. */
     lastVat: VendorVatSchema.nullable(),
+    /** MUT-1029 (ADR-525 §6): the category used in at least 2 of this vendor's last 3 expenses, else `lastCategoryId`; null when that category is archived. A client fills it only into an empty, untouched category. Since 1.396.0-mut1029. */
+    suggestedCategoryId: uuid.nullable(),
+    /** MUT-1029 (ADR-525 §6): the vendor's usual amount, when at least 3 of its last 5 expenses in the currency lie within ±5% of their median; else null. Always with its currency (ADR-004). Since 1.396.0-mut1029. */
+    usualAmount: VendorUsualAmountSchema.nullable(),
   })
   .openapi('VendorSuggestion');
 
-export const VendorSuggestionListSchema = z.object({ items: z.array(VendorSuggestionSchema) }).openapi('VendorSuggestionList');
+export const VendorSuggestionListSchema = z
+  .object({
+    items: z.array(VendorSuggestionSchema),
+    /** MUT-1029: `context` when the list was ranked for the entry (8+ vendor expenses in the last year), `recent` for the plain most-recently-used order. Clients show both alike. Since 1.396.0-mut1029. */
+    ranking: z.enum(['context', 'recent']),
+  })
+  .openapi('VendorSuggestionList');
 
 /** MUT-303: one receipt as GET /v1/receipts/{id} returns it: the receipt and its vendor's defaults (D6). */
 // ---- MUT-1060 (epic MUT-1055, ADR-432): the books check ----
@@ -6527,7 +6587,7 @@ export const VerdictSchema = z
       z.object({
         profileId: uuid,
         name: z.string(),
-        kind: z.enum(VERDICT_PROFILE_KINDS).openapi({ description: 'BUSINESS and FIRM lines show net; a PERSONAL line is shown as spent (+ came in)' }),
+        kind: z.enum(VERDICT_PROFILE_KINDS).openapi({ description: 'A BUSINESS line shows net; a PERSONAL line is shown as spent (+ came in). FIRM is no longer sent (MUT-960) and reads as BUSINESS.' }),
         shared: z.boolean().openapi({ description: 'More than one owner; its whole net counts in the total (R6)' }),
         currencies: z.array(z.object({ currency: CurrencySchema, ...flowStrings })),
         converted: z.object(flowStrings).nullable(),
@@ -6669,7 +6729,7 @@ export const InboxEntryPageSchema = z.object({ items: z.array(InboxEntrySchema),
 // ---- MUT-1489 (epic MUT-1402): To review, one read model over every intake source -----------------------------------
 
 export const ReviewDirectionSchema = z.enum(['IN', 'OUT', 'UNKNOWN']).openapi('ReviewDirection');
-export const ReviewKindSchema = z.enum(['RECEIPT', 'BILL', 'TAX_INVOICE', 'INVOICE_COPY', 'CHEQUE', 'STATEMENT', 'BATCH', 'ENTRY', 'UNKNOWN']).openapi('ReviewKind');
+export const ReviewKindSchema = z.enum(['RECEIPT', 'BILL', 'TAX_INVOICE', 'CREDIT_NOTE', 'INVOICE_COPY', 'CHEQUE', 'STATEMENT', 'BATCH', 'ENTRY', 'UNKNOWN']).openapi('ReviewKind');
 
 export const ListReviewQuerySchema = z.object({
   ...pageQuery,
@@ -6842,6 +6902,8 @@ const entryEnvelope = {
   profileId: uuid,
   /** When it was logged: the default order, newest first. Not the money date (`occurredOn`). */
   createdAt: z.string().datetime(),
+  /** MUT-1725: "Added by ‹office›", when an accountant's office wrote it. */
+  createdBy: OfficeWriterSchema.optional(),
 };
 
 export const EntrySchema = z
@@ -7095,13 +7157,58 @@ export const SyncMembersRequestSchema = z
         z.object({
           subject: z.string().trim().min(1).max(255).openapi({ description: 'The Malafat user id: stable, never the email' }),
           email: z.string().trim().email().max(320),
-          role: z.enum(['PARTNER', 'OFFICE_ADMIN', 'ASSOCIATE', 'INTERN']).openapi({ description: 'PARTNER → OWNER, BOOKKEEPER → BOOKKEEPER (the money-only role, MUT-713), OFFICE_ADMIN, ASSOCIATE and INTERN → SUBMITTER (MUT-712: the office admin was a BOOKKEEPER)' }),
+          role: z.enum(['PARTNER', 'BOOKKEEPER', 'OFFICE_ADMIN', 'ASSOCIATE', 'INTERN']).openapi({ description: 'PARTNER → OWNER, BOOKKEEPER → BOOKKEEPER (the money-only role, MUT-713), OFFICE_ADMIN, ASSOCIATE and INTERN → SUBMITTER (MUT-712: the office admin was a BOOKKEEPER)' }),
         }),
       )
       .max(MEMBER_SYNC_MAX)
       .refine((members) => new Set(members.map((m) => m.subject)).size === members.length, { message: 'Each subject may appear once' }),
   })
   .openapi('SyncMembersRequest');
+
+/** MUT-1740 (ADR-513 d5): Malafat's brand pack, pushed on connect and after every brand write. */
+const BrandImageSchema = z.object({
+  png: z.string().max(1_000_000).openapi({ description: 'The image, base64 (PNG or JPEG; at most 256 KB decoded)' }),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/).openapi({ description: 'Hex SHA-256 of the decoded bytes; the same as the kept image changes nothing' }),
+});
+const BrandLocaleSchema = z.object({ firmName: z.string().max(200).nullable().optional(), address: z.string().max(300).nullable().optional() });
+export const BrandPackRequestSchema = z
+  .object({
+    version: z.string().datetime({ offset: true }).openapi({ description: 'Malafat’s `updatedAt` for the pack; a push not newer than the kept one is ignored (200 `applied: false`)' }),
+    firmName: z.string().trim().min(1).max(200),
+    address: z.string().max(300).nullable().optional(),
+    locales: z.object({ ar: BrandLocaleSchema.optional(), he: BrandLocaleSchema.optional(), en: BrandLocaleSchema.optional() }).optional().openapi({ description: 'The name and address per document language; a language left out prints the defaults' }),
+    phone: z.string().max(40).nullable().optional(),
+    email: z.string().email().max(254).nullable().optional(),
+    website: z.string().max(200).nullable().optional(),
+    logo: BrandImageSchema.nullable().optional().openapi({ description: 'Absent or null: no logo' }),
+    signature: BrandImageSchema.extend({ signatoryName: z.string().max(120).nullable().optional() }).nullable().optional().openapi({ description: 'Only when Malafat has the signature on; absent or null: none' }),
+    stamp: BrandImageSchema.nullable().optional(),
+    disclaimer: z.string().max(5000).nullable().optional().openapi({ description: 'Printed as the footer; over 300 characters it is not printed and `missing` names it (item footer, not required)' }),
+    letterheadStyle: z.string().max(32).nullable().optional().openapi({ description: 'classic | modern | prestige; mapped to MTB3A’s style where one matches, else the profile keeps its own' }),
+    links: z.object({ brand: z.string().url().max(500), invoicing: z.string().url().max(500) }).openapi({ description: 'https templates with `{tab}` and `{field}`, for "Fix in Malafat"' }),
+  })
+  .openapi('BrandPackRequest');
+
+export const BrandPackResponseSchema = z
+  .object({ applied: z.boolean().openapi({ description: 'false when the push was not newer than the kept pack (nothing changed)' }), fields: z.array(z.string()).openapi({ description: 'What changed' }) })
+  .openapi('BrandPackResponse');
+
+/** MUT-1738 (ADR-513 d3): the public key Malafat signs its X-Malafat-Step-Up assertions with. */
+export const StepUpKeyRequestSchema = z
+  .object({
+    jwk: z
+      .record(z.string(), z.unknown())
+      .openapi({ description: 'A public EC P-256 JWK: `kty` EC, `crv` P-256, `x`, `y` (base64url, 43 characters) and a `kid` (1-128 characters). A private key (`d`) or another curve is 422.' }),
+  })
+  .openapi('StepUpKeyRequest');
+
+export const StepUpKeyResponseSchema = z
+  .object({
+    kid: z.string(),
+    created: z.boolean().openapi({ description: 'false when this kid was already registered with the same key' }),
+    previousValidUntil: z.string().datetime().nullable().openapi({ description: 'Until when the key it replaced still verifies (24 hours); null when nothing was replaced' }),
+  })
+  .openapi('StepUpKeyResponse');
 
 export const SyncMembersResponseSchema = z
   .object({
@@ -7113,7 +7220,16 @@ export const SyncMembersResponseSchema = z
   .openapi('SyncMembersResponse');
 
 /** MUT-593 (ADR-254 D10): the operator's per-firm Malafat switch. */
-export const OperatorMalafatDelegationRequestSchema = z.object({ enabled: z.boolean() }).openapi('OperatorMalafatDelegationRequest');
+export const OperatorMalafatDelegationRequestSchema = z
+  .object({
+    enabled: z.boolean(),
+    returnHosts: z
+      .array(z.string().url().max(200))
+      .max(5)
+      .optional()
+      .openapi({ description: 'MUT-726: the Malafat origins (https://host) a Tax Authority connect started from Malafat may return to; omitted = unchanged. Since 1.391.0-mut726.' }),
+  })
+  .openapi('OperatorMalafatDelegationRequest');
 
 export const OperatorMalafatDelegationSchema = z
   .object({
@@ -7121,6 +7237,7 @@ export const OperatorMalafatDelegationSchema = z
     tenantId: z.string(),
     delegationEnabledAt: z.string().datetime().nullable().openapi({ description: 'Null = off: Malafat can’t act for anyone in this firm' }),
     grantsRevoked: z.number().int().openapi({ description: 'Members’ Malafat connections this change ended (0 when turning it on)' }),
+    returnHosts: z.array(z.string()).openapi({ description: 'MUT-726: where a Tax Authority connect from Malafat may return. Since 1.391.0-mut726.' }),
   })
   .openapi('OperatorMalafatDelegation');
 
@@ -7216,7 +7333,7 @@ export const DocumentLanguageSchema = z.enum(['ar', 'he', 'en']).openapi('Docume
 
 export const IssuerDetailsRequestSchema = z
   .object({
-    legalName: z.string().trim().min(1).max(200),
+    legalName: z.string().trim().max(200).optional().openapi({ description: 'The name printed on documents (required). MUT-1740: on a firm managed in Malafat it is the optional registered name: empty or absent, documents print the firm name from Malafat’s brand pack in their language.' }),
     vatId: z.string().regex(/^\d{9}$/, '9 digits').openapi({ description: 'VAT file number or company number (ח.פ./ע.מ.), 9 digits. For an Israeli business the check digit must be right (422 VAT_ID_INVALID).' }),
     country: z.string().regex(/^[A-Z]{2}$/).optional().openapi({ description: 'MUT-740: ISO 3166-1 alpha-2, the country whose invoicing rules the profile follows. Absent: the current country, or IL on first save. A country that is not live (see /v1/issuing/setup liveJurisdictions) is 422 JURISDICTION_NOT_LIVE; changing it after the first document is 409 COUNTRY_LOCKED. Additive since 1.147.0-mut740.' }),
     dealerType: DealerTypeSchema,
@@ -7254,6 +7371,8 @@ export const IssuerDetailsSchema = z
     signLine: z.boolean().openapi({ description: 'MUT-1633: new documents end with a line to sign by hand. Additive since 1.361.0-mut1633.' }),
     signerName: z.string().nullable().openapi({ description: 'MUT-1633: printed under the signature image. Additive since 1.361.0-mut1633.' }),
     version: z.number().int(),
+    managedBy: z.literal('MALAFAT').optional().openapi({ description: 'MUT-726 (ADR-513 d5): this firm’s invoicing setup is managed in Malafat (read-only here; Malafat’s Partner edits it). Absent elsewhere. Since 1.391.0-mut726.' }),
+    sources: z.record(z.string(), z.enum(['brand', 'invoicing'])).optional().openapi({ description: 'MUT-726: with `managedBy`, where each field comes from: `brand` = Malafat’s brand pack, `invoicing` = Malafat’s invoicing section. Since 1.391.0-mut726.' }),
   })
   .openapi('IssuerDetails');
 
@@ -7325,8 +7444,16 @@ export const TaxAuthorityStatusSchema = z
         nextPlan: z.enum(['solo', 'business', 'firm']).nullable().openapi({ description: 'The cheapest plan that includes it, when not allowed' }),
       })
       .openapi({ description: 'MUT-736 (ADR-282): the connection is a paid-plan feature. Additive since 1.143.0-mut736.' }),
+    managedBy: z.literal('MALAFAT').optional().openapi({ description: 'MUT-726 (ADR-513 d5): this firm’s invoicing setup is managed in Malafat (read-only here; Malafat’s Partner edits it). Absent elsewhere. Since 1.391.0-mut726.' }),
   })
   .openapi('TaxAuthorityStatus');
+
+/** MUT-726 (ADR-513 d5): Malafat names the page the browser returns to after the Tax Authority's sign-in. */
+export const TaxAuthorityConnectRequestSchema = z
+  .object({
+    returnTo: z.string().max(2000).optional().openapi({ description: 'An https URL on an origin the operator allowed for this firm (422 RETURN_TO_NOT_ALLOWED otherwise); the callback sends the browser there with `taxAuthority=<outcome>`. Since 1.391.0-mut726.' }),
+  })
+  .openapi('TaxAuthorityConnectRequest');
 
 export const TaxAuthorityConnectSchema = z.object({ authorizeUrl: z.string().url().openapi({ description: 'Open it in the browser: the Tax Authority sign-in' }) }).openapi('TaxAuthorityConnect');
 
@@ -7467,6 +7594,21 @@ export const DueSuggestionSchema = z
   .openapi('DueSuggestion', { description: 'MUT-1607: the due date a new tax invoice or payment request starts with. Since 1.345.0-mut1607.' });
 
 const SetupStepSchema = z.enum(['done', 'todo', 'later']);
+/** MUT-1740: GET /v1/issuing/setup's query on a firm managed in Malafat. */
+export const IssuingSetupQuerySchema = z.object({
+  language: z.enum(['ar', 'he', 'en']).optional().openapi({ description: 'The document language `missingItems` is for; default the default document language' }),
+  returnTo: z.string().max(2000).optional().openapi({ description: 'A page of this portal; added to each `fixUrl` so Malafat can send the person back' }),
+});
+
+const MissingItemSchema = z
+  .object({
+    item: z.enum(['firmName', 'address', 'vatId', 'dealerType', 'numbering', 'footer']),
+    source: z.enum(['brand', 'invoicing']).openapi({ description: 'brand = Malafat’s firm branding; invoicing = Malafat’s invoicing section' }),
+    required: z.boolean().openapi({ description: 'false for what does not stop issuing (a footer too long to print)' }),
+    fixUrl: z.string().optional().openapi({ description: 'Malafat’s page for it; for a Partner only, when Malafat sent its link templates' }),
+  })
+  .openapi('IssuingMissingItem');
+
 export const IssuingSetupSchema = z
   .object({
     steps: z.object({ details: SetupStepSchema, logo: SetupStepSchema, defaults: SetupStepSchema, numbering: SetupStepSchema, taxAuthority: SetupStepSchema }),
@@ -7480,11 +7622,13 @@ export const IssuingSetupSchema = z
     country: z.string().nullable().openapi({ description: 'MUT-740: the issuer details’ country; null before they are saved' }),
     countryLocked: z.boolean().openapi({ description: 'MUT-740: a document has been issued, so the country can no longer change (409 COUNTRY_LOCKED). Additive since 1.147.0-mut740.' }),
     liveJurisdictions: z.array(z.string()).openapi({ description: 'MUT-740: the countries whose invoicing rules are live on this server; clients offer issuing only for these. Additive since 1.147.0-mut740.' }),
+    missingItems: z.array(MissingItemSchema).optional().openapi({ description: 'MUT-1740: on a firm managed in Malafat, what is missing to issue (and the footer, when too long). Since 1.392.0-mut1740.' }),
+    managedBy: z.literal('MALAFAT').optional().openapi({ description: 'MUT-726 (ADR-513 d5): this firm’s invoicing setup is managed in Malafat (read-only here; Malafat’s Partner edits it). Absent elsewhere. Since 1.391.0-mut726.' }),
   })
   .openapi('IssuingSetup');
 
 export const IssuingCounterSchema = z.object({ docType: IssuedDocTypeSchema, start: z.number().int(), next: z.number().int(), hasDocuments: z.boolean() }).openapi('IssuingCounter');
-export const IssuingSettingsSchema = z.object({ counters: z.array(IssuingCounterSchema) }).openapi('IssuingSettings');
+export const IssuingSettingsSchema = z.object({ counters: z.array(IssuingCounterSchema), managedBy: z.literal('MALAFAT').optional().openapi({ description: 'MUT-726: the numbering is managed in Malafat. Since 1.391.0-mut726.' }) }).openapi('IssuingSettings');
 export const StartingNumberRequestSchema = z.object({ start: z.number().int().min(1).max(999_999_999) }).openapi('StartingNumberRequest');
 export const IssuedDocTypeParamSchema = z.object({ docType: IssuedDocTypeSchema });
 
@@ -7520,6 +7664,7 @@ export const IssueDocumentRequestSchema = z
     currency: z.literal('ILS').openapi({ description: 'Shekels only in v1 (D4)' }),
     language: DocumentLanguageSchema,
     customerId: uuid.nullable().optional().openapi({ description: 'Required except for a receipt' }),
+    projectId: uuid.nullable().optional().openapi({ description: 'MUT-725 (ADR-513 d4): the matter (a project of this profile whose client is `customerId`) the document is for; printed on it. Required on a free-standing document on a Malafat firm (422 MATTER_REQUIRED); a project of another client is 422 PROJECT_CUSTOMER_MISMATCH. Ignored when issued from an entry or as a credit note (they take the entry\'s or the original\'s). Since 1.389.0-mut725.' }),
     dueDate: IsoDateSchema.optional().openapi({ description: 'A tax invoice: when its Owed falls due (default: the document date)' }),
     originalId: uuid.optional().openapi({ description: 'A credit note: the tax invoice or (MUT-643) invoice-receipt it credits' }),
     paidPart: z
@@ -7675,6 +7820,7 @@ export const IssuedDocumentBaseSchema = IssuedTotalsSchema.extend({
   paymentId: uuid.nullable(),
   shareReceivableId: uuid.nullable().openapi({ description: 'MUT-85 (ADR-372): a lump sum’s per-entry document: the Owed whose share of paymentId it covers. Since 1.234.0-mut85.' }),
   refundId: uuid.nullable().openapi({ description: 'MUT-643: a credit note whose paid part was refunded. Since 1.137.0-mut643.' }),
+  projectId: uuid.nullable().openapi({ description: 'MUT-725 (ADR-513 d4): the matter (project) the document is for: its Owed\'s or Received\'s project when issued from an entry, a credit note\'s original\'s, else the request\'s `projectId`. Null when none. Since 1.389.0-mut725.' }),
   coreVersion: z.string(),
   jurisdiction: z.string().openapi({ description: 'MUT-742 (ADR-287): the country (ISO 3166-1) whose jurisdiction pack the document was issued under. Documents issued before it read IL. Since 1.148.0-mut742.' }),
   jurisdictionPackVersion: z.string().openapi({ description: 'MUT-742: the version of that pack; with `coreVersion` it names the rules the document was issued under. Since 1.148.0-mut742.' }),
@@ -7711,6 +7857,9 @@ export const IssuedDocumentPageSchema = z.object({ items: z.array(IssuedDocument
 export const ListIssuedDocumentsQuerySchema = z.object({
   docType: IssuedDocTypeSchema.optional(),
   customerId: uuid.optional(),
+  projectId: uuid.optional().openapi({ description: 'MUT-1739: the matter (project) the document is for. Since 1.391.0-mut1739.' }),
+  externalProjectId: z.string().trim().min(1).max(200).optional().openapi({ description: 'MUT-1739: Malafat\'s id of the matter (the project\'s externalReference, provider MALAFAT); one this profile has not linked returns an empty page, not 404. Combines with projectId (both must name the same matter). Since 1.391.0-mut1739.' }),
+  externalCustomerId: z.string().trim().min(1).max(200).optional().openapi({ description: 'MUT-1739: Malafat\'s id of the client (the customer\'s externalReference, provider MALAFAT); an unlinked one returns an empty page, not 404. Combines with customerId. Since 1.391.0-mut1739.' }),
   currency: CurrencySchema.optional().openapi({ description: 'MUT-664' }),
   from: IsoDateSchema.optional().openapi({ description: 'MUT-664: documentDate on or after' }),
   to: IsoDateSchema.optional().openapi({ description: 'MUT-664: documentDate on or before' }),
@@ -7722,6 +7871,10 @@ export const ListIssuedDocumentsQuerySchema = z.object({
   cursor: z.string().optional(),
 });
 export const IssuedDocumentIdParamSchema = z.object({ documentId: uuid });
+/** MUT-1739: what a delegated GET …/pdf returns instead of the bytes. */
+export const IssuedDocumentViewLinkSchema = z
+  .object({ url: z.string().url().openapi({ description: 'A signed link to a copy of the PDF; open it, never store it.' }), expiresAt: z.string().datetime().openapi({ description: 'The link stops working then (10 minutes after it is made).' }) })
+  .openapi('IssuedDocumentViewLink');
 
 /** MUT-1641 (M3): the list's filters minus `state`, for its chip counts. */
 export const IssuedDocumentCountsQuerySchema = ListIssuedDocumentsQuerySchema.omit({ state: true, sort: true, limit: true, cursor: true });
@@ -8012,7 +8165,7 @@ export const NotForInvoiceEntrySchema = z.object({ kind: DueEntryKindSchema, id:
 
 // ---- MUT-735 (ADR-281): the operator's usage reports ----------------------------------------------------------------
 
-const UsagePlanEnum = z.enum(['starter', 'solo', 'business', 'firm', 'freelancer', 'malafat', 'none']);
+const UsagePlanEnum = z.enum(['starter', 'solo', 'business', 'firm', 'accountant', 'freelancer', 'malafat', 'none']);
 const UsageMonthQuery = z
   .string()
   .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
@@ -8671,8 +8824,12 @@ export const RecordedBillPaymentSchema = BillPaymentSchema.extend({
     })
     .openapi({
       description:
-        'MUT-1448: paying a bill asks for its receipt (קבלה). The client offers Add the receipt (scan, upload, later) for these expenses: attach with the receipts path (target {kind:"expense"}); later leaves them on Needs receipt. The bill\'s own document never counts. Since 1.330.0-mut1448.',
+        'MUT-1448: paying a bill asks for its receipt (קבלה). The client offers Add the receipt (scan, upload, later) for these expenses: attach with the receipts path (target {kind:"expense"}); later leaves them on Needs receipt. The bill\'s own document never counts. Since 1.330.0-mut1448. With `cheques`, one ask for the expenses of every payment written.',
     }),
+  payments: z
+    .array(BillPaymentSchema)
+    .optional()
+    .openapi({ description: 'MUT-1623 G2: with `cheques`, every bill payment written, one per cheque in the order sent (each with its cheque); the top-level fields are the first. Absent otherwise. Since 1.397.0-mut1623.' }),
 }).openapi('RecordedBillPayment');
 
 export const BillPaymentPageSchema = z.object({ items: z.array(BillPaymentSchema), nextCursor: z.string().nullable() }).openapi('BillPaymentPage');
@@ -8694,6 +8851,14 @@ export const CreateBillPaymentRequestSchema = z
     vendorId: uuid.optional().openapi({ description: 'Pay this vendor\'s open bills in the currency, oldest due first' }),
     paymentAccountId: paymentAccountIdInput.openapi({ description: "MUT-1472: the card (CARD) or bank account (BANK) it was paid from. Absent takes the kind's default; null names none; CASH and CHEQUE take none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472." }),
     cheque: chequeInput,
+    cheques: z
+      .array(ChequeInputSchema.extend({ amount: AmountSchema.openapi({ description: 'What this cheque pays; greater than zero.' }) }))
+      .min(1)
+      .max(12)
+      .optional()
+      .openapi({
+        description: `MUT-1623 G2: several cheques for these bills (method CHEQUE; not with \`cheque\`, 422 CHEQUE_OR_CHEQUES). One bill payment per cheque, all in one transaction under the one Idempotency-Key; the allocation is planned for \`amount\` and cut in the order sent. Their amounts add up to \`amount\` (422 CHEQUES_SUM_MISMATCH). Errors on one cheque name it (cheques[i].…). Since 1.397.0-mut1623; ${CHEQUES_SINCE}`,
+      }),
   })
   .strict()
   .openapi('CreateBillPaymentRequest');
@@ -9779,9 +9944,24 @@ export const ListChequesQuerySchema = z.object({
   toClear: z.enum(['true', 'false']).optional().openapi({ description: 'true: only RECEIVED in hand or deposited and ISSUED not yet cleared or returned.' }),
   maturityBefore: IsoDateSchema.optional().openapi({ description: 'Dated on or before this day.' }),
   customerId: uuid.optional().openapi({ description: 'The RECEIVED cheques of this client.' }),
+  bankCode: z.string().min(1).max(5).optional().openapi({ description: 'MUT-1623 G7: with branch and number, the same cheque recorded before (the duplicate warning). Never blocks a save. Since 1.397.0-mut1623.' }),
+  branch: z.string().min(1).max(10).optional().openapi({ description: 'MUT-1623 G7: see bankCode.' }),
+  number: z.string().min(1).max(20).optional().openapi({ description: 'MUT-1623 G7: see bankCode. The account is compared by the client from the rows (it never goes in a URL).' }),
 });
 
-export const ChequePageSchema = z.object({ items: z.array(ChequeSchema), nextCursor: z.string().nullable() }).openapi('ChequePage');
+/** MUT-1623 G3: a list row: the cheque, its other side and what it opens. */
+export const ChequeRowSchema = ChequeSchema.extend({
+  counterparty: z
+    .object({ kind: z.enum(['VENDOR', 'CUSTOMER']), id: uuid.nullable().openapi({ description: 'Null for an expense whose vendor is only typed.' }), name: z.string() })
+    .nullable()
+    .openapi({ description: 'Who is on the other side: the vendor of a cheque you paid with, the client of one received; null when none is named. Since 1.397.0-mut1623.' }),
+  opens: z
+    .object({ kind: z.enum(['BILL', 'EXPENSE', 'PAYMENT']), id: uuid })
+    .nullable()
+    .openapi({ description: 'What a tap opens: a bill payment’s first bill, the expense it paid, or the income payment. Since 1.397.0-mut1623.' }),
+}).openapi('ChequeRow');
+
+export const ChequePageSchema = z.object({ items: z.array(ChequeRowSchema), nextCursor: z.string().nullable() }).openapi('ChequePage');
 
 export const AttachChequeRequestSchema = ChequeInputSchema.extend({
   paymentId: uuid.optional().openapi({ description: 'A POSTED income payment of this profile whose method is CHEQUE.' }),
@@ -9800,7 +9980,8 @@ export const UpdateChequeRequestSchema = z
     maturityOn: IsoDateSchema.optional(),
     drawerName: z.string().max(80).nullable().optional(),
     payeeName: z.string().max(80).nullable().optional(),
-    imageFileId: uuid.nullable().optional(),
+    imageFileId: uuid.nullable().optional().openapi({ description: 'The photo: in any state (MUT-1623 G5, since 1.397.0-mut1623).' }),
+    readId: uuid.nullable().optional().openapi({ description: 'The reading that filled it: in any state, like the photo. Since 1.397.0-mut1623.' }),
   })
   .strict()
   .refine((body) => Object.keys(body).length > 0, { message: 'Send at least one field' })

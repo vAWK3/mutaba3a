@@ -51,11 +51,11 @@ function accountantTrialCopy(locale: UserLocale, days: number): PushCopy {
 
 /** MUT-1374: the category by its index in SUPPORT_CATEGORIES (a push's vars are numbers). */
 const categoryOf = (locale: UserLocale, v: Vars) => SUPPORT_CATEGORY_LABEL[locale][SUPPORT_CATEGORIES[Math.trunc(v.category ?? 0)] ?? 'other'];
-/** MUT-1245: stages 3 and 4 are a call: booked by the person, and 30 minutes away. */
-const ALERT_STAGE: Record<UserLocale, readonly [string, string, string, string, string]> = {
-  ar: ['رسالة جديدة P1', 'الرد يقترب من موعده', 'تأخر الرد', 'حُجزت مكالمة', 'مكالمة بعد 30 دقيقة'],
-  en: ['New P1 message', 'Reply due soon', 'Reply late', 'Call booked', 'Call in 30 minutes'],
-  he: ['פנייה חדשה P1', 'המענה מתקרב למועדו', 'המענה מאחר', 'נקבעה שיחה', 'שיחה בעוד 30 דקות'],
+/** MUT-1245: stages 3 and 4 are a call: booked by the person, and 30 minutes away. Stage 5: a new thread that isn't P1. */
+const ALERT_STAGE: Record<UserLocale, readonly [string, string, string, string, string, string]> = {
+  ar: ['رسالة جديدة P1', 'الرد يقترب من موعده', 'تأخر الرد', 'حُجزت مكالمة', 'مكالمة بعد 30 دقيقة', 'رسالة جديدة'],
+  en: ['New P1 message', 'Reply due soon', 'Reply late', 'Call booked', 'Call in 30 minutes', 'New message'],
+  he: ['פנייה חדשה P1', 'המענה מתקרב למועדו', 'המענה מאחר', 'נקבעה שיחה', 'שיחה בעוד 30 דקות', 'פנייה חדשה'],
 };
 const REPLY_TITLE: Record<UserLocale, string> = { ar: 'رد من دعم MTB3A', en: 'Reply from MTB3A support', he: 'תשובה מהתמיכה של MTB3A' };
 const supportAlertCopy = (locale: UserLocale, v: Vars): PushCopy => ({ title: ALERT_STAGE[locale][Math.min(ALERT_STAGE[locale].length - 1, Math.max(0, Math.trunc(v.stage ?? 0)))]!, body: categoryOf(locale, v) });
@@ -69,12 +69,18 @@ const COPY: Record<PushKind, Record<UserLocale, (v: Vars) => PushCopy>> = {
     en: () => ({ title: EN_TITLE, body: 'New message from your accountant' }),
     he: () => ({ title: HE_TITLE, body: 'הודעה חדשה מרואה החשבון' }),
   },
+  // MUT-1732 (draft until approved, arabic-copy-pass): a client wrote; a lock screen never shows the client, the text or an amount.
+  accountant_thread_reply: {
+    ar: () => ({ title: AR_TITLE, body: 'رسالة جديدة من عميل' }),
+    en: () => ({ title: EN_TITLE, body: 'New message from a client' }),
+    he: () => ({ title: HE_TITLE, body: 'הודעה חדשה מלקוח' }),
+  },
   pilot_end: { ar: (v) => pilotEndCopy('ar', v.days ?? 1), en: (v) => pilotEndCopy('en', v.days ?? 1), he: (v) => pilotEndCopy('he', v.days ?? 1) },
   accountant_trial: { ar: (v) => accountantTrialCopy('ar', v.days ?? 0), en: (v) => accountantTrialCopy('en', v.days ?? 0), he: (v) => accountantTrialCopy('he', v.days ?? 0) },
   // MUT-1374 (ADR-476): the category and the stage only, never a message's text.
   support_alert: { ar: (v) => supportAlertCopy('ar', v), en: (v) => supportAlertCopy('en', v), he: (v) => supportAlertCopy('he', v) },
   support_reply: { ar: (v) => supportReplyCopy('ar', v), en: (v) => supportReplyCopy('en', v), he: (v) => supportReplyCopy('he', v) },
-  // MUT-617 (ADR-483): what happened and nothing else; never a name, a count or an amount.
+  // MUT-617 (ADR-527): what happened and nothing else; never a name, a count or an amount.
   receipts_ready: {
     ar: () => ({ title: AR_TITLE, body: 'إيصالاتك جاهزة للمراجعة' }),
     en: () => ({ title: EN_TITLE, body: 'Your receipts are read and ready to check' }),

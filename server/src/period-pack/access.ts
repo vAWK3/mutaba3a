@@ -28,6 +28,8 @@ export interface RecheckContext {
   store: LedgerStore;
   pepper: string;
   accountantAccess: boolean;
+  /** MUT-1548: office members re-checked through the office, as selectProfile does. */
+  accountantOffice?: boolean;
   /** MUT-565 (ACCOUNTANT_PLAN): the client-books cap; absent or off = no cap. */
   accountantPlan?: AccountantPlanConfig;
   viewerToken: string | null;
@@ -57,7 +59,7 @@ export async function recheckAccess(claims: TicketClaims, ctx: RecheckContext): 
   if (!(await minterStillLive(claims, ctx))) throw downloadUnavailable();
   const user = await ctx.store.users.getById(claims.sub);
   if (!user || user.status !== 'ACTIVE' || user.closure) throw downloadUnavailable();
-  const access = await resolveProfileAccess(ctx.store, claims.sub, claims.org, { accountantAccess: ctx.accountantAccess });
+  const access = await resolveProfileAccess(ctx.store, claims.sub, claims.org, { accountantAccess: ctx.accountantAccess, accountantOffice: ctx.accountantOffice ?? false });
   if (!access || access.access !== claims.kind) throw downloadUnavailable();
   // MUT-565 (ADR-251): a ticket minted before a lapse for a client past the readable ones dies here, as the uniform 404.
   if (access.access === 'accountant') {

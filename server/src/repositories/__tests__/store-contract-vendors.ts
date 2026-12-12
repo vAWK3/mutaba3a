@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import type { LedgerStore, Organization } from '../ports.js';
+import { rankVendors } from '../../vendors/ranking.js';
+import { suggestVendors } from '../../vendors/suggest.js';
+import { SYNTHETIC_END, SYNTHETIC_TIMEZONE, syntheticProfiles } from '../../vendors/__fixtures__/synthetic-history.js';
 
 /** MUT-254 storage contract (ADR-183): vendors saved from typed names, matched exactly on save (V1), fuzzy only in search. */
 export function describeLedgerStoreVendorsContract(name: string, makeStore: () => Promise<LedgerStore>): void {
@@ -172,15 +175,48 @@ export function describeLedgerStoreVendorsContract(name: string, makeStore: () =
       expect((await store.vendors.search(w.a.id, 'super', 1)).length).toBe(1);
     });
 
-    it('a near-miss is scored only among the 50 most recently used; a contains match always counts', async () => {
+    it('a near-miss of a vendor last used long ago is suggested among 100 vendors (MUT-869)', async () => {
       const store = await makeStore();
       const w = await world(store);
       const old = (await store.vendors.resolve({ organizationId: w.a.id, name: 'Carrefour' }, at(1)))!;
-      for (let i = 0; i < 50; i += 1) await store.vendors.resolve({ organizationId: w.a.id, name: `Shop ${i}` }, at(10 + i));
-      expect((await store.vendors.search(w.a.id, 'carefour', 10)).map((h) => h.vendor.id)).not.toContain(old.id);
+      for (let i = 0; i < 99; i += 1) await store.vendors.resolve({ organizationId: w.a.id, name: `Shop ${i}` }, at(10 + i));
+      expect((await store.vendors.search(w.a.id, 'carefour', 10)).map((h) => h.vendor.id)).toEqual([old.id]);
       expect((await store.vendors.search(w.a.id, 'arref', 10)).map((h) => h.vendor.id)).toEqual([old.id]);
+    });
+
+    it('prefix and contains still outrank a fuzzy hit, exact first, with many vendors around', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const fuzzy = (await store.vendors.resolve({ organizationId: w.a.id, name: 'Supar' }, at(1)))!;
+      const contains = (await store.vendors.resolve({ organizationId: w.a.id, name: 'Mega Super Mart' }, at(2)))!;
+      const prefix = (await store.vendors.resolve({ organizationId: w.a.id, name: 'Super Deal' }, at(3)))!;
+      const exact = (await store.vendors.resolve({ organizationId: w.a.id, name: 'Super' }, at(4)))!;
+      for (let i = 0; i < 60; i += 1) await store.vendors.resolve({ organizationId: w.a.id, name: `Other ${i}` }, at(10 + i));
+      const hits = await store.vendors.search(w.a.id, 'super', 10);
+      expect(hits.map((h) => h.vendor.id)).toEqual([exact.id, prefix.id, contains.id, fuzzy.id]);
+    });
+
+    it('an Arabic near-miss (ة/ه, ى/ي, tashkeel) of an old vendor still matches', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const old = (await store.vendors.resolve({ organizationId: w.a.id, name: 'صيدلية الشفاء' }, at(1)))!;
+      for (let i = 0; i < 60; i += 1) await store.vendors.resolve({ organizationId: w.a.id, name: `متجر ${i}` }, at(10 + i));
+      for (const typed of ['صيدليه الشفاء', 'صيدلِيّة الشفاء', 'صيدلية الشفى']) {
+        expect((await store.vendors.search(w.a.id, typed, 10)).map((h) => h.vendor.id)).toContain(old.id);
+      }
+    });
+
+    it('past the name cap a profile keeps prefix and contains hits, not fuzzy ones', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const old = (await store.vendors.resolve({ organizationId: w.a.id, name: 'Carrefour' }, at(1)))!;
+      for (let i = 0; i < 19; i += 1) await store.vendors.resolve({ organizationId: w.a.id, name: `Shop ${i}` }, at(10 + i));
+      const cap = { nameScanCap: 10 };
+      expect((await store.vendors.search(w.a.id, 'carefour', 10, cap)).map((h) => h.vendor.id)).not.toContain(old.id);
+      expect((await store.vendors.search(w.a.id, 'arref', 10, cap)).map((h) => h.vendor.id)).toEqual([old.id]);
+      expect((await store.vendors.search(w.a.id, 'carefour', 10)).map((h) => h.vendor.id)).toEqual([old.id]);
       await store.vendors.touch(w.a.id, old.id, { categoryId: null }, at(100));
-      expect((await store.vendors.search(w.a.id, 'carefour', 10)).map((h) => h.vendor.id)).toContain(old.id);
+      expect((await store.vendors.search(w.a.id, 'carefour', 10, cap)).map((h) => h.vendor.id)).toContain(old.id);
     });
 
     it('an empty query lists the most recently used vendors first', async () => {
@@ -207,5 +243,72 @@ export function describeLedgerStoreVendorsContract(name: string, makeStore: () =
       expect(cleared).toMatchObject({ kind: 'updated', record: { vendor: null, vendorId: null } });
       await expect(store.expenses.create({ ...base, vendorId: randomUUID() }, at(5))).rejects.toThrow();
     });
+  });
+
+  describe(`${name} LedgerStore vendor ranking reads (MUT-1029, ADR-525 §2)`, () => {
+    const expense = (w: { a: Organization; user: { id: string } }, vendorId: string | null, occurredOn: string, extra: Record<string, unknown> = {}) => ({
+      organizationId: w.a.id, occurredOn, amountMinor: 1_000n, currency: 'ILS', title: null, vendor: vendorId ? 'V' : null, vendorId, categoryId: null, customerId: null, projectId: null, notes: null,
+      vatTreatment: null, vatRateBasisPoints: null, netMinor: null, vatMinor: null, allocationNumber: null, createdByUserId: w.user.id, ...extra,
+    });
+
+    it('history: live, vendor-linked rows on or after `since`, newest created first, capped, narrowed by vendor, one profile only', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const paz = (await store.vendors.resolve({ organizationId: w.a.id, name: 'Paz' }, at(1)))!;
+      const ace = (await store.vendors.resolve({ organizationId: w.a.id, name: 'Ace' }, at(1)))!;
+      const elsewhere = (await store.vendors.resolve({ organizationId: w.b.id, name: 'Paz' }, at(1)))!;
+      const old = await store.expenses.create(expense(w, paz.id, '2025-01-01'), at(2));
+      const one = await store.expenses.create(expense(w, paz.id, '2026-10-01', { occurredTime: '08:15', amountMinor: 1_850n }), at(3));
+      const two = await store.expenses.create(expense(w, ace.id, '2026-10-02', { currency: 'USD' }), at(4));
+      const gone = await store.expenses.create(expense(w, ace.id, '2026-10-03'), at(5));
+      await store.expenses.softDelete(w.a.id, gone.id, at(6), 'remove');
+      await store.expenses.create(expense(w, null, '2026-10-04'), at(7));
+      await store.expenses.create({ ...expense(w, elsewhere.id, '2026-10-05'), organizationId: w.b.id }, at(8));
+
+      const rows = await store.vendors.history(w.a.id, { since: '2026-01-01', cap: 10 });
+      expect(rows).toEqual([
+        { vendorId: ace.id, occurredOn: '2026-10-02', occurredTime: null, createdAt: at(4), amountMinor: 1_000n, currency: 'USD', categoryId: null },
+        { vendorId: paz.id, occurredOn: '2026-10-01', occurredTime: '08:15', createdAt: at(3), amountMinor: 1_850n, currency: 'ILS', categoryId: null },
+      ]);
+      expect(rows.some((r) => r.createdAt.getTime() === old.createdAt.getTime() && r.occurredOn === old.occurredOn)).toBe(false);
+      expect((await store.vendors.history(w.a.id, { since: '2026-01-01', cap: 1 })).map((r) => r.vendorId)).toEqual([ace.id]);
+      expect((await store.vendors.history(w.a.id, { since: '2020-01-01', cap: 10, vendorIds: [paz.id] })).map((r) => r.occurredOn)).toEqual(['2026-10-01', '2025-01-01']);
+      expect(await store.vendors.history(w.a.id, { since: '2020-01-01', cap: 10, vendorIds: [] })).toEqual([]);
+      expect(one.vendorId).toBe(paz.id);
+      expect(two.vendorId).toBe(ace.id);
+    });
+
+    it('listByIds: this profile’s vendors only', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const paz = (await store.vendors.resolve({ organizationId: w.a.id, name: 'Paz' }, at(1)))!;
+      const other = (await store.vendors.resolve({ organizationId: w.b.id, name: 'Paz' }, at(1)))!;
+      expect(await store.vendors.listByIds(w.a.id, [paz.id, other.id, randomUUID()])).toEqual([paz]);
+      expect(await store.vendors.listByIds(w.a.id, [])).toEqual([]);
+    });
+
+    it('ranks a synthetic history exactly as the pure ranker does over the same rows', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const fixture = syntheticProfiles(7, 1)[0]!.rows.slice(-400);
+      const ids = new Map<string, string>();
+      for (const row of fixture) {
+        let id = ids.get(row.vendorId);
+        if (!id) {
+          id = (await store.vendors.resolve({ organizationId: w.a.id, name: `Synthetic ${row.vendorId}` }, row.createdAt))!.id;
+          ids.set(row.vendorId, id);
+        }
+        await store.expenses.create(expense(w, id, row.occurredOn, { occurredTime: row.occurredTime, amountMinor: row.amountMinor, currency: row.currency }), row.createdAt);
+      }
+      const now = new Date(`${SYNTHETIC_END}T06:30:00Z`);
+      const context = { on: SYNTHETIC_END, amountMinor: 2_500n, currency: 'ILS' };
+      const result = await suggestVendors(store, w.a.id, { q: '', limit: 10, context, timezone: SYNTHETIC_TIMEZONE, now });
+      expect(result.ranking).toBe('context');
+      const vendors = await store.vendors.listByIds(w.a.id, [...ids.values()]);
+      const rows = fixture.map((r) => ({ ...r, vendorId: ids.get(r.vendorId)! }));
+      const expected = rankVendors(rows, { entryDate: SYNTHETIC_END, amountMinor: 2_500n, currency: 'ILS', timezone: SYNTHETIC_TIMEZONE }, now, vendors, { liveCategoryIds: new Set() });
+      expect(result.items.map((i) => i.vendor.id)).toEqual(expected.items.slice(0, 10).map((i) => i.vendorId));
+      expect(result.items.map((i) => i.usualAmount)).toEqual(expected.items.slice(0, 10).map((i) => i.usualAmount));
+    }, 120_000);
   });
 }

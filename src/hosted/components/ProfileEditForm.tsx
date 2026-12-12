@@ -16,8 +16,8 @@ import { ME_KEY, meQuery, useMe } from '../session/me';
 import { billingGateOf } from '../data/trialPrompt';
 import { ReadOnlyFields } from './Drawer';
 import { LockIcon } from '../../components/icons/generated';
-import { FirmRequestSection } from './FirmRequestSection';
 import { ProfileBanner } from './ProfileBanner';
+import { ProfileFieldError } from './ProfileFieldError';
 import { ProfileTypeCards } from './ProfileTypeCards';
 import { mapProfileError, type ProfileBanner as Banner } from './profileApiErrors';
 import { editProfileSchema, type EditProfileValues } from './profileFormSchema';
@@ -76,6 +76,8 @@ export function ProfileEditForm({ profile, onSaved, onLeave }: ProfileEditFormPr
   const shared = isShared(live);
   const confirmHeading = useRef<HTMLHeadingElement>(null);
   const saveButton = useRef<HTMLButtonElement>(null);
+  // MUT-899: set synchronously, so a double-click can't send a second PATCH before `isPending` renders.
+  const submitting = useRef(false);
   const typeLocked = profileEditability(opened).editable && opened.isPersonalDefault;
 
   const form = useForm<EditProfileValues>({ resolver: zodResolver(editProfileSchema), defaultValues: valuesOf(profile) });
@@ -102,16 +104,20 @@ export function ProfileEditForm({ profile, onSaved, onLeave }: ProfileEditFormPr
   };
 
   const save = async (patch: UpdateProfileRequest) => {
+    if (submitting.current) return;
+    submitting.current = true;
     try {
       onSaved(await update.mutateAsync({ body: patch, version: opened.version }));
       if (patch.billTermDays !== undefined) void trackPortal('bill_term_days_changed', { days: patch.billTermDays });
     } catch (error) {
       fail(error);
+    } finally {
+      submitting.current = false;
     }
   };
 
   const onSubmit = async (submitted: EditProfileValues) => {
-    if (busy) return;
+    if (busy || submitting.current) return;
     const patch = changedFields(opened, submitted);
     if (Object.keys(patch).length === 0) return;
     setBanner(null);
@@ -120,12 +126,15 @@ export function ProfileEditForm({ profile, onSaved, onLeave }: ProfileEditFormPr
       await save(patch);
       return;
     }
+    submitting.current = true;
     setStep({ kind: 'checking' });
     try {
       const preview = await fetchTypeChangePreview(queryClient, profile.id, patch.type);
       setStep({ kind: 'confirm', to: patch.type, preview, patch });
     } catch (error) {
       fail(error);
+    } finally {
+      submitting.current = false;
     }
   };
 
@@ -147,10 +156,7 @@ export function ProfileEditForm({ profile, onSaved, onLeave }: ProfileEditFormPr
     queueMicrotask(() => saveButton.current?.focus());
   };
 
-  const fieldError = (field: keyof EditProfileValues) => {
-    const message = formState.errors[field]?.message;
-    return message ? <p className="form-error">{t(message)}</p> : null;
-  };
+  const fieldError = (field: keyof EditProfileValues) => <ProfileFieldError message={formState.errors[field]?.message} />;
 
   const footer = readOnly ? null : step.kind === 'confirm' ? (
       <>
@@ -273,7 +279,6 @@ export function ProfileEditForm({ profile, onSaved, onLeave }: ProfileEditFormPr
       )}
       {footer && <div className="hp-page-actions">{footer}</div>}
       {/* MUT-300: outside the form, so asking for firm features never submits or dirties it */}
-      {step.kind !== 'confirm' && !readOnly && <FirmRequestSection profileId={profile.id} />}
     </>
   );
 }

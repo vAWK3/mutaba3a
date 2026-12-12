@@ -32,10 +32,11 @@ import { inPilotGrace, pilotGraceEndsAtOf } from './pilot-end.js';
 import { RANK, type ProfilePlanTier } from './plans.js';
 
 /**
- * MUT-565 (ADR-251): ACCOUNTANT is a person's plan for client books, never a profile's. It lives in the same tables
- * (one mirror, one grant path) and is kept out of every profile reading by `profileFacts` / `profilePlanSubscriptions`.
+ * MUT-565 (ADR-251): ACCOUNTANT is a person's plan for client books. It lives in the same tables (one mirror, one grant
+ * path). MUT-1724 (ADR-512 §13.2, amends ADR-251 d2): it also covers the person's own Business profiles
+ * (`accountantCovers`); every other reading of "the person's plan" still leaves it out (`profilePlanSubscriptions`).
  */
-export type BillingTier = Exclude<ProfilePlanTier, 'STARTER'> | 'ACCOUNTANT';
+export type BillingTier = Exclude<ProfilePlanTier, 'STARTER'>;
 /** The tiers a profile can be entitled by: the stored ones, and (MUT-731) STARTER, which is never stored. */
 export type ProfileBillingTier = ProfilePlanTier;
 /** MUT-702 (ADR-275): what a running trial, and the trial's read-only and locked ends, resolve to. */
@@ -73,9 +74,13 @@ export interface Entitlement {
   planLimit?: boolean;
 }
 
-/** D3: the trial runs 14 days from `trialStartedAt`; the account is read-only after that and locked from day 30. */
-export const TRIAL_DAYS = 14;
-export const TRIAL_LOCK_DAYS = 30;
+/**
+ * D3, MUT-1721 (ADR-512, B8): the trial runs 30 days from `trialStartedAt` (it was 14), then Starter (or read-only, then
+ * locked, with Starter off). The lock stays 16 days after the end, as it was (14 → 30), so the pre-Starter path keeps
+ * its read-only window and the `ended` mail its stage.
+ */
+export const TRIAL_DAYS = 30;
+export const TRIAL_LOCK_DAYS = TRIAL_DAYS + 16;
 /**
  * MUT-360 review: a covering status counts only until its period ends plus this many days. A mirror that stopped
  * syncing (deleted customer, untagged product, revoked key) then ends in read-only, never in "paid for ever".
@@ -85,9 +90,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface TrialTimeline {
   startedAt: Date;
-  /** Day 14: the trial ends and the person's own profiles go read-only (unless something else covers them). */
+  /** Day 30 (`TRIAL_DAYS`): the trial ends; the person's own profiles go to Starter, or read-only with Starter off. */
   endsAt: Date;
-  /** Day 30: a person who never paid is locked out, except Subscribe and Download my records. */
+  /** `TRIAL_LOCK_DAYS`: with Starter off, a person who never paid is locked out, except Subscribe and Download my records. */
   lockAt: Date;
 }
 
@@ -105,12 +110,14 @@ export interface ProfileFacts {
   /** `profileOwnerOf(organization)`: null on an operator-provisioned firm. */
   ownerUserId: string | null;
   malafatConnected: boolean;
+  /** MUT-1724: a Business profile (an owner, not a personal profile). Absent is false: the Accountant plan never reaches it. */
+  business?: boolean;
 }
 
 export interface SubscriptionFact {
   /** The paying person (the subscription's BillingAccount.userId); null while the Stripe customer is unlinked. */
   userId: string | null;
-  /** The organization a Firm subscription (or a pilot firm on the Freelancer price) is tied to. */
+  /** MUT-962: only an owner-less operator firm's tie is kept (compat); every other subscription is the payer's. */
   organizationId: string | null;
   tier: BillingTier;
   /** Stripe's own status string, kept as Stripe sends it. */
@@ -190,16 +197,20 @@ type ProfileSubscriptionFact = SubscriptionFact & { tier: ProfileBillingTier };
 type ProfileGrantFact = GrantFact & { tier: ProfileBillingTier };
 
 export function resolveEntitlement(profile: ProfileFacts, allFacts: BillingFacts, now: Date, options: ResolveOptions = { starter: false }): Entitlement {
-  // MUT-565: the Accountant plan is the person's, for client books: it never entitles their own profiles.
+  // MUT-565: every row below the covering ones reads the profile plans only (no ACCOUNTANT fact).
   const filtered = profileFacts(allFacts);
   const facts = { ...filtered, subscriptions: filtered.subscriptions as readonly ProfileSubscriptionFact[], grants: filtered.grants as readonly ProfileGrantFact[] };
   if (profile.malafatConnected) return { state: 'ACTIVE', source: 'MALAFAT', tier: null, until: null };
 
-  const grant = bestGrant(facts.grants.filter((g) => grantCovers(g, profile) && grantIsLive(g, now)));
+  // MUT-1724: a live ACCOUNTANT grant or covering subscription competes on rank for the subscriber's own businesses.
+  const accountant = accountantCovers(profile) ? allFacts : NO_FACTS;
+  const grants = [...facts.grants, ...accountant.grants.filter((g) => g.tier === 'ACCOUNTANT')] as readonly ProfileGrantFact[];
+  const grant = bestGrant(grants.filter((g) => grantCovers(g, profile) && grantIsLive(g, now)));
   if (grant) return { state: 'ACTIVE', source: 'OPERATOR', tier: grant.tier, until: grant.expiresAt };
 
   const subscriptions = facts.subscriptions.filter((s) => subscriptionCovers(s, profile));
-  const covering = bestSubscription(subscriptions.filter((s) => coveringState(s) !== undefined && !periodOver(s, now) && !pausedNow(s, now)));
+  const withAccountant = [...subscriptions, ...(accountant.subscriptions.filter((s) => s.tier === 'ACCOUNTANT' && subscriptionCovers(s, profile)) as ProfileSubscriptionFact[])];
+  const covering = bestSubscription(withAccountant.filter((s) => coveringState(s) !== undefined && !periodOver(s, now) && !pausedNow(s, now)));
   if (covering) return { state: coveringState(covering)!, source: 'STRIPE', tier: covering.tier, until: covering.currentPeriodEnd };
 
   // MUT-1102 (ADR-388, plan T1): after a paid plan, before the trial and the lapse rows.
@@ -312,6 +323,16 @@ function tookMoney(s: SubscriptionFact): boolean {
   return !(s.status === 'canceled' && trialEnd && endedAt && endedAt.getTime() <= trialEnd.getTime());
 }
 
+const NO_FACTS: Pick<BillingFacts, 'subscriptions' | 'grants'> = { subscriptions: [], grants: [] };
+
+/**
+ * MUT-1724 (ADR-512 §13.2): the Accountant plan reaches a Business profile its subscriber owns, never the personal
+ * profile (`business` unset) nor an owner-less operator firm. Ownership is checked per fact by the usual cover rules.
+ */
+function accountantCovers(profile: ProfileFacts): boolean {
+  return profile.business === true && profile.ownerUserId !== null;
+}
+
 function grantCovers(grant: GrantFact, profile: ProfileFacts): boolean {
   if (grant.organizationId !== null) return grant.organizationId === profile.organizationId;
   return grant.userId !== null && grant.userId === profile.ownerUserId;
@@ -328,14 +349,14 @@ function bestGrant<G extends GrantFact>(grants: readonly G[]): G | undefined {
 }
 
 /**
- * The payer's own profiles are covered by all their subscriptions (Firm includes Freelancer); a tied organization by
- * its own, but only when nobody owns it (an operator firm) or the payer does (MUT-360 D8/D9: the tie is typed by hand
- * in Stripe, so a wrong but real id must not cover a stranger's profile). Read time, so a later link needs no re-sync.
+ * MUT-962 (ADR-512, amends ADR-160's binding): every tier, Firm included, covers the profiles its payer owns, and only
+ * those. A stored organization tie never reaches a profile someone owns (MUT-360 D8/D9: it is typed by hand in Stripe).
+ * Compat, to remove once every operator firm has an owner: an owner-less operator firm stays covered by the
+ * subscription tied to it. Read time, so a later link needs no re-sync.
  */
 function subscriptionCovers(subscription: SubscriptionFact, profile: ProfileFacts): boolean {
-  const paidByOwner = subscription.userId !== null && subscription.userId === profile.ownerUserId;
-  if (subscription.organizationId === profile.organizationId) return profile.ownerUserId === null || paidByOwner;
-  return paidByOwner;
+  if (profile.ownerUserId === null) return subscription.organizationId === profile.organizationId;
+  return subscription.userId !== null && subscription.userId === profile.ownerUserId;
 }
 
 /** ACTIVE before GRACE, then the highest-ranked tier (plans.ts RANK), then the later period end. */
@@ -363,11 +384,11 @@ export function coveringState(subscription: Pick<SubscriptionFact, 'status'>): '
   return COVERING_STATUSES.get(subscription.status);
 }
 
-/** MUT-702: plans.ts RANK; ACCOUNTANT is never a profile's plan (profileFacts leaves it out), so it ranks below all. */
+/** MUT-702: plans.ts RANK (MUT-1724: ACCOUNTANT ranks above Firm). */
 function tierRank(tier: BillingTier): number {
-  return tier === 'ACCOUNTANT' ? 0 : RANK[tier];
+  return RANK[tier];
 }
 
-function addDays(date: Date, days: number): Date {
+export function addDays(date: Date, days: number): Date {
   return new Date(date.getTime() + days * DAY_MS);
 }

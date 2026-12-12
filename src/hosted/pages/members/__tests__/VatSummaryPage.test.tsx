@@ -127,7 +127,7 @@ describe('Firm › VAT (MUT-313)', () => {
 
   it('shows the VAT tab between Members and Month close', async () => {
     page('OWNER');
-    const nav = await screen.findByRole('navigation', { name: 'Firm sections' });
+    const nav = await screen.findByRole('navigation', { name: 'Team sections' });
     expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Members', 'VAT', 'Month close']);
   });
 });

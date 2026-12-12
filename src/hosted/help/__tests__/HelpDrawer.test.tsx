@@ -58,15 +58,16 @@ describe('Help from a page head', () => {
 
   it('a feature with no guide shows only Ask for help, and reports the gap once per tab session', async () => {
     const user = userEvent.setup();
-    portal(`/p/${ORG_B}/clients`);
-    await user.click(await screen.findByTestId('help-button'));
-    const help = await screen.findByRole('dialog', { name: 'Help · Customers' });
+    // The Add client drawer's topic: no guide lists `customer-drawer` (the Clients page's own topic has one since MUT-1455).
+    const { router } = portal(`/p/${ORG_B}/clients?help=customer-drawer`);
+    const help = await screen.findByRole('dialog', { name: 'Help · Customer' });
     await within(help).findByRole('button', { name: 'Ask for help' });
     expect(within(help).getAllByRole('button').filter((b) => b.className.includes('hp-help-row'))).toHaveLength(1);
-    await waitFor(() => expect(trackPortal).toHaveBeenCalledWith('help_topic_gap', { feature: 'customers' }));
+    await waitFor(() => expect(trackPortal).toHaveBeenCalledWith('help_topic_gap', { feature: 'customer_drawer' }));
     await user.keyboard('{Escape}');
-    await user.click(await screen.findByTestId('help-button'));
-    await screen.findByRole('dialog', { name: 'Help · Customers' });
+    await waitFor(() => expect(at(router)).not.toContain('help='));
+    await router.navigate({ to: `/p/${ORG_B}/clients`, search: { help: 'customer-drawer' } } as never);
+    await screen.findByRole('dialog', { name: 'Help · Customer' });
     expect(vi.mocked(trackPortal).mock.calls.filter(([event]) => event === 'help_topic_gap')).toHaveLength(1);
   });
 

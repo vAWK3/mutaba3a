@@ -1,6 +1,6 @@
 import { ApiError } from '../errors.js';
 import { teamFeaturesOn } from '../firm.js';
-import type { LedgerStore, MembershipRecord, MembershipRole, Organization } from '../repositories/ports.js';
+import type { LedgerStore, MembershipRecord, MembershipRole } from '../repositories/ports.js';
 import type { Access, Domain } from './writability.js';
 
 /**
@@ -52,12 +52,15 @@ export const FIRM_ROLE_MATRIX: readonly FirmRoleRow[] = [
 ];
 
 /**
- * R1: the role that applies on this profile, or null when none does (today's rules, unchanged). Roles apply where
- * firm features are on, and on a firm whose members Malafat syncs (MUT-594 syncs their roles on purpose). An
- * accountant holds no membership, so null.
+ * R1: the role that applies on this profile, or null when none does. An OWNER's role applies where team features are on
+ * (firm.ts `teamFeaturesOn`: the owner's `team_access`, Malafat's sync, or a firm until MUT-960). A BOOKKEEPER's or a
+ * SUBMITTER's always does: those roles come only from an invitation or Malafat's roster, so they narrow even after the
+ * owner's `team_access` is removed (MUT-959, D6: members keep exactly the access they had) and even on a record loaded
+ * without the owner's flag. An accountant holds no membership, so null.
  */
-export function firmRoleOf(organization: Pick<Organization, 'firmEnabledAt' | 'memberSyncAt'>, membershipRole: MembershipRole | null): FirmRole | null {
+export function firmRoleOf(organization: Parameters<typeof teamFeaturesOn>[0], membershipRole: MembershipRole | null): FirmRole | null {
   if (!membershipRole) return null;
+  if (membershipRole !== 'OWNER') return membershipRole;
   return teamFeaturesOn(organization) ? membershipRole : null;
 }
 

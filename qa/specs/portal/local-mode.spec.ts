@@ -296,7 +296,8 @@ test('Download my records, clear the site\'s data, restore the file, and every r
   });
 
   await step('Open Your data and download my records', async () => {
-    await openYou(page, 'account');
+    // MUT-1577: Your data is in Privacy & data; signed out there is no Sign-in & security group
+    await openYou(page, 'privacy');
     await youRow(page, 'Your data').click();
     const downloading = page.waitForEvent('download');
     await page.getByRole('dialog').getByRole('button', { name: 'Download my records' }).click();
@@ -317,7 +318,8 @@ test('Download my records, clear the site\'s data, restore the file, and every r
   });
 
   await step('Restore the downloaded file and replace: the payment is back', async () => {
-    await openYou(page, 'account');
+    // MUT-1577: Your data is in Privacy & data; signed out there is no Sign-in & security group
+    await openYou(page, 'privacy');
     await youRow(page, 'Your data').click();
     await page.getByTestId('your-data-file').setInputFiles(file);
     const confirm = page.getByRole('alertdialog');
@@ -366,8 +368,8 @@ test('When a signed-in session ends, the portal offers Sign in or Continue on th
 
   await step('Continue on this device: this device\'s own app, with none of the account\'s figures', async () => {
     await page.getByRole('button', { name: 'Continue on this device' }).click();
-    // The island is the person's (MUT-1389); this device's own profile is the chip's
-    await expect(page.locator('.hp-island')).toHaveAttribute('aria-label', 'You');
+    // The island is the person's Settings (MUT-1389, MUT-1577); this device's own profile is the chip's
+    await expect(page.locator('.hp-island')).toHaveAttribute('aria-label', 'Settings');
     await expect(page.getByText('PAY-0001')).toHaveCount(0);
     await expect(page.getByText('Nour Studio')).toHaveCount(0);
   });
@@ -521,7 +523,8 @@ test('Restore an older backup without receipt files: the confirm says which rece
   });
 
   await step('Keep only records.json from the download, as an older .json backup holds no receipt files', async () => {
-    await openYou(page, 'account');
+    // MUT-1577: Your data is in Privacy & data; signed out there is no Sign-in & security group
+    await openYou(page, 'privacy');
     await youRow(page, 'Your data').click();
     const downloading = page.waitForEvent('download');
     await page.getByRole('dialog').getByRole('button', { name: 'Download my records' }).click();
@@ -533,7 +536,8 @@ test('Restore an older backup without receipt files: the confirm says which rece
   await step('Clear this site\'s data and restore that .json', async () => {
     await clearSiteData(page);
     await page.goto('/');
-    await openYou(page, 'account');
+    // MUT-1577: Your data is in Privacy & data; signed out there is no Sign-in & security group
+    await openYou(page, 'privacy');
     await youRow(page, 'Your data').click();
     await page.getByTestId('your-data-file').setInputFiles(file);
   });
@@ -657,5 +661,46 @@ test('Signed out, money received earlier is applied to a client’s owed entry f
     await page.getByTestId('settle-client-open').click();
     await expect(page.getByRole('dialog', { name: /Record payment · .*400\.00.* left/ })).toBeVisible();
     expect(server.requests).toEqual([]);
+  });
+});
+
+test('Signed out, a bar says the records are on this device only and offers an account, the phone app and Sign in; Dismiss lasts the session (MUT-289)', { tag: '@portal.local.marker' }, async ({ page, step }) => {
+  const server = await signedOutServer(page, null, null);
+  const bar = page.getByTestId('local-marker');
+
+  await step('Open the portal signed out in Arabic, after choosing this device on the welcome', async () => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'جرّبها على هذا الجهاز' }).click();
+    await expect(page.getByRole('navigation', { name: 'الأقسام' })).toBeVisible();
+    await expect(bar).toContainText('محفوظ على هذا الجهاز فقط، وليس على هاتفك');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  });
+
+  await step('Open Income, then come back to Home', async () => {
+    await page.getByRole('navigation', { name: 'الأقسام' }).getByRole('link', { name: 'الدخل' }).click();
+    await expect(bar).toBeVisible();
+    await page.getByRole('navigation', { name: 'الأقسام' }).getByRole('link', { name: 'الرئيسية' }).click();
+    await expect(bar).toBeVisible();
+  });
+
+  await step('Choose إغلاق (Dismiss) on the bar, then reload', async () => {
+    await bar.getByRole('button', { name: 'إغلاق' }).click();
+    await expect(bar).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole('navigation', { name: 'الأقسام' })).toBeVisible();
+    await expect(bar).toHaveCount(0);
+  });
+
+  await step('Open the portal in a new session', async () => {
+    await page.evaluate(() => sessionStorage.clear());
+    await page.reload();
+    await expect(bar).toBeVisible();
+  });
+
+  await step('Choose أنشئ حسابًا (Create an account) on the bar', async () => {
+    // Only the welcome's first-visit check of /v1/me reached the server before this click
+    expect(server.requests).toEqual(['GET /v1/me']);
+    await bar.getByRole('link', { name: 'أنشئ حسابًا' }).click();
+    await expect(page).toHaveURL(/\/signup/);
   });
 });

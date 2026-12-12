@@ -50,7 +50,7 @@ describe('who gets the page', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Members' })).toBeInTheDocument();
     await screen.findByText('Sami Khoury');
     expect(row('Sami Khoury')).toBeInTheDocument();
-    expect(await firmRow(user, /^Profile:/, 'Profiles', /^Firm/)).toHaveAttribute('href', `/p/${ORG_A}/firm`);
+    expect(await firmRow(user, /^Profile:/, 'Profiles', /^Team/)).toHaveAttribute('href', `/p/${ORG_A}/firm`);
   });
 
   it('a bookkeeper reads the same list with nothing to press', async () => {
@@ -60,19 +60,19 @@ describe('who gets the page', () => {
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
     expect(within(row('Lina Nasser')).getByText('Bookkeeper')).toBeInTheDocument();
-    expect(await firmRow(user, /^Profile:/, 'Profiles', /^Firm/)).toBeInTheDocument();
+    expect(await firmRow(user, /^Profile:/, 'Profiles', /^Team/)).toBeInTheDocument();
   });
 
   it('a submitter has no Firm and goes back to Expenses', async () => {
     const { router, user } = portal('SUBMITTER', []);
     await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/expenses`));
-    expect(await firmRow(user, /^Profile:/, 'Profiles', /^Firm/)).toBeNull();
+    expect(await firmRow(user, /^Profile:/, 'Profiles', /^Team/)).toBeNull();
   });
 
   it('a profile where roles do not apply has no Firm', async () => {
     const { router, user } = portal(null, []);
     await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}`));
-    expect(await firmRow(user, /^Profile:/, 'Profiles', /^Firm/)).toBeNull();
+    expect(await firmRow(user, /^Profile:/, 'Profiles', /^Team/)).toBeNull();
   });
 });
 
@@ -130,7 +130,7 @@ describe('invite (AC1, AC2)', () => {
     await user.type(within(drawer).getByLabelText('Email'), 'more@x.ps');
     await user.click(within(drawer).getByRole('button', { name: 'Send invitation' }));
     const notice = await within(drawer).findByTestId('plan-limit-notice');
-    expect(notice).toHaveTextContent('Firm includes 5 members');
+    expect(notice).toHaveTextContent('This plan includes 5 members');
     expect(notice).toHaveTextContent('Limit reached: 5 of 5');
     expect(within(drawer).queryByLabelText('Email')).not.toBeInTheDocument();
     expect(notice).not.toHaveTextContent(/Upgrade/);
@@ -250,6 +250,6 @@ describe('Arabic, first', () => {
     await screen.findByText('Lina Nasser');
     expect(within(row('Lina Nasser')).getByRole('combobox')).toHaveDisplayValue('مسؤول الحسابات');
     expect(screen.getByRole('button', { name: 'دعوة' })).toBeInTheDocument();
-    expect(await firmRow(user, /^الملف:/, 'الملفات', /^المكتب/)).toBeInTheDocument();
+    expect(await firmRow(user, /^الملف:/, 'الملفات', /^الفريق/)).toBeInTheDocument();
   });
 });

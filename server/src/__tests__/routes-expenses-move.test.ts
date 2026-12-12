@@ -174,13 +174,13 @@ describe('POST /v1/expenses/{id}/move (MUT-589)', () => {
     }
   });
 
-  it('maps the category by name, clears the client, unlinks VAT on a non-firm target, and answers the changes it applied', async () => {
+  it('maps the category by name, clears the client, unlinks VAT on a personal target, and answers the changes it applied', async () => {
     const s = await setup();
-    const hobby = await category(s.h, s.a, 'Hobby');
-    await category(s.h, s.o, 'Other');
-    const customer = await read(await s.h.app.request('/v1/customers', json({ name: 'Nour Legal' }, { ...s.as(), ...idem() })));
-    const e = await expense(s, s.a, { categoryId: hobby.id, customerId: customer.id, vatTreatment: 'STANDARD_RATED', vatRateBasisPoints: 1700, netMinor: 10_000n, vatMinor: 1_700n, allocationNumber: '123456789' });
-    const res = await move(s, s.a, e.id, s.o, e.version);
+    const hobby = await category(s.h, s.o, 'Hobby');
+    await category(s.h, s.a, 'Other');
+    const customer = await read(await s.h.app.request('/v1/customers', json({ name: 'Nour Legal' }, { ...s.as(s.o), ...idem() })));
+    const e = await expense(s, s.o, { categoryId: hobby.id, customerId: customer.id, vatTreatment: 'STANDARD_RATED', vatRateBasisPoints: 1700, netMinor: 10_000n, vatMinor: 1_700n, allocationNumber: '123456789' });
+    const res = await move(s, s.o, e.id, s.a, e.version);
     expect(res.status).toBe(200);
     const body = await read(res);
     expect(body.changes).toEqual([
@@ -189,14 +189,13 @@ describe('POST /v1/expenses/{id}/move (MUT-589)', () => {
       { field: 'vat', from: '17.00', to: null },
       { field: 'allocationNumber', from: '123456789', to: null },
     ]);
-    const moved = (await s.h.store.expenses.getById(s.o, e.id))!;
+    const moved = (await s.h.store.expenses.getById(s.a, e.id))!;
     expect(moved).toMatchObject({ customerId: null, projectId: null, vatTreatment: null, netMinor: null, vatMinor: null, allocationNumber: null, amountMinor: 11_700n });
-    expect((await s.h.store.expenseCategories.getById(s.o, moved.categoryId!))!.name).toBe('Other');
+    expect((await s.h.store.expenseCategories.getById(s.a, moved.categoryId!))!.name).toBe('Other');
   });
 
-  it('keeps VAT when the target is a firm', async () => {
+  it('keeps VAT when the target is a Business profile, team or not (MUT-960)', async () => {
     const s = await setup();
-    await s.h.store.organizations.setFirm(s.o, { enabled: true, ownerUserIds: [s.userId] }, NOW, { actorId: null, requestId: null });
     const e = await expense(s, s.a, { vatTreatment: 'STANDARD_RATED', vatRateBasisPoints: 1700, netMinor: 10_000n, vatMinor: 1_700n });
     const body = await read(await move(s, s.a, e.id, s.o, e.version));
     expect(body.changes).toEqual([]);

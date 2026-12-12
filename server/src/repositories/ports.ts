@@ -1,3 +1,5 @@
+import type { RankRow } from '../vendors/ranking.js';
+import type { OfficeEntryRepository } from '../office-writes/entries.js';
 import type { SupportRepository } from '../support/records.js';
 import type { BooksCheckWindow } from '../books-check/window.js';
 import type { TaxIdentityRepository } from '../tax-identity/records.js';
@@ -72,12 +74,6 @@ export interface Organization {
   profileType: ProfileType | null;
   /** MUT-182: If-Match for PATCH /v1/profiles/{id}. */
   version: number;
-  /** MUT-300: firm features are on from this instant; null = off. Never set on the built-in personal profile. */
-  firmEnabledAt: Date | null;
-  /** MUT-300: an owner's pending request for firm features; cleared when an operator enables or declines it. */
-  firmRequestedAt: Date | null;
-  /** MUT-300: set exactly when firmRequestedAt is. */
-  firmRequestedByUserId: string | null;
   /** MUT-594 (ADR-254 D2): members come from Malafat's sync since this instant; null = managed in MTB3A. */
   memberSyncAt: Date | null;
   /**
@@ -107,6 +103,16 @@ export interface Organization {
    * BUSINESS profile (CHECK). Optional: absent reads null (the memory store writes it only once answered).
    */
   customersPayByTransfer?: boolean | null;
+  /**
+   * MUT-959 (ADR-512): the profile owner holds the `team_access` feature. Not a column: read where the team gate is asked
+   * (`withOwnerTeamAccess`) and carried on the record for the request. Absent reads false (firm.ts `teamFeaturesOn`).
+   */
+  ownerTeamAccess?: boolean;
+  /**
+   * MUT-1547 (ADR-512): when this Business profile became an accountant's office; null = not an office. Optional: absent
+   * reads null (the memory store writes it only for an office; a local snapshot never carries it).
+   */
+  accountantOfficeAt?: Date | null;
   createdAt: Date;
 }
 
@@ -160,6 +166,8 @@ export interface IntegrationRecord {
   /** MUT-593 (ADR-254 D10): the operator's per-firm switch for delegated access; null = off. */
   delegationEnabledAt: Date | null;
   delegationEnabledBy: string | null;
+  /** MUT-726 (ADR-513 d5): the Malafat origins a Tax Authority connect started from Malafat may return to; set by the operator. */
+  returnHosts: string[];
 }
 
 export interface ConnectIntegrationInput {
@@ -295,29 +303,24 @@ export interface FirmAudit {
   requestId: string | null;
 }
 
-export type RequestFirmResult =
-  /** `created: false` when a request was already pending: it comes back unchanged, with no new audit row. */
-  | { kind: 'requested'; organization: Organization; created: boolean }
-  | { kind: 'already_firm' }
-  | { kind: 'not_found' };
+/**
+ * MUT-960: the admin team switch (scripts and QA seeds; ADR-512 retired the firm flag). Enable names the owners of an
+ * operator firm; on an owned profile they're ignored and its owner is the OWNER (eng review D4).
+ */
+export type SetTeamInput = { enabled: true; ownerUserIds: string[] } | { enabled: false };
 
-/** Enable names the owners of an operator firm; on an owned profile they're ignored and its owner is the OWNER (eng review D4). */
-export type SetFirmInput = { enabled: true; ownerUserIds: string[] } | { enabled: false };
-
-export type SetFirmResult =
+export type SetTeamResult =
   /** `changed: false` when the organization was already in the asked state: nothing written, no audit row. */
   | { kind: 'updated'; organization: Organization; changed: boolean }
   | { kind: 'not_found' }
-  /** The built-in personal profile never gets firm features (CHECK organizations_firm_not_personal_check). */
+  /** The built-in personal profile never takes a team. */
   | { kind: 'personal_profile' }
-  /** An owned profile typed PERSONAL: firm features are for Business profiles. */
+  /** An owned profile typed PERSONAL: teams are for Business profiles. */
   | { kind: 'not_business' }
   /** An operator firm with no owner named. */
   | { kind: 'owners_required' }
   /** Named owners who aren't members of the organization. */
   | { kind: 'not_a_member'; userIds: string[] };
-
-export type DeclineFirmRequestResult = { kind: 'declined'; organization: Organization } | { kind: 'not_found' };
 
 export type UpdateOwnedOrganizationResult =
   | { kind: 'updated'; record: Organization; typeChange: ProfileTypeChange | null }
@@ -332,6 +335,8 @@ export type UpdateOwnedOrganizationResult =
 export interface OrganizationRepository {
   create(input: CreateOrganizationInput): Promise<Organization>;
   getById(id: string): Promise<Organization | null>;
+  /** MUT-861: many organizations in one read (a job's batch); ids that match nothing are absent. */
+  getByIds(ids: readonly string[]): Promise<Organization[]>;
   getBySlug(slug: string): Promise<Organization | null>;
   /** Every organization, oldest first (M5 reconcile script). */
   list(): Promise<Organization[]>;
@@ -373,27 +378,13 @@ export interface OrganizationRepository {
   /** What a type change would do right now (the preview). */
   typeChangeImpact(id: string): Promise<ProfileTypeChange>;
   /**
-   * MUT-300: records an owner's request for firm features, under the
-   * organization's row lock, audited `firm.requested` in the same
-   * transaction. Idempotent: a pending request comes back unchanged with no
-   * new audit row. Doesn't bump `version` (eng review O3): it isn't a field
-   * edit, so the owner's open edit form keeps its If-Match. Ownership and
-   * profile kind are the route's checks.
+   * MUT-960 (admin, scripts and QA seeds): turns a profile's team on or off, under the row lock, audited `firm.enabled` /
+   * `firm.disabled` in the same transaction. On an owned Business profile the owner's `team_access` is granted or
+   * revoked (unchanged when it already is); enabling rewrites every member's role: the owner and its co-owners
+   * (MUT-373), or the named owners of an operator firm, OWNER; everyone else BOOKKEEPER. An operator firm always has
+   * its team (firm.ts `teamFeaturesOn`), so disabling one changes nothing.
    */
-  requestFirm(id: string, userId: string, at: Date, audit: FirmAudit): Promise<RequestFirmResult>;
-  /**
-   * MUT-300 (operator): turns firm features on in place or off, under the
-   * row lock, audited `firm.enabled` / `firm.disabled` in the same
-   * transaction. Enabling clears a pending request and rewrites every
-   * member's role: the owner of an owned profile and its co-owners (MUT-373),
-   * or the named owners of an operator firm, OWNER; everyone else BOOKKEEPER. Disabling leaves roles as
-   * they are (inert). One version bump per change.
-   */
-  setFirm(id: string, input: SetFirmInput, at: Date, audit: FirmAudit): Promise<SetFirmResult>;
-  /** MUT-300 (operator, eng review D6): clears a pending request, audited `firm.request_declined`; not_found when nothing is pending. */
-  declineFirmRequest(id: string, at: Date, audit: FirmAudit): Promise<DeclineFirmRequestResult>;
-  /** MUT-300 (operator): pending requests (firm features still off), oldest request first; the cursor's createdAt is `firmRequestedAt`. */
-  listFirmRequests(page: PageRequest): Promise<Page<Organization>>;
+  setTeam(id: string, input: SetTeamInput, at: Date, audit: FirmAudit): Promise<SetTeamResult>;
   /**
    * MUT-307 (firm-books §5.1, §5.3): an owner turns approval on or off, under the row lock, audited
    * `firm.approval_changed` in the same transaction. Unchanged = no write and no audit row. Never touches an expense:
@@ -436,6 +427,8 @@ export interface ApiKeyRepository {
 
 export interface IntegrationRepository {
   findByOrganizationAndProvider(organizationId: string, provider: IntegrationProvider): Promise<IntegrationRecord | null>;
+  /** MUT-861: the provider's integrations of many organizations in one read (a job's batch). */
+  listByOrganizationsAndProvider(organizationIds: readonly string[], provider: IntegrationProvider): Promise<IntegrationRecord[]>;
   findByProviderAndTenant(provider: IntegrationProvider, externalTenantId: string): Promise<IntegrationRecord | null>;
   listByOrganization(organizationId: string): Promise<IntegrationRecord[]>;
   /** Creates, or re-connects a DISCONNECTED row for the same (organization, provider) keeping its id. */
@@ -447,6 +440,33 @@ export interface IntegrationRepository {
    * ends every live delegated grant for the tenant (reason `delegation_disabled`), so turning it on again revives none.
    */
   setDelegation(input: { id: string; enabled: boolean; by: string | null; at: Date; audit: AuditEventInput[] }): Promise<{ integration: IntegrationRecord; grantsRevoked: number } | null>;
+  /** MUT-726: the operator sets the origins a Tax Authority connect from Malafat may return to, with `audit`. */
+  setReturnHosts(input: { id: string; hosts: string[]; at: Date; audit: AuditEventInput[] }): Promise<IntegrationRecord | null>;
+}
+
+// ---- MUT-1738 (ADR-513 d3): Malafat's step-up keys and spent assertion ids ------------------------------------
+
+/** A public EC P-256 key Malafat signs its step-up assertions with. Public only: never a `d`. */
+export interface StepUpKeyRecord {
+  id: string;
+  integrationId: string;
+  kid: string;
+  jwk: JsonObject;
+  createdAt: Date;
+  /** Null = the active key; else it verifies until then (24 h after the next key was registered). */
+  retiredAt: Date | null;
+}
+
+export interface StepUpRepository {
+  /**
+   * Registers `kid` for the integration, retiring every other active key at `retiresAt`, with `audit` in the same
+   * transaction. The same kid with the same key again is `unchanged`; the same kid with another key is `kid_taken`.
+   */
+  putKey(input: { integrationId: string; kid: string; jwk: JsonObject; at: Date; retiresAt: Date; audit: AuditEventInput[] }): Promise<{ kind: 'created' | 'unchanged'; key: StepUpKeyRecord } | { kind: 'kid_taken' }>;
+  /** The keys that still verify at `now`: the active one and those retired after `now`. */
+  usableKeys(integrationId: string, now: Date): Promise<StepUpKeyRecord[]>;
+  /** Spends an assertion id once; false when it was spent before (a replay). Drops the integration's expired ids. */
+  claimJti(input: { integrationId: string; jti: string; expiresAt: Date; now: Date }): Promise<boolean>;
 }
 
 // ---- MUT-594/595: Malafat seats (ADR-254 D2, D3, D4, D7) ------------------------------------------------------
@@ -480,6 +500,8 @@ export interface MemberSyncInput {
   at: Date;
   /** One summary row, written with the sync. */
   audit: AuditEventInput[];
+  /** Who a re-role is attributed to; each linked person whose membership role changes gets one `membership.role_changed` row (MUT-724). */
+  roleAudit?: Pick<AuditEventInput, 'actorType' | 'actorId' | 'requestId'>;
 }
 
 export interface MemberSyncResult {
@@ -1201,6 +1223,8 @@ export interface CustomerRepository {
    * normalizes too: `pack.taxId.normalize`); null when none. An archived customer is never returned.
    */
   findByTaxId(organizationId: string, taxId: string): Promise<CustomerRecord | null>;
+  /** MUT-1726: the profile's oldest ACTIVE customer with exactly this name (the office links a client book by its legal name). */
+  findByName(organizationId: string, name: string): Promise<CustomerRecord | null>;
 }
 
 export interface ProjectRepository {
@@ -1303,6 +1327,10 @@ export interface AgreementRecord {
   outcomeNote: string | null;
   /** When the latest outcome (or correction) was written. */
   outcomeRecordedAt: Date | null;
+  /** MUT-1727: RECURRING only; months between charges (1, 2 or 12). */
+  intervalMonths: number;
+  /** MUT-1727: an accountant office's fee for this client book (its profile id); null otherwise. */
+  officeClientId: string | null;
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -1347,6 +1375,10 @@ export interface CreateAgreementInput {
   /** CONTINGENCY only (MUT-100): both set on a contingency agreement, absent on every other type. */
   commissionRateBasisPoints?: number;
   upfrontTreatment?: UpfrontTreatment;
+  /** MUT-1727: RECURRING only; absent = 1. */
+  intervalMonths?: number;
+  /** MUT-1727: the client book an office fee bills; absent = null. */
+  officeClientId?: string | null;
   installments: CreateInstallmentInput[];
   /** M8: the PROPOSED proposal this agreement approves; moved to APPROVED with these figures in the same transaction, or the whole create is refused (StateConflict). */
   approveProposal?: ApproveProposalInput | null;
@@ -1610,6 +1642,8 @@ export type CorrectOutcomeResult = UpdateResult<{ agreement: AgreementRecord; in
 export interface AgreementFilter {
   projectId?: string;
   customerId?: string;
+  /** MUT-1727: an office's fee agreements for this client book. */
+  officeClientId?: string;
   status?: AgreementStatus;
   type?: AgreementType;
 }
@@ -2680,6 +2714,8 @@ export interface MembershipRepository {
   find(userId: string, organizationId: string): Promise<MembershipRecord | null>;
   /** Oldest first. */
   listByUser(userId: string): Promise<MembershipRecord[]>;
+  /** MUT-861: the memberships of many people in one read (a job's batch), oldest first. */
+  listByUsers(userIds: readonly string[]): Promise<MembershipRecord[]>;
   /** Oldest first. */
   listByOrganization(organizationId: string): Promise<MembershipRecord[]>;
 }
@@ -3711,11 +3747,21 @@ export interface EmailRepository {
   /** Keeps the first row for an address (a redelivered or later event changes nothing). */
   suppress(input: EmailSuppressionInput): Promise<{ created: boolean }>;
   /**
-   * Claims a send. A SENT key, or a PENDING one newer than `staleBefore`, is a duplicate; a FAILED, UNCERTAIN or
-   * stale PENDING one is claimed again with `createdAt = at`. Then the window's rows other than FAILED are counted,
+   * Claims a send. A SENT key, a FAILED one marked final (error starts `rejected:`, MUT-865), or a PENDING one newer than
+   * `staleBefore`, is a duplicate; any other FAILED, UNCERTAIN or stale PENDING one is claimed again with `createdAt = at`. Then the window's rows other than FAILED are counted,
    * globally and for the recipient. Not atomic on its own: the mailer serializes its claims (one instance, TD-017).
    */
   claimDelivery(input: ClaimDeliveryInput): Promise<ClaimDeliveryResult>;
+  /**
+   * MUT-866: which of these idempotency keys already have a SENT or UNCERTAIN row (an UNCERTAIN send may have been
+   * accepted, so a job counts it as sent) or a final rejection (MUT-865), in one read. Returns the keys, not their digests.
+   */
+  sentKeys(keys: readonly string[]): Promise<Set<string>>;
+  /**
+   * MUT-889: the newest send-log rows created at or after `since`, newest first, at most `limit`: their status and
+   * error. Mail health reads these; no address or key leaves the log.
+   */
+  recentOutcomes(since: Date, limit: number): Promise<Array<{ status: 'PENDING' | 'SENT' | 'FAILED' | 'UNCERTAIN'; error: string | null; createdAt: Date }>>;
   /** `uncertain`: a timeout or dropped connection, which the provider may still have accepted; it keeps counting. */
   finishDelivery(id: string, outcome: { providerId: string; at: Date } | { error: string; uncertain: boolean; at: Date }): Promise<void>;
   /** Deletes send-log rows created before `before`; returns how many. */
@@ -3855,6 +3901,8 @@ export interface LedgerStore {
   /** MUT-235: one-time setup links. Operator-only below the routes; the two public setup routes run unguarded, like sign-in. */
   accountSetup: AccountSetupRepository;
   integrations: IntegrationRepository;
+  /** MUT-1738 (ADR-513 d3): Malafat's step-up keys and spent assertion ids. */
+  stepUp: StepUpRepository;
   /** MUT-594/595: Malafat seats. */
   externalIdentities: ExternalIdentityRepository;
   /** MUT-595: Sign in with Malafat round trips. */
@@ -3941,6 +3989,8 @@ export interface LedgerStore {
   taxIdentities: TaxIdentityRepository;
   /** MUT-1407 (ADR-474): an accountant's client numbers, private notes and numbering ranges (session only; the routes check the grant first). */
   clientRecords: ClientRecordRepository;
+  /** MUT-1725 (ADR-512 d5): the writer of record for what an office wrote in a client's books. */
+  officeEntries: OfficeEntryRepository;
   /** MUT-1112 (ADR-386): each person's latest answer to a person-scope consent, and the anonymous answer counts. */
   consents: ConsentRepository;
   /** MUT-1224 (ADR-441): the moments ledger (person-scoped) and the operator's per-moment switches. */
@@ -3983,6 +4033,8 @@ export interface LedgerStore {
   periodPack: PeriodPackRepository;
   /** MUT-568 (ADR-260): issued documents, INSERT-only legal records, and the details printed on them. Session only. */
   issuing: IssuingRepository;
+  /** MUT-1740 (ADR-513 d5): Malafat's brand pack for a firm it syncs. */
+  brandPacks: BrandPackRepository;
   /** MUT-644 (ADR-277): closed profiles' issued documents: the retention sweep and the operator's archive. Operator only. */
   issuingRetention: IssuingRetentionRepository;
   /** MUT-643: refunds written by credit notes. */
@@ -4235,8 +4287,10 @@ export interface AccountantGrantRecord {
   locale: UserLocale;
   /** The owner who invited; null once their account is deleted. */
   invitedByUserId: string | null;
-  /** Set on accept. */
+  /** Set on accept: who accepted (MUT-1547: the audit, and the office-of-one fallback). */
   accountantUserId: string | null;
+  /** MUT-1547 (ADR-512): the office that holds this access; null until the accountant has one. */
+  officeOrganizationId: string | null;
   status: AccountantGrantStatus;
   /** HMAC of the invite token; null once accepted or ended. */
   tokenDigest: string | null;
@@ -4249,6 +4303,8 @@ export interface AccountantGrantRecord {
   lastViewedAt: Date | null;
   /** MUT-762: the accountant's own phone note for this client; the owner never sees it. */
   contactPhone: string | null;
+  /** MUT-1725 (ADR-512 d5): the office records and amends in the client's books (with ACCOUNTANT_WRITE on). */
+  canWrite: boolean;
   createdAt: Date;
 }
 
@@ -4262,6 +4318,8 @@ export interface InviteAccountantInput {
   expiresAt: Date;
   /** The most live grants (ACTIVE, or PENDING and unexpired) one profile may hold. */
   max: number;
+  /** MUT-1725: the owner's write switch on the invite; absent = on. */
+  canWrite?: boolean;
   /** Written in the invite's transaction. */
   auditFor(grant: AccountantGrantRecord): AuditEventInput[];
 }
@@ -4641,6 +4699,11 @@ export interface AccountantGrantRepository {
   /** MUT-762: sets (or clears) the accountant's phone note on their ACTIVE grant on the profile; false when they hold none. */
   setContactPhone(accountantUserId: string, organizationId: string, phone: string | null): Promise<boolean>;
   /**
+   * MUT-1725 (ADR-512 d5): the owner's write switch on a PENDING or ACTIVE grant on their profile, with `auditFor(grant)`
+   * when it changed. Null when there is no such grant.
+   */
+  setCanWrite(input: { organizationId: string; grantId: string; canWrite: boolean; at: Date; auditFor(grant: AccountantGrantRecord): AuditEventInput[] }): Promise<AccountantGrantRecord | null>;
+  /**
    * Conditional: only a PENDING grant with this digest, unexpired at `at`, becomes ACTIVE for `accountantUserId`
    * (token nulled), with `auditFor(grant)`. Null when it lost: unknown, used, ended, expired, a concurrent accept, or
    * the person already holds an ACTIVE grant on that profile. Of two concurrent accepts, exactly one wins.
@@ -4671,6 +4734,27 @@ export interface AccountantGrantRepository {
   dismiss(input: { organizationId: string; accountantUserId: string; at: Date }): Promise<number>;
   /** Stamps lastViewedAt and appends `audit` (the caller throttles); only on an ACTIVE grant, else nothing is written. */
   touchViewed(input: { grantId: string; at: Date; audit: AuditEventInput[] }): Promise<void>;
+  /**
+   * MUT-1547 (ADR-512): the accountant's office: the Business profile they created that is marked an office (the oldest,
+   * should there be more). Null when they have none. A grant that becomes ACTIVE (accept, provision) names it.
+   */
+  officeOf(accountantUserId: string): Promise<string | null>;
+  /**
+   * MUT-1547: makes the accountant's own Business profile their office (stamps `accountantOfficeAt` unless set) and gives
+   * the office key to their grants, client records and ranges that have none: the migration's backfill for one person,
+   * in one transaction. False (nothing written) when the profile is not a Business profile they created, or they already
+   * have another office.
+   */
+  adoptOffice(input: { accountantUserId: string; organizationId: string; at: Date }): Promise<boolean>;
+  /**
+   * MUT-1548 (ADR-512 d4): an ACTIVE grant on the profile held by an office the person is a member of, and their role
+   * in that office. The oldest grant when two offices hold one. Null when none.
+   */
+  findActiveViaOffice(userId: string, organizationId: string): Promise<{ grant: AccountantGrantRecord; role: MembershipRole } | null>;
+  /** MUT-1548: the office's client books, ACTIVE and undismissed REVOKED, oldest accepted first (as listForAccountant). */
+  listForOffice(officeOrganizationId: string): Promise<AccountantGrantRecord[]>;
+  /** MUT-1548: the office the person works in (a profile marked `accountantOfficeAt` they are a member of): OWNER before staff, then the oldest office. */
+  officeMembershipOf(userId: string): Promise<{ officeId: string; role: MembershipRole } | null>;
 }
 
 // ---- MUT-1098 (ADR-387): owner invites (co-owners; HANDOVER reserved for MUT-834) ------------------------------------
@@ -5806,11 +5890,20 @@ export interface VendorRepository {
   touch(organizationId: string, vendorId: string, change: { categoryId: string | null } & VendorLearning, at: Date): Promise<void>;
   getById(organizationId: string, id: string): Promise<VendorRecord | null>;
   /**
-   * The typeahead: names whose key starts with or contains the query's key (SQL prefilter), plus the profile's most
-   * recently used vendors, scored in JS (vendors/keys.ts scoreVendorName); best name per vendor, highest first.
-   * An empty query is the most recently used. Never another profile's vendors.
+   * The typeahead: names whose key starts with or contains the query's key (SQL prefilter), plus every name of the
+   * profile (up to `nameScanCap`, default VENDOR_NAME_SCAN_CAP, most recently used vendors first), scored in JS
+   * (vendors/keys.ts scoreVendorName); best name per vendor, highest first. MUT-869: a near-miss of any vendor counts,
+   * not only the recent 50. An empty query is the most recently used. Never another profile's vendors.
    */
-  search(organizationId: string, query: string, limit: number): Promise<VendorSuggestion[]>;
+  search(organizationId: string, query: string, limit: number, options?: { nameScanCap?: number }): Promise<VendorSuggestion[]>;
+  /**
+   * MUT-1029 (ADR-525 §2): the profile's live (not deleted) vendor-linked expenses dated on or after `since`, newest
+   * created first, at most `cap` rows: what the vendor ranking reads. `vendorIds` narrows it to those vendors (the
+   * suggested category and usual amount of a plain list). Narrow rows, never a vendor name.
+   */
+  history(organizationId: string, query: { since: IsoDate; cap: number; vendorIds?: readonly string[] }): Promise<RankRow[]>;
+  /** MUT-1029: the profile's vendors with these ids; ids of another profile or unknown are skipped. Order not defined. */
+  listByIds(organizationId: string, ids: readonly string[]): Promise<VendorRecord[]>;
   /** MUT-441: the profile's vendor with this registration number (compared by `registrationKey`), or null. One indexed lookup. */
   findByRegistration(organizationId: string, registrationNo: string): Promise<VendorRecord | null>;
   /** MUT-303 (review): the profile's vendor one of whose names is exactly this name (by `nameKey`), or null. One indexed lookup. */
@@ -6289,6 +6382,21 @@ export interface ChequeFilter {
   customerId?: string;
   /** The cheques handed over together (POST /v1/cheque-bundles). */
   bundleId?: string;
+  /**
+   * MUT-1623 G7: the same cheque recorded before (the duplicate warning): bank, branch and number, digits as stored.
+   * Never the account: it would sit in a URL, and URLs reach the platform's request logs (AC 9).
+   */
+  same?: { bankCode: string; branch: string; number: string };
+}
+
+/**
+ * MUT-1623 G3: a list row: the cheque, who is on the other side (the bill payment's or expense's vendor, the income
+ * payment's client) and what it opens, read with the cheque in one query (no read per row).
+ */
+export interface ChequeRow extends ChequeRecord {
+  counterparty: { kind: 'VENDOR' | 'CUSTOMER'; id: string | null; name: string } | null;
+  /** BILL: the first bill a bill payment paid (its oldest allocation); EXPENSE: the expense; PAYMENT: the income payment. */
+  opens: { kind: 'BILL' | 'EXPENSE' | 'PAYMENT'; id: string } | null;
 }
 
 /** Keyset order of the list: maturity first, then id. */
@@ -6306,7 +6414,9 @@ export type AttachChequeResult =
   | { kind: 'exists'; record: ChequeRecord }
   /** No such payment in this profile, a reversed or deleted one, or one whose method isn't CHEQUE. */
   | { kind: 'not_found' }
-  | { kind: 'not_cheque' };
+  | { kind: 'not_cheque' }
+  /** MUT-1623 G6: the money moved since the version the client read (If-Match on the payment). */
+  | { kind: 'stale'; currentVersion: number };
 
 export type ChequePatch = Partial<ChequeDetails>;
 
@@ -6343,10 +6453,10 @@ export interface ChequeRepository {
    * Records the cheque of money already written (a CHEQUE payment saved with no details: "Add cheque details"). Its
    * amount, currency and direction come from that money, in one write; a second cheque on the same money is `exists`.
    */
-  attach(organizationId: string, owner: ChequeOwner, cheque: NewCheque, createdByUserId: string | null, at: Date): Promise<AttachChequeResult>;
+  attach(organizationId: string, owner: ChequeOwner, cheque: NewCheque, createdByUserId: string | null, at: Date, expectedOwnerVersion?: number): Promise<AttachChequeResult>;
   getById(organizationId: string, id: string): Promise<ChequeRecord | null>;
-  /** Maturity first, then id; `limit` + 1 read to know whether there is more. */
-  list(organizationId: string, filter: ChequeFilter, page: { limit: number; cursor: ChequeCursor | null }): Promise<{ items: ChequeRecord[]; nextCursor: ChequeCursor | null }>;
+  /** Maturity first, then id; `limit` + 1 read to know whether there is more. MUT-1623 G3: rows carry their other side. */
+  list(organizationId: string, filter: ChequeFilter, page: { limit: number; cursor: ChequeCursor | null }): Promise<{ items: ChequeRow[]; nextCursor: ChequeCursor | null }>;
   /** The cheques on these payments (income), bill payments or expenses, by their owner's id. */
   forPayments(organizationId: string, paymentIds: readonly string[]): Promise<Map<string, ChequeRecord>>;
   forBillPayments(organizationId: string, billPaymentIds: readonly string[]): Promise<Map<string, ChequeRecord>>;
@@ -6554,6 +6664,8 @@ export interface ReceiptSuggestion {
   documentNumber?: SuggestedField<string> | undefined;
   /** MUT-1421: what kind of document it is (a `ReceiptDocumentKind`); only a confident reading is kept, never OTHER. */
   documentKind?: SuggestedField<Exclude<ReceiptDocumentKind, 'OTHER'>> | undefined;
+  /** MUT-1799: on a credit note, the number of the invoice it corrects as printed («בגין חשבונית מס' 12345»); used only to suggest a match. */
+  referencedNumber?: SuggestedField<string> | undefined;
 }
 
 /** MUT-255: what approval wrote into the expense, kept on the receipt for the edit-rate figure. Money as minor units in a decimal string. */
@@ -6713,15 +6825,16 @@ export interface ExpenseReceiptRecord extends ReceiptReadState, ScanState {
 /**
  * MUT-1421: the closed set of document kinds a receipt can be (a VARCHAR column, closed in code). BILL is a חשבון עסקה /
  * proforma: a request to pay, never proof of payment; RECEIPT, TAX_INVOICE_RECEIPT and CARD_SLIP are proof of payment;
- * a TAX_INVOICE is an expense, not proof of payment on its own.
+ * a TAX_INVOICE is an expense, not proof of payment on its own. MUT-1799: a CREDIT_NOTE is a supplier's credit (חשבונית זיכוי):
+ * never an expense, never proof, never a payment; its amount stays positive and the kind carries the sign.
  */
-export const RECEIPT_DOCUMENT_KINDS = ['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'OTHER'] as const;
+export const RECEIPT_DOCUMENT_KINDS = ['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'CREDIT_NOTE', 'OTHER'] as const;
 export type ReceiptDocumentKind = (typeof RECEIPT_DOCUMENT_KINDS)[number];
 
-/** MUT-1664: which receipt a list row shows: 0 proof of payment, 1 anything else, 2 a bill. */
+/** MUT-1664: which receipt a list row shows: 0 proof of payment, 1 anything else, 2 a bill or a credit note (MUT-1799). */
 export function receiptShownRank(kind: ReceiptDocumentKind | null | undefined): number {
   if (kind === 'RECEIPT' || kind === 'TAX_INVOICE_RECEIPT' || kind === 'CARD_SLIP') return 0;
-  return kind === 'BILL' ? 2 : 1;
+  return kind === 'BILL' || kind === 'CREDIT_NOTE' ? 2 : 1;
 }
 
 /** MUT-1664: the receipt a row shows, from READY receipts already ordered oldest first. */
@@ -7462,6 +7575,50 @@ export interface IssuingSetupRecord {
 
 export type IssuingSetupMark = 'numberingAnsweredAt' | 'introSeenAt' | 'defaultsSavedAt';
 
+// ---- MUT-1740 (ADR-513 d5): Malafat's brand pack, as MTB3A keeps it ---------------------------------------------
+
+export type BrandLocale = 'ar' | 'he' | 'en';
+
+/** The firm's branding as Malafat last pushed it; issued documents snapshot it (ADR-260). */
+export interface BrandPackRecord {
+  organizationId: string;
+  /** Malafat's `updatedAt` for the pack; an older push is ignored. */
+  version: Date;
+  firmName: string;
+  address: string | null;
+  phone: string | null;
+  email: string | null;
+  website: string | null;
+  /** The disclaimer, printed as the footer (at most 300 characters; a longer one is kept out, `footerTooLong`). */
+  footerNote: string | null;
+  footerTooLong: boolean;
+  /** MTB3A's style for Malafat's letterhead style; null = keep the profile's own. */
+  documentStyle: string | null;
+  signatoryName: string | null;
+  /** Malafat's link templates for "Fix in Malafat": `{tab}` and `{field}` are filled in. */
+  links: { brand: string; invoicing: string };
+  locales: Array<{ locale: BrandLocale; firmName: string | null; address: string | null }>;
+  updatedAt: Date;
+}
+
+/** An image in a push: the slot is set to it, or (null) cleared; the same sha256 as the slot's image changes nothing. */
+export type BrandPackImage = { contentType: 'image/png' | 'image/jpeg'; bytes: Uint8Array; sha256: string } | null;
+
+export interface BrandPackRepository {
+  get(organizationId: string): Promise<BrandPackRecord | null>;
+  /**
+   * One push, in one transaction: ignored (`applied: false`) when `version` is not newer than the kept one; else the
+   * pack and its locales are replaced, and the logo, signature and stamp slots follow `images`. `fields` names what
+   * changed (for the audit row, written with it).
+   */
+  apply(input: {
+    pack: Omit<BrandPackRecord, 'updatedAt'>;
+    images: { logo: BrandPackImage; signature: BrandPackImage; stamp: BrandPackImage };
+    at: Date;
+    audit: (fields: string[]) => AuditEventInput[];
+  }): Promise<{ applied: false } | { applied: true; fields: string[] }>;
+}
+
 export interface IssuerLogoRecord {
   id: string;
   organizationId: string;
@@ -7681,6 +7838,8 @@ export interface IssuedDocumentRecord {
   creditId: string | null;
   /** MUT-643: a credit note whose paid part went back to the client. */
   refundId: string | null;
+  /** MUT-725 (ADR-513 d4): the matter (project) the document is for; null when none, and before the column. */
+  projectId: string | null;
   coreVersion: string;
   /** MUT-742 (ADR-287): the country whose pack this was issued under, and that pack's version. Documents before it read IL and 1.0.0. */
   jurisdiction: string;
@@ -7741,6 +7900,8 @@ export interface IssueDocumentInput {
   /** Required for 305, 320 and 330 (the ledger row names a customer); a 400 may have none. */
   customerId: string | null;
   customer: JsonObject;
+  /** MUT-725 (ADR-513 d4): the matter the document is for (checked by the route); a free-standing document's new Owed and Received carry it too. */
+  projectId?: string | null;
   language: string;
   style: string;
   ink: string;
@@ -7857,6 +8018,8 @@ export type CancelPaymentRequestResult =
 export interface IssuedDocumentFilter {
   docType?: IssuedDocType;
   customerId?: string;
+  /** MUT-1739: the matter (project) the document is for. */
+  projectId?: string;
   /** MUT-664: the client page's Documents tab filters. */
   currency?: string;
   /** documentDate on or after. */
@@ -8679,6 +8842,12 @@ export interface RecordBillPaymentInput {
   paymentAccountId?: string | null;
   /** MUT-1443 (ADR-493): method CHEQUE only: the cheque it was paid with, written in the same transaction (direction ISSUED). */
   cheque?: NewCheque | null;
+  /**
+   * MUT-1623 G2: several cheques for these bills. The allocation is planned once for the whole `amountMinor`, then cut
+   * in the order sent into one BillPayment per part (its amount, its cheque), all in one transaction; `cheque` is then
+   * ignored. The parts add up to `amountMinor` (the route checks). `clientRequestKey` goes on the first payment.
+   */
+  parts?: ReadonlyArray<{ amountMinor: bigint; cheque: NewCheque }>;
 }
 
 export interface BillAllocationRefusal {
@@ -8688,7 +8857,8 @@ export interface BillAllocationRefusal {
   excessMinor?: bigint;
 }
 
-export type RecordBillPaymentResult = { kind: 'recorded'; view: BillPaymentView } | { kind: 'refused'; error: BillAllocationRefusal };
+/** `view` is the first payment; `views` every payment written (one, or one per part, in order). */
+export type RecordBillPaymentResult = { kind: 'recorded'; view: BillPaymentView; views: BillPaymentView[] } | { kind: 'refused'; error: BillAllocationRefusal };
 
 export type ReverseBillPaymentResult = { kind: 'reversed'; view: BillPaymentView } | { kind: 'already_reversed'; view: BillPaymentView } | { kind: 'not_found' };
 
@@ -8776,10 +8946,17 @@ export interface BankStatementReadRecord {
   /** The windows read so far; empty once the read ends. */
   windows: StatementWindowRecord[];
   result: StatementReading | null;
-  expiresAt: Date;
+  /** Null once CONFIRMED (ADR-510: kept until the person deletes it); Undo sets it again. */
+  expiresAt: Date | null;
   version: number;
   createdAt: Date;
   updatedAt: Date;
+  /** MUT-1495: first and last transaction date (YYYY-MM-DD), once DONE. Optional: absent reads null. */
+  periodFrom?: string | null;
+  periodTo?: string | null;
+  /** MUT-1495: the signed sum, in minor units, of the rows in `summaryCurrency` (negative: net money out). */
+  totalMinor?: string | null;
+  summaryCurrency?: string | null;
   /** MUT-1135: the Confirm that wrote it to the books, while CONFIRMED. Optional: absent reads null. */
   confirmId?: string | null;
   confirmedAt?: Date | null;
@@ -8817,7 +8994,8 @@ export type StatementChoice = 'EXPENSE' | 'INCOME' | 'LINK' | 'SKIP';
 
 export interface StatementChoiceRecord {
   rowKey: string;
-  choice: StatementChoice;
+  /** Null: only the row's profile was chosen (MUT-1358); what to do with the row is still the suggestion for that profile. */
+  choice: StatementChoice | null;
   categoryId: string | null;
   customerId: string | null;
   /** The entry a LINK points to. */
@@ -8826,6 +9004,8 @@ export interface StatementChoiceRecord {
   occurredOn: IsoDate | null;
   /** Only for a row the reader could not sign: IN is money in, OUT money out. */
   sign: 'IN' | 'OUT' | null;
+  /** MUT-1358 (ADR-504): the profile the row goes to when it is not the upload's. Null: the upload's profile. */
+  targetProfileId?: string | null;
   updatedAt: Date;
 }
 
@@ -8859,7 +9039,18 @@ export interface StatementConfirmCounts {
   skipped: number;
   /** Rows skipped because an earlier statement already took them. */
   duplicates: number;
+  /** MUT-1358 (ADR-504): per profile, when any row went to a profile other than the upload's. Absent: all in the upload's. */
+  profiles?: StatementProfileCounts[];
 }
+
+/** MUT-1358: what one Confirm did in one profile, counted. */
+export type StatementProfileCounts = {
+  profileId: string;
+  addedExpense: number;
+  addedIncome: number;
+  linked: number;
+  skipped: number;
+};
 
 /** MUT-1135: one Confirm of a statement read; outlives the read. */
 export interface StatementConfirmRecord {
@@ -8879,11 +9070,12 @@ export interface StatementConfirmRecord {
 }
 
 /** MUT-1135: what Confirm writes for one row. The store adds the profile, the person, the capture source and the Confirm's id. */
-export type StatementConfirmEntry =
+export type StatementConfirmEntry = { targetProfileId?: string } & (
   | { kind: 'expense'; rowKeySha256: string; expense: Omit<CreateExpenseInput, 'organizationId' | 'createdByUserId' | 'captureSource' | 'statementConfirmId'> }
   | { kind: 'income'; rowKeySha256: string; income: Omit<CaptureReceivedInput, 'organizationId' | 'createdByUserId' | 'captureSource' | 'statementConfirmId' | 'clientRequestKey'> }
   | { kind: 'link'; rowKeySha256: string; expenseId: string }
-  | { kind: 'skip'; rowKeySha256: string };
+  | { kind: 'skip'; rowKeySha256: string }
+);
 
 /** What a Confirm made, for its audit rows. */
 export interface StatementConfirmMade {
@@ -8891,6 +9083,8 @@ export interface StatementConfirmMade {
   expenseIds: string[];
   paymentIds: string[];
   linkedExpenseIds: string[];
+  /** MUT-1358: the profile each entry above is in, by id. Absent: all in the upload's profile. */
+  profileOf?: Record<string, string>;
 }
 
 export interface ConfirmStatementInput {
@@ -9593,7 +9787,8 @@ export type AccountantMessageDeliveryReason =
   | 'PROVIDER_ERROR'
   | 'INTERRUPTED'
   | 'QUIET_HOURS_DEFERRED';
-export type AccountantMessageMuteSource = 'SETTINGS' | 'EMAIL';
+/** MUT-1711: BLOCK = the row exists only because the client blocked the accountant (the unblock removes it). */
+export type AccountantMessageMuteSource = 'SETTINGS' | 'EMAIL' | 'BLOCK';
 
 /** The Who choice, stored with the send as given. */
 export type AccountantMessageFilter =
@@ -9685,9 +9880,14 @@ export type MaterializeAccountantMessagesResult =
   /** The monthly cap would be passed: nothing written, the send is FAILED (CAPPED). */
   | { kind: 'capped'; used: number; cap: number };
 
-/** A PENDING delivery the dispatcher holds, with what it needs to send it. Never logged as a whole (the body). */
+/**
+ * A PENDING delivery the dispatcher holds, with what it needs to send it. Never logged as a whole (the body).
+ * MUT-1711: `messageId` + `recipientUserId` + `channel` is the row's key; `contentId` is the id the push and the mail name
+ * (the reader's own accountant_messages row while one exists, so they stay byte for byte as before; else the thread message).
+ */
 export interface ClaimedAccountantMessageDelivery {
   messageId: string;
+  contentId: string;
   channel: Exclude<AccountantMessageChannel, 'APP'>;
   attempts: number;
   leaseUntil: Date;
@@ -9698,6 +9898,10 @@ export interface ClaimedAccountantMessageDelivery {
   accountantName: string;
   locale: AccountantMessageLocale;
   body: string;
+  /** MUT-1732: a client's message in a conversation, to the accountant (`accountantUserId` is then the client who wrote it). */
+  fromClient: boolean;
+  /** MUT-1732: the conversation the message is in, once it is a thread message (null for a row not moved onto a thread). */
+  threadId: string | null;
 }
 
 export interface AccountantMessageDeliveryRecord {
@@ -9734,7 +9938,19 @@ export interface ReceivedAccountantMessage {
 export interface AccountantMessageMuteRecord {
   accountantUserId: string;
   source: AccountantMessageMuteSource;
+  /** MUT-1711: when the client blocked this accountant; null = muted only. */
+  blockedAt: Date | null;
   createdAt: Date;
+}
+
+/** MUT-1711: one delivery row of a message written in a thread (an APP row is SENT at once; PUSH and EMAIL may wait). */
+export interface NewThreadDelivery {
+  messageId: string;
+  recipientUserId: string;
+  channel: AccountantMessageChannel;
+  status: AccountantMessageDeliveryStatus;
+  reason: AccountantMessageDeliveryReason | null;
+  notBefore: Date | null;
 }
 
 /** MUT-1189: a test the accountant sends to themself: one message with no send behind it. */
@@ -9776,7 +9992,7 @@ export interface AccountantMessageRepository {
   /** PENDING deliveries due by `now` whose hold is free, held until `leaseUntil` (attempts + 1). Two dispatchers never hold the same one. */
   claimDeliveries(input: { now: Date; leaseUntil: Date; limit: number }): Promise<ClaimedAccountantMessageDelivery[]>;
   /** Ends a held delivery (only while this hold is still its own); then a send with nothing PENDING goes to SENT. */
-  finishDelivery(input: { messageId: string; channel: AccountantMessageChannel; leaseUntil: Date; status: 'SENT' | 'FAILED' | 'SKIPPED'; reason: AccountantMessageDeliveryReason | null; providerRef: string | null; at: Date }): Promise<boolean>;
+  finishDelivery(input: { messageId: string; recipientUserId: string; channel: AccountantMessageChannel; leaseUntil: Date; status: 'SENT' | 'FAILED' | 'SKIPPED'; reason: AccountantMessageDeliveryReason | null; providerRef: string | null; at: Date }): Promise<boolean>;
   /** FAILED (retryable) deliveries of one message of the accountant's send back to PENDING. */
   retry(input: { accountantUserId: string; sendId: string; messageId: string; notBefore: Date | null; at: Date }): Promise<'retried' | 'not_found' | 'nothing_to_retry'>;
   /** The reader's own messages, newest first, keyset by (createdAt, id). */
@@ -9796,6 +10012,33 @@ export interface AccountantMessageRepository {
   mutedAmong(accountantUserId: string, recipientUserIds: readonly string[]): Promise<Set<string>>;
   /** Sends created before `before`, and deliveries last changed before it (13 months, the daily usage prune). */
   prune(before: Date): Promise<{ sends: number; deliveries: number }>;
+
+  // ---- MUT-1711 (ADR-508): accountant threads ----
+
+  /**
+   * Moves the messages onto accountant threads (the backfill migration's function, mut1711_backfill_accountant_threads):
+   * one thread per (profile, accountant), one thread message per send and profile (the first owner's row keeps its id),
+   * each owner's read, and the deliveries repointed. `sendId` = only that send's rows (the dispatcher's write-through);
+   * null = everything not moved yet. Idempotent. Returns the thread messages written.
+   */
+  toThreads(input: { sendId: string | null }): Promise<number>;
+  /** The delivery rows of a message written in a thread. */
+  recordDeliveries(rows: readonly NewThreadDelivery[], at: Date): Promise<void>;
+  /**
+   * MUT-1732: the notice channels (PUSH, EMAIL) this person already has for this conversation's messages: one still waiting
+   * (PENDING), or one SENT at or after `since`. A client's next message within the window gets no row on those channels.
+   */
+  coveredNotices(input: { threadId: string; recipientUserId: string; since: Date }): Promise<Set<'PUSH' | 'EMAIL'>>;
+  /** Of these readers, the ones who blocked this accountant. */
+  blockedAmong(accountantUserId: string, recipientUserIds: readonly string[]): Promise<Set<string>>;
+  /** Blocks or unblocks one accountant for one client: a block on a muted row keeps the mute; an unblock removes a row the block made. */
+  setBlock(input: { recipientUserId: string; accountantUserId: string; blocked: boolean; at: Date }): Promise<void>;
+  /** Stamps `readAt` on the reader's rows from this accountant on this profile written up to `at` (the accountant's send view stays right). */
+  markReadUpTo(input: { recipientUserId: string; organizationId: string; accountantUserId: string | null; at: Date }): Promise<void>;
+  /** The accountant's own tests (no send, read by themself), newest first; keyset before (createdAt, id). */
+  listOwnTests(input: { accountantUserId: string; limit: number; before: { createdAt: Date; id: string } | null }): Promise<ReceivedAccountantMessage[]>;
+  /** The reader's own row with this id, mapped to the thread message it became (its send's first owner's row id); null when none. */
+  threadMessageIdOf(recipientUserId: string, legacyId: string): Promise<string | null>;
 }
 
 // ---- MUT-992 (epic MUT-989): payroll, employees and their documents ---------------------------------------------

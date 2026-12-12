@@ -1,7 +1,8 @@
 import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import { OFFICE_A } from '../../support/portal';
-import { BAKERY, ClientBooksApi, RANA, RENT, STUDIO, type StubClient, type StubInvoice } from '../../support/clientBooksApi';
+import { BAKERY, ClientBooksApi, OFFICE_PROFILE, RANA, RENT, STUDIO, type StubClient, type StubInvoice } from '../../support/clientBooksApi';
+import { OfficeWritesStub } from '../../support/officeWritesStub';
 
 /**
  * MUT-562 (layout C): the accountant's Client books desk on MUT-575's routes, over an in-memory API. The list, the
@@ -355,5 +356,351 @@ test('When the owner stops sharing while the gallery is open, the book says so',
     await page.getByRole('radio', { name: 'This year' }).click();
     await expect(page.getByRole('heading', { name: 'No longer shared' })).toBeVisible();
     expect(api.calls('POST', '/v1/receipts')).toHaveLength(0);
+  });
+});
+
+/**
+ * MUT-1552 (epic MUT-1368, ADR-512 d4, wireframe A): an office's desk names an account manager per client. A partner
+ * sees the Manager column, changes it from the client's drawer and moves a member's clients in one go; staff open on
+ * My clients and see only theirs. The server's rules are proven in server/src/__tests__/routes-accountant-office.test.ts.
+ */
+const OMAR = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const CAFE_BOOK = '99999999-0000-4000-8000-999999999990';
+const identityOf = (legalName: string) => ({ legalName, tradeName: null, businessType: 'COMPANY', companyNumber: '515234567', idLast4: null, withholdingFileNumber: null });
+const STUDIO_BOOK: StubClient = { ...RANA, clientNumber: 101, identity: identityOf('Rana Ltd') };
+const CAFE_CLIENT: StubClient = { ...RANA, profileId: CAFE_BOOK, name: 'Café Nour', ownerName: 'Samer Haddad', ownerEmail: 'samer@cafenour.ps', clientNumber: 102, identity: identityOf('Nour Ltd') };
+const TEAM = [
+  { userId: OMAR, name: 'Omar Staff', role: 'BOOKKEEPER' as const },
+  { userId: '99999999-9999-4999-8999-999999999999', name: 'Nour Haddad', role: 'OWNER' as const },
+];
+
+test('An office partner sees who manages each client, changes it from the drawer and moves a member’s clients', { tag: '@portal.client-books.office-desk-managers' }, async ({ page, step }) => {
+  const api = new ClientBooksApi({ clients: [STUDIO_BOOK, CAFE_CLIENT], features: ['client_identity'], office: { role: 'OWNER', members: TEAM, managers: { [STUDIO]: OMAR, [CAFE_BOOK]: null } } });
+  const table = page.getByRole('table', { name: 'Client books' });
+
+  await step('Open Client books as an office partner', async () => {
+    await api.open(page, '/client-books');
+    await expect(table.getByRole('columnheader', { name: 'Manager' })).toBeVisible();
+    await expect(page.locator(`[data-client-row="${STUDIO}"]`).getByTestId('desk-manager')).toHaveText('Omar Staff');
+    await expect(page.locator(`[data-client-row="${CAFE_BOOK}"]`).getByTestId('desk-manager')).toHaveText('Partners');
+    await expect(page.getByRole('button', { name: 'All clients' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  await step('Give Café Nour to Omar from the client drawer', async () => {
+    await page.locator(`[data-client-row="${CAFE_BOOK}"]`).getByTestId('client-open-drawer').click();
+    await page.getByTestId('client-manager').getByRole('combobox').selectOption({ label: 'Omar Staff' });
+    await expect.poll(() => api.calls('PUT', `/v1/clients/${CAFE_BOOK}/manager`)[0]?.body).toEqual({ managerUserId: OMAR });
+    await page.getByRole('button', { name: 'Close' }).click();
+    await expect(page.locator(`[data-client-row="${CAFE_BOOK}"]`).getByTestId('desk-manager')).toHaveText('Omar Staff');
+  });
+
+  await step('Move all of Omar’s clients back to the partners', async () => {
+    await page.getByTestId('manager-reassign-open').click();
+    await page.getByTestId('manager-reassign').getByRole('combobox', { name: 'From' }).selectOption({ label: 'Omar Staff' });
+    await page.getByTestId('manager-reassign').getByRole('button', { name: 'Move' }).click();
+    await expect(page.getByText('2 moved')).toBeVisible();
+    expect(api.calls('POST', '/v1/clients/manager-reassign')[0]?.body).toEqual({ fromUserId: OMAR, toUserId: null });
+    await expect(page.locator(`[data-client-row="${STUDIO}"]`).getByTestId('desk-manager')).toHaveText('Partners');
+  });
+});
+
+test('Office staff open on My clients and cannot reassign', { tag: '@portal.client-books.office-desk-staff' }, async ({ page, step }) => {
+  const api = new ClientBooksApi({ clients: [STUDIO_BOOK, CAFE_CLIENT], features: ['client_identity'], office: { role: 'BOOKKEEPER', members: TEAM, managers: { [STUDIO]: '99999999-9999-4999-8999-999999999999', [CAFE_BOOK]: OMAR } } });
+
+  await step('Open Client books as staff', async () => {
+    await api.open(page, '/client-books');
+    await expect(page.getByRole('button', { name: 'My clients' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator(`[data-client-row="${STUDIO}"]`)).toBeVisible();
+    await expect(page.locator(`[data-client-row="${CAFE_BOOK}"]`)).toHaveCount(0);
+  });
+
+  await step('Look for reassign and a manager picker', async () => {
+    await expect(page.getByTestId('manager-reassign-open')).toHaveCount(0);
+    await page.locator(`[data-client-row="${STUDIO}"]`).getByTestId('client-open-drawer').click();
+    await expect(page.getByTestId('client-manager').getByRole('combobox')).toHaveCount(0);
+    await expect(page.getByTestId('client-manager')).toContainText('Nour Haddad');
+  });
+});
+
+/**
+ * MUT-1730 (epic MUT-1368, wireframe A): Bill clients. The office's Fees tab, the fee drawer (link, fee, one-off) and
+ * "Client book ›" on the office customer. MUT-1726's link and MUT-1727's fee and charge routes are served by a small
+ * in-spec stub over the desk's; the server's rules are proven in server/src/__tests__/routes-client-fees.test.ts.
+ */
+const ZEITOUN = '77777777-0000-4000-8000-777777777770';
+const AMAL = '77777777-0000-4000-8000-777777777771';
+const CUST_ZEITOUN = 'c1111111-1111-4111-8111-111111111111';
+const CUST_AMAL = 'c2222222-2222-4222-8222-222222222222';
+const stubCustomer = (id: string, name: string) => ({ id, name, email: null, phone: null, notes: null, vatTreatment: 'STANDARD_RATED', taxId: null, address: null, documentsPreference: null, kind: 'BUSINESS', contactName: null, status: 'ACTIVE', archivedAt: null, externalReference: null, version: 1, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z' });
+const FEE = { agreementId: 'ag1', amount: '1500.00', currency: 'ILS', cadence: 'BIMONTHLY', startMonth: '2026-11', billingDay: 5, pricingBasis: 'VAT_EXCLUSIVE', nextBillingDate: '2027-01-05' };
+
+function feesApi(over: { vatRateMissing?: boolean } = {}) {
+  const links: Record<string, string | null> = { [ZEITOUN]: CUST_ZEITOUN, [AMAL]: null };
+  const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+  const refuse = (reason: string) => json({ error: { code: 'VALIDATION_FAILED', message: reason, details: { reason }, requestId: 'qa' } }, 422);
+  const clients: StubClient[] = [
+    { ...RANA, profileId: ZEITOUN, name: 'Zeitoun Restaurant', ownerName: 'Rami Zeitoun', ownerEmail: null, customerId: CUST_ZEITOUN, officeOwed: [{ currency: 'ILS', balance: '3000.00' }, { currency: 'USD', balance: '40.00' }] },
+    { ...RANA, profileId: AMAL, name: 'Amal Charity', ownerName: 'Amal Board', ownerEmail: null, customerId: null, officeOwed: null },
+  ];
+  const api = new ClientBooksApi({
+    clients,
+    office: { role: 'OWNER', members: TEAM, managers: {} },
+    extend: (method, path, _url, body) => {
+      const key = `${method} ${path}`;
+      if (key === 'GET /v1/clients/billing') {
+        return json({ clients: [
+          { profileId: ZEITOUN, name: 'Zeitoun Restaurant', customerId: links[ZEITOUN], fee: links[ZEITOUN] ? FEE : null, owed: [{ currency: 'ILS', balance: '3000.00' }, { currency: 'USD', balance: '40.00' }] },
+          { profileId: AMAL, name: 'Amal Charity', customerId: links[AMAL], fee: null, owed: links[AMAL] ? [] : null },
+        ] });
+      }
+      if (key === 'GET /v1/customers') return json({ items: [stubCustomer(CUST_ZEITOUN, 'Zeitoun Restaurant'), stubCustomer(CUST_AMAL, 'Amal')], nextCursor: null });
+      const id = /^\/v1\/clients\/([0-9a-f-]{36})\/(fee|charges|customer-link)$/.exec(path);
+      if (id && id[2] === 'customer-link' && method === 'PUT') {
+        links[id[1]!] = (body?.customerId as string | null) ?? null;
+        return json({ profileId: id[1], customerId: links[id[1]!] });
+      }
+      if (id && id[2] === 'fee' && method === 'PUT') return over.vatRateMissing ? refuse('VAT_RATE_MISSING') : json({ profileId: id[1], fee: FEE });
+      if (id && id[2] === 'charges' && method === 'POST') return json({ receivableId: 'r1', profileId: id[1], amount: body?.amount, currency: 'ILS', label: body?.label, date: '2026-12-12' }, 201);
+      const customerPage = new RegExp(`^/v1/customers/${CUST_ZEITOUN}$`).test(path);
+      if (customerPage && method === 'GET') return json({ ...stubCustomer(CUST_ZEITOUN, 'Zeitoun Restaurant'), clientBook: { profileId: ZEITOUN } });
+      return null;
+    },
+  });
+  return api;
+}
+
+test('The office links a client to a customer, unlinks it, and opens the client book from the customer', { tag: '@portal.client-books.customer-link' }, async ({ page, step }) => {
+  const api = feesApi();
+
+  await step('Open Client books and read the office’s owed amount on a linked client', async () => {
+    await api.open(page, '/client-books');
+    const row = page.locator(`[data-client-row="${ZEITOUN}"]`);
+    await expect(row.getByTestId('desk-office-owed')).toContainText('3,000.00');
+    await expect(row.getByTestId('desk-office-owed')).toContainText('40.00');
+  });
+
+  await step('Open Fees: only the unlinked client is marked', async () => {
+    await page.getByTestId('fees-tab-button').click();
+    const table = page.getByRole('table', { name: 'Fees' });
+    await expect(table.getByTestId('fee-unlinked')).toHaveCount(1);
+    await expect(table.getByRole('row').filter({ hasText: 'Amal Charity' }).getByTestId('fee-unlinked')).toHaveText('Not linked');
+  });
+
+  await step('Link Amal Charity to a customer of the office', async () => {
+    await page.locator(`[data-fee-row="${AMAL}"]`).getByRole('button', { name: 'Amal Charity' }).click();
+    const drawer = page.getByRole('dialog');
+    await drawer.getByTestId('fee-link-link').click();
+    await drawer.getByRole('button', { name: 'Amal', exact: true }).click();
+    await expect.poll(() => api.calls('PUT', `/v1/clients/${AMAL}/customer-link`)[0]?.body).toEqual({ customerId: CUST_AMAL });
+    await expect(drawer.getByTestId('fee-linked-name')).toHaveText('Amal');
+  });
+
+  await step('Unlink it again', async () => {
+    const drawer = page.getByRole('dialog');
+    await drawer.getByTestId('fee-link-unlink').click();
+    await expect.poll(() => api.calls('PUT', `/v1/clients/${AMAL}/customer-link`)[1]?.body).toEqual({ customerId: null });
+    await expect(drawer.getByTestId('fee-link-link')).toBeVisible();
+  });
+
+  await step('Open the office’s customer page and go to the client book', async () => {
+    await page.goto(`/p/${OFFICE_PROFILE}/clients/${CUST_ZEITOUN}`);
+    await page.getByTestId('client-book-link').click();
+    await expect(page).toHaveURL(new RegExp(`/client-books/${ZEITOUN}`));
+  });
+});
+
+test('The office sets a client’s fee, is told to set a VAT rate first, and adds a one-off charge', { tag: '@portal.client-books.client-fees' }, async ({ page, step }) => {
+  const api = feesApi({ vatRateMissing: true });
+
+  await step('Open Fees and read the fee, the next date and the owed amounts per currency', async () => {
+    await api.open(page, '/client-books?view=fees');
+    const row = page.locator(`[data-fee-row="${ZEITOUN}"]`);
+    await expect(row.getByTestId('fee-cell')).toContainText('1,500.00');
+    await expect(row.getByTestId('fee-cell')).toContainText('Every 2 months');
+    await expect(row).toContainText('Jan 5, 2027');
+    await expect(row.getByTestId('fee-owed')).toContainText('40.00');
+    await expect(page.getByRole('table', { name: 'Fees' })).not.toContainText(/total/i);
+  });
+
+  await step('Choose Every 2 months, type the amount and Save while the office has no VAT rate', async () => {
+    await page.locator(`[data-fee-row="${ZEITOUN}"]`).getByRole('button', { name: 'Zeitoun Restaurant' }).click();
+    const drawer = page.getByRole('dialog');
+    await drawer.getByRole('radio', { name: 'Every 2 months' }).click();
+    await drawer.getByTestId('fee-amount').fill('1,800.50');
+    await drawer.getByTestId('fee-save').click();
+    await expect.poll(() => api.calls('PUT', `/v1/clients/${ZEITOUN}/fee`)[0]?.body).toEqual({ fee: { amount: '1800.50', currency: 'ILS', cadence: 'BIMONTHLY', startMonth: '2026-11', billingDay: 5 } });
+    await expect(drawer.getByRole('alert')).toContainText('Set a VAT rate first');
+  });
+
+  await step('Add a one-off charge', async () => {
+    const drawer = page.getByRole('dialog');
+    await drawer.getByTestId('charge-label').fill('Annual report');
+    await drawer.getByTestId('charge-amount').fill('300');
+    await drawer.getByTestId('charge-add').click();
+    await expect.poll(() => api.calls('POST', `/v1/clients/${ZEITOUN}/charges`)[0]?.body).toEqual({ label: 'Annual report', amount: '300.00', currency: 'ILS' });
+    await expect(drawer.getByTestId('charge-label')).toHaveValue('');
+  });
+
+  await step('Open Fees in Arabic at 375 px', async () => {
+    await page.setViewportSize(PHONE);
+    const arabic = feesApi();
+    await arabic.open(page, '/client-books?view=fees', 'ar');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.getByRole('table', { name: 'الأتعاب' })).toBeVisible();
+    await expectNoHorizontalOverflow(page, 'Fees, Arabic, 375');
+  });
+});
+
+/**
+ * MUT-1728 (ADR-512 d5; scenarios 4–6): working in a client's book. The acting-for band, the normal expense drawer on the
+ * client's profile, a closed month refused with Reopen, and the owner's writing switched off. The client's side (the
+ * "Added by" mark, the Sharing switch) is proven by the component tests; these follow the office.
+ */
+const WRITING_STUDIO = { ...RANA, canWrite: true };
+
+test('The office records an expense in a client book and amends it', { tag: '@portal.client-books.office-writes' }, async ({ page, step }) => {
+  const writes = new OfficeWritesStub();
+  const api = new ClientBooksApi({ clients: [WRITING_STUDIO], extend: writes.extend });
+
+  await step('Open the client book and see the acting-for band', async () => {
+    await api.open(page, `/client-books/${STUDIO}`);
+    const band = page.getByTestId('client-book-band');
+    await expect(band.getByRole('heading', { level: 1, name: 'Rana Haddad · Studio' })).toBeVisible();
+    await expect(band.getByRole('link', { name: 'Client books' })).toBeVisible();
+    await expect(page.getByTestId('client-book-record')).toBeVisible();
+  });
+
+  await step('Record an expense', async () => {
+    await page.getByTestId('client-book-record').click();
+    const drawer = page.getByRole('dialog');
+    await drawer.getByLabel(/^Amount/).fill('120');
+    await drawer.getByLabel(/^Title/).fill('Printer paper');
+    await drawer.getByLabel(/^Category/).selectOption({ label: 'Rent' });
+    await drawer.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    const row = page.getByRole('table', { name: 'Entries' }).getByRole('row').filter({ hasText: 'Printer paper' });
+    await expect(row.getByRole('img', { name: 'Added by Dar Accounting' })).toBeVisible();
+    expect(api.calls('POST', '/v1/expenses').at(-1)!.headers['x-mutaba3a-profile']).toBe(STUDIO);
+  });
+
+  await step('Change its amount', async () => {
+    await page.getByRole('table', { name: 'Entries' }).getByRole('button', { name: /Printer paper/ }).click();
+    const drawer = page.getByRole('dialog');
+    await expect(drawer.getByTestId('office-wrote-line')).toContainText('Added by Dar Accounting');
+    await drawer.getByLabel(/^Amount/).fill('135');
+    await drawer.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(writes.patched.at(-1)).toMatchObject({ amount: '135' });
+  });
+});
+
+test('Inside a client book there is no issue, Sharing or settings, and a closed month refuses until reopened', { tag: '@portal.client-books.office-write-limits' }, async ({ page, step }) => {
+  const writes = new OfficeWritesStub();
+  writes.closed = new Date().toISOString().slice(0, 7);
+  const api = new ClientBooksApi({ clients: [WRITING_STUDIO], extend: writes.extend });
+
+  await step('Open the book and look for what an office may not do', async () => {
+    await api.open(page, `/client-books/${STUDIO}`);
+    const book = page.locator('.hp-client-book');
+    await expect(book.getByTestId('client-book-band')).toBeVisible();
+    for (const name of [/issue/i, /sharing/i, /settings/i]) await expect(book.getByRole('link', { name })).toHaveCount(0);
+  });
+
+  await step('Amend a row in the closed month and read the refusal', async () => {
+    await page.getByRole('table', { name: 'Entries' }).getByRole('button', { name: /Office rent/ }).click();
+    const drawer = page.getByRole('dialog');
+    await drawer.getByLabel(/^Amount/).fill('360');
+    await drawer.getByRole('button', { name: 'Save' }).click();
+    await expect(drawer.getByTestId('closed-month-notice')).toBeVisible();
+  });
+
+  await step('Reopen the month with a reason and save again', async () => {
+    const drawer = page.getByRole('dialog');
+    await drawer.getByTestId('closed-month-notice').getByRole('button', { name: /^Reopen / }).click();
+    await drawer.getByLabel('Reason').fill('Fixing rent');
+    await drawer.getByTestId('closed-month-notice').getByRole('button', { name: /^Reopen / }).click();
+    await expect(drawer.getByTestId('closed-month-notice')).toHaveCount(0);
+    await drawer.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(writes.reopened).toHaveLength(1);
+    expect(writes.patched.at(-1)).toMatchObject({ amount: '360' });
+  });
+});
+
+test('When the owner turns writing off, the office still reads and its record button is gone', { tag: '@portal.client-books.office-write-off' }, async ({ page, step }) => {
+  const writes = new OfficeWritesStub();
+  const api = new ClientBooksApi({ clients: [{ ...RANA, canWrite: false }], extend: writes.extend });
+
+  await step('Open the client book', async () => {
+    await api.open(page, `/client-books/${STUDIO}`);
+    await expect(page.getByTestId('client-book-read-only')).toHaveText('Read-only');
+    await expect(page.getByRole('table', { name: 'Entries' }).getByText('Office rent')).toBeVisible();
+  });
+
+  await step('Look for a way to add', async () => {
+    await expect(page.getByTestId('client-book-record')).toHaveCount(0);
+    await expect(page.getByTestId('client-book-toolbar')).toBeVisible();
+  });
+});
+
+test('The office records income in a client book and changes the date of a received row', { tag: '@portal.client-books.office-income' }, async ({ page, step }) => {
+  const writes = new OfficeWritesStub();
+  const api = new ClientBooksApi({ clients: [WRITING_STUDIO], extend: writes.extend });
+
+  await step('Open the client book and record income', async () => {
+    await api.open(page, `/client-books/${STUDIO}`);
+    await page.getByTestId('client-book-record-income').click();
+    const drawer = page.getByRole('dialog');
+    await drawer.getByLabel(/^Amount/).fill('300');
+    await drawer.getByRole('button', { name: 'Save income' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(api.calls('POST', '/v1/income').at(-1)!.headers['x-mutaba3a-profile']).toBe(STUDIO);
+    expect(writes.incomeCreated.at(-1)).toMatchObject({ kind: 'received', amount: '300.00' });
+  });
+
+  await step('See the new row with the office mark and open it', async () => {
+    const row = page.getByRole('table', { name: 'Entries' }).getByRole('row').filter({ hasText: '₪300.00' });
+    await expect(row.getByRole('img', { name: 'Added by Dar Accounting' })).toBeVisible();
+    await row.getByRole('button').first().click();
+    await expect(page.getByRole('dialog').getByTestId('office-wrote-line')).toContainText('Added by Dar Accounting');
+  });
+
+  await step('Change the date and save', async () => {
+    const drawer = page.getByRole('dialog');
+    await drawer.getByLabel(/^(Date|Received on)$/).fill(`${new Date().toISOString().slice(0, 7)}-02`);
+    await drawer.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(writes.paymentPatched).toHaveLength(1);
+  });
+});
+
+test('The office adds and edits a customer in a client book', { tag: '@portal.client-books.office-customers' }, async ({ page, step }) => {
+  const writes = new OfficeWritesStub();
+  const api = new ClientBooksApi({ clients: [WRITING_STUDIO], extend: writes.extend });
+
+  await step('Open the Customers part', async () => {
+    await api.open(page, `/client-books/${STUDIO}`);
+    await page.getByRole('radio', { name: 'Customers' }).click();
+    await expect(page.getByRole('table', { name: 'Customers' }).getByText('Nasser Trading')).toBeVisible();
+  });
+
+  await step('Add a customer', async () => {
+    await page.getByTestId('client-book-add-customer').click();
+    const drawer = page.getByRole('dialog');
+    await drawer.getByLabel(/^Name/).fill('Salma Bakery');
+    await drawer.getByRole('button', { name: 'Add' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    const row = page.getByRole('table', { name: 'Customers' }).getByRole('row').filter({ hasText: 'Salma Bakery' });
+    await expect(row.getByRole('img', { name: 'Added by Dar Accounting' })).toBeVisible();
+    expect(api.calls('POST', '/v1/customers').at(-1)!.headers['x-mutaba3a-profile']).toBe(STUDIO);
+  });
+
+  await step('Edit a customer', async () => {
+    await page.getByRole('table', { name: 'Customers' }).getByRole('button', { name: /Nasser Trading/ }).click();
+    const drawer = page.getByRole('dialog');
+    await drawer.getByLabel(/^Name/).fill('Nasser & Sons');
+    await drawer.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(writes.customerPatched.at(-1)).toMatchObject({ name: 'Nasser & Sons' });
   });
 });

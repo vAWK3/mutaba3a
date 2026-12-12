@@ -18,6 +18,7 @@ import { mayOpenThread, type SupportLimiters } from '../support/limits.js';
 import { openThread, personWrites, type SupportEvents } from '../support/service.js';
 import { callOn, pickCall } from '../support/calls.js';
 import { namesById, personListItem, personThreadView, staffIdsOf } from '../support/views.js';
+import { isRequester } from '../support/kinds/support.js';
 import { publicInviteGuard } from './invite-shared.js';
 import { PERSON } from './security.js';
 import {
@@ -118,8 +119,9 @@ export function supportRoutes(options: SupportRouteOptions): OpenAPIHono<AppEnv>
 
   /** One of the caller's threads, or 404 (someone else's looks exactly like one that doesn't exist). */
   async function ownThread(c: Context<AppEnv>, id: string): Promise<SupportThreadRecord> {
+    // MUT-1711 (ADR-508): the support kind's policy (kinds/support.ts); getThread reads `kind = support` only.
     const thread = await store.support.getThread(id);
-    if (!thread || thread.userId === null || thread.userId !== c.get('identity').user.id) throw new ApiError('NOT_FOUND', 'Not found');
+    if (!thread || !isRequester(thread, c.get('identity').user.id)) throw new ApiError('NOT_FOUND', 'Not found');
     return thread;
   }
 

@@ -19,6 +19,7 @@ import { firstCountedMonth } from './months.js';
  * codes strictly.
  */
 
+/** MUT-960 (ADR-512): FIRM stays in the enum so older clients and stored history still decode; it is no longer sent. */
 export const VERDICT_PROFILE_KINDS = ['BUSINESS', 'PERSONAL', 'FIRM'] as const;
 export type VerdictProfileKind = (typeof VERDICT_PROFILE_KINDS)[number];
 export const VERDICT_TOTAL_LABELS = ['kept', 'businessNet'] as const;

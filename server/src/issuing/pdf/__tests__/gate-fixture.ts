@@ -58,6 +58,7 @@ export function fixture(lang: Lang, style: string, ink: 'BLACK' | 'BLUE'): Issue
     shareReceivableId: null,
     creditId: null,
     refundId: null,
+    projectId: null,
     coreVersion: '1.0.0',
     jurisdiction: 'IL',
     jurisdictionPackVersion: '1.0.0',

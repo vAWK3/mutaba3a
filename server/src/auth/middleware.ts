@@ -3,11 +3,12 @@ import type { Context, MiddlewareHandler } from 'hono';
 import { getCookie } from 'hono/cookie';
 import { matchedRoutes } from 'hono/route';
 import type { PostingActor } from '../agreements/posting.js';
-import { accountantPlanRequired, ApiError, ownedProfileConflict } from '../errors.js';
+import { ApiError, ownedProfileConflict } from '../errors.js';
 import { profileOwnerOf } from '../personal-profile.js';
 import type { RateLimiter } from '../rate-limit.js';
-import type { AccountantGrantRecord, ApiKeyRecord, LedgerStore, MembershipRecord, MembershipRole, OAuthGrantRecord, Organization, SessionRecord, UserRecord } from '../repositories/ports.js';
+import type { AccountantGrantRecord, ApiKeyRecord, AuditEventInput, LedgerStore, MembershipRecord, MembershipRole, OAuthGrantRecord, Organization, SessionRecord, UserRecord } from '../repositories/ports.js';
 import { grantAudit } from '../accountants/grants.js';
+import { officeClientGrant } from '../accountants/office.js';
 import { ownerIsClosing } from '../access/owner-closing.js';
 import { viewTouch } from '../access/view-touch.js';
 import { isOAuthToken } from '../oauth/tokens.js';
@@ -17,12 +18,13 @@ import { hashApiKey, hashesMatch, parseApiKey, type ApiKeyEnvironment } from './
 import { gatePersonLevel, gateSelectedProfile } from './billing-gate.js';
 import { CLOSING_OPEN_ENDPOINTS, closingRefusal, isAccountGone } from '../accounts/closure.js';
 import type { Entitlement } from '../billing/entitlement.js';
-import { clientCapOf, resolveAccountantPlan, type AccountantPlanConfig } from '../billing/accountant-plan.js';
+import type { AccountantPlanConfig } from '../billing/accountant-plan.js';
 import { hasScope, isScope, type Scope } from './scopes.js';
 import { DEFAULT_DEVICE_IDLE_DAYS, isDeviceSessionToken, isSamePortalOrigin, sessionCookieName, sessionDigest } from './sessions.js';
-import { accountantStoreGuard, principalStoreGuard, unguarded, type StoreGuard } from './store-guard.js';
+import { accountantStoreGuard, principalStoreGuard, unguarded, type OfficeWrite, type StoreGuard } from './store-guard.js';
+import { withOwnerTeamAccessOne } from '../firm.js';
 import { firmRoleOf, roleNotPermitted, type FirmRole } from './firm-roles.js';
-import { ACCOUNTANT_READ_POSTS, accountantMayRead, accountantReadOnly, accountantScopes, domainOfScope, matrixRow, profileWriterOf, ROLE_GATED_DOMAINS, sessionScopesFor, writeRefusal, type Principal, type ProfileWriter } from './writability.js';
+import { ACCOUNTANT_READ_POSTS, ACCOUNTANT_WRITE_ROUTES, accountantMayRead, accountantMayWrite, accountantReadOnly, accountantScopes, domainOfScope, matrixRow, profileWriterOf, ROLE_GATED_DOMAINS, sessionScopesFor, writeRefusal, type Principal, type ProfileWriter } from './writability.js';
 
 /**
  * Two principals on /v1 (ADR-037 decisions 3–6):
@@ -64,6 +66,11 @@ export interface SessionAuth {
   firmRole?: FirmRole | null;
   /** MUT-559 (ADR-245): how the person reaches the profile: a membership, or an accountant grant (read-only). */
   access: 'member' | 'accountant';
+  /**
+   * MUT-1725 (ADR-512 d5): set only on accountant access when the grant can write and ACCOUNTANT_WRITE is on: the office
+   * the person writes for (its id, null for an office-of-one grant not yet keyed by an office) and its name. Absent = reads only.
+   */
+  writingFor?: { officeId: string | null; officeName: string | null };
 }
 
 /** What every organization-scoped route can read from the context. */
@@ -103,6 +110,10 @@ export type AppEnv = {
     twoFactorIssuingGate: boolean;
     /** MUT-736 (ADR-282): whether every business profile issues (app-shell.ts, from INVOICING_FOR_ALL); off = the operator grant decides. */
     invoicingForAll: boolean;
+    /** MUT-725 (ADR-513): issuing on Malafat firms (app-shell.ts, from MALAFAT_FIRM_ISSUING); off = 404 there, as before. */
+    malafatFirmIssuing: boolean;
+    /** MUT-1738 (ADR-513 d3): set once a delegated call's Malafat step-up assertion passed (its `amr`, for the audit rows). */
+    stepUp?: { amr: string[] };
     invoicingJurisdictions: readonly string[];
     /** MUT-731: a paid plan can be bought on this server now (Checkout configured): PLAN_LIMIT's `canUpgrade`. */
     planCheckout: boolean;
@@ -160,6 +171,12 @@ export type AppEnv = {
     cheques: boolean;
     /** MUT-1615 (app-shell.ts, from DOCUMENT_LOOK_V2): /v1/me names `document_look`; the letterhead preview PDF answers. */
     documentLook: boolean;
+    /** MUT-1711 (app-shell.ts, from ACCOUNTANT_THREADS): /v1/me names `accountant_threads`, carries `accountantUnread`, and its unread count reads the threads. */
+    accountantThreads: boolean;
+    /** MUT-1547 (app-shell.ts, from ACCOUNTANT_OFFICE, ADR-512): client records and numbering ranges are keyed by the accountant's office. */
+    accountantOffice: boolean;
+    /** MUT-1725 (app-shell.ts, from ACCOUNTANT_WRITE, ADR-512 d5): a writing grant records and amends in the client's books. */
+    accountantWrite: boolean;
     /** MUT-565 (app-shell.ts, from ACCOUNTANT_PLAN): the client-books cap; off = no cap. */
     accountantPlan: AccountantPlanConfig;
     /** MUT-361: on a person-level route, each of the person's profiles' entitlements (a cross-profile read leaves LOCKED ones out). */
@@ -342,16 +359,18 @@ async function finishSessionAuth(c: Context<AppEnv>, identity: SessionIdentity, 
   const gated = c.get('billingGate') === true;
   let grant: AccountantGrantRecord | null = null;
   let firmRole: FirmRole | null = null;
+  let officeWrite: OfficeWrite | null = null;
   if (endpoint && !options.organizationIndependent.has(endpoint)) {
     const selected = await selectProfile(c, identity, options);
     const { auth } = selected;
+    if (selected.grant) officeWrite = officeWriteOf(auth, selected.grant, identity.user.id);
     grant = selected.grant;
     c.set('auth', auth);
     profileWriter = auth.writerOfRecord;
     membershipRole = auth.membershipRole;
     firmRole = auth.firmRole ?? null;
     // MUT-559: an accountant's request is refused before the lapse gate, so a write is always 403, never 402.
-    if (grant) assertAccountantMayCall(c.req.method, endpoint, options.routeAccess().get(endpoint));
+    if (grant) assertAccountantMayCall(c.req.method, endpoint, options.routeAccess().get(endpoint), auth.writingFor ? auth.scopes : null);
     // MUT-565 (ADR-251): then the Accountant plan's door, still before any read of the client's records.
     if (grant) await assertClientReadable(options.store, options.accountantPlan, grant, identity.user.id, c.get('now')());
     if (gated) await gateSelectedProfile(c, auth, endpoint, options.store);
@@ -359,7 +378,7 @@ async function finishSessionAuth(c: Context<AppEnv>, identity: SessionIdentity, 
   } else if (endpoint && gated) {
     await gatePersonLevel(c, identity, endpoint, options.store);
   }
-  c.set('storeGuard', grant ? accountantStoreGuard() : principalStoreGuard('session', profileWriter, firmRole ? { role: firmRole, userId: identity.user.id } : null, membershipRole, identity.via != null));
+  c.set('storeGuard', grant ? accountantStoreGuard(officeWrite) : principalStoreGuard('session', profileWriter, firmRole ? { role: firmRole, userId: identity.user.id } : null, membershipRole, identity.via != null));
 }
 
 /**
@@ -410,26 +429,41 @@ function delegationEnded(): ApiError {
  * derived allowlist: a GET whose `requireScope` tags are all the accountant's, and at least one; an untagged GET (the
  * records export) is refused, and so are the few ACCOUNTANT_EXCLUDED_ROUTES. The third layer is the store guard (accountantStoreGuard).
  */
-function assertAccountantMayCall(method: string, endpoint: string, access: RouteAccess | undefined): void {
-  if (method !== 'GET' && method !== 'HEAD' && !ACCOUNTANT_READ_POSTS.has(endpoint)) throw accountantReadOnly();
+function assertAccountantMayCall(method: string, endpoint: string, access: RouteAccess | undefined, writeScopes: readonly Scope[] | null): void {
+  const reads = method === 'GET' || method === 'HEAD' || ACCOUNTANT_READ_POSTS.has(endpoint);
+  // MUT-1725 (ADR-512 d5): a writing office passes the same gate for a write whose every tag it holds (writability.ts).
+  if (!reads) {
+    if (writeScopes && accountantMayWrite(endpoint, access?.scopes ?? [], writeScopes)) return;
+    throw accountantReadOnly();
+  }
+  if (writeScopes && ACCOUNTANT_WRITE_ROUTES.has(endpoint)) return;
   if (!access || !accountantMayRead(endpoint, access.scopes)) throw accountantReadOnly();
 }
 
+/** MUT-1725: what the accountant store guard needs to let a writing office write, and to stamp what it wrote; null = reads only. */
+function officeWriteOf(auth: SessionAuth, grant: AccountantGrantRecord, userId: string): OfficeWrite | null {
+  return auth.writingFor ? { profileWriter: auth.writerOfRecord, clientId: grant.organizationId, officeId: auth.writingFor.officeId, userId, grantId: grant.id } : null;
+}
+
 /**
- * MUT-565 (ADR-251, P4): a lapsed accountant still reads the oldest `freeClients` of their client books; the rest answer
- * 402 ACCOUNTANT_PLAN_REQUIRED here, the one door every accountant read passes (feed, summaries, receipts,
- * downloads), so no route checks it again. The grant's rank is one indexed count; only a client past the free ones
- * costs a billing read. Derived, never stored: a revoke, a leave or a new subscription changes the answer by itself.
- * After the method gate, so an accountant's write is still 403, never 402. Exported for MUT-314's stream re-check
- * (period-pack/access.ts), which applies the same rule to a ticket minted before a lapse.
+ * MUT-565 (ADR-251, P4) was the Accountant plan's door on every accountant read: past the free client books, 402
+ * ACCOUNTANT_PLAN_REQUIRED. MUT-1724 retires the cap; kept as a no-op until its callers are removed (MUT-1742).
  */
-export async function assertClientReadable(store: LedgerStore, config: AccountantPlanConfig | undefined, grant: AccountantGrantRecord, userId: string, now: Date): Promise<void> {
-  if (!config?.on || !grant.accountantUserId) return;
-  const rank = await store.accountantGrants.countActiveBefore(grant.accountantUserId, grant);
-  if (rank < config.freeClients) return;
-  const facts = await store.billing.factsFor({ ownerUserIds: [userId], organizationIds: [] });
-  const cap = clientCapOf(resolveAccountantPlan(userId, facts, now), config);
-  if (cap !== null && rank >= cap) throw accountantPlanRequired({ profileId: grant.organizationId, freeLimit: config.freeClients });
+// MUT-1724 (ADR-512 §13.2, retires ADR-251 d3/d4): client books are never capped, so every client book is readable.
+// The callers' signature stays until they go (MUT-1742).
+export const assertClientReadable: (store: LedgerStore, config: AccountantPlanConfig | undefined, grant: AccountantGrantRecord, userId: string, now: Date) => Promise<void> = async () => {};
+
+/**
+ * MUT-1548 (ADR-512 d4, design §15.4): with ACCOUNTANT_OFFICE on and an office on the grant, the client's audit names
+ * the office, never the person; the office's own audit keeps who it was. Otherwise the person, as before.
+ */
+function viewAudit(grant: AccountantGrantRecord, userId: string, requestId: string | null, officeOn: boolean): AuditEventInput[] {
+  const own = grantAudit(grant, 'accountant.viewed', userId, requestId);
+  if (!officeOn || !grant.officeOrganizationId) return [own];
+  return [
+    { ...own, actorId: null, metadata: { officeOrganizationId: grant.officeOrganizationId } },
+    { ...own, organizationId: grant.officeOrganizationId, metadata: { clientProfileId: grant.organizationId } },
+  ];
 }
 
 /**
@@ -440,7 +474,7 @@ async function touchAccountantView(c: Context<AppEnv>, store: LedgerStore, grant
   const now = c.get('now')();
   const { touch, firstOfDay } = viewTouch(grant.lastViewedAt, now);
   if (!touch) return;
-  await store.accountantGrants.touchViewed({ grantId: grant.id, at: now, audit: firstOfDay ? [grantAudit(grant, 'accountant.viewed', userId, c.get('requestId'))] : [] });
+  await store.accountantGrants.touchViewed({ grantId: grant.id, at: now, audit: firstOfDay ? viewAudit(grant, userId, c.get('requestId'), c.get('accountantOffice') ?? false) : [] });
 }
 
 /**
@@ -572,7 +606,9 @@ async function selectProfile(c: Context<AppEnv>, identity: SessionIdentity, opti
   // is the same 404 as a profile that was never theirs. No accountant fallback either.
   if (identity.via && named?.organization.id !== identity.via.organizationId) throw new ApiError('NOT_FOUND', 'Profile not found', { reason: 'PROFILE_NOT_FOUND' });
   if (named) {
-    const { organization, membership } = named;
+    const { membership } = named;
+    // MUT-959: the owner's `team_access`, read once for the request (firm.ts `teamFeaturesOn`).
+    const organization = await withOwnerTeamAccessOne(store, named.organization);
     const writerOfRecord = await profileWriterOf(store, organization.id);
     const firmRole = firmRoleOf(organization, membership.role);
     const auth: SessionAuth = {
@@ -593,10 +629,32 @@ async function selectProfile(c: Context<AppEnv>, identity: SessionIdentity, opti
   // MUT-374 D6: the reason tells a client the named profile itself is gone for this person (left, removed, never
   // theirs), not a record under it, so the phone re-reads /v1/me and drops it.
   if (!client) throw new ApiError('NOT_FOUND', 'Profile not found', { reason: 'PROFILE_NOT_FOUND' });
-  const { organization, grant } = client;
+  const { grant } = client;
+  // MUT-1725: the client owner's `team_access` too, so a writing office meets the same team gates (month close) as the owner.
+  const organization = await withOwnerTeamAccessOne(store, client.organization);
   const writerOfRecord = await profileWriterOf(store, organization.id);
-  const auth: SessionAuth = { kind: 'session', organization, user: identity.user, session: identity.session, via: null, scopes: accountantScopes(), writerOfRecord, membershipRole: null, access: 'accountant' };
+  // MUT-1725 (ADR-512 d5): a grant that can write, with ACCOUNTANT_WRITE on, adds the write scopes of the allowlisted areas.
+  const writing = c.get('accountantWrite') === true && grant.canWrite;
+  const writingFor = writing ? await officeNamed(store, grant.officeOrganizationId) : null;
+  const auth: SessionAuth = {
+    kind: 'session',
+    organization,
+    user: identity.user,
+    session: identity.session,
+    via: null,
+    scopes: accountantScopes(writing ? { profileWriter: writerOfRecord } : null),
+    writerOfRecord,
+    membershipRole: null,
+    access: 'accountant',
+    ...(writingFor ? { writingFor } : {}),
+  };
   return { auth, grant };
+}
+
+/** MUT-1725: the office a writing grant writes for, by id and name (one read; none for a grant not keyed by an office yet). */
+async function officeNamed(store: LedgerStore, officeId: string | null): Promise<{ officeId: string | null; officeName: string | null }> {
+  const office = officeId ? await store.organizations.getById(officeId) : null;
+  return { officeId: office?.id ?? null, officeName: office?.name ?? null };
 }
 
 /**
@@ -606,7 +664,7 @@ async function selectProfile(c: Context<AppEnv>, identity: SessionIdentity, opti
  */
 async function namedClient(c: Context<AppEnv>, identity: SessionIdentity, store: LedgerStore): Promise<{ organization: Organization; grant: AccountantGrantRecord } | null> {
   const requested = c.req.header('x-mutaba3a-profile');
-  return requested && UUID_RE.test(requested) ? clientAccess(store, identity.user.id, requested) : null;
+  return requested && UUID_RE.test(requested) ? clientAccess(store, identity.user.id, requested, c.get('accountantOffice') ?? false) : null;
 }
 
 async function namedMembership(c: Context<AppEnv>, identity: SessionIdentity, store: LedgerStore): Promise<{ organization: Organization; membership: MembershipRecord } | null> {
@@ -624,8 +682,9 @@ async function memberAccess(store: LedgerStore, userId: string, organizationId: 
  * An ACTIVE grant on the profile, and (MUT-575, ADR-249) its owner not closing their account. Here, not in
  * namedClient, so every request and the period download's mint and stream re-check (MUT-314) apply the same rule.
  */
-async function clientAccess(store: LedgerStore, userId: string, organizationId: string): Promise<{ organization: Organization; grant: AccountantGrantRecord } | null> {
-  const grant = await store.accountantGrants.findActive(userId, organizationId);
+async function clientAccess(store: LedgerStore, userId: string, organizationId: string, officeOn: boolean): Promise<{ organization: Organization; grant: AccountantGrantRecord } | null> {
+  // MUT-1548 (ADR-512 d4): with ACCOUNTANT_OFFICE on, through the office the person works in (accountants/office.ts).
+  const grant = officeOn ? await officeClientGrant(store, userId, organizationId) : await store.accountantGrants.findActive(userId, organizationId);
   const organization = grant ? await store.organizations.getById(grant.organizationId) : null;
   if (!organization || !grant || (await ownerIsClosing(store, organization))) return null;
   return { organization, grant };
@@ -641,11 +700,11 @@ export type ProfileAccess =
  * on) an ACTIVE grant; null when neither. Every profile-scoped request and the period download's stream re-check
  * share it, so a revoke between a download's mint and its stream wins (D5).
  */
-export async function resolveProfileAccess(store: LedgerStore, userId: string, organizationId: string, options: { accountantAccess?: boolean }): Promise<ProfileAccess | null> {
+export async function resolveProfileAccess(store: LedgerStore, userId: string, organizationId: string, options: { accountantAccess?: boolean; accountantOffice?: boolean }): Promise<ProfileAccess | null> {
   if (!UUID_RE.test(organizationId)) return null;
   const member = await memberAccess(store, userId, organizationId);
   if (member) return { access: 'member', ...member };
-  const client = options.accountantAccess ? await clientAccess(store, userId, organizationId) : null;
+  const client = options.accountantAccess ? await clientAccess(store, userId, organizationId, options.accountantOffice ?? false) : null;
   return client ? { access: 'accountant', ...client } : null;
 }
 
@@ -701,6 +760,10 @@ export function requireScope(scope: Scope): MiddlewareHandler<AppEnv> {
       }
       // MUT-305 (R3): the profile would allow it; the member's firm role takes it away. A refusal the profile makes
       // itself falls through to READ_ONLY_PROFILE below, as before.
+      // MUT-725 (ADR-513 d2): on a Malafat firm issuing is decided by one row, and the refusal names it as the apps read it.
+      if (auth.kind === 'session' && domain === 'issuing' && auth.firmRole && auth.organization.memberSyncAt !== null && c.get('malafatFirmIssuing')) {
+        throw new ApiError('READ_ONLY_PROFILE', 'Your role on this firm does not issue documents', { reason: 'ROLE', domain, role: auth.firmRole });
+      }
       if (auth.kind === 'session' && auth.firmRole && domain && sessionScopesFor(auth.writerOfRecord, null, auth.membershipRole, auth.via != null).includes(scope)) {
         throw roleNotPermitted(auth.firmRole, { domain });
       }

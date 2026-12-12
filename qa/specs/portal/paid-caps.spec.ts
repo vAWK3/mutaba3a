@@ -12,7 +12,7 @@ const personal: StubProfile = { ...office(OFFICE_B, 'Personal'), type: 'PERSONAL
 async function issueToClient(page: import('@playwright/test').Page) {
   const drawer = page.getByRole('dialog', { name: 'Issue a document' });
   await drawer.getByLabel('Client').fill('Client 1');
-  await page.getByRole('option', { name: /Client 1/ }).click();
+  await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
   await drawer.getByLabel('Description').fill('Sprint 3');
   await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('1000');
   await page.getByTestId('issue-submit').click();

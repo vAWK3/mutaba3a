@@ -34,6 +34,8 @@ export const DELEGATED_PROFILE_PATH_ROUTES: ReadonlySet<string> = new Set([
   'POST /v1/profiles/:profileId/accountants',
   'GET /v1/profiles/:profileId/accountants',
   'DELETE /v1/profiles/:profileId/accountants/:grantId',
+  // MUT-1725: the owner's write switch on a grant.
+  'PUT /v1/profiles/:profileId/accountants/:grantId/write',
   'POST /v1/profiles/:profileId/share-links',
   'GET /v1/profiles/:profileId/share-links',
   'DELETE /v1/profiles/:profileId/share-links/:linkId',

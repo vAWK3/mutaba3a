@@ -20,7 +20,9 @@ import { hasOtherProfiles, useExpenseMovedToast } from '../../components/useMove
 import type { HostedProfile } from '../../api/client';
 import { AnchoredNote, SavedNotice } from '../../components/SavedNotice';
 import { useSavedFlashRows } from '../../../lib/useSavedFlash';
-import { isNarrowed, type ExpensesPageSearch } from '../../data/filters';
+import { OfficeWroteMark } from '../../components/OfficeWroteMark';
+import { writerOf, type OfficeWriterOf } from '../client-books/clientBookWriteRules';
+import { isNarrowed, type ExpensesPageSearch, type SearchWriteOptions } from '../../data/filters';
 import { useCustomerDirectory } from '../../data/queries';
 import { useAnchoredList } from '../../data/anchoredList';
 import { useExpenseCategories, useExpenses } from '../../data/expenseQueries';
@@ -64,6 +66,8 @@ interface ExpenseRow {
   madeIn: Expense['madeIn'];
   /** MUT-1664: the receipt the row shows (its thumbnail, a Bill chip when it is a bill). */
   firstReceipt: ExpenseFirstReceipt | null;
+  /** MUT-1728: the accountant's office wrote or amended it. */
+  writer: OfficeWriterOf | null;
 }
 
 function shape(
@@ -72,6 +76,7 @@ function shape(
   customers: Map<string, Customer>,
   language: Language,
   closedThrough: string | null,
+  meUserId: string,
 ): ExpenseRow[] {
   return items.map((e) => ({
     id: e.id,
@@ -87,12 +92,13 @@ function shape(
     closed: closedThrough !== null && e.occurredOn.slice(0, 7) <= closedThrough,
     madeIn: e.madeIn,
     firstReceipt: e.firstReceipt ?? null,
+    writer: writerOf(e, meUserId),
   }));
 }
 
 export interface ExpensesListProps {
   filters: ExpensesPageSearch;
-  setFilters: (next: ExpensesPageSearch) => void;
+  setFilters: (next: ExpensesPageSearch, options?: SearchWriteOptions) => void;
 }
 
 export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
@@ -119,8 +125,8 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
   );
 
   const rows = useMemo(
-    () => (list.data && categoriesQuery.data && customers.data ? shape(list.data, categoriesById, customers.data, language, profile.closedThroughMonth ?? null) : undefined),
-    [list.data, categoriesQuery.data, customers.data, categoriesById, language, profile.closedThroughMonth],
+    () => (list.data && categoriesQuery.data && customers.data ? shape(list.data, categoriesById, customers.data, language, profile.closedThroughMonth ?? null, me.user.id) : undefined),
+    [list.data, categoriesQuery.data, customers.data, categoriesById, language, profile.closedThroughMonth, me.user.id],
   );
 
   // After-save (MUT-91): the list claims a save once every query it renders
@@ -130,7 +136,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
   // A list in error shows no rows (QueryView), so its stale rows can't claim a save either.
   const listInError = queries.some((q) => q.isError);
   const ids = useMemo(() => (listInError ? [] : rows?.map((r) => r.id) ?? []), [rows, listInError]);
-  const anchored = useAnchoredList(filters, setFilters, list.error);
+  const anchored = useAnchoredList(filters, setFilters, list.error, () => void list.refetch());
   // The list's own filters only: opening the drawer is not a filter change.
   const filtersKey = JSON.stringify({ ...filters, expense: undefined, newExpense: undefined, withoutReceipt: undefined });
   const flashed = useSavedFlashRows('hosted-expenses', ids, {
@@ -148,6 +154,12 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
           <>
             {r.firstReceipt && <ExpenseThumb profileId={profile.id} receipt={r.firstReceipt} />}
             {r.title}
+            {r.writer && (
+              <>
+                {' '}
+                <OfficeWroteMark writer={r.writer} />
+              </>
+            )}
             {r.firstReceipt?.kind === 'BILL' && (
               <>
                 {' '}
@@ -292,7 +304,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
         onClose={() => setFilters({ ...filters, withoutReceipt: undefined })}
       />
       <EmptyGuide page="expenses" state={guideState} />
-      <SavedNotice kind="expense" message={t('hosted.savedFlash.expenseSaved')} profileId={profile.id} onShow={anchored.show} anchor={filters.anchor} filtersKey={filtersKey} listInError={listInError} preset={saveFeedbackPreset(profile)} />
+      <SavedNotice kind="expense" message={t('hosted.savedFlash.expenseSaved')} profileId={profile.id} onShow={anchored.show} anchor={filters.anchor} filtersKey={filtersKey} listInError={listInError && !anchored.staleAnchor} preset={saveFeedbackPreset(profile)} />
       {(creating || filters.expense) && (
         <ExpenseDrawer
           profileId={profile.id}
@@ -304,7 +316,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
           canAddClient={canAddClient(profile, writable)}
           readOnly={!writable}
           onCreated={(id) => setFilters({ ...filters, expense: id, newExpense: undefined })}
-          firm={profile.firm}
+          firm={profile.business}
           startTyping={typedFromWays}
           submitter={profile.role === 'SUBMITTER'}
           approvalOn={profile.requireApproval}

@@ -204,6 +204,10 @@ async function main() {
       // MUT-593/596: Malafat acting for a person (Connected apps); the stub is its confidential client, keys over http.
       MALAFAT_DELEGATION: 'true',
       OAUTH_CLIENT_LOCAL_HTTP: 'true',
+      // MUT-727 (epic MUT-713): issuing on Malafat firms, for the flows that seed it (`node qa/stubs/malafat-seed.mjs --issuing`) and
+      // only when asked: QA_MALAFAT_FIRM_ISSUING=true. INVOICING_FOR_ALL goes with it so the firm's Partner needs no grant.
+      // The portal's QA runs against this API and the phone's QA reuses it; every other flow keeps both off.
+      ...(process.env.QA_MALAFAT_FIRM_ISSUING === 'true' ? { MALAFAT_FIRM_ISSUING: 'true', INVOICING_FOR_ALL: 'true' } : {}),
       // Switch rollout (Basel 2026-11-27, docs/operations/before-release.md): the production target, on here too.
       // INVOICING_FOR_ALL and ACCOUNTANT_PLAN stay off. TD-371: STARTER_PLAN and OPEN_SIGNUP are on, the flows that
       // expected the trial or a waiting sign-up re-specced for Starter (signup.create, signup.webmail-starter,
@@ -213,6 +217,8 @@ async function main() {
       PLAN_CHECKOUT: 'true',
       PAID_BUSINESS_CAPS: 'true',
       PAID_HARD_CAPS: 'true',
+      // MUT-1606/1578: on in production (business_details = true): Your business asks the transfer question.
+      BUSINESS_DETAILS: 'true',
       TWO_FACTOR_ISSUING_GATE_ENABLED: 'true',
       ACCOUNTANT_PROVISIONING: 'true',
       // MUT-580 (ADR-374): the accountant partner program (dark in production until the partner pages ship).

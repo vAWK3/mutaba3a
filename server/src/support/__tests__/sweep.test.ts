@@ -62,7 +62,7 @@ describe('localClockOf', () => {
 
 describe('support pushes carry no message text (AC 10)', () => {
   it.each(['ar', 'en', 'he'] as const)('support_alert and support_reply say the stage and the category only in %s', (locale) => {
-    for (const stage of [0, 1, 2]) {
+    for (const stage of [0, 1, 2, 5]) {
       const copy = renderPush('support_alert', { stage, category: 3 }, locale);
       expect(copy.title.length).toBeGreaterThan(3);
       expect(copy.body.length).toBeGreaterThan(1);

@@ -7,9 +7,10 @@ import { ApiError } from '../errors.js';
 import { TaxAuthorityError, type DecisionChoice } from '../jurisdictions/il/tax-authority/client.js';
 import { accessTokenFor, allocationInvoiceId, connectionFrom, logTaxAuthority, newState, readState, statusOf, type TaxAuthorityDeps } from '../jurisdictions/il/tax-authority/service.js';
 import { planLimitError, type TaxAuthorityPlan } from '../issuing/tax-authority-plan.js';
-import type { JsonObject, Organization } from '../repositories/ports.js';
+import type { JsonObject, LedgerStore, Organization } from '../repositories/ports.js';
+import { managedByOf } from '../issuing/managed-by.js';
 import type { UsagePlan } from '../usage/kinds.js';
-import { AllocationDecisionRequestSchema, TaxAuthorityConnectSchema, TaxAuthorityStatusSchema, UniformFileTransmissionListSchema, UniformFileTransmissionRequestSchema, UniformFileTransmissionSchema } from '../schemas.js';
+import { AllocationDecisionRequestSchema, TaxAuthorityConnectRequestSchema, TaxAuthorityConnectSchema, TaxAuthorityStatusSchema, UniformFileTransmissionListSchema, UniformFileTransmissionRequestSchema, UniformFileTransmissionSchema } from '../schemas.js';
 import { refreshTransmission, transmitUniformFile, type TransmitOutcome } from '../jurisdictions/il/tax-authority/transmit.js';
 import type { UniformFileTransmissionRecord } from '../repositories/ports.js';
 import { PERSON_OR_MALAFAT } from './security.js';
@@ -33,6 +34,8 @@ export interface TaxAuthorityRouteDeps {
   store: TaxAuthorityDeps['store'];
   taxAuthority: TaxAuthorityDeps | null;
   issuingProfile: (c: Context<AppEnv>, write: boolean) => Promise<Organization>;
+  /** MUT-726 (ADR-513 d5): connecting and disconnecting are setup: on a Malafat firm, its Partner from Malafat only. Absent = `issuingProfile(c, true)`. */
+  setupProfile?: (c: Context<AppEnv>) => Promise<Organization>;
   audit: (c: Context<AppEnv>, action: string, entityType: string, entityId: string, metadata?: JsonObject) => Promise<unknown>;
   portalOrigin: string | null;
   /** This server serves the portal itself (PORTAL_DIST_DIR): its pages exist at PORTAL_ORIGIN, or its own origin. */
@@ -109,7 +112,8 @@ export function registerTaxAuthorityRoutes(app: OpenAPIHono<AppEnv>, deps: TaxAu
       const organization = await deps.issuingProfile(c, false);
       const now = c.get('now')();
       const [connection, plan] = await Promise.all([deps.store.issuing.getTaxConnection(organization.id), deps.planOf(organization, now)]);
-      return c.json(serialize(statusOf(connection, ta.client.environment, now), plan), 200);
+      const managed = managedByOf(organization, c.get('malafatFirmIssuing'));
+      return c.json({ ...serialize(statusOf(connection, ta.client.environment, now), plan), ...(managed ? { managedBy: managed } : {}) }, 200);
     },
   );
 
@@ -123,14 +127,16 @@ export function registerTaxAuthorityRoutes(app: OpenAPIHono<AppEnv>, deps: TaxAu
         'MUT-571: answers the Tax Authority sign-in address to open in the browser. Its `state` is good for 10 minutes and names this profile and person. Owner only. MUT-736: 409 PLAN_LIMIT (`details`: limit taxAuthority, plan, nextPlan, canUpgrade) when the payer’s plan has no connection (Starter).',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('issuing:write'), requireTwoFactor(deps.store)] as const,
-      responses: { 200: json('Where to sign in', TaxAuthorityConnectSchema), ...conflictResponse, ...notFoundResponse, ...errorResponses },
+      request: { body: { required: false, content: { 'application/json': { schema: TaxAuthorityConnectRequestSchema } } } },
+      responses: { 200: json('Where to sign in', TaxAuthorityConnectSchema), ...conflictResponse, ...validationResponse, ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
       const ta = configured();
-      const organization = await deps.issuingProfile(c, true);
+      const organization = await (deps.setupProfile ? deps.setupProfile(c) : deps.issuingProfile(c, true));
       await requirePlan(organization, c.get('now')());
       const { user } = sessionAuth(c);
-      return c.json({ authorizeUrl: ta.client.authorizeUrl(newState(ta.stateSecret, organization.id, user.id, c.get('now')(), returnOriginOf(c, deps.portalOrigin))) }, 200);
+      const returnTo = await allowedReturnTo(c, deps.store, organization);
+      return c.json({ authorizeUrl: ta.client.authorizeUrl(newState(ta.stateSecret, organization.id, user.id, c.get('now')(), returnOriginOf(c, deps.portalOrigin), returnTo)) }, 200);
     },
   );
 
@@ -173,6 +179,12 @@ export function registerTaxAuthorityRoutes(app: OpenAPIHono<AppEnv>, deps: TaxAu
           }
         }
       }
+      // MUT-726: a connect started from Malafat goes back to the Malafat page it came from.
+      if (claim?.returnTo) {
+        const back = new URL(claim.returnTo);
+        back.searchParams.set('taxAuthority', outcome);
+        return c.redirect(back.toString(), 302);
+      }
       const portal = claim?.returnOrigin ?? (deps.servesPortal ? setupLinkOrigin(deps.portalOrigin ?? undefined, c.req.url) : null);
       if (portal && claim) return c.redirect(`${portal.replace(/\/+$/, '')}/p/${claim.profileId}/you/invoicing?taxAuthority=${outcome}`, 302);
       return c.html(callbackPage(outcome), 200);
@@ -192,7 +204,7 @@ export function registerTaxAuthorityRoutes(app: OpenAPIHono<AppEnv>, deps: TaxAu
     }),
     async (c) => {
       const ta = configured();
-      const organization = await deps.issuingProfile(c, true);
+      const organization = await (deps.setupProfile ? deps.setupProfile(c) : deps.issuingProfile(c, true));
       if (await deps.store.issuing.deleteTaxConnection(organization.id)) {
         await deps.audit(c, 'tax_authority.disconnected', 'issuer_details', organization.id);
         logTaxAuthority(ta, 'tax_authority.disconnected', { userId: c.get('identity')?.user.id ?? null, organizationId: organization.id, requestId: c.get('requestId') });
@@ -328,6 +340,27 @@ const LOOPBACK_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
  * loopback dev portal (the Vite one on another port). Anything else (a phone's request with no Origin, a foreign site)
  * signs no origin into the state, so the callback falls back to this server's own portal or its own page.
  */
+/**
+ * MUT-726 (ADR-513 d5): Malafat may name where the browser returns after the Tax Authority's sign-in: an https URL on
+ * an origin the operator allowed for this firm's integration (422 RETURN_TO_NOT_ALLOWED otherwise).
+ */
+async function allowedReturnTo(c: Context<AppEnv>, store: Pick<LedgerStore, 'integrations'>, organization: Organization): Promise<string | null> {
+  if (!(c.req.header('content-type') ?? '').includes('application/json')) return null;
+  const body = (await c.req.json().catch(() => ({}))) as { returnTo?: unknown };
+  if (body.returnTo === undefined || body.returnTo === null) return null;
+  const refused = () => new ApiError('VALIDATION_FAILED', 'This return address is not allowed', { field: 'returnTo', reason: 'RETURN_TO_NOT_ALLOWED' });
+  if (typeof body.returnTo !== 'string' || body.returnTo.length > 2000) throw refused();
+  let url: URL;
+  try {
+    url = new URL(body.returnTo);
+  } catch {
+    throw refused();
+  }
+  const integration = await store.integrations.findByOrganizationAndProvider(organization.id, 'MALAFAT');
+  if (url.protocol !== 'https:' || !integration || integration.status !== 'CONNECTED' || !integration.returnHosts.includes(url.origin)) throw refused();
+  return url.toString();
+}
+
 function returnOriginOf(c: Context<AppEnv>, portalOrigin: string | null): string | null {
   const origin = c.req.header('origin');
   if (!origin || origin === 'null') return null;

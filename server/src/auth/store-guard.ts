@@ -1,11 +1,12 @@
 import { tryGetContext } from 'hono/context-storage';
 import { ApiError } from '../errors.js';
 import type { AuditEventInput, LedgerStore } from '../repositories/ports.js';
+import type { OfficeEntryType } from '../office-writes/entries.js';
 import { DELEGATED_AUDIT_VIA } from './delegation.js';
 import { ownRowsView, roleCell, roleStoreRefusal, type FirmRole } from './firm-roles.js';
 import type { AppEnv } from './middleware.js';
 import type { MembershipRole } from '../repositories/ports.js';
-import { accountantReadOnly, shareLinkReadOnly, mayRead, mayWriteFor, sessionAccessFor, writeRefusal, type Domain, type Principal, type ProfileWriter } from './writability.js';
+import { accountantReadOnly, officeMayWrite, shareLinkReadOnly, mayRead, mayWriteFor, sessionAccessFor, writeRefusal, type Domain, type Principal, type ProfileWriter } from './writability.js';
 
 /**
  * The third layer of the writability matrix (hosted-portal.md §5, ADR-037
@@ -45,6 +46,7 @@ export const STORE_ACCESS: StoreAccess = {
   organizations: {
     create: 'operator',
     getById: 'read',
+    getByIds: 'read',
     getBySlug: 'read',
     list: 'read',
     // MUT-182: a person's own standalone profiles. Owner checks live in the queries (`ownerUserId`); an API key has no
@@ -56,10 +58,7 @@ export const STORE_ACCESS: StoreAccess = {
     updateOwned: 'sessionOnly',
     typeChangeImpact: 'sessionOnly',
     // MUT-300: the owner's own request (ownership is the route's ownedBy check); enabling, declining and the listing are the operator's.
-    requestFirm: 'sessionOnly',
-    setFirm: 'operator',
-    declineFirmRequest: 'operator',
-    listFirmRequests: 'operator',
+    setTeam: 'operator',
     // MUT-307: a firm OWNER's approval switch; the route checks the role (approval.ts `assertOwnerOfTeam`).
     setRequireApproval: 'sessionOnly',
     // MUT-312: close (OWNER, BOOKKEEPER) and reopen (OWNER); the month-close routes check the role.
@@ -127,7 +126,7 @@ export const STORE_ACCESS: StoreAccess = {
   // checks run inside removeOwner's transaction). The owners list is read on /v1/me.
   // MUT-306: an owner changes a member's role and removes a member from their own session (the route checks they are the
   // firm's OWNER); the operator's role change runs on /admin, unguarded, as before.
-  memberships: { grant: 'operator', revoke: 'operator', grantOwner: 'operator', removeOwner: 'sessionOnly', handOver: 'operator', setRole: 'sessionOnly', removeMember: 'sessionOnly', find: 'read', listByUser: 'read', listByOrganization: 'read', listOwnersOf: 'read' },
+  memberships: { grant: 'operator', revoke: 'operator', grantOwner: 'operator', removeOwner: 'sessionOnly', handOver: 'operator', setRole: 'sessionOnly', removeMember: 'sessionOnly', find: 'read', listByUser: 'read', listByUsers: 'read', listByOrganization: 'read', listOwnersOf: 'read' },
   sessions: { create: { write: 'identity' }, findByDigest: 'read', getById: 'operator', touch: 'control', revoke: { write: 'identity' }, revokeAllForUser: 'operator', markStepUp: { write: 'identity' }, countLiveForUser: 'operator' },
   // MUT-115: a person's own passkeys, written by their session (identity row, like changePassword). Sign-in finds a
   // credential, stamps its use and consumes its challenge on the public routes, which run with no guard, so those
@@ -260,6 +259,20 @@ export const STORE_ACCESS: StoreAccess = {
     countCallsOffered: 'operator',
     callReminderCandidates: 'operator',
     claimCallReminder: 'operator',
+    // MUT-1711 (ADR-508): conversations. The client's and the accountant's own (the policy in support/kinds/ decides who
+    // may read or write: 404 otherwise); /v1/me reads the per-profile unread for any principal that may read /v1/me.
+    createConversation: 'sessionOnly',
+    pairThread: 'sessionOnly',
+    getConversation: 'sessionOnly',
+    listForProfile: 'sessionOnly',
+    listForAccountant: 'sessionOnly',
+    appendConversationMessage: 'sessionOnly',
+    markRead: 'sessionOnly',
+    readsOf: 'sessionOnly',
+    unreadByProfile: 'read',
+    accountantMessagesOf: 'sessionOnly',
+    getConversationMessage: 'sessionOnly',
+    accountantConversationLog: 'sessionOnly',
   },
   productNews: { list: 'operator', get: 'operator', saveDraft: 'operator', approve: 'operator', markSent: 'operator', sentSince: 'sessionOnly', recipientsPage: 'operator' },
   // MUT-1151 (ADR-420): the attack detector writes beneath the guard (like sign-in); the person reads and dismisses their
@@ -337,19 +350,27 @@ export const STORE_ACCESS: StoreAccess = {
   malafatSignIns: { create: 'operator', claimCallback: 'operator', recordResult: 'operator', claimResult: 'operator', issueTicket: 'operator', findByTicket: 'operator', proveLink: 'operator', claimCompletion: 'operator' },
   integrations: {
     findByOrganizationAndProvider: 'read',
+    listByOrganizationsAndProvider: 'read',
     findByProviderAndTenant: 'read',
     listByOrganization: 'read',
     connect: { write: 'integration' },
     disconnect: { write: 'integration' },
     // MUT-593: the operator's per-firm switch (operator console, on the raw store).
     setDelegation: 'operator',
+    // MUT-726: the operator sets where a Tax Authority connect from Malafat may return.
+    setReturnHosts: 'operator',
   },
+  // MUT-1738 (ADR-513 d3): Malafat registers its step-up key with the firm's key; a delegated issuing call reads the keys
+  // and spends its assertion id (bookkeeping of the check, like idempotency claims).
+  stepUp: { putKey: { write: 'integration' }, usableKeys: 'read', claimJti: 'control' },
+  // MUT-1740 (ADR-513 d5): Malafat pushes the brand pack with the firm's key; issuing reads it to print.
+  brandPacks: { get: 'read', apply: { write: 'integration' } },
   audit: { append: 'control', listByOrganization: 'read', list: 'read' },
   idempotency: { claim: 'control', get: 'read', complete: 'control', fail: 'control' },
   // MUT-131: partitioned by user, not organization — an API key has no person behind it (MUT-66's rationale for inboxEntries, below).
   userIdempotency: { claim: 'sessionOnly', get: 'sessionOnly', complete: 'sessionOnly', fail: 'sessionOnly' },
   // MUT-507: findByTaxId is the invoice inbox's client lookup, a read like getById.
-  customers: { create: { write: 'customers' }, getById: 'read', list: 'read', update: { write: 'customers' }, archive: { write: 'customers' }, findByTaxId: 'read' },
+  customers: { create: { write: 'customers' }, getById: 'read', list: 'read', update: { write: 'customers' }, archive: { write: 'customers' }, findByTaxId: 'read', findByName: 'read' },
   projects: {
     create: { write: 'projects' },
     getById: 'read',
@@ -535,6 +556,9 @@ export const STORE_ACCESS: StoreAccess = {
     touch: { write: 'expenses' },
     getById: { read: 'expenses' },
     search: { read: 'expenses' },
+    // MUT-1029: the ranking's history and the ranked vendors.
+    history: { read: 'expenses' },
+    listByIds: { read: 'expenses' },
     // MUT-441: the read job fills a receipt's vendor by registration no. (it runs unguarded; a session may read it too).
     findByRegistration: { read: 'expenses' }, findByName: { read: 'expenses' },
     // MUT-589 TD-308: a failed move takes back the vendor it just made.
@@ -812,7 +836,7 @@ export const STORE_ACCESS: StoreAccess = {
    * both built on the unguarded store. No principal's request may (a key could otherwise stop mail to an address or
    * wipe the cap ledger).
    */
-  email: { isSuppressed: 'operator', suppress: 'operator', claimDelivery: 'operator', finishDelivery: 'operator', pruneDeliveries: 'operator', countDeliveries: 'operator' },
+  email: { isSuppressed: 'operator', suppress: 'operator', claimDelivery: 'operator', sentKeys: 'operator', recentOutcomes: 'operator', finishDelivery: 'operator', pruneDeliveries: 'operator', countDeliveries: 'operator' },
   /**
    * MUT-559 (ADR-245): an owner invites, lists and revokes from their session (the route checks they own the profile);
    * an accountant accepts, leaves and reads their clients from theirs. The public invite routes and selectProfile's
@@ -847,6 +871,8 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-575: the accountant's client books and Remove, from their own session (like `leave`).
     listForAccountant: 'sessionOnly',
     setContactPhone: 'sessionOnly',
+    // MUT-1725: the owner's write switch on a grant (the route checks ownership, like revoke).
+    setCanWrite: 'sessionOnly',
     dismiss: 'sessionOnly',
     accept: 'sessionOnly',
     // MUT-565: selectProfile's rank read runs on the store beneath the guard (like the view stamp).
@@ -855,6 +881,12 @@ export const STORE_ACCESS: StoreAccess = {
     revoke: 'sessionOnly',
     leave: 'sessionOnly',
     touchViewed: 'operator',
+    // MUT-1547 (ADR-512): the person's own office, from their session (the desk's key, and set-up adopting one).
+    officeOf: 'sessionOnly',
+    adoptOffice: 'sessionOnly',
+    findActiveViaOffice: 'sessionOnly',
+    listForOffice: 'sessionOnly',
+    officeMembershipOf: 'sessionOnly',
   },
   /**
    * MUT-1098 (ADR-387): the main owner invites and cancels, and the invitee accepts, from their own session (the routes
@@ -963,6 +995,17 @@ export const STORE_ACCESS: StoreAccess = {
     mutedAmong: 'sessionOnly',
     pendingPushTimes: 'sessionOnly',
     prune: 'operator',
+    // MUT-1711: the move onto threads is the dispatcher's (a job); a thread write records its deliveries and reads blocks
+    // on the writer's own session; the old client routes read through the same session.
+    toThreads: 'operator',
+    recordDeliveries: 'sessionOnly',
+    coveredNotices: 'sessionOnly',
+    blockedAmong: 'sessionOnly',
+    setBlock: 'sessionOnly',
+    markReadUpTo: 'sessionOnly',
+    // /v1/me's unread count reads the accountant's own tests for any principal that may read /v1/me (keyed by their id).
+    listOwnTests: 'read',
+    threadMessageIdOf: 'sessionOnly',
   },
   // MUT-992 (epic MUT-989, ADR-395, ADR-396): a business's employees and their files. Session only, whoever's door: the
   // owner's (/v1/profiles/{id}/payroll, ownedProfileOf) and the accountant's (/v1/clients/{id}/payroll, an ACTIVE grant)
@@ -1019,11 +1062,27 @@ export const STORE_ACCESS: StoreAccess = {
   },
   // MUT-1407 (epic MUT-1400, ADR-474): an accountant's client numbers, notes and ranges. Session only; the routes check the
   // ACTIVE grant (clientReadable) before any call. markIdentitySeen is MUT-1410's.
+  // MUT-1725 (ADR-512 d5): the office writer of record. `note` runs only beneath the guard (the accountant guard's
+  // `after`, on the base store), never from a route; the serializers' read is a read of the profile's own rows.
+  officeEntries: {
+    note: 'operator',
+    listFor: 'read',
+  },
   clientRecords: {
     get: 'sessionOnly',
     listFor: 'sessionOnly',
     put: 'sessionOnly',
     markIdentitySeen: 'sessionOnly',
+    setManager: 'sessionOnly',
+    managedBy: 'sessionOnly',
+    reassignManager: 'sessionOnly',
+    dropMember: 'sessionOnly',
+    allClientsOf: 'sessionOnly',
+    setAllClients: 'sessionOnly',
+    // MUT-1726: the office links a client book to a customer on its books; a customer read names the client book it bills
+    // (a read of the profile's own rows: the office's).
+    setCustomerLink: 'sessionOnly',
+    clientsOfCustomers: 'read',
     rangesOf: 'sessionOnly',
     setRanges: 'sessionOnly',
   },
@@ -1295,6 +1354,11 @@ export interface StoreGuard {
   assertCanCall(repo: string, method: string): void;
   /** The arguments `repo.method` is called with on this request, when the guard narrows what it reads (absent: as given). */
   narrow?(repo: string, method: string, args: readonly unknown[]): unknown[];
+  /**
+   * MUT-1725: runs after `repo.method` resolved, with the store beneath the guard, before the caller sees the result:
+   * the writing office's writer of record and audit rows (accountantStoreGuard). Absent: nothing.
+   */
+  after?(base: LedgerStore, repo: string, method: string, args: readonly unknown[], result: unknown): Promise<void>;
 }
 
 /**
@@ -1460,8 +1524,9 @@ export const ACCOUNTANT_EXTRA_READS: ReadonlySet<string> = new Set([...PROFILE_F
  */
 export const ACCOUNTANT_REFUSED_READS: ReadonlySet<string> = new Set(['expenses.withoutReceiptItems']);
 
-export function accountantStoreGuard(): StoreGuard {
+export function accountantStoreGuard(write: OfficeWrite | null = null): StoreGuard {
   const base = readOnlyStoreGuard(ACCOUNTANT_EXTRA_READS, accountantReadOnly);
+  if (write) return officeWriteGuard(base, write);
   return {
     ...base,
     assertCanCall(repo, method) {
@@ -1469,6 +1534,103 @@ export function accountantStoreGuard(): StoreGuard {
       base.assertCanCall(repo, method);
     },
     narrow: accountantExpenseView,
+  };
+}
+
+/**
+ * MUT-1725 (ADR-512 d5): what a writing office's request needs below the routes: the client's writer of record (so a
+ * Malafat-fed client keeps its own), the client, the office and the person (the writer of record), and the grant.
+ */
+export interface OfficeWrite {
+  profileWriter: ProfileWriter;
+  clientId: string;
+  officeId: string | null;
+  userId: string;
+  grantId: string;
+}
+
+/**
+ * MUT-1725: store writes a writing office never makes although their domain is the office's: moving an expense or a
+ * receipt to another profile (the person's own profiles, never the client's).
+ */
+export const OFFICE_REFUSED_WRITES: ReadonlySet<string> = new Set(['expenses.moveToProfile', 'expenseReceipts.moveToProfile']);
+
+/** MUT-1725 (ADR-512 decision #8): the office closes and reopens a client's month; month-close.ts `closer` checks the rest. */
+export const OFFICE_EXTRA_WRITES: ReadonlySet<string> = new Set(['organizations.closeMonth', 'organizations.reopenMonth']);
+
+type OfficeAction = 'recorded' | 'amended' | 'deleted';
+interface OfficeEntryWriteSpec {
+  type: OfficeEntryType;
+  area: OfficeArea;
+  action: OfficeAction;
+  /** The entity the call wrote, from its arguments and result; null when it wrote nothing (stale, not found). */
+  entity(args: readonly unknown[], result: unknown): string | null;
+}
+
+/** The area an office entry is in, as `accountant_entry_recorded|amended {area}` and the audit rows name it. */
+export type OfficeArea = 'expenses' | 'receipts' | 'income' | 'owed' | 'customers';
+
+const idOf = (value: unknown): string | null => (value && typeof value === 'object' && typeof (value as { id?: unknown }).id === 'string' ? (value as { id: string }).id : null);
+const created = (_args: readonly unknown[], result: unknown) => idOf(result);
+const updated = (args: readonly unknown[], result: unknown) => ((result as { kind?: string } | null)?.kind === 'updated' ? (args[1] as string) : null);
+const removed = (args: readonly unknown[], result: unknown) => (result ? (args[1] as string) : null);
+
+/**
+ * MUT-1725 (ADR-512 d5): the store writes that make or change a client's entry, and what each one is. After one of these
+ * resolves under a writing office, the guard notes the writer of record (`officeEntries.note`) and appends an
+ * `accountant.recorded|amended|deleted` audit row on the client's profile with the office id. Writes not listed here
+ * (vendors, categories, idempotency) pass the guard but are not entries.
+ */
+export const OFFICE_ENTRY_WRITES: Readonly<Record<string, OfficeEntryWriteSpec>> = {
+  'expenses.create': { type: 'expense', area: 'expenses', action: 'recorded', entity: created },
+  'expenses.update': { type: 'expense', area: 'expenses', action: 'amended', entity: updated },
+  'expenses.setPaidWith': { type: 'expense', area: 'expenses', action: 'amended', entity: updated },
+  'expenses.softDelete': { type: 'expense', area: 'expenses', action: 'deleted', entity: removed },
+  'expenseReceipts.create': { type: 'receipt', area: 'receipts', action: 'recorded', entity: created },
+  'expenseReceipts.softDelete': { type: 'receipt', area: 'receipts', action: 'deleted', entity: removed },
+  'payments.capture': { type: 'payment', area: 'income', action: 'recorded', entity: (_a, r) => idOf((r as { payment?: unknown } | null)?.payment) },
+  'payments.redateCapture': { type: 'payment', area: 'income', action: 'amended', entity: updated },
+  'payments.setPaymentAccount': { type: 'payment', area: 'income', action: 'amended', entity: updated },
+  'payments.undoCapture': { type: 'payment', area: 'income', action: 'deleted', entity: (a, r) => ((r as { payment?: unknown } | null)?.payment ? (a[1] as string) : null) },
+  'receivables.createAdjustment': { type: 'receivable', area: 'owed', action: 'recorded', entity: created },
+  'receivables.redateAdjustment': { type: 'receivable', area: 'owed', action: 'amended', entity: updated },
+  'receivables.softDeleteAdjustment': { type: 'receivable', area: 'owed', action: 'deleted', entity: removed },
+  'customers.create': { type: 'customer', area: 'customers', action: 'recorded', entity: created },
+  'customers.update': { type: 'customer', area: 'customers', action: 'amended', entity: updated },
+  'customers.archive': { type: 'customer', area: 'customers', action: 'deleted', entity: removed },
+};
+
+function officeWriteGuard(reads: StoreGuard, write: OfficeWrite): StoreGuard {
+  return {
+    assertCanCall(repo, method) {
+      const key = `${repo}.${method}`;
+      const access = (STORE_ACCESS as Record<string, Record<string, MethodAccess> | undefined>)[repo]?.[method];
+      if (!access) throw new Error(`Unclassified store method ${key}`);
+      if (access === 'control' || OFFICE_EXTRA_WRITES.has(key)) return;
+      if (typeof access === 'object' && 'write' in access) {
+        if (!OFFICE_REFUSED_WRITES.has(key) && officeMayWrite(access.write, write.profileWriter)) return;
+        throw accountantReadOnly();
+      }
+      // Reads as for any accountant, but every expense (ADR-258's narrow lifts for a writing grant, Basel 2026-12-11).
+      reads.assertCanCall(repo, method);
+    },
+    async after(base, repo, method, args, result) {
+      const spec = OFFICE_ENTRY_WRITES[`${repo}.${method}`];
+      const entityId = spec?.entity(args, result);
+      if (!spec || !entityId) return;
+      const at = tryGetContext<AppEnv>()?.var.now?.() ?? new Date();
+      if (spec.action !== 'deleted') await base.officeEntries.note({ organizationId: write.clientId, entityType: spec.type, entityId, officeOrganizationId: write.officeId, userId: write.userId, action: spec.action, at });
+      await base.audit.append({
+        organizationId: write.clientId,
+        actorType: 'USER',
+        actorId: write.userId,
+        action: `accountant.${spec.action}`,
+        entityType: spec.type,
+        entityId,
+        requestId: tryGetContext<AppEnv>()?.var.requestId ?? null,
+        metadata: { area: spec.area, officeId: write.officeId, grantId: write.grantId },
+      } as AuditEventInput);
+    },
   };
 }
 
@@ -1526,7 +1688,7 @@ export function requestScopedStore(base: LedgerStore): LedgerStore {
       if (typeof prop !== 'string' || !(prop in STORE_ACCESS)) {
         return typeof value === 'function' ? value.bind(target) : value;
       }
-      if (!repositories.has(prop)) repositories.set(prop, guardRepository(prop, value as Record<string, unknown>));
+      if (!repositories.has(prop)) repositories.set(prop, guardRepository(prop, value as Record<string, unknown>, base));
       return repositories.get(prop);
     },
   });
@@ -1543,7 +1705,7 @@ export function unguarded(store: LedgerStore): LedgerStore {
   return BASES.get(store) ?? store;
 }
 
-function guardRepository(name: string, repository: Record<string, unknown>): Record<string, unknown> {
+function guardRepository(name: string, repository: Record<string, unknown>, base?: LedgerStore): Record<string, unknown> {
   return new Proxy(repository, {
     get(target, method) {
       const value: unknown = Reflect.get(target, method, target);
@@ -1560,7 +1722,14 @@ function guardRepository(name: string, repository: Record<string, unknown>): Rec
         // MUT-593/598: a delegated call, on /v1 (identity) or Malafat's connector on /mcp (agent).
         const delegatedUser = vars?.identity?.via ? vars.identity.user : vars?.agent?.via ? vars.agent.user : null;
         if (delegatedUser) stampDelegatedAudit(args, delegatedUser.id);
-        return (value as (...a: unknown[]) => unknown).apply(target, args);
+        const result = (value as (...a: unknown[]) => unknown).apply(target, args);
+        // MUT-1725: the writing office's writer of record and audit, after the write and before the caller sees it.
+        const after = vars?.storeGuard?.after;
+        if (!after || !base) return result;
+        return Promise.resolve(result).then(async (resolved) => {
+          await after(base, name, method, args, resolved);
+          return resolved;
+        });
       };
     },
   });

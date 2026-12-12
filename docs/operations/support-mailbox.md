@@ -36,7 +36,7 @@ opened in the portal, the phone app and `support@mtb3a.cloud`; its clock uses th
   assistant's days are a proposal that keeps the one-day promise; pending Basel.)*
   A sweep covers: unread mail in `info@`, Netlify Forms › `hosted-request` (pilot runbook §6), WhatsApp from testers,
   and missed calls. Each contact becomes a row in the log (§4) before it is answered.
-- **Once the desk is on:** the desk's own sweep (every 10 minutes) nudges the owner before a thread is late. The manual
+- **Once the desk is on:** a new thread reaches every operator's phone at once (push, category only; P1 also by mail), the Messages tab counts every thread waiting for a reply, and a morning digest mail (first hour of a working day, only when something waits) is the safety net. The desk's own sweep (every 10 minutes) nudges the owner before a thread is late. The manual
   sweeps then cover only what reaches `info@`, WhatsApp and calls. A mail to `info@` that is a product question gets a
   reply and a row; it is not copied into the desk.
 

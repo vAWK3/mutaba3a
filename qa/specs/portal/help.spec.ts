@@ -213,11 +213,11 @@ test('Searching Help for a word finds the guide that holds it', { tag: '@portal.
 
 test('A page with no guide shows only Ask for help', { tag: '@portal.help.help-gap' }, async ({ page, step }) => {
   await page.setViewportSize(WIDE);
-  await helpApi().open(page, `/p/${OFFICE_A}/clients`);
+  // MUT-1455 gave Customers a guide; the Add client drawer's topic (customer-drawer) still has none
+  await helpApi().open(page, `/p/${OFFICE_A}/clients?help=customer-drawer`);
 
-  await step('Open Customers and press the ?', async () => {
-    await page.getByTestId('help-button').click();
-    const help = helpDrawer(page, 'Customers');
+  await step('Open Help on the Add client topic', async () => {
+    const help = helpDrawer(page, 'Customer');
     await expect(help.getByRole('button', { name: 'Ask for help' })).toBeVisible();
     await expect(help.locator('.hp-help-row')).toHaveCount(1);
   });

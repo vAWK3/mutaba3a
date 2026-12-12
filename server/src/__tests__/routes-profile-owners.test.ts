@@ -237,15 +237,6 @@ describe('a co-owner owns the profile as fully as its creator', () => {
     expect((await redate(theirs)).status).toBe(404);
   });
 
-  it('may ask for firm features, and both owners see who asked (DR13)', async () => {
-    const { h, basel, lina, id } = await shared();
-    expect((await h.app.request(`/v1/profiles/${id}/firm-request`, { method: 'POST', headers: lina.me(idem()) })).status).toBe(202);
-    expect((await profileIn(h, basel, id)).firmRequestedBy).toEqual({ userId: lina.userId, name: 'Lina Haddad' });
-    // The request outlives the person: once they leave, the creator still sees it, no longer named.
-    expect((await removeOwner(h, lina, id, lina.userId)).status).toBe(200);
-    expect((await profileIn(h, basel, id)).firmRequestedBy).toEqual({ userId: lina.userId, name: null });
-  });
-
   it('keeps every owner OWNER when firm features are turned on (no demotion)', async () => {
     const { h, basel, lina, id } = await shared();
     expect((await h.app.request(`/admin/v1/organizations/${id}`, json({ firmEnabled: true }, admin, 'PATCH'))).status).toBe(200);

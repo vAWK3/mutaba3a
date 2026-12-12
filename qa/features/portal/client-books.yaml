@@ -8,6 +8,7 @@ tier: secondary
 paths:
   - src/hosted/pages/client-books/**
   - src/hosted/data/clientBooksQueries.ts
+  - src/hosted/data/clientFeesQueries.ts
   - src/hosted/components/EntriesTable.tsx
 features:
   - id: list
@@ -180,3 +181,188 @@ features:
       - The side shows Needs receipt with its count
       - Without receipt shows each currency's total and its category bars with %
       - No expense row without a receipt is shown
+  - id: office-migration
+    title: After the office migration an accountant keeps every client, number, note and range, now under their office (MUT-1547, scenario 13)
+    tier: secondary
+    tickets: [MUT-1547]
+    # Server data only: the portal specs run on a stub API, so this is checked on the QA server (the MUT-1547 migration
+    # applied, ACCOUNTANT_OFFICE on and off). The migration itself is proven by server/src/repositories/__tests__/migration-mut1547.test.ts.
+    manual: true
+    steps:
+      - Before the migration, sign in as a seeded accountant with clients, numbers, notes and edited ranges; note the desk
+      - Apply the migration and turn ACCOUNTANT_OFFICE on
+      - Open Client books, a client's drawer and the numbering ranges
+      - Turn ACCOUNTANT_OFFICE off and open them again
+    expect:
+      - The accountant has an office in the profile chip (their own Business profile, or a new one named from the office name)
+      - Every client, number, note and range is as before, with the flag on and with it off
+  - id: office-staff-managed-clients
+    title: Office staff see only the clients they manage; another client's address is not found (MUT-1549)
+    tier: secondary
+    tickets: [MUT-1549]
+    # Server only in MUT-1549 (PUT /v1/clients/{id}/manager, POST /v1/clients/manager-reassign, the staff scope); the
+    # portal's manager picker comes with the portal tickets, which automate this. Proven on the API by
+    # server/src/__tests__/routes-accountant-office.test.ts.
+    manual: true
+    steps:
+      - With ACCOUNTANT_OFFICE on, as an office partner with two clients and a staff member, make the staff member manager of one client
+      - Sign in as the staff member and open Client books
+      - Open the other client's book by its address
+      - As the partner, open all clients to the staff member; then close it again
+    expect:
+      - The staff member's Client books lists only the managed client
+      - The other client's address shows the profile's not-found
+      - With all clients open the staff member sees both; closed again, only the managed one
+  - id: office-desk-managers
+    title: An office partner sees each client's manager, changes it from the drawer and moves a member's clients (MUT-1552)
+    tier: secondary
+    tickets: [MUT-1552]
+    steps:
+      - Open Client books as an office partner
+      - Give a client to a staff member from the client drawer
+      - Move all of that member's clients back to the partners
+    expect:
+      - A Manager column names each client's manager, Partners when none
+      - The drawer's Manager picker sends PUT /v1/clients/<id>/manager and the row follows
+      - Move clients sends POST /v1/clients/manager-reassign and says how many moved
+  - id: office-desk-staff
+    title: Office staff open on My clients and cannot reassign (MUT-1552)
+    tier: secondary
+    tickets: [MUT-1552]
+    steps:
+      - Open Client books as office staff
+      - Look for reassign and a manager picker
+    expect:
+      - My clients is on and lists only the clients they manage
+      - No Move clients, and the drawer shows the manager's name, not a picker
+  - id: office-writes
+    title: The office records an expense in a client book and amends it; the client sees "Added by" the office (MUT-1725, MUT-1728)
+    tier: secondary
+    tickets: [MUT-1725, MUT-1728]
+    # Scenario 4. The client's side (the mark on its rows, the drawer line, the Sharing switch) is proven by the component
+    # tests ClientBookWrite, OfficeWroteMark and AccountantWriteSwitch; this follows the office.
+    steps:
+      - With ACCOUNTANT_WRITE on, as the office, open a client book
+      - Record an expense with an amount, a title and a category
+      - Open the new row and change its amount
+    expect:
+      - The band names the client and goes back to Client books
+      - The expense is posted on the client's profile and its row carries the office mark
+      - The drawer says who added it, and the changed amount saves
+    paths:
+      - src/hosted/pages/client-books/ClientBookPage.tsx
+      - src/hosted/pages/client-books/ClientBookBand.tsx
+      - src/hosted/pages/client-books/clientBookWriteRules.ts
+      - src/hosted/pages/client-books/travel.ts
+      - src/hosted/pages/client-books/useDeskOrder.ts
+      - src/hosted/components/EntriesTable.tsx
+      - src/hosted/components/OfficeWroteMark.tsx
+      - src/hosted/components/officeWriterText.ts
+      - src/hosted/components/officeBook.css
+      - src/hosted/pages/sharing/AccountantsColumn.tsx
+      - src/hosted/pages/views/ExpensesList.tsx
+      - src/components/icons/generated/OfficeWroteIcon.tsx
+  - id: office-income
+    title: The office records income in a client book and changes the date of a received row (MUT-1777, scenario 4b)
+    tier: secondary
+    tickets: [MUT-1777]
+    # The client's side (the mark and line on its Owed, Payments, Customers lists and drawers) is proven by the component
+    # tests OfficeMarks and ClientBookIncome; a closed month on income waits for Basel's call on ADR-099 D11 (Epic Inbox).
+    steps:
+      - With ACCOUNTANT_WRITE on, as the office, open a client book and press Record income
+      - Enter an amount and save
+      - Open the new row and change its date
+    expect:
+      - The income is posted on the client's profile and its row carries the office mark
+      - The drawer says who added it, and the new date saves
+    paths:
+      - src/hosted/pages/client-books/clientBookProfile.ts
+      - src/hosted/components/IncomeDrawerHost.tsx
+      - src/hosted/components/IncomeCaptureDrawer.tsx
+      - src/hosted/components/RedateDrawer.tsx
+      - src/hosted/components/OfficeWriterLine.tsx
+      - src/hosted/pages/views/ReceivablesList.tsx
+      - src/hosted/pages/views/PaymentsList.tsx
+  - id: office-customers
+    title: The office adds and edits a customer in a client book (MUT-1777, scenario 4c)
+    tier: secondary
+    tickets: [MUT-1777]
+    steps:
+      - As the office, open a client book and choose Customers
+      - Add a customer by name
+      - Open another customer and change its name
+    expect:
+      - The customer is created on the client's profile and its row carries the office mark
+      - The changed name saves at the version read
+    paths:
+      - src/hosted/pages/client-books/ClientBookCustomers.tsx
+      - src/hosted/pages/client-books/EditCustomerDrawer.tsx
+      - src/hosted/components/AddClientDrawer.tsx
+      - src/hosted/pages/views/ClientsPage.tsx
+      - src/hosted/pages/views/ClientDetailPage.tsx
+  - id: office-write-limits
+    title: Inside a client book there is no issue, Sharing or settings, and a closed month refuses until reopened (MUT-1728, scenario 5)
+    tier: secondary
+    tickets: [MUT-1728]
+    steps:
+      - As the office, open a client book
+      - Look for an issue action, Sharing and settings
+      - Change a row in a closed month and save
+      - Reopen the month with a reason, then save again
+    expect:
+      - None of those three is in the book
+      - The drawer refuses the save and names the month, with Reopen beside it
+      - The reopen sends the reason, and the amount then saves
+    paths:
+      - src/hosted/components/OfficeReopenNotice.tsx
+      - src/hosted/components/ExpenseDrawer.tsx
+  - id: office-write-off
+    title: When the owner turns writing off, the office still reads and its record button is gone (MUT-1728, scenario 6)
+    tier: secondary
+    tickets: [MUT-1728]
+    steps:
+      - As the office, open a client book whose owner turned writing off
+      - Look for a way to add
+    expect:
+      - The band shows the read-only chip and the entries still read
+      - There is no Record expense, and the toolbar keeps its height
+    paths:
+      - src/hosted/pages/client-books/ClientBookBand.tsx
+  - id: customer-link
+    title: Each client book is billed as a customer on the office's books; the office relinks or unlinks it and opens it from the customer (MUT-1726, MUT-1730, scenario 7 link part)
+    tier: secondary
+    tickets: [MUT-1726, MUT-1730]
+    # Server: MUT-1726 (PUT /v1/clients/{id}/customer-link, desk rows' customerId and officeOwed, customers' clientBook),
+    # proven by server/src/__tests__/routes-client-customer-link.test.ts. The portal part is MUT-1730's Fees tab.
+    paths:
+      - src/hosted/pages/views/ClientDetailPage.tsx
+    steps:
+      - As an office with CLIENT_FEES on, open Client books and see the office's owed amount on a linked client's row
+      - Open the Fees tab; the client with no customer says «Not linked»
+      - Open that client, press Link and pick a customer of the office
+      - Open a linked client and press Unlink
+      - Open the office's customer page for a client book
+    expect:
+      - The desk row shows the amount owed to the office with its currency, never a total
+      - Only the unlinked client is marked in the table
+      - The client is linked to the picked customer
+      - Unlinked, the client shows the link action again and the customer stays
+      - The customer page shows "Client book ›", which opens the client's book
+  - id: client-fees
+    title: An office sets each client a fee (monthly, every two months, yearly) and adds one-off charges from Fees (MUT-1727, MUT-1730, scenarios 7 and 8)
+    tier: secondary
+    tickets: [MUT-1727, MUT-1730]
+    # Server: MUT-1727 (GET|PUT /v1/clients/{id}/fee, POST /v1/clients/{id}/charges, GET /v1/clients/billing, CLIENT_FEES),
+    # proven by server/src/__tests__/routes-client-fees.test.ts.
+    steps:
+      - As an office with a linked client, open Fees and see the client's fee, next billing date and what it owes, per currency
+      - Open the client, choose Every 2 months, type an amount and Save
+      - Save a fee while the office has no VAT rate
+      - Add a one-off charge with a description and an amount
+      - Open Fees in Arabic at 375 px
+    expect:
+      - The row shows the amount and cadence, the next date and the owed amounts per currency, with no totals
+      - The fee goes to the server with its cadence, start month, billing day and currency
+      - A banner at the top of the drawer asks to set a VAT rate first, and the drawer stays open
+      - The charge goes to the server and the form clears
+      - The table reads right to left with no horizontal overflow

@@ -1,3 +1,4 @@
+import { ProfileProvider } from '../../session/me';
 import type { ComponentProps } from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
@@ -194,9 +195,12 @@ describe('Expense drawer with the save confirmation (MUT-628)', () => {
     return { onClose, user: userEvent.setup() };
   }
 
-  it('holds the create until Confirm; a firm profile gets the restrained version', async () => {
+  it('holds the create until Confirm; a firm profile (a team) gets the restrained version', async () => {
     const posts = stubFetch();
-    const { user, onClose } = renderExpense({ firm: true });
+    const onClose = vi.fn();
+    const team = profile({ ...PERSONAL, isPersonalDefault: false, type: 'BUSINESS', firm: true, team: true, role: 'OWNER' });
+    render(shell(<ProfileProvider profile={team}><ExpenseDrawer profileId={PERSONAL.id} mode="create" onClose={onClose} firm /></ProfileProvider>));
+    const user = userEvent.setup();
     await user.type(await screen.findByPlaceholderText('0.00'), '12.50');
     await user.selectOptions(await screen.findByDisplayValue('Choose a category'), 'cat-1');
     await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -209,7 +213,7 @@ describe('Expense drawer with the save confirmation (MUT-628)', () => {
     await user.click(screen.getByTestId('save-moment-confirm'));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(posts).toHaveLength(1);
-    expect(trackPortal).toHaveBeenCalledWith('expense_recorded', { currency: expect.any(String) });
+    expect(trackPortal).toHaveBeenCalledWith('expense_recorded', { currency: expect.any(String), payee_source: 'none' });
     expect(trackSaveMoment).toHaveBeenCalledExactlyOnceWith('expense', 'confirmed');
   });
 

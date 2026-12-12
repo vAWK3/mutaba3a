@@ -89,3 +89,26 @@ function planOldestFirst(request: BillPaymentRequest, vendorId: string, receivab
   const suggested = suggestAllocations('OLDEST_FIRST', request.amountMinor, eligible);
   return { ok: true, vendorId, allocations: suggested.map((a) => ({ billId: a.receivableId, amountMinor: a.amountMinor })) };
 }
+
+/**
+ * MUT-1623 G2: a planned payment cut into consecutive parts (several cheques for the same bills), in the order sent.
+ * A bill may span two parts. The parts must add up to the plan (the route checks; a mismatch here throws). Pure.
+ */
+export function splitPlan(allocations: readonly BillAllocationRequest[], parts: readonly bigint[]): BillAllocationRequest[][] {
+  const total = allocations.reduce((sum, a) => sum + a.amountMinor, 0n);
+  if (parts.reduce((sum, p) => sum + p, 0n) !== total || parts.some((p) => p <= 0n)) throw new Error('splitPlan: the parts must be positive and add up to the plan');
+  const queue = allocations.map((a) => ({ ...a }));
+  return parts.map((part) => {
+    const slice: BillAllocationRequest[] = [];
+    let rest = part;
+    while (rest > 0n) {
+      const head = queue[0]!;
+      const take = head.amountMinor < rest ? head.amountMinor : rest;
+      slice.push({ billId: head.billId, amountMinor: take });
+      head.amountMinor -= take;
+      rest -= take;
+      if (head.amountMinor === 0n) queue.shift();
+    }
+    return slice;
+  });
+}

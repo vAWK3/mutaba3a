@@ -759,6 +759,27 @@ describe('contrast', () => {
     expect(contrast(tokens.color('--focus'), tokens.color('--bg'))).toBeGreaterThanOrEqual(3);
   });
 
+  it.each(STATES)('a field\'s and a card\'s boundary keeps 3:1 on every ground it sits on, hover included (%s, MUT-942)', (_name, state) => {
+    const tokens = new Tokens(theme, state);
+    const failing: string[] = [];
+    for (const edge of ['--input-border', '--input-border-hover', '--border-control']) {
+      for (const ground of ['--bg', '--surface', '--input-bg']) {
+        const value = contrast(tokens.color(edge), tokens.color(ground), tokens.color('--bg'));
+        if (value < 3) failing.push(`${edge} on ${ground}: ${value.toFixed(2)}`);
+      }
+    }
+    expect(failing).toEqual([]);
+    // the hover edge is darker than the resting one, never lighter
+    expect(contrast(tokens.color('--input-border-hover'), tokens.color('--bg'))).toBeGreaterThan(contrast(tokens.color('--input-border'), tokens.color('--bg')));
+  });
+
+  it('inputs and .card take their edge from --border-control', () => {
+    expect(theme.declarations.find((d) => d.prop === '--input-border' && d.file === THEME_CSS)?.value).toBe('var(--border-control)');
+    let card = '';
+    parseCss(repoPath('src/index.css')).walkRules('.card', (rule) => rule.walkDecls('border', (decl) => void (card = decl.value)));
+    expect(card).toBe('1px solid var(--border-control)');
+  });
+
   it.each(STATES)('purple text uses primary-hover (%s)', (_name, state) => {
     const tokens = new Tokens(theme, state);
     expect([tokens.resolve('--accent-text'), tokens.resolve('--link')]).toEqual([
@@ -1174,3 +1195,38 @@ describe('loader boxes', () => {
     expect(decls('.content-enter').animation).toMatch(/var\(--duration-fade\) var\(--ease-spring\) backwards/);
   });
 });
+
+/** MUT-943: a heading's computed weight is the weight drawn. The heading faces ship 400 and 700 only. */
+describe('heading weights', () => {
+  const HEADING_FACE_WEIGHTS = new Set(['var(--weight-normal)', 'var(--weight-bold)', '400', '700']);
+  const lastCompound = (selector: string) => selector.trim().split(/\s+/).pop() ?? '';
+  const isHeading = (selector: string) => /^(h[1-6]|\.h[1-6])(?![\w-])/.test(lastCompound(selector));
+
+  it('no heading rule asks for a weight its face does not ship (600 and 500 draw 700 and 400)', () => {
+    const offenders: string[] = [];
+    for (const file of sourceFiles().filter((f) => f.endsWith('.css'))) {
+      parseCss(file).walkRules((rule) => {
+        if (!rule.selectors.some(isHeading)) return;
+        const inherits = rule.nodes.some((n) => n.type === 'decl' && n.prop === 'font-family' && n.value === 'inherit');
+        rule.walkDecls('font-weight', (decl) => {
+          if (!inherits && !HEADING_FACE_WEIGHTS.has(decl.value.trim())) offenders.push(`${basename(file)}: ${rule.selector} { font-weight: ${decl.value} }`);
+          if (inherits && decl.value.includes('semibold')) offenders.push(`${basename(file)}: ${rule.selector} { font-weight: ${decl.value} }`);
+        });
+      });
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it('the app and marketing heading rules are both weight 700', () => {
+    const weightOf = (file: string, selector: string) => {
+      let weight = '';
+      parseCss(repoPath(file)).walkRules((rule) => {
+        if (rule.selectors.map((s) => s.trim()).includes(selector)) rule.walkDecls('font-weight', (decl) => void (weight = decl.value));
+      });
+      return weight;
+    };
+    expect(weightOf('src/index.css', 'h1')).toBe('var(--weight-bold)');
+    expect(weightOf('src/styles/theme.css', 'h1')).toBe('var(--weight-bold)');
+  });
+});
+

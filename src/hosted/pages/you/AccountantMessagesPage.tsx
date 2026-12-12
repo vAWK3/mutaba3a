@@ -5,6 +5,8 @@ import { ApiError } from '../../api/client';
 import { trackAccountantMessage } from '../../analytics/accountantMessageAnalytics';
 import { QueryView, Skeleton } from '../../components/QueryView';
 import { Scene } from '../../components/Scene';
+import { ConversationsRedirect } from '../../conversations/ConversationsRedirect';
+import { useConversationsOn } from '../../conversations/useConversations';
 import { useMarkMessageRead, useReceivedMessage, useReceivedMessages } from '../../data/accountantMessageQueries';
 
 /**
@@ -15,7 +17,12 @@ import { useMarkMessageRead, useReceivedMessage, useReceivedMessages } from '../
 /** Messages pressed in the list this page view (the route changes, so the page remounts): their open counts as "list", any other as the email's link. */
 const openedFromList = new Set<string>();
 
+/** MUT-1712: with ACCOUNTANT_THREADS on the page is gone; the address lands on the conversation door. */
 export function AccountantMessagesPage({ id }: { id: string | null }) {
+  return useConversationsOn() ? <ConversationsRedirect /> : <LegacyMessagesPage id={id} />;
+}
+
+function LegacyMessagesPage({ id }: { id: string | null }) {
   const { t, language } = useLanguage();
   const list = useReceivedMessages();
   const dateOf = (iso: string) => new Intl.DateTimeFormat(getLocale(language), { dateStyle: 'medium' }).format(new Date(iso));

@@ -22,7 +22,7 @@ import { useLocalStop } from './session/localStop';
 import { ReloadToContinue } from './pages/auth/BootScreens';
 import { CrashCard } from './components/QueryView';
 import { reportBoundaryError } from './observability/errorReporting';
-import { legacyOwedSearch, omitShellOverlay, type IncomeView, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseReviewPage, parseDeskSearch, parseDocuments, parseExpensesViewPage, parseGroupDetail, parseGroupsPage, parseHome, parseIncomePage, parseInvoicesPage, parseReceiptReview, type ExpenseView, parseReports, pickShellOverlay } from './data/filters';
+import { type SearchWriteOptions, legacyOwedSearch, omitShellOverlay, type IncomeView, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseReviewPage, parseDeskSearch, parseDocuments, parseExpensesViewPage, parseGroupDetail, parseGroupsPage, parseHome, parseIncomePage, parseInvoicesPage, parseReceiptReview, type ExpenseView, parseReports, pickShellOverlay } from './data/filters';
 import { IncomePage } from './pages/income/IncomePage';
 import { InvoicesPage } from './pages/views/InvoicesPage';
 import { InvoiceCopiesRow } from './components/invoices/InvoiceCopiesRow';
@@ -79,7 +79,6 @@ import { SignupHistory } from './pages/operator/SignupHistory';
 import { selfServiceQuery, useSelfServiceDoors } from './session/selfServiceDoors';
 import { OperatorAccountsPage } from './pages/operator/OperatorAccountsPage';
 import { OperatorAccountPage } from './pages/operator/OperatorAccountPage';
-import { OperatorFirmsPage } from './pages/operator/OperatorFirmsPage';
 import { OperatorYouPage } from './pages/operator/OperatorYouPage';
 import { OperatorUsagePage } from './pages/operator/OperatorUsagePage';
 import { OperatorPartnersPage } from './pages/operator/OperatorPartnersPage';
@@ -120,8 +119,9 @@ function parseSignIn(raw: Raw): { next?: string; reason?: ArrivalReason } {
  */
 function useReplaceSearch<T extends object>() {
   const navigate = useNavigate();
-  return (next: T) =>
-    void navigate({ to: '.', search: (prev: Raw) => ({ ...pickShellOverlay(prev), ...next }), replace: true });
+  // MUT-901: `push` is for the one write the person must be able to Back out of (Show after a save).
+  return (next: T, options?: SearchWriteOptions) =>
+    void navigate({ to: '.', search: (prev: Raw) => ({ ...pickShellOverlay(prev), ...next }), replace: !options?.push });
 }
 
 function RootLayout() {
@@ -886,14 +886,6 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
-  /** MUT-462 (16A): pending firm requests, enable with owners or decline. */
-  const operatorFirmsRoute = createRoute({
-    getParentRoute: () => authedRoute,
-    ...PAGE_CRASH,
-    path: '/operator/firms',
-    component: () => <OperatorPage>{(heading) => <OperatorFirmsPage headingRef={heading} />}</OperatorPage>,
-  });
-
   /** MUT-735 (ADR-281): usage per plan, the people near or at a cap, and the busiest routes. */
   const operatorUsageRoute = createRoute({
     getParentRoute: () => authedRoute,
@@ -1029,7 +1021,6 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       operatorSignupsRoute,
       operatorAccountsRoute,
       operatorAccountRoute,
-      operatorFirmsRoute,
       operatorYouRoute,
       ...youRoutes.map((route) => route.noProfile),
       ...settingsRoutes.map((route) => route.noProfile),

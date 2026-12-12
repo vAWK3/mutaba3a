@@ -1,20 +1,21 @@
 import { test, expect } from '../../support/qa';
-import { CLAUDE_PARTY, PARTIES, PROFILE, REVIEW, ReviewApi } from '../../support/reviewApi';
+import { CLAUDE_PARTY, CREDIT_PARTY, PARTIES, PROFILE, REVIEW, ReviewApi } from '../../support/reviewApi';
 
 /** To review (MUT-1491, MUT-1630, epic MUT-1402): the wide drawer and its walk, the route strip, the Home dot, the Invoices redirect. */
 
 test('Open an item in the wide drawer, walk with › and J, confirm with Enter', { tag: '@portal.review.drawer-walk' }, async ({ page, step }) => {
   const api = new ReviewApi();
-  await step('Open To review and the first receipt', async () => {
+  await step('Open To review and the stationery receipt, second in the grouped list', async () => {
     await api.open(page);
+    // MUT-1491, MUT-1630: the list is grouped by its question, so the receipt asking Income or expense comes first
     await page.getByRole('button', { name: `Receipt ${PARTIES[0]}` }).click();
-    await expect(page.getByText('1 of 4')).toBeVisible();
+    await expect(page.getByText('2 of 4')).toBeVisible();
   });
   await step('Press › then K', async () => {
     await page.getByRole('button', { name: 'Next' }).click();
-    await expect(page.getByText('2 of 4')).toBeVisible();
+    await expect(page.getByText('3 of 4')).toBeVisible();
     await page.keyboard.press('k');
-    await expect(page.getByText('1 of 4')).toBeVisible();
+    await expect(page.getByText('2 of 4')).toBeVisible();
   });
   await step('Press Enter: confirmed, the next item shows', async () => {
     await page.keyboard.press('Enter');
@@ -101,5 +102,28 @@ test('A receipt already in another profile says Also in Personal; Open, then Kee
     await page.getByRole('dialog').getByRole('button', { name: 'Keep here' }).click();
     await expect.poll(() => api.calls('POST', /\/review\/confirm$/).length).toBe(1);
     await expect(page.getByRole('button', { name: `Receipt ${PARTIES[1]}` })).toHaveCount(0);
+  });
+});
+
+test('A supplier credit note shows its chip, opens instead of confirming, and the chip corrects it', { tag: '@portal.review.credit-note-kind' }, async ({ page, step }) => {
+  // MUT-1799: never a purchase. Receipt makes it confirmable again; Credit note takes Confirm away.
+  const api = new ReviewApi({ creditNote: true });
+  const row = () => page.getByRole('listitem').filter({ hasText: CREDIT_PARTY });
+  await step('Open To review: the credit note row says Credit note and offers Open, not Confirm', async () => {
+    await api.open(page);
+    await expect(row()).toBeVisible();
+    await expect(row().getByRole('combobox', { name: 'Kind' })).toHaveValue('CREDIT_NOTE');
+    await expect(row().getByRole('link', { name: 'Open' })).toBeVisible();
+    await expect(row().getByRole('button', { name: 'Confirm' })).toHaveCount(0);
+  });
+  await step('Pick Receipt in the chip: Confirm is offered', async () => {
+    await row().getByRole('combobox', { name: 'Kind' }).selectOption('RECEIPT');
+    await expect.poll(() => api.calls('PATCH', /\/receipts\//).length).toBe(1);
+    await expect(row().getByRole('button', { name: 'Confirm' })).toBeVisible();
+  });
+  await step('Pick Credit note again: Confirm is gone', async () => {
+    await row().getByRole('combobox', { name: 'Kind' }).selectOption('CREDIT_NOTE');
+    await expect(row().getByRole('button', { name: 'Confirm' })).toHaveCount(0);
+    await expect(row().getByRole('link', { name: 'Open' })).toBeVisible();
   });
 });

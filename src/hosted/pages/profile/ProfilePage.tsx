@@ -1,3 +1,4 @@
+import { ProfileConversationRow } from '../../conversations/ProfileConversationRow';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -22,6 +23,7 @@ import { useToast } from '../../components/Toast';
 import { CATEGORIES_LIST, CATEGORIES_NEW } from '../../data/filters';
 import { useInvoiceInboxAvailability } from '../../data/incomeInvoiceQueries';
 import { issuesElsewhere, useIssuingSetup } from '../../data/issuingQueries';
+import { mayAskOnMalafatFirm, onMalafatFirm } from '../../data/malafatFirm';
 import { opensInManage, profileMarkOf } from '../../data/profileRules';
 import { useOnline } from '../../data/useOnline';
 import { withProfileLeft } from '../../data/profileQueries';
@@ -116,7 +118,7 @@ function Loaded({ work, edited, section, search }: { work: HostedProfile; edited
         </header>
         <RowGroup>
           {rows.map((row) => (
-            <PageRow key={row.kind === 'section' ? row.id : 'firm'} row={row} work={work} edited={edited} kept={kept} current={row.kind === 'section' && row.id === shown && !(narrow && section === null)} value={row.kind === 'section' ? valueOf(row.id) : undefined} />
+            <PageRow key={row.kind === 'section' ? row.id : 'team'} row={row} work={work} edited={edited} kept={kept} current={row.kind === 'section' && row.id === shown && !(narrow && section === null)} value={row.kind === 'section' ? valueOf(row.id) : undefined} />
           ))}
         </RowGroup>
       </nav>
@@ -140,7 +142,7 @@ function Loaded({ work, edited, section, search }: { work: HostedProfile; edited
 
 function PageRow({ row, work, edited, kept, current, value }: { row: ProfilePageRow; work: HostedProfile; edited: HostedProfile; kept: Record<string, unknown>; current: boolean; value?: string }) {
   const t = useT();
-  if (row.kind === 'firm') return <RowNavLink label={t('hosted.profilePage.sections.firm')} to={`/p/${edited.id}/firm`} />;
+  if (row.kind === 'team') return <RowNavLink label={t('hosted.profilePage.sections.firm')} to={`/p/${edited.id}/firm`} />;
   // The Employees row carries Basel's Claude Design icon (MUT-1404); the other sections' rows carry none.
   const lead =
     row.id === 'employees' ? (
@@ -162,6 +164,7 @@ function Pane({ section, edited, search }: { section: ProfileSection; edited: Ho
     case 'accountant':
       return (
         <>
+          <ProfileConversationRow profile={edited} />
           <SharingPage profile={edited} search={{ ...(search.invite ? { invite: true } : {}), ...(search.newLink ? { newLink: true } : {}) }} embedded />
           {edited.type === 'BUSINESS' && <ScheduleBody profileId={edited.id} />}
         </>
@@ -281,7 +284,8 @@ function CategoriesPane({ edited }: { edited: HostedProfile }) {
 
 /** Invoicing shows where issuing answers for the profile or the invoice inbox serves it (InvoicingEntryRow's rule). */
 function useInvoicingShown(profile: HostedProfile, local: boolean): { shown: boolean; value: string | null; pending: boolean } {
-  const asks = !local && profile.type === 'BUSINESS' && profile.owned === true;
+  // MUT-727: a Malafat firm's Partners and Bookkeepers ask too (the server's 404 hides it while the switch is off).
+  const asks = !local && (onMalafatFirm(profile) ? mayAskOnMalafatFirm(profile) : profile.type === 'BUSINESS' && profile.owned === true);
   const setup = useIssuingSetup(profile.id, asks);
   const inbox = useInvoiceInboxAvailability(profile).availability;
   if (!asks) return { shown: false, value: null, pending: false };
@@ -289,7 +293,7 @@ function useInvoicingShown(profile: HostedProfile, local: boolean): { shown: boo
   // Until both answers are in, a deep link to Invoicing waits instead of bouncing to Details.
   const pending = !shown && (setup.isPending || inbox === 'checking');
   // Inbox only, switch off: no sub-line about issuing. While «We issue invoices in another system» is on, the row says so.
-  const value = issuesElsewhere(profile) ? 'hosted.invoicing.entryElsewhere' : !setup.data ? null : setup.data.canIssue ? 'hosted.invoicing.entryReady' : 'hosted.invoicing.entrySub';
+  const value = issuesElsewhere(profile) ? 'hosted.invoicing.entryElsewhere' : !setup.data ? null : setup.data.managedBy ? 'hosted.malafat.managed' : setup.data.canIssue ? 'hosted.invoicing.entryReady' : 'hosted.invoicing.entrySub';
   return { shown, value, pending };
 }
 

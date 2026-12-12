@@ -4,18 +4,13 @@ import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import {
   address,
-  adminAudit,
   adminGrants,
-  adminOrganization,
   chooseLanguage,
   featureHolders,
   grantOperator,
   liveSession,
   liveState,
-  memberRole,
   operatorAccount,
-  operatorFirmRequest,
-  ownedFirmRequest,
   pendingSignup,
   redeemSetupLink,
   sessionWorks,
@@ -98,8 +93,9 @@ test('With open sign-up the console has no Signups tab; Accounts › Signups is 
     person = await pendingSignup('open');
     expect(await signsIn(person, SIGNUP_PASSWORD)).toBe(true);
   });
-  await step('Open Operator from You › Account: Accounts first, and no Signups tab', async () => {
-    await page.goto('/you/account');
+  await step('Open Operator from Settings › About: Accounts first, and no Signups tab', async () => {
+    // MUT-1577: the operator console's way in is in Settings › About
+    await page.goto('/settings/about');
     await page.getByRole('link', { name: /^Operator/ }).click();
     await expect(page).toHaveURL(/\/operator\/accounts$/);
     await expect(page.getByRole('link', { name: 'Accounts' })).toBeVisible();
@@ -148,8 +144,9 @@ test('The same in Arabic on a 375 px phone', { tag: '@portal-selfservice.operato
   await page.setViewportSize({ width: 375, height: 812 });
   await chooseLanguage(page, 'ar');
   await operator(page, 'ar');
-  await step('Open المشغّل from You › Account: right to left, nothing scrolls sideways', async () => {
-    await page.goto('/you/account');
+  await step('Open المشغّل from Settings › About: right to left, nothing scrolls sideways', async () => {
+    // MUT-1577: the operator console's way in is in Settings › About
+    await page.goto('/settings/about');
     await page.getByRole('link', { name: /^المشغّل/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'المشغّل' })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
@@ -376,7 +373,7 @@ test('Send a reset link with the password locked; it is shown once', { tag: '@po
   });
 });
 
-// ---- MUT-462: billing grants, feature flags, firm requests -------------------------------------------------------
+// ---- MUT-462: billing grants and feature flags (MUT-960 retired the firm requests) ----------------------------------
 
 /** A person to act on, with their id (for the CLI's own reads). */
 async function targetWithId(label: string): Promise<{ email: string; id: string }> {
@@ -386,7 +383,6 @@ async function targetWithId(label: string): Promise<{ email: string; id: string 
 }
 
 const dayIn = (days: number) => new Intl.DateTimeFormat('en-u-nu-latn', { dateStyle: 'medium' }).format(new Date(Date.now() + days * 86_400_000));
-const firmRow = (page: Page, name: string) => page.getByRole('list', { name: /^(Firm requests|طلبات المكاتب)$/ }).getByRole('listitem', { name });
 
 test('Grant a person billing coverage with a reason and an expiry, then revoke it', { tag: '@portal-selfservice.operator.billing-grant-revoke' }, async ({ page, step }) => {
   await page.setViewportSize({ width: 375, height: 812 });
@@ -679,102 +675,6 @@ test('The same in Arabic: a reset link’s expiry reads HH:mm with Western digit
   });
 });
 
-test('Enable firm features for a waiting request from the Firms tab', { tag: '@portal-selfservice.operator.firm-request-enable' }, async ({ page, step }) => {
-  await chooseLanguage(page, 'en');
-  const op = await operator(page);
-  let request = { email: '', userId: '', profileId: '', profileName: '' };
-  await step('An owner asks for firm features on their Business profile', async () => {
-    request = await ownedFirmRequest('firm-owner', TARGET_PASSWORD);
-  });
-  await step('Open the Firms tab: it counts the request and lists who asked', async () => {
-    await page.goto('/operator/signups');
-    await page.getByRole('link', { name: /^Firms · \d+$/ }).click();
-    await expect(page).toHaveURL(/\/operator\/firms$/);
-    const row = firmRow(page, request.profileName);
-    await expect(row.getByText(request.email)).toHaveAttribute('dir', 'ltr');
-    await expect(row.getByText('Their own business profile')).toBeVisible();
-  });
-  await step('Press Enable: the owner stays its owner; enable with the passkey', async () => {
-    await firmRow(page, request.profileName).getByRole('button', { name: 'Enable' }).click();
-    await expect.poll(() => confirmText(page)).toContain(`Its owners stay as they are (${request.email})`);
-    await page.getByRole('button', { name: 'Enable with passkey' }).click();
-    await expect.poll(() => toastText(page)).toContain(`Firm features on for ${request.profileName}`);
-    await expect(firmRow(page, request.profileName)).toHaveCount(0);
-  });
-  await step('The profile is a firm, its owner unchanged, audited with the operator', async () => {
-    const organization = await adminOrganization(request.profileId);
-    expect(organization.firm.enabledAt).not.toBeNull();
-    expect(organization.ownerUserId).toBe(request.userId);
-    expect((await adminAudit(request.profileId)).find((e) => e.action === 'firm.enabled')).toMatchObject({ actorType: 'ADMIN', actorId: op.id });
-  });
-});
-
-test('Decline a firm request, in Arabic on a 375 px phone', { tag: '@portal-selfservice.operator.firm-request-decline' }, async ({ page, step }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
-  // No chooseLanguage here: the browser has no stored language, so this proves the Arabic default (MUT-209, ADR-077).
-  await step('With no language chosen, the portal opens in Arabic, right to left', async () => {
-    await page.goto('/sign-in');
-    await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
-    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    expect(await page.evaluate(() => localStorage.getItem('mutaba3a-portal-language'))).toBeNull();
-  });
-  const op = await operator(page, 'ar');
-  let request = { email: '', userId: '', profileId: '', profileName: '' };
-  await step('An owner asks for firm features; open المكاتب', async () => {
-    request = await ownedFirmRequest('firm-decline', TARGET_PASSWORD);
-    await page.goto('/operator/signups');
-    await page.getByRole('link', { name: /^المكاتب/ }).click();
-    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(firmRow(page, request.profileName).getByText(request.email)).toHaveAttribute('dir', 'ltr');
-    await expectNoHorizontalOverflow(page, 'the Firms tab at 375 px');
-  });
-  await step('Press رفض: the confirm says the profile stays regular and its owner can ask again', async () => {
-    await firmRow(page, request.profileName).getByRole('button', { name: 'رفض' }).click();
-    await expect.poll(() => confirmText(page)).toContain('يبقى');
-    await expect.poll(() => confirmText(page)).toContain('يمكن لمالكه أن يطلب من جديد');
-    await expectNoHorizontalOverflow(page, 'the decline confirm at 375 px');
-  });
-  await step('Confirm with the passkey: the request leaves; no firm features, nothing pending, audited with the operator', async () => {
-    await page.getByRole('button', { name: 'رفض بمفتاح المرور' }).click();
-    await expect.poll(() => toastText(page)).toContain('رُفض طلب');
-    await expect(firmRow(page, request.profileName)).toHaveCount(0);
-    const organization = await adminOrganization(request.profileId);
-    expect(organization.firm).toMatchObject({ enabledAt: null, requestedAt: null });
-    expect((await adminAudit(request.profileId)).find((e) => e.action === 'firm.request_declined')).toMatchObject({ actorType: 'ADMIN', actorId: op.id });
-  });
-});
-
-test('Enable firm features for an operator firm, choosing its owners', { tag: '@portal-selfservice.operator.firm-request-owners' }, async ({ page, step }) => {
-  await chooseLanguage(page, 'en');
-  const op = await operator(page);
-  let firm = { organizationId: '', name: '', requester: { id: '', email: '' }, other: { id: '', email: '' } };
-  await step('A member of a firm we made has asked for firm features', async () => {
-    firm = await operatorFirmRequest('owners');
-    await page.goto('/operator/firms');
-    await expect(firmRow(page, firm.name).getByText('Firm with members')).toBeVisible();
-  });
-  await step('Press Enable: the members are listed, the one who asked already ticked', async () => {
-    await firmRow(page, firm.name).getByRole('button', { name: 'Enable' }).click();
-    const owners = page.getByRole('group', { name: 'Owners' });
-    await expect(owners.getByRole('checkbox', { name: new RegExp(firm.requester.email.replace(/[.+]/g, '\\$&')) })).toBeChecked();
-    await expect(owners.getByRole('checkbox', { name: new RegExp(firm.other.email.replace(/[.+]/g, '\\$&')) })).not.toBeChecked();
-    await expect.poll(() => confirmText(page)).toContain(`Owners: ${firm.requester.email}.`);
-  });
-  await step('Tick the colleague too: the confirm names both; enable with the passkey', async () => {
-    await page.getByRole('group', { name: 'Owners' }).getByRole('checkbox', { name: new RegExp(firm.other.email.replace(/[.+]/g, '\\$&')) }).check();
-    await expect.poll(() => confirmText(page)).toContain(`Owners: ${firm.requester.email}, ${firm.other.email}.`);
-    await firmRow(page, firm.name).getByRole('button', { name: 'Enable with passkey' }).click();
-    await expect.poll(() => toastText(page)).toContain(`Firm features on for ${firm.name}`);
-    await expect(firmRow(page, firm.name)).toHaveCount(0);
-  });
-  await step('Both are owners of the firm now, audited with the operator', async () => {
-    expect((await adminOrganization(firm.organizationId)).firm.enabledAt).not.toBeNull();
-    expect(await memberRole(firm.organizationId, firm.requester.id)).toBe('OWNER');
-    expect(await memberRole(firm.organizationId, firm.other.id)).toBe('OWNER');
-    expect((await adminAudit(firm.organizationId)).find((e) => e.action === 'firm.enabled')).toMatchObject({ actorType: 'ADMIN', actorId: op.id });
-  });
-});
-
 // ---- MUT-527: the list, your own features, feature names, Your settings -------------------------------------------
 
 test('Searching "basel" finds every account with it in the email or name, in Arabic on a 375 px phone', { tag: '@portal-selfservice.operator.account-search-arabic' }, async ({ page, step }) => {
@@ -873,9 +773,9 @@ test('Your settings shows you’re an operator, your passkeys, the step-up, and 
     await expect(flag()).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByRole('region', { name: 'Confirmation' })).toContainText(/Confirmed with your passkey until \d{1,2}:\d{2}/);
   });
-  await step('Manage passkeys opens You › Account with the Passkeys drawer', async () => {
+  await step('Manage passkeys opens Settings › Sign-in & security with the Passkeys drawer', async () => {
     await page.getByRole('region', { name: 'Passkeys' }).getByRole('link', { name: /Manage passkeys/ }).click();
-    await expect(page).toHaveURL(/\/you\/account\?passkeys=true$/);
+    await expect(page).toHaveURL(/\/settings\/security\?passkeys=true$/);
     await expect(page.getByRole('dialog').getByRole('listitem')).toHaveCount(1);
   });
 });
@@ -901,7 +801,8 @@ test('Operator › Usage shows this month per plan, and the Solo people near or 
   await step('Open Operator › Usage: this month, by plan', async () => {
     await page.goto('/operator/usage');
     await expect(page.getByRole('link', { name: 'Usage' })).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByLabel('Month')).toHaveValue(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit' }).format(new Date()));
+    // Operator › Usage's month is a menu of months, not a date field
+    await expect(page.getByRole('combobox', { name: 'Month' })).toHaveValue(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit' }).format(new Date()));
   });
   await step('The Solo row counts the payers, who is near a cap and who is at one, and the documents', async () => {
     const solo = usageList(page, 'Usage by plan').getByRole('listitem', { name: 'Solo' });
@@ -1324,7 +1225,7 @@ test('Operator › Product news: write a draft, preview it per language, approve
 
   await step('Write an Arabic and an English subject and text, mark Receipt scan and Save', async () => {
     const drawer = page.getByRole('dialog');
-    await drawer.getByLabel('Month').fill(month);
+    await drawer.getByRole('textbox', { name: /^Month\b/ }).fill(month);
     const arabic = drawer.locator('fieldset[data-locale="ar"]');
     await arabic.getByLabel('Subject').fill('قراءة الإيصالات تلقائيًا');
     await arabic.getByLabel('Text').fill('## هذا الشهر\n\nصوّر الإيصال وتُملأ التفاصيل.');

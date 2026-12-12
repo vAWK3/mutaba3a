@@ -3,7 +3,7 @@ import { MemoryLedgerStore } from '../../repositories/memory.js';
 import { initialApprovalFor, initialApprovalOf, mayApprove, resubmitPatch } from '../approval.js';
 
 /** MUT-307 (firm-books §5.1): the one starting-state rule, for every creation path. */
-const firm = (requireApproval: boolean) => ({ firmEnabledAt: new Date('2026-11-01T00:00:00Z'), memberSyncAt: null, requireApproval });
+const firm = (requireApproval: boolean) => ({ ownerUserId: 'owner', personalOwnerUserId: null, profileType: 'BUSINESS' as const, memberSyncAt: null, ownerTeamAccess: true, requireApproval });
 
 describe('initialApprovalFor (MUT-307 §5.1)', () => {
   it('a SUBMITTER waits only where the firm requires approval', () => {
@@ -14,8 +14,8 @@ describe('initialApprovalFor (MUT-307 §5.1)', () => {
     expect(initialApprovalFor(null, firm(true))).toBe('APPROVED');
   });
 
-  it('a switch left on after team features went off asks nothing', () => {
-    expect(initialApprovalFor('SUBMITTER', { firmEnabledAt: null, memberSyncAt: null, requireApproval: true })).toBe('APPROVED');
+  it('is a per-profile setting (MUT-960): a SUBMITTER still waits on a record loaded without its owner’s team_access', () => {
+    expect(initialApprovalFor('SUBMITTER', { ownerUserId: 'owner', personalOwnerUserId: null, memberSyncAt: null, requireApproval: true })).toBe('PENDING');
   });
 
   it('reads the membership only when the firm requires approval (receipt approve, inbox filing, MCP)', async () => {

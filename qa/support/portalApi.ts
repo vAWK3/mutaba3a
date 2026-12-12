@@ -492,8 +492,6 @@ export function customerSummary(
   };
 }
 
-/** MUT-300: when the fake server records a firm request. */
-export const FIRM_REQUESTED_AT = '2026-10-20T09:00:00.000Z';
 
 interface ProfileState {
   stub: StubProfile;
@@ -534,6 +532,8 @@ export interface FakeApiSeed {
   businessDetails?: boolean;
   /** MUT-1615: the second document look is on (`/v1/me` features names `document_look`; the letterhead preview PDF and the signature and stamp images answer). */
   documentLook?: boolean;
+  /** MUT-995: the account's payroll feature, so an owned business profile has its Employees section (no employee routes). */
+  payroll?: boolean;
   /** MUT-1580: GET /v1/issuing/due-suggestion answers this (days after the document date and its source); none when absent. */
   dueSuggestion?: { days: number | null; source: 'CUSTOMER' | 'PROFILE' | 'TERMS' | 'NONE' };
   /** MUT-783 (MUT-782): the owner's VAT period on home, which turns the feature on. Absent: every vat-periods call answers 404, as with VAT_PERIOD_REMINDERS off. */
@@ -613,7 +613,7 @@ export interface FakeApiSeed {
   /** MUT-1409 (CLIENT_IDENTITY on): each profile's tax identity as seeded (qa/support/identityStub.ts); {} = on, nothing answered yet. */
   identity?: Record<string, Partial<StubIdentity>>;
   /** MUT-260: vendors already saved on the profile (as earlier expenses would have), with their last category. */
-  vendors?: { name: string; categoryId?: string; currency?: string; vat?: VendorVatStub }[];
+  vendors?: { name: string; categoryId?: string; currency?: string; vat?: VendorVatStub; usual?: { amount: string; currency: string } }[];
   /**
    * MUT-561: each owned profile's accountants (MUT-559), which turns accountant access on (/v1/me carries `clients`).
    * Absent: the server has ACCOUNTANT_ACCESS off, so /v1/me has no `clients` and every …/accountants call answers 404.
@@ -634,6 +634,12 @@ export interface FakeApiSeed {
   documentFeatures?: { send?: boolean; actions?: boolean };
   /** MUT-646: issuing on for every business profile (the invoicing setup answers); off, every issuing call is 404. */
   invoicing?: boolean | 'ready' | 'details' | 'ready-no-contact';
+  /**
+   * MUT-727 (MALAFAT_FIRM_ISSUING on): every issuing call answers `managedBy: MALAFAT`; `missing` are the required items
+   * Malafat still lacks (the setup lists them, a Partner's with a Fix in Malafat link; issuing is refused until
+   * `fixInMalafat(item)` is called, as Malafat's save would). `matters` seeds projects with their clients.
+   */
+  malafatIssuing?: { missing?: Array<'firmName' | 'address' | 'vatId' | 'dealerType' | 'numbering'> };
   /** MUT-1578: the issuer's old free-text bank box (`bankDetails`), which Business details offers to review; null when absent. */
   issuerBankDetails?: string;
   /**
@@ -1090,7 +1096,7 @@ export class FakeApi {
   private readonly expenses;
   private readonly expenseMoveChanges;
   /** MUT-254 (A18): vendors as the server saves them, matched on a minimal exact key (case and spacing only). */
-  private readonly vendors: { id: string; name: string; keys: Set<string>; lastCategoryId: string | null; lastCurrency: string | null; lastVat: VendorVatStub | null; lastUsed: number }[] = [];
+  private readonly vendors: { id: string; name: string; keys: Set<string>; lastCategoryId: string | null; lastCurrency: string | null; lastVat: VendorVatStub | null; lastUsed: number; usual?: { amount: string; currency: string } }[] = [];
   private readonly conversions;
   /** MUT-665: live statement links as the server keeps them: one live link per client and currency; the token is the id's. */
   readonly statementLinks: StubStatementLink[] = [];
@@ -1153,6 +1159,8 @@ export class FakeApi {
   private readonly issuerWithoutContact: boolean;
   /** MUT-722: the details saved and the introduction read, the numbering still unanswered (the setup can't issue). */
   private readonly invoicingDetailsOnly: boolean;
+  /** MUT-727: the required items Malafat lacks; null = the firm is not managed in Malafat. */
+  private readonly malafatMissing: Set<string> | null;
   /** MUT-676: the Get started state: the steps that apply, those finished, and the person's Hide. */
   private usageAnswer: { version: number; choice: 'yes' | 'no'; source: 'prompt' | 'settings' | 'legacy' } | null;
   private receiptAi: { on: boolean; offer: boolean; agreed: boolean; cap: { used: number; limit: number; level: string; resetsOn: string } | null; aiRead: Record<string, unknown> } | null;
@@ -1193,6 +1201,7 @@ export class FakeApi {
   private readonly accounts: Required<StubPaymentAccount>[];
   private readonly businessDetails: boolean;
   private readonly documentLook: boolean;
+  private readonly payroll: boolean;
   private readonly dueSuggestion: { days: number | null; source: string };
   private readonly issuerBankDetails: string | null;
 
@@ -1201,6 +1210,7 @@ export class FakeApi {
     this.identity = seed.identity ? new IdentityStub(seed.identity) : null;
     this.businessDetails = seed.businessDetails === true;
     this.documentLook = seed.documentLook === true;
+    this.payroll = seed.payroll === true;
     this.dueSuggestion = seed.dueSuggestion ?? { days: null, source: 'NONE' };
     // MUT-1053/1054: a fix moves the library the way the server does: a match files the receipt, a copy leaves, Undo reverses both.
     if (this.booksCheck) {
@@ -1300,6 +1310,7 @@ export class FakeApi {
     this.invoicingReady = seed.invoicing === 'ready' || seed.invoicing === 'ready-no-contact';
     this.issuerWithoutContact = seed.invoicing === 'ready-no-contact';
     this.invoicingDetailsOnly = seed.invoicing === 'details';
+    this.malafatMissing = seed.malafatIssuing ? new Set(seed.malafatIssuing.missing ?? []) : null;
     this.usageAnswer = seed.usageConsent ? (seed.usageConsent.choice ? { version: seed.usageConsent.version ?? 2, choice: seed.usageConsent.choice, source: seed.usageConsent.source ?? 'prompt' } : null) : { version: 2, choice: 'no', source: 'prompt' };
     this.receiptAi = seed.receiptAi
       ? { on: seed.receiptAi.on ?? false, offer: seed.receiptAi.offer ?? true, agreed: seed.receiptAi.agreed ?? seed.receiptAi.on ?? false, cap: seed.receiptAi.cap ? { level: 'ok', resetsOn: '2027-01-01', ...seed.receiptAi.cap } : null, aiRead: seed.receiptAi.aiRead ?? {} }
@@ -1322,7 +1333,11 @@ export class FakeApi {
     this.due = { items: [...(seed.documentsDue ?? [])], marked: [] };
     this.invoiceSplit = seed.invoiceSplit ?? null;
     this.shareLinks = seed.shareLinks ? new Map(Object.entries(seed.shareLinks).map(([id, links]) => [id, [...links]])) : null;
-    for (const v of seed.vendors ?? []) this.linkVendor(v.name, v.categoryId ?? null, { currency: v.currency, vat: v.vat ?? null });
+    for (const v of seed.vendors ?? []) {
+      this.linkVendor(v.name, v.categoryId ?? null, { currency: v.currency, vat: v.vat ?? null });
+      // MUT-1031: a vendor's usual amount, as GET /v1/vendors reports it when stable.
+      if (v.usual) this.vendors.find((x) => x.name === v.name.trim())!.usual = v.usual;
+    }
   }
 
   /** MUT-175: GET /v1/summaries/activity for the named profile (defaults: this month, by day). */
@@ -1502,7 +1517,7 @@ export class FakeApi {
     return {
       ...body,
       // MUT-577: seeding accountants also gives this person the operator's accountant_access feature
-      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.documentFeatures?.send ? ['document_send'] : []), ...(this.documentFeatures?.actions ? ['document_actions'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.businessDetails ? ['business_details'] : []), ...(this.documentLook ? ['document_look'] : [])] },
+      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.documentFeatures?.send ? ['document_send'] : []), ...(this.documentFeatures?.actions ? ['document_actions'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.businessDetails ? ['business_details'] : []), ...(this.documentLook ? ['document_look'] : []), ...(this.payroll ? ['payroll'] : [])] },
       // MUT-1464: present only while the desk is on
       ...(this.support ? { supportUnread: this.support.threads.some((t) => t.unread) } : {}),
       // MUT-559: present only while the server has accountant access on (the portal's gate, MUT-561 D8)
@@ -1916,6 +1931,11 @@ export class FakeApi {
   }
 
   /** Sign in with every /v1 call answered by this API (and openSignedInPortal's defaults behind it). */
+  /** MUT-727: the person completed `item` in Malafat (its save pushed the brand pack or wrote the invoicing item). */
+  fixInMalafat(item: 'firmName' | 'address' | 'vatId' | 'dealerType' | 'numbering'): void {
+    this.malafatMissing?.delete(item);
+  }
+
   async open(page: Page, path: string, language: 'en' | 'ar' | 'he' = 'en', options: { chooseLanguage?: boolean; mode?: 'remote' | 'local' | null } = {}) {
     await page.context().route(`${STORAGE}/**`, (route) => this.serveStorage(route));
     return openSignedInPortal(page, {
@@ -2703,12 +2723,17 @@ export class FakeApi {
       const has = (key: string) => typeof state.issuer?.[key] === 'string' && (state.issuer[key] as string).trim() !== '';
       return [...(has('address') ? [] : ['address']), ...(has('city') ? [] : ['city']), ...(has('phone') || has('email') ? [] : ['phone|email'])];
     };
-    const missingOf = () => [...(state.issuer && gapsOf().length === 0 ? [] : ['DETAILS']), ...(state.numbering ? [] : ['NUMBERING'])];
+    const managed = this.malafatMissing;
+    const missingOf = () => (managed ? [...(managed.has('numbering') ? ['NUMBERING'] : []), ...([...managed].some((m) => m !== 'numbering') ? ['DETAILS'] : [])] : [...(state.issuer && gapsOf().length === 0 ? [] : ['DETAILS']), ...(state.numbering ? [] : ['NUMBERING'])]);
+    // MUT-727: what the server's `missingItems` says; a Partner's carry Malafat's link back to this portal.
+    const partner = profile.stub.role === 'OWNER' || profile.stub.role === undefined;
+    const missingItems = () =>
+      [...(managed ?? [])].map((item) => ({ item, source: item === 'firmName' || item === 'address' ? 'brand' : 'invoicing', required: true, ...(partner ? { fixUrl: `https://haddad.malafat.app/admin/settings/${item === 'firmName' || item === 'address' ? 'firm-branding?tab=identity' : 'invoicing?tab=invoicing'}&focus=${item}&returnTo=${encodeURIComponent(e.query.get('returnTo') ?? '')}` } : {}) }));
     const setup = () => {
       const missing = missingOf();
       const done = (ok: boolean) => (ok ? 'done' : 'todo');
       return json({
-        steps: { details: done(!!state.issuer && gapsOf().length === 0), logo: done(!!state.logo), defaults: done(state.defaults), numbering: done(state.numbering), taxAuthority: this.automaticAllocation(profileId!) ? 'done' : 'later' },
+        steps: { details: done(!!state.issuer && gapsOf().length === 0 && !(managed && [...managed].some((m) => m !== 'numbering'))), logo: done(!!state.logo), defaults: done(state.defaults), numbering: done(state.numbering && !managed?.has('numbering')), taxAuthority: this.automaticAllocation(profileId!) ? 'done' : 'later' },
         canIssue: missing.length === 0,
         missing,
         fields: gapsOf(),
@@ -2719,6 +2744,7 @@ export class FakeApi {
         country: (state.issuer?.country as string | undefined) ?? null,
         countryLocked: this.countryLocked,
         liveJurisdictions: ['IL'],
+        ...(managed ? { managedBy: 'MALAFAT', missingItems: missingItems() } : {}),
       });
     };
     const { method } = e;
@@ -2809,7 +2835,8 @@ export class FakeApi {
       return {
         settled: owed ? toDecimal(owed.gross - owed.outstanding) : null,
         settlement,
-        outstanding: owed ? toDecimal(owed.outstanding) : null,
+        // as server/src/issuing/settlement.ts: a cancelled document owes nothing
+        outstanding: owed ? (d.cancellation ? '0.00' : toDecimal(owed.outstanding)) : null,
         dueDate: null,
         overdue: false,
         delivery: { state: 'NOT_SENT', at: null, channel: null, to: null, emailState: null, sendCount: 0 },
@@ -2879,7 +2906,14 @@ export class FakeApi {
     if (method === 'GET' && id === 'counts') {
       const all = matching((k) => e.query.get(k), false);
       const by = (v: string) => all.filter((d) => d.settlement === v).length;
-      return json({ all: all.length, unpaid: by('OPEN') + by('PARTLY_PAID'), overdue: all.filter((d) => d.overdue === true).length, paid: by('PAID'), cancelled: by('CANCELLED'), notSent: this.documentFeatures?.send ? all.filter((d) => (d.delivery as { state: string }).state === 'NOT_SENT').length : null });
+      // MUT-1700: the months with documents under the list's other filters, never the month itself, newest first
+      const perMonth = new Map<string, number>();
+      for (const d of matching((k) => (k === 'from' || k === 'to' ? undefined : e.query.get(k)), false)) {
+        const month = String(d.documentDate).slice(0, 7);
+        perMonth.set(month, (perMonth.get(month) ?? 0) + 1);
+      }
+      const months = [...perMonth].sort(([a], [b]) => b.localeCompare(a)).map(([month, count]) => ({ month, count }));
+      return json({ all: all.length, unpaid: by('OPEN') + by('PARTLY_PAID'), overdue: all.filter((d) => d.overdue === true).length, paid: by('PAID'), cancelled: by('CANCELLED'), notSent: this.documentFeatures?.send ? all.filter((d) => (d.delivery as { state: string }).state === 'NOT_SENT').length : null, months });
     }
     if (method === 'GET' && id && !sub) {
       const d = state.docs.find((x) => x.id === id);
@@ -2889,6 +2923,12 @@ export class FakeApi {
     if (method === 'POST' && !id) {
       if (missing.length) return json({ error: { code: 'CONFLICT', message: 'setup', details: { reason: 'ISSUING_SETUP_INCOMPLETE', missing, fields } } }, 409);
       const body = e.body as Record<string, Json>;
+      // MUT-727 (ADR-513 d4): on a Malafat firm a free-standing document needs its matter, a project of the document's client.
+      if (this.malafatMissing && !body.fromEntry && !body.originalId && !body.appliesToDocumentId) {
+        if (!body.projectId) return json({ error: { code: 'VALIDATION_FAILED', message: 'matter', details: { reason: 'MATTER_REQUIRED', field: 'projectId' } } }, 422);
+        const matter = this.projects.find((p) => p.id === body.projectId);
+        if (!matter || matter.customerId !== body.customerId) return json({ error: { code: 'VALIDATION_FAILED', message: 'matter', details: { reason: 'PROJECT_CUSTOMER_MISMATCH', field: 'projectId' } } }, 422);
+      }
       const docType = String(body.docType);
       const totals = this.composeDoc(body);
       const number = this.nextNumber(state, docType);
@@ -3266,11 +3306,6 @@ export class FakeApi {
     if (!state) return notFound();
     if (sub === 'accountants') return this.accountantsAnswer(e, state.stub, subId);
     if (sub === 'share-links') return this.shareLinksAnswer(e, state.stub, subId);
-    if (e.method === 'POST' && sub === 'firm-request') {
-      // MUT-300: idempotent like the server; the version stays put (eng review O3).
-      state.stub = { ...state.stub, firmRequestedAt: state.stub.firmRequestedAt ?? FIRM_REQUESTED_AT };
-      return json({ firmRequest: { requestedAt: state.stub.firmRequestedAt } }, 202);
-    }
     if (sub === 'owner-invites' || sub === 'handover') return this.ownerInvitesOnProfile(e, state, sub, subId);
     if (e.method === 'DELETE' && sub === 'owners' && subId) {
       // MUT-373: yourself leaves; anyone else is removed (the spec seeds who may do which).
@@ -3544,14 +3579,21 @@ export class FakeApi {
     return { vendorId: vendor.id, currency: vendor.lastCurrency, vat: firm ? vendor.lastVat : null, categoryId: vendor.lastCategoryId };
   }
 
-  /** GET /v1/vendors: names containing the query (no fuzzy matching here), else the most recently used. */
+  /**
+   * GET /v1/vendors: names containing the query (no fuzzy matching here), else the most recently used. MUT-1031: with `on`,
+   * `amountMinor` or `currency` the answer says `ranking: context` (the order stays the recent one here) and each vendor
+   * carries its suggested category and usual amount; `limit` is honoured.
+   */
   private vendorAnswer(e: Logged) {
     const q = (e.query.get('q') ?? '').trim().toLowerCase();
+    const limit = Number(e.query.get('limit') ?? '50');
+    const ranked = ['on', 'amountMinor', 'currency'].some((k) => e.query.has(k));
     const items = this.vendors
       .filter((v) => !q || v.name.toLowerCase().includes(q))
       .sort((a, b) => b.lastUsed - a.lastUsed)
-      .map((v) => ({ id: v.id, name: v.name, matchedName: v.name, exact: v.keys.has(q.replace(/\s+/g, ' ')), registrationNo: null, phone: null, email: null, lastCategoryId: v.lastCategoryId, lastCurrency: v.lastCurrency, lastVat: v.lastVat }));
-    return json({ items });
+      .slice(0, limit)
+      .map((v) => ({ id: v.id, name: v.name, matchedName: v.name, exact: v.keys.has(q.replace(/\s+/g, ' ')), registrationNo: null, phone: null, email: null, lastCategoryId: v.lastCategoryId, lastCurrency: v.lastCurrency, lastVat: v.lastVat, suggestedCategoryId: v.lastCategoryId, usualAmount: v.usual ? { amount: v.usual.amount, amountMinor: v.usual.amount.replace('.', ''), currency: v.usual.currency } : null }));
+    return json({ items, ranking: ranked ? 'context' : 'recent' });
   }
 
   private paymentAccountAnswer(e: Logged, id?: string) {

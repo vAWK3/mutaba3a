@@ -221,7 +221,7 @@ export function vatPeriodRoutes(options: { store: LedgerStore; baseStore: Ledger
       const { user } = c.get('identity');
       // The same rows as GET /v1/clients: active, not closing, and readable under the plan (ADR-249, ADR-251).
       const plan = planConfig.on ? resolveAccountantPlan(user.id, await store.billing.factsFor({ ownerUserIds: [user.id], organizationIds: [] }), c.get('now')()) : null;
-      const books = await clientBooksOf(store, user.id, plan ? clientCapOf(plan, planConfig) : null);
+      const books = await clientBooksOf(store, user.id, plan ? clientCapOf(plan, planConfig) : null, undefined, undefined, false, c.get('accountantOffice'));
       const profileIds = books.rows.filter((r) => r.status === 'active' && !r.needsPlan).map((r) => r.profileId);
       const views = await store.vatPeriods.viewsOf(profileIds);
       return c.json(

@@ -297,8 +297,9 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
    */
   async function issuedStillReadable(c: Context<AppEnv>, claims: TicketClaims, organization: Organization): Promise<boolean> {
     if (claims.type !== 'documents' || claims.iss !== true || claims.kind === 'link' || claims.gid) return false;
-    if (!(await invoicingOn(baseStore, organization, c.get('invoicingForAll')))) return false;
-    return (await profileWriterOf(baseStore, organization.id)) !== 'MALAFAT';
+    if (!(await invoicingOn(baseStore, organization, c.get('invoicingForAll'), c.get('malafatFirmIssuing')))) return false;
+    // MUT-725: with MALAFAT_FIRM_ISSUING on, a Malafat firm's documents are its own (invoicingOn passed above).
+    return c.get('malafatFirmIssuing') || (await profileWriterOf(baseStore, organization.id)) !== 'MALAFAT';
   }
 
   /**
@@ -344,7 +345,7 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
     if (!services.usedTickets.claim(claims.n, claims.exp, now)) throw downloadUnavailable();
     // Before any read: nothing below may write, whoever asked.
     c.set('storeGuard', periodDownloadStoreGuard(claims.kind));
-    const { organization, shareLinkId, uploadsOnlyBy, noExpenses } = await recheckAccess(claims, { store: baseStore, pepper: settings.pepper, accountantAccess: options.accountantAccess, ...(options.accountantPlan ? { accountantPlan: options.accountantPlan } : {}), viewerToken: body.viewerToken ?? null, now });
+    const { organization, shareLinkId, uploadsOnlyBy, noExpenses } = await recheckAccess(claims, { store: baseStore, pepper: settings.pepper, accountantAccess: options.accountantAccess, accountantOffice: c.get('accountantOffice') ?? false, ...(options.accountantPlan ? { accountantPlan: options.accountantPlan } : {}), viewerToken: body.viewerToken ?? null, now });
     // MUT-1336: a selection is a person's, never a link's, and a role with no access to the profile's expenses has none.
     if (claims.type === SELECTION_TYPE && (claims.kind === 'link' || noExpenses)) throw downloadUnavailable();
     if (claims.type !== 'report' && claims.type !== ISSUED_SELECTION_TYPE && !options.storage) throw new ApiError('ATTACHMENTS_NOT_CONFIGURED', 'Attachments are not configured on this deployment (ATTACHMENTS_BUCKET)');
@@ -418,7 +419,7 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
    * nothing written (the store guard). A document deleted since the mint is simply not there.
    */
   async function respondIssuedSelection(c: Context<AppEnv>, claims: TicketClaims, organization: Organization, release: () => void): Promise<Response> {
-    if (claims.kind === 'link' || claims.gid || !(await invoicingOn(baseStore, organization, c.get('invoicingForAll'))) || (await profileWriterOf(baseStore, organization.id)) === 'MALAFAT') throw downloadUnavailable();
+    if (claims.kind === 'link' || claims.gid || !(await invoicingOn(baseStore, organization, c.get('invoicingForAll'), c.get('malafatFirmIssuing'))) || (!c.get('malafatFirmIssuing') && (await profileWriterOf(baseStore, organization.id)) === 'MALAFAT')) throw downloadUnavailable();
     const now = c.get('now')();
     const documents = await (async () => {
       if (claims.ids) return (await Promise.all(claims.ids.map((id) => store.issuing.getById(organization.id, id)))).filter((d): d is IssuedDocumentRecord => d !== null);
@@ -457,7 +458,7 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
 
   async function respond(c: Context<AppEnv>, claims: PeriodClaims, organization: Organization, shareLinkId: string | null, release: () => void): Promise<Response> {
     const range = { from: claims.from, to: claims.to };
-    const rows = await collectRows(store, organization, range, new Date(claims.asOf), claims.lang, { scope: claims.type, forLink: claims.kind === 'link', invoicingForAll: c.get('invoicingForAll'), clientIdentity: c.get('clientIdentity') });
+    const rows = await collectRows(store, organization, range, new Date(claims.asOf), claims.lang, { scope: claims.type, forLink: claims.kind === 'link', invoicingForAll: c.get('invoicingForAll'), malafatFirmIssuing: c.get('malafatFirmIssuing'), clientIdentity: c.get('clientIdentity') });
     const issued = (await issuedStillReadable(c, claims, organization)) ? await collectIssued(store, organization.id, range, new Date(claims.asOf), claims.lang) : [];
     const requestId = c.get('requestId');
     const receiptFiles = rows.expenses.reduce((n, line) => n + line.receipts.length, 0);

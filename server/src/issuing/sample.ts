@@ -102,6 +102,7 @@ export function sampleDocument(input: SampleInput): IssuedDocumentRecord {
     shareReceivableId: null,
     creditId: null,
     refundId: null,
+    projectId: null,
     coreVersion: ISSUING_CORE_VERSION,
     jurisdiction: issuer?.country ?? 'IL',
     jurisdictionPackVersion: packFor(issuer?.country ?? 'IL').version,

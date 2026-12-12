@@ -44,7 +44,7 @@ describe('receiptAiGate (AC7, AC8)', () => {
 describe('the AI-read limit and meter (AC4, AC5, AC6)', () => {
   it('aiReadsPerMonth is a plan limit: Starter 0, the paid plans provisional = their scans', () => {
     expect(LIMIT_FIELDS).toContain('aiReadsPerMonth');
-    expect(Object.fromEntries(Object.entries(PLAN_LIMITS).map(([plan, l]) => [plan, l.aiReadsPerMonth]))).toEqual({ starter: 0, solo: 100, business: 500, firm: 2000 });
+    expect(Object.fromEntries(Object.entries(PLAN_LIMITS).map(([plan, l]) => [plan, l.aiReadsPerMonth]))).toEqual({ starter: 0, solo: 100, business: 500, firm: 2000, accountant: 2000 });
   });
 
   it('Starter must keep 0 AI reads; 0 is otherwise in range', () => {

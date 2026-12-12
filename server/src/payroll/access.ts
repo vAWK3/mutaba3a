@@ -1,4 +1,5 @@
 import { assertClientReadable } from '../auth/middleware.js';
+import { officeClientGrant } from '../accountants/office.js';
 import type { AccountantPlanConfig } from '../billing/accountant-plan.js';
 import { ApiError } from '../errors.js';
 import { ownedProfileOf } from '../personal-profile.js';
@@ -37,8 +38,9 @@ export async function ownerDoor(store: LedgerStore, userId: string, profileId: s
 }
 
 /** `baseStore` is the store under every guard, which the plan check reads (as authenticate() and ADR-343's routes do). */
-export async function clientDoor(store: LedgerStore, baseStore: LedgerStore, plan: AccountantPlanConfig | undefined, userId: string, profileId: string, now: Date): Promise<PayrollActor> {
-  const grant = await store.accountantGrants.findActive(userId, profileId);
+export async function clientDoor(store: LedgerStore, baseStore: LedgerStore, plan: AccountantPlanConfig | undefined, userId: string, profileId: string, now: Date, officeOn = false): Promise<PayrollActor> {
+  // MUT-1548: through the office the person works in while ACCOUNTANT_OFFICE is on (as selectProfile).
+  const grant = officeOn ? await officeClientGrant(store, userId, profileId) : await store.accountantGrants.findActive(userId, profileId);
   if (!grant) throw notFound();
   await assertClientReadable(baseStore, plan, grant, userId, now);
   const organization = await store.organizations.getById(profileId);

@@ -5,8 +5,9 @@ import { Button } from '../../../components/ui/Button';
 import { BrandLoader } from '../../../components/brand/BrandLoader';
 import { useLanguage } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
-import { api, type FirmInvitationCheck, type FirmRole } from '../../api/client';
+import { api, type FirmInvitationCheck, type FirmRole, type Me } from '../../api/client';
 import { trackPortal } from '../../analytics/portalAnalytics';
+import { trackOfficeMemberJoined } from '../../analytics/clientManagerAnalytics';
 import { ErrorIcon, LockIcon } from '../../../components/icons/generated';
 import { Scene } from '../../components/Scene';
 import { TermsEnglishNote } from '../../components/TermsEnglishNote';
@@ -312,6 +313,8 @@ function JoinCard({ shown, onOutcome }: { shown: Shown; onOutcome: (outcome: Fir
       forgetInviteForTab();
       void trackPortal('invite_accepted', { days_to_accept: daysToAccept(shown.expiresAt, Date.now()) });
       await queryClient.invalidateQueries({ queryKey: ME_KEY });
+      const joined = queryClient.getQueryData<Me>(ME_KEY)?.profiles.find((p) => p.id === accepted.profileId);
+      if (joined?.accountantOffice === true) trackOfficeMemberJoined(accepted.role.toLowerCase());
       void navigate({ to: landingPath(accepted.profileId, accepted.role as FirmRole), replace: true });
     } catch (error) {
       refused(error);

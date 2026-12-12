@@ -1,4 +1,4 @@
-import type { BillsPageSearch, NeedsPageSearch, ExpensesPageSearch, ExpensesViewSearch, ReceiptsPageSearch } from '../../data/filters';
+import type { SearchWriteOptions, BillsPageSearch, NeedsPageSearch, ExpensesPageSearch, ExpensesViewSearch, ReceiptsPageSearch } from '../../data/filters';
 import { NeedsReceiptPage } from '../statements/NeedsReceiptPage';
 import { BillsPage } from '../views/BillsList';
 import { ExpensesList } from '../views/ExpensesList';
@@ -17,7 +17,7 @@ import { useIsLocalMode } from '../../session/mode';
  */
 interface ExpensesPageProps {
   search: ExpensesViewSearch;
-  setSearch: (next: ExpensesViewSearch) => void;
+  setSearch: (next: ExpensesViewSearch, options?: SearchWriteOptions) => void;
 }
 
 export function ExpensesPage({ search, setSearch }: ExpensesPageProps) {
@@ -30,7 +30,7 @@ export function ExpensesPage({ search, setSearch }: ExpensesPageProps) {
   useExpenseViewOpened(facts.ready ? view : null, local);
   const { view: _view, layout, ...rest } = search; // eslint-disable-line @typescript-eslint/no-unused-vars
   // Every write to the URL keeps the view the person chose (none while it is the default one) and the layout.
-  const keep = (next: object) => setSearch({ ...(search.view ? { view: search.view } : {}), ...(layout ? { layout } : {}), ...next } as ExpensesViewSearch);
+  const keep = (next: object, options?: SearchWriteOptions) => setSearch({ ...(search.view ? { view: search.view } : {}), ...(layout ? { layout } : {}), ...next } as ExpensesViewSearch, options);
   if (view === 'review' || (view === 'receipts' && layout === 'grid')) {
     return <ReceiptsGallery active={view} search={rest as ReceiptsPageSearch} setSearch={keep} />;
   }

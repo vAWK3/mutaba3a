@@ -232,7 +232,7 @@ describe('API key authentication', () => {
     const { key } = await provision(h, ['integration:read']);
     const body = await read(await h.app.request('/v1/integration', bearer(key.secret)));
     expect(body.missingScopes).toEqual(MALAFAT_REQUIRED_SCOPES.filter((s) => s !== 'integration:read'));
-    expect(body.missingOptionalScopes).toEqual(['expenses:read']);
+    expect(body.missingOptionalScopes).toEqual(['expenses:read', 'firm:write']);
   });
 
   it('rate limits per key with headers and Retry-After', async () => {

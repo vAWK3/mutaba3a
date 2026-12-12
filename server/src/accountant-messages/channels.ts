@@ -17,7 +17,7 @@ export interface RecipientFacts {
   hasPush: boolean;
   /** The owner set a password or signed in at least once. */
   claimed: boolean;
-  /** The owner muted this accountant's messages (email and WhatsApp). */
+  /** The owner muted this accountant's messages (push, email and WhatsApp; MUT-1712). */
   muted: boolean;
   /** MUT-615: the owner's accountant-notices category is on. */
   mailWanted: boolean;
@@ -38,13 +38,14 @@ export function channelPlanFor(facts: RecipientFacts, now: Date, sendableAt: Dat
   }
   const wait = sendableAt.getTime() > now.getTime() ? sendableAt : null;
   const pending = (channel: AccountantMessageChannel): ChannelPlan => ({ channel, status: 'PENDING', reason: wait ? 'QUIET_HOURS_DEFERRED' : null, notBefore: wait });
-  const push = facts.hasPush ? pending('PUSH') : skipped('PUSH', 'NO_DEVICE');
+  // MUT-1712: a mute stops push and email (Basel 2026-12-11); the app row stays.
+  const push = facts.muted ? skipped('PUSH', 'MUTED') : facts.hasPush ? pending('PUSH') : skipped('PUSH', 'NO_DEVICE');
   return [app, push, emailPlan(facts, pending)];
 }
 
 function emailPlan(facts: RecipientFacts, pending: (channel: AccountantMessageChannel) => ChannelPlan): ChannelPlan {
-  if (facts.hasPush && facts.claimed) return skipped('EMAIL', 'HAS_PUSH');
   if (facts.muted) return skipped('EMAIL', 'MUTED');
+  if (facts.hasPush && facts.claimed) return skipped('EMAIL', 'HAS_PUSH');
   if (!facts.mailWanted) return skipped('EMAIL', 'MAIL_OFF');
   if (!facts.hasEmail) return skipped('EMAIL', 'NO_EMAIL');
   return pending('EMAIL');

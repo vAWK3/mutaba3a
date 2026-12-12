@@ -6,13 +6,15 @@ import { Select } from '../../components/ui/Input';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { useLanguage } from '../../lib/i18n/core';
 import { isolate, isolateAmount } from '../../lib/utils';
-import type { Currency, HostedProfile } from '../api/client';
+import type { Currency, HostedProfile, IncomeResponse } from '../api/client';
 import { useIssueAfterSave } from '../data/issuedQueries';
 import type { IssueStart } from './IssueDocumentDrawer';
 import { issueOffers } from './issueOffers';
 import { useAskDocumentsPreference } from './IssueOffer';
 import type { DocumentsPreference } from '../api/client';
 import { useSetupHint } from './setupHint';
+import { fixUrlOf } from '../data/malafatFirm';
+import { noteFixOpened } from '../data/malafatReturn';
 import type { SetupStep } from '../pages/invoicing/setupSteps';
 import { useAttemptKey } from '../data/attemptKey';
 import { canAddClient, incomeAffordancesFor, type IncomeKind } from '../data/incomeAffordances';
@@ -68,7 +70,8 @@ export interface IncomeCaptureDrawerProps {
   defaultCustomerId?: string;
   onClose: () => void;
   /** Called after a successful save, before the drawer closes; the page decides where focus goes (review #4). */
-  onSaved?: () => void;
+  /** MUT-1777: the saved income, so a client's book can flash its row. */
+  onSaved?: (saved: IncomeResponse) => void;
   /** MUT-648: open the issue drawer for the entry just saved (the save toast offers it). */
   onOfferIssue?: (start: IssueStart) => void;
   /** MUT-722: open the profile's invoicing setup at this step (the save toast's Set up while the setup can't issue). */
@@ -192,6 +195,16 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
       // amount takes, linked to the entry. A client with no preference is asked once first; the offer follows the answer.
       const client = saved.customerId ? customers.data?.get(saved.customerId) : undefined;
       const message = savedMessage(values, body.amount);
+      // MUT-727: on a Malafat firm the hint names the first missing item; a Partner's Fix in Malafat opens its field, a Bookkeeper's has no action.
+      const hintOf = () => {
+        const malafat = setupHint.malafat;
+        if (!malafat) return { detail: t('hosted.issue.setupHint.line'), action: { label: t('hosted.issue.setupHint.setUp'), onAction: () => onSetUpInvoicing?.(setupHint.step) } };
+        const href = fixUrlOf(malafat.first);
+        return {
+          detail: t('hosted.malafat.missingInMalafatItem', { item: t(`hosted.malafat.item.${malafat.first.item}`) }),
+          ...(href ? { action: { label: t('hosted.malafat.fix'), onAction: () => { noteFixOpened(malafat.first, malafat.items, 'toast'); window.open(href, '_blank', 'noopener,noreferrer'); } } } : {}),
+        };
+      };
       const offerToast = (preference: DocumentsPreference) => {
         const offers = offerIssue && saved.currency === 'ILS' ? issueOffers(saved, t('hosted.issue.offer.line'), issueAfterSave.exempt, preference) : [];
         const toAction = (offer: (typeof offers)[number]) => ({ label: t(`hosted.issue.offer.${offer.docType}`), onAction: () => onOfferIssue?.(offer) });
@@ -202,7 +215,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
           icon: <SaveFeedbackIcon preset={saveFeedbackPreset(profile)} />,
           ...(offers[0] ? { action: toAction(offers[0]) } : {}),
           ...(offers[1] ? { secondaryAction: toAction(offers[1]) } : {}),
-          ...(hint ? { detail: t('hosted.issue.setupHint.line'), action: { label: t('hosted.issue.setupHint.setUp'), onAction: () => onSetUpInvoicing?.(setupHint.step) } } : {}),
+          ...(hint ? hintOf() : {}),
         });
       };
       const mustAsk = offerIssue && !!askPreference && saved.currency === 'ILS' && !!saved.customerId && !!client && !client.documentsPreference;
@@ -212,7 +225,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
       } else {
         offerToast(client?.documentsPreference ?? issueAfterSave.defaultPreference);
       }
-      onSaved?.();
+      onSaved?.(saved);
       onClose();
     } catch (error) {
       // MUT-1384: a failure the person can't fix shows in the drawer with Ask for help (desk on), not as a toast.

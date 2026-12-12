@@ -15,6 +15,18 @@
  *
  *   node qa/stubs/malafat-seed.mjs [--api http://localhost:8791] [--portal <portal origin>] [--admin-token …]
  *   node qa/stubs/malafat-seed.mjs --grant [--api …] [--admin-token …]
+ *   node qa/stubs/malafat-seed.mjs --issuing [--api …] [--portal …]
+ *   node qa/stubs/malafat-seed.mjs --fix-server <port> [--api …]
+ *
+ * `--issuing` (MUT-727, epic MUT-713): the same firm, set up the way Malafat sets up invoicing on a firm it manages, for the
+ * portal's and the phone's issuing QA. Needs everything above plus an API started with MALAFAT_FIRM_ISSUING=true (the
+ * portal-selfservice env starts it so with QA_MALAFAT_FIRM_ISSUING=true). On top of the three people it adds a Bookkeeper,
+ * and creates the organization key with `firm:write`, `customers:write` and `projects:write`; registers a step-up key
+ * (its private half goes to qa/.state/malafat-step-up-key.json); sets the delegation's return host; pushes the brand pack
+ * (name and address in ar, he and en, contacts, logo; no stamp: the one optional item missing); has the Partner's
+ * delegated token save the invoicing items (VAT file, dealer type) and the numbering answer; and syncs one client with one
+ * matter. Result: rana@sader.law (Partner), bookkeeper@sader.law (Bookkeeper) and nadia@sader.law (Submitter) sign in with
+ * Malafat; the firm is Ready to issue. `--missing numbering|address` leaves that item out so the setup lists it.
  *
  * `--grant` (MUT-597, for the Flutter repo's qa-malafat-grant-state.sh): on an already seeded database, signs
  * `linked` in with Malafat again and makes step 4 again: a live delegated grant for ios.settings.connected-apps,
@@ -26,9 +38,10 @@
  * OAUTH_CLIENT_LOCAL_HTTP=true and OAUTH_DERIVE_KEY. `--portal` is the API's PORTAL_ORIGIN (default: the API's). Run once per fresh database: a second run finds the tenant
  * bound and stops.
  */
-import { createHash } from 'node:crypto';
+import { createHash, generateKeyPairSync, randomUUID, sign } from 'node:crypto';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { EXISTING_PASSWORD, OFFICE, PEOPLE, TENANT_SLUG } from './malafat-people.mjs';
+import { BOOKKEEPER, EXISTING_PASSWORD, OFFICE, PEOPLE, TENANT_SLUG } from './malafat-people.mjs';
 
 const { values } = parseArgs({
   options: {
@@ -36,6 +49,9 @@ const { values } = parseArgs({
     portal: { type: 'string' },
     'admin-token': { type: 'string', default: process.env.MUTABA3A_ADMIN_TOKEN ?? 'qa-portal-selfservice-admin-token-0123456789' },
     grant: { type: 'boolean', default: false },
+    issuing: { type: 'boolean', default: false },
+    missing: { type: 'string' },
+    'fix-server': { type: 'string' },
   },
 });
 const API = values.api.replace(/\/$/, '');
@@ -45,6 +61,8 @@ const PORTAL_ORIGIN = (values.portal ?? API).replace(/\/$/, '');
 const PORTAL = { origin: PORTAL_ORIGIN };
 const STUB = `http://${TENANT_SLUG}.lvh.me:${process.env.MALAFAT_STUB_PORT ?? 3939}`;
 const CURRENCY = 'ILS';
+/** MUT-727: where the firm's Malafat lives (https only: the Tax Authority return and the brand pack's links). */
+const RETURN_HOST = 'https://sader.malafat.app';
 const TIMEZONE = 'Asia/Jerusalem';
 
 async function call(method, path, { body, headers = {}, expect = [200, 201] } = {}) {
@@ -68,10 +86,13 @@ async function hop(url, headers = {}) {
   return new URL(location, url).toString();
 }
 
+/** The firm's organization key (Malafat's), kept for the issuing steps. */
+let orgKey = '';
+
 async function firm() {
   const org = await call('POST', '/admin/v1/organizations', { headers: ADMIN, body: { name: OFFICE.tenant_name, defaultCurrency: CURRENCY, timezone: TIMEZONE } });
   const organizationId = org.json.id;
-  const key = await call('POST', `/admin/v1/organizations/${organizationId}/api-keys`, { headers: ADMIN, body: { name: 'Malafat (QA stub)', scopes: ['integration:write'] } });
+  const key = await call('POST', `/admin/v1/organizations/${organizationId}/api-keys`, { headers: ADMIN, body: { name: 'Malafat (QA stub)', scopes: values.issuing ? ['integration:write', 'customers:write', 'projects:write', 'firm:write'] : ['integration:write'] } });
   const auth = { authorization: `Bearer ${key.json.secret}` };
   try {
     await call('POST', '/v1/integration/bind', { headers: { ...auth, 'idempotency-key': `qa-bind-${OFFICE.tenant_id}` }, body: { provider: 'MALAFAT', externalTenantId: OFFICE.tenant_id, displayName: OFFICE.tenant_name } });
@@ -82,7 +103,8 @@ async function firm() {
     }
     throw error;
   }
-  const members = Object.values(PEOPLE).map(({ sub, email, role }) => ({ subject: sub, email, role }));
+  orgKey = key.json.secret;
+  const members = [...Object.values(PEOPLE), ...(values.issuing ? [BOOKKEEPER] : [])].map(({ sub, email, role }) => ({ subject: sub, email, role }));
   await call('PUT', '/v1/integration/members', { headers: { ...auth, 'idempotency-key': `qa-members-${Date.now()}` }, body: { members } });
   return organizationId;
 }
@@ -95,12 +117,13 @@ async function existingAccount() {
   await call('POST', '/v1/account-setup', { headers: PORTAL, body: { token, password: EXISTING_PASSWORD, acceptedTermsVersion: check.json.termsVersion } });
 }
 
-async function linkedAccount() {
+async function linkedAccount(person = 'linked') {
+  const qaPerson = typeof person === 'string' ? person : JSON.stringify(person);
   // The browser binding (MUT-596): /start's flow cookie goes back with the exchange, as a browser's would.
   const started = await fetch(`${API}/v1/auth/malafat/start?tenant=${TENANT_SLUG}&client=web`, { redirect: 'manual' });
   const flowCookie = started.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
   const toStub = new URL(started.headers.get('location') ?? '', API).toString();
-  const toCallback = await hop(toStub, { 'x-qa-person': 'linked' });
+  const toCallback = await hop(toStub, { 'x-qa-person': qaPerson });
   const back = await hop(toCallback);
   const result = new URLSearchParams(new URL(back).hash.slice(1)).get('result');
   if (!result) throw new Error(`the callback returned no result: ${back}`);
@@ -130,7 +153,7 @@ async function connectedApp(organizationId, cookie) {
     throw error;
   }
   const clientId = client.json.clientId;
-  await call('POST', `/admin/v1/organizations/${organizationId}/malafat-delegation`, { headers: ADMIN, body: { enabled: true } });
+  await call('POST', `/admin/v1/organizations/${organizationId}/malafat-delegation`, { headers: ADMIN, body: { enabled: true, ...(values.issuing ? { returnHosts: [RETURN_HOST] } : {}) } });
   const verifier = 'qa-malafat-delegated-verifier-0123456789-abcdefgh';
   const challenge = createHash('sha256').update(verifier).digest('base64url');
   const resource = `${PORTAL_ORIGIN}/v1`;
@@ -148,7 +171,8 @@ async function connectedApp(organizationId, cookie) {
     body: new URLSearchParams({ grant_type: 'authorization_code', client_id: clientId, code, code_verifier: verifier, redirect_uri: redirect, resource, client_assertion_type: 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer', client_assertion: signed.assertion }),
   });
   if (!token.ok) throw new Error(`token: ${token.status} ${await token.text()}`);
-  return true;
+  const tokens = await token.json();
+  return { clientId, accessToken: tokens.access_token };
 }
 
 /** `--grant`: `linked`, already an account, signs in with Malafat (no consent step) and gets a live grant again. */
@@ -170,10 +194,103 @@ async function grantAgain() {
   process.exit(0);
 }
 
+
+/** An ES256 compact JWS over `claims` (what Malafat's step-up assertion is), signed with `privateKey`. */
+function signStepUp(privateKey, kid, claims) {
+  const part = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const input = `${part({ alg: 'ES256', kid, typ: 'JWT' })}.${part(claims)}`;
+  return `${input}.${sign('sha256', Buffer.from(input), { key: privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url')}`;
+}
+
+/** MUT-727: invoicing on the firm, the way Malafat sets it up (see the header). */
+async function issuingSetup(organizationId, cookie, connected) {
+  if (!connected) throw new Error('--issuing needs the delegated grant: start the API with MALAFAT_DELEGATION=true, OAUTH_CLIENT_LOCAL_HTTP=true and OAUTH_DERIVE_KEY');
+  const org = { authorization: `Bearer ${orgKey}` };
+  const idem = (name) => ({ 'idempotency-key': `qa-issuing-${name}-${OFFICE.tenant_id}` });
+  // The step-up key: public half to MTB3A, private half to a file for any run that signs its own assertions.
+  const pair = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const kid = 'qa-step-up';
+  const jwk = { ...pair.publicKey.export({ format: 'jwk' }), kid, alg: 'ES256', use: 'sig' };
+  await call('PUT', '/v1/integration/step-up-key', { headers: org, body: { jwk } });
+  mkdirSync(new URL('../.state/', import.meta.url), { recursive: true });
+  writeFileSync(new URL('../.state/malafat-step-up-key.json', import.meta.url), JSON.stringify({ kid, privateJwk: pair.privateKey.export({ format: 'jwk' }), clientId: connected.clientId, tenant: OFFICE.tenant_id }, null, 2));
+  await call('PUT', '/v1/integration/brand-pack', { headers: org, body: brandPack(values.missing) });
+  writeFileSync(new URL('../.state/malafat-org-key.json', import.meta.url), JSON.stringify({ orgKey, tenant: OFFICE.tenant_id }));
+  // The invoicing items and the numbering answer, saved by the Partner from Malafat (delegated token + a fresh step-up each).
+  const me = await call('GET', '/v1/me', { headers: { cookie } });
+  const asPartner = () => {
+    const now = Math.floor(Date.now() / 1000);
+    const assertion = signStepUp(pair.privateKey, kid, { iss: connected.clientId, aud: 'mtb3a-issuing', sub: me.json.user.id, tid: OFFICE.tenant_id, amr: ['otp'], auth_time: now - 60, iat: now, exp: now + 120, jti: randomUUID() });
+    return { authorization: `Bearer ${connected.accessToken}`, 'x-mutaba3a-profile': organizationId, 'x-malafat-step-up': assertion };
+  };
+  await call('PUT', '/v1/issuer', { headers: asPartner(), body: { vatId: '123456782', dealerType: 'COMPANY' } });
+  if (values.missing !== 'numbering') await call('PUT', '/v1/issuing/numbering', { headers: asPartner(), body: { alreadyIssuing: false } });
+  // One client with one matter, synced as Malafat syncs them.
+  const customer = await call('POST', '/v1/customers', { headers: { ...org, ...idem('customer') }, body: { name: 'Haddad', externalReference: { provider: 'MALAFAT', externalId: 'qa-client-haddad' } } });
+  await call('POST', '/v1/projects', { headers: { ...org, ...idem('project') }, body: { customerId: customer.json.id, name: 'Haddad v. State', currency: CURRENCY, externalReference: { provider: 'MALAFAT', externalId: 'qa-matter-haddad' } } });
+  // The Bookkeeper and the Submitter get their accounts by signing in with Malafat once, as their phones do.
+  await linkedAccount(BOOKKEEPER);
+  await linkedAccount(PEOPLE.new);
+  console.log(`[malafat-seed] issuing: firm ${organizationId} ready${values.missing ? ` except ${values.missing}` : ''}; Partner ${PEOPLE.linked.email}, Bookkeeper ${BOOKKEEPER.email}, Submitter ${PEOPLE.new.email} (all Sign in with Malafat); client Haddad, matter "Haddad v. State"; step-up key in qa/.state/malafat-step-up-key.json`);
+}
+
+/** The firm's brand pack as Malafat pushes it (no stamp), Malafat's links with the firm's host; `missing: 'address'` leaves the address out. */
+function brandPack(missing) {
+  const links = { brand: `${RETURN_HOST}/admin/settings/firm-branding?tab={tab}&focus={field}`, invoicing: `${RETURN_HOST}/admin/settings/invoicing?focus={field}` };
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  return {
+    version: new Date().toISOString(),
+    firmName: 'Sader Law Office',
+    address: missing === 'address' ? '' : 'Main St 1, Nazareth',
+    locales: missing === 'address' ? {} : { ar: { firmName: 'مكتب صادر للمحاماة', address: 'الشارع الرئيسي 1، الناصرة' }, he: { firmName: 'משרד עורכי דין סאדר', address: 'הרחוב הראשי 1, נצרת' } },
+    phone: '0501234567',
+    email: 'office@sader.law',
+    website: 'https://sader.law',
+    disclaimer: 'Thank you.',
+    letterheadStyle: 'modern',
+    logo: { png: png.toString('base64'), sha256: createHash('sha256').update(png).digest('hex') },
+    links,
+  };
+}
+
+/**
+ * `--fix-server <port>` (the phone's issuing QA, MUT-728): stands in for Malafat's own settings page on an already seeded
+ * database. POST /fix/address pushes the brand pack with the address (what the Partner does in Malafat), POST /reset/address
+ * pushes it without again. Uses the organization key `--issuing` kept in qa/.state/malafat-org-key.json. Runs until stopped.
+ */
+async function fixServer(port) {
+  const { createServer } = await import('node:http');
+  const { readFileSync } = await import('node:fs');
+  const { orgKey: key } = JSON.parse(readFileSync(new URL('../.state/malafat-org-key.json', import.meta.url), 'utf8'));
+  const push = (missing) => call('PUT', '/v1/integration/brand-pack', { headers: { authorization: `Bearer ${key}` }, body: brandPack(missing) });
+  createServer(async (req, res) => {
+    res.setHeader('access-control-allow-origin', '*');
+    try {
+      if (req.method === 'POST' && req.url === '/fix/address') await push(undefined);
+      else if (req.method === 'POST' && req.url === '/reset/address') await push('address');
+      else if (req.url === '/health') {
+        res.end('ok');
+        return;
+      } else {
+        res.statusCode = 404;
+        res.end('not found');
+        return;
+      }
+      res.end('done');
+    } catch (error) {
+      res.statusCode = 500;
+      res.end(String(error.message));
+    }
+  }).listen(Number(port), '127.0.0.1', () => console.log(`[malafat-seed] fix server on http://127.0.0.1:${port}`));
+  await new Promise(() => {});
+}
+
+if (values['fix-server']) await fixServer(values['fix-server']);
 if (values.grant) await grantAgain();
 
 const organizationId = await firm();
 await existingAccount();
 const cookie = await linkedAccount();
 const connected = await connectedApp(organizationId, cookie);
+if (values.issuing) await issuingSetup(organizationId, cookie, connected);
 console.log(`[malafat-seed] firm ${organizationId} (${OFFICE.tenant_id}); existing: ${PEOPLE.existing.email} / "${EXISTING_PASSWORD}"; linked: ${PEOPLE.linked.email}${connected ? ' (Malafat in Connected apps)' : ''}; new: ${PEOPLE.new.email} (seat only)`);

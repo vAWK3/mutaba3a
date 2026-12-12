@@ -29,13 +29,12 @@ export async function storeWithEveryRecord(): Promise<MemoryLedgerStore> {
   if (!membership) throw new Error('the fixture person has no profile');
   const org = membership.organizationId;
 
-  // orgs (MUT-300): an owned Business profile with a pending firm request, and one with firm features on
+  // orgs (MUT-300, MUT-960): two owned Business profiles, one whose owner's team is on (the firm request is retired)
   const audit = { actorId: user.id, requestId: null };
   for (const slug of ['studio-requested', 'studio-firm']) {
     const owned = await store.organizations.createOwned(user.id, { name: 'Studio', slug, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', profileType: 'BUSINESS', at: AT, address: { line1: '12 Rukab St', city: 'Ramallah', postalCode: 'P600', country: 'PS' } }, 6, audit);
     if (owned.kind !== 'created') throw new Error('the fixture person is at the owned-profile cap');
-    if (slug === 'studio-requested') await store.organizations.requestFirm(owned.organization.id, user.id, AT, audit);
-    else await store.organizations.setFirm(owned.organization.id, { enabled: true, ownerUserIds: [] }, LATER, audit);
+    if (slug === 'studio-firm') await store.organizations.setTeam(owned.organization.id, { enabled: true, ownerUserIds: [] }, LATER, audit);
   }
 
   // ints: a Malafat connection
@@ -334,6 +333,8 @@ async function fillEveryNullableField(store: MemoryLedgerStore, org: string, use
       organizationId: org, projectId: ids.project, customerId: ids.customer, type: 'FIXED', currency: 'ILS', pricingBasis: 'VAT_EXCLUSIVE',
       vatTreatment: 'OUT_OF_SCOPE', vatRateBasisPoints: 0, amountMinor: 10_000n, netMinor: 10_000n, vatMinor: 0n, grossMinor: 10_000n,
       agreementDate: '2026-10-01', description: null, paymentTerms: 'IMMEDIATE', startMonth: null, billingDay: null, endMonth: null,
+      // MUT-1727: a client book this agreement bills (the field only; a device never makes an office fee).
+      officeClientId: org,
       installments: [line(1, 10_000n, { triggerType: 'DATE', triggerDate: '2026-12-01', dueDateOverride: '2026-12-15' })],
     },
     AT,

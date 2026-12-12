@@ -19,7 +19,7 @@ function sourceOf(r: ExpenseReceiptRecord): ReviewSourceKind {
 
 /** MUT-1421: what the reader or the person said the scan is: a bill (חשבון עסקה) and a tax invoice keep their own kind, every proof of payment is a RECEIPT. */
 function kindOf(r: ExpenseReceiptRecord): ReviewKind {
-  return r.documentKind === 'BILL' ? 'BILL' : r.documentKind === 'TAX_INVOICE' ? 'TAX_INVOICE' : 'RECEIPT';
+  return r.documentKind === 'BILL' ? 'BILL' : r.documentKind === 'TAX_INVOICE' ? 'TAX_INVOICE' : r.documentKind === 'CREDIT_NOTE' ? 'CREDIT_NOTE' : 'RECEIPT';
 }
 
 /** A To-review receipt as a row. Money out: a receipt is paid; MUT-1421's reader will say BILL or TAX_INVOICE. */

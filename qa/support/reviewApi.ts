@@ -16,6 +16,8 @@ type Item = Record<string, unknown> & { id: string; direction: string; version: 
 
 export const PARTIES = ['Al-Quds Stationery', 'Shufersal', 'Pharma Plus', 'Haddad Café'] as const;
 export const CLAUDE_PARTY = 'Nablus Garage';
+/** MUT-1799: the supplier whose credit note the `creditNote` option adds. */
+export const CREDIT_PARTY = 'Alpha Print';
 /** MUT-1365: the other profile that already holds the second receipt's file. */
 export const ALSO_IN = { profileId: '00000000-0000-4000-8000-0000000000bb', profileName: 'Personal' } as const;
 
@@ -33,7 +35,9 @@ export class ReviewApi {
   readonly log: Logged[] = [];
   items: Item[] = [receipt(1, PARTIES[0]), receipt(2, PARTIES[1]), receipt(3, PARTIES[2]), receipt(4, PARTIES[3], { direction: 'UNKNOWN', missing: ['DIRECTION'], source: 'EMAIL' })];
   /** MUT-1648: `claude` adds an expense Claude logged (MCP capture): an unsorted entry that files from the drawer. */
-  constructor(private readonly options: { off?: boolean; claude?: boolean; alsoIn?: boolean } = {}) {
+  constructor(private readonly options: { off?: boolean; claude?: boolean; alsoIn?: boolean; creditNote?: boolean } = {}) {
+    // MUT-1799: a supplier's credit note the reader recognised: its row opens, never confirms.
+    if (options.creditNote) this.items.push(receipt(6, CREDIT_PARTY, { kind: 'CREDIT_NOTE', documentKind: 'CREDIT_NOTE', read: { party: CREDIT_PARTY, amountMinor: '23400', currency: 'ILS', date: '2026-12-03' } }));
     if (options.alsoIn) this.items[1] = { ...this.items[1]!, alsoIn: ALSO_IN } as Item;
     if (options.claude) {
       this.items.push({
@@ -92,6 +96,14 @@ export class ReviewApi {
     if (method === 'POST' && filed) {
       this.items = this.items.filter((i) => (i.opens as { id: string }).id !== filed[1]);
       return json({ id: uuid(8) }, 201);
+    }
+    const kindEdit = url.pathname.match(/^\/v1\/receipts\/([^/]+)$/);
+    if (method === 'PATCH' && kindEdit && typeof body?.documentKind === 'string') {
+      const at = this.items.findIndex((i) => (i.opens as { id: string }).id === kindEdit[1]);
+      const next = body.documentKind as string;
+      const kind = next === 'CREDIT_NOTE' || next === 'BILL' || next === 'TAX_INVOICE' ? next : 'RECEIPT';
+      this.items[at] = { ...this.items[at]!, kind, documentKind: next, version: (this.items[at]!.version as number) + 1 } as Item;
+      return json({ id: kindEdit[1], documentKind: next });
     }
     const route = url.pathname.match(/^\/v1\/review\/(.+)\/route$/);
     if (method === 'POST' && route) {

@@ -77,10 +77,10 @@ export function useSupportQueue(filter: SupportQueueFilter, status: SupportQueue
   });
 }
 
-/** The tab's count: open threads due soon or late, from the whole active queue (the same read as the default view). */
+/** The tab's count: every thread waiting for a reply from us (status open: new, a person's follow-up, late), from the whole active queue. A thread waiting on the person is not counted. */
 export function useSupportAttention(): number | undefined {
   const queue = useSupportQueue('all', 'active');
-  return queue.data?.threads.filter((t) => t.dueState === 'due_soon' || t.dueState === 'late').length;
+  return queue.data?.threads.filter((t) => t.status === 'open').length;
 }
 
 export function useSupportThread(id: string) {

@@ -11,7 +11,7 @@ import type { Scope } from '../auth/scopes.js';
 export const REVIEW_DIRECTIONS = ['IN', 'OUT', 'UNKNOWN'] as const;
 export type ReviewDirection = (typeof REVIEW_DIRECTIONS)[number];
 
-export const REVIEW_KINDS = ['RECEIPT', 'BILL', 'TAX_INVOICE', 'INVOICE_COPY', 'CHEQUE', 'STATEMENT', 'BATCH', 'ENTRY', 'UNKNOWN'] as const;
+export const REVIEW_KINDS = ['RECEIPT', 'BILL', 'TAX_INVOICE', 'CREDIT_NOTE', 'INVOICE_COPY', 'CHEQUE', 'STATEMENT', 'BATCH', 'ENTRY', 'UNKNOWN'] as const;
 export type ReviewKind = (typeof REVIEW_KINDS)[number];
 
 export const REVIEW_SOURCES = ['SCAN', 'UPLOAD', 'EMAIL', 'SHARE', 'POS', 'STATEMENT', 'CLAUDE', 'CAPTURE'] as const;
@@ -54,7 +54,7 @@ export interface ReviewItem {
   arrivedAt: string;
   opens: ReviewOpens;
   /** MUT-1421: what the reader or the person said the document is (a receipt only); null = not read: the row shows no kind chip. */
-  documentKind: 'RECEIPT' | 'BILL' | 'TAX_INVOICE' | 'TAX_INVOICE_RECEIPT' | 'CARD_SLIP' | 'OTHER' | null;
+  documentKind: 'RECEIPT' | 'BILL' | 'TAX_INVOICE' | 'TAX_INVOICE_RECEIPT' | 'CARD_SLIP' | 'CREDIT_NOTE' | 'OTHER' | null;
   /** The record's own version, for If-Match on route and confirm. */
   version: number;
 }

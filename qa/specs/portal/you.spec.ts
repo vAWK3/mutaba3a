@@ -71,7 +71,8 @@ test('signed out on this device, the You page shows only what needs no account',
     await expect(list).toBeVisible();
     await expect(list.getByText('Sign in', { exact: true })).toBeVisible();
     await expect(list.getByRole('link')).toHaveText([/^Privacy & data/, /^About MTB3A/, /^Help/]);
-    await expect(list.getByRole('radio')).toHaveCount(2);
+    // ADR-354: Arabic, Hebrew and English
+    await expect(list.getByRole('radio')).toHaveText(['العربية', 'עברית', 'English']);
     await expect(main.getByRole('switch')).toHaveCount(0);
   });
 
@@ -364,10 +365,10 @@ test('A reminder mail’s mail-off page asks first, turns that category off, and
     await expect(page.getByRole('heading', { name: 'Turned on: Periods' })).toBeVisible();
   });
 
-  await step('A link that no longer works points at You › Notifications', async () => {
+  await step('A link that no longer works points at Settings › Notifications', async () => {
     await api.open(page, '/mail-off?mail=accountant-notices#dead.token');
     await page.getByRole('button', { name: 'Turn it off' }).click();
-    await expect(page.getByRole('main').getByText(/You › Notifications/)).toBeVisible();
+    await expect(page.getByRole('main').getByText(/Settings › Notifications/)).toBeVisible();
   });
 });
 

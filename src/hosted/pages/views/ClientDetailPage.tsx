@@ -17,6 +17,7 @@ import { useCustomer, useCustomerSummary, useProjectDirectory } from '../../data
 import { DecimalAmount, isZeroDecimal } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
 import { useProfile, useWriteGate } from '../../session/me';
+import { OfficeWriterLine } from '../../components/OfficeWriterLine';
 import { DocumentsList } from './DocumentsList';
 import { LedgerCard } from '../../components/ledger/LedgerCard';
 import { StatementDrawer } from '../../components/ledger/StatementDrawer';
@@ -91,10 +92,17 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
         <>
           <PageHeader help="customer" title={client.name} back={{ to: `/p/${profile.id}/clients`, label: t('hosted.client.back') }}>
             <span className="hp-page-header-actions">
+              {/* MUT-1730 (design §17.2): the office's customer opens the client's book. */}
+              {client.clientBook && (
+                <Link to="/client-books/$profileId" params={{ profileId: client.clientBook.profileId }} className="btn btn-secondary btn-sm" data-testid="client-book-link">
+                  {t('hosted.client.clientBook')} ›
+                </Link>
+              )}
               {recordPayment}
               {addButton(true)}
             </span>
           </PageHeader>
+          <OfficeWriterLine createdBy={client.createdBy} at={client.updatedAt} />
           {client.kind === 'BUSINESS' && client.contactName && (
             <p className="hp-muted" dir="auto" data-testid="client-contact-line">
               {t('hosted.client.business.contact', { name: client.contactName })}

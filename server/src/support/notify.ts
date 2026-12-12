@@ -14,8 +14,8 @@ import { requesterKeyOf } from './limits.js';
  * MUT-1374 (epic MUT-1238, ADR-476, plan D11-D13): what the desk tells people. Everything here is best effort and never
  * throws: a mail or a push is a nudge, never part of the write that asked for it (the thread is saved either way).
  *
- *   opened(thread)            the person's acknowledgement (the reply-by time only, never their text) and, for a P1 thread, an
- *                             alert to every operator (mail and push)
+ *   opened(thread)            the person's acknowledgement (the reply-by time only, never their text) and an alert to every
+ *                             operator: a P1 thread by mail and push, any other thread by push alone
  *   staffReplied(thread, m)   the person gets the staff's reply as a mail and, for an account, a `support_reply` push (MUT-1463; never
  *                             for a note, never when a thread is closed), with
  *                             `Reply-To: reply+<token>@` so answering it lands in the thread (MUT-1242, ADR-477)
@@ -57,6 +57,8 @@ export const SILENT_SUPPORT_NOTIFIER: SupportNotifier = { opened: async () => {}
 
 /** MUT-1245: `support_alert` push stages beyond the thread's own (0 = P1, 1 = due soon, 2 = late). */
 export const CALL_PUSH_STAGE = { booked: 3, reminder: 4 } as const;
+/** The `support_alert` stage of a new thread that isn't P1 (a push to every operator; no mail). */
+export const NEW_THREAD_PUSH_STAGE = 5;
 
 type NotifyStore = Pick<LedgerStore, 'support' | 'users'>;
 
@@ -116,6 +118,21 @@ export function createSupportNotifier(deps: SupportNotifierDeps): SupportNotifie
     );
   }
 
+  /**
+   * A thread that isn't P1 reaches every operator's phone the moment it opens (push only, no mail): the category and the
+   * console link, never the text. Once an hour per requester, like the P1 alert; a thread opened from mail whose sender
+   * wasn't verified sends none (the queue count and the morning digest still show it), so a forged From can't buzz phones.
+   */
+  async function pushNewThread(thread: SupportThreadRecord, ctx: SupportNotifyContext): Promise<void> {
+    if (thread.unverifiedSender) return;
+    const requester = requesterKeyOf(thread);
+    if (requester && !(await deps.p1Limiter.check(`support-new:${requester}`, ctx.now)).allowed) return;
+    const category = SUPPORT_CATEGORIES.indexOf(thread.category);
+    for (const operator of await store.support.operators()) {
+      await guarded('new thread push to one operator', () => push.notifyUser(operator.userId, { kind: 'support_alert', vars: { stage: NEW_THREAD_PUSH_STAGE, category }, data: { threadId: thread.id } }, ctx.now).then(() => undefined));
+    }
+  }
+
   /** A nudge goes to the thread's owner, or to every operator when nobody owns it (or the owner is no longer one). */
   async function nudgeRecipients(thread: SupportThreadRecord): Promise<SupportOperator[]> {
     const all = await store.support.operators();
@@ -159,7 +176,10 @@ export function createSupportNotifier(deps: SupportNotifierDeps): SupportNotifie
         const settings = await store.support.settings();
         await mailer.send({ to, template: 'support-received', locale: thread.locale, vars: { replyBy: localClockOf(thread.replyBy, settings.timezone) }, idempotencyKey: `support-received:${thread.id}` });
       });
-      if (thread.priority !== 'P1') return;
+      if (thread.priority !== 'P1') {
+        await guarded('new thread push', () => pushNewThread(thread, ctx));
+        return;
+      }
       await guarded('p1 alert', async () => {
         const requester = requesterKeyOf(thread);
         if (requester && !(await deps.p1Limiter.check(`support-p1:${requester}`, ctx.now)).allowed) return;

@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { TEMPLATE_IDS } from '../ports.js';
-import { ART_FILES, artFor, LOOK, MAIL_ART_PATH } from '../templates/look.js';
+import { ART_FILES, artFor, LOOK, MAIL_ART_PATH, STORE_BADGES } from '../templates/look.js';
 import V1_HASHES from './mail-art-v1.sha256.json' with { type: 'json' };
 import { decodePng, pngHeader } from './png.js';
 
@@ -104,5 +104,30 @@ describe('mail art is transparent and clean (MUT-484)', () => {
 
   it('keeps every v1 file, and no other', () => {
     expect(readdirSync(V1_DIR).sort()).toEqual(Object.keys(V1_HASHES.files).sort());
+  });
+});
+
+describe('the official store badges (MUT-1805)', () => {
+  const badges = Object.entries(STORE_BADGES).flatMap(([store, byLocale]) => Object.entries(byLocale).map(([locale, badge]) => ({ store, locale, ...badge })));
+
+  it('name a badge for each store in Arabic, English and Hebrew', () => {
+    expect(badges).toHaveLength(6);
+    for (const badge of badges) expect(badge.file).toBe(`badge-${badge.store}-${badge.locale}-2x.png`);
+  });
+
+  it.each(badges)('$file is on the list, ships as 8-bit RGBA at twice the size it is drawn at, under 40 KB', ({ file, width, height }) => {
+    expect(ART_FILES).toContain(file);
+    const bytes = readFileSync(ART_DIR + file);
+    const header = pngHeader(bytes);
+    expect(header).toMatchObject({ bitDepth: 8, colourType: 6, interlace: 0 });
+    expect(bytes.length).toBeLessThan(MAX_BYTES);
+    expect(Math.abs(header.width / 2 - width)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(header.height / 2 - height)).toBeLessThanOrEqual(0.5);
+    // The corner is transparent, so the badge sits on any panel colour.
+    expect(decodePng(bytes).data[3]).toBe(0);
+  });
+
+  it('give every badge a text alternative', () => {
+    for (const badge of badges) expect(badge.alt.trim()).toBeTruthy();
   });
 });

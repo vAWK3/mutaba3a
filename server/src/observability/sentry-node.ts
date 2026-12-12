@@ -68,6 +68,27 @@ export function createScriptReporter(env: NodeJS.ProcessEnv = process.env, trans
   });
 }
 
+const PRISMA_CODE = /^P\d{4}$/;
+const MAX_PRISMA_REASON = 300;
+
+/**
+ * MUTABA3A-API-4: Prisma's message starts with a blank line, and the scrubber keeps only an exception's first
+ * line (ADR-091), so Sentry showed an empty message and never the `code`. The copy leads with
+ * `<code>: <reason>`: the last line of a minimal-format message, which names the failure and never the query input
+ * (`serverPrismaErrorFormat`). It keeps the original's type and stack.
+ */
+function prismaRequestFailure(error: unknown): { error: Error; type: string; code: string } | undefined {
+  if (!(error instanceof Error) || error.name !== 'PrismaClientKnownRequestError') return undefined;
+  const code = (error as { code?: unknown }).code;
+  if (typeof code !== 'string' || !PRISMA_CODE.test(code)) return undefined;
+  const reason = error.message.split('\n').map((line) => line.trim()).filter(Boolean).pop()?.slice(0, MAX_PRISMA_REASON);
+  // A real Error: the SDK reads the stack of an Error, not of an object that only inherits from one.
+  const copy = new Error(reason ? `${code}: ${reason}` : code);
+  copy.name = error.name;
+  if (error.stack) copy.stack = error.stack;
+  return { error: copy, type: error.name, code };
+}
+
 export function createSentryReporter(options: SentryReporterOptions): ErrorReporter {
   if (!options.dsn) return NOOP_REPORTER;
   Sentry.init({
@@ -95,6 +116,12 @@ export function createSentryReporter(options: SentryReporterOptions): ErrorRepor
       };
       // MUT-863: a signing failure groups by where it failed (KMS, time-stamp, certificate), not by the one 503 message.
       const cause = error instanceof ApiError && error.cause instanceof SigningFailureCause ? error.cause : undefined;
+      const prisma = prismaRequestFailure(error);
+      if (prisma) {
+        // MUTABA3A-API-4: group by Prisma's code (P1017 is a dropped connection, P2002 a duplicate), not by the one type name.
+        Sentry.captureException(prisma.error, { tags, fingerprint: [prisma.type, prisma.code] });
+        return;
+      }
       Sentry.captureException(error, { tags, ...(cause && error instanceof ApiError ? { fingerprint: [error.code, cause.stage, cause.code] } : {}) });
     },
     captureMessage: (level, message, tags = {}) => {

@@ -20,6 +20,8 @@ import { useDocumentsDue } from '../../data/documentsDueQueries';
 import { useCustomerDirectory, usePayments, useProjectDirectory } from '../../data/queries';
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
+import { OfficeWroteMark } from '../../components/OfficeWroteMark';
+import { writerOf, type OfficeWriterOf } from '../client-books/clientBookWriteRules';
 import { useMe, useProfile, useWriteGate } from '../../session/me';
 import { issueStartForDue } from './issueStartForDue';
 import { nextStepForReceived } from './incomeViews';
@@ -35,6 +37,8 @@ import type { Language } from '../../../lib/i18n/types';
 
 interface PaymentRow {
   id: string;
+  /** MUT-1777: the accountant's office wrote or amended it. */
+  writer: OfficeWriterOf | null;
   number: string;
   client: string;
   received: string;
@@ -60,9 +64,10 @@ interface PaymentRow {
 const takesExternal = (r: PaymentRow) => r.status === 'POSTED';
 const amountOf = (r: PaymentRow) => r.amount;
 
-function shape(items: Payment[], customers: Map<string, Customer>, language: Language, methodLabel: (method: string) => string, redatable: (p: Payment) => boolean): PaymentRow[] {
+function shape(items: Payment[], customers: Map<string, Customer>, language: Language, methodLabel: (method: string) => string, redatable: (p: Payment) => boolean, userId: string): PaymentRow[] {
   return items.map((p) => ({
     id: p.id,
+    writer: writerOf({ createdBy: p.createdBy, createdByUserId: p.capturedBy?.userId ?? null }, userId),
     number: p.number,
     client: (p.customerId ? customers.get(p.customerId)?.name : undefined) ?? '—',
     received: formatDay(p.receivedOn, language),
@@ -105,7 +110,7 @@ export function PaymentsList({ filters, setFilters, fixedCustomerId, addAction, 
   const rows = useMemo(
     () =>
       list.data && customers.data
-        ? shape(list.data, customers.data, language, (m) => t(`hosted.payments.method.${m}`), (p) => canOpenPayment(profile, p, userId, writable))
+        ? shape(list.data, customers.data, language, (m) => t(`hosted.payments.method.${m}`), (p) => canOpenPayment(profile, p, userId, writable), userId)
         : undefined,
     [list.data, customers.data, language, t, profile, userId, writable],
   );
@@ -183,6 +188,12 @@ export function PaymentsList({ filters, setFilters, fixedCustomerId, addAction, 
             <span>
               <bdi dir="ltr">{r.number}</bdi>
               <MadeInCaption madeIn={r.madeIn} />
+              {r.writer && (
+                <>
+                  {' '}
+                  <OfficeWroteMark writer={r.writer} />
+                </>
+              )}
             </span>
           </span>
         ),

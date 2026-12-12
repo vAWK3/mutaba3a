@@ -21,6 +21,7 @@ import type { LedgerStore, UserRecord } from '../repositories/ports.js';
 import { DeviceCodeSignInRequestSchema, DeviceSessionSchema, ErrorEnvelopeSchema, PasskeySignInRequestSchema, SignInRequestSchema, TwoFactorFinishRequestSchema } from '../schemas.js';
 import { buildMe, passkeysClockOf } from './me.js';
 import { ownedProfileCap } from './profiles.js';
+import { businessTrialStarted, type TrialEvents } from '../billing/trial-events.js';
 
 /**
  * Native-app sign-in and sign-out (MUT-64): the bearer-token mirror of
@@ -53,6 +54,8 @@ export interface DeviceSignupOptions {
   createLimiter: RateLimiter;
   partnerProgram: PartnerProgramConfig;
   logger: Logger;
+  /** MUT-1721: told when the new account's trial starts. */
+  trialEvents?: TrialEvents;
 }
 
 /** A password nobody holds (MUT-596's shape): every session rule that binds to a password hash still holds. */
@@ -204,7 +207,7 @@ export function deviceSessionRoutes(options: DeviceSessionRouteOptions): OpenAPI
         throw new ApiError('RATE_LIMITED', 'Too many new accounts from this network today; try again later', { retryAfterSeconds: budget.retryAfterSeconds, reason: 'CREATE_LIMIT' });
       }
       // config refuses DEVICE_SIGNUP without OPEN_SIGNUP, so this is always ACTIVE; a review path is never opened here.
-      const outcome = signupAccountOutcome(link, now, { starter: store.billing.starterPlan, openSignup: true });
+      const outcome = signupAccountOutcome(link, now, { openSignup: true });
       if (outcome.status !== 'ACTIVE') return null;
       const referral = await draftForSignupLink(store, signup.partnerProgram, settings.pepper, link, now);
       const requestId = c.get('requestId');
@@ -242,6 +245,7 @@ export function deviceSessionRoutes(options: DeviceSessionRouteOptions): OpenAPI
       // MUT-582's rule: only while the program is on, and a VOID referral (self, colleague) is not one.
       if (signup.partnerProgram.on) created.referred = referral !== null && referral.status !== 'VOID';
       signup.logger.info({ referred: created.referred ?? null }, 'device_signup.created');
+      if (outcome.trialStartsAt) signup.trialEvents?.trialStarted(businessTrialStarted());
       return made.user;
     };
   }

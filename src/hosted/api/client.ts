@@ -48,7 +48,6 @@ export type HostedProfile = Schemas['HostedProfile'];
 export type Verdict = Schemas['Verdict'];
 /** MUT-115: one of the person's passkeys. */
 export type Passkey = Schemas['Passkey'];
-export type FirmRequestResponse = Schemas['FirmRequestResponse'];
 export type RemoveProfileOwnerResponse = Schemas['RemoveProfileOwnerResponse'];
 export type ProfileOwner = Schemas['ProfileOwner'];
 /** MUT-995 (epic MUT-989, ADR-395/396): payroll. One shape through both doors (the owner's and the accountant's). */
@@ -305,6 +304,8 @@ export type ReceiptVariant = 'original' | 'thumbnail';
 export type StatementRead = Schemas['StatementRead'];
 export type StatementList = Schemas['StatementList'];
 export type StatementListItem = Schemas['StatementListItem'];
+/** MUT-1495/1496: a short-lived signed link to a statement's file or its first-page thumbnail. */
+export type StatementFileLink = Schemas['StatementFileLink'];
 export type StatementTransaction = Schemas['StatementTransaction'];
 export type StatementUndecidedRow = Schemas['StatementUndecidedRow'];
 export type StatementUnreadableRow = Schemas['StatementUnreadableRow'];
@@ -463,13 +464,10 @@ export type OperatorAccountView = Schemas['OperatorAccountView'];
 export type OperatorAccountStatusResponse = Schemas['OperatorAccountStatusResponse'];
 export type RevokeSessionsResponse = Schemas['RevokeSessionsResponse'];
 export type IssueSetupLinkResponse = Schemas['IssueSetupLinkResponse'];
-/** MUT-462: billing grants, feature flags and firm requests in the operator console. */
+/** MUT-462: billing grants and feature flags in the operator console. */
 export type EntitlementGrant = Schemas['EntitlementGrant'];
 export type OperatorBillingGrantList = Schemas['OperatorBillingGrantList'];
 export type OperatorCreateBillingGrantRequest = Schemas['OperatorCreateBillingGrantRequest'];
-export type OperatorFirmRequestList = Schemas['OperatorFirmRequestList'];
-export type OperatorFirmRequestDetail = Schemas['OperatorFirmRequestDetail'];
-export type FirmRequest = Schemas['FirmRequest'];
 /** MUT-735 (ADR-281): Operator › Usage. */
 export type OperatorUsageOverview = Schemas['OperatorUsageOverview'];
 export type OperatorUsagePeople = Schemas['OperatorUsagePeople'];
@@ -976,13 +974,6 @@ export const api = {
   /** MUT-764: withdraw the approval; the limits are kept. */
   withdrawOperatorProvisioning: (userId: string) =>
     request<OperatorProvisioningApproval>('DELETE', `/v1/operator/accounts/${encodeURIComponent(userId)}/accountant-provisioning`),
-  /** MUT-462: pending firm requests, oldest first (one page of the most the server gives). */
-  operatorFirmRequests: (signal?: AbortSignal) => request<OperatorFirmRequestList>('GET', '/v1/operator/firm-requests', { query: { limit: OPERATOR_LIST_LIMIT }, signal }),
-  /** MUT-462: one request and its members, for the owner picker; 404 FIRM_REQUEST_NOT_FOUND once decided. */
-  operatorFirmRequest: (organizationId: string, signal?: AbortSignal) =>
-    request<OperatorFirmRequestDetail>('GET', `/v1/operator/firm-requests/${encodeURIComponent(organizationId)}`, { signal }),
-  decideOperatorFirmRequest: (organizationId: string, decision: { verb: 'enable'; ownerUserIds: string[] } | { verb: 'decline' }) =>
-    request<Schemas['OrganizationResponse']>('POST', `/v1/operator/firm-requests/${encodeURIComponent(organizationId)}/${decision.verb}`, decision.verb === 'enable' ? { body: { ownerUserIds: decision.ownerUserIds } } : {}),
   /** MUT-735 (ADR-281): Operator › Usage, read from the usage ledger; `month` absent = this month. */
   operatorUsageOverview: (month: string | undefined, signal?: AbortSignal) => request<OperatorUsageOverview>('GET', '/v1/operator/usage/overview', { query: { month }, signal }),
   operatorUsagePeople: (page: { month: string | undefined; filter: UsagePeopleFilter | undefined; cursor: string | null }, signal?: AbortSignal) =>
@@ -1248,7 +1239,8 @@ export const api = {
   businessLookup: (profileId: string, number: string) =>
     request<BusinessLookup>('GET', '/v1/business-lookup', { profileId, query: { number } }),
   /** MUT-646: the invoicing setup. Every call is 404 where issuing is off for the profile (and always signed out). */
-  issuingSetup: (profileId: string, signal?: AbortSignal) => request<IssuingSetup>('GET', '/v1/issuing/setup', { profileId, signal }),
+  /** MUT-727: `returnTo` (a page of this portal) rides on a Partner's Fix in Malafat links, so Malafat can send the person back. */
+  issuingSetup: (profileId: string, signal?: AbortSignal, returnTo?: string) => request<IssuingSetup>('GET', '/v1/issuing/setup', { profileId, signal, ...(returnTo ? { query: { returnTo } } : {}) }),
   issuingIntroSeen: (profileId: string) => request<IssuingSetup>('POST', '/v1/issuing/setup/intro-seen', { profileId }),
   issuer: (profileId: string, signal?: AbortSignal) => request<IssuerDetails>('GET', '/v1/issuer', { profileId, signal }),
   /** No version creates the details; a version replaces them (409 VERSION_MISMATCH when stale). */
@@ -1575,6 +1567,9 @@ export const api = {
   confirmStatement: (profileId: string, readId: string, idempotencyKey: string) =>
     request<StatementConfirmResult>('POST', `/v1/bank-statements/reads/${encodeURIComponent(readId)}/confirm`, { profileId, idempotencyKey }),
   undoStatement: (profileId: string, readId: string) => request<StatementRead>('POST', `/v1/bank-statements/reads/${encodeURIComponent(readId)}/confirm/undo`, { profileId }),
+  statementFile: (profileId: string, readId: string, disposition: 'inline' | 'attachment' = 'inline') =>
+    request<StatementFileLink>('GET', `/v1/bank-statements/reads/${encodeURIComponent(readId)}/file`, { profileId, query: { disposition } }),
+  statementThumbnail: (profileId: string, readId: string) => request<StatementFileLink>('GET', `/v1/bank-statements/reads/${encodeURIComponent(readId)}/thumbnail`, { profileId }),
   deleteStatement: (profileId: string, readId: string) => request<void>('DELETE', `/v1/bank-statements/reads/${encodeURIComponent(readId)}`, { profileId }),
   needsReceipt: (profileId: string, cursor?: string, filter: { vendorId?: string; from?: string; to?: string } = {}) =>
     request<NeedsReceiptPage>('GET', '/v1/expenses/needs-receipt', { profileId, query: { limit: 100, ...filter, ...(cursor ? { cursor } : {}) } }),
@@ -1661,9 +1656,6 @@ export const api = {
   taxIdentitySeen: (profileId: string) => request<void>('POST', `/v1/profiles/${encodeURIComponent(profileId)}/tax-identity/seen`),
   profileTypeChangePreview: (profileId: string, to: ProfileType) =>
     request<ProfileTypeChange>('GET', `/v1/profiles/${encodeURIComponent(profileId)}/type-change`, { query: { to } }),
-  // MUT-300: the owner asks for firm features; idempotent on the server, attempt-scoped key like create.
-  requestFirm: (profileId: string, idempotencyKey: string) =>
-    request<FirmRequestResponse>('POST', `/v1/profiles/${encodeURIComponent(profileId)}/firm-request`, { idempotencyKey }),
   // MUT-373: yourself to leave a profile you co-own, a co-owner to remove them (the creator only); attempt-scoped key.
   removeProfileOwner: (profileId: string, userId: string, idempotencyKey: string) =>
     request<RemoveProfileOwnerResponse>('DELETE', `/v1/profiles/${encodeURIComponent(profileId)}/owners/${encodeURIComponent(userId)}`, { idempotencyKey }),
@@ -1686,6 +1678,9 @@ export const api = {
     request<AccountantGrantList>('GET', `/v1/profiles/${encodeURIComponent(profileId)}/accountants`, { signal }),
   inviteAccountant: (profileId: string, body: InviteAccountantRequest) =>
     request<AccountantGrant>('POST', `/v1/profiles/${encodeURIComponent(profileId)}/accountants`, { body }),
+  /** MUT-1728 (ADR-512 d5): the owner switches an accountant's adding and editing on or off; reading stays. 404 while ACCOUNTANT_WRITE is off. */
+  setAccountantWrite: (profileId: string, grantId: string, canWrite: boolean) =>
+    request<AccountantGrant>('PUT', `/v1/profiles/${encodeURIComponent(profileId)}/accountants/${encodeURIComponent(grantId)}/write`, { body: { canWrite } }),
   revokeAccountant: (profileId: string, grantId: string) =>
     request<void>('DELETE', `/v1/profiles/${encodeURIComponent(profileId)}/accountants/${encodeURIComponent(grantId)}`),
   // MUT-561 (MUT-560, ADR-247): the owner's share links. A 404 on the list is SHARE_LINKS off (or no such profile).
@@ -1757,6 +1752,21 @@ export const api = {
   clientNumbering: (signal?: AbortSignal) => request<ClientNumbering>('GET', '/v1/clients/numbering', { signal }),
   setClientNumbering: (body: UpdateClientNumberingRequest) => request<ClientNumbering>('PUT', '/v1/clients/numbering', { body }),
   removeClientBook: (profileId: string) => request<void>('DELETE', `/v1/clients/${encodeURIComponent(profileId)}`),
+  // MUT-1549 (ADR-512 d4): an office partner names a client's account manager, or moves one member's clients to another.
+  setClientManager: (profileId: string, managerUserId: string | null) =>
+    request<{ profileId: string; managerUserId: string | null }>('PUT', `/v1/clients/${encodeURIComponent(profileId)}/manager`, { body: { managerUserId } }),
+  // MUT-1548 (ADR-512): name one of your own Business profiles as your office, or create one.
+  setUpOffice: (body: { profileId: string } | { name: string; defaultCurrency: string; timezone: string }) =>
+    request<{ office: { profileId: string; role: 'OWNER' | 'BOOKKEEPER' | 'SUBMITTER' } }>('PUT', '/v1/accountant-office', { body }),
+  reassignClientManagers: (body: { fromUserId: string; toUserId: string | null }) => request<{ moved: number }>('POST', '/v1/clients/manager-reassign', { body }),
+  // MUT-1730 (server MUT-1726, MUT-1727): bill clients. 404 on billing = CLIENT_FEES off (or no office).
+  clientBilling: (signal?: AbortSignal) => request<Schemas['ClientBilling']>('GET', '/v1/clients/billing', { signal }),
+  clientFee: (profileId: string, signal?: AbortSignal) => request<Schemas['ClientFeeView']>('GET', `/v1/clients/${encodeURIComponent(profileId)}/fee`, { signal }),
+  setClientFee: (profileId: string, body: Schemas['SetClientFeeRequest']) => request<Schemas['ClientFeeView']>('PUT', `/v1/clients/${encodeURIComponent(profileId)}/fee`, { body }),
+  addClientCharge: (profileId: string, body: Schemas['AddClientChargeRequest'], idempotencyKey: string) =>
+    request<Schemas['ClientCharge']>('POST', `/v1/clients/${encodeURIComponent(profileId)}/charges`, { body, idempotencyKey }),
+  setClientCustomerLink: (profileId: string, customerId: string | null) =>
+    request<Schemas['ClientCustomerLink']>('PUT', `/v1/clients/${encodeURIComponent(profileId)}/customer-link`, { body: { customerId } }),
   // MUT-762 (desk v2): the accountant's own phone note for a client, and the person's own phone. Both answer 422 VALIDATION_FAILED for a bad number.
   setClientContactPhone: (profileId: string, contactPhone: string | null) =>
     request<{ contactPhone: string | null }>('PATCH', `/v1/clients/${encodeURIComponent(profileId)}`, { body: { contactPhone } }),

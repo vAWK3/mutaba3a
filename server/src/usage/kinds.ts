@@ -55,7 +55,8 @@ export const USAGE_DOORS = ['PORTAL', 'PHONE', 'MCP', 'MALAFAT', 'OPERATOR', 'JO
 export type UsageDoor = (typeof USAGE_DOORS)[number];
 
 /** The payer's plan when the action happened. `starter` is MUT-731's; `none` = nothing covers the payer. */
-export const USAGE_PLANS = ['starter', 'solo', 'business', 'firm', 'freelancer', 'malafat', 'none'] as const;
+/** MUT-1724: `accountant` is the Accountant plan on the subscriber's own businesses (the accountant limits row). */
+export const USAGE_PLANS = ['starter', 'solo', 'business', 'firm', 'accountant', 'freelancer', 'malafat', 'none'] as const;
 export type UsagePlan = (typeof USAGE_PLANS)[number];
 
 const DOC_TYPES = ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST'] as const;
@@ -63,8 +64,8 @@ const DOC_TYPES = ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT
 /** Each kind's `detail` codes; null = the kind carries no detail. */
 export const DETAIL_VOCABULARY: Readonly<Record<UsageKind, readonly string[] | null>> = {
   DOCUMENT_ISSUED: DOC_TYPES,
-  // MUT-791: a bank or card statement read counts as one scan. MUT-507: so does each invoice-inbox item.
-  SCAN: ['LIBRARY', 'EXPENSE', 'STATEMENT', 'INVOICE'],
+  // MUT-791: a bank or card statement read counts as one scan. MUT-507: so does each invoice-inbox item. MUT-1478: and each cheque photo read.
+  SCAN: ['LIBRARY', 'EXPENSE', 'STATEMENT', 'INVOICE', 'CHEQUE'],
   EXTERNAL_INVOICE_READ: null,
   ALLOCATION_REQUESTED: ['AUTOMATIC', 'MANUAL'],
   PROFILE_CREATED: null,

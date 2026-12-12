@@ -121,6 +121,8 @@ describe('STORE_ACCESS', () => {
       'accountantMessages.finishDelivery',
       'accountantMessages.materialize',
       'accountantMessages.prune',
+      // MUT-1711: the move onto threads is the dispatcher's.
+      'accountantMessages.toThreads',
       'apiKeys.create',
       'bankStatementReads.claim',
       'bankStatementReads.finish',
@@ -260,6 +262,8 @@ describe('STORE_ACCESS', () => {
       'incomeInvoices.sameNumber',
       'incomeInvoices.saveSuggestion',
       'integrations.setDelegation',
+      // MUT-726: where a Tax Authority connect from Malafat may return.
+      'integrations.setReturnHosts',
       // MUT-1297: the copies intake (the webhook, the job) and its upkeep in the invoice sweep, across every profile.
       'invoiceCopies.addressByLocalPart',
       'invoiceCopies.countSince',
@@ -326,11 +330,11 @@ describe('STORE_ACCESS', () => {
       'oauth.rotateRefresh',
       'oauth.touchGrant',
       'oauth.upsertCimdClient',
+      // MUT-1725: the office's writer-of-record rows, noted only by the guard after an office write.
+      'officeEntries.note',
       'organizations.create',
-      // MUT-300: an operator turns firm features on and off, declines a request and lists the pending ones.
-      'organizations.declineFirmRequest',
-      'organizations.listFirmRequests',
-      'organizations.setFirm',
+      // MUT-300, MUT-960: the admin team switch.
+      'organizations.setTeam',
       // MUT-1098: an owner invite's public decline and signup (token in the body); no principal reaches them through the guard.
       'ownerInvites.decline',
       'ownerInvites.signupAndAccept',

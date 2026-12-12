@@ -31,6 +31,11 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T | und
   return typeof value === 'string' && (allowed as readonly string[]).includes(value) ? (value as T) : undefined;
 }
 
+/** MUT-901: how a page writes its filters; `push` adds a history entry (Back restores the filters before it). */
+export interface SearchWriteOptions {
+  push?: boolean;
+}
+
 function id(value: unknown): string | undefined {
   const v = text(value);
   return v && UUID.test(v) ? v : undefined;
@@ -136,7 +141,8 @@ export const parseExpenses = (raw: Raw): ExpenseFilters =>
     currency: oneOf(raw.currency, CURRENCIES),
     from: day(raw.from),
     to: day(raw.to),
-    anchor: id(raw.anchor),
+    // Lowercased: the saved-flash store compares ids exactly, and the server's are lowercase (MUT-901).
+    anchor: id(raw.anchor)?.toLowerCase(),
   });
 
 /** The expense drawer's own URL state: `?expense=<id>` to edit, `?newExpense=1` to create, `?moveExpense=<id>` to move (MUT-589). */
@@ -195,7 +201,8 @@ export const parseConversions = (raw: Raw): ConversionFilters =>
     currency: oneOf(raw.currency, CURRENCIES),
     from: day(raw.from),
     to: day(raw.to),
-    anchor: id(raw.anchor),
+    // Lowercased: the saved-flash store compares ids exactly, and the server's are lowercase (MUT-901).
+    anchor: id(raw.anchor)?.toLowerCase(),
   });
 
 /** The conversions drawer's own URL state: `?conversion=<id>` to edit (MUT-194), `?newConversion=1` to create. */
@@ -587,6 +594,10 @@ export interface ProfileDrawerSearch {
   askSubject?: 'owners';
   /** MUT-1384: one of the person's support threads in its drawer (`?thread=<id>`), over any page; the mail's link lands here. */
   thread?: string;
+  /** MUT-1712: the accountant's conversation with one client (`?talk=<profileId>`), over any page. */
+  talk?: string;
+  /** MUT-1712: the client's conversations on one profile (`?talks=<profileId>`), the list when there are 2+ accountants. */
+  talks?: string;
   /**
    * MUT-362 DR2: the Subscribe step inside the Billing drawer, deep-linkable (MUT-361's locked screen opens it).
    * MUT-418: `welcome`, the first-run "Your 14-day free trial has started" step.
@@ -606,7 +617,7 @@ export interface ProfileDrawerSearch {
   /** MUT-1106: the pilot-end mail (or WhatsApp link) that opened the portal, `?pilot_mail=<stage>`; counted once, never acted on. */
   pilot_mail?: 'd30' | 'd14' | 'd7' | 'd1' | 'end' | 'grace_over';
 }
-export const SHELL_OVERLAY_KEYS = ['profiles', 'special', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'businessDetails', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'help', 'askFeature', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal', 'pilot_mail', 'ask', 'askGuide', 'askError', 'askCategory', 'askSubject', 'thread'] as const;
+export const SHELL_OVERLAY_KEYS = ['profiles', 'special', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'businessDetails', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'help', 'askFeature', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal', 'pilot_mail', 'ask', 'askGuide', 'askError', 'askCategory', 'askSubject', 'thread', 'talk', 'talks'] as const;
 
 /** MUT-1384: the server's support categories (server/src/support/priority.ts), for `?askCategory=`. */
 const SUPPORT_CATEGORY_KEYS = ['signin', 'money', 'tax_authority', 'security', 'how_to', 'billing', 'idea', 'other'] as const;
@@ -635,9 +646,11 @@ export interface DeskSearch {
   /** MUT-762: a client's contact drawer (the client's profile id): email, phone, the accountant's phone note. */
   contact?: string;
   /** MUT-583: the Partner tab (partners only; anyone else sees Clients). */
-  view?: 'partner' | 'messages';
+  view?: 'partner' | 'messages' | 'fees';
+  /** MUT-1730: a client's fee drawer on the Fees tab (the client's profile id). */
+  fee?: string;
   /** MUT-982 (epic MUT-977): the Messages tab's part. */
-  tab?: 'scheduled' | 'sent' | 'templates';
+  tab?: 'conversations' | 'scheduled' | 'sent' | 'templates';
   /** MUT-982: a template's editor: a template id, or `new`. */
   template?: string;
   /** MUT-983: the send drawer, and the template it starts from (a template id or `starter:<key>`). */
@@ -646,9 +659,9 @@ export interface DeskSearch {
   /** MUT-983: one send's detail (a send id). */
   msg?: string;
 }
-const MESSAGE_TABS = ['scheduled', 'sent', 'templates'] as const;
+const MESSAGE_TABS = ['conversations', 'scheduled', 'sent', 'templates'] as const;
 export const parseDeskSearch = (raw: Raw): DeskSearch => {
-  const view = raw.view === 'partner' ? ('partner' as const) : raw.view === 'messages' ? ('messages' as const) : undefined;
+  const view = raw.view === 'partner' ? ('partner' as const) : raw.view === 'messages' ? ('messages' as const) : raw.view === 'fees' ? ('fees' as const) : undefined;
   const tab = MESSAGE_TABS.find((key) => key === raw.tab);
   return compact({
     newCustomer: flag(raw.newCustomer),
@@ -657,6 +670,7 @@ export const parseDeskSearch = (raw: Raw): DeskSearch => {
     vat: id(raw.vat),
     contact: id(raw.contact),
     client: id(raw.client),
+    fee: view === 'fees' ? id(raw.fee) : undefined,
     ranges: flag(raw.ranges),
     view,
     tab: view === 'messages' ? tab ?? 'templates' : undefined,
@@ -703,6 +717,8 @@ export const parseProfileDrawer = (raw: Raw): ProfileDrawerSearch =>
     askCategory: SUPPORT_CATEGORY_KEYS.find((key) => key === raw.askCategory),
     askSubject: raw.askSubject === 'owners' ? 'owners' : undefined,
     thread: id(raw.thread),
+    talk: id(raw.talk),
+    talks: id(raw.talks),
     step: raw.step === 'subscribe' || raw.step === 'welcome' || raw.step === 'switch' || raw.step === 'cancel' || raw.step === 'change' ? raw.step : undefined,
     billingPlan: raw.billingPlan === 'starter' || raw.billingPlan === 'solo' || raw.billingPlan === 'business' || raw.billingPlan === 'firm' ? raw.billingPlan : undefined,
     billingInterval: raw.billingInterval === 'month' || raw.billingInterval === 'year' ? raw.billingInterval : undefined,

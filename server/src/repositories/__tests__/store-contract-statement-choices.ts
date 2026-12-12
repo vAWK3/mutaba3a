@@ -46,6 +46,27 @@ export function describeLedgerStoreStatementChoicesContract(name: string, makeSt
       expect(after[0]).toMatchObject({ rowKey: 'r1', choice: 'LINK', link: { kind: 'expense', id: '00000000-0000-4000-8000-000000000002' }, description: null });
     });
 
+    it('MUT-1358: stores a row’s profile, with or without a choice of its own, and an upsert replaces it', async () => {
+      const store = await makeStore();
+      const a = await org(store, 'A');
+      const b = await org(store, 'B');
+      const read = await doneRead(store, a.id);
+      const saved = await store.bankStatementReads.saveChoices(a.id, read.id, read.version, [
+        { rowKey: 'r1', value: choice({ targetProfileId: b.id }) },
+        { rowKey: 'r2', value: choice({ choice: null, targetProfileId: b.id }) },
+        { rowKey: 'r3', value: choice() },
+      ], null as unknown as string, at(2));
+      expect(saved.kind).toBe('saved');
+      if (saved.kind !== 'saved') return;
+      expect((await store.bankStatementReads.choices(read.id)).map((r) => [r.rowKey, r.choice, r.targetProfileId ?? null])).toEqual([
+        ['r1', 'EXPENSE', b.id],
+        ['r2', null, b.id],
+        ['r3', 'EXPENSE', null],
+      ]);
+      await store.bankStatementReads.saveChoices(a.id, read.id, saved.record.version, [{ rowKey: 'r1', value: choice() }], null as unknown as string, at(3));
+      expect((await store.bankStatementReads.choices(read.id)).find((r) => r.rowKey === 'r1')?.targetProfileId ?? null).toBeNull();
+    });
+
     it('refuses a stale version, a read that is not open, another profile’s read; writes nothing then', async () => {
       const store = await makeStore();
       const a = await org(store, 'A');

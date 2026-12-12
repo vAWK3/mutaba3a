@@ -28,6 +28,10 @@ export type RetainerBody = {
   endMonth?: string | undefined;
   agreementDate?: string | undefined;
   description?: string | undefined;
+  /** MUT-1727: months between charges (1, 2 or 12); absent = 1. Not on the public retainer routes. */
+  intervalMonths?: number | undefined;
+  /** MUT-1727: the client book an office fee bills. Not on the public retainer routes. */
+  officeClientId?: string | null | undefined;
 };
 
 export type RetainerPreview = Awaited<ReturnType<typeof composeRetainerPreview>>;
@@ -35,13 +39,13 @@ export type RetainerPreview = Awaited<ReturnType<typeof composeRetainerPreview>>
 export async function composeRetainerPreview(store: LedgerStore, organization: Organization, body: RetainerBody, today: string) {
   const agreementDate = body.agreementDate ?? today;
   assertIsoDate(agreementDate, 'agreementDate');
-  const specError = validateRetainerSpec({ startMonth: body.startMonth, billingDay: body.billingDay, endMonth: body.endMonth });
+  const specError = validateRetainerSpec({ startMonth: body.startMonth, billingDay: body.billingDay, endMonth: body.endMonth, intervalMonths: body.intervalMonths });
   if (specError) throw validationError(specError.reason, `Retainer schedule is invalid: ${specError.reason}`);
   const context = await loadAgreementContext(store, organization, { projectId: body.projectId, currency: body.currency, vatTreatment: body.vatTreatment, agreementDate });
   const amountMinor = parseAmount(body.monthlyAmount, context.currency, 'monthlyAmount');
   if (amountMinor <= 0n) throw validationError('AMOUNT_INVALID', 'monthlyAmount must be positive', { field: 'monthlyAmount' });
   const vat = computeVat({ amountMinor, pricingBasis: body.pricingBasis, treatment: context.defaultTreatment, rateBasisPoints: context.rateBasisPoints });
-  const months = chargeMonths({ startMonth: body.startMonth, billingDay: body.billingDay, endMonth: body.endMonth }, today);
+  const months = chargeMonths({ startMonth: body.startMonth, billingDay: body.billingDay, endMonth: body.endMonth, intervalMonths: body.intervalMonths }, today);
   const fmt = (m: bigint) => formatMoney({ minor: m, currency: context.currency });
   const nextMonth = nextChargeMonth(body, months, today);
   return {
@@ -92,6 +96,8 @@ export async function createRetainerFromPreview(
       startMonth: body.startMonth,
       billingDay: body.billingDay,
       endMonth: body.endMonth ?? null,
+      ...(body.intervalMonths !== undefined ? { intervalMonths: body.intervalMonths } : {}),
+      ...(body.officeClientId ? { officeClientId: body.officeClientId } : {}),
       installments: [],
       approveProposal,
     },
@@ -125,7 +131,7 @@ export async function retainerChargesView(store: LedgerStore, organization: Orga
 /** The first service month not yet chargeable today (null when ended). */
 function nextChargeMonth(body: RetainerBody, chargedNow: string[], today: string): string | null {
   const last = chargedNow[chargedNow.length - 1];
-  const candidate = last ? addMonths(last, 1) : body.startMonth;
+  const candidate = last ? addMonths(last, body.intervalMonths ?? 1) : body.startMonth;
   if (body.endMonth && candidate > body.endMonth) return null;
   if (!last && chargeDate(candidate, body.billingDay) <= today) return null;
   return candidate;

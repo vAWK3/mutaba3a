@@ -1,9 +1,11 @@
+import type { RankedVendorSuggestion } from './vendors/suggest.js';
 import { billTermDaysOf } from './bills/term-days.js';
 import { approvalRequired } from './expenses/approval.js';
 import { maskApiKey } from './auth/api-key.js';
 import { addressOf } from './organization-address.js';
 import { sessionAccessFor, WRITABILITY_MATRIX, type ProfileWriter } from './auth/writability.js';
 import { firmRoleOf } from './auth/firm-roles.js';
+import { teamFeaturesOn } from './firm.js';
 import { incomeCaptureRulesFor } from './income/compose.js';
 import { profileOwnersOf } from './co-owners.js';
 import { ownerCapOf, ownerInvitesOf } from './co-owner-invites.js';
@@ -72,7 +74,6 @@ import type {
   UserRecord,
   VatRateRecord,
   VendorRecord,
-  VendorSuggestion,
   BillAllocationRecord,
   BillPaymentRecord,
   BillPaymentView,
@@ -95,12 +96,9 @@ export function serializeOrganization(o: Organization) {
   };
 }
 
-/** MUT-300: the operator's view, with the firm switch. Never on an API-key route: it names the requesting user. */
+/** MUT-300: the operator's view of an organization. MUT-960 retired its firm switch (ADR-512), so it is the plain one. */
 export function serializeAdminOrganization(o: Organization) {
-  return {
-    ...serializeOrganization(o),
-    firm: { enabledAt: iso(o.firmEnabledAt), requestedAt: iso(o.firmRequestedAt), requestedByUserId: o.firmRequestedByUserId },
-  };
+  return serializeOrganization(o);
 }
 
 /**
@@ -127,8 +125,6 @@ export function hostedProfileFor(
   // MUT-305 (R1): the role that applies here (firm features on, or members synced by Malafat), else null.
   const role = firmRoleOf(organization, membership?.role ?? null);
   const owners = owned ? profileOwnersOf(organization, ownerEntries.filter((e) => e.organizationId === organization.id)) : null;
-  const requester = owned && organization.firmRequestedByUserId ? organization.firmRequestedByUserId : null;
-  const firm = organization.firmEnabledAt !== null;
   return {
     id: organization.id,
     name: organization.name,
@@ -157,9 +153,12 @@ export function hostedProfileFor(
     ownerLimit: ownerCapOf(organization, profileOwnerOf(organization) === userId ? planOwnerCap : null),
     type: profileTypeOf(organization),
     version: organization.version,
-    // MUT-300: firm features are on in place (eng review D4), so an owned profile can be a firm too. The role only
-    // means something while they are; the request is the owner's to see.
-    firm,
+    // MUT-960 (ADR-512, contract step 1): the firm flag is retired; `firm` is still sent for older phone builds, as
+    // `team` (the owner's `team_access`, Malafat's roster, or an operator firm). Step 2 removes it.
+    firm: teamFeaturesOn(organization),
+    team: teamFeaturesOn(organization),
+    // MUT-960: the books-grade fields follow the profile's type, as `expenseContextOf` does on the server.
+    business: isBusinessProfile(organization),
     managedInMalafat: organization.memberSyncAt !== null,
     // MUT-305 (R1): wherever roles apply, a Malafat-synced firm included (MUT-300 published it on firms only).
     role,
@@ -167,8 +166,9 @@ export function hostedProfileFor(
     requireApproval: approvalRequired(organization),
     // MUT-312: months up to and including this one are closed (the portal marks them and names a refusal's month).
     closedThroughMonth: organization.closedThroughMonth ?? null,
-    firmRequestedAt: owned ? iso(organization.firmRequestedAt) : null,
-    firmRequestedBy: requester ? { userId: requester, name: owners?.find((o) => o.userId === requester)?.name ?? null } : null,
+    // MUT-960: the firm request is retired; both stay null until contract step 2 removes them.
+    firmRequestedAt: null,
+    firmRequestedBy: null,
     // MUT-788: when the profile was created (the portal's Get-started card runs 14 days from it), and the business address.
     createdAt: organization.createdAt.toISOString(),
     address: addressOf(organization),
@@ -656,8 +656,22 @@ export function serializeExpenseGroupOverride(m: ExpenseGroupOverrideRecord) {
 
 /** MUT-254: a typeahead hit; the registration key is an index column and never leaves the server. */
 /** MUT-303 (R10): `withVat` false off firm profiles, which never see VAT. */
-export function serializeVendorSuggestion(s: VendorSuggestion, withVat = true) {
-  return { id: s.vendor.id, name: s.vendor.canonicalName, matchedName: s.matchedName, exact: s.exact, registrationNo: s.vendor.registrationNo, phone: s.vendor.phone, email: s.vendor.email, lastCategoryId: s.vendor.lastCategoryId, ...vendorDefaults(s.vendor, withVat) };
+/** MUT-1029: plus the suggested category and the usual amount (null in a currency the API no longer offers). */
+export function serializeVendorSuggestion(s: RankedVendorSuggestion, withVat = true) {
+  const usual = s.usualAmount && (SUPPORTED_CURRENCIES as readonly string[]).includes(s.usualAmount.currency) ? s.usualAmount : null;
+  return {
+    id: s.vendor.id,
+    name: s.vendor.canonicalName,
+    matchedName: s.matchedName,
+    exact: s.exact,
+    registrationNo: s.vendor.registrationNo,
+    phone: s.vendor.phone,
+    email: s.vendor.email,
+    lastCategoryId: s.vendor.lastCategoryId,
+    ...vendorDefaults(s.vendor, withVat),
+    suggestedCategoryId: s.suggestedCategoryId,
+    usualAmount: usual ? { amount: amt(usual.amountMinor, usual.currency), amountMinor: usual.amountMinor.toString(), currency: usual.currency as Currency } : null,
+  };
 }
 
 /** MUT-303: a vendor's currency and VAT as a client may prefill them; a currency the API no longer offers reads null. */
@@ -669,14 +683,17 @@ export function vendorDefaults(v: VendorRecord, withVat: boolean) {
 
 /** MUT-557 (A1): what an expense's flags need of its profile. Required, so a caller that forgets it fails to compile. */
 export interface ExpenseContext {
-  /** The profile has firm features (`/v1/me` `firm`): the forms that record VAT and the allocation number are theirs. */
+  /**
+   * MUT-960 (ADR-512): a business profile (`isBusinessProfile`): the books-grade fields (VAT, the allocation number)
+   * are theirs. Named `firm` from when the firm flag decided it.
+   */
   firm: boolean;
   /** MUT-1472: the profile's payment accounts (archived too); when present, each expense carries its account's summary. */
   accounts?: ReadonlyMap<string, PaymentAccountSummary>;
 }
 
-export function expenseContextOf(organization: Pick<Organization, 'firmEnabledAt'>): ExpenseContext {
-  return { firm: organization.firmEnabledAt !== null };
+export function expenseContextOf(organization: Pick<Organization, 'personalOwnerUserId' | 'profileType'>): ExpenseContext {
+  return { firm: isBusinessProfile(organization) };
 }
 
 /** MUT-42: the original amount, formatted in its own currency — never converted. */
@@ -1060,6 +1077,7 @@ export function serializeIssuedDocument(d: IssuedDocumentRecord, facts: PaymentR
     receivableId: d.receivableId,
     paymentId: d.paymentId,
     shareReceivableId: d.shareReceivableId ?? null,
+    projectId: d.projectId ?? null,
     refundId: d.refundId,
     coreVersion: d.coreVersion,
     jurisdiction: d.jurisdiction,

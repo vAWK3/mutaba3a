@@ -145,6 +145,8 @@ describe('no self-registration route exists (MUT-37)', () => {
       'GET /v1/auth/malafat/start',
       // MUT-1435: the link in a document mail; its signature is the credential, it serves one PDF and creates no account.
       'GET /v1/document-links/{organizationId}/{documentId}/{copyIndex}/{expires}/{signature}',
+      // MUT-1739: the 10-minute link Malafat opens a document's PDF with; its signature is the credential and it creates no account.
+      'GET /v1/document-views/{organizationId}/{documentId}/{expires}/{signature}',
       // MUT-571 (ADR-264): the Tax Authority sends the browser back here after sign-in; it trusts only its signed state
       // and creates no account.
       'GET /v1/issuing/tax-authority/callback',

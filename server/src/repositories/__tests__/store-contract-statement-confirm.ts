@@ -64,7 +64,7 @@ export function describeLedgerStoreStatementConfirmContract(name: string, makeSt
     it('MUT-1200: refuses an expense row dated in a closed month with PeriodClosed and writes nothing; income, link and skip rows are never locked', async () => {
       const store = await makeStore();
       const s = await setup(store);
-      await store.organizations.setFirm(s.a.id, { enabled: true, ownerUserIds: [s.user.id] }, at(4), { actorId: null, requestId: null });
+      await store.organizations.setTeam(s.a.id, { enabled: true, ownerUserIds: [s.user.id] }, at(4), { actorId: null, requestId: null });
       const linked = await store.expenses.create({ organizationId: s.a.id, occurredOn: '2026-11-02', amountMinor: 900n, currency: 'ILS', title: 'Lunch', vendor: null, categoryId: null, customerId: null, projectId: null, notes: null, createdByUserId: s.user.id, vatTreatment: null, vatRateBasisPoints: null, netMinor: null, vatMinor: null, allocationNumber: null }, at(4));
       expect(await store.organizations.closeMonth(s.a.id, '2026-09', null, at(5), { actorId: s.user.id, requestId: null })).toMatchObject({ kind: 'closed' });
       const before = (await liveExpenses(store, s.a.id)).length;
@@ -83,6 +83,58 @@ export function describeLedgerStoreStatementConfirmContract(name: string, makeSt
       const ok = await store.bankStatementReads.confirm(input(s, [income, { kind: 'link', rowKeySha256: hash('d'), expenseId: linked.id }, { kind: 'skip', rowKeySha256: hash('e') }, expenseEntry('a', { occurredOn: '2026-10-03' })]));
       expect(ok.kind).toBe('confirmed');
       expect(await postedPayments(store, s.a.id)).toHaveLength(1);
+    });
+
+    it('MUT-1358: a row may go to another profile: its entry, link and row key are there, the Confirm stays the upload’s, a closed month is checked in its own profile, and Undo is all or nothing across profiles', async () => {
+      const store = await makeStore();
+      const s = await setup(store);
+      const b = await org(store, 'B');
+      const inB = (e: StatementConfirmEntry): StatementConfirmEntry => ({ ...e, targetProfileId: b.id });
+      const mineInB = await store.expenses.create({ organizationId: b.id, occurredOn: '2026-11-02', amountMinor: 900n, currency: 'ILS', title: 'Mine', vendor: null, categoryId: null, customerId: null, projectId: null, notes: null, createdByUserId: s.user.id, vatTreatment: null, vatRateBasisPoints: null, netMinor: null, vatMinor: null, allocationNumber: null }, at(4));
+
+      // A link to an expense of the upload’s profile, targeted to B, is gone (it is not B’s): nothing is written.
+      const mineInA = await store.expenses.create({ organizationId: s.a.id, occurredOn: '2026-11-02', amountMinor: 900n, currency: 'ILS', title: 'A', vendor: null, categoryId: null, customerId: null, projectId: null, notes: null, createdByUserId: s.user.id, vatTreatment: null, vatRateBasisPoints: null, netMinor: null, vatMinor: null, allocationNumber: null }, at(4));
+      expect((await store.bankStatementReads.confirm(input(s, [inB({ kind: 'link', rowKeySha256: hash('x'), expenseId: mineInA.id })]))).kind).toBe('link_gone');
+
+      // B is closed through 2026-11: the whole Confirm is refused, nothing is written in A either.
+      await store.organizations.setTeam(b.id, { enabled: true, ownerUserIds: [s.user.id] }, at(4), { actorId: null, requestId: null });
+      expect(await store.organizations.closeMonth(b.id, '2026-11', null, at(5), { actorId: s.user.id, requestId: null })).toMatchObject({ kind: 'closed' });
+      await expect(store.bankStatementReads.confirm(input(s, [expenseEntry('a'), inB(expenseEntry('b', { occurredOn: '2026-11-03' }))]))).rejects.toBeInstanceOf(PeriodClosed);
+      expect(await liveExpenses(store, s.a.id)).toHaveLength(1);
+      expect(await store.bankStatementReads.priorRowKeys(s.a.id, [hash('a')])).toEqual([]);
+
+      const confirmed = await store.bankStatementReads.confirm(input(s, [expenseEntry('a'), inB(expenseEntry('b', { occurredOn: '2026-12-03' })), inB(incomeEntry('c', null)), inB({ kind: 'link', rowKeySha256: hash('d'), expenseId: mineInB.id }), inB({ kind: 'skip', rowKeySha256: hash('e') })]));
+      if (confirmed.kind !== 'confirmed') throw new Error(confirmed.kind);
+      expect(confirmed.confirm.organizationId).toBe(s.a.id);
+      expect((await liveExpenses(store, s.a.id)).filter((e) => e.statementConfirmId)).toHaveLength(1);
+      const writtenInB = (await liveExpenses(store, b.id)).filter((e) => e.statementConfirmId === confirmed.confirm.id);
+      expect(writtenInB).toHaveLength(1);
+      expect(writtenInB[0]).toMatchObject({ organizationId: b.id, captureSource: 'statement' });
+      expect(await postedPayments(store, b.id)).toHaveLength(1);
+      expect(await postedPayments(store, s.a.id)).toHaveLength(0);
+      expect(await store.expenses.getById(b.id, mineInB.id)).toMatchObject({ statementLinkConfirmId: confirmed.confirm.id });
+      // Row keys are per profile: B took b, c, d, e; A took a only.
+      expect((await store.bankStatementReads.priorRowKeys(b.id, [hash('a'), hash('b'), hash('c'), hash('d'), hash('e')])).map((k) => k.rowKeySha256).sort()).toEqual([hash('b'), hash('c'), hash('d'), hash('e')].sort());
+      expect((await store.bankStatementReads.priorRowKeys(s.a.id, [hash('a'), hash('b')])).map((k) => k.rowKeySha256)).toEqual([hash('a')]);
+      expect(confirmed.made.profileOf).toMatchObject({ [writtenInB[0]!.id]: b.id, [confirmed.made.paymentIds[0]!]: b.id, [mineInB.id]: b.id });
+
+      // Untouched: Undo takes back every profile's entries, and the row keys.
+      const undone = await store.bankStatementReads.undoConfirm({ organizationId: s.a.id, readId: s.read.id, at: at(21), audit: () => [] });
+      expect(undone.kind).toBe('undone');
+      expect((await liveExpenses(store, s.a.id)).filter((e) => e.statementConfirmId)).toHaveLength(0);
+      expect((await liveExpenses(store, b.id)).filter((e) => e.statementConfirmId)).toHaveLength(0);
+      expect(await postedPayments(store, b.id)).toHaveLength(0);
+      expect(await store.expenses.getById(b.id, mineInB.id)).toMatchObject({ statementLinkConfirmId: null });
+      expect(await store.bankStatementReads.priorRowKeys(b.id, [hash('b'), hash('c'), hash('d'), hash('e')])).toEqual([]);
+
+      // Confirmed again, then touched in B (marked No receipt): the whole Undo is refused and A's entry stays.
+      if (undone.kind !== 'undone') return;
+      const again = await store.bankStatementReads.confirm(input({ ...s, read: undone.record }, [expenseEntry('a'), inB(expenseEntry('b', { occurredOn: '2026-12-03' }))]));
+      if (again.kind !== 'confirmed') throw new Error(again.kind);
+      const inB2 = (await liveExpenses(store, b.id)).find((e) => e.statementConfirmId === again.confirm.id)!;
+      expect(await store.expenses.setReceiptWaived(b.id, inB2.id, true, at(25))).toBeTruthy();
+      expect((await store.bankStatementReads.undoConfirm({ organizationId: s.a.id, readId: s.read.id, at: at(26), audit: () => [] })).kind).toBe('too_late');
+      expect((await liveExpenses(store, s.a.id)).filter((e) => e.statementConfirmId)).toHaveLength(1);
     });
 
     it('confirm writes every row at once: the expense and the income from the statement, the LINK mark, every row key, the read CONFIRMED, the audit row', async () => {
@@ -184,7 +236,7 @@ export function describeLedgerStoreStatementConfirmContract(name: string, makeSt
       });
       expect(undone.kind).toBe('undone');
       if (undone.kind !== 'undone') return;
-      expect(undone.made).toEqual({ confirmId: confirmed.confirm.id, expenseIds: confirmed.made.expenseIds, paymentIds: confirmed.made.paymentIds, linkedExpenseIds: [mine.id] });
+      expect(undone.made).toMatchObject({ confirmId: confirmed.confirm.id, expenseIds: confirmed.made.expenseIds, paymentIds: confirmed.made.paymentIds, linkedExpenseIds: [mine.id] });
       expect(undone.record).toMatchObject({ status: 'REVIEW', confirmId: null });
       expect(undone.confirm.undoneAt).toEqual(at(20));
       expect((await liveExpenses(store, s.a.id)).map((e) => e.id)).toEqual([mine.id]);

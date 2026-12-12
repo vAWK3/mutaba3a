@@ -965,16 +965,28 @@ Takes `<option>` children (same as a native select), not an `options` array. Use
 
 ---
 
+### DateField
+**Location**: `src/components/ui/DateField.tsx` + `DateField.css`; pure date maths in `src/lib/dateGrid.ts` (UTC, no `Date` timezone drift). MUT-588.
+**Purpose**: The portal's one date and month control; no native `<input type="date|month">` is left. A text field (value `YYYY-MM-DD`, or `YYYY-MM` with `mode="month"`) that accepts ISO or day/month/year typing (Latin or Arabic-Indic digits) and shows and edits a day as `dd/MM/yyyy` in every language (`typedDay`, Latin digits; never `YYYY-MM-DD`, MUT-1807), a month as `MM/yyyy` while editing and with its Levantine name otherwise (`getLocale`). Presses in the panel and on the calendar button prevent mousedown so focus stays in the field (Safari and iOS do not focus a pressed button), plus a calendar popover (`role=dialog`, `<table role=grid>`, roving tabindex, arrows/Home/End/PageUp/PageDown, left and right flip in RTL, Esc returns to the field). The Arabic week starts on Saturday, others on Sunday. `min`/`max` disable cells but never block typing (the form's own range error still fires). Touch opens the panel without the keyboard; the panel is capped to the viewport so it fits a 375 px drawer. Behind it a hidden `YYYY-MM-DD` value input owns `name`, the forwarded ref and a real change event (`onChange(event)`; `onValueChange(value)` beside it); `onBlur` fires once when focus leaves the whole widget with that input as target; outside `min`/`max` it sets a translated `setCustomValidity`; Clear shows unless `required`. Props: `value`, `onValueChange`, `onChange`, `mode`, `min`, `max`, plus input attributes. Keeps the `date-input*` class names the QA specs use.
+
+```tsx
+<DateField aria-label={t('…')} value={from} onValueChange={setFrom} max={today} clearable />
+<DateField mode="month" aria-label={t('…')} value={month} onValueChange={setMonth} max={currentMonth} />
+```
+
+**Tests**: `ui/__tests__/DateField.test.tsx`, `lib/__tests__/dateGrid.test.ts`, `ui/__tests__/noNativeDateInputs.test.ts`. ESLint `DATE_LOCALE_SYNTAX` refuses `type="date"`, `"month"` and `"datetime-local"` inputs elsewhere.
+
+---
+
 ### DateInput
-**Location**: `src/components/ui/DateInput.tsx` (+ `DateInput.css`). Replaces the never-built `DatePicker` entry.
-**Purpose**: The portal's one date field. A native `<input type="date">` writes its text in the browser's language ("2026 Nov 24" in Arabic), so DateInput keeps the native control (value `YYYY-MM-DD`, calendar, keyboard, labels, react-hook-form `{...field}` / ref) with its text hidden, and shows a face with `formatDay(value, language)` (24/11/2026 in Arabic, 24 בנוב׳ 2026 in Hebrew, Nov 24, 2026 in English). Chrome places its own calendar icon by the browser's direction whatever the CSS says, so that icon is stretched invisibly over the field (a click anywhere opens the calendar, plus `showPicker()`) and a `CalendarIcon` sits at the inline end. Controlled or uncontrolled. No `dir` prop.
+**Location**: `src/components/ui/DateInput.tsx`. A thin adapter over `DateField` (`value`/`defaultValue`/`onChange(e)` with DateField's real event, `e.target.value` the ISO day, `name`, ref to the value input) so react-hook-form `{...field}` and `<Input type="date">` call sites keep working unchanged. New code that is not form-library shaped uses `DateField`.
 
 ```tsx
 <DateInput id="hosted-income-date" className="input" max={today} {...field} />
 <Input type="date" label={t('hosted.issue.date')} value={day} onChange={…} />   // Input renders a DateInput for type="date"
 ```
 
-**Guard**: ESLint (`DATE_LOCALE_SYNTAX`) refuses `<input type="date">` / `datetime-local` anywhere else. Tests: `src/components/ui/__tests__/DateInput.test.tsx`; QA `@portal.direction.date-fields`.
+**Tests**: `src/components/ui/__tests__/DateInput.test.tsx`; QA `@portal.direction.date-fields`.
 
 ---
 
@@ -2307,6 +2319,9 @@ Since MUT-325 its Restore confirm also says when the file came from an account (
 ### HostedYourDataDrawer — `src/hosted/components/HostedYourDataDrawer.tsx` (new, MUT-325)
 **Purpose**: Your data signed in, the same `?yourData=true` drawer key (`AccountDrawers` picks by mode). Profile checklist (all ticked), the "export, not a backup" note, Download my records with a progress bar (`role=progressbar`) and Cancel (closing the drawer cancels too), and the missing-receipt-files count. Loads the export code lazily from `@mut/records-export` and passes `recordsExportTransport` (`data/recordsExportTransport.ts`). Tests: `components/__tests__/HostedYourDataDrawer.test.tsx`; QA `portal.your-data.*`.
 
+### LocalMarker / LocalOfferRows — `src/hosted/shell/LocalMarker.tsx` (new, MUT-289)
+**Purpose**: signed out only (`useIsLocalMode`), the shell's bar under the top bar: "Saved on this device only, not on your phone", Create an account (/signup), Get the phone app (`getAppUrl()`, new tab, left out when empty), Sign in, and a close kept in `sessionStorage` (`LOCAL_MARKER_DISMISSED_KEY`) for the session. `LocalOfferRows` puts the same three in Settings. Counting through `countLocalMarker(action, place)` (`localMarkerCount.ts`), cookieless (ADR-511). Styles `.hp-local-marker*` in `hosted.css`. Tests: `session/__tests__/local-mode.test.tsx` ("the signed-out bar and its offers"); QA `portal.local.marker`.
+
 ### TrialBanner — `src/hosted/components/TrialBanner.tsx` (new, MUT-418)
 **Purpose**: Overview's "N days left in your free trial · Add a card" while the person's own trial (personal profile, TRIAL ACTIVE) runs with no card. "Add a card" (only when `isSellable`) opens `?billing=true&step=subscribe`; "Hide for 3 days" stores `banner-snoozed` on the server, not offered in the last 3 days. View model: `data/trialPrompt.ts` (`trialBannerOf`, `trialWelcomeDue`, `optimisticTrialPrompt`; `TrialNotice` is the union MUT-361 extends); writes: `data/trialPromptQueries.ts` (`useAnswerTrialPrompt`). Tests: `components/__tests__/TrialWelcome.test.tsx`, `data/__tests__/trialPrompt.test.ts`; QA `portal-live.billing.trial-banner`.
 
@@ -2987,5 +3002,23 @@ Tests: `src/lib/pricing/__tests__/plans.test.ts`, `src/pages/landing/__tests__/P
 - `PilotStarterMoment` (`src/hosted/shell/PilotStarterMoment.tsx`, MUT-1697 M2, moment `notice.pilot_starter`): the "You're now on Starter" drawer after the grace; reuses `Figures` (PilotRecapMoment), `StarterDrops` (PilotRecapCard) and `Scene motion="pilot-ended-settle"`. `usePilotStarter` (pilotQueries) is its data hook.
 - `PilotKeptScene` (`src/hosted/components/PilotKeptScene.tsx`, MUT-1699): the paid moment's 160 px scene in Billing's done phase; `Scene motion="pilot-kept"`, `hp-scene--restrained` for a firm.
 
-## EventPush (MUT-617, ADR-508)
+## StatementsArchive, StatementThumb, StatementMark (MUT-1496, epic MUT-1493)
+- `src/hosted/pages/statements/StatementsArchive.tsx`: the Statements list as a table (`HostedTable`) or a grid, with a preview `Drawer`, row actions and `InPlaceConfirm` delete. `StatementThumb` (first page, in-view lazy, plain tile fallback) and `StatementMark` (reading / failed / rows to review; nothing when confirmed) are exported for the phone-parity and the statement page to reuse. View choice: `statementList.ts` (`mtb3a.statements.view`, per device).
+
+### MUT-1712 conversations (portal)
+`src/hosted/conversations/`: `ConversationDrawer` (client by `?thread=`, accountant by `?talk=`; bubbles, ⋯ mute and Block, quiet-hours line), `ConversationListDrawer` (`?talks=`), `ConversationsTab` (the desk's first Messages subtab), `ProfileConversationRow`, `ClientConversationRow`, `ConversationsRedirect`; hooks `useConversationsOn`, `useUnreadByProfile`, `useProfileConversations`, `useConversationInbox`, `useBlockAccountant`, `useConversationDrawers`; pure `conversationRules.ts`. Shared: `support/ReplyComposer` (the one composer, support and conversations). QA stub: `qa/support/conversationsStub.ts`.
+
+## MalafatFixLink, MalafatMissing, MalafatInvoicing (MUT-727, epic MUT-713)
+`src/hosted/components/MalafatFix.tsx` (`MalafatFixLink`: Fix in Malafat in a new tab, counts `malafat_fix_opened`; `useMalafatReturn`: re-read the setup when the tab regains focus), `MalafatMissing.tsx` (the banner of what a Malafat firm lacks; links for a Partner, who completes it for a Bookkeeper), `src/hosted/pages/invoicing/MalafatInvoicing.tsx` (the read-only setup of a managed firm), `src/hosted/data/malafatFirm.ts` (roles and link rules).
+
+## ClientBookBand, OfficeWroteMark, OfficeReopenNotice (MUT-1728, epic MUT-1368)
+`pages/client-books/ClientBookBand.tsx` (the acting-for band: Back, ‹ › with position, name, read-only chip; Alt+arrow), `components/OfficeWroteMark.tsx` + `officeWriterText.ts` (the `office-wrote` icon with «Added by / Edited by ‹office›» as its label; `officeWroteWhen` for the long line), `components/OfficeReopenNotice.tsx` (a closed month refused for the office, Reopen with a reason). Rules in `pages/client-books/clientBookWriteRules.ts` (`canWriteClient`, `stepOf`, `travelSide`, `writerOf`, the desk order) and `travel.ts` (D2 direction). `EntriesTable` takes `canOpenRow` and `flashed`; `ExpenseDrawer` takes `officeReopen`. Styles: `components/officeBook.css`.
+
+## OfficeWriterLine, clientBookProfile, ClientBookCustomers, EditCustomerDrawer (MUT-1777, epic MUT-1368)
+`components/OfficeWriterLine.tsx` (the «Added by / Edited by ‹office› · date» line in drawers and the customer page; `officeView` reads every office row as Added), `pages/client-books/clientBookProfile.ts` (a synthetic `HostedProfile` for a client's book so the normal drawers run on it), `ClientBookCustomers.tsx` + `EditCustomerDrawer.tsx` (the client's customers in the book). Reuse them for any office-writes surface.
+
+## VendorSuggestionChips, vendorPick, useVendorChips (MUT-1031, epic MUT-1027)
+`hosted/components/expenseForm/VendorSuggestionChips.tsx` (up to three vendor chips under the empty Vendor input: roving tabindex, `aria-pressed` lit chip, order frozen under pointer or focus, 180 px names), `hosted/lib/vendorPick.ts` (pure fills and undo of one vendor pick), `hosted/data/expenseQueries.ts` `useVendorChips` (800 ms cutoff) and `useVendorSuggestions(…, context)`, `hosted/analytics/vendorSuggestions.ts`. `EntityTypeahead` options take `trailing`, the input an `onFocus`; `ExpenseFormFields` takes `categoryAddon`. Turned on by `HostedExpenseFields vendorSuggestions` (the drawer's new expense only).
+
+## EventPush (MUT-617, ADR-527)
 `server/src/push/event-push.ts`: `createEventPush` (the gate in front of `PushService.notifyUser` for the four events the phone can't know offline: switches, quiet hours, days off, best time, the per-day push budget), `pushOwnersOf`, `pushAccountantsOf`, `insideBestTime`, `NO_EVENT_PUSH`. A new server push for a person's own phone goes through it with a catalog moment, not straight to `notifyUser`. Tests: `push/__tests__/event-push.test.ts`, `__tests__/routes-event-push-mut617.test.ts`.

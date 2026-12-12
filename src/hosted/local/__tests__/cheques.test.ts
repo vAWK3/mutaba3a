@@ -52,6 +52,22 @@ describe('MUT-1443 signed out (local mode)', () => {
     expect(((await undone.json()) as Loose).cheque.state).toBe('IN_HAND');
   });
 
+  it('L5 (MUT-1623): rows name the client, the duplicate lookup, the photo later and attach on the version work signed out', async () => {
+    const { call } = await signedOut();
+    const client = (await (await call('/v1/customers', { method: 'POST', body: { name: 'Rami Haddad' } })).json()) as Loose;
+    const paid = (await (await call('/v1/income', { method: 'POST', body: { kind: 'received', amount: '40.00', currency: 'ILS', occurredOn: '2026-12-08', customerId: client.id, method: 'CHEQUE', cheque: CHEQUE } })).json()) as Loose;
+    const [row] = ((await (await call('/v1/cheques?toClear=true')).json()) as Loose).items;
+    expect(row).toMatchObject({ counterparty: { kind: 'CUSTOMER', name: 'Rami Haddad' }, opens: { kind: 'PAYMENT', id: paid.id } });
+    expect(((await (await call('/v1/cheques?bankCode=12&branch=600&number=123')).json()) as Loose).items.map((c: Loose) => c.id)).toEqual([paid.cheque.id]);
+    const cleared = ((await (await call(`/v1/cheques/${paid.cheque.id}/clear`, { method: 'POST', headers: { 'If-Match': '1' } })).json()) as Loose).cheque;
+    const readId = '7c2b3a40-1d6e-4a2a-9e5d-0a1b2c3d4e5f';
+    const patched = await call(`/v1/cheques/${cleared.id}`, { method: 'PATCH', body: { readId }, headers: { 'If-Match': String(cleared.version) } });
+    expect(((await patched.json()) as Loose)).toMatchObject({ state: 'CLEARED', readId });
+    const bare = (await (await call('/v1/income', { method: 'POST', body: { kind: 'received', amount: '10.00', currency: 'ILS', occurredOn: '2026-12-08', method: 'CHEQUE' } })).json()) as Loose;
+    const attached = await call('/v1/cheques', { method: 'POST', body: { paymentId: bare.id, ...CHEQUE, number: '124' }, headers: { 'If-Match': String(bare.version) } });
+    expect(attached.status).toBe(201);
+  });
+
   it('L2: off (the portal flag), the routes answer 404 here too', async () => {
     const { call } = await signedOut(false);
     expect((await call('/v1/cheques')).status).toBe(404);
@@ -63,7 +79,7 @@ describe('MUT-1443 signed out (local mode)', () => {
     await call(`/v1/cheques/${paid.cheque.id}/deposit`, { method: 'POST', headers: { 'If-Match': '1' } });
     const saved = structuredClone(store.snapshot());
     expect(saved.formatVersion).toBe(LOCAL_FORMAT_VERSION);
-    expect(LOCAL_FORMAT_VERSION).toBe(36);
+    expect(LOCAL_FORMAT_VERSION).toBe(39);
     const restored = new MemoryLedgerStore();
     restored.restore(saved);
     expect(await restored.cheques.getById(personal, paid.cheque.id)).toMatchObject({ state: 'DEPOSITED', account: '987654', amountMinor: 4_000n });
@@ -82,7 +98,7 @@ describe('MUT-1443 signed out (local mode)', () => {
     const v33 = { formatVersion: 33, maps: older as unknown as typeof current.maps };
     expect(addCheques(v33).maps.cheques.size).toBe(0);
     const migrated = migrate(v33);
-    expect(migrated.formatVersion).toBe(36);
+    expect(migrated.formatVersion).toBe(39);
     expect(migrated.maps.cheques).toBeInstanceOf(Map);
   });
 });

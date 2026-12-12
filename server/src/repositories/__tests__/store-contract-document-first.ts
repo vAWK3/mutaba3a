@@ -79,6 +79,25 @@ export function describeLedgerStoreDocumentFirstContract(name: string, makeStore
       expect(mine.id).not.toBe(fresh.id);
     });
 
+    it('MUT-1799: a credit note (and a bill) filed on an expense is a document on it, never proof: it stays in Needs receipt until a proof of payment is filed', async () => {
+      const store = await makeStore();
+      const p = await profiles(store);
+      const expense = await store.expenses.create(input(p.businessId, p.userId), plus(0));
+      const loose = await store.expenseReceipts.create({ organizationId: p.businessId, expenseId: null, filename: 'cn.pdf', mimeType: 'application/pdf', sizeBytes: 10, receivedOn: '2033-01-05', uploadedByUserId: p.userId, requestId: null }, T0);
+      const note = (await store.expenseReceipts.complete(p.businessId, loose.id, T0))!;
+      const set = await store.expenseReceipts.setSuggested(p.businessId, note.id, note.version, { readerVersion: 't', documentKind: { value: 'CREDIT_NOTE', source: 'ocr', confidence: 0.9 } } as never);
+      expect(set.kind).toBe('updated');
+      expect(await store.expenseReceipts.getById(p.businessId, note.id)).toMatchObject({ documentKind: 'CREDIT_NOTE' });
+      const filed = await store.expenseReceipts.fileOntoExpense({ organizationId: p.businessId, receiptId: note.id, expenseId: expense.id, maxReceipts: 10 });
+      expect(filed.kind).toBe('filed');
+      expect((await page(store, p.businessId)).map((x) => x.expense.id)).toEqual([expense.id]);
+      expect(await store.expenses.needsReceiptCounts(p.businessId)).toEqual([{ currency: 'ILS', count: 1 }]);
+      expect(await store.expenses.needsReceiptIds(p.businessId)).toEqual([expense.id]);
+      expect(await store.expenses.needsReceiptTotals([p.businessId])).toEqual(new Map([[p.businessId, 1]]));
+      await readyReceipt(store, p.businessId, p.userId, expense.id);
+      expect(await page(store, p.businessId)).toEqual([]);
+    });
+
     it('D6: the month waive marks exactly the listed rows of that month in one write, bumps each version, and answers their ids', async () => {
       const store = await makeStore();
       const p = await profiles(store);

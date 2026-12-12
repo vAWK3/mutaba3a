@@ -95,6 +95,8 @@ const EXPENSE_OPERATIONS = [
   'PATCH /v1/cheques/{chequeId}',
   'POST /v1/cheques/{chequeId}/{action}',
   'POST /v1/cheque-bundles',
+  // MUT-1478: a cheque photo read for the person to confirm.
+  'POST /v1/cheques/read',
 ];
 
 /** MUT-65: personal-profile income capture — session-only (Malafat has its own richer payment/allocation routes). */
@@ -109,6 +111,8 @@ const CORRECTION_OPERATIONS = ['POST /v1/payments/{paymentId}/reverse', 'POST /v
 const BANK_STATEMENT_OPERATIONS = ['POST /v1/bank-statements/reads', 'GET /v1/bank-statements/reads', 'GET /v1/bank-statements/reads/{readId}', 'DELETE /v1/bank-statements/reads/{readId}', 'PUT /v1/bank-statements/reads/{readId}/choices',
   // MUT-1135: Confirm, Undo and Needs receipt.
   'POST /v1/bank-statements/reads/{readId}/confirm', 'POST /v1/bank-statements/reads/{readId}/confirm/undo',
+  // MUT-1495: a short-lived signed link to the statement's file and to its first page's thumbnail.
+  'GET /v1/bank-statements/reads/{readId}/file', 'GET /v1/bank-statements/reads/{readId}/thumbnail',
   // MUT-1472: which card or bank account the statement is from.
   'PATCH /v1/bank-statements/reads/{readId}', 'GET /v1/expenses/needs-receipt', 'GET /v1/expenses/vat-period', 'POST /v1/expenses/{expenseId}/receipt-waived',
   // MUT-1651 (ADR-497): the month's "No receipt", its undo, and the Without receipt / Without document buckets.
@@ -271,7 +275,6 @@ const PROFILE_OPERATIONS = [
   'POST /v1/profiles',
   'PATCH /v1/profiles/{profileId}',
   'GET /v1/profiles/{profileId}/type-change',
-  'POST /v1/profiles/{profileId}/firm-request',
   'DELETE /v1/profiles/{profileId}/owners/{userId}',
   'POST /v1/profiles/{profileId}/owner-invites',
   'DELETE /v1/profiles/{profileId}/owner-invites/{inviteId}',
@@ -288,6 +291,8 @@ const ACCOUNTANT_OPERATIONS = [
   'POST /v1/profiles/{profileId}/accountants',
   'GET /v1/profiles/{profileId}/accountants',
   'DELETE /v1/profiles/{profileId}/accountants/{grantId}',
+  // MUT-1725: the owner lets the accountant write, or makes it read-only again.
+  'PUT /v1/profiles/{profileId}/accountants/{grantId}/write',
   'POST /v1/accountant-invites/accept',
   // MUT-575: the accountant's client books.
   'GET /v1/clients',
@@ -333,6 +338,20 @@ const ACCOUNTANT_OPERATIONS = [
   'POST /v1/me/accountant-messages/{id}/read',
   'GET /v1/me/accountant-message-mutes',
   'PUT /v1/me/accountant-message-mutes/{accountantUserId}',
+  // MUT-1711 (ADR-508): accountant-client conversations (session-only, no profile).
+  'GET /v1/threads',
+  // MUT-1732: the client starts a conversation by grant.
+  'POST /v1/threads',
+  'GET /v1/threads/{id}',
+  'POST /v1/threads/{id}/messages',
+  'POST /v1/threads/{id}/seen',
+  'POST /v1/me/accountant-message-blocks/{accountantUserId}',
+  'DELETE /v1/me/accountant-message-blocks/{accountantUserId}',
+  'GET /v1/clients/threads',
+  'GET /v1/clients/{profileId}/threads',
+  'POST /v1/clients/{profileId}/threads',
+  'POST /v1/clients/{profileId}/threads/{id}/messages',
+  'POST /v1/clients/{profileId}/threads/{id}/seen',
   // MUT-603 (ADR-382, ADR-383): the owner's rhythm, period status, soft asks and reminder preferences.
   'PUT /v1/profiles/{profileId}/reporting-rhythm',
   'GET /v1/profiles/{profileId}/period-status',
@@ -392,6 +411,19 @@ const ACCOUNTANT_OPERATIONS = [
   'PUT /v1/clients/numbering',
   'GET /v1/clients/{profileId}/next-number',
   'PUT /v1/clients/{profileId}/record',
+  // MUT-1548: an accountant sets up their office (session-only, no profile header).
+  'PUT /v1/accountant-office',
+  // MUT-1549: account managers and a staff member's all clients (session-only).
+  'PUT /v1/clients/{profileId}/manager',
+  'POST /v1/clients/manager-reassign',
+  'PUT /v1/accountant-office/members/{userId}/scope',
+  // MUT-1726: the client's customer on the office's books (session-only).
+  'PUT /v1/clients/{profileId}/customer-link',
+  // MUT-1727: client fees and charges on the office's books (session-only).
+  'GET /v1/clients/{profileId}/fee',
+  'PUT /v1/clients/{profileId}/fee',
+  'POST /v1/clients/{profileId}/charges',
+  'GET /v1/clients/billing',
   // MUT-1410: the accountant's door to a client's tax identity (session-only, the client named in the path).
   'GET /v1/clients/{profileId}/tax-identity',
   'PUT /v1/clients/{profileId}/tax-identity',
@@ -473,10 +505,6 @@ const OPERATOR_OPERATIONS = [
   'DELETE /v1/operator/accounts/{userId}/billing-grants/{grantId}',
   'PUT /v1/operator/accounts/{userId}/features/{feature}',
   'DELETE /v1/operator/accounts/{userId}/features/{feature}',
-  'GET /v1/operator/firm-requests',
-  'GET /v1/operator/firm-requests/{organizationId}',
-  'POST /v1/operator/firm-requests/{organizationId}/enable',
-  'POST /v1/operator/firm-requests/{organizationId}/decline',
   // MUT-593: the per-firm Malafat switch.
   'POST /v1/operator/organizations/{organizationId}/malafat-delegation',
   // MUT-764: approving an accountant to create customers, and the accounts not yet claimed.
@@ -750,7 +778,7 @@ const SESSION_OPERATIONS = [
 // MUT-434: connecting an agent is the portal's (cookie) alone; the phone has no consent page.
 const DEVICE_SESSION_OPERATIONS = [...SESSION_OPERATIONS.filter((k) => k !== 'DELETE /v1/sessions/current' && !AGENT_CONSENT_OPERATIONS.includes(k) && !OPERATOR_OPERATIONS.includes(k)), 'DELETE /v1/device-sessions/current'].sort();
 /** Sign-in (MUT-38, MUT-64), the setup-link pair (MUT-235), the public FX snapshot (MUT-287), the Stripe webhook (MUT-360, signed by Stripe) and the Resend webhook (MUT-359, signed by Svix): no session or key. */
-const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POST /v1/account-setup/check', 'POST /v1/account-setup', 'GET /v1/public/fx-rates', 'GET /v1/plans', 'POST /v1/billing/stripe/webhook', 'POST /v1/email/resend/webhook', 'POST /v1/sms/dlr', 'GET /v1/document-links/{organizationId}/{documentId}/{copyIndex}/{expires}/{signature}', 'POST /v1/signups', 'POST /v1/account-recovery', 'GET /v1/self-service',
+const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POST /v1/account-setup/check', 'POST /v1/account-setup', 'GET /v1/public/fx-rates', 'GET /v1/plans', 'POST /v1/billing/stripe/webhook', 'POST /v1/email/resend/webhook', 'POST /v1/sms/dlr', 'GET /v1/document-links/{organizationId}/{documentId}/{copyIndex}/{expires}/{signature}', 'GET /v1/document-views/{organizationId}/{documentId}/{expires}/{signature}', 'POST /v1/signups', 'POST /v1/account-recovery', 'GET /v1/self-service',
   // MUT-115: passkey sign-in and its challenge, public like the password sign-in.
   'POST /v1/passkey-challenges', 'POST /v1/sessions/passkey', 'POST /v1/device-sessions/passkey',
   // MUT-571: the Tax Authority sends the browser back here; it trusts only its signed state.
@@ -842,10 +870,14 @@ beforeAll(async () => {
     accountantProvisioning: true,
     vatPeriodReminders: true,
     accountantMessages: true,
+    // MUT-1711: and accountant-client conversations (ACCOUNTANT_THREADS), whose routes otherwise answer 404 first.
+    accountantThreads: true,
     // MUT-992: and payroll (PAYROLL), whose routes otherwise answer 404 first.
     payroll: { vault: new IdNumberVault('route-security-payroll-key-32-characters!', 'route-security-pepper-32-characters-long') },
     // MUT-1406: and the tax identity (CLIENT_IDENTITY), whose routes otherwise answer 404 first.
     clientIdentity: { vault: profileIdVault('route-security-profile-key-32-characters!', 'route-security-pepper-32-characters-long') },
+    accountantOffice: true,
+    clientFees: true,
     // MUT-1060: the books check, so its doors are tested like the rest.
     booksCheck: { fx: null },
     // MUT-1489: To review's two reads.

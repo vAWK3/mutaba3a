@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { act, screen, waitFor, within } from '@testing-library/react';
+import { typedDay } from '../../../lib/dateGrid';
 import { ORG_A, emptyProfileRoutes, fail, me, ok, profile, renderPortal, stubApi, type Handler } from '../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import { resetSaveMomentForTests } from '../../components/SaveMoment/saveMomentStore';
@@ -98,7 +99,7 @@ describe('How was it paid? (MUT-1420)', () => {
     await fill(user);
     const question = await screen.findByRole('group', { name: 'How was it paid?' });
     await user.click(within(question).getByRole('button', { name: 'Not paid yet' }));
-    expect(within(question).getByLabelText('Due date')).toHaveValue(day(30));
+    expect(within(question).getByLabelText('Due date')).toHaveValue(typedDay(day(30)));
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(api.count('POST /v1/expenses/e1/make-bill')).toBe(1));
     expect(lastCall(api, 'POST /v1/expenses/e1/make-bill')!.body).toEqual({ dueDate: day(30) });

@@ -263,7 +263,7 @@ describe('ExpenseDrawer (hosted)', () => {
     expect(createCall!.headers.get('idempotency-key')).toBeTruthy();
     expect(createCall!.body).toMatchObject({ amount: '12.50', currency: 'USD', categoryId: 'cat-1' });
     // Opt-in usage counts (MUT-155): one count per confirmed create, the currency only
-    expect(trackPortal).toHaveBeenCalledExactlyOnceWith('expense_recorded', { currency: 'USD' });
+    expect(trackPortal).toHaveBeenCalledExactlyOnceWith('expense_recorded', { currency: 'USD', payee_source: 'none' });
   });
 
   it('resends the same Idempotency-Key when Save is retried after a network failure (MUT-133 D5)', async () => {
@@ -324,9 +324,10 @@ describe('ExpenseDrawer (hosted)', () => {
     vi.setSystemTime(new Date('2026-10-13T22:30:00Z'));
     try {
       renderDrawer({ timezone: 'Asia/Jerusalem' });
-      expect(await screen.findByDisplayValue('2026-10-14')).toBeInTheDocument();
+      const date = await screen.findByDisplayValue('14/10/2026');
+      expect(date).toHaveValue('14/10/2026');
       // MUT-392: an expense may be dated ahead, up to the server's ten-year ceiling.
-      expect(screen.getByDisplayValue('2026-10-14')).toHaveAttribute('max', '2036-10-21');
+      expect(date).toHaveAttribute('max', '2036-10-21');
     } finally {
       vi.useRealTimers();
     }
@@ -735,7 +736,7 @@ describe('ExpenseDrawer currency: a new expense opens in the profile’s currenc
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(body).toMatchObject({ amount: '120', currency: 'ILS' });
-    expect(trackPortal).toHaveBeenCalledExactlyOnceWith('expense_recorded', { currency: 'ILS' });
+    expect(trackPortal).toHaveBeenCalledExactlyOnceWith('expense_recorded', { currency: 'ILS', payee_source: 'none' });
   });
 
   it('AC3: editing an expense still shows its own currency, not the profile’s', async () => {

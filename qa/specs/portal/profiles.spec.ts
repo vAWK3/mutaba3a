@@ -216,45 +216,9 @@ test('A Malafat-fed profile cannot be edited here, and at the cap New profile sa
   await step('A link to edit the firm opens its page as facts, with no form', async () => {
     await page.goto(`/p/${owned[0].id}?editProfile=${FIRM}`);
     await expect(page).toHaveURL(new RegExp(`/profiles/${FIRM}/details$`));
-    await expect(settings(page)).toContainText('Managed by the firm');
+    await expect(settings(page)).toContainText('Connected to Malafat');
     await expect(settings(page).getByLabel('Name')).toHaveCount(0);
     await expect(page.getByRole('dialog')).toHaveCount(0);
-  });
-});
-
-test('The owner of a Business profile asks for firm features; it reads Requested, and a Personal profile never offers it', { tag: '@portal.profiles.firm-request' }, async ({ page, step }) => {
-  const home = { ...office(OFFICE_B, 'Home'), type: 'PERSONAL' as const };
-  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Khatib Law'), home, malafatFirm()] });
-  const pane = settings(page);
-  const section = pane.getByRole('region', { name: 'Use this profile for a firm' });
-
-  await step('Open the Personal profile’s settings: no firm request', async () => {
-    await api.open(page, `/p/${OFFICE_A}/clients`);
-    await openProfileSettings(page, 'Home');
-    await expect(settings(page).getByLabel('Name')).toHaveValue('Home');
-    await expect(page.getByText('Use this profile for a firm')).toHaveCount(0);
-  });
-
-  await step('Go back and open the Business profile’s settings: it offers firm features', async () => {
-    await backFromPage(page).click();
-    await openProfileSettings(page, 'Khatib Law');
-    await expect(section).toContainText('Tools for running an office');
-    await expect(section.getByRole('button', { name: 'Request firm features' })).toBeVisible();
-  });
-
-  await step('Request firm features: sent once with an Idempotency-Key, then Requested', async () => {
-    await section.getByRole('button', { name: 'Request firm features' }).click();
-    await expect(section).toContainText('Requested on');
-    await expect(section.getByRole('button', { name: 'Request firm features' })).toHaveCount(0);
-    const requests = api.calls('POST', new RegExp(`^/v1/profiles/${OFFICE_A}/firm-request$`));
-    expect(requests).toHaveLength(1);
-    expect(requests[0]?.headers['idempotency-key']).toBeTruthy();
-  });
-
-  await step('Reopen the portal and the same profile: still Requested', async () => {
-    await page.goto(`/p/${OFFICE_A}/clients?editProfile=${OFFICE_A}`);
-    await expect(section).toContainText('Requested on');
-    await expect(section.getByRole('button', { name: 'Request firm features' })).toHaveCount(0);
   });
 });
 

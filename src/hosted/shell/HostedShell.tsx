@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { LocalMarker } from './LocalMarker';
 import { Link, useLocation } from '@tanstack/react-router';
 import { useT } from '../../lib/i18n/core';
 import { syncPortalUsage } from '../analytics/portalAnalytics';
@@ -12,6 +13,7 @@ import { ClientBooksIcon, HomeIcon } from '../../components/icons/generated';
 import { useInboxWhileElsewhere } from '../data/incomeInvoiceQueries';
 import { billingGateOf } from '../data/trialPrompt';
 import { isAccountantRole } from '../pages/client-books/clientBooksRules';
+import { officeOf } from '../pages/client-books/managerRules';
 import { useMe } from '../session/me';
 import { useIsLocalMode } from '../session/mode';
 import { AccountDrawers } from './AccountDrawers';
@@ -86,7 +88,7 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
   // MUT-562 (13246): the Client books corner while any client is listed (active, or ended and not yet removed)
   const onDesk = pathname === CLIENT_BOOKS_PATH || pathname.startsWith(`${CLIENT_BOOKS_PATH}/`);
   // The corner is the accountant role's, with or without a client yet (the phone's tab does the same); a grant alone does not open the desk.
-  const clientBooks = !local && isAccountantRole(me);
+  const clientBooks = !local && (isAccountantRole(me) || officeOf(me) !== null);
   // MUT-1296: Income opens on Invoices while the profile issues its invoices elsewhere and the inbox serves it.
   // MUT-1630: with To review the Invoices tab is gone (its copies wait in To review), so Income opens on Owed
   const reviewOn = useReviewInbox();
@@ -164,6 +166,8 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
         </div>
       </nav>
       <main className="hp-page">
+        {/* MUT-289: signed out, the records are on this device only; the bar says so and offers an account */}
+        <LocalMarker />
         {children}
       </main>
       {/* MUT-1115: the usage ask (MUT-155's banner, replaced), a drawer on Home until answered. MUT-1226: the moments arbiter

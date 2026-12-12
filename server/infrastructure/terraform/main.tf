@@ -49,6 +49,8 @@ locals {
   # By name, so monitoring.tf's alert on its failed attempts never plans the job itself.
   stripe_reconcile_job = "mutaba3a-stripe-reconcile${local.suffix}"
   account_purge_job    = "mutaba3a-account-purge${local.suffix}"
+  # MUT-865: by name too, for the alert on its failed attempts and its incomplete runs.
+  trial_mail_job = "mutaba3a-trial-mail${local.suffix}"
   # MUT-735 (ADR-281 §12): the daily usage retention (events 13 months, counters 25, route statistics 90 days).
   usage_prune_job = "mutaba3a-usage-prune${local.suffix}"
   # MUT-767 (ADR-300): the daily sweep of accounts an accountant created that nobody claimed.
@@ -969,6 +971,38 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1711 (ADR-508): accountant-client conversations on the support thread model (needs accountant_messages); off = every thread route answers 404.
+        dynamic "env" {
+          for_each = var.accountant_threads ? { ACCOUNTANT_THREADS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1547 (ADR-512): accountant client records and ranges read by the accountant's office; off = by the accountant.
+        dynamic "env" {
+          for_each = var.accountant_office ? { ACCOUNTANT_OFFICE = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1725 (ADR-512 d5): an office with a writing grant records and amends in a client's books; off = read-only.
+        dynamic "env" {
+          for_each = var.accountant_write ? { ACCOUNTANT_WRITE = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1727 (ADR-512): an office bills its clients' fees and services on its own books; off = every client-fee route 404.
+        dynamic "env" {
+          for_each = var.client_fees ? { CLIENT_FEES = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-992 (ADR-395): payroll (employees and their documents); off = every payroll route answers 404.
         dynamic "env" {
           for_each = var.payroll ? { PAYROLL = "true" } : {}
@@ -1247,6 +1281,14 @@ resource "google_cloud_run_v2_service" "api" {
         # MUT-736 (ADR-282): invoicing for every business profile; off = the operator grant decides (the kill switch).
         dynamic "env" {
           for_each = var.invoicing_for_all ? { INVOICING_FOR_ALL = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-725 (ADR-513): issuing on Malafat firms; off until MUT-727/728 ship (docs/operations/before-release.md).
+        dynamic "env" {
+          for_each = var.malafat_firm_issuing ? { MALAFAT_FIRM_ISSUING = "true" } : {}
           content {
             name  = env.key
             value = env.value
@@ -1585,7 +1627,7 @@ resource "google_cloud_scheduler_job" "trial_mail" {
   count = local.trial_mail_enabled ? 1 : 0
 
   project          = var.project_id
-  name             = "mutaba3a-trial-mail${local.suffix}"
+  name             = local.trial_mail_job
   region           = var.region
   description      = "Daily trial reminders (MUT-419)."
   schedule         = "0 10 * * *"

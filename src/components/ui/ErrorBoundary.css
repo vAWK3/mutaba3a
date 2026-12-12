@@ -16,7 +16,7 @@
 .error-boundary-content h2 {
   margin-bottom: var(--space-2);
   font-size: var(--text-headline);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-bold);
   color: var(--text);
 }
 
@@ -62,7 +62,7 @@
 .landing-crash h1 {
   margin-bottom: var(--space-2);
   font-size: var(--text-headline);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-bold);
   color: var(--text);
 }
 

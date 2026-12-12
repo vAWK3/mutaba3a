@@ -111,6 +111,33 @@ export async function memberProfilesForBilling(store: Pick<LedgerStore, 'members
   });
 }
 
+/**
+ * MUT-861: `memberProfilesForBilling` for many people at once (a job's page of candidates): one read of the memberships,
+ * one of the organizations, one of the Malafat integrations, however many people. Each person's profiles come back in
+ * their membership order, as the single-person reader returns them.
+ */
+export async function memberProfilesForBillingMany(
+  store: Pick<LedgerStore, 'memberships' | 'organizations' | 'integrations'>,
+  userIds: readonly string[],
+): Promise<Map<string, MemberProfile[]>> {
+  const result = new Map<string, MemberProfile[]>(userIds.map((id) => [id, []]));
+  if (userIds.length === 0) return result;
+  const memberships = await store.memberships.listByUsers(userIds);
+  const organizationIds = [...new Set(memberships.map((m) => m.organizationId))];
+  if (organizationIds.length === 0) return result;
+  const [organizations, integrations] = await Promise.all([
+    store.organizations.getByIds(organizationIds),
+    store.integrations.listByOrganizationsAndProvider(organizationIds, 'MALAFAT'),
+  ]);
+  const organizationById = new Map(organizations.map((o) => [o.id, o]));
+  const connected = new Set(integrations.filter((i) => i.status === 'CONNECTED').map((i) => i.organizationId));
+  for (const membership of memberships) {
+    const organization = organizationById.get(membership.organizationId);
+    if (organization) result.get(membership.userId)?.push({ organization, membership, malafatConnected: connected.has(organization.id) });
+  }
+  return result;
+}
+
 /** MUT-361: the person's standing (gate.ts `personStanding`) and each profile's entitlement, from one billing read. */
 export async function standingOfPerson(
   store: Pick<LedgerStore, 'memberships' | 'organizations' | 'integrations' | 'billing'>,
@@ -146,7 +173,9 @@ async function factsOf(store: Pick<LedgerStore, 'billing'>, profiles: readonly P
 }
 
 function resolve({ organization, malafatConnected }: ProfileForBilling, facts: BillingFactsRecord, now: Date, options: ResolveOptions = { starter: false }): Entitlement {
-  return resolveEntitlement({ organizationId: organization.id, ownerUserId: profileOwnerOf(organization), malafatConnected }, facts, now, options);
+  // MUT-1724: a Business profile is one with an owner that isn't a personal profile (the Accountant plan reaches only those).
+  const business = organization.ownerUserId !== null && organization.personalOwnerUserId === null;
+  return resolveEntitlement({ organizationId: organization.id, ownerUserId: profileOwnerOf(organization), malafatConnected, business }, facts, now, options);
 }
 
 /** The wire shape on `/v1/me` (BillingEntitlementSchema): ISO timestamps. MUT-1102: the pilot grace goes out as OPERATOR. */
