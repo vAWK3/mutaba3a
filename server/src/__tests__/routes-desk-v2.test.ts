@@ -148,7 +148,7 @@ describe('the client row: owner contact, last filed period, counts since (part A
     const profileId = await businessOf(h, owner);
     const acc = await shared(h, owner, profileId);
     const [row] = (await me(h, acc)).clients;
-    for (const key of ['ownerEmail', 'ownerPhone', 'contactPhone', 'lastFiled', 'invoicesSince', 'receiptsSince', 'receiptsCantClaim', 'overdueBills']) expect(key in row).toBe(false);
+    for (const key of ['ownerEmail', 'ownerPhone', 'contactPhone', 'lastFiled', 'invoicesSince', 'receiptsSince', 'receiptsCantClaim', 'writtenOffInvoiced', 'overdueBills']) expect(key in row).toBe(false);
   });
 });
 

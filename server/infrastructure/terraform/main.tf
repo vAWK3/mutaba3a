@@ -1209,6 +1209,11 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1662 (ADR-537): Won't be paid; on by default, WRITE_OFF=false turns its routes 404 and drops it from /v1/me.
+        env {
+          name  = "WRITE_OFF"
+          value = var.write_off ? "true" : "false"
+        }
         # MUT-1481 (ADR-534): several payment lines on one receipt; off = one line only (422 PAYMENT_LINES_OFF).
         dynamic "env" {
           for_each = var.payment_lines ? { PAYMENT_LINES = "true" } : {}

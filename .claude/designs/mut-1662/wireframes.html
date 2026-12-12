@@ -1,0 +1,368 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>MTB3A Won't Be Paid</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Sans+Hebrew:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* MUT-1662 wireframes. Layout: a sticky control bar (option · screen · language · theme), then the desktop portal frame
+   and the phone frame side by side, with notes beside them. Tokens follow MTB3A MColors (light and dark), as in the
+   MUT-1650 wireframes. Icons come from assets/icons/source only. */
+:root {
+  --canvas:#FCF6ED; --surface:#FFFCF7; --line:#E6E2ED; --field:#F4F2FB; --ink:#392F4B; --ink2:#564E68;
+  --primary:#795DBA; --primary-hover:#5E439E; --on-primary:#FDF8F0; --lav:#E0D7FF; --lav-ink:#4D387E;
+  --mint:#BAEBD4; --mint-ink:#00513E; --rose:#FFCED5; --rose-ink:#742B35;
+  --butter:#F6E8B3; --butter-ink:#67450A; --neutral:#ECE8F1; --neutral-ink:#4A4258;
+  --glass:rgba(255,252,247,.86); --shadow:0 6px 24px rgba(57,47,75,.14);
+  --scrim:rgba(34,27,45,.32); --page:#EFE9F4; --frame:#1c1726;
+  --sans:"IBM Plex Sans Arabic","IBM Plex Sans Hebrew",system-ui,-apple-system,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --canvas:#221B2D; --surface:#2E273C; --line:#4B435A; --field:#3B334C; --ink:#F4EEE4; --ink2:#BAB3C8;
+  --primary:#BCA9F7; --primary-hover:#C8B7FF; --on-primary:#2B1F3F; --lav:#453A64; --lav-ink:#DBCEFF;
+  --mint:#134E39; --mint-ink:#A5E9CA; --rose:#62313A; --rose-ink:#FFC2CB;
+  --butter:#57451E; --butter-ink:#F0DE99; --neutral:#3B334C; --neutral-ink:#D9D2E6;
+  --glass:rgba(46,39,60,.86); --shadow:0 6px 24px rgba(0,0,0,.45);
+  --scrim:rgba(0,0,0,.5); --page:#1A1422; --frame:#0d0a12; color-scheme:dark } }
+:root[data-theme="dark"] {
+  --canvas:#221B2D; --surface:#2E273C; --line:#4B435A; --field:#3B334C; --ink:#F4EEE4; --ink2:#BAB3C8;
+  --primary:#BCA9F7; --primary-hover:#C8B7FF; --on-primary:#2B1F3F; --lav:#453A64; --lav-ink:#DBCEFF;
+  --mint:#134E39; --mint-ink:#A5E9CA; --rose:#62313A; --rose-ink:#FFC2CB;
+  --butter:#57451E; --butter-ink:#F0DE99; --neutral:#3B334C; --neutral-ink:#D9D2E6;
+  --glass:rgba(46,39,60,.86); --shadow:0 6px 24px rgba(0,0,0,.45);
+  --scrim:rgba(0,0,0,.5); --page:#1A1422; --frame:#0d0a12; color-scheme:dark }
+* { box-sizing:border-box; }
+body { background:var(--page); color:var(--ink); font-family:var(--sans); font-size:14px; line-height:1.5;
+  padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); padding-block:0 48px; }
+body::before { content:""; position:fixed; inset:0 0 auto; height:env(safe-area-inset-top, 0px); z-index:30; background:var(--page); }
+button, input { font:inherit; color:inherit; }
+button:focus-visible, input:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+.wrap { max-width:1500px; margin:0 auto; }
+h1 { font-size:22px; margin:18px 0 2px; text-wrap:balance; }
+.sub { color:var(--ink2); margin:0 0 10px; max-width:90ch; }
+.controls { position:sticky; top:env(safe-area-inset-top, 0px); z-index:20; background:var(--page); padding-block:8px; display:flex; flex-wrap:wrap; gap:8px 16px; border-bottom:1px solid var(--line); }
+.grp { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.grp > span { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink2); }
+.seg { display:inline-flex; flex-wrap:wrap; background:var(--surface); border:1px solid var(--line); border-radius:999px; padding:2px; }
+.seg button { border:0; background:transparent; color:var(--ink2); padding:4px 10px; border-radius:999px; cursor:pointer; font-size:12.5px; min-height:30px; }
+.seg button[aria-pressed="true"] { background:var(--lav); color:var(--lav-ink); font-weight:600; }
+.main { display:flex; gap:20px; align-items:flex-start; margin-top:16px; flex-wrap:wrap; }
+.notes { flex:1 1 300px; max-width:420px; display:flex; flex-direction:column; gap:12px; min-width:0; }
+.card { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:14px; }
+.card h2 { font-size:15px; margin:0 0 6px; }
+.card li { font-size:13px; color:var(--ink2); }
+.card ul { margin:0; padding-inline-start:18px; display:flex; flex-direction:column; gap:4px; }
+.rec { display:inline-block; font-size:10.5px; padding:0 7px; border-radius:999px; background:var(--mint); color:var(--mint-ink); margin-inline-start:6px; vertical-align:1px; }
+.frames { flex:3 1 760px; display:flex; gap:20px; flex-wrap:wrap; align-items:flex-start; min-width:0; }
+.flabel { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink2); margin:0 0 6px; }
+.desk-wrap { flex:1 1 560px; min-width:0; overflow-x:auto; }
+.desk { position:relative; width:820px; height:640px; background:var(--canvas); border:1px solid var(--line); border-radius:14px; overflow:hidden; box-shadow:var(--shadow); }
+.chrome { display:flex; justify-content:center; gap:10px; padding:12px; }
+.pill { display:flex; gap:2px; background:var(--glass); border:1px solid var(--line); border-radius:999px; padding:3px; font-size:13px; }
+.pill span { padding:5px 12px; border-radius:999px; color:var(--ink2); }
+.pill span.on { background:var(--lav); color:var(--lav-ink); font-weight:600; }
+.pchip { display:flex; align-items:center; gap:6px; background:var(--glass); border:1px solid var(--line); border-radius:999px; padding:5px 12px; font-size:13px; }
+.dot { width:9px; height:9px; border-radius:50%; background:var(--mint-ink); }
+.page { padding:4px 28px 28px; height:calc(100% - 58px); overflow:auto; }
+.ptitle { font-size:26px; font-weight:700; margin:4px 0 10px; }
+.chips { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
+.chip { border:1px solid var(--line); background:var(--surface); border-radius:999px; padding:4px 12px; font-size:13px; color:var(--ink2); cursor:pointer; white-space:nowrap; }
+.chip.on { background:var(--lav); color:var(--lav-ink); border-color:transparent; font-weight:600; }
+.chip .n { font-family:var(--mono); font-size:11.5px; margin-inline-start:4px; }
+.list { background:var(--surface); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+.row { display:flex; align-items:center; gap:12px; padding:10px 14px; border-top:1px solid var(--line); min-height:54px; width:100%; background:transparent; border-inline:0; border-bottom:0; text-align:start; cursor:pointer; }
+.list > .row:first-child { border-top:0; }
+.row:hover { background:var(--field); }
+.rmain { flex:1; min-width:0; display:flex; flex-direction:column; }
+.rname { font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.rmeta { font-size:12px; color:var(--ink2); display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+.amt { font-family:var(--mono); font-variant-numeric:tabular-nums; white-space:nowrap; direction:ltr; unicode-bidi:isolate; }
+.amt.strike { text-decoration:line-through; color:var(--ink2); }
+.badge { font-size:11px; padding:1px 8px; border-radius:999px; white-space:nowrap; font-weight:500; }
+.b-over { background:var(--rose); color:var(--rose-ink); }
+.b-neutral { background:var(--neutral); color:var(--neutral-ink); }
+.b-warn { background:var(--butter); color:var(--butter-ink); }
+.lb { border:0; background:transparent; color:var(--primary-hover); font-size:13px; cursor:pointer; padding:6px 4px; min-height:36px; white-space:nowrap; display:inline-flex; gap:6px; align-items:center; }
+:root[data-theme="dark"] .lb { color:var(--primary); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .lb { color:var(--primary); } }
+.ico { width:18px; height:18px; flex:none; display:inline-block; }
+.ico svg { width:100%; height:100%; display:block; }
+[dir="rtl"] .mir { transform:scaleX(-1); }
+.thumb { width:34px; height:34px; border-radius:50%; background:var(--field); display:grid; place-items:center; color:var(--ink2); flex:none; font-size:13px; font-weight:600; }
+.thumb.dashed { background:transparent; border:1px dashed var(--line); }
+.bamts { display:flex; flex-direction:column; align-items:flex-end; }
+.toggle { display:flex; justify-content:center; padding:8px; border-top:1px solid var(--line); }
+.scrim { position:absolute; inset:0; background:var(--scrim); }
+.drawer { position:absolute; top:0; bottom:0; inset-inline-end:0; width:430px; background:var(--surface); border-inline-start:1px solid var(--line); box-shadow:var(--shadow); display:flex; flex-direction:column; }
+.dhead { display:flex; align-items:center; justify-content:space-between; padding:14px 16px; border-bottom:1px solid var(--line); }
+.dtitle { font-weight:600; font-size:16px; }
+.xbtn { border:0; background:transparent; width:36px; height:36px; border-radius:50%; cursor:pointer; display:grid; place-items:center; color:var(--ink2); }
+.dbody { flex:1; overflow:auto; padding:14px 16px; display:flex; flex-direction:column; gap:14px; }
+.dfoot { padding:12px 16px; border-top:1px solid var(--line); display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; background:var(--canvas); }
+.btn { border:1px solid var(--line); background:var(--surface); border-radius:12px; padding:8px 14px; cursor:pointer; min-height:40px; }
+.btn.solid { background:var(--primary-hover); color:var(--on-primary); border-color:transparent; font-weight:600; }
+.big { font-family:var(--mono); font-size:26px; font-weight:500; direction:ltr; unicode-bidi:isolate; }
+.kv { display:flex; justify-content:space-between; gap:10px; font-size:13.5px; padding:6px 0; border-top:1px solid var(--line); }
+.kv:first-child { border-top:0; }
+.kv span:first-child { color:var(--ink2); }
+.field { display:flex; flex-direction:column; gap:4px; font-size:12.5px; color:var(--ink2); }
+.input { display:flex; align-items:center; gap:8px; border:1px solid var(--line); background:var(--field); border-radius:10px; padding:8px 10px; color:var(--ink); min-height:40px; font-size:14px; }
+.input.ph { color:var(--ink2); }
+.lbl { font-size:12px; color:var(--ink2); font-weight:600; }
+.menu { position:absolute; inset-inline-end:40px; background:var(--surface); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow); padding:4px; min-width:200px; z-index:3; }
+.menu button { display:flex; width:100%; border:0; background:transparent; padding:9px 12px; border-radius:8px; cursor:pointer; text-align:start; font-size:13.5px; }
+.menu button:hover { background:var(--field); }
+.toast { position:absolute; inset-inline-start:50%; transform:translateX(-50%); bottom:18px; background:var(--ink); color:var(--canvas); border-radius:12px; padding:9px 14px; font-size:13px; display:flex; gap:14px; align-items:center; white-space:nowrap; z-index:4; }
+[dir="rtl"] .toast { transform:translateX(50%); }
+.toast button { border:0; background:transparent; color:inherit; font-weight:600; cursor:pointer; text-decoration:underline; }
+.rep { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:12px; }
+.repc { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:4px; }
+.repc .t { font-size:12.5px; color:var(--ink2); }
+.phone { position:relative; width:375px; height:740px; border-radius:44px; background:var(--frame); padding:12px; box-shadow:var(--shadow); }
+.screen { position:relative; width:100%; height:100%; border-radius:34px; background:var(--canvas); overflow:hidden; display:flex; flex-direction:column; }
+.status { height:40px; flex:none; }
+.ptop { display:flex; align-items:center; justify-content:space-between; padding:0 16px 6px; }
+.pscroll { flex:1; overflow:auto; padding:0 14px 90px; }
+.pscroll .ptitle { font-size:24px; margin:2px 0 8px; }
+.pscroll .chips { flex-wrap:nowrap; overflow-x:auto; padding-bottom:2px; }
+.pscroll .row { padding:10px 12px; gap:10px; }
+.pscroll .rep { grid-template-columns:1fr; }
+.tabbar { position:absolute; inset:auto 12px 14px 12px; height:58px; border-radius:29px; background:var(--glass); border:1px solid var(--line); display:flex; justify-content:space-around; align-items:center; font-size:11px; color:var(--ink2); }
+.tabbar span.on { color:var(--lav-ink); font-weight:700; }
+.sheet { position:absolute; inset:auto 0 0 0; height:84%; background:var(--surface); border-radius:22px 22px 0 0; box-shadow:var(--shadow); display:flex; flex-direction:column; z-index:2; }
+.grab { width:38px; height:5px; border-radius:3px; background:var(--line); margin:8px auto 0; }
+.sheet .dbody { padding:10px 14px 16px; }
+.sheet .dfoot { padding:10px 14px 18px; }
+.sheet .dfoot .btn { flex:1; }
+.screen .toast { bottom:86px; }
+.screen .menu { inset-inline-end:20px; }
+.draftnote { font-size:12px; color:var(--ink2); margin-top:4px; }
+@media (prefers-reduced-motion: no-preference) { .drawer, .sheet { animation:rise .28s cubic-bezier(.32,.72,0,1); } }
+@keyframes rise { from { opacity:.4; transform:translateY(12px); } to { opacity:1; transform:none; } }
+</style>
+
+<div class="wrap">
+  <h1>MUT-1662 · Won't be paid</h1>
+  <p class="sub">The decisions are fixed (MUT-1662). The action works on any owed item; with partial payments only the unpaid rest is written off; it can be undone; a payment that comes later reopens that amount; if a tax invoice was issued, it is flagged for the accountant; Reports shows Written off per currency. The three options differ only in where the action and the written-off items live. Every amount is an example. Arabic and Hebrew are drafts for the copy pass.</p>
+
+  <div class="controls" role="toolbar" aria-label="Wireframe controls">
+    <div class="grp"><span>Option</span><div class="seg" id="optSeg"></div></div>
+    <div class="grp"><span>Screen</span><div class="seg" id="scrSeg"></div></div>
+    <div class="grp"><span>Language</span><div class="seg" id="langSeg"></div></div>
+    <div class="grp"><span>Theme</span><div class="seg" id="themeSeg"></div></div>
+  </div>
+
+  <div class="main">
+    <div class="frames">
+      <div class="desk-wrap"><p class="flabel">Portal · desktop</p><div class="desk" id="desk"></div></div>
+      <div><p class="flabel">Phone · iPhone 16</p><div class="phone"><div class="screen" id="phone"></div></div></div>
+    </div>
+    <aside class="notes" id="notes"></aside>
+  </div>
+</div>
+
+<script>
+const ICON = {
+  chevron:'<path d="M9 5l7 7-7 7"/>',
+  close:'<path d="M6 6l12 12"/><path d="M18 6L6 18"/>',
+  undo:'<path d="M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H12"/><circle cx="8.5" cy="20" r="1.5" fill="currentColor" stroke="none"/>',
+  calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18"/><path d="M8 3v4M16 3v4"/><circle cx="15.5" cy="15.5" r="1.6" fill="currentColor" stroke="none"/>',
+  overflow:'<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1"/>',
+  taxInvoice:'<path d="M17 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z"/><path d="M14.5 8.5l-5 7"/><circle cx="9.5" cy="9" r="1.25" fill="currentColor" stroke="none"/><circle cx="14.5" cy="15" r="1.25" fill="currentColor" stroke="none"/>',
+};
+const ic = (n, cls='') => `<span class="ico ${cls}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[n]}</svg></span>`;
+
+const T = {
+  en: { dir:'ltr', income:'Income', home:'Home', expenses:'Expenses', customers:'Customers', profile:'Rana Studio',
+    owed:'Owed', invoices:'Invoices', received:'Received', toIssue:'To issue', overdue:'Overdue',
+    wontPay:"Won't be paid", writtenOff:'Written off', due:'Due', paidOf:(p,t)=>`Paid ${p} of ${t}`,
+    writeOff:a=>`Write off ${a}`, cancel:'Cancel', date:'Date', reason:'Reason (optional)', reasonPh:'Closed the business',
+    taxIssued:n=>`Tax invoice ${n} issued`, undo:'Undo', done:'Written off', undoWo:'Undo write-off', record:'Record payment',
+    showWo:n=>`Show written off · ${n}`, count:n=>`${n} items`, reports:'Reports', period:'This quarter',
+    recRow:'Received', woRow:'Written off', toWriteOff:'To write off', customer:'Customer', items:'Items',
+    d:{nov20:'20 Nov', dec15:'15 Dec', oct28:'28 Oct', dec22:'22 Dec', sep5:'5 Sep', oct2:'2 Oct', today:'10 Dec 2026'} },
+  ar: { dir:'rtl', income:'الدخل', home:'الرئيسية', expenses:'المصاريف', customers:'الزبائن', profile:'استوديو رنا',
+    owed:'المستحق', invoices:'الفواتير', received:'المستلَم', toIssue:'للإصدار', overdue:'متأخر',
+    wontPay:'لن يُدفع', writtenOff:'مشطوب', due:'يستحق', paidOf:(p,t)=>`دُفع ${p} من ${t}`,
+    writeOff:a=>`اشطب ${a}`, cancel:'إلغاء', date:'التاريخ', reason:'السبب (اختياري)', reasonPh:'أغلق عمله',
+    taxIssued:n=>`صدرت فاتورة ضريبية ${n}`, undo:'تراجع', done:'شُطب', undoWo:'تراجع عن الشطب', record:'سجّل دفعة',
+    showWo:n=>`اعرض المشطوب · ${n}`, count:n=>`بنود · ${n}`, reports:'التقارير', period:'هذا الربع',
+    recRow:'المستلَم', woRow:'مشطوب', toWriteOff:'يُشطب', customer:'الزبون', items:'البنود',
+    d:{nov20:'20 تشرين الثاني', dec15:'15 كانون الأول', oct28:'28 تشرين الأول', dec22:'22 كانون الأول', sep5:'5 أيلول', oct2:'2 تشرين الأول', today:'10 كانون الأول 2026'} },
+  he: { dir:'rtl', income:'הכנסות', home:'בית', expenses:'הוצאות', customers:'לקוחות', profile:'סטודיו ראנה',
+    owed:'חובות', invoices:'חשבוניות', received:'התקבל', toIssue:'להפקה', overdue:'באיחור',
+    wontPay:'לא ישולם', writtenOff:'נמחק', due:'לתשלום', paidOf:(p,t)=>`שולם ${p} מתוך ${t}`,
+    writeOff:a=>`מחיקת ${a}`, cancel:'ביטול', date:'תאריך', reason:'סיבה (לא חובה)', reasonPh:'סגר את העסק',
+    taxIssued:n=>`הופקה חשבונית מס ${n}`, undo:'ביטול', done:'נמחק', undoWo:'ביטול המחיקה', record:'רישום תשלום',
+    showWo:n=>`הצגת הנמחקים · ${n}`, count:n=>`${n} פריטים`, reports:'דוחות', period:'הרבעון',
+    recRow:'התקבל', woRow:'נמחק', toWriteOff:'יימחק', customer:'לקוח', items:'פריטים',
+    d:{nov20:'20 בנוב׳', dec15:'15 בדצמ׳', oct28:'28 באוק׳', dec22:'22 בדצמ׳', sep5:'5 בספט׳', oct2:'2 באוק׳', today:'10 בדצמבר 2026'} },
+};
+
+const OWED = [
+  { id:'nadi', c:'Nadi Design', i:'N', due:'nov20', over:true, open:'₪2,200.00', total:'₪3,200.00', paid:'₪1,000.00', tax:'INV-1038' },
+  { id:'haifa', c:'Haifa Labs', i:'H', due:'oct28', over:true, open:'$1,200.00', tax:'INV-1043' },
+  { id:'quds', c:'Al-Quds Bakery', i:'Q', due:'dec15', open:'₪850.00' },
+  { id:'rami', c:'Rami Photography', i:'R', due:'dec22', open:'₪600.00' },
+];
+const WO = [ { c:'Old Town Café', i:'O', d:'sep5', a:'₪1,450.00' }, { c:'Yafa Events', i:'Y', d:'oct2', a:'$300.00' } ];
+
+const OPTIONS = {
+  A: { name:'A · Drawer action, Written off tab',
+    lines:['“Won\'t be paid” sits in the owed item\'s drawer, beside Record payment.',
+      'Written off is its own chip in Income, next to Owed, with a count. Each row there has Undo write-off.',
+      'Easy to find later. It adds a fifth chip to Income.'] },
+  B: { name:'B · Drawer action, Written off row', rec:true,
+    lines:['The same drawer action as A.',
+      'Written off is the last row of the Owed list, with totals per currency, like Without receipt (MUT-1650 D7). It opens a drawer with the items, each with Undo write-off.',
+      'Reuses the bucket pattern people already learn on Expenses. No new chip. Hidden when empty.'] },
+  C: { name:'C · Row menu, show written off',
+    lines:['“Won\'t be paid” is in a ⋯ menu on each owed row, so it can be done from the list.',
+      'Written-off items stay in the Owed list, folded behind “Show written off · 2” at the end, struck through, with Undo.',
+      'Fastest. A destructive-looking action one tap from the list, and struck-through rows mixed into Owed.'] },
+};
+const SCREENS = { owed:'Owed list', item:'Owed item', confirm:'Write off', wo:'Written off', reports:'Reports' };
+
+let S = { opt:'B', scr:'owed', lang:'ar', theme:'system', toast:false, menu:false };
+try { const s = JSON.parse(localStorage.getItem('mut1662') || 'null'); if (s) S = { ...S, ...s, toast:false, menu:false }; } catch (e) {}
+const save = () => { try { localStorage.setItem('mut1662', JSON.stringify(S)); } catch (e) {} };
+
+function seg(el, entries, key) {
+  el.innerHTML = entries.map(([k, label]) => `<button type="button" data-k="${k}" aria-pressed="${S[key]===k}">${label}</button>`).join('');
+  el.onclick = e => { const b = e.target.closest('button'); if (!b) return; S[key] = b.dataset.k; S.toast = false; S.menu = false; save(); render(); };
+}
+
+function incomeChips(t, on) {
+  const woChip = S.opt === 'A' ? `<span class="chip ${on==='wo'?'on':''}" data-go="wo">${t.writtenOff}<span class="n">2</span></span>` : '';
+  return `<div class="chips"><span class="chip ${on==='owed'?'on':''}" data-go="owed">${t.owed}<span class="n">4</span></span><span class="chip">${t.invoices}</span><span class="chip">${t.received}</span><span class="chip">${t.toIssue}</span>${woChip}</div>`;
+}
+
+function owedRow(t, r, phone) {
+  const meta = [`${t.due} ${t.d[r.due]}`];
+  const badges = (r.over ? `<span class="badge b-over">${t.overdue}</span>` : '') + (r.paid ? `<span class="badge b-neutral">${t.paidOf(r.paid, r.total)}</span>` : '');
+  const more = S.opt === 'C' ? `<button type="button" class="xbtn" data-menu="${r.id}" aria-label="More">${ic('overflow')}</button>` : `${ic('chevron','mir')}`;
+  const menu = S.opt === 'C' && S.menu === r.id ? `<div class="menu" role="menu"><button type="button" data-go="item">${t.record}</button><button type="button" data-go="confirm">${t.wontPay}</button></div>` : '';
+  return `<div class="row" ${S.opt==='C'?'':'data-go="item"'} style="position:relative"><span class="thumb">${r.i}</span>
+    <span class="rmain"><span class="rname">${r.c}</span><span class="rmeta">${meta.join(' · ')} ${badges}</span></span>
+    <span class="amt">${r.open}</span>${more}${menu}</div>`;
+}
+
+function woSection(t) {
+  if (S.opt === 'B') return `<button type="button" class="row" data-go="wo"><span class="thumb dashed">${ic('undo')}</span>
+    <span class="rmain"><span class="rname">${t.writtenOff}</span><span class="rmeta">${t.count(2)}</span></span>
+    <span class="bamts"><span class="amt">₪1,450.00</span><span class="amt">$300.00</span></span>${ic('chevron','mir')}</button>`;
+  if (S.opt === 'C') {
+    if (S.scr === 'wo') return WO.map(w => `<div class="row"><span class="thumb">${w.i}</span><span class="rmain"><span class="rname">${w.c}</span><span class="rmeta"><span class="badge b-neutral">${t.writtenOff}</span> ${t.d[w.d]}</span></span><span class="amt strike">${w.a}</span><button type="button" class="lb" data-toast="undo">${ic('undo')}${t.undo}</button></div>`).join('');
+    return `<div class="toggle"><button type="button" class="lb" data-go="wo">${t.showWo(2)}</button></div>`;
+  }
+  return '';
+}
+
+function owedScreen(t, phone) {
+  return `<div class="ptitle">${t.income}</div>${incomeChips(t,'owed')}<div class="list">${OWED.map(r=>owedRow(t,r,phone)).join('')}${woSection(t)}</div>`;
+}
+
+function woList(t) {
+  return WO.map(w => `<div class="row" style="flex-wrap:wrap"><span class="thumb">${w.i}</span><span class="rmain"><span class="rname">${w.c}</span><span class="rmeta">${t.writtenOff} ${t.d[w.d]}</span></span><span class="amt">${w.a}</span>
+    <span style="display:flex;width:100%;justify-content:flex-end"><button type="button" class="lb" data-toast="undo">${ic('undo')}${t.undoWo}</button></span></div>`).join('');
+}
+
+function woScreen(t) {
+  if (S.opt === 'A') return `<div class="ptitle">${t.income}</div>${incomeChips(t,'wo')}<div class="list">${woList(t)}</div>`;
+  return owedScreen(t);
+}
+
+function reportsScreen(t) {
+  return `<div class="ptitle">${t.reports}</div><div class="chips"><span class="chip on">${t.period}</span></div>
+    <div class="rep"><div class="repc"><span class="t">${t.recRow}</span><span class="big">₪12,400.00</span><span class="amt">$2,100.00</span></div>
+    <div class="repc"><span class="t">${t.woRow}</span><span class="big">₪1,450.00</span><span class="amt">$300.00</span></div></div>`;
+}
+
+function itemBody(t) {
+  const r = OWED[0];
+  return `<div><div class="rmeta">${t.customer}</div><div class="rname" style="font-size:16px">${r.c}</div></div>
+    <div><div class="big">${r.open}</div><div class="rmeta"><span class="badge b-over">${t.overdue}</span> ${t.due} ${t.d[r.due]}</div></div>
+    <div><div class="kv"><span>${t.paidOf(r.paid, r.total)}</span><span></span></div></div>`;
+}
+function itemFoot(t) { return `<button type="button" class="btn" data-go="confirm">${t.wontPay}</button><button type="button" class="btn solid">${t.record}</button>`; }
+
+function confirmBody(t) {
+  const r = OWED[0];
+  return `<div><div class="rmeta">${r.c}</div><div class="lbl" style="margin-top:6px">${t.toWriteOff}</div><div class="big">${r.open}</div><div class="rmeta">${t.paidOf(r.paid, r.total)}</div></div>
+    <div class="field"><span>${t.date}</span><span class="input">${ic('calendar')}<span>${t.d.today}</span></span></div>
+    <div class="field"><span>${t.reason}</span><span class="input ph">${t.reasonPh}</span></div>
+    ${r.tax ? `<div class="rmeta"><span class="badge b-warn" style="display:inline-flex;gap:4px;align-items:center">${ic('taxInvoice')}${t.taxIssued(r.tax)}</span></div>` : ''}`;
+}
+function confirmFoot(t) { return `<button type="button" class="btn" data-go="item">${t.cancel}</button><button type="button" class="btn solid" data-go="owed" data-toast="done">${t.writeOff('₪2,200.00')}</button>`; }
+
+function overlay(t, phone) {
+  let title, body, foot = '';
+  if (S.scr === 'item') { title = OWED[0].c; body = itemBody(t); foot = itemFoot(t); }
+  else if (S.scr === 'confirm') { title = t.wontPay; body = confirmBody(t); foot = confirmFoot(t); }
+  else if (S.scr === 'wo' && S.opt === 'B') { title = t.writtenOff; body = `<div><div class="big">₪1,450.00</div><div class="amt">$300.00</div></div><div class="lbl">${t.items}</div><div>${woList(t)}</div>`; }
+  else return '';
+  const back = S.scr === 'confirm' ? 'item' : 'owed';
+  if (phone) return `<div class="scrim" data-go="${back}" style="position:absolute;inset:0;z-index:1"></div><div class="sheet" role="dialog" aria-label="${title}"><div class="grab"></div><div class="dhead" style="border:0;padding:8px 14px 0"><span class="dtitle">${title}</span><button type="button" class="xbtn" data-go="${back}" aria-label="Close">${ic('close')}</button></div><div class="dbody">${body}</div>${foot?`<div class="dfoot">${foot}</div>`:''}</div>`;
+  return `<div class="scrim" data-go="${back}"></div><div class="drawer" role="dialog" aria-label="${title}"><div class="dhead"><span class="dtitle">${title}</span><button type="button" class="xbtn" data-go="${back}" aria-label="Close">${ic('close')}</button></div><div class="dbody">${body}</div>${foot?`<div class="dfoot">${foot}</div>`:''}</div>`;
+}
+
+function pageBody(t, phone) {
+  if (S.scr === 'reports') return reportsScreen(t);
+  if (S.scr === 'wo') return woScreen(t);
+  return owedScreen(t, phone);
+}
+function toastHTML(t) {
+  return `<div class="toast" role="status"><span>${S.toast === 'done' ? `${t.done} · ₪2,200.00` : t.undoWo}</span>${S.toast === 'done' ? `<button type="button" data-untoast="1">${t.undo}</button>` : ''}</div>`;
+}
+
+function deskHTML(t) {
+  const onInc = S.scr !== 'reports';
+  return `<div class="chrome"><div class="pchip"><span class="dot"></span>${t.profile}</div><div class="pill"><span>${t.home}</span><span class="${onInc?'on':''}">${t.income}</span><span>${t.expenses}</span><span>${t.customers}</span></div></div>
+    <div class="page">${pageBody(t,false)}</div>${overlay(t,false)}${S.toast?toastHTML(t):''}`;
+}
+function phoneHTML(t) {
+  const onInc = S.scr !== 'reports';
+  return `<div class="status"></div><div class="ptop"><div class="pchip"><span class="dot"></span>${t.profile}</div></div><div class="pscroll">${pageBody(t,true)}</div>
+    <div class="tabbar"><span>${t.home}</span><span class="${onInc?'on':''}">${t.income}</span><span>${t.expenses}</span><span>${t.customers}</span></div>${overlay(t,true)}${S.toast?toastHTML(t):''}`;
+}
+
+function notesHTML() {
+  const o = OPTIONS[S.opt];
+  const fixed = ['Write off screen (all options): the unpaid rest only, a date (today by default), an optional reason. When a tax invoice exists, its number shows; the accountant desk and Books check flag it.',
+    'After the write-off: the item leaves Owed totals, overdue reminders and To issue; a toast offers Undo. A payment recorded later reopens that amount.',
+    'Reports: Written off is its own line per currency for the period, beside Received. It is never added to income or expenses.',
+    'Phone: drawers become bottom sheets; same actions.'];
+  return `<div class="card"><h2>${o.name}${o.rec?'<span class="rec">recommended</span>':''}</h2><ul>${o.lines.map(l=>`<li>${l}</li>`).join('')}</ul></div>
+    <div class="card"><h2>In every option</h2><ul>${fixed.map(l=>`<li>${l}</li>`).join('')}</ul></div>
+    <p class="draftnote">Tap an owed row (or ⋯ in C), then Won't be paid, then Write off to see the toast.</p>`;
+}
+
+function wire(root) {
+  root.onclick = e => {
+    const m = e.target.closest('[data-menu]');
+    if (m) { S.menu = S.menu === m.dataset.menu ? false : m.dataset.menu; render(); return; }
+    const g = e.target.closest('[data-go],[data-toast],[data-untoast]'); if (!g) return;
+    if (g.dataset.go) S.scr = g.dataset.go;
+    S.toast = g.dataset.toast || false; S.menu = false;
+    save(); render();
+  };
+}
+
+function render() {
+  const t = T[S.lang];
+  document.documentElement.removeAttribute('data-theme');
+  if (S.theme !== 'system') document.documentElement.setAttribute('data-theme', S.theme);
+  seg(document.getElementById('optSeg'), Object.keys(OPTIONS).map(k=>[k, OPTIONS[k].name]), 'opt');
+  seg(document.getElementById('scrSeg'), Object.entries(SCREENS), 'scr');
+  seg(document.getElementById('langSeg'), [['ar','العربية'],['en','English'],['he','עברית']], 'lang');
+  seg(document.getElementById('themeSeg'), [['system','System'],['light','Light'],['dark','Dark']], 'theme');
+  const desk = document.getElementById('desk'), phone = document.getElementById('phone');
+  for (const el of [desk, phone]) { el.dir = t.dir; el.lang = S.lang; }
+  desk.innerHTML = deskHTML(t); phone.innerHTML = phoneHTML(t);
+  document.getElementById('notes').innerHTML = notesHTML();
+}
+wire(document.getElementById('desk')); wire(document.getElementById('phone'));
+render();
+</script>
+
+</body></html>

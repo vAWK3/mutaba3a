@@ -56,7 +56,7 @@ export function prismaBooksCheck(db: () => PrismaClient): BooksCheckRepository {
   return {
     snapshot: async (organizationId, bounds) => {
       const prisma = db();
-      const [receipts, expenses, conversions, vendors, bills] = await Promise.all([
+      const [receipts, expenses, conversions, vendors, bills, writtenOff] = await Promise.all([
         prisma.expenseReceipt.findMany({
           where: {
             organizationId,
@@ -73,7 +73,24 @@ export function prismaBooksCheck(db: () => PrismaClient): BooksCheckRepository {
           where: { organizationId, deletedAt: null, OR: [{ status: 'OPEN' }, { allocations: { some: { billPayment: { status: 'POSTED', paidOn: { gte: bounds.expensesFrom } } } } }] },
           select: { id: true, vendor: true, currency: true, grossMinor: true, dueDate: true, status: true, allocations: { select: { billPayment: { select: { paidOn: true, status: true } } } } },
         }),
+        // MUT-1662 (R14): written-off owed items in the window, each with the number of the tax invoice issued for it (index: (organizationId, receivableId) on issued documents).
+        bounds.withWrittenOff
+          ? prisma.receivable.findMany({
+              where: { organizationId, deletedAt: null, writtenOffMinor: { gt: 0n }, writtenOffOn: { gte: bounds.expensesFrom } },
+              select: { id: true, version: true, currency: true, writtenOffMinor: true, writtenOffOn: true },
+              orderBy: { id: 'asc' },
+            })
+          : [],
       ]);
+      const invoices = writtenOff.length
+        ? await prisma.issuedDocument.findMany({
+            where: { organizationId, receivableId: { in: writtenOff.map((w) => w.id) }, docType: { notIn: ['CREDIT_NOTE', 'PAYMENT_REQUEST'] } },
+            select: { receivableId: true, number: true },
+            orderBy: [{ issuedAt: 'asc' }, { id: 'asc' }],
+          })
+        : [];
+      const invoiceOf = new Map<string, number>();
+      for (const d of invoices) if (d.receivableId && !invoiceOf.has(d.receivableId)) invoiceOf.set(d.receivableId, d.number);
       return {
         receipts: receipts.map(toExpenseReceipt),
         expenses,
@@ -88,6 +105,7 @@ export function prismaBooksCheck(db: () => PrismaClient): BooksCheckRepository {
           status: b.status,
           lastPaidOn: (b.allocations.map((a) => (a.billPayment.status === 'POSTED' ? a.billPayment.paidOn : '')).sort().at(-1) || null) as IsoDate | null,
         })),
+        writtenOff: writtenOff.flatMap((w) => (invoiceOf.has(w.id) && w.writtenOffOn ? [{ id: w.id, version: w.version, currency: w.currency, writtenOffMinor: w.writtenOffMinor, writtenOffOn: w.writtenOffOn as IsoDate, taxInvoiceNumber: invoiceOf.get(w.id)! }] : [])),
       };
     },
 

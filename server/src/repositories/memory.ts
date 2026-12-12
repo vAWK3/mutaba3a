@@ -1774,6 +1774,8 @@ export class MemoryLedgerStore implements LedgerStore {
     bills: () => this.billMap.values(),
     billPayments: () => this.billPaymentMap.values(),
     billAllocations: () => this.billAllocMap.values(),
+    receivables: () => this.recs.values(),
+    issuedDocuments: () => this.issuedDocMap.values(),
   });
 
   /** MUT-1093: past ECB rates. */
@@ -9364,7 +9366,9 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const a of this.allocs.values()) if (a.organizationId === w.organizationId && !a.releasedAt) settling.add(a.paymentId);
     const owed = [...this.recs.values()].filter((r) => r.organizationId === w.organizationId && !r.deletedAt && after(r.postingDate)).length;
     const direct = [...this.pays.values()].filter((p) => p.organizationId === w.organizationId && p.status === 'POSTED' && p.reversalReason !== CAPTURE_UNDO_REASON && after(p.receivedOn) && !settling.has(p.id)).length;
-    return { invoices: owed + direct, receipts: receipted.length, cantClaim: cantClaimCount(receipted, w.firm) };
+    // MUT-1662: written off after the cutoff while an issued tax invoice stands for it.
+    const invoiced = [...this.recs.values()].filter((r) => r.organizationId === w.organizationId && !r.deletedAt && (r.writtenOffMinor ?? 0n) > 0n && after(r.writtenOffOn ?? '') && [...this.issuedDocMap.values()].some((d) => d.receivableId === r.id && d.docType !== 'CREDIT_NOTE' && d.docType !== 'PAYMENT_REQUEST')).length;
+    return { invoices: owed + direct, receipts: receipted.length, cantClaim: cantClaimCount(receipted, w.firm), writtenOffInvoiced: invoiced };
   }
 
   /** MUT-1651: `needsReceiptWhere` (prisma.ts) in memory: a business profile's live, not rejected, not marked, proof-less expenses. The one rule body of the memory store. */

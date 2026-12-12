@@ -41,6 +41,13 @@ import { officeWriterField, officeWritersOf } from '../office-writes/writers.js'
 import { outstandingMinor, serializeAllocation, serializeCredit, serializePayment, serializeReceivable } from '../serializers.js';
 import { conflictResponse, encodeNextCursor, errorResponses, IdempotencyHeaderSchema, notFoundResponse, toPageRequest, validationResponse } from './shared.js';
 
+/** MUT-1662 (ADR-537): Won't be paid's three routes; app.ts answers them 404 before authentication when WRITE_OFF is off. */
+export const WRITE_OFF_ENDPOINTS: ReadonlySet<string> = new Set([
+  'GET /v1/receivables/written-off',
+  'POST /v1/receivables/:receivableId/write-off',
+  'POST /v1/receivables/:receivableId/undo-write-off',
+]);
+
 const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
 
 /**
@@ -71,6 +78,7 @@ export async function settleOwed(
       // payment then settles it again. A payment that then fails writes the same amount off again, as it was.
       const reopen = await reopenForPayment(store, c, receivable, body.amount ? parseAmount(body.amount, currency) : null);
       if (reopen) receivable = reopen.receivable;
+      try {
       const outstanding = receivable.deletedAt ? 0n : outstandingMinor(receivable);
       if (outstanding <= 0n) throw validationError('RECEIVABLE_NOT_OPEN', 'Nothing is outstanding on this receivable');
       const amountMinor = body.amount ? parseAmount(body.amount, currency) : outstanding;
@@ -84,28 +92,27 @@ export async function settleOwed(
       const paymentAccountId = (await resolvePaymentAccount(store, organization.id, 'income', method, body.paymentAccountId, { defaultWhenAbsent: true })) ?? null;
       // MUT-1443: the cheque's details, saved with the payment in one write.
       const cheque = (await chequeFromBody(c, store, organization.id, method, body.cheque, paidAt, today)) ?? null;
-      let created;
-      try {
-        created = await recordSettle(store, c, {
-          customerId: receivable.customerId,
-          projectId: receivable.projectId,
-          currency,
-          receivedOn: paidAt,
-          method,
-          captureSource: body.captureSource ?? null,
-          allocations: [{ receivableId: receivable.id, amountMinor }],
-          clientRequestKey,
-          paymentAccountId,
-          cheque,
-        }, { receivableId: receivable.id });
-      } catch (err) {
-        if (reopen) await store.receivables.writeOff(organization.id, receivable.id, { date: reopen.date, reason: reopen.reason }, now);
-        throw err;
-      }
+      const created = await recordSettle(store, c, {
+        customerId: receivable.customerId,
+        projectId: receivable.projectId,
+        currency,
+        receivedOn: paidAt,
+        method,
+        captureSource: body.captureSource ?? null,
+        allocations: [{ receivableId: receivable.id, amountMinor }],
+        clientRequestKey,
+        paymentAccountId,
+        cheque,
+      }, { receivableId: receivable.id });
       const settled = created.receivables[0];
       if (!settled) throw new ApiError('INTERNAL', 'The receivable vanished mid-settle');
       const allocationViews = created.allocations.map((a) => serializeAllocation(a, settled, currency, today));
       return { receivable: serializeReceivable(settled, today), payment: serializePayment(created.payment, allocationViews, null, { userId: user.id, displayName: user.displayName }, 0n, undefined, await accountsOf(store, organization.id, created.payment)), earlier: false };
+      } catch (err) {
+        // Whatever fails after the reopen (a date, an account, a race), the write-off goes back as it was.
+        await restoreWriteOffs(store, c, reopen ? [reopen] : []);
+        throw err;
+      }
 }
 
 /**
@@ -113,7 +120,13 @@ export async function settleOwed(
  * own outstanding does not cover (all of the write-off when no amount is given). Audited as an undo with source
  * `payment`. Null when nothing is written off or the amount fits what is outstanding.
  */
-async function reopenForPayment(store: LedgerStore, c: Context<AppEnv>, receivable: ReceivableRecord, amountMinor: bigint | null): Promise<{ receivable: ReceivableRecord; date: IsoDate; reason: string | null } | null> {
+interface ReopenedWriteOff {
+  receivable: ReceivableRecord;
+  date: IsoDate;
+  reason: string | null;
+}
+
+async function reopenForPayment(store: LedgerStore, c: Context<AppEnv>, receivable: ReceivableRecord, amountMinor: bigint | null): Promise<ReopenedWriteOff | null> {
   const held = receivable.writtenOffMinor ?? 0n;
   if (held <= 0n || receivable.deletedAt) return null;
   const open = outstandingMinor(receivable);
@@ -126,6 +139,34 @@ async function reopenForPayment(store: LedgerStore, c: Context<AppEnv>, receivab
   });
   if (result.kind !== 'done') return null;
   return { receivable: result.receivable, date: receivable.writtenOffOn ?? todayFor(organization, now), reason: receivable.writeOffReason ?? null };
+}
+
+/**
+ * MUT-1662: the lump sum and the apply path: each entry of the request that is written off takes back what its allocation
+ * needs, before the allocations are checked (a written-off entry reads as nothing outstanding). Returns the entries as
+ * they read now, in the request's order, and what was reopened, for `restoreWriteOffs` when the write fails.
+ */
+async function reopenForPayments(store: LedgerStore, c: Context<AppEnv>, owed: readonly ReceivableRecord[], amountsMinor: ReadonlyArray<bigint>): Promise<{ owed: ReceivableRecord[]; reopened: ReopenedWriteOff[] }> {
+  const reopened: ReopenedWriteOff[] = [];
+  const now: ReceivableRecord[] = [];
+  try {
+    for (const [i, r] of owed.entries()) {
+      const reopen = await reopenForPayment(store, c, r, amountsMinor[i] ?? null);
+      if (reopen) reopened.push(reopen);
+      now.push(reopen?.receivable ?? r);
+    }
+  } catch (err) {
+    await restoreWriteOffs(store, c, reopened);
+    throw err;
+  }
+  return { owed: now, reopened };
+}
+
+/** MUT-1662: writes off again, dated and reasoned as before, what a payment that then failed had reopened. */
+async function restoreWriteOffs(store: LedgerStore, c: Context<AppEnv>, reopened: readonly ReopenedWriteOff[]): Promise<void> {
+  const { organization } = sessionAuth(c);
+  const now = c.get('now')();
+  for (const r of reopened) await store.receivables.writeOff(organization.id, r.receivable.id, { date: r.date, reason: r.reason }, now);
 }
 
 /**
@@ -257,11 +298,14 @@ export async function applyReceived(
 
   if (!payment.customerId) throw validationError('CUSTOMER_REQUIRED', 'Link this payment to a client first (PUT /v1/payments/{id}/client)', { paymentId: payment.id });
   const ids = body.allocations.map((a) => a.receivableId);
-  const owed = await recordedOwedOf(store, organization.id, payment.customerId, ids);
+  const found = await recordedOwedOf(store, organization.id, payment.customerId, ids);
   const allocations = body.allocations.map((a, i) => ({ receivableId: a.receivableId, amountMinor: parseAmount(a.amount, currency, `allocations[${i}].amount`) }));
   const unallocated = payment.amountMinor - payment.allocatedMinor;
   const requested = allocations.reduce((sum, a) => sum + a.amountMinor, 0n);
   if (unallocated <= 0n) throw allocationFailure({ reason: 'ALLOCATION_EXCEEDS_PAYMENT', excessMinor: requested }, currency);
+  // MUT-1662: an entry that is written off takes back what its allocation pays, before the allocations are checked.
+  const { owed, reopened } = await reopenForPayments(store, c, found, allocations.map((a) => a.amountMinor));
+  try {
   const checked = validateAllocations({ customerId: payment.customerId, currency, amountMinor: unallocated, allocations, receivables: owed });
   if (!checked.ok) throw allocationFailure(checked.error, currency);
 
@@ -308,6 +352,10 @@ export async function applyReceived(
   });
   await auditSettled(store, c, payment.id, receivables);
   return { ...(await view(applied.payment, receivables)), receivables, documented: document !== null, earlier: false };
+  } catch (err) {
+    await restoreWriteOffs(store, c, reopened);
+    throw err;
+  }
 }
 
 /**
@@ -342,9 +390,12 @@ export async function settleOwedBatch(
     return { payment: await view(earlier, allocations, receivables), receivables: allocations.flatMap((a) => byId.get(a.receivableId) ?? []), earlier: true };
   }
 
-  const owed = await recordedOwedOf(store, organization.id, body.customerId, ids);
+  const found = await recordedOwedOf(store, organization.id, body.customerId, ids);
   const allocations = body.allocations.map((a, i) => ({ receivableId: a.receivableId, amountMinor: parseAmount(a.amount, currency, `allocations[${i}].amount`) }));
   const amountMinor = allocations.reduce((sum, a) => sum + a.amountMinor, 0n);
+  // MUT-1662: an entry that is written off takes back what its allocation pays, before the allocations are checked.
+  const { owed, reopened } = await reopenForPayments(store, c, found, allocations.map((a) => a.amountMinor));
+  try {
   const checked = validateAllocations({ customerId: body.customerId, currency, amountMinor, allocations, receivables: owed });
   if (!checked.ok) throw allocationFailure(checked.error, currency);
   const paidAt = body.paidAt ? pastMoneyDate(body.paidAt, today, 'paidAt') : today;
@@ -362,6 +413,10 @@ export async function settleOwedBatch(
     { receivableIds: ids, entries: ids.length },
   );
   return { payment: await view(created.payment, created.allocations, created.receivables), receivables: created.receivables, earlier: false };
+  } catch (err) {
+    await restoreWriteOffs(store, c, reopened);
+    throw err;
+  }
 }
 
 /** /v1/receivables — what is owed, with statuses computed in the organization timezone (M3 brief §2.3). */
@@ -469,7 +524,9 @@ export function receivableRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const receivable = await store.receivables.getById(organization.id, c.req.valid('param').receivableId);
       if (!receivable) throw new ApiError('NOT_FOUND', 'No such receivable');
       const writers = await officeWritersOf(store, organization.id, 'receivable', [receivable.id]);
-      return c.json({ ...serializeReceivable(receivable, today), ...officeWriterField(writers, receivable.id) }, 200);
+      // MUT-1662: Won't be paid names the tax invoice the write-off leaves standing, before it is confirmed.
+      const taxInvoice = await store.issuing.invoiceDocumentOn(organization.id, receivable.id);
+      return c.json({ ...serializeReceivable(receivable, today), taxInvoiceNumber: taxInvoice?.number ?? null, ...officeWriterField(writers, receivable.id) }, 200);
     },
   );
 

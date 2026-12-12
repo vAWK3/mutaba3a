@@ -7857,7 +7857,7 @@ export class PrismaLedgerStore implements LedgerStore {
       const afters = windows.map((w) => w.after ?? '');
       const firms = windows.map((w) => w.firm);
       const [counts, candidates] = await Promise.all([
-        this.prisma.$queryRaw<Array<{ organizationId: string; receipts: bigint; invoices: bigint }>>`
+        this.prisma.$queryRaw<Array<{ organizationId: string; receipts: bigint; invoices: bigint; writtenOffInvoiced: bigint }>>`
           SELECT w.org::text AS "organizationId",
             (SELECT count(*) FROM "expenses" e
                WHERE e."organizationId" = w.org AND e."deletedAt" IS NULL AND e."occurredOn" > w.a
@@ -7866,7 +7866,10 @@ export class PrismaLedgerStore implements LedgerStore {
             + (SELECT count(*) FROM "payments" p
                  WHERE p."organizationId" = w.org AND p."status" = 'POSTED' AND (p."reversalReason" IS NULL OR p."reversalReason" <> ${CAPTURE_UNDO_REASON})
                    AND p."receivedOn" > w.a
-                   AND NOT EXISTS (SELECT 1 FROM "payment_allocations" pa WHERE pa."organizationId" = p."organizationId" AND pa."paymentId" = p."id" AND pa."releasedAt" IS NULL)) AS invoices
+                   AND NOT EXISTS (SELECT 1 FROM "payment_allocations" pa WHERE pa."organizationId" = p."organizationId" AND pa."paymentId" = p."id" AND pa."releasedAt" IS NULL)) AS invoices,
+            (SELECT count(*) FROM "receivables" v
+               WHERE v."organizationId" = w.org AND v."deletedAt" IS NULL AND v."writtenOffMinor" > 0 AND v."writtenOffOn" > w.a
+                 AND EXISTS (SELECT 1 FROM "issued_documents" d WHERE d."organizationId" = v."organizationId" AND d."receivableId" = v."id" AND d."docType"::text NOT IN ('CREDIT_NOTE', 'PAYMENT_REQUEST'))) AS "writtenOffInvoiced"
           FROM unnest(${ids}::uuid[], ${afters}::text[]) AS w(org, a)`,
         this.prisma.$queryRaw<Array<{ organizationId: string; currency: string; occurredOn: string; vatTreatment: string | null; netMinor: bigint | null; vatMinor: bigint | null; allocationNumber: string | null }>>`
           SELECT e."organizationId"::text AS "organizationId", e."currency", e."occurredOn", e."vatTreatment"::text AS "vatTreatment", e."netMinor", e."vatMinor", e."allocationNumber"
@@ -7876,8 +7879,8 @@ export class PrismaLedgerStore implements LedgerStore {
             AND e."allocationNumber" IS NULL AND e."vatMinor" > 0 AND e."netMinor" >= ${DESK_MIN_CANDIDATE_NET_MINOR}
             AND EXISTS (SELECT 1 FROM "expense_receipts" r WHERE r."organizationId" = e."organizationId" AND r."expenseId" = e."id" AND r."status" = 'READY' AND r."deletedAt" IS NULL)`,
       ]);
-      const out = new Map<string, ClientDeskCounts>(windows.map((w) => [w.organizationId, { invoices: 0, receipts: 0, cantClaim: 0 }]));
-      for (const row of counts) out.set(row.organizationId, { invoices: Number(row.invoices), receipts: Number(row.receipts), cantClaim: 0 });
+      const out = new Map<string, ClientDeskCounts>(windows.map((w) => [w.organizationId, { invoices: 0, receipts: 0, cantClaim: 0, writtenOffInvoiced: 0 }]));
+      for (const row of counts) out.set(row.organizationId, { invoices: Number(row.invoices), receipts: Number(row.receipts), cantClaim: 0, writtenOffInvoiced: Number(row.writtenOffInvoiced) });
       const byOrg = new Map<string, typeof candidates>();
       for (const row of candidates) byOrg.set(row.organizationId, [...(byOrg.get(row.organizationId) ?? []), row]);
       for (const w of windows) {

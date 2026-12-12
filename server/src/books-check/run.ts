@@ -33,6 +33,8 @@ export interface BooksCheckRunDeps {
   taxIdentities?: Pick<LedgerStore['taxIdentities'], 'statesOf'> | null;
   /** MUT-1422 (BOOKS_CHECK_PAID_WITH_SINCE): R10 looks at expenses entered on or after this day; absent or null = R10 is off. */
   paidWithSince?: string | null;
+  /** MUT-1662 (WRITE_OFF on): R14 reads the written-off owed items that carry a tax invoice. Absent = off. */
+  writeOff?: boolean;
   /** Historical FX (MUT-1093) on the store beneath the guard (`fxDaily` is the server's, never a person's); null = no FX candidates. */
   fx: FxHistoryDeps | null;
   logger: Logger;
@@ -66,7 +68,7 @@ export function beginRun(deps: BooksCheckRunDeps, organization: Organization, in
 export async function executeRun(deps: BooksCheckRunDeps, organization: Organization, run: BooksCheckRunRecord): Promise<BooksCheckRunRecord> {
   const started = deps.now();
   try {
-    const { snapshot, fxSkipped } = await loadSnapshot(deps.store, organization, started, deps.fx, deps.taxIdentities ?? null, (deps.paidWithSince as IsoDate | null | undefined) ?? null);
+    const { snapshot, fxSkipped } = await loadSnapshot(deps.store, organization, started, deps.fx, deps.taxIdentities ?? null, (deps.paidWithSince as IsoDate | null | undefined) ?? null, deps.writeOff ?? false);
     const { findings, suppressed } = runBooksCheck(snapshot);
     // MUT-1654 (D11): the run keeps every finding of the widest window; its counts (Home, the reminder) are the default window's.
     const counts = countsOf(filterByWindow(findings, snapshot.today, DEFAULT_BOOKS_CHECK_WINDOW), fxSkipped);

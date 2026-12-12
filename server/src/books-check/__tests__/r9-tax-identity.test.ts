@@ -27,7 +27,7 @@ describe('R9 tax identity missing', () => {
 
   it('is part of the snapshot the run layer builds (default closed)', () => {
     const org = { id: 'o1', type: 'BUSINESS', timezone: 'Asia/Jerusalem' } as never;
-    const rows = { receipts: [], expenses: [], conversions: [], vendors: [] } as never;
+    const rows = { receipts: [], expenses: [], conversions: [], vendors: [], writtenOff: [] } as never;
     expect(snapshotFromRows(org, rows, '2026-12-08', []).taxIdentityOpen).toBe(false);
     expect(snapshotFromRows(org, rows, '2026-12-08', [], true).taxIdentityOpen).toBe(true);
   });

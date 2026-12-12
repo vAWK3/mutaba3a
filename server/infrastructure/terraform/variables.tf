@@ -778,6 +778,12 @@ variable "supplier_credits" {
   default     = false
 }
 
+variable "write_off" {
+  description = "MUT-1662 (epic MUT-1401, ADR-537): sets WRITE_OFF: Won't be paid (/v1/receivables/{id}/write-off, undo-write-off, /v1/receivables/written-off, the Books check's R14, `write_off` in /v1/me features). Needs the mut1662 migration. true (default) = on; false = the routes answer 404 and the portal and phone hide every write-off surface."
+  type        = bool
+  default     = true
+}
+
 variable "payment_lines" {
   description = "MUT-1481 (epic MUT-1401, ADR-534): sets PAYMENT_LINES=true: a receipt or invoice-receipt paid in several lines (payments[] on the issue request, a cheque bundle's receipt with CHEQUES, `payment_lines` in /v1/me features). Needs the mut1481 migrations (payment lines table + backfill). false (default) = one line only (422 PAYMENT_LINES_OFF). Turn on after QA with the portal and phone tickets (MUT-1415, MUT-1480)."
   type        = bool
