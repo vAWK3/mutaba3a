@@ -6,6 +6,7 @@ import { dateWindow, readDate } from './dates.js';
 import { classifyDocumentKind } from './document-kind.js';
 import { readReferencedNumber } from './referenced-number.js';
 import { readDocumentNumber } from './docno.js';
+import { readPayment } from './payment.js';
 import { readAllocationNumber, readEmail, readPhone, readRegistration, readVendor } from './fields.js';
 import { MONEY_GROUP } from './merge.js';
 import { readQrFields, type QrParser } from './qr.js';
@@ -83,6 +84,9 @@ export function readReceipt(input: ExtractInput, options: ExtractOptions): Recei
   // MUT-1799: a credit note also says which invoice it corrects (a match aid only).
   const referenced = documentKind?.value === 'CREDIT_NOTE' ? readReferencedNumber(rows) : null;
 
+  // MUT-1792: how it was paid, from the payments table.
+  const payment = readPayment(rows, dateWindow(options.receivedOn));
+
   const suggestion: ReceiptSuggestion = {
     readerVersion: options.readerVersion,
     date: date ? field(date.iso, date.rule, date.conf) : undefined,
@@ -99,6 +103,9 @@ export function readReceipt(input: ExtractInput, options: ExtractOptions): Recei
     time: time ? field(time.value, time.rule, time.conf) : undefined,
     documentNumber: documentNumber ? field(documentNumber.value, documentNumber.rule, documentNumber.conf) : undefined,
     referencedNumber: referenced ? field(referenced.value, referenced.rule, referenced.conf) : undefined,
+    paidWith: payment.method ? field(payment.method.value, payment.method.rule, payment.method.conf) : undefined,
+    cardTail: payment.cardTail ? field(payment.cardTail.value, payment.cardTail.rule, payment.cardTail.conf) : undefined,
+    paymentDate: payment.date ? field(payment.date.value, payment.date.rule, payment.date.conf) : undefined,
     documentKind: documentKind ? field<Exclude<typeof documentKind.value, 'OTHER'>>(documentKind.value as Exclude<typeof documentKind.value, 'OTHER'>, documentKind.rule, documentKind.conf) : undefined,
   };
   const read = Object.fromEntries(Object.entries(suggestion).filter(([, v]) => v !== undefined));

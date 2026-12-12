@@ -6461,3 +6461,7 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - `ReviewCreditNote.test.tsx`: ask supplier first; ask amount, currency, day; Other bill… picks and applies (`picked`); partial apply stays and the rest goes through the credit (If-Match); Keep on a partial credit; Credit left on the row and the drawer.
 - `supplierCreditRules.test.ts`: `missingOf`, `overridesOf`, `openBillsOf`.
 - QA (not yet recorded): `portal.expenses.credit-note-partial-apply`, `portal.expenses.credit-note-ask-supplier`.
+
+## Receipt reader, Cellopark tax invoices (MUT-1792, 2026-12-12)
+- `server/src/receipts/extract/__tests__/`: `mut1792-docno`, `mut1792-exempt-vat`, `mut1792-vendor-beside-addressee`, `mut1792-payment`, `cellopark-graded` (four hand-built invoices in `__fixtures__/cellopark.ts`, every truth field must read right). `routes-receipt-payment-account` (the saved card by tail). Portal: `Receipts.test.tsx` «a date the reader did not read».
+- Accuracy before a change: `server/ocr/bench/run.py --rescore <earlier out> --server <baseline server dir>`, then again with `--compare <that out>`; the real folder's `reads.json` is rewritten by the run, back it up first.
