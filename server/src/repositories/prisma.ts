@@ -2521,8 +2521,8 @@ export class PrismaLedgerStore implements LedgerStore {
       const linkedTo = [...ids, ...rows.flatMap((r) => (r.replacesPaymentId ? [r.replacesPaymentId] : []))];
       const [docs, lineDocs, externals, allocations, issuer, preferences] = await Promise.all([
         this.prisma.issuedDocument.findMany({ where: { organizationId, paymentId: { in: linkedTo } }, select: { paymentId: true, shareReceivableId: true } }),
-        // MUT-1481: a payment on a later line of a document is documented too.
-        this.prisma.issuedDocumentPaymentLine.findMany({ where: { organizationId, paymentId: { in: linkedTo } }, select: { paymentId: true } }),
+        // MUT-1481: a payment on a later line of a document is documented too (line 0 is the document's own paymentId).
+        this.prisma.issuedDocumentPaymentLine.findMany({ where: { organizationId, paymentId: { in: linkedTo }, index: { gt: 0 } }, select: { paymentId: true } }),
         this.prisma.externalInvoice.findMany({ where: { organizationId, entryKind: 'RECEIVED', entryId: { in: ids }, removedAt: null }, select: { entryId: true } }),
         liveAllocationsOf(this.prisma, organizationId, ids),
         this.prisma.issuerDetails.findUnique({ where: { organizationId }, select: { defaultDocumentsPreference: true } }),

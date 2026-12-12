@@ -8496,7 +8496,7 @@ export class MemoryLedgerStore implements LedgerStore {
 
   /** One document with its lines, copies, kept original and cancellation; the rows Postgres would count. */
   private dropRetainedDocument(doc: IssuedDocumentRecord): number {
-    let rows = 1 + doc.lines.length + (this.issuedCopies.get(doc.id)?.length ?? 0);
+    let rows = 1 + doc.lines.length + (doc.paymentLines?.length ?? 0) + (this.issuedCopies.get(doc.id)?.length ?? 0);
     this.issuedCopies.delete(doc.id);
     for (const [key, row] of this.deliveryMap) if (row.documentId === doc.id) { this.deliveryMap.delete(key); rows++; }
     if (this.issuedOriginals.delete(doc.id)) rows++;
