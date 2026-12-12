@@ -33,7 +33,7 @@ export const MONTHLY_SUMMARY_DAILY_SENDS = 40;
 const PAGE = 100;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export type MonthlySummarySkip = 'opted-out' | 'suppressed' | 'nothing-covered' | 'month-not-over' | 'nothing-to-show';
+export type MonthlySummarySkip = 'opted-out' | 'suppressed' | 'nothing-covered' | 'month-not-over' | 'nothing-to-show' | 'already-sent';
 
 export interface MonthlySummaryRow {
   userId: string;
@@ -55,7 +55,7 @@ export interface MonthlySummarySummary {
   duplicate: number;
   notSent: number;
   failed: number;
-  skipped: Record<'optedOut' | 'suppressed' | 'nothingCovered' | 'monthNotOver' | 'nothingToShow', number>;
+  skipped: Record<'optedOut' | 'suppressed' | 'nothingCovered' | 'monthNotOver' | 'nothingToShow' | 'alreadySent', number>;
   /** The time or send budget ran out, or the mail cap was met: the next run continues. */
   incomplete: boolean;
 }
@@ -118,7 +118,13 @@ export async function runMonthlySummaryMail(options: MonthlySummaryRunOptions): 
   pages: for (;;) {
     // MUT-731 (Basel Q8): with Starter on, anyone may be covered, so everyone is asked (entitlement still decides).
     const page = await store.billing.monthlySummaryCandidates({ trialStartedAfter: new Date(now.getTime() - TRIAL_DAYS * DAY_MS), now, after, limit: PAGE, everyone: store.billing.starterPlan === true });
+    // MUT-866: one read of the send log for the page; whoever it already mailed this month is not read again.
+    const mailed = await store.email.sentKeys(page.map((c) => keyOf(c.userId, month)));
     for (const candidate of page) {
+      if (mailed.has(keyOf(candidate.userId, month))) {
+        rows.push({ userId: candidate.userId, email: candidate.email, locale: candidate.locale, profiles: 0, action: 'skip', skip: 'already-sent', outcome: null });
+        continue;
+      }
       const sent = rows.filter((r) => r.outcome === 'sent').length;
       if (elapsed() > budget || (!dryRun && sent >= sendBudget)) {
         incomplete = true;
@@ -140,6 +146,9 @@ export async function runMonthlySummaryMail(options: MonthlySummaryRunOptions): 
   options.logger.info({ monthlySummaryMail: summary }, dryRun ? 'monthly summary dry run' : 'monthly summary run');
   return { summary, rows };
 }
+
+/** The send log's key for one person's summary of one month (D12). */
+const keyOf = (userId: string, month: SummaryMonth): string => `monthly-summary:${userId}:${month.key}`;
 
 async function catalogOf(options: MonthlySummaryRunOptions): Promise<OfferCatalogs | null> {
   if (!options.stripe) return null;
@@ -204,7 +213,7 @@ async function send(options: MonthlySummaryRunOptions, candidate: MonthlySummary
     to: candidate.email,
     locale: candidate.locale,
     template: 'monthly-summary',
-    idempotencyKey: `monthly-summary:${candidate.userId}:${month.key}`,
+    idempotencyKey: keyOf(candidate.userId, month),
     vars: {
       month: { year, month: monthNumber },
       asOf: { year: asOfYear, month: asOfMonth, day: asOfDay },
@@ -245,6 +254,7 @@ function summarize(rows: readonly MonthlySummaryRow[], month: SummaryMonth, dryR
       nothingCovered: skipped('nothing-covered'),
       monthNotOver: skipped('month-not-over'),
       nothingToShow: skipped('nothing-to-show'),
+      alreadySent: skipped('already-sent'),
     },
     incomplete,
   };

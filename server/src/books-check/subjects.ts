@@ -56,10 +56,12 @@ const RECEIPT_WORDS = /receipt|rcpt|קבלה|إيصال|ايصال/iu;
 const INVOICE_WORDS = /invoice|(?:^|[^\p{L}])inv(?:[^\p{L}]|$)|חשבונית|فاتور[ةه]/iu;
 
 /** MUT-1421: the receipt's own kind, as the books check's two (proof of payment, or an invoice), when the reader or the person said it. */
-const KIND_OF: Record<string, DocumentKind | null> = { RECEIPT: 'receipt', TAX_INVOICE_RECEIPT: 'receipt', CARD_SLIP: 'receipt', BILL: 'invoice', TAX_INVOICE: 'invoice', OTHER: null };
+const KIND_OF: Record<string, DocumentKind | null> = { RECEIPT: 'receipt', TAX_INVOICE_RECEIPT: 'receipt', CARD_SLIP: 'receipt', BILL: 'invoice', TAX_INVOICE: 'invoice', CREDIT_NOTE: null, OTHER: null };
 
 /** The stored `documentKind` first; where it was never read, the filename's and the number's words (the older rule). */
 export function documentKindOf(filename: string, documentNumber: string | null, stored: string | null = null): DocumentKind | null {
+  // MUT-1799: a credit note is neither proof of payment nor an invoice to match; its filename's «חשבונית» never makes it one.
+  if (stored === 'CREDIT_NOTE') return null;
   if (stored && Object.hasOwn(KIND_OF, stored) && KIND_OF[stored]) return KIND_OF[stored];
   const text = `${filename} ${documentNumber ?? ''}`.normalize('NFKC');
   if (RECEIPT_WORDS.test(text)) return 'receipt';

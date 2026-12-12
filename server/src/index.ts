@@ -52,6 +52,7 @@ import { STRIPE_WEBHOOK_POLICY } from './routes/stripe-billing.js';
 import { BILLING_SESSION_POLICY } from './routes/billing.js';
 import { EMAIL_WEBHOOK_POLICY } from './routes/email-webhook.js';
 import { defaultOAuthLimiters } from './routes/oauth.js';
+import { createMailHealth } from './email/mail-health.js';
 import { createMailer } from './email/mailer.js';
 import type { MailTransport } from './email/ports.js';
 import { createResendTransport } from './email/transports/resend.js';
@@ -132,6 +133,7 @@ const mailer = createMailer({
   now: () => new Date(),
   fromAddress: config.MAIL_FROM_ADDRESS ?? 'no-reply@example.invalid',
   replyTo: config.MAIL_REPLY_TO ?? null,
+  ...(config.MAIL_SENDER_NAME_AR ? { senderNameAr: config.MAIL_SENDER_NAME_AR } : {}),
   limits: { daily: config.MAIL_DAILY_CAP, securityReserve: config.MAIL_SECURITY_RESERVE, perRecipient: config.MAIL_RECIPIENT_DAILY_CAP },
   // MUT-468: the mail art is served by the portal; the Privacy link goes to the website.
   ...(config.PORTAL_ORIGIN ? { artOrigin: config.PORTAL_ORIGIN } : {}),
@@ -165,6 +167,8 @@ const selfService = {
   ...deviceSignupLimiters(),
   // MUT-368 (D1): GET /v1/self-service offers a door only where a link can really be mailed.
   mailsLinks: config.MAILER !== 'noop' && Boolean(config.TURNSTILE_SECRET),
+  // MUT-889: the sign-in page stops offering recovery while the mailer is capped or the provider refuses our account.
+  mailHealth: createMailHealth({ store, logger, now: () => new Date(), dailyCap: config.MAIL_DAILY_CAP }),
   turnstile: config.TURNSTILE_SECRET ? createTurnstileVerifier({ secret: config.TURNSTILE_SECRET, logger }) : UNCONFIGURED_TURNSTILE,
   floors: { signupMs: config.SIGNUP_RESPONSE_FLOOR_MS, recoveryMs: config.RECOVERY_RESPONSE_FLOOR_MS, screenMs: DOMAIN_CHECK_BUDGET_MS },
   // MUT-367 (ADR-159 §7a): DNS and RDAP in production (config refuses the fixture there), cached per domain.

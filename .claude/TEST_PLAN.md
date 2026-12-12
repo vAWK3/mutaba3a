@@ -6413,3 +6413,5 @@ Unit: `vendorPick.test.ts` (fills only empty and untouched, usual amount with it
 - `cheques/read/__tests__/`: CMC-7 extraction on synthetic lines, direction rules, bench scoring.
 - Open: accuracy on the accountant's real cheque photos (`scripts/cheque-bench.ts`).
 
+## Supplier credit notes: recognise (MUT-1799, 2026-12-12)
+Unit: `document-kind.test.ts` (he/ar/en titles; card refund, voucher, debit note, body-only mentions say nothing), `credit-note.test.ts` (kind, own number, referenced invoice, positive total). Routes: `routes-review-actions.test.ts` (row kind, filter, chip menu, bulk confirm refused, approve 409 RECEIPT_IS_CREDIT_NOTE). Store contract (memory and Postgres): a credit note on an expense stays in Needs receipt. Portal: `reviewRows.test.ts`. QA: `portal.review.credit-note-kind`.

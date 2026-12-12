@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supplier Credit Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* MUT-1799 / MUT-1800 wireframes (epic MUT-1402). Tokens mirror MColors (Brand v2), same language as wireframes-a.html. */
+:root {
+  --canvas: #FCF6ED; --surface: #FFFCF7; --line: #E6E2ED; --field: #F4F2FB;
+  --ink: #392F4B; --ink2: #564E68; --primary: #795DBA; --primary-solid: #5E439E; --on-primary: #FDF8F0;
+  --lav: #E0D7FF; --lav-ink: #4D387E; --mint: #BAEBD4; --mint-ink: #00513E;
+  --rose: #FFCED5; --rose-ink: #742B35; --butter: #F6E8B3; --butter-ink: #67450A;
+  --glass: rgba(255,252,247,.92); --shadow: 0 6px 24px rgba(57,47,75,.14);
+  --page: #EFE9F4; --frame: #1c1726; --scrim: rgba(20,14,30,.30);
+  --sans: "IBM Plex Sans Arabic", "Noto Sans Arabic", system-ui, -apple-system, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --canvas: #221B2D; --surface: #2E273C; --line: #4B435A; --field: #3B334C;
+  --ink: #F4EEE4; --ink2: #BAB3C8; --primary: #BCA9F7; --primary-solid: #C8B7FF; --on-primary: #2B1F3F;
+  --lav: #453A64; --lav-ink: #DBCEFF; --mint: #134E39; --mint-ink: #A5E9CA;
+  --rose: #62313A; --rose-ink: #FFC2CB; --butter: #57451E; --butter-ink: #F0DE99;
+  --glass: rgba(46,39,60,.94); --shadow: 0 6px 24px rgba(0,0,0,.4);
+  --page: #1A1422; --frame: #0d0a12; --scrim: rgba(0,0,0,.45); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --canvas: #221B2D; --surface: #2E273C; --line: #4B435A; --field: #3B334C;
+  --ink: #F4EEE4; --ink2: #BAB3C8; --primary: #BCA9F7; --primary-solid: #C8B7FF; --on-primary: #2B1F3F;
+  --lav: #453A64; --lav-ink: #DBCEFF; --mint: #134E39; --mint-ink: #A5E9CA;
+  --rose: #62313A; --rose-ink: #FFC2CB; --butter: #57451E; --butter-ink: #F0DE99;
+  --glass: rgba(46,39,60,.94); --shadow: 0 6px 24px rgba(0,0,0,.4);
+  --page: #1A1422; --frame: #0d0a12; --scrim: rgba(0,0,0,.45); color-scheme: dark }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--page); color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.5; padding: 0 16px 48px; }
+.wrap { max-width: 1560px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+h1 { font-size: 24px; margin: 20px 0 0; font-weight: 700; text-wrap: balance; }
+h2 { font-size: 18px; margin: 0 0 4px; font-weight: 600; }
+.sub { color: var(--ink2); margin: 0; max-width: 90ch; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; min-width: 0; }
+.opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.opt { border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 6px; background: var(--canvas); cursor: pointer; text-align: start; font: inherit; color: inherit; }
+.opt[aria-pressed="true"] { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary) inset; }
+.opt p { margin: 0; font-size: 13px; color: var(--ink2); }
+.opt p b { color: var(--ink); font-weight: 600; }
+.rec { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--mint); color: var(--mint-ink); margin-inline-start: 6px; vertical-align: 2px; }
+.bar { position: sticky; top: 0; z-index: 50; background: var(--page); padding-block: 10px; display: flex; flex-wrap: wrap; gap: 10px 16px; border-bottom: 1px solid var(--line); }
+.grp { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.grp > span { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink2); }
+.seg { display: inline-flex; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 2px; flex-wrap: wrap; }
+.seg button { font: inherit; font-size: 13px; border: 0; background: transparent; color: var(--ink2); padding: 4px 10px; border-radius: 999px; cursor: pointer; min-height: 30px; }
+.seg button[aria-pressed="true"] { background: var(--lav); color: var(--lav-ink); font-weight: 600; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.stage { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+.scroller { overflow-x: auto; max-width: 100%; min-width: 0; border-radius: 16px; }
+.cap { font-size: 12px; color: var(--ink2); margin: 0 0 6px; }
+.notes { font-size: 13px; color: var(--ink2); }
+.notes ul { margin: 6px 0 0; padding-inline-start: 18px; }
+.notes b { color: var(--ink); }
+
+/* frames */
+.desk { width: 1120px; height: 720px; background: var(--canvas); border: 1px solid var(--line); border-radius: 16px; position: relative; overflow: hidden; color: var(--ink); }
+.phone { width: 375px; height: 780px; background: var(--canvas); border: 10px solid var(--frame); border-radius: 44px; position: relative; overflow: hidden; flex: none; color: var(--ink); }
+.notch { position: absolute; top: 0; inset-inline: 0; margin: auto; width: 120px; height: 26px; background: var(--frame); border-radius: 0 0 16px 16px; z-index: 30; }
+.chrome { position: absolute; top: 14px; inset-inline: 16px; display: flex; align-items: center; gap: 10px; z-index: 4; }
+.pchip { height: 40px; border-radius: 20px; padding: 0 14px; display: flex; align-items: center; gap: 8px; font-weight: 500; background: var(--surface); border: 1px solid var(--line); white-space: nowrap; }
+.pill { height: 40px; border-radius: 20px; padding: 4px; display: flex; gap: 2px; background: var(--surface); border: 1px solid var(--line); }
+.pill span { padding: 0 14px; border-radius: 16px; display: flex; align-items: center; color: var(--ink2); white-space: nowrap; }
+.pill span.on { background: var(--lav); color: var(--lav-ink); font-weight: 600; }
+.grow { flex: 1; }
+.pg { position: absolute; inset: 66px 0 0; overflow: auto; padding: 8px 36px 40px; }
+.head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.head h4 { margin: 0; font-size: 26px; font-weight: 700; }
+.views { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
+.vchip { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--surface); color: var(--ink2); border-radius: 999px; padding: 0 12px; min-height: 32px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.vchip[aria-pressed="true"] { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
+.fchip { font: inherit; font-size: 13px; border: 1px solid var(--line); background: transparent; color: var(--ink2); border-radius: 10px; padding: 0 10px; min-height: 32px; cursor: pointer; }
+.fchip[aria-pressed="true"] { background: var(--lav); color: var(--lav-ink); border-color: transparent; font-weight: 600; }
+.btn { font: inherit; font-size: 14px; border-radius: 12px; padding: 0 14px; min-height: 40px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+.btn:active { transform: scale(.97); }
+.btn.pri { background: var(--primary-solid); color: var(--on-primary); border-color: var(--primary-solid); font-weight: 600; }
+.btn.sm { min-height: 32px; font-size: 13px; padding: 0 10px; border-radius: 10px; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; transform: none; }
+.lnk { font: inherit; background: none; border: 0; color: var(--primary-solid); font-weight: 600; font-size: 13px; cursor: pointer; padding: 0 4px; min-height: 32px; }
+.amt { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tbl { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.tbl th { text-align: start; font-size: 12px; font-weight: 500; color: var(--ink2); padding: 9px 12px; border-bottom: 1px solid var(--line); }
+.tbl td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.tbl tr:last-child td { border-bottom: 0; }
+.tbl tr.sel td { background: var(--lav); }
+.tbl tr.click { cursor: pointer; }
+.muted { color: var(--ink2); font-size: 12px; }
+.tag { display: inline-block; font-size: 12px; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+.t-rose { background: var(--rose); color: var(--rose-ink); } .t-lav { background: var(--lav); color: var(--lav-ink); }
+.t-mint { background: var(--mint); color: var(--mint-ink); } .t-butter { background: var(--butter); color: var(--butter-ink); } .t-none { background: var(--field); color: var(--ink2); }
+.kind { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--field); color: var(--ink); border-radius: 10px; min-height: 32px; padding: 0 8px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.kind.cn { background: var(--lav); color: var(--lav-ink); border-color: transparent; font-weight: 600; }
+.anno { border: 1.5px dashed var(--primary); border-radius: 12px; padding: 8px 12px; color: var(--lav-ink); background: var(--lav); font-size: 12px; margin: 8px 0; }
+.ph { border: 1px dashed var(--ink2); border-radius: 6px; display: inline-grid; place-items: center; font-size: 9px; color: var(--ink2); text-align: center; padding: 1px 4px; line-height: 1.1; background: var(--field); min-width: 20px; min-height: 20px; }
+.banner { display: flex; gap: 8px; align-items: center; border-radius: 12px; padding: 8px 12px; margin-bottom: 10px; font-size: 13px; }
+.banner.warn { background: var(--butter); color: var(--butter-ink); }
+.banner.info { background: var(--lav); color: var(--lav-ink); }
+
+/* drawer */
+.scrim { position: absolute; inset: 0; background: var(--scrim); z-index: 8; }
+.drawer { position: absolute; top: 0; bottom: 0; inset-inline-end: 0; width: 700px; background: var(--surface); border-inline-start: 1px solid var(--line); box-shadow: var(--shadow); z-index: 9; display: flex; flex-direction: column; }
+.drawer.narrow { width: 460px; }
+.dh { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.dh h5 { margin: 0; font-size: 18px; font-weight: 700; flex: 1; }
+.walk { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--ink2); }
+.walk button { font: inherit; width: 32px; height: 32px; border-radius: 10px; border: 1px solid var(--line); background: var(--canvas); color: var(--ink); cursor: pointer; }
+.db { flex: 1; overflow: auto; padding: 16px 18px; }
+.df { border-top: 1px solid var(--line); padding: 12px 18px; display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+.dgrid { display: grid; grid-template-columns: 250px 1fr; gap: 16px; }
+.doc { background: #fff; color: #222; border: 1px solid var(--line); border-radius: 10px; padding: 12px; font-size: 11px; line-height: 1.55; min-height: 330px; direction: rtl; font-family: var(--sans); }
+.doc .t { font-weight: 700; font-size: 14px; margin: 6px 0; }
+.doc .ln { height: 6px; background: #e8e5ee; border-radius: 3px; margin: 6px 0; }
+.doc .tot { border-top: 1px solid #ccc; margin-top: 10px; padding-top: 6px; font-weight: 700; }
+.big { font-family: var(--mono); font-size: 26px; margin: 2px 0 8px; }
+.route { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 6px 0 14px; }
+.blk { border: 1px solid var(--line); border-radius: 14px; padding: 12px; background: var(--canvas); margin-bottom: 12px; }
+.blk h6 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+.cand { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: center; border: 1px solid var(--line); background: var(--surface); border-radius: 12px; padding: 10px 12px; margin-bottom: 6px; cursor: pointer; width: 100%; font: inherit; color: inherit; text-align: start; min-height: 52px; }
+.cand[aria-checked="true"] { border-color: var(--primary); box-shadow: 0 0 0 1.5px var(--primary) inset; }
+.cand[disabled] { opacity: .5; cursor: not-allowed; }
+.radio { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--ink2); }
+.cand[aria-checked="true"] .radio { border-color: var(--primary-solid); background: radial-gradient(var(--primary-solid) 45%, transparent 50%); }
+.f { margin-top: 10px; }
+.f .lab { display: block; font-size: 13px; color: var(--ink2); margin-bottom: 4px; }
+.inp { width: 220px; min-height: 40px; border: 1px solid var(--line); border-radius: 12px; background: var(--field); padding: 8px 12px; color: var(--ink); font: inherit; font-family: var(--mono); }
+.inp.err { border-color: var(--rose-ink); }
+.ferr { font-size: 12px; color: var(--rose-ink); margin-top: 4px; }
+.match { border: 1.5px solid var(--primary); background: var(--surface); border-radius: 14px; padding: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.match .grow { min-width: 160px; }
+.rowmatch { display: flex; gap: 8px; align-items: center; margin-top: 6px; padding: 6px 10px; border-radius: 10px; background: var(--lav); color: var(--lav-ink); font-size: 12px; width: fit-content; }
+.amts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0 14px; }
+.amts div { background: var(--canvas); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; }
+.amts .l { font-size: 12px; color: var(--ink2); }
+.amts .v { font-family: var(--mono); font-size: 16px; }
+.lines { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin-bottom: 12px; }
+.line { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.line:last-child { border-bottom: 0; }
+.line.cr { background: var(--lav); color: var(--lav-ink); }
+.quiet { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--ink2); margin: -4px 0 12px; }
+.toast { position: absolute; bottom: 18px; inset-inline-start: 50%; transform: translateX(-50%); background: var(--ink); color: var(--canvas); border-radius: 14px; padding: 8px 8px 8px 14px; display: flex; gap: 10px; align-items: center; z-index: 20; box-shadow: var(--shadow); font-size: 13px; white-space: nowrap; }
+[dir="rtl"] .toast { transform: translateX(50%); }
+.toast .lnk { color: var(--lav); }
+.kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); border-radius: 5px; padding: 0 4px; }
+
+/* phone */
+.ptop { position: absolute; top: 34px; inset-inline: 14px; display: flex; gap: 8px; align-items: center; z-index: 4; }
+.ppg { position: absolute; inset: 86px 0 0; overflow: auto; padding: 4px 14px 90px; }
+.ph1 { font-size: 24px; font-weight: 700; margin: 0 0 8px; }
+.prow { display: flex; gap: 10px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; min-height: 60px; cursor: pointer; }
+.prow .nm { font-weight: 600; }
+.pbtn { font: inherit; font-size: 13px; border-radius: 10px; min-height: 36px; padding: 0 12px; border: 0; background: var(--lav); color: var(--lav-ink); font-weight: 600; }
+.sheet { position: absolute; inset-inline: 0; bottom: 0; background: var(--surface); border-radius: 22px 22px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.2); z-index: 12; padding: 10px 16px 26px; max-height: 82%; overflow: auto; }
+.grab { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 10px; }
+.pscrim { position: absolute; inset: 0; background: var(--scrim); z-index: 11; }
+.pbar { position: absolute; bottom: 12px; inset-inline: 14px; height: 58px; border-radius: 29px; display: flex; align-items: center; justify-content: space-around; z-index: 5; font-size: 11px; color: var(--ink2); background: var(--glass); border: 1px solid var(--line); }
+.weowe { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.weowe div { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; }
+.phead { font-size: 12px; color: var(--ink2); margin: 10px 2px 6px; text-transform: uppercase; letter-spacing: .05em; }
+@media (prefers-reduced-motion: reduce) { .btn:active { transform: none; } }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+(function () {
+  'use strict';
+  var S = { alt: 'A', lang: 'en', theme: 'system', scen: 'ref', dview: 'review', sel: null, amount: null, applied: false, kept: false, pane: 'details', billFilter: 'open', drawer: true, phoneSheet: false, phoneBill: false, undoneToast: false };
+  try { var saved = JSON.parse(localStorage.getItem('cn-wf') || 'null'); if (saved) { S.alt = saved.alt || S.alt; S.lang = saved.lang || S.lang; S.theme = saved.theme || S.theme; } } catch (e) { /* sandboxed */ }
+
+  var T = {
+    en: {
+      expenses: 'Expenses', toReview: 'To review', bills: 'Bills', receipts: 'Receipts', needs: 'Needs receipt',
+      home: 'Home', income: 'Income', more: 'More', profile: 'Studio Rana',
+      kRECEIPT: 'Receipt', kBILL: 'Bill', kCN: 'Credit note', kCARD: 'Card slip',
+      confirm: 'Confirm', open: 'Open', applyTo: 'Apply to', otherBill: 'Other bill…', ref: 'Ref', apply: 'Apply', keepCredit: 'Keep as credit', keep: 'Keep', fileCredit: 'File as credit',
+      noBill: 'No open bill from {s}', billPaid: 'Bill {n} is paid', creditLeft: 'Credit left', max: 'No more than {a}', amount: 'Amount', matches: 'Matches bill {n}', notThis: 'Not this bill',
+      applied: 'Applied to bill {n}', kept: 'Kept as credit', undo: 'Undo', billN: 'Bill {n}', left: 'Left', total: 'Total', paid: 'Paid', credit: 'Credit', due: 'Due {d}',
+      creditNoteN: 'Credit note {n}', remove: 'Remove', applyCredit: 'Apply credit', back: 'Back', payments: 'Payments', recordPay: 'Record payment', pay: 'Pay', supplier: 'Supplier', date: 'Date',
+      fOpen: 'Open', fOverdue: 'Overdue', fPaid: 'Paid', fCredits: 'Credits', noCredit: 'No credit left', offline: 'Offline', of: '{i} of {n}', email: 'Email', scan: 'Scan', upload: 'Upload',
+      out: 'Out', delete: 'Delete', weOwe: 'We owe', overdueH: 'Overdue', weekH: 'Due this week', laterH: 'Later', capture: 'Capture', paidTag: 'Paid', appliedTo: 'Applied · bill {n}',
+      kindLabel: 'Kind', direction: 'Direction', partly: 'Credit left {a}', stateOpen: 'Open', statePaid: 'Paid', reasonOver: '', from: 'From'
+    },
+    ar: {
+      expenses: 'المصاريف', toReview: 'للمراجعة', bills: 'فواتير', receipts: 'إيصالات', needs: 'ينقصها إيصال',
+      home: 'الرئيسية', income: 'الدخل', more: 'المزيد', profile: 'استوديو رنا',
+      kRECEIPT: 'إيصال', kBILL: 'فاتورة صفقة', kCN: 'إشعار دائن', kCARD: 'قسيمة بطاقة',
+      confirm: 'تأكيد', open: 'فتح', applyTo: 'خصم من', otherBill: 'فاتورة أخرى…', ref: 'مرجع', apply: 'خصم', keepCredit: 'يبقى رصيدًا لصالحك', keep: 'حفظ', fileCredit: 'حفظ كرصيد',
+      noBill: 'لا فاتورة مفتوحة من {s}', billPaid: 'الفاتورة {n} مدفوعة', creditLeft: 'رصيد لصالحك', max: 'لا أكثر من {a}', amount: 'المبلغ', matches: 'تطابق الفاتورة {n}', notThis: 'ليست هذه',
+      applied: 'خُصم من الفاتورة {n}', kept: 'بقي رصيدًا لصالحك', undo: 'تراجع', billN: 'فاتورة {n}', left: 'الباقي', total: 'المجموع', paid: 'المدفوع', credit: 'إشعارات دائنة', due: 'تستحق {d}',
+      creditNoteN: 'إشعار دائن {n}', remove: 'إزالة', applyCredit: 'خصم إشعار دائن', back: 'رجوع', payments: 'الدفعات', recordPay: 'تسجيل دفعة', pay: 'دفع', supplier: 'المورّد', date: 'التاريخ',
+      fOpen: 'مفتوحة', fOverdue: 'متأخرة', fPaid: 'مدفوعة', fCredits: 'أرصدة لصالحك', noCredit: 'لا رصيد لصالحك', offline: 'بلا اتصال', of: '{i} من {n}', email: 'بريد', scan: 'مسح', upload: 'رفع',
+      out: 'صادر', delete: 'حذف', weOwe: 'علينا', overdueH: 'متأخرة', weekH: 'تستحق هذا الأسبوع', laterH: 'لاحقًا', capture: 'التقاط', paidTag: 'مدفوعة', appliedTo: 'خُصم · فاتورة {n}',
+      kindLabel: 'النوع', direction: 'الاتجاه', partly: 'باقي الرصيد {a}', stateOpen: 'مفتوحة', statePaid: 'مدفوعة', reasonOver: '', from: 'من'
+    }
+  };
+  var SUP = { bezeq: { en: 'Bezeq', ar: 'بيزك' }, od: { en: 'Office Depot', ar: 'أوفيس ديبو' }, partner: { en: 'Partner', ar: 'بارتنر' }, figma: { en: 'Figma', ar: 'فيجما' }, electra: { en: 'Electra', ar: 'إلكترا' }, rami: { en: 'Rami Levy', ar: 'رامي ليفي' }, paz: { en: 'Paz', ar: 'باز' }, print: { en: 'Ramallah Print House', ar: 'مطبعة رام الله' } };
+  var MON = { en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], ar: ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'] };
+
+  /* bills: amounts in minor units */
+  var BILLS = {
+    b4471: { sup: 'bezeq', n: '4471', cur: 'ILS', total: 117000, paid: 0, issued: [2026, 11, 28], due: [2027, 0, 5] },
+    b4398: { sup: 'bezeq', n: '4398', cur: 'ILS', total: 112000, paid: 112000, issued: [2026, 10, 28], due: [2026, 11, 5] },
+    od221: { sup: 'od', n: '221', cur: 'ILS', total: 64000, paid: 0, issued: [2026, 11, 3], due: [2027, 0, 2] },
+    od219: { sup: 'od', n: '219', cur: 'ILS', total: 41000, paid: 0, issued: [2026, 10, 20], due: [2026, 11, 20] },
+    od214: { sup: 'od', n: '214', cur: 'ILS', total: 29000, paid: 17000, issued: [2026, 10, 2], due: [2026, 11, 2] },
+    p883: { sup: 'partner', n: '883', cur: 'ILS', total: 18900, paid: 18900, issued: [2026, 10, 15], due: [2026, 11, 1] },
+    p912: { sup: 'partner', n: '912', cur: 'ILS', total: 18900, paid: 0, issued: [2027, 0, 2], due: [2027, 1, 1] },
+    fg1093: { sup: 'figma', n: 'INV-1093', cur: 'USD', total: 4500, paid: 0, issued: [2026, 11, 1], due: [2026, 11, 31] },
+    el77: { sup: 'electra', n: '77', cur: 'ILS', total: 520000, paid: 0, issued: [2026, 10, 25], due: [2026, 11, 25] },
+    print31: { sup: 'print', n: '31', cur: 'ILS', total: 86000, paid: 0, issued: [2026, 11, 9], due: [2027, 0, 8] }
+  };
+  /* scenarios: which credit note the drawer shows and what the reader found */
+  var SCEN = {
+    ref: { label: { en: 'Number match', ar: 'تطابق الرقم' }, sup: 'bezeq', n: '1043', cur: 'ILS', amt: 23400, refN: '4471', cands: ['b4471'], pre: 'b4471', date: [2026, 11, 10], src: 'email', bill: 'b4471' },
+    several: { label: { en: 'Several bills fit', ar: 'عدة فواتير' }, sup: 'od', n: '5520', cur: 'ILS', amt: 18000, refN: null, cands: ['od221', 'od219', 'od214'], pre: null, date: [2026, 11, 11], src: 'scan', bill: 'od219' },
+    none: { label: { en: 'No open bill', ar: 'لا فاتورة مفتوحة' }, sup: 'partner', n: '0907', cur: 'ILS', amt: 9000, refN: '883', paidMatch: 'p883', cands: [], pre: null, date: [2026, 11, 9], src: 'email', bill: 'p912' },
+    over: { label: { en: 'Credit over Left', ar: 'أكبر من الباقي' }, sup: 'electra', n: '78', cur: 'ILS', amt: 600000, refN: '77', cands: ['el77'], pre: 'el77', date: [2026, 11, 8], src: 'upload', bill: 'el77', typed: 600000 },
+    usd: { label: { en: 'USD credit', ar: 'إشعار بالدولار' }, sup: 'figma', n: 'CN-208', cur: 'USD', amt: 1500, refN: 'INV-1093', cands: ['fg1093'], pre: 'fg1093', date: [2026, 11, 7], src: 'email', bill: 'fg1093' },
+    pre1800: { label: { en: 'Before MUT-1800', ar: 'قبل MUT-1800' }, sup: 'bezeq', n: '1043', cur: 'ILS', amt: 23400, refN: '4471', cands: [], pre: null, date: [2026, 11, 10], src: 'email', bill: 'b4471', only1799: true },
+    ro: { label: { en: 'Read-only role', ar: 'قراءة فقط' }, sup: 'bezeq', n: '1043', cur: 'ILS', amt: 23400, refN: '4471', cands: ['b4471'], pre: 'b4471', date: [2026, 11, 10], src: 'email', bill: 'b4471', ro: true },
+    offline: { label: { en: 'Offline', ar: 'بلا اتصال' }, sup: 'bezeq', n: '1043', cur: 'ILS', amt: 23400, refN: '4471', cands: ['b4471'], pre: 'b4471', date: [2026, 11, 10], src: 'email', bill: 'b4471', off: true }
+  };
+
+  function t(k, v) { var s = (T[S.lang][k] != null ? T[S.lang][k] : T.en[k]) || k; if (v) Object.keys(v).forEach(function (x) { s = s.split('{' + x + '}').join(v[x]); }); return s; }
+  function sup(k) { return SUP[k][S.lang]; }
+  function money(minor, cur) {
+    var a = (Math.abs(minor) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    var sym = cur === 'USD' ? '$' : '₪';
+    var s = cur === 'USD' ? sym + a : (S.lang === 'ar' ? a + ' ' + sym : sym + ' ' + a);
+    return '<bdi class="amt">' + (minor < 0 ? '−' : '') + s + '</bdi>';
+  }
+  function day(d) { return S.lang === 'ar' ? d[2] + ' ' + MON.ar[d[1]] : d[2] + ' ' + MON.en[d[1]]; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function sc() { return SCEN[S.scen]; }
+  function leftOf(id) { var b = BILLS[id]; return b.total - b.paid - (S.applied && sc().bill === id && S.sel === id ? appliedAmt() : 0); }
+  function rawLeft(id) { var b = BILLS[id]; return b.total - b.paid; }
+  function appliedAmt() { var s = sc(); var id = S.sel || s.pre; if (!id) return 0; return Math.min(s.amt, rawLeft(id)); }
+  function amountNow() { var s = sc(); if (S.amount != null) return S.amount; if (s.typed) return s.typed; var id = S.sel; return id ? Math.min(s.amt, rawLeft(id)) : s.amt; }
+
+  function resetFlow() { var s = sc(); S.sel = s.pre; S.amount = null; S.applied = false; S.kept = false; S.pane = 'details'; S.drawer = !(S.alt === 'C' && S.dview === 'review'); S.phoneSheet = false; S.phoneBill = false; S.billFilter = 'open'; }
+
+  /* ---------- top: alternatives ---------- */
+  var ALTS = {
+    A: { name: { en: 'A · Apply in the To review drawer', ar: 'أ · الخصم داخل درج المراجعة' },
+      thesis: { en: 'The credit note’s drawer lists the bills it may correct; a number match is already chosen. Apply, or Keep as credit. The bill also offers its supplier’s credit left.', ar: 'درج الإشعار يعرض الفواتير المرشّحة؛ تطابق الرقم مختار مسبقًا. خصم أو يبقى رصيدًا. والفاتورة تعرض رصيد المورّد أيضًا.' },
+      best: { en: 'Two taps from email to a corrected bill; the person sees the original while choosing.', ar: 'نقرتان من البريد إلى فاتورة مصحّحة؛ الأصل ظاهر أثناء الاختيار.' },
+      cost: { en: 'A list inside the drawer (radio group + amount). Bill-side Apply pane is still needed for credit left.', ar: 'قائمة داخل الدرج، ولوحة خصم في الفاتورة للرصيد المتبقي.' },
+      learn: { en: 'Dext (type on the scan) + Xero allocate; avoids QBO’s apply-only-at-payment.', ar: 'Dext وXero؛ ويتجنّب أسلوب QBO.' } },
+    B: { name: { en: 'B · File to the supplier, apply from the bill', ar: 'ب · احفظ عند المورّد ثم اخصم من الفاتورة' },
+      thesis: { en: 'To review only files it: one button, File as credit. Credits wait on the supplier; Bills gets a Credits filter and each bill offers “Credit left · Apply” in its drawer.', ar: 'المراجعة تحفظه فقط. الأرصدة تنتظر عند المورّد؛ في الفواتير فلتر للأرصدة وكل فاتورة تعرض «رصيد لصالحك · خصم».' },
+      best: { en: 'Fastest To review (no choice there); matches how accountants think (supplier card).', ar: 'أسرع مراجعة؛ يشبه تفكير المحاسب (بطاقة المورّد).' },
+      cost: { en: 'A second visit to apply; credits can be forgotten; a new filter in Bills.', ar: 'زيارة ثانية للخصم؛ قد يُنسى الرصيد؛ فلتر جديد.' },
+      learn: { en: 'Xero bill credit notes and QBO vendor credits.', ar: 'Xero وQBO.' } },
+    C: { name: { en: 'C · One match card, on the row and on the bill', ar: 'ج · بطاقة تطابق واحدة في الصف وفي الفاتورة' },
+      thesis: { en: 'The system picks the single best match. The To review row shows “Matches bill 4471 · Apply” without opening anything; the same card sits on top of the bill. Not this bill opens a picker.', ar: 'النظام يختار أفضل تطابق. يظهر في صف المراجعة «تطابق الفاتورة 4471 · خصم» دون فتح شيء؛ ونفس البطاقة أعلى الفاتورة.' },
+      best: { en: 'Zero navigation for the common case; batch-friendly.', ar: 'بلا تنقّل في الحالة الشائعة.' },
+      cost: { en: 'Applying money from a list row without seeing the original; a weaker match still looks like a recommendation; busier To review rows.', ar: 'خصم مال من صف دون رؤية الأصل؛ تطابق ضعيف يبدو توصية؛ صفوف أكثر ازدحامًا.' },
+      learn: { en: 'Bank-feed match cards (Xero reconcile, Ramp).', ar: 'بطاقات المطابقة البنكية (Xero، Ramp).' } }
+  };
+
+  function hdr() {
+    var o = '<h1>' + (S.lang === 'ar' ? 'إشعارات المورّدين الدائنة · MUT-1799 / MUT-1800' : 'Supplier credit notes · MUT-1799 / MUT-1800') + '</h1>';
+    o += '<p class="sub">' + (S.lang === 'ar' ? 'ثلاثة بدائل كاملة. البوابة على سطح المكتب والهاتف (الهاتف للقراءة فقط؛ الخصم على الهاتف لاحقًا). المحتوى تجريبي.' : 'Three whole alternatives. Desktop portal and phone (phone is read-only; phone apply is a later ticket). Seeded content.') + '</p>';
+    o += '<div class="opts">';
+    ['A', 'B', 'C'].forEach(function (k) {
+      var a = ALTS[k];
+      o += '<button class="opt" data-alt="' + k + '" aria-pressed="' + (S.alt === k) + '"><b>' + a.name[S.lang] + (k === 'A' ? '<span class="rec">' + (S.lang === 'ar' ? 'موصى به' : 'Recommended') + '</span>' : '') + '</b>' +
+        '<p>' + a.thesis[S.lang] + '</p><p><b>' + (S.lang === 'ar' ? 'أفضل في: ' : 'Best at: ') + '</b>' + a.best[S.lang] + '</p><p><b>' + (S.lang === 'ar' ? 'الكلفة: ' : 'Costs: ') + '</b>' + a.cost[S.lang] + '</p><p><b>' + (S.lang === 'ar' ? 'يتعلّم من: ' : 'Learns from: ') + '</b>' + a.learn[S.lang] + '</p></button>';
+    });
+    return o + '</div>';
+  }
+  function seg(group, items, cur) {
+    return '<div class="seg" role="group">' + items.map(function (it) { return '<button data-' + group + '="' + it[0] + '" aria-pressed="' + (cur === it[0]) + '">' + it[1] + '</button>'; }).join('') + '</div>';
+  }
+  function bar() {
+    var o = '<div class="bar">';
+    o += '<div class="grp"><span>' + (S.lang === 'ar' ? 'البديل' : 'Alternative') + '</span>' + seg('alt', [['A', 'A'], ['B', 'B'], ['C', 'C']], S.alt) + '</div>';
+    o += '<div class="grp"><span>' + (S.lang === 'ar' ? 'الحالة' : 'Case') + '</span>' + seg('scen', Object.keys(SCEN).map(function (k) { return [k, SCEN[k].label[S.lang]]; }), S.scen) + '</div>';
+    o += '<div class="grp"><span>' + (S.lang === 'ar' ? 'الشاشة' : 'Screen') + '</span>' + seg('dview', [['review', t('toReview')], ['bill', t('bills')]], S.dview) + '</div>';
+    o += '<div class="grp"><span>' + (S.lang === 'ar' ? 'اللغة' : 'Language') + '</span>' + seg('lang', [['en', 'English'], ['ar', 'العربية']], S.lang) + '</div>';
+    o += '<div class="grp"><span>' + (S.lang === 'ar' ? 'المظهر' : 'Theme') + '</span>' + seg('theme', [['system', S.lang === 'ar' ? 'النظام' : 'System'], ['light', S.lang === 'ar' ? 'فاتح' : 'Light'], ['dark', S.lang === 'ar' ? 'داكن' : 'Dark']], S.theme) + '</div>';
+    o += '<div class="grp"><button class="btn sm" data-act="reset">' + (S.lang === 'ar' ? 'إعادة' : 'Reset flow') + '</button></div>';
+    return o + '</div>';
+  }
+
+  /* ---------- desktop ---------- */
+  function deskChrome() {
+    return '<div class="chrome"><div class="pchip">' + t('profile') + '</div><div class="grow"></div><div class="pill"><span>' + t('home') + '</span><span>' + t('income') + '</span><span class="on">' + t('expenses') + '</span><span>' + t('more') + '</span></div><div class="grow"></div><span class="ph" style="width:40px;height:40px">needs avatar</span></div>';
+  }
+  function viewsRow(on) {
+    var s = sc(); var reviewCount = 4 - ((S.applied || S.kept) && !partial() ? 1 : 0);
+    return '<div class="views">' + [['review', t('toReview') + ' ' + reviewCount], ['bills', t('bills')], ['rc', t('receipts')], ['nd', t('needs')]].map(function (v) {
+      return '<button class="vchip" data-dview="' + (v[0] === 'bills' ? 'bill' : v[0] === 'review' ? 'review' : S.dview) + '" aria-pressed="' + (on === v[0]) + '">' + v[1] + '</button>';
+    }).join('') + '</div>';
+  }
+  function partial() { var s = sc(); return S.applied && s.amt > appliedAmt(); }
+  function kindChip(k) { return '<span class="kind' + (k === 'CN' ? ' cn' : '') + '">' + (k === 'CN' ? '<span class="ph">credit-note icon (in set)</span>' : '') + t('k' + k) + ' ▾</span>'; }
+
+  function reviewList() {
+    var s = sc();
+    var rows = [];
+    var gone = (S.applied || S.kept) && !partial();
+    if (!gone) {
+      var sub = t(s.src) + ' · ' + day(s.date);
+      var action = '<button class="lnk" data-act="openDrawer">' + t('open') + '</button>';
+      var extra = '';
+      if (partial()) extra = '<div class="muted">' + t('partly', { a: money(s.amt - appliedAmt(), s.cur) }) + '</div>';
+      if (S.alt === 'C' && !s.only1799 && s.pre && !s.ro) {
+        var pb = BILLS[s.pre];
+        extra += '<div class="rowmatch">' + t('matches', { n: esc(pb.n) }) + ' · ' + t('left') + ' ' + money(rawLeft(s.pre), pb.cur) +
+          '<button class="btn sm pri" data-act="apply"' + (s.off ? ' disabled' : '') + '>' + (s.off ? t('offline') : t('apply') + ' ' + money(Math.min(s.amt, rawLeft(s.pre)), s.cur)) + '</button><button class="lnk" data-act="openDrawer">' + t('notThis') + '</button></div>';
+      } else if (S.alt === 'C' && !s.only1799 && !s.pre && !s.ro) {
+        extra += '<div class="rowmatch" style="background:var(--field);color:var(--ink2)">' + (s.cands.length ? '' : t('noBill', { s: sup(s.sup) }) + ' · ') + '<button class="lnk" data-act="' + (s.cands.length ? 'openDrawer' : 'keep') + '">' + (s.cands.length ? t('applyTo') + '…' : t('keepCredit')) + '</button></div>';
+      }
+      rows.push('<tr class="click' + (S.drawer ? ' sel' : '') + '"><td>' + kindChip('CN') + '</td><td><b>' + sup(s.sup) + '</b> <span class="muted">' + esc(s.n) + '</span>' + extra + '</td><td class="muted">' + sub + '</td><td>' + money(s.amt, s.cur) + '</td><td>' + action + '</td></tr>');
+    }
+    rows.push('<tr><td>' + kindChip('RECEIPT') + '</td><td><b>' + sup('rami') + '</b></td><td class="muted">' + t('scan') + ' · ' + day([2026, 11, 11]) + '</td><td>' + money(31240, 'ILS') + '</td><td><button class="btn sm pri">' + t('confirm') + '</button></td></tr>');
+    rows.push('<tr><td>' + kindChip('BILL') + '</td><td><b>' + sup('print') + '</b> <span class="muted">31</span></td><td class="muted">' + t('email') + ' · ' + day([2026, 11, 9]) + '</td><td>' + money(86000, 'ILS') + '</td><td><button class="lnk">' + t('open') + '</button></td></tr>');
+    rows.push('<tr><td>' + kindChip('CARD') + '</td><td><b>' + sup('paz') + '</b></td><td class="muted">' + t('scan') + ' · ' + day([2026, 11, 8]) + '</td><td>' + money(24800, 'ILS') + '</td><td><button class="btn sm pri">' + t('confirm') + '</button></td></tr>');
+    return '<table class="tbl"><thead><tr><th>' + t('kindLabel') + '</th><th>' + t('supplier') + '</th><th>' + t('from') + '</th><th>' + t('amount') + '</th><th></th></tr></thead><tbody>' + rows.join('') + '</tbody></table>' +
+      (S.alt === 'C' ? '<div class="anno">C: Apply right on the row. Bulk Confirm still skips credit notes.</div>' : '<div class="anno">' + (S.alt === 'B' ? 'B' : 'A') + ': the credit-note row says Open, never Confirm; bulk Confirm skips it (like a Bill).</div>');
+  }
+
+  function docMock() {
+    var s = sc(); var heb = s.cur === 'ILS';
+    return '<div class="doc"><div style="display:flex;justify-content:space-between"><b>' + (s.sup === 'figma' ? 'Figma, Inc.' : sup(s.sup)) + '</b><span class="ph">logo</span></div>' +
+      '<div class="t">' + (heb ? 'חשבונית מס זיכוי ' + esc(s.n) : 'Credit note ' + esc(s.n)) + '</div>' +
+      (s.refN ? '<div>' + (heb ? 'בגין חשבונית מס\' ' : 'Ref. invoice ') + esc(s.refN) + '</div>' : '') +
+      '<div class="ln" style="width:80%"></div><div class="ln" style="width:65%"></div><div class="ln" style="width:72%"></div><div class="ln" style="width:50%"></div>' +
+      '<div class="tot">' + (heb ? 'סה"כ זיכוי ' : 'Total credit ') + (s.amt / 100).toLocaleString('en-US', { minimumFractionDigits: 2 }) + (heb ? ' ₪' : ' USD') + '</div></div>';
+  }
+
+  function candBtn(id, s) {
+    var b = BILLS[id]; var chk = S.sel === id;
+    var tags = (s.refN && s.refN === b.n ? ' <span class="tag t-lav">' + t('ref') + ' ' + esc(b.n) + '</span>' : '');
+    return '<button class="cand" role="radio" aria-checked="' + chk + '" data-sel="' + id + '"' + (s.ro ? ' disabled' : '') + '><span class="radio"></span><span><b>' + t('billN', { n: esc(b.n) }) + '</b> · ' + sup(b.sup) + tags +
+      '<br><span class="muted">' + t('due', { d: day(b.due) }) + ' · ' + t('total') + ' ' + money(b.total, b.cur) + '</span></span><span>' + t('left') + ' ' + money(rawLeft(id), b.cur) + '</span></button>';
+  }
+  function amountField(s, max) {
+    var a = amountNow(); var over = a > max;
+    return '<div class="f"><span class="lab">' + t('amount') + '</span><input class="inp' + (over ? ' err' : '') + '" data-amount value="' + (a / 100).toFixed(2) + '"' + (s.ro ? ' disabled' : '') + ' inputmode="decimal" aria-invalid="' + over + '">' +
+      (over ? '<div class="ferr">' + t('max', { a: money(max, s.cur) }) + '</div>' : '') + '</div>';
+  }
+
+  function reviewDrawer() {
+    var s = sc();
+    var o = '<div class="scrim" data-act="closeDrawer"></div><div class="drawer" role="dialog" aria-label="' + sup(s.sup) + '">';
+    o += '<div class="dh"><h5>' + sup(s.sup) + '</h5><div class="walk"><button aria-label="prev">‹</button><span>' + t('of', { i: 1, n: 4 }) + '</span><button aria-label="next">›</button></div><button class="btn sm" data-act="closeDrawer"><span class="ph">close icon (in set)</span></button></div>';
+    o += '<div class="db"><div class="dgrid">' + docMock() + '<div>';
+    o += '<div class="muted">' + t(s.src) + ' · ' + day(s.date) + '</div><div class="big">' + money(s.amt, s.cur) + '</div>';
+    o += '<div class="route">' + kindChip('CN') + '<span class="kind">' + t('out') + ' ▾</span><span class="kind">' + t('profile') + ' ▾</span></div>';
+    if (s.off) o += '<div class="banner warn"><span class="ph">offline icon (in set)</span>' + t('offline') + '</div>';
+    if (partial()) o += '<div class="banner info">' + t('applied', { n: esc(BILLS[S.sel].n) }) + ' · ' + t('partly', { a: money(s.amt - appliedAmt(), s.cur) }) + '</div>';
+    var showApply = !s.only1799;
+    if (showApply && S.alt === 'A') o += blockA(s);
+    if (showApply && S.alt === 'C') o += blockC(s);
+    o += '</div></div></div>';
+    o += '<div class="df">' + drawerFoot(s) + '</div></div>';
+    return o;
+  }
+  function blockA(s) {
+    var o = '<div class="blk"><h6>' + t('applyTo') + '</h6>';
+    if (!s.cands.length) {
+      o += '<p class="muted" style="margin:0 0 6px">' + (s.paidMatch ? t('billPaid', { n: BILLS[s.paidMatch].n }) : t('noBill', { s: sup(s.sup) })) + '</p>';
+    } else {
+      o += '<div role="radiogroup">' + s.cands.map(function (id) { return candBtn(id, s); }).join('') + '</div>';
+    }
+    o += '<button class="lnk" data-act="noop">' + t('otherBill') + '</button>';
+    if (S.sel) o += amountField(s, rawLeft(S.sel));
+    return o + '</div>';
+  }
+  function blockC(s) {
+    if (s.pre && !S.picker) {
+      var b = BILLS[s.pre];
+      return '<div class="match"><div class="grow"><b>' + t('matches', { n: esc(b.n) }) + '</b> <span class="tag t-lav">' + t('ref') + ' ' + esc(b.n) + '</span><br><span class="muted">' + sup(b.sup) + ' · ' + t('left') + ' ' + money(rawLeft(s.pre), b.cur) + '</span>' +
+        (s.amt > rawLeft(s.pre) ? '<div class="muted">' + t('partly', { a: money(s.amt - rawLeft(s.pre), s.cur) }) + '</div>' : '') + '</div><button class="lnk" data-act="picker">' + t('notThis') + '</button></div>';
+    }
+    if (s.cands.length) return '<div class="blk"><h6>' + t('applyTo') + '</h6><div role="radiogroup">' + s.cands.map(function (id) { return candBtn(id, s); }).join('') + '</div>' + (S.sel ? amountField(s, rawLeft(S.sel)) : '') + '</div>';
+    return '<p class="muted">' + (s.paidMatch ? t('billPaid', { n: BILLS[s.paidMatch].n }) : t('noBill', { s: sup(s.sup) })) + '</p>';
+  }
+  function drawerFoot(s) {
+    if (s.ro) return '<button class="btn" data-act="closeDrawer">' + (S.lang === 'ar' ? 'إغلاق' : 'Close') + '</button>';
+    var del = '<button class="btn" style="margin-inline-end:auto" data-act="noop">' + t('delete') + '</button>';
+    if (s.only1799) return del + '<button class="btn pri" data-act="keep">' + t('keep') + '</button>';
+    if (S.alt === 'B') return del + '<button class="btn pri" data-act="keep">' + t('fileCredit') + '</button>';
+    var max = S.sel ? rawLeft(S.sel) : 0; var a = (S.alt === 'C' && !S.picker && S.amount == null) ? Math.min(s.amt, max) : amountNow();
+    var can = !!S.sel && a <= max && !s.off;
+    var keepBtn = '<button class="btn' + (S.sel ? '' : ' pri') + '" data-act="keep">' + t('keepCredit') + '</button>';
+    var applyBtn = S.sel ? '<button class="btn pri" data-act="apply"' + (can ? '' : ' disabled') + '>' + (s.off ? t('offline') : t('apply') + ' ' + money(Math.min(a, Math.max(max, 0)) || a, s.cur)) + '</button>' : '';
+    return del + keepBtn + applyBtn;
+  }
+
+  function billsList() {
+    var s = sc(); var o = '';
+    var filt = [['open', t('fOpen')], ['overdue', t('fOverdue')], ['paid', t('fPaid')]];
+    if (S.alt === 'B') filt.push(['credits', t('fCredits')]);
+    o += '<div class="views">' + filt.map(function (f) { return '<button class="fchip" data-bf="' + f[0] + '" aria-pressed="' + (S.billFilter === f[0]) + '">' + f[1] + '</button>'; }).join('') + '</div>';
+    if (S.alt === 'B' && S.billFilter === 'credits') {
+      var open = S.kept && !s.only1799 ? [[s.sup, s.n, s.cur, s.amt, s.date]] : [];
+      if (S.applied && partial()) open = [[s.sup, s.n, s.cur, s.amt - appliedAmt(), s.date]];
+      if (!open.length) return o + '<div class="card muted">' + t('noCredit') + '<div class="anno">B: file the credit in To review first (Case → any, To review → File as credit).</div></div>';
+      return o + '<table class="tbl"><thead><tr><th>' + t('supplier') + '</th><th>' + t('date') + '</th><th>' + t('creditLeft') + '</th></tr></thead><tbody>' + open.map(function (r) { return '<tr><td><b>' + sup(r[0]) + '</b> <span class="muted">' + esc(r[1]) + '</span></td><td class="muted">' + day(r[4]) + '</td><td>' + money(r[3], r[2]) + '</td></tr>'; }).join('') + '</tbody></table>';
+    }
+    var ids = ['b4471', 'od214', 'od219', 'od221', 'el77', 'print31', 'fg1093'];
+    if (s.bill === 'p912') ids.unshift('p912');
+    o += '<table class="tbl"><thead><tr><th>' + t('supplier') + '</th><th>' + t('date') + '</th><th>' + t('total') + '</th><th>' + t('left') + '</th><th></th></tr></thead><tbody>';
+    ids.forEach(function (id) {
+      var b = BILLS[id]; var l = leftOf(id);
+      var late = b.due[1] === 11 && b.due[2] < 12 && b.due[0] === 2026;
+      o += '<tr class="click' + (id === s.bill && S.drawer ? ' sel' : '') + '" data-openbill="' + id + '"><td><b>' + sup(b.sup) + '</b> <span class="muted">' + esc(b.n) + '</span></td><td>' + (late ? '<span class="tag t-rose">' + day(b.due) + '</span>' : '<span class="muted">' + day(b.due) + '</span>') + '</td><td>' + money(b.total, b.cur) + '</td><td>' + money(l, b.cur) + '</td><td><button class="btn sm">' + t('pay') + '</button></td></tr>';
+    });
+    return o + '</tbody></table>';
+  }
+
+  function creditAvailableForBill(s) {
+    if (s.only1799) return false;
+    if (S.applied) return partial();
+    if (S.alt === 'B') return S.kept;
+    if (S.scen === 'none') return true; /* kept on Partner, a month later new bill 912 */
+    return true;
+  }
+  function billDrawer() {
+    var s = sc(); var id = s.bill; var b = BILLS[id];
+    var credited = S.applied && S.sel === id ? appliedAmt() : 0;
+    var left = b.total - b.paid - credited;
+    var o = '<div class="scrim" data-act="closeDrawer"></div><div class="drawer narrow" role="dialog">';
+    o += '<div class="dh"><h5>' + sup(b.sup) + ' · ' + esc(b.n) + '</h5><button class="btn sm" data-act="closeDrawer"><span class="ph">close icon (in set)</span></button></div><div class="db">';
+    if (S.scen === 'none') o += '<div class="anno">' + (S.lang === 'ar' ? 'بعد شهر: فاتورة بارتنر جديدة 912. الإشعار 0907 بقي رصيدًا.' : 'A month later: a new Partner bill 912. Credit 0907 was kept on Partner.') + '</div>';
+    if (S.pane === 'apply') return o + applyPane(s, id, left) + '</div></div>';
+    o += '<div>' + (left === 0 ? '<span class="tag t-mint">' + t('statePaid') + '</span>' : '') + ' <span class="muted">' + t('due', { d: day(b.due) }) + '</span></div>';
+    o += '<div class="amts"><div><div class="l">' + t('total') + '</div><div class="v">' + money(b.total, b.cur) + '</div></div>' +
+      (credited ? '<div><div class="l">' + t('credit') + '</div><div class="v">' + money(-credited, b.cur) + '</div></div>' : '') +
+      '<div><div class="l">' + t('paid') + '</div><div class="v">' + money(b.paid, b.cur) + '</div></div><div><div class="l">' + t('left') + '</div><div class="v">' + money(left, b.cur) + '</div></div></div>';
+    var hasCredit = !S.applied && creditAvailableForBill(s) && left > 0 && !s.ro;
+    var avail = S.applied ? s.amt - appliedAmt() : s.amt;
+    if (S.alt === 'C' && hasCredit && (s.pre === id || S.scen === 'none')) {
+      o += '<div class="match"><div class="grow"><b>' + t('creditNoteN', { n: esc(s.n) }) + '</b>' + (s.refN === b.n ? ' <span class="tag t-lav">' + t('ref') + ' ' + esc(b.n) + '</span>' : '') + '<br><span class="muted">' + t('creditLeft') + ' ' + money(avail, s.cur) + '</span></div>' +
+        '<button class="btn pri sm" data-act="applyBill"' + (s.off ? ' disabled' : '') + '>' + (s.off ? t('offline') : t('apply') + ' ' + money(Math.min(avail, left), s.cur)) + '</button></div>';
+    } else if (hasCredit && (S.alt !== 'C')) {
+      o += '<div class="quiet">' + t('creditLeft') + ' ' + money(avail, s.cur) + ' · <button class="lnk" data-act="pane"' + (s.off ? ' disabled' : '') + '>' + (s.off ? t('offline') : t('apply')) + '</button></div>';
+    }
+    o += '<h6 style="margin:6px 0">' + t('payments') + '</h6><div class="lines">';
+    if (b.paid) o += '<div class="line"><span class="grow">' + t('paid') + ' · ' + day(b.due) + '</span>' + money(b.paid, b.cur) + '</div>';
+    if (credited) o += '<div class="line cr"><span class="ph">credit-note icon (in set)</span><span class="grow">' + t('creditNoteN', { n: esc(s.n) }) + ' · ' + day(s.date) + '</span>' + money(-credited, b.cur) + (s.ro ? '' : '<button class="lnk" data-act="undo">' + t('remove') + '</button>') + '</div>';
+    if (!b.paid && !credited) o += '<div class="line muted">—</div>';
+    o += '</div></div><div class="df">' + (s.ro ? '' : '<button class="btn pri">' + t('recordPay') + '</button>') + '</div></div>';
+    return o;
+  }
+  function applyPane(s, id, left) {
+    var b = BILLS[id]; var avail = s.amt;
+    var o = '<button class="lnk" data-act="paneBack">‹ ' + t('back') + '</button><h6 style="font-size:16px;margin:6px 0 10px">' + t('applyCredit') + '</h6>';
+    o += '<div role="radiogroup"><button class="cand" role="radio" aria-checked="true"><span class="radio"></span><span><b>' + t('creditNoteN', { n: esc(s.n) }) + '</b>' + (s.refN === b.n ? ' <span class="tag t-lav">' + t('ref') + ' ' + esc(b.n) + '</span>' : '') + '<br><span class="muted">' + day(s.date) + '</span></span><span>' + money(avail, s.cur) + '</span></button></div>';
+    var a = S.amount != null ? S.amount : Math.min(avail, left);
+    var over = a > left;
+    o += '<div class="f"><span class="lab">' + t('amount') + '</span><input class="inp' + (over ? ' err' : '') + '" data-amount value="' + (a / 100).toFixed(2) + '">' + (over ? '<div class="ferr">' + t('max', { a: money(left, b.cur) }) + '</div>' : '') + '</div>';
+    o += '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button class="btn" data-act="paneBack">' + t('back') + '</button><button class="btn pri" data-act="applyBill"' + (over ? ' disabled' : '') + '>' + t('apply') + ' ' + money(Math.min(a, left), s.cur) + '</button></div>';
+    return o;
+  }
+
+  function toast() {
+    var s = sc();
+    if (S.applied) return '<div class="toast" role="status">' + t('applied', { n: esc(BILLS[S.sel].n) }) + '<button class="lnk" data-act="undo">' + t('undo') + '</button></div>';
+    if (S.kept) return '<div class="toast" role="status">' + (s.only1799 ? (S.lang === 'ar' ? 'حُفظ' : 'Kept') : t('kept')) + '<button class="lnk" data-act="unkeep">' + t('undo') + '</button></div>';
+    return '';
+  }
+
+  function desk() {
+    var on = S.dview === 'bill' ? 'bills' : 'review';
+    var o = '<div class="desk">' + deskChrome() + '<div class="pg"><div class="head"><h4>' + t('expenses') + '</h4></div>' + viewsRow(on);
+    o += S.dview === 'bill' ? billsList() : reviewList();
+    o += '</div>';
+    if (S.drawer && S.dview === 'review' && !((S.applied || S.kept) && !partial())) o += reviewDrawer();
+    if (S.drawer && S.dview === 'bill' && !(S.alt === 'B' && S.billFilter === 'credits')) o += billDrawer();
+    o += toast();
+    return o + '</div>';
+  }
+
+  /* ---------- phone (read-only for credits) ---------- */
+  function phoneReview() {
+    var s = sc(); var gone = (S.applied || S.kept) && !partial();
+    var o = '<div class="phone"><div class="notch"></div><div class="ptop"><div class="pchip" style="height:36px;font-size:13px">' + t('profile') + '</div><div class="grow"></div><span class="ph" style="width:36px;height:36px">needs avatar</span></div><div class="ppg"><p class="ph1">' + t('toReview') + '</p>';
+    if (!gone) {
+      o += '<div class="prow" data-act="phoneSheet"><span class="ph" style="width:36px;height:36px">credit-note icon (in set)</span><div class="grow"><div class="nm">' + sup(s.sup) + '</div><div class="muted">' + t('kCN') + ' · ' + day(s.date) + '</div>' +
+        (S.alt === 'C' && s.pre && !s.only1799 ? '<div class="muted" style="color:var(--lav-ink)">' + t('matches', { n: esc(BILLS[s.pre].n) }) + '</div>' : '') + '</div>' + money(s.amt, s.cur) + '</div>';
+    }
+    o += '<div class="prow"><span class="ph" style="width:36px;height:36px">receipt icon (in set)</span><div class="grow"><div class="nm">' + sup('rami') + '</div><div class="muted">' + t('kRECEIPT') + ' · ' + day([2026, 11, 11]) + '</div></div><button class="pbtn">' + (S.lang === 'ar' ? 'إضافة' : 'Add') + '</button></div>';
+    o += '<div class="prow"><span class="ph" style="width:36px;height:36px">bill icon (in set)</span><div class="grow"><div class="nm">' + sup('print') + '</div><div class="muted">' + t('kBILL') + ' · ' + day([2026, 11, 9]) + '</div></div>' + money(86000, 'ILS') + '</div>';
+    o += '</div><div class="pbar"><span>' + t('home') + '</span><span>' + t('expenses') + '</span><span class="ph" style="width:44px;height:44px">keypad icon (in set)</span><span>' + t('income') + '</span><span>' + t('more') + '</span></div>';
+    if (S.phoneSheet && !gone) {
+      o += '<div class="pscrim" data-act="phoneSheet"></div><div class="sheet"><div class="grab"></div><div style="display:flex;gap:8px;align-items:center"><b class="grow" style="font-size:18px">' + sup(s.sup) + '</b>' + kindChip('CN') + '</div>' +
+        '<div class="big">' + money(s.amt, s.cur) + '</div><div style="transform:scale(.85);transform-origin:top center">' + docMock() + '</div>' +
+        '<div style="display:flex;gap:8px;margin-top:-30px"><button class="btn" style="flex:1">' + t('delete') + '</button></div>' +
+        '<div class="anno">' + (S.lang === 'ar' ? 'لا زر إضافة: الإشعار لا يصبح مصروفًا. الخصم على الهاتف تذكرة لاحقة.' : 'No Add: a credit note never becomes an expense. Phone apply is a later ticket.') + '</div></div>';
+    }
+    return o + '</div>';
+  }
+  function phoneBills() {
+    var s = sc(); var id = s.bill; var b = BILLS[id];
+    var credited = S.applied && S.sel === id ? appliedAmt() : 0; var left = b.total - b.paid - credited;
+    var o = '<div class="phone"><div class="notch"></div><div class="ptop"><div class="pchip" style="height:36px;font-size:13px">' + t('profile') + '</div><div class="grow"></div><span class="ph" style="width:36px;height:36px">needs avatar</span></div><div class="ppg"><p class="ph1">' + t('bills') + '</p>';
+    o += '<div class="weowe"><div><div class="muted">' + t('weOwe') + '</div>' + money(1338000 - (credited && b.cur === 'ILS' ? credited : 0) + (id === 'p912' ? 18900 : 0), 'ILS') + '</div><div><div class="muted">' + t('weOwe') + '</div>' + money(4500 - (b.cur === 'USD' ? credited : 0), 'USD') + '</div>';
+    if (S.alt === 'B' && S.kept && !s.only1799) o += '<div><div class="muted">' + t('creditLeft') + '</div>' + money(s.amt, s.cur) + '</div>';
+    o += '</div><div class="phead">' + t('laterH') + '</div>';
+    [id].concat(['od221', 'print31'].filter(function (x) { return x !== id; })).forEach(function (bid) {
+      var bb = BILLS[bid]; var l = bid === id ? left : rawLeft(bid);
+      o += '<div class="prow" data-act="' + (bid === id ? 'phoneBill' : 'noop') + '"><div class="grow"><div class="nm">' + sup(bb.sup) + ' <span class="muted">' + esc(bb.n) + '</span></div><div class="muted">' + t('due', { d: day(bb.due) }) + '</div></div><div style="text-align:end">' + money(l, bb.cur) + (bid === id && credited ? '<div class="muted">' + t('credit') + ' ' + money(-credited, bb.cur) + '</div>' : '') + '</div></div>';
+    });
+    o += '</div><div class="pbar"><span>' + t('home') + '</span><span>' + t('expenses') + '</span><span class="ph" style="width:44px;height:44px">keypad icon (in set)</span><span>' + t('income') + '</span><span>' + t('more') + '</span></div>';
+    if (S.phoneBill) {
+      o += '<div class="pscrim" data-act="phoneBill"></div><div class="sheet"><div class="grab"></div><b style="font-size:18px">' + t('recordPay') + ' · ' + sup(b.sup) + ' ' + esc(b.n) + '</b>' +
+        '<div class="amts" style="grid-template-columns:1fr 1fr"><div><div class="l">' + t('total') + '</div><div class="v">' + money(b.total, b.cur) + '</div></div>' + (credited ? '<div><div class="l">' + t('credit') + '</div><div class="v">' + money(-credited, b.cur) + '</div></div>' : '') +
+        '<div><div class="l">' + t('paid') + '</div><div class="v">' + money(b.paid, b.cur) + '</div></div><div><div class="l">' + t('left') + '</div><div class="v">' + money(left, b.cur) + '</div></div></div>' +
+        (credited ? '<div class="line cr" style="border-radius:12px;margin-bottom:10px"><span class="grow">' + t('creditNoteN', { n: esc(s.n) }) + '</span>' + money(-credited, b.cur) + '</div>' : '') +
+        '<div class="f"><span class="lab">' + t('amount') + '</span><input class="inp" style="width:100%" value="' + (left / 100).toFixed(2) + '"></div><button class="btn pri" style="width:100%;margin-top:12px">' + t('recordPay') + '</button></div>';
+    }
+    return o + '</div>';
+  }
+
+  function notes() {
+    var s = sc();
+    var o = '<div class="card notes"><h2>' + (S.lang === 'ar' ? 'جرّب' : 'Try') + '</h2><ul>';
+    o += '<li>' + (S.lang === 'ar' ? 'افتح الصف، اختر فاتورة، اضغط خصم، ثم تراجع.' : 'Open the credit-note row, pick a bill, Apply, then Undo in the toast.') + '</li>';
+    o += '<li>' + (S.lang === 'ar' ? 'غيّر المبلغ لأكثر من الباقي لترى الخطأ.' : 'Type an amount above Left to see the inline error (Case: Credit over Left starts there).') + '</li>';
+    o += '<li>' + (S.lang === 'ar' ? 'الشاشة ← فواتير: سطر «رصيد لصالحك · خصم» ولوحة الخصم.' : 'Screen → Bills: the quiet “Credit left · Apply” line and the Apply credit pane; after Apply the credit line with Remove.') + '</li>';
+    o += '<li>' + (S.lang === 'ar' ? 'على الهاتف: اضغط الصف لفتحه (بلا إضافة)، واضغط الفاتورة لترى الباقي بعد الخصم.' : 'Phone: tap the credit row (no Add button); tap the bill after applying on the web to see Credit and Left.') + '</li>';
+    o += '</ul><p><b>' + (S.lang === 'ar' ? 'لا أيقونات خارج مجموعتنا:' : 'No icons outside our set:') + '</b> ' + (S.lang === 'ar' ? 'المربعات المنقطة أماكن لأيقونات من المجموعة (credit-note موجودة).' : 'dashed boxes are slots for icons from our set (credit-note, close, offline, receipt, bill, keypad exist); “needs avatar” is an existing component, not drawn here.') + '</p></div>';
+    return o;
+  }
+
+  function render() {
+    var root = document.documentElement;
+    root.setAttribute('lang', S.lang); root.setAttribute('dir', S.lang === 'ar' ? 'rtl' : 'ltr');
+    if (S.theme === 'system') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', S.theme);
+    var a = ALTS[S.alt];
+    var html = hdr() + bar();
+    html += '<div class="card"><h2>' + a.name[S.lang] + (S.alt === 'A' ? '<span class="rec">' + (S.lang === 'ar' ? 'موصى به' : 'Recommended') + '</span>' : '') + '</h2><p class="sub">' + a.thesis[S.lang] + '</p></div>';
+    html += '<div class="stage"><div><p class="cap">' + (S.lang === 'ar' ? 'البوابة · سطح المكتب 1120' : 'Portal · desktop 1120') + '</p><div class="scroller">' + desk() + '</div></div></div>';
+    html += '<div class="stage"><div><p class="cap">' + (S.lang === 'ar' ? 'الهاتف · للمراجعة' : 'Phone · To review') + '</p>' + phoneReview() + '</div><div><p class="cap">' + (S.lang === 'ar' ? 'الهاتف · الفواتير (قراءة)' : 'Phone · Bills (read-only credit)') + '</p>' + phoneBills() + '</div>' + notes() + '</div>';
+    document.getElementById('app').innerHTML = html;
+    try { localStorage.setItem('cn-wf', JSON.stringify({ alt: S.alt, lang: S.lang, theme: S.theme })); } catch (e) { /* sandboxed */ }
+  }
+
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-alt],[data-scen],[data-dview],[data-lang],[data-theme],[data-act],[data-sel],[data-bf],[data-openbill]');
+    if (!el || el.disabled) return;
+    var d = el.dataset;
+    if (d.alt) { S.alt = d.alt; resetFlow(); S.picker = false; }
+    else if (d.scen) { S.scen = d.scen; resetFlow(); S.picker = false; }
+    else if (d.dview) { S.dview = d.dview; S.drawer = true; S.pane = 'details'; }
+    else if (d.lang) S.lang = d.lang;
+    else if (d.theme) S.theme = d.theme;
+    else if (d.sel) { S.sel = d.sel; S.amount = null; }
+    else if (d.bf) { S.billFilter = d.bf; S.drawer = d.bf !== 'credits'; }
+    else if (d.openbill) { S.drawer = true; }
+    else if (d.act) {
+      var s = sc();
+      switch (d.act) {
+        case 'reset': resetFlow(); S.picker = false; break;
+        case 'openDrawer': S.drawer = true; if (S.alt === 'C' && el.textContent === t('notThis')) S.picker = true; break;
+        case 'closeDrawer': S.drawer = false; break;
+        case 'picker': S.picker = true; S.sel = null; break;
+        case 'apply': if (!S.sel) S.sel = s.pre; if (S.alt === 'C' && !S.picker && S.amount == null) S.amount = Math.min(s.amt, rawLeft(S.sel)); if (amountNow() <= rawLeft(S.sel)) { S.applied = true; } break;
+        case 'applyBill': S.sel = s.bill; S.amount = null; S.applied = true; S.pane = 'details'; break;
+        case 'keep': S.kept = true; break;
+        case 'unkeep': S.kept = false; S.drawer = true; break;
+        case 'undo': S.applied = false; S.amount = null; S.drawer = true; break;
+        case 'pane': S.pane = 'apply'; S.amount = null; break;
+        case 'paneBack': S.pane = 'details'; S.amount = null; break;
+        case 'phoneSheet': S.phoneSheet = !S.phoneSheet; break;
+        case 'phoneBill': S.phoneBill = !S.phoneBill; break;
+        default: return;
+      }
+    }
+    render();
+  });
+  document.addEventListener('change', function (e) {
+    if (!e.target.matches || !e.target.matches('[data-amount]')) return;
+    var v = Math.round(parseFloat(String(e.target.value).replace(/,/g, '')) * 100);
+    if (!isNaN(v) && v > 0) { S.amount = v; render(); }
+  });
+
+  resetFlow();
+  render();
+})();
+</script>
+</body>
+</html>

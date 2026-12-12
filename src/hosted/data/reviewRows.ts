@@ -25,6 +25,8 @@ export function actionOf(item: ReviewItem): ReviewAction {
   if (item.opens.kind === 'INBOX_ENTRY') return 'file';
   // MUT-1365: a copy already in another profile opens (its drawer says where, and keeps or removes it); bulk confirm skips it.
   if (item.alsoIn) return 'open';
+  // MUT-1799: a supplier's credit note is never a purchase: it opens its own review, and bulk confirm skips it.
+  if (item.kind === 'CREDIT_NOTE' || item.documentKind === 'CREDIT_NOTE') return 'open';
   if (item.missing.length === 0 && (item.opens.kind === 'RECEIPT' || item.opens.kind === 'INVOICE_COPY')) return 'confirm';
   return 'open';
 }

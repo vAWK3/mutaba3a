@@ -7,6 +7,7 @@ import { MemoryMailTransport } from '../../email/transports/memory.js';
 import { NOOP_TRANSPORT } from '../../email/transports/noop.js';
 import { MemoryLedgerStore } from '../../repositories/memory.js';
 import type { UserLocale } from '../../repositories/ports.js';
+import { MailTransportError } from '../../email/ports.js';
 import { runTrialMail, trialMailLinks, trialMailStageOf, TRIAL_MAIL_TIME_BUDGET_MS, type TrialMailRunOptions } from '../trial-mail.js';
 
 /**
@@ -312,6 +313,78 @@ describe('runTrialMail (MUT-419)', () => {
     expect(h.outbox.list({ to: user.email }).map((m) => m.template)).toEqual(['trial-ended']);
   });
 
+  describe('MUT-865: what the send log already knows', () => {
+    /** A transport that fails every delivery with this error, counting the attempts. */
+    const failing = (error: MailTransportError) => {
+      const transport = { kind: 'resend' as const, calls: 0, deliver: async () => { transport.calls++; throw error; } };
+      return transport;
+    };
+
+    it('R2: a rejected send is final: tomorrow’s run does not try the address again', async () => {
+      const h = harness();
+      const bad = failing(new MailTransportError('rejected', 'invalid to address', 422));
+      h.useTransport(bad);
+      await h.person();
+      h.setClock(jobAt(36));
+      expect((await h.run({ now: jobAt(36) })).rows[0]!.outcome).toBe('failed');
+      expect(bad.calls).toBe(1);
+      h.setClock(jobAt(37));
+      const next = await h.run({ now: jobAt(37) });
+      expect(next.rows[0]!.outcome).toBe('duplicate');
+      expect(bad.calls).toBe(1);
+    });
+
+    it.each([
+      ['a rate limit', new MailTransportError('rate_limited', 'slow down', 429)],
+      ['a provider outage', new MailTransportError('unavailable', 'down', 503)],
+      ['a refused account key', new MailTransportError('rejected', 'API key is invalid', 401)],
+      ['a domain not verified', new MailTransportError('rejected', 'domain is not verified', 403)],
+    ])('R2: %s stays retryable', async (_label, error) => {
+      const h = harness();
+      const bad = failing(error);
+      h.useTransport(bad);
+      await h.person();
+      h.setClock(jobAt(36));
+      await h.run({ now: jobAt(36) });
+      h.setClock(jobAt(37));
+      expect((await h.run({ now: jobAt(37) })).rows[0]!.outcome).toBe('failed');
+      expect(bad.calls).toBe(2);
+    });
+
+    it('R3: an UNCERTAIN send is counted as sent: the next run does not send it again', async () => {
+      const h = harness();
+      const slow = failing(new MailTransportError('timeout', 'timed out'));
+      h.useTransport(slow);
+      await h.person();
+      h.setClock(jobAt(36));
+      await h.run({ now: jobAt(36) });
+      h.useTransport(h.outbox);
+      h.setClock(jobAt(37));
+      const next = await h.run({ now: jobAt(37) });
+      expect(next.rows[0]!.outcome).toBe('duplicate');
+      expect(h.outbox.list()).toHaveLength(0);
+    });
+
+    it('R4: the oldest trial, the nearest to its end, is walked first', async () => {
+      const h = harness();
+      const newer = await h.person({ trialStart: new Date(START.getTime() + 2 * DAY) });
+      const oldest = await h.person({ trialStart: new Date(START.getTime() - 3 * DAY) });
+      h.setClock(jobAt(37));
+      const { rows } = await h.run({ now: jobAt(37) });
+      expect(rows.map((r) => r.userId)).toEqual([oldest.user.id, newer.user.id]);
+    });
+
+    it('R1: an incomplete run logs at error, which the alert matches', async () => {
+      const entries: Array<{ level: number; msg: string }> = [];
+      const spy = pino({ level: 'info' }, { write: (line: string) => { const e = JSON.parse(line) as { level: number; msg: string }; entries.push(e); } });
+      const h = harness();
+      await h.person();
+      h.setClock(jobAt(36));
+      await h.run({ now: jobAt(36), logger: spy, elapsedMs: () => TRIAL_MAIL_TIME_BUDGET_MS + 1 });
+      expect(entries.find((e) => e.msg === 'trial mail run incomplete')?.level).toBe(50);
+    });
+  });
+
   it('R5: with the lapse gate off nobody goes read-only or locks, so nothing is mailed', async () => {
     const h = harness();
     await h.person();
@@ -337,15 +410,47 @@ describe('runTrialMail (MUT-419)', () => {
     expect(h.outbox.list().map((m) => m.to)).toEqual([first.user.email, second.user.email]);
   });
 
+  it('MUT-861: 1000 candidates read in pages, not per person, and the run completes inside its budget', async () => {
+    const h = harness();
+    for (let i = 0; i < 1000; i++) await h.person();
+    h.setClock(jobAt(36));
+    // Every store read costs 20 ms of simulated latency, on the run's own clock.
+    let reads = 0;
+    let profileReads = 0;
+    const LATENCY_MS = 20;
+    const counted = <T extends object>(repo: T, methods: (keyof T)[], profile = true) => {
+      for (const m of methods) {
+        const original = (repo[m] as unknown as (...a: unknown[]) => unknown).bind(repo);
+        (repo as Record<keyof T, unknown>)[m] = (...a: unknown[]) => {
+          reads++;
+          if (profile) profileReads++;
+          return original(...a);
+        };
+      }
+    };
+    counted(h.store.memberships, ['listByUser', 'listByUsers']);
+    counted(h.store.organizations, ['getById', 'getByIds']);
+    counted(h.store.integrations, ['findByOrganizationAndProvider', 'listByOrganizationsAndProvider']);
+    counted(h.store.billing, ['factsFor']);
+    counted(h.store.email, ['isSuppressed'], false);
+    const { summary } = await h.run({ now: jobAt(36), elapsedMs: () => reads * LATENCY_MS });
+    expect(summary).toMatchObject({ checked: 1000, due: 1000, incomplete: false });
+    // Ten pages of 100: a handful of reads each for profiles and billing facts, none per person.
+    expect(profileReads).toBeLessThanOrEqual(10 * 5);
+    expect(reads * LATENCY_MS).toBeLessThan(TRIAL_MAIL_TIME_BUDGET_MS);
+  });
+
   it('one person whose reads fail costs only their own mail: the run goes on and counts it not sent', async () => {
     const h = harness();
     const broken = await h.person({ trialStart: new Date(START.getTime() - HOUR) });
     const fine = await h.person();
     const memberships = h.store.memberships;
-    const listByUser = memberships.listByUser.bind(memberships);
-    memberships.listByUser = async (userId: string) => {
-      if (userId === broken.user.id) throw new Error('connection reset');
-      return listByUser(userId);
+    const listByUsers = memberships.listByUsers.bind(memberships);
+    // The page read fails, so each person is read alone: only the broken one fails, as before the batching.
+    memberships.listByUsers = async (userIds: readonly string[]) => {
+      if (userIds.length === 1 && userIds[0] !== broken.user.id) return listByUsers(userIds);
+      if (userIds.includes(broken.user.id)) throw new Error('connection reset');
+      throw new Error('page read failed');
     };
     h.setClock(jobAt(36));
     const { rows, summary } = await h.run({ now: jobAt(36) });

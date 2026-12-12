@@ -151,7 +151,7 @@ describe('mailer (memory transport)', () => {
     expect(outbox).toHaveLength(TEMPLATE_IDS.length * 2);
     for (const mail of outbox) {
       expect(mail.to).toBe(mail.to.toLowerCase());
-      expect(mail.from).toBe('MTB3A <no-reply@mail.example.test>');
+      expect(mail.from).toBe(mail.locale === 'ar' ? '=?UTF-8?B?2YXYqtin2KjYudip?= <no-reply@mail.example.test>' : '"MTB3A" <no-reply@mail.example.test>');
       expect(mail.replyTo).toBe('help@example.test');
       expect(mail.idempotencyKey).toMatch(/^[0-9a-f]{64}$/);
       expect(mail.html).toContain(mail.locale === 'ar' ? 'dir="rtl"' : 'dir="ltr"');
@@ -238,6 +238,22 @@ describe('mailer (memory transport)', () => {
     expect(h.lines.find((l) => l.msg === MAIL_PROVIDER_FAILED)?.level).toBe(50);
     fail = null;
     expect((await h.mailer.send(input)).status).toBe('sent');
+  });
+
+  it('MUT-865: a rejected send is final for its key (any template); a refused account key is not', async () => {
+    let calls = 0;
+    let fail = new MailTransportError('rejected', 'Resend answered 422', 422);
+    const refusing: MailTransport = { kind: 'resend', deliver: async () => { calls++; throw fail; } };
+    const h = harness({ transport: refusing });
+    const input = signup('a@studio.example');
+    expect(await h.mailer.send(input)).toEqual({ status: 'failed', reason: 'rejected' });
+    expect(await h.mailer.send(input)).toEqual({ status: 'duplicate' });
+    expect(calls).toBe(1);
+    fail = new MailTransportError('rejected', 'Resend answered 403', 403);
+    const other = signup('b@studio.example');
+    await h.mailer.send(other);
+    expect((await h.mailer.send(other)).status).toBe('failed');
+    expect(calls).toBe(3);
   });
 
   it('logs a Resend rate limit apart from an outage', async () => {

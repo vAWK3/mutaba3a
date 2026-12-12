@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.398.0-mut1478
+  version: 1.399.0-mut1478
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -10126,8 +10126,10 @@ components:
         - TAX_INVOICE
         - TAX_INVOICE_RECEIPT
         - CARD_SLIP
+        - CREDIT_NOTE
         - OTHER
         - null
+      description: "MUT-1421. CREDIT_NOTE (MUT-1799, since 1.398.0-mut1799): a supplier's credit note: never an expense (approving it answers 409 RECEIPT_IS_CREDIT_NOTE), never proof of payment; its amount stays positive and the kind carries the sign."
     NeedsInvoiceItem:
       type: object
       properties:
@@ -14686,6 +14688,32 @@ components:
             - value
             - source
             - confidence
+        referencedNumber:
+          type: object
+          properties:
+            value:
+              type: string
+              minLength: 1
+              maxLength: 40
+            source:
+              type: string
+              enum:
+                - qr
+                - pdf-text
+                - ocr
+                - vendor
+                - ai
+                - fingerprint
+                - rules
+            confidence:
+              type: number
+              minimum: 0
+              maximum: 1
+          required:
+            - value
+            - source
+            - confidence
+          description: "MUT-1799: on a credit note, the number of the invoice it corrects, as printed. Used only to suggest a match."
         documentKind:
           type: object
           properties:
@@ -14697,6 +14725,7 @@ components:
                 - TAX_INVOICE
                 - TAX_INVOICE_RECEIPT
                 - CARD_SLIP
+                - CREDIT_NOTE
             source:
               type: string
               enum:
@@ -15589,13 +15618,60 @@ components:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/Cheque"
+            $ref: "#/components/schemas/ChequeRow"
         nextCursor:
           type: string
           nullable: true
       required:
         - items
         - nextCursor
+    ChequeRow:
+      allOf:
+        - $ref: "#/components/schemas/Cheque"
+        - type: object
+          properties:
+            counterparty:
+              type: object
+              nullable: true
+              properties:
+                kind:
+                  type: string
+                  enum:
+                    - VENDOR
+                    - CUSTOMER
+                id:
+                  type: string
+                  nullable: true
+                  format: uuid
+                  description: Null for an expense whose vendor is only typed.
+                name:
+                  type: string
+              required:
+                - kind
+                - id
+                - name
+              description: "Who is on the other side: the vendor of a cheque you paid with, the client of one received; null when none is named. Since 1.397.0-mut1623."
+            opens:
+              type: object
+              nullable: true
+              properties:
+                kind:
+                  type: string
+                  enum:
+                    - BILL
+                    - EXPENSE
+                    - PAYMENT
+                id:
+                  type: string
+                  format: uuid
+              required:
+                - kind
+                - id
+              description: "What a tap opens: a bill payment’s first bill, the expense it paid, or the income payment. Since 1.397.0-mut1623."
+          required:
+            - counterparty
+            - opens
+      description: "MUT-1443 (ADR-493): one cheque on its payment. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
     Cheque:
       type: object
       properties:
@@ -15814,6 +15890,12 @@ components:
           type: string
           nullable: true
           format: uuid
+          description: "The photo: in any state (MUT-1623 G5, since 1.397.0-mut1623)."
+        readId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "The reading that filled it: in any state, like the photo. Since 1.397.0-mut1623."
       additionalProperties: false
     ChequeChangeResponse:
       type: object
@@ -19757,6 +19839,7 @@ components:
         - RECEIPT
         - BILL
         - TAX_INVOICE
+        - CREDIT_NOTE
         - INVOICE_COPY
         - CHEQUE
         - STATEMENT
@@ -24656,7 +24739,12 @@ components:
                   description: The expenses this payment posted that have no receipt attached and are not marked No receipt. Empty when none.
               required:
                 - expenseIds
-              description: "MUT-1448: paying a bill asks for its receipt (קבלה). The client offers Add the receipt (scan, upload, later) for these expenses: attach with the receipts path (target {kind:\"expense\"}); later leaves them on Needs receipt. The bill's own document never counts. Since 1.330.0-mut1448."
+              description: "MUT-1448: paying a bill asks for its receipt (קבלה). The client offers Add the receipt (scan, upload, later) for these expenses: attach with the receipts path (target {kind:\"expense\"}); later leaves them on Needs receipt. The bill's own document never counts. Since 1.330.0-mut1448. With `cheques`, one ask for the expenses of every payment written."
+            payments:
+              type: array
+              items:
+                $ref: "#/components/schemas/BillPayment"
+              description: "MUT-1623 G2: with `cheques`, every bill payment written, one per cheque in the order sent (each with its cheque); the top-level fields are the first. Absent otherwise. Since 1.397.0-mut1623."
           required:
             - receiptAsk
     CreateBillPaymentRequest:
@@ -24712,6 +24800,24 @@ components:
           description: "MUT-1472: the card (CARD) or bank account (BANK) it was paid from. Absent takes the kind's default; null names none; CASH and CHEQUE take none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472."
         cheque:
           $ref: "#/components/schemas/ChequeInput"
+        cheques:
+          type: array
+          items:
+            allOf:
+              - $ref: "#/components/schemas/ChequeInput"
+              - type: object
+                properties:
+                  amount:
+                    type: string
+                    pattern: ^-?\d+(\.\d+)?$
+                    description: What this cheque pays; greater than zero.
+                required:
+                  - amount
+                additionalProperties: false
+            description: "MUT-1443: a cheque's details on a money write whose method is CHEQUE (else 422 CHEQUE_METHOD_MISMATCH). Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
+          minItems: 1
+          maxItems: 12
+          description: "MUT-1623 G2: several cheques for these bills (method CHEQUE; not with `cheque`, 422 CHEQUE_OR_CHEQUES). One bill payment per cheque, all in one transaction under the one Idempotency-Key; the allocation is planned for `amount` and cut in the order sent. Their amounts add up to `amount` (422 CHEQUES_SUM_MISMATCH). Errors on one cheque name it (cheques[i].…). Since 1.397.0-mut1623; Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
       required:
         - currency
         - amount
@@ -25547,7 +25653,7 @@ components:
         - directionConfidence
         - paymentAccountId
         - match
-      description: "MUT-1478: what a cheque photo says, for the person to confirm. Nothing but the photo is saved. Since 1.398.0-mut1478, while CHEQUES is on."
+      description: "MUT-1478: what a cheque photo says, for the person to confirm. Nothing but the photo is saved. Since 1.399.0-mut1478, while CHEQUES is on."
     PublicFxRatesResponse:
       type: object
       properties:
@@ -30836,12 +30942,16 @@ components:
             nothingToShow:
               type: integer
               description: No profile had an entry dated in the month with something to show
+            alreadySent:
+              type: integer
+              description: Already mailed this month (sent, or possibly sent); not read again
           required:
             - optedOut
             - suppressed
             - nothingCovered
             - monthNotOver
             - nothingToShow
+            - alreadySent
         incomplete:
           type: boolean
           description: The time or send budget ran out, or the mail cap was met; the next run continues
@@ -30899,6 +31009,7 @@ components:
             - nothing-covered
             - month-not-over
             - nothing-to-show
+            - already-sent
             - null
         outcome:
           type: string
@@ -50071,7 +50182,7 @@ paths:
       tags:
         - Cheques
       summary: Cheques received and paid with, by maturity date
-      description: "toClear=true: RECEIVED in hand or deposited, ISSUED not yet cleared or returned (derived, never stored). Since 1.353.0-mut1443; 404 while CHEQUES is off."
+      description: "toClear=true: RECEIVED in hand or deposited, ISSUED not yet cleared or returned (derived, never stored). Each row carries `counterparty` (the vendor of a cheque you paid with, the client of one received) and `opens` (the bill, expense or payment it belongs to), read with the page (since 1.397.0-mut1623). bankCode + branch + number (all three, else 422 CHEQUE_LOOKUP_INCOMPLETE) find the same cheque recorded before, for the duplicate warning; it never blocks a save, and the account is compared by the client (never in a URL). Since 1.353.0-mut1443; 404 while CHEQUES is off."
       security:
         - session: []
         - deviceSession: []
@@ -50124,6 +50235,33 @@ paths:
           description: The RECEIVED cheques of this client.
           name: customerId
           in: query
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 5
+            description: "MUT-1623 G7: with branch and number, the same cheque recorded before (the duplicate warning). Never blocks a save. Since 1.397.0-mut1623."
+          required: false
+          description: "MUT-1623 G7: with branch and number, the same cheque recorded before (the duplicate warning). Never blocks a save. Since 1.397.0-mut1623."
+          name: bankCode
+          in: query
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 10
+            description: "MUT-1623 G7: see bankCode."
+          required: false
+          description: "MUT-1623 G7: see bankCode."
+          name: branch
+          in: query
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 20
+            description: "MUT-1623 G7: see bankCode. The account is compared by the client from the rows (it never goes in a URL)."
+          required: false
+          description: "MUT-1623 G7: see bankCode. The account is compared by the client from the rows (it never goes in a URL)."
+          name: number
+          in: query
       responses:
         "200":
           description: A page
@@ -50159,11 +50297,18 @@ paths:
       tags:
         - Cheques
       summary: Add cheque details to a CHEQUE payment saved without them
-      description: Exactly one of paymentId (income, RECEIVED), billPaymentId or expenseId (paid with, ISSUED) (422 CHEQUE_OWNER_REQUIRED). The money must be POSTED (404) and paid by CHEQUE (422 CHEQUE_METHOD_MISMATCH); a second cheque on it is 409 CHEQUE_EXISTS. Its amount and currency are the money's. Since 1.353.0-mut1443; 404 while CHEQUES is off.
+      description: "Exactly one of paymentId (income, RECEIVED), billPaymentId or expenseId (paid with, ISSUED) (422 CHEQUE_OWNER_REQUIRED). The money must be POSTED (404) and paid by CHEQUE (422 CHEQUE_METHOD_MISMATCH); a second cheque on it is 409 CHEQUE_EXISTS. Its amount and currency are the money's. If-Match: the version of that payment, bill payment or expense (409 VERSION_MISMATCH when it moved; since 1.397.0-mut1623). Since 1.353.0-mut1443; 404 while CHEQUES is off."
       security:
         - session: []
         - deviceSession: []
       parameters:
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
         - schema:
             type: string
             minLength: 8
@@ -50279,7 +50424,7 @@ paths:
       tags:
         - Cheques
       summary: Correct a cheque’s details
-      description: The fields only, never its amount or state. While it is in hand, deposited or issued (409 CHEQUE_STATE once cleared, bounced or returned). Validation as on recording (422 CHEQUE_NUMBER_INVALID, BANK_CODE_INVALID, BRANCH_INVALID, ACCOUNT_INVALID, MATURITY_INVALID). If-Match. Since 1.353.0-mut1443; 404 while CHEQUES is off.
+      description: "The fields only, never its amount or state. While it is in hand, deposited or issued (409 CHEQUE_STATE once cleared, bounced or returned); the photo and its reading (imageFileId, readId) in any state, since 1.397.0-mut1623: the photo is proof, not money. Validation as on recording (422 CHEQUE_NUMBER_INVALID, BANK_CODE_INVALID, BRANCH_INVALID, ACCOUNT_INVALID, MATURITY_INVALID). If-Match. Since 1.353.0-mut1443; 404 while CHEQUES is off."
       security:
         - session: []
         - deviceSession: []
@@ -61734,7 +61879,7 @@ paths:
       tags:
         - Cheques
       summary: Read a cheque from a photo
-      description: "MUT-1478: the raw JPEG or PNG (at most 10 MB). Answers the fields it read, each with its confidence, the direction (RECEIVED, ISSUED or UNSORTED) and the customer and Owed to prefill; nothing is saved but the photo (`imageFileId`). The CMC-7 line is read first; when OCR misses a required field the AI reader fills it. Metered as a scan of the payer’s month (409 PLAN_LIMIT at its cap). 422 CHEQUE_UNREADABLE (a photo nothing can be read from), 413, 504 CHEQUE_READ_UNAVAILABLE. Signed out: 404, the person types the fields. Since 1.398.0-mut1478; 404 while CHEQUES is off."
+      description: "MUT-1478: the raw JPEG or PNG (at most 10 MB). Answers the fields it read, each with its confidence, the direction (RECEIVED, ISSUED or UNSORTED) and the customer and Owed to prefill; nothing is saved but the photo (`imageFileId`). The CMC-7 line is read first; when OCR misses a required field the AI reader fills it. Metered as a scan of the payer’s month (409 PLAN_LIMIT at its cap). 422 CHEQUE_UNREADABLE (a photo nothing can be read from), 413, 504 CHEQUE_READ_UNAVAILABLE. Signed out: 404, the person types the fields. Since 1.399.0-mut1478; 404 while CHEQUES is off."
       security:
         - session: []
         - deviceSession: []

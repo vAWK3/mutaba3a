@@ -335,6 +335,8 @@ export type UpdateOwnedOrganizationResult =
 export interface OrganizationRepository {
   create(input: CreateOrganizationInput): Promise<Organization>;
   getById(id: string): Promise<Organization | null>;
+  /** MUT-861: many organizations in one read (a job's batch); ids that match nothing are absent. */
+  getByIds(ids: readonly string[]): Promise<Organization[]>;
   getBySlug(slug: string): Promise<Organization | null>;
   /** Every organization, oldest first (M5 reconcile script). */
   list(): Promise<Organization[]>;
@@ -425,6 +427,8 @@ export interface ApiKeyRepository {
 
 export interface IntegrationRepository {
   findByOrganizationAndProvider(organizationId: string, provider: IntegrationProvider): Promise<IntegrationRecord | null>;
+  /** MUT-861: the provider's integrations of many organizations in one read (a job's batch). */
+  listByOrganizationsAndProvider(organizationIds: readonly string[], provider: IntegrationProvider): Promise<IntegrationRecord[]>;
   findByProviderAndTenant(provider: IntegrationProvider, externalTenantId: string): Promise<IntegrationRecord | null>;
   listByOrganization(organizationId: string): Promise<IntegrationRecord[]>;
   /** Creates, or re-connects a DISCONNECTED row for the same (organization, provider) keeping its id. */
@@ -2710,6 +2714,8 @@ export interface MembershipRepository {
   find(userId: string, organizationId: string): Promise<MembershipRecord | null>;
   /** Oldest first. */
   listByUser(userId: string): Promise<MembershipRecord[]>;
+  /** MUT-861: the memberships of many people in one read (a job's batch), oldest first. */
+  listByUsers(userIds: readonly string[]): Promise<MembershipRecord[]>;
   /** Oldest first. */
   listByOrganization(organizationId: string): Promise<MembershipRecord[]>;
 }
@@ -3741,11 +3747,21 @@ export interface EmailRepository {
   /** Keeps the first row for an address (a redelivered or later event changes nothing). */
   suppress(input: EmailSuppressionInput): Promise<{ created: boolean }>;
   /**
-   * Claims a send. A SENT key, or a PENDING one newer than `staleBefore`, is a duplicate; a FAILED, UNCERTAIN or
-   * stale PENDING one is claimed again with `createdAt = at`. Then the window's rows other than FAILED are counted,
+   * Claims a send. A SENT key, a FAILED one marked final (error starts `rejected:`, MUT-865), or a PENDING one newer than
+   * `staleBefore`, is a duplicate; any other FAILED, UNCERTAIN or stale PENDING one is claimed again with `createdAt = at`. Then the window's rows other than FAILED are counted,
    * globally and for the recipient. Not atomic on its own: the mailer serializes its claims (one instance, TD-017).
    */
   claimDelivery(input: ClaimDeliveryInput): Promise<ClaimDeliveryResult>;
+  /**
+   * MUT-866: which of these idempotency keys already have a SENT or UNCERTAIN row (an UNCERTAIN send may have been
+   * accepted, so a job counts it as sent) or a final rejection (MUT-865), in one read. Returns the keys, not their digests.
+   */
+  sentKeys(keys: readonly string[]): Promise<Set<string>>;
+  /**
+   * MUT-889: the newest send-log rows created at or after `since`, newest first, at most `limit`: their status and
+   * error. Mail health reads these; no address or key leaves the log.
+   */
+  recentOutcomes(since: Date, limit: number): Promise<Array<{ status: 'PENDING' | 'SENT' | 'FAILED' | 'UNCERTAIN'; error: string | null; createdAt: Date }>>;
   /** `uncertain`: a timeout or dropped connection, which the provider may still have accepted; it keeps counting. */
   finishDelivery(id: string, outcome: { providerId: string; at: Date } | { error: string; uncertain: boolean; at: Date }): Promise<void>;
   /** Deletes send-log rows created before `before`; returns how many. */
@@ -6366,6 +6382,21 @@ export interface ChequeFilter {
   customerId?: string;
   /** The cheques handed over together (POST /v1/cheque-bundles). */
   bundleId?: string;
+  /**
+   * MUT-1623 G7: the same cheque recorded before (the duplicate warning): bank, branch and number, digits as stored.
+   * Never the account: it would sit in a URL, and URLs reach the platform's request logs (AC 9).
+   */
+  same?: { bankCode: string; branch: string; number: string };
+}
+
+/**
+ * MUT-1623 G3: a list row: the cheque, who is on the other side (the bill payment's or expense's vendor, the income
+ * payment's client) and what it opens, read with the cheque in one query (no read per row).
+ */
+export interface ChequeRow extends ChequeRecord {
+  counterparty: { kind: 'VENDOR' | 'CUSTOMER'; id: string | null; name: string } | null;
+  /** BILL: the first bill a bill payment paid (its oldest allocation); EXPENSE: the expense; PAYMENT: the income payment. */
+  opens: { kind: 'BILL' | 'EXPENSE' | 'PAYMENT'; id: string } | null;
 }
 
 /** Keyset order of the list: maturity first, then id. */
@@ -6383,7 +6414,9 @@ export type AttachChequeResult =
   | { kind: 'exists'; record: ChequeRecord }
   /** No such payment in this profile, a reversed or deleted one, or one whose method isn't CHEQUE. */
   | { kind: 'not_found' }
-  | { kind: 'not_cheque' };
+  | { kind: 'not_cheque' }
+  /** MUT-1623 G6: the money moved since the version the client read (If-Match on the payment). */
+  | { kind: 'stale'; currentVersion: number };
 
 export type ChequePatch = Partial<ChequeDetails>;
 
@@ -6420,10 +6453,10 @@ export interface ChequeRepository {
    * Records the cheque of money already written (a CHEQUE payment saved with no details: "Add cheque details"). Its
    * amount, currency and direction come from that money, in one write; a second cheque on the same money is `exists`.
    */
-  attach(organizationId: string, owner: ChequeOwner, cheque: NewCheque, createdByUserId: string | null, at: Date): Promise<AttachChequeResult>;
+  attach(organizationId: string, owner: ChequeOwner, cheque: NewCheque, createdByUserId: string | null, at: Date, expectedOwnerVersion?: number): Promise<AttachChequeResult>;
   getById(organizationId: string, id: string): Promise<ChequeRecord | null>;
-  /** Maturity first, then id; `limit` + 1 read to know whether there is more. */
-  list(organizationId: string, filter: ChequeFilter, page: { limit: number; cursor: ChequeCursor | null }): Promise<{ items: ChequeRecord[]; nextCursor: ChequeCursor | null }>;
+  /** Maturity first, then id; `limit` + 1 read to know whether there is more. MUT-1623 G3: rows carry their other side. */
+  list(organizationId: string, filter: ChequeFilter, page: { limit: number; cursor: ChequeCursor | null }): Promise<{ items: ChequeRow[]; nextCursor: ChequeCursor | null }>;
   /** The cheques on these payments (income), bill payments or expenses, by their owner's id. */
   forPayments(organizationId: string, paymentIds: readonly string[]): Promise<Map<string, ChequeRecord>>;
   forBillPayments(organizationId: string, billPaymentIds: readonly string[]): Promise<Map<string, ChequeRecord>>;
@@ -6631,6 +6664,8 @@ export interface ReceiptSuggestion {
   documentNumber?: SuggestedField<string> | undefined;
   /** MUT-1421: what kind of document it is (a `ReceiptDocumentKind`); only a confident reading is kept, never OTHER. */
   documentKind?: SuggestedField<Exclude<ReceiptDocumentKind, 'OTHER'>> | undefined;
+  /** MUT-1799: on a credit note, the number of the invoice it corrects as printed («בגין חשבונית מס' 12345»); used only to suggest a match. */
+  referencedNumber?: SuggestedField<string> | undefined;
 }
 
 /** MUT-255: what approval wrote into the expense, kept on the receipt for the edit-rate figure. Money as minor units in a decimal string. */
@@ -6790,15 +6825,16 @@ export interface ExpenseReceiptRecord extends ReceiptReadState, ScanState {
 /**
  * MUT-1421: the closed set of document kinds a receipt can be (a VARCHAR column, closed in code). BILL is a חשבון עסקה /
  * proforma: a request to pay, never proof of payment; RECEIPT, TAX_INVOICE_RECEIPT and CARD_SLIP are proof of payment;
- * a TAX_INVOICE is an expense, not proof of payment on its own.
+ * a TAX_INVOICE is an expense, not proof of payment on its own. MUT-1799: a CREDIT_NOTE is a supplier's credit (חשבונית זיכוי):
+ * never an expense, never proof, never a payment; its amount stays positive and the kind carries the sign.
  */
-export const RECEIPT_DOCUMENT_KINDS = ['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'OTHER'] as const;
+export const RECEIPT_DOCUMENT_KINDS = ['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'CREDIT_NOTE', 'OTHER'] as const;
 export type ReceiptDocumentKind = (typeof RECEIPT_DOCUMENT_KINDS)[number];
 
-/** MUT-1664: which receipt a list row shows: 0 proof of payment, 1 anything else, 2 a bill. */
+/** MUT-1664: which receipt a list row shows: 0 proof of payment, 1 anything else, 2 a bill or a credit note (MUT-1799). */
 export function receiptShownRank(kind: ReceiptDocumentKind | null | undefined): number {
   if (kind === 'RECEIPT' || kind === 'TAX_INVOICE_RECEIPT' || kind === 'CARD_SLIP') return 0;
-  return kind === 'BILL' ? 2 : 1;
+  return kind === 'BILL' || kind === 'CREDIT_NOTE' ? 2 : 1;
 }
 
 /** MUT-1664: the receipt a row shows, from READY receipts already ordered oldest first. */
@@ -8806,6 +8842,12 @@ export interface RecordBillPaymentInput {
   paymentAccountId?: string | null;
   /** MUT-1443 (ADR-493): method CHEQUE only: the cheque it was paid with, written in the same transaction (direction ISSUED). */
   cheque?: NewCheque | null;
+  /**
+   * MUT-1623 G2: several cheques for these bills. The allocation is planned once for the whole `amountMinor`, then cut
+   * in the order sent into one BillPayment per part (its amount, its cheque), all in one transaction; `cheque` is then
+   * ignored. The parts add up to `amountMinor` (the route checks). `clientRequestKey` goes on the first payment.
+   */
+  parts?: ReadonlyArray<{ amountMinor: bigint; cheque: NewCheque }>;
 }
 
 export interface BillAllocationRefusal {
@@ -8815,7 +8857,8 @@ export interface BillAllocationRefusal {
   excessMinor?: bigint;
 }
 
-export type RecordBillPaymentResult = { kind: 'recorded'; view: BillPaymentView } | { kind: 'refused'; error: BillAllocationRefusal };
+/** `view` is the first payment; `views` every payment written (one, or one per part, in order). */
+export type RecordBillPaymentResult = { kind: 'recorded'; view: BillPaymentView; views: BillPaymentView[] } | { kind: 'refused'; error: BillAllocationRefusal };
 
 export type ReverseBillPaymentResult = { kind: 'reversed'; view: BillPaymentView } | { kind: 'already_reversed'; view: BillPaymentView } | { kind: 'not_found' };
 

@@ -1,9 +1,75 @@
 ## 2026-12-12 — Server: read a cheque from a photo (MUT-1478, epic MUT-1401, ADR-526)
-- Why: MUT-1415, MUT-1424 and the phone cheque tickets need the fields of a cheque photo to confirm. API 1.398.0-mut1478 (on top of MUT-1623's 1.397.0). No contract change, no migration. Flag `CHEQUES`.
+- Why: MUT-1415, MUT-1424 and the phone cheque tickets need the fields of a cheque photo to confirm. API 1.399.0-mut1478 (after MUT-1799's 1.398.0). No contract change, no migration. Flag `CHEQUES`.
 - `POST /v1/cheques/read` (raw JPEG or PNG, at most 10 MB): the CMC-7 line first (number, bank, branch, account), then amount, date and names from the OCR lines; the AI fallback reads the photo when a required field is still empty. Answers each field with its confidence, the direction (RECEIVED, ISSUED, UNSORTED), the customer / Owed to prefill and `imageFileId`. Nothing is saved but the photo. Metered as a scan of the month (409 PLAN_LIMIT); 422 CHEQUE_UNREADABLE, 413, 504 CHEQUE_READ_UNAVAILABLE; signed out 404.
 - Never logs a field, the account number or the OCR text.
 - Files: `server/src/cheques/read/**`, `routes/cheque-read.ts`, `receipts/ai/*` (cheque schema), `usage/kinds.ts`, `scripts/cheque-bench.ts`, `server/ocr/bench/cheques/README.md`.
 - Tests: `routes-cheque-read.test.ts`, `cheques/read/__tests__/{cmc7-extract,direction,bench}.test.ts`. AC 5 (accuracy on the accountant's real samples) stays open until the samples arrive; the bench is ready.
+
+## 2026-12-12 — Official App Store and Google Play badges for the welcome mail (MUT-1805, epic MUT-466)
+- Why: MUT-469's welcome shows the store badges; they must be the stores' own artwork, not the kit's redraw.
+- `src/hosted/public/mail/v2/badge-{app-store,google-play}-{en,ar,he}-2x.png` (8-bit RGBA, non-interlaced, 6 to 16 KB). App Store from Apple's badge tool (en-us, he-il; the SVG rendered 2x as PNG, nothing else changed); Apple serves no Arabic badge, so the Arabic file is the English badge. Google Play from Google's badge page (en, ar, iw), scaled to 119 px high with its own clear space kept. Sources and download date (2026-12-12) are in the comment on `STORE_BADGES` (`email/templates/look.ts`), which also holds each badge's alt text (the text printed on it; the stores' localized embed strings could not be fetched) and draw size; the files are in `ART_FILES`.
+- Tests: `look.test.ts` (each ships, listed, 8-bit RGBA, under 40 KB, size is twice the draw size, transparent corner, alt present).
+
+## 2026-12-12 — Supplier credit notes are read as their own document kind and never count as spend (MUT-1799, epic MUT-1402)
+- Why: a supplier's credit note (חשבונית זיכוי, إشعار دائن) was read as a tax invoice, a receipt or nothing; confirming it recorded a new expense and attaching it cleared Needs receipt. API 1.398.0-mut1799, analytics contract 2.118.0.
+- `documentKind` gains CREDIT_NOTE (migration `20261212120000_mut1799_credit_note_kind` widens the column's CHECK; no backfill). Reader: title words he/ar/en in the title zone (`receipts/extract/document-kind.ts`), «חשבונית מס זיכוי» wins over «חשבונית מס»; «עסקת זיכוי», «שובר זיכוי» and debit notes are not titles. `receipts/extract/referenced-number.ts` reads the invoice the note corrects into `suggested.referencedNumber` (match aid only; `docno.ts` stops at that clause so it is never the note's own number). The total reads positive. AI fallback enum and `READ_FIELDS` carry both.
+- Guards (T4): `approveReceipt` refuses 409 `RECEIPT_IS_CREDIT_NOTE` (the one place the approve route and bulk confirm pass); bulk confirm answers `REVIEW_ITEM_OPENS_ONLY {why: CREDIT_NOTE}`; Needs receipt proof excludes it (Prisma `NO_PROOF_RECEIPT`, memory store); books-check `documentKindOf` never falls back to filename words for it; `receiptShownRank` ranks it with bills. Review row `kind` CREDIT_NOTE; `POST /v1/review/{id}/route {kind: CREDIT_NOTE}` and `PATCH /v1/receipts/{id}` set it.
+- Portal: the kind chip menu gains Credit note (before Other); the row's action is Open, never Confirm, and bulk select skips it; ar/en/he labels (Arabic and Hebrew are drafts).
+- Contract 2.118.0: `receipt_kind_corrected` from/to and the `review_item_*` kind enums gain `credit_note`.
+- Deviation from the plan: the drawer's **Keep** (file with no expense) is not built here; a receipt is FILED only with an expense (DB CHECK), so Keep needs MUT-1800's supplier credit record and ships with it. Until then the credit note's row opens its receipt page; change kind, move, delete and file on an existing expense work.
+- Accuracy (receipt-bench, 78 OCR reads with eye-read truth, 2026-12-12): CREDIT_NOTE n=1 (p22, the one credit note in the set), precision 1/1, recall 1/1, no false positives in the other 77; synthetic title table in `document-kind.test.ts` adds he/ar/en titles and the card-refund, voucher and debit-note exclusions. Above the 90% bar; the set holds only one real note, so the bar is thin evidence and the prod sample set should be re-run when it exists.
+- Tests: `document-kind.test.ts`, `credit-note.test.ts` (reader end to end), `routes-review-actions.test.ts` (credit note block), `store-contract-document-first.ts` (Needs receipt), `reviewRows.test.ts`, `analytics-taxonomy.test.ts` pin 2.118.0. QA: `portal.review.credit-note-kind` (spec), `credit-note-not-proof` (manual, proved by the store contract).
+## 2026-12-12 — Recovery is withheld while the mailer can't send it (MUT-889, epic MUT-466)
+- Why: `GET /v1/self-service` offered "Forgot your password?" whenever a mailer and Turnstile were configured, even with the daily cap hit or the provider refusing our account (TD-217).
+- `email/mail-health.ts` (`createMailHealth`): unhealthy when the rolling day holds as many sends as `MAIL_DAILY_CAP` (a refused claim writes no row, so the count is the signal; recovery mail may use the whole cap), or when 3 of the last 5 sends in 30 minutes were refused for our account or domain (stored `refused:`, 401/403) and the newest did not succeed. Cached 60 s in the process; logs `MAIL_UNHEALTHY` at error once per 30-minute window; an unreadable log keeps recovery offered.
+- `email.recentOutcomes(since, limit)` on the send-log port (Prisma, memory, store-guard). `SelfServiceOptions.mailHealth` (index.ts builds it); the doors answer `recovery: mails && healthy`. No UI change: the portal already hides the link when `recovery` is false.
+- Deviation from the plan: "newest delivery is capped" can't be read (a capped claim writes nothing), so the cap case reads the 24 h count; per-address final rejections (`rejected:`, MUT-865) don't count as the mailer being unhealthy, only account-level refusals do.
+- Tests: `mail-health.test.ts` (8), `routes-self-service.test.ts` (recovery follows health).
+
+## 2026-12-12 — DMARC aggregate reports for the apex (MUT-892, epic MUT-466)
+- Why: the apex DMARC record shipped without `rua`, and the old plan (Email Routing on the apex) would have broken Microsoft 365 (TD-209). The reply address is already `info@mtb3a.com` (MUT-382).
+- `frontdoor/inbound_mail.tf`: when `dmarc_report_address` is on the receipts zone, `cloudflare_dns_record.inbound_mail_dmarc_report_auth` publishes `<apex>._report._dmarc.<receipts domain>` TXT `v=DMARC1` (RFC 7489 §7.1). `production.tfvars.example` names `dmarc@mtb3a.cloud`. The apex records are untouched.
+- `docs/operations/before-release.md` MUT-892: the operator steps (tfvars, verified `info@mtb3a.com` destination and the `dmarc@` routing rule before the catch-all, plan, apply, report within 48 h). Nothing applied.
+- Tests: `frontdoor.tftest.hcl` (rua to the receipts address plus the authorization record; none for an address elsewhere); `terraform test` 20 pass, fmt clean.
+
+## 2026-12-12 — Arabic mail comes from «متابعة» (MUT-893, epic MUT-466)
+- Why: the From name was the Latin "MTB3A" in both languages (TD-210); whether Resend passes an encoded name could only be seen live.
+- `email/sender.ts`: `senderNameOf(locale, override)` (ar «متابعة», en and he "MTB3A", from `BRAND_NAME`), `displayNameOf` (ASCII name quoted with `"` and `\` escaped; any other name as RFC 2047 UTF-8 base64 encoded words of at most 75 characters), `fromHeaderOf`. The mailer builds From for every template; the English one is now quoted (`"MTB3A" <...>`).
+- `MAIL_SENDER_NAME_AR` (config, `.env.example`): absent = «متابعة»; `MTB3A` restores the old Arabic From. Not in Terraform (set only if a client shows the name badly).
+- Tests: `sender.test.ts` (both forms, quote/comma/backslash, long names), `mailer.test.ts` (all templates). QA: `portal-selfservice.mail.mail-frame` reads the outbox From (`qa/support/selfService.ts` `Mail.from`); not run (sprint mode).
+- Known: `config.test.ts` "boots with every target switch on" fails on main too (not from this change).
+- Operator hand check after the release in `docs/operations/before-release.md`.
+
+## 2026-12-12 — Trial-mail job alerts, rejected sends are final (MUT-865, epic MUT-466)
+- Why: the trial-mail job's failures never paged (TD-223); a Resend 4xx for one address was re-claimed daily for up to 13 days; an UNCERTAIN send could repeat the next day.
+- `terraform/monitoring.tf`: `trial_mail` alert policies (Scheduler attempt at ERROR, and `trial mail run incomplete`), only while the job exists; `main.tf` `local.trial_mail_job`. `terraform validate` clean; no apply.
+- Mailer (all templates): a FAILED send whose provider status is a 4xx other than 401, 403 and 429 is stored with error `rejected: ...`; `claimDelivery` answers `duplicate` for it, and `sentKeys` reports it. 401/403 (our key or domain) are stored `refused: ...` and stay retryable, as do 429 and 5xx. Constants in `email/key-digest.ts`.
+- `billing/trial-mail.ts`: each page asks `sentKeys`; keys sent, UNCERTAIN or finally rejected answer `duplicate` with no reads and no claim. An incomplete run logs `trial mail run incomplete` at error. Candidates stay oldest trial first (nearest the end; pinned by a test). Comment on why the trial start is not in the key.
+- Tests: `trial-mail.test.ts` (rejected final, 401/403/429/503 retry, UNCERTAIN, order, error log), `mailer.test.ts`.
+
+## 2026-12-12 — Monthly summary skips the people already mailed (MUT-866, epic MUT-466)
+- Why: days 2-7 of the run re-read every figure of someone mailed on day 1 and let the mailer answer `duplicate` (TD-314).
+- `email.sentKeys(keys)` on the send-log port (Prisma over the hashed keys, memory, store-guard operator): which keys are SENT or UNCERTAIN, in one read. `email/key-digest.ts` (`keyDigestOf`) is the one place the key is hashed (mailer and store).
+- `billing/monthly-summary-mail.ts`: each page asks `sentKeys` first; those people become rows with skip `already-sent`, counted in `skipped.alreadySent` (admin run result, OpenAPI regenerated). A FAILED key is read and sent again. MUT-1356's card-trial pass reuses `sentKeys`.
+- Tests: `monthly-summary-mail.test.ts` (not read on day 2, UNCERTAIN counts as sent, FAILED retried).
+
+## 2026-12-12 — Trial-mail run reads a page of people at once (MUT-861, epic MUT-466)
+- Why: the run read memberships, organizations, Malafat integrations and billing facts per candidate (TD-226); past a few hundred a day it hit its 200 s budget and reported `incomplete`.
+- Store ports: `memberships.listByUsers`, `organizations.getByIds`, `integrations.listByOrganizationsAndProvider` (Prisma, memory, store-guard `read`). `billing/coverage.ts` `memberProfilesForBillingMany`: one read of each, per page.
+- `billing/trial-mail.ts`: candidates in pages of 100 (`TRIAL_MAIL_PAGE_SIZE`), one `entitlementsFor` over the page's union of profiles, suppression check and send with concurrency 4 (`TRIAL_MAIL_SEND_CONCURRENCY`; the mailer still serializes per key). Rows keep the oldest-trial-first order. A failed page read falls back to reading each person alone, so one failure still costs only that person's mail.
+- Tests: `trial-mail.test.ts` gains 1000 candidates at 20 ms per read (profile reads bounded per page, run complete inside the budget); the failing-read test follows the batched read.
+
+## 2026-12-12 — Server: issued-cheque additions (MUT-1623, epic MUT-1402, ADR-493)
+- Why: MUT-1424 (portal) and MUT-1624 (phone) need what MUT-1443 left out. Flag `CHEQUES`; API 1.397.0-mut1623, analytics contract 2.117.0.
+- G1 `payeeName` on the issued cheque. G2 `POST /v1/bill-payments` takes `cheques[]` (1-12): one bill payment per cheque in one transaction under one Idempotency-Key, one `receiptAsk` across them, 422 `CHEQUES_SUM_MISMATCH`, `cheque` + `cheques` refused (`CHEQUE_OR_CHEQUES`). G3 `GET /v1/cheques?toClear=true` rows carry `counterparty` and `opens`, one query with joins (query-count test). G4 returning a direct-expense cheque makes the bill due today. G5 `PATCH` takes `imageFileId` / `readId` in any state. G6 `POST /v1/cheques` attaches a cheque to an existing CHEQUE payment without one (If-Match). G7 `GET /v1/cheques?bankCode&branch&number` finds the same cheque before (the account is compared by the client, never in the URL).
+- Deviations: a return in a closed month answers 409 `PERIOD_CLOSED` (the API's existing code), not 422 `MONTH_CLOSED`. G9 `amount_differed` is `read_differed` (`amount` is a banned token in the contract).
+- Contract 2.117.0: `cheque_recorded.on` (bill_payment | expense), `cheque_recorded.read_differed`, `cheque_read.not_a_cheque`, `cheque_read.direction`.
+- Files: `server/src/routes/{bills,cheques}.ts`, `bills/allocate.ts`, `repositories/{ports,memory,prisma}.ts`, `schemas.ts`, local-mode cheques store, `docs/analytics/events.json`, OpenAPI and portal types regenerated. No migration.
+- Tests: `routes-cheques-issued.test.ts`, store contracts (bills, cheques) over memory, Postgres and local mode, `analytics-taxonomy.test.ts` pin 2.117.0.
+
+## 2026-12-12 - Contract 2.116.0: the phone sends books_check_window_changed (MUT-1665, epic MUT-1402)
+- Why: the phone's Books check gets the period picker MUT-1654 built on the portal; the event is the same.
+- `docs/analytics/events.json`: `books_check_window_changed` emitters are portal, ios, android. Version 2.116.0 (sha pinned in `scripts/__tests__/analytics-taxonomy.test.ts`, emitters list updated). No server change.
 
 ## 2026-12-12 — Portal date picker: picks again, and dates read dd/MM/yyyy (MUT-1807)
 - Why: pressing a day closed the calendar before the click landed (Safari and iOS do not focus a pressed button, so the field blurred to nothing and `onRootBlur` closed the panel). The field also showed `YYYY-MM-DD` while editing, and "Nov 24, 2026" in English.
