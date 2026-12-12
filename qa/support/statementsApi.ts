@@ -47,6 +47,8 @@ export interface StatementsOptions {
   split?: boolean;
   /** MUT-1496: a second, confirmed statement with its file in the list (the archive); Open file and Delete work on it. */
   archive?: boolean;
+  /** MUT-1829: the statement AI read SUPER-PHARM's vendor and category and PAPER SHOP's link (suggestion.vendor and suggestion.ai). */
+  ai?: boolean;
 }
 
 export class StatementsApi {
@@ -94,9 +96,10 @@ export class StatementsApi {
   }
 
   private reading() {
+    const ai = this.options.ai;
     const transactions = [
-      row(1, 'SUPER-PHARM', '-4500', { choice: 'EXPENSE', reason: null, categoryId: CATEGORY }),
-      row(2, 'PAPER SHOP', '-900', { choice: 'LINK', reason: 'match', link: { kind: 'expense', id: EXPENSE } }, [{ kind: 'expense', id: EXPENSE, score: 0.9, daysApart: 0, reasons: ['amount'], vendorMatch: 'similar', occurredOn: '2026-11-02', vendor: 'Paper Shop' }]),
+      row(1, ai ? 'PAYPAL *ADOBE 4029357733' : 'SUPER-PHARM', '-4500', { choice: 'EXPENSE', reason: null, categoryId: CATEGORY, ...(ai ? { vendor: 'Adobe', ai: ['vendor', 'category'] } : {}) }),
+      row(2, 'PAPER SHOP', '-900', { choice: 'LINK', reason: 'match', link: { kind: 'expense', id: EXPENSE }, ...(ai ? { ai: ['link'] } : {}) }, [{ kind: 'expense', id: EXPENSE, score: 0.9, daysApart: 0, reasons: ['amount'], vendorMatch: 'similar', occurredOn: '2026-11-02', vendor: 'Paper Shop' }]),
       row(3, 'ISRACARD', '-10000', { choice: 'SKIP', reason: 'cardTotal' }),
     ].map((t) => ({ ...t, choice: this.choiceOf(t.rowKey), suggestedProfileId: this.options.split && t.rowKey === 'row1' ? OTHER_PROFILE : null }));
     const undecided = [{ page: 2, date: '2026-11-06', description: 'TRANSFER X', amountMinor: '7000', currency: 'ILS', rowKey: 'u1', suggestion: { choice: 'SKIP', reason: 'sign' }, matches: [], choice: this.choiceOf('u1'), suggestedProfileId: null }];

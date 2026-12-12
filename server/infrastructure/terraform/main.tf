@@ -861,6 +861,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1361: the AI fallback on statement rows (receipt_ai.tf); nothing until statement_ai_enabled.
+        dynamic "env" {
+          for_each = local.statement_ai_api_env
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1319: Anthropic's key, from Secret Manager, only while receipt AI is on with the anthropic provider. The secret
         # must hold a version by then, or the new revision fails to start (before-release.md).
         dynamic "env" {

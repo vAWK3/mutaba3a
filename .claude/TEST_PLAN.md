@@ -6275,6 +6275,17 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `components/__tests__/PilotEnd.test.tsx` "the paid moment": playful, restrained for a firm, RTL art, none for a normal Checkout.
 - Release-QA: `portal.pilot.starter-moment`, `portal.pilot.pilot-kept` (passed once on a dev server).
 
+## MUT-1829 — AI marks on the statement review (2026-12-12, ADR-536)
+- `Statements.test.tsx` › "AI marks": vendor line + Check beside AI vendor, category and linked entry; changing the category removes its mark and keeps the vendor's; a written description removes the vendor's mark; no `ai`/`vendor` = no marks, no vendor line.
+- QA: `portal.statements.ai-suggestions` (written, not recorded).
+
+## MUT-1361 — statement AI fallback (2026-12-12, ADR-536)
+- `server/src/bank-statements/__tests__/ai.test.ts`: which rows go (open money out only, earliest first, capped), the wider link candidates (late posting, purchase abroad), the prompt (refs not ids, text cleaned), the answer kept field by field (confidence floor, unknown refs, wrong shape), the answer applied (vendor's category, the profile's category, a link, archived or deleted dropped, rules win, another profile gets the name only).
+- `server/src/bank-statements/__tests__/ai-model.test.ts`: one forced-tool call on Haiku; null on a refusal or no tool; a failure is `AiReadError` without the request's text.
+- `server/src/__tests__/routes-bank-statement-ai.test.ts`: end to end over the memory store: AC1–AC3 (vendor, category, AI mark, one AI read, Confirm writes the clean name, the person's own text wins), AC5 (no opt-in, no plan, receipt AI off: no call, nothing counted), AC6 (a failed call or bad answer: rules-only read, nothing counted), no text in logs, a row moved to another profile keeps the name only.
+- `server/src/repositories/__tests__/store-contract-statement-choices.ts` (both stores): `aiSuggestions` round trip. `migration-mut1361.test.ts`: additive.
+- Release-QA: none of its own: the server is dark and adds no screen; the marks are QA'd with MUT-1829 (portal) and MUT-1360 (phone).
+
 ## MUT-1358 / MUT-1359 — statement rows to profiles (2026-12-11, ADR-504)
 - `server/src/bank-statements/__tests__/confirm.test.ts`: the confirm plan per target profile (entries, row keys, LINK marks per target; counts per profile only when a row moved).
 - `server/src/repositories/__tests__/store-contract-statement-{choices,confirm}.ts` (both stores): a choice with only a target, confirm across profiles in one transaction, undo all or nothing.

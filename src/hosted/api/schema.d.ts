@@ -66509,6 +66509,10 @@ export interface components {
             };
             /** @description For `dup`: YYYY-MM of the statement the row was taken from. */
             statementMonth?: string;
+            /** @description MUT-1361 (ADR-536): the vendor’s clean name, read by AI from the bank text; Confirm writes it as the expense’s vendor unless the person wrote their own text. Since 1.412.0-mut1361. */
+            vendor?: string;
+            /** @description MUT-1361 (ADR-536): the fields of this suggestion AI chose (show them marked for checking). Absent: none. Since 1.412.0-mut1361. */
+            ai?: ("vendor" | "category" | "link")[];
         };
         StatementRowMatch: {
             /** @enum {string} */

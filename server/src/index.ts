@@ -15,6 +15,8 @@ import { CloudTasksDispatcher } from './receipts/reading/cloud-tasks.js';
 import { InlineDispatcher } from './receipts/reading/dispatcher.js';
 import { createRenderSandbox } from './receipts/thumbnails/sandbox.js';
 import { claudeMessagesClientFrom, receiptAiModelFrom } from './receipts/ai/provider.js';
+import { ClaudeStatementAiModel, FakeStatementAiModel, type StatementAiModel } from './bank-statements/ai-model.js';
+import { posthogStatementAiEvents } from './bank-statements/ai-step.js';
 import { ClaudeSupportDraftModel } from './support/ai/draft.js';
 import { STATEMENT_READ_JOB_PATH } from './routes/bank-statements.js';
 import { INCOME_INVOICE_READ_JOB_PATH } from './routes/income-invoices.js';
@@ -296,6 +298,9 @@ const invoiceInbox =
     : null;
 // MUT-1009 / MUT-1319 (ADR-464): Claude on Anthropic's own API (the default) or on Vertex AI, or QA's fake.
 const receiptAiModel = receiptAiModelFrom(config);
+// MUT-1361 (ADR-536): the statement AI step on the receipts' primary model and client; QA's fake under RECEIPT_AI_FAKE.
+const statementAiModel: StatementAiModel | null =
+  config.STATEMENT_AI && config.RECEIPT_AI ? (config.RECEIPT_AI_FAKE ? new FakeStatementAiModel() : new ClaudeStatementAiModel(claudeMessagesClientFrom(config), config.RECEIPT_AI_MODEL)) : null;
 const readInvokers = [config.READ_INVOKER_SA, config.SWEEP_INVOKER_SA].filter((email): email is string => Boolean(email));
 const receiptReadVerifier = readAudience && readInvokers.length > 0 ? googleOidcVerifier({ audience: readAudience, allowedEmails: readInvokers }) : null;
 
@@ -313,6 +318,9 @@ const posthogEnabled = serverPostHogEnabled({ runtimeEnv: config.NODE_ENV, flag:
 const app = createApp({
   store,
   logger,
+  ...(statementAiModel
+    ? { statementAi: { model: statementAiModel, ...(posthogEnabled && posthogKey ? { events: posthogStatementAiEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}) } }
+    : {}),
   ...(posthogEnabled && posthogKey ? { receiptAiEvents: posthogReceiptAiEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   ...(posthogEnabled && posthogKey ? { trialEvents: posthogTrialEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   // MUT-1356: card_trial_mail_sent, behind the same telemetry gate.

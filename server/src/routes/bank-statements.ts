@@ -9,12 +9,14 @@ import type { AttachmentStorage } from '../attachments/storage.js';
 import { statementStorageKey, type StatementReader } from '../bank-statements/job.js';
 import { STATEMENT_RETENTION_MS, statementThumbnailKey } from '../bank-statements/retention.js';
 import type { RenderInWorker } from '../receipts/thumbnails/sandbox.js';
-import { dateRangeOf, paymentText, rowKeyHash, suggest, type RowResult, type SuggestCandidate } from '../bank-statements/suggest.js';
+import { suggest, type RowResult } from '../bank-statements/suggest.js';
+import { applyAi } from '../bank-statements/ai.js';
+import { loadProfileContext } from '../bank-statements/context.js';
 import { planConfirm, statementMonthOf, type ConfirmPlan } from '../bank-statements/confirm.js';
 import { claimKeyFor, IDEMPOTENCY_HEADER, idempotent } from '../idempotency.js';
 import type { Logger } from '../logger.js';
 import type { StatementReading } from '../bank-statements/types.js';
-import { addDays, isIsoDate, type IsoDate } from '../dates.js';
+import { isIsoDate, type IsoDate } from '../dates.js';
 import { ifMatch } from '../if-match.js';
 import { isMalafatFirm } from '../personal-profile.js';
 import { suggestHistoryStart, suggestProfileForVendor, vendorKeyOf } from '../expenses/profile-suggestion.js';
@@ -22,7 +24,7 @@ import { writableExpenseProfiles } from '../expenses/writable-profiles.js';
 import { giftDetail, nextPlanFor, planLimitError } from '../billing/plan-limit.js';
 import { ApiError } from '../errors.js';
 import type { ReadJobVerifier } from '../receipts/reading/oidc.js';
-import type { AuditEventInput, BankStatementReadRecord, PaymentAccountSummary, CustomerRecord, ExpenseCursor, ExpenseRecord, PaymentRecord, LedgerStore, PageCursor, StatementChoiceChange, StatementChoiceRecord, StatementConfirmCounts, StatementConfirmMade, UsageStamp, Organization } from '../repositories/ports.js';
+import type { AuditEventInput, BankStatementReadRecord, PaymentAccountSummary, LedgerStore, StatementChoiceChange, StatementChoiceRecord, StatementConfirmCounts, StatementConfirmMade, UsageStamp, Organization } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, PaymentAccountKindSchema, PaymentAccountSummarySchema } from '../schemas.js';
 import { checkedBankCode, checkedLabel, checkedTail, statementAccountKind } from '../payment-accounts/rules.js';
 import { UniqueViolation } from '../repositories/memory.js';
@@ -117,6 +119,8 @@ const SuggestionSchema = z
     customerId: z.string().uuid().optional(),
     link: EntryLinkSchema.optional(),
     statementMonth: z.string().optional().openapi({ description: 'For `dup`: YYYY-MM of the statement the row was taken from.' }),
+    vendor: z.string().optional().openapi({ description: 'MUT-1361 (ADR-536): the vendor’s clean name, read by AI from the bank text; Confirm writes it as the expense’s vendor unless the person wrote their own text. Since 1.412.0-mut1361.' }),
+    ai: z.array(z.enum(['vendor', 'category', 'link'])).optional().openapi({ description: 'MUT-1361 (ADR-536): the fields of this suggestion AI chose (show them marked for checking). Absent: none. Since 1.412.0-mut1361.' }),
   })
   .openapi('StatementSuggestion');
 
@@ -372,25 +376,6 @@ function decorate(reading: StatementReading, results: ReadonlyMap<string, RowRes
   };
 }
 
-/** A row's rows of the book a suggestion can be checked against: bounded by the statement's own dates. */
-const CANDIDATE_PAGE = 200;
-/** The most entries one suggestion pass reads from each list (expenses, clients, payments). */
-const CANDIDATE_MAX = 5_000;
-/** Vendors with a default category the pass considers: the most recently used. */
-const VENDOR_MAX = 300;
-
-/** One list read page by page, stopping at `max` items. */
-async function capped<T, C>(fetchPage: (cursor: C | null) => Promise<{ items: T[]; nextCursor: C | null }>, max: number): Promise<T[]> {
-  const all: T[] = [];
-  let cursor: C | null = null;
-  do {
-    const page = await fetchPage(cursor);
-    all.push(...page.items);
-    cursor = page.nextCursor;
-  } while (cursor && all.length < max);
-  return all.slice(0, max);
-}
-
 function scanLimit(stamp: UsageStamp, now: Date, canUpgrade: boolean, used: number, cap: number): ApiError {
   return planLimitError({ limit: 'scans', plan: stamp.plan, nextPlan: nextPlanFor(stamp.plan), canUpgrade, used, cap, resetsOn: resetsOn(usageMonthOf(now)), ...giftDetail(stamp) });
 }
@@ -448,35 +433,15 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
     return { targets: [organization, ...writable.filter((o) => o.id !== organization.id)], writableIds: writable.map((o) => o.id) };
   }
 
-  /** What one profile's records say about a set of rows: the suggestions of MUT-792, computed against that profile. */
-  async function suggestIn(profile: Organization, readId: string, reading: StatementReading) {
-    const range = dateRangeOf(reading);
-    const hasMoneyIn = reading.transactions.some((t) => !t.amountMinor.startsWith('-'));
-    const hashes = [...reading.transactions, ...(reading.undecided ?? [])].map((r) => rowKeyHash(r.rowKey));
-    const [prior, ownTails, accounts, expenses, categories, vendorSuggestions, customers, payments] = await Promise.all([
-      store.bankStatementReads.priorRowKeys(profile.id, hashes),
-      store.bankStatementReads.accountTails(profile.id, readId),
-      // MUT-1472: the profile's own cards and accounts are own tails too (a transfer to one is an own transfer).
-      store.paymentAccounts.list(profile.id, { includeArchived: false }),
-      range
-        ? capped<ExpenseRecord, ExpenseCursor>((cursor) => store.expenses.list(profile.id, { from: addDays(range.from, -3) as IsoDate, to: addDays(range.to, 3) as IsoDate }, { limit: CANDIDATE_PAGE, cursor }), CANDIDATE_MAX)
-        : Promise.resolve([]),
-      store.expenseCategories.list(profile.id, { includeArchived: false }),
-      store.vendors.search(profile.id, '', VENDOR_MAX),
-      hasMoneyIn ? capped<CustomerRecord, PageCursor>((cursor) => store.customers.list(profile.id, { status: 'ACTIVE' }, { limit: CANDIDATE_PAGE, cursor }), CANDIDATE_MAX) : Promise.resolve([]),
-      hasMoneyIn ? capped<PaymentRecord, PageCursor>((cursor) => store.payments.list(profile.id, { status: 'POSTED' }, { limit: CANDIDATE_PAGE, cursor }), CANDIDATE_MAX) : Promise.resolve([]),
-    ]);
-    const liveCategories = new Set(categories.map((x) => x.id));
-    const candidates: SuggestCandidate[] = expenses.map((e) => ({ id: e.id, amountMinor: e.amountMinor, currency: e.currency, occurredOn: e.occurredOn, vendor: e.vendor, categoryId: e.categoryId }));
-    return suggest(reading, {
-      priorKeys: new Map(prior.map((k) => [k.rowKeySha256, { statementMonth: k.statementMonth }])),
-      ownTails: new Set([...ownTails, ...accounts.map((a) => a.tail)]),
-      candidates,
-      vendors: vendorSuggestions.flatMap((v) => (v.vendor.lastCategoryId && liveCategories.has(v.vendor.lastCategoryId) ? [{ name: v.vendor.canonicalName, categoryId: v.vendor.lastCategoryId }] : [])),
-      customers: customers.map((x) => ({ id: x.id, name: x.name })),
-      payments: payments.flatMap((p) => (p.customerId ? paymentText(p.reference, p.notes).map((text) => ({ customerId: p.customerId as string, text })) : [])),
-      malafat: isMalafatFirm(profile),
-    });
+  /**
+   * What one profile's records say about a set of rows: the suggestions of MUT-792, computed against that profile, then
+   * the stored AI answer where the rules left a gap (MUT-1361, ADR-536: only ids of this profile, rules win).
+   */
+  async function suggestIn(profile: Organization, record: BankStatementReadRecord, reading: StatementReading) {
+    const context = await loadProfileContext(store, profile, record.id, reading);
+    const found = suggest(reading, context.suggest);
+    const ai = record.aiSuggestions ?? null;
+    return { transactions: applyAi(reading.transactions, found.transactions, ai, profile.id, context), undecided: found.undecided };
   }
 
   /**
@@ -504,7 +469,7 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
     if (groups.size === 0) groupOf(organization.id);
     const byKey = new Map<string, RowResult>();
     for (const [profileId, sub] of groups) {
-      const found = await suggestIn(allowed.get(profileId)!, record.id, sub);
+      const found = await suggestIn(allowed.get(profileId)!, record, sub);
       for (const r of [...found.transactions, ...found.undecided]) byKey.set(r.rowKey, r);
     }
     // MUT-1358 (ADR-503): another profile where this vendor was filed, from the person's own history; only with somewhere else to go.

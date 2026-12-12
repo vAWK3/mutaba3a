@@ -36,6 +36,7 @@ import {
   effectiveLink,
   failureKeyOf,
   groupRows,
+  isAiValue,
   itemFor,
   moveItem,
   optionsOf,
@@ -412,6 +413,7 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
               <bdi dir="auto">{text}</bdi>
             )}
             <Why row={row} language={language} />
+            <VendorLine row={row} />
           </div>
         );
       },
@@ -603,6 +605,28 @@ function Why({ row, language }: { row: ReviewRow; language: Parameters<typeof ge
   );
 }
 
+/** MUT-1829 (ADR-536): the small badge on a value the AI chose, the same word the phone uses for AI-read fields. */
+function AiCheck() {
+  const { t } = useLanguage();
+  return (
+    <Badge variant="neutral" size="sm" className="hp-stmt-ai">
+      {t('hosted.statements.aiCheck')}
+    </Badge>
+  );
+}
+
+/** The AI's clean vendor name under the bank text, marked; gone once the person writes their own description (Confirm then writes theirs). */
+function VendorLine({ row }: { row: ReviewRow }) {
+  const vendor = row.suggestion.vendor;
+  if (!vendor || !isAiValue(row, 'vendor')) return null;
+  return (
+    <span className="hp-stmt-sub hp-stmt-vendor" data-testid="statement-vendor">
+      <bdi dir="auto">{vendor}</bdi>
+      <AiCheck />
+    </span>
+  );
+}
+
 /** The category, client or entry a row's choice carries. Each belongs to the profile the row goes to (MUT-1358), so its lists are that profile's. */
 function RowDetail({ row, targetId, editable, send }: { row: ReviewRow; targetId: string; editable: boolean; send: (items: ReturnType<typeof itemFor>[]) => void }) {
   const { t, language } = useLanguage();
@@ -613,14 +637,17 @@ function RowDetail({ row, targetId, editable, send }: { row: ReviewRow; targetId
   if (choice === 'EXPENSE') {
     const value = effectiveCategory(row) ?? '';
     return (
-      <Select aria-label={t('hosted.statements.categoryLabel')} value={value} disabled={!editable} onChange={(e) => e.target.value && send([patchItem(row, { categoryId: e.target.value })])}>
-        {!value && <option value="">{t('hosted.statements.noCategory')}</option>}
-        {(categories.data ?? []).map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.name}
-          </option>
-        ))}
-      </Select>
+      <div className="hp-stmt-detail">
+        <Select aria-label={t('hosted.statements.categoryLabel')} value={value} disabled={!editable} onChange={(e) => e.target.value && send([patchItem(row, { categoryId: e.target.value })])}>
+          {!value && <option value="">{t('hosted.statements.noCategory')}</option>}
+          {(categories.data ?? []).map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </Select>
+        {isAiValue(row, 'category') && <AiCheck />}
+      </div>
     );
   }
   if (choice === 'INCOME') {
@@ -639,13 +666,16 @@ function RowDetail({ row, targetId, editable, send }: { row: ReviewRow; targetId
   if (choice === 'LINK') {
     const value = effectiveLink(row) ?? '';
     return (
-      <Select aria-label={t('hosted.statements.entryLabel')} value={value} disabled={!editable} onChange={(e) => e.target.value && send([patchItem(row, { linkTo: { kind: 'expense', id: e.target.value } })])}>
-        {row.matches.map((m) => (
-          <option key={m.id} value={m.id}>
-            {`${m.vendor ?? '—'} · ${formatDay(m.occurredOn, language)}`}
-          </option>
-        ))}
-      </Select>
+      <div className="hp-stmt-detail">
+        <Select aria-label={t('hosted.statements.entryLabel')} value={value} disabled={!editable} onChange={(e) => e.target.value && send([patchItem(row, { linkTo: { kind: 'expense', id: e.target.value } })])}>
+          {row.matches.map((m) => (
+            <option key={m.id} value={m.id}>
+              {`${m.vendor ?? '—'} · ${formatDay(m.occurredOn, language)}`}
+            </option>
+          ))}
+        </Select>
+        {isAiValue(row, 'link') && <AiCheck />}
+      </div>
     );
   }
   return null;

@@ -110,7 +110,7 @@ export function planConfirm(
   const perProfile = new Map<string, StatementProfileCounts>();
   const profileCounts = (profileId: string) => perProfile.get(profileId) ?? perProfile.set(profileId, { profileId, addedExpense: 0, addedIncome: 0, linked: 0, skipped: 0 }).get(profileId)!;
   for (const row of rowsOf(reading)) {
-    const suggestion = results.get(row.rowKey)?.suggestion ?? { choice: 'SKIP' as const, reason: null };
+    const suggestion: RowResult['suggestion'] = results.get(row.rowKey)?.suggestion ?? { choice: 'SKIP' as const, reason: null };
     const choice = choices.get(row.rowKey);
     // MUT-1358: a row may have only its profile chosen; what to do with it is then the suggestion (for that profile).
     const explicit = choice?.choice ? choice : undefined;
@@ -177,8 +177,9 @@ export function planConfirm(
         amountMinor: direction === -1 ? row.amountMinor : -row.amountMinor,
         currency: row.currency,
         title: null,
-        // The vendor as the bank printed it; MUT-254's linking resolves it to a vendor later (vendorId stays null here).
-        vendor: textOf(row, choice),
+        // The vendor as the person wrote it, else the AI's clean name (MUT-1361), else as the bank printed it;
+        // MUT-254's linking resolves it to a vendor later (vendorId stays null here).
+        vendor: choice?.description?.trim() ? textOf(row, choice) : (suggestion.vendor?.trim().slice(0, 200) || textOf(row, choice)),
         categoryId,
         customerId: null,
         projectId: null,

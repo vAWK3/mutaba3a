@@ -33,6 +33,10 @@ export interface RowSuggestion {
   link?: { kind: 'expense'; id: string };
   /** For `dup`: YYYY-MM of the statement the row was taken from. */
   statementMonth?: string;
+  /** MUT-1361: the vendor's clean name, when the AI read one from the bank text (Confirm writes it as the vendor). */
+  vendor?: string;
+  /** MUT-1361 (ADR-536): the fields the AI chose; absent when the rules chose everything. Clients mark them as AI. */
+  ai?: ('vendor' | 'category' | 'link')[];
 }
 
 export interface RowMatch {
@@ -116,7 +120,8 @@ function isOwnTransfer(description: string, accountTail: string | null, ownTails
   return false;
 }
 
-function vendorCategoryOf(description: string, vendors: SuggestContext['vendors']): string | null {
+/** The vendor's last category by a fuzzy name match (vendor memory). MUT-1361 also runs it on the AI's clean name. */
+export function vendorCategoryOf(description: string, vendors: SuggestContext['vendors']): string | null {
   const key = vendorNameKey(description);
   if (!key) return null;
   let best: { score: number; categoryId: string } | null = null;

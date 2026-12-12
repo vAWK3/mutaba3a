@@ -59,3 +59,7 @@
 .hp-stmt-facts dt { color: var(--muted); font-size: var(--text-label); }
 .hp-stmt-facts dd { margin: 0; }
 .hp-stmt-preview-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+
+/* MUT-1829: the AI's vendor under the bank text, and the Check badge beside a value the AI chose. */
+.hp-stmt-vendor { display: inline-flex; align-items: center; gap: var(--space-1-5); flex-basis: 100%; }
+.hp-stmt-detail { display: inline-flex; align-items: center; gap: var(--space-1-5); }

@@ -1,3 +1,20 @@
+## 2026-12-12 — Portal: the statement AI's vendor, category and link, marked (MUT-1829, epic MUT-1369, ADR-536)
+- Why: ADR-536 says an AI value is never shown unmarked; the server (MUT-1361) now sends `suggestion.vendor` and `suggestion.ai`.
+- Review row: the clean vendor sits under the bank text (`data-testid="statement-vendor"`); each AI-chosen value (vendor, category, linked entry) carries one small `Check` badge (`hosted.statements.aiCheck`, ar/en/he). `isAiValue` (`data/statementReview.ts`) drops a field's mark once the person changes it: another category or entry, another kind of row, or their own description (vendor). Fields go alone: changing the category keeps the vendor's mark. Without `ai`/`vendor` the review is unchanged.
+- Deviation: receipts mark AI fields with a hint line ("From the receipt — check it"), not a badge, so the badge is new (the wireframe's "Check"); it reuses `Badge`.
+- Not done (listed for the parent): a portal `ai_rows` count on `statement_confirmed` (`docs/analytics/events.json` is the parent's).
+- Files: `src/hosted/pages/statements/{StatementPage.tsx,statements.css}`, `src/hosted/data/statementReview.ts`, `src/hosted/i18n/{en,ar,he}.json`, `qa/features/portal/statements.yaml`, `qa/specs/portal/statements.spec.ts`, `qa/support/statementsApi.ts`.
+- Tests: `pages/__tests__/Statements.test.tsx` (4 new). QA spec `@portal.statements.ai-suggestions` written, not run.
+
+## 2026-12-12 — API: an AI fallback on statement rows, dark (MUT-1361, epic MUT-1369, ADR-536)
+- Why: bank text such as "PAYPAL *ADOBE 4029357733" doesn't match vendor memory, and the 3-day rule misses a purchase charged abroad or posted late, so people sort those rows by hand.
+- Read job: after the rows are read, one Haiku call per statement for the rows the rules left open (at most 80), behind `STATEMENT_AI` and the receipts' gate (opt-in, paid plan, cap). It may give a clean vendor name and pick a vendor, a category and a wider link from the upload profile's own lists (refs, never ids). The answer is kept on the read (`aiSuggestions`) and applied under the rules each time the review is built; one `AI_READ` (detail `STATEMENT`) is counted on success only.
+- API 1.412.0-mut1361: `StatementSuggestion.vendor` and `.ai` (`vendor`, `category`, `link`). Confirm writes the clean name as the expense's vendor unless the person wrote their own text.
+- Analytics 2.132.0: server event `statement_ai_read` (`outcome`, `reason`, `model`, `rows_sent`, `filled_count`).
+- Infra: Terraform `statement_ai_enabled` (default false) sets `STATEMENT_AI=true`; migration `20261212160000_mut1361_statement_ai_suggestions` (additive).
+- Not built: the mark in the portal (MUT-1829) and the phone (MUT-1360); linking a row to a To-review receipt (follow-up).
+- Files: `server/src/bank-statements/{ai,ai-model,ai-step,context,suggest,confirm,job}.ts`, `routes/bank-statements.ts`, `repositories/{ports,memory,prisma}.ts`, `usage/kinds.ts`, `config.ts`, `app.ts`, `index.ts`, `prisma/schema.prisma`, `openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`, `infrastructure/terraform/{receipt_ai,main,variables}.tf`, `docs/analytics/events.json`.
+- Tests: `bank-statements/__tests__/{ai,ai-model}.test.ts`, `__tests__/routes-bank-statement-ai.test.ts`, `repositories/__tests__/{store-contract-statement-choices.ts,migration-mut1361.test.ts}`.
 ## 2026-12-12 — Cheques received: the statement bounce line names the cheque, Owed › Record payment offers one receipt (MUT-1830, epic MUT-1401)
 - Why: Basel's two follow-ups to MUT-1825 (the numbers the approved MUT-1415 wireframe draws). Behind `cheques`.
 - Server (API 1.411.0-mut1830): a `PAYMENT_REVERSAL` statement line carries `cheque {number, bankCode, bankName}` when its `reasonCode` is `CHEQUE_BOUNCED` (null otherwise; never the account). The statement PDF (client, accountant and live link) prints "Cheque bounced 004811 · Bank Leumi" in the statement's language (`chequeBounced` label, he/ar/en; the typed `bankName` wins over the code's name).

@@ -376,6 +376,12 @@ const envSchema = z.object({
    */
   RECEIPT_AI: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1361 (ADR-536): the AI step on statement rows (clean vendor, vendor, category, a wider link), one AI read per
+   * statement under the receipts' opt-in, plan and cap. Needs RECEIPT_AI and BANK_STATEMENTS. Off until the portal
+   * (MUT-1829) and the phone (MUT-1360) mark AI values.
+   */
+  STATEMENT_AI: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1319 (ADR-464): who runs the model. `anthropic` (the default): Anthropic's own API, in whatever region Anthropic
    * uses, with RECEIPT_AI_ANTHROPIC_API_KEY. `vertex`: Claude on Vertex AI in the EU (MUT-1014), with VERTEX_PROJECT.
    */
@@ -1035,6 +1041,7 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   const callsModel = config.RECEIPT_AI && !config.RECEIPT_AI_FAKE;
   const onVertex = config.RECEIPT_AI_PROVIDER === 'vertex';
   if (config.RECEIPT_AI && !config.SERVER_OCR) refuse('RECEIPT_AI', 'AI reading runs inside the receipt reads: turn SERVER_OCR on');
+  if (config.STATEMENT_AI && !(config.RECEIPT_AI && config.BANK_STATEMENTS)) refuse('STATEMENT_AI', 'the statement AI step needs RECEIPT_AI (its opt-in, plan and cap) and BANK_STATEMENTS');
   if (callsModel && !onVertex && !config.RECEIPT_AI_ANTHROPIC_API_KEY) refuse('RECEIPT_AI_ANTHROPIC_API_KEY', 'RECEIPT_AI_PROVIDER=anthropic needs the Anthropic API key (Secret Manager); or set RECEIPT_AI=false');
   if (callsModel && onVertex && !config.VERTEX_PROJECT) refuse('VERTEX_PROJECT', 'RECEIPT_AI needs the Vertex AI project to call');
   if (config.RECEIPT_AI_FAKE && deployedEnv) refuse('RECEIPT_AI_FAKE', `the fake model is for the dev server and local QA only, never ${config.NODE_ENV}`);
