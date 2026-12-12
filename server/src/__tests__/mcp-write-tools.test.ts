@@ -80,7 +80,7 @@ describe('add_expense to a profile (AC2)', () => {
 
   it('refuses a profile whose plan has lapsed (the lapse gate), and the inbox when the person has no writable profile', async () => {
     const { h, p, bearer } = await setup({ billingGate: true, mcpInboxWrites: true });
-    await h.store.billing.setTrialStart(p.userId, new Date(h.now().getTime() - 20 * 86_400_000));
+    await h.store.billing.setTrialStart(p.userId, new Date(h.now().getTime() - 35 * 86_400_000));
     expect(await toolError(h, bearer, 'add_expense', expenseArgs(p.personalId))).toContain('SUBSCRIPTION_LAPSED');
     expect(await toolError(h, bearer, 'add_expense', { ...expenseArgs(p.personalId), destination: { kind: 'inbox' } })).toContain('SUBSCRIPTION_LAPSED');
   });
@@ -343,7 +343,7 @@ describe('file_inbox_entry (MUT-437, review D7/D10/D13)', () => {
     expect(await toolError(h, bearer, 'file_inbox_entry', fileArgs(await captured(h, stranger), p.personalId))).toContain('NOT_FOUND');
     expect(await toolError(h, bearer, 'file_inbox_entry', fileArgs(await captured(h, p, { kind: 'INCOME' }), p.personalId))).toContain('ENTRY_KIND_MISMATCH');
     const lapsed = await setup({ billingGate: true });
-    await lapsed.h.store.billing.setTrialStart(lapsed.p.userId, new Date(lapsed.h.now().getTime() - 20 * 86_400_000));
+    await lapsed.h.store.billing.setTrialStart(lapsed.p.userId, new Date(lapsed.h.now().getTime() - 35 * 86_400_000));
     expect(await toolError(lapsed.h, lapsed.bearer, 'file_inbox_entry', fileArgs(await captured(lapsed.h, lapsed.p), lapsed.p.personalId))).toContain('SUBSCRIPTION_LAPSED');
   });
 });

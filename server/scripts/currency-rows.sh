@@ -97,9 +97,10 @@ q() { psql -X -A -t -q -v ON_ERROR_STOP=1 --dbname="${TARGET_URL}" "$@"; }
 # "table column" per line: every character column named currency or *Currency, outside billing_*.
 currency_columns() {
   q -F ' ' -c "
-    SELECT table_name, column_name FROM information_schema.columns
-     WHERE table_schema = 'public' AND data_type IN ('character varying', 'character', 'text')
-       AND (column_name = 'currency' OR column_name LIKE '%Currency') AND table_name NOT LIKE 'billing\\_%'
+    SELECT c.table_name, c.column_name FROM information_schema.columns c
+      JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name AND t.table_type = 'BASE TABLE'
+     WHERE c.table_schema = 'public' AND c.data_type IN ('character varying', 'character', 'text')
+       AND (c.column_name = 'currency' OR c.column_name LIKE '%Currency') AND c.table_name NOT LIKE 'billing\\_%'
      ORDER BY 1, 2"
 }
 

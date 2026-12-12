@@ -22,7 +22,7 @@ const overview = (over: Partial<BillingOverview> = {}): BillingOverview => ({
   configured: true,
   subscription: null,
   canManage: false,
-  trial: { startedAt: iso(-0.01), endsAt: iso(14), lockAt: iso(30) },
+  trial: { startedAt: iso(-0.01), endsAt: iso(30), lockAt: iso(46) },
   catalog: { ILS: { month: 4900, year: 49000 }, USD: { month: 1600, year: 16000 } },
   countries: { consumer: [], consumerEverywhere: true, customTaxId: ['IL', 'JO'] },
   coveredProfileIds: [ORG_B],
@@ -64,7 +64,7 @@ describe('the first-run trial step (AC1, AC2, AC4)', () => {
     const { router } = portal(`/p/${ORG_B}`);
     const dialog = await screen.findByRole('dialog', { name: 'Your free trial' });
     expect(locationOf(router)).toBe(`/p/${ORG_B}?billing=true&step=welcome`);
-    expect(await within(dialog).findByRole('heading', { name: 'Your 14-day free trial has started' })).toHaveFocus();
+    expect(await within(dialog).findByRole('heading', { name: 'Your 30-day free trial has started' })).toHaveFocus();
     expect(within(dialog).getByText(/^It ends on /)).toBeInTheDocument();
     expect(within(dialog).getByText(/You won't be charged until .+\./)).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Add a card now (recommended)' })).toBeInTheDocument();
@@ -89,7 +89,7 @@ describe('the first-run trial step (AC1, AC2, AC4)', () => {
   it('closing it counts as Not now (D13)', async () => {
     const { user, actions } = portal(`/p/${ORG_B}?billing=true&step=welcome`);
     const dialog = await screen.findByRole('dialog', { name: 'Your free trial' });
-    await within(dialog).findByRole('heading', { name: 'Your 14-day free trial has started' });
+    await within(dialog).findByRole('heading', { name: 'Your 30-day free trial has started' });
     await user.click(within(dialog).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(actions()).toEqual(['welcome-skipped']));
   });
@@ -139,7 +139,7 @@ describe('the first-run trial step (AC1, AC2, AC4)', () => {
     for (const billing of [{ ...trial(14), source: 'STRIPE' as const }, trial(1.5)]) {
       const { unmount, actions } = portal(`/p/${ORG_B}?billing=true&step=welcome`, { billing });
       const dialog = await screen.findByRole('dialog', { name: 'Billing' });
-      expect(await within(dialog).findByRole('heading', { level: 3 })).not.toHaveTextContent('Your 14-day free trial has started');
+      expect(await within(dialog).findByRole('heading', { level: 3 })).not.toHaveTextContent('Your 30-day free trial has started');
       expect(within(dialog).queryByRole('button', { name: 'Add a card now (recommended)' })).not.toBeInTheDocument();
       expect(actions()).toEqual([]);
       unmount();
@@ -163,7 +163,7 @@ describe('the first-run trial step (AC1, AC2, AC4)', () => {
   it('opens in Arabic', async () => {
     portal(`/p/${ORG_B}`, { locale: 'ar' });
     const dialog = await screen.findByRole('dialog', { name: 'تجربتك المجانية' });
-    expect(await within(dialog).findByRole('heading', { name: 'بدأت تجربتك المجانية لمدة 14 يومًا' })).toBeInTheDocument();
+    expect(await within(dialog).findByRole('heading', { name: 'بدأت تجربتك المجانية لمدة 30 يومًا' })).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'أضف بطاقة الآن (موصى به)' })).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'ليس الآن' })).toBeInTheDocument();
   });

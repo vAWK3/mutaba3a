@@ -8314,7 +8314,7 @@ export interface IssuingRepository {
   latestConsent(organizationId: string, contactKind: ConsentContactKind, contact: string): Promise<DigitalConsentRecord | null>;
   /** MUT-1184: every row of a contact or of a customer, oldest first. */
   consentHistory(organizationId: string, filter: { contactKind: ConsentContactKind; contact: string } | { customerId: string }): Promise<DigitalConsentRecord[]>;
-  /** MUT-1605: the produced copies of these documents (channel, when), for each document's delivery state; one read for a page. */
+  /** MUT-1605: the produced copies of these documents (channel, when), for each document's delivery state; one read for a page. A document with no copy has no entry. */
   copiesOf(organizationId: string, documentIds: readonly string[]): Promise<Map<string, DeliveryCopy[]>>;
   /** MUT-641: the signed original, or null until it was first produced. */
   getOriginalPdf(organizationId: string, documentId: string): Promise<IssuedOriginalPdfRecord | null>;

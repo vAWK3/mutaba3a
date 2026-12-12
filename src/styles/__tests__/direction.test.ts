@@ -33,6 +33,17 @@ type Kind = 'ltr' | 'rtl' | 'auto';
  */
 const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   // B: text that reads left to right in any language
+  // MUT-1443 / MUT-1800 / MUT-1827 / MUT-1478: cheques and supplier credits: numbers, bank codes and account tails read left to right (B); a counterparty's or vendor's name is text the person typed (D)
+  'src/components/ui/EntityTypeahead.tsx': { ltr: 1 },
+  'src/hosted/components/bills/BillCreditPane.tsx': { auto: 1, ltr: 1 },
+  'src/hosted/components/cheques/ChequeLine.tsx': { ltr: 2 },
+  'src/hosted/components/cheques/ChequePays.tsx': { auto: 1 },
+  'src/hosted/components/cheques/ToClearList.tsx': { auto: 1, ltr: 3 },
+  'src/hosted/components/cheques/ToConfirmGroup.tsx': { auto: 1, ltr: 1 },
+  'src/hosted/components/cheques/WhatPaysSheet.tsx': { auto: 1 },
+  'src/hosted/components/credits/CreditLineRow.tsx': { auto: 2 },
+  'src/hosted/components/expenseForm/VendorSuggestionChips.tsx': { ltr: 1 }, // the suggested amount (B)
+  'src/hosted/pages/review/CreditNotePanel.tsx': { auto: 1, ltr: 2 },
   'src/hosted/components/ReceiptRefileMenu.tsx': { auto: 1 }, // MUT-1328: the expense filter, text the person types (D)
   'src/hosted/components/ReceiptsTable.tsx': { auto: 1 }, // MUT-1334: the vendor or file name in a row, text the person typed (D)
   'src/hosted/pages/client-books/messages/CheckStep.tsx': { auto: 3 }, // MUT-982/983/984: names and message text the accountant or client typed (D)
@@ -154,7 +165,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/home/StatementGroups.tsx': { auto: 1 }, // MUT-794: a statement's name
   'src/hosted/pages/statements/NeedsReceiptPage.tsx': { auto: 2 }, // MUT-794: a vendor and a description
   'src/hosted/pages/statements/StatementAccountLine.tsx': { ltr: 1 }, // MUT-1473: the card's last 4 digits
-  'src/hosted/pages/statements/StatementPage.tsx': { auto: 3 }, // MUT-793: a row's description, vendor and file name
+  'src/hosted/pages/statements/StatementPage.tsx': { auto: 4 }, // MUT-793: a row's description, vendor and file name // MUT-1800: a vendor name beside a credit note row (D)
   'src/hosted/components/invoices/InvoiceSheet.tsx': { ltr: 1 }, // MUT-509: an invoice number, as issued (B)
   'src/hosted/components/invoices/InvoiceCell.tsx': { ltr: 1 }, // MUT-509: the invoice number's input (B)
   'src/hosted/components/invoices/InvoiceCopiesRow.tsx': { ltr: 1 }, // MUT-1297: the copies address (B)
@@ -213,7 +224,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/components/billForm/BillFields.tsx': { auto: 2, ltr: 2 },
   'src/hosted/components/bills/BillDrawer.tsx': { auto: 3, ltr: 1 },
   'src/hosted/components/bills/BillPayPane.tsx': { ltr: 2, auto: 1 }, // MUT-1423: the payment reference (ltr); the receipt's file name, typed by the person (D)
-  'src/hosted/components/bills/BillPaymentRow.tsx': { auto: 1, ltr: 1 },
+  'src/hosted/components/bills/BillPaymentRow.tsx': { auto: 1, ltr: 2 }, // MUT-1443: the cheque number beside a payment (B)
   'src/hosted/pages/home/BillsDueGroup.tsx': { auto: 1 },
   'src/hosted/pages/views/ApprovalQueue.tsx': { auto: 1 }, // MUT-307: the submitter's name
   'src/hosted/pages/views/BillsList.tsx': { auto: 2 },

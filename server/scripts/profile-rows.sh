@@ -119,7 +119,7 @@ tables_in_fk_order() {
     SELECT tablename || ' ' || tablename FROM pg_tables WHERE schemaname = 'public'" | tsort
 }
 
-profile_tables() { q "$1" -c "SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'organizationId' ORDER BY 1"; }
+profile_tables() { q "$1" -c "SELECT c.table_name FROM information_schema.columns c JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name AND t.table_type = 'BASE TABLE' WHERE c.table_schema = 'public' AND c.column_name = 'organizationId' ORDER BY 1"; }
 columns_of() { q "$1" -c "SELECT string_agg(quote_ident(column_name), ',' ORDER BY ordinal_position) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = '$2'"; }
 signature_of() { q "$1" -c "SELECT string_agg(column_name || ' ' || udt_name || ' ' || is_nullable, ', ' ORDER BY ordinal_position) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = '$2'"; }
 has_column() { [[ "$(q "$1" -c "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = '$2' AND column_name = '$3'")" == 1 ]]; }
