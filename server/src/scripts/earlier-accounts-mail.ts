@@ -2,6 +2,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { generateSetupToken, setupUrl } from '../auth/account-setup.js';
 import { EARLIER_FEATURE, EARLIER_MAIL_APPROVED } from '../email/templates/copy.js';
+import { RECEIPTS_ADDRESS } from '../receipt-email/senders.js';
 import { mailOffToken } from '../email/mail-off-token.js';
 import type { SendResult, TemplateVars } from '../email/ports.js';
 import { unsubscribeHeaders } from '../email/unsubscribe.js';
@@ -14,6 +15,10 @@ import { mailPrefsOf, type UserLocale } from '../repositories/ports.js';
  *
  *   never signed in  `earlier-setup`    "Continue setting up your account": a FRESH setup link (the same token flow as recovery)
  *   signed in        `earlier-welcome`  the welcome and one feature (EARLIER_FEATURE in email/templates/copy.ts)
+ *
+ * The signed-in mail also carries the receipts-by-email block (a button that opens a new mail to the receipts address, the address as text, the
+ * guide) for those who can use it: EMAIL_RECEIPTS on, their door (EMAIL_RECEIPTS_ALL_PAID or the `email_receipts` grant), a verified address and a
+ * Solo, Business, Firm or Malafat plan on their personal profile. The others get the mail without it.
  *
  *   DATABASE_URL=… npm run mail:earlier-accounts                  # dry run: counts per audience and language, sends nothing
  *   DATABASE_URL=… SESSION_TOKEN_PEPPER=… RESEND_API_KEY=… MAIL_FROM_ADDRESS=… MAIL_DAILY_CAP=… PORTAL_ORIGIN=… WEBSITE_ORIGIN=… \
@@ -45,6 +50,8 @@ export interface EarlierPerson {
 export type Skipped = 'inactive' | 'closing' | 'unclaimed' | 'created-later' | 'opted-out';
 
 export const SETUP_LINK_DAYS = 7;
+/** The guide for the receipts block (src/content/guides). */
+export const RECEIPTS_GUIDE_ID = 'receipts-by-email';
 const LOCALES: readonly UserLocale[] = ['ar', 'en', 'he'];
 /** ADR-077: Arabic wherever a person's language isn't one we write. */
 export const localeOf = (value: string): UserLocale => LOCALES.find((l) => value.toLowerCase().startsWith(l)) ?? 'ar';
@@ -72,6 +79,11 @@ export interface EarlierDeps {
   people: () => Promise<EarlierPerson[]>;
   /** Which of these send-log keys are already claimed (SENT, UNCERTAIN, rejected). */
   sentKeys: (keys: string[]) => Promise<Set<string>>;
+  /**
+   * Whether the person can email receipts now: the email-receipts flag and their door, a verified address, and a payer plan that has it
+   * (the inbound pipeline's own checks). The welcome mail carries the receipts block only for those.
+   */
+  canEmailReceipts: (person: EarlierPerson) => Promise<boolean>;
   /** A fresh setup link for the person; returns its URL. Only called for a real send. */
   issueSetupLink: (person: EarlierPerson, validDays: number) => Promise<string>;
   /** Built only for a real send. */
@@ -115,6 +127,8 @@ export async function runEarlierAccountsMail(deps: EarlierDeps, options: Earlier
     }
     return true;
   });
+  const withReceipts = new Set<string>();
+  for (const { person, audience } of todo) if (audience === 'welcome' && (await deps.canEmailReceipts(person))) withReceipts.add(person.id);
   const counts = (audience: EarlierAudience) => {
     const rows = todo.filter((t) => t.audience === audience);
     return `${rows.length} (${LOCALES.map((l) => `${l} ${rows.filter((r) => localeOf(r.person.locale) === l).length}`).join(', ')})`;
@@ -122,6 +136,7 @@ export async function runEarlierAccountsMail(deps: EarlierDeps, options: Earlier
   out(`[earlier:mail] ${all.length} accounts, ${todo.length} to mail`);
   out(`[earlier:mail] never signed in, ${'earlier-setup'}: ${counts('setup')}`);
   out(`[earlier:mail] signed in, ${'earlier-welcome'}: ${counts('welcome')}`);
+  out(`[earlier:mail] of the signed in, with the receipts-by-email block: ${withReceipts.size}, without (no plan, switch or verified address): ${todo.filter((t) => t.audience === 'welcome').length - withReceipts.size}`);
   out(`[earlier:mail] left out: ${skipped.size === 0 ? 'none' : [...skipped].map(([k, n]) => `${k} ${n}`).join(', ')}`);
   if (!options.apply) {
     out('[earlier:mail] dry run: nothing sent. Add --apply to send.');
@@ -144,6 +159,7 @@ export async function runEarlierAccountsMail(deps: EarlierDeps, options: Earlier
     const locale = localeOf(person.locale);
     const idempotencyKey = keyOf(audience, person.id);
     const origin = links.portalOrigin.replace(/\/+$/, '');
+    const site = links.websiteOrigin.replace(/\/+$/, '');
     const result =
       audience === 'setup'
         ? await mailer.send({ to: person.email, template: 'earlier-setup', locale, vars: { link: await deps.issueSetupLink(person, SETUP_LINK_DAYS), validDays: SETUP_LINK_DAYS }, idempotencyKey })
@@ -151,7 +167,7 @@ export async function runEarlierAccountsMail(deps: EarlierDeps, options: Earlier
             to: person.email,
             template: 'earlier-welcome',
             locale,
-            vars: { featureLink: `${links.websiteOrigin.replace(/\/+$/, '')}/help/${EARLIER_FEATURE.guideId}`, stores: links.stores, offLink: `${origin}/mail-off?mail=product-news#${mailOffToken(links.pepper, person.id)}` },
+            vars: { featureLink: `${site}/help/${EARLIER_FEATURE.guideId}`, receipts: withReceipts.has(person.id) ? { address: RECEIPTS_ADDRESS, guideLink: `${site}/help/${RECEIPTS_GUIDE_ID}` } : null, stores: links.stores, offLink: `${origin}/mail-off?mail=product-news#${mailOffToken(links.pepper, person.id)}` },
             idempotencyKey,
             headers: unsubscribeHeaders(origin, 'product-news', links.pepper, person.id),
           });
@@ -173,7 +189,7 @@ export function checkTemplates(): void {
   const stores = { ios: 'https://apps.apple.com/app/id1', android: null };
   for (const locale of LOCALES) {
     renderMail('earlier-setup', locale, { link: 'https://app.example.test/setup#x', validDays: SETUP_LINK_DAYS });
-    renderMail('earlier-welcome', locale, { featureLink: 'https://example.test/help/x', stores, offLink: 'https://app.example.test/mail-off' });
+    renderMail('earlier-welcome', locale, { featureLink: 'https://example.test/help/x', receipts: { address: RECEIPTS_ADDRESS, guideLink: 'https://example.test/help/y' }, stores, offLink: 'https://app.example.test/mail-off' });
   }
 }
 
@@ -197,7 +213,7 @@ async function main(argv: string[]): Promise<number> {
   checkTemplates();
   const { PrismaClient } = await import('@prisma/client');
   const prisma = new PrismaClient({ datasources: { db: { url } } });
-  const [{ PrismaLedgerStore }, { createLogger }, { sessionDigest }] = await Promise.all([import('../repositories/prisma.js'), import('../logger.js'), import('../auth/sessions.js')]);
+  const [{ PrismaLedgerStore }, { createLogger }, { sessionDigest }, { ownedProfilesOf }, { payerPlanOf }, { EMAIL_RECEIPT_PLANS }] = await Promise.all([import('../repositories/prisma.js'), import('../logger.js'), import('../auth/sessions.js'), import('../personal-profile.js'), import('../usage/plan-of.js'), import('../routes/receipt-email.js')]);
   const ledger = PrismaLedgerStore.connect(url);
   const logger = createLogger('info');
   const env = (name: string) => process.env[name];
@@ -216,6 +232,14 @@ async function main(argv: string[]): Promise<number> {
           const found = new Set<string>();
           for (let i = 0; i < keys.length; i += 500) for (const k of await ledger.email.sentKeys(keys.slice(i, i + 500))) found.add(k);
           return found;
+        },
+        canEmailReceipts: async (person) => {
+          if (env('EMAIL_RECEIPTS') !== 'true') return false;
+          if (env('EMAIL_RECEIPTS_ALL_PAID') !== 'true' && !(await ledger.features.activeFor(person.id)).includes('email_receipts')) return false;
+          const user = await ledger.users.getById(person.id);
+          if (!user?.emailVerifiedAt) return false;
+          const personal = (await ownedProfilesOf(ledger, person.id)).find((p) => p.personalOwnerUserId === person.id);
+          return personal ? EMAIL_RECEIPT_PLANS.has(await payerPlanOf(ledger, personal, new Date())) : false;
         },
         issueSetupLink: async (person, validDays) => {
           const token = generateSetupToken();

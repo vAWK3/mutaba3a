@@ -337,8 +337,8 @@ export interface TemplateVars {
   'move-notice': { day: CalendarDay; from: string; to: string };
   /** MUT-1852: a fresh setup link for an account that never signed in; `validDays` is the link's life. */
   'earlier-setup': { link: string; validDays: number };
-  /** MUT-1852: the welcome and one feature for an account that signed in; `featureLink` opens its guide, `offLink` is the Product news mail-off page. */
-  'earlier-welcome': { featureLink: string; stores: { ios: string | null; android: string | null }; offLink: string };
+  /** MUT-1852: the welcome and one feature for an account that signed in; `featureLink` opens its guide, `receipts` (null: not for this person's plan or switch) is the receipts address with the button that opens a new mail to it and the guide's link, `offLink` is the Product news mail-off page. */
+  'earlier-welcome': { featureLink: string; receipts: { address: string; guideLink: string } | null; stores: { ios: string | null; android: string | null }; offLink: string };
   /** MUT-366: a SIGNUP link to /setup. */
   'finish-signup': { link: string; validHours: number };
   /** MUT-366: a signup request for an address that already has an account. */

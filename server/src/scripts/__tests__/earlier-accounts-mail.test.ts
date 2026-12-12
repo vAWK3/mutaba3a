@@ -23,6 +23,7 @@ function harness(people: EarlierPerson[], over: Partial<EarlierDeps> = {}, resul
   const deps: EarlierDeps = {
     people: async () => people,
     sentKeys: async (keys) => new Set(keys.filter((k) => claimed.has(k))),
+    canEmailReceipts: async (p) => !p.id.startsWith('nr'),
     issueSetupLink: async (p) => { issued.push(p.id); return `https://app.example.test/setup#tok-${p.id}`; },
     mailer: async () => ({
       send: async (input) => {
@@ -71,6 +72,16 @@ describe('earlier accounts mail (MUT-1852)', () => {
     expect(h.issued).toEqual(['a']);
   });
 
+  it('the receipts block goes only to the signed in who can email receipts, and the dry run counts them', async () => {
+    const h = harness([person('yes', { lastSignInAt: new Date() }), person('nr1', { lastSignInAt: new Date() })]);
+    await h.run(false);
+    expect(h.out.join('\n')).toContain('with the receipts-by-email block: 1, without (no plan, switch or verified address): 1');
+    await h.run(true);
+    const vars = (id: string) => h.sent.find((s) => s.to === `${id}@x.test`)!.vars as { receipts: unknown };
+    expect(vars('yes').receipts).toEqual({ address: 'receipts@mtb3a.cloud', guideLink: 'https://example.test/help/receipts-by-email' });
+    expect(vars('nr1').receipts).toBeNull();
+  });
+
   it('AC3: opted-out, closing, inactive, unclaimed, later-created and already-welcomed accounts get nothing', async () => {
     const h = harness([
       person('opt', { mailPrefs: { productNews: 'OFF' } }),
@@ -113,12 +124,26 @@ describe('earlier mail templates (MUT-1852)', () => {
     const setup = renderMail('earlier-setup', locale, { link: 'https://app.example.test/setup#t', validDays: 7 }, FRAME);
     expect(setup.html).toContain('https://app.example.test/setup#t');
     expect(setup.text).toContain('7');
-    const welcome = renderMail('earlier-welcome', locale, { featureLink: 'https://site.example.test/help/scan-a-receipt', stores, offLink: 'https://app.example.test/mail-off?mail=product-news#t' }, FRAME);
+    const welcome = renderMail('earlier-welcome', locale, { featureLink: 'https://site.example.test/help/scan-a-receipt', receipts: null, stores, offLink: 'https://app.example.test/mail-off?mail=product-news#t' }, FRAME);
     expect(welcome.html).toContain(EARLIER_FEATURE.title[locale]);
     expect(welcome.html).toContain('https://site.example.test/help/scan-a-receipt');
     expect(welcome.html).toContain('data-opt-out');
     expect(welcome.html).toContain('info@mtb3a.com');
     expect(welcome.html).not.toMatch(/₪|\$\d/);
+    // Without the receipts block the guide is the one button.
+    expect(welcome.html).not.toContain('mailto:');
+  });
+
+  it.each([['ar', 'أرسل إيصالًا الآن', 'أو أرسل إيصالًا بالبريد إلى', 'دليل: الإيصالات بالبريد'], ['en', 'Send a receipt now', 'Or email a receipt to', 'Guide: Receipts by email'], ['he', 'שלחו קבלה עכשיו', 'או שלחו קבלה בדוא״ל אל', 'מדריך: קבלות בדוא״ל']] as const)('%s: the receipts block is a mailto button, the address as text and both guides', (locale, button, line, guide) => {
+    const mail = renderMail('earlier-welcome', locale, { featureLink: 'https://site.example.test/help/scan-a-receipt', receipts: { address: 'receipts@mtb3a.cloud', guideLink: 'https://site.example.test/help/receipts-by-email' }, stores, offLink: 'https://app.example.test/mail-off?mail=product-news#t' }, FRAME);
+    expect(mail.html).toMatch(new RegExp(`<a href="mailto:receipts@mtb3a.cloud" style="display:inline-block;padding:14px 28px[^>]*>${button}</a>`));
+    expect(mail.html).toContain(line);
+    expect(mail.html).toContain('<bdi dir="ltr">receipts@mtb3a.cloud</bdi>');
+    expect(mail.html).toContain('https://site.example.test/help/receipts-by-email');
+    expect(mail.html).toContain('https://site.example.test/help/scan-a-receipt');
+    expect(mail.html).toContain(guide);
+    expect(mail.text).toContain('receipts@mtb3a.cloud');
+    expect(mail.html.match(/padding:14px 28px/g)).toHaveLength(1);
   });
 
   it('the feature is the guide the repo ships, in its own words', () => {
