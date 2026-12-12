@@ -135,6 +135,7 @@ describe('STORE_ACCESS', () => {
       // MUT-1355: the daily accountant-trial end notices (a job, on the unguarded store).
       'billing.accountantTrialCandidates',
       'billing.beginStripeEvent',
+      'billing.cardTrialCandidates',
       'billing.comebackCandidates',
       'billing.createGrant',
       'billing.finishStripeEvent',
