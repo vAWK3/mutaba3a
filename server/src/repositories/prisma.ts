@@ -7474,6 +7474,8 @@ export class PrismaLedgerStore implements LedgerStore {
       }
       return { status: 'claimed', id };
     },
+    recentOutcomes: async (since, limit) =>
+      (await this.prisma.emailDelivery.findMany({ where: { createdAt: { gte: since } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit, select: { status: true, error: true, createdAt: true } })),
     sentKeys: async (keys) => {
       if (keys.length === 0) return new Set<string>();
       const byDigest = new Map(keys.map((key) => [keyDigestOf(key), key]));

@@ -836,7 +836,7 @@ export const STORE_ACCESS: StoreAccess = {
    * both built on the unguarded store. No principal's request may (a key could otherwise stop mail to an address or
    * wipe the cap ledger).
    */
-  email: { isSuppressed: 'operator', suppress: 'operator', claimDelivery: 'operator', sentKeys: 'operator', finishDelivery: 'operator', pruneDeliveries: 'operator', countDeliveries: 'operator' },
+  email: { isSuppressed: 'operator', suppress: 'operator', claimDelivery: 'operator', sentKeys: 'operator', recentOutcomes: 'operator', finishDelivery: 'operator', pruneDeliveries: 'operator', countDeliveries: 'operator' },
   /**
    * MUT-559 (ADR-245): an owner invites, lists and revokes from their session (the route checks they own the profile);
    * an accountant accepts, leaves and reads their clients from theirs. The public invite routes and selectProfile's

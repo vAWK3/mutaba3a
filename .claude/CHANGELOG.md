@@ -1,3 +1,10 @@
+## 2026-12-12 — Recovery is withheld while the mailer can't send it (MUT-889, epic MUT-466)
+- Why: `GET /v1/self-service` offered "Forgot your password?" whenever a mailer and Turnstile were configured, even with the daily cap hit or the provider refusing our account (TD-217).
+- `email/mail-health.ts` (`createMailHealth`): unhealthy when the rolling day holds as many sends as `MAIL_DAILY_CAP` (a refused claim writes no row, so the count is the signal; recovery mail may use the whole cap), or when 3 of the last 5 sends in 30 minutes were refused for our account or domain (stored `refused:`, 401/403) and the newest did not succeed. Cached 60 s in the process; logs `MAIL_UNHEALTHY` at error once per 30-minute window; an unreadable log keeps recovery offered.
+- `email.recentOutcomes(since, limit)` on the send-log port (Prisma, memory, store-guard). `SelfServiceOptions.mailHealth` (index.ts builds it); the doors answer `recovery: mails && healthy`. No UI change: the portal already hides the link when `recovery` is false.
+- Deviation from the plan: "newest delivery is capped" can't be read (a capped claim writes nothing), so the cap case reads the 24 h count; per-address final rejections (`rejected:`, MUT-865) don't count as the mailer being unhealthy, only account-level refusals do.
+- Tests: `mail-health.test.ts` (8), `routes-self-service.test.ts` (recovery follows health).
+
 ## 2026-12-12 — DMARC aggregate reports for the apex (MUT-892, epic MUT-466)
 - Why: the apex DMARC record shipped without `rua`, and the old plan (Email Routing on the apex) would have broken Microsoft 365 (TD-209). The reply address is already `info@mtb3a.com` (MUT-382).
 - `frontdoor/inbound_mail.tf`: when `dmarc_report_address` is on the receipts zone, `cloudflare_dns_record.inbound_mail_dmarc_report_auth` publishes `<apex>._report._dmarc.<receipts domain>` TXT `v=DMARC1` (RFC 7489 §7.1). `production.tfvars.example` names `dmarc@mtb3a.cloud`. The apex records are untouched.

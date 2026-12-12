@@ -1,3 +1,4 @@
+import type { MailHealth } from '../email/mail-health.js';
 import { describe, expect, it } from 'vitest';
 import pino from 'pino';
 import { createApp, type AppDependencies } from '../app.js';
@@ -37,6 +38,8 @@ interface HarnessOptions {
   booksCheck?: boolean;
   /** MUT-737: OPEN_SIGNUP, published on the doors; absent = off. */
   openSignup?: boolean;
+  /** MUT-889: whether a recovery mail can go out now; absent = always. */
+  mailHealth?: MailHealth;
   turnstile?: TurnstileVerifier;
   transport?: MailTransport;
   ipLimiter?: RateLimiter;
@@ -67,6 +70,7 @@ function harness(options: HarnessOptions = {}) {
       ...(options.starterPlan === undefined ? {} : { starterPlan: options.starterPlan }),
       ...(options.booksCheck === undefined ? {} : { booksCheck: options.booksCheck }),
       ...(options.openSignup === undefined ? {} : { openSignup: options.openSignup }),
+      ...(options.mailHealth ? { mailHealth: options.mailHealth } : {}),
       turnstile: options.turnstile ?? OK_ONLY,
       ipLimiter: options.ipLimiter ?? generous(),
       addressMinuteLimiter: options.addressMinuteLimiter ?? generous(),
@@ -540,5 +544,24 @@ describe('a dead link names its purpose to its holder (MUT-368, D2)', () => {
     expect(await (await check(h, reset)).json()).toEqual({ state: 'expired', purpose: 'RESET' });
 
     expect(await (await check(h, 'x'.repeat(43))).json()).toEqual({ state: 'invalid' });
+  });
+});
+
+describe('GET /v1/self-service: recovery follows the mailer’s health (MUT-889)', () => {
+  const recoveryOf = async (h: Harness) => (await (await h.app.request('/v1/self-service')).json() as { recovery: boolean }).recovery;
+
+  it('is offered while the mailer is healthy, and withheld while it is not', async () => {
+    let healthy = true;
+    const h = harness({ mailsLinks: true, mailHealth: { healthy: async () => healthy } });
+    expect(await recoveryOf(h)).toBe(true);
+    healthy = false;
+    expect(await recoveryOf(h)).toBe(false);
+    healthy = true;
+    expect(await recoveryOf(h)).toBe(true);
+  });
+
+  it('stays off when the server mails no links, healthy or not', async () => {
+    const h = harness({ mailsLinks: false, mailHealth: { healthy: async () => true } });
+    expect(await recoveryOf(h)).toBe(false);
   });
 });
