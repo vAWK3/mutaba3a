@@ -4,6 +4,7 @@ import type { UserLocale } from '../../repositories/ports.js';
 import { categoryOptOut } from './opt-out.js';
 import { pilotEndBody } from './pilot-end-copy.js';
 import { accountantTrialBody } from './accountant-trial-copy.js';
+import { cardTrialChargedBody, cardTrialReminderBody } from './card-trial-copy.js';
 import { supportAlertBody, supportCallBody, supportDigestBody, supportReceivedBody, supportReplyBody, supportWeeklyBody } from './support-copy.js';
 import { formatMinor } from '../../billing/money.js';
 import { ARABIC_LOCALE, HEBREW_LOCALE } from '../../dates.js';
@@ -16,7 +17,8 @@ import type { CustomerTemplateId } from './look.js';
  * per language is enough (precedent: PERSONAL_PROFILE_NAME); there is no i18n library on the server. Arabic is the
  * default wherever a caller has no language (ADR-077). No amount, currency or date ever appears (ADR-159 §5), except
  * the deletion day of `account-closing` (MUT-333, ADR-188), never a money date, and the launch offer's percent and
- * last day in the trial mails and the renewal price and day of `offer-renewing-soon` (MUT-525, ADR-237).
+ * last day in the trial mails and the renewal price and day of `offer-renewing-soon` (MUT-525, ADR-237), and the plan,
+ * price, days and card digits of the `card-trial-*` mails (MUT-1356, ADR-528).
  *
  * MUT-468 (plan §4): each customer mail also has a headline and an inbox preview line, in the approved mail kit's
  * shape, with the kit's sample facts corrected. Subjects are unchanged.
@@ -2455,6 +2457,11 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   // MUT-1355: the accountant's after-pilot trial ends (accountant-trial-copy.ts).
   'accountant-trial-ending': { en: (v) => accountantTrialBody('ending', v, 'en'), ar: (v) => accountantTrialBody('ending', v, 'ar'), he: (v) => accountantTrialBody('ending', v, 'he') },
   'accountant-trial-ended': { en: (v) => accountantTrialBody('ended', v, 'en'), ar: (v) => accountantTrialBody('ended', v, 'ar'), he: (v) => accountantTrialBody('ended', v, 'he') },
+  // MUT-1356 (ADR-528): a card trial's reminders and the mail after its first charge (card-trial-copy.ts).
+  'card-trial-7-days': { en: (v) => cardTrialReminderBody('7-days', v, 'en'), ar: (v) => cardTrialReminderBody('7-days', v, 'ar'), he: (v) => cardTrialReminderBody('7-days', v, 'he') },
+  'card-trial-3-days': { en: (v) => cardTrialReminderBody('3-days', v, 'en'), ar: (v) => cardTrialReminderBody('3-days', v, 'ar'), he: (v) => cardTrialReminderBody('3-days', v, 'he') },
+  'card-trial-last-day': { en: (v) => cardTrialReminderBody('last-day', v, 'en'), ar: (v) => cardTrialReminderBody('last-day', v, 'ar'), he: (v) => cardTrialReminderBody('last-day', v, 'he') },
+  'card-trial-charged': { en: (v) => cardTrialChargedBody(v, 'en'), ar: (v) => cardTrialChargedBody(v, 'ar'), he: (v) => cardTrialChargedBody(v, 'he') },
   'move-notice': moveNotice,
   // MUT-1374 (ADR-476): the support desk's mail (support-copy.ts).
   'support-received': { en: (v) => supportReceivedBody(v, 'en'), ar: (v) => supportReceivedBody(v, 'ar'), he: (v) => supportReceivedBody(v, 'he') },

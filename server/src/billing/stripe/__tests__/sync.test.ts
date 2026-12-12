@@ -14,7 +14,7 @@ const NOW = new Date('2026-11-01T09:00:00.000Z');
 let n = 0;
 const unique = () => `${Date.now().toString(36)}${(n++).toString(36)}`;
 
-function harness(options: { reconcileGateway?: StripeGateway; reconcileTimeBudgetMs?: number; logs?: string[] } = {}) {
+function harness(options: { reconcileGateway?: StripeGateway; reconcileTimeBudgetMs?: number; logs?: string[]; onInvoicePaid?: (invoice: Stripe.Invoice) => Promise<unknown> } = {}) {
   const store = new MemoryLedgerStore();
   const clock = { now: NOW };
   const stripe = new FakeStripeGateway(() => clock.now);
@@ -29,6 +29,7 @@ function harness(options: { reconcileGateway?: StripeGateway; reconcileTimeBudge
     invoiceTaxNumbers: checkoutGateway,
     customerEmails: checkoutGateway,
     ...(options.reconcileTimeBudgetMs !== undefined ? { reconcileTimeBudgetMs: options.reconcileTimeBudgetMs } : {}),
+    ...(options.onInvoicePaid ? { onInvoicePaid: options.onInvoicePaid } : {}),
     logger: options.logs ? pino({ level: 'info' }, { write: (line: string) => void options.logs!.push(line) }) : pino({ level: 'silent' }),
     now: () => clock.now,
   });
@@ -255,6 +256,24 @@ describe('Stripe sync (MUT-360)', () => {
     await h.sync.handleEvent(h.event('invoice.payment_failed', { id: 'in_2', subscription: 'sub_1' }), null);
     expect(await h.changes(u.personalId)).toHaveLength(2);
     expect(await h.billingOf(business.id)).toMatchObject({ state: 'GRACE', source: 'STRIPE' });
+  });
+
+  it('MUT-1356: invoice.paid hands the invoice on after the subscription is mirrored; a failing follow-up never fails the event', async () => {
+    const seen: { invoiceId: string; mirrored: boolean }[] = [];
+    let store: MemoryLedgerStore | null = null;
+    const h = await harness({
+      onInvoicePaid: async (invoice) => {
+        seen.push({ invoiceId: invoice.id!, mirrored: (await store!.billing.getSubscription('sub_1')) !== null });
+        throw new Error('mailer down');
+      },
+    });
+    store = h.store;
+    const u = await h.person();
+    h.stripe.customers.set('cus_1', stripeObjects.customer('cus_1', { mutaba3a_user_id: u.userId }));
+    h.stripe.subscriptions.set('sub_1', stripeObjects.subscription({ id: 'sub_1', customer: 'cus_1', product: 'prod_F' }));
+    const result = await h.sync.handleEvent(h.event('invoice.paid', { id: 'in_1', parent: { type: 'subscription_details', subscription_details: { subscription: 'sub_1' } } }), null);
+    expect(result).toMatchObject({ status: 200, result: 'processed' });
+    expect(seen).toEqual([{ invoiceId: 'in_1', mirrored: true }]);
   });
 
   it('answers the cases with nothing to do with 200 and stores nothing', async () => {

@@ -1067,6 +1067,39 @@ export const StripeReconcileSummarySchema = z
 
 // ---- MUT-419: the trial reminders' run ------------------------------------------
 
+/** MUT-1356: what the card trial's reminder pass of the same run did. Counts only. */
+export const CardTrialMailSummarySchema = z
+  .object({
+    checked: z.number().int().openapi({ description: 'Card-trial subscriptions due a reminder today by the mirror' }),
+    due: z.number().int().openapi({ description: 'Mailed, or in a dry run would be' }),
+    sent: z.number().int(),
+    duplicate: z.number().int().openapi({ description: 'Already mailed for this stage' }),
+    notSent: z.number().int().openapi({ description: 'Due but not sent: mail off, capped, provider or Stripe failure, refused or suppressed' }),
+    skipped: z.object({
+      gone: z.number().int().openapi({ description: 'Stripe no longer has the subscription' }),
+      notTrialing: z.number().int(),
+      cancelling: z.number().int(),
+      noCard: z.number().int().openapi({ description: 'No card on file: the trial ends without a charge' }),
+      notDue: z.number().int().openapi({ description: "Stripe's trial end puts no reminder on today" }),
+      suppressed: z.number().int(),
+    }),
+    incomplete: z.boolean().openapi({ description: 'Its budget share ran out; the next run continues' }),
+  })
+  .openapi('CardTrialMailSummary');
+
+export const CardTrialMailRowSchema = z
+  .object({
+    userId: z.string().uuid(),
+    email: z.string(),
+    locale: z.enum(['en', 'ar', 'he']),
+    stripeSubscriptionId: z.string(),
+    stage: z.enum(['7-days', '3-days', 'last-day']),
+    action: z.enum(['send', 'skip']),
+    skip: z.enum(['gone', 'not-trialing', 'cancelling', 'no-card', 'not-due', 'suppressed']).nullable(),
+    outcome: z.enum(['sent', 'duplicate', 'suppressed', 'refused', 'capped', 'disabled', 'failed']).nullable().openapi({ description: "The mailer's answer; null on a skip or a dry run" }),
+  })
+  .openapi('CardTrialMailRow');
+
 export const TrialMailSummarySchema = z
   .object({
     dryRun: z.boolean(),
@@ -1083,6 +1116,7 @@ export const TrialMailSummarySchema = z
       gateOff: z.number().int(),
     }),
     incomplete: z.boolean().openapi({ description: 'The time budget ran out; the next run continues' }),
+    cardTrial: CardTrialMailSummarySchema.nullable().openapi({ description: 'MUT-1356: the card trial reminders of this run; null when Stripe Checkout is not configured' }),
   })
   .openapi('TrialMailSummary');
 
@@ -1114,7 +1148,7 @@ export const AccountantTrialMailSummarySchema = z
   })
   .openapi('AccountantTrialMailSummary');
 
-export const TrialMailRunSchema = z.object({ summary: TrialMailSummarySchema, rows: z.array(TrialMailRowSchema) }).openapi('TrialMailRun');
+export const TrialMailRunSchema = z.object({ summary: TrialMailSummarySchema, rows: z.array(TrialMailRowSchema), cardTrialRows: z.array(CardTrialMailRowSchema) }).openapi('TrialMailRun');
 
 export const TrialMailRequestSchema = z.object({ dryRun: z.boolean() }).strict().openapi('TrialMailRequest');
 

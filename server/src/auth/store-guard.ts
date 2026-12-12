@@ -799,6 +799,8 @@ export const STORE_ACCESS: StoreAccess = {
     trialMailCandidates: 'operator',
     accountantTrialCandidates: 'operator',
     offerRenewalCandidates: 'operator',
+    // MUT-1356: the daily card-trial reminders (inside the trial-mail run).
+    cardTrialCandidates: 'operator',
     // MUT-533: the hourly failed-card mail run.
     pastDueCandidates: 'operator',
     // MUT-534: the daily come-back run.

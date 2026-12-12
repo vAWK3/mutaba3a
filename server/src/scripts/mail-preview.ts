@@ -102,6 +102,11 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'invoice-copies-held': { held: 3, until: { year: 2027, month: 1, day: 1 }, plansLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/plans` },
   'receipt-email-no-plan': { plansLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/plans` },
   'receipt-email-gmail-confirm': { email: 'office@studio.example', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/expenses/receipts` },
+  // MUT-1356: a card trial's reminders and its first charge (ADR-528).
+  'card-trial-7-days': { plan: 'solo', interval: 'month', price: 2900, currency: 'ILS', endDate: { year: 2026, month: 12, day: 21 }, chargeDate: { year: 2026, month: 12, day: 22 }, card4: '4242', manageLink: 'https://portal.example.test/?billing=true' },
+  'card-trial-3-days': { plan: 'solo', interval: 'month', price: 2900, currency: 'ILS', endDate: { year: 2026, month: 12, day: 21 }, chargeDate: { year: 2026, month: 12, day: 22 }, card4: '4242', manageLink: 'https://portal.example.test/?billing=true' },
+  'card-trial-last-day': { plan: 'solo', interval: 'month', price: 2900, currency: 'ILS', endDate: { year: 2026, month: 12, day: 21 }, chargeDate: { year: 2026, month: 12, day: 22 }, card4: '4242', manageLink: 'https://portal.example.test/?billing=true' },
+  'card-trial-charged': { plan: 'solo', amount: 3393, currency: 'ILS', chargeDate: { year: 2026, month: 12, day: 22 }, card4: '4242', nextDate: { year: 2027, month: 1, day: 22 }, manageLink: 'https://portal.example.test/?billing=true', invoiceLink: 'https://invoice.stripe.com/i/acct_1/test_inv' },
   'issued-document': { businessName: 'Café Nour', docType: 'TAX_INVOICE', documentNumber: '1042', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/v1/document-links/sample`, validDays: 30 },
   'accountant-message': { accountantName: 'Hadi Khatib', lines: ['مرحبا سامر،', 'أرسل إيصالات الفترة من فضلك.'], link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/messages/0d8f`, offLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/mail-off?mail=accountant-messages#tok` },
   'client-message': { profileName: 'Sader Studio', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/client-books?talk=sample`, offLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/mail-off?mail=accountant-notices#sample` },

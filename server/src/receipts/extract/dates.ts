@@ -144,6 +144,17 @@ function candidateOn(row: Row, window: DateWindow | null): Candidate | null {
   return { iso: found.iso, rule, conf: confOf(row, (part) => part.folded.includes(printed)), labelled, excluded: outside || damaged };
 }
 
+/**
+ * MUT-1792: rows whose dates are never the document's own. A billing period (`לתקופה מ: 25/12/25 עד: 24/01/26`, or two
+ * dates joined by עד / to) and a payments table row (`27/01/2026 ********4132 כרטיס אשראי`: the charge date, a card tail).
+ * Israeli tax invoices (Cellopark) print the document date bare in the header, with no label, above both.
+ */
+const PERIOD_ROW = /(?<![\p{L}])(?:לתקופה|תקופת|תקופה|billing period)(?![\p{L}])|\d{1,4}[-/.]\d{1,2}[-/.]\d{2,4}\D{0,6}(?<![\p{L}])(?:עד|to|until)(?![\p{L}])\D{0,6}\d{1,4}[-/.]\d{1,2}[-/.]\d{2,4}/u;
+const PAYMENT_ROW = /(?<![\p{L}])(?:אשראי|ויזה|ישראכרט|מאסטרקארד|דיינרס|העברה בנקאית|המחאה|שיק|מזומן|visa|mastercard|isracard|amex|diners)(?![\p{L}])|[*xX•]{3,}\s*\d{3,4}(?!\d)/u;
+
+/** A period row always sits out; a payment row only when it is unlabelled (`תאריך תשלום 12/05/2026` stays a date). */
+const ancillary = (row: Row, c: Candidate): boolean => PERIOD_ROW.test(row.folded) || (!c.labelled && PAYMENT_ROW.test(row.folded));
+
 const score = (c: DateReading) => c.rule * c.conf;
 const surest = (candidates: readonly Candidate[]) => candidates.reduce<Candidate | null>((best, c) => (!best || score(c) > score(best) ? c : best), null);
 
@@ -155,7 +166,13 @@ const surest = (candidates: readonly Candidate[]) => candidates.reduce<Candidate
  * window, or glyph-damaged) is never the answer, but it still counts as one of the dates that must agree.
  */
 export function readDate(rows: readonly Row[], window: DateWindow | null = null): DateReading | null {
-  const candidates = rows.flatMap((row) => candidateOn(row, window) ?? []);
+  const entries = rows.flatMap((row) => {
+    const c = candidateOn(row, window);
+    return c ? [{ c, other: ancillary(row, c) }] : [];
+  });
+  // MUT-1792: the header's own dates decide; a period's or a payment's date only counts when the header prints none.
+  const header = entries.filter((e) => !e.other);
+  const candidates = (header.length ? header : entries).map((e) => e.c);
   const sureLabelled = candidates.filter((c) => c.labelled && isConfident(score(c)));
   if (sureLabelled.length) return new Set(sureLabelled.map((c) => c.iso)).size > 1 ? null : strip(surest(sureLabelled.filter((c) => !c.excluded)));
   const bill = rows.some((row) => HAS_DATE_RANGE.test(row.text));
