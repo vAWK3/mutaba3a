@@ -1,4 +1,30 @@
 {
+  "0.16.0": {
+    "en": [
+      "Accountant offices: an office adds account managers and sees every client in one place.",
+      "Accountants can record in a client's books. The owner can turn it off.",
+      "Accountants bill their clients' fees and one-off services as owed income.",
+      "Issued documents take several payment lines: cash, card, transfer or cheque on one receipt.",
+      "Cheques: record and follow the cheques you receive and pay with. Cheques sent by email are filed for you.",
+      "Supplier credit notes: file one and apply it to a bill.",
+      "Won't be paid: write off the unpaid rest of an invoice. It shows in Reports and Books check.",
+      "Bank statements: link a row to a receipt waiting in To review. A Check mark shows where the AI suggests a vendor.",
+      "A welcome email for new accounts.",
+      "Improvements and fixes."
+    ],
+    "ar": [
+      "مكاتب المحاسبين: يضيف المكتب مسؤولين عن العملاء، ويرى كل عملائه في مكان واحد.",
+      "يستطيع المحاسب التسجيل في دفاتر عميله. ويستطيع صاحب الدفاتر إيقاف ذلك.",
+      "يسجّل المحاسب أتعاب عملائه وخدماته لمرة واحدة كمبالغ مستحقة.",
+      "المستندات الصادرة تقبل عدة دفعات: نقدًا أو بطاقة أو حوالة أو شيكًا في إيصال واحد.",
+      "الشيكات: سجّل الشيكات التي تستلمها والتي تدفع بها وتابعها. والشيكات التي تصل بالبريد تُضاف لك.",
+      "إشعارات دائنة من المورّدين: سجّل الإشعار وطبّقه على فاتورة شراء.",
+      "لن يُدفع: اشطب المتبقي غير المدفوع من الفاتورة. يظهر في التقارير وفي فحص الدفاتر.",
+      "كشوفات الحساب: اربط الصف بإيصال ينتظر في «للمراجعة». تظهر علامة «تحقق» حيث يقترح الذكاء الاصطناعي التاجر.",
+      "بريد ترحيب للحسابات الجديدة.",
+      "تحسينات وإصلاحات."
+    ]
+  },
   "0.15.0": {
     "en": [
       "Conversations: you and your accountant write to each other here, with notifications and email.",

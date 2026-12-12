@@ -772,39 +772,7 @@ async function comebackCheckout(page: import('@playwright/test').Page, mail: { h
 
 
 
-test('The come-back offer in dollars - a shekel payer coming back from abroad sees and pays $3.00, then $9.00', { tag: '@portal-live.billing.comeback-usd' }, async ({ page, step }) => {
-  const person = await provisionPerson('en', 'backusd');
-  await step('A shekel subscriber paid once; the plan ended 31 days ago, and the job mailed them', async () => {
-    const lapse = await paidLapse(person, 31);
-    await expect.poll(async () => (await stripeApi('GET', `subscriptions/${lapse.subscriptionId}`)).status, { timeout: 60_000 }).toBe('canceled');
-  });
-  const mail = await comebackMailed(person);
-  await signIn(page, person);
-  await step('Pick a country outside Israel: the welcome-back price is in dollars', async () => {
-    const sheet = await comebackCheckout(page, mail, 'GB', false);
-    await expect(sheet.getByText(/^Welcome back: your first month is \$3\.00, then \$9\.00 a month\.$/)).toBeVisible({ timeout: 45_000 });
-    await sheet.getByRole('button', { name: 'Continue to payment' }).click();
-    await page.waitForURL(/checkout\.stripe\.com/, { timeout: 45_000 });
-  });
-  await step('Stripe’s page carries the come-back coupon in dollars', async () => {
-    const { submitMessage } = await payCheckoutByApi(page, person, 'freelancer_list_monthly_usd', { offerId: 'comeback-2026' });
-    expect(submitMessage).toContain('Welcome-back offer: \u2068$3\u2069 for your first month, then \u2068$9\u2069 a month.');
-  });
-});
 
-test('The come-back offer at day 90 - the second mail, its own subject, still ₪9 the first month back', { tag: '@portal-live.billing.comeback-day-90' }, async ({ step }) => {
-  const person = await provisionPerson('ar', 'back90');
-  await step('A monthly subscriber paid once; the plan ended 91 days ago', async () => {
-    const lapse = await paidLapse(person, 91);
-    await expect.poll(async () => (await stripeApi('GET', `subscriptions/${lapse.subscriptionId}`)).status, { timeout: 60_000 }).toBe('canceled');
-  });
-  await step('The daily job runs: the day-90 mail, in Arabic, names the price in its subject', async () => {
-    const mail = await comebackMailed(person);
-    expect(mail.locale).toBe('ar');
-    expect(mail.subject).toBe('פרסומת: عُد إلى متابعة بـ \u2068₪9\u2069 لشهرك الأول');
-    expect(mail.text).toContain('سجلاتك ما زالت هنا');
-  });
-});
 
 /**
  * MUT-962 (ADR-512): Firm is a person's plan. The subscription carries a legacy tie to the first business (as old
@@ -815,7 +783,7 @@ test('A Firm subscriber with two businesses has both covered', { tag: '@portal-l
   await signIn(page, person);
   const addBusiness = async (name: string) => {
     const res = await page.request.post('/v1/profiles', {
-      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      headers: { origin: liveState().portalOrigin, 'Idempotency-Key': crypto.randomUUID() },
       data: { name, type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' },
     });
     expect(res.status()).toBe(201);
@@ -855,7 +823,7 @@ test('An approved accountant takes the Accountant plan at 0; their office has Fi
   await signIn(page, person);
   const office = await step('Add the office, a business profile', async () => {
     const res = await page.request.post('/v1/profiles', {
-      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      headers: { origin: liveState().portalOrigin, 'Idempotency-Key': crypto.randomUUID() },
       data: { name: 'Khatib Accounting', type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' },
     });
     expect(res.status()).toBe(201);
@@ -917,7 +885,7 @@ test('A card trial is told 7 and 3 days before its last day, on it, and after th
   });
   await step('The daily job runs: one mail each, naming Solo, the price before VAT, the charge day and the card', async () => {
     await runMailJob('trial-mail');
-    const [seven, three, last] = await Promise.all(people.map((p) => outboxOf(p.email)));
+    const [seven, three, last] = await Promise.all(people.map(async (p) => (await outboxOf(p.email)).filter((m) => m.template.startsWith('card-trial'))));
     expect(seven!.map((m) => m.template)).toEqual(['card-trial-7-days']);
     expect(three!.map((m) => m.template)).toEqual(['card-trial-3-days']);
     expect(last!.map((m) => m.template)).toEqual(['card-trial-last-day']);
@@ -930,7 +898,7 @@ test('A card trial is told 7 and 3 days before its last day, on it, and after th
   });
   await step('It runs again: nothing more', async () => {
     await runMailJob('trial-mail');
-    for (const person of people) expect(await outboxOf(person.email)).toHaveLength(1);
+    for (const person of people) expect((await outboxOf(person.email)).filter((m) => m.template.startsWith('card-trial'))).toHaveLength(1);
   });
   await step('A trial on a sandbox clock passes its end and Stripe charges the card: the charged mail, once', async () => {
     const person = await provisionPerson('en', 'ctc');

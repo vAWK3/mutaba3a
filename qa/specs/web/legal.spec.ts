@@ -130,7 +130,7 @@ test('the privacy policy says the usage answer is kept with the account and when
     const mobile = section(privacy.en.mobile.title);
     await expect(mobile).toContainText("we keep that phone's push token with your account for as long as you stay signed in on it");
     await expect(mobile).toContainText('A notice says what happened. It sometimes carries a count');
-    await expect(mobile).toContainText('removes it');
+    await expect(mobile).toContainText('removes the token');
   });
 
   await step('Open it in Arabic: the same, right to left', async () => {

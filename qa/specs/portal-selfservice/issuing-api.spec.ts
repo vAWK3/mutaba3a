@@ -20,7 +20,7 @@ async function owner(): Promise<{ origin: string; cookie: string; profileId: str
   const first = await fetch(`${origin}/v1/sessions`, { method: 'POST', headers, body: JSON.stringify({ email, password: PASSWORD }) });
   expect(first.status).toBe(403);
   const { error } = (await first.json()) as { error: { details: { challengeToken: string } } };
-  const second = await fetch(`${origin}/v1/sessions/two-factor`, { method: 'POST', headers, body: JSON.stringify({ challengeToken: error.details.challengeToken, code: appCode(secret!, 0) }) });
+  const second = await fetch(`${origin}/v1/sessions/two-factor`, { method: 'POST', headers, body: JSON.stringify({ challengeToken: error.details.challengeToken, code: appCode(secret!, 1) }) });
   expect(second.status, await second.clone().text()).toBe(201);
   const cookie = /mut_session=[^;]+/.exec(second.headers.get('set-cookie') ?? '')![0];
   const profile = await fetch(`${origin}/v1/profiles`, { method: 'POST', headers: { ...headers, cookie, 'idempotency-key': randomUUID() }, body: JSON.stringify({ name: 'Nour Studio', type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }) });
