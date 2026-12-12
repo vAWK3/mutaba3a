@@ -68,7 +68,7 @@ describe('UniformFileExport', () => {
     show('ar');
     await userEvent.click(screen.getByRole('button', { name: 'تحميل الملف' }));
     expect(uniformFile).toHaveBeenCalledWith('p1', expect.objectContaining({ lang: 'ar' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('لا مستندات في هذه التواريخ.');
+    expect(await screen.findByRole('status')).toHaveTextContent('لا توجد مستندات في هذه التواريخ.');
   });
 
   it('other dates: a “to” before “from” is refused in place and nothing downloads', async () => {
