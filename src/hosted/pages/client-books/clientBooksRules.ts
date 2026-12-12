@@ -84,7 +84,7 @@ export interface ClientBookSearch {
   receipts?: 'only';
   entry?: string;
   /** MUT-762: the client book's Invoices part (absent: Entries) and the open invoice's id. */
-  view?: 'invoices' | 'payroll';
+  view?: 'invoices' | 'payroll' | 'customers';
   invoice?: string;
   /** MUT-996: the Payroll part's month (`YYYY-MM`) and open employee (a uuid, or `new`). */
   month?: string;
@@ -116,6 +116,7 @@ export function parseClientBookSearch(raw: Record<string, unknown>): ClientBookS
     ...(raw.layout === 'gallery' && raw.view === undefined ? { layout: 'gallery' as const } : {}),
     ...(raw.layout === 'gallery' && raw.view === undefined && doc ? { doc } : {}),
     ...(raw.view === 'payroll' ? { view: 'payroll' as const } : {}),
+    ...(raw.view === 'customers' ? { view: 'customers' as const } : {}),
     ...(raw.view === 'payroll' && typeof raw.month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(raw.month) ? { month: raw.month } : {}),
     ...(raw.view === 'payroll' && typeof raw.employee === 'string' && (raw.employee === 'new' || ENTRY_ID.test(raw.employee)) ? { employee: raw.employee } : {}),
   };

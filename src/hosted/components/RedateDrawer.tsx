@@ -16,6 +16,7 @@ import { Drawer } from './Drawer';
 import { mapRedateError } from './incomeApiErrors';
 import { Empty, Unreachable } from './QueryView';
 import { useToast } from './Toast';
+import { OfficeWriterLine } from './OfficeWriterLine';
 import { DateInput } from '../../components/ui/DateInput';
 
 /**
@@ -50,13 +51,15 @@ export interface RedateDrawerProps {
   onOpenPayment: (paymentId: string) => void;
   /** When the client's payments didn't fit one page, the drawer links to them instead (R4). */
   onSeePayments: (customerId: string) => void;
+  /** MUT-1777: the office reading its own work in a client's book: the writer line says "Added" whoever made the row. */
+  officeView?: boolean;
 }
 
 const FORM_ID = 'hosted-redate-form';
 /** Statuses with money applied: only then does the drawer look up the entry's payment lines (R4). */
 const PAID_STATUSES: ReadonlySet<string> = new Set(['PAID', 'PARTIALLY_PAID']);
 
-export function RedateDrawer({ kind, profile, id, userId, onClose, onOpenPayment, onSeePayments }: RedateDrawerProps) {
+export function RedateDrawer({ kind, profile, id, userId, onClose, onOpenPayment, onSeePayments, officeView = false }: RedateDrawerProps) {
   const { t } = useLanguage();
   // Both are called every render (rules of hooks); `enabled` runs only the one this kind needs.
   const owed = useReceivable(profile.id, id, kind === 'owed');
@@ -106,11 +109,14 @@ export function RedateDrawer({ kind, profile, id, userId, onClose, onOpenPayment
       onClose={onClose}
       onOpenPayment={onOpenPayment}
       onSeePayments={onSeePayments}
+      officeView={officeView}
+      meUserId={userId}
     />
   );
 }
 
 interface RedateFormProps extends Omit<RedateDrawerProps, 'id' | 'userId'> {
+  meUserId: string;
   record: Receivable | Payment;
   title: string;
   /** MUT-453: false on a row someone else recorded, or a reversed payment: the date is shown, not editable. */
@@ -124,7 +130,7 @@ function dateOf(kind: RedateKind, record: Receivable | Payment): string {
   return kind === 'owed' ? (record as Receivable).postingDate : (record as Payment).receivedOn;
 }
 
-function RedateForm({ kind, profile, record, title, dateEditable, corrections, onReread, onClose, onOpenPayment, onSeePayments }: RedateFormProps) {
+function RedateForm({ kind, profile, record, title, dateEditable, corrections, onReread, onClose, onOpenPayment, onSeePayments, officeView = false, meUserId }: RedateFormProps) {
   const { t, language } = useLanguage();
   const showToast = useToast();
   const queryClient = useQueryClient();
@@ -230,6 +236,8 @@ function RedateForm({ kind, profile, record, title, dateEditable, corrections, o
     >
       <form id={FORM_ID} onSubmit={onSubmit} noValidate>
         <p className="hp-settle-context">{context.join(' · ')}</p>
+        {/* MUT-1777: «Added by ‹office›» for a row the accountant's office wrote or amended */}
+        <OfficeWriterLine createdBy={record.createdBy} createdByUserId={receivable ? receivable.capturedByUserId : (pay!.capturedBy?.userId ?? null)} meUserId={meUserId} officeView={officeView} at={pay?.createdAt} />
         {pay?.status === 'REVERSED' && (
           <p className="hp-settle-note">
             {t('hosted.correct.reversedLine', { date: formatInstant(pay.reversedAt, language), reason: pay.reversalReason ?? '—' })}

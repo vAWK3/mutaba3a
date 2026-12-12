@@ -22,6 +22,8 @@ import { issuesElsewhere, issuingEligible, useIssuer, useIssuingSetup } from '..
 import { useCustomerDirectory, useProjectDirectory, useReceivables } from '../../data/queries';
 import { DecimalAmount, formatDecimal } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
+import { OfficeWroteMark } from '../../components/OfficeWroteMark';
+import { writerOf, type OfficeWriterOf } from '../client-books/clientBookWriteRules';
 import { useMe, useProfile, useWriteGate } from '../../session/me';
 import { nextStepForOwed } from './incomeViews';
 import { NoMatch, ShowMore, StatusBadge } from './shared';
@@ -37,6 +39,8 @@ import type { Language } from '../../../lib/i18n/types';
 
 interface ReceivableRow {
   id: string;
+  /** MUT-1777: the accountant's office wrote or amended it. */
+  writer: OfficeWriterOf | null;
   client: string;
   matter: string;
   /** MUT-224: the entry's own date (postingDate), so a re-dated entry visibly moves. */
@@ -67,6 +71,7 @@ const grossOf = (r: ReceivableRow) => r.gross;
 function shape(items: Receivable[], customers: Map<string, Customer>, projects: Map<string, Project>, language: Language, profile: HostedProfile, userId: string, writable: boolean): ReceivableRow[] {
   return items.map((r) => ({
     id: r.id,
+    writer: writerOf({ createdBy: r.createdBy, createdByUserId: r.capturedByUserId }, userId),
     client: customers.get(r.customerId)?.name ?? '—',
     matter: (r.projectId ? projects.get(r.projectId)?.name : undefined) ?? '—',
     date: formatDay(r.postingDate, language),
@@ -212,6 +217,12 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
           <>
             {r.matter}
             <MadeInCaption madeIn={r.madeIn} />
+            {r.writer && (
+              <>
+                {' '}
+                <OfficeWroteMark writer={r.writer} />
+              </>
+            )}
           </>
         ),
       },

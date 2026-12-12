@@ -6,7 +6,7 @@ import { Select } from '../../components/ui/Input';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { useLanguage } from '../../lib/i18n/core';
 import { isolate, isolateAmount } from '../../lib/utils';
-import type { Currency, HostedProfile } from '../api/client';
+import type { Currency, HostedProfile, IncomeResponse } from '../api/client';
 import { useIssueAfterSave } from '../data/issuedQueries';
 import type { IssueStart } from './IssueDocumentDrawer';
 import { issueOffers } from './issueOffers';
@@ -70,7 +70,8 @@ export interface IncomeCaptureDrawerProps {
   defaultCustomerId?: string;
   onClose: () => void;
   /** Called after a successful save, before the drawer closes; the page decides where focus goes (review #4). */
-  onSaved?: () => void;
+  /** MUT-1777: the saved income, so a client's book can flash its row. */
+  onSaved?: (saved: IncomeResponse) => void;
   /** MUT-648: open the issue drawer for the entry just saved (the save toast offers it). */
   onOfferIssue?: (start: IssueStart) => void;
   /** MUT-722: open the profile's invoicing setup at this step (the save toast's Set up while the setup can't issue). */
@@ -224,7 +225,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
       } else {
         offerToast(client?.documentsPreference ?? issueAfterSave.defaultPreference);
       }
-      onSaved?.();
+      onSaved?.(saved);
       onClose();
     } catch (error) {
       // MUT-1384: a failure the person can't fix shows in the drawer with Ask for help (desk on), not as a toast.

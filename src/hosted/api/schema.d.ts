@@ -59260,6 +59260,7 @@ export interface components {
         Receivable: {
             /** Format: uuid */
             id: string;
+            createdBy?: components["schemas"]["OfficeWriter"];
             /** Format: uuid */
             customerId: string;
             /** Format: uuid */
@@ -59306,6 +59307,11 @@ export interface components {
              */
             number: string;
             version: number;
+        };
+        OfficeWriter: {
+            /** @enum {string} */
+            kind: "office";
+            name: string | null;
         };
         /**
          * @description Where the record was made: MALAFAT (Malafat posted it or recorded it as the person) or MTB3A (a person in MTB3A). Since 1.230.0-mut964.
@@ -59794,11 +59800,6 @@ export interface components {
         ChequeDirection: "RECEIVED" | "ISSUED";
         /** @enum {string} */
         ChequeState: "IN_HAND" | "DEPOSITED" | "CLEARED" | "BOUNCED" | "ISSUED" | "RETURNED";
-        OfficeWriter: {
-            /** @enum {string} */
-            kind: "office";
-            name: string | null;
-        };
         FileAsExpenseRequest: {
             /** Format: uuid */
             categoryId?: string;
@@ -60741,6 +60742,7 @@ export interface components {
         Payment: {
             /** Format: uuid */
             id: string;
+            createdBy?: components["schemas"]["OfficeWriter"];
             number: string;
             /** Format: uuid */
             customerId: string | null;

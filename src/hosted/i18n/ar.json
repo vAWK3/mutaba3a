@@ -28,6 +28,7 @@
   },
   "hosted": {
     "officeBook": {
+      "recordIncome": "تسجيل دخل",
       "band": "دفتر {client}",
       "previous": "العميل السابق: {client}",
       "next": "العميل التالي: {client}",
@@ -4055,11 +4056,16 @@
         "gross": "الإجمالي",
         "lines": "البنود"
       },
+      "customers": {
+        "email": "البريد",
+        "phone": "الهاتف"
+      },
       "views": {
         "label": "اعرض",
         "entries": "القيود",
         "invoices": "الفواتير",
-        "payroll": "الرواتب"
+        "payroll": "الرواتب",
+        "customers": "الزبائن"
       },
       "tabs": {
         "clients": "العملاء",

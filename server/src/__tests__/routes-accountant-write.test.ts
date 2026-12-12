@@ -83,6 +83,31 @@ describe('recording and amending for a client (MUT-1725 AC2, AC3)', () => {
     expect(customers.items.find((c: { id: string }) => c.id === customerId).createdBy).toEqual({ kind: 'office', name: 'Dar Accounting' });
   });
 
+  it('the owner’s Owed and Payments lists and reads carry Added by the office (MUT-1777 AC2)', async () => {
+    const h = harness();
+    const { owner, profileId, accountant } = await officeClient(h);
+    const customerId = (await read(await post(h, accountant, profileId, '/v1/customers', { name: 'Nasser Trading' }))).id as string;
+    const received = await read(await post(h, accountant, profileId, '/v1/income', { kind: 'received', amount: '300.00', currency: 'ILS', occurredOn: '2026-11-03', customerId, method: 'BANK' }));
+    const owed = await read(await post(h, accountant, profileId, '/v1/income', { kind: 'owed', amount: '120.00', currency: 'ILS', occurredOn: '2026-11-04', customerId }));
+    const office = { kind: 'office', name: 'Dar Accounting' };
+    const owedId = (owed.receivable?.id ?? owed.id) as string;
+    const paymentId = (received.payment?.id ?? received.id) as string;
+    const receivables = await read(await h.app.request('/v1/receivables', { headers: owner.on(profileId) }));
+    expect(receivables.items.find((r: { id: string }) => r.id === owedId).createdBy).toEqual(office);
+    expect((await read(await h.app.request(`/v1/receivables/${owedId}`, { headers: owner.on(profileId) }))).createdBy).toEqual(office);
+    const payments = await read(await h.app.request('/v1/payments', { headers: owner.on(profileId) }));
+    expect(payments.items.find((p: { id: string }) => p.id === paymentId).createdBy).toEqual(office);
+    expect((await read(await h.app.request(`/v1/payments/${paymentId}`, { headers: owner.on(profileId) }))).createdBy).toEqual(office);
+  });
+
+  it('the owner’s own income carries no createdBy (MUT-1777)', async () => {
+    const h = harness();
+    const { owner, profileId } = await officeClient(h);
+    const own = await read(await post(h, owner, profileId, '/v1/income', { kind: 'owed', amount: '50.00', currency: 'ILS', occurredOn: '2026-11-05' }));
+    const id = (own.receivable?.id ?? own.id) as string;
+    expect((await read(await h.app.request(`/v1/receivables/${id}`, { headers: owner.on(profileId) }))).createdBy).toBeUndefined();
+  });
+
   it('audits accountant.recorded / amended / deleted on the client with the office (AC4)', async () => {
     const h = harness();
     const { profileId, accountant, officeId } = await officeClient(h);

@@ -3013,3 +3013,6 @@ Tests: `src/lib/pricing/__tests__/plans.test.ts`, `src/pages/landing/__tests__/P
 
 ## ClientBookBand, OfficeWroteMark, OfficeReopenNotice (MUT-1728, epic MUT-1368)
 `pages/client-books/ClientBookBand.tsx` (the acting-for band: Back, ‹ › with position, name, read-only chip; Alt+arrow), `components/OfficeWroteMark.tsx` + `officeWriterText.ts` (the `office-wrote` icon with «Added by / Edited by ‹office›» as its label; `officeWroteWhen` for the long line), `components/OfficeReopenNotice.tsx` (a closed month refused for the office, Reopen with a reason). Rules in `pages/client-books/clientBookWriteRules.ts` (`canWriteClient`, `stepOf`, `travelSide`, `writerOf`, the desk order) and `travel.ts` (D2 direction). `EntriesTable` takes `canOpenRow` and `flashed`; `ExpenseDrawer` takes `officeReopen`. Styles: `components/officeBook.css`.
+
+## OfficeWriterLine, clientBookProfile, ClientBookCustomers, EditCustomerDrawer (MUT-1777, epic MUT-1368)
+`components/OfficeWriterLine.tsx` (the «Added by / Edited by ‹office› · date» line in drawers and the customer page; `officeView` reads every office row as Added), `pages/client-books/clientBookProfile.ts` (a synthetic `HostedProfile` for a client's book so the normal drawers run on it), `ClientBookCustomers.tsx` + `EditCustomerDrawer.tsx` (the client's customers in the book). Reuse them for any office-writes surface.

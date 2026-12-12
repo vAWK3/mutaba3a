@@ -9934,3 +9934,6 @@ The portal reads `canWrite` on the client rows and, when it is published, shows 
 - `pg_trgm` for MUT-869. Rejected for v1: an extension and migration on Cloud SQL for profiles that have hundreds of vendors; JS scoring over all name keys is fast enough and identical in local mode.
 - Stored per-vendor counters (weekday/hour histograms) on `vendors`. Deferred: needs backfill, local snapshot migration and lock-order work; read-time ranking first.
 - Client sends its hour. Rejected: the profile's timezone is the truth for books (ADR on `occurredOn`), and clients' clocks differ.
+
+### ADR-512 addendum (MUT-1777, 2026-12-12): income and customers in a client's book
+The book reuses the income drawers through a synthetic `HostedProfile` (`clientBookProfile`, access from `canWrite`) rather than a parallel set of forms. Receivables and payments now carry the office `createdBy` (API 1.395.0-mut1777) so the owner's lists show the mark. OPEN: the ticket's «closed month refuses income, Reopen» conflicts with ADR-099 D11 (income is never locked); not built, Basel decides (Epic Inbox `mut-1777-1212073446`: A keep D11, B lock income in closed months).
