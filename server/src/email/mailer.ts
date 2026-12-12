@@ -15,7 +15,8 @@ import {
   type SendInput,
   type SendResult,
 } from './ports.js';
-import { BRAND_NAME, renderMail } from './templates/index.js';
+import { fromHeaderOf, senderNameOf } from './sender.js';
+import { renderMail } from './templates/index.js';
 
 /**
  * MUT-359 (ADR-159 §5): the one way the server sends mail. For each send, in this order:
@@ -61,6 +62,8 @@ export interface MailerOptions {
   fromAddress: string;
   replyTo: string | null;
   limits: MailLimits;
+  /** MUT-893: the Arabic From display name; absent = «متابعة» (MAIL_SENDER_NAME_AR). */
+  senderNameAr?: string;
   /** MUT-468: PORTAL_ORIGIN, where the mail art is served (`MAIL_ART_PATH`). Unset = mails without pictures. */
   artOrigin?: string;
   /** MUT-468: WEBSITE_ORIGIN, for the footer's Privacy link. Unset = no Privacy link. */
@@ -135,7 +138,7 @@ export function createMailer(options: MailerOptions): Mailer {
 
       let delivered: { id: string };
       try {
-        delivered = await transport.deliver({ ...rendered, to, from: `${BRAND_NAME.en} <${options.fromAddress}>`, replyTo: input.replyTo ?? options.replyTo, template, locale, idempotencyKey: keyDigest, ...(input.headers ? { headers: input.headers } : {}) });
+        delivered = await transport.deliver({ ...rendered, to, from: fromHeaderOf(senderNameOf(locale, options.senderNameAr), options.fromAddress), replyTo: input.replyTo ?? options.replyTo, template, locale, idempotencyKey: keyDigest, ...(input.headers ? { headers: input.headers } : {}) });
       } catch (err) {
         const failure = err instanceof MailTransportError ? err : new MailTransportError('unavailable', err instanceof Error ? err.message : String(err));
         // A timeout or a dropped connection may still have been accepted: it keeps counting toward the caps.

@@ -1,3 +1,11 @@
+## 2026-12-12 — Arabic mail comes from «متابعة» (MUT-893, epic MUT-466)
+- Why: the From name was the Latin "MTB3A" in both languages (TD-210); whether Resend passes an encoded name could only be seen live.
+- `email/sender.ts`: `senderNameOf(locale, override)` (ar «متابعة», en and he "MTB3A", from `BRAND_NAME`), `displayNameOf` (ASCII name quoted with `"` and `\` escaped; any other name as RFC 2047 UTF-8 base64 encoded words of at most 75 characters), `fromHeaderOf`. The mailer builds From for every template; the English one is now quoted (`"MTB3A" <...>`).
+- `MAIL_SENDER_NAME_AR` (config, `.env.example`): absent = «متابعة»; `MTB3A` restores the old Arabic From. Not in Terraform (set only if a client shows the name badly).
+- Tests: `sender.test.ts` (both forms, quote/comma/backslash, long names), `mailer.test.ts` (all templates). QA: `portal-selfservice.mail.mail-frame` reads the outbox From (`qa/support/selfService.ts` `Mail.from`); not run (sprint mode).
+- Known: `config.test.ts` "boots with every target switch on" fails on main too (not from this change).
+- Operator hand check after the release in `docs/operations/before-release.md`.
+
 ## 2026-12-12 — Trial-mail job alerts, rejected sends are final (MUT-865, epic MUT-466)
 - Why: the trial-mail job's failures never paged (TD-223); a Resend 4xx for one address was re-claimed daily for up to 13 days; an UNCERTAIN send could repeat the next day.
 - `terraform/monitoring.tf`: `trial_mail` alert policies (Scheduler attempt at ERROR, and `trial mail run incomplete`), only while the job exists; `main.tf` `local.trial_mail_job`. `terraform validate` clean; no apply.
