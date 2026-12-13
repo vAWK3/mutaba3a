@@ -6563,3 +6563,6 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 ## PDF and uniform file in shekels (MUT-1867, 2026-12-13)
 `server/src/issuing/pdf/__tests__/model-fx.test.ts` (money by currency, ILS unchanged, rate to 4 decimals, shekel block en/he/ar, issuer rate, export legend, country in the address); `jurisdictions/il/uniform-file/__tests__/export-fx.test.ts` (C100 shekel fields, 1217/1218, D110 net and unit price, zero-rated 1268 = 0 and 1212/1213, JOD receipt D120 in shekels, ILS byte-identical); `__tests__/uniform-file-fixture-fx.test.ts` writes `fixture-fx/`. Existing golden/look/gate PDF tests unchanged and green. Owed: the Tax Authority simulator on `fixture-fx/` (manual).
 
+
+## Portal foreign-currency issuing (MUT-1868, 2026-12-13)
+`src/hosted/components/__tests__/IssueForeignCurrency.test.tsx` (currency sent, Total (USD), shekel group and rate row from the preview, chip and switch to VAT, no chip for a client in Israel, country asked once, Change/Done/override event, Use the official rate, FX_RATE_UNAVAILABLE banner, document_issued properties, gate off); `src/hosted/data/__tests__/issuingRules.test.ts` (rate display, validity, exact 10% distance, issuable currencies). QA specs `qa/specs/portal/{issuing,documents-due}.spec.ts` written, not run.

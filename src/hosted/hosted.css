@@ -3696,3 +3696,18 @@ div.hp-msg-row-main { cursor: default; }
 .hp-vendor-chip-amount { flex: none; font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
 .hp-vendor-category-chip { margin-block-start: var(--space-2); }
 .hp-autofill-fields { display: contents; }
+
+/* MUT-1868: foreign-currency documents. The Shekel equivalent group, the rate row and its popover, the client's country chip. */
+.hp-issue-shekel { display: grid; gap: var(--space-2); }
+.hp-issue-shekel h3 { margin: 0; font-size: var(--text-body); }
+.hp-rate-row { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.hp-rate-row .hp-link-button, .hp-rate-actions .hp-link-button { display: inline-flex; align-items: center; min-height: 44px; }
+.hp-rate-text { font-size: var(--text-label); color: var(--muted); font-variant-numeric: tabular-nums; }
+.hp-rate-popover { inset-block-start: 100%; inset-inline-end: 0; display: grid; gap: var(--space-2); min-width: 240px; padding: var(--space-3); }
+.hp-rate-reference { margin: 0; font-size: var(--text-label); color: var(--muted); }
+.hp-rate-reference[data-far='true'] { color: var(--warning); }
+.hp-rate-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.hp-issue-chip { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); color: var(--text); font: inherit; font-size: var(--text-label); cursor: pointer; }
+.hp-issue-chip:focus-visible { outline: 2px solid var(--focus-ring, var(--accent)); outline-offset: 2px; }
+.hp-issue-totals dd, .hp-issue-shekel .hp-rate-text bdi { font-variant-numeric: tabular-nums; }
+.hp-chip-field { position: relative; justify-items: start; }

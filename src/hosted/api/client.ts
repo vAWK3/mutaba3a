@@ -213,6 +213,9 @@ export type StatementDocumentTag = Schemas['StatementDocumentTag'];
 export type IssuedDocumentPreview = Schemas['IssuedDocumentPreview'];
 export type IssueDocumentRequest = Schemas['IssueDocumentRequest'];
 export type IssuedDocType = Schemas['IssuedDocType'];
+/** MUT-1868 (ADR-544): what the issue drawer shows and asks for; `currency.foreign` and `vatTreatments` carry the foreign-currency gate. */
+export type IssuingRules = Schemas['IssuingRules'];
+export type IssuedFx = Schemas['IssuedFx'];
 /** MUT-1607: the due date a new invoice starts with, as days after its date and where it came from. */
 export type DueSuggestion = Schemas['DueSuggestion'];
 export type IssuingStyles = Schemas['IssuingStyles'];
@@ -1275,6 +1278,8 @@ export const api = {
   issuingSetup: (profileId: string, signal?: AbortSignal, returnTo?: string) => request<IssuingSetup>('GET', '/v1/issuing/setup', { profileId, signal, ...(returnTo ? { query: { returnTo } } : {}) }),
   issuingIntroSeen: (profileId: string) => request<IssuingSetup>('POST', '/v1/issuing/setup/intro-seen', { profileId }),
   issuer: (profileId: string, signal?: AbortSignal) => request<IssuerDetails>('GET', '/v1/issuer', { profileId, signal }),
+  /** MUT-1868: the jurisdiction pack's rules for the issue drawer (404 where issuing is off). */
+  issuingRules: (profileId: string, signal?: AbortSignal) => request<IssuingRules>('GET', '/v1/issuing/rules', { profileId, signal }),
   /** No version creates the details; a version replaces them (409 VERSION_MISMATCH when stale). */
   saveIssuer: (profileId: string, version: number | null, body: IssuerDetailsRequest) =>
     request<IssuerDetails>('PUT', '/v1/issuer', { profileId, body, ...(version === null ? {} : { ifMatchVersion: String(version) }) }),

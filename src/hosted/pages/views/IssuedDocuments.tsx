@@ -26,7 +26,7 @@ import { useCanIssue } from '../../data/issuingAccess';
 import { profileKey, useMeOrNull } from '../../session/me';
 import { useAttemptKey } from '../../data/attemptKey';
 import { parseAmountToMinor } from '../../../lib/utils';
-import { minorDigitsToDecimal } from '../../lib/receiptSuggestion';
+import { isoExponent, minorDigitsToDecimal } from '../../lib/receiptSuggestion';
 import { GuideButton } from '../../components/GuideButton';
 import { PdfPages } from '../../components/PdfPages';
 import { IssuedStatusLine } from '../../components/IssuedStatusLine';
@@ -245,22 +245,26 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
   if (!doc.data) return <Skeleton />;
   const d = doc.data;
   const outstanding = owed.data?.outstanding ?? null;
-  const owing = outstanding !== null && outstanding !== '0.00';
+  // MUT-1868: a USD, EUR or JOD document's figures read in its own currency (JOD has 3 decimals).
+  const docCurrency = d.currency as Currency;
+  const exponent = isoExponent(d.currency) ?? 2;
+  const zero = minorDigitsToDecimal('0', exponent);
+  const owing = outstanding !== null && outstanding !== zero;
   // Each line keeps its own VAT basis: whether its price included VAT, and whether it was exempt (review fix).
   const lines = d.lines.map((l) => ({
     description: l.description,
     kind: (l.kind === 'GOODS' ? 'GOODS' : 'SERVICE') as 'GOODS' | 'SERVICE',
     quantity: l.quantity,
     unitPrice: l.unitPrice,
-    discount: l.discount === '0.00' ? '' : l.discount,
+    discount: l.discount === zero ? '' : l.discount,
     pricesIncludeVat: l.pricesIncludeVat,
     ...(l.vatRateBasisPoints === 0 ? { vatExempt: true } : {}),
   }));
   // MUT-643: a 305 or 320 whose Owed it owns may be credited up to what credit notes haven't covered yet, paid or not
   // (the drawer then asks what happened to the paid part). Any other original credits only what is still owed.
   const ownsOwed = owed.data?.origin === 'ISSUED_DOCUMENT' && owed.data.originId === d.id;
-  const uncredited = ownsOwed ? minorDigitsToDecimal(String(parseAmountToMinor(d.gross, 'ILS') - parseAmountToMinor(owed.data!.credited, 'ILS')), 2) : owing ? outstanding! : '0.00';
-  const canCredit = (d.docType === 'TAX_INVOICE' || d.docType === 'TAX_INVOICE_RECEIPT') && uncredited !== '0.00' && !uncredited.startsWith('-');
+  const uncredited = ownsOwed ? minorDigitsToDecimal(String(parseAmountToMinor(d.gross, docCurrency) - parseAmountToMinor(owed.data!.credited, docCurrency)), exponent) : owing ? outstanding! : zero;
+  const canCredit = (d.docType === 'TAX_INVOICE' || d.docType === 'TAX_INVOICE_RECEIPT') && uncredited !== zero && !uncredited.startsWith('-');
   // It starts at what is still owed while something is (as before MUT-643), else at all that credit notes haven't
   // covered; the amount may be raised up to that (the drawer then asks about the paid part). The whole document while
   // that is all of it; else one line for the amount, VAT included.
@@ -316,9 +320,9 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
         case 'record_payment':
           return setPaying(true); // MUT-1591: the same Record payment drawer as Income
         case 'similar':
-          return setDrawer({ docType: d.docType, customerId: d.customerId ?? undefined, lines, pricesIncludeVat: d.pricesIncludeVat });
+          return setDrawer({ docType: d.docType, customerId: d.customerId ?? undefined, ...(d.currency !== 'ILS' ? { currency: d.currency } : {}), lines, pricesIncludeVat: d.pricesIncludeVat });
         case 'credit_note':
-          return setDrawer({ docType: 'CREDIT_NOTE', customerId: d.customerId ?? undefined, originalId: d.id, lines: creditLines, pricesIncludeVat: partly ? true : d.pricesIncludeVat });
+          return setDrawer({ docType: 'CREDIT_NOTE', customerId: d.customerId ?? undefined, originalId: d.id, originalNumber: d.displayNumber ?? String(d.number), ...(d.currency !== 'ILS' ? { currency: d.currency } : {}), lines: creditLines, pricesIncludeVat: partly ? true : d.pricesIncludeVat });
         case 'cancel_request':
           setCancelOpen(true);
           return void window.requestAnimationFrame(() => document.getElementById('hp-issued-cancel-title')?.scrollIntoView({ block: 'nearest' }));
@@ -561,12 +565,12 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
         </div>
         <div>
           <dt>{t('hosted.issue.gross')}</dt>
-          <dd>{formatDecimal(d.gross, 'ILS', language)}</dd>
+          <dd>{formatDecimal(d.gross, docCurrency, language)}</dd>
         </div>
         {outstanding !== null && (
           <div>
             <dt>{t('hosted.issue.outstanding')}</dt>
-            <dd data-testid="issued-outstanding">{formatDecimal(outstanding, 'ILS', language)}</dd>
+            <dd data-testid="issued-outstanding">{formatDecimal(outstanding, docCurrency, language)}</dd>
           </div>
         )}
         {d.paymentRequest && (
@@ -574,7 +578,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
             <dt>{t('hosted.issue.colStatus')}</dt>
             <dd>
               <DocStatus doc={d} />{' '}
-              <span data-testid="payment-request-covered">{t('hosted.issue.paymentRequest.covered', { covered: formatDecimal(d.paymentRequest.covered, 'ILS', language), gross: formatDecimal(d.gross, 'ILS', language) })}</span>
+              <span data-testid="payment-request-covered">{t('hosted.issue.paymentRequest.covered', { covered: formatDecimal(d.paymentRequest.covered, docCurrency, language), gross: formatDecimal(d.gross, docCurrency, language) })}</span>
             </dd>
           </div>
         )}
@@ -597,7 +601,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
                     <Link className="hp-link" to={`/p/${profile.id}/documents/issued/${l.id}`}>
                       {t(`hosted.issue.types.${l.docType}`)} {l.number}
                     </Link>{' '}
-                    · {formatDecimal(l.gross, 'ILS', language)}
+                    · {formatDecimal(l.gross, docCurrency, language)}
                   </li>
                 ))}
               </ul>
@@ -624,7 +628,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
           </Button>
         )}
         {writable && canCredit && (
-          <Button variant="secondary" data-testid="issued-credit" onClick={() => setDrawer({ docType: 'CREDIT_NOTE', customerId: d.customerId ?? undefined, originalId: d.id, lines: creditLines, pricesIncludeVat: partly ? true : d.pricesIncludeVat })}>
+          <Button variant="secondary" data-testid="issued-credit" onClick={() => setDrawer({ docType: 'CREDIT_NOTE', customerId: d.customerId ?? undefined, originalId: d.id, originalNumber: d.displayNumber ?? String(d.number), ...(d.currency !== 'ILS' ? { currency: d.currency } : {}), lines: creditLines, pricesIncludeVat: partly ? true : d.pricesIncludeVat })}>
             {t('hosted.issue.creditNote')}
           </Button>
         )}

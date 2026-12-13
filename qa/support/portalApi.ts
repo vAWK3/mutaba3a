@@ -723,6 +723,10 @@ export interface FakeApiSeed {
   offerAfterSave?: boolean;
   /** MUT-660: the documents due (GET /v1/documents-due), with invoicing on; absent = nothing due. */
   documentsDue?: DueSeed[];
+  /** MUT-1868 (ADR-544): the operator feature `issuing_foreign_currency` is on: the rules list the foreign currencies and the preview and the issue freeze the shekel equivalent at these official rates (ILS per 1 unit), published on `rateDate`. */
+  foreignCurrency?: { rates: Partial<Record<'USD' | 'EUR' | 'JOD', string>>; rateDate: string };
+  /** MUT-1868: the clients' countries by index (ISO 3166-1; null = none), beside `clientNames`. */
+  clientCountries?: Array<string | null>;
   /** MUT-660: Reports' income split (GET /v1/summaries/activity invoiceSplit); absent = not an invoicing profile's answer. */
   invoiceSplit?: Array<{ currency: Currency; invoiceIncome: string; notForInvoice: string; all: string }>;
   /**
@@ -1225,6 +1229,8 @@ export class FakeApi {
   private readonly documentLook: boolean;
   private readonly payroll: boolean;
   private readonly dueSuggestion: { days: number | null; source: string };
+  /** MUT-1868: the foreign-currency gate and the official rates it freezes. */
+  private readonly foreign: { rates: Partial<Record<string, string>>; rateDate: string } | null;
   private readonly issuerBankDetails: string | null;
 
   constructor(seed: FakeApiSeed) {
@@ -1293,7 +1299,8 @@ export class FakeApi {
     this.profiles = seed.profiles.map((stub) => ({ stub, defaultCurrency: 'ILS', version: 1 }));
     this.ownerInviteSeed = seed.ownerInvite ?? null;
     this.handoverOffers = seed.handoverOffers ? [...seed.handoverOffers] : null;
-    this.customers = Array.from({ length: seed.clients ?? 0 }, (_, i) => ({ ...customer(i), ...(seed.clientNames?.[i] ? { name: seed.clientNames[i] } : {}), ...(seed.clientPreference ? { documentsPreference: seed.clientPreference } : {}) }));
+    this.customers = Array.from({ length: seed.clients ?? 0 }, (_, i) => ({ ...customer(i), ...(seed.clientNames?.[i] ? { name: seed.clientNames[i] } : {}), ...(seed.clientPreference ? { documentsPreference: seed.clientPreference } : {}), country: seed.clientCountries?.[i] ?? null }));
+    this.foreign = seed.foreignCurrency ?? null;
     this.projects = [...(seed.projects ?? [])];
     this.receivables = [...(seed.receivables ?? [])];
     this.payments = [...(seed.payments ?? [])];
@@ -2818,6 +2825,7 @@ export class FakeApi {
       }
       if (id === 'letterhead' && sub === 'preview' && subId === 'pdf' && method === 'POST') return this.documentLook ? { status: 200, contentType: 'application/pdf', body: LETTERHEAD_PDF } : notFound();
       if (id === 'due-suggestion' && method === 'GET') return json(this.dueSuggestion);
+      if (id === 'rules' && method === 'GET') return this.foreign ? json(this.foreignRules()) : notFound();
       if (id === 'styles' && method === 'GET') return json({ styles: [{ key: 'PROFESSIONAL' }, { key: 'MODERN' }, { key: 'MINIMAL' }] });
       if (id === 'uniform-file' && sub === 'transmissions') return this.uniformSendsAnswer(e, profileId!, subId);
       // MUT-569: the uniform file: the documents dated in the range, counted as the API counts them; the zip is a stand-in.
@@ -2956,7 +2964,9 @@ export class FakeApi {
       const facts = body.docType === 'CREDIT_NOTE' ? this.creditFacts(state, body.originalId as string | undefined, toMinor(totals.gross)) : null;
       const creditNote = facts ? { outstanding: toDecimal(facts.outstanding), paid: toDecimal(facts.paid), maximum: toDecimal(facts.maximum) } : null;
       const automatic = this.automaticAllocation(String(e.headers['x-mutaba3a-profile']));
-      return json({ ...totals, creditNote, allocation: this.needsAllocation(body, totals.net) ? { mode: automatic ? 'AUTOMATIC' : 'MANUAL', nextNumber: this.nextNumber(state, String(body.docType)), documentDate: body.documentDate, net: totals.net, customerTaxId: '516123452', requestUrl: 'https://www.gov.il/he/departments/israel_tax_authority/govil-landing-page', automaticOn: this.automaticOn(), automaticAvailable: !!this.taxAuthority } : null });
+      const foreignFacts = this.foreignFacts(body, totals);
+      if ('error' in foreignFacts) return foreignFacts.error;
+      return json({ ...totals, ...foreignFacts.facts, creditNote, allocation: this.needsAllocation(body, totals.net) ? { mode: automatic ? 'AUTOMATIC' : 'MANUAL', nextNumber: this.nextNumber(state, String(body.docType)), documentDate: body.documentDate, net: totals.net, customerTaxId: '516123452', requestUrl: 'https://www.gov.il/he/departments/israel_tax_authority/govil-landing-page', automaticOn: this.automaticOn(), automaticAvailable: !!this.taxAuthority } : null });
     }
     if (method === 'GET' && id === 'counts') {
       const all = matching((k) => e.query.get(k), false);
@@ -3037,7 +3047,9 @@ export class FakeApi {
           owed.outstanding -= gross;
         }
       }
-      const doc = { ...totals, id: docId, docType, number, documentDate: body.documentDate, issuedAt: '2026-11-22T10:00:00.000Z', currency: 'ILS', language: body.language, style: 'PROFESSIONAL', ink: 'BLACK', customerId: body.customerId ?? null, customer: customer ? { name: customer.name } : {}, issuer: state.issuer ?? {}, notes: body.notes ?? null, originalId: target ?? null, paymentDetails: body.payment ?? null, allocationNumber, allocationSource, receivableId, paymentId: null, refundId, coreVersion: '1.0.0' };
+      const foreignFacts = this.foreignFacts(body, totals);
+      if ('error' in foreignFacts) return foreignFacts.error;
+      const doc = { ...totals, ...foreignFacts.facts, id: docId, docType, number, documentDate: body.documentDate, issuedAt: '2026-11-22T10:00:00.000Z', currency: String(body.currency ?? 'ILS'), language: body.language, style: 'PROFESSIONAL', ink: 'BLACK', customerId: body.customerId ?? null, customer: customer ? { name: customer.name } : {}, issuer: state.issuer ?? {}, notes: body.notes ?? null, originalId: target ?? null, paymentDetails: body.payment ?? null, allocationNumber, allocationSource, receivableId, paymentId: null, refundId, coreVersion: '1.0.0' };
       state.docs.unshift(doc);
       return json(withFacts(doc), 201);
     }
@@ -3184,14 +3196,62 @@ export class FakeApi {
     return undefined;
   }
 
+  /** MUT-1868: what GET /v1/issuing/rules answers while the foreign-currency feature is on. */
+  private foreignRules() {
+    const foreign = Object.keys(this.foreign?.rates ?? {});
+    return {
+      country: 'IL',
+      live: true,
+      rulesVersion: 'qa',
+      rules: {
+        currency: { base: 'ILS', issuing: ['ILS', ...foreign], foreign, rateSource: 'BOI' },
+        languages: { available: ['he', 'ar', 'en'], default: 'he' },
+        taxId: { scheme: 'IL_TAX_ID', pattern: '^\\d{9}$', maxLength: 9 },
+        vat: { perLineExemption: true },
+        documentTypes: ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST'].map((type) => ({ type, vatBearing: type !== 'RECEIPT', takesPayment: type === 'RECEIPT' || type === 'TAX_INVOICE_RECEIPT', hasDueDate: type === 'TAX_INVOICE' || type === 'PAYMENT_REQUEST', needsCustomer: type !== 'RECEIPT' })),
+        dealerTypes: [],
+        clearance: null,
+        vatTreatments: [
+          { value: 'STANDARD', legendKey: null },
+          { value: 'ZERO_RATED_EXPORT', legendKey: 'IL.ZERO_RATED_EXPORT' },
+        ],
+      },
+    };
+  }
+
+  /** MUT-1868: the document's VAT treatment: the request's, else 0% export for a client abroad. */
+  private treatmentOf(body: Record<string, Json>): 'STANDARD' | 'ZERO_RATED_EXPORT' {
+    if (!this.foreign) return 'STANDARD';
+    if (body.vatTreatment === 'STANDARD' || body.vatTreatment === 'ZERO_RATED_EXPORT') return body.vatTreatment;
+    const country = this.customers.find((c) => c.id === body.customerId)?.country ?? null;
+    return country && country !== 'IL' ? 'ZERO_RATED_EXPORT' : 'STANDARD';
+  }
+
+  /** MUT-1868: the shekel equivalent a foreign-currency document freezes (the official rate, or the person's own), as the server's preview and issue answer it. */
+  private foreignFacts(body: Record<string, Json>, totals: { net: string; vat: string; gross: string }) {
+    const treatment = this.treatmentOf(body);
+    const currency = String(body.currency ?? 'ILS');
+    if (currency === 'ILS') return { facts: { vatTreatment: treatment, fx: null } };
+    const official = this.foreign?.rates[currency];
+    const own = (body.fxRateOverride as { rate?: string } | undefined)?.rate;
+    if (!own && !official) return { error: json({ error: { code: 'VALIDATION_FAILED', message: 'No official rate', details: { reason: 'FX_RATE_UNAVAILABLE' } } }, 422) };
+    const rate = own ?? official!;
+    const netBase = Math.round(toMinor(totals.net) * Number(rate));
+    const vatBase = Math.round(netBase * (treatment === 'ZERO_RATED_EXPORT' ? 0 : 0.18));
+    const proposed = own && official ? { rate: `${official}0000`, rateDate: this.foreign!.rateDate, source: 'BOI' } : null;
+    const fx = { baseCurrency: 'ILS', rate: `${rate}0000`, rateDate: own ? String(body.documentDate) : this.foreign!.rateDate, source: own ? 'ISSUER' : 'BOI', proposed, netBase: toDecimal(netBase), vatBase: toDecimal(vatBase), grossBase: toDecimal(netBase + vatBase) };
+    return { facts: { vatTreatment: treatment, fx } };
+  }
+
   /** The server's preview math for the QA: lines at 18% VAT, prices before VAT unless the document says they include it. */
   private composeDoc(body: Record<string, Json>) {
+    // MUT-1868: a client abroad is 0% export unless the document says VAT.
+    const exempt = body.docType === 'RECEIPT' || this.treatmentOf(body) === 'ZERO_RATED_EXPORT';
     const lines = ((body.lines ?? []) as Record<string, string>[]).map((l, index) => {
       const net = Math.round(Number(l.quantity) * toMinor(l.unitPrice)) - (l.discount ? toMinor(l.discount) : 0);
-      return { index, description: l.description, kind: l.kind, quantity: l.quantity, unitPrice: l.unitPrice, discount: l.discount ?? '0.00', net: toDecimal(net), pricesIncludeVat: !!body.pricesIncludeVat, vatRateBasisPoints: 1800, vat: '0.00' };
+      return { index, description: l.description, kind: l.kind, quantity: l.quantity, unitPrice: l.unitPrice, discount: l.discount ?? '0.00', net: toDecimal(net), pricesIncludeVat: !!body.pricesIncludeVat, vatRateBasisPoints: exempt ? 0 : 1800, vat: '0.00' };
     });
     const sum = lines.reduce((acc, l) => acc + toMinor(l.net), 0);
-    const exempt = body.docType === 'RECEIPT';
     const net = body.pricesIncludeVat && !exempt ? Math.round(sum / 1.18) : sum;
     const vat = exempt ? 0 : Math.round(net * 0.18);
     return { subtotal: toDecimal(net), discount: '0.00', net: toDecimal(net), vatRateBasisPoints: exempt ? 0 : 1800, vat: toDecimal(vat), gross: toDecimal(net + vat), pricesIncludeVat: !!body.pricesIncludeVat, lines };

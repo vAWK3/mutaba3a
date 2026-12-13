@@ -15,7 +15,7 @@ import type { IssueStart } from './IssueDocumentDrawer';
 export function issueOffers(saved: IncomeResponse, defaultLine: string, exempt: boolean, preference: DocumentsPreference = 'TAX_INVOICE_FIRST'): IssueStart[] {
   if (preference === 'NO_DOCUMENT') return [];
   const lines = [{ description: saved.title?.trim() || defaultLine, kind: 'SERVICE' as const, quantity: '1', unitPrice: saved.amount, discount: '', pricesIncludeVat: true }];
-  const base = { customerId: saved.customerId ?? undefined, lines, pricesIncludeVat: true, fromEntry: { kind: saved.kind === 'owed' ? ('owed' as const) : ('received' as const), id: saved.id } };
+  const base = { customerId: saved.customerId ?? undefined, ...(saved.currency !== 'ILS' ? { currency: saved.currency } : {}), lines, pricesIncludeVat: true, fromEntry: { kind: saved.kind === 'owed' ? ('owed' as const) : ('received' as const), id: saved.id } };
   if (saved.kind === 'owed') {
     if (!saved.customerId || preference === 'ON_PAYMENT') return [];
     if (preference === 'PAYMENT_REQUEST_FIRST' || exempt) return [{ ...base, docType: 'PAYMENT_REQUEST' }];
