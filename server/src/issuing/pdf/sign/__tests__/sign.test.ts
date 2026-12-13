@@ -286,8 +286,8 @@ describe('which signer a server has (MUT-641)', () => {
     const authority = await devSigningAuthority();
     const signed = await documentSigner('dev', async () => authority.signer, devTsa, { level: 'B-T', revocation: { collect: () => Promise.reject(new Error('not asked at B-T')) } }).sign(await pdfOnce, DETAILS);
     expect(checkSignedPdf(signed)).toMatchObject({ intact: true, level: 'B-T' });
-    // MUT-855: the development signer signs B-LT by default, its OCSP answered in this process.
-    expect(checkSignedPdf(await devDocumentSigner().sign(await pdfOnce, DETAILS))).toMatchObject({ intact: true, level: 'B-LT' });
+    // MUT-855, MUT-1865: the development signer signs B-LTA by default, its OCSP answered in this process.
+    expect(checkSignedPdf(await devDocumentSigner().sign(await pdfOnce, DETAILS))).toMatchObject({ intact: true, level: 'B-LTA' });
   });
 });
 
