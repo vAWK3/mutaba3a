@@ -135,7 +135,7 @@ test('a client has a country; abroad the tax number is free text; a client with 
 
   await step('Open Add a client, choose Business, type Northwind Labs and choose Germany in Country', async () => {
     await api.open(page, `/p/${OFFICE_A}/clients`);
-    await page.getByRole('button', { name: /^Add a client/ }).first().click();
+    await page.getByRole('button', { name: /^Add client/ }).first().click();
     const form = page.getByRole('dialog');
     await form.getByRole('radio', { name: 'Business' }).click();
     await form.getByLabel('Business name').fill('Northwind Labs GmbH');
@@ -156,9 +156,11 @@ test('a client has a country; abroad the tax number is free text; a client with 
     await expect(drawer.getByTestId('issue-shekel')).toBeVisible();
   });
 
-  await step('Choose Abroad and Germany', async () => {
+  await step('Choose Abroad, pick Germany and choose Save', async () => {
     await drawer.getByTestId('country-abroad').click();
     await drawer.getByTestId('country-select').selectOption('DE');
+    expect(api.last('PATCH', new RegExp(`^/v1/customers/${C1}$`))).toBeUndefined();
+    await drawer.getByTestId('country-save').click();
     await expect(drawer.getByRole('button', { name: /Germany · / })).toBeVisible();
     expect(api.last('PATCH', new RegExp(`^/v1/customers/${C1}$`))?.body).toMatchObject({ country: 'DE' });
   });

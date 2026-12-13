@@ -67,11 +67,11 @@ features:
       - Open Add a client, choose Business, type Northwind Labs and choose Germany in Country
       - Type the tax number DE 123456789 and add the client
       - Open To issue and choose Issue on a USD owed of a client with no country
-      - Choose Abroad and Germany
+      - Choose Abroad, pick Germany and choose Save
     expect:
       - The country list shows Israel first; with Germany chosen the tax number reads Tax number (optional) and accepts DE 123456789 with no Israeli check and no registry lookup
       - POST /v1/customers carries country DE and taxId as typed
-      - The drawer asks Where is the client based? and waits for the answer; Abroad and Germany save PATCH /v1/customers/{id} with country DE and the chip appears
+      - The drawer asks Where is the client based? and waits for the answer; picking Germany saves nothing; Save sends PATCH /v1/customers/{id} with country DE only and the chip appears
   - id: issue-profile-tax-identity-missing-owner
     title: An owner fills the business's missing tax details in the issue drawer, and Issue saves them and issues
     tier: secondary

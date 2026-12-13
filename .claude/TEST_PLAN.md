@@ -6627,3 +6627,8 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 ## MUT-1959: literal i18n keys resolve to strings
 - `src/hosted/i18n/__tests__/keyCollisions.test.ts`: every literal `t('hosted.…' | 'common.…')` key in `src/hosted` that exists in ar, en or he holds a string, never an object (catches a key used as text that also became a parent of other keys). Failed before the fix on `hosted.issue.notes`.
 - QA: `@portal.issuing.drawer-notes-label` (the drawer's Notes field labelled in Arabic, no console warning).
+
+## MUT-1958: a client's country is asked once
+- Server `routes-customer-tax-id.test.ts`: a country-only PATCH audits `country` only and keeps the tax number.
+- Portal `customerFormCountry.test.ts`: the details form saves Israel as IL (from Australia, from none), and a client abroad left alone sends no country. `IssueForeignCurrency.test.tsx`: Abroad is a pick then Save; the save is `{ country }` only.
+- QA: `@portal.issuing.client-country-set-in-details` and `@portal.issuing.client-country` (written, not run).

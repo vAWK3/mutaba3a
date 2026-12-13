@@ -1,9 +1,10 @@
-## 2026-12-13 — WIP: the issue drawer asked for a country that client details had set (MUT-1958)
+## 2026-12-13 — The issue drawer asked for a country that client details had set (MUT-1958)
 - Cause: the client details form shows Israel as its empty option and sent `country: null` for it, and the server stores null as "no country"; the drawer asks whenever `country === null`. Moving a client from AU to Israel in details therefore left it unanswered. The drawer's own answer also re-wrote `taxId` (the PATCH re-read it against the new country and always put it in the patch), so the audit showed `country, taxId`.
 - Contract: Israel is stored as `IL` (a chosen home country); null means never answered. The phone (MUT-1961) must store `IL` the same way.
 - Fix: `withHomeCountry` in the details form saves IL where the country field is shown; `PATCH /v1/customers/{id}` writes `taxId` only when the re-read number changed.
 - Files: `src/hosted/components/{CustomerForm.tsx,customerFormValues.ts}`, `server/src/routes/customers.ts`, tests `src/hosted/components/__tests__/customerFormCountry.test.ts`, `server/src/__tests__/routes-customer-tax-id.test.ts`, QA `portal.issuing.client-country-set-in-details`.
-- Not yet run: server typecheck, lint, openapi:check, full server tests, root suite for affected files; the QA spec's last run (after the `?tab=details` fix) was cut short.
+- Abroad in the drawer's country question is a pick, then Save (reusing `common.save`, no new copy); one tap on the list no longer sets the VAT treatment.
+- Specs: `@portal.issuing.client-country` repaired (button name "Add client", Save step); both written, not run (sprint builder mode).
 
 ## 2026-12-13 — The issue drawer's Notes label is a label again (MUT-1959, regression from MUT-1909)
 - Why: MUT-1909 added `hosted.issue.notes` as an object (the document page's internal notes) while the same JSON object already held `hosted.issue.notes` as the drawer's printed-notes string. The later duplicate key won, so `t('hosted.issue.notes')` in the drawer logged "Translation not a string" and showed no label, in ar, en and he.
