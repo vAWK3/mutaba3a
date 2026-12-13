@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+<g id="ground"><path d="M136 140h-112" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g id="page"><path d="M112 18h-48l-22 22v92a8 8 0 0 0 8 8H112a8 8 0 0 0 8 -8V26a8 8 0 0 0 -8 -8z" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g id="fold"><path d="M64 18v14a8 8 0 0 1 -8 8h-14" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g id="lines"><path d="M106 40h-28M106 54h-50M106 68h-42M106 82h-10" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g id="lock"><g id="shackle"><path d="M92 104v-8a12 12 0 0 0 -24 0v8" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g><g id="body"><rect x="60" y="102" width="40" height="28" rx="8" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g id="keyhole"><circle id="nuqta" cx="80" cy="116" r="5" fill="#E89960"/></g>
+</svg>

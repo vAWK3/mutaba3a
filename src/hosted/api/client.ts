@@ -695,6 +695,8 @@ interface RequestOptions {
   ifMatchVersion?: string;
   /** MUT-646: a file sent as it is (the logo), in place of a JSON `body`. */
   file?: Blob;
+  /** MUT-1904: the employee's Form 101 session (`X-Form101-Session`), kept in the page's memory only. */
+  form101Session?: string;
   /** MUT-628: the request may outlive the page (fetch keepalive): a save held behind the save confirmation, sent as the tab closes. */
   keepalive?: boolean;
 }
@@ -725,12 +727,12 @@ const CHANGE_PASSWORD_PATH = '/v1/me/password';
 // MUT-535: the monthly summary's opt-out page is the server's: it changes an account's mail, signed in here or not.
 // MUT-710: mailing a new second-step code is the server's: the page is signed out while it runs.
 // MUT-1384 (ADR-470 §8): a signed-out question goes to the server, never the in-page backend.
-const ALWAYS_REMOTE = /^\/v1\/(upload-links|sessions|account-setup|self-service|signups|account-recovery|sign-in-codes|passkey-challenges|oauth|accountant-invites|invitations|share-links|join|auth\/malafat|mail-preferences|two-factor|receipt-email\/verify|support\/public)(\/|\?|$)/;
+const ALWAYS_REMOTE = /^\/v1\/(upload-links|sessions|account-setup|self-service|signups|account-recovery|sign-in-codes|passkey-challenges|oauth|accountant-invites|invitations|share-links|form-101|join|auth\/malafat|mail-preferences|two-factor|receipt-email\/verify|support\/public)(\/|\?|$)/;
 /**
  * MUT-562: a share link's visitor routes answer 401 SHARE_VIEW_EXPIRED when the visitor's 8 hours end. That is the
  * link page's own PIN-again state, never the end of whoever is signed in on this browser.
  */
-const SESSIONLESS_401 = /^\/v1\/share-links\//;
+const SESSIONLESS_401 = /^\/v1\/(share-links|form-101)\//;
 /** The local backend's errors that stop the page, by class name: the classes live in the lazy chunk (transport.ts). */
 const LOCAL_STOPS: Readonly<Record<string, LocalStopCode>> = {
   LocalFormatTooNewError: 'LOCAL_FORMAT_TOO_NEW',
@@ -884,6 +886,7 @@ export async function send(method: Method, path: string, options: RequestOptions
   if (options.profileId) headers['X-Mutaba3a-Profile'] = options.profileId;
   if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey;
   if (options.ifMatchVersion) headers['If-Match'] = options.ifMatchVersion;
+  if (options.form101Session) headers['X-Form101-Session'] = options.form101Session;
   if (requestLanguage) headers['Accept-Language'] = requestLanguage;
 
   const url = withQuery(path, options.query);
