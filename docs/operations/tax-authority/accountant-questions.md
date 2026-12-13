@@ -1,6 +1,6 @@
 # Questions for the accountant: Tax Authority registrations
 
-Date: 2026-12-13. Epic MUT-1884. Owner: Basel Sader (Narabnd Studio Ltd, ח.פ. 517108775).
+Date: 2026-12-13. Epic MUT-1884. Owner: Basel Sader, personally as the software house (not Narabnd; Basel 2026-12-13).
 
 This is the one question list for the accountant. Answers go to the register (`filing-pack/register.md`, Q-table) with the date and who answered. Questions 1–5 are the open questions of MUT-567. Questions 6–9 were added on 2026-12-13.
 
@@ -13,7 +13,7 @@ This is the one question list for the accountant. Answers go to the register (`f
 | 3 | Instruction 18B: who owes prior notice and signing for documents sent digitally? | MUT-567 | The sending flow and the terms of service |
 | 4 | What is the registration fee, and what is the real turnaround? | MUT-567 | The date for the registration and the plan around it |
 | 5 | May a business issue its own invoices with self-built software before registration? | MUT-567, MUT-639 | Whether Barmajiyat issues its own invoices before the certificate |
-| 6 | May Narabnd's certificate sign Form 101 for the employer, or must each employer have its own approved signature? | MUT-1887 (register Q1) | The signing design (brief §10, options A/B/C); the spec document |
+| 6 | May Basel's personal certificate sign Form 101 for the employer, or must each employer have its own approved signature? | MUT-1887 (register Q1) | The signing design (brief §10, options A/B/C); the spec document |
 | 7 | For tax year 2027 (deadline 2026-08-31, passed): what is the late-application procedure and what must be attached? | MUT-1888 | Basel's decision between late acceptance for 2027 and 2028; the filing |
 | 8 | Can Barmajiyat Ltd (UK) open an Israeli VAT file (עוסק / תיק מע"מ), and what does that require? | MUT-700 (no own ticket yet) | Who invoices Israeli clients and in whose VAT file |
 | 9 | Reseller or agent model, the cost-plus-5% licence and its VAT, who issues the Israeli tax document, and licence wording under the SHAAM no-sub-licensing rule | MUT-700, MUT-748 | The licence agreement and the entity switch |
@@ -34,7 +34,7 @@ This is the one question list for the accountant. Answers go to the register (`f
 
 ## B. Electronic Form 101 (MUT-1887, MUT-1888)
 
-6. **Who signs.** The 2026 rules require the employer to sign the locked PDF with an approved electronic signature. May the certificate of Narabnd Studio Ltd sign on the employer's behalf, or must each employer have its own approved signature?
+6. **Who signs.** The 2026 rules require the employer to sign the locked PDF with an approved electronic signature. May Basel's personal certificate sign on the employer's behalf, or must each employer have its own approved signature?
    *Why:* it decides the signing design; the spec document cannot be written until this is answered (register Q1).
 7. **Tax year 2027.** The filing deadline for tax year 2027 was 2026-08-31 and has passed. Basel wants a late acceptance for 2027. What is the procedure and the Tax Authority's practice for a late application, and what must we attach?
    *Why:* decides whether the first filing is late acceptance for 2027 or the 2028 filing (deadline 2027-08-31).
@@ -59,7 +59,7 @@ This is the one question list for the accountant. Answers go to the register (`f
 
 שלום [שם רואה החשבון],
 
-להלן שאלות בנוגע לרישום התוכנה מול רשות המסים ולטופס 101 האלקטרוני של נאראבנד סטודיו בע"מ (ח.פ. 517108775). אודה לתשובה לכל שאלה לפי מספרה.
+להלן שאלות בנוגע לרישום התוכנה מול רשות המסים ולטופס 101 האלקטרוני של באסל סאדר, בית תוכנה (יחיד). אודה לתשובה לכל שאלה לפי מספרה.
 
 **סיכום**
 
@@ -70,7 +70,7 @@ This is the one question list for the accountant. Answers go to the register (`f
 | 3 | הוראה 18ב: מי חייב בהודעה מוקדמת ובחתימה למסמך שנשלח בדרך דיגיטלית? | MUT-567 | זרימת השליחה ותנאי השימוש |
 | 4 | מהי האגרה לרישום, ומהו זמן הטיפול בפועל? | MUT-567 | מועד הרישום והתכנון סביבו |
 | 5 | האם עסק רשאי להפיק חשבוניות בתוכנה שפיתח בעצמו לפני רישומה? | MUT-567, MUT-639 | האם Barmajiyat מפיקה חשבוניות משלה לפני אישור הרישום |
-| 6 | האם תעודת נאראבנד סטודיו בע"מ יכולה לחתום טופס 101 בשם המעסיק, או שלכל מעסיק חייבת להיות חתימה אלקטרונית מאושרת משלו? | MUT-1887 | תכנון החתימה והמפרט |
+| 6 | האם התעודה האישית של באסל סאדר יכולה לחתום טופס 101 בשם המעסיק, או שלכל מעסיק חייבת להיות חתימה אלקטרונית מאושרת משלו? | MUT-1887 | תכנון החתימה והמפרט |
 | 7 | שנת המס 2027 (המועד 31.8.2026 חלף): מהו נוהל הגשה מאוחרת, ומה יש לצרף? | MUT-1888 | ההחלטה בין קבלה מאוחרת לשנת 2027 לבין שנת 2028 |
 | 8 | האם Barmajiyat Ltd (חברה בריטית) יכולה לפתוח תיק מע"מ בישראל (עוסק), ומה נדרש לשם כך? | MUT-700 (אין משימה ייעודית) | מי מפיק חשבוניות ללקוחות בישראל ובאיזה תיק מע"מ |
 | 9 | מודל מוכר או סוכן, רישיון בין החברות בתמחור עלות + 5% ומע"מ עליו, מי מנפיק מסמך המס בישראל, וניסוח הרישיון לאור האיסור על תת-רישיון של שע"ם | MUT-700, MUT-748 | הסכם הרישיון והחלפת הישות |
@@ -85,7 +85,7 @@ This is the one question list for the accountant. Answers go to the register (`f
 
 **ב. טופס 101 אלקטרוני**
 
-6. לפי כללי 2026 המעסיק חותם על טופס ה-PDF הנעול בחתימה אלקטרונית מאושרת. האם תעודת נאראבנד סטודיו בע"מ יכולה לחתום בשם המעסיק, או שלכל מעסיק חייבת להיות חתימה מאושרת משלו?
+6. לפי כללי 2026 המעסיק חותם על טופס ה-PDF הנעול בחתימה אלקטרונית מאושרת. האם התעודה האישית של באסל סאדר יכולה לחתום בשם המעסיק, או שלכל מעסיק חייבת להיות חתימה מאושרת משלו?
 7. מועד ההגשה לשנת המס 2027 היה 31.8.2026 וחלף. באסל מבקש קבלה מאוחרת לשנת 2027. מהו הנוהל ומהי פרקטיקת רשות המסים בבקשה מאוחרת, ומה יש לצרף?
 
 **ג. ישות, מע"מ ורישיון**
