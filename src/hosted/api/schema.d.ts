@@ -27437,6 +27437,202 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/allocation-numbers/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check an allocation number with the Tax Authority, and read the invoice it belongs to
+         * @description MUT-574: for a profile connected to the Tax Authority (MUT-571). Answers `checked`, `mismatch` (each field that differs from `expected`: issuer, amount, vat, date) or `couldnt_check` with its reason, and `invoice`: what the Tax Authority reported, to fill an expense with. Writes nothing. 409 TAX_AUTHORITY_NOT_CONNECTED (nothing is sent), 422 ALLOCATION_NUMBER_INVALID, 422 ISSUER_DETAILS_REQUIRED, 404 TAX_AUTHORITY_OFF where the server has no connection configured. Since 1.425.0-mut574.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AllocationCheckRequest"];
+                };
+            };
+            responses: {
+                /** @description The check */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AllocationCheck"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/expenses/{expenseId}/allocation-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a saved expense’s allocation number with the Tax Authority
+         * @description MUT-574: the same check as POST /v1/allocation-numbers/check, comparing the expense’s supplier VAT number (its vendor’s registration number), date, amount and VAT. Writes nothing; a mismatch never blocks approving. 422 ALLOCATION_NUMBER_MISSING when the expense has none. Since 1.425.0-mut574.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    expenseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["AllocationCheckExpenseRequest"];
+                };
+            };
+            responses: {
+                /** @description The check */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AllocationCheck"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/issuing/tax-authority": {
         parameters: {
             query?: never;
@@ -69783,6 +69979,74 @@ export interface components {
             url: string;
             /** Format: date-time */
             expiresAt: string;
+        };
+        AllocationCheck: {
+            /** @enum {string} */
+            status: "checked" | "mismatch" | "couldnt_check";
+            /**
+             * @description Only with couldnt_check: the number is unknown to the Tax Authority, it did not answer, the connection must be renewed, or it needs the supplier's VAT number.
+             * @enum {string|null}
+             */
+            reason: "unknown" | "unavailable" | "reconnect" | "needs_supplier" | null;
+            /** @description Each field that differs (amounts in agorot). Nothing is overwritten. */
+            mismatches: {
+                /** @enum {string} */
+                field: "issuer" | "amount" | "vat" | "date";
+                expected: string;
+                reported: string;
+            }[];
+            /** @description What the Tax Authority reported: the fill. Null unless the number was found. */
+            invoice: {
+                /** @description The 9 rightmost digits, what an expense stores. */
+                allocationNumber: string;
+                supplierTaxId: string | null;
+                /** @description The name of this profile's supplier with that number; null when there is none (look it up with /v1/business-lookup). */
+                supplierName: string | null;
+                /** Format: uuid */
+                vendorId: string | null;
+                /** @description 305 tax invoice, 320 tax invoice-receipt, 330 credit… */
+                invoiceType: number | null;
+                referenceNumber: string | null;
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                invoiceDate: string | null;
+                /** @enum {string} */
+                currency: "ILS";
+                /** @description Minor units of the currency, as an integer string (ADR-004). */
+                amountMinor: string | null;
+                /** @description Minor units of the currency, as an integer string (ADR-004). */
+                netMinor: string | null;
+                /** @description Minor units of the currency, as an integer string (ADR-004). */
+                vatMinor: string | null;
+            } | null;
+        };
+        AllocationCheckRequest: {
+            /** @description The full number (up to 30 digits) or its 9 rightmost digits; spaces, dashes and direction marks are dropped. */
+            allocationNumber: string;
+            /**
+             * @description Where the check was started: the standalone tool in More, the expense drawer or sheet, or To review / the invoice inbox. Audit only.
+             * @enum {string}
+             */
+            entry?: "more" | "expense" | "review";
+            /** @description What the person has (typed or scanned). Absent fields are not compared; amounts only when `currency` is ILS. */
+            expected?: {
+                supplierTaxId?: string | null;
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                occurredOn?: string | null;
+                currency?: string | null;
+                /** @description The gross (with VAT). */
+                amountMinor?: string | null;
+                /** @description Minor units of the currency, as an integer string (ADR-004). */
+                netMinor?: string | null;
+                /** @description Minor units of the currency, as an integer string (ADR-004). */
+                vatMinor?: string | null;
+            };
+        };
+        AllocationCheckExpenseRequest: {
+            /**
+             * @description Where the check was started: the standalone tool in More, the expense drawer or sheet, or To review / the invoice inbox. Audit only.
+             * @enum {string}
+             */
+            entry?: "more" | "expense" | "review";
         };
         TaxAuthorityStatus: {
             /**

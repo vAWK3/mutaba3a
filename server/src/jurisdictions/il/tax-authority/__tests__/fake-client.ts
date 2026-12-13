@@ -1,4 +1,4 @@
-import type { ApprovalAnswer, ApprovalRequest, DecisionAnswer, DecisionChoice, FileStatusAnswer, TaxAuthorityClient, TaxAuthorityTokens, UploadAnswer, UploadLink, UploadLinksAnswer, UploadLinksRequest } from '../client.js';
+import type { ApprovalAnswer, ApprovalRequest, ConfirmationNumberAnswer, ConfirmationNumberRequest, InvoiceDetailsAnswer, InvoiceDetailsRequest, ReportedInvoice, DecisionAnswer, DecisionChoice, FileStatusAnswer, TaxAuthorityClient, TaxAuthorityTokens, UploadAnswer, UploadLink, UploadLinksAnswer, UploadLinksRequest } from '../client.js';
 
 /**
  * MUT-571/572: a Tax Authority that answers from a script. Each token it hands out is unique and recorded, so a test can
@@ -78,6 +78,29 @@ export class FakeTaxAuthority implements TaxAuthorityClient {
   async fileStatus(_token: string, ids: readonly string[]): Promise<FileStatusAnswer> {
     this.statusRequests.push([...ids]);
     return this.statusAnswers.shift() ?? { kind: 'statuses', items: ids.map((fileUniqueId) => ({ fileUniqueId, status: 'Uploaded' as const, description: null, errorCode: null, errorMessage: null })) };
+  }
+
+  /** MUT-574: the invoices the fake knows, by their 9 rightmost digits; anything else is not found. */
+  readonly knownInvoices = new Map<string, ReportedInvoice>();
+  readonly detailRequests: { token: string; request: InvoiceDetailsRequest }[] = [];
+  /** What the next detail calls answer, in order, before the known invoices are looked up. */
+  detailAnswers: (InvoiceDetailsAnswer | 'throw')[] = [];
+  readonly confirmationRequests: ConfirmationNumberRequest[] = [];
+
+  async invoiceDetails(token: string, request: InvoiceDetailsRequest): Promise<InvoiceDetailsAnswer> {
+    this.detailRequests.push({ token, request });
+    const next = this.detailAnswers.shift();
+    if (next === 'throw') throw new Error('socket hang up');
+    if (next) return next;
+    const invoice = this.knownInvoices.get(request.confirmationNumber.slice(-9));
+    if (!invoice || invoice.customerVatNumber !== request.customerVatNumber) return { kind: 'not_found', status: 400, message: 'Cannot retrieve information' };
+    return { kind: 'found', invoice };
+  }
+
+  async confirmationNumberFor(_token: string, request: ConfirmationNumberRequest): Promise<ConfirmationNumberAnswer> {
+    this.confirmationRequests.push(request);
+    for (const [number, i] of this.knownInvoices) if (i.vatNumber === request.vatNumber && i.customerVatNumber === request.customerVatNumber && i.invoiceDate === request.invoiceDate) return { kind: 'found', confirmationNumber: number };
+    return { kind: 'not_found', status: 400, message: 'Cannot retrieve information' };
   }
 
   private tokens(): TaxAuthorityTokens {

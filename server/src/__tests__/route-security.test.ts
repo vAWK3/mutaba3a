@@ -217,6 +217,9 @@ const ISSUING_OPERATIONS = [
   'POST /v1/issuing/tax-authority/connect',
   'DELETE /v1/issuing/tax-authority',
   'POST /v1/issuing/allocation-decisions',
+  // MUT-574: checking a received allocation number (a draft, or a saved expense).
+  'POST /v1/allocation-numbers/check',
+  'POST /v1/expenses/{expenseId}/allocation-check',
   'GET /v1/issuing/settings',
   'PUT /v1/issuing/starting-numbers/{docType}',
   'GET /v1/issuing/gaps',

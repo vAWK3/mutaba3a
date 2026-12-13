@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.424.0-mut1599
+  version: 1.425.0-mut574
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -19787,6 +19787,173 @@ components:
       required:
         - url
         - expiresAt
+    AllocationCheck:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - checked
+            - mismatch
+            - couldnt_check
+        reason:
+          type: string
+          nullable: true
+          enum:
+            - unknown
+            - unavailable
+            - reconnect
+            - needs_supplier
+            - null
+          description: "Only with couldnt_check: the number is unknown to the Tax Authority, it did not answer, the connection must be renewed, or it needs the supplier's VAT number."
+        mismatches:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+                enum:
+                  - issuer
+                  - amount
+                  - vat
+                  - date
+              expected:
+                type: string
+              reported:
+                type: string
+            required:
+              - field
+              - expected
+              - reported
+          description: Each field that differs (amounts in agorot). Nothing is overwritten.
+        invoice:
+          type: object
+          nullable: true
+          properties:
+            allocationNumber:
+              type: string
+              description: The 9 rightmost digits, what an expense stores.
+            supplierTaxId:
+              type: string
+              nullable: true
+            supplierName:
+              type: string
+              nullable: true
+              description: The name of this profile's supplier with that number; null when there is none (look it up with /v1/business-lookup).
+            vendorId:
+              type: string
+              nullable: true
+              format: uuid
+            invoiceType:
+              type: integer
+              nullable: true
+              description: 305 tax invoice, 320 tax invoice-receipt, 330 credit…
+            referenceNumber:
+              type: string
+              nullable: true
+            invoiceDate:
+              type: string
+              nullable: true
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+            currency:
+              type: string
+              enum:
+                - ILS
+            amountMinor:
+              type: string
+              nullable: true
+              pattern: ^-?[0-9]{1,15}$
+              description: Minor units of the currency, as an integer string (ADR-004).
+            netMinor:
+              type: string
+              nullable: true
+              pattern: ^-?[0-9]{1,15}$
+              description: Minor units of the currency, as an integer string (ADR-004).
+            vatMinor:
+              type: string
+              nullable: true
+              pattern: ^-?[0-9]{1,15}$
+              description: Minor units of the currency, as an integer string (ADR-004).
+          required:
+            - allocationNumber
+            - supplierTaxId
+            - supplierName
+            - vendorId
+            - invoiceType
+            - referenceNumber
+            - invoiceDate
+            - currency
+            - amountMinor
+            - netMinor
+            - vatMinor
+          description: "What the Tax Authority reported: the fill. Null unless the number was found."
+      required:
+        - status
+        - reason
+        - mismatches
+        - invoice
+    AllocationCheckRequest:
+      type: object
+      properties:
+        allocationNumber:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: The full number (up to 30 digits) or its 9 rightmost digits; spaces, dashes and direction marks are dropped.
+        entry:
+          type: string
+          enum:
+            - more
+            - expense
+            - review
+          description: "Where the check was started: the standalone tool in More, the expense drawer or sheet, or To review / the invoice inbox. Audit only."
+        expected:
+          type: object
+          properties:
+            supplierTaxId:
+              type: string
+              nullable: true
+              maxLength: 20
+            occurredOn:
+              type: string
+              nullable: true
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+            currency:
+              type: string
+              nullable: true
+              minLength: 3
+              maxLength: 3
+            amountMinor:
+              type: string
+              nullable: true
+              pattern: ^-?[0-9]{1,15}$
+              description: The gross (with VAT).
+            netMinor:
+              type: string
+              nullable: true
+              pattern: ^-?[0-9]{1,15}$
+              description: Minor units of the currency, as an integer string (ADR-004).
+            vatMinor:
+              type: string
+              nullable: true
+              pattern: ^-?[0-9]{1,15}$
+              description: Minor units of the currency, as an integer string (ADR-004).
+          description: What the person has (typed or scanned). Absent fields are not compared; amounts only when `currency` is ILS.
+      required:
+        - allocationNumber
+    AllocationCheckExpenseRequest:
+      type: object
+      properties:
+        entry:
+          type: string
+          enum:
+            - more
+            - expense
+            - review
+          description: "Where the check was started: the standalone tool in More, the expense drawer or sheet, or To review / the invoice inbox. Audit only."
     TaxAuthorityStatus:
       type: object
       properties:
@@ -57510,6 +57677,131 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/allocation-numbers/check:
+    post:
+      tags:
+        - Expenses
+      summary: Check an allocation number with the Tax Authority, and read the invoice it belongs to
+      description: "MUT-574: for a profile connected to the Tax Authority (MUT-571). Answers `checked`, `mismatch` (each field that differs from `expected`: issuer, amount, vat, date) or `couldnt_check` with its reason, and `invoice`: what the Tax Authority reported, to fill an expense with. Writes nothing. 409 TAX_AUTHORITY_NOT_CONNECTED (nothing is sent), 422 ALLOCATION_NUMBER_INVALID, 422 ISSUER_DETAILS_REQUIRED, 404 TAX_AUTHORITY_OFF where the server has no connection configured. Since 1.425.0-mut574."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AllocationCheckRequest"
+      responses:
+        "200":
+          description: The check
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AllocationCheck"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/expenses/{expenseId}/allocation-check:
+    post:
+      tags:
+        - Expenses
+      summary: Check a saved expense’s allocation number with the Tax Authority
+      description: "MUT-574: the same check as POST /v1/allocation-numbers/check, comparing the expense’s supplier VAT number (its vendor’s registration number), date, amount and VAT. Writes nothing; a mismatch never blocks approving. 422 ALLOCATION_NUMBER_MISSING when the expense has none. Since 1.425.0-mut574."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: expenseId
+          in: path
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AllocationCheckExpenseRequest"
+      responses:
+        "200":
+          description: The check
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AllocationCheck"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
           content:
             application/json:
               schema:
