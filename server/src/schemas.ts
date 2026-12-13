@@ -8199,6 +8199,27 @@ export const IssuedDocumentEventSchema = z
 export const IssuedDocumentEventsSchema = z
   .object({ items: z.array(IssuedDocumentEventSchema) })
   .openapi('IssuedDocumentEvents', { description: 'MUT-1641: a document\'s log, oldest first: issued, sent, failed or bounced sends, shares, downloads, payments and their reversals, write-offs and their undo, credit notes, a cancellation. Read from the rows its state stands on. Since 1.362.0-mut1641.' });
+// ---- MUT-1599 (epic MUT-1586): internal notes on issued documents ----
+/** 1-2000 characters after trim, plain text, newlines kept. */
+export const NOTE_BODY_MAX = 2000;
+export const IssuedDocumentNoteParamSchema = z.object({ documentId: uuid, noteId: uuid });
+export const IssuedDocumentNoteBodySchema = z
+  .object({ body: z.string().openapi({ description: `The note, plain text: 1-${NOTE_BODY_MAX} characters after trimming; newlines kept.` }) })
+  .strict()
+  .openapi('IssuedDocumentNoteInput');
+export const IssuedDocumentNoteSchema = z
+  .object({
+    id: uuid,
+    body: z.string(),
+    author: z.object({ id: uuid, name: z.string() }).nullable().openapi({ description: 'Who wrote it; null once their account is gone.' }),
+    createdAt: z.string().datetime(),
+    editedAt: z.string().datetime().nullable(),
+    mine: z.boolean().openapi({ description: 'The caller wrote it: only they edit, delete or restore it.' }),
+  })
+  .openapi('IssuedDocumentNote', { description: 'MUT-1599: an internal note on an issued document. Never printed, sent, shared or put in any file that leaves MTB3A. Not the printed note (`notes` on the document). Since 1.424.0-mut1599.' });
+export const IssuedDocumentNotesSchema = z
+  .object({ items: z.array(IssuedDocumentNoteSchema) })
+  .openapi('IssuedDocumentNotes', { description: 'MUT-1599: a document\'s live internal notes, oldest first. Since 1.424.0-mut1599.' });
 // ---- MUT-1184 (§18ב): digital-document consent per customer contact ----
 const ConsentContactInputSchema = z.union([z.object({ phone: z.string().min(1).max(40) }).strict(), z.object({ email: z.string().min(1).max(254) }).strict()]).openapi('ConsentContact', { description: 'A phone (any local or international form) or an email.' });
 const ConsentMethodSchema = z.enum(['ELECTRONIC', 'WRITTEN']);

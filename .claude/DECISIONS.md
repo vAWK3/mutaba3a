@@ -10354,3 +10354,16 @@ Basel chose Upstash (free tier) over Memorystore (no free tier, about $17 a mont
 5. Every other push kind keeps ADR-352: no names, except `tax_details_reminder`'s profile name (ADR-541).
 
 **Consequences.** A phone left on a desk shows who wrote; the person can turn previews off in the OS. No phone change: the server writes the push's words. **Reversible:** pass no `names` and the copy is the generic line again.
+
+## ADR-551: Internal notes on issued documents are their own rows, read by nothing that leaves MTB3A (MUT-1599, epic MUT-1586), 2026-12-13
+
+**Context.** People working on the books want notes on an issued document that the customer never sees; `issued_documents.notes` is the printed note and is part of the legal record (INSERT-only).
+
+**Decisions.**
+1. **Own table** `issued_document_notes`, insert and soft-delete (`deletedAt`), the body editable by its author (`editedAt`). No foreign keys; kept 7 years with the document and deleted with it by the retention sweep; the account purge keeps the note and drops its author id.
+2. **Who** (Basel, 2026-12-13, A): everyone who can open the document reads and adds notes, an accountant with a read or write grant included; only the author edits, deletes and restores. A person's session only.
+3. **Gate.** The routes are tagged `issuing:read` (a note never changes the document). Accountants pass through two listed sets, `ACCOUNTANT_NOTE_ROUTES` (method gate) and `ACCOUNTANT_NOTE_WRITES` (store guard), never derived. Each store write appends its own audit row (ids only), so no `control` method opens for an accountant.
+4. **Never outward.** Only the notes routes, the stores and the store guard name the port; a source-scan test fails otherwise, and a content test checks the PDFs, the document JSON, the log and the sent mail.
+
+**Consequences.** A new reader of notes (an export, a phone sync) must be added to the scan's allowlist on purpose. **Reversible:** drop the routes and the table.
+

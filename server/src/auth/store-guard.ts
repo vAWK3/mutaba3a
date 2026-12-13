@@ -747,6 +747,16 @@ export const STORE_ACCESS: StoreAccess = {
     getExternal: { read: 'issuing' },
     removeExternal: { write: 'issuing' },
   },
+  // MUT-1599 (epic MUT-1586): internal notes. Anyone who opens the document reads and adds them (a read of issuing), so
+  // the writes are a session's own act (`sessionOnly`: never an API key, a share link or an agent); the route keeps
+  // edits and deletes to the author. An accountant passes only through ACCOUNTANT_NOTE_WRITES.
+  documentNotes: {
+    list: { read: 'issuing' },
+    add: 'sessionOnly',
+    edit: 'sessionOnly',
+    remove: 'sessionOnly',
+    restore: 'sessionOnly',
+  },
   conversions: {
     create: { write: 'conversions' },
     getById: { read: 'conversions' },
@@ -1597,12 +1607,23 @@ export const ACCOUNTANT_EXTRA_READS: ReadonlySet<string> = new Set([...PROFILE_F
  */
 export const ACCOUNTANT_REFUSED_READS: ReadonlySet<string> = new Set(['expenses.withoutReceiptItems']);
 
+/**
+ * MUT-1599 (epic MUT-1586, Q1 recommended A): the only writes every accountant with a grant makes, read or write: their
+ * own internal notes on the client's issued documents. Each store method writes its own audit row, so no `control`
+ * method opens with them. Listed, never derived; the route keeps edits and deletes to the author.
+ */
+export const ACCOUNTANT_NOTE_WRITES: ReadonlySet<string> = new Set(['documentNotes.add', 'documentNotes.edit', 'documentNotes.remove', 'documentNotes.restore']);
+
 export function accountantStoreGuard(write: OfficeWrite | null = null): StoreGuard {
   const base = readOnlyStoreGuard(ACCOUNTANT_EXTRA_READS, accountantReadOnly);
-  if (write) return officeWriteGuard(base, write);
+  if (write) {
+    const office = officeWriteGuard(base, write);
+    return { ...office, assertCanCall: (repo, method) => (ACCOUNTANT_NOTE_WRITES.has(`${repo}.${method}`) ? undefined : office.assertCanCall(repo, method)) };
+  }
   return {
     ...base,
     assertCanCall(repo, method) {
+      if (ACCOUNTANT_NOTE_WRITES.has(`${repo}.${method}`)) return;
       if (ACCOUNTANT_REFUSED_READS.has(`${repo}.${method}`)) throw accountantReadOnly();
       base.assertCanCall(repo, method);
     },
