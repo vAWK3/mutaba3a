@@ -4903,6 +4903,15 @@ No release-qa flow: MUT-568 has no user-visible screen; MUT-570 (portal) and MUT
 
 The simulator pass itself (AC1) is Basel's step: `docs/operations/tax-authority/uniform-file/README.md`.
 
+## MUT-1865 — PAdES B-LTA, archive time-stamp (2026-12-13, ADR-545 d7)
+
+| Layer | File | Covers |
+|---|---|---|
+| Levels and policy | `server/src/issuing/pdf/sign/__tests__/archive-timestamp.test.ts` | AC1 two signatures, DocTimeStamp/ETSI.RFC3161, four revisions, the time-stamp covers the signature and its DSS; AC2 VRI entry for the token; AC3 LTV after the signer's end; a byte changed in the time-stamp revision or the covered DSS is caught; AC7 original refuses, copy B-LT and logs; AC5 short-lived authority warns, a 9-year one doesn't; a time-stamp on a B-T file verifies but is not B-LTA |
+| Defaults | `pades.test.ts`, `sign.test.ts`, `signing-check.test.ts`, `routes-issuing-pdf.test.ts` | default level B-LTA (AC4 `signing:check` prints `level B-LTA; LTV: ok`) |
+
+Not yet: AC6 EU DSS validator report (local Docker, heavy queue).
+
 ## MUT-855 — PAdES B-LT, DSS with revocation data (2026-12-13, ADR-545)
 
 | Layer | File | Covers |

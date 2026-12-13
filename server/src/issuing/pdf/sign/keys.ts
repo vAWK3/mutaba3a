@@ -46,9 +46,10 @@ async function makeDevAuthority(): Promise<DevAuthority> {
   const validFrom = new Date(Date.now() - 10 * YEAR_MS);
   const validTo = new Date(Date.now() + YEAR_MS);
   // MUT-855: the time-stamp authority outlives the signer (as real ones do), so a B-LT file still validates after the
-  // signer's certificate ends; the root outlives both.
-  const tsaValidTo = new Date(Date.now() + 3 * YEAR_MS);
-  const rootValidTo = new Date(Date.now() + 5 * YEAR_MS);
+  // signer's certificate ends; the root outlives both. MUT-1865: past the 8-year archive horizon, so development
+  // signing doesn't warn signature_tsa_short_lived on every file.
+  const tsaValidTo = new Date(Date.now() + 9 * YEAR_MS);
+  const rootValidTo = new Date(Date.now() + 12 * YEAR_MS);
   const rootName = { commonName: 'MTB3A development root', organization: DEV_ORGANIZATION };
   const signWithRoot = async (tbs: Uint8Array) => new Uint8Array(signBytes('sha256', tbs, root.privateKey));
   const rootCert = await issueCertificate({ subject: rootName, publicKey: spkiOf(root.publicKey), issuer: null, kind: 'root', validFrom, validTo: rootValidTo, issuerKeyAlgorithm: 'RSA', sign: signWithRoot });

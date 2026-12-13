@@ -100,7 +100,7 @@ describe('issued-document PDFs are signed (MUT-641, ADR-265)', () => {
     expect(signedWhole(await bytesOf(preview)).problems).toEqual(['not signed']);
   });
 
-  it('MUT-855: files leave as PAdES B-LT, and only the kept original is signed as the original (AC1, AC4)', async () => {
+  it('MUT-855, MUT-1865: files leave as PAdES B-LTA, and only the kept original is signed as the original (AC1, AC4)', async () => {
     const dev = devDocumentSigner();
     const asked: Array<boolean | undefined> = [];
     const spy: DocumentSigner = { kind: 'dev', sign: (pdf, details, options) => (asked.push(options?.original), dev.sign(pdf, details, options)) };
@@ -110,7 +110,7 @@ describe('issued-document PDFs are signed (MUT-641, ADR-265)', () => {
     const original = await h.app.request(`/v1/issued-documents/${doc.id}/pdf`, json({ channel: 'DOWNLOAD' }, { ...w.on, ...idem() }));
     const copy = await h.app.request(`/v1/issued-documents/${doc.id}/pdf`, json({ channel: 'DOWNLOAD' }, { ...w.on, ...idem() }));
     const viewed = await h.app.request(`/v1/issued-documents/${doc.id}/pdf`, { headers: w.on });
-    for (const res of [original, copy, viewed]) expect(signedWhole(await bytesOf(res))).toMatchObject({ intact: true, level: 'B-LT' });
+    for (const res of [original, copy, viewed]) expect(signedWhole(await bytesOf(res))).toMatchObject({ intact: true, level: 'B-LTA' });
     expect(asked).toEqual([true, false, false]);
   });
 
