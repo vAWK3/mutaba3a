@@ -2831,9 +2831,18 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 @keyframes hp-pe-nuqta { from { translate: 0 -8px; scale: 0.6; } to { translate: 0 0; scale: 1; } }
 
 
+/* MUT-1904 M1 (ANIMATION-SPEC section 16, 760 ms once, spring only, no overshoot: the employer still has to sign): the page
+   settles onto the ground and the lock closes on it; the shackle closes down at 300 ms; the nuqta comes last, at 480 ms. */
+.hp-scene--form-locked [data-part="page"], .hp-scene--form-locked [data-part="fold"], .hp-scene--form-locked [data-part="lines"], .hp-scene--form-locked [data-part="lock"], .hp-scene--form-locked [data-part="keyhole"] { animation: hp-fl-settle 360ms var(--ease-spring) both, hp-pu-fade 120ms linear both; }
+.hp-scene--form-locked [data-part="shackle"] { animation: hp-fl-shackle 200ms var(--ease-spring) 300ms both; }
+.hp-scene--form-locked [data-part="nuqta"] { transform-box: fill-box; transform-origin: center; animation: hp-fl-nuqta 280ms var(--ease-spring) 480ms both, hp-pu-fade 80ms linear 480ms both; }
+@keyframes hp-fl-settle { from { translate: 0 -6px; } to { translate: 0 0; } }
+@keyframes hp-fl-shackle { from { translate: 0 -8px; } to { translate: 0 0; } }
+@keyframes hp-fl-nuqta { from { scale: 0.6; } to { scale: 1; } }
+
 @media (prefers-reduced-motion: reduce) {
-  .hp-scene--plan-upgraded *, .hp-scene--gift-month *, .hp-scene--bill-paid *, .hp-scene--pilot-kept *, .hp-scene--pilot-ended-settle * { animation: none !important; }
-  .hp-scene--plan-upgraded, .hp-scene--gift-month, .hp-scene--bill-paid, .hp-scene--pilot-kept, .hp-scene--pilot-ended-settle { animation: hp-pu-fade 150ms linear both; }
+  .hp-scene--plan-upgraded *, .hp-scene--gift-month *, .hp-scene--bill-paid *, .hp-scene--pilot-kept *, .hp-scene--pilot-ended-settle *, .hp-scene--form-locked * { animation: none !important; }
+  .hp-scene--plan-upgraded, .hp-scene--gift-month, .hp-scene--bill-paid, .hp-scene--pilot-kept, .hp-scene--pilot-ended-settle, .hp-scene--form-locked { animation: hp-pu-fade 150ms linear both; }
 }
 
 /* MUT-734 (wireframe mut-734 A): Change plan, the list and the preview in one pane; the scheduled line with Undo. */

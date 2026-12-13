@@ -1,0 +1,61 @@
+/* MUT-1904: the employee's Form 101 page. Phone first; the rail appears at 760 px (Stepper.css). */
+.f101-page .f101-card { max-width: 420px; gap: var(--space-4); }
+@media (min-width: 760px) { .f101-page .f101-card:has(.f101-flow) { max-width: 760px; } }
+.f101-languages { display: flex; justify-content: flex-end; gap: var(--space-3); }
+.f101-languages [aria-pressed="true"] { text-decoration: none; font-weight: var(--weight-semibold); color: var(--text); }
+.f101-hello h1 { margin: 0; font-size: var(--text-headline); font-weight: var(--weight-semibold); }
+.f101-employer { margin: 0 0 var(--space-1); color: var(--muted); font-size: var(--text-label); }
+.f101-hello-name { margin: 0; font-size: var(--text-headline); }
+.f101-signin, .f101-step, .f101-result, .f101-body { display: grid; gap: var(--space-3); align-content: start; }
+.f101-sent-to, .f101-produced, .f101-status-sub { margin: 0; color: var(--muted); }
+.f101-pin { display: flex; justify-content: center; }
+.f101-password { position: relative; display: grid; gap: var(--space-3); }
+.f101-toggle { position: absolute; inset-inline-end: var(--space-2); top: 30px; min-width: 44px; min-height: 44px; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.f101-flow { display: grid; gap: var(--space-4); }
+@media (min-width: 760px) { .f101-flow { grid-template-columns: 180px 1fr; align-items: start; } }
+.f101-step-title { margin: 0; font-size: var(--text-headline); font-weight: var(--weight-semibold); display: flex; align-items: center; gap: var(--space-2); }
+.f101-step-title:focus { outline: none; }
+.f101-step-ref { color: var(--muted); font-weight: var(--weight-regular, 400); font-size: var(--text-label); }
+.f101-carried { display: inline-flex; color: var(--muted); }
+.f101-subtitle { margin: var(--space-3) 0 0; font-size: var(--text-body); font-weight: var(--weight-semibold); }
+.f101-part { display: grid; gap: var(--space-3); }
+.f101-choice { border: 0; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.f101-choice legend { padding: 0; font-size: var(--text-label); color: var(--muted); margin-bottom: var(--space-1); }
+.f101-choice-row { display: flex; gap: var(--space-2); }
+.f101-choice-list { display: grid; gap: var(--space-2); }
+.f101-radio, .f101-check { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: var(--space-1) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md, 8px); cursor: pointer; }
+.f101-radio-on { border-color: var(--accent-text, var(--primary)); background: var(--field-bg, transparent); }
+.f101-check { border: 0; padding-inline: 0; }
+.f101-rows, .f101-attachments { display: grid; gap: var(--space-3); list-style: none; padding: 0; margin: 0; }
+.f101-row, .f101-attachment { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.f101-attachment-head { display: flex; align-items: center; gap: var(--space-2); }
+.f101-attachment-name { overflow-wrap: anywhere; font-weight: var(--weight-medium); }
+.f101-attachment-note { margin: 0; color: var(--muted); font-size: var(--text-label); }
+.f101-attachment-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.f101-actions { display: flex; gap: var(--space-2); }
+.f101-actions .btn { min-height: 52px; }
+.f101-actions .btn-primary { flex: 1; }
+@media (max-width: 759px) { .f101-actions { position: sticky; bottom: 0; padding: var(--space-3) 0; background: var(--bg, var(--surface)); } }
+.f101-render { display: grid; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.f101-render-part header { display: flex; justify-content: space-between; align-items: center; }
+.f101-render-part h3 { margin: 0; font-size: var(--text-body); }
+.f101-render-list { margin: 0; display: grid; gap: var(--space-1); }
+.f101-render-list div { display: flex; justify-content: space-between; gap: var(--space-3); }
+.f101-render-list dt { color: var(--muted); }
+.f101-render-list dd { margin: 0; text-align: end; overflow-wrap: anywhere; }
+.f101-declaration { display: grid; gap: var(--space-2); }
+.f101-declaration-he { margin: 0; font-size: var(--text-body); line-height: 1.6; }
+.f101-aid { color: var(--muted); font-size: var(--text-label); display: grid; gap: var(--space-1); }
+.f101-aid p { margin: 0; }
+.f101-aid-label { font-weight: var(--weight-medium); }
+.f101-year { display: flex; align-items: center; gap: var(--space-2); }
+.f101-year h2 { margin: 0; font-size: var(--text-headline); }
+.f101-sent, .f101-accepted, .f101-rejected { display: grid; gap: var(--space-3); justify-items: center; text-align: center; }
+.f101-status { margin: 0; font-size: var(--text-headline); font-weight: var(--weight-semibold); }
+.f101-copy-line { margin: 0; }
+.f101-aid-line { margin: 0; color: var(--muted); font-size: var(--text-label); }
+.f101-versions { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.f101-versions li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.f101-version-name { display: inline-flex; align-items: center; gap: var(--space-1-5); }
+.f101-reason { color: var(--muted); }
+.f101-dead { justify-items: center; }

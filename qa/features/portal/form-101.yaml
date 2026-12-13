@@ -3,10 +3,17 @@ area: form-101
 title: "Electronic Form 101 (epic MUT-1884)"
 tier: secondary
 # MUT-1906: the system spec document's generated table, checked by hand against the printed Appendix A.
+# MUT-1904: the employee's page, `/101#token`, with an in-memory API (qa/support/form101GuestApi.ts).
 paths:
   - docs/operations/tax-authority/filing-pack/spec/**
   - scripts/form101-spec.ts
   - server/src/payroll/form101/fields.ts
+  - server/src/payroll/form101/declaration-text.ts
+  - src/hosted/pages/form-101/**
+  - src/components/ui/Stepper.*
+  - src/hosted/api/client.ts
+  - src/hosted/session/SessionBridge.tsx
+  - src/hosted/router.tsx
 features:
   - id: table-check
     title: The generated Form 101 field table matches the printed Appendix A pages
@@ -21,3 +28,113 @@ features:
     expect:
       - Every row matches the printed pages, or each difference is a ticket and the table version is re-checked
       - The register names the table version that was checked and the date
+  - id: f101-signin
+    title: An employee signs in to Form 101 with the code first, then sets a password
+    tier: secondary
+    tickets: [MUT-1904]
+    steps:
+      - Open the invitation link at 375 px (opens in Arabic)
+      - Press Send code, type a wrong code, then the right one
+      - Set the password
+      - Open a link whose door is locked by three wrong codes, and a link that does not work
+    expect:
+      - The first screen names the employer, the year and where the code goes, and no code has been sent
+      - A wrong code is a field error; the right code leads to setting the password, then the first part
+      - Three wrong codes lock the door until a clock time in 24 hours, with no countdown
+      - A link that does not work is one line with no buttons
+      - The fragment is stripped from the address, Arabic is right to left with no horizontal overflow at 375 px
+  - id: f101-signin-return
+    title: A return visit asks for the password, then the code
+    tier: secondary
+    tickets: [MUT-1904]
+    steps:
+      - Open the link as a returning employee, type the password, press Sign in, type the code
+      - Open the link again and type a wrong password
+    expect:
+      - The code request carries the password and the form opens where the employee left it
+      - A wrong password is a field error and no code is asked for
+  - id: f101-fill
+    title: The steps follow the employee, and Continue goes to the first gap
+    tier: secondary
+    tickets: [MUT-1904]
+    steps:
+      - Open the form as a single holder of an Israeli ID on a computer
+      - Choose Married
+      - Clear the first name and press Continue, then fill it and press Continue
+      - Go back through the rail, then narrow to a phone
+    expect:
+      - A single ID holder sees 6 steps with the rail beside the part; Married adds the spouse step in place (7)
+      - Continue with a gap moves focus to the first problem, shows its message under it and one banner
+      - A fixed part is saved on the server and the next step opens
+      - A finished step carries a check and can be reopened; the phone shows "1 of 7" with no horizontal overflow
+  - id: f101-passport
+    title: The passport path forces the passport and the stay permit
+    tier: secondary
+    tickets: [MUT-1904]
+    steps:
+      - Open the form as a single passport holder at 375 px
+      - Press Continue with no documents, then attach the passport and the stay permit
+    expect:
+      - The employee sees 4 steps, the passport number, and no ID number or residency question
+      - Continue says the required documents are missing until both are attached
+      - After both are attached the income step opens and no step for ID holders appears
+  - id: f101-attach
+    title: Documents are camera first, "Unchanged" reuses a document on record, and Continue waits for a required one
+    tier: secondary
+    tickets: [MUT-1904]
+    steps:
+      - Open the form with an ID photo on record at 375 px
+      - Press Continue, press Unchanged, press Continue
+      - Go back, choose a text file, then a PDF
+    expect:
+      - The ID photo row offers a photo (camera), a file and Unchanged
+      - Continue is blocked with the documents message until the document is attached
+      - A text file is refused on the page; a PDF goes to the signed address and the row is done
+  - id: f101-carry
+    title: A carried part is confirmed by its button, and an edit asks again
+    tier: secondary
+    tickets: [MUT-1904]
+    steps:
+      - Open a form whose parts ב and ג are carried from last year
+      - Press Confirm and continue on ב, then on ג
+      - Go back to ב and change the city
+    expect:
+      - Part ב arrives filled with the carried-over icon, labelled with last year, and no tick box
+      - The button stores the confirmation of each part and ג is valid with no children
+      - Editing a confirmed carried part takes its confirmation away and the button asks for it again
+  - id: f101-declare
+    title: The declaration is shown in Hebrew as worded, with the form inline, a tick and the password again
+    tier: core
+    tickets: [MUT-1904]
+    steps:
+      - Open a complete form at 375 px
+      - Read the whole form inline and the declaration
+      - Press Send without the tick, then tick, type the password and press Send
+    expect:
+      - The whole form shows inline with Edit beside each part before the declaration
+      - The declaration is the Tax Authority's Hebrew with the employer's name; the English is marked as a translation for help
+      - Send without the tick gives an inline error and locks nothing
+      - After Send the form is locked, the sent screen says it waits for the employer with the Hebrew validity line, and the copy can be downloaded
+  - id: f101-result
+    title: After sending, an accepted form offers the PDF and an update, a rejected one shows the reason
+    tier: secondary
+    tickets: [MUT-1904]
+    steps:
+      - Open an accepted form, press Update my details
+      - Open a rejected form, press New version
+    expect:
+      - Accepted shows plain "Accepted", the signing time and Download PDF
+      - Update my details opens a new version at the first part
+      - Rejected shows the chip, the employer's reason and starts a new version from the rejected data
+  - id: f101-i18n
+    title: The flow reads in Arabic, Hebrew and English with the same Hebrew declaration
+    tier: secondary
+    tickets: [MUT-1904]
+    steps:
+      - Open the declaration in Arabic at 375 px
+      - Switch to Hebrew, then to English, then to dark mode
+    expect:
+      - Arabic and Hebrew are right to left, English left to right, none overflows at 375 px
+      - The declaration's Hebrew text is byte-identical in all three languages
+      - The translation is shown only in Arabic and English and is marked as an aid
+      - The page is legible in dark mode
