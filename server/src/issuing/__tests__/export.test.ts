@@ -81,7 +81,8 @@ describe('zero-rated documents', () => {
   it('the approval request names a client abroad by country code', () => {
     const request = approvalRequest({ invoiceId: 'x', docType: 'TAX_INVOICE', number: 1, vatNumber: '777777715', customerTaxId: '516123452', customerName: 'Acme GmbH', documentDate: '2026-11-22', issuedOn: '2026-11-22', composed: doc(false), accountingSoftwareNumber: 1, userName: 'Basel', customerCountryCode: 'DE' });
     expect(approvalBody(request)).toMatchObject({ customer_country_code: 'DE' });
-    const { customerCountryCode: _omitted, ...home } = request;
+    const home = { ...request };
+    delete home.customerCountryCode;
     expect(approvalBody(home)).not.toHaveProperty('customer_country_code');
   });
 });
