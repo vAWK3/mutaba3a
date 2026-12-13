@@ -1,5 +1,7 @@
 # MUT-1951 · Test plan
 
+Tickets: MUT-1966 (server), MUT-1967 (portal), MUT-1968 (phone). Option C picked 2026-12-13.
+
 Brief: `mut-1951-full-client-add-in-issuing.md`. TDD: each block below is written red first. Node 22 for the root suite. Server changes also run the root suite (root imports server code).
 
 ## Server (`server/`)
@@ -12,6 +14,7 @@ Brief: `mut-1951-full-client-add-in-issuing.md`. TDD: each block below is writte
 ### Routes: `server/src/routes/__tests__/issuing-preview*.test.ts`
 - Preview of a 305 ₪10,000 net to a Person with no number → `allocationSkipped: { reason: 'CUSTOMER_NO_NUMBER' }`, `allocation: null`.
 - Same to a Business with no number (flag off; with the flag on the preview is still not refused) → `CUSTOMER_NO_NUMBER`.
+- A Person with a 9-digit ID number → `allocationSkipped: null`, `allocation` present (D4: allocation for a person with a number is intended).
 - 320 with no customer → `NO_CUSTOMER`.
 - Same amounts with a valid 9-digit number → `allocationSkipped: null`, `allocation` present (MANUAL or AUTOMATIC as today).
 - Under the threshold → both null.
@@ -31,7 +34,7 @@ Brief: `mut-1951-full-client-add-in-issuing.md`. TDD: each block below is writte
 
 ### `CustomerForm`
 - `initial` from a typed 9-digit text → Business selected, number filled, lookup requested.
-- `initial` from a typed name → name filled; kind per Basel's Q2 answer (test both the chosen default and that switching keeps values).
+- `initial` from a typed name → name filled; kind Business when the document is a tax invoice or invoice-receipt, else Person (D3); switching keeps values.
 - `requireTaxId` + Business + empty number → submit shows the required error, `onSubmit` not called.
 - `focus: 'taxId'` focuses the number field on mount.
 - Existing tests unchanged and green (registry lines, rename, inactive, abroad, 409).
@@ -54,7 +57,7 @@ Brief: `mut-1951-full-client-add-in-issuing.md`. TDD: each block below is writte
 - Malafat-managed profile: no add row, line without the action.
 - Offline: save disabled, values kept.
 - Events: `issue_client_form_opened` once per open with `opened_from` and `prefill`; `issue_client_form_closed` on back without save; `allocation_skipped_shown` once per draft and reason; `document_issued.allocation_skipped` set.
-- Option-specific (only the picked one is built): A: the panel's Cancel folds it, Issue disabled while open. B: Escape closes the top drawer only; focus returns to the client field. C: the view swap keeps one `<Drawer>` (no remount: the open animation doesn't replay; assert the drawer element is the same node); back returns focus to the client field.
+- Option C (picked): the view swap keeps one `<Drawer>` (no remount: the open animation doesn't replay; assert the drawer element is the same node); back returns focus to the client field.
 
 ### Integration (portal local mode, fake IndexedDB)
 - Signed out: add a Business with a valid number from the issue drawer, issue a 305 above the threshold → manual allocation panel shows (no clearance connection signed out), no line.
@@ -66,7 +69,7 @@ Brief: `mut-1951-full-client-add-in-issuing.md`. TDD: each block below is writte
 
 ### Widget tests
 - Shared client form: fields, registry line, required number for a business (flag on), email/phone/address saved in the request.
-- `CustomerCard`: opening the form (per the picked option) and returning with the saved customer folds the card on «name · number»; back keeps the draft.
+- `CustomerCard`: pushing the Add client page (option C) and returning with the saved customer folds the card on «name · number»; back keeps the draft.
 - Allocation line under the card for `allocationSkipped`, Add number opens the form in edit mode; line gone after save.
 - Analytics: the three new events and `opened_from` on `customer_saved`.
 - RTL, largest text size: no overflow (golden or layout test as the repo does today).

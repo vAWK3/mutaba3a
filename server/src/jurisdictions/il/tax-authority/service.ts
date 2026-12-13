@@ -163,14 +163,22 @@ export function refreshOutcomeOf(err: unknown): string {
   return 'error';
 }
 
-/** MUT-572: does this document need an allocation number? A 305/320 to a customer with a VAT number, at or over the threshold. */
-export function needsAllocation(doc: { docType: IssuedDocType; currency: string; documentDate: string; composed: ComposedDocument; customerTaxId: string | null }): boolean {
+/**
+ * MUT-1966 (ADR-555): the type and amount half of `needsAllocation`, whoever the customer is: a 305/320 with VAT, at or
+ * over the threshold on its date. The preview uses it to say a number would be needed but none will be requested.
+ */
+export function allocationAmountsQualify(doc: { docType: IssuedDocType; currency: string; documentDate: string; composed: ComposedDocument }): boolean {
   if (doc.docType !== 'TAX_INVOICE' && doc.docType !== 'TAX_INVOICE_RECEIPT') return false;
-  // MUT-1866: only an Israeli tax number (nine digits) claims the VAT back; a client abroad's free-text number never does.
-  if (!doc.customerTaxId || !/^\d{9}$/.test(doc.customerTaxId)) return false;
   // MUT-667 (ADR-544): a foreign-currency document is measured by its frozen shekel figures (whichever rate they took).
   const legal = legalAmountsOfComposed(doc.currency, doc.composed);
   return aboveAllocationThreshold({ currency: legal.currency, occurredOn: doc.documentDate, netMinor: legal.netMinor, vatMinor: legal.vatMinor });
+}
+
+/** MUT-572: does this document need an allocation number? A 305/320 to a customer with a VAT number, at or over the threshold. */
+export function needsAllocation(doc: { docType: IssuedDocType; currency: string; documentDate: string; composed: ComposedDocument; customerTaxId: string | null }): boolean {
+  // MUT-1866: only an Israeli tax number (nine digits) claims the VAT back; a client abroad's free-text number never does.
+  if (!doc.customerTaxId || !/^\d{9}$/.test(doc.customerTaxId)) return false;
+  return allocationAmountsQualify(doc);
 }
 
 /** Our id for one issue request, the same on every retry of it (the Idempotency-Key), so the Tax Authority answers it once. */

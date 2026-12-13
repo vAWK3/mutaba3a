@@ -1,10 +1,22 @@
 # MUT-1951 · Adding a customer while issuing uses the full Add client form
 
-Epic MUT-566 (allocation numbers, Israel) · Bug, Highest · planner, 2026-12-13 · **status: waiting on Basel's wireframe pick (A, B or C)**. No UI code before the pick.
+Epic MUT-566 (allocation numbers, Israel) · Bug, Highest · planner, 2026-12-13 · **status: C picked by Basel 2026-12-13** (decisions in §0). Tickets: MUT-1966 server, MUT-1967 portal (replaces MUT-1855), MUT-1968 phone, MUT-1969 follow-up.
 
 Wireframes: `.claude/designs/mut-1951-wireframes/index.html` (A, B and C side by side with a switcher; each option also stands alone as `option-a.html`, `option-b.html`, `option-c.html`). Published for Basel (private): https://claude.ai/artifact/AjUe78yArfjQdVWyoij1Ht · Epic Inbox pick `mut-1951-1213200023`. Desktop portal beside the Flutter phone, Arabic RTL first, toggles for ar/en/he and light/dark. Arabic and Hebrew in the wireframes and in this brief are **DRAFT** until `arabic-copy-pass` and Basel's approval; English needs a `/slopmonster` pass.
 
 ---
+
+## 0. Decisions (Basel, 2026-12-13)
+
+| # | Decision |
+|---|---|
+| D1 | **Option C**: the issue drawer's second view (portal, one `<Drawer>`, PATTERNS MUT-87); a pushed page in the issue flow on the phone (MUT-1669's page). |
+| D2 | The allocation line needs a verb: «لن يُطلب رقم تخصيص: لا يوجد رقم للزبون.» (DRAFT, arabic-copy-pass 2026-12-13; checker 8/8 clean; second pass by GPT suggested «ليس للزبون رقم», kept Basel's «لا يوجد» form). Action «أضف الرقم» (a verb, per the UI-copy rule). en/he in §7. |
+| D3 | Starting type: **Business** for a tax invoice or invoice-receipt, and for a typed 9-digit number; otherwise the current default (Person). |
+| D4 | The server keeps requesting an allocation number for a private person with a 9-digit ID number (intended). The line shows only when the customer has **no number at all** (or there is no customer). |
+| D5 (by default) | Email and phone optional (no answer; recommendation stands). |
+| D6 (by default) | Follow-up ticket to move the income and expense client pickers to the same form: MUT-1969 (no answer; recommendation stands). |
+| D7 | MUT-1855 (portal, Planned) is replaced by MUT-1967: the fix mode and Issue all's number field are built on the same view. |
 
 ## 1. Problem
 
@@ -25,9 +37,9 @@ What already exists and is not in question:
 
 1. **Full form.** From the issue drawer (portal) and the issue screen's client card (phone), adding a customer asks business or private, the number with the registry lookup, email or phone, and address: the same fields, rules and lines as the Add client form on the Clients page. One form component on each platform. No second copy.
 2. **Returns selected.** Saving returns to the draft with the new customer selected, folded as «name · number» (or name only). The draft (type, lines, dates, amounts, notes) is unchanged.
-3. **Typed text carries over.** A typed name fills the name. A typed 9-digit number fills the number, selects Business and runs the registry lookup.
+3. **Typed text carries over.** A typed name fills the name. A typed 9-digit number fills the number, selects Business and runs the registry lookup. The form starts on Business for a tax invoice or invoice-receipt, else Person (D3).
 4. **Business needs its number** while `TAX_DETAILS_REQUIRED` is on (MUT-1853 rule; existing 422). Flag off: number optional, as today.
-5. **Allocation line.** A tax invoice or invoice-receipt whose net is at or above the allocation threshold, to a home-country customer with no 9-digit number, shows **one line before Issue**: no allocation number will be requested, with the action «إضافة الرقم». The action opens the same form for that customer (edit, number focused). Once a valid number is saved, the line goes and the preview shows the allocation panel or the automatic request as today.
+5. **Allocation line.** A tax invoice or invoice-receipt whose net is at or above the allocation threshold, to a home-country customer with no number at all (D4), shows **one line before Issue**: no allocation number will be requested, with the action «أضف الرقم». The action opens the same form for that customer (edit, number focused). Once a valid number is saved, the line goes and the preview shows the allocation panel or the automatic request as today.
 6. **No line where it doesn't apply:** under the threshold; receipts, payment requests, credit notes; a customer abroad; zero-rated export (MUT-1866); a customer with a number.
 7. **Sandbox:** a business customer added from the drawer with a VAT number gets an allocation request above the threshold (MUT-1922 run, repeated through the new path).
 8. **Malafat-managed firm:** no add (clients come from Malafat, MUT-728, unchanged). The allocation line shows, without the add-number action, with the existing «add it in Malafat» wording.
@@ -73,7 +85,7 @@ All three share the same form (`CustomerForm` / the phone's shared client form),
 ### Portal
 
 - **`ClientPicker`** in the issue drawer passes `onCreateDeferred` (exists since MUT-509, used by `InvoiceReviewDrawer`): «إضافة زبون «…»» creates nothing and hands the typed text back. A 9-digit text becomes the number; other text becomes the name.
-- **One add surface, three openers:** new client (from the picker), fix (MUT-1855: a business client with no number on a tax document; the 409 `CUSTOMER_TAX_ID_REQUIRED`), and the allocation line's «إضافة الرقم» (any client with no number). New = create; fix and add-number = update of that customer (`useUpdateCustomer`, If-Match).
+- **One add surface, three openers:** new client (from the picker), fix (MUT-1855: a business client with no number on a tax document; the 409 `CUSTOMER_TAX_ID_REQUIRED`), and the allocation line's «أضف الرقم» (any client with no number). New = create; fix and add-number = update of that customer (`useUpdateCustomer`, If-Match).
 - **`CustomerForm`** stays the one form. Additions: `initial` from the typed text; `requireTaxId` (the MUT-1853 rule for new and kind switch, reads `tax_details_required`); `focus: 'taxId'` for fix and add-number; a `place` prop only for A's inline layout. Email or phone: both fields stay (as on the Clients page); neither is required (open question Q3).
 - **`AddClientDrawer`** becomes a thin `Drawer` wrapper around a new `AddClientView` (form + footer button + create/update + analytics), so the Clients page and the issue drawer share one component (C mounts `AddClientView` as the drawer's second view; B mounts `AddClientDrawer` itself; A mounts the view's body in a panel).
 - **Fold:** the client field shows «name · number» once picked (MUT-1853 D1 state inventory), on every doc type.
@@ -84,7 +96,7 @@ All three share the same form (`CustomerForm` / the phone's shared client form),
 
 - One client form widget shared by the issue flow and MUT-1669's Add client page (`lib/presentation/screens/customer/`): Person | Business, number first for a business, abroad + country, registry line, name, contact name (business), email, phone, address. Extract it from `CustomerCard._addForm` (MUT-1857) rather than writing a second one.
 - A: the card embeds it. B: a full-height sheet. C: `Navigator.push` of the Add client page with a `result` (the saved customer), the card then folds on it.
-- The allocation line under the folded client card, same rule, from the same preview field; «إضافة الرقم» opens the same widget in edit mode for that customer.
+- The allocation line under the folded client card, same rule, from the same preview field; «أضف الرقم» opens the same widget in edit mode for that customer.
 - Old phone builds ignore the new preview field (additive). No minimum-build bump.
 
 ### Other places that create by name only (not in this ticket)
@@ -99,7 +111,7 @@ The income drawer's and expense drawer's `ClientPicker canCreate` still create b
 allocationSkipped: null | { reason: 'CUSTOMER_NO_NUMBER' | 'NO_CUSTOMER' }
 ```
 
-- Set when `docType ∈ {TAX_INVOICE, TAX_INVOICE_RECEIPT}`, the document is not all zero-rated, the customer is home-country (not `isForeignCustomer`), the customer has no 9-digit number (or there is no customer: `NO_CUSTOMER`, for MUT-1956's Skip), **and** the document would need a number if the customer had one: `aboveAllocationThreshold` on the same legal amounts `needsAllocation` uses.
+- Set when `docType ∈ {TAX_INVOICE, TAX_INVOICE_RECEIPT}`, the document is not all zero-rated, the customer is home-country (not `isForeignCustomer`), the customer has no number at all (D4; or there is no customer: `NO_CUSTOMER`, for MUT-1956's Skip), **and** the document would need a number if the customer had one: `aboveAllocationThreshold` on the same legal amounts `needsAllocation` uses.
 - Implementation: split `needsAllocation` into `allocationAmountsQualify(doc)` (type + threshold + zero-rated) and the number test, so the preview reuses the exact rule. No duplicate threshold logic.
 - `null` otherwise. Issue itself is unchanged (no refusal, no new reason).
 - OpenAPI: minor contract bump; `openapi:check`. Local mode (`src/hosted/local/`) runs the same routes in the browser, so parity comes for free; one local-mode test proves it.
@@ -126,9 +138,9 @@ New keys (DRAFT, through `arabic-copy-pass`; زبون for a business's customer;
 
 | Key | ar (DRAFT) | en | he (DRAFT) |
 |---|---|---|---|
-| `hosted.issue.allocationSkipped.noNumber` | لن يُطلب رقم تخصيص: لا رقم للزبون. | No allocation number: the client has no number. | לא יבוקש מספר הקצאה: ללקוח אין מספר. |
-| `hosted.issue.allocationSkipped.noCustomer` | لن يُطلب رقم تخصيص: لا زبون. | No allocation number: no client. | לא יבוקש מספר הקצאה: אין לקוח. |
-| `hosted.issue.allocationSkipped.addNumber` | إضافة الرقم | Add number | הוספת מספר |
+| `hosted.issue.allocationSkipped.noNumber` | لن يُطلب رقم تخصيص: لا يوجد رقم للزبون. | No allocation number will be requested: the client has no number. | לא יבוקש מספר הקצאה: אין ללקוח מספר. |
+| `hosted.issue.allocationSkipped.noCustomer` | لن يُطلب رقم تخصيص: لم يُختر زبون. | No allocation number will be requested: no client was chosen. | לא יבוקש מספר הקצאה: לא נבחר לקוח. |
+| `hosted.issue.allocationSkipped.addNumber` | أضف الرقم | Add number | הוספת מספר |
 | `hosted.issue.newClient.title` (C, and A's panel title) | زبون جديد | New client | לקוח חדש |
 | `hosted.issue.newClient.back` (C only) | إصدار مستند | Issue a document | הפקת מסמך |
 | `hosted.issue.newClient.save` | حفظ ومتابعة (reused from the phone, MUT-1857) | Save and continue | שמירה והמשך |
@@ -168,7 +180,7 @@ Portal (`qa/features/portal/issuing.yaml`, specs in `qa/specs/portal/issuing.spe
 | `issue-add-client-from-number` | Issue › type 515234565 › Add client | form opens on Business with the number, registry line shown |
 | `issue-add-client-business-needs-number` (flag on) | Add client › Business › no number › Save and continue | number field error; nothing created |
 | `issue-allocation-line-private` | Tax invoice ₪10,000 to a Person with no number | line «لن يُطلب رقم تخصيص…» shows before Issue; Issue works; document_issued allocation none |
-| `issue-allocation-line-add-number` | Same › «إضافة الرقم» › number › Save and continue | line gone; allocation panel (manual) or automatic note shows |
+| `issue-allocation-line-add-number` | Same › «أضف الرقم» › number › Save and continue | line gone; allocation panel (manual) or automatic note shows |
 | `issue-allocation-line-under-threshold` | Tax invoice ₪3,000 to a Person | no line |
 | `issue-allocation-line-receipt` | Receipt ₪10,000 to a Person | no line |
 | `issue-add-client-back-keeps-draft` | Fill lines › Add client › Back | draft intact, typed name still in the field |
@@ -184,21 +196,21 @@ iOS (`qa/features/ios/invoicing.yaml`, flutter repo):
 
 The phone QA server has no registry: stub the lookup (as MUT-1669's QA note says).
 
-## 11. Open questions for Basel
+## 11. Questions for Basel (answered 2026-12-13, see §0)
 
-1. **Pick A, B or C** (recommended C). If A: confirm the inline panel carries the full field set (email, phone, address, contact) and not just kind/number/name as MUT-1853 A drew.
-2. **Kind when the person typed a name:** start on Person (today's default), on Business for a tax invoice/invoice-receipt, or with neither selected so the person must choose? Recommended: neither selected on the issue path, one tap to choose, Save and continue shows «اختر: شخص أو مصلحة» (DRAFT) if skipped. The ticket says "asks business or private".
-3. **Email or phone required?** The ticket says "email or phone". Today both are optional everywhere. Recommended: optional (a required contact blocks a quick invoice and nothing downstream needs it; Send asks for the email when it sends).
-4. **A private person with a 9-digit ID number** gets an allocation request today (the server only tests the digits). Is that intended, or should allocation apply to business customers only? This changes the line's wording for persons. Recommended: keep the server as is for now and ask the pilot accountant; separate ticket if it changes.
-5. **Name-only creation elsewhere** (income and expense drawers' client pickers): route them to the same form in a follow-up ticket? Recommended: yes, after this ships (MUT-1956 does it for customer-less income).
+1. A, B or C → **C** (D1).
+2. Starting type → **Business for 305/320 and a typed 9-digit number, else Person** (D3).
+3. Email or phone required → no answer; **optional** by default (D5).
+4. Allocation for a private person with a 9-digit ID → **intended, kept** (D4).
+5. Name-only pickers elsewhere → no answer; **follow-up MUT-1969** by default (D6).
 
 ## 12. Tickets and sizes
 
 | Ticket | Repo | What | Size | Build |
 |---|---|---|---|---|
-| MUT-1951 server part (child) | mini-crm server | `allocationSkipped` on preview, `needsAllocation` split, OpenAPI, events.json bump, route + local-mode tests | S | sonnet |
-| MUT-1951 portal (+ MUT-1855 folded in) | mini-crm portal | the chosen surface, `AddClientView` extraction, `CustomerForm` props, fold, allocation line, fix mode, 409 mapping, i18n, QA specs | M (C or B), M (A) | opus (touches issuing correctness and a 967-line drawer) |
-| MUT-1951 phone | mutaba3a-flutter | shared client form widget (with MUT-1669), the chosen surface, line, ARB, analytics, iOS QA | M | sonnet |
+| MUT-1966 server | mini-crm server | `allocationSkipped` on preview, `needsAllocation` split, OpenAPI, events.json bump, route + local-mode tests | S | sonnet |
+| MUT-1967 portal (replaces MUT-1855) | mini-crm portal | the chosen surface, `AddClientView` extraction, `CustomerForm` props, fold, allocation line, fix mode, 409 mapping, i18n, QA specs | M (C or B), M (A) | opus (touches issuing correctness and a 967-line drawer) |
+| MUT-1968 phone | mutaba3a-flutter | shared client form widget (with MUT-1669), the chosen surface, line, ARB, analytics, iOS QA | M | sonnet |
 
 Order: server → portal and phone in parallel. MUT-1855 should be closed into the portal ticket (same lines), or re-scoped to Issue all's number field only; the dispatcher decides with Basel's pick.
 

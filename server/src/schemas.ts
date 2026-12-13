@@ -8112,6 +8112,10 @@ export const IssuedDocumentPreviewSchema = IssuedTotalsSchema.extend({
   fx: IssuedFxSchema.nullable().openapi({ description: 'MUT-667: the shekel equivalent the issue would freeze (null in ILS). The issue\'s answer is the truth: the official rate may be published in between. Since 1.417.0-mut667.' }),
   vatTreatment: z.enum(['STANDARD', 'ZERO_RATED_EXPORT']).openapi({ description: 'MUT-667/MUT-1866: the document\'s VAT treatment. Since 1.417.0-mut667.' }),
   allocation: IssueAllocationSchema.nullable().openapi({ description: 'MUT-711: null when the document needs no allocation number. Since 1.133.0-mut711.' }),
+  allocationSkipped: z
+    .object({ reason: z.enum(['CUSTOMER_NO_NUMBER', 'NO_CUSTOMER']) })
+    .nullable()
+    .openapi({ description: 'MUT-1966 (MUT-1951, ADR-555): a tax invoice or invoice-receipt at or over the allocation threshold that will get no allocation request, because its customer (in the issuer\'s country) has no number at all (CUSTOMER_NO_NUMBER) or it has no customer (NO_CUSTOMER). Null otherwise, and whenever `allocation` is set. Issuing is not refused for it. Since 1.426.0-mut1966.' }),
   creditNote: CreditNoteFactsSchema.nullable().openapi({ description: 'MUT-643: a credit note\'s facts against its original; null for other types. Since 1.137.0-mut643.' }),
   warnings: z.array(IssueWarningSchema).openapi({ description: 'MUT-1481 (L5): what the issue would warn about (it still goes through); empty when nothing. Since 1.408.0-mut1481.' }),
 }).openapi('IssuedDocumentPreview');

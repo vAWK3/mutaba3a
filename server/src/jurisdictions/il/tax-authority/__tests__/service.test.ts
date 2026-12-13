@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MemoryLedgerStore } from '../../../../repositories/memory.js';
-import { accessTokenFor, allocationInvoiceId, connectionFrom, needsAllocation, newState, readState, statusOf } from '../service.js';
+import { accessTokenFor, allocationAmountsQualify, allocationInvoiceId, connectionFrom, needsAllocation, newState, readState, statusOf } from '../service.js';
 import { TokenBox } from '../token-box.js';
 import { FakeTaxAuthority } from './fake-client.js';
 import type { ComposedDocument } from '../../../../issuing/compose.js';
@@ -100,6 +100,19 @@ describe('needsAllocation (MUT-572)', () => {
     expect(needsAllocation(doc(500_000n, { docType: 'RECEIPT' }))).toBe(false);
     expect(needsAllocation(doc(500_000n, { docType: 'TAX_INVOICE_RECEIPT' }))).toBe(true);
     expect(needsAllocation(doc(900_000n, { documentDate: '2026-05-31' }))).toBe(false);
+  });
+  it('MUT-1966: allocationAmountsQualify is the type and amount half, whoever the customer is', () => {
+    expect(allocationAmountsQualify(doc(500_000n, { customerTaxId: null }))).toBe(true);
+    expect(allocationAmountsQualify(doc(499_999n))).toBe(false);
+    expect(allocationAmountsQualify(doc(500_000n, { docType: 'RECEIPT' }))).toBe(false);
+    expect(allocationAmountsQualify(doc(500_000n, { docType: 'CREDIT_NOTE' }))).toBe(false);
+    expect(allocationAmountsQualify(doc(500_000n, { docType: 'TAX_INVOICE_RECEIPT' }))).toBe(true);
+    expect(allocationAmountsQualify(doc(900_000n, { documentDate: '2026-05-31' }))).toBe(false);
+    // Every line zero-rated (no VAT): never a number (MUT-1866).
+    expect(allocationAmountsQualify(doc(900_000n, { composed: { netMinor: 900_000n, vatMinor: 0n } as ComposedDocument }))).toBe(false);
+    // needsAllocation is that half plus an Israeli 9-digit number.
+    expect(needsAllocation(doc(500_000n, { customerTaxId: 'DE811569869' }))).toBe(false);
+    expect(needsAllocation(doc(500_000n))).toBe(allocationAmountsQualify(doc(500_000n)));
   });
   it('one request id per issue request, the same on every retry', () => {
     expect(allocationInvoiceId('p1', 'key-1')).toBe(allocationInvoiceId('p1', 'key-1'));

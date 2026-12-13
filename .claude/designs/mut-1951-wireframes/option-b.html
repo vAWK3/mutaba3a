@@ -171,9 +171,9 @@ const L = {
   kind:'النوع', person:'شخص', business:'مصلحة', taxId:'رقم المشتغل أو رقم الشركة', idOrVat:'رقم الهوية أو رقم المشتغل', taxHint:'تسعة أرقام.',
   bizName:'اسم المصلحة', name:'الاسم', contact:'اسم جهة الاتصال', email:'البريد', phone:'الهاتف', address:'العنوان',
   found:'مسجّل الشركات: مخبز الجليل م.ض.', bakery:'مخبز الجليل', addr:'شارع الحرمون 12، الناصرة', sami:'سامي خوري',
-  alTitle:'تحتاج هذه الفاتورة إلى رقم تخصيص', alNo:'لن يُطلب رقم تخصيص: لا رقم للزبون.', addNumber:'إضافة الرقم', change:'تغيير', page:'الدخل', income:'الدخل · كانون الأول',
-  steps:['١ · كتابة اسم جديد','٢ · النموذج الكامل','٣ · العودة إلى المستند','٤ · زبون بلا رقم فوق الحد','٥ · إضافة الرقم'],
-  caps:['يكتب الشخص اسمًا غير موجود. الصف الأخير يفتح النموذج ولا ينشئ شيئًا بعد.','النموذج نفسه الذي في صفحة الزبائن: النوع، الرقم مع السجل، الاسم، جهة الاتصال، البريد، الهاتف، العنوان.','يعود الزبون مختارًا: الاسم · الرقم. المسودة كما هي. فوق الحد تظهر لوحة رقم التخصيص كالمعتاد.','فاتورة ضريبية بـ 10,000 ₪ لزبون بلا رقم: سطر واحد قبل الإصدار، وزر الإصدار يبقى متاحًا.','«إضافة الرقم» يفتح النموذج نفسه لهذا الزبون، والمؤشر في حقل الرقم.'],
+  alTitle:'تحتاج هذه الفاتورة إلى رقم تخصيص', alNo:'لن يُطلب رقم تخصيص: لا يوجد رقم للزبون.', addNumber:'أضف الرقم', change:'تغيير', page:'الدخل', income:'الدخل · كانون الأول',
+  steps:['١ · كتابة اسم جديد','٢ · النموذج الكامل','٣ · العودة إلى المستند','٤ · زبون بلا رقم فوق الحد','٥ · أضف الرقم'],
+  caps:['يكتب الشخص اسمًا غير موجود. الصف الأخير يفتح النموذج ولا ينشئ شيئًا بعد.','النموذج نفسه الذي في صفحة الزبائن: النوع، الرقم مع السجل، الاسم، جهة الاتصال، البريد، الهاتف، العنوان.','يعود الزبون مختارًا: الاسم · الرقم. المسودة كما هي. فوق الحد تظهر لوحة رقم التخصيص كالمعتاد.','فاتورة ضريبية بـ 10,000 ₪ لزبون بلا رقم: سطر واحد قبل الإصدار، وزر الإصدار يبقى متاحًا.','«أضف الرقم» يفتح النموذج نفسه لهذا الزبون، والمؤشر في حقل الرقم.'],
   desk:'البوابة · سطح المكتب', phoneCap:'الهاتف (Flutter) · 390×844'},
  en:{dir:'ltr', title:'Issue a document', type:'Document type', taxInvoice:'Tax invoice', client:'Client', ph:'Search by name or number',
   addRow:n=>`Add client “${n}”`, addPhone:'Add a new client', recent:'Recent clients', line:'Brand identity design', net:'Total before VAT', vat:'VAT 18%', gross:'Total',
@@ -181,7 +181,7 @@ const L = {
   kind:'Type', person:'Person', business:'Business', taxId:'VAT file or company number', idOrVat:'ID or VAT file number', taxHint:'9 digits.',
   bizName:'Business name', name:'Name', contact:'Contact name', email:'Email', phone:'Phone', address:'Address',
   found:'Registrar of Companies: Galilee Bakery Ltd', bakery:'Galilee Bakery', addr:'12 Hermon St, Nazareth', sami:'Sami Khoury',
-  alTitle:'This invoice needs an allocation number', alNo:'No allocation number: the client has no number.', addNumber:'Add number', change:'Change', page:'Income', income:'Income · December',
+  alTitle:'This invoice needs an allocation number', alNo:'No allocation number will be requested: the client has no number.', addNumber:'Add number', change:'Change', page:'Income', income:'Income · December',
   steps:['1 · Type a new name','2 · The full form','3 · Back on the document','4 · No number, above the threshold','5 · Add the number'],
   caps:['The person types a name no client has. The last row opens the form; nothing is created yet.','The same form as on the Clients page: type, number with the registry, name, contact, email, phone, address.','The client comes back selected: name · number. The draft is unchanged. Above the threshold the allocation panel shows as today.','A ₪10,000 tax invoice to a client with no number: one line before Issue; Issue stays available.','“Add number” opens the same form for this client, focus in the number field.'],
   desk:'Portal · desktop', phoneCap:'Phone (Flutter) · 390×844'},
@@ -191,7 +191,7 @@ const L = {
   kind:'סוג', person:'אדם', business:'עסק', taxId:'מספר עוסק או ח.פ.', idOrVat:'ת.ז. או מספר עוסק', taxHint:'9 ספרות.',
   bizName:'שם העסק', name:'שם', contact:'איש קשר', email:'דוא״ל', phone:'טלפון', address:'כתובת',
   found:'רשם החברות: מאפיית הגליל בע״מ', bakery:'מאפיית הגליל', addr:'רחוב החרמון 12, נצרת', sami:'סאמי ח׳ורי',
-  alTitle:'החשבונית צריכה מספר הקצאה', alNo:'לא יבוקש מספר הקצאה: ללקוח אין מספר.', addNumber:'הוספת מספר', change:'שינוי', page:'הכנסות', income:'הכנסות · דצמבר',
+  alTitle:'החשבונית צריכה מספר הקצאה', alNo:'לא יבוקש מספר הקצאה: אין ללקוח מספר.', addNumber:'הוספת מספר', change:'שינוי', page:'הכנסות', income:'הכנסות · דצמבר',
   steps:['1 · הקלדת שם חדש','2 · הטופס המלא','3 · חזרה למסמך','4 · בלי מספר, מעל הסף','5 · הוספת המספר'],
   caps:['מקלידים שם שאין ללקוח קיים. השורה האחרונה פותחת את הטופס; עדיין לא נוצר דבר.','אותו טופס כמו בדף הלקוחות: סוג, מספר עם הרשם, שם, איש קשר, דוא״ל, טלפון, כתובת.','הלקוח חוזר נבחר: שם · מספר. הטיוטה לא השתנתה. מעל הסף מוצג פאנל מספר ההקצאה כרגיל.','חשבונית מס על 10,000 ₪ ללקוח בלי מספר: שורה אחת לפני ההפקה; כפתור ההפקה נשאר זמין.','„הוספת מספר” פותח את אותו טופס ללקוח הזה, עם הסמן בשדה המספר.'],
   desk:'פורטל · מחשב', phoneCap:'טלפון (Flutter) · 390×844'}
@@ -221,8 +221,8 @@ const NOTES = {
      ['/apple-design',['Focus: best. One task, one primary button, the drawer’s full width for the form.','Spatial: a push forward and a back, landing in the field it left; reduced motion cross-fades.','Familiarity: like the mark-paid drawer’s snooze view and iOS navigation.','Wayfinding: one back control that names where it goes.']],
      ['Cost',['Portal M: extract AddClientView from AddClientDrawer (the Clients page keeps a thin wrapper).','Phone M (≈ S once MUT-1669’s page exists): one widget for Clients, Capture and issuing.','No new pattern.']]]
 };
-const COMMON = [['Same in A, B and C',['The form is the one CustomerForm (portal) and one shared widget (phone). No second copy.','A typed 9-digit number opens the form on Business with the number and the registry line.','The allocation line sits under the client field, with the info icon, no chip; Issue never blocks on it.','A business needs its number while TAX_DETAILS_REQUIRED is on (MUT-1853). Malafat firms: no add; the line shows without the action.','Server: the preview gains allocationSkipped {reason} so the line knows; additive, contract minor.']],
- ['Icons and copy',['Icons from our set only: search, add, back, info, check, client. None missing, so no Claude Design brief for this ticket.','Arabic and Hebrew are DRAFT (arabic-copy-pass, then Basel). زبون for the business’s customer.','New strings: the allocation line, «إضافة الرقم», «زبون جديد», «حفظ ومتابعة» (reused from the phone).']]];
+const COMMON = [['Same in A, B and C',['The form is the one CustomerForm (portal) and one shared widget (phone). No second copy.','The form starts on Business for a tax invoice or invoice-receipt (and for a typed 9-digit number, with the registry line); otherwise Person, as today.','The allocation line shows only when the customer has no number at all; it sits under the client field, info icon, no chip; Issue never blocks on it.','A business needs its number while TAX_DETAILS_REQUIRED is on (MUT-1853). Malafat firms: no add; the line shows without the action.','Server: the preview gains allocationSkipped {reason} so the line knows; additive, contract minor.']],
+ ['Icons and copy',['Icons from our set only: search, add, back, info, check, client. None missing, so no Claude Design brief for this ticket.','Arabic and Hebrew are DRAFT (arabic-copy-pass, then Basel). زبون for the business’s customer.','New strings (DRAFT, arabic-copy-pass 2026-12-13): «لن يُطلب رقم تخصيص: لا يوجد رقم للزبون.», «لن يُطلب رقم تخصيص: لم يُختر زبون.», «أضف الرقم», «زبون جديد»; «حفظ ومتابعة» reused from the phone.']]];
 
 let lang='ar', option=window.FIXED||'C', step=0;
 const $=s=>document.querySelector(s);
@@ -341,7 +341,7 @@ function render(){
   document.documentElement.lang=lang; document.documentElement.dir=t.dir;
   $('#steps').innerHTML = t.steps.map((x,i)=>`<button aria-pressed="${i===step}" data-step="${i}">${x}</button>`).join('');
   $('#cap').textContent = t.caps[step];
-  $('#thesis').innerHTML = `<b>${OPT[option].name}</b>${option==='C'?'<span class="rec">Recommended</span>':''}<span>${OPT[option].thesis[lang]}</span><span class="meta"><span class="draft">DRAFT</span> Arabic and Hebrew copy: draft until arabic-copy-pass and Basel’s approval.</span>`;
+  $('#thesis').innerHTML = `<b>${OPT[option].name}</b>${option==='C'?'<span class="rec">Picked by Basel · 2026-12-13</span>':''}<span>${OPT[option].thesis[lang]}</span><span class="meta"><span class="draft">DRAFT</span> Arabic and Hebrew copy: draft until arabic-copy-pass and Basel’s approval.</span>`;
   $('#deskcap').textContent = t.desk; $('#phonecap').textContent = t.phoneCap;
   $('#desk').innerHTML = desktop(t); $('#phone').innerHTML = phone(t);
   $('#notes').innerHTML = NOTES[option].concat(COMMON).map(([h,items])=>`<section><h2>${h}</h2><ul>${items.map(x=>`<li>${x}</li>`).join('')}</ul></section>`).join('');
