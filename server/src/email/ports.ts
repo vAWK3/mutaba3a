@@ -101,6 +101,8 @@ export const TEMPLATE_IDS = [
   'tax-identity-changed',
   // MUT-1853 (epic MUT-1401, ADR-541, Q4): a bookkeeper reminded the owners to complete the business details (field names only).
   'tax-details-reminder',
+  // MUT-1873 (MUT-1725): the one-time notice to client owners that their accountant can now add and edit; an operator command only.
+  'office-write-notice',
   // MUT-1374 (epic MUT-1238, ADR-476): the support desk's mail: the acknowledgement, a staff reply, a P1 alert and a nudge.
   'support-received',
   'support-reply',
@@ -188,6 +190,8 @@ export const RECIPIENT_CAP_EXEMPT: ReadonlySet<MailTemplateId> = new Set<MailTem
   // MUT-1852: the operator's one-time mail to earlier accounts, once per person (its idempotency key).
   'earlier-setup',
   'earlier-welcome',
+  // MUT-1873: the operator's one-time notice to client owners, once per owner (its idempotency key).
+  'office-write-notice',
   // MUT-1356: only the daily trial-mail run and the first paid invoice's webhook send these, once per subscription and
   // stage (`card-trial:<subscription>:<stage>`); the terms promise them, so a stranger's signup requests can't cap them away.
   'card-trial-7-days',
@@ -561,6 +565,7 @@ export interface TemplateVars {
    * number). One mail per save that changed something. `link` opens Business details; `offLink` is the accountant-notices
    * category's mail-off page.
    */
+  'office-write-notice': { link: string; offLink: string };
   'tax-identity-changed': { accountantName: string; profileName: string; fields: TaxIdentityMailField[]; link: string; offLink: string };
   /**
    * MUT-1853 (ADR-541, Q4): a bookkeeper of the profile asked its owners to complete the business details issuing needs.

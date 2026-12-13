@@ -1,5 +1,5 @@
 {
-  "version": "2.143.0",
+  "version": "2.144.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -2294,6 +2294,12 @@
       "description": "MUT-1852 (epic MUT-466, contract 2.137.0): the one-time script mailed an account that existed before the welcome mail (npm run mail:earlier-accounts -- --apply), once per account (send-log key `earlier:<audience>:<userId>`). audience setup = never signed in, a fresh setup link; welcome = signed in, the welcome and one feature. A log line from the operator's script, like the API's other server events; no person profile, no surface; never an address, a name or an id.",
       "properties": {
         "audience": { "type": "enum", "values": ["setup", "welcome"], "description": "setup = never signed in (a fresh setup link); welcome = signed in at least once (the welcome and one feature)." },
+        "locale": { "type": "enum", "values": ["ar", "en", "he"], "description": "The mail's language." }
+      }
+    },
+    "office_write_notice_sent": {
+      "description": "MUT-1873 (epic MUT-1368, contract 2.139.0): the one-time script mailed a client owner that their accountant can now add and edit in their books (npm run mail:office-write-notice -- --apply), once per owner (send-log key `office-write-notice:<ownerId>`). A log line from the operator's script, like the API's other server events; no person profile, no surface; never an address, a name or an id.",
+      "properties": {
         "locale": { "type": "enum", "values": ["ar", "en", "he"], "description": "The mail's language." }
       }
     },

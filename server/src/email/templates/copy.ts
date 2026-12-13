@@ -1123,6 +1123,37 @@ const taxDetailsReminder: Copy<'tax-details-reminder'> = {
   }),
 };
 
+/** MUT-1873: Basel approved the copy as is on 2026-12-12 (Hebrew stays a draft until MUT-689). `--apply` refuses while false. */
+export const OFFICE_WRITE_NOTICE_APPROVED = true;
+
+/** MUT-1873 (MUT-1725): the one-time notice to client owners; the preheader is the body's second sentence. */
+const officeWriteNotice: Copy<'office-write-notice'> = {
+  ar: ({ link, offLink }) => ({
+    subject: 'أصبح بإمكان محاسبك الإضافة والتعديل في دفاترك',
+    preheader: 'يمكنك جعلها للقراءة فقط من المشاركة.',
+    headline: 'أصبح بإمكان محاسبك الإضافة والتعديل في دفاترك',
+    intro: [['يستطيع محاسبك الآن إضافة السجلات وتعديلها في دفاترك. يمكنك جعلها للقراءة فقط من المشاركة.']],
+    action: { label: 'افتح المشاركة', href: link },
+    optOut: categoryOptOut('ar', offLink),
+  }),
+  en: ({ link, offLink }) => ({
+    subject: 'Your accountant can now add and edit in your books',
+    preheader: 'You can make it read-only in Sharing.',
+    headline: 'Your accountant can now add and edit in your books',
+    intro: [['Your accountant can now add and edit records in your books. You can make it read-only in Sharing.']],
+    action: { label: 'Open Sharing', href: link },
+    optOut: categoryOptOut('en', offLink),
+  }),
+  he: ({ link, offLink }) => ({
+    subject: 'רואה החשבון שלך יכול עכשיו להוסיף ולערוך בספרים שלך',
+    preheader: 'אפשר להגדיר קריאה בלבד בשיתוף.',
+    headline: 'רואה החשבון שלך יכול עכשיו להוסיף ולערוך בספרים שלך',
+    intro: [['רואה החשבון שלך יכול עכשיו להוסיף ולערוך רשומות בספרים שלך. אפשר להגדיר קריאה בלבד בשיתוף.']],
+    action: { label: 'פתיחת שיתוף', href: link },
+    optOut: categoryOptOut('he', offLink),
+  }),
+};
+
 /**
  * MUT-618 (ADR-256 D8): the code in the subject too, where iOS Mail's one-time-code detection and a phone's
  * notification find it. No link: a code is typed, never tapped (magic links are out of scope).
@@ -2689,4 +2720,5 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'product-news': productNews,
   'tax-identity-changed': taxIdentityChanged,
   'tax-details-reminder': taxDetailsReminder,
+  'office-write-notice': officeWriteNotice,
 };
