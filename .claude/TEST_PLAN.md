@@ -6578,3 +6578,6 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 
 ## Form 101 review and signing (MUT-1903, 2026-12-13)
 `server/src/__tests__/routes-form-101-review.test.ts` (queue; audited read with masked IDs and reveal; U accepts a signed incremental update, notice SMS, event, archive, employee view, 409 on repeat; U refuses the unsigned to-sign file and a non-PDF; A signs in the app and a down TSA leaves the form waiting; accountant rejects with a reason, audited under their id, employee starts version 2 from the rejected data; Books check R15 before and after acceptance), `server/src/payroll/form101/__tests__/form101-signer.test.ts` (U: accepted; wrong file, re-saved copy, unsigned, modified, unknown CA, expired), `server/src/books-check/__tests__/r15-form101-missing.test.ts`, store contract (queue order and paging, accepted years, purge takes invitations).
+
+## Form 101 system spec (MUT-1906, 2026-12-13)
+`scripts/__tests__/form101-spec.test.ts` (the committed generated section equals the render of the field table; every field key and attachment kind appears; the table version is in the document). Manual: `F101-TABLE` (`qa/features/portal/form-101.yaml`), the generated table against the printed Appendix A, result in the register (Q4).
