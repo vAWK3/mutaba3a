@@ -796,7 +796,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             </section>
           )}
 
-          <Input label={t('hosted.issue.notes')} id={`${formId}-notes`} value={notes} dir="auto" maxLength={500} onChange={(e) => setNotes(e.target.value)} />
+          <Input label={t('hosted.issue.printedNotes')} id={`${formId}-notes`} value={notes} dir="auto" maxLength={500} onChange={(e) => setNotes(e.target.value)} />
 
           {manual && (
             <ManualAllocationPanel

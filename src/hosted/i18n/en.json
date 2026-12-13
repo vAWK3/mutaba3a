@@ -4868,7 +4868,7 @@
       },
       "reference": "Reference",
       "receivedOn": "Received on",
-      "notes": "Notes",
+      "printedNotes": "Notes",
       "net": "Total before VAT",
       "vat": "VAT {rate}%",
       "gross": "Total",
