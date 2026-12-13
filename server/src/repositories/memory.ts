@@ -19,6 +19,7 @@ import { MemoryAccountantMessages } from './memory-accountant-messages.js';
 import { INCOME_INVOICE_LIVE_STATUSES, matchesExpected, MemoryIncomeInvoices } from './memory-income-invoices.js';
 import { CLIENT_NAME_SCAN_MAX, clientByName } from '../income-invoices/match.js';
 import { isPayrollKind, MemoryPayroll } from './memory-payroll.js';
+import { MemoryPeople } from './memory-people.js';
 import { MemoryForm101 } from './memory-form101.js';
 import { MemoryInboundEmails } from './memory-inbound-emails.js';
 import { MemoryInvoiceCopies } from './memory-invoice-copies.js';
@@ -3796,9 +3797,9 @@ export class MemoryLedgerStore implements LedgerStore {
       this.oauthClients.set(id, client);
       return cloneOAuthClient(client);
     },
-    createConfidentialClient: async ({ id, clientName, redirectUris, jwksUri, allowedResources, at }) => {
+    createConfidentialClient: async ({ id, clientName, redirectUris, jwksUri, allowedResources, provider, at }) => {
       if (this.oauthClients.has(id)) throw new UniqueViolation('oauth_clients.id');
-      const client: OAuthClientRecord = { id, kind: 'CONFIDENTIAL', clientName, redirectUris: [...redirectUris], createdAt: at, lastUsedAt: null, metadataExpiresAt: null, jwksUri, allowedResources: [...allowedResources], disabledAt: null };
+      const client: OAuthClientRecord = { id, kind: 'CONFIDENTIAL', clientName, redirectUris: [...redirectUris], createdAt: at, lastUsedAt: null, metadataExpiresAt: null, jwksUri, allowedResources: [...allowedResources], disabledAt: null, provider: provider ?? 'MALAFAT' };
       this.oauthClients.set(id, client);
       return cloneOAuthClient(client);
     },
@@ -7646,12 +7647,17 @@ export class MemoryLedgerStore implements LedgerStore {
   });
 
   // ---- MUT-992 (epic MUT-989): employees, their checklist and their files (in `files`, like Postgres's attachments) ----
+  /** MUT-1882 (ADR-543): the people directory; payroll's employees are its rows. */
+  readonly directory: MemoryPeople = new MemoryPeople((rows, at) => {
+    for (const event of rows) this.events.push({ id: randomUUID(), createdAt: at, ...event });
+  });
   readonly payroll: MemoryPayroll = new MemoryPayroll(
     this.files,
     (rows, at) => {
       for (const event of rows) this.events.push({ id: randomUUID(), createdAt: at, ...event });
     },
     () => this.events,
+    this.directory,
     (employeeId) => this.form101.dropEmployee(employeeId),
   );
 
@@ -9991,8 +9997,8 @@ function cloneSeat(seat: ExternalIdentityRecord | undefined): ExternalIdentityRe
 }
 
 /** MUT-593: what a public (DCR or CIMD) client carries of the confidential-client columns. */
-function publicClientColumns(): Pick<OAuthClientRecord, 'jwksUri' | 'allowedResources' | 'disabledAt'> {
-  return { jwksUri: null, allowedResources: [], disabledAt: null };
+function publicClientColumns(): Pick<OAuthClientRecord, 'jwksUri' | 'allowedResources' | 'disabledAt' | 'provider'> {
+  return { jwksUri: null, allowedResources: [], disabledAt: null, provider: 'MALAFAT' };
 }
 
 function cloneOAuthClient(c: OAuthClientRecord): OAuthClientRecord {

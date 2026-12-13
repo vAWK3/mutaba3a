@@ -1042,6 +1042,14 @@ export const STORE_ACCESS: StoreAccess = {
   // owner's (/v1/profiles/{id}/payroll, ownedProfileOf) and the accountant's (/v1/clients/{id}/payroll, an ACTIVE grant)
   // check who may act before any call. An API key, an MCP agent, and every read-only guard (an accountant or a share
   // link on a profile route, a period download) are refused here, below the routes, whatever a route might ask.
+  // MUT-1882: the people directory, for a partner app's key (`people:read` / `people:write`); never a session's door.
+  directory: {
+    create: { write: 'people' },
+    update: { write: 'people' },
+    get: { read: 'people' },
+    list: { read: 'people' },
+    listEvents: { read: 'people' },
+  },
   payroll: {
     createEmployee: 'sessionOnly',
     updateEmployee: 'sessionOnly',

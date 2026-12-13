@@ -23,6 +23,8 @@ import { useToast } from '../../components/Toast';
 import { CATEGORIES_LIST, CATEGORIES_NEW } from '../../data/filters';
 import { useInvoiceInboxAvailability } from '../../data/incomeInvoiceQueries';
 import { issuesElsewhere, useIssuingSetup } from '../../data/issuingQueries';
+import { taxIdentityMissing } from '../../data/taxDetailsGap';
+import { MissingMark } from '../../components/MissingMark';
 import { mayAskOnMalafatFirm, onMalafatFirm } from '../../data/malafatFirm';
 import { opensInManage, profileMarkOf } from '../../data/profileRules';
 import { useOnline } from '../../data/useOnline';
@@ -71,6 +73,7 @@ function Loaded({ work, edited, section, search }: { work: HostedProfile; edited
   const writable = useWritableFor(edited);
   const narrow = useMediaQuery(NARROW_QUERY);
   const invoicing = useInvoicingShown(edited, local);
+  const taxMissing = useTaxDetailsMissing(edited, local);
   const rows = profilePageRows(me, edited, { local, writable, invoicing: invoicing.shown });
   const ids = sectionIdsOf(rows);
   const shown: ProfileSection = section ?? 'details';
@@ -118,7 +121,7 @@ function Loaded({ work, edited, section, search }: { work: HostedProfile; edited
         </header>
         <RowGroup>
           {rows.map((row) => (
-            <PageRow key={row.kind === 'section' ? row.id : 'team'} row={row} work={work} edited={edited} kept={kept} current={row.kind === 'section' && row.id === shown && !(narrow && section === null)} value={row.kind === 'section' ? valueOf(row.id) : undefined} />
+            <PageRow key={row.kind === 'section' ? row.id : 'team'} row={row} work={work} edited={edited} kept={kept} current={row.kind === 'section' && row.id === shown && !(narrow && section === null)} value={row.kind === 'section' ? valueOf(row.id) : undefined} taxMissing={taxMissing} />
           ))}
         </RowGroup>
       </nav>
@@ -140,7 +143,7 @@ function Loaded({ work, edited, section, search }: { work: HostedProfile; edited
   );
 }
 
-function PageRow({ row, work, edited, kept, current, value }: { row: ProfilePageRow; work: HostedProfile; edited: HostedProfile; kept: Record<string, unknown>; current: boolean; value?: string }) {
+function PageRow({ row, work, edited, kept, current, value, taxMissing }: { row: ProfilePageRow; work: HostedProfile; edited: HostedProfile; kept: Record<string, unknown>; current: boolean; value?: string; taxMissing: boolean }) {
   const t = useT();
   if (row.kind === 'team') return <RowNavLink label={t('hosted.profilePage.sections.firm')} to={`/p/${edited.id}/firm`} />;
   // The Employees row carries Basel's Claude Design icon (MUT-1404); the other sections' rows carry none.
@@ -148,6 +151,11 @@ function PageRow({ row, work, edited, kept, current, value }: { row: ProfilePage
     row.id === 'employees' ? (
       <span className="hp-you-row-icon" aria-hidden="true">
         <EmployeesIcon size={22} />
+      </span>
+    ) : row.id === 'business' && taxMissing ? (
+      // MUT-1853: the mark stays while the tax details needed to issue are missing; complete shows none.
+      <span className="hp-you-row-icon" data-testid="business-details-missing">
+        <MissingMark size={22} label={t('hosted.taxIdentity.neededToIssue')} />
       </span>
     ) : undefined;
   return <RowNavLink label={t(`hosted.profilePage.sections.${row.id}`)} sub={value} to={profilePagePath(work.id, edited.id, row.id)} search={kept} current={current} lead={lead} />;
@@ -280,6 +288,12 @@ function CategoriesPane({ edited }: { edited: HostedProfile }) {
       {pane !== null && <CategoriesDrawer profileId={edited.id} pane={pane} onPane={setPane} onList={() => setPane(CATEGORIES_LIST)} onNew={() => setPane(CATEGORIES_NEW)} onClose={() => setPane(null)} />}
     </>
   );
+}
+
+/** MUT-1853: Business details carries the missing mark while the owner's issuing setup still lists the tax details. */
+function useTaxDetailsMissing(profile: HostedProfile, local: boolean): boolean {
+  const asks = !local && profile.type === 'BUSINESS' && profile.owned === true;
+  return taxIdentityMissing(useIssuingSetup(profile.id, asks).data);
 }
 
 /** Invoicing shows where issuing answers for the profile or the invoice inbox serves it (InvoicingEntryRow's rule). */

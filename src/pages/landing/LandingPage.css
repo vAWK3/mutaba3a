@@ -381,6 +381,10 @@ html:has(.landing-header) {
   order: 2;
 }
 
+.landing-chapter--copy-only .landing-chapter-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .landing-chapter-title {
   font-family: var(--font-heading);
   font-size: clamp(var(--text-title), 4.2vw, var(--text-display));

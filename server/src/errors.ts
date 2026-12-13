@@ -26,6 +26,8 @@ export const ERROR_CODES = {
   INVALID_WEBHOOK_SIGNATURE: 401,
   /** MUT-360 D2: /jobs/* without the Scheduler's X-Job-Token. */
   JOB_UNAUTHORIZED: 401,
+  /** MUT-1881: a partner app's backend without (or with the wrong) X-Service-Token on /partner/v1/*. */
+  SERVICE_UNAUTHORIZED: 401,
   INVALID_CREDENTIALS: 401,
   /** MUT-618 (ADR-256 D6): the emailed code is wrong; `details.triesLeft`. The same for every address. */
   SIGN_IN_CODE_WRONG: 401,
@@ -264,6 +266,8 @@ export const ERROR_CODES = {
   SMS_NOT_CONFIGURED: 503,
   /** MUT-360 D2: no job token on this server; /jobs/* refuses everything rather than compare an empty one. */
   JOBS_NOT_CONFIGURED: 503,
+  /** MUT-1881: no service token for this partner app on this server; /partner/v1/* refuses everything. */
+  PARTNER_SERVICE_NOT_CONFIGURED: 503,
   /** MUT-434: no PORTAL_ORIGIN (the issuer) or no OAUTH_DERIVE_KEY, so the OAuth endpoints and /mcp are off. */
   OAUTH_NOT_CONFIGURED: 503,
   /** MUT-228: no reference rates to serve (provider down or unusable, and nothing servable cached on this instance; or not configured). */

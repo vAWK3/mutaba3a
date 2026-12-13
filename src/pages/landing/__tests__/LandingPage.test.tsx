@@ -77,7 +77,7 @@ function pageParts(): (string | null)[] {
 }
 
 describe('LandingPage structure', () => {
-  it('renders the eleven parts in order, then the footer', () => {
+  it('renders the twelve parts in order, then the footer', () => {
     renderLanding('en');
     expect(pageParts()).toEqual([
       'hero',
@@ -85,6 +85,7 @@ describe('LandingPage structure', () => {
       'chapter-accountant',
       'chapter-clients',
       'chapter-payment',
+      'chapter-cheques',
       'chapter-businesses',
       'privacy',
       'get-it',
@@ -109,6 +110,11 @@ describe('LandingPage structure', () => {
     expect(within(part('chapter-payment')).getByRole('heading', { level: 2 })).toHaveTextContent(
       'Received? Two taps.'
     );
+    expect(within(part('chapter-cheques')).getByRole('heading', { level: 2 })).toHaveTextContent(
+      'Every cheque, to the end.'
+    );
+    expect(part('chapter-cheques').querySelector('.landing-chapter-visual')).toBeNull();
+    expect(part('chapter-cheques').querySelector('[data-scene="cheques"] svg')).not.toBeNull();
     expect(
       within(part('chapter-businesses')).getByRole('heading', { level: 2 })
     ).toHaveTextContent('Every business you run.');

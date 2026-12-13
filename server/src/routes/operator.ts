@@ -10,6 +10,7 @@ import { accountActions, type AccountStatusVerb } from '../operator/actions/acco
 import { assertFutureExpiry, billingGrantActions } from '../operator/actions/billingGrants.js';
 import { featureActions, type FeatureActionOptions } from '../operator/actions/features.js';
 import { malafatDelegationActions } from '../operator/actions/malafatDelegation.js';
+import { partnerConnectionActions } from '../operator/actions/partnerConnection.js';
 import { signupReviewActions, type SignupReviewActionOptions } from '../operator/actions/signupReviews.js';
 import {
   EntitlementGrantSchema,
@@ -19,6 +20,9 @@ import {
   IssueSetupLinkRequestSchema,
   OperatorBillingGrantListSchema,
   OperatorCreateBillingGrantRequestSchema,
+  IntegrationProviderSchema,
+  OperatorConnectPartnerRequestSchema,
+  OperatorConnectPartnerResponseSchema,
   OperatorMalafatDelegationRequestSchema,
   OperatorMalafatDelegationSchema,
   RevokeEntitlementGrantResponseSchema,
@@ -37,7 +41,7 @@ import {
   SignupReviewListQuerySchema,
 } from '../schemas.js';
 import type { PasskeyRequestOptionsSchema } from '../schemas.js';
-import { serializeGrant, serializeUser } from '../serializers.js';
+import { serializeGrant, serializeIntegration, serializeUser } from '../serializers.js';
 import type { PartnerProgramConfig } from '../partners/program.js';
 
 /**
@@ -100,10 +104,13 @@ export const OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new
   'PUT /v1/operator/accounts/:userId/features/:feature',
   'DELETE /v1/operator/accounts/:userId/features/:feature',
   'POST /v1/operator/organizations/:organizationId/malafat-delegation',
+  // MUT-1881: the operator's partner connect and its delegation switch, for any partner app.
+  'PUT /v1/operator/organizations/:organizationId/integrations/:provider',
+  'POST /v1/operator/organizations/:organizationId/integrations/:provider/delegation',
 ]);
 
 /** MUT-593: the operator's per-firm Malafat switch, dark (404) while MALAFAT_DELEGATION is off. */
-export const MALAFAT_DELEGATION_OPERATOR_ENDPOINTS: ReadonlySet<string> = new Set(['POST /v1/operator/organizations/:organizationId/malafat-delegation']);
+export const MALAFAT_DELEGATION_OPERATOR_ENDPOINTS: ReadonlySet<string> = new Set(['POST /v1/operator/organizations/:organizationId/malafat-delegation', 'POST /v1/operator/organizations/:organizationId/integrations/:provider/delegation']);
 
 const SESSION = [{ session: [] }];
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
@@ -117,6 +124,7 @@ const GrantParams = UserIdParam.extend({ grantId: z.string().uuid().openapi({ pa
 /** A plain string, checked by the action so an unknown name answers 422 with `{ field: 'feature' }`, as /admin does. */
 const FeatureParams = UserIdParam.extend({ feature: z.string().max(64).openapi({ param: { name: 'feature', in: 'path' }, example: 'agent_access' }) });
 const OrganizationIdParam = z.object({ organizationId: z.string().uuid().openapi({ param: { name: 'organizationId', in: 'path' } }) });
+const PartnerParams = OrganizationIdParam.extend({ provider: IntegrationProviderSchema.openapi({ param: { name: 'provider', in: 'path' } }) });
 
 export function operatorRoutes(options: OperatorRouteOptions): OpenAPIHono<AppEnv> {
   const actions = signupReviewActions(options);
@@ -126,6 +134,7 @@ export function operatorRoutes(options: OperatorRouteOptions): OpenAPIHono<AppEn
   const grants = billingGrantActions({ store, ...(options.partnerProgram ? { partners: { config: options.partnerProgram, pepper: settings.pepper } } : {}) });
   const features = featureActions({ ...accountOptions, ...(options.onGranted ? { onGranted: options.onGranted } : {}) });
   const delegation = malafatDelegationActions({ store });
+  const partners = partnerConnectionActions({ store });
   const app = new OpenAPIHono<AppEnv>();
 
   app.openapi(
@@ -494,6 +503,48 @@ export function operatorRoutes(options: OperatorRouteOptions): OpenAPIHono<AppEn
       },
     }),
     async (c) => c.json(await delegation.set(c.req.valid('param').organizationId, c.req.valid('json').enabled, contextOf(c), c.req.valid('json').returnHosts), 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'put',
+      path: '/v1/operator/organizations/{organizationId}/integrations/{provider}',
+      tags: ['Operator'],
+      summary: 'Connect a profile to a partner app’s tenant (MUT-1881, ADR-543)',
+      description: 'The operator-run service connection: no partner key is involved. Idempotent for the same tenant; a different tenant on a connected profile, or a tenant held by another profile, is 409 ORGANIZATION_MISMATCH. A Personal profile is 409 PERSONAL_PROFILE. Audited.',
+      security: SESSION,
+      request: { params: PartnerParams, body: { required: true, content: { 'application/json': { schema: OperatorConnectPartnerRequestSchema } } } },
+      responses: {
+        200: { description: 'Already connected to this tenant', content: { 'application/json': { schema: OperatorConnectPartnerResponseSchema } } },
+        201: { description: 'Connected', content: { 'application/json': { schema: OperatorConnectPartnerResponseSchema } } },
+        409: errorResponse('ORGANIZATION_MISMATCH or PERSONAL_PROFILE'),
+        422: errorResponse('Validation failed'),
+        ...operatorErrors,
+      },
+    }),
+    async (c) => {
+      const { organizationId, provider } = c.req.valid('param');
+      const result = await partners.connect(organizationId, provider, c.req.valid('json'), contextOf(c));
+      return c.json({ integration: serializeIntegration(result.integration), created: result.created }, result.created ? 201 : 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/operator/organizations/{organizationId}/integrations/{provider}/delegation',
+      tags: ['Operator'],
+      summary: 'Let a partner app act for each member of a connected firm, or stop it (MUT-1881)',
+      description: 'The per-firm switch of ADR-254 for any partner app; the Malafat route above is its older twin. Off ends every member’s connection for this firm at once. Audited.',
+      security: SESSION,
+      request: { params: PartnerParams, body: { required: true, content: { 'application/json': { schema: OperatorMalafatDelegationRequestSchema } } } },
+      responses: {
+        200: { description: 'The switch as it now stands', content: { 'application/json': { schema: OperatorMalafatDelegationSchema } } },
+        409: errorResponse('CONFLICT with details.reason NOT_PARTNER_CONNECTED: no CONNECTED integration of this app on the profile'),
+        ...operatorErrors,
+      },
+    }),
+    async (c) => c.json(await delegation.set(c.req.valid('param').organizationId, c.req.valid('json').enabled, contextOf(c), c.req.valid('json').returnHosts, c.req.valid('param').provider), 200),
   );
 
   return app;
