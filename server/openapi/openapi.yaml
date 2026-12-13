@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.422.0-mut1903
+  version: 1.423.0-mut1598
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -19179,7 +19179,7 @@ components:
             $ref: "#/components/schemas/IssuedDocumentEvent"
       required:
         - items
-      description: "MUT-1641: a document's log, oldest first: issued, sent, failed or bounced sends, shares, downloads, payments and their reversals, credit notes, a cancellation. Read from the rows its state stands on. Since 1.362.0-mut1641."
+      description: "MUT-1641: a document's log, oldest first: issued, sent, failed or bounced sends, shares, downloads, payments and their reversals, write-offs and their undo, credit notes, a cancellation. Read from the rows its state stands on. Since 1.362.0-mut1641."
     IssuedDocumentEvent:
       type: object
       properties:
@@ -19197,13 +19197,31 @@ components:
             - DOWNLOADED
             - PAYMENT
             - PAYMENT_REVERSED
+            - WRITTEN_OFF
+            - WRITE_OFF_UNDONE
             - CREDITED
             - CANCELLED
         actorUserId:
           type: string
           nullable: true
           format: uuid
-          description: Who did it; null when no person did (a Malafat-fed payment).
+          description: "Deprecated: use `actor`. Who did it; null when no person did (a Malafat-fed payment)."
+        actor:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+          required:
+            - id
+            - name
+          description: "MUT-1598: who did it, with the display name (accountants see names too). Null when no person did it or the account is gone. Since 1.423.0-mut1598."
+        isSelf:
+          type: boolean
+          description: 'MUT-1598: the caller did it; the clients print "You" in place of the name. Since 1.423.0-mut1598.'
         channel:
           type: string
           nullable: true
@@ -19220,11 +19238,27 @@ components:
           type: integer
           nullable: true
           description: The copy (0 = the original) on SENT, SEND_FAILED, BOUNCED, SHARED and DOWNLOADED.
+        copyMark:
+          type: string
+          nullable: true
+          enum:
+            - ORIGINAL
+            - COPY
+            - null
+          description: "MUT-1598: the mark the paper carries (ADR-261: the original, then every copy reads Copy), on the same kinds as `copyIndex`. Since 1.423.0-mut1598."
+        source:
+          type: string
+          nullable: true
+          enum:
+            - undo
+            - payment
+            - null
+          description: "MUT-1598: WRITE_OFF_UNDONE only: undone by the person, or reopened by a payment. Since 1.423.0-mut1598."
         amount:
           type: string
           nullable: true
           pattern: ^-?\d+(\.\d+)?$
-          description: PAYMENT, PAYMENT_REVERSED and CREDITED, in the document's own currency.
+          description: PAYMENT, PAYMENT_REVERSED, WRITTEN_OFF, WRITE_OFF_UNDONE and CREDITED, in the document's own currency.
         number:
           type: integer
           nullable: true
@@ -19238,9 +19272,13 @@ components:
         - at
         - kind
         - actorUserId
+        - actor
+        - isSelf
         - channel
         - to
         - copyIndex
+        - copyMark
+        - source
         - amount
         - number
         - docType
@@ -56092,7 +56130,7 @@ paths:
       tags:
         - Issuing
       summary: A document's log
-      description: "MUT-1641 (M5): every change in its life, oldest first, each with its time and who did it: ISSUED, SENT (channel EMAIL or SMS, `to`), SEND_FAILED, BOUNCED, SHARED, DOWNLOADED (copyIndex 0 is the original), PAYMENT, PAYMENT_REVERSED (a reversed payment, e.g. a bounced cheque), CREDITED (a credit note), CANCELLED (a payment request). Paid and Partly paid are not entries: the state after each payment follows from them. Read from the rows the state stands on, never a log of its own. Accountants (read grant) get it with every `to` null. Since 1.362.0-mut1641."
+      description: "MUT-1641 (M5): every change in its life, oldest first, each with its time and who did it: ISSUED, SENT (channel EMAIL or SMS, `to`), SEND_FAILED, BOUNCED, SHARED, DOWNLOADED (copyIndex 0 is the original), PAYMENT, PAYMENT_REVERSED (a reversed payment, e.g. a bounced cheque), WRITTEN_OFF and WRITE_OFF_UNDONE (written off as not to be paid, and its undo, on its own Owed), CREDITED (a credit note), CANCELLED (a payment request). Paid and Partly paid are not entries: the state after each payment follows from them. Read from the rows the state stands on, never a log of its own. Each entry carries `actor` (id and display name), `isSelf` (the caller did it) and, on sends, shares and downloads, `copyMark` (ORIGINAL or COPY). Accountants (read grant) get it with every `to` null and the names. Since 1.362.0-mut1641; names, isSelf, copyMark and write-offs since 1.423.0-mut1598."
       security:
         - session: []
         - deviceSession: []

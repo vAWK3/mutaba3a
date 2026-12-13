@@ -1,5 +1,5 @@
 {
-  "version": "2.144.0",
+  "version": "2.145.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -730,6 +730,33 @@
       "properties": {
         "period": { "type": "enum", "values": ["last_1_month", "last_2_months", "last_3_months", "whole_profile"], "description": "The period the link shows, as share_link_created names it." }
       }
+    },
+    "document_history_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1598 (contract 2.145.0, epic MUT-1586): a person opened a document's history. Never the entries, names, numbers or amounts.",
+      "properties": {
+        "doc_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt", "receipt", "credit_note", "payment_request"], "description": "The document's type." },
+        "from": { "type": "enum", "values": ["page", "panel"], "description": "Opened on the document page, or in the panel over the list." }
+      }
+    },
+    "document_note_added": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1598 (contract 2.145.0, epic MUT-1586): an internal note was added to a document and the server accepted it. Never the text.",
+      "properties": {
+        "doc_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt", "receipt", "credit_note", "payment_request"], "description": "The document's type." },
+        "length_bucket": { "type": "enum", "values": ["1-50", "51-200", "201+"], "description": "The note's length in characters, as a bucket." },
+        "by": { "type": "enum", "values": ["owner", "member", "accountant"], "description": "Who wrote it." }
+      }
+    },
+    "document_note_edited": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1598 (contract 2.145.0, epic MUT-1586): the author edited an internal note on a document. Never the text.",
+      "properties": {}
+    },
+    "document_note_deleted": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1598 (contract 2.145.0, epic MUT-1586): the author deleted an internal note on a document.",
+      "properties": {}
     },
     "document_issued": {
       "emitters": ["portal", "ios", "android"],

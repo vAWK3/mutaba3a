@@ -305,6 +305,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.143.0': '32ecb54638b7b69453241e49982b2913efc9cd6c84d3a1b12f259916d6820293',
   // MUT-1873 (epic MUT-1368): `serverEvents` documents office_write_notice_sent (locale), the one-time notice to client owners.
   '2.144.0': 'c2289d84615af4df7c03fd2648b727ecb6af936d95ae4dd69bfb68a62dfd88d5',
+  // MUT-1598 (epic MUT-1586): document_history_opened, document_note_added, document_note_edited, document_note_deleted (apps); no text, name or amount.
+  '2.145.0': '60743696e2b1a2d69f8b0fd5ed42bdc3c23c1521ccd55e880611e60962026f2d',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -879,6 +881,16 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     expect(shape('needs_receipt_unwaived')).toEqual({ source: ['undo', 'bucket'] });
     expect(shape('no_receipt_bucket_opened')).toEqual({ direction: ['expense', 'income'] });
     for (const event of ['needs_receipt_month_waived', 'needs_receipt_unwaived', 'no_receipt_bucket_opened']) expect(contract.events?.[event]?.emitters).toEqual(['portal', 'ios', 'android']);
+  });
+
+  it('2.145.0: the document history and notes events carry buckets and kinds, never text, names or amounts (MUT-1598)', () => {
+    const shape = (event: string) => Object.fromEntries(Object.entries(contract.events?.[event]?.properties ?? {}).map(([name, p]) => [name, (p as { values?: string[] }).values ?? null]));
+    const types = ['tax_invoice', 'tax_invoice_receipt', 'receipt', 'credit_note', 'payment_request'];
+    expect(shape('document_history_opened')).toEqual({ doc_type: types, from: ['page', 'panel'] });
+    expect(shape('document_note_added')).toEqual({ doc_type: types, length_bucket: ['1-50', '51-200', '201+'], by: ['owner', 'member', 'accountant'] });
+    expect(shape('document_note_edited')).toEqual({});
+    expect(shape('document_note_deleted')).toEqual({});
+    for (const event of ['document_history_opened', 'document_note_added', 'document_note_edited', 'document_note_deleted']) expect(contract.events?.[event]?.emitters).toEqual(['portal', 'ios', 'android']);
   });
 
   it('is pinned under its version, so a content change needs a version bump (R2)', () => {

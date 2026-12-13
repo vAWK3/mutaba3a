@@ -25,15 +25,14 @@ actor's name, and the paper's mark. **Repo** mini-crm · **Surface** API (`serve
    (`receivable.written_off`, `receivable.write_off_undone`) of the document's own Owed (`document.receivableId`, a document
    that owns its Owed: 305 / 320 per settlement rules). Payment requests and linked documents get none. Ordered with the
    rest by time; rank after PAYMENT_REVERSED, before CREDITED.
-2. Every entry gains `actor: {id, name} | null`. `name` is the user's display name (`displayNameOf` pattern, one batched
+2. **Basel, 2026-12-13 (overrides the earlier hiding of your own name): a person's own entries show "You" (ar «أنت», en "You", he «את/ה»).** Every entry therefore also gains `isSelf: boolean` (the caller did it) and the portal and phone print the "You" label for it, the name otherwise; a test covers it. Every entry gains `actor: {id, name} | null`. `name` is the user's display name (`displayNameOf` pattern, one batched
    read per request, no N+1); null when the account is gone. `actorUserId` stays for compatibility (deprecated in the
    description).
 3. SENT, SHARED and DOWNLOADED gain `copyMark: ORIGINAL | COPY` from `copyLabel(copyIndex)`.
 4. Accountants still get `to: null`; they do get names (the people working on the books).
 5. Memory store (local mode) returns the same entries: the store contract `store-contract-issued-states.ts` gains a
    write-off → undo → write-off case and the copy marks.
-6. A test pins that `receivable.written_off` rows are never deleted while the document is kept (the retention sweep and
-   person deletion leave them).
+6. A test pins that `receivable.written_off` rows are never deleted while the document is kept. Built: the purge removes a closed profile's audit rows with the profile (FK), after which the log is unreachable, so the pin is a source scan that the retention sweep and erasure never touch audit rows (builder deviation, see MUT-1598).
 7. `events.json` gains the epic's events (emitters portal, ios, android; `surface` shared):
    `document_history_opened {doc_type, from: page|panel, surface}`,
    `document_note_added {doc_type, length_bucket: 1-50|51-200|201+, by: owner|member|accountant, surface}`,

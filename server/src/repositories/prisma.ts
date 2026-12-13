@@ -389,7 +389,8 @@ import { legacyPaymentLines, lineInputsOf, paymentLineRows } from '../issuing/pa
 import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledgerPlan, postsNewOwed, shareEntryState, type EntryState, type LedgerPlan } from '../issuing/ledger-plan.js';
 import { planRelease, splitCredit, type LiveAllocation } from '../issuing/credit-split.js';
 import type { DeliveryCopy } from '../issuing/delivery.js';
-import { documentEventsOf } from '../issuing/document-events.js';
+import type { Currency } from '../money.js';
+import { documentEventsOf, WRITE_OFF_AUDIT_ACTIONS, writeOffOfAudit } from '../issuing/document-events.js';
 import { cursorKeyOf, cursorRow, DEFAULT_ISSUED_SORT, isAmountSort, parseSearch, type IssuedSort } from '../issuing/list-filter.js';
 import type { IssuedDocumentCounts, IssuedMonthCount } from '../issuing/document-states.js';
 import { blocksCancel, paymentRequestFacts, referringToRequest, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
@@ -2664,7 +2665,7 @@ export class PrismaLedgerStore implements LedgerStore {
     documentEvents: async (organizationId, documentId) => {
       const d = await this.prisma.issuedDocument.findFirst({ where: { id: documentId, organizationId }, select: { id: true, docType: true, number: true, issuedAt: true, createdByUserId: true, currency: true, receivableId: true } });
       if (!d) return null;
-      const [copies, deliveries, allocations, related, cancellation] = await Promise.all([
+      const [copies, deliveries, allocations, related, cancellation, writeOffRows] = await Promise.all([
         this.prisma.issuedDocumentCopy.findMany({ where: { organizationId, documentId }, orderBy: { copyIndex: 'asc' } }),
         this.prisma.issuedDocumentDelivery.findMany({ where: { organizationId, documentId } }),
         d.receivableId && d.docType !== 'PAYMENT_REQUEST'
@@ -2672,6 +2673,9 @@ export class PrismaLedgerStore implements LedgerStore {
           : [],
         this.prisma.issuedDocument.findMany({ where: { organizationId, originalId: documentId }, select: { docType: true, number: true, grossMinor: true, issuedAt: true, createdByUserId: true }, orderBy: [{ issuedAt: 'asc' }, { id: 'asc' }] }),
         this.prisma.issuedDocumentCancellation.findUnique({ where: { documentId } }),
+        d.receivableId && d.docType !== 'PAYMENT_REQUEST'
+          ? this.prisma.auditEvent.findMany({ where: { organizationId, entityType: 'receivable', entityId: d.receivableId, action: { in: [...WRITE_OFF_AUDIT_ACTIONS] } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })
+          : [],
       ]);
       const deliveryOfCopy = new Map(deliveries.map((x) => [x.copyIndex, x]));
       return documentEventsOf({
@@ -2681,6 +2685,7 @@ export class PrismaLedgerStore implements LedgerStore {
           return { copyIndex: c.copyIndex, channel: c.channel, producedAt: c.producedAt, producedByUserId: c.producedByUserId, recipient: c.recipient, delivery: delivery ? { state: delivery.state, updatedAt: delivery.updatedAt } : null };
         }),
         allocations: allocations.map((a) => ({ amountMinor: a.amountMinor, createdAt: a.createdAt, releasedAt: a.releasedAt, paymentCreatedByUserId: a.payment.createdByUserId, paymentReversedAt: a.payment.reversedAt })),
+        writeOffs: writeOffRows.flatMap((r) => writeOffOfAudit(r, d.currency as Currency) ?? []),
         referring: d.docType === 'PAYMENT_REQUEST' ? related.filter((r) => referringToRequest(r.docType)) : [],
         creditNotes: related.filter((r) => r.docType === 'CREDIT_NOTE'),
         cancellation: cancellation && cancellation.organizationId === organizationId ? cancellation : null,
