@@ -102,7 +102,7 @@ import type { Logger } from './logger.js';
 import { loggedMcpTelemetry } from './mcp/telemetry.js';
 import { NOOP_REPORTER, type ErrorReporter } from './observability/reporter.js';
 import { SENTRY_INGEST_ORIGIN } from './observability/sentry-ingest.js';
-import { SlidingWindowRateLimiter, type RateLimiter } from './rate-limit.js';
+import { limiterFor, type RateLimiter } from './rate-limit.js';
 import { ACCOUNTANT_THREAD_ENDPOINTS, THREAD_ORGANIZATION_INDEPENDENT_ROUTES, threadRoutes } from './routes/threads.js';
 import { ACCOUNTANT_MESSAGES_PER_HOUR, CLIENT_MESSAGES_PER_HOUR, THREAD_RATE_WINDOW_MS } from './support/kinds/accountant-rules.js';
 import { loggedThreadEvents } from './support/kinds/events.js';
@@ -869,7 +869,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.423.0-mut1598';
+export const API_VERSION = '1.424.0-mut1599';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -954,7 +954,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   const cardTrialMailEvents = deps.cardTrialMailEvents ?? loggedCardTrialMailEvents(deps.logger);
   const deviceSignup = {
     on: deviceSignupOpen(deps.selfService ?? defaultSelfServiceOptions()),
-    createLimiter: deps.selfService?.deviceSignupCreateLimiter ?? new SlidingWindowRateLimiter(DEVICE_SIGNUP_POLICY.createIpPerDay, 24 * 3_600_000),
+    createLimiter: deps.selfService?.deviceSignupCreateLimiter ?? limiterFor('deviceSignupCreate', DEVICE_SIGNUP_POLICY.createIpPerDay, 24 * 3_600_000),
     partnerProgram,
     logger: deps.logger,
     trialEvents,
@@ -976,7 +976,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       push: deps.push ?? DISABLED_PUSH,
       logger: deps.logger,
       enabled: deps.supportDesk ?? false,
-      ackLimiter: new SlidingWindowRateLimiter(SUPPORT_ACK_PER_ADDRESS_PER_HOUR, SUPPORT_ACK_WINDOW_MS),
+      ackLimiter: limiterFor('ack', SUPPORT_ACK_PER_ADDRESS_PER_HOUR, SUPPORT_ACK_WINDOW_MS),
       ackCeiling: supportCaps.acks,
       p1Limiter: supportCaps.p1Alerts,
     });
@@ -997,7 +997,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       : null;
   // Shared by the cookie and device-session sign-in routes (MUT-64): one throttle/IP-budget per email or address, whichever surface it comes from.
   const signInThrottle = deps.signInThrottle ?? new SignInThrottle();
-  const signInIpLimiter = deps.signInIpLimiter ?? new SlidingWindowRateLimiter(SIGN_IN_POLICY.ipPerMinute);
+  const signInIpLimiter = deps.signInIpLimiter ?? limiterFor('signInIp', SIGN_IN_POLICY.ipPerMinute);
   let routeAccess: RouteAccessIndex | undefined;
   // Built on first request, after every route below has registered its OpenAPI definition. Shared with requireMinimumBuild (MUT-293) so both answer "is this route public" from the one index.
   const resolveRouteAccess = (): RouteAccessIndex => (routeAccess ??= buildRouteAccessIndex(app.openAPIRegistry.definitions, app.routes));
@@ -1014,7 +1014,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-314 (ADR-248): one set of download services for both mints (owner/accountant, share link) and the stream.
   const downloadServices: PeriodDownloadServices = {
     limits: deps.periodPackLimits ?? { maxRows: PERIOD_PACK_MAX_ROWS_DEFAULT, maxReceiptBytes: PERIOD_PACK_MAX_RECEIPT_BYTES_DEFAULT },
-    mintLimiter: deps.periodDownloadMintLimiter ?? new SlidingWindowRateLimiter(PERIOD_DOWNLOAD_POLICY.mintsPerSubjectPerHour, 3_600_000),
+    mintLimiter: deps.periodDownloadMintLimiter ?? limiterFor('periodDownloadMint', PERIOD_DOWNLOAD_POLICY.mintsPerSubjectPerHour, 3_600_000),
     slots: new StreamSlots(deps.periodPackConcurrency ?? PERIOD_PACK_CONCURRENCY_DEFAULT),
     usedTickets: new UsedTickets(),
   };
@@ -1123,7 +1123,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     pepper: sessions.pepper,
     mailer,
     logger: deps.logger,
-    mailLimiter: deps.twoFactorMailLimiter ?? new SlidingWindowRateLimiter(10, 3_600_000),
+    mailLimiter: deps.twoFactorMailLimiter ?? limiterFor('twoFactorMail', 10, 3_600_000),
     settings: sessions,
     alerts: securityAlerts,
   });
@@ -1196,9 +1196,9 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       settings: sessions,
       passwordHasher,
       ipLimiter: signInIpLimiter,
-      inviteLimiter: deps.accountantInviteLimiter ?? new SlidingWindowRateLimiter(ACCOUNTANT_INVITE_POLICY.perUserPerHour, 3_600_000),
+      inviteLimiter: deps.accountantInviteLimiter ?? limiterFor('accountantInvite', ACCOUNTANT_INVITE_POLICY.perUserPerHour, 3_600_000),
       clientIdentityVault,
-      idLookupLimiter: new SlidingWindowRateLimiter(CLIENT_ID_LOOKUPS_PER_MINUTE),
+      idLookupLimiter: limiterFor('idLookup', CLIENT_ID_LOOKUPS_PER_MINUTE),
       maxPerProfile: deps.accountantsPerProfileMax ?? ACCOUNTANTS_PER_PROFILE_DEFAULT,
       accountantPlan,
       partnerProgram,
@@ -1218,8 +1218,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       settings: sessions,
       passwordHasher,
       ipLimiter: signInIpLimiter,
-      ownerLimiter: deps.firmInviteOwnerLimiter ?? new SlidingWindowRateLimiter(FIRM_INVITE_POLICY.perOwnerPerHour, 3_600_000),
-      firmLimiter: deps.firmInviteFirmLimiter ?? new SlidingWindowRateLimiter(FIRM_INVITE_POLICY.perFirmPerDay, 86_400_000),
+      ownerLimiter: deps.firmInviteOwnerLimiter ?? limiterFor('firmInviteOwner', FIRM_INVITE_POLICY.perOwnerPerHour, 3_600_000),
+      firmLimiter: deps.firmInviteFirmLimiter ?? limiterFor('firmInviteFirm', FIRM_INVITE_POLICY.perFirmPerDay, 86_400_000),
       terms,
       mailer,
       logger: deps.logger,
@@ -1234,7 +1234,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       settings: sessions,
       passwordHasher,
       ipLimiter: signInIpLimiter,
-      inviteLimiter: deps.ownerInviteLimiter ?? new SlidingWindowRateLimiter(OWNER_INVITE_POLICY.perUserPerHour, 3_600_000),
+      inviteLimiter: deps.ownerInviteLimiter ?? limiterFor('ownerInvite', OWNER_INVITE_POLICY.perUserPerHour, 3_600_000),
       terms,
       mailer,
       logger: deps.logger,
@@ -1272,7 +1272,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       baseStore: deps.store,
       accountantPlan,
       push: deps.push ?? DISABLED_PUSH,
-      limiters: { client: new SlidingWindowRateLimiter(CLIENT_MESSAGES_PER_HOUR, THREAD_RATE_WINDOW_MS), accountant: new SlidingWindowRateLimiter(ACCOUNTANT_MESSAGES_PER_HOUR, THREAD_RATE_WINDOW_MS) },
+      limiters: { client: limiterFor('client', CLIENT_MESSAGES_PER_HOUR, THREAD_RATE_WINDOW_MS), accountant: limiterFor('accountant', ACCOUNTANT_MESSAGES_PER_HOUR, THREAD_RATE_WINDOW_MS) },
       events: threadEvents,
       logger: deps.logger,
       dispatchSoon: (now) =>
@@ -1316,7 +1316,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     // MUT-507: where the invoice inbox is mounted (below, under the same condition).
     issuedElsewhereLinks: Boolean(deps.invoiceInbox && deps.receiptReading && deps.attachments),
     // MUT-1435: the mailer, the pepper that signs links and where they point; sending itself is dark behind DOCUMENT_SEND.
-    documentSend: { enabled: deps.documentSend ?? false, mailer, pepper: sessions.pepper, linkOrigin: sessions.portalOrigin ?? null, limiter: deps.documentSendLimiter ?? new SlidingWindowRateLimiter(DOCUMENT_SEND_POLICY.perProfilePerHour, 3_600_000), sms: deps.documentSms ?? null },
+    documentSend: { enabled: deps.documentSend ?? false, mailer, pepper: sessions.pepper, linkOrigin: sessions.portalOrigin ?? null, limiter: deps.documentSendLimiter ?? limiterFor('documentSend', DOCUMENT_SEND_POLICY.perProfilePerHour, 3_600_000), sms: deps.documentSms ?? null },
     // MUT-1489: the sources To review can reach on this deployment.
     review: { receipts: deps.receiptsLibrary ?? false, statements: Boolean(deps.bankStatements && deps.receiptReading && deps.attachments), invoiceInbox: deps.invoiceInbox && deps.receiptReading && deps.attachments ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off' },
     // MUT-571/572: hosted only, like the PDF.
@@ -1379,11 +1379,11 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       baseStore: deps.store,
       settings: sessions,
       render: renderStatementPdf,
-      createLimiter: deps.statementLinkCreateLimiter ?? new SlidingWindowRateLimiter(STATEMENT_LINK_CREATE_POLICY.perUserPerHour, 3_600_000),
-      viewIpLimiter: deps.statementLinkViewIpLimiter ?? new SlidingWindowRateLimiter(STATEMENT_LINK_VIEW_IP_POLICY.perIpPerMinute),
+      createLimiter: deps.statementLinkCreateLimiter ?? limiterFor('statementLinkCreate', STATEMENT_LINK_CREATE_POLICY.perUserPerHour, 3_600_000),
+      viewIpLimiter: deps.statementLinkViewIpLimiter ?? limiterFor('statementLinkViewIp', STATEMENT_LINK_VIEW_IP_POLICY.perIpPerMinute),
     }),
   );
-  const billingLimiter = deps.billingSessionLimiter ?? new SlidingWindowRateLimiter(BILLING_SESSION_POLICY.perMinute);
+  const billingLimiter = deps.billingSessionLimiter ?? limiterFor('billingSession', BILLING_SESSION_POLICY.perMinute);
   // MUT-362: signed in only and person-level, so outside PORTAL_ROUTES (the signed-out portal has no billing).
   app.route(
     '/',
@@ -1536,7 +1536,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       copies: invoiceCopiesDeps,
       // MUT-1242 (ADR-477): the support desk's mail rides the same door.
       support: { store: deps.store, notifier: supportNotifier, events: supportEvents, limits: supportCaps, resolveTxt: inboundPipeline.resolveTxt, logger: deps.logger, enabled: deps.supportDesk ?? false, origin: (sessions.portalOrigin ?? '').replace(/\/+$/, ''), now },
-      ipLimiter: inbound.ipLimiter ?? new SlidingWindowRateLimiter(INBOUND_WEBHOOK_POLICY.ipPerMinute),
+      ipLimiter: inbound.ipLimiter ?? limiterFor('inboundWebhookIp', INBOUND_WEBHOOK_POLICY.ipPerMinute),
       trustedProxyHops: sessions.trustedProxyHops,
       ...(sessions.frontDoorToken ? { frontDoorToken: sessions.frontDoorToken } : {}),
       ...(sessions.forwarderToken ? { forwarderToken: sessions.forwarderToken } : {}),
@@ -1552,7 +1552,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     app.route('/', bankStatementRoutes(store, { storage: deps.attachments, reader: statementReader, verifier: deps.receiptReadVerifier ?? null, logger: deps.logger, render: deps.receiptThumbnails?.render ?? null }));
   }
   // MUT-436: one budget for starting receipt uploads, whether a person's session or their agent starts them.
-  const receiptUploadLimiter = deps.receiptUploadLimiter ?? new SlidingWindowRateLimiter(RECEIPT_UPLOAD_POLICY.perMinute);
+  const receiptUploadLimiter = deps.receiptUploadLimiter ?? limiterFor('receiptUpload', RECEIPT_UPLOAD_POLICY.perMinute);
   // MUT-507: the invoice inbox, read on the same OCR service; hosted only (outside PORTAL_ROUTES), and only where turned on.
   if (deps.invoiceInbox && deps.receiptReading && deps.attachments) {
     // Slice 6 (ADR-371): the AI fallback's phase of the same job, where RECEIPT_AI is on and a model is configured, as for receipts.
@@ -1578,7 +1578,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     app.route('/', reviewActionRoutes(store, deps.store, { storage: deps.attachments, urlTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900, scanning: scanOn, receiptsLibrary: deps.receiptsLibrary ?? false, invoiceInbox: deps.invoiceInbox && deps.receiptReading ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off' }));
   }
   // MUT-642: the registry lookup calls data.gov.il, so it's hosted only, outside PORTAL_ROUTES.
-  app.route('/', businessLookupRoutes({ registry: deps.registry ?? null, limiter: deps.businessLookupLimiter ?? new SlidingWindowRateLimiter(30) }));
+  app.route('/', businessLookupRoutes({ registry: deps.registry ?? null, limiter: deps.businessLookupLimiter ?? limiterFor('businessLookup', 30) }));
   // MUT-308 (ADR-360): bills are a firm feature and a device never has a firm (B308-16), so hosted only, outside PORTAL_ROUTES.
   app.route('/', billRoutes(store));
   // MUT-1800 (ADR-529): hosted only, as every bills route (dark-launched above).
@@ -1605,7 +1605,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-1478 (CHEQUES): reading a cheque from a photo. Hosted only (signed-out local mode has no reader), outside PORTAL_ROUTES; 404 before authentication while CHEQUES is off (the dark-launch table).
   if (deps.receiptReading && deps.attachments) app.route('/', chequeReadRoutes({ store, rawStore: deps.store, storage: deps.attachments, ocr: deps.receiptReading.ocr, model: deps.receiptAi ? (deps.receiptAiModel ?? null) : null }));
   // Outside PORTAL_ROUTES on purpose: the signed-out portal's backend fetches it over the network, and must never serve it itself.
-  app.route('/', publicFxRateRoutes({ rates: deps.fxRates ?? null, ipLimiter: deps.publicFxIpLimiter ?? new SlidingWindowRateLimiter(PUBLIC_FX_POLICY.ipPerMinute), trustedProxyHops: sessions.trustedProxyHops, ...(sessions.frontDoorToken ? { frontDoorToken: sessions.frontDoorToken } : {}), ...(sessions.forwarderToken ? { forwarderToken: sessions.forwarderToken } : {}) }));
+  app.route('/', publicFxRateRoutes({ rates: deps.fxRates ?? null, ipLimiter: deps.publicFxIpLimiter ?? limiterFor('publicFxIp', PUBLIC_FX_POLICY.ipPerMinute), trustedProxyHops: sessions.trustedProxyHops, ...(sessions.frontDoorToken ? { frontDoorToken: sessions.frontDoorToken } : {}), ...(sessions.forwarderToken ? { forwarderToken: sessions.forwarderToken } : {}) }));
   app.route('/', adminRoutes({ store, adminToken: deps.adminToken, keyEnvironment: deps.keyEnvironment }));
   app.route('/', adminOAuthClientRoutes({ store, logger: deps.logger, issuer: sessions.portalOrigin ?? null, localHttp: deps.oauthClientLocalHttp ?? false }));
   app.route('/', adminUserRoutes({ store, logger: deps.logger, sessions, terms, reporter, mailer, alerts: securityAlerts, push: deps.push ?? DISABLED_PUSH }));
@@ -1703,7 +1703,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     '/',
     stripeBillingRoutes({
       stripe,
-      ipLimiter: deps.stripeWebhookIpLimiter ?? new SlidingWindowRateLimiter(STRIPE_WEBHOOK_POLICY.ipPerMinute),
+      ipLimiter: deps.stripeWebhookIpLimiter ?? limiterFor('stripeWebhookIp', STRIPE_WEBHOOK_POLICY.ipPerMinute),
       trustedProxyHops: sessions.trustedProxyHops,
       ...(sessions.frontDoorToken ? { frontDoorToken: sessions.frontDoorToken } : {}), ...(sessions.forwarderToken ? { forwarderToken: sessions.forwarderToken } : {}),
     }),
@@ -1821,8 +1821,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       mailer,
       logger: deps.logger,
       gmailConfirmations,
-      addLimiter: deps.receiptSenderAddLimiter ?? new SlidingWindowRateLimiter(SENDER_ADD_POLICY.perUserPerHour, 3_600_000),
-      verifyMailLimiter: deps.receiptSenderVerifyMailLimiter ?? new SlidingWindowRateLimiter(SENDER_VERIFY_MAIL_POLICY.perAddressPerDay, 24 * 3_600_000),
+      addLimiter: deps.receiptSenderAddLimiter ?? limiterFor('receiptSenderAdd', SENDER_ADD_POLICY.perUserPerHour, 3_600_000),
+      verifyMailLimiter: deps.receiptSenderVerifyMailLimiter ?? limiterFor('receiptSenderVerifyMail', SENDER_VERIFY_MAIL_POLICY.perAddressPerDay, 24 * 3_600_000),
       ipLimiter: signInIpLimiter,
     }),
   );
@@ -1838,7 +1838,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       enabled: deps.supportDesk ?? false,
       settings: sessions,
       turnstile: selfService.turnstile,
-      publicLimiter: deps.supportPublicLimiter ?? new SlidingWindowRateLimiter(SUPPORT_PUBLIC_PER_IP_PER_HOUR, SUPPORT_PUBLIC_WINDOW_MS),
+      publicLimiter: deps.supportPublicLimiter ?? limiterFor('supportPublic', SUPPORT_PUBLIC_PER_IP_PER_HOUR, SUPPORT_PUBLIC_WINDOW_MS),
       events: supportEvents,
       notifier: supportNotifier,
       limits: supportCaps,
@@ -1854,7 +1854,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       events: supportEvents,
       notifier: supportNotifier,
       settings: sessions,
-      drafts: { model: deps.supportDraftModel ?? null, corpus: deps.supportGuides ?? PUBLISHED_GUIDES, limiter: deps.supportDraftLimiter ?? new SlidingWindowRateLimiter(SUPPORT_DRAFTS_PER_MINUTE, 60_000) },
+      drafts: { model: deps.supportDraftModel ?? null, corpus: deps.supportGuides ?? PUBLISHED_GUIDES, limiter: deps.supportDraftLimiter ?? limiterFor('supportDraft', SUPPORT_DRAFTS_PER_MINUTE, 60_000) },
     }),
   );
   // MUT-1246 (ADR-478): the support numbers for the console; a read, always on like the rest of the operator's desk.
@@ -1882,7 +1882,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     emailWebhookRoutes({
       webhook: deps.emailWebhook ?? null,
       store: deps.store,
-      ipLimiter: deps.emailWebhookIpLimiter ?? new SlidingWindowRateLimiter(EMAIL_WEBHOOK_POLICY.ipPerMinute),
+      ipLimiter: deps.emailWebhookIpLimiter ?? limiterFor('emailWebhookIp', EMAIL_WEBHOOK_POLICY.ipPerMinute),
       trustedProxyHops: sessions.trustedProxyHops,
       ...(sessions.frontDoorToken ? { frontDoorToken: sessions.frontDoorToken } : {}), ...(sessions.forwarderToken ? { forwarderToken: sessions.forwarderToken } : {}),
       logger: deps.logger,
@@ -1899,7 +1899,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', oauthConsentRoutes({ store, service: oauthService, forAll: deps.agentAccessForAll ?? false }));
   app.route('/', connectedAppRoutes({ store }));
   app.route('/', oauthCleanupRoutes(deps.store));
-  app.route('/', mcpRoutes({ service: oauthService, store: deps.store, agentAccessForAll: deps.agentAccessForAll ?? false, guardedStore: store, reporter, rateLimiter: deps.oauth?.agentLimiter ?? new SlidingWindowRateLimiter(AGENT_REQUESTS_PER_MINUTE), personRateLimiter: deps.oauth?.agentPersonLimiter ?? new SlidingWindowRateLimiter(AGENT_PERSON_REQUESTS_PER_MINUTE), version: deps.version,
+  app.route('/', mcpRoutes({ service: oauthService, store: deps.store, agentAccessForAll: deps.agentAccessForAll ?? false, guardedStore: store, reporter, rateLimiter: deps.oauth?.agentLimiter ?? limiterFor('agent', AGENT_REQUESTS_PER_MINUTE), personRateLimiter: deps.oauth?.agentPersonLimiter ?? limiterFor('agentPerson', AGENT_PERSON_REQUESTS_PER_MINUTE), version: deps.version,
     tools: { inboxWrites: deps.mcpInboxWrites ?? false, storage: deps.attachments ?? null, urlTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900, receiptsLibrary: deps.receiptsLibrary ?? false, uploadLimiter: receiptUploadLimiter, reading: receiptReader, help: { websiteOrigin: deps.websiteOrigin ?? null, portalOrigin: sessions.portalOrigin ?? null } }, telemetry: loggedMcpTelemetry(deps.logger) }));
 
   // MUT-560 (ADR-247): share links, registered last so the published components keep their order. The visitor's routes share the sign-in IP limiter under their own key; the link's
@@ -1912,10 +1912,10 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       settings: sessions,
       passwordHasher,
       ipLimiter: signInIpLimiter,
-      createLimiter: deps.shareLinkCreateLimiter ?? new SlidingWindowRateLimiter(SHARE_LINK_CREATE_POLICY.perUserPerHour, 3_600_000),
-      viewLimiter: deps.shareLinkViewLimiter ?? new SlidingWindowRateLimiter(SHARE_LINK_VIEW_POLICY.perViewerPerMinute),
-      viewIpLimiter: deps.shareLinkViewIpLimiter ?? new SlidingWindowRateLimiter(SHARE_LINK_VIEW_IP_POLICY.perIpPerMinute),
-      summaryLimiter: deps.shareLinkSummaryLimiter ?? new SlidingWindowRateLimiter(SHARE_LINK_SUMMARY_POLICY.perViewerPerMinute),
+      createLimiter: deps.shareLinkCreateLimiter ?? limiterFor('shareLinkCreate', SHARE_LINK_CREATE_POLICY.perUserPerHour, 3_600_000),
+      viewLimiter: deps.shareLinkViewLimiter ?? limiterFor('shareLinkView', SHARE_LINK_VIEW_POLICY.perViewerPerMinute),
+      viewIpLimiter: deps.shareLinkViewIpLimiter ?? limiterFor('shareLinkViewIp', SHARE_LINK_VIEW_IP_POLICY.perIpPerMinute),
+      summaryLimiter: deps.shareLinkSummaryLimiter ?? limiterFor('shareLinkSummary', SHARE_LINK_SUMMARY_POLICY.perViewerPerMinute),
       maxPerProfile: deps.shareLinksPerProfileMax ?? SHARE_LINKS_PER_PROFILE_DEFAULT,
       storage: deps.attachments ?? null,
       scanning: scanOn,
@@ -1964,8 +1964,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     uploadLinkRoutes({
       guest: new GuestUploads({ store: deps.store, storage: deps.attachments ?? null, pepper: sessions.pepper, uploadTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900 }),
       settings: sessions,
-      ipLimiter: deps.uploadLinkIpLimiter ?? new SlidingWindowRateLimiter(UPLOAD_LINK_POLICY.perIpPerHour, 3_600_000),
-      linkLimiter: deps.uploadLinkLimiter ?? new SlidingWindowRateLimiter(UPLOAD_LINK_POLICY.perLinkPerHour, 3_600_000),
+      ipLimiter: deps.uploadLinkIpLimiter ?? limiterFor('uploadLinkIp', UPLOAD_LINK_POLICY.perIpPerHour, 3_600_000),
+      linkLimiter: deps.uploadLinkLimiter ?? limiterFor('uploadLink', UPLOAD_LINK_POLICY.perLinkPerHour, 3_600_000),
     }),
   );
   // MUT-1902 (ADR-546): Form 101. The employee's door is public (the invitation, the code, the passcode; the base store);
@@ -2007,8 +2007,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
         portalHost: sessions.portalOrigin ? new URL(sessions.portalOrigin).host : null,
       }),
       settings: sessions,
-      ipLimiter: deps.form101IpLimiter ?? new SlidingWindowRateLimiter(FORM_101_INVITE_POLICY.perIpPerHour, 3_600_000),
-      invitationLimiter: deps.form101InvitationLimiter ?? new SlidingWindowRateLimiter(FORM_101_INVITE_POLICY.perInvitationPerHour, 3_600_000),
+      ipLimiter: deps.form101IpLimiter ?? limiterFor('form101Ip', FORM_101_INVITE_POLICY.perIpPerHour, 3_600_000),
+      invitationLimiter: deps.form101InvitationLimiter ?? limiterFor('form101Invitation', FORM_101_INVITE_POLICY.perInvitationPerHour, 3_600_000),
     }),
   );
   app.openAPIRegistry.registerComponent('securitySchemes', 'apiKey', {

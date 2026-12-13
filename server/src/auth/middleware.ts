@@ -24,7 +24,7 @@ import { DEFAULT_DEVICE_IDLE_DAYS, isDeviceSessionToken, isSamePortalOrigin, ses
 import { accountantStoreGuard, principalStoreGuard, unguarded, type OfficeWrite, type StoreGuard } from './store-guard.js';
 import { withOwnerTeamAccessOne } from '../firm.js';
 import { firmRoleOf, roleNotPermitted, type FirmRole } from './firm-roles.js';
-import { ACCOUNTANT_READ_POSTS, ACCOUNTANT_WRITE_ROUTES, accountantMayRead, accountantMayWrite, accountantReadOnly, accountantScopes, domainOfScope, matrixRow, profileWriterOf, ROLE_GATED_DOMAINS, sessionScopesFor, writeRefusal, type Principal, type ProfileWriter } from './writability.js';
+import { ACCOUNTANT_NOTE_ROUTES, ACCOUNTANT_READ_POSTS, ACCOUNTANT_WRITE_ROUTES, accountantMayRead, accountantMayWrite, accountantReadOnly, accountantScopes, domainOfScope, matrixRow, profileWriterOf, ROLE_GATED_DOMAINS, sessionScopesFor, writeRefusal, type Principal, type ProfileWriter } from './writability.js';
 
 /**
  * Two principals on /v1 (ADR-037 decisions 3–6):
@@ -461,6 +461,8 @@ function assertAccountantMayCall(method: string, endpoint: string, access: Route
   const reads = method === 'GET' || method === 'HEAD' || ACCOUNTANT_READ_POSTS.has(endpoint);
   // MUT-1725 (ADR-512 d5): a writing office passes the same gate for a write whose every tag it holds (writability.ts).
   if (!reads) {
+    // MUT-1599: internal notes, any grant (read or write), under the same derived scope check as a GET.
+    if (ACCOUNTANT_NOTE_ROUTES.has(endpoint) && access && accountantMayRead(endpoint, access.scopes)) return;
     if (writeScopes && accountantMayWrite(endpoint, access?.scopes ?? [], writeScopes)) return;
     throw accountantReadOnly();
   }

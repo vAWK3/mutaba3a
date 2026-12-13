@@ -3851,6 +3851,29 @@ model IssuedDocumentDelivery {
   @@map("issued_document_deliveries")
 }
 
+/// MUT-1599 (epic MUT-1586): internal notes on an issued document, written by the people who work on the books (owner,
+/// members, accountants with a grant). Never printed, sent, shared or put in any file that leaves MTB3A: only the notes
+/// routes read them. Not the printed note (`issued_documents.notes`). The author edits and soft-deletes their own
+/// (`deletedAt`; a restore clears it). No foreign keys: kept with the document and deleted with it by the retention sweep.
+model IssuedDocumentNote {
+  id              String    @id @default(uuid()) @db.Uuid
+  organizationId  String    @db.Uuid
+  documentId      String    @db.Uuid
+  /// 1-2000 characters after trim, plain text, newlines kept.
+  body            String
+  /// A plain id, no foreign key: null once the author's account is deleted (the note stays).
+  createdByUserId String?   @db.Uuid
+  /// The Idempotency-Key that added it: a retried add returns the same note.
+  requestKey      String    @db.VarChar(128)
+  createdAt       DateTime  @default(now())
+  editedAt        DateTime?
+  deletedAt       DateTime?
+
+  @@unique([documentId, requestKey])
+  @@index([organizationId, documentId, createdAt])
+  @@map("issued_document_notes")
+}
+
 /// MUT-1184 (§18ב): a customer's consent to receive documents digitally, one row per statement, never updated or
 /// deleted (a trigger); withdrawing is a new row. No foreign keys: kept with the issued documents (7 years). The
 /// contact is an E.164 phone or a lowercased email; a walk-in buyer's consent has customerId null.

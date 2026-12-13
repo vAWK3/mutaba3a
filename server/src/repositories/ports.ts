@@ -4107,6 +4107,8 @@ export interface LedgerStore {
   periodPack: PeriodPackRepository;
   /** MUT-568 (ADR-260): issued documents, INSERT-only legal records, and the details printed on them. Session only. */
   issuing: IssuingRepository;
+  /** MUT-1599 (epic MUT-1586): internal notes on issued documents; session only, never read by anything that leaves MTB3A. */
+  documentNotes: IssuedDocumentNoteRepository;
   /** MUT-1740 (ADR-513 d5): Malafat's brand pack for a firm it syncs. */
   brandPacks: BrandPackRepository;
   /** MUT-644 (ADR-277): closed profiles' issued documents: the retention sweep and the operator's archive. Operator only. */
@@ -8429,6 +8431,49 @@ export interface IssuingRepository {
   months(organizationId: string, filter: Omit<IssuedDocumentFilter, 'status' | 'from' | 'to'>, options: { today: IsoDate; notSent: boolean }): Promise<IssuedMonthCount[]>;
   /** MUT-1641 (M5): the document's log (`documentEventsOf`), oldest first; null for an unknown document. */
   documentEvents(organizationId: string, documentId: string): Promise<DocumentEvent[] | null>;
+}
+
+// ---- MUT-1599 (epic MUT-1586): internal notes on issued documents ------------------------------------------------
+
+/** One internal note on an issued document. Never printed, sent, shared or put in a file that leaves MTB3A. */
+export interface IssuedDocumentNoteRecord {
+  id: string;
+  organizationId: string;
+  documentId: string;
+  body: string;
+  /** Null once the author's account is deleted. */
+  createdByUserId: string | null;
+  createdAt: Date;
+  editedAt: Date | null;
+  deletedAt: Date | null;
+}
+
+/** Who wrote a note change, for the audit row the store writes with it (ids only, never the body). */
+export interface NoteActor {
+  userId: string;
+  requestId: string | null;
+}
+
+/** A note an author may change: `not_found` (no such live note on that document), `not_author`, or the note after the change. */
+export type NoteChangeResult = { kind: 'not_found' } | { kind: 'not_author' } | { kind: 'changed'; note: IssuedDocumentNoteRecord };
+
+/**
+ * MUT-1599: internal notes, their own rows (not the printed `issued_documents.notes`). Each write appends its audit row
+ * (`issued_document.note_added|note_edited|note_deleted|note_restored`, ids only) in the same transaction, so the
+ * accountant's guard opens these writes alone and never `audit.append`. Only the notes routes, the store guard and the
+ * retention sweep name this port (a source-scan test holds it).
+ */
+export interface IssuedDocumentNoteRepository {
+  /** The document's live notes, oldest first. */
+  list(organizationId: string, documentId: string): Promise<IssuedDocumentNoteRecord[]>;
+  /** Adds a note; the same `requestKey` on the same document returns the note it added (`created` false). */
+  add(organizationId: string, documentId: string, note: { body: string; requestKey: string }, actor: NoteActor, at: Date): Promise<{ note: IssuedDocumentNoteRecord; created: boolean }>;
+  /** The author's own live note gets a new body and `editedAt`. */
+  edit(organizationId: string, documentId: string, noteId: string, body: string, actor: NoteActor, at: Date): Promise<NoteChangeResult>;
+  /** The author's own live note is soft-deleted (`deletedAt`). */
+  remove(organizationId: string, documentId: string, noteId: string, actor: NoteActor, at: Date): Promise<NoteChangeResult>;
+  /** The author's own deleted note comes back (Undo); `not_found` when it isn't deleted. */
+  restore(organizationId: string, documentId: string, noteId: string, actor: NoteActor, at: Date): Promise<NoteChangeResult>;
 }
 
 export interface NotForInvoiceItem {

@@ -41,6 +41,8 @@ export const ERROR_CODES = {
   READ_ONLY_PROFILE: 403,
   /** MUT-1711 (ADR-508): the client blocked this accountant's messages; no detail (the grant is unchanged). */
   THREAD_BLOCKED: 403,
+  /** MUT-1599: only a note's author edits, deletes or restores it (an issued document's internal notes). No detail. */
+  NOT_NOTE_AUTHOR: 403,
   /**
    * MUT-305 (ADR-099): the member's firm role can't do this, though the profile allows it. `details`: `{ domain, role }`
    * or `{ action, role }`. A refusal the profile itself makes (READ_ONLY_PROFILE) wins.

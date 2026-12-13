@@ -238,6 +238,12 @@ const ISSUING_OPERATIONS = [
   // MUT-1641: the status chips' counts and a document's log.
   'GET /v1/issued-documents/counts',
   'GET /v1/issued-documents/{documentId}/events',
+  // MUT-1599: internal notes (a person's session only; never Malafat's delegated token or a key).
+  'GET /v1/issued-documents/{documentId}/notes',
+  'POST /v1/issued-documents/{documentId}/notes',
+  'PATCH /v1/issued-documents/{documentId}/notes/{noteId}',
+  'DELETE /v1/issued-documents/{documentId}/notes/{noteId}',
+  'POST /v1/issued-documents/{documentId}/notes/{noteId}/restore',
   // MUT-640: the PDF.
   'GET /v1/issued-documents/{documentId}/pdf',
   'POST /v1/issued-documents/{documentId}/pdf',
