@@ -88,6 +88,7 @@ import type {
   IssuedDocumentFilter,
   IssuedDocumentRecord,
   IssuedDocumentNoteRepository,
+  IssuedDocumentClearanceRecord,
   DigitalConsentRecord,
   IssuedDeliveryRecord,
   IssuedDocumentCancellationRecord,
@@ -405,6 +406,7 @@ import { compareIssued, cursorKeyOf, cursorRow, DEFAULT_ISSUED_SORT, matchesSear
 import { blocksCancel, paymentRequestFacts, referringToRequest, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference, type DueReceivableInput } from '../issuing/documents-due.js';
 import { numberGaps } from '../issuing/gaps.js';
+import { clearanceOf } from '../issuing/clearance.js';
 import { DOC_TYPE_RANK, SIGN_IMAGE_SLOT, type DealerType } from '../issuing/types.js';
 import { pickOffice } from '../accountants/office.js';
 
@@ -677,6 +679,8 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly billCounters = new Map<string, number>();
   /** MUT-662: payment request cancellations by documentId, and each profile's next CX number. */
   private readonly issuedCancellations = new Map<string, IssuedDocumentCancellationRecord>();
+  /** MUT-924 (ADR-552): a document's clearances by documentId. Outside the snapshot, like the issuing core. */
+  private readonly issuedClearances = new Map<string, IssuedDocumentClearanceRecord[]>();
   private readonly cancellationCounters = new Map<string, number>();
   private readonly issuedCopies = new Map<string, { copyIndex: number; producedByUserId: string; channel: string; producedAt: Date; requestKey: string | null; recipient?: string | null; consentId?: string | null }[]>();
   private readonly consentMap = new Map<string, DigitalConsentRecord>();
@@ -2448,6 +2452,7 @@ export class MemoryLedgerStore implements LedgerStore {
       }
       return this.issueNow(input, at);
     },
+    clearances: async (organizationId, documentId) => (this.issuedClearances.get(documentId) ?? []).filter((c) => c.organizationId === organizationId).map((c) => ({ ...c })),
     getById: async (organizationId, id) => {
       const d = this.issuedDocMap.get(id);
       return d && d.organizationId === organizationId ? cloneIssued(d) : null;
@@ -3239,6 +3244,8 @@ export class MemoryLedgerStore implements LedgerStore {
       })),
     };
     this.issuedDocMap.set(id, cloneIssued(document));
+    const clearance = clearanceOf(document);
+    if (clearance) this.issuedClearances.set(id, [{ id: randomUUID(), organizationId: document.organizationId, documentId: id, ...clearance, createdAt: at }]);
     return document;
   }
 
@@ -8653,6 +8660,8 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const [key, row] of this.deliveryMap) if (row.documentId === doc.id) { this.deliveryMap.delete(key); rows++; }
     if (this.issuedOriginals.delete(doc.id)) rows++;
     if (this.issuedCancellations.delete(doc.id)) rows++;
+    rows += this.issuedClearances.get(doc.id)?.length ?? 0;
+    this.issuedClearances.delete(doc.id);
     rows += this.documentNoteRows.dropDocument(doc.id);
     this.issuedDocMap.delete(doc.id);
     return rows;

@@ -94,6 +94,37 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       expect((await store.issuing.gaps(w.a.id)).find((g) => g.docType === 'TAX_INVOICE')).toMatchObject({ last: 3, missing: [] });
     });
 
+    it('MUT-924 (ADR-552): a granted allocation is also a clearance row (kind from the pack, source kept); no number, no row', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const manual = (allocationNumber: string, forNumber: number) => async (n: number) =>
+        n === forNumber ? ({ kind: 'allocated', number: allocationNumber, source: 'MANUAL' } as const) : ({ kind: 'number_moved', requestedFor: forNumber, next: n } as const);
+      const viaApi = async () => ({ kind: 'allocated', number: '444444444', source: 'API' } as const);
+      const first = await w.issued(store, w.issue({ allocate: manual('123456789', 1) }));
+      expect(await store.issuing.clearances(w.a.id, first.id)).toEqual([expect.objectContaining({ documentId: first.id, organizationId: w.a.id, jurisdiction: 'IL', kind: 'IL_ALLOCATION', reference: '123456789', source: 'MANUAL' })]);
+      const second = await w.issued(store, w.issue({ allocate: viaApi }), 2);
+      expect(await store.issuing.clearances(w.a.id, second.id)).toMatchObject([{ kind: 'IL_ALLOCATION', reference: '444444444', source: 'API' }]);
+      // A given number (the route's own path) is a clearance too, sourced API when the input names none.
+      const given = await w.issued(store, w.issue({ allocationNumber: '555555555' }), 3);
+      expect(await store.issuing.clearances(w.a.id, given.id)).toMatchObject([{ reference: '555555555', source: 'API' }]);
+      // The document's own column stays what readers use, equal to the clearance's reference.
+      expect(await store.issuing.getById(w.a.id, first.id)).toMatchObject({ allocationNumber: '123456789' });
+      const plain = await w.issued(store, w.issue(), 4);
+      expect(await store.issuing.clearances(w.a.id, plain.id)).toEqual([]);
+    });
+
+    it('MUT-924: a held or refused allocation records no clearance and no document; another profile reads none of them', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const held = await store.issuing.issue(w.issue({ allocate: async () => ({ kind: 'held', message: 'CONTINUE' }) }), at(1));
+      expect(held).toMatchObject({ kind: 'allocation_failed', outcome: { kind: 'held' } });
+      const refused = await store.issuing.issue(w.issue({ allocate: async () => ({ kind: 'refused', errors: [{ code: 12, message: 'no', param: null }] }) }), at(2));
+      expect(refused).toMatchObject({ kind: 'allocation_failed', outcome: { kind: 'refused' } });
+      const doc = await w.issued(store, w.issue({ allocate: async () => ({ kind: 'allocated', number: '666666666', source: 'API' }) }), 3);
+      expect(doc.number).toBe(1); // neither refusal took a number
+      expect(await store.issuing.clearances(w.b.id, doc.id)).toEqual([]);
+    });
+
     it('issues a tax invoice: number 1, its lines, and an Owed posted under the document', async () => {
       const store = await makeStore();
       const w = await world(store);

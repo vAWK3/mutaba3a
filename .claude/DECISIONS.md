@@ -10369,3 +10369,15 @@ Basel chose Upstash (free tier) over Memorystore (no free tier, about $17 a mont
 
 **Consequences.** A new reader of notes (an export, a phone sync) must be added to the scan's allowlist on purpose. **Reversible:** drop the routes and the table.
 
+## ADR-552: A clearance is an INSERT-only row per issued document and kind; readers stay on `allocationNumber`; held and refused outcomes are not recorded (MUT-924, TD-351; builds on ADR-264, ADR-287, ADR-260, ADR-277), 2026-12-13
+
+**Context.** `issued_documents.allocationNumber` (VARCHAR(9)) is Israel's clearance and nothing else; jurisdiction packs (MUT-738, ADR-287) already name a `clearance.kind`. The customer country and tax-ID scheme half of TD-351 shipped with MUT-1866 (ADR-544 d7).
+
+**Decisions.**
+1. **Own table** `issued_document_clearances`: `documentId`, `jurisdiction`, `kind` (the pack's `clearance.kind`, Israel: `IL_ALLOCATION`), `reference` (what the authority returned; the nine-digit number for Israel), `source` (API, MANUAL, DERIVED), `createdAt`. Unique per (document, kind). INSERT-only by trigger, no foreign keys, kept 7 years with its document (`RETAINED_ISSUING_DOCUMENT_TABLES`, deleted by the retention sweep through `issuing_bypass`, left by a profile purge).
+2. **Written with the document**, in the issue's transaction, whenever the document carries a number: from the Tax Authority (API), by hand (MANUAL) or given. Old documents get a derived row by an idempotent `INSERT … ON CONFLICT DO NOTHING` in the migration and again in post-roll, which also heals documents an older revision issued after a rollback.
+3. **Readers do not move yet.** `allocationNumber` stays on the document and is what the PDF, PCN874, uniform file, desk and exports read; moving them gains nothing while Israel is the only pack and risks the legal record. They move one by one with the first pack whose clearance is not a nine-digit number, behind `clearances`.
+4. **Held and refused are not recorded.** A held (460/461, MUT-572: CONTINUE, CANCEL, FURTHER_OBJECTION) or refused allocation rolls the whole issue back, so there is no document to attach a row to; the row table is the history of granted clearances of issued documents. The held state is already kept where it lives (the Tax Authority's own unapproved invoice, answered by `ALLOCATION_HELD` and the person's decision, which the audit trail records). A log of attempts without a document would be a different table (documentId null, mutable status), and is not needed for any reader today.
+5. **Rollback hazard** is a clearance of a kind other than `IL_ALLOCATION` (an older revision would not see it); Israel's rows duplicate the document's own column, so rolling back loses nothing.
+
+**Consequences.** A second jurisdiction adds a kind, not a column. **Reversible:** drop the table; nothing reads it yet. The ADR number was taken locally (549 and 551 were in use); renumber on merge if it collides.
