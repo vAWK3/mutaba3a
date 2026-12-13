@@ -162,7 +162,8 @@ const NUMERIC_VARS: Partial<Record<MailTemplateId, string[]>> = {
   'product-news': ['2026', '18', 'info@mtb3a.com'],
   // MUT-1852: the setup link's validity (validDays 7) in the one, the sender's details (s.30A) in the other.
   'earlier-setup': ['7'],
-  'earlier-welcome': ['18', 'info@mtb3a.com'],
+  // The sender's street number and address, and the how-to's step numbers (MUT-1852).
+  'earlier-welcome': ['18', 'info@mtb3a.com', '1', '2', '3', '4'],
   'comeback-offer': ['₪290', '₪270', '₪29', '₪9', '18', 'info@mtb3a.com'],
   // MUT-1212 (ADR-433): the move's day and its window (times, never a money date).
   'move-notice': [mailDay({ year: 2026, month: 12, day: 12 }, 'en'), mailDay({ year: 2026, month: 12, day: 12 }, 'ar'), '23:00', '00:15'],
@@ -229,7 +230,7 @@ const LINKS_OF = (vars: object): string[] =>
 /** MUT-469: links a mail shows only as a picture (the store badges, whose alt text names them), so no raw URL is printed for them. */
 const PICTURE_LINKS = (vars: object): string[] => ('stores' in vars ? Object.values(vars.stores as Record<string, string | null>).filter((v): v is string => typeof v === 'string') : []);
 /** The pictures a customer mail draws: its header and chip, and the welcome's three step chips and its store badges. */
-const IMAGE_COUNT = (id: MailTemplateId, vars: object): number => (id === 'welcome' ? 2 + 3 + PICTURE_LINKS(vars).length : id === 'earlier-welcome' ? 2 + PICTURE_LINKS(vars).length : 2);
+const IMAGE_COUNT = (id: MailTemplateId, vars: object): number => (id === 'welcome' ? 2 + 3 + PICTURE_LINKS(vars).length : id === 'earlier-welcome' ? 2 + 4 + PICTURE_LINKS(vars).length : 2);
 /** MUT-1852: the receipts button of the earlier-welcome opens a new mail to the receipts address. */
 const MAILTO_LINKS = (vars: object): string[] => ('receipts' in vars && vars.receipts ? [`mailto:${(vars.receipts as { address: string }).address}`] : []);
 const CURRENCY = /\b(USD|ILS|NIS|EUR|GBP|JOD|AED|SAR|QAR|KWD|BHD|OMR|EGP)\b|[₪$€£]|شيكل|دولار|دينار|درهم|ريال/;
@@ -503,7 +504,7 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'card-trial-last-day': { en: 'Your MTB3A free trial ends today', ar: 'تنتهي تجربتك المجانية في متابعة اليوم' },
   'earlier-setup': { en: 'Continue setting up your MTB3A account', ar: 'أكمل إعداد حسابك في متابعة' },
   // MUT-1852: the welcome carries a feature, so it is an advertisement (s.30A): the label opens its subject, like the product news.
-  'earlier-welcome': { en: 'פרסומת: Welcome to MTB3A', ar: 'פרסומת: أهلًا بك في متابعة' },
+  'earlier-welcome': { en: 'Welcome to MTB3A', ar: 'أهلًا بك في متابعة' },
   'card-trial-charged': { en: 'Your MTB3A Solo plan has started', ar: 'بدأ اشتراكك في برنامج «مستقل» في متابعة' },
   'accountant-message': { en: 'A message from Hadi Khatib', ar: 'رسالة من Hadi Khatib' },
   'client-message': { en: 'New message from Sader Studio', ar: 'رسالة جديدة من Sader Studio' },
@@ -792,6 +793,26 @@ describe('the come-back offer is an advertisement (Communications Law s.30A)', (
       const mail = renderMail(id, 'en', SAMPLE[id] as never, FRAME);
       expect(mail.subject).not.toContain('פרסומת');
       expect(mail.html).not.toContain('data-sender');
+    }
+  });
+  it('the earlier-welcome how-to carries the record-income-and-expenses guide word for word, each step with its own drawing (MUT-1852)', async () => {
+    const { readFileSync, existsSync } = await import('node:fs');
+    const guide = JSON.parse(readFileSync(new URL('../../../../src/content/guides/record-income-and-expenses.json', import.meta.url), 'utf8')) as {
+      title: Record<string, string>; note: Record<string, string>; steps: { text: Record<string, string> }[];
+    };
+    for (const locale of ['en', 'ar', 'he'] as const) {
+      const mail = renderMail('earlier-welcome', locale, SAMPLE['earlier-welcome'] as never, FRAME);
+      expect(mail.html).toContain('data-walkthrough');
+      expect(mail.html).toContain(guide.title[locale]!.replace(/&/g, '&amp;'));
+      guide.steps.forEach((step, i) => {
+        const text = step.text[locale]!;
+        expect(mail.html).toContain(text.replace(/&/g, '&amp;'));
+        expect(mail.text).toContain(`${i + 1}. ${text}`);
+        const file = `step-record-${i + 1}${locale === 'en' ? '' : '-rtl'}-2x.png`;
+        expect(mail.html).toContain(`${MAIL_ART_PATH}${file}`);
+        expect(existsSync(new URL(`../../../../src/hosted/public/mail/v2/${file}`, import.meta.url))).toBe(true);
+      });
+      expect(mail.text).toContain(guide.note[locale]!);
     }
   });
 });
