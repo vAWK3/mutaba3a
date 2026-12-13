@@ -198,3 +198,6 @@ floating bar.
 - C: a second wide button under Save. Easiest to see, competes with Save and pushes the keypad on small phones.
 Decision needed: A, B or C. Both the pill and the More tile open the same screen; one analytics value `issue_document_opened`
 with `from: capture | more`.
+
+**Decided (Basel, 2026-12-13): A.** The Issue document pill sits on Capture's Received/Owed line, shown only while the entry is income and invoicing is on for the profile.
+
