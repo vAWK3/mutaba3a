@@ -421,6 +421,8 @@ export interface AppDependencies {
   documentLookV2?: boolean;
   /** MUT-569: the uniform file's software fields; absent = the placeholders (zeros, "MTB3A"). */
   uniformFileSoftware?: UniformFileHouse | null;
+  /** MUT-667 (ADR-544): the Bank of Israel rates endpoint (BOI_RATES_URL). Absent = the stored rates only (tests). */
+  representativeRates?: { url: string; timeoutMs: number } | null;
   /** MUT-148 (ADR-091): where 5xx and unknown errors are reported. Absent = nowhere; /health says "off". */
   reporter?: ErrorReporter;
   /** MUT-359: the mailer (password notices; MUT-366's links). Absent = no mailer: every send answers `disabled`. */
@@ -831,7 +833,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.416.0-mut1158';
+export const API_VERSION = '1.417.0-mut667';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1286,6 +1288,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     // MUT-647: the receipts reader fills an invoice issued elsewhere, where it is configured.
     ocr: deps.receiptReading?.ocr ?? null,
     uniformFileSoftware: deps.uniformFileSoftware ?? null,
+    representativeRates: deps.representativeRates ?? null,
     // MUT-640: hosted only; the signed-out portal's local app passes none.
     issuedPdf: {
       render: (doc, options) => renderIssuedDocumentPdf(doc, options, { lookV2: deps.documentLookV2 === true }),

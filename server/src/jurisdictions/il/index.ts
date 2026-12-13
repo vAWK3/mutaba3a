@@ -6,6 +6,7 @@ import { IL_DOCUMENT_TYPES } from './documents.js';
 import { allocationInvoiceId, allocator, approvalRequest, DEFAULT_MANUAL_ALLOCATION_URL, manualAllocator, needsAllocation, statusOf } from './tax-authority/service.js';
 import { IL_STATUTORY_FILE } from './uniform-file/statutory-file.js';
 import { normalizeTaxId } from './tax-id.js';
+import { representativeRateOn } from './representative-rate.js';
 import { ISRAEL_STANDARD_VAT_RATES, standardVatRateOn } from './vat.js';
 import { defaultVatPeriodKind, latestEndedVatPeriod, vatFilingDueDate, vatPeriodFromKey } from './vat-periods.js';
 
@@ -26,12 +27,14 @@ const IL_CASH_LIMITS = {
   verified: false,
 } as const;
 
-/** MUT-741 (ADR-287): the Israel pack, the only one. Version 1.0.0 is the rules as they were when they moved out of the core. */
+/** MUT-741 (ADR-287): the Israel pack, the only one. Version 1.0.0 is the rules as they were when they moved out of the core; 1.1.0 (MUT-667) adds foreign currencies. */
 export const IL_PACK: JurisdictionPack = {
   country: 'IL',
-  version: '1.0.0',
+  version: '1.1.0',
   timezone: 'Asia/Jerusalem',
-  currency: { base: 'ILS', issuing: ['ILS'], issuingLabel: 'shekels (ILS)' },
+  // MUT-667 (ADR-544, 1.1.0): USD, EUR and JOD too (the supported currencies the Bank of Israel publishes a representative
+  // rate for), behind `issuing_foreign_currency`. The Gulf five are not recordable (ADR-166) and have no such rate.
+  currency: { base: 'ILS', issuing: ['ILS'], issuingLabel: 'shekels (ILS)', foreign: { currencies: ['USD', 'EUR', 'JOD'], rateSource: 'BOI', rateOn: representativeRateOn } },
   languages: { available: ['he', 'ar', 'en'], default: 'he' },
   taxId: { normalize: normalizeTaxId, scheme: 'IL_TAX_ID', pattern: '^\\d{9}$', maxLength: 9 },
   documentTypes: IL_DOCUMENT_TYPES,

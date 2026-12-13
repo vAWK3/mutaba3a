@@ -1,5 +1,5 @@
 {
-  "version": "2.137.0",
+  "version": "2.138.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -744,7 +744,9 @@
         "paid_cheque": { "type": "boolean", "description": "MUT-1481 (contract 2.129.0): a line was a cheque. Absent on other types." },
         "paid_other": { "type": "boolean", "description": "MUT-1481 (contract 2.129.0): a line was another way (e.g. Bit). Absent on other types." },
         "cash_change": { "type": "boolean", "description": "MUT-1481 (contract 2.129.0): a cash line carried what was tendered and change was given. Absent on other types." },
-        "cash_limit_warned": { "type": "boolean", "description": "MUT-1481 (contract 2.129.0): the issue answered the CASH_OVER_LIMIT warning (it went through). Absent on other types." }
+        "cash_limit_warned": { "type": "boolean", "description": "MUT-1481 (contract 2.129.0): the issue answered the CASH_OVER_LIMIT warning (it went through). Absent on other types." },
+        "currency_kind": { "type": "enum", "values": ["base", "foreign"], "description": "MUT-667 (contract 2.138.0): the document is in the profile's base currency (ILS), or a foreign one (USD, EUR, JOD) with its shekel equivalent. Never the currency, an amount or the rate." },
+        "rate_source": { "type": "enum", "values": ["official", "issuer"], "description": "MUT-667 (contract 2.138.0): a foreign-currency document took the official rate (Bank of Israel) or the person's own. Absent on a base-currency document." }
       }
     },
     "document_issue_refused": {
@@ -752,7 +754,17 @@
       "description": "MUT-1695 (contract 2.99.0): issuing a document was refused by the server. Once per refusal. Never the message, the number or the client.",
       "properties": {
         "doc_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt", "receipt", "credit_note", "payment_request"], "description": "The document's type." },
-        "code": { "type": "enum", "values": ["allocation_number_required", "allocation_number_moved", "allocation_refused", "allocation_held", "tax_authority_not_connected", "issuer_details_required", "issuing_setup_incomplete", "certificate_not_valid", "date_before_last_document", "credit_exceeds_original", "exceeds_outstanding", "mixed_allocation", "plan_limit", "other"], "description": "The server's reason code, lower case; any reason not listed here is `other`. A new reason adds its value in a new minor." }
+        "code": { "type": "enum", "values": ["allocation_number_required", "allocation_number_moved", "allocation_refused", "allocation_held", "tax_authority_not_connected", "issuer_details_required", "issuing_setup_incomplete", "certificate_not_valid", "date_before_last_document", "credit_exceeds_original", "exceeds_outstanding", "mixed_allocation", "plan_limit", "currency_not_supported", "fx_rate_unavailable", "fx_rate_invalid", "fx_rate_not_applicable", "fx_rate_fixed_by_original", "other"], "description": "The server's reason code, lower case; any reason not listed here is `other`. A new reason adds its value in a new minor. MUT-667 (contract 2.138.0): currency_not_supported and the four fx_rate_* reasons." },
+        "currency_kind": { "type": "enum", "values": ["base", "foreign"], "description": "MUT-667 (contract 2.138.0): the refused document was in the base currency or a foreign one." }
+      }
+    },
+    "fx_rate_overridden": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-667 (contract 2.138.0, epic MUT-566): the person saved their own exchange rate for a foreign-currency document in the issue drawer. Once per save. Never the rate, an amount or the client.",
+      "properties": {
+        "currency_kind": { "type": "enum", "values": ["foreign"], "description": "Always foreign: only a foreign-currency document takes a rate." },
+        "direction": { "type": "enum", "values": ["up", "down", "none"], "description": "The person's rate against the official one: higher, lower, or none when no official rate was available." },
+        "far": { "type": "boolean", "description": "More than 10% away from the official one (the drawer shows it in the warning colour). False when no official rate was available." }
       }
     },
     "receipt_filed": {

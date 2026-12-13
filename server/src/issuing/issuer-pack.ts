@@ -2,6 +2,16 @@ import { packFor, type JurisdictionPack } from '../jurisdictions/index.js';
 import type { LedgerStore, Organization } from '../repositories/ports.js';
 import { documentsDue, type DueItem } from './documents-due.js';
 import { DEFAULT_COUNTRY } from './jurisdictions.js';
+import { foreignCurrencyOn, withIssuingCurrencies } from './foreign-currency.js';
+
+type DueStore = Pick<LedgerStore, 'issuing' | 'features'>;
+type DueProfile = Pick<Organization, 'id' | 'issuesInvoicesElsewhere' | 'ownerUserId' | 'personalOwnerUserId'>;
+
+/** MUT-667 (T11): the pack the due list reads: its foreign currencies are issuable while the owner's gate is on. */
+async function duePackOf(store: DueStore, organization: DueProfile): Promise<JurisdictionPack> {
+  const [pack, foreignOn] = await Promise.all([issuerPackOf(store, organization.id), foreignCurrencyOn(store, organization)]);
+  return withIssuingCurrencies(pack, foreignOn);
+}
 
 /** MUT-741 (ADR-287): the jurisdiction pack of a profile's issuer (an issuer saved before MUT-740 is Israel's). */
 export async function issuerPackOf(store: Pick<LedgerStore, 'issuing'>, organizationId: string): Promise<JurisdictionPack> {
@@ -19,19 +29,19 @@ export async function issuerPackOf(store: Pick<LedgerStore, 'issuing'>, organiza
  * would be due here, so each item is an invoice made elsewhere that is still missing. Attaching it (MUT-647/MUT-1294,
  * `externalInvoice`) takes the item off. Empty for a profile that issues here (its list is `documentsDueOf`).
  */
-export async function documentsToAttachOf(store: Pick<LedgerStore, 'issuing'>, organization: Pick<Organization, 'id' | 'issuesInvoicesElsewhere'>): Promise<DueItem[]> {
+export async function documentsToAttachOf(store: DueStore, organization: DueProfile): Promise<DueItem[]> {
   if (organization.issuesInvoicesElsewhere !== true) return [];
-  const [inputs, pack] = await Promise.all([store.issuing.dueInputs(organization.id), issuerPackOf(store, organization.id)]);
+  const [inputs, pack] = await Promise.all([store.issuing.dueInputs(organization.id), duePackOf(store, organization)]);
   return documentsDue({ ...inputs, issuesElsewhere: false }, pack);
 }
 
 /** The To issue list as the profile reads it: To issue (action ISSUE), or, while it issues elsewhere, To attach (action ATTACH). */
-export async function toIssueListOf(store: Pick<LedgerStore, 'issuing'>, organization: Pick<Organization, 'id' | 'issuesInvoicesElsewhere'>): Promise<{ items: DueItem[]; action: 'ISSUE' | 'ATTACH' }> {
+export async function toIssueListOf(store: DueStore, organization: DueProfile): Promise<{ items: DueItem[]; action: 'ISSUE' | 'ATTACH' }> {
   return organization.issuesInvoicesElsewhere === true ? { items: await documentsToAttachOf(store, organization), action: 'ATTACH' } : { items: await documentsDueOf(store, organization), action: 'ISSUE' };
 }
 
-export async function documentsDueOf(store: Pick<LedgerStore, 'issuing'>, organization: Pick<Organization, 'id' | 'issuesInvoicesElsewhere'>): Promise<DueItem[]> {
+export async function documentsDueOf(store: DueStore, organization: DueProfile): Promise<DueItem[]> {
   if (organization.issuesInvoicesElsewhere === true) return [];
-  const [inputs, pack] = await Promise.all([store.issuing.dueInputs(organization.id), issuerPackOf(store, organization.id)]);
+  const [inputs, pack] = await Promise.all([store.issuing.dueInputs(organization.id), duePackOf(store, organization)]);
   return documentsDue(inputs, pack);
 }

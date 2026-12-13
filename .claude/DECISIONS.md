@@ -10222,3 +10222,19 @@ Renumber at merge if another branch took 538.
 **Consequences.** Every app signup needs the provisioning route and a profile-picking step for people who already have one (the owner's different-email case: link by operator invitation until the reconcile script exists). The people directory (`server/src/platform/people`, `people:read` / `people:write`, events `employee.created|updated|ended`) is the next build here.
 
 **Why:** one business set up once; one owner for money and entitlements. **Reversible:** costly once apps rely on it. **Cost:** every app's signup depends on this server.
+
+## ADR-544: Issued documents in a foreign currency carry a frozen rate and shekel figures; the Israel pack lists the foreign currencies (MUT-667, epic MUT-566; overrides ADR-260 d7 for the IL pack, builds on ADR-287 d2 and ADR-004)
+
+**Status:** Accepted (Basel, 2026-11-22: in v1 of issuing, export included; 2026-12-10: the Bank of Israel representative rate published on or before the document date, frozen; 2026-12-12: the person may set their own rate; Gulf currencies stay out, ADR-166 stands).
+
+**Decision.**
+1. **The pack owns the currencies.** `JurisdictionPack.currency.foreign` = `{ currencies, rateSource, rateOn }`. Israel 1.1.0: USD, EUR, JOD (the supported currencies the Bank of Israel publishes a representative rate for), `BOI`. Behind the operator feature `issuing_foreign_currency` (on the profile owner, as `invoicing`); `GET /v1/issuing/rules` lists `currency.foreign` only while it is on, so turning it on needs no client release.
+2. **The rate** is the latest Bank of Israel representative rate published on or before the document date, read at issue time (a morning document takes yesterday's), stored for ever in `representative_rates` (not `fx_daily_rates`: its key has no source). Nothing within 7 days and the Bank unreachable: 422 `FX_RATE_UNAVAILABLE` before the counter lock. A credit note takes its original's rate and source.
+3. **The person's own rate** (`fxRateOverride`, ≤ 6 integer digits, ≤ 4 decimals) replaces it for that document: source `ISSUER`, dated the document date, the proposed one kept in `fxRateProposed*`. Accepted also when no official rate exists. Over 10% away is logged (`fx_rate_override_far`), never refused.
+4. **Snapshot on the INSERT-only row:** `baseCurrency`, `fxRate`, `fxRateDate`, `fxRateSource`, `fxRateProposed*`, `netBaseMinor`, `vatBaseMinor`, `grossBaseMinor`, `vatTreatment` on `issued_documents`, `netBaseMinor` on its lines; all null in ILS, written at insert only.
+5. **Arithmetic:** the document's own amounts as before; base net = net × rate, half up; base VAT computed from the base net of the VAT-bearing lines (the VAT due); base gross = net + VAT; line base nets spread from the base subtotal by largest remainder (they add up to it, as the lines in the document's currency add up to its subtotal). Bigint and scaled decimals only.
+6. **One reader of legal figures:** `legalAmountsOf(doc)` (and `legalAmountsOfComposed`) for the allocation threshold and request, the uniform file, the journal and PCN874. The document's own frozen figures are the legal ones; nothing recomputes from a rate later.
+
+**Overrides.** ADR-260 d7 (issuing is ILS only) for the IL pack. `CURRENCY_NOT_ILS` stays in the API (installed phones parse it), produced only where the pack can't issue the currency.
+
+**Why:** the person issues from the income they recorded, in its currency, without looking up a rate. **Reversible:** the gate; the columns are additive. **Cost:** at most one Bank of Israel call per currency per 15 minutes for a recent date, none for a stored older one.

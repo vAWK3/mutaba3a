@@ -682,6 +682,7 @@ mini-crm/
 
 | Date | Version | Changes |
 |------|---------|---------|
+| 2026-12-13 | 1.417.0-mut667 (API) | MUT-667 (ADR-544): documents in USD, EUR and JOD with their shekel equivalent at the Bank of Israel representative rate on or before their date (or the person's own rate), frozen on the INSERT-only row; `representative_rates` (BOI SDMX, `BOI_RATES_URL`); `legalAmountsOf` is the one reader of legal figures; behind `issuing_foreign_currency`; IL pack 1.1.0 |
 | 2026-10-26 | 0.2.2 | MUT-445 (ADR-203): the desktop apps, their release pipeline and update check, and the free web app at /app retired; the website is the landing, privacy and terms |
 | 2026-10-20 | 0.3.15 | MUT-327: pilot operator runbook (`docs/operations/pilot-runbook.md`), restore drill script and the one-profile export, restore and purge tool (ADR-157); drill against production pending Basel |
 | 2026-10-16 | 0.1.6 | MUT-24: locale files split by feature + key check (121 orphans removed, 2 raw-key bugs fixed); What's new after an update from `release-notes.json`, with a release gate (ADR-151) |

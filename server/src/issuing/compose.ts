@@ -1,6 +1,7 @@
 import { validationError } from '../agreements/compose.js';
 import type { ComposePack } from '../jurisdictions/index.js';
 import { roundHalfUpDiv } from '../vat.js';
+import { convertMinor, type FxRateChoice } from './fx.js';
 import type { DealerType, IssuedDocType, LineKind } from './types.js';
 import { MAX_DESCRIPTION_LENGTH, MAX_LINES } from './types.js';
 
@@ -40,6 +41,24 @@ export interface ComposeInput {
   /** A credit note credits at its tax invoice's rate (review fix 1), not the rate on its own date. */
   vatRateBasisPoints?: number;
   lines: ComposeLineInput[];
+  /** MUT-667 (ADR-544): a document in a foreign currency: the rate its shekel (base) equivalent is taken at. */
+  fx?: FxRateChoice | null;
+}
+
+/**
+ * MUT-667 (ADR-544, T5): a foreign-currency document's figures in the base currency. Net = the document's net at the rate,
+ * half up; VAT is computed in the base currency from the base net of the VAT-bearing lines (the figure the VAT report and
+ * the tax authority take), at the document's VAT rate; gross = net + VAT. Lines: each line's net (before the document
+ * discount, as `ComposedLine.netMinor`) spread from the base subtotal by largest remainder, so they add up to it.
+ */
+export interface ComposedFx extends FxRateChoice {
+  subtotalBaseMinor: bigint;
+  discountBaseMinor: bigint;
+  netBaseMinor: bigint;
+  vatBaseMinor: bigint;
+  grossBaseMinor: bigint;
+  /** Per line, in order: its net and its share of the base VAT (by its own VAT), in the base currency. */
+  lines: { netBaseMinor: bigint; vatBaseMinor: bigint }[];
 }
 
 export interface ComposedLine extends ComposeLineInput {
@@ -64,6 +83,8 @@ export interface ComposedDocument {
   vatMinor: bigint;
   grossMinor: bigint;
   pricesIncludeVat: boolean;
+  /** MUT-667: absent (or null) on a document in the base currency. */
+  fx?: ComposedFx | null;
 }
 
 const MILLI = 1000n;
@@ -113,6 +134,8 @@ export function composeDocument(input: ComposeInput): ComposedDocument {
   const netMinor = nets.reduce((sum, n) => sum + n, 0n);
   if (netMinor <= 0n) throw validationError('TOTAL_NOT_POSITIVE', 'a document must be for more than zero');
   const vatMinor = lineVat.reduce((sum, v) => sum + v, 0n);
+  const vatBearingNet = nets.reduce((sum, n, i) => (lines[i]!.vatExempt || rate === 0 ? sum : sum + n), 0n);
+  const fx = input.fx ? baseFigures(input.fx, input.currency, rate, { subtotalMinor, netMinor, vatBearingNet, lineNets: lines.map((l) => (l.inclusive ? toNet(l.amount) : l.amount)), lineVat }) : null;
   return {
     lines: lines.map((l, i) => ({
       ...l.line,
@@ -130,6 +153,31 @@ export function composeDocument(input: ComposeInput): ComposedDocument {
     vatMinor,
     grossMinor: netMinor + vatMinor,
     pricesIncludeVat: documentInclusive,
+    ...(fx ? { fx } : {}),
+  };
+}
+
+/** T5: the shekel (base) figures of a composed document (see `ComposedFx`). */
+function baseFigures(
+  choice: FxRateChoice,
+  currency: string,
+  vatRate: number,
+  doc: { subtotalMinor: bigint; netMinor: bigint; vatBearingNet: bigint; lineNets: bigint[]; lineVat: bigint[] },
+): ComposedFx {
+  const toBase = (minor: bigint) => convertMinor(minor, choice.rate, currency, choice.baseCurrency);
+  const subtotalBaseMinor = toBase(doc.subtotalMinor);
+  const netBaseMinor = toBase(doc.netMinor);
+  const vatBaseMinor = vatRate > 0 ? roundHalfUpDiv(toBase(doc.vatBearingNet) * BigInt(vatRate), BP) : 0n;
+  const lineNets = spread(subtotalBaseMinor, doc.lineNets);
+  const lineVats = spread(vatBaseMinor, doc.lineVat);
+  return {
+    ...choice,
+    subtotalBaseMinor,
+    discountBaseMinor: subtotalBaseMinor - netBaseMinor,
+    netBaseMinor,
+    vatBaseMinor,
+    grossBaseMinor: netBaseMinor + vatBaseMinor,
+    lines: lineNets.map((netBase, i) => ({ netBaseMinor: netBase, vatBaseMinor: lineVats[i]! })),
   };
 }
 

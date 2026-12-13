@@ -360,13 +360,24 @@ export function chartBars(c: Combined, unit: Unit, bucket: 'day' | 'month' = 'da
   };
 }
 
-/** List rows as shares of their total in the unit: largest first, Uncategorized and "no client" last. */
+/**
+ * List rows as shares of their positive total in the unit: largest first, Uncategorized and "no client" last,
+ * then rows whose net is below zero (a supplier credit, MUT-1854) with their negative amount and no share.
+ */
 export function shareRows(rows: ReadonlyArray<{ key: string; name: string; amounts: Money; none?: boolean }>, unit: Unit): CategoryRow[] {
-  const shaped = rows.map((row) => ({ row, minor: inUnit(row.amounts, unit), last: row.key === NO_CATEGORY_KEY || row.none === true })).filter((r) => r.minor > 0);
-  const total = shaped.reduce((sum, r) => sum + r.minor, 0);
+  const shaped = rows.map((row) => ({ row, minor: inUnit(row.amounts, unit), last: row.key === NO_CATEGORY_KEY || row.none === true })).filter((r) => r.minor !== 0);
+  const total = shaped.reduce((sum, r) => sum + Math.max(r.minor, 0), 0);
+  const rank = (r: { minor: number; last: boolean }) => (r.minor < 0 ? 2 : r.last ? 1 : 0);
   return shaped
-    .sort((a, b) => (a.last ? 1 : 0) - (b.last ? 1 : 0) || b.minor - a.minor)
-    .map(({ row, minor }) => ({ key: row.key === NO_CATEGORY_KEY ? UNCATEGORIZED : row.key, name: row.name, total: minorToDecimal(minor, unit.currency), count: 0, share: total === 0 ? 0 : Math.round((minor / total) * PERCENT) }));
+    .sort((a, b) => rank(a) - rank(b) || b.minor - a.minor)
+    .map(({ row, minor }) => ({
+      key: row.key === NO_CATEGORY_KEY ? UNCATEGORIZED : row.key,
+      name: row.name,
+      total: minorToDecimal(minor, unit.currency),
+      count: 0,
+      share: minor < 0 || total === 0 ? 0 : Math.round((minor / total) * PERCENT),
+      ...(minor < 0 ? { credit: true } : {}),
+    }));
 }
 
 /** Insight input: each month's totals and rows in the unit (months absent from the history are empty). */

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.416.0-mut1158
+  version: 1.417.0-mut667
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -17711,9 +17711,20 @@ components:
                   type: array
                   items:
                     type: string
+                foreign:
+                  type: array
+                  items:
+                    type: string
+                  description: "MUT-667 (ADR-544): the currencies a document may also be issued in, with its shekel equivalent at the official rate (Israel: USD, EUR, JOD), while the profile owner holds `issuing_foreign_currency`; empty otherwise. Since 1.417.0-mut667."
+                rateSource:
+                  type: string
+                  nullable: true
+                  description: "MUT-667: the official rate of `foreign` (Israel: BOI, the Bank of Israel representative rate); null when `foreign` is empty. Since 1.417.0-mut667."
               required:
                 - base
                 - issuing
+                - foreign
+                - rateSource
               description: The currency documents are issued in and what an amount is shown in.
             languages:
               type: object
@@ -17956,6 +17967,14 @@ components:
               - pricesIncludeVat
               - vatRateBasisPoints
               - vat
+        fx:
+          $ref: "#/components/schemas/IssuedFx"
+        vatTreatment:
+          type: string
+          enum:
+            - STANDARD
+            - ZERO_RATED_EXPORT
+          description: "MUT-667/MUT-1866: the document's VAT treatment. Since 1.417.0-mut667."
         allocation:
           $ref: "#/components/schemas/IssueAllocation"
         creditNote:
@@ -17974,9 +17993,68 @@ components:
         - gross
         - pricesIncludeVat
         - lines
+        - fx
+        - vatTreatment
         - allocation
         - creditNote
         - warnings
+    IssuedFx:
+      type: object
+      nullable: true
+      properties:
+        baseCurrency:
+          type: string
+          description: The currency of the legal figures (ILS)
+        rate:
+          type: string
+          description: Base per 1 unit of the document's currency, 8 decimals
+          example: "3.65120000"
+        rateDate:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: "BOI: the day the Bank of Israel published the rate (on or before the document date). ISSUER: the document date."
+        source:
+          type: string
+          description: "BOI: the Bank of Israel representative rate. ISSUER: the person's own rate (`fxRateOverride`)."
+        proposed:
+          type: object
+          nullable: true
+          properties:
+            rate:
+              type: string
+            rateDate:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+            source:
+              type: string
+          required:
+            - rate
+            - rateDate
+            - source
+          description: "With source ISSUER: the official rate that was proposed (null when none was available). Null with source BOI."
+        netBase:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: "The net at the rate, in the base currency: what the allocation threshold, the Tax Authority, the VAT report and the books take"
+        vatBase:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: "VAT computed in the base currency from `netBase`: the VAT due"
+        grossBase:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+      required:
+        - baseCurrency
+        - rate
+        - rateDate
+        - source
+        - proposed
+        - netBase
+        - vatBase
+        - grossBase
+      description: "MUT-667: the shekel equivalent the issue would freeze (null in ILS). The issue's answer is the truth: the official rate may be published in between. Since 1.417.0-mut667."
     IssueAllocation:
       type: object
       nullable: true
@@ -18076,10 +18154,20 @@ components:
           pattern: ^\d{4}-\d{2}-\d{2}$
           description: Calendar date in the organization timezone, YYYY-MM-DD
         currency:
-          type: string
-          enum:
-            - ILS
-          description: Shekels only in v1 (D4)
+          allOf:
+            - $ref: "#/components/schemas/Currency"
+            - description: "The document's currency. ILS; MUT-667 (ADR-544): also the issuing rules' `currency.foreign` (USD, EUR, JOD) while the profile owner holds `issuing_foreign_currency`, else 422 CURRENCY_NOT_SUPPORTED as before. A foreign-currency document keeps its own amounts and carries its shekel equivalent (`fx`) at the Bank of Israel representative rate published on or before its date, frozen at issue (422 FX_RATE_UNAVAILABLE when there is none: nothing is issued or numbered). A credit note is in its original's currency (422 CURRENCY_MISMATCH) and keeps its rate. Was the literal ILS before 1.417.0-mut667."
+        fxRateOverride:
+          type: object
+          properties:
+            rate:
+              type: string
+              maxLength: 16
+              description: "Shekels per 1 unit of `currency`: above 0, at most 6 digits before the point and 4 after it (422 FX_RATE_INVALID)"
+              example: "3.6512"
+          required:
+            - rate
+          description: "MUT-667 (T3b): the person's own rate for this document, replacing the official one (`fx.source` ISSUER, dated the document date; the official one is kept in `fx.proposed` when there was one). Also accepted when no official rate is available. 422 FX_RATE_NOT_APPLICABLE on a document in ILS; 422 FX_RATE_FIXED_BY_ORIGINAL on a credit note. Since 1.417.0-mut667."
         language:
           $ref: "#/components/schemas/DocumentLanguage"
         customerId:
@@ -18872,6 +18960,16 @@ components:
           nullable: true
           pattern: ^\d{4}-\d{2}-\d{2}$
           description: "MUT-1607: the due date the document printed (tax invoice, payment request); null when none, and before 1.345.0-mut1607. `dueDate` beside it is the Owed's live due date."
+        fx:
+          allOf:
+            - $ref: "#/components/schemas/IssuedFx"
+            - description: "MUT-667 (ADR-544): the shekel equivalent of a foreign-currency document, frozen at issue; null in ILS (and on every document before). Since 1.417.0-mut667."
+        vatTreatment:
+          type: string
+          enum:
+            - STANDARD
+            - ZERO_RATED_EXPORT
+          description: "MUT-667/MUT-1866: the document's VAT treatment; documents before read STANDARD. Since 1.417.0-mut667."
         displayNumber:
           type: string
           description: "The number as shown: PR-0007 for a payment request, the plain number otherwise"
@@ -18913,6 +19011,8 @@ components:
         - jurisdiction
         - jurisdictionPackVersion
         - printedDueDate
+        - fx
+        - vatTreatment
         - displayNumber
         - paymentRequest
       description: An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue).

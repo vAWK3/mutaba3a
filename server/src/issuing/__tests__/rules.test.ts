@@ -6,9 +6,9 @@ import { rulesFor } from '../rules.js';
 describe('rulesFor', () => {
   it('an Israeli profile gets Israel\'s rules, with the pack version', () => {
     const rules = rulesFor('IL', ['IL']);
-    expect(rules).toMatchObject({ country: 'IL', live: true, rulesVersion: '1.0.0' });
+    expect(rules).toMatchObject({ country: 'IL', live: true, rulesVersion: '1.1.0' });
     expect(rules.rules).toMatchObject({
-      currency: { base: 'ILS', issuing: ['ILS'] },
+      currency: { base: 'ILS', issuing: ['ILS'], foreign: [], rateSource: null },
       languages: { available: ['he', 'ar', 'en'], default: 'he' },
       taxId: { scheme: 'IL_TAX_ID', pattern: '^\\d{9}$', maxLength: 9 },
       vat: { perLineExemption: true },
@@ -17,6 +17,10 @@ describe('rulesFor', () => {
     expect(rules.rules!.documentTypes.map((t) => t.type)).toEqual(['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST']);
     expect(rules.rules!.documentTypes.find((t) => t.type === 'PAYMENT_REQUEST')).toEqual({ type: 'PAYMENT_REQUEST', vatBearing: true, takesPayment: false, hasDueDate: true, needsCustomer: true });
     expect(rules.rules!.dealerTypes.find((d) => d.value === 'EXEMPT')).toEqual({ value: 'EXEMPT', labelKey: 'IL.EXEMPT', issues: ['RECEIPT', 'PAYMENT_REQUEST'], exemptFromVat: true, defaultType: 'RECEIPT', entryTypes: { owed: ['PAYMENT_REQUEST'], received: ['RECEIPT'] } });
+  });
+
+  it('MUT-667: with the owner\'s issuing_foreign_currency gate on, USD, EUR and JOD are issued too, at the Bank of Israel rate', () => {
+    expect(rulesFor('IL', ['IL'], undefined, true).rules!.currency).toEqual({ base: 'ILS', issuing: ['ILS', 'USD', 'EUR', 'JOD'], foreign: ['USD', 'EUR', 'JOD'], rateSource: 'BOI' });
   });
 
   it('a country that is not live, or has no pack, is "not available yet": no rules, no version', () => {
